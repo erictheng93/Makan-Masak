@@ -3,6 +3,10 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { fileURLToPath } from "node:url";
+
+// Anchored on this file so the test works from any cwd.
+const ROOT_DIR = fileURLToPath(new URL("../..", import.meta.url)).slice(0, -1);
 
 const require = createRequire(import.meta.url);
 
@@ -70,7 +74,7 @@ describe("check-production-config", () => {
 
   it("accepts the checked-in production runtime URL configuration", () => {
     const result = checkProductionConfig({
-      root: process.cwd(),
+      root: ROOT_DIR,
       env: {},
       readDeployedSecrets: deployedSecrets(allApiSecretNames()),
     });
@@ -106,7 +110,7 @@ describe("check-production-config", () => {
     const readDeployedSecrets = vi.fn(() => new Set<string>());
 
     const result = checkProductionConfig({
-      root: process.cwd(),
+      root: ROOT_DIR,
       env: {},
       requireDeploymentSecrets: false,
       readDeployedSecrets,
@@ -122,7 +126,7 @@ describe("check-production-config", () => {
     const readDeployedSecrets = vi.fn(() => new Set<string>());
 
     const result = checkProductionConfig({
-      root: process.cwd(),
+      root: ROOT_DIR,
       env: { CHECK_PRODUCTION_CONFIG_REQUIRE_DEPLOYMENT_SECRETS: "false" },
       readDeployedSecrets,
     });
@@ -133,7 +137,7 @@ describe("check-production-config", () => {
 
   it("blocks the deploy when a required secret is absent from the Worker", () => {
     const result = checkProductionConfig({
-      root: process.cwd(),
+      root: ROOT_DIR,
       env: {},
       readDeployedSecrets: deployedSecrets(
         allApiSecretNames().filter((name) => name !== "JWT_SECRET"),
@@ -149,7 +153,7 @@ describe("check-production-config", () => {
   it("reproduces the real production state: three secrets, no blockers", () => {
     // makanmasak-api-prod as of the incident.
     const result = checkProductionConfig({
-      root: process.cwd(),
+      root: ROOT_DIR,
       env: {},
       readDeployedSecrets: deployedSecrets([
         "CLOUDFLARE_API_TOKEN",
@@ -211,7 +215,7 @@ describe("check-production-config", () => {
     expect(encryptionKey!.level).toBe("recommended");
 
     const result = checkProductionConfig({
-      root: process.cwd(),
+      root: ROOT_DIR,
       env: {},
       readDeployedSecrets: deployedSecrets(
         allApiSecretNames().filter((name) => name !== "ENCRYPTION_KEY"),
@@ -226,7 +230,7 @@ describe("check-production-config", () => {
 
   it("treats the SMS vendors as alternatives, not as additive requirements", () => {
     const withMitakeOnly = checkProductionConfig({
-      root: process.cwd(),
+      root: ROOT_DIR,
       env: {},
       readDeployedSecrets: deployedSecrets([
         ...allApiSecretNames().filter((name) => !name.startsWith("TWILIO_")),
@@ -240,7 +244,7 @@ describe("check-production-config", () => {
 
   it("warns when an SMS vendor group is only half configured", () => {
     const result = checkProductionConfig({
-      root: process.cwd(),
+      root: ROOT_DIR,
       env: {},
       readDeployedSecrets: deployedSecrets([
         "JWT_SECRET",
@@ -259,7 +263,7 @@ describe("check-production-config", () => {
     // A silent skip here would restore exactly the green-on-nothing behaviour
     // the empty requirement map used to produce.
     const result = checkProductionConfig({
-      root: process.cwd(),
+      root: ROOT_DIR,
       env: {},
       readDeployedSecrets: () => null,
     });

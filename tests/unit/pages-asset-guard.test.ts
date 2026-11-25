@@ -1,9 +1,9 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const repoRoot = process.cwd();
+const repoRoot = fileURLToPath(new URL("../..", import.meta.url)).slice(0, -1);
 
 const pagesApps = [
   "apps/customer-app",

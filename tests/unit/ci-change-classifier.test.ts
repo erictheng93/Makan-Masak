@@ -2,6 +2,10 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { fileURLToPath } from "node:url";
+
+// Anchored on this file so the test works from any cwd.
+const ROOT_DIR = fileURLToPath(new URL("../..", import.meta.url)).slice(0, -1);
 
 type Scope = {
   app: boolean;
@@ -20,10 +24,10 @@ type Scope = {
 // the file. Forward slashes are accepted on both platforms, so this is a no-op
 // off Windows.
 const classifier = path
-  .resolve(process.cwd(), "scripts/classify-ci-changes.sh")
+  .resolve(ROOT_DIR, "scripts/classify-ci-changes.sh")
   .replace(/\\/g, "/");
 
-// Derive the root from the classifier rather than reading process.cwd() twice.
+// Derive the root from the classifier rather than resolving the root twice.
 const repoRoot = path.dirname(path.dirname(classifier));
 
 function guardSuites(): Array<{ script: string; suite: string }> {
@@ -81,7 +85,7 @@ function classify(files: string[], initialFull = false): Scope {
     bashCommand as string,
     [classifier, String(initialFull)],
     {
-      cwd: process.cwd(),
+      cwd: ROOT_DIR,
       encoding: "utf8",
       input: `${files.join("\n")}\n`,
     },

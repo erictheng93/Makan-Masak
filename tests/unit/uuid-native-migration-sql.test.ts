@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { fileURLToPath } from "node:url";
+
+// Anchored on this file so the test works from any cwd.
+const ROOT_DIR = fileURLToPath(new URL("../..", import.meta.url)).slice(0, -1);
 
 // The fresh track was squashed into a single baseline, which is a stronger
 // target than the five migrations it replaced: those only showed the shape at
@@ -15,7 +19,7 @@ const migrationFiles = [
 ];
 
 function readMigration(path: string) {
-  return readFileSync(resolve(process.cwd(), path), "utf8");
+  return readFileSync(resolve(ROOT_DIR, path), "utf8");
 }
 
 describe("UUID-native migration SQL", () => {

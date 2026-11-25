@@ -13,8 +13,12 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { fileURLToPath } from "node:url";
 
-const repo = process.cwd();
+// Anchored on this file so the test works from any cwd.
+const ROOT_DIR = fileURLToPath(new URL("../..", import.meta.url)).slice(0, -1);
+
+const repo = ROOT_DIR;
 const apps = [
   "admin-dashboard",
   "kitchen-display",
