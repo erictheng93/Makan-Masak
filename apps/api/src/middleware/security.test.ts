@@ -6,15 +6,10 @@ import {
 } from "./security";
 
 describe("inputSanitizationMiddleware", () => {
-  it("leaves JSON body strings unchanged", async () => {
-    const body = {
-      token: "abc=def",
-      url: "https://example.test/pay?sig=a=b",
-      note: "<b>raw</b>",
-    };
+  it("is a pass-through that never reads or rewrites the request body", async () => {
     const c = {
       req: {
-        json: vi.fn(async () => body),
+        json: vi.fn(async () => ({ note: "<b>raw</b>" })),
         header: vi.fn(() => "application/json"),
       },
     };
@@ -22,8 +17,8 @@ describe("inputSanitizationMiddleware", () => {
 
     await inputSanitizationMiddleware(c as never, next);
 
-    await expect(c.req.json()).resolves.toEqual(body);
     expect(next).toHaveBeenCalledOnce();
+    expect(c.req.json).not.toHaveBeenCalled();
   });
 });
 

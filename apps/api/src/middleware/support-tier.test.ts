@@ -13,6 +13,12 @@ describe("isSupportTierAllowed", () => {
     expect(
       isSupportTierAllowed("POST", "/api/v1/users/abc/reset-password"),
     ).toBe(true);
+    expect(isSupportTierAllowed("POST", "/api/v1/auth/change-password")).toBe(
+      true,
+    );
+    expect(isSupportTierAllowed("DELETE", "/api/v1/auth/sessions/s1")).toBe(
+      true,
+    );
   });
 
   it("refuses every other write", () => {
@@ -26,6 +32,9 @@ describe("isSupportTierAllowed", () => {
     );
     expect(
       isSupportTierAllowed("POST", "/api/v1/users/abc/reset-password/x"),
+    ).toBe(false);
+    expect(
+      isSupportTierAllowed("DELETE", "/api/v1/auth/sessions/s1/extra"),
     ).toBe(false);
   });
 });

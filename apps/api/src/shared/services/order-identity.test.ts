@@ -39,7 +39,7 @@ describe("order identity resolver", () => {
     );
   });
 
-  it("resolves UUID ids and keeps restaurant scope when provided", async () => {
+  it("resolves ids, order numbers and client mutation ids inside the given restaurant", async () => {
     const orderId = "018f0000-0000-7000-8000-000000000101";
     const db = createDb([
       {
@@ -59,26 +59,6 @@ describe("order identity resolver", () => {
       orderNumber: "ORD-101",
       restaurantId: "restaurant-1",
     });
-    expect(db.prepare).toHaveBeenCalledWith(
-      expect.stringContaining("`id` = ? OR `order_number` = ?"),
-    );
-  });
-
-  it("resolves UUID ids, order numbers, and client mutation ids inside a restaurant", async () => {
-    const orderId = "018f0000-0000-7000-8000-000000000202";
-    const db = createDb([
-      {
-        id: orderId,
-        order_number: "ORD-202",
-        restaurant_id: "restaurant-1",
-      },
-    ]);
-
-    const row = await resolveOrderIdentity(db, orderId, {
-      restaurantId: "restaurant-1",
-    });
-
-    expect(row.id).toBe(orderId);
     expect(db.prepare).toHaveBeenCalledWith(
       expect.stringContaining(
         "(`id` = ? OR `order_number` = ? OR `client_mutation_id` = ?)",

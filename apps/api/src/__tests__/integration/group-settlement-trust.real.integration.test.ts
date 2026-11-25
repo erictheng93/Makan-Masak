@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { eq } from "drizzle-orm";
 import { groupOrders, splitBills } from "@makanmasak/database";
 import {
@@ -87,9 +87,11 @@ describe("settlement trust level", () => {
 
   async function runSplitBillMemberUniqueMigration() {
     const sql = readFileSync(
-      resolve(
-        process.cwd(),
-        "../../packages/database/migrations_fresh/0006_split_bill_member_unique.sql",
+      fileURLToPath(
+        new URL(
+          "../../../../../packages/database/migrations_fresh/0006_split_bill_member_unique.sql",
+          import.meta.url,
+        ),
       ),
       "utf8",
     );
