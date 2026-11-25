@@ -10,7 +10,7 @@ import {
   orderBatchIdParamSchema,
   orderFilterSchema,
   orderIdParamSchema,
-  orderItemIdParamSchema,
+  orderItemPathParamSchema,
   orderSearchSchema,
   orderStatsQuerySchema,
   orderSubscriptionSchema,
@@ -299,12 +299,14 @@ describe("order validation", () => {
     expect(
       orderBatchIdParamSchema.safeParse({ batchId: "not-a-uuid" }).success,
     ).toBe(false);
-    expect(orderItemIdParamSchema.parse({ orderId: "5", itemId: "6" })).toEqual(
-      {
-        orderId: "5",
-        itemId: 6,
-      },
-    );
+    // Staff item routes are mounted under /:id/items/:itemId.
+    expect(orderItemPathParamSchema.parse({ id: "5", itemId: "6" })).toEqual({
+      id: "5",
+      itemId: 6,
+    });
+    expect(
+      orderItemPathParamSchema.safeParse({ id: "5", itemId: "abc" }).success,
+    ).toBe(false);
   });
 
   it("validates bulk operation uniqueness and coupon preview input", () => {

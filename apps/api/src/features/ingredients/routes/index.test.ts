@@ -17,8 +17,25 @@ vi.mock("../../../middleware/auth", async () => {
       c.set("user", authState.user);
       await next();
     }),
+    // Mirrors the real guard's role check so the route's role list is exercised.
     requireRole: vi.fn(
-      () => async (_c: unknown, next: () => Promise<void>) => next(),
+      (allowed: number[]) =>
+        async (
+          c: {
+            get: (key: "user") => { role: number } | undefined;
+            json: (body: unknown, status: number) => Response;
+          },
+          next: () => Promise<void>,
+        ) => {
+          const role = c.get("user")?.role;
+          if (role === undefined || !allowed.includes(role)) {
+            return c.json(
+              { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+              403,
+            );
+          }
+          await next();
+        },
     ),
     // Faithful stand-in for the real requireRestaurantAccess: admins bypass,
     // everyone else must match the :restaurantId path param.
@@ -53,6 +70,8 @@ const ingredientFns = vi.hoisted(() => ({
   bulkImport: vi.fn(),
   getCategories: vi.fn(),
   updateStock: vi.fn(),
+  adjustStock: vi.fn(),
+  listMovements: vi.fn(),
 }));
 
 const recipeFns = vi.hoisted(() => ({
@@ -73,6 +92,8 @@ vi.mock("../services/IngredientService", () => ({
     bulkImport = ingredientFns.bulkImport;
     getCategories = ingredientFns.getCategories;
     updateStock = ingredientFns.updateStock;
+    adjustStock = ingredientFns.adjustStock;
+    listMovements = ingredientFns.listMovements;
   },
 }));
 
@@ -159,6 +180,8 @@ beforeEach(() => {
   ingredientFns.bulkImport.mockResolvedValue({ imported: 1 });
   ingredientFns.getCategories.mockResolvedValue(["dry", "produce"]);
   ingredientFns.updateStock.mockResolvedValue(true);
+  ingredientFns.adjustStock.mockResolvedValue({ currentStock: 18 });
+  ingredientFns.listMovements.mockResolvedValue([{ id: 1, delta: -2 }]);
 
   recipeFns.getRecipe.mockResolvedValue([
     {
@@ -230,6 +253,30 @@ describe("ingredients restaurant ownership (bug #7)", () => {
       expect.any(Object),
     );
   });
+});
+
+describe("ingredients role gate", () => {
+  // Kitchen, floor and cashier staff of the SAME restaurant pass the
+  // restaurant-access check, so only requireRole([0, 1]) keeps them out.
+  it.each([2, 3, 4, 5])(
+    "rejects role %i from its own restaurant's inventory before the service runs",
+    async (role) => {
+      authState.user = { ...authState.user, role };
+
+      const responses = await Promise.all([
+        request("/rest-1"),
+        request("/rest-1", "POST", ingredientBody()),
+        request("/rest-1/11/movements", "POST", { delta: -2, reason: "waste" }),
+        request("/rest-1/recipes/51"),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403]);
+      expect(ingredientFns.list).not.toHaveBeenCalled();
+      expect(ingredientFns.create).not.toHaveBeenCalled();
+      expect(ingredientFns.adjustStock).not.toHaveBeenCalled();
+      expect(recipeFns.getRecipe).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("ingredients routes", () => {
@@ -456,5 +503,49 @@ describe("ingredients routes", () => {
 
     expect(response.status).toBe(400);
     expect(ingredientFns.updateStock).not.toHaveBeenCalled();
+  });
+
+  it("records signed stock movements attributed to the acting user", async () => {
+    const body = { delta: -2, reason: "waste", note: "spilled" };
+    let response = await request("/rest-1/11/movements", "POST", body);
+
+    expect(response.status).toBe(200);
+    expect(ingredientFns.adjustStock).toHaveBeenCalledWith(
+      "rest-1",
+      11,
+      body,
+      "user-1",
+    );
+    await expect(response.json()).resolves.toMatchObject({
+      success: true,
+      data: { currentStock: 18 },
+    });
+
+    ingredientFns.adjustStock.mockResolvedValueOnce(null);
+    response = await request("/rest-1/11/movements", "POST", body);
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toMatchObject({
+      success: false,
+      error: { code: "INGREDIENT_STOCK_CONFLICT" },
+    });
+
+    response = await request("/rest-1/11/movements", "POST", {
+      delta: 0,
+      reason: "waste",
+    });
+    expect(response.status).toBe(400);
+    expect(ingredientFns.adjustStock).toHaveBeenCalledTimes(2);
+  });
+
+  it("lists stock movements scoped to the restaurant", async () => {
+    const response = await request("/rest-1/11/movements");
+
+    expect(response.status).toBe(200);
+    expect(ingredientFns.listMovements).toHaveBeenCalledWith("rest-1", 11);
+    await expect(response.json()).resolves.toMatchObject({
+      success: true,
+      data: { movements: [{ id: 1, delta: -2 }] },
+    });
   });
 });

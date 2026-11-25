@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  adjustStockSchema,
   bulkImportSchema,
   ingredientIdParamSchema,
   ingredientListQuerySchema,
@@ -102,5 +103,22 @@ describe("ingredient validation schemas", () => {
     expect(() => bulkImportSchema.parse({ ingredients: [] })).toThrow(
       "At least one ingredient is required",
     );
+  });
+
+  it("accepts signed stock adjustments but rejects zero, non-finite and free-text reasons", () => {
+    expect(adjustStockSchema.parse({ delta: -2.5, reason: "waste" })).toEqual({
+      delta: -2.5,
+      reason: "waste",
+    });
+
+    expect(() =>
+      adjustStockSchema.parse({ delta: 0, reason: "purchase" }),
+    ).toThrow("Delta must not be zero");
+    expect(() =>
+      adjustStockSchema.parse({ delta: Infinity, reason: "purchase" }),
+    ).toThrow();
+    expect(() =>
+      adjustStockSchema.parse({ delta: 1, reason: "because I said so" }),
+    ).toThrow();
   });
 });

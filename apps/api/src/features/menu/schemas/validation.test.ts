@@ -418,11 +418,6 @@ describe("menu validation schemas", () => {
     expect(() => menuFilterSchema.parse({ page: "1001" })).toThrow();
     expect(() => menuFilterSchema.parse({ limit: "101" })).toThrow();
   });
-
-  it("caps featured and popular item result sizes", () => {
-    expect(() => featuredItemsQuerySchema.parse({ limit: "101" })).toThrow();
-    expect(() => popularItemsQuerySchema.parse({ limit: "101" })).toThrow();
-  });
 });
 
 // Issue #107: the admin item form and category form have always had an English

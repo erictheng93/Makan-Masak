@@ -338,7 +338,7 @@ describe("BillingWebhookService", () => {
       1710000000000,
     ]);
     // A shop that just paid must not stay locked out of its modules for up
-    // to the 5-minute cache TTL — this is the fail-open-risk case.
+    // to the one-hour cache TTL — this is the fail-open-risk case.
     expect(cacheKv.delete).toHaveBeenCalledOnce();
     expect(cacheKv.delete).toHaveBeenCalledWith("subscription:restaurant-paid");
   });

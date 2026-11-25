@@ -461,9 +461,10 @@ describe("orders routes", () => {
 
   it("gates shop-channel orders on shop mode", async () => {
     gateMocks.assertShopOrderingEnabled.mockRejectedValue(
-      Object.assign(new Error("This restaurant is not accepting shop orders"), {
-        code: "SHOP_MODE_DISABLED",
-      }),
+      forbidden(
+        "This restaurant is not accepting shop orders",
+        "SHOP_MODE_DISABLED",
+      ),
     );
 
     const response = await withSilencedRouteError(() =>
@@ -482,7 +483,11 @@ describe("orders routes", () => {
       "restaurant-1",
       undefined,
     );
-    expect(response.status).toBe(500);
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({
+      success: false,
+      error: { code: "SHOP_MODE_DISABLED" },
+    });
     expect(serviceMocks.createOrder).not.toHaveBeenCalled();
   });
 
@@ -560,7 +565,9 @@ describe("orders routes", () => {
   });
 
   it("refuses a customer table order when QR verification fails", async () => {
-    assertDineInQr.mockRejectedValue(new Error("QR_VERIFICATION_FAILED"));
+    assertDineInQr.mockRejectedValue(
+      forbidden("QR required", "QR_VERIFICATION_FAILED"),
+    );
 
     const response = await withSilencedRouteError(() =>
       routes.fetch(
@@ -573,7 +580,10 @@ describe("orders routes", () => {
       ),
     );
 
-    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: "QR_VERIFICATION_FAILED" },
+    });
     expect(serviceMocks.createOrder).not.toHaveBeenCalled();
   });
 
@@ -654,6 +664,7 @@ describe("orders routes", () => {
     );
 
     expect(response.status).toBe(403);
+    expect(gateMocks.assertShopOrderingEnabled).not.toHaveBeenCalled();
     expect(serviceMocks.createOrder).not.toHaveBeenCalled();
   });
 

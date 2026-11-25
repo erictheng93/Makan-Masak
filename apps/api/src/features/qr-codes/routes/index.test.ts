@@ -49,9 +49,8 @@ vi.mock("../../../shared/middleware", async (importOriginal) => {
       c.set("user", auth.user);
       await next();
     }),
-    requireRole: vi.fn(
-      () => async (_c: unknown, next: () => Promise<void>) => next(),
-    ),
+    // The real role guard: each route's role list is part of what is tested.
+    requireRole: vi.fn(actual.requireRole),
   };
 });
 
@@ -296,6 +295,36 @@ describe("QR code routes", () => {
       data: [{ id: 1, name: "Modern" }],
     });
     expect(qrServiceFns.listTemplates).toHaveBeenCalledWith("modern");
+  });
+
+  it("enforces each route's role list with the real guard", async () => {
+    // Role 5 (customer) and role 2 (chef) on owner/admin-only routes.
+    auth.user = { id: "u-2", username: "chef", role: 2, restaurantId: "42" };
+    expect((await request("/stats")).status).toBe(403);
+    expect(
+      (
+        await request("/bulk", "POST", {
+          tables: [{ id: 1, name: "A1", content: "table-1" }],
+        })
+      ).status,
+    ).toBe(403);
+    expect((await request("/templates", "POST", { name: "x" })).status).toBe(
+      403,
+    );
+    expect(qrServiceFns.getStatistics).not.toHaveBeenCalled();
+    expect(qrServiceFns.generateBulkQR).not.toHaveBeenCalled();
+    expect(qrServiceFns.createTemplate).not.toHaveBeenCalled();
+
+    // Staff roles may still generate a single QR.
+    qrServiceFns.generateQR.mockResolvedValue({ id: "qr-1" });
+    expect(
+      (await request("/generate", "POST", { content: "table-1" })).status,
+    ).toBe(201);
+
+    auth.user = { id: "u-5", username: "diner", role: 5, restaurantId: "42" };
+    expect(
+      (await request("/generate", "POST", { content: "table-1" })).status,
+    ).toBe(403);
   });
 
   it("allows admins to request QR statistics for any restaurant or globally", async () => {

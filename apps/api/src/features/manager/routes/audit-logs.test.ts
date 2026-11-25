@@ -2,19 +2,29 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context, Next } from "hono";
 import type { AuthUser } from "../../../middleware/auth";
 
+const auth = vi.hoisted(() => ({ role: 0 }));
+
 vi.mock("../../../middleware/auth", () => ({
   authMiddleware: vi.fn(async (c: Context, next: Next) => {
     c.set("user", {
       id: "user-1",
       username: "admin",
-      role: 0,
+      role: auth.role,
       restaurantId: "platform",
     } satisfies AuthUser);
     await next();
   }),
-  requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
-  ),
+  // Mirrors the real guard's role check so the route's role list is exercised.
+  requireRole: vi.fn((allowed: number[]) => async (c: Context, next: Next) => {
+    const user = c.get("user") as AuthUser;
+    if (!allowed.includes(user.role)) {
+      return c.json(
+        { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+        403,
+      );
+    }
+    await next();
+  }),
 }));
 
 const service = vi.hoisted(() => ({
@@ -48,6 +58,7 @@ function getAuditLogs(query = "") {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  auth.role = 0;
   service.list.mockResolvedValue({
     logs: [{ id: 1, action: "update_menu_availability" }],
     count: 1,
@@ -80,7 +91,18 @@ describe("manager audit log routes", () => {
     });
   });
 
-  it("rejects invalid numeric filters before invoking the service", async () => {
+  it.each([1, 2, 3, 4])(
+    "is admin-only: rejects role %i without reading logs",
+    async (role) => {
+      auth.role = role;
+      const response = await getAuditLogs();
+
+      expect(response.status).toBe(403);
+      expect(service.list).not.toHaveBeenCalled();
+    },
+  );
+
+  it("accepts non-numeric actor ids (user ids are text)", async () => {
     const response = await getAuditLogs("?actorId=owner");
 
     expect(response.status).toBe(200);

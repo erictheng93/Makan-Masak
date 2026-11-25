@@ -64,6 +64,7 @@ const ownerForbidden: Array<[string, string]> = [
   ["GET", `/${id}`],
   ["GET", `/${id}/statistics`],
   ["PUT", `/${id}`],
+  ["DELETE", `/${id}`],
   ["GET", "/members"],
   ["GET", `/members/${id}`],
   ["POST", `/members/${id}/approve`],

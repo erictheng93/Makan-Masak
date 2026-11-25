@@ -14,15 +14,17 @@ const mocks = vi.hoisted(() => ({
     warmup: vi.fn(),
   },
   createCacheService: vi.fn(),
+  roleGates: [] as unknown[],
 }));
 
 vi.mock("../../../middleware/auth", () => ({
   authMiddleware: vi.fn(async (_c, next) => {
     await next();
   }),
-  requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
-  ),
+  requireRole: vi.fn((roles: unknown) => {
+    mocks.roleGates.push(roles);
+    return async (_c: unknown, next: () => Promise<void>) => next();
+  }),
 }));
 
 vi.mock("../services/CacheService", () => ({
@@ -115,6 +117,14 @@ describe("cache routes", () => {
     mocks.service.set.mockResolvedValue(undefined);
     mocks.service.get.mockResolvedValue(null);
     mocks.service.delete.mockResolvedValue(true);
+  });
+
+  it("gates every cache route to platform admins only (role 0)", () => {
+    // Auth is stubbed out above, so pin the gate itself: one requireRole([0])
+    // per registered route, never a wider role list.
+    expect(mocks.roleGates.length).toBe(8);
+    expect(mocks.roleGates.length).toBeGreaterThan(0);
+    for (const roles of mocks.roleGates) expect(roles).toEqual([0]);
   });
 
   it("returns cache stats with derived fields", async () => {

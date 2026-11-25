@@ -73,9 +73,10 @@ function mockMutations() {
   return { inserted, updated };
 }
 
-function createService() {
+function createService(env: Partial<Env> = {}) {
   return new ManagerActionsService({
     DB: { binding: "db" },
+    ...env,
   } as unknown as Env);
 }
 
@@ -282,5 +283,45 @@ describe("ManagerActionsService", () => {
       code: "MENU_ITEM_NOT_FOUND",
       status: 404,
     });
+  });
+
+  it("lets a platform admin act on any restaurant", async () => {
+    mockSelectResult([{ isAvailable: true, restaurantId: "restaurant-9" }]);
+    const mutations = mockMutations();
+
+    await expect(
+      createService().execute(
+        {
+          action: "update_menu_availability",
+          resource: "menu_item",
+          resourceId: "55",
+          restaurantId: "restaurant-9",
+        },
+        actor({ role: 0, restaurantId: "platform" }),
+      ),
+    ).resolves.toMatchObject({ executed: true });
+    expect(mutations.updated).toHaveLength(1);
+  });
+
+  it("refuses a restaurant other than the tenant in independent deployments", async () => {
+    mockSelectResult([{ isAvailable: true }]);
+    const mutations = mockMutations();
+
+    await expect(
+      createService({
+        DEPLOYMENT_MODE: "independent",
+        TENANT_ID: "restaurant-2",
+      } as Partial<Env>).execute(
+        {
+          action: "update_menu_availability",
+          resource: "menu_item",
+          resourceId: "55",
+          restaurantId: "restaurant-1",
+        },
+        actor({ role: 0 }),
+      ),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(mutations.updated).toEqual([]);
+    expect(mutations.inserted).toEqual([]);
   });
 });
