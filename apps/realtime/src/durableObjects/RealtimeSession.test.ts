@@ -351,6 +351,27 @@ describe("RealtimeSession HTTP endpoints", () => {
     expect(history.status).toBe(404);
   });
 
+  it("never schedules a Durable Object alarm", async () => {
+    // An alarm wakes a hibernating object with no traffic and is billed per
+    // invocation; the design deliberately has none (see CLAUDE.md).
+    const state = createState();
+    const setAlarm = vi.fn();
+    (state.storage as unknown as { setAlarm: typeof setAlarm }).setAlarm =
+      setAlarm;
+    const session = createSession(createEnv(), state);
+
+    await session.fetch(
+      new Request("https://do.test/broadcast", {
+        method: "POST",
+        body: JSON.stringify(event("evt-alarm")),
+      }),
+    );
+    await session.fetch(new Request("https://do.test/stats"));
+
+    expect(setAlarm).not.toHaveBeenCalled();
+    expect("alarm" in session).toBe(false);
+  });
+
   it("reports stats for rooms without active websocket connections", async () => {
     const session = createSession(createEnv());
     await session.fetch(
