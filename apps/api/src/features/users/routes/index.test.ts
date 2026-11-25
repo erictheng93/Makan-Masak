@@ -35,7 +35,21 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", currentUser);
     await next();
   },
-  requireRole: () => async (_c: unknown, next: () => Promise<void>) => next(),
+  // Mirrors the real guard's role check so the route's role list is exercised.
+  requireRole:
+    (allowed: number[]) =>
+    async (
+      c: { json: (body: unknown, status: number) => Response },
+      next: () => Promise<void>,
+    ) => {
+      if (!allowed.includes(currentUser.role)) {
+        return c.json(
+          { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+          403,
+        );
+      }
+      await next();
+    },
 }));
 
 vi.mock("../services/UsersService", () => ({
@@ -61,10 +75,63 @@ const strongPassword = "Newpass1!";
 
 describe("users routes", () => {
   beforeEach(() => {
+    currentUser.role = 0;
     usersService.mockClear();
     for (const method of Object.values(serviceMethods)) {
       method.mockReset();
     }
+  });
+
+  it.each([2, 3, 4, 5])(
+    "rejects role %i from user management before the service runs",
+    async (role) => {
+      currentUser.role = role;
+      const env = createEnv() as never;
+      const send = (path: string, method: string, body?: unknown) =>
+        routes.fetch(
+          new Request(`https://test${path}`, {
+            method,
+            headers: { "Content-Type": "application/json" },
+            body: body === undefined ? undefined : JSON.stringify(body),
+          }),
+          env,
+        );
+
+      const responses = await Promise.all([
+        send("/", "GET"),
+        send("/", "POST", {
+          username: "chef2",
+          password: strongPassword,
+          role: 2,
+        }),
+        send("/9/role", "PATCH", { role: 1 }),
+        send("/9/status", "PATCH", { isActive: false }),
+        send("/9/reset-password", "POST", { newPassword: strongPassword }),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403, 403]);
+      expect(serviceMethods.getUsers).not.toHaveBeenCalled();
+      expect(serviceMethods.createUser).not.toHaveBeenCalled();
+      expect(serviceMethods.changeUserRole).not.toHaveBeenCalled();
+      expect(serviceMethods.updateUserStatus).not.toHaveBeenCalled();
+      expect(serviceMethods.resetPassword).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps a shop owner off the platform admin-tier route", async () => {
+    currentUser.role = 1;
+
+    const response = await routes.fetch(
+      new Request("https://test/9/admin-tier", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ adminTier: "administrator" }),
+      }),
+      createEnv() as never,
+    );
+
+    expect(response.status).toBe(403);
+    expect(usersService).not.toHaveBeenCalled();
   });
 
   it("lists users with normalized filters", async () => {

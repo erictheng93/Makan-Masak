@@ -40,9 +40,26 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", currentUser.value);
     await next();
   }),
-  requireRole: vi.fn(() => async (_c: unknown, next: () => Promise<void>) => {
-    await next();
-  }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
+  requireRole: vi.fn(
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
+  ),
 }));
 
 const gateMocks = vi.hoisted(() => ({
@@ -166,6 +183,8 @@ describe("partnership routes", () => {
   });
 
   it("creates, lists, reads, updates, reports, and deletes partnerships", async () => {
+    // Partner orgs and member verification are platform-admin routes.
+    currentUser.value = { ...currentUser.value, role: 0 };
     createPartnership.mockResolvedValue({
       id: partnershipId,
       status: "active",
@@ -412,6 +431,8 @@ describe("partnership routes", () => {
   });
 
   it("submits, reads, approves, rejects, and updates members", async () => {
+    // Partner orgs and member verification are platform-admin routes.
+    currentUser.value = { ...currentUser.value, role: 0 };
     submitMemberVerification.mockResolvedValue({
       id: memberId,
       status: "pending",
@@ -555,6 +576,60 @@ describe("partnership routes", () => {
       data: { id: usageId, status: "refunded" },
     });
   });
+
+  it.each([2, 3, 4, 5])(
+    "rejects role %i from owner-level plan and usage management",
+    async (role) => {
+      currentUser.value = { ...currentUser.value, role };
+      const env = createEnv() as never;
+
+      const responses = await Promise.all([
+        routes.fetch(
+          new Request("https://test/plans", {
+            method: "POST",
+            body: JSON.stringify(planBody()),
+          }),
+          env,
+        ),
+        routes.fetch(
+          new Request(`https://test/plans/${planId}`, { method: "DELETE" }),
+          env,
+        ),
+        routes.fetch(new Request("https://test/usage"), env),
+        routes.fetch(
+          new Request(`https://test/usage/${usageId}/refund`, {
+            method: "POST",
+          }),
+          env,
+        ),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403]);
+      expect(createPlan).not.toHaveBeenCalled();
+      expect(deletePlan).not.toHaveBeenCalled();
+      expect(listUsageLogs).not.toHaveBeenCalled();
+      expect(refundUsageLog).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([2, 3, 5])(
+    "rejects role %i from logging partnership usage (cashier may)",
+    async (role) => {
+      currentUser.value = { ...currentUser.value, role };
+
+      const response = await routes.fetch(
+        new Request("https://test/usage", {
+          method: "POST",
+          body: JSON.stringify({ planId }),
+        }),
+        createEnv() as never,
+      );
+
+      expect(response.status).toBe(403);
+      expect(logUsage).not.toHaveBeenCalled();
+      expect(getPlan).not.toHaveBeenCalled();
+    },
+  );
 
   describe("tenant isolation", () => {
     const foreignPlan = { id: planId, restaurantId: "restaurant-2" };

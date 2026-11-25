@@ -185,8 +185,25 @@ vi.mock("../../../middleware/auth", () => ({
     }
     await next();
   }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
   requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
   ),
 }));
 
@@ -752,6 +769,7 @@ function setTwoVendorCreateFixtures(options?: {
 describe("market checkout routes", () => {
   beforeEach(() => {
     signedInCustomer.value = null;
+    adminUser.role = 0;
     databaseMocks.selectFixtures.clear();
     databaseMocks.insertValues.length = 0;
     databaseMocks.updateValues.length = 0;
@@ -5019,6 +5037,35 @@ describe("market checkout routes", () => {
       { expirationTtl: 14400 },
     );
   });
+
+  it.each([1, 2, 3, 4, 5])(
+    "rejects role %i from platform-admin checkout operations",
+    async (role) => {
+      adminUser.role = role;
+      const env = createEnv();
+
+      const responses = await Promise.all([
+        routes.fetch(new Request("https://test/admin"), env as never),
+        routes.fetch(new Request("https://test/admin/summary"), env as never),
+        routes.fetch(
+          new Request("https://test/admin/checkout-1"),
+          env as never,
+        ),
+        routes.fetch(
+          new Request("https://test/checkout-1/refund", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reason: "customer request" }),
+          }),
+          env as never,
+        ),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403]);
+      expect(databaseMocks.createDatabase).not.toHaveBeenCalled();
+      expect(processPayment).not.toHaveBeenCalled();
+    },
+  );
 
   it("lists market checkout sessions for platform admins", async () => {
     const env = createEnv();

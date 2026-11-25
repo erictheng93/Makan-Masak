@@ -19,9 +19,25 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", mocks.currentUser);
     await next();
   }),
-  requireRole: vi.fn(() => async (_c: unknown, next: () => Promise<void>) => {
-    await next();
-  }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
+  requireRole: vi.fn(
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => AuthUser;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        if (!allowed.includes(c.get("user").role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
+  ),
 }));
 
 vi.mock("@makanmasak/database", () => ({
@@ -244,6 +260,24 @@ describe("alerts routes", () => {
       const response = await post(`/not-a-uuid/${action}`);
 
       expect(response.status).toBe(400);
+      expect(mocks.resolve).not.toHaveBeenCalled();
+      expect(mocks.escalate).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([2, 3, 4, 5])(
+    "rejects role %i on every alert route before service access",
+    async (role) => {
+      mocks.currentUser = { ...mocks.currentUser, role };
+
+      const responses = await Promise.all([
+        get("/"),
+        post(`/${ALERT_ID}/resolve`),
+        post(`/${ALERT_ID}/escalate`),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403]);
+      expect(mocks.listOpen).not.toHaveBeenCalled();
       expect(mocks.resolve).not.toHaveBeenCalled();
       expect(mocks.escalate).not.toHaveBeenCalled();
     },

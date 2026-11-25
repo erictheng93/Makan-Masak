@@ -43,8 +43,25 @@ vi.mock("../../../shared/middleware", () => ({
     c.set("user", mocks.currentUser.value);
     await next();
   }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
   requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
   ),
 }));
 
@@ -200,6 +217,22 @@ describe("integrations admin routes", () => {
     );
     expect(body.data).toEqual({ platform: "uber_eats", enabled: true });
   });
+
+  it.each([2, 3, 4, 5])(
+    "rejects role %i from its own restaurant's integrations",
+    async (role) => {
+      mocks.currentUser.value = { ...mocks.currentUser.value, role };
+
+      const responses = await Promise.all([
+        request("/restaurant-1"),
+        request("/restaurant-1/uber_eats", { method: "DELETE" }),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403]);
+      expect(mocks.integrationService.getIntegrations).not.toHaveBeenCalled();
+      expect(mocks.integrationService.disconnect).not.toHaveBeenCalled();
+    },
+  );
 
   it("rejects owner access to another restaurant's integrations", async () => {
     const response = await withSilencedRouteError(() =>

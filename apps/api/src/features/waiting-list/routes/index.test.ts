@@ -28,8 +28,25 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", auth.user);
     await next();
   }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
   requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
   ),
 }));
 
@@ -326,6 +343,37 @@ describe("waiting list routes", () => {
     expect(serviceFns.listWaitingList).toHaveBeenLastCalledWith(
       expect.objectContaining({ restaurantId: "rest-2" }),
     );
+  });
+
+  it.each([2, 5])(
+    "rejects role %i from every staff queue route",
+    async (role) => {
+      auth.user = { ...auth.user, role };
+
+      const responses = await Promise.all([
+        request("/"),
+        request("/ticket-1/call", "POST", { tableId: "table-1" }),
+        request("/ticket-1/seat", "POST"),
+        request("/ticket-1/expire", "POST"),
+        request("/batch-call", "POST", { count: 2 }),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403, 403]);
+      expect(serviceFns.listWaitingList).not.toHaveBeenCalled();
+      expect(serviceFns.callWaiting).not.toHaveBeenCalled();
+      expect(serviceFns.markSeated).not.toHaveBeenCalled();
+      expect(serviceFns.expireWaiting).not.toHaveBeenCalled();
+      expect(serviceFns.batchCallNext).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([2, 3, 4, 5])("rejects role %i from queue stats", async (role) => {
+    auth.user = { ...auth.user, role };
+
+    const response = await request("/stats/rest-1");
+
+    expect(response.status).toBe(403);
+    expect(serviceFns.getWaitingStats).not.toHaveBeenCalled();
   });
 
   it("calls, seats, and expires entries after restaurant access checks", async () => {

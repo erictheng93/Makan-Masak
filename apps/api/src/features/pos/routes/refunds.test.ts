@@ -31,8 +31,25 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", mocks.user);
     await next();
   }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
   requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
   ),
 }));
 
@@ -153,6 +170,50 @@ describe("POS refund routes", () => {
     mocks.tenantAccess.requireRegister.mockResolvedValue(undefined);
     mocks.tenantAccess.requireRegisterAndShift.mockResolvedValue(undefined);
   });
+
+  it.each([2, 3, 5])(
+    "rejects role %i from every refund route",
+    async (role) => {
+      mocks.user = { ...mocks.user, role };
+
+      const responses = await Promise.all([
+        request("/create", {
+          method: "POST",
+          body: JSON.stringify(refundPayload()),
+          headers: { "Content-Type": "application/json" },
+        }),
+        request(`/registers/${registerId}/refunds`),
+        request(`/${refundId}`),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403]);
+      expect(mocks.refundService.processRefund).not.toHaveBeenCalled();
+      expect(mocks.refundService.getRefunds).not.toHaveBeenCalled();
+      expect(mocks.refundService.getRefundDetail).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([2, 3, 4, 5])(
+    "rejects role %i from approving, rejecting or cancelling refunds",
+    async (role) => {
+      mocks.user = { ...mocks.user, role };
+
+      const responses = await Promise.all([
+        request(`/${refundId}/approve`, { method: "POST" }),
+        request(`/${refundId}/reject`, {
+          method: "POST",
+          body: JSON.stringify({ reason: "duplicate" }),
+          headers: { "Content-Type": "application/json" },
+        }),
+        request(`/${refundId}/cancel`, { method: "POST" }),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403]);
+      expect(mocks.refundService.approveRefund).not.toHaveBeenCalled();
+      expect(mocks.refundService.rejectRefund).not.toHaveBeenCalled();
+      expect(mocks.refundService.cancelRefund).not.toHaveBeenCalled();
+    },
+  );
 
   it("blocks foreign and inconsistent refund ledger identifiers", async () => {
     mocks.tenantAccess.requireRegisterAndShift.mockRejectedValueOnce(

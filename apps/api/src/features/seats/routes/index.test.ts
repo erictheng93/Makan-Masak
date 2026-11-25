@@ -38,9 +38,26 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", mocks.currentUser);
     await next();
   }),
-  requireRole: vi.fn(() => async (_c: unknown, next: () => Promise<void>) => {
-    await next();
-  }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
+  requireRole: vi.fn(
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
+  ),
 }));
 
 vi.mock("../../../middleware/moduleGate", () => ({
@@ -235,6 +252,62 @@ describe("seats routes", () => {
 
     expect(forbiddenResponse.status).toBe(403);
     expect(mocks.getSeatStats).not.toHaveBeenCalled();
+  });
+
+  it.each([2, 3, 4, 5])(
+    "rejects role %i from seat setup and QR management",
+    async (role) => {
+      mocks.currentUser = { ...mocks.currentUser, role };
+      const env = createEnv() as never;
+
+      const responses = await Promise.all([
+        routes.fetch(new Request("https://test/stats?tableId=3"), env),
+        routes.fetch(
+          jsonRequest("https://test/7", "PUT", { seatName: "Updated" }),
+          env,
+        ),
+        routes.fetch(new Request("https://test/7", { method: "DELETE" }), env),
+        routes.fetch(
+          new Request("https://test/7/regenerate-qr", { method: "POST" }),
+          env,
+        ),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403]);
+      expect(mocks.getSeatStats).not.toHaveBeenCalled();
+      expect(mocks.updateSeat).not.toHaveBeenCalled();
+      expect(mocks.deleteSeat).not.toHaveBeenCalled();
+      expect(mocks.regenerateSeatQRCode).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([2, 5])(
+    "rejects role %i from occupying or releasing seats",
+    async (role) => {
+      mocks.currentUser = { ...mocks.currentUser, role };
+      const env = createEnv() as never;
+
+      const responses = await Promise.all([
+        routes.fetch(jsonRequest("https://test/7/occupy", "POST", {}), env),
+        routes.fetch(jsonRequest("https://test/7/release", "POST", {}), env),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403]);
+      expect(mocks.occupySeat).not.toHaveBeenCalled();
+      expect(mocks.releaseSeat).not.toHaveBeenCalled();
+    },
+  );
+
+  it("rejects a customer token from staff seat reads", async () => {
+    mocks.currentUser = { ...mocks.currentUser, role: 5 };
+
+    const response = await routes.fetch(
+      new Request("https://test/?tableId=3"),
+      createEnv() as never,
+    );
+
+    expect(response.status).toBe(403);
+    expect(mocks.getSeatsByTableId).not.toHaveBeenCalled();
   });
 
   it("returns public QR seat information without private fields", async () => {

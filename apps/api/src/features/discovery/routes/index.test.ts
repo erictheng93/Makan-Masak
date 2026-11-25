@@ -31,8 +31,25 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", auth.user);
     await next();
   }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
   requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
   ),
 }));
 
@@ -100,6 +117,7 @@ async function json(response: Response) {
 describe("discovery routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    auth.user = { id: "user-1", username: "admin", role: 0 } as AuthUser;
     services.createDiscoveryRead.mockReturnValue(services.read);
     services.read.searchDishes.mockResolvedValue({
       results: [{ menuItemId: 101, dishName: "Laksa" }],
@@ -302,4 +320,19 @@ describe("discovery routes", () => {
     expect(services.getIndexStatus).toHaveBeenCalledWith();
     expect(services.reindex).toHaveBeenCalledWith();
   });
+
+  it.each([1, 2, 3, 4, 5])(
+    "rejects role %i from the admin index routes before touching the index",
+    async (role) => {
+      auth.user = { ...auth.user, role, restaurantId: "rest-1" } as AuthUser;
+
+      const statusResponse = await request("/index-status").response;
+      const reindexResponse = await request("/reindex", "POST").response;
+
+      expect(statusResponse.status).toBe(403);
+      expect(reindexResponse.status).toBe(403);
+      expect(services.getIndexStatus).not.toHaveBeenCalled();
+      expect(services.reindex).not.toHaveBeenCalled();
+    },
+  );
 });

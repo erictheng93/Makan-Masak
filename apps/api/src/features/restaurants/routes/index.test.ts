@@ -16,8 +16,25 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", auth.user ?? { id: "user-7", username: "admin", role: 0 });
     await next();
   }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
   requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
   ),
 }));
 
@@ -324,6 +341,54 @@ describe("restaurants routes", () => {
     ).toBe(400);
     expect(deletionFns.delete).toHaveBeenCalledOnce();
   });
+
+  it.each([1, 2, 3, 4, 5])(
+    "rejects role %i from creating or deactivating restaurants (admin only)",
+    async (role) => {
+      auth.user = {
+        id: "user-8",
+        username: "staff",
+        role,
+        restaurantId: "rest-1",
+      };
+
+      const responses = await Promise.all([
+        request("/", "POST", createRestaurantBody),
+        request("/rest-1", "DELETE"),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403]);
+      expect(restaurantFns.createRestaurant).not.toHaveBeenCalled();
+      expect(restaurantFns.deactivateRestaurant).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([2, 3, 4, 5])(
+    "rejects role %i from owner-level restaurant management",
+    async (role) => {
+      auth.user = {
+        id: "user-8",
+        username: "staff",
+        role,
+        restaurantId: "rest-1",
+      };
+
+      const responses = await Promise.all([
+        request("/rest-1", "PUT", { name: "Renamed" }),
+        request("/rest-1/service-items", "POST", serviceItemBody),
+        request("/rest-1/stats"),
+        request("/rest-1/qr/shop/regenerate", "POST"),
+        request("/rest-1/shop-mode", "PUT", { enabled: true }),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403, 403]);
+      expect(restaurantFns.updateRestaurant).not.toHaveBeenCalled();
+      expect(restaurantFns.createServiceItem).not.toHaveBeenCalled();
+      expect(restaurantFns.getRestaurantStats).not.toHaveBeenCalled();
+      expect(restaurantFns.regenerateShopQrCode).not.toHaveBeenCalled();
+      expect(restaurantFns.updateShopMode).not.toHaveBeenCalled();
+    },
+  );
 
   it("validates public table menu entry links", async () => {
     let res = await request("/rest-1/tables/11/validate");

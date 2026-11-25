@@ -1,8 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// The parent router authenticates; this sub-router only adds the role gate.
+// The mock enforces the role list it is given against the caller's role.
+const authState = vi.hoisted(() => ({ role: 0 }));
+
 vi.mock("../../../middleware/auth", () => ({
   requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    (allowed: number[]) =>
+      async (
+        c: { json: (body: unknown, status: number) => Response },
+        next: () => Promise<void>,
+      ) => {
+        if (!allowed.includes(authState.role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
   ),
 }));
 
@@ -116,6 +132,7 @@ const marketBody = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  authState.role = 0;
   marketsFns.listAdminReadiness.mockResolvedValue({ markets: [] });
   marketsFns.listAreaReadiness.mockResolvedValue({ areas: [] });
   marketsFns.listVendorCandidates.mockResolvedValue({ candidates: [] });
@@ -168,6 +185,24 @@ beforeEach(() => {
 });
 
 describe("markets admin routes", () => {
+  it.each([1, 2, 3, 4, 5])(
+    "rejects role %i from every market admin route",
+    async (role) => {
+      authState.role = role;
+
+      const responses = await Promise.all([
+        request("/readiness"),
+        request("/", "POST", marketBody),
+        request("/market-1", "DELETE"),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403]);
+      expect(marketsFns.listAdminReadiness).not.toHaveBeenCalled();
+      expect(marketsFns.createMarket).not.toHaveBeenCalled();
+      expect(marketsFns.softDeleteMarket).not.toHaveBeenCalled();
+    },
+  );
+
   it("lists readiness, area readiness, vendor candidates, and join requests", async () => {
     let res = await request("/readiness");
     expect(res.status).toBe(200);

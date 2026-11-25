@@ -59,9 +59,25 @@ vi.mock("../../../shared/middleware", async () => {
         }
         await next();
       },
-    requireRestaurantAccess: () => async (_c: Context, next: Next) => {
-      await next();
-    },
+    // Faithful stand-in for the real requireRestaurantAccess: admins bypass,
+    // everyone else must match the :restaurantId path param.
+    requireRestaurantAccess:
+      (param = "restaurantId") =>
+      async (c: Context, next: Next) => {
+        const user = mocks.currentUser;
+        if (user.role === 0) return next();
+        if (
+          !user.restaurantId ||
+          String(user.restaurantId) !== c.req.param(param)
+        ) {
+          throw new ApiError(
+            "FORBIDDEN",
+            "Access denied to this restaurant",
+            403,
+          );
+        }
+        await next();
+      },
   };
 });
 
@@ -288,6 +304,40 @@ describe("leaves routes", () => {
     );
     expect(deleteResponse.status).toBe(404);
     expect(mocks.deleteLeaveType).toHaveBeenCalledWith(3, RESTAURANT_ID);
+  });
+
+  it("refuses an owner addressing another restaurant's leave data by URL", async () => {
+    const OTHER = "01972f31-05a2-7b8c-a4f8-000000000002";
+    const env = createEnv() as never;
+
+    const responses = await Promise.all([
+      app.fetch(new Request(`https://test/${OTHER}/types`), env),
+      app.fetch(
+        jsonRequest(
+          `https://test/${OTHER}/types`,
+          "POST",
+          createLeaveTypeBody(),
+        ),
+        env,
+      ),
+      app.fetch(new Request(`https://test/${OTHER}/balances`), env),
+      app.fetch(new Request(`https://test/${OTHER}/requests`), env),
+      app.fetch(
+        jsonRequest(
+          `https://test/${OTHER}/requests`,
+          "POST",
+          createLeaveRequestBody(),
+        ),
+        env,
+      ),
+    ]);
+
+    expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403, 403]);
+    expect(mocks.getLeaveTypes).not.toHaveBeenCalled();
+    expect(mocks.createLeaveType).not.toHaveBeenCalled();
+    expect(mocks.getRestaurantLeaveBalances).not.toHaveBeenCalled();
+    expect(mocks.getLeaveRequests).not.toHaveBeenCalled();
+    expect(mocks.createLeaveRequest).not.toHaveBeenCalled();
   });
 
   it("returns type not-found errors when reads or deletes miss", async () => {

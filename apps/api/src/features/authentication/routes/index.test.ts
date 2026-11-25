@@ -43,8 +43,21 @@ const service = {
 };
 
 const blacklistToken = vi.fn();
+// Mirrors the real guard's role check so the route's role list is exercised.
 const requireRole = vi.fn(
-  () => async (_c: unknown, next: () => Promise<void>) => next(),
+  (allowed: number[]) =>
+    async (
+      c: { json: (body: unknown, status: number) => Response },
+      next: () => Promise<void>,
+    ) => {
+      if (!allowed.includes(currentUser.value.role)) {
+        return c.json(
+          { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+          403,
+        );
+      }
+      await next();
+    },
 );
 
 const app = createAuthRoutes({
@@ -810,6 +823,22 @@ describe("authentication routes", () => {
     expect(response.status).toBe(200);
     expect(service.getSecurityEvents).toHaveBeenCalledWith(undefined, 5);
   });
+
+  it.each([1, 2, 3, 4, 5])(
+    "keeps role %i away from auth statistics and security events",
+    async (role) => {
+      currentUser.value = { ...currentUser.value, role, restaurantId: "r-1" };
+
+      const responses = await Promise.all([
+        request("/stats?timeRange=7d").res,
+        request("/security-events?limit=5").res,
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403]);
+      expect(service.getAuthStatistics).not.toHaveBeenCalled();
+      expect(service.getSecurityEvents).not.toHaveBeenCalled();
+    },
+  );
 
   it("no longer exposes the shop guest-token endpoint", () => {
     // Retired with the pickup-digits step: its only caller was the shop

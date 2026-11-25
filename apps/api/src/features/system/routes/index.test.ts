@@ -23,8 +23,25 @@ vi.mock("../../../middleware/auth", () => ({
     );
     await next();
   }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
   requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
   ),
 }));
 
@@ -956,6 +973,35 @@ describe("system routes", () => {
 
     expect(response.status).toBe(200);
     expect(serviceFns.getErrorStats).toHaveBeenCalledWith(undefined);
+  });
+
+  it.each([1, 2, 3, 4, 5])(
+    "rejects role %i from admin-only error cleanup and health metrics",
+    async (role) => {
+      auth.user = {
+        id: "user-8",
+        username: "staff",
+        role,
+        restaurantId: "S-1",
+      };
+
+      const responses = await Promise.all([
+        request("/error-reports/cleanup?daysOld=45", "DELETE").res,
+        request("/health/metrics").res,
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403]);
+      expect(serviceFns.cleanupOldErrorReports).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([2, 3, 4, 5])("rejects role %i from error stats", async (role) => {
+    auth.user = { id: "user-8", username: "staff", role, restaurantId: "S-1" };
+
+    const response = await request("/error-stats").res;
+
+    expect(response.status).toBe(403);
+    expect(serviceFns.getErrorStats).not.toHaveBeenCalled();
   });
 
   it("uses default cleanup age when query is omitted", async () => {

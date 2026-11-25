@@ -45,7 +45,14 @@ vi.mock("../../../middleware/auth", () => ({
     if (mocks.customer) c.set("customer", mocks.customer as never);
     await next();
   },
-  requireRole: () => async (_c: Context, next: Next) => {
+  // Mirrors the real guard's role check so the route's role list is exercised.
+  requireRole: (allowed: number[]) => async (c: Context, next: Next) => {
+    if (!allowed.includes(mocks.currentUser.role)) {
+      return c.json(
+        { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+        403,
+      );
+    }
     await next();
   },
 }));
@@ -740,6 +747,59 @@ describe("coupons routes", () => {
     expect(mocks.useCouponForOrder).toHaveBeenCalledOnce();
   });
 
+  it.each([2, 3, 4, 5])(
+    "rejects role %i from coupon management",
+    async (role) => {
+      mocks.currentUser.role = role;
+      const env = createEnv() as never;
+
+      const responses = await Promise.all([
+        app.fetch(new Request("https://test/"), env),
+        app.fetch(jsonRequest("https://test/10", "PUT", { name: "x" }), env),
+        app.fetch(
+          jsonRequest("https://test/bulk", "POST", {
+            couponIds: [10],
+            action: "activate",
+          }),
+          env,
+        ),
+        app.fetch(new Request("https://test/analytics/trends"), env),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403]);
+      expect(mocks.getCouponsWithEnhancedFilters).not.toHaveBeenCalled();
+      expect(mocks.updateCoupon).not.toHaveBeenCalled();
+      expect(mocks.bulkActivateCoupons).not.toHaveBeenCalled();
+      expect(mocks.getCouponUsageTrends).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([2, 3, 5])(
+    "rejects role %i from redeeming a coupon",
+    async (role) => {
+      mocks.currentUser.role = role;
+
+      const response = await app.fetch(
+        jsonRequest("https://test/use", "POST", { couponId: 10, orderId: 1 }),
+        createEnv() as never,
+      );
+
+      expect(response.status).toBe(403);
+      expect(mocks.useCoupon).not.toHaveBeenCalled();
+      expect(mocks.useCouponForOrder).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps a shop owner from hard-deleting a coupon", async () => {
+    const response = await app.fetch(
+      new Request("https://test/10", { method: "DELETE" }),
+      createEnv() as never,
+    );
+
+    expect(response.status).toBe(403);
+    expect(mocks.deleteCoupon).not.toHaveBeenCalled();
+  });
+
   it("returns not-found errors for missing coupon resources", async () => {
     mocks.getCoupon.mockResolvedValue(null);
     const env = createEnv();
@@ -749,6 +809,8 @@ describe("coupons routes", () => {
     );
     expect(detailResponse.status).toBe(500);
 
+    // Deleting a coupon is platform-admin only (requireRole([0])).
+    mocks.currentUser.role = 0;
     const deleteResponse = await withSilencedRouteError(() =>
       app.fetch(
         new Request("https://test/10", { method: "DELETE" }),

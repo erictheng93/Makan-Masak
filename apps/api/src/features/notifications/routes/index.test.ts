@@ -26,8 +26,25 @@ vi.mock("../../../shared/middleware", async (importOriginal) => {
       c.set("user", authState.user);
       await next();
     }),
+    // Mirrors the real guard's role check so the route's role list is exercised.
     requireRole: vi.fn(
-      () => async (_c: unknown, next: () => Promise<void>) => next(),
+      (allowed: number[]) =>
+        async (
+          c: {
+            get: (key: "user") => { role: number } | undefined;
+            json: (body: unknown, status: number) => Response;
+          },
+          next: () => Promise<void>,
+        ) => {
+          const role = c.get("user")?.role;
+          if (role === undefined || !allowed.includes(role)) {
+            return c.json(
+              { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+              403,
+            );
+          }
+          await next();
+        },
     ),
   };
 });
@@ -128,6 +145,30 @@ describe("notification routes", () => {
       restaurantId: "restaurant-1",
     };
   });
+
+  it.each([2, 3, 4, 5])(
+    "rejects role %i from every notification route before sending",
+    async (role) => {
+      authState.user = { ...authState.user, role };
+      const env = createEnv({
+        DB: createDb({
+          restaurant_id: "restaurant-1",
+          email: "staff@test.dev",
+        }),
+      });
+
+      const responses = await Promise.all([
+        request("/test", "POST", { type: "email" }, env),
+        request("/templates", "GET", undefined, env),
+        request("/send", "POST", notificationBody, env),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403]);
+      expect(notificationFns.sendTestNotification).not.toHaveBeenCalled();
+      expect(notificationFns.sendNotification).not.toHaveBeenCalled();
+      expect(env.DB.prepare).not.toHaveBeenCalled();
+    },
+  );
 
   it("sends test notifications and reports provider errors", async () => {
     notificationFns.sendTestNotification

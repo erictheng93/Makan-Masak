@@ -15,8 +15,25 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", auth.user);
     await next();
   }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
   requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
   ),
 }));
 
@@ -497,6 +514,64 @@ describe("tables routes", () => {
     serviceFns.validateRestaurantAccess.mockReturnValueOnce(false);
     response = await request("/available?restaurantId=other");
     expect(response.status).toBe(403);
+  });
+
+  it.each([2, 3, 4, 5])(
+    "rejects role %i from table setup, QR and stats routes",
+    async (role) => {
+      auth.user = { ...auth.user, role };
+
+      const responses = await Promise.all([
+        request("/", "POST", createBody()),
+        request("/5", "PUT", { tableNumber: "B2" }),
+        request("/5", "DELETE"),
+        request("/5/regenerate-qr", "POST"),
+        request("/stats"),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403, 403]);
+      expect(serviceFns.createTable).not.toHaveBeenCalled();
+      expect(serviceFns.updateTable).not.toHaveBeenCalled();
+      expect(serviceFns.deleteTable).not.toHaveBeenCalled();
+      expect(serviceFns.regenerateQRCode).not.toHaveBeenCalled();
+      expect(serviceFns.getTableStats).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([2, 5])("rejects role %i from seating guests", async (role) => {
+    auth.user = { ...auth.user, role };
+
+    const responses = await Promise.all([
+      request("/5/occupy", "POST", {}),
+      request("/5/release", "POST", {}),
+      request("/5/clean", "POST", {}),
+      request("/available"),
+    ]);
+
+    expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403]);
+    expect(serviceFns.occupyTable).not.toHaveBeenCalled();
+    expect(serviceFns.releaseTable).not.toHaveBeenCalled();
+    expect(serviceFns.markTableCleaned).not.toHaveBeenCalled();
+    expect(serviceFns.getAvailableTables).not.toHaveBeenCalled();
+  });
+
+  it("keeps a cashier from marking a table cleaned", async () => {
+    auth.user = { ...auth.user, role: 4 };
+
+    const response = await request("/5/clean", "POST", {});
+
+    expect(response.status).toBe(403);
+    expect(serviceFns.markTableCleaned).not.toHaveBeenCalled();
+  });
+
+  it("rejects a customer token from staff table reads", async () => {
+    auth.user = { ...auth.user, role: 5 };
+
+    const responses = await Promise.all([request("/"), request("/5")]);
+
+    expect(responses.map((r) => r.status)).toEqual([403, 403]);
+    expect(serviceFns.getRestaurantTables).not.toHaveBeenCalled();
+    expect(serviceFns.getTableById).not.toHaveBeenCalled();
   });
 
   it("returns public table information by QR code", async () => {
