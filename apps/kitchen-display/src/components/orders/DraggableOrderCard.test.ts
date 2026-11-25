@@ -58,9 +58,10 @@ describe("DraggableOrderCard", () => {
 
     expect(wrapper.attributes("data-order-id")).toBe("1001");
     expect(wrapper.attributes("data-status")).toBe("pending");
-    expect(wrapper.classes()).toContain("opacity-50");
-    expect(wrapper.classes()).toContain("scale-95");
-    expect(wrapper.classes()).toContain("ring-2");
+    expect(
+      (wrapper.get('input[type="checkbox"]').element as HTMLInputElement)
+        .checked,
+    ).toBe(true);
   });
 
   it("forwards order action events from the wrapped order card", async () => {

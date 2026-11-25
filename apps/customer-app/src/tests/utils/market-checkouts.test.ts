@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activateMarketCheckoutGuestToken,
   getRecentMarketCheckoutPhoneLastDigits,
@@ -48,6 +48,10 @@ describe("marketCheckouts", () => {
   beforeEach(() => {
     localStorage.clear();
     vi.setSystemTime(new Date("2026-06-01T12:00:00Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("records recent market checkouts newest first", () => {

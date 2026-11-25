@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const appRoot = resolve(__dirname, "../..");
 
@@ -15,6 +15,10 @@ const removedPwaModules = [
 const viteConfigFiles = ["vite.config.ts", "vite.config.optimized.ts"] as const;
 
 describe("customer-app PWA dead code regression", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("ships the PNG icons referenced by the web app manifest", () => {
     for (const configFile of viteConfigFiles) {
       const manifestSource = readFileSync(resolve(appRoot, configFile), "utf8");

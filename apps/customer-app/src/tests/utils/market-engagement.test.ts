@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   hydrateFavoriteMarketsFromIdentity,
   hydrateRecentMarketsFromIdentity,
@@ -57,6 +57,10 @@ describe("marketEngagement", () => {
     vi.mocked(customerIdentityApi.listRecentMarkets).mockReset();
     vi.mocked(customerIdentityApi.recordRecentMarket).mockReset();
     vi.setSystemTime(new Date("2026-06-01T12:00:00Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("toggles favorite markets idempotently", () => {

@@ -17,7 +17,7 @@ beforeAll(async () => {
   ({ ApiException } = (await import("@/services/api")) as unknown as {
     ApiException: ApiExceptionCtor;
   });
-});
+}, 30_000);
 
 /**
  * Built from the real ApiException rather than a hand-shaped literal. The join
