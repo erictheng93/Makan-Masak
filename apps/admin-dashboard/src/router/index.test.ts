@@ -107,8 +107,8 @@ describe("admin dashboard router", () => {
 
     expect(resolved.name).toBe("TableDetail");
     expect(resolved.matched.at(-1)?.meta.roles).toEqual([
-      expect.anything(),
-      expect.anything(),
+      UserRole.ADMIN,
+      UserRole.OWNER,
     ]);
   });
 

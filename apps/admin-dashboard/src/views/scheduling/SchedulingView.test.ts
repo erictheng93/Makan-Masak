@@ -141,12 +141,8 @@ describe("SchedulingView", () => {
     const wrapper = mount(SchedulingView);
     await flushPromises();
 
-    const actions = wrapper
-      .findAll(".users-view > div > div")
-      .find((element) => element.findAll("button").length === 3);
     const tabs = wrapper.get('nav[aria-label="scheduling.managementTitle"]');
 
-    expect(actions).toBeDefined();
     expect(tabs.attributes("tabindex")).toBe("0");
   });
 

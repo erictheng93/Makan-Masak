@@ -57,8 +57,9 @@ async function readApiEnvelope<T = unknown>(
   return (await response.json()) as ApiEnvelope<T>;
 }
 
-async function activateOnlineOrderingSubscription(
+async function activateSubscriptionModules(
   restaurantId: string | number,
+  modules: Record<string, boolean>,
 ) {
   const id = String(restaurantId);
   const now = Date.now();
@@ -72,13 +73,16 @@ async function activateOnlineOrderingSubscription(
     .bind(
       `admin-sub-${id}`,
       id,
-      JSON.stringify({ online_ordering: true }),
+      JSON.stringify(modules),
       now + 24 * 60 * 60 * 1000,
       now,
       now,
     )
     .run();
 }
+
+const activateOnlineOrderingSubscription = (restaurantId: string | number) =>
+  activateSubscriptionModules(restaurantId, { online_ordering: true });
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // ORDERS — owner perspective
@@ -200,12 +204,21 @@ describe("Admin Orders API — real integration", () => {
       }),
     );
 
-    // 200 = success; 400 = valid status but wrong transition; 404 = endpoint path differs
-    expect([200, 400, 404]).toContain(patchRes.status);
-    if (patchRes.status === 200) {
-      const json = await readApiEnvelope(patchRes);
-      expect(json.success).toBe(true);
-    }
+    expect(patchRes.status).toBe(200);
+    const json = await readApiEnvelope<{ id: string; status: string }>(
+      patchRes,
+    );
+    expect(json.success).toBe(true);
+
+    // The change must be persisted, not just echoed.
+    const readBack = await testApp.app.fetch(
+      new Request(`https://test/api/v1/orders/${order.id}`, {
+        headers: { authorization: `Bearer ${token}` },
+      }),
+    );
+    expect(readBack.status).toBe(200);
+    const persisted = await readApiEnvelope<{ status: string }>(readBack);
+    expect(persisted.data?.status).toBe("confirmed");
   });
 });
 
@@ -228,63 +241,56 @@ describe("Admin Restaurant API — real integration", () => {
       }),
     );
 
-    expect([200, 404]).toContain(res.status);
-    if (res.status === 200) {
-      const json = await readApiEnvelope(res);
-      expect(json.success).toBe(true);
-      expect(json.data).toBeTruthy();
-    }
+    expect(res.status).toBe(200);
+    const json = await readApiEnvelope<{ id: string | number }>(res);
+    expect(json.success).toBe(true);
+    expect(String(json.data?.id)).toBe(String(restaurant.id));
   });
 
-  it("returns 401 when fetching restaurant info without auth", async () => {
+  it("serves restaurant info without auth (public by design) in the success envelope", async () => {
     const restaurant = await seed.restaurant();
 
     const res = await testApp.app.fetch(
       new Request(`https://test/api/v1/restaurants/${restaurant.id}`),
     );
 
-    // Public restaurant info may or may not require auth; document actual behaviour
-    // rather than assuming. At minimum it must not return 500.
-    expect(res.status).not.toBe(500);
-    const json = await readApiEnvelope(res);
-    if (res.status !== 200) {
-      expect(json.success).toBe(false);
-    }
+    expect(res.status).toBe(200);
+    const json = await readApiEnvelope<{ id: string | number }>(res);
+    expect(json.success).toBe(true);
+    expect(String(json.data?.id)).toBe(String(restaurant.id));
   });
 
-  it("response envelope contains success + data fields", async () => {
-    const restaurant = await seed.restaurant();
-    const owner = await seed.user({ id: 1, role: 1, username: "owner-user" });
-    const token = await testApp.authHelper.ownerToken(
-      owner.id,
-      String(restaurant.id),
-    );
-
+  it("returns the unified error envelope for an unknown restaurant", async () => {
     const res = await testApp.app.fetch(
-      new Request(`https://test/api/v1/restaurants/${restaurant.id}`, {
-        headers: { authorization: `Bearer ${token}` },
-      }),
+      new Request("https://test/api/v1/restaurants/does-not-exist"),
     );
 
-    expect(res.status).not.toBe(500);
+    expect(res.status).toBe(404);
     const json = await readApiEnvelope(res);
-    expect(typeof json.success).toBe("boolean");
-    // Whether 200 or 4xx, the envelope shape must be consistent
-    if (json.success) {
-      expect(json).toHaveProperty("data");
-    } else {
-      expect(json).toHaveProperty("error");
-    }
+    expect(json.success).toBe(false);
+    expect(json.error?.code).toBeDefined();
+    expect(json.error?.message).toBeDefined();
   });
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // KITCHEN — chef / service-crew access
+// Route: GET /api/v1/kitchen/:restaurantId/orders (kitchen/routes/index.ts),
+// gated by the kitchen_display module and validateChefAccess (roles 0-3) plus
+// an exact match between the token's restaurant and the path restaurant.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe("Admin Kitchen API — real integration", () => {
+  const kitchenOrders = (restaurantId: string | number, token?: string) =>
+    testApp.app.fetch(
+      new Request(`https://test/api/v1/kitchen/${restaurantId}/orders`, {
+        headers: token ? { authorization: `Bearer ${token}` } : {},
+      }),
+    );
+
   it("kitchen role (role=2) can fetch kitchen orders for their restaurant", async () => {
     const restaurant = await seed.restaurant();
+    await activateSubscriptionModules(restaurant.id, { kitchen_display: true });
     const chef = await seed.user({ id: 10, role: 2, username: "chef-user" });
     const token = await testApp.authHelper.staffToken(
       chef.id,
@@ -292,40 +298,27 @@ describe("Admin Kitchen API — real integration", () => {
       String(restaurant.id),
     );
 
-    const res = await testApp.app.fetch(
-      new Request(
-        `https://test/api/v1/kitchen/orders?restaurantId=${restaurant.id}`,
-        { headers: { authorization: `Bearer ${token}` } },
-      ),
-    );
+    const res = await kitchenOrders(restaurant.id, token);
 
-    // 200 = kitchen orders returned; 404 = endpoint path differs in this version
-    expect([200, 404]).toContain(res.status);
-    if (res.status === 200) {
-      const json = await readApiEnvelope(res);
-      expect(json.success).toBe(true);
-      expect(Array.isArray(json.data)).toBe(true);
-    }
+    expect(res.status).toBe(200);
+    const json = await readApiEnvelope(res);
+    expect(json.success).toBe(true);
+    expect(json.data).toBeDefined();
   });
 
   it("returns 401 when accessing kitchen orders without auth", async () => {
     const restaurant = await seed.restaurant();
 
-    const res = await testApp.app.fetch(
-      new Request(
-        `https://test/api/v1/kitchen/orders?restaurantId=${restaurant.id}`,
-      ),
-    );
+    const res = await kitchenOrders(restaurant.id);
 
-    expect([401, 404]).toContain(res.status);
-    if (res.status === 401) {
-      const json = await readApiEnvelope(res);
-      expect(json.success).toBe(false);
-    }
+    expect(res.status).toBe(401);
+    const json = await readApiEnvelope(res);
+    expect(json.success).toBe(false);
   });
 
-  it("service-crew role (role=3) is not blocked from kitchen endpoints", async () => {
+  it("service-crew role (role=3) is allowed into kitchen endpoints", async () => {
     const restaurant = await seed.restaurant();
+    await activateSubscriptionModules(restaurant.id, { kitchen_display: true });
     const crew = await seed.user({
       id: 20,
       role: 3,
@@ -337,14 +330,45 @@ describe("Admin Kitchen API — real integration", () => {
       String(restaurant.id),
     );
 
-    const res = await testApp.app.fetch(
-      new Request(
-        `https://test/api/v1/kitchen/orders?restaurantId=${restaurant.id}`,
-        { headers: { authorization: `Bearer ${token}` } },
-      ),
+    const res = await kitchenOrders(restaurant.id, token);
+
+    expect(res.status).toBe(200);
+  });
+
+  it("cashier role (role=4) is refused", async () => {
+    const restaurant = await seed.restaurant();
+    await activateSubscriptionModules(restaurant.id, { kitchen_display: true });
+    const cashier = await seed.user({ id: 30, role: 4, username: "cashier" });
+    const token = await testApp.authHelper.staffToken(
+      cashier.id,
+      4,
+      String(restaurant.id),
     );
 
-    // Should not get 401 (auth failed) or 403 (wrong role) — 200 or 404 only
-    expect([200, 404]).toContain(res.status);
+    const res = await kitchenOrders(restaurant.id, token);
+
+    expect(res.status).toBe(403);
+    const json = await readApiEnvelope(res);
+    expect(json.success).toBe(false);
+    expect(json.error?.code).toBe("ACCESS_DENIED");
+  });
+
+  it("a chef cannot read another restaurant's kitchen orders", async () => {
+    const shopA = await seed.restaurant();
+    const shopB = await seed.restaurant();
+    await activateSubscriptionModules(shopA.id, { kitchen_display: true });
+    await activateSubscriptionModules(shopB.id, { kitchen_display: true });
+    const chef = await seed.user({ id: 10, role: 2, username: "chef-user" });
+    const token = await testApp.authHelper.staffToken(
+      chef.id,
+      2,
+      String(shopA.id),
+    );
+
+    const res = await kitchenOrders(shopB.id, token);
+
+    expect(res.status).toBe(403);
+    const json = await readApiEnvelope(res);
+    expect(json.error?.code).toBe("ACCESS_DENIED");
   });
 });

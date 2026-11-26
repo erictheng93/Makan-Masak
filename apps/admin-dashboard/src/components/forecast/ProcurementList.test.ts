@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { mount } from "@vue/test-utils";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import ProcurementList from "./ProcurementList.vue";
 
 vi.mock("@/i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 
 describe("ProcurementList", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("uses neutral empty copy and writes a UTF-8 BOM CSV", () => {
     const createObjectURL = vi
       .spyOn(URL, "createObjectURL")

@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 
 import { flushPromises, mount } from "@vue/test-utils";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import PlatformMarketCheckoutsView from "./PlatformMarketCheckoutsView.vue";
 import { marketCheckoutsService } from "@/services/marketCheckoutsService";
 
@@ -22,16 +30,27 @@ vi.mock("@/services/marketCheckoutsService", () => ({
 }));
 
 describe("PlatformMarketCheckoutsView", () => {
+  const urlStatics = URL as unknown as Record<string, unknown>;
+  const originalUrlStatics = {
+    createObjectURL: urlStatics.createObjectURL,
+    revokeObjectURL: urlStatics.revokeObjectURL,
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    for (const [key, value] of Object.entries(originalUrlStatics)) {
+      if (value === undefined) delete urlStatics[key];
+      else urlStatics[key] = value;
+    }
+  });
+
   function configureServiceMocks() {
     vi.clearAllMocks();
     vi.spyOn(window, "confirm").mockReturnValue(true);
-    vi.stubGlobal(
-      "URL",
-      Object.assign(URL, {
-        createObjectURL: vi.fn(() => "blob:market-checkouts"),
-        revokeObjectURL: vi.fn(),
-      }),
-    );
+    // jsdom has no object-URL support. Assign onto the shared URL constructor
+    // and put the originals back in afterEach, so nothing leaks to other files.
+    urlStatics.createObjectURL = vi.fn(() => "blob:market-checkouts");
+    urlStatics.revokeObjectURL = vi.fn();
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(vi.fn());
     vi.mocked(marketCheckoutsService.list).mockResolvedValue({
       checkouts: [

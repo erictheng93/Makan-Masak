@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 
 import { mount } from "@vue/test-utils";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import PlatformMarketsView from "./PlatformMarketsView.vue";
 import { marketsService } from "@/services/marketsService";
 import { discoveryService } from "@/services/discoveryService";
@@ -295,6 +303,21 @@ describe("PlatformMarketsView", () => {
   }
 
   beforeEach(configureMarketMocks);
+
+  // configureMarketMocks replaces the global URL and window.open; put the real
+  // ones back so nothing after this suite sees a URL without a constructor.
+  afterAll(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function readBlobText(blob: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(blob);
+    });
+  }
 
   // This file has two one-offs and they used to land in two different bodies.
   //
@@ -1157,6 +1180,10 @@ describe("PlatformMarketsView", () => {
     expect(createObjectURL).toHaveBeenCalledOnce();
     const blob = createObjectURL.mock.calls[0][0];
     expect(blob.type).toBe("text/csv;charset=utf-8;");
+    // The file must carry the visible gap rows, not just have the right type.
+    const csv = await readBlobText(blob);
+    expect(csv).toContain("逢甲夜市");
+    expect(csv).toContain("缺商品攤");
     expect(click).toHaveBeenCalledOnce();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:market-catalog-gaps");
   });
@@ -1266,6 +1293,10 @@ describe("PlatformMarketsView", () => {
     expect(createObjectURL).toHaveBeenCalledOnce();
     const blob = createObjectURL.mock.calls[0][0];
     expect(blob.type).toBe("text/csv;charset=utf-8;");
+    const csv = await readBlobText(blob);
+    expect(csv).toContain("台中市");
+    expect(csv).toContain("西屯區");
+    expect(csv).toContain("北區");
     expect(click).toHaveBeenCalledOnce();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:market-catalog-gaps");
   });

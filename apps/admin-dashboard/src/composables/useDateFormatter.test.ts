@@ -45,5 +45,13 @@ describe("useDateFormatter", () => {
     expect(formatter.endOfDay(timestamp)).toEqual(formatter.endOfDay(date));
     expect(formatter.addDays(timestamp, 1)).toEqual(formatter.addDays(date, 1));
     expect(formatter.toInputDate(timestamp)).toBe(formatter.toInputDate(date));
+
+    // Anchor the equivalence checks to real values, so a formatter that
+    // ignored both inputs identically could not pass.
+    expect(formatter.toInputDate(timestamp)).toBe("2026-08-03");
+    expect(formatter.startOfDay(timestamp).getTime()).toBe(
+      new Date(2026, 7, 3).getTime(),
+    );
+    expect(formatter.addDays(timestamp, 1).getDate()).toBe(4);
   });
 });

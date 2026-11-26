@@ -2,7 +2,7 @@
 
 import { mount, type VueWrapper } from "@vue/test-utils";
 import { computed, nextTick, ref } from "vue";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MenuView from "./MenuView.vue";
 import ImageAssistedMenuImport from "@/components/menu/ImageAssistedMenuImport.vue";
 import type { ImageVariants } from "@/composables/useImageUpload";
@@ -211,6 +211,14 @@ describe("MenuView", () => {
     imageUploadMocks.upload.mockResolvedValue(null);
     vi.stubEnv("VITE_IMAGE_API_URL", "https://images.example.test");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null)));
+  });
+
+  // Currency, env and global stubs must not outlive a test that fails before
+  // reaching its own inline cleanup.
+  afterEach(() => {
+    clearRestaurantCurrency();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   });
 
   it("keeps every option label attached to one field after deleting and adding rows", async () => {

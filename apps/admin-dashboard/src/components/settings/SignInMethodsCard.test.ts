@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 
 import { flushPromises, mount } from "@vue/test-utils";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { api } from "@/services/api";
 
 const { confirm, replace, route, toast } = vi.hoisted(() => ({
@@ -67,6 +75,10 @@ async function mountCard() {
 }
 
 describe("SignInMethodsCard", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     route.query = {};

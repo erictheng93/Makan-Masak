@@ -75,6 +75,8 @@ describe("OwnerView data loading", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
+    // Every case starts from a fully answering API; failures are opted into.
+    respondWith();
   });
 
   afterEach(() => {

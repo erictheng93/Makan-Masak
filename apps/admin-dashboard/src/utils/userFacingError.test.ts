@@ -41,6 +41,9 @@ describe("resolveAdminUserFacingError", () => {
     expect(resolveAdminUserFacingError(error("print.jobs"), t, "x")).toBe(
       "translated:errors.quota.print",
     );
+    expect(resolveAdminUserFacingError(error("ai.requests"), t, "x")).toBe(
+      "translated:errors.quota.ai",
+    );
     expect(resolveAdminUserFacingError(error("other"), t, "x")).toBe(
       "translated:errors.quota.generic",
     );

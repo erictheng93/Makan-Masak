@@ -930,6 +930,7 @@ describe("SettingsView shop QR management", () => {
         },
       ],
     );
+    anchorClick.mockRestore();
   });
 
   it("falls back to the raw code when the API predates qrUrl", async () => {

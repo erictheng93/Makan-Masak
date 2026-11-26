@@ -51,11 +51,12 @@ describe("StatCard", () => {
       },
     });
 
-    const progressBar = wrapper
-      .findAll(".h-2.rounded-full")
-      .find((element) => element.attributes("style")?.includes("100%"));
-
-    expect(progressBar?.exists()).toBe(true);
+    // 125 must be clamped to a 100% inline width, not rendered as 125%.
+    const widths = wrapper
+      .findAll("[style]")
+      .map((element) => element.attributes("style") ?? "");
+    expect(widths.some((style) => style.includes("width: 100%"))).toBe(true);
+    expect(widths.some((style) => style.includes("125%"))).toBe(false);
     expect(wrapper.text()).toContain("125%");
   });
 
@@ -73,6 +74,6 @@ describe("StatCard", () => {
 
     expect(wrapper.find("svg").exists()).toBe(true);
     expect(wrapper.text()).toContain("Review details");
-    expect(wrapper.find(".border-t").exists()).toBe(true);
+    expect(wrapper.find("button").text()).toBe("Review details");
   });
 });

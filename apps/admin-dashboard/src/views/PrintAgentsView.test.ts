@@ -11,7 +11,8 @@ const revokePrintAgent = vi.fn();
 const getRegisters = vi.fn();
 const authState = {
   restaurantId: "restaurant-1" as string | null,
-  canManagePrintAgents: true,
+  // Role 1 = shop owner, 4 = cashier (CLAUDE.md role table).
+  role: 1,
 };
 
 vi.mock("@/i18n", () => ({
@@ -32,7 +33,8 @@ vi.mock("@/stores/auth", () => ({
     get restaurantId() {
       return authState.restaurantId;
     },
-    hasPermission: () => authState.canManagePrintAgents,
+    // Enforce the role list the view passes, instead of a constant answer.
+    hasPermission: (roles: number[]) => roles.includes(authState.role),
   }),
 }));
 
@@ -58,7 +60,7 @@ describe("PrintAgentsView", () => {
     getPrintAgents.mockResolvedValue([]);
     getRegisters.mockResolvedValue([]);
     authState.restaurantId = "restaurant-1";
-    authState.canManagePrintAgents = true;
+    authState.role = 1;
   });
 
   it("shows an empty state when no agent has been issued", async () => {
@@ -186,7 +188,7 @@ describe("PrintAgentsView", () => {
   });
 
   it("hides credential actions from cashiers while retaining agent status", async () => {
-    authState.canManagePrintAgents = false;
+    authState.role = 4;
     getPrintAgents.mockResolvedValue([agent()]);
 
     const wrapper = mount(PrintAgentsView);

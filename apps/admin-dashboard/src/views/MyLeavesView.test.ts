@@ -145,6 +145,9 @@ beforeAll(async () => {
     default: Component;
   }>;
   MyLeavesView = (await loader()).default;
+  // The locale catalog is the heaviest import in this file; pay for it here
+  // so the status-label test below only re-evaluates a warm module (#211).
+  await import("@/i18n/locales/zh-TW");
 }, 30_000);
 
 function mountView() {

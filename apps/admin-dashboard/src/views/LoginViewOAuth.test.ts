@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 
 import { flushPromises, mount } from "@vue/test-utils";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { api } from "@/services/api";
 
 const { loginWithOAuth, login, push, replace, route } = vi.hoisted(() => ({
@@ -72,6 +80,10 @@ describe("LoginView OAuth", () => {
     vi.stubGlobal("location", { ...window.location, assign });
     providersResponse(["google", "line"]);
     login.mockResolvedValue({ success: true });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it("renders no OAuth UI and keeps password login when there are no providers", async () => {

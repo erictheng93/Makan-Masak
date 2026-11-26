@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   api,
   clearAdminAuthStorage,
@@ -116,6 +116,10 @@ describe("admin API auth storage", () => {
 });
 
 describe("api.get config detection", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("passes validateStatus as request config, not as query params", async () => {
     const get = vi
       .spyOn(api.instance, "get")

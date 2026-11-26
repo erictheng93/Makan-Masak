@@ -169,12 +169,15 @@ describe("admin order store — local status updates keep the API's time format"
   it("marks a failed status change handled so it is shown once", async () => {
     const failure = { response: { status: 403, data: {} } };
     vi.mocked(api.put).mockRejectedValue(failure);
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
     const store = useOrderStore();
 
     await expect(store.updateOrderStatus("order-1", "confirmed")).resolves.toBe(
       false,
     );
+    consoleError.mockRestore();
 
     expect(markErrorHandled).toHaveBeenCalledWith(failure);
     expect(store.error).toBeTruthy();

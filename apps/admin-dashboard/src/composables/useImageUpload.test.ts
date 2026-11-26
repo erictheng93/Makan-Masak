@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 
 import { ref } from "vue";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { useImageUpload } from "./useImageUpload";
 
 vi.mock("@/utils/authTokenProvider", () => ({
@@ -16,7 +24,14 @@ vi.mock("@/i18n", () => ({
   }),
 }));
 
+const originalFetch = globalThis.fetch;
+
 describe("useImageUpload", () => {
+  afterAll(() => {
+    globalThis.fetch = originalFetch;
+    vi.unstubAllEnvs();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("VITE_IMAGE_API_URL", "http://localhost:8790");

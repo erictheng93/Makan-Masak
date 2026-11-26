@@ -36,6 +36,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   silencedConsole.splice(0).forEach((spy) => spy.mockRestore());
+  clearRestaurantCurrency();
 });
 
 vi.mock("@/composables/useCurrency", async (importOriginal) => {
@@ -335,6 +336,19 @@ describe("OptionGroupsView", () => {
     expect(
       wrapper.find('[data-testid="choice-max-quantity-input"]').exists(),
     ).toBe(true);
+  });
+
+  it("does not offer a quantity cap on choice groups", async () => {
+    respondWith([group()]);
+    const wrapper = await mountView();
+
+    await wrapper
+      .get('[data-testid="add-choice-group-sweet"]')
+      .trigger("click");
+
+    expect(
+      wrapper.find('[data-testid="choice-max-quantity-input"]').exists(),
+    ).toBe(false);
   });
 
   it.each([
