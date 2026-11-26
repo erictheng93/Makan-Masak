@@ -207,6 +207,14 @@ export async function setSmokeOwnerSession(
       localStorage.setItem("makanmakan_locale", "en-US");
       localStorage.setItem("locale", "en-US");
       sessionStorage.clear();
+      // The admin dashboard reads its bearer token from sessionStorage under
+      // `vite dev` (services/api.ts getAdminTokenStorageMode) and ignores
+      // localStorage for it, so a localStorage-only install lands on /login.
+      // Same dual write as tests/e2e/admin/admin-e2e.ts installAdminSession.
+      sessionStorage.setItem("auth_token", payload.token);
+      if (payload.refreshToken) {
+        sessionStorage.setItem("auth_refresh_token", payload.refreshToken);
+      }
 
       if (selectedRestaurantName) {
         sessionStorage.setItem(

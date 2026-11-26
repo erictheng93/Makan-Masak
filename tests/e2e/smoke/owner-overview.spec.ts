@@ -107,6 +107,11 @@ const defaultUsers = [
   },
 ];
 
+// GET /scheduling/:restaurantId/clocked-in. The owner dashboard derives
+// presence from this list alone (utils/ownerDashboard.ts staffPresence), so the
+// ids here decide who renders Online: users 1 and 2, not 3.
+const defaultOnShift = [{ employeeId: 1 }, { employeeId: 2 }];
+
 const defaultHealth = {
   overall: "healthy",
   components: {
@@ -168,6 +173,9 @@ type HandlerConfig = {
   userStats?: () => MockRouteResult;
   users?: () => MockRouteResult;
   health?: () => MockRouteResult;
+  onShift?: () => MockRouteResult;
+  alerts?: () => MockRouteResult;
+  alertResolve?: () => MockRouteResult;
 };
 
 function installOwnerOverviewMocks(page: Page, handlers: HandlerConfig = {}) {
@@ -179,6 +187,10 @@ function installOwnerOverviewMocks(page: Page, handlers: HandlerConfig = {}) {
     handlers.userStats ?? (() => successResponse(defaultUserStats));
   const users = handlers.users ?? (() => successResponse(defaultUsers));
   const health = handlers.health ?? (() => successResponse(defaultHealth));
+  const onShift = handlers.onShift ?? (() => successResponse(defaultOnShift));
+  const alerts = handlers.alerts ?? (() => successResponse([]));
+  const alertResolve =
+    handlers.alertResolve ?? (() => successResponse({ resolved: true }));
 
   const stats = {
     dashboard: 0,
@@ -186,6 +198,9 @@ function installOwnerOverviewMocks(page: Page, handlers: HandlerConfig = {}) {
     userStats: 0,
     users: 0,
     health: 0,
+    onShift: 0,
+    alerts: 0,
+    alertResolve: 0,
   };
 
   page.route("**/api/v1/analytics/dashboard*", async (route) => {
@@ -215,6 +230,24 @@ function installOwnerOverviewMocks(page: Page, handlers: HandlerConfig = {}) {
     await route.fulfill(mockBuild(health()));
   });
 
+  // Without these two the dashboard would read presence and emergency alerts
+  // from whatever real API the run points at, and the assertions below would
+  // depend on that stack's data.
+  page.route("**/api/v1/scheduling/*/clocked-in*", async (route) => {
+    stats.onShift += 1;
+    await route.fulfill(mockBuild(onShift()));
+  });
+
+  page.route("**/api/v1/alerts*", async (route) => {
+    stats.alerts += 1;
+    await route.fulfill(mockBuild(alerts()));
+  });
+
+  page.route("**/api/v1/alerts/*/resolve*", async (route) => {
+    stats.alertResolve += 1;
+    await route.fulfill(mockBuild(alertResolve()));
+  });
+
   return {
     stats,
     restore: () => {
@@ -222,6 +255,9 @@ function installOwnerOverviewMocks(page: Page, handlers: HandlerConfig = {}) {
       page.unroute("**/api/v1/orders/active*");
       page.unroute("**/api/v1/users*");
       page.unroute("**/api/v1/monitoring/health*");
+      page.unroute("**/api/v1/scheduling/*/clocked-in*");
+      page.unroute("**/api/v1/alerts*");
+      page.unroute("**/api/v1/alerts/*/resolve*");
     },
   };
 }
@@ -421,6 +457,8 @@ test.describe("Smoke: owner overview workflows (owner role)", () => {
     await expect(staffSection.getByText("Owner Main")).toBeVisible();
     await expect(staffSection.getByText("Chef A")).toBeVisible();
     await expect(staffSection.getByText("Service A")).toBeVisible();
+    // Presence comes from the clocked-in list (users 1 and 2), not from the
+    // user rows' own status field.
     await expect(staffSection.getByText("Online")).toHaveCount(2);
     await expect(staffSection.getByText("Offline")).toHaveCount(1);
   });
@@ -454,11 +492,11 @@ test.describe("Smoke: owner overview workflows (owner role)", () => {
     await waitForOverviewReady(page);
     const rangeSelect = page.locator("select");
     await rangeSelect.selectOption("30d");
-    expect(await rangeSelect.inputValue()).toBe("30d");
+    await expect(rangeSelect).toHaveValue("30d");
     await rangeSelect.selectOption("3m");
-    expect(await rangeSelect.inputValue()).toBe("3m");
+    await expect(rangeSelect).toHaveValue("3m");
     await rangeSelect.selectOption("7d");
-    expect(await rangeSelect.inputValue()).toBe("7d");
+    await expect(rangeSelect).toHaveValue("7d");
   });
 
   test("13) Popular items list renders ranking and metrics", async ({
@@ -493,15 +531,46 @@ test.describe("Smoke: owner overview workflows (owner role)", () => {
     await expect(healthSection.getByText(/Healthy/)).toHaveCount(3);
   });
 
-  test("15) No emergency alerts are rendered when payload is empty", async ({
+  test("15) No emergency alerts are rendered when the alerts API returns none", async ({
     page,
   }) => {
     const session = await getSmokeOwnerSession();
-    installOwnerOverviewMocks(page);
+    const mocked = installOwnerOverviewMocks(page);
     await openOwnerOverview(page, session);
     await waitForOverviewReady(page);
+    await expect.poll(() => mocked.stats.alerts).toBeGreaterThan(0);
     await expect(page.getByText(/Emergency Alerts/i)).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Resolve/i })).toHaveCount(0);
+  });
+
+  test("15b) Emergency alert panel renders an alert and resolving it removes the panel", async ({
+    page,
+  }) => {
+    const session = await getSmokeOwnerSession();
+    const mocked = installOwnerOverviewMocks(page, {
+      alerts: () =>
+        successResponse([
+          {
+            id: "alert-smoke-1",
+            alertType: "unmapped_smoke_alert",
+            severity: "high",
+            title: "Smoke alert title",
+            description: "Smoke alert description",
+            details: null,
+            createdAt: Date.now(),
+          },
+        ]),
+    });
+    await openOwnerOverview(page, session);
+    await waitForOverviewReady(page);
+    await expect(
+      page.getByRole("heading", { name: /Emergency Alerts/i }),
+    ).toBeVisible();
+    await expect(page.getByText("Smoke alert title")).toBeVisible();
+
+    await page.getByRole("button", { name: /^Resolve$/i }).click();
+    await expect.poll(() => mocked.stats.alertResolve).toBe(1);
+    await expect(page.getByText(/Emergency Alerts/i)).toHaveCount(0);
   });
 
   test("16) Single API failure degrades gracefully (realtime orders unavailable)", async ({
@@ -624,11 +693,8 @@ test.describe("Smoke: owner overview workflows (owner role)", () => {
       .getByRole("link")
       .filter({ hasText: /Owner Overview/i })
       .first();
-    if ((await sidebarOwnerOverview.count()) > 0) {
-      await sidebarOwnerOverview.click();
-    } else {
-      await page.goto(`${ADMIN_URL}/dashboard/owner-overview`);
-    }
+    await expect(sidebarOwnerOverview).toBeVisible();
+    await sidebarOwnerOverview.click();
     await waitForOverviewReady(page);
     await expect(page).toHaveURL(/\/dashboard\/owner-overview/);
     await expect(

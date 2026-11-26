@@ -13,7 +13,7 @@
  * pair was broken. That is the exact gap this suite exists to close: only a
  * test that drives the real client against the real route sees it.
  */
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
   apiCleanup,
   apiRequest,
@@ -83,7 +83,9 @@ async function createLeaveRequest(
       method: "POST",
       body: {
         leaveTypeId,
-        userId: employeeId,
+        // Managers may file on behalf of an employee via employeeId; the old
+        // userId key is not in the schema and was silently stripped.
+        employeeId,
         // TEXT YYYY-MM-DD, not epoch ms — the leave tables predate the
         // timestamp_ms convention.
         startDate: "2026-11-02",
@@ -96,6 +98,23 @@ async function createLeaveRequest(
     true,
   );
   return result.body.data!;
+}
+
+/**
+ * The decision card for one request, found by its (unique) leave type name.
+ * Earlier failed runs leave pending requests behind, so `.first()` on the
+ * button could act on someone else's row and never see this request's response.
+ */
+function decisionCard(page: Page, leaveTypeName: string) {
+  return (
+    page
+      .locator("div")
+      .filter({ hasText: leaveTypeName })
+      // approve and reject-open are swapped for reject-reason/confirm once the
+      // reject input opens, so match any of the card's action buttons.
+      .filter({ has: page.getByTestId(/^leave-(approve|reject)/) })
+      .last()
+  );
 }
 
 test.describe.configure({ mode: "serial" });
@@ -202,7 +221,9 @@ test.describe("請假審核 (real API)", () => {
       });
       await assertAuthenticated(page);
 
-      const approveButton = page.getByTestId("leave-approve").first();
+      const approveButton = decisionCard(page, leaveType.name!).getByTestId(
+        "leave-approve",
+      );
       await expect(approveButton).toBeVisible();
 
       const approved = page.waitForResponse(
@@ -268,10 +289,10 @@ test.describe("請假審核 (real API)", () => {
       });
       await assertAuthenticated(page);
 
-      await page.getByTestId("leave-reject-open").first().click();
-      await page
+      const card = decisionCard(page, leaveType.name!);
+      await card.getByTestId("leave-reject-open").click();
+      await card
         .getByTestId("leave-reject-reason")
-        .first()
         .fill(`E2E reject ${suffix()}`);
 
       const rejected = page.waitForResponse(
@@ -281,7 +302,7 @@ test.describe("請假審核 (real API)", () => {
             .includes(`/api/v1/leaves/requests/${request.id}/reject`) &&
           response.request().method() === "POST",
       );
-      await page.getByTestId("leave-reject-confirm").first().click();
+      await card.getByTestId("leave-reject-confirm").click();
       const response = await rejected;
       expect(response.ok(), `reject returned ${response.status()}`).toBe(true);
 

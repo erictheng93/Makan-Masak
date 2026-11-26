@@ -66,10 +66,6 @@ const CANONICAL_PAYMENT_STATUSES = [
   "partial_refunded",
 ];
 
-function fourDigits(): string {
-  return String(Math.floor(Math.random() * 10000)).padStart(4, "0");
-}
-
 async function resolveOrderFixtures(restaurantId: string, token: string) {
   const tables = await apiRequest<TableRow[]>(
     `/api/v1/tables?restaurantId=${restaurantId}&limit=100`,
@@ -110,7 +106,13 @@ async function resolveOrderFixtures(restaurantId: string, token: string) {
     "an available menu item is required to place an order",
   ).toBeTruthy();
 
-  return { tableId: tableId!, qrCode, menuItemId: menuItemId! };
+  return {
+    tableId: tableId!,
+    qrCode,
+    menuItemId: menuItemId!,
+    // Only the table this helper created; never a seeded one.
+    createdTableId: created.body.data?.id,
+  };
 }
 
 /** Places a real order through the public guest endpoint. */
@@ -129,7 +131,6 @@ async function createOrder(
       qrCode,
       items: [{ menuItemId, quantity: 1 }],
       guestName: `E2E ${suffix()}`,
-      phoneLastDigits: fourDigits(),
     },
   });
   expect(result.ok, `guest order create returned ${result.status}`).toBe(true);
@@ -148,10 +149,8 @@ test.describe("訂單管理 (real API)", () => {
     await requireStack();
 
     const { login, token, restaurantId } = await getOwnerContext();
-    const { tableId, qrCode, menuItemId } = await resolveOrderFixtures(
-      restaurantId,
-      token,
-    );
+    const { tableId, qrCode, menuItemId, createdTableId } =
+      await resolveOrderFixtures(restaurantId, token);
     const order = await createOrder(restaurantId, tableId, qrCode, menuItemId);
 
     await installAdminSession(page, login);
@@ -190,6 +189,9 @@ test.describe("訂單管理 (real API)", () => {
       await apiCleanup(`/api/v1/orders/${order.id}`, token, {
         body: { reason: "e2e cleanup" },
       });
+      if (createdTableId) {
+        await apiCleanup(`/api/v1/tables/${createdTableId}`, token);
+      }
     }
   });
 
@@ -200,10 +202,8 @@ test.describe("訂單管理 (real API)", () => {
     await requireStack();
 
     const { login, token, restaurantId } = await getOwnerContext();
-    const { tableId, qrCode, menuItemId } = await resolveOrderFixtures(
-      restaurantId,
-      token,
-    );
+    const { tableId, qrCode, menuItemId, createdTableId } =
+      await resolveOrderFixtures(restaurantId, token);
     const order = await createOrder(restaurantId, tableId, qrCode, menuItemId);
 
     await installAdminSession(page, login);
@@ -249,6 +249,9 @@ test.describe("訂單管理 (real API)", () => {
       await apiCleanup(`/api/v1/orders/${order.id}`, token, {
         body: { reason: "e2e cleanup" },
       });
+      if (createdTableId) {
+        await apiCleanup(`/api/v1/tables/${createdTableId}`, token);
+      }
     }
   });
 
@@ -259,10 +262,8 @@ test.describe("訂單管理 (real API)", () => {
     await requireStack();
 
     const { login, token, restaurantId } = await getOwnerContext();
-    const { tableId, qrCode, menuItemId } = await resolveOrderFixtures(
-      restaurantId,
-      token,
-    );
+    const { tableId, qrCode, menuItemId, createdTableId } =
+      await resolveOrderFixtures(restaurantId, token);
     const order = await createOrder(restaurantId, tableId, qrCode, menuItemId);
 
     try {
@@ -300,6 +301,9 @@ test.describe("訂單管理 (real API)", () => {
       await apiCleanup(`/api/v1/orders/${order.id}`, token, {
         body: { reason: "e2e cleanup" },
       });
+      if (createdTableId) {
+        await apiCleanup(`/api/v1/tables/${createdTableId}`, token);
+      }
     }
   });
 });

@@ -22,13 +22,11 @@ const LABELS = {
   saveButton: /^Add$/i,
   updateButton: /^Update$/i,
   deleteButton: /^Delete$/i,
-  confirmButton: /^Delete$/i,
-  cancelButton: /^Cancel$/i,
-  allFilter: /^All$/i,
+  // The card's availability switch is labelled with the action it performs.
+  toggleButton: /^(Take off sale|Put on sale)$/i,
   availableFilter: /^Available$/i,
   unavailableFilter: /^Unavailable$/i,
   filterAllItems: /All Items/i,
-  menuItemHeading: "h3",
   noDataTitle: /No Menu Items/i,
   soldOut: /Sold Out/i,
   available: /Available/i,
@@ -50,6 +48,14 @@ interface MockCounters {
   itemCreate: number;
   itemUpdate: number;
   itemDelete: number;
+  itemBulkCreate: number;
+}
+
+/** JSON bodies the page sent, for asserting on what was written. */
+interface MockBodies {
+  itemCreate: unknown[];
+  itemUpdate: unknown[];
+  itemBulkCreate: unknown[];
 }
 
 interface MenuMockHandlers {
@@ -61,6 +67,7 @@ interface MenuMockHandlers {
   itemCreate?: () => MockRouteResult;
   itemUpdate?: () => MockRouteResult;
   itemDelete?: () => MockRouteResult;
+  itemBulkCreate?: () => MockRouteResult;
 }
 
 interface MenuCategoryFixture {
@@ -85,6 +92,11 @@ interface MenuItemFixture {
   isFeatured: boolean;
   isAvailable: boolean;
   sortOrder: number;
+  /**
+   * The version an edit must echo back. saveMenuItem treats a form without one
+   * as a conflict and never sends the PUT, so every fixture carries it.
+   */
+  updatedAt?: number;
 }
 
 interface MenuState {
@@ -135,6 +147,7 @@ const defaultMenuState: MenuState = {
       isFeatured: false,
       isAvailable: true,
       sortOrder: 1,
+      updatedAt: 1_780_000_000_000,
     },
     {
       id: 5002,
@@ -147,6 +160,7 @@ const defaultMenuState: MenuState = {
       isFeatured: true,
       isAvailable: true,
       sortOrder: 2,
+      updatedAt: 1_780_000_000_000,
     },
     {
       id: 5003,
@@ -159,6 +173,7 @@ const defaultMenuState: MenuState = {
       isFeatured: true,
       isAvailable: true,
       sortOrder: 1,
+      updatedAt: 1_780_000_000_000,
     },
     {
       id: 5004,
@@ -171,6 +186,7 @@ const defaultMenuState: MenuState = {
       isFeatured: false,
       isAvailable: false,
       sortOrder: 2,
+      updatedAt: 1_780_000_000_000,
     },
     {
       id: 5005,
@@ -183,6 +199,7 @@ const defaultMenuState: MenuState = {
       isFeatured: false,
       isAvailable: true,
       sortOrder: 1,
+      updatedAt: 1_780_000_000_000,
     },
   ],
 };
@@ -233,6 +250,12 @@ function installOwnerMenuMocks(
     itemCreate: 0,
     itemUpdate: 0,
     itemDelete: 0,
+    itemBulkCreate: 0,
+  };
+  const bodies: MockBodies = {
+    itemCreate: [],
+    itemUpdate: [],
+    itemBulkCreate: [],
   };
 
   page.route("**/api/v1/menu/**", async (route) => {
@@ -388,8 +411,47 @@ function installOwnerMenuMocks(
       return;
     }
 
+    // CSV import is one atomic request (importMenuItems in
+    // useMenuManagement.ts), not one POST per row. An unmocked path here would
+    // fall through to the real API and write into a real shop.
+    if (
+      method === "POST" &&
+      /^\/api\/v1\/menu\/[^/]+\/items\/bulk$/.test(path)
+    ) {
+      stats.itemBulkCreate += 1;
+      const body = (await readJsonBody(route)) as {
+        items?: Array<Partial<MenuItemFixture>>;
+      };
+      bodies.itemBulkCreate.push(body);
+      if (handlers.itemBulkCreate) {
+        await route.fulfill(responsePayload(handlers.itemBulkCreate()));
+        return;
+      }
+
+      const items = body.items ?? [];
+      for (const item of items) {
+        state.menuItems.push({
+          id: nextItemId++,
+          categoryId: item.categoryId ?? state.categories[0].id,
+          catalogType: item.catalogType ?? "menu_item",
+          name: String(item.name ?? ""),
+          description: item.description ?? "",
+          price: item.price ?? 0,
+          imageUrl: item.imageUrl ?? null,
+          isFeatured: item.isFeatured === true,
+          isAvailable: item.isAvailable !== false,
+          sortOrder: item.sortOrder ?? 0,
+        });
+      }
+      await route.fulfill(
+        responsePayload(successResponse({ created: items.length })),
+      );
+      return;
+    }
+
     if (method === "POST" && /^\/api\/v1\/menu\/[^/]+\/items$/.test(path)) {
       stats.itemCreate += 1;
+      bodies.itemCreate.push(await readJsonBody(route));
       if (handlers.itemCreate) {
         await route.fulfill(responsePayload(handlers.itemCreate()));
         return;
@@ -441,6 +503,7 @@ function installOwnerMenuMocks(
 
     if (method === "PUT" && /^\/api\/v1\/menu\/items\/\d+$/.test(path)) {
       stats.itemUpdate += 1;
+      bodies.itemUpdate.push(await readJsonBody(route));
       const match = path.match(/\/items\/(\d+)$/);
       const id = toNumber(match?.[1]) ?? 0;
       if (handlers.itemUpdate) {
@@ -472,6 +535,7 @@ function installOwnerMenuMocks(
       target.categoryId =
         toNumber((body as { categoryId?: unknown })?.categoryId) ??
         target.categoryId;
+      target.updatedAt = (target.updatedAt ?? 0) + 1;
       await route.fulfill(responsePayload(successResponse(target)));
       return;
     }
@@ -503,6 +567,7 @@ function installOwnerMenuMocks(
 
   return {
     stats,
+    bodies,
     restore: () => {
       page.unroute("**/api/v1/menu/**");
     },
@@ -535,21 +600,15 @@ function menuCategoryByName(page: Page, name: string): Locator {
 }
 
 function menuItemCardByName(page: Page, name: string): Locator {
-  return page.locator("div.rounded-2xl").filter({
+  // MenuItemCard's root carries `admin-menu-item-<id>`; its action buttons use
+  // `admin-menu-item-edit-<id>` and the like, which the \d+$ anchor excludes.
+  return page.getByTestId(/^admin-menu-item-\d+$/).filter({
     has: page.getByRole("heading", { level: 3, name, exact: true }),
   });
 }
 
 function menuItemByName(page: Page, name: string): Locator {
   return page.getByRole("heading", { level: 3, name, exact: true });
-}
-
-function itemActionButton(
-  page: Page,
-  itemName: string,
-  index: number,
-): Locator {
-  return menuItemCardByName(page, itemName).getByRole("button").nth(index);
 }
 
 async function fillNewCategory(page: Page, name: string) {
@@ -597,12 +656,6 @@ async function openCategoryForEdit(page: Page, name: string) {
   await expect(page.locator("[data-category-form]")).toBeVisible();
 }
 
-function itemCategoryValue(page: Page, value: string | number) {
-  return page.getByRole("combobox", { name: /Category/i }).selectOption({
-    label: String(value),
-  });
-}
-
 async function fillNewItem(
   page: Page,
   payload: {
@@ -630,12 +683,8 @@ async function fillNewItem(
   }
 }
 
-async function confirmDelete(page: Page, name = LABELS.confirmButton) {
-  await page
-    .locator(".fixed.inset-0.z-50")
-    .getByRole("button", { name })
-    .last()
-    .click();
+async function confirmDelete(page: Page) {
+  await page.getByTestId("confirm-modal-confirm").click();
 }
 
 function dragFirstCategoryToSecond(page: Page): Promise<void> {
@@ -720,7 +769,7 @@ test.describe("Smoke: owner menu management usage state", () => {
     await fillNewCategory(page, "Beverages");
     await saveNewCategoryAndWaitForCreate(page);
 
-    await expect(mocks.stats.categoryCreate).toBeGreaterThan(0);
+    await expect.poll(() => mocks.stats.categoryCreate).toBeGreaterThan(0);
     await expect(menuCategoryByName(page, "Beverages")).toBeVisible();
   });
 
@@ -737,7 +786,7 @@ test.describe("Smoke: owner menu management usage state", () => {
       .fill("Desserts Club");
     await saveCategory(page, true);
     await expect(menuCategoryByName(page, "Desserts Club")).toBeVisible();
-    await expect(mocks.stats.categoryUpdate).toBeGreaterThan(0);
+    await expect.poll(() => mocks.stats.categoryUpdate).toBeGreaterThan(0);
   });
 
   test("7) Delete category uses confirm modal and removes items", async ({
@@ -753,7 +802,7 @@ test.describe("Smoke: owner menu management usage state", () => {
     await targetRow.getByRole("button", { name: LABELS.deleteButton }).click();
     await confirmDelete(page);
 
-    await expect(mocks.stats.categoryDelete).toBeGreaterThan(0);
+    await expect.poll(() => mocks.stats.categoryDelete).toBeGreaterThan(0);
     await expect(targetRow).toBeHidden();
     await expect(menuItemByName(page, "Spring Rolls")).toBeHidden();
     await expect(menuItemByName(page, "Soup Dumplings")).toBeHidden();
@@ -777,7 +826,7 @@ test.describe("Smoke: owner menu management usage state", () => {
       .click();
     await expect(page.locator('[data-testid="item-modal"]')).not.toBeVisible();
 
-    await expect(mocks.stats.itemCreate).toBeGreaterThan(0);
+    await expect.poll(() => mocks.stats.itemCreate).toBeGreaterThan(0);
     await expect(menuItemByName(page, "Crispy Squid")).toBeVisible();
   });
 
@@ -797,23 +846,36 @@ test.describe("Smoke: owner menu management usage state", () => {
     await modal.getByRole("button", { name: LABELS.updateButton }).click();
     await expect(page.locator('[data-testid="item-modal"]')).not.toBeVisible();
 
-    await expect(mocks.stats.itemUpdate).toBeGreaterThan(0);
+    await expect.poll(() => mocks.stats.itemUpdate).toBeGreaterThan(0);
+    expect(mocks.bodies.itemUpdate).toEqual([
+      expect.objectContaining({
+        name: "Mango Cheesecake",
+        price: 22,
+        updatedAt: 1_780_000_000_000,
+      }),
+    ]);
     await expect(menuItemByName(page, "Mango Cheesecake")).toBeVisible();
     await expect(menuItemByName(page, "Mango Pudding")).toBeHidden();
   });
 
   test("10) Toggle menu item availability in card action", async ({ page }) => {
     const session = await getSmokeOwnerSession();
-    installOwnerMenuMocks(page);
+    const mocks = installOwnerMenuMocks(page);
     await openOwnerMenu(page, session);
     await waitForMenuPageReady(page);
 
     const card = menuItemCardByName(page, "Grilled Chicken");
-    await card.getByRole("button").nth(1).click();
+    await card.getByRole("button", { name: LABELS.toggleButton }).click();
     await expect(card.getByText(LABELS.soldOut)).toBeVisible();
+    await expect
+      .poll(() => mocks.bodies.itemUpdate)
+      .toEqual([{ isAvailable: false }]);
 
-    await card.getByRole("button").nth(1).click();
+    await card.getByRole("button", { name: LABELS.toggleButton }).click();
     await expect(card.getByText(LABELS.available)).toBeVisible();
+    await expect
+      .poll(() => mocks.bodies.itemUpdate)
+      .toEqual([{ isAvailable: false }, { isAvailable: true }]);
   });
 
   test("11) Delete menu item after confirmation", async ({ page }) => {
@@ -823,14 +885,16 @@ test.describe("Smoke: owner menu management usage state", () => {
     await waitForMenuPageReady(page);
 
     const target = menuItemCardByName(page, "Seaweed Salad");
-    await target.getByRole("button").nth(2).click();
+    await target.getByRole("button", { name: LABELS.deleteButton }).click();
     await confirmDelete(page);
 
-    await expect(mocks.stats.itemDelete).toBeGreaterThan(0);
+    await expect.poll(() => mocks.stats.itemDelete).toBeGreaterThan(0);
     await expect(menuItemByName(page, "Seaweed Salad")).toBeHidden();
   });
 
-  test("12) CSV import preview and create two menu items", async ({ page }) => {
+  test("12) CSV import previews rows and submits them in one bulk request", async ({
+    page,
+  }) => {
     const session = await getSmokeOwnerSession();
     const mocks = installOwnerMenuMocks(page);
     await openOwnerMenu(page, session);
@@ -846,11 +910,28 @@ test.describe("Smoke: owner menu management usage state", () => {
     await page.getByTestId("admin-menu-bulk-import-toggle").click();
     await page.locator('[data-testid="menu-item-import-csv"]').fill(csvText);
     await page.getByTestId("menu-item-import-submit").click();
-    await expect(
-      page.locator('[data-testid="menu-item-import-csv"]'),
-    ).toHaveValue(csvText);
 
-    await expect.poll(() => mocks.stats.itemCreate).toBeGreaterThanOrEqual(2);
+    await expect.poll(() => mocks.stats.itemBulkCreate).toBe(1);
+    // Not one POST per row: a per-row loop committed the rows before a failing
+    // one and duplicated them on retry (#85).
+    expect(mocks.stats.itemCreate).toBe(0);
+    expect(mocks.bodies.itemBulkCreate).toEqual([
+      {
+        items: [
+          expect.objectContaining({
+            name: "Imported Wonton",
+            categoryId: 201,
+            price: 16,
+          }),
+          expect.objectContaining({
+            name: "Imported Curry",
+            categoryId: 201,
+            price: 29,
+          }),
+        ],
+      },
+    ]);
+    await expect(page.getByTestId("menu-item-import-success")).toBeVisible();
     await expect(menuItemByName(page, "Imported Wonton")).toBeVisible();
     await expect(menuItemByName(page, "Imported Curry")).toBeVisible();
   });
@@ -861,11 +942,11 @@ test.describe("Smoke: owner menu management usage state", () => {
     await openOwnerMenu(page, session);
     await waitForMenuPageReady(page);
 
-    const rowCount = await menuCategoryRows(page).count();
-    if (rowCount >= 2) {
-      await dragFirstCategoryToSecond(page);
-      await expect(mocks.stats.categoryReorder).toBeGreaterThan(0);
-    }
+    await expect(menuCategoryRows(page)).toHaveCount(
+      defaultMenuState.categories.length,
+    );
+    await dragFirstCategoryToSecond(page);
+    await expect.poll(() => mocks.stats.categoryReorder).toBeGreaterThan(0);
   });
 
   test("14) Single create-item failure keeps UI functional (graceful)", async ({
@@ -888,11 +969,16 @@ test.describe("Smoke: owner menu management usage state", () => {
       .locator('[data-testid="item-modal"]')
       .getByRole("button", { name: LABELS.saveButton })
       .click();
-    await page
-      .locator('[data-testid="item-modal"]')
-      .waitFor({ state: "hidden" });
 
-    await expect(mocks.stats.itemCreate).toBeGreaterThan(0);
+    await expect.poll(() => mocks.stats.itemCreate).toBe(1);
+    // submitMenuItem returns before closeMenuItemModal() on a failed save, so
+    // the owner keeps what they typed and can retry.
+    await expect(page.locator('[data-testid="item-modal"]')).toBeVisible();
+    await expect(
+      page
+        .locator('[data-testid="item-modal"]')
+        .getByTestId("menu-item-name-input"),
+    ).toHaveValue("Failure Item");
     await expect(menuItemByName(page, "Failure Item")).toBeHidden();
     await expect(menuItemByName(page, "Spring Rolls")).toBeVisible();
   });
@@ -946,7 +1032,7 @@ test.describe("Smoke: owner menu management usage state", () => {
 
     await page.reload({ waitUntil: "networkidle" });
     await expect(menuItemByName(page, "Spring Rolls")).toBeVisible();
-    await expect(mocks.stats.menu).toBeGreaterThan(1);
+    await expect.poll(() => mocks.stats.menu).toBeGreaterThan(1);
   });
 
   test("17) 30 秒輪詢模擬刷新可見新資料", async ({ page }) => {
@@ -978,11 +1064,10 @@ test.describe("Smoke: owner menu management usage state", () => {
     await expect(menuItemByName(page, "Polling Ramen")).toBeHidden();
 
     for (let i = 0; i < 3; i += 1) {
-      await page.waitForTimeout(1300);
       await page.reload({ waitUntil: "networkidle" });
     }
 
-    await expect(mocks.stats.menu).toBeGreaterThanOrEqual(3);
+    await expect.poll(() => mocks.stats.menu).toBeGreaterThanOrEqual(3);
     await expect(menuItemByName(page, "Polling Ramen")).toBeVisible();
   });
 

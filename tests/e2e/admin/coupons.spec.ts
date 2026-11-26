@@ -214,6 +214,7 @@ test.describe("優惠券 (real API)", () => {
         validTo: "2026-12-31T00:00:00.000Z",
       },
     });
+    expect(created.ok, `coupon create returned ${created.status}`).toBe(true);
     const couponId = created.body.data?.id;
 
     try {

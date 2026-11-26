@@ -15,7 +15,8 @@ const LABELS = {
   noDataTitle: /No Orders/i,
   noDataSubtitle: /No orders match/i,
   pending: /Pending/i,
-  preparing: /Preparing/i,
+  // The stat card for orders.stats.preparing reads "In progress" (6e6b415c0).
+  inProgress: /In progress/i,
   completed: /Completed/i,
   cancelled: /Cancelled/i,
   detail: /Order Detail/i,
@@ -32,13 +33,19 @@ interface MockRouteResult {
 
 interface OrderMockHandlers {
   orders: () => MockRouteResult;
+  orderStats: () => MockRouteResult;
   orderStatus: () => MockRouteResult;
   orderCancel: () => MockRouteResult;
 }
 
 interface OrderMockStats {
   orders: number;
+  orderStats: number;
+  /** Query strings of every GET /orders, for asserting what the page asked for. */
+  orderQueries: URLSearchParams[];
   orderStatus: number;
+  /** JSON bodies of every PUT /orders/:id/status. */
+  orderStatusBodies: unknown[];
   orderCancel: number;
 }
 
@@ -58,6 +65,8 @@ interface OrderItemFixture {
 
 interface OrderFixture {
   id: number;
+  /** The list shows `orderNumber ?? id`, so fixtures carry one. */
+  orderNumber: string;
   tableId?: number;
   status: string;
   orderSource?: "direct" | "market_checkout" | "uber_eats" | "foodpanda";
@@ -100,6 +109,10 @@ function mockPayload(result: MockRouteResult) {
   };
 }
 
+function formatOrderNumber(id: number) {
+  return `ORD-${id.toString().padStart(6, "0")}`;
+}
+
 const baseTime = Date.now();
 
 function minutesAgo(minutes: number) {
@@ -109,6 +122,7 @@ function minutesAgo(minutes: number) {
 const defaultOrders: OrderFixture[] = [
   {
     id: 110001,
+    orderNumber: formatOrderNumber(110001),
     tableId: 1,
     status: "pending",
     orderSource: "direct",
@@ -137,6 +151,7 @@ const defaultOrders: OrderFixture[] = [
   },
   {
     id: 110002,
+    orderNumber: formatOrderNumber(110002),
     tableId: 4,
     status: "confirmed",
     orderSource: "market_checkout",
@@ -165,6 +180,7 @@ const defaultOrders: OrderFixture[] = [
   },
   {
     id: 110003,
+    orderNumber: formatOrderNumber(110003),
     status: "preparing",
     orderSource: "uber_eats",
     totalAmount: 98,
@@ -184,6 +200,7 @@ const defaultOrders: OrderFixture[] = [
   },
   {
     id: 110004,
+    orderNumber: formatOrderNumber(110004),
     tableId: 5,
     status: "ready",
     orderSource: "foodpanda",
@@ -204,6 +221,7 @@ const defaultOrders: OrderFixture[] = [
   },
   {
     id: 110005,
+    orderNumber: formatOrderNumber(110005),
     tableId: 7,
     status: "delivered",
     orderSource: "market_checkout",
@@ -239,6 +257,7 @@ const defaultOrders: OrderFixture[] = [
   },
   {
     id: 110006,
+    orderNumber: formatOrderNumber(110006),
     tableId: 8,
     status: "paid",
     orderSource: "foodpanda",
@@ -259,6 +278,7 @@ const defaultOrders: OrderFixture[] = [
   },
   {
     id: 110007,
+    orderNumber: formatOrderNumber(110007),
     tableId: 9,
     status: "cancelled",
     orderSource: "direct",
@@ -283,31 +303,79 @@ function cloneOrders(orders: OrderFixture[]) {
   return JSON.parse(JSON.stringify(orders)) as OrderFixture[];
 }
 
-function formatOrderNumber(id: number) {
-  return `ORD-${id.toString().padStart(6, "0")}`;
+// GET /orders/stats is a restaurant-wide aggregate computed by the server, so
+// the KPI cards are driven by this payload and not by the rows in the list.
+// Distinct values per field show which API field feeds which card.
+const defaultOrderStats = {
+  pendingOrders: 11,
+  preparingOrders: 22,
+  completedOrders: 33,
+  cancelledOrders: 4,
+};
+
+function fulfillmentTypeOf(order: OrderFixture): DeliveryOrderType {
+  // Same derivation as getOrderType in OrdersView.vue for these fixtures.
+  if (order.deliveryInfo?.type) return order.deliveryInfo.type;
+  return order.tableId ? "dine_in" : "takeaway";
+}
+
+/**
+ * Default GET /orders handler. The dashboard sends status, fulfillmentType,
+ * orderSource and search to the server and renders what comes back, so a mock
+ * that ignored the query would show every order whatever filter is chosen.
+ */
+function filterOrdersByQuery(
+  orders: OrderFixture[],
+  query: URLSearchParams,
+): OrderFixture[] {
+  const statuses = query.get("status")?.split(",").filter(Boolean);
+  const fulfillmentType = query.get("fulfillmentType");
+  const orderSource = query.get("orderSource");
+  const search = query.get("search")?.toLowerCase();
+
+  return orders.filter((order) => {
+    if (statuses?.length && !statuses.includes(order.status)) return false;
+    if (fulfillmentType && fulfillmentTypeOf(order) !== fulfillmentType) {
+      return false;
+    }
+    if (orderSource && order.orderSource !== orderSource) return false;
+    if (search) {
+      const haystack =
+        `${order.orderNumber} ${order.customerInfo?.name ?? ""}`.toLowerCase();
+      if (!haystack.includes(search)) return false;
+    }
+    return true;
+  });
 }
 
 function installOwnerOrderMocks(
   page: Page,
   handlers: Partial<OrderMockHandlers> = {},
+  source: () => OrderFixture[] = () => defaultOrders,
 ) {
+  const stats: OrderMockStats = {
+    orders: 0,
+    orderStats: 0,
+    orderQueries: [],
+    orderStatus: 0,
+    orderStatusBodies: [],
+    orderCancel: 0,
+  };
+
   const resolved = {
-    orders: handlers.orders ?? (() => successResponse(defaultOrders)),
+    orders: handlers.orders,
+    orderStats:
+      handlers.orderStats ?? (() => successResponse(defaultOrderStats)),
     orderStatus:
       handlers.orderStatus ?? (() => successResponse({ success: true })),
     orderCancel:
       handlers.orderCancel ?? (() => successResponse({ success: true })),
-  } satisfies Record<keyof OrderMockHandlers, () => MockRouteResult>;
-
-  const stats: OrderMockStats = {
-    orders: 0,
-    orderStatus: 0,
-    orderCancel: 0,
   };
 
   page.route("**/api/v1/orders/*/status", async (route) => {
     if (route.request().method() !== "PUT") return route.continue();
     stats.orderStatus += 1;
+    stats.orderStatusBodies.push(route.request().postDataJSON());
     await route.fulfill(mockPayload(resolved.orderStatus()));
   });
 
@@ -323,7 +391,34 @@ function installOwnerOrderMocks(
   page.route("**/api/v1/orders*", async (route) => {
     if (route.request().method() !== "GET") return route.continue();
     stats.orders += 1;
-    await route.fulfill(mockPayload(resolved.orders()));
+    const query = new URL(route.request().url()).searchParams;
+    stats.orderQueries.push(query);
+    if (resolved.orders) {
+      await route.fulfill(mockPayload(resolved.orders()));
+      return;
+    }
+    const rows = filterOrdersByQuery(source(), query);
+    await route.fulfill(
+      mockPayload({
+        status: 200,
+        body: {
+          success: true,
+          data: rows,
+          pagination: {
+            page: 1,
+            limit: 20,
+            total: rows.length,
+            totalPages: 1,
+          },
+        },
+      }),
+    );
+  });
+
+  // Registered last so it wins over the `orders/*` pass-through above.
+  page.route("**/api/v1/orders/stats*", async (route) => {
+    stats.orderStats += 1;
+    await route.fulfill(mockPayload(resolved.orderStats()));
   });
 
   return {
@@ -332,6 +427,7 @@ function installOwnerOrderMocks(
       page.unroute("**/api/v1/orders/*/status");
       page.unroute("**/api/v1/orders/*");
       page.unroute("**/api/v1/orders*");
+      page.unroute("**/api/v1/orders/stats*");
     },
   };
 }
@@ -341,38 +437,6 @@ async function openOwnerOrders(page: Page, ctx: OwnerContext) {
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto(`${ADMIN_URL}/dashboard/orders`, {
     waitUntil: "networkidle",
-  });
-}
-
-async function openOwnerOrdersWithFastPoll(
-  page: Page,
-  ctx: OwnerContext,
-  fastIntervalMs: number,
-) {
-  await page.addInitScript((ms) => {
-    const originalSetInterval = window.setInterval;
-    window.setInterval = ((
-      handler: TimerHandler,
-      timeout?: number,
-      ...args: unknown[]
-    ) => {
-      const safeTimeout = timeout ?? 0;
-      if (safeTimeout === 30_000) {
-        return originalSetInterval(handler, ms, ...args);
-      }
-      return originalSetInterval(handler, safeTimeout, ...args);
-    }) as typeof window.setInterval;
-  }, fastIntervalMs);
-
-  await openOwnerOrders(page, ctx);
-
-  await page.evaluate(() => {
-    const refreshButton = Array.from(document.querySelectorAll("button")).find(
-      (el) => (el.textContent ?? "").trim() === "Refresh",
-    );
-    if (refreshButton instanceof HTMLButtonElement) {
-      window.setInterval(() => refreshButton.click(), 30_000);
-    }
   });
 }
 
@@ -389,7 +453,7 @@ async function waitForOrdersReady(page: Page) {
     page.getByRole("heading", { name: LABELS.pending }),
   ).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: LABELS.preparing }),
+    page.getByRole("heading", { name: LABELS.inProgress }),
   ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: LABELS.completed }),
@@ -460,43 +524,44 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
     ).toBeVisible();
   });
 
-  test("2) KPI cards render from mocked status distribution", async ({
+  test("2) KPI cards render the server-side order statistics", async ({
     page,
   }) => {
     const session = await getSmokeOwnerSession();
-    installOwnerOrderMocks(page);
+    const mocks = installOwnerOrderMocks(page);
     await openOwnerOrders(page, session);
     await waitForOrdersReady(page);
-    await expect(
-      page
-        .getByRole("heading", { name: LABELS.pending })
-        .locator("xpath=following-sibling::p[1]"),
-    ).toHaveText("2");
-    await expect(
-      page
-        .getByRole("heading", { name: LABELS.preparing })
-        .locator("xpath=following-sibling::p[1]"),
-    ).toHaveText("3");
-    await expect(
-      page
-        .getByRole("heading", { name: LABELS.completed })
-        .locator("xpath=following-sibling::p[1]"),
-    ).toHaveText("2");
-    await expect(
-      page
-        .getByRole("heading", { name: LABELS.cancelled })
-        .locator("xpath=following-sibling::p[1]"),
-    ).toHaveText("1");
+    await expect.poll(() => mocks.stats.orderStats).toBeGreaterThan(0);
+
+    const kpis = page.getByTestId("admin-orders-stats");
+    const kpiValue = (name: RegExp) =>
+      kpis
+        .getByRole("heading", { name })
+        .locator("xpath=following-sibling::p[1]");
+    await expect(kpiValue(LABELS.pending)).toHaveText(
+      String(defaultOrderStats.pendingOrders),
+    );
+    await expect(kpiValue(LABELS.inProgress)).toHaveText(
+      String(defaultOrderStats.preparingOrders),
+    );
+    await expect(kpiValue(LABELS.completed)).toHaveText(
+      String(defaultOrderStats.completedOrders),
+    );
+    await expect(kpiValue(LABELS.cancelled)).toHaveText(
+      String(defaultOrderStats.cancelledOrders),
+    );
   });
 
   test("3) Owner can search by exact order number", async ({ page }) => {
     const session = await getSmokeOwnerSession();
-    installOwnerOrderMocks(page);
+    const installedMocks = installOwnerOrderMocks(page);
     await openOwnerOrders(page, session);
     await waitForOrdersReady(page);
 
+    const mocks = installedMocks;
     await page.getByPlaceholder(LABELS.searchPlaceholder).fill("ORD-110003");
     await expect(orderCards(page)).toHaveCount(1);
+    expect(mocks.stats.orderQueries.at(-1)?.get("search")).toBe("ORD-110003");
     await expect(
       orderCardByNumberText(page, formatOrderNumber(110003)),
     ).toBeVisible();
@@ -523,13 +588,14 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
 
   test("5) Owner can filter by order status", async ({ page }) => {
     const session = await getSmokeOwnerSession();
-    installOwnerOrderMocks(page);
+    const mocks = installOwnerOrderMocks(page);
     await openOwnerOrders(page, session);
     await waitForOrdersReady(page);
 
     const statusFilter = page.getByRole("combobox").nth(0);
     await statusFilter.selectOption("preparing");
     await expect(orderCards(page)).toHaveCount(1);
+    expect(mocks.stats.orderQueries.at(-1)?.get("status")).toBe("preparing");
     await expect(
       orderCardByNumber(page, formatOrderNumber(110003)),
     ).toBeVisible();
@@ -540,13 +606,16 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
 
   test("6) Owner can filter by order type", async ({ page }) => {
     const session = await getSmokeOwnerSession();
-    installOwnerOrderMocks(page);
+    const mocks = installOwnerOrderMocks(page);
     await openOwnerOrders(page, session);
     await waitForOrdersReady(page);
 
     const typeFilter = page.getByRole("combobox").nth(1);
     await typeFilter.selectOption("takeaway");
     await expect(orderCards(page)).toHaveCount(1);
+    expect(mocks.stats.orderQueries.at(-1)?.get("fulfillmentType")).toBe(
+      "takeaway",
+    );
     await expect(
       orderCardByNumber(page, formatOrderNumber(110003)),
     ).toBeVisible();
@@ -554,13 +623,16 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
 
   test("7) Owner can filter by order source", async ({ page }) => {
     const session = await getSmokeOwnerSession();
-    installOwnerOrderMocks(page);
+    const mocks = installOwnerOrderMocks(page);
     await openOwnerOrders(page, session);
     await waitForOrdersReady(page);
 
     const sourceFilter = page.getByRole("combobox").nth(2);
     await sourceFilter.selectOption("market_checkout");
     await expect(orderCards(page)).toHaveCount(2);
+    expect(mocks.stats.orderQueries.at(-1)?.get("orderSource")).toBe(
+      "market_checkout",
+    );
     await expect(
       orderCardByNumber(page, formatOrderNumber(110002)),
     ).toBeVisible();
@@ -689,7 +761,8 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
     const card = orderCardByNumber(page, formatOrderNumber(110001));
     await expect(card.getByRole("button", { name: /Update/i })).toBeVisible();
     await card.getByRole("button", { name: /Update/i }).click();
-    await expect(mocks.stats.orderStatus).toBe(1);
+    await expect.poll(() => mocks.stats.orderStatus).toBe(1);
+    expect(mocks.stats.orderStatusBodies).toEqual([{ status: "confirmed" }]);
     await expect(card).toContainText(/Confirmed/);
     await expect(card.getByRole("button", { name: /Update/i })).toBeVisible();
   });
@@ -698,7 +771,7 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
     page,
   }) => {
     const session = await getSmokeOwnerSession();
-    installOwnerOrderMocks(page, {
+    const mocks = installOwnerOrderMocks(page, {
       orderStatus: () => failureResponse("status update failed"),
     });
     await openOwnerOrders(page, session);
@@ -706,6 +779,7 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
     const card = orderCardByNumber(page, formatOrderNumber(110001));
     await expect(card).toContainText(/Pending/);
     await card.getByRole("button", { name: /Update/i }).click();
+    await expect.poll(() => mocks.stats.orderStatus).toBe(1);
     await expect(card).toContainText(/Pending/);
     await expect(card.getByRole("button", { name: /Update/i })).toBeVisible();
   });
@@ -729,14 +803,13 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
     const card = orderCardByNumber(page, formatOrderNumber(110002));
     await card.getByRole("button", { name: /Cancel/i }).click();
 
-    const modal = page.locator("div.fixed.inset-0.z-50");
-    await expect(modal).toBeVisible();
-    await modal.getByRole("button").nth(1).click();
+    await expect(page.getByTestId("confirm-modal")).toBeVisible();
+    await page.getByTestId("confirm-modal-confirm").click();
 
-    await expect(mocks.stats.orderCancel).toBe(1);
+    await expect.poll(() => mocks.stats.orderCancel).toBe(1);
     await expect(card).toContainText(/Cancelled/);
     await expect(card.getByRole("button", { name: /Cancel/i })).toHaveCount(0);
-    await expect(mocks.stats.orders).toBeGreaterThan(1);
+    await expect.poll(() => mocks.stats.orders).toBeGreaterThan(1);
   });
 
   test("16) Cancel flow can be aborted via confirm modal", async ({ page }) => {
@@ -755,11 +828,11 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
     const card = orderCardByNumber(page, formatOrderNumber(110002));
     await card.getByRole("button", { name: /Cancel/i }).click();
 
-    const modal = page.locator("div.fixed.inset-0.z-50");
-    await expect(modal).toBeVisible();
-    await modal.getByRole("button").first().click();
+    await expect(page.getByTestId("confirm-modal")).toBeVisible();
+    await page.getByTestId("confirm-modal-cancel").click();
+    await expect(page.getByTestId("confirm-modal")).toBeHidden();
 
-    await expect(mocks.stats.orderCancel).toBe(0);
+    await expect.poll(() => mocks.stats.orderCancel).toBe(0);
     await expect(card).toContainText(/Confirmed/);
   });
 
@@ -843,7 +916,7 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
     await waitForOrdersReady(page);
     await expect(orderCards(page)).toHaveCount(0);
     await page.getByRole("button", { name: LABELS.refreshButton }).click();
-    await expect(mocks.stats.orders).toBeGreaterThan(1);
+    await expect.poll(() => mocks.stats.orders).toBeGreaterThan(1);
     await expect(
       orderCardByNumberText(page, formatOrderNumber(110001)),
     ).toBeVisible();
@@ -871,13 +944,16 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
 
     await page.reload();
     await waitForOrdersReady(page);
-    await expect(mocks.stats.orders).toBeGreaterThan(1);
+    await expect.poll(() => mocks.stats.orders).toBeGreaterThan(1);
     await expect(
       orderCardByNumberText(page, formatOrderNumber(110001)),
     ).toBeVisible();
   });
 
-  test("22) 30-second refresh cadence can be simulated and updates orders", async ({
+  // The page's own poller runs every 30s (60s while the socket is live), which
+  // is too slow to wait for, so this drives the Refresh button on a timer. It
+  // proves a refresh re-renders the list, not the interval length.
+  test("22) Repeated Refresh clicks re-render orders from the latest response", async ({
     page,
   }) => {
     const session = await getSmokeOwnerSession();
@@ -911,17 +987,19 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
     });
     await waitForOrdersReady(page);
     await expect(orderCards(page)).toHaveCount(6);
-    await expect(
-      page.getByPlaceholder(LABELS.searchPlaceholder).inputValue(),
-    ).resolves.toBe("");
+    await expect(page.getByPlaceholder(LABELS.searchPlaceholder)).toHaveValue(
+      "",
+    );
 
     await expect
       .poll(async () => mocks.stats.orders, { timeout: 5_000 })
       .toBeGreaterThanOrEqual(3);
     await expect(orderCards(page)).toHaveCount(6);
+    // From the second response on, order 110001 is "ready": the refresh has to
+    // have replaced the rendered row, not just re-requested it.
     await expect(
       orderCardByNumber(page, formatOrderNumber(110001)),
-    ).toBeVisible();
+    ).toContainText(/Ready/);
   });
 
   test("23) Navigate away to POS and back preserves order page availability", async ({

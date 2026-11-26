@@ -221,8 +221,14 @@ it.each([
   const mtime = statSync(target).mtimeMs;
   run();
   expect(statSync(target).mtimeMs).toBe(mtime);
+  const after = readFileSync(target, "utf8");
+  // Every approved key survives with its value; the obsolete `old` is gone.
+  for (const key of keys) {
+    expect(after).toMatch(new RegExp(`["'\`]${key.toUpperCase()}["'\`]`));
+  }
+  expect(after).not.toMatch(/\bold\b/);
   if (localeSource.includes("/* keep */"))
-    expect(readFileSync(target, "utf8")).toContain("/* keep */");
+    expect(after).toContain("/* keep */");
 });
 
 it("preserves CRLF and single-quote formatting when changing a value", () => {

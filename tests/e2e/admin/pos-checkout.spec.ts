@@ -139,7 +139,11 @@ test("the counter settles a guest order across origins and makes it refundable",
     expectApi: "/api/v1/orders",
   });
   await assertAuthenticated(page);
-  await page.locator(".cursor-pointer", { hasText: orderNumber }).click();
+  // Rows are role=button with aria-pressed; select by that, not a Tailwind class.
+  await page
+    .locator('[role="button"][aria-pressed]')
+    .filter({ hasText: orderNumber })
+    .click();
   const cashPayment = page
     .locator("button[data-selected]")
     .filter({ hasText: /Cash|現金/ });

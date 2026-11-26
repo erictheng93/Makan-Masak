@@ -561,7 +561,7 @@ test.describe("Smoke: owner backoffice management pages (owner role)", () => {
     ).toBeVisible();
     await expect(page.getByText(/A1/).first()).toBeVisible();
     await expect(page.getByText(/B2/).first()).toBeVisible();
-    expect(stats.tables).toBeGreaterThan(0);
+    await expect.poll(() => stats.tables).toBeGreaterThan(0);
   });
 
   test("2) Employee management renders staff list and status filters", async ({
@@ -577,7 +577,7 @@ test.describe("Smoke: owner backoffice management pages (owner role)", () => {
     ).toBeVisible();
     await expect(page.getByText("Owner Smoke")).toBeVisible();
     await expect(page.getByText("Chef Smoke")).toBeVisible();
-    expect(stats.users).toBeGreaterThan(0);
+    await expect.poll(() => stats.users).toBeGreaterThan(0);
   });
 
   test("3) Group orders renders active group order and quick actions", async ({
@@ -593,7 +593,7 @@ test.describe("Smoke: owner backoffice management pages (owner role)", () => {
     ).toBeVisible();
     await expect(page.getByText("SMOKE42").first()).toBeVisible();
     await expect(page.getByText("Group Host").first()).toBeVisible();
-    expect(stats.groupOrders).toBeGreaterThan(0);
+    await expect.poll(() => stats.groupOrders).toBeGreaterThan(0);
   });
 
   test("4) Service bookings renders booking table and refresh control", async ({
@@ -616,7 +616,7 @@ test.describe("Smoke: owner backoffice management pages (owner role)", () => {
     await expect(refreshButton).toBeVisible();
     await refreshButton.click();
     await expect(bookingRow).toBeVisible();
-    expect(stats.serviceBookings).toBeGreaterThan(1);
+    await expect.poll(() => stats.serviceBookings).toBeGreaterThan(1);
   });
 
   test("5) Feedback renders owner feedback list and submit entry point", async ({
@@ -632,7 +632,7 @@ test.describe("Smoke: owner backoffice management pages (owner role)", () => {
     ).toBeVisible();
     await expect(page.getByText("Smoke feedback subject")).toBeVisible();
     await expect(page.getByText("Smoke feedback description")).toBeVisible();
-    expect(stats.feedback).toBeGreaterThan(0);
+    await expect.poll(() => stats.feedback).toBeGreaterThan(0);
   });
 
   test("6) Monitoring renders health, metrics, and alert rule surfaces", async ({
@@ -648,7 +648,7 @@ test.describe("Smoke: owner backoffice management pages (owner role)", () => {
     ).toBeVisible();
     await expect(page.getByText(/Overall/i).first()).toBeVisible();
     await expect(page.getByText(/Smoke latency rule/)).toBeVisible();
-    expect(stats.monitoring).toBeGreaterThanOrEqual(3);
+    await expect.poll(() => stats.monitoring).toBeGreaterThanOrEqual(3);
   });
 
   test("7) System settings renders persisted restaurant and contact settings", async ({
@@ -662,8 +662,13 @@ test.describe("Smoke: owner backoffice management pages (owner role)", () => {
     await expect(
       page.getByRole("main").getByRole("heading", { name: /^Settings$/i }),
     ).toBeVisible();
-    await expect(page.locator("input").nth(0)).toHaveValue("Smoke Bistro");
-    await expect(page.locator("input").nth(1)).toHaveValue("02-1234-5678");
-    expect(stats.settings).toBeGreaterThan(0);
+    await expect(page.getByTestId("settings-restaurant-name")).toHaveValue(
+      "Smoke Bistro",
+    );
+    await expect(page.locator('input[type="tel"]').first()).toHaveValue(
+      "02-1234-5678",
+    );
+    await expect(page.getByTestId("settings-city")).toHaveValue("Taipei");
+    await expect.poll(() => stats.settings).toBeGreaterThan(0);
   });
 });
