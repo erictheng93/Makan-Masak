@@ -186,6 +186,50 @@ describe("RealtimeBroadcastService", () => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
+  it("returns the failing room's error instead of a summed success", async () => {
+    const { env, fetch } = createRealtimeEnv();
+    fetch
+      .mockImplementationOnce(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ success: true, recipientCount: 2 })),
+        ),
+      )
+      .mockImplementationOnce(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ success: false, error: "room full" })),
+        ),
+      );
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      const result = await new RealtimeBroadcastService(env).broadcastNewOrder(
+        newOrderEvent(),
+      );
+
+      expect(result).toEqual({ success: false, error: "room full" });
+      expect(fetch).toHaveBeenCalledTimes(2);
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it("turns a thrown Durable Object fetch into a failed result, not a rejection", async () => {
+    const { env, fetch } = createRealtimeEnv();
+    fetch.mockImplementation(() => Promise.reject(new Error("DO unreachable")));
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      const result = await new RealtimeBroadcastService(
+        env,
+      ).broadcastOrderCancelled(orderCancelledEvent());
+
+      expect(result).toEqual({ success: false, error: "DO unreachable" });
+      expect(fetch).toHaveBeenCalledTimes(3);
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
   it("keeps a first-time order out of the customer room", async () => {
     const { env, idFromName } = createRealtimeEnv();
     const service = new RealtimeBroadcastService(env);

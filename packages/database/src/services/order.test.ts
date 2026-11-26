@@ -841,7 +841,9 @@ describe("OrderService applyOrderDiscount", () => {
   it("never lets the total go negative at 100%", async () => {
     const order = await seedOrder();
     const discounted = await service().applyOrderDiscount(order.id, 100);
-    expect(discounted.totalAmount).toBeGreaterThanOrEqual(0);
+    // 100% discounts the whole pre-discount total: exactly zero, never below.
+    expect(discounted.discountAmount).toBe(order.totalAmount);
+    expect(discounted.totalAmount).toBe(0);
   });
 
   it("refuses to overwrite a coupon discount", async () => {
@@ -3058,7 +3060,7 @@ describe("OrderService multiple coupons", () => {
       couponService.updateCoupon(fixed.id, {
         incompatibleCouponIds: [fixed.id],
       }),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ code: "INVALID_INCOMPATIBLE_COUPONS" });
     await testDb.drizzle
       .update(coupons)
       .set({ restaurantId: null })
@@ -3067,7 +3069,10 @@ describe("OrderService multiple coupons", () => {
       couponService.updateCoupon(fixed.id, {
         incompatibleCouponIds: [percent.id],
       }),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({
+      code: "INVALID_INCOMPATIBLE_COUPONS",
+      message: "Incompatible coupons must belong to the same restaurant",
+    });
   });
 
   it("allows editing after an excluded coupon is soft-deleted", async () => {
@@ -3154,8 +3159,16 @@ describe("OrderService multiple coupons", () => {
     });
     await expect(
       service.createOrder({ ...request, couponCodes: ["SAVE5", "save5"] }),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({
+      code: "COUPON_INVALID",
+      message: expect.stringContaining("優惠券代碼不可重複或空白"),
+    });
     expect(await testDb.drizzle.select().from(couponUsage)).toHaveLength(0);
+    expect(
+      (await testDb.drizzle.select().from(coupons)).map(
+        (coupon) => coupon.usedCount,
+      ),
+    ).toEqual([0, 0, 0]);
   });
 });
 

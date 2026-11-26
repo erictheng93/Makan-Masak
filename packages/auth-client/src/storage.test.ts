@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPrefixedStorage } from "./storage";
 
 function installLocalStorage() {
@@ -28,6 +28,10 @@ function installSessionStorage() {
 }
 
 describe("createPrefixedStorage", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   beforeEach(() => {
     vi.unstubAllGlobals();
     installLocalStorage();

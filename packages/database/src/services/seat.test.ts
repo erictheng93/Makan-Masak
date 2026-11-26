@@ -185,14 +185,21 @@ describe("SeatService.createSeatsForTable", () => {
       .spyOn(SeatService.prototype, "createSeatsForTable")
       .mockRejectedValueOnce(new Error("seat insert failed"));
 
-    const createdTable = await service.createTable({
-      restaurantId,
-      number: "B1-PARTIAL",
-      capacity: 4,
-      qrMode: "seat",
-      seatCount: 4,
-      seatNumberingStyle: "numeric",
-    });
+    let createdTable: Awaited<ReturnType<typeof service.createTable>>;
+    try {
+      createdTable = await service.createTable({
+        restaurantId,
+        number: "B1-PARTIAL",
+        capacity: 4,
+        qrMode: "seat",
+        seatCount: 4,
+        seatNumberingStyle: "numeric",
+      });
+      expect(createSeats).toHaveBeenCalledOnce();
+    } finally {
+      // A prototype spy outlives this test if it is not restored here.
+      createSeats.mockRestore();
+    }
     const persistedTable = await testDb.drizzle
       .select({
         id: tables.id,
@@ -207,9 +214,6 @@ describe("SeatService.createSeatsForTable", () => {
       .select({ id: seats.id })
       .from(seats)
       .where(eq(seats.tableId, createdTable.id));
-
-    expect(createSeats).toHaveBeenCalledOnce();
-    createSeats.mockRestore();
 
     expect(createdTable).toMatchObject({
       id: persistedTable?.id,

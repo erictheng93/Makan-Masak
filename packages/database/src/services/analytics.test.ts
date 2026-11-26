@@ -496,6 +496,32 @@ describe("AnalyticsService order analytics", () => {
     expect(result.cancelledOrders).toBe(1);
   });
 
+  it("never counts another restaurant's orders in a restaurant-scoped report", async () => {
+    await testDb.drizzle.insert(restaurants).values({
+      id: "analytics-other-restaurant",
+      name: "Other Analytics Restaurant",
+      type: "casual",
+      category: "testing",
+      address: "9 Test Road",
+      district: "Test District",
+      phone: "0912345699",
+    });
+    await testDb.drizzle.insert(orders).values([
+      order("own-1", "OWN-001", "2026-01-08T12:00:00.000Z", 30000),
+      order("other-1", "OTH-001", "2026-01-08T12:00:00.000Z", 70000, {
+        restaurantId: "analytics-other-restaurant",
+      }),
+    ]);
+
+    const result = await new AnalyticsService(
+      testDb.bindings.DB,
+      {} as never,
+    ).getOrderAnalytics(window);
+
+    expect(result.totalRevenue).toEqual(money(30000));
+    expect(result.totalOrders).toBe(1);
+  });
+
   it("returns separate currency buckets for an unscoped performance query", async () => {
     await testDb.drizzle.insert(restaurants).values({
       id: "analytics-myr-restaurant",

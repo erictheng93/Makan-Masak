@@ -30,4 +30,29 @@ describe("sanitizeApiErrorDetails", () => {
       }),
     ).toEqual({ meterKey: "orders.created", dedupKey: "[REDACTED]" });
   });
+
+  it("survives circular references, deep nesting and oversized arrays", () => {
+    const circular: Record<string, unknown> = { id: 1 };
+    circular.self = circular;
+    expect(sanitizeApiErrorDetails(circular)).toEqual({
+      id: 1,
+      self: "[Circular]",
+    });
+
+    const deep = { a: { b: { c: { d: { e: { f: "too deep" } } } } } };
+    expect(JSON.stringify(sanitizeApiErrorDetails(deep))).toContain(
+      "[MaxDepth]",
+    );
+
+    const many = Array.from({ length: 80 }, (_, i) => i);
+    expect(sanitizeApiErrorDetails(many)).toHaveLength(50);
+  });
+
+  it("serialises errors by name only so messages and stacks never leak", () => {
+    const sanitized = sanitizeApiErrorDetails({
+      cause: new Error("secret connection string"),
+    });
+
+    expect(sanitized).toEqual({ cause: { name: "Error" } });
+  });
 });

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 import { is } from "drizzle-orm";
 import { SQLiteTable, getTableConfig } from "drizzle-orm/sqlite-core";
@@ -111,12 +112,14 @@ const expectedAuditSurfaces: ExpectedAuditSurface[] = [
   },
 ];
 
-const packageRoot = path.resolve(__dirname, "../..");
+const packageRoot = fileURLToPath(new URL("../..", import.meta.url));
 // The fresh track was squashed into a single baseline, so it can no longer
 // express a guard that runs before a cutover -- it only carries the shape those
-// steps produced. The executable rollout therefore lives on the deployment
-// track alone, and every "does the guard block a bad state" assertion below
-// reads from there; the baseline is checked for the end state instead.
+// steps produced. The per-step SQL survives only in packages/database/migrations/,
+// which no wrangler.toml references: those files are the inert, readable record
+// of a cutover production has already completed (see the retirement doc), not
+// something any deploy applies. The "does the guard block a bad state"
+// assertions below read that record; the baseline is checked for the end state.
 const freshBaselinePath = path.join(
   packageRoot,
   "migrations_fresh",
@@ -219,7 +222,7 @@ function createAuditDb(options?: {
 }
 
 describe("money cents retirement rollout migration", () => {
-  it("keeps the executable rollout on the deployment track after the squash", () => {
+  it("keeps the rollout record on the unreferenced legacy track after the squash", () => {
     // Each step still has to exist as its own file: the guard only means
     // anything if it can run before the cutover it gates.
     expect(findRolloutMigration(legacyMigrationsDir)).toBeTruthy();

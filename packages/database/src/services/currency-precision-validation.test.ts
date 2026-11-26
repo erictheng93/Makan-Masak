@@ -470,7 +470,6 @@ describe("currency precision validation", () => {
           restaurantId: legacyId,
           categoryId: category.id,
           name: "Legacy Dish",
-          price: 100,
           priceCents: 10000,
           isAvailable: true,
         } as never)

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isLoginSlugConflict } from "./login-slug";
+import {
+  isLoginSlugConflict,
+  isValidLoginSlug,
+  loginSlugFromId,
+  randomLoginSlug,
+} from "./login-slug";
 
 describe("isLoginSlugConflict", () => {
   it.each([
@@ -33,5 +38,37 @@ describe("isLoginSlugConflict", () => {
     const started = performance.now();
     expect(isLoginSlugConflict(new Error(hostile))).toBe(false);
     expect(performance.now() - started).toBeLessThan(2_000);
+  });
+});
+
+describe("login slug shape", () => {
+  it("derives the same slug as migration 0041's backfill", () => {
+    expect(loginSlugFromId("019FA136-CFE3-709F-A2AB-F8A3EBCD31A1")).toBe(
+      "shop-ebcd31a1",
+    );
+  });
+
+  it("only generates slugs that pass its own validator", () => {
+    expect(
+      isValidLoginSlug(loginSlugFromId("019fa136-cfe3-709f-a2ab-f8a3ebcd31a1")),
+    ).toBe(true);
+    expect(randomLoginSlug()).toMatch(/^shop-[0-9a-f]{8}$/);
+    expect(isValidLoginSlug(randomLoginSlug())).toBe(true);
+  });
+
+  it.each([
+    "ab",
+    "-shop",
+    "shop-",
+    "shop--one",
+    "Shop",
+    "shop_one",
+    "a".repeat(41),
+  ])("rejects %s", (slug) => {
+    expect(isValidLoginSlug(slug)).toBe(false);
+  });
+
+  it.each(["abc", "shop-1", "a".repeat(40)])("accepts %s", (slug) => {
+    expect(isValidLoginSlug(slug)).toBe(true);
   });
 });

@@ -31,12 +31,17 @@ describe("CustomerWebPushService", () => {
 
     function createD1() {
       const statements: string[] = [];
+      const bound: unknown[] = [];
       const d1 = {
         statements,
+        bound,
         prepare: vi.fn((sql: string) => {
           statements.push(sql);
           const statement = {
-            bind: vi.fn(() => statement),
+            bind: vi.fn((...values: unknown[]) => {
+              bound.push(...values);
+              return statement;
+            }),
             run: vi.fn(async () => ({ success: true, meta: {} })),
             all: vi.fn(async () => ({ results: [], meta: {} })),
             first: vi.fn(async () => null),
@@ -74,6 +79,8 @@ describe("CustomerWebPushService", () => {
         }),
       );
       expect(d1.statements.join(" ")).toContain("failure_count = 0");
+      // The reset is keyed to the delivered subscription, not run table-wide.
+      expect(d1.bound).toContain("sub-1");
     });
 
     it("counts a 410 as a failure rather than deleting the subscription", async () => {
@@ -94,6 +101,7 @@ describe("CustomerWebPushService", () => {
       // re-subscribe revives.
       expect(sql).toContain("failure_count = failure_count + 1");
       expect(sql).not.toContain("DELETE");
+      expect(d1.bound).toContain("sub-1");
     });
 
     it("reports a thrown transport error as status 0, still counting it", async () => {
@@ -114,6 +122,10 @@ describe("CustomerWebPushService", () => {
       ).resolves.toEqual({ ok: false, status: 0 });
       expect(d1.statements.join(" ")).toContain(
         "failure_count = failure_count + 1",
+      );
+      expect(consoleError).toHaveBeenCalledWith(
+        "Customer web push delivery failed:",
+        expect.any(Error),
       );
       consoleError.mockRestore();
     });

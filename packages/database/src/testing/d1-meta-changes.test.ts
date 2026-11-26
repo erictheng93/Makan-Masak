@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sql } from "drizzle-orm";
 import {
   createTestDatabase,
   REAL_D1_SETUP_TIMEOUT_MS,
@@ -167,9 +168,7 @@ describe("D1 meta.changes characterisation (miniflare)", () => {
   });
 
   it("drizzle .run() and .returning() against the same statements", async () => {
-    const { db, drizzle } = testDb;
-    void db;
-    const { sql } = await import("drizzle-orm");
+    const { drizzle } = testDb;
     await drizzle.run(sql`DELETE FROM cc_plain`);
     await drizzle.run(sql`INSERT INTO cc_plain VALUES (1, 1)`);
     const upd1 = (await drizzle.run(

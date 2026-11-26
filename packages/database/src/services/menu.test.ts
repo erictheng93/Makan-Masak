@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { eq, getTableColumns, sql } from "drizzle-orm";
+import { getTableColumns } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import type { D1Database } from "@cloudflare/workers-types";
 import { categories, menuItems } from "../schema";
@@ -305,17 +305,46 @@ function collectBoundParams(input: unknown): unknown[] {
   return values;
 }
 
+/**
+ * A real drizzle D1 client over a fake binding that records every prepared
+ * statement, so the SQL the production method actually emits can be read back.
+ */
+function createSqlCapturingDb() {
+  const statements: { sql: string; params: unknown[] }[] = [];
+  const binding = {
+    prepare: vi.fn((sqlText: string) => {
+      const statement = { sql: sqlText, params: [] as unknown[] };
+      statements.push(statement);
+      const prepared = {
+        bind: (...params: unknown[]) => {
+          statement.params = params;
+          return prepared;
+        },
+        run: async () => ({ success: true, results: [], meta: {} }),
+        all: async () => ({ success: true, results: [], meta: {} }),
+        raw: async () => [],
+        first: async () => null,
+      };
+      return prepared;
+    }),
+  };
+  return {
+    db: drizzle(binding as unknown as D1Database),
+    binding,
+    statements,
+  };
+}
+
 function assertSelfAssignsUpdatedAtInGeneratedSql(
-  query: { toSQL: () => { sql: string; params: unknown[] } },
+  generated: { sql: string; params: unknown[] } | undefined,
   expectedParams: unknown[],
 ) {
-  const generated = query.toSQL();
-
-  expect(generated.sql).toContain(
+  expect(generated).toBeDefined();
+  expect(generated!.sql).toContain(
     '"updated_at_ms" = "menu_items"."updated_at_ms"',
   );
-  expect(generated.sql).not.toContain('"updated_at_ms" = ?');
-  expect(generated.params).toEqual(expectedParams);
+  expect(generated!.sql).not.toContain('"updated_at_ms" = ?');
+  expect(generated!.params).toEqual(expectedParams);
 }
 
 /**
@@ -467,17 +496,16 @@ describe("MenuService engagement counters", () => {
     expect(collectBoundParams(capturedWhere[0])).toContain(101);
   });
 
-  it("pins generated view-count SQL to the existing timestamp column", () => {
-    const db = drizzle({} as D1Database);
-    const query = db
-      .update(menuItems)
-      .set({
-        viewCount: sql`${menuItems.viewCount} + 1`,
-        updatedAt: sql`${menuItems.updatedAt}`,
-      })
-      .where(eq(menuItems.id, 101));
+  it("pins generated view-count SQL to the existing timestamp column", async () => {
+    const { db, binding, statements } = createSqlCapturingDb();
 
-    assertSelfAssignsUpdatedAtInGeneratedSql(query, [101]);
+    await createServiceWithDb(db).incrementViewCount(101);
+
+    expect(binding.prepare).toHaveBeenCalledOnce();
+    expect(statements[0]?.sql).toContain(
+      '"view_count" = "menu_items"."view_count" + 1',
+    );
+    assertSelfAssignsUpdatedAtInGeneratedSql(statements[0], [101]);
   });
 
   it("increments order count without changing the optimistic-lock timestamp", async () => {
@@ -495,17 +523,13 @@ describe("MenuService engagement counters", () => {
     expect(collectBoundParams(capturedWhere[0])).toContain(101);
   });
 
-  it("pins generated order-count SQL to the existing timestamp column", () => {
-    const db = drizzle({} as D1Database);
-    const query = db
-      .update(menuItems)
-      .set({
-        orderCount: sql`${menuItems.orderCount} + ${3}`,
-        updatedAt: sql`${menuItems.updatedAt}`,
-      })
-      .where(eq(menuItems.id, 101));
+  it("pins generated order-count SQL to the existing timestamp column", async () => {
+    const { db, binding, statements } = createSqlCapturingDb();
 
-    assertSelfAssignsUpdatedAtInGeneratedSql(query, [3, 101]);
+    await createServiceWithDb(db).incrementOrderCount(101, 3);
+
+    expect(binding.prepare).toHaveBeenCalledOnce();
+    assertSelfAssignsUpdatedAtInGeneratedSql(statements[0], [3, 101]);
   });
 });
 

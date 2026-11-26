@@ -1,5 +1,5 @@
 import { AxiosError, type InternalAxiosRequestConfig } from "axios";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAuthenticatedApiClient } from "./create-api-client";
 
 function installStorage(seed: Record<string, string>) {
@@ -47,6 +47,10 @@ function buildClient(refreshStatus: number | undefined) {
 }
 
 describe("refresh failing while the access token is rejected", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   beforeEach(() => {
     vi.unstubAllGlobals();
     vi.stubGlobal("document", { cookie: "" });

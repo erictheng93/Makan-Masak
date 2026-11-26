@@ -114,6 +114,21 @@ describe("computeOrderTotals", () => {
     });
   });
 
+  it("charges no tax or service on the delivery fee (#295)", () => {
+    const totals = computeOrderTotals({
+      currency: "TWD",
+      subtotalCents: 20000,
+      taxRate: 0.05,
+      serviceChargeRate: 0.1,
+      deliveryFeeCents: 6000,
+    });
+    expect(totals).toMatchObject({
+      taxAmountCents: 1000,
+      serviceChargeCents: 2000,
+      totalAmountCents: 20000 + 1000 + 2000 + 6000,
+    });
+  });
+
   it("floors legacy fractional configured amounts (discount, delivery fee)", () => {
     const totals = computeOrderTotals({
       currency: "TWD",

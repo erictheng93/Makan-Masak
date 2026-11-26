@@ -118,4 +118,38 @@ describe("QR signing v2", () => {
       ),
     ).toBeNull();
   });
+
+  it("rejects a signature forged, truncated, re-keyed or moved to another shop", async () => {
+    const params = {
+      type: "table" as const,
+      restaurantId: "restaurant-1",
+      tableId: 42,
+      identifier: "A1",
+      version: 1,
+    };
+    const signature = await signQRPayload(params, signingKey);
+
+    await expect(
+      verifyQRSignature(params, signature, signingKey),
+    ).resolves.toBe(true);
+    await expect(
+      verifyQRSignature(params, "0".repeat(signature.length), signingKey),
+    ).resolves.toBe(false);
+    await expect(
+      verifyQRSignature(params, signature.slice(0, -1), signingKey),
+    ).resolves.toBe(false);
+    await expect(
+      verifyQRSignature(params, signature, `${signingKey}-rotated`),
+    ).resolves.toBe(false);
+    await expect(
+      verifyQRSignature(
+        { ...params, restaurantId: "restaurant-2" },
+        signature,
+        signingKey,
+      ),
+    ).resolves.toBe(false);
+    await expect(
+      verifyQRSignature({ ...params, tableId: 43 }, signature, signingKey),
+    ).resolves.toBe(false);
+  });
 });
