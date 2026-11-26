@@ -21,6 +21,7 @@ describe("useFeatureAvailability", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it("marks the features /info reports as disabled", async () => {
@@ -88,7 +89,11 @@ describe("useFeatureAvailability", () => {
   });
 
   it("fails open on a non-ok response", async () => {
-    vi.stubGlobal("fetch", respond({}, false));
+    // A body that WOULD disable webPush if it were parsed despite !ok.
+    vi.stubGlobal(
+      "fetch",
+      respond({ disabledFeatures: [{ feature: "webPush" }] }, false),
+    );
 
     await loadFeatureAvailability();
 
@@ -117,7 +122,6 @@ describe("useFeatureAvailability", () => {
       "https://api.makanmasak.com/info",
       expect.anything(),
     );
-    vi.unstubAllEnvs();
   });
 
   it("tolerates a trailing slash on the API base", async () => {
@@ -131,6 +135,5 @@ describe("useFeatureAvailability", () => {
       "https://api.makanmasak.com/info",
       expect.anything(),
     );
-    vi.unstubAllEnvs();
   });
 });

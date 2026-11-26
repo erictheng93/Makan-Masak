@@ -63,14 +63,14 @@ describe("orderApi market checkout vouchers", () => {
       undefined,
     );
   });
-  it("proves checkout ownership with a header the JWT cannot displace", () => {
+  it("proves checkout ownership with a header the JWT cannot displace", async () => {
     // The API client puts either the customer JWT or a guest token in
     // `Authorization`, never both, so a signed-in shopper paying a checkout
     // they placed while signed out has to send the guest token elsewhere.
     getMarketCheckoutGuestToken.mockReturnValue("gt_holder");
     vi.mocked(apiClient.post).mockResolvedValueOnce({});
 
-    void orderApi.payMarketCheckout("checkout-1", { method: "market_online" });
+    await orderApi.payMarketCheckout("checkout-1", { method: "market_online" });
 
     expect(apiClient.post).toHaveBeenCalledWith(
       "/market-checkouts/checkout-1/pay",

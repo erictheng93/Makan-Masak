@@ -68,10 +68,15 @@ function mountPanel(props: Record<string, unknown> = {}) {
 }
 
 describe("group settlement", () => {
-  it("does not offer a second settlement action after submission", () => {
-    const wrapper = mountPanel({ orderStatus: "completed" });
+  it("offers the host split controls only while the order is still active", () => {
+    const active = mountPanel({ orderStatus: "active" });
+    expect(
+      active.findAll('[data-testid^="split-mode-"]').length,
+    ).toBeGreaterThan(0);
 
-    expect(wrapper.find('[data-testid="start-settlement"]').exists()).toBe(
+    const completed = mountPanel({ orderStatus: "completed" });
+    expect(completed.findAll('[data-testid^="split-mode-"]')).toHaveLength(0);
+    expect(completed.find('[data-testid="settlement-panel"]').exists()).toBe(
       false,
     );
   });
@@ -83,9 +88,6 @@ describe("group settlement", () => {
       mySplitBill: splitBill(),
     });
 
-    expect(wrapper.find('[data-testid="start-settlement"]').exists()).toBe(
-      false,
-    );
     expect(wrapper.find('[data-testid="settlement-panel"]').exists()).toBe(
       true,
     );

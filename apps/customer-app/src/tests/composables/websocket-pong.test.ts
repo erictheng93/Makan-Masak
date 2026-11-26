@@ -35,6 +35,7 @@ describe("customer WebSocket raw pong handling", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -53,6 +54,8 @@ describe("customer WebSocket raw pong handling", () => {
 
     await socket.connect();
     const ws = MockWebSocket.instances[0];
+    // Guard against a vacuous pass: the handler must really be wired up.
+    expect(ws.onmessage).toBeTypeOf("function");
     ws.onmessage?.({ data: "pong" } as MessageEvent);
 
     expect(onMessage).not.toHaveBeenCalled();

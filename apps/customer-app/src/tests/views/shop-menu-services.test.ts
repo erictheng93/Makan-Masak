@@ -1,10 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { computed, ref, unref, type MaybeRef } from "vue";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ShopMenuView from "@/views/ShopMenuView.vue";
-import { menuApi } from "@/services/menuApi";
-import { discoveryApi } from "@/services/discoveryApi";
-import { restaurantContactApi } from "@/services/restaurantContactApi";
 
 const routerPush = vi.hoisted(() => vi.fn());
 const routeQuery = vi.hoisted(() => ({ value: {} as Record<string, string> }));
@@ -299,6 +296,13 @@ vi.mock("@/composables/useCurrency", () => ({
 
 describe("ShopMenuView service items", () => {
   let scrollIntoView: Element["scrollIntoView"];
+  const originalElementScroll = Element.prototype.scrollIntoView;
+  const originalHtmlElementScroll = HTMLElement.prototype.scrollIntoView;
+
+  afterEach(() => {
+    Element.prototype.scrollIntoView = originalElementScroll;
+    HTMLElement.prototype.scrollIntoView = originalHtmlElementScroll;
+  });
 
   beforeEach(() => {
     routerPush.mockReset();
@@ -326,8 +330,6 @@ describe("ShopMenuView service items", () => {
       },
     });
 
-    expect(menuApi.getRestaurant).toBeDefined();
-    expect(restaurantContactApi.listServiceItems).toBeDefined();
     expect(
       wrapper
         .get('[data-testid="shop-menu-language-switcher"]')
@@ -362,11 +364,13 @@ describe("ShopMenuView service items", () => {
     await wrapper.vm.$nextTick();
 
     const service = wrapper.get("#service-item-1");
-    expect(service.classes()).toContain("border-ios-blue");
+    // The highlight is a Tailwind class, so assert behaviour instead: the
+    // linked card is the element that was scrolled into view.
     expect(scrollIntoView).toHaveBeenCalledWith({
       behavior: "smooth",
       block: "center",
     });
+    expect(vi.mocked(scrollIntoView).mock.contexts[0]).toBe(service.element);
     wrapper.unmount();
   });
 
@@ -493,7 +497,6 @@ describe("ShopMenuView service items", () => {
       },
     });
 
-    expect(discoveryApi.getRestaurantMarkets).toBeDefined();
     const marketContext = wrapper.get('[data-testid="shop-market-context"]');
     expect(marketContext.text()).toContain("逢甲夜市");
     expect(marketContext.text()).toContain("夜市");

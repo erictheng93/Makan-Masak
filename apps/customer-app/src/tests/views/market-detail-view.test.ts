@@ -1,7 +1,15 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { ref } from "vue";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import MarketDetailView from "@/views/MarketDetailView.vue";
 import { customerIdentityApi } from "@/services/customerIdentityApi";
 import { discoveryApi } from "@/services/discoveryApi";
@@ -465,7 +473,29 @@ function mountView() {
   });
 }
 
+let ApiException: typeof import("@/services/api").ApiException;
+const originalGeolocation = Object.getOwnPropertyDescriptor(
+  navigator,
+  "geolocation",
+);
+
 describe("MarketDetailView", () => {
+  // The first import of the api client pays its whole transform cost; do it
+  // under the hook's budget rather than inside a timed test body (#211).
+  beforeAll(async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "http://localhost");
+    ({ ApiException } = await import("@/services/api"));
+    vi.unstubAllEnvs();
+  }, 30_000);
+
+  afterEach(() => {
+    if (originalGeolocation) {
+      Object.defineProperty(navigator, "geolocation", originalGeolocation);
+    } else {
+      delete (navigator as unknown as Record<string, unknown>).geolocation;
+    }
+  });
+
   beforeEach(() => {
     clearCustomerAccessToken();
     localStorage.clear();
@@ -812,9 +842,6 @@ describe("MarketDetailView", () => {
   });
 
   it("removes only stalls named by a not-open-today checkout error", async () => {
-    vi.stubEnv("VITE_API_BASE_URL", "http://localhost");
-    const { ApiException } = await import("@/services/api");
-    vi.unstubAllEnvs();
     const cartStore = useMarketCartStore();
     for (const [restaurantId, id] of [
       ["restaurant-1", 42],

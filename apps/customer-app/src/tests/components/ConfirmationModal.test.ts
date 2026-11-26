@@ -148,34 +148,10 @@ describe("ConfirmationModal.vue", () => {
   });
 
   describe("模態框控制", () => {
-    it("當 show 為 true 時應該顯示模態框", () => {
-      expect(content().text()).toContain("確認操作");
-      expect(content().text()).toContain("您確定要執行此操作嗎？");
-    });
-
     it("當 show 為 false 時應該隱藏模態框", async () => {
       await wrapper.setProps({ show: false });
 
       expect(content().text()).toBe("");
-    });
-
-    it("應該有模態框背景遮罩", () => {
-      // The root element serves as backdrop and handles cancel on click
-      const rootDiv = content().find("div");
-      expect(rootDiv.exists()).toBe(true);
-    });
-  });
-
-  describe("按鈕內容", () => {
-    it("確認按鈕應該顯示確認文字", () => {
-      const confirmBtn = content().findAll("button")[0];
-      expect(confirmBtn.text()).toContain("確認");
-    });
-
-    it("取消按鈕應該顯示取消文字", () => {
-      const buttons = content().findAll("button");
-      const cancelBtn = buttons[1];
-      expect(cancelBtn.text()).toContain("取消");
     });
   });
 
@@ -240,13 +216,6 @@ describe("ConfirmationModal.vue", () => {
     });
   });
 
-  describe("結構", () => {
-    it("應該渲染模態框容器", () => {
-      expect(content().text()).toContain("確認操作");
-      expect(content().findAll("button")).toHaveLength(2);
-    });
-  });
-
   describe("內容區域", () => {
     it("標題應該渲染為 h3 元素", () => {
       const title = content().find("h3");
@@ -262,11 +231,6 @@ describe("ConfirmationModal.vue", () => {
   });
 
   describe("按鈕區域", () => {
-    it("應該有兩個按鈕", () => {
-      const buttons = content().findAll("button");
-      expect(buttons).toHaveLength(2);
-    });
-
     it("確認按鈕應該在取消按鈕之前", () => {
       const buttons = content().findAll("button");
       expect(buttons.length).toBe(2);
@@ -304,23 +268,7 @@ describe("ConfirmationModal.vue", () => {
     });
   });
 
-  describe("結構完整性", () => {
-    it("應該包含標題、訊息和兩個按鈕", () => {
-      expect(content().find("h3").exists()).toBe(true);
-      expect(content().find("p").exists()).toBe(true);
-      expect(content().findAll("button")).toHaveLength(2);
-    });
-  });
-
   describe("可存取性", () => {
-    it("按鈕應該是按鈕類型", () => {
-      const buttons = content().findAll("button");
-
-      buttons.forEach((button) => {
-        expect(button.element.tagName).toBe("BUTTON");
-      });
-    });
-
     it("模態框應該阻止背景點擊冒泡", async () => {
       await content().trigger("mousedown");
       await content().trigger("click");

@@ -379,7 +379,9 @@ describe("ServiceBookingView", () => {
       process.env.TZ = "Asia/Taipei";
     });
     afterAll(() => {
-      process.env.TZ = originalTz;
+      // Assigning undefined to process.env stores the string "undefined".
+      if (originalTz === undefined) delete process.env.TZ;
+      else process.env.TZ = originalTz;
       vi.useRealTimers();
     });
 

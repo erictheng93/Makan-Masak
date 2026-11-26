@@ -237,22 +237,26 @@ describe("groupOrderSession storage", () => {
   });
 
   it("survives unavailable storage without throwing", () => {
-    const original = Storage.prototype.setItem;
-    Storage.prototype.setItem = () => {
-      throw new Error("QuotaExceededError");
-    };
+    const setItem = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new Error("QuotaExceededError");
+      });
 
-    // Safari private mode and a full quota both throw here. The group order
-    // still works for this page load; only recovery degrades.
-    expect(() =>
-      saveHostCredentials({
-        groupOrderId: "go-2",
-        memberToken: "s",
-        recoveryCode: "r",
-      }),
-    ).not.toThrow();
-
-    Storage.prototype.setItem = original;
+    try {
+      // Safari private mode and a full quota both throw here. The group order
+      // still works for this page load; only recovery degrades.
+      expect(() =>
+        saveHostCredentials({
+          groupOrderId: "go-2",
+          memberToken: "s",
+          recoveryCode: "r",
+        }),
+      ).not.toThrow();
+      expect(setItem).toHaveBeenCalled();
+    } finally {
+      setItem.mockRestore();
+    }
   });
 
   it("survives a corrupted blob without throwing", () => {

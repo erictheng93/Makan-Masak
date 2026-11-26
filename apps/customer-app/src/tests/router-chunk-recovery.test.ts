@@ -19,6 +19,9 @@ beforeEach(() => {
 });
 afterEach(() => {
   silencedConsole.splice(0).forEach((spy) => spy.mockRestore());
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.doUnmock("@/views/HomeView.vue");
 });
 
 // A deploy replaces every hashed chunk, so a tab still holding the previous

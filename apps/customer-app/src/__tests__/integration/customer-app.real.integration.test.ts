@@ -20,7 +20,6 @@ import {
   type RealIntegrationTestApp,
 } from "../../../../api/src/__tests__/integration/helpers/real-test-app";
 import { buildSeedHelpers } from "../../../../api/src/__tests__/integration/helpers/seed-helper";
-import { dishSearchIndex } from "@makanmasak/database";
 // ── Shared Miniflare instance (one boot for the entire file) ──────────────────
 let testApp: RealIntegrationTestApp;
 let seed: ReturnType<typeof buildSeedHelpers>;
@@ -47,27 +46,6 @@ const CSRF_HEADERS = {
   cookie: `csrf_token=${CSRF_TOKEN}`,
   "content-type": "application/json",
 };
-
-// ── Helper: seed the denormalized dish search index directly ─────────────────
-// DiscoveryService searches `dish_search_index` (a materialized view).
-// Normal menu-item inserts do NOT populate this table — use this helper.
-async function seedSearchIndex(
-  restaurantId: string,
-  items: Array<{ name: string; price: number; menuItemId: number }>,
-): Promise<void> {
-  for (const item of items) {
-    await testApp.testDb.drizzle.insert(dishSearchIndex).values({
-      menuItemId: item.menuItemId,
-      restaurantId,
-      dishName: item.name,
-      dishNameNormalized: item.name.trim().toLowerCase().replace(/\s+/g, ""),
-      isAvailable: true as unknown as boolean,
-      price: item.price,
-      tags: [] as string[],
-      updatedAt: new Date(),
-    });
-  }
-}
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // MENU
@@ -124,15 +102,14 @@ describe("Customer Menu API — real integration", () => {
     expect(items.find((i: unknown) => i.id === hidden.id)).toBeUndefined();
   });
 
-  it("returns 404 (or 200 with empty arrays) for an unknown restaurant", async () => {
+  it("returns 404 MENU_NOT_FOUND for an unknown restaurant", async () => {
     const res = await testApp.app.fetch(
       new Request("https://test/api/v1/menu/nonexistent-restaurant-id"),
     );
-    expect([200, 404]).toContain(res.status);
-    if (res.status === 200) {
-      const json: unknown = await res.json();
-      expect(Array.isArray(json.data.menuItems)).toBe(true);
-    }
+    expect(res.status).toBe(404);
+    const json: unknown = await res.json();
+    expect(json.success).toBe(false);
+    expect(json.error.code).toBe("MENU_NOT_FOUND");
   });
 
   it("wraps successful responses in { success: true, data: ... }", async () => {
@@ -148,23 +125,23 @@ describe("Customer Menu API — real integration", () => {
     expect(json).toHaveProperty("data");
   });
 
-  it("categories endpoint returns an array", async () => {
+  it("links each public menu item to a category listed in the same response", async () => {
     const restaurant = await seed.restaurant();
-    await seed.menuItem(restaurant.id, {
+    const item = await seed.menuItem(restaurant.id, {
       name: "Teh Tarik",
       isAvailable: true,
     });
 
     const res = await testApp.app.fetch(
-      new Request(
-        `https://test/api/v1/restaurants/${restaurant.id}/categories`,
-      ),
+      new Request(`https://test/api/v1/menu/${restaurant.id}`),
     );
-    expect([200, 404]).toContain(res.status);
-    if (res.status === 200) {
-      const json: unknown = await res.json();
-      expect(Array.isArray(json.data)).toBe(true);
-    }
+    expect(res.status).toBe(200);
+    const json: unknown = await res.json();
+    expect(json.data.categories).toHaveLength(1);
+    const served = json.data.menuItems.find((i: unknown) => i.id === item.id);
+    expect(served.categoryId).toBe(json.data.categories[0].id);
+    // costPrice is the owner's business and must not reach the public menu
+    expect(served).not.toHaveProperty("costPrice");
   });
 });
 
@@ -255,10 +232,10 @@ describe("Customer Orders API — real integration", () => {
     expect(res.status).toBe(401);
     const json: unknown = await res.json();
     expect(json.success).toBe(false);
-    expect(json.error?.code).toBeDefined();
+    expect(json.error.code).toBe("MISSING_AUTH_HEADER");
   });
 
-  it("returns 404/403 when fetching a nonexistent order id", async () => {
+  it("returns 404 when fetching a nonexistent order id", async () => {
     const restaurant = await seed.restaurant();
     await seed.user({ id: 1, role: 0, username: "test-admin" });
     const token = await testApp.authHelper.adminToken(String(restaurant.id));
@@ -268,7 +245,7 @@ describe("Customer Orders API — real integration", () => {
         headers: { authorization: `Bearer ${token}` },
       }),
     );
-    expect([403, 404]).toContain(res.status);
+    expect(res.status).toBe(404);
     const json: unknown = await res.json();
     expect(json.success).toBe(false);
   });
@@ -279,16 +256,11 @@ describe("Customer Orders API — real integration", () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe("Customer Discovery API — real integration", () => {
-  it("returns a paginated result envelope for a dish name search", async () => {
-    const restaurant = await seed.restaurant();
-    const item = await seed.menuItem(restaurant.id, {
-      name: "Nasi Lemak",
-      isAvailable: true,
-      price: 1200,
-    });
-    await seedSearchIndex(String(restaurant.id), [
-      { name: "Nasi Lemak", price: 1200, menuItemId: item.id },
-    ]);
+  // /discovery/restaurants matches the query against restaurant fields
+  // (name, type, cuisine, address, ...), not the dish index.
+  it("returns a paginated envelope with the matching restaurant", async () => {
+    const restaurant = await seed.restaurant({ name: "Nasi Corner" });
+    await seed.restaurant({ name: "Roti House" });
 
     const res = await testApp.app.fetch(
       new Request("https://test/api/v1/discovery/restaurants?q=nasi&limit=10"),
@@ -297,17 +269,13 @@ describe("Customer Discovery API — real integration", () => {
     expect(res.status).toBe(200);
     const json: unknown = await res.json();
     expect(json.success).toBe(true);
-    // menuApi.searchRestaurants() reads json.data.results
-    expect(json.data).toHaveProperty("results");
-    expect(Array.isArray(json.data.results)).toBe(true);
+    expect(json.data.results).toHaveLength(1);
+    expect(json.data.results[0].restaurantId).toBe(restaurant.id);
+    expect(json.data).toMatchObject({ page: 1, limit: 10 });
   });
 
   it("returns empty results for a query with no matches", async () => {
-    const restaurant = await seed.restaurant();
-    const item = await seed.menuItem(restaurant.id, { isAvailable: true });
-    await seedSearchIndex(String(restaurant.id), [
-      { name: "Roti Canai", price: 300, menuItemId: item.id },
-    ]);
+    await seed.restaurant({ name: "Roti Canai Place" });
 
     const res = await testApp.app.fetch(
       new Request(
@@ -316,20 +284,12 @@ describe("Customer Discovery API — real integration", () => {
     );
     expect(res.status).toBe(200);
     const json: unknown = await res.json();
-    expect(json.data.results).toHaveLength(0);
+    expect(json.data.results).toEqual([]);
   });
 
   it("respects the limit parameter", async () => {
-    const restaurant = await seed.restaurant();
     for (let i = 1; i <= 5; i++) {
-      const item = await seed.menuItem(restaurant.id, {
-        name: `Mee ${i}`,
-        isAvailable: true,
-        price: i * 100,
-      });
-      await seedSearchIndex(String(restaurant.id), [
-        { name: `Mee ${i}`, price: i * 100, menuItemId: item.id },
-      ]);
+      await seed.restaurant({ name: `Mee Stall ${i}` });
     }
 
     const res = await testApp.app.fetch(
@@ -337,19 +297,18 @@ describe("Customer Discovery API — real integration", () => {
     );
     expect(res.status).toBe(200);
     const json: unknown = await res.json();
-    expect(json.data.results.length).toBeLessThanOrEqual(3);
+    expect(json.data.results).toHaveLength(3);
+    expect(json.data.limit).toBe(3);
   });
 
-  it("returns 200 with empty results when no index rows exist", async () => {
+  it("returns 200 with empty results when no restaurants exist", async () => {
     const res = await testApp.app.fetch(
       new Request(
         "https://test/api/v1/discovery/restaurants?q=anything&limit=10",
       ),
     );
-    expect([200, 404]).toContain(res.status);
-    if (res.status === 200) {
-      const json: unknown = await res.json();
-      expect(Array.isArray(json.data.results)).toBe(true);
-    }
+    expect(res.status).toBe(200);
+    const json: unknown = await res.json();
+    expect(json.data.results).toEqual([]);
   });
 });

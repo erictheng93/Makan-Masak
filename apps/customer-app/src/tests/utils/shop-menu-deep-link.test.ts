@@ -22,7 +22,8 @@ function menuItem(overrides: Partial<MenuItem> = {}): MenuItem {
     categoryId: 10,
     catalogType: "menu_item",
     name: "鹽酥雞",
-    price: 7500,
+    // Major units, as the menu API sends them.
+    price: 75,
     spiceLevel: 0,
     sortOrder: 1,
     isAvailable: true,
