@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../../../types/env";
 
 const mocks = vi.hoisted(() => ({
@@ -20,11 +20,7 @@ import {
   HttpCreditTopupGateway,
   type CreditTopupGateway,
 } from "./CreditTopupService";
-import {
-  creditAccounts,
-  creditCards,
-  creditTopupIntents,
-} from "@makanmasak/database";
+import { creditCards, creditTopupIntents } from "@makanmasak/database";
 import {
   createMutationFixtureDb,
   createSelectFixtureDb,
@@ -58,9 +54,10 @@ import {
  * to read the account row in one query — that call still routes to
  * `creditCards` because joins never change the routing table, so
  * `creditAccounts` is never the `from()` target anywhere in this service and
- * stays out of `fixtureTables`. It is imported here only so the regression
- * test below has a real, unregistered table to demonstrate the
- * "<unknown table>" case. `creditTopupIntents` is both the only table
+ * stays out of `fixtureTables`. (The harness's own routing and
+ * missing-fixture errors are covered by
+ * `packages/database/src/testing/select-fixtures.test.ts`.)
+ * `creditTopupIntents` is both the only table
  * `getIntent`/`findIntent` select from and the table `createIntent`/
  * `confirmIntent` insert and update, so it is registered once and its read,
  * insert, and update queues are all kept apart.
@@ -156,34 +153,8 @@ describe("CreditTopupService", () => {
     vi.useRealTimers();
   });
 
-  it("routes select fixtures by table and reports missing fixtures", async () => {
-    mockMutationResults();
-    const card = { id: "account-1", currency: "TWD", status: "active" };
-    mockSelectResults({
-      creditTopupIntents: [[intent()], [intent({ id: "intent-2" })]],
-      creditCards: [[card]],
-    });
-
-    // Read in reverse declaration order: routing follows the table passed to
-    // from(), not the execution order.
-    await expect(mocks.db.select().from(creditCards).get()).resolves.toEqual(
-      card,
-    );
-    await expect(
-      mocks.db.select().from(creditTopupIntents).get(),
-    ).resolves.toEqual(intent());
-    await expect(
-      mocks.db.select().from(creditTopupIntents).get(),
-    ).resolves.toEqual(intent({ id: "intent-2" }));
-    await expect(
-      mocks.db.select().from(creditTopupIntents).get(),
-    ).rejects.toThrow("No select fixtures remaining for creditTopupIntents");
-    // creditAccounts is only ever inner-joined in this service (createIntent
-    // selects from(creditCards)), never the from() target, so it stays out
-    // of fixtureTables and reports <unknown table>.
-    await expect(mocks.db.select().from(creditAccounts).get()).rejects.toThrow(
-      "Missing select fixture for <unknown table>",
-    );
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("creates an online top-up intent and stores provider metadata", async () => {
@@ -326,7 +297,7 @@ describe("CreditTopupService", () => {
 
   it("confirms failed and paid intents while preserving idempotency", async () => {
     const fakeCreditService = creditService();
-    mockMutationResults({
+    const mutations = mockMutationResults({
       creditTopupIntents: {
         update: [
           [intent({ status: "failed", errorMessage: "declined" })],
@@ -359,6 +330,12 @@ describe("CreditTopupService", () => {
       credited: false,
       alreadyProcessed: false,
     });
+    expect(mutations.updated.at(-1)).toMatchObject({
+      status: "failed",
+      errorMessage: "declined",
+      failedAtMs: expect.any(Date),
+    });
+    expect(fakeCreditService.topup).not.toHaveBeenCalled();
 
     mockSelectResults({ creditTopupIntents: [[intent()]] });
     await expect(
@@ -382,6 +359,12 @@ describe("CreditTopupService", () => {
       idempotencyKey: "credit-topup:intent-1",
       sourceType: "topup",
       sourceId: "intent-1",
+    });
+    // The intent is marked paid with the ledger entry the credit produced.
+    expect(mutations.updated.at(-1)).toMatchObject({
+      status: "paid",
+      ledgerEntryId: "ledger-1",
+      paidAtMs: expect.any(Date),
     });
 
     mockSelectResults({
@@ -644,6 +627,17 @@ describe("Credit top-up gateway helpers", () => {
         }),
       }),
     );
+    // The signature is the HMAC of "<timestamp>.<body>" under the secret.
+    const init = (fetcher.mock.calls[0] as unknown[])[1] as {
+      headers: Record<string, string>;
+      body: string;
+    };
+    await expect(
+      hmacSha256Hex(
+        "signing-secret",
+        `${init.headers["x-credit-topup-signature-timestamp"]}.${init.body}`,
+      ),
+    ).resolves.toBe(init.headers["x-credit-topup-signature"]);
   });
 
   it("rejects failed or malformed HTTP gateway responses", async () => {

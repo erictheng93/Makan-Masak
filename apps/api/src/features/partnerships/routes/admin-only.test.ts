@@ -1,7 +1,9 @@
 /**
  * Partner organizations and verified members have no restaurant column: they
  * span every restaurant, so only platform admins may read or change them.
- * Uses the real requireRole (index.test.ts mocks it as a pass-through).
+ * Uses the real requireRole from middleware/auth (index.test.ts substitutes a
+ * mock that re-implements the role check), so this is the proof that the
+ * production guard itself returns INSUFFICIENT_ROLE.
  */
 
 import { beforeAll, describe, expect, it, vi } from "vitest";

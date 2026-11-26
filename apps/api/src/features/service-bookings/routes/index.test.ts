@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
   // `restaurantId` is optional on the real principal — the admin-scope case
@@ -456,13 +456,24 @@ describe("service-bookings routes", () => {
         request("/booking-1"),
         request("/booking-1/complete", "POST"),
         request("/reminders/due"),
+        request("/booking-1/reminder-sent", "POST"),
+        request("/booking-1/ics"),
+        request("/booking-1", "DELETE"),
+        request("/booking-1/confirm-cash", "POST"),
+        request("/booking-1/no-show", "POST"),
       ]);
 
-      expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403]);
+      expect(responses.map((r) => r.status)).toEqual(
+        Array(responses.length).fill(403),
+      );
       expect(mocks.listByRestaurant).not.toHaveBeenCalled();
       expect(mocks.getById).not.toHaveBeenCalled();
       expect(mocks.transition).not.toHaveBeenCalled();
       expect(mocks.listDueReminders).not.toHaveBeenCalled();
+      expect(mocks.markReminderSent).not.toHaveBeenCalled();
+      expect(mocks.generateCalendarInvite).not.toHaveBeenCalled();
+      expect(mocks.cancelBooking).not.toHaveBeenCalled();
+      expect(mocks.confirmCash).not.toHaveBeenCalled();
     },
   );
 
@@ -488,11 +499,15 @@ describe("service-bookings routes", () => {
       request("/slots"),
       request("/slots", "POST", {}),
       request("/slots/slot-1", "DELETE"),
+      request("/slots/batch", "POST", {}),
+      request("/slots/block", "POST", {}),
     ]);
 
-    expect(responses.map((r) => r.status)).toEqual([403, 403, 403]);
+    expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403, 403]);
     expect(mocks.listSlots).not.toHaveBeenCalled();
     expect(mocks.createSlot).not.toHaveBeenCalled();
+    expect(mocks.batchCreateSlots).not.toHaveBeenCalled();
+    expect(mocks.blockSlot).not.toHaveBeenCalled();
   });
 
   it("runs staff booking detail and status transition routes", async () => {

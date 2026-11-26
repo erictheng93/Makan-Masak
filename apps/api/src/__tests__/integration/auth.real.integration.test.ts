@@ -22,6 +22,7 @@
  */
 
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
+import { shopSubscriptions } from "@makanmasak/database";
 import {
   createRealIntegrationTestApp,
   type RealIntegrationTestApp,
@@ -133,10 +134,12 @@ describe("Auth API — real integration", () => {
         }),
       );
 
+      // validateBody runs before the retired handler, so a malformed body is
+      // still a 400 rather than the 410 above.
       expect(res.status).toBe(400);
       const body = await readEnvelope(res);
       expect(body.success).toBe(false);
-      expect(body.error).toBeDefined();
+      expect(body.error?.code).toBe("VALIDATION_ERROR");
     });
   });
 
@@ -481,6 +484,7 @@ describe("Auth API — real integration", () => {
       expect(res.status).toBe(403);
       const body = await readEnvelope(res);
       expect(body.success).toBe(false);
+      expect(body.error?.code).toBe("INSUFFICIENT_ROLE");
     });
   });
 
@@ -496,6 +500,12 @@ describe("Auth API — real integration", () => {
       // Two real restaurants with distinct UUIDs.
       const restaurantA = await seed.restaurant({ name: "Restaurant A" });
       const restaurantB = await seed.restaurant({ name: "Restaurant B" });
+      // Both shops are entitled, so moduleGate lets the request through and
+      // only the kitchen route's tenant check can refuse it.
+      await testApp.testDb.drizzle.insert(shopSubscriptions).values([
+        { restaurantId: String(restaurantA.id), planTier: "pro" },
+        { restaurantId: String(restaurantB.id), planTier: "pro" },
+      ]);
 
       const ownerA = await seed.user({
         username: "ownerA",
@@ -516,13 +526,19 @@ describe("Auth API — real integration", () => {
       );
 
       // Kitchen route's inline check throws forbidden when
-      // user.restaurantId !== URL restaurantId.
+      // user.restaurantId !== URL restaurantId. Pin the code so a 403 from an
+      // earlier layer (moduleGate) cannot stand in for the tenant check.
       expect(res.status).toBe(403);
       const body = await readEnvelope(res);
       expect(body.success).toBe(false);
+      expect(body.error?.code).toBe("ACCESS_DENIED");
     });
 
-    it("allows an admin to access any restaurant's kitchen orders", async () => {
+    // The route compares user.restaurantId to the URL for every role, admin
+    // included, so an admin reaches a kitchen only through a token scoped to
+    // that restaurant. The previous title ("any restaurant") claimed a bypass
+    // the route does not have.
+    it("allows an admin whose token is scoped to the requested restaurant", async () => {
       const restaurantB = await seed.restaurant({ name: "Restaurant B" });
 
       // Seed the admin user row. The JWT default id is 1.
@@ -548,6 +564,31 @@ describe("Auth API — real integration", () => {
       expect(res.status).toBe(200);
       const body = await readEnvelope(res);
       expect(body.success).toBe(true);
+    });
+
+    it("denies an admin whose token is scoped to a different restaurant", async () => {
+      const restaurantA = await seed.restaurant({ name: "Restaurant A" });
+      const restaurantB = await seed.restaurant({ name: "Restaurant B" });
+      await seed.user({
+        id: 1,
+        username: "admin-other-scope",
+        role: 0,
+        restaurantId: String(restaurantA.id),
+      });
+
+      const adminToken = await testApp.authHelper.adminToken(
+        String(restaurantA.id),
+      );
+
+      const res = await testApp.app.fetch(
+        new Request(`https://test/api/v1/kitchen/${restaurantB.id}/orders`, {
+          headers: { authorization: `Bearer ${adminToken}` },
+        }),
+      );
+
+      expect(res.status).toBe(403);
+      const body = await readEnvelope(res);
+      expect(body.error?.code).toBe("ACCESS_DENIED");
     });
   });
 });

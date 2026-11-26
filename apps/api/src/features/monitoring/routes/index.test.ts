@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthUser } from "../../../middleware/auth";
 import routes from "./index";
 import { ApiError } from "../../../shared/utils/api-error";
@@ -566,6 +566,54 @@ describe("monitoring routes", () => {
     expect(mocks.getRecentAlerts).not.toHaveBeenCalled();
   });
 
+  // Resetting metrics and injecting errors are admin-only writes; the owner
+  // can read metrics but must not be able to wipe or pollute them.
+  it.each([
+    [
+      "DELETE /metrics",
+      () =>
+        new Request("https://monitoring.test/metrics", { method: "DELETE" }),
+    ],
+    [
+      "POST /errors",
+      () =>
+        jsonRequest("/errors", "POST", {
+          type: "manual_error",
+          message: "Owner noise",
+          severity: "critical",
+        }),
+    ],
+  ] as const)("rejects owners on admin-only %s", async (_label, build) => {
+    mocks.currentUser.role = 1;
+
+    const response = await routes.fetch(build(), createEnv() as never);
+
+    expect(response.status).toBe(403);
+    expect(mocks.resetMetrics).not.toHaveBeenCalled();
+    expect(mocks.recordError).not.toHaveBeenCalled();
+  });
+
+  // /metrics, /overview and /reports/performance are registered for [0, 1];
+  // staff and customers must be turned away before any metrics are read.
+  it.each([
+    [2, "/metrics"],
+    [3, "/overview"],
+    [4, "/reports/performance"],
+    [5, "/metrics"],
+    [5, "/overview"],
+  ] as const)("rejects role %i on GET %s", async (role, path) => {
+    mocks.currentUser.role = role;
+
+    const response = await routes.fetch(
+      new Request(`https://monitoring.test${path}`),
+      createEnv() as never,
+    );
+
+    expect(response.status).toBe(403);
+    expect(mocks.getMetrics).not.toHaveBeenCalled();
+    expect(mocks.getHealthStatus).not.toHaveBeenCalled();
+  });
+
   // The restriction is aimed at the alert rules, not at monitoring as a whole:
   // the metrics an owner could already see stay reachable.
   it("still serves metrics to owners", async () => {
@@ -793,8 +841,13 @@ describe("monitoring routes", () => {
       createEnv() as never,
     );
 
+    // A shared entry would come back as a hit carrying the slim payload.
+    expect(withMetrics.headers.get("x-monitoring-cache")).toBe("miss");
     const body = await withMetrics.json<OverviewBody>();
-    expect(body.data.metrics).toBeDefined();
+    expect(body.data.metrics).toMatchObject({
+      apiMetrics: { totalRequests: 120 },
+    });
+    expect(mocks.getMetrics).toHaveBeenCalledTimes(2);
   });
 
   it("still answers when the runtime has no Cache API", async () => {

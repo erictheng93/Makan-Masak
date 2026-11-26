@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SQL } from "drizzle-orm";
+import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import type { AuthUser } from "../../../middleware/auth";
 import type { Env } from "../../../types/env";
 import { ManagerActionsService } from "./ManagerActionsService";
@@ -97,10 +99,15 @@ describe("ManagerActionsService", () => {
     vi.setSystemTime(new Date("2026-06-07T00:00:00.000Z"));
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("rejects onBehalfOfUserId outside the restaurant before writing anything", async () => {
     mockSelectResult([{ isAvailable: true }]);
     mockMutations();
-    mocks.db.select.mockImplementation(() => createQuery([]));
+    const delegateQuery = createQuery([]);
+    mocks.db.select.mockReturnValue(delegateQuery);
 
     await expect(
       createService().execute(
@@ -113,7 +120,18 @@ describe("ManagerActionsService", () => {
         },
         actor(),
       ),
-    ).rejects.toMatchObject({ status: 400 });
+    ).rejects.toMatchObject({
+      status: 400,
+      code: "ON_BEHALF_OF_USER_INVALID",
+    });
+    // The delegate lookup must be scoped to the action's restaurant, or a
+    // user from another shop would pass as a valid delegate.
+    expect(delegateQuery.where).toHaveBeenCalledOnce();
+    const where = new SQLiteSyncDialect().sqlToQuery(
+      (delegateQuery.where.mock.calls[0] as unknown[])[0] as SQL,
+    );
+    expect(where.sql).toContain('"users"."restaurant_id" = ?');
+    expect(where.params).toEqual(["foreign-user", "restaurant-1"]);
     expect(mocks.menuUpdate).not.toHaveBeenCalled();
     expect(mocks.db.insert).not.toHaveBeenCalled();
   });
@@ -212,7 +230,10 @@ describe("ManagerActionsService", () => {
         },
         actor(),
       ),
-    ).rejects.toMatchObject({ status: 403 });
+    ).rejects.toMatchObject({ status: 403, code: "FORBIDDEN" });
+    // Refused on the actor's own restaurant, before the item is even read;
+    // the item-ownership check alone would also 403 here.
+    expect(mocks.menuGet).not.toHaveBeenCalled();
     expect(mocks.menuUpdate).not.toHaveBeenCalled();
     expect(mocks.db.insert).not.toHaveBeenCalled();
   });
@@ -235,6 +256,7 @@ describe("ManagerActionsService", () => {
     expect(mutations.updated).toEqual([]);
     expect(mutations.inserted).toEqual([]);
   });
+
   it("rejects invalid resources, invalid IDs, and missing menu items", async () => {
     mockMutations();
 

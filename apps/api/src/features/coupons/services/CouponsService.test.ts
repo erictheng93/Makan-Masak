@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CouponService as BaseCouponService,
+  couponUsage,
+  coupons,
   orderItems,
 } from "@makanmasak/database";
 import { CouponsService } from "./CouponsService";
@@ -325,7 +327,7 @@ describe("CouponsService", () => {
         validFrom: new Date("2026-07-01T00:00:00.000Z"),
         validTo: new Date("2026-06-01T00:00:00.000Z"),
       }),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ code: "INVALID_DATE_RANGE", status: 400 });
 
     await expect(
       service.createCouponWithValidation({
@@ -336,7 +338,9 @@ describe("CouponsService", () => {
         validFrom: new Date("2026-06-01T00:00:00.000Z"),
         validTo: new Date("2026-07-01T00:00:00.000Z"),
       }),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ code: "INVALID_DISCOUNT_VALUE", status: 400 });
+    // Neither rejected input reaches the insert.
+    expect(createCoupon).toHaveBeenCalledOnce();
   });
 
   it("maps duplicate coupon codes to a typed conflict", async () => {
@@ -407,8 +411,8 @@ describe("CouponsService", () => {
     const selectWhere = vi.fn().mockResolvedValue([{ id: 7, couponId: 10 }]);
     const selectFrom = vi.fn(() => ({ where: selectWhere }));
     const updateWhere = vi.fn(() => ({}));
-    const updateSet = vi.fn(() => ({ where: updateWhere }));
-    const update = vi.fn(() => ({ set: updateSet }));
+    const updateSet = vi.fn((_values: unknown) => ({ where: updateWhere }));
+    const update = vi.fn((_table: unknown) => ({ set: updateSet }));
     const batch = vi.fn().mockResolvedValue([]);
     Object.assign(service as unknown as { db: unknown }, {
       db: { select: vi.fn(() => ({ from: selectFrom })), update, batch },
@@ -416,28 +420,43 @@ describe("CouponsService", () => {
 
     await service.releaseUsageForCancelledOrder("order-1");
 
+    // Decrement the coupon's counter first, then stamp the usage row with the
+    // release marker that makes a repeated cancellation a no-op.
     expect(update).toHaveBeenCalledTimes(2);
+    expect(update.mock.calls.map((call) => call[0])).toEqual([
+      coupons,
+      couponUsage,
+    ]);
+    expect(updateSet).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        status: "cancelled",
+        refundCountReleasedAt: expect.any(Date),
+      }),
+    );
     expect(batch).toHaveBeenCalledOnce();
     expect(batch.mock.calls[0]?.[0]).toHaveLength(2);
   });
 
-  it.each([
-    ["no coupon usage", []],
-    ["a usage already released by a refund", []],
-  ])("does not decrement coupon usage for %s", async (_scenario, released) => {
+  it("does not decrement coupon usage when no active, unreleased usage remains", async () => {
     const service = createService();
     const batch = vi.fn();
+    const where = vi.fn().mockResolvedValue([]);
     Object.assign(service as unknown as { db: unknown }, {
       db: {
-        select: vi.fn(() => ({
-          from: vi.fn(() => ({ where: vi.fn().mockResolvedValue(released) })),
-        })),
+        select: vi.fn(() => ({ from: vi.fn(() => ({ where })) })),
         batch,
       },
     });
 
     await service.releaseUsageForCancelledOrder("order-1");
 
+    // A usage already released by a refund is excluded by the lookup itself:
+    // only active rows with no release marker are candidates.
+    const condition = where.mock.calls[0]?.[0];
+    expect(containsReference(condition, couponUsage.status)).toBe(true);
+    expect(
+      containsReference(condition, couponUsage.refundCountReleasedAt),
+    ).toBe(true);
     expect(batch).not.toHaveBeenCalled();
   });
 
@@ -726,6 +745,31 @@ describe("CouponsService", () => {
           }),
         );
       }
+    });
+
+    it("refuses an order from another restaurant before loading the coupon", async () => {
+      const { service, select, useCoupon } = setupUseCouponService({
+        order: buildOrder({ restaurantId: "restaurant-2" }),
+      });
+
+      await expect(
+        service.useCouponForOrder({
+          ...input,
+          allowedRestaurantId: "restaurant-1",
+        }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
+      expect(select).toHaveBeenCalledOnce();
+      expect(useCoupon).not.toHaveBeenCalled();
+    });
+
+    it("reports a missing order as ORDER_NOT_FOUND", async () => {
+      const { service, useCoupon } = setupUseCouponService({ order: null });
+
+      await expect(service.useCouponForOrder(input)).rejects.toMatchObject({
+        code: "ORDER_NOT_FOUND",
+        status: 404,
+      });
+      expect(useCoupon).not.toHaveBeenCalled();
     });
 
     it("redeems hidden-but-active coupons (isVisible is not enforced at redemption)", async () => {

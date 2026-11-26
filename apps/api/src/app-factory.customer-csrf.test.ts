@@ -40,8 +40,13 @@ async function postFromCustomerApp(method: string, path: string) {
       body: JSON.stringify({ targetType: "dish", targetId: "1" }),
     }),
     // JWT_SECRET so the fake bearer fails verification rather than tripping
-    // the missing-secret "Server configuration error" 500.
-    { NODE_ENV: "test", JWT_SECRET: "x".repeat(32) } as never,
+    // the missing-secret "Server configuration error" 500. Customer push ships
+    // gated off (#399); without the flag push-subscriptions is the gate's 404.
+    {
+      NODE_ENV: "test",
+      JWT_SECRET: "x".repeat(32),
+      CUSTOMER_WEB_PUSH_ENABLED: "true",
+    } as never,
   );
 
   const body = (await response.json().catch(() => null)) as {
@@ -70,11 +75,13 @@ describe("customer self-service CSRF exemption", () => {
     ["POST", "/api/v1/customer/push-subscriptions"],
     ["PUT", "/api/v1/customer/notification-preferences"],
   ])("reaches the bearer check for %s %s", async (method, path) => {
-    const { code } = await postFromCustomerApp(method, path);
+    const { status, code } = await postFromCustomerApp(method, path);
 
-    // The fake token fails auth further in; it must not die at CSRF.
+    // The fake token fails auth further in; it must not die at CSRF. Pinning
+    // the 401 keeps this from passing on a 404 or 500 that never reached auth.
     expect(code).not.toBe("INVALID_REQUEST_ORIGIN");
     expect(code).not.toBe("CSRF_TOKEN_MISSING");
+    expect(status).toBe(401);
   });
 
   it("keeps CSRF on the staff /customers routes beside it", async () => {

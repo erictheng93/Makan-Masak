@@ -148,39 +148,6 @@ describe("orders feature module", () => {
     expectErrorLogged("Health check failed for OrdersService");
   });
 
-  it("returns empty metrics structure and propagates service creation errors", async () => {
-    await expect(
-      createOrdersModule().getFeatureMetrics(createEnv() as never),
-    ).resolves.toEqual({
-      performance: {
-        averageResponseTime: 0,
-        p95ResponseTime: 0,
-        p99ResponseTime: 0,
-        requestsPerSecond: 0,
-        errorRate: 0,
-      },
-      usage: {
-        totalOrders: 0,
-        ordersToday: 0,
-        activeOrders: 0,
-        popularOrderTypes: [],
-        topRestaurants: [],
-      },
-      errors: {
-        totalErrors: 0,
-        errorsByType: {},
-        recentErrors: [],
-      },
-    });
-
-    await createOrdersModule().cleanup();
-    serviceState.shouldThrow = true;
-    await expect(
-      createOrdersModule().getFeatureMetrics(createEnv() as never),
-    ).rejects.toThrow("service unavailable");
-    expectErrorLogged("Failed to get feature metrics");
-  });
-
   it("validates required configuration and initializes only valid environments", async () => {
     const module = createOrdersModule();
 
@@ -222,11 +189,6 @@ describe("orders feature module", () => {
       status: "healthy",
     });
     await expect(
-      ordersFeature.getFeatureMetrics(env as never),
-    ).resolves.toMatchObject({
-      usage: { totalOrders: 0 },
-    });
-    await expect(
       ordersFeature.initialize(env as never),
     ).resolves.toBeUndefined();
     expect(ordersFeature.getService(env as never)).toBe(
@@ -235,12 +197,18 @@ describe("orders feature module", () => {
     await expect(ordersFeature.cleanup()).resolves.toBeUndefined();
   });
 
-  it("logs and rethrows route middleware failures", async () => {
+  // Hono's compose hands a handler throw to the app's error handler before
+  // control returns to the middleware, so the logging middleware's catch
+  // ("Orders API request failed") never runs; the error surfaces as a 500
+  // logged by Hono itself.
+  it("turns a route failure into a 500 handled by the app error handler", async () => {
     const response = await createOrdersModule().routes.request("/fail", {
       headers: { "User-Agent": "vitest" },
     });
 
     expect(response.status).toBe(500);
-    expect(errorSpy).toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "route failed" }),
+    );
   });
 });

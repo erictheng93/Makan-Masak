@@ -42,7 +42,8 @@ describe("Tables API - real integration", () => {
 
   it("creates a table, exposes the public QR lookup, and round-trips occupancy state", async () => {
     const restaurant = await seed.restaurant();
-    const admin = await seed.user({ id: 1, role: 0, username: "test-admin" });
+    // The admin row that adminToken() signs for (user id 1).
+    await seed.user({ id: 1, role: 0, username: "test-admin" });
     const order = await seed.order(String(restaurant.id));
     const token = await testApp.authHelper.adminToken(String(restaurant.id));
 
@@ -172,7 +173,5 @@ describe("Tables API - real integration", () => {
       throw new Error(`table ${createdTable.id} missing from the list`);
     }
     expect(listed.qrCode).toBe(createdTable.qrCode);
-
-    expect(admin.id).toBe("01900000-0000-7000-8000-000000000001");
   });
 });

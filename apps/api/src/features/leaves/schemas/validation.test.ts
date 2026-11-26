@@ -6,6 +6,7 @@ import {
   createLeaveRequestSchema,
   createLeaveTypeSchema,
   leaveRequestFiltersSchema,
+  updateLeaveTypeSchema,
   validateCompleteLeaveRequest,
   validateConsecutiveDays,
   validateLeaveBalance,
@@ -43,6 +44,18 @@ describe("leave validation schemas", () => {
         accrualAmount: 14,
       }),
     ).toThrow("Code must be uppercase letters and underscores");
+  });
+
+  it("keeps leave type updates partial and never re-tenants a type", () => {
+    // The update path writes every present key: a materialised default would
+    // silently reset isPaid/paymentRate, and a restaurantId would move the
+    // type into another tenant.
+    expect(
+      updateLeaveTypeSchema.parse({
+        name: "Renamed",
+        restaurantId: "018ffb9a-7b8a-7c3d-9f23-000000000002",
+      }),
+    ).toEqual({ name: "Renamed" });
   });
 
   it("validates leave request date order and default periods", () => {

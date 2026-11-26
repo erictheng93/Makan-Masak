@@ -15,6 +15,7 @@ import { meterEmit } from "../../shared/utils/meter";
 import { enforceQuota } from "../../middleware/quotaGate";
 import { aggregateUsageMeters } from "../../workers/usage-aggregator";
 import { cleanupExpiredUsageEvents } from "../../workers/usage-events-ttl";
+import { UsageService } from "../../features/billing/services/UsageService";
 import {
   USAGE_BUCKET_MS,
   recordUsageBucketDelta,
@@ -668,8 +669,6 @@ describe("UsageService reads across both metering tables", () => {
       occurredAtMs: HOUR_A + 1_000,
     });
 
-    const { UsageService } =
-      await import("../../features/billing/services/UsageService");
     const page = await new UsageService(testDb.bindings.DB).listUsageEvents(
       RESTAURANT_ID,
       { limit: 10 },
@@ -718,8 +717,6 @@ describe("UsageService reads across both metering tables", () => {
       occurredAtMs: HOUR_A + 1_000,
     });
 
-    const { UsageService } =
-      await import("../../features/billing/services/UsageService");
     const service = new UsageService(testDb.bindings.DB);
 
     const filtered = await service.listUsageEvents(RESTAURANT_ID, {
@@ -744,8 +741,6 @@ describe("UsageService reads across both metering tables", () => {
       occurredAtMs: HOUR_A + 1_000,
     });
 
-    const { UsageService } =
-      await import("../../features/billing/services/UsageService");
     const service = new UsageService(testDb.bindings.DB);
 
     const before = await service.getCurrentUsage(RESTAURANT_ID, HOUR_A);

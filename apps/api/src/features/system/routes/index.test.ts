@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context, Next } from "hono";
 import type { AuthUser } from "../../../middleware/auth";
 import {
@@ -285,6 +285,13 @@ beforeEach(() => {
     success: true,
     data: { deleted_count: 3 },
   });
+});
+
+// The fetch stubs and fake clock below are also undone inline, but only on the
+// happy path; a failing assertion would otherwise leak them into later tests.
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("system routes", () => {
@@ -976,7 +983,7 @@ describe("system routes", () => {
   });
 
   it.each([1, 2, 3, 4, 5])(
-    "rejects role %i from admin-only error cleanup and health metrics",
+    "rejects role %i from admin-only error cleanup, detailed health and metrics",
     async (role) => {
       auth.user = {
         id: "user-8",
@@ -988,10 +995,13 @@ describe("system routes", () => {
       const responses = await Promise.all([
         request("/error-reports/cleanup?daysOld=45", "DELETE").res,
         request("/health/metrics").res,
+        request("/health/detailed").res,
       ]);
 
-      expect(responses.map((r) => r.status)).toEqual([403, 403]);
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403]);
       expect(serviceFns.cleanupOldErrorReports).not.toHaveBeenCalled();
+      // Neither admin-only health route reached the database.
+      expect(database.select).not.toHaveBeenCalled();
     },
   );
 

@@ -471,6 +471,13 @@ describe("markets admin routes", () => {
     syncFns.onMarketMembershipChanged.mockClear();
     res = await request("/market-1/vendors/restaurant-1", "DELETE");
     expect(res.status).toBe(200);
+    expect(marketsFns.removeVendor).toHaveBeenCalledWith(
+      "market-1",
+      "restaurant-1",
+    );
+    await expect(res.json()).resolves.toMatchObject({
+      data: { removed: false },
+    });
     expect(syncFns.onMarketMembershipChanged).not.toHaveBeenCalledWith(
       "restaurant-1",
     );

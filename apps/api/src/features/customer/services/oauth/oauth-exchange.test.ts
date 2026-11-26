@@ -511,6 +511,20 @@ describe("OAuth identity creation", () => {
     expect(
       calls.some(({ values }) => values.includes("person@example.test")),
     ).toBe(true);
+
+    // Listing and revoking are bound to the owning customer, so one customer
+    // can neither see nor revoke another's identity by guessing its id.
+    const list = calls.find(({ sql }) =>
+      sql.includes("ORDER BY created_at_ms"),
+    );
+    expect(list?.sql).toContain("WHERE customer_id = ?");
+    expect(list?.values).toEqual(["customer-1"]);
+    const revokes = calls.filter(({ sql }) =>
+      sql.includes("SET revoked_at_ms"),
+    );
+    expect(revokes).toHaveLength(2);
+    expect(revokes[0]?.sql).toContain("id = ? AND customer_id = ?");
+    expect(revokes[0]?.values).toEqual([456, 456, "identity-1", "customer-1"]);
   });
 
   it("handles absent identity records and preserves phone-based login as an alternate method", async () => {
@@ -931,11 +945,15 @@ describe("OAuth callback identity resolution", () => {
       ),
       delete: vi.fn(async (key: string) => stored.delete(key)),
     } as unknown as KVNamespace;
+    const writes: string[] = [];
     const database = {
       prepare: (sql: string) => ({
         bind: () => ({
           first: async () => null,
-          run: async () => ({ meta: { changes: 1 } }),
+          run: async () => {
+            writes.push(sql);
+            return { meta: { changes: 1 } };
+          },
         }),
       }),
     };
@@ -974,10 +992,21 @@ describe("OAuth callback identity resolution", () => {
         expect(cache.delete).not.toHaveBeenCalled();
         expect(stored.has("oauth_state:google:state")).toBe(true);
         expect(fetchImpl).not.toHaveBeenCalled();
+        expect(writes).toEqual([]);
       }
 
       const response = await callback(`${otherCookie}; ${cookieName}=binding`);
       expect(response.status).toBe(302);
+      // Only now, with state, binding, signature and nonce all agreeing, is a
+      // customer created and the provider identity attached to it.
+      expect(writes.some((sql) => sql.includes("INSERT INTO customers"))).toBe(
+        true,
+      );
+      expect(
+        writes.some((sql) =>
+          sql.includes("INSERT INTO customer_auth_identities"),
+        ),
+      ).toBe(true);
       const cleared = response.headers.get("set-cookie") as string;
       expect(cleared).toContain(`${cookieName}=;`);
       expect(cleared).not.toContain(otherCookie.split("=")[0]);

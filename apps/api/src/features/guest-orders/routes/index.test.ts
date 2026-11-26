@@ -946,59 +946,95 @@ describe("guest order routes", () => {
   });
 
   it("validates restaurant, table, and seat availability before creating", async () => {
+    // Each rejection is a 400 ApiError with its own message; asserting a bare
+    // 500 would also pass if the route crashed for an unrelated reason.
+    const app = createRoutesWithApiErrorHandler();
     setSelectFixtures({
       restaurants: [[activeGuestRestaurant({ isAvailable: false })]],
     });
 
-    const unavailableResponse = await withSilencedRouteError(() =>
-      routes.fetch(
-        new Request("https://test/", {
-          method: "POST",
-          body: JSON.stringify(validGuestOrderBody()),
-        }),
-        createEnv() as never,
-      ),
+    const unavailableResponse = await app.fetch(
+      new Request("https://test/", {
+        method: "POST",
+        body: JSON.stringify(validGuestOrderBody()),
+      }),
+      createEnv() as never,
     );
-    expect(unavailableResponse.status).toBe(500);
+    expect(unavailableResponse.status).toBe(400);
+    await expect(unavailableResponse.json()).resolves.toMatchObject({
+      success: false,
+      error: {
+        code: "BAD_REQUEST",
+        message: "Restaurant is currently unavailable",
+      },
+    });
 
+    // Shop B's table id presented against shop A must not be accepted.
     setSelectFixtures({
       restaurants: [[activeGuestRestaurant()]],
       tables: [[{ id: 7, restaurantId: "restaurant-2" }]],
     });
-    const tableResponse = await withSilencedRouteError(() =>
-      routes.fetch(
-        new Request("https://test/", {
-          method: "POST",
-          body: JSON.stringify(
-            validGuestOrderBody({ orderType: "table", tableId: 7 }),
-          ),
-        }),
-        createEnv() as never,
-      ),
+    const tableResponse = await app.fetch(
+      new Request("https://test/", {
+        method: "POST",
+        body: JSON.stringify(
+          validGuestOrderBody({ orderType: "table", tableId: 7 }),
+        ),
+      }),
+      createEnv() as never,
     );
-    expect(tableResponse.status).toBe(500);
+    expect(tableResponse.status).toBe(400);
+    await expect(tableResponse.json()).resolves.toMatchObject({
+      error: {
+        code: "BAD_REQUEST",
+        message: "Table not found or does not belong to this restaurant",
+      },
+    });
 
     setSelectFixtures({
       restaurants: [[activeGuestRestaurant()]],
       tables: [[{ id: 7, restaurantId: "restaurant-1" }]],
       seats: [[{ id: 11, tableId: 8 }]],
     });
-    const seatResponse = await withSilencedRouteError(() =>
-      routes.fetch(
-        new Request("https://test/", {
-          method: "POST",
-          body: JSON.stringify(
-            validGuestOrderBody({
-              orderType: "seat",
-              tableId: 7,
-              seatId: 11,
-            }),
-          ),
-        }),
-        createEnv() as never,
-      ),
+    const seatResponse = await app.fetch(
+      new Request("https://test/", {
+        method: "POST",
+        body: JSON.stringify(
+          validGuestOrderBody({
+            orderType: "seat",
+            tableId: 7,
+            seatId: 11,
+          }),
+        ),
+      }),
+      createEnv() as never,
     );
-    expect(seatResponse.status).toBe(500);
+    expect(seatResponse.status).toBe(400);
+    await expect(seatResponse.json()).resolves.toMatchObject({
+      error: {
+        code: "BAD_REQUEST",
+        message: "Seat not found or does not belong to this table",
+      },
+    });
+    expect(createOrder).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 when the restaurant does not exist", async () => {
+    setSelectFixtures({ restaurants: [[]] });
+
+    const response = await createRoutesWithApiErrorHandler().fetch(
+      new Request("https://test/", {
+        method: "POST",
+        body: JSON.stringify(validGuestOrderBody()),
+      }),
+      createEnv() as never,
+    );
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toMatchObject({
+      success: false,
+      error: { code: "NOT_FOUND", message: "Restaurant not found" },
+    });
     expect(createOrder).not.toHaveBeenCalled();
   });
 
@@ -1087,16 +1123,20 @@ describe("guest order routes", () => {
       status: "ready",
       items: [],
     });
-    const stateResponse = await withSilencedRouteError(() =>
-      routes.fetch(
-        new Request("https://test/501/items", {
-          method: "POST",
-          body: JSON.stringify({ items: [{ menuItemId: 101, quantity: 1 }] }),
-        }),
-        createEnv() as never,
-      ),
+    const stateResponse = await createRoutesWithApiErrorHandler().fetch(
+      new Request("https://test/501/items", {
+        method: "POST",
+        body: JSON.stringify({ items: [{ menuItemId: 101, quantity: 1 }] }),
+      }),
+      createEnv() as never,
     );
-    expect(stateResponse.status).toBe(500);
+    expect(stateResponse.status).toBe(400);
+    await expect(stateResponse.json()).resolves.toMatchObject({
+      error: {
+        code: "BAD_REQUEST",
+        message: "Cannot add items to an order with status: ready",
+      },
+    });
 
     getOrder.mockResolvedValueOnce({
       id: 501,
@@ -1104,16 +1144,21 @@ describe("guest order routes", () => {
       notes: "existing",
       items: Array.from({ length: 20 }, (_, index) => ({ id: index + 1 })),
     });
-    const limitResponse = await withSilencedRouteError(() =>
-      routes.fetch(
-        new Request("https://test/501/items", {
-          method: "POST",
-          body: JSON.stringify({ items: [{ menuItemId: 101, quantity: 1 }] }),
-        }),
-        createEnv() as never,
-      ),
+    const limitResponse = await createRoutesWithApiErrorHandler().fetch(
+      new Request("https://test/501/items", {
+        method: "POST",
+        body: JSON.stringify({ items: [{ menuItemId: 101, quantity: 1 }] }),
+      }),
+      createEnv() as never,
     );
-    expect(limitResponse.status).toBe(500);
+    expect(limitResponse.status).toBe(400);
+    await expect(limitResponse.json()).resolves.toMatchObject({
+      error: {
+        code: "BAD_REQUEST",
+        message: "Guest orders cannot exceed 20 items total",
+      },
+    });
+    expect(addItemsToOrder).not.toHaveBeenCalled();
   });
 
   it("adds items to pending guest orders", async () => {
@@ -1242,17 +1287,21 @@ describe("guest order routes", () => {
       status: "completed",
     });
 
-    const response = await withSilencedRouteError(() =>
-      routes.fetch(
-        new Request("https://test/501/cancel", {
-          method: "POST",
-          headers: { Authorization: "Bearer gt_test_token" },
-        }),
-        createEnv() as never,
-      ),
+    const response = await createRoutesWithApiErrorHandler().fetch(
+      new Request("https://test/501/cancel", {
+        method: "POST",
+        headers: { Authorization: "Bearer gt_test_token" },
+      }),
+      createEnv() as never,
     );
 
-    expect(response.status).toBe(500);
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      error: {
+        code: "BAD_REQUEST",
+        message: "Cannot cancel an order with status: completed",
+      },
+    });
     expect(cancelOrder).not.toHaveBeenCalled();
   });
 });

@@ -323,6 +323,9 @@ describe("MenuService", () => {
     const tableColumns = Object.keys(getTableColumns(categoriesTable));
     const futureColumn = "__futureColumn";
     const { service } = createService();
+    // The future column is on the row itself, so a transformCategory that
+    // spread the raw row (and leaked every new column to callers) would carry
+    // it through and fail this test; only an explicit projection drops it.
     const transformed = (
       service as unknown as {
         transformCategory: (
@@ -330,7 +333,9 @@ describe("MenuService", () => {
         ) => Record<string, unknown>;
       }
     ).transformCategory({
-      ...Object.fromEntries(tableColumns.map((column) => [column, column])),
+      ...Object.fromEntries(
+        [...tableColumns, futureColumn].map((column) => [column, column]),
+      ),
       isActive: true,
       isVisible: true,
       createdAt: new Date("2026-06-01T00:00:00.000Z"),
@@ -810,6 +815,12 @@ describe("MenuService", () => {
     ).resolves.toMatchObject({
       id: 9,
       status: Status.INACTIVE,
+    });
+    expect(dbService.createCategory).toHaveBeenCalledWith(
+      expect.objectContaining({ restaurantId: "rest-1", name: "Drinks" }),
+    );
+    expect(dbService.updateCategory).toHaveBeenCalledWith(9, {
+      isActive: false,
     });
   });
 

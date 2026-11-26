@@ -811,8 +811,37 @@ describe("role and scope", () => {
     expect((await json(asAdmin)).data.restaurantId).toBe(b.restaurantId);
   });
 
+  it.each([
+    ["chef", 2],
+    ["service crew", 3],
+    ["cashier", 4],
+  ] as const)(
+    "refuses a plan change from a %s (role %i) and leaves the tier alone",
+    async (_label, role) => {
+      const { restaurantId } = await shop();
+      const staff = await seed.user({
+        username: `plan-staff-${++userSeq}`,
+        role,
+        restaurantId,
+      });
+      const staffToken = await testApp.authHelper.staffToken(
+        staff.id,
+        role,
+        restaurantId,
+      );
+
+      const res = await call("/billing/plan/change", staffToken, "POST", {
+        planTier: "pro",
+      });
+      expect(res.status).toBe(403);
+      const sub = await subOf(restaurantId);
+      expect(sub.planTier).toBe("trial");
+      expect(sub.pendingPlanTier).toBeNull();
+    },
+  );
+
   it("requires the CSRF token on writes (the webhook exemption does not reach /plan)", async () => {
-    const { ownerToken } = await shop();
+    const { restaurantId, ownerToken } = await shop();
     const res = await testApp.app.fetch(
       new Request("https://test/api/v1/billing/plan/change", {
         method: "POST",
@@ -826,5 +855,6 @@ describe("role and scope", () => {
       }),
     );
     expect(res.status).toBe(403);
+    expect((await subOf(restaurantId)).planTier).toBe("trial");
   });
 });

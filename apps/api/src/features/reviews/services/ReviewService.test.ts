@@ -954,7 +954,7 @@ describe("ReviewService against real D1", () => {
       ).resolves.toBeNull();
     });
 
-    it("returns a null order number when the order has since gone", async () => {
+    it("returns a null customer name once the order no longer names a customer", async () => {
       const { restaurant, review, owner, order } = await seedReviewToReplyTo();
       // reviews.order_id cascades, so the review would go with the order.
       // Detaching the customer instead exercises the same nullable join the

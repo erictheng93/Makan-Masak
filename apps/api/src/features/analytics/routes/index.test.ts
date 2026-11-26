@@ -234,8 +234,15 @@ describe("analytics routes", () => {
     expect(response.status).toBe(200);
     expect(serviceFns.clearCache).toHaveBeenCalledWith("rest-1");
 
-    response = await request("/other/sync", "POST", {}).res;
+    serviceFns.clearCache.mockClear();
+    const denied = request("/other/sync", "POST", {});
+    response = await denied.res;
     expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: "ANALYTICS_SYNC_FORBIDDEN" },
+    });
+    expect(denied.kv.put).not.toHaveBeenCalled();
+    expect(serviceFns.clearCache).not.toHaveBeenCalled();
 
     auth.user = { id: "user-1", username: "admin", role: 0 };
     response = await rawRequest("/rest-2/sync", "POST", "{bad");
@@ -397,24 +404,40 @@ describe("analytics routes", () => {
         request("/dashboard?period=week").res,
         request("/revenue?groupBy=day").res,
         request("/financial-report").res,
+        request("/products").res,
+        request("/customers").res,
+        request("/export?type=revenue").res,
+        request("/owner-dashboard").res,
+        request("/rest-1/sync", "POST", { sync_id: "x" }).res,
       ]);
 
-      expect(responses.map((r) => r.status)).toEqual([403, 403, 403]);
+      expect(responses.map((r) => r.status)).toEqual([
+        403, 403, 403, 403, 403, 403, 403, 403,
+      ]);
       expect(serviceFns.getDashboardData).not.toHaveBeenCalled();
       expect(serviceFns.getRevenueAnalytics).not.toHaveBeenCalled();
       expect(serviceFns.getFinancialReport).not.toHaveBeenCalled();
+      expect(serviceFns.getProductAnalytics).not.toHaveBeenCalled();
+      expect(serviceFns.getCustomerAnalytics).not.toHaveBeenCalled();
+      expect(serviceFns.generateExport).not.toHaveBeenCalled();
+      expect(serviceFns.clearCache).not.toHaveBeenCalled();
     },
   );
 
   it.each([3, 4, 5])(
-    "rejects role %i from the chef-visible performance analytics",
+    "rejects role %i from the chef-visible performance, realtime and SSE analytics",
     async (role) => {
       auth.user = { ...auth.user, role };
 
-      const response = await request("/performance?metric=revenue").res;
+      const responses = await Promise.all([
+        request("/performance?metric=revenue").res,
+        request("/realtime-dashboard").res,
+        request("/sse").res,
+      ]);
 
-      expect(response.status).toBe(403);
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403]);
       expect(serviceFns.getPerformanceAnalytics).not.toHaveBeenCalled();
+      expect(serviceFns.getRealtimeData).not.toHaveBeenCalled();
     },
   );
 

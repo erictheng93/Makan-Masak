@@ -211,13 +211,15 @@ describe("POS receipt routes", () => {
           headers: { "Content-Type": "application/json" },
         }),
         request(`/${receiptId}/reprint`, { method: "POST" }),
+        request(`/${receiptId}/cancel`, { method: "POST" }),
         request(`/registers/${registerId}/receipts`),
         request(`/${receiptId}`),
       ]);
 
-      expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403]);
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403, 403]);
       expect(mocks.receiptService.printReceipt).not.toHaveBeenCalled();
       expect(mocks.receiptService.reprintReceipt).not.toHaveBeenCalled();
+      expect(mocks.receiptService.cancelPrint).not.toHaveBeenCalled();
       expect(mocks.receiptService.getReceipts).not.toHaveBeenCalled();
       expect(mocks.receiptService.getReceiptDetail).not.toHaveBeenCalled();
     },
@@ -239,6 +241,28 @@ describe("POS receipt routes", () => {
 
     expect(response.status).toBe(403);
     expect(mocks.receiptService.getReceipts).not.toHaveBeenCalled();
+
+    mocks.tenantAccess.requireRegisterAndShift.mockRejectedValueOnce(
+      new ApiError("FORBIDDEN", "只能存取自己餐廳的收銀機", 403),
+    );
+    response = await request("/print", {
+      method: "POST",
+      body: JSON.stringify(printPayload()),
+      headers: {
+        "Content-Type": "application/json",
+        "X-Register-Id": registerId,
+        "X-Shift-Id": shiftId,
+      },
+    });
+
+    expect(response.status).toBe(403);
+    expect(mocks.tenantAccess.requireRegisterAndShift).toHaveBeenCalledWith(
+      expect.objectContaining({ restaurantId: "restaurant-1" }),
+      registerId,
+      shiftId,
+    );
+    expect(mocks.resolveOrderIdentity).not.toHaveBeenCalled();
+    expect(mocks.receiptService.printReceipt).not.toHaveBeenCalled();
   });
 
   it("prints receipts with register and shift headers", async () => {
@@ -369,6 +393,10 @@ describe("POS receipt routes", () => {
     response = await request(`/${receiptId}/cancel`, { method: "POST" });
     body = await json(response);
     expect(response.status).toBe(200);
+    expect(mocks.tenantAccess.requireReceipt).toHaveBeenCalledWith(
+      expect.objectContaining({ restaurantId: "restaurant-1" }),
+      receiptId,
+    );
     expect(mocks.receiptService.cancelPrint).toHaveBeenCalledWith(receiptId);
     expect(body.success).toBe(true);
   });

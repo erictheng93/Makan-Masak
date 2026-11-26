@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Hono } from "hono";
 import { verify } from "hono/jwt";
 import routes from "./index";
+import { handleAppError } from "../../../utils/app-error-handler";
 
 const mocks = vi.hoisted(() => {
   // `restaurantId` is optional on the real principal — several cases below
@@ -55,15 +57,36 @@ const moduleGateRegistrationKeys = gateMocks.moduleGate.mock.calls.map(
   (call) => call[0],
 );
 
-vi.mock("../services/KitchenService", () => ({
-  KitchenService: vi.fn(function KitchenService() {
-    return {
-      validateChefAccess: mocks.validateChefAccess,
-      getKitchenOrders: mocks.getKitchenOrders,
-      updateOrderItemStatus: mocks.updateOrderItemStatus,
-    };
-  }),
+// validateChefAccess is the only role guard these routes have, so it runs the
+// real KitchenService implementation (spied, so calls can be asserted); only
+// the database-backed methods are stubbed.
+const realChefAccess = vi.hoisted(() => ({
+  check: undefined as
+    | ((userId: string, role: number, restaurantId: string) => boolean)
+    | undefined,
 }));
+
+vi.mock("../services/KitchenService", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../services/KitchenService")>();
+  const silentLogger = { logger: { warn: () => undefined } };
+  realChefAccess.check = (userId, role, restaurantId) =>
+    actual.KitchenService.prototype.validateChefAccess.call(
+      silentLogger as never,
+      userId,
+      role,
+      restaurantId,
+    );
+  return {
+    KitchenService: vi.fn(function KitchenService() {
+      return {
+        validateChefAccess: mocks.validateChefAccess,
+        getKitchenOrders: mocks.getKitchenOrders,
+        updateOrderItemStatus: mocks.updateOrderItemStatus,
+      };
+    }),
+  };
+});
 
 vi.mock("../../../shared/services/order-identity", () => ({
   resolveOrderIdentity: vi.fn((...args: unknown[]) =>
@@ -96,12 +119,24 @@ function jsonRequest(path: string, method: string, body: unknown) {
   });
 }
 
-async function expectIsolatedRouteError(
+// Mounted under the real app error handler, so a guard's 403 or a
+// validation 400 is what the caller actually receives. A bare router answered
+// 500 for every throw, which a crash would satisfy just as well.
+const app = new Hono();
+app.onError(handleAppError);
+app.route("/", routes);
+
+async function expectApiError(
   action: () => Response | Promise<Response>,
+  status: number,
+  code: string,
 ) {
   const response = await action();
-  expect(response.status).toBe(500);
-  await expect(response.text()).resolves.toBe("Internal Server Error");
+  expect(response.status).toBe(status);
+  await expect(response.json()).resolves.toMatchObject({
+    success: false,
+    error: { code },
+  });
 }
 
 describe("kitchen routes", () => {
@@ -114,7 +149,10 @@ describe("kitchen routes", () => {
       role: 2,
       restaurantId: "restaurant-1",
     };
-    mocks.validateChefAccess.mockReturnValue(true);
+    mocks.validateChefAccess.mockImplementation(
+      (userId: string, role: number, restaurantId: string) =>
+        realChefAccess.check!(userId, role, restaurantId),
+    );
     mocks.getKitchenOrders.mockResolvedValue({
       pending: [{ id: 1, orderNumber: "A001" }],
       preparing: [],
@@ -148,7 +186,7 @@ describe("kitchen routes", () => {
 
   it("gets empty notification settings and persists user scoped settings", async () => {
     const env = createEnv();
-    const emptyResponse = await routes.fetch(
+    const emptyResponse = await app.fetch(
       new Request("https://kitchen.test/notification-settings"),
       env as never,
     );
@@ -163,7 +201,7 @@ describe("kitchen routes", () => {
       "json",
     );
 
-    const updateResponse = await routes.fetch(
+    const updateResponse = await app.fetch(
       jsonRequest("/notification-settings", "PUT", {
         sound: true,
         volume: 80,
@@ -189,7 +227,7 @@ describe("kitchen routes", () => {
       }),
     );
 
-    const storedResponse = await routes.fetch(
+    const storedResponse = await app.fetch(
       new Request("https://kitchen.test/notification-settings"),
       env as never,
     );
@@ -215,7 +253,7 @@ describe("kitchen routes", () => {
     mocks.currentUser = { id: "user-22", role: 0, restaurantId: undefined };
     const env = createEnv();
 
-    const response = await routes.fetch(
+    const response = await app.fetch(
       jsonRequest("/notification-settings", "PUT", { tickets: "muted" }),
       env as never,
     );
@@ -228,7 +266,7 @@ describe("kitchen routes", () => {
   });
 
   it("lists kitchen orders after chef and restaurant access checks", async () => {
-    const response = await routes.fetch(
+    const response = await app.fetch(
       new Request("https://kitchen.test/restaurant-1/orders"),
       createEnv() as never,
     );
@@ -255,7 +293,7 @@ describe("kitchen routes", () => {
   });
 
   it("passes an explicit kitchen order limit from the query string", async () => {
-    const response = await routes.fetch(
+    const response = await app.fetch(
       new Request("https://kitchen.test/restaurant-1/orders?limit=250"),
       createEnv() as never,
     );
@@ -270,7 +308,7 @@ describe("kitchen routes", () => {
 
   it("issues short-lived scoped tokens for kitchen SSE connections", async () => {
     const env = createEnv();
-    const response = await routes.fetch(
+    const response = await app.fetch(
       new Request("https://kitchen.test/restaurant-1/events/token", {
         method: "POST",
       }),
@@ -302,7 +340,7 @@ describe("kitchen routes", () => {
   });
 
   it("updates an order item through the canonical route", async () => {
-    const response = await routes.fetch(
+    const response = await app.fetch(
       jsonRequest("/restaurant-1/orders/44/items/9", "PUT", {
         status: "ready",
         notes: "plate now",
@@ -338,7 +376,7 @@ describe("kitchen routes", () => {
   });
 
   it("updates an order item through the canonical route with a public order id", async () => {
-    const response = await routes.fetch(
+    const response = await app.fetch(
       jsonRequest(
         "/restaurant-1/orders/018f0000-0000-7000-8000-000000000044/items/9",
         "PUT",
@@ -366,13 +404,16 @@ describe("kitchen routes", () => {
   });
 
   it("rejects invalid canonical item status bodies before service calls", async () => {
-    await expectIsolatedRouteError(() =>
-      routes.fetch(
-        jsonRequest("/restaurant-1/orders/44/items/9", "PUT", {
-          status: "anything",
-        }),
-        createEnv() as never,
-      ),
+    await expectApiError(
+      () =>
+        app.fetch(
+          jsonRequest("/restaurant-1/orders/44/items/9", "PUT", {
+            status: "anything",
+          }),
+          createEnv() as never,
+        ),
+      400,
+      "VALIDATION_ERROR",
     );
 
     expect(mocks.updateOrderItemStatus).not.toHaveBeenCalled();
@@ -393,11 +434,11 @@ describe("kitchen routes", () => {
         updatedAt: "2026-06-07T00:00:00.000Z",
       });
 
-    const startResponse = await routes.fetch(
+    const startResponse = await app.fetch(
       jsonRequest("/44/items/9/start", "POST", { data: { notes: "fire" } }),
       createEnv() as never,
     );
-    const readyResponse = await routes.fetch(
+    const readyResponse = await app.fetch(
       jsonRequest("/44/items/9/ready", "POST", { notes: "window" }),
       createEnv() as never,
     );
@@ -432,48 +473,140 @@ describe("kitchen routes", () => {
   });
 
   it("rejects malformed legacy route parameters before service calls", async () => {
-    await expectIsolatedRouteError(() =>
-      routes.fetch(
-        jsonRequest("/44/items/bad/start", "POST", {}),
-        createEnv() as never,
-      ),
+    await expectApiError(
+      () =>
+        app.fetch(
+          jsonRequest("/44/items/bad/start", "POST", {}),
+          createEnv() as never,
+        ),
+      400,
+      "INVALID_PARAM",
     );
 
     expect(mocks.updateOrderItemStatus).not.toHaveBeenCalled();
   });
 
   it("rejects kitchen route access when chef role or restaurant checks fail", async () => {
-    mocks.validateChefAccess.mockReturnValueOnce(false);
-    await expectIsolatedRouteError(() =>
-      routes.fetch(
-        new Request("https://kitchen.test/restaurant-1/orders"),
-        createEnv() as never,
-      ),
+    mocks.currentUser = {
+      id: "user-22",
+      role: 4,
+      restaurantId: "restaurant-1",
+    };
+    await expectApiError(
+      () =>
+        app.fetch(
+          new Request("https://kitchen.test/restaurant-1/orders"),
+          createEnv() as never,
+        ),
+      403,
+      "ACCESS_DENIED",
     );
 
+    // A chef of restaurant-2 passes the role check but not the shop check.
     mocks.currentUser = {
       id: "user-22",
       role: 2,
       restaurantId: "restaurant-2",
     };
-    mocks.validateChefAccess.mockReturnValueOnce(true);
-    await expectIsolatedRouteError(() =>
-      routes.fetch(
-        jsonRequest("/restaurant-1/orders/44/items/9", "PUT", {
-          status: "ready",
-        }),
-        createEnv() as never,
-      ),
+    await expectApiError(
+      () =>
+        app.fetch(
+          jsonRequest("/restaurant-1/orders/44/items/9", "PUT", {
+            status: "ready",
+          }),
+          createEnv() as never,
+        ),
+      403,
+      "ACCESS_DENIED",
+    );
+    await expectApiError(
+      () =>
+        app.fetch(
+          new Request("https://kitchen.test/restaurant-1/orders"),
+          createEnv() as never,
+        ),
+      403,
+      "ACCESS_DENIED",
+    );
+    expect(mocks.getKitchenOrders).not.toHaveBeenCalled();
+    expect(mocks.updateOrderItemStatus).not.toHaveBeenCalled();
+    expect(mocks.resolveOrderIdentity).not.toHaveBeenCalled();
+  });
+
+  it.each([4, 5])(
+    "refuses role %i on every kitchen route before the service runs",
+    async (role) => {
+      mocks.currentUser = { id: "user-22", role, restaurantId: "restaurant-1" };
+      const env = createEnv();
+
+      const responses = await Promise.all([
+        app.fetch(
+          new Request("https://kitchen.test/restaurant-1/orders"),
+          env as never,
+        ),
+        app.fetch(
+          jsonRequest("/restaurant-1/orders/44/items/9", "PUT", {
+            status: "ready",
+          }),
+          env as never,
+        ),
+        app.fetch(
+          new Request("https://kitchen.test/restaurant-1/events/token", {
+            method: "POST",
+          }),
+          env as never,
+        ),
+        app.fetch(
+          new Request("https://kitchen.test/restaurant-1/events"),
+          env as never,
+        ),
+        app.fetch(jsonRequest("/44/items/9/start", "POST", {}), env as never),
+      ]);
+
+      expect(responses.map((response) => response.status)).toEqual([
+        403, 403, 403, 403, 403,
+      ]);
+      expect(mocks.validateChefAccess).toHaveBeenCalledWith(
+        "user-22",
+        role,
+        "restaurant-1",
+      );
+      expect(mocks.getKitchenOrders).not.toHaveBeenCalled();
+      expect(mocks.updateOrderItemStatus).not.toHaveBeenCalled();
+      expect(mocks.resolveOrderIdentity).not.toHaveBeenCalled();
+    },
+  );
+
+  it("refuses an SSE token for another restaurant even to a chef", async () => {
+    mocks.currentUser = {
+      id: "user-22",
+      role: 2,
+      restaurantId: "restaurant-2",
+    };
+
+    await expectApiError(
+      () =>
+        app.fetch(
+          new Request("https://kitchen.test/restaurant-1/events/token", {
+            method: "POST",
+          }),
+          createEnv() as never,
+        ),
+      403,
+      "ACCESS_DENIED",
     );
   });
 
   it("rejects legacy updates when restaurant context or chef access is missing", async () => {
     mocks.currentUser = { id: "user-22", role: 2, restaurantId: undefined };
-    await expectIsolatedRouteError(() =>
-      routes.fetch(
-        jsonRequest("/44/items/9/start", "POST", {}),
-        createEnv() as never,
-      ),
+    await expectApiError(
+      () =>
+        app.fetch(
+          jsonRequest("/44/items/9/start", "POST", {}),
+          createEnv() as never,
+        ),
+      403,
+      "RESTAURANT_ACCESS_DENIED",
     );
 
     mocks.currentUser = {
@@ -481,22 +614,32 @@ describe("kitchen routes", () => {
       role: 4,
       restaurantId: "restaurant-1",
     };
-    mocks.validateChefAccess.mockReturnValueOnce(false);
-    await expectIsolatedRouteError(() =>
-      routes.fetch(
-        jsonRequest("/44/items/9/ready", "POST", {}),
-        createEnv() as never,
-      ),
+    await expectApiError(
+      () =>
+        app.fetch(
+          jsonRequest("/44/items/9/ready", "POST", {}),
+          createEnv() as never,
+        ),
+      403,
+      "CHEF_ACCESS_REQUIRED",
     );
+    expect(mocks.updateOrderItemStatus).not.toHaveBeenCalled();
   });
 
   it("rejects SSE event access before opening a stream when checks fail", async () => {
-    mocks.validateChefAccess.mockReturnValueOnce(false);
-    await expectIsolatedRouteError(() =>
-      routes.fetch(
-        new Request("https://kitchen.test/restaurant-1/events"),
-        createEnv() as never,
-      ),
+    mocks.currentUser = {
+      id: "user-22",
+      role: 5,
+      restaurantId: "restaurant-1",
+    };
+    await expectApiError(
+      () =>
+        app.fetch(
+          new Request("https://kitchen.test/restaurant-1/events"),
+          createEnv() as never,
+        ),
+      403,
+      "CHEF_ACCESS_REQUIRED",
     );
 
     mocks.currentUser = {
@@ -504,12 +647,14 @@ describe("kitchen routes", () => {
       role: 2,
       restaurantId: "restaurant-2",
     };
-    mocks.validateChefAccess.mockReturnValueOnce(true);
-    await expectIsolatedRouteError(() =>
-      routes.fetch(
-        new Request("https://kitchen.test/restaurant-1/events"),
-        createEnv() as never,
-      ),
+    await expectApiError(
+      () =>
+        app.fetch(
+          new Request("https://kitchen.test/restaurant-1/events"),
+          createEnv() as never,
+        ),
+      403,
+      "RESTAURANT_ACCESS_DENIED",
     );
   });
 });

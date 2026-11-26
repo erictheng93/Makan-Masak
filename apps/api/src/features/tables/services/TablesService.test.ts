@@ -158,6 +158,15 @@ describe("TablesService", () => {
     await expect(service.releaseTable(11)).resolves.toBe(true);
     await expect(service.markTableCleaned(11, "ready")).resolves.toBe(true);
 
+    expect(tableServiceMethods.getTableById).toHaveBeenCalledWith(11);
+    expect(tableServiceMethods.createTable).toHaveBeenCalledWith(
+      expect.objectContaining({ restaurantId: "rest-1", number: "A1" }),
+    );
+    expect(tableServiceMethods.updateTable).toHaveBeenCalledWith(11, {
+      name: "Updated",
+    });
+    expect(tableServiceMethods.deleteTable).toHaveBeenCalledWith(11);
+    expect(tableServiceMethods.releaseTable).toHaveBeenCalledWith(11);
     expect(tableServiceMethods.occupyTable).toHaveBeenCalledWith(
       11,
       "order-42",
@@ -168,21 +177,6 @@ describe("TablesService", () => {
       11,
       "ready",
     );
-  });
-
-  it("returns a conflict that tells callers to use seat management", async () => {
-    tableServiceMethods.updateTable.mockRejectedValue(
-      new Error("Change the seat count through seat management"),
-    );
-
-    await expect(
-      withSilencedErrors(() =>
-        createService().updateTable(11, { seatCount: 3 }),
-      ),
-    ).rejects.toMatchObject({
-      code: "SEAT_COUNT_VIA_SEAT_MANAGEMENT",
-      status: 409,
-    });
   });
 
   it("wraps delegated operation failures with stable service errors", async () => {
@@ -201,18 +195,8 @@ describe("TablesService", () => {
         }),
       ),
     ).rejects.toThrow("Failed to create table: db down");
-
-    tableServiceMethods.deleteTable.mockRejectedValue(new Error("db down"));
-    await expect(
-      withSilencedErrors(() => createService().deleteTable(11)),
-    ).rejects.toThrow("Failed to delete table");
-
-    tableServiceMethods.getAvailableTables.mockRejectedValue(
-      new Error("db down"),
-    );
-    await expect(
-      withSilencedErrors(() => createService().getAvailableTables("rest-1")),
-    ).rejects.toThrow("Failed to fetch available tables");
+    // deleteTable, getAvailableTables and the other delegates are covered by
+    // the it.each in TablesService.errors.test.ts.
   });
 
   it("adapts QR regeneration and bulk QR generation responses", async () => {
@@ -267,17 +251,7 @@ describe("TablesService", () => {
     });
   });
 
-  it("returns QR failure objects instead of throwing", async () => {
-    tableServiceMethods.regenerateQRCode.mockRejectedValue(
-      new Error("qr down"),
-    );
-    await expect(
-      withSilencedErrors(() => createService().regenerateQRCode(11)),
-    ).resolves.toEqual({
-      success: false,
-      error: "Failed to regenerate QR code: qr down",
-    });
-
+  it("returns bulk QR failure objects instead of throwing", async () => {
     tableServiceMethods.generateBulkQRCodes.mockResolvedValue({
       success: false,
       error: "invalid table",

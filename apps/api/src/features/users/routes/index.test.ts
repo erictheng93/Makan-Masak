@@ -20,6 +20,9 @@ const serviceMethods = vi.hoisted(() => ({
   updateUserStatus: vi.fn(),
   verifyUser: vi.fn(),
   resetPassword: vi.fn(),
+  archiveUser: vi.fn(),
+  restoreUser: vi.fn(),
+  setAdminTier: vi.fn(),
 }));
 const usersService = vi.hoisted(() =>
   vi.fn(function UsersService() {
@@ -107,14 +110,22 @@ describe("users routes", () => {
         send("/9/role", "PATCH", { role: 1 }),
         send("/9/status", "PATCH", { isActive: false }),
         send("/9/reset-password", "POST", { newPassword: strongPassword }),
+        send("/9", "DELETE"),
+        send("/9/restore", "POST"),
+        send("/9/verify", "PATCH"),
       ]);
 
-      expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403, 403]);
+      expect(responses.map((r) => r.status)).toEqual([
+        403, 403, 403, 403, 403, 403, 403, 403,
+      ]);
       expect(serviceMethods.getUsers).not.toHaveBeenCalled();
       expect(serviceMethods.createUser).not.toHaveBeenCalled();
       expect(serviceMethods.changeUserRole).not.toHaveBeenCalled();
       expect(serviceMethods.updateUserStatus).not.toHaveBeenCalled();
       expect(serviceMethods.resetPassword).not.toHaveBeenCalled();
+      expect(serviceMethods.archiveUser).not.toHaveBeenCalled();
+      expect(serviceMethods.restoreUser).not.toHaveBeenCalled();
+      expect(serviceMethods.verifyUser).not.toHaveBeenCalled();
     },
   );
 
@@ -132,6 +143,52 @@ describe("users routes", () => {
 
     expect(response.status).toBe(403);
     expect(usersService).not.toHaveBeenCalled();
+  });
+
+  it("lets a platform admin set an admin tier through the service", async () => {
+    serviceMethods.setAdminTier.mockResolvedValue({
+      id: "9",
+      adminTier: "support",
+    });
+
+    const response = await routes.fetch(
+      new Request("https://test/9/admin-tier", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ adminTier: "support" }),
+      }),
+      createEnv() as never,
+    );
+
+    expect(response.status).toBe(200);
+    expect(serviceMethods.setAdminTier).toHaveBeenCalledWith(
+      currentUser,
+      "9",
+      "support",
+    );
+  });
+
+  it("archives and restores an employee through the service", async () => {
+    currentUser.role = 1;
+    serviceMethods.archiveUser.mockResolvedValue("User archived");
+    const archiveResponse = await routes.fetch(
+      new Request("https://test/42", { method: "DELETE" }),
+      createEnv() as never,
+    );
+    expect(archiveResponse.status).toBe(200);
+    await expect(archiveResponse.json()).resolves.toMatchObject({
+      success: true,
+      message: "User archived",
+    });
+    expect(serviceMethods.archiveUser).toHaveBeenCalledWith(currentUser, "42");
+
+    serviceMethods.restoreUser.mockResolvedValue("User restored");
+    const restoreResponse = await routes.fetch(
+      new Request("https://test/42/restore", { method: "POST" }),
+      createEnv() as never,
+    );
+    expect(restoreResponse.status).toBe(200);
+    expect(serviceMethods.restoreUser).toHaveBeenCalledWith(currentUser, "42");
   });
 
   it("lists users with normalized filters", async () => {

@@ -384,6 +384,9 @@ describe("SystemService", () => {
       cursor: undefined,
     });
     expect(kv.delete).toHaveBeenCalledWith("system:error-stats:all");
+    // The prefix sweep must stay inside the error-stats namespace.
+    expect(kv.delete).not.toHaveBeenCalledWith("other:key");
+    expect(kv.values.has("other:key")).toBe(true);
   });
 
   it("swallows Slack notification failures and skips missing webhook URLs", async () => {

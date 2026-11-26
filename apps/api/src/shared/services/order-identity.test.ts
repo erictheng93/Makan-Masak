@@ -7,15 +7,12 @@ import {
 } from "./order-identity";
 
 function createDb(rows: Array<OrderIdentityRow | null>) {
-  return {
-    prepare: vi.fn((sql: string) => ({
-      bind: vi.fn((...bindings: unknown[]) => ({
-        first: vi.fn(async () => rows.shift() ?? null),
-        sql,
-        bindings,
-      })),
-    })),
-  } as unknown as D1Database;
+  const bind = vi.fn((..._bindings: unknown[]) => ({
+    first: vi.fn(async () => rows.shift() ?? null),
+  }));
+  const prepare = vi.fn((_sql: string) => ({ bind }));
+  const db = { prepare } as unknown as D1Database;
+  return Object.assign(db, { bind, prepare });
 }
 
 describe("order identity resolver", () => {
@@ -26,18 +23,19 @@ describe("order identity resolver", () => {
     expect(toOrderLookupInput(" ORD-42 ")).toEqual({ lookupKey: "ORD-42" });
   });
 
-  it("rejects invalid identifiers before querying", async () => {
-    await expect(resolveOrderIdentity(createDb([]), "")).rejects.toMatchObject({
-      code: "ORDER_ID_INVALID",
-      status: 400,
-    });
-    await expect(resolveOrderIdentity(createDb([]), " ")).rejects.toMatchObject(
-      {
+  it.each(["", " "])(
+    "rejects invalid identifier %j before querying",
+    async (identifier) => {
+      const db = createDb([]);
+      await expect(
+        resolveOrderIdentity(db, identifier, { restaurantId: "restaurant-1" }),
+      ).rejects.toMatchObject({
         code: "ORDER_ID_INVALID",
         status: 400,
-      },
-    );
-  });
+      });
+      expect(db.prepare).not.toHaveBeenCalled();
+    },
+  );
 
   it("resolves ids, order numbers and client mutation ids inside the given restaurant", async () => {
     const orderId = "018f0000-0000-7000-8000-000000000101";
@@ -59,20 +57,46 @@ describe("order identity resolver", () => {
       orderNumber: "ORD-101",
       restaurantId: "restaurant-1",
     });
+    expect(db.prepare).toHaveBeenCalledOnce();
+    // Tenant isolation: the restaurant filter must be part of the query and
+    // bound first, so another shop's order with the same alias cannot match.
     expect(db.prepare).toHaveBeenCalledWith(
       expect.stringContaining(
-        "(`id` = ? OR `order_number` = ? OR `client_mutation_id` = ?)",
+        "WHERE `restaurant_id` = ? AND (`id` = ? OR `order_number` = ? OR `client_mutation_id` = ?)",
       ),
+    );
+    expect(db.bind).toHaveBeenCalledWith(
+      "restaurant-1",
+      orderId,
+      orderId,
+      orderId,
     );
   });
 
-  it("requires restaurant scope for non-numeric identifiers by default", async () => {
+  it.each(["ORD-303", "303", "018f0000-0000-7000-8000-000000000303"])(
+    "requires restaurant scope for %s by default and never queries",
+    async (identifier) => {
+      const db = createDb([]);
+      await expect(resolveOrderIdentity(db, identifier)).rejects.toMatchObject({
+        code: "RESTAURANT_ID_REQUIRED",
+        status: 400,
+      });
+      expect(db.prepare).not.toHaveBeenCalled();
+    },
+  );
+
+  it("queries without a restaurant filter only when aliases are explicitly unscoped", async () => {
+    const db = createDb([
+      { id: "o-1", order_number: "ORD-1", restaurant_id: "restaurant-9" },
+    ]);
+
     await expect(
-      resolveOrderIdentity(createDb([]), "ORD-303"),
-    ).rejects.toMatchObject({
-      code: "RESTAURANT_ID_REQUIRED",
-      status: 400,
-    });
+      resolveOrderIdentity(db, "ORD-1", { requireRestaurantForAliases: false }),
+    ).resolves.toMatchObject({ id: "o-1", restaurantId: "restaurant-9" });
+    expect(db.prepare).toHaveBeenCalledWith(
+      expect.not.stringContaining("`restaurant_id` = ?"),
+    );
+    expect(db.bind).toHaveBeenCalledWith("ORD-1", "ORD-1", "ORD-1");
   });
 
   it("maps misses to ORDER_NOT_FOUND", async () => {

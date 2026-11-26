@@ -58,6 +58,7 @@ vi.mock("@makanmasak/database", async (importOriginal) => {
 });
 
 import { AnalyticsService as DatabaseAnalyticsService } from "@makanmasak/database";
+import { KVCacheService } from "../../../core/cache";
 import { AnalyticsService } from "./AnalyticsService";
 
 function createService() {
@@ -476,6 +477,53 @@ describe("AnalyticsService", () => {
     expect(mocks.cache.clear).toHaveBeenNthCalledWith(1, "analytics:*:7:*");
     expect(mocks.cache.clear).toHaveBeenNthCalledWith(2, "analytics:*");
   });
+
+  // Known bug: clearCache(restaurantId) builds the glob "analytics:*:7:*", but
+  // KVCacheService.clear only strips a trailing "*" and lists by literal
+  // prefix, and KV has no glob. No key starts with "analytics:*", so a
+  // restaurant-scoped clear deletes nothing. Remove .fails once it does.
+  it.fails(
+    "clearCache(restaurantId) actually removes that restaurant's cached analytics",
+    async () => {
+      const actual = await vi.importActual<
+        typeof import("../../../core/cache")
+      >("../../../core/cache");
+      const store = new Map<string, string>([
+        ["analytics:dashboard:v2:7:today", "{}"],
+        ['analytics:revenue:{"restaurantId":"7"}', "[]"],
+      ]);
+      const kv = {
+        get: vi.fn(async (key: string) => store.get(key) ?? null),
+        put: vi.fn(async (key: string, value: string) => {
+          store.set(key, value);
+        }),
+        delete: vi.fn(async (key: string) => {
+          store.delete(key);
+        }),
+        list: vi.fn(async ({ prefix }: { prefix?: string }) => ({
+          keys: [...store.keys()]
+            .filter((name) => name.startsWith(prefix ?? ""))
+            .map((name) => ({ name })),
+          list_complete: true,
+        })),
+      };
+      vi.mocked(KVCacheService).mockImplementationOnce(function (
+        namespace: KVNamespace,
+      ) {
+        return new actual.KVCacheService(namespace);
+      } as never);
+
+      const service = new AnalyticsService(
+        {} as D1Database,
+        { DB: {} as D1Database, CACHE_KV: kv as never } as unknown as Env,
+        kv as never,
+      );
+      await service.clearCache("7");
+
+      expect(kv.list).toHaveBeenCalled();
+      expect([...store.keys()]).toEqual([]);
+    },
+  );
 
   it("reads through a replica-eligible D1 session", () => {
     createService();

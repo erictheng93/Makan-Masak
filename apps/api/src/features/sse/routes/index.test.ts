@@ -157,6 +157,25 @@ describe("legacy SSE compatibility routes", () => {
       ),
     );
     expect(missingToken.status).toBe(401);
+    await expect(missingToken.json()).resolves.toMatchObject({
+      success: false,
+      error: { code: "MISSING_AUTH_TOKEN" },
+    });
+
+    // Signed, but not by us: verification must run, not just decoding.
+    const forged = await withSilencedRouteError(async () =>
+      routes.fetch(
+        new Request(
+          `https://api.test/events?token=${await sign(
+            { id: "user-42", username: "owner", role: 0 },
+            "y".repeat(32),
+            "HS256",
+          )}`,
+        ),
+        createEnv() as never,
+      ),
+    );
+    expect(forged.status).toBe(401);
 
     const missingSecret = await withSilencedRouteError(async () =>
       routes.fetch(
@@ -249,5 +268,6 @@ describe("legacy SSE compatibility routes", () => {
       success: true,
       data: { timestamp: expect.any(Number), iso: expect.any(String) },
     });
+    expect(authMiddleware).toHaveBeenCalledTimes(2);
   });
 });

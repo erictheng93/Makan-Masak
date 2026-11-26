@@ -292,13 +292,20 @@ describe("ForecastService", () => {
         {
           menuItemId: 1,
           menuItemName: "Tea",
-          predicted: expect.any(Number),
-          confidence: expect.any(Number),
+          // WMA 14 ((20*.4 + 10*.3 + 10*.2 + 10*.1)), plus half the +50% trend.
+          predicted: 17.5,
+          confidence: 0.65,
           trend: "up",
+          trendPercent: 50,
+          historicalAvg: 12.5,
         },
       ],
     });
     expect(saveSpy).toHaveBeenCalledTimes(2);
+    expect(saveSpy).toHaveBeenCalledWith(
+      "restaurant-1",
+      expect.objectContaining({ date: "2026-06-09", type: "item_level" }),
+    );
     expect(
       JSON.parse(
         values.get("forecast:restaurant-1:2026-06-08:item_level") ?? "[]",

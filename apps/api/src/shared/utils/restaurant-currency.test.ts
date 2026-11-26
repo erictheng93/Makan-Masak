@@ -11,6 +11,7 @@ import {
   currencyFromRestaurantSettings,
   displayCurrencyFromRestaurantSettings,
   resolveCurrencyForRequest,
+  resolveDisplaySharedRestaurantCurrency,
   resolveRestaurantCurrency,
   resolveSharedRestaurantCurrency,
   sharedCurrency,
@@ -253,5 +254,25 @@ describe("restaurant currency resolution against real D1", () => {
     await expect(
       resolveSharedRestaurantCurrency(testDb.db, []),
     ).rejects.toMatchObject({ status: 400 });
+  });
+
+  // Every other test of this read path mocks it; the market-checkout GETs
+  // depend on it never throwing for data that was valid when written.
+  it("labels a display read without throwing on missing or broken vendors", async () => {
+    const myr = await seedRestaurant({ currency: "MYR" });
+    const usd = await seedRestaurant({ currency: "USD" });
+
+    await expect(
+      resolveDisplaySharedRestaurantCurrency(testDb.db, [myr, "missing"]),
+    ).resolves.toBe("MYR");
+    await expect(
+      resolveDisplaySharedRestaurantCurrency(testDb.db, [usd]),
+    ).resolves.toBe("TWD");
+    await expect(
+      resolveDisplaySharedRestaurantCurrency(testDb.db, ["missing"]),
+    ).resolves.toBe("TWD");
+    await expect(
+      resolveDisplaySharedRestaurantCurrency(testDb.db, ["", ""]),
+    ).resolves.toBe("TWD");
   });
 });

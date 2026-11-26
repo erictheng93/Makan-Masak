@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import {
   ingredientDefinitions,
   ingredientStockMovements,
@@ -46,6 +47,18 @@ function mockMutationResults(fixtures: MutationFixtures<FixtureName> = {}) {
   return fixtureDb;
 }
 
+/**
+ * Renders the WHERE of the Nth select issued so far, so a test can prove which
+ * columns a read is scoped by rather than only reading its fixture back.
+ */
+function selectWhereSql(index: number) {
+  const query = mocks.db.select.mock.results[index]?.value as {
+    where: { mock: { calls: unknown[][] } };
+  };
+  const condition = query.where.mock.calls[0]?.[0];
+  return new SQLiteSyncDialect().sqlToQuery(condition as never);
+}
+
 function createService() {
   return new IngredientService({} as D1Database);
 }
@@ -73,6 +86,10 @@ function ingredientRow(overrides: Record<string, unknown> = {}) {
 describe("IngredientService", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useRealTimers();
+  });
+
+  afterEach(() => {
     vi.useRealTimers();
   });
 
@@ -132,6 +149,17 @@ describe("IngredientService", () => {
         },
       ],
     });
+
+    // The count and the page must apply the same tenant and filter terms.
+    for (const index of [0, 1]) {
+      const where = selectWhereSql(index);
+      expect(where.sql).toContain(
+        '"ingredient_definitions"."restaurant_id" = ?',
+      );
+      expect(where.params).toEqual(
+        expect.arrayContaining(["restaurant-1", "Dry goods", "%Rice%"]),
+      );
+    }
   });
 
   it("gets ingredients by restaurant scope and returns null for misses", async () => {
@@ -154,6 +182,19 @@ describe("IngredientService", () => {
       isActive: true,
     });
     await expect(createService().get("restaurant-1", 404)).resolves.toBeNull();
+
+    // Ingredient ids are a global autoincrement: without the restaurant term
+    // shop B could read shop A's ingredient by id.
+    const scoped = selectWhereSql(0);
+    expect(scoped.sql).toContain(
+      '"ingredient_definitions"."restaurant_id" = ?',
+    );
+    expect(scoped.sql).toContain(
+      '"ingredient_definitions"."deleted_at_ms" is null',
+    );
+    expect(scoped.params).toEqual(
+      expect.arrayContaining([101, "restaurant-1"]),
+    );
   });
 
   it("creates and bulk imports ingredients with cent-normalized costs", async () => {
@@ -526,5 +567,16 @@ describe("IngredientService", () => {
     ).resolves.toEqual([
       expect.objectContaining({ id: 2, delta: -8, balanceAfter: 12 }),
     ]);
+
+    const scoped = selectWhereSql(0);
+    expect(scoped.sql).toContain(
+      '"ingredient_stock_movements"."ingredient_id" = ?',
+    );
+    expect(scoped.sql).toContain(
+      '"ingredient_stock_movements"."restaurant_id" = ?',
+    );
+    expect(scoped.params).toEqual(
+      expect.arrayContaining([101, "restaurant-1"]),
+    );
   });
 });

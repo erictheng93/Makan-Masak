@@ -16,7 +16,7 @@
  *
  *   1. `EXPECTED_GRANTS` — a literal, hand-transcribed tier -> module table
  *      written from the product spec (basic = 3 core modules; pro = core + 6
- *      pro modules; enterprise = all 15; trial = all 15). It never reads
+ *      pro modules; enterprise = all 14; trial = all 14). It never reads
  *      `PLAN_DEFAULT_MODULES`.
  *   2. `PLAN_DEFAULT_MODULES` / `MODULES` — the shipped constants.
  *
@@ -24,8 +24,8 @@
  * A separate "source of truth guard" describe block asserts (1) === (2) in
  * both directions, including key sets. So:
  *
- *   - a broken `resolveModule` (e.g. `return true`) fails 18 deny cases;
- *   - `return false` fails 42 allow cases;
+ *   - a broken `resolveModule` (e.g. `return true`) fails 16 deny cases;
+ *   - `return false` fails 40 allow cases;
  *   - a tier lookup bug (basic reading pro's row) fails;
  *   - a corrupted `PLAN_DEFAULT_MODULES` fails the guard block, which points
  *     directly at the literal table so the drift has to be acknowledged;
@@ -261,7 +261,7 @@ async function seedSubscription(input: {
 /** Far enough in the future that the trial tier is never expired in tests. */
 const FAR_FUTURE = new Date("2099-01-01T00:00:00.000Z");
 
-/** One restaurant per tier, shared by the 60-case matrix. */
+/** One restaurant per tier, shared by the 56-case matrix. */
 const tierRestaurantId: Partial<Record<PlanTier, string>> = {};
 
 beforeAll(async () => {
@@ -337,7 +337,7 @@ describe("source of truth guard", () => {
   });
 });
 
-// ─── 2. Full tier x module matrix (4 x 15 = 60 cases) ────────────────────────
+// ─── 2. Full tier x module matrix (4 x 14 = 56 cases) ────────────────────────
 
 describe("tier x module matrix", () => {
   describe.each(ALL_TIERS)("plan tier: %s", (tier) => {
@@ -493,15 +493,6 @@ describe("error code contract", () => {
       code: "MODULE_NOT_ENABLED",
       status: 403,
     });
-  });
-
-  it("the denial codes are mutually distinct", () => {
-    const codes = [
-      "NO_RESTAURANT",
-      "SUBSCRIPTION_NOT_FOUND",
-      "MODULE_NOT_ENABLED",
-    ];
-    expect(new Set(codes).size).toBe(codes.length);
   });
 
   it("never leaks the module key or restaurant id in the denial message", async () => {
@@ -943,7 +934,7 @@ describe("subscription cache", () => {
       .set({ planTier: "basic" })
       .where(eq(shopSubscriptions.restaurantId, restaurantId));
 
-    // Documented current behaviour: still allowed, for up to the 300s TTL.
+    // Documented current behaviour: still allowed, for up to the 3600s TTL.
     await expect(
       attemptGate("pos", { role: 1, restaurantId }),
     ).resolves.toMatchObject({ allowed: true });
@@ -1002,12 +993,13 @@ describe("subscription cache", () => {
   });
 
   it("coerces a numeric restaurantId to the same string cache key", async () => {
-    const restaurantId = tierRestaurantId.basic as string;
-    await attemptGate("menu_management", {
+    // Legacy tokens can carry a numeric restaurantId; moduleGate String()s it.
+    const result = await attemptGate("menu_management", {
       role: 1,
-      restaurantId: restaurantId as unknown as string,
+      restaurantId: 4242 as unknown as string,
     });
-    expect(kv.gets[0]).toBe(`subscription:${restaurantId}`);
+    expect(kv.gets).toEqual(["subscription:4242"]);
+    expect(result).toMatchObject({ code: "SUBSCRIPTION_NOT_FOUND" });
   });
 });
 

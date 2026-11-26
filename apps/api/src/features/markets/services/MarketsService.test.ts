@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import type { SQL } from "drizzle-orm";
 
@@ -323,6 +323,13 @@ describe("MarketsService", () => {
     mocks.db.update.mockReset();
     mocks.db.delete.mockReset();
     mocks.db.batch.mockReset();
+  });
+
+  // Fake timers and the Date.now spy are otherwise only undone on the happy
+  // path, so a failing assertion would leak them into every later test.
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it("returns cached public list data and skips market queries", async () => {

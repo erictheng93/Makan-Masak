@@ -288,6 +288,15 @@ describe("AIAnalyticsService", () => {
   });
 
   it("rejects report generation when no enabled provider is configured", async () => {
+    // A stored but disabled configuration must not be used: getLLMConfig
+    // filters on enabled = true, so this row reads as "not configured".
+    await testDb.drizzle.insert(aiConfigurations).values({
+      restaurantId: "restaurant-1",
+      provider: "openai",
+      apiKeyEncrypted: "ciphertext",
+      enabled: false,
+    });
+
     await expect(
       service.generateReport("restaurant-1", { range: "30d" }),
     ).rejects.toMatchObject({
@@ -295,6 +304,7 @@ describe("AIAnalyticsService", () => {
       status: 400,
     });
     expect(analyticsMocks.insightsGenerateReport).not.toHaveBeenCalled();
+    expect(cryptoMocks.decrypt).not.toHaveBeenCalled();
   });
 
   it("delegates product analysis requests to ProductAnalysisService", async () => {
@@ -339,7 +349,19 @@ describe("AIAnalyticsService", () => {
   });
 
   it("aggregates usage statistics with optional date filters", async () => {
+    await seedRestaurant("restaurant-2");
     await testDb.drizzle.insert(aiUsageLogs).values([
+      {
+        // Another shop's usage inside the date window must not be counted.
+        restaurantId: "restaurant-2",
+        provider: "openai",
+        model: "gpt-test",
+        operation: "generate_report",
+        tokensUsed: 9999,
+        latencyMs: 9999,
+        success: true,
+        createdAt: "2026-06-03T08:00:00.000Z",
+      },
       {
         restaurantId: "restaurant-1",
         provider: "openai",
@@ -397,5 +419,7 @@ describe("AIAnalyticsService", () => {
       "model-b",
     ]);
     expect(AIAnalyticsService.getDefaultModel("openai")).toBe("default-model");
+    expect(analyticsMocks.getAvailableModels).toHaveBeenCalledWith("openai");
+    expect(analyticsMocks.getDefaultModel).toHaveBeenCalledWith("openai");
   });
 });

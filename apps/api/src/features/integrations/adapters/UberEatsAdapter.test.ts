@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { UberEatsAdapter } from "./UberEatsAdapter";
 import { PlatformOrderRejectedError } from "./PlatformOrderRejectedError";
 import { syntheticUberOrder } from "../__fixtures__/synthetic-uber-order";
@@ -36,7 +36,8 @@ function createAdapter() {
 }
 
 describe("UberEatsAdapter", () => {
-  beforeEach(() => {
+  // fetch and Date.now spies are restored after each test, the last one included.
+  afterEach(() => {
     vi.restoreAllMocks();
   });
 

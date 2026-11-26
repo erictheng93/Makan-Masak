@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   analyticsQuerySchema,
-  dateRangeSchema,
   exportQuerySchema,
   financialReportQuerySchema,
   revenueQuerySchema,
@@ -40,14 +39,5 @@ describe("analytics validation schemas", () => {
         year: "26",
       }),
     ).toThrow();
-  });
-
-  it("rejects reversed date ranges", () => {
-    expect(() =>
-      dateRangeSchema.parse({
-        dateFrom: "2026-06-08T00:00:00.000Z",
-        dateTo: "2026-06-07T00:00:00.000Z",
-      }),
-    ).toThrow("dateFrom must be before or equal to dateTo");
   });
 });

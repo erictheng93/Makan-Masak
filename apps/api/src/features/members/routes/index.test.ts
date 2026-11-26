@@ -557,7 +557,7 @@ const EMPTY_MEMBER = {
 
 describe("members export", () => {
   it.each([2, 3, 4, 5])(
-    "refuses role %i for export, stats and member orders",
+    "refuses role %i on every owner-only member route",
     async (role) => {
       mocks.currentUser.role = role;
       const env = createEnv() as never;
@@ -581,12 +581,39 @@ describe("members export", () => {
           ),
           env,
         ),
+        app.fetch(new Request(`https://test/${RESTAURANT_ID}/members`), env),
+        app.fetch(
+          new Request(`https://test/${RESTAURANT_ID}/members/${MEMBER_ID}`),
+          env,
+        ),
+        app.fetch(
+          jsonRequest(
+            `https://test/${RESTAURANT_ID}/members/${MEMBER_ID}`,
+            "PATCH",
+            { note: "x" },
+          ),
+          env,
+        ),
+        app.fetch(
+          new Request(
+            `https://test/${RESTAURANT_ID}/members/${MEMBER_ID}/reveal-contact`,
+            { method: "POST" },
+          ),
+          env,
+        ),
       ]);
 
-      expect(responses.map((r) => r.status)).toEqual([403, 403, 403]);
+      expect(responses.map((r) => r.status)).toEqual([
+        403, 403, 403, 403, 403, 403, 403,
+      ]);
       expect(mocks.exportMembers).not.toHaveBeenCalled();
       expect(mocks.stats).not.toHaveBeenCalled();
       expect(mocks.listOrders).not.toHaveBeenCalled();
+      expect(mocks.list).not.toHaveBeenCalled();
+      expect(mocks.get).not.toHaveBeenCalled();
+      expect(mocks.update).not.toHaveBeenCalled();
+      expect(mocks.revealContact).not.toHaveBeenCalled();
+      expect(mocks.enforcePiiRevealThrottle).not.toHaveBeenCalled();
     },
   );
 

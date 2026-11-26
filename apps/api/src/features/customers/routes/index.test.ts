@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SQL } from "drizzle-orm";
+import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import type { AuthCustomer } from "../../../middleware/auth";
 import { ApiError } from "../../../shared/utils/api-error";
 
@@ -282,8 +284,14 @@ describe("customers routes", () => {
       ],
       pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
     });
-    expect(mocks.checkoutQuery.where).toBeDefined();
-    expect(mocks.checkoutQuery.orderBy).toBeDefined();
+    // The history is filtered to the signed-in customer and newest first; a
+    // missing or wrong filter would list every customer's checkouts.
+    const dialect = new SQLiteSyncDialect();
+    const where = dialect.sqlToQuery(mocks.checkoutQuery.where as SQL);
+    expect(where.sql).toBe('"market_checkout_sessions"."customer_id" = ?');
+    expect(where.params).toEqual(["customer-1"]);
+    const orderBy = dialect.sqlToQuery(mocks.checkoutQuery.orderBy as SQL);
+    expect(orderBy.sql).toBe('"market_checkout_sessions"."created_at_ms" desc');
     expect(mocks.checkoutQuery.limit).toBe(20);
     expect(mocks.checkoutQuery.offset).toBe(0);
   });

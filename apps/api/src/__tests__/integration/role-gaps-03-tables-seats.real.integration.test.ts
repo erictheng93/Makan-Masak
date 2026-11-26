@@ -150,6 +150,10 @@ describe("Role gap coverage: tables and seats owner boundaries", () => {
     expect(tableListRes.status).toBe(200);
     const tableList = await readEnvelope(tableListRes);
     expect(tableList.success).toBe(true);
+    // Only restaurant A's table, never B's.
+    const tableListJson = JSON.stringify(tableList.data);
+    expect(tableListJson).toContain("T-A1");
+    expect(tableListJson).not.toContain("T-B1");
 
     const tableCrossRes = await testApp.app.fetch(
       new Request(`https://test/api/v1/tables/${tableB.id}`, {
@@ -192,6 +196,22 @@ describe("Role gap coverage: tables and seats owner boundaries", () => {
       }),
     );
     expect(tableDeleteCrossRes.status).toBe(403);
+
+    // None of the refused writes reached the database.
+    const tableRows = await testApp.env.DB.prepare(
+      "SELECT restaurant_id, number, name FROM tables ORDER BY number",
+    ).all<{ restaurant_id: string; number: string; name: string }>();
+    expect(tableRows.results).toEqual([
+      expect.objectContaining({
+        restaurant_id: String(restaurantA.id),
+        number: "T-A1",
+      }),
+      expect.objectContaining({
+        restaurant_id: String(restaurantB.id),
+        number: "T-B1",
+        name: "Table B1",
+      }),
+    ]);
 
     const tableBOwnRes = await testApp.app.fetch(
       new Request(`https://test/api/v1/tables/${tableB.id}`, {
@@ -244,6 +264,7 @@ describe("Role gap coverage: tables and seats owner boundaries", () => {
     const seatList = await readEnvelope<SeatList>(seatListRes);
     expect(seatList.success).toBe(true);
     expect(Array.isArray(seatList.data)).toBe(true);
+    expect(seatList.data!.map((seat) => seat.id)).toEqual([seatA.id]);
 
     const seatCrossCreateRes = await testApp.app.fetch(
       new Request("https://test/api/v1/seats/batch-create", {
@@ -272,11 +293,21 @@ describe("Role gap coverage: tables and seats owner boundaries", () => {
     const seatCrossPutRes = await testApp.app.fetch(
       new Request(`https://test/api/v1/seats/${seatB.id}`, {
         method: "PUT",
-        headers: { authorization: `Bearer ${ownerAToken}` },
+        // Full CSRF headers: without them the CSRF guard answers 403 first
+        // and the seat tenancy check is never reached.
+        headers: csrfHeaders(ownerAToken),
         body: JSON.stringify({ seatName: "跨店改名" }),
       }),
     );
     expect(seatCrossPutRes.status).toBe(403);
+    // The refused batch-create added no seat and the refused PUT renamed none.
+    const seatsOfB = await testApp.env.DB.prepare(
+      "SELECT id, seat_name FROM seats WHERE table_id = ?",
+    )
+      .bind(tableB.id)
+      .all<{ id: number; seat_name: string | null }>();
+    expect(seatsOfB.results).toHaveLength(1);
+    expect(seatsOfB.results[0].seat_name).not.toBe("跨店改名");
 
     const seatOwnGetRes = await testApp.app.fetch(
       new Request(`https://test/api/v1/seats/${seatA.id}`, {

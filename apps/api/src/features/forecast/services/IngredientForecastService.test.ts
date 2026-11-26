@@ -368,9 +368,11 @@ describe("IngredientForecastService", () => {
         gap: 11,
       },
     ];
+    // AIEnhancementResult carries no generatedBy; the service sets the label.
     enhancerFns.enhancePredictions.mockResolvedValue({
       enhancedForecasts,
-      generatedBy: "ai_enhanced",
+      recommendations: [],
+      adjustmentReasons: {},
     });
     const service = new IngredientForecastService(
       {} as D1Database,

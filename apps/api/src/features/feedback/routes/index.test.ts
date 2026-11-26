@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthUser } from "../../../middleware/auth";
 import { Hono } from "hono";
 import feedbackRoutes from "./index";
@@ -605,6 +605,43 @@ describe("feedback routes", () => {
     expect(mocks.deleteResponse).toHaveBeenCalledWith(11, "user-10", false);
   });
 
+  it("blocks an owner from mutating another submitter's ticket", async () => {
+    mocks.getFeedbackById.mockResolvedValue(feedback({ userId: "user-99" }));
+    const env = createEnv() as never;
+
+    const responses = await withSilencedRouteError(() =>
+      Promise.all([
+        routes.fetch(
+          jsonRequest("https://test/5", "PATCH", { subject: "Hijack" }),
+          env,
+        ),
+        routes.fetch(new Request("https://test/5", { method: "DELETE" }), env),
+        routes.fetch(
+          jsonRequest("https://test/5/responses", "POST", { message: "Hi" }),
+          env,
+        ),
+        routes.fetch(
+          jsonRequest("https://test/5/responses/11", "PUT", {
+            message: "Edited",
+          }),
+          env,
+        ),
+        routes.fetch(
+          new Request("https://test/5/responses/11", { method: "DELETE" }),
+          env,
+        ),
+      ]),
+    );
+
+    expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403, 403]);
+    expect(mocks.getFeedbackById).toHaveBeenCalledTimes(5);
+    expect(mocks.updateFeedback).not.toHaveBeenCalled();
+    expect(mocks.deleteFeedback).not.toHaveBeenCalled();
+    expect(mocks.addResponse).not.toHaveBeenCalled();
+    expect(mocks.updateResponse).not.toHaveBeenCalled();
+    expect(mocks.deleteResponse).not.toHaveBeenCalled();
+  });
+
   it("returns route errors when response mutations miss", async () => {
     mocks.currentUser.role = 0;
     mocks.updateResponse.mockResolvedValue(null);
@@ -627,6 +664,7 @@ describe("feedback routes", () => {
     );
     expect(deleteResponse.status).toBe(404);
   });
+
   it.each([0, 2, 3, 4, 5])(
     "rejects role %i from creating a support ticket (owner only)",
     async (role) => {

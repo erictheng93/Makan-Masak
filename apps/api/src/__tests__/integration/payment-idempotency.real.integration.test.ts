@@ -510,13 +510,16 @@ describe("atomic POS checkout", () => {
       throw new Error("injected batch failure");
     };
 
-    await expect(
-      svc.processPayment(payment(order.id), {
-        idempotencyKey: "idem-atomic-1",
-        actor: staffActor(restaurant.id),
-      }),
-    ).rejects.toThrow("injected batch failure");
-    realBatch.batch = original;
+    try {
+      await expect(
+        svc.processPayment(payment(order.id), {
+          idempotencyKey: "idem-atomic-1",
+          actor: staffActor(restaurant.id),
+        }),
+      ).rejects.toThrow("injected batch failure");
+    } finally {
+      realBatch.batch = original;
+    }
 
     expect(await orderRow(order.id)).toMatchObject({
       status: "pending",
@@ -542,17 +545,28 @@ describe("atomic POS checkout", () => {
       findPaymentByIdempotencyKey: () => Promise<undefined>;
     };
     internals.findPaymentByIdempotencyKey = async () => undefined;
-    await expect(
-      svc.processPayment(payment(second.id), {
-        idempotencyKey: "idem-atomic-dup",
-        actor: staffActor(restaurant.id),
-      }),
-    ).rejects.toThrow();
+    const failure = svc.processPayment(payment(second.id), {
+      idempotencyKey: "idem-atomic-dup",
+      actor: staffActor(restaurant.id),
+    });
+    await expect(failure).rejects.toThrow();
+    // A 422 here would mean the override did not take and the up-front
+    // mismatch check fired, so the batch rollback was never exercised.
+    await expect(failure).rejects.not.toMatchObject({
+      code: "IDEMPOTENCY_ORDER_MISMATCH",
+    });
 
     expect(await orderRow(second.id)).toMatchObject({
       status: "pending",
+      paymentStatus: "pending",
       paymentTransactionId: null,
     });
+    await expect(
+      testApp.testDb.drizzle
+        .select()
+        .from(paymentTransactions)
+        .where(eq(paymentTransactions.orderId, second.id)),
+    ).resolves.toEqual([]);
   });
 
   it("keeps the table occupied while another open order remains on it", async () => {

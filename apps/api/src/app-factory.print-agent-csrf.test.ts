@@ -77,6 +77,8 @@ describe("print agent CSRF exemption", () => {
     // what it must not do is die at CSRF, which the agent can never satisfy.
     expect(code).not.toBe("INVALID_REQUEST_ORIGIN");
     expect(code).not.toBe("CSRF_TOKEN_MISSING");
+    // ...and it must reach a real route, or a renamed path passes vacuously.
+    expect(code).not.toBe("ROUTE_NOT_FOUND");
   });
 
   it.each([

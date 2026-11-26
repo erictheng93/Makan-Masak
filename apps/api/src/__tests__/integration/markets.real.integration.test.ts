@@ -6,6 +6,7 @@ import {
 import { buildSeedHelpers } from "./helpers/seed-helper";
 import {
   dishSearchIndex,
+  marketJoinRequests,
   markets,
   restaurants,
   restaurantServiceItems,
@@ -4222,6 +4223,93 @@ describe("Markets API — real integration", () => {
       status: "pending",
       message: "We can support the weekend market.",
     });
+  });
+
+  it("keeps an owner out of the admin market routes and out of another shop's market requests", async () => {
+    const ownShop = await seed.restaurant({ name: "Own Shop" });
+    const otherShop = await seed.restaurant({ name: "Other Shop" });
+    const market = await seedMarket(testApp, { slug: "owner-boundary-market" });
+    const owner = await seed.user({
+      role: 1,
+      restaurantId: String(ownShop.id),
+    });
+    const ownerToken = await testApp.authHelper.ownerToken(
+      owner.id,
+      String(ownShop.id),
+    );
+    const headers = {
+      authorization: `Bearer ${ownerToken}`,
+      "content-type": "application/json",
+      ...CSRF_HEADERS,
+    };
+    const call = (path: string, method = "GET", body?: unknown) =>
+      testApp.app.fetch(
+        new Request(`https://test/api/v1${path}`, {
+          method,
+          headers,
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        }),
+      );
+
+    // requireRole([0]) on every /admin/markets route.
+    expect(
+      (
+        await call("/admin/markets", "POST", {
+          slug: "owner-made-market",
+          name: "Owner Made Market",
+          type: "night_market",
+          city: "台中市",
+          district: "西屯區",
+          address: "文華路",
+          latitude: 24.17,
+          longitude: 120.64,
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await call(`/admin/markets/${market.id}/vendors`, "POST", {
+          restaurantId: String(ownShop.id),
+          stallNumber: "Z-01",
+        })
+      ).status,
+    ).toBe(403);
+    expect((await call("/admin/markets/join-requests")).status).toBe(403);
+
+    // The shop id in the path must be the owner's own shop.
+    expect(
+      (
+        await call(
+          `/restaurants/${otherShop.id}/market-join-requests`,
+          "POST",
+          {
+            marketId: market.id,
+          },
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (await call(`/restaurants/${otherShop.id}/market-join-requests`)).status,
+    ).toBe(403);
+    expect((await call(`/restaurants/${otherShop.id}/markets`)).status).toBe(
+      403,
+    );
+
+    expect(
+      await testApp.testDb.drizzle
+        .select({ slug: markets.slug })
+        .from(markets)
+        .where(eq(markets.slug, "owner-made-market")),
+    ).toEqual([]);
+    expect(
+      await testApp.testDb.drizzle
+        .select({ id: restaurantMarketMemberships.id })
+        .from(restaurantMarketMemberships)
+        .where(eq(restaurantMarketMemberships.marketId, market.id)),
+    ).toEqual([]);
+    expect(
+      await testApp.testDb.drizzle.select().from(marketJoinRequests),
+    ).toEqual([]);
   });
 
   it("lets restaurant owners manage public contact channels and FAQs", async () => {

@@ -31,7 +31,9 @@ import cacheRoutes, {
   cleanupSchema,
   createCacheService,
   invalidateTagsSchema,
+  warmupSchema,
 } from "./index";
+import * as validation from "./schemas/validation";
 
 describe("cache feature entrypoint", () => {
   it("exports the default routes and public cache helpers", async () => {
@@ -47,19 +49,10 @@ describe("cache feature entrypoint", () => {
     expect(CacheKeys.menu("restaurant-1")).toBe("menu:restaurant-1");
   });
 
-  it("re-exports cache validation schemas", async () => {
-    expect(
-      invalidateTagsSchema.parse({
-        tags: ["menu", "restaurant"],
-        reason: "refresh public menu",
-      }),
-    ).toEqual({
-      tags: ["menu", "restaurant"],
-      reason: "refresh public menu",
-    });
-    expect(cleanupSchema.parse({})).toEqual({
-      maxAge: 3600,
-      dryRun: false,
-    });
+  it("re-exports the cache validation schemas unchanged", () => {
+    // Their parsing rules are covered in schemas/validation.test.ts.
+    expect(invalidateTagsSchema).toBe(validation.invalidateTagsSchema);
+    expect(warmupSchema).toBe(validation.warmupSchema);
+    expect(cleanupSchema).toBe(validation.cleanupSchema);
   });
 });

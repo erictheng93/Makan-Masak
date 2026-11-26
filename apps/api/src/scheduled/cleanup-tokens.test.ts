@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -214,5 +217,44 @@ describe("cleanupExpiredIdempotencyKeys", () => {
       expect.any(Error),
     );
     errorSpy.mockRestore();
+  });
+});
+
+describe("idempotency scope coverage", () => {
+  function routeSources(dir: string): string[] {
+    return readdirSync(dir).flatMap((name) => {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) return routeSources(path);
+      return name.endsWith(".ts") && !name.endsWith(".test.ts") ? [path] : [];
+    });
+  }
+
+  // BUG (reported, not fixed): features/credits/routes/index.ts reserves keys
+  // under scope "credit", which IDEMPOTENCY_SCOPES does not list, so the
+  // scoped delete above never removes an expired credit reservation and those
+  // rows accumulate forever. Flip to `it` once "credit" is added.
+  it.fails("sweeps every scope a route reserves keys under", async () => {
+    const { IDEMPOTENCY_SCOPES } = await vi.importActual<{
+      IDEMPOTENCY_SCOPES: Record<string, string>;
+    }>("../../../../packages/database/src/schema/idempotency-keys");
+    const featuresDir = fileURLToPath(
+      new URL("../features", import.meta.url).href,
+    );
+    const used = new Set<string>();
+    for (const file of routeSources(featuresDir)) {
+      const source = readFileSync(file, "utf8");
+      for (const match of source.matchAll(
+        /idempotencyMiddleware\(\{[^}]*?scope:\s*"([^"]+)"/g,
+      )) {
+        used.add(match[1]);
+      }
+    }
+
+    expect(used.size).toBeGreaterThan(0);
+    expect(
+      [...used].filter(
+        (scope) => !Object.values(IDEMPOTENCY_SCOPES).includes(scope),
+      ),
+    ).toEqual([]);
   });
 });

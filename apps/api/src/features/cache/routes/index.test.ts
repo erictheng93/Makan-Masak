@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../../shared/utils/api-error";
 
 const mocks = vi.hoisted(() => ({
@@ -14,18 +14,22 @@ const mocks = vi.hoisted(() => ({
     warmup: vi.fn(),
   },
   createCacheService: vi.fn(),
-  roleGates: [] as unknown[],
+  user: null as { id: string; role: number; restaurantId?: string } | null,
 }));
 
-vi.mock("../../../middleware/auth", () => ({
-  authMiddleware: vi.fn(async (_c, next) => {
-    await next();
-  }),
-  requireRole: vi.fn((roles: unknown) => {
-    mocks.roleGates.push(roles);
-    return async (_c: unknown, next: () => Promise<void>) => next();
-  }),
-}));
+// Only JWT verification is stubbed; the real requireRole([0]) runs, so a
+// widened role list on any route fails the 403 cases below.
+vi.mock("../../../middleware/auth", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../../../middleware/auth")>();
+  return {
+    ...actual,
+    authMiddleware: vi.fn(async (c, next) => {
+      if (mocks.user) c.set("user", mocks.user);
+      await next();
+    }),
+  };
+});
 
 vi.mock("../services/CacheService", () => ({
   CACHE_STRATEGIES: {
@@ -91,9 +95,21 @@ async function json(response: Response) {
   };
 }
 
+const CACHE_ROUTES: Array<[string, string, unknown]> = [
+  ["GET", "/stats", undefined],
+  ["GET", "/health", undefined],
+  ["POST", "/invalidate", { tags: ["menu"] }],
+  ["POST", "/cleanup", {}],
+  ["POST", "/warmup", { keys: [{ key: "menu:1", strategy: "MENU" }] }],
+  ["DELETE", "/stats", undefined],
+  ["GET", "/config", undefined],
+  ["POST", "/test", undefined],
+];
+
 describe("cache routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.user = { id: "admin-1", role: 0 };
     vi.spyOn(Date, "now").mockReturnValue(1710000000000);
     vi.spyOn(Math, "random").mockReturnValue(0.25);
     mocks.createCacheService.mockReturnValue(mocks.service);
@@ -119,13 +135,41 @@ describe("cache routes", () => {
     mocks.service.delete.mockResolvedValue(true);
   });
 
-  it("gates every cache route to platform admins only (role 0)", () => {
-    // Auth is stubbed out above, so pin the gate itself: one requireRole([0])
-    // per registered route, never a wider role list.
-    expect(mocks.roleGates.length).toBe(8);
-    expect(mocks.roleGates.length).toBeGreaterThan(0);
-    for (const roles of mocks.roleGates) expect(roles).toEqual([0]);
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
+
+  it.each(
+    CACHE_ROUTES.flatMap(([method, path, body]) =>
+      [1, 2, 3, 4, 5].map(
+        (role) =>
+          [method, path, role, body] as [string, string, number, unknown],
+      ),
+    ),
+  )(
+    "%s %s refuses role %i before touching the cache",
+    async (method, path, role, body) => {
+      mocks.user = { id: `user-${role}`, role, restaurantId: "restaurant-1" };
+
+      const response = await request(path, method, body);
+
+      expect(response.status).toBe(403);
+      expect((await json(response)).error?.code).toBe("INSUFFICIENT_ROLE");
+      expect(mocks.createCacheService).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(CACHE_ROUTES)(
+    "%s %s refuses an unauthenticated request",
+    async (method, path, body) => {
+      mocks.user = null;
+
+      const response = await request(path, method, body);
+
+      expect(response.status).toBe(401);
+      expect(mocks.createCacheService).not.toHaveBeenCalled();
+    },
+  );
 
   it("returns cache stats with derived fields", async () => {
     const response = await request("/stats");

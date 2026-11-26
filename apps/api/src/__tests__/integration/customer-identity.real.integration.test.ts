@@ -255,6 +255,17 @@ describe("Customer Identity API - real integration", () => {
 
   it("revokes refresh tokens on logout", async () => {
     const session = await loginCustomerSession("+886945678901");
+    // Positive control: an untouched session's refresh token is accepted, so
+    // the 401 below comes from revocation and not from a broken refresh path.
+    const control = await loginCustomerSession("+886945678902");
+    const controlRes = await testApp.app.fetch(
+      new Request(`${BASE}/auth/refresh`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ refreshToken: control.refreshToken }),
+      }),
+    );
+    expect(controlRes.status).toBe(200);
 
     const logoutRes = await authedPost(
       session.accessToken,

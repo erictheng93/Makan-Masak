@@ -203,6 +203,10 @@ describe("waiting list routes", () => {
       alreadyJoined: true,
     });
     expect((await request("/", "POST", entry)).status).toBe(403);
+    expect(serviceFns.cancelWaiting).not.toHaveBeenCalled();
+    expect(serviceFns.confirmWaiting).not.toHaveBeenCalled();
+    expect(serviceFns.findActiveTicketByPhone).not.toHaveBeenCalled();
+    expect(serviceFns.listWaitingListHistoryByPhone).not.toHaveBeenCalled();
   });
 
   it("joins the waiting list with optional customer identity", async () => {
@@ -321,6 +325,7 @@ describe("waiting list routes", () => {
       customerPhone: "0912345678",
     });
     expect(response.status).toBe(403);
+    expect(serviceFns.confirmWaiting).toHaveBeenCalledTimes(1);
   });
 
   it("lists protected waiting entries with role-scoped filters", async () => {
@@ -335,6 +340,12 @@ describe("waiting list routes", () => {
       page: 2,
       limit: 10,
     });
+
+    // An owner cannot widen the list to another shop through the query.
+    response = await request("/?restaurantId=rest-2");
+    expect(serviceFns.listWaitingList).toHaveBeenLastCalledWith(
+      expect.objectContaining({ restaurantId: "rest-1" }),
+    );
 
     auth.user = { id: "user-1", username: "admin", role: 0 };
     response = await request("/?restaurantId=rest-2");
@@ -402,6 +413,7 @@ describe("waiting list routes", () => {
       tableId: "table-1",
     });
     expect(response.status).toBe(403);
+    expect(serviceFns.callWaiting).toHaveBeenCalledTimes(1);
 
     response = await request("/ticket-1/call", "POST", {});
     expect(response.status).toBe(400);
@@ -418,6 +430,7 @@ describe("waiting list routes", () => {
 
     response = await request("/stats/other");
     expect(response.status).toBe(403);
+    expect(serviceFns.getWaitingStats).toHaveBeenCalledTimes(1);
   });
 
   it("batch-calls next entries using admin or owner target restaurants", async () => {
@@ -427,6 +440,13 @@ describe("waiting list routes", () => {
 
     expect(response.status).toBe(200);
     expect(serviceFns.batchCallNext).toHaveBeenCalledWith("rest-1", 2);
+
+    // An owner's body restaurantId is ignored in favour of their own shop.
+    response = await request("/batch-call", "POST", {
+      restaurantId: "rest-2",
+      count: 1,
+    });
+    expect(serviceFns.batchCallNext).toHaveBeenLastCalledWith("rest-1", 1);
 
     auth.user = { id: "user-1", username: "admin", role: 0 };
     response = await request("/batch-call", "POST", {

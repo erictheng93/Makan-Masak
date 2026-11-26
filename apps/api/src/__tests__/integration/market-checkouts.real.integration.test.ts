@@ -187,6 +187,9 @@ describe("Market checkouts API - real integration", () => {
     await testApp.testDb.truncateAll();
     // Credit settlement is opt-in; tests that spend real balances enable it.
     testApp.env.STORED_VALUE_CREDITS_ENABLED = "true";
+    // The env object is shared by every test here; a deliverer one test
+    // installs must not keep capturing pushes in the next.
+    delete testApp.env.WEB_PUSH_DELIVERER;
   });
 
   it("rejects unconfigured payment without CSRF, then settles real credits after enablement", async () => {
@@ -485,6 +488,59 @@ describe("Market checkouts API - real integration", () => {
       },
     });
     expect(parentPayment?.completedAt).toBeInstanceOf(Date);
+
+    // Refunding a market checkout and listing every checkout are platform
+    // admin actions (requireRole([0])): one vendor's owner or cashier must
+    // not refund money that also belongs to the other stall.
+    const vendorOwner = await seed.user({
+      role: 1,
+      restaurantId: String(vendorA.id),
+    });
+    const vendorCashier = await seed.user({
+      role: 4,
+      restaurantId: String(vendorA.id),
+    });
+    const nonAdminTokens = [
+      await testApp.authHelper.ownerToken(vendorOwner.id, String(vendorA.id)),
+      await testApp.authHelper.staffToken(
+        vendorCashier.id,
+        4,
+        String(vendorA.id),
+      ),
+    ];
+    for (const token of nonAdminTokens) {
+      const forbiddenRefund = await testApp.app.fetch(
+        new Request(
+          `https://test/api/v1/market-checkouts/${checkoutId}/refund`,
+          {
+            method: "POST",
+            headers: {
+              ...CSRF_HEADERS,
+              authorization: `Bearer ${token}`,
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({ reason: "not_an_admin" }),
+          },
+        ),
+      );
+      expect(forbiddenRefund.status).toBe(403);
+      const forbiddenList = await testApp.app.fetch(
+        new Request(`https://test/api/v1/market-checkouts/admin`, {
+          headers: { authorization: `Bearer ${token}` },
+        }),
+      );
+      expect(forbiddenList.status).toBe(403);
+    }
+    expect(
+      await testApp.testDb.drizzle
+        .select({
+          status: marketCheckoutPayments.status,
+          refundedAmountCents: marketCheckoutPayments.refundedAmountCents,
+        })
+        .from(marketCheckoutPayments)
+        .where(eq(marketCheckoutPayments.checkoutId, checkoutId))
+        .get(),
+    ).toEqual({ status: "paid", refundedAmountCents: 0 });
 
     const adminToken = await testApp.authHelper.adminToken(String(vendorA.id));
     const adminRes = await testApp.app.fetch(

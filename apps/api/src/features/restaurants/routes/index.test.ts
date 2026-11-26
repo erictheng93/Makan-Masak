@@ -551,6 +551,59 @@ describe("restaurants routes", () => {
 
     res = await request("/rest-1/qr/shop/generate", "POST");
     expect(res.status).toBe(403);
+    expect(restaurantFns.createServiceItem).not.toHaveBeenCalled();
+    expect(restaurantFns.getRestaurantStats).not.toHaveBeenCalled();
+    expect(restaurantFns.generateShopQrCode).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["PUT", "/rest-1", { name: "Renamed" }, "updateRestaurant"],
+    ["PUT", "/rest-1/service-items/1", { name: "x" }, "updateServiceItem"],
+    ["DELETE", "/rest-1/service-items/1", undefined, "deleteServiceItem"],
+    ["POST", "/rest-1/qr/shop/regenerate", undefined, "regenerateShopQrCode"],
+    ["GET", "/rest-1/qr/shop", undefined, "getShopQrCodeInfo"],
+    [
+      "POST",
+      "/rest-1/qr/shop/upload-image",
+      { imageUrl: "https://cdn.example.test/qr.png" },
+      "updateShopQrCodeImage",
+    ],
+    ["PUT", "/rest-1/shop-mode", { enabled: true }, "updateShopMode"],
+  ] as const)(
+    "refuses another shop's owner on %s %s",
+    async (method, path, body, serviceFn) => {
+      auth.user = {
+        id: "user-7",
+        username: "owner",
+        role: 1,
+        restaurantId: "other",
+      };
+
+      const res = await request(path, method, body);
+
+      expect(res.status).toBe(403);
+      expect(restaurantFns[serviceFn]).not.toHaveBeenCalled();
+    },
+  );
+
+  it("refuses another shop's owner on market memberships and join requests", async () => {
+    auth.user = {
+      id: "user-7",
+      username: "owner",
+      role: 1,
+      restaurantId: "other",
+    };
+
+    const responses = await Promise.all([
+      request("/rest-1/markets"),
+      request("/rest-1/market-join-requests"),
+      request("/rest-1/market-join-requests", "POST", { marketId: "m-1" }),
+    ]);
+
+    expect(responses.map((r) => r.status)).toEqual([403, 403, 403]);
+    expect(marketFns.listRestaurantMemberships).not.toHaveBeenCalled();
+    expect(marketFns.listRestaurantJoinRequests).not.toHaveBeenCalled();
+    expect(marketFns.createJoinRequest).not.toHaveBeenCalled();
   });
 
   it("updates restaurants with previous district sync and deactivates restaurants", async () => {

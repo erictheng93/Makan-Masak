@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const uuidState = vi.hoisted(() => ({ next: 1 }));
 
@@ -468,8 +468,9 @@ describe("GroupOrdersService formatting and cache behavior", () => {
   });
 
   afterEach(() => {
-    vi.mocked(console.log).mockRestore();
-    vi.mocked(console.error).mockRestore();
+    // Restores every vi.spyOn — the console sinks and any Math.random stub —
+    // even when a test fails before its own cleanup line.
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -1458,7 +1459,8 @@ describe("GroupOrdersService formatting and cache behavior", () => {
 
   it("does not recover inactive or expired group orders", async () => {
     const service = createService();
-    useDb(service, createDb({ groupOrders: [[]] }));
+    const db = createDb({ groupOrders: [[]] });
+    useDb(service, db);
 
     await expect(
       service.recoverHost("completed-group", "recovery-1"),
@@ -1466,6 +1468,20 @@ describe("GroupOrdersService formatting and cache behavior", () => {
       success: false,
       error: "Invalid recovery code",
     });
+
+    // The fixture ignores WHERE, so an empty result alone proves nothing. The
+    // lookup itself must carry the code and the active-status filter, or a
+    // wrong code or a closed group would come back as a match in D1.
+    const lookup = db.selectWhereClauses.find(
+      ({ table }) => table === groupOrders,
+    );
+    expect(conditionContainsBoundValue(lookup?.condition, "recovery-1")).toBe(
+      true,
+    );
+    expect(conditionContainsBoundValue(lookup?.condition, "active")).toBe(true);
+    expect(
+      conditionContainsBoundValue(lookup?.condition, "completed-group"),
+    ).toBe(true);
   });
 
   it("joins active groups and rejects full or duplicate-member groups", async () => {
@@ -1528,6 +1544,33 @@ describe("GroupOrdersService formatting and cache behavior", () => {
       email: "lin@example.test",
     });
     expect(values.has("group_order:group-1")).toBe(false);
+  });
+
+  // Bug: joinGroup deletes only `group_order:{id}`, a key nothing writes any
+  // more (see createGroupOrder). The summary GET /orders/group/:id serves is
+  // cached under `group_order_summary:{id}` for 300s, and the joiner's client
+  // loads exactly that summary right after joining — so it can come back
+  // without the member who just joined. Every other mutation deletes both keys.
+  it.fails("invalidates the cached summary when a member joins", async () => {
+    const { kv, values } = createKV();
+    values.set("group_order_summary:group-1", JSON.stringify({ stale: true }));
+    const service = new GroupOrdersService({} as D1Database, kv);
+    useDb(
+      service,
+      createDb({
+        groupOrders: [[baseGroupOrder]],
+        groupMembers: [
+          [{ count: 1 }],
+          [],
+          [{ ...hostMember, id: "uuid-1", name: "Lin", role: "member" }],
+        ],
+      }),
+    );
+
+    await expect(
+      service.joinGroup("ABC12345", { memberName: "Lin" }),
+    ).resolves.toMatchObject({ success: true });
+    expect(values.has("group_order_summary:group-1")).toBe(false);
   });
 
   it("returns join errors for missing groups and database failures", async () => {
@@ -2695,50 +2738,12 @@ describe("GroupOrdersService formatting and cache behavior", () => {
     });
   });
 
-  it("keeps proportional and individual equivalent while there are no fixed shared fees", async () => {
-    const individualService = createService();
-    useDb(
-      individualService,
-      createSplitDb({
-        restaurantSettings: { serviceChargeRate: 0.1, taxRate: 0.05 },
-        members: [hostMember, secondMember],
-        items: [
-          cartItem("cart-1", "member-1", 1000),
-          cartItem("cart-2", "member-2", 2000),
-        ],
-      }),
-    );
-    const individual = await individualService.splitBill("group-1", {
-      splitType: "individual",
-    });
-
-    const proportionalService = createService();
-    useDb(
-      proportionalService,
-      createSplitDb({
-        restaurantSettings: { serviceChargeRate: 0.1, taxRate: 0.05 },
-        members: [hostMember, secondMember],
-        items: [
-          cartItem("cart-1", "member-1", 1000),
-          cartItem("cart-2", "member-2", 2000),
-        ],
-      }),
-    );
-    const proportional = await proportionalService.splitBill("group-1", {
-      splitType: "proportional",
-    });
-
-    // This equivalence only holds while every shared fee is proportional to
-    // subtotal. A flat fee (delivery) would require the two to diverge.
-    //
-    // Read this as documentation, not as a tripwire: both split types now
-    // route through the same branch in splitBill, so the assertion compares
-    // one code path against itself and cannot fail. The warning that actually
-    // has to be seen lives at that branch condition, next to the code someone
-    // would be editing.
-    expect(proportional.data).toEqual(individual.data);
-  });
-
+  // Note on proportional vs individual (referenced from split-allocation.ts):
+  // both split types route through the same branch, which is only correct
+  // while every shared fee is itself proportional to subtotal (tax, service
+  // charge). A flat fee such as delivery would require the two to diverge.
+  // A test comparing the two outputs compared one code path with itself and
+  // could not fail, so it was removed; this note keeps the warning.
   it.each([
     {
       name: "three people evenly split $100",
@@ -3964,24 +3969,22 @@ describe("GroupOrdersService formatting and cache behavior", () => {
 
     it("requires a payment to match the bill to the cent", async () => {
       const service = createService();
-      useDb(
-        service,
-        createDb({
-          groupOrders: [[{ ...baseGroupOrder, status: "checkout" }]],
-          groupMembers: [[hostMember]],
-          splitBills: [
-            [
-              {
-                id: "split-1",
-                groupOrderId: "group-1",
-                memberId: "member-1",
-                totalAmountCents: 3300,
-                paymentStatus: "pending",
-              },
-            ],
+      const db = createDb({
+        groupOrders: [[{ ...baseGroupOrder, status: "checkout" }]],
+        groupMembers: [[hostMember]],
+        splitBills: [
+          [
+            {
+              id: "split-1",
+              groupOrderId: "group-1",
+              memberId: "member-1",
+              totalAmountCents: 3300,
+              paymentStatus: "pending",
+            },
           ],
-        }),
-      );
+        ],
+      });
+      useDb(service, db);
 
       // The old ±0.01 tolerance accepted 32.99 for a 33.00 bill.
       await expect(
@@ -3991,7 +3994,11 @@ describe("GroupOrdersService formatting and cache behavior", () => {
           { paymentMethod: "cash", amount: 32.99 },
           "staff",
         ),
-      ).resolves.toMatchObject({ success: false });
+      ).resolves.toEqual({
+        success: false,
+        error: "Payment amount (32.99) does not match split bill amount (33)",
+      });
+      expect(db.updates).toHaveLength(0);
     });
   });
 
@@ -4465,8 +4472,9 @@ describe("cart mutations return a renderable row", () => {
   });
 
   afterEach(() => {
-    vi.mocked(console.log).mockRestore();
-    vi.mocked(console.error).mockRestore();
+    // Restores every vi.spyOn — the console sinks and any Math.random stub —
+    // even when a test fails before its own cleanup line.
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -4495,21 +4503,19 @@ describe("cart mutations return a renderable row", () => {
 
   it("names the dish when an item is added", async () => {
     const service = createService();
-    useDb(
-      service,
-      createDb({
-        groupOrders: [[baseGroupOrder], [{ restaurantId: "restaurant-1" }]],
-        groupMembers: [[hostMember]],
-        menuItems: [[menuItemRow]],
-        restaurants: [[{ settings: { taxRate: 0, serviceChargeRate: 0 } }]],
-        groupCartItems: [
-          [{ total: 25, totalCents: 2500 }],
-          [{ total: 25, totalCents: 2500 }],
-          [storedCartItem],
-        ],
-        splitBills: [[]],
-      }),
-    );
+    const db = createDb({
+      groupOrders: [[baseGroupOrder], [{ restaurantId: "restaurant-1" }]],
+      groupMembers: [[hostMember]],
+      menuItems: [[menuItemRow]],
+      restaurants: [[{ settings: { taxRate: 0, serviceChargeRate: 0 } }]],
+      groupCartItems: [
+        [{ total: 25, totalCents: 2500 }],
+        [{ total: 25, totalCents: 2500 }],
+        [storedCartItem],
+      ],
+      splitBills: [[]],
+    });
+    useDb(service, db);
 
     const result = await service.addCartItem("group-1", {
       memberId: "member-1",
@@ -4521,6 +4527,20 @@ describe("cart mutations return a renderable row", () => {
     expect(result.data).toMatchObject({
       menuItem: { id: 10, name: "Laksa", price: 12.5 },
     });
+    // getGroupOrder builds { ...formatCartItem(row), menuItem: { id, name,
+    // price, imageUrl } }. A second, thinner shape for the same row is what
+    // let the missing name through in the first place.
+    expect(Object.keys(result.data?.menuItem ?? {}).sort()).toEqual(
+      ["id", "imageUrl", "name", "price"].sort(),
+    );
+    // The fixture ignores WHERE, so pin the tenant filter on the lookup: a
+    // menu item id from another restaurant must not price this group's cart.
+    const menuLookup = db.selectWhereClauses.find(
+      ({ table }) => table === menuItems,
+    );
+    expect(
+      conditionContainsBoundValue(menuLookup?.condition, "restaurant-1"),
+    ).toBe(true);
   });
 
   it("names the dish when an item is updated", async () => {
@@ -4587,43 +4607,5 @@ describe("cart mutations return a renderable row", () => {
       ["id", "imageUrl", "name", "price"].sort(),
     );
     expect(menuItem).toMatchObject({ name: "Laksa", price: 12.5 });
-  });
-
-  it("uses the same row shape getGroupOrder already returns", async () => {
-    const service = createService();
-    useDb(
-      service,
-      createDb({
-        groupOrders: [[baseGroupOrder], [{ restaurantId: "restaurant-1" }]],
-        groupMembers: [[hostMember]],
-        menuItems: [[menuItemRow]],
-        restaurants: [[{ settings: { taxRate: 0, serviceChargeRate: 0 } }]],
-        groupCartItems: [
-          [{ total: 25, totalCents: 2500 }],
-          [{ total: 25, totalCents: 2500 }],
-          [storedCartItem],
-        ],
-        splitBills: [[]],
-      }),
-    );
-
-    const added = await service.addCartItem("group-1", {
-      memberId: "member-1",
-      menuItemId: 10,
-      quantity: 2,
-    });
-
-    // getGroupOrder builds { ...formatCartItem(row), menuItem: { id, name,
-    // price, imageUrl } }. A second, thinner shape for the same row is what
-    // let the missing name through in the first place.
-    const addedMenuItem = added.data?.menuItem;
-    if (!addedMenuItem) {
-      throw new Error(
-        `expected an added cart item, got ${JSON.stringify(added)}`,
-      );
-    }
-    expect(Object.keys(addedMenuItem).sort()).toEqual(
-      ["id", "imageUrl", "name", "price"].sort(),
-    );
   });
 });

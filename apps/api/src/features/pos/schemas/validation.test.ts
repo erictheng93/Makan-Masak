@@ -3,6 +3,7 @@ import {
   cashMovementSchema,
   marketCheckoutPosPaymentSchema,
   printReceiptSchema,
+  processRefundSchema,
   queryPaginationSchema,
   registerQuerySchema,
   startShiftSchema,
@@ -68,5 +69,32 @@ describe("POS validation schemas", () => {
     expect(() =>
       printReceiptSchema.parse({ orderId: "10", copies: 6 }),
     ).toThrow();
+  });
+
+  // The shift route compares operatorId with String(user.id); a numeric id
+  // must arrive as a string or every non-admin start would be refused.
+  it("coerces numeric operator ids to strings", () => {
+    expect(
+      startShiftSchema.parse({ registerId, operatorId: 11, startAmount: 0 })
+        .operatorId,
+    ).toBe("11");
+  });
+
+  it("only accepts positive, cent-aligned refund amounts", () => {
+    const base = {
+      originalOrderId: 101,
+      refundType: "partial",
+      refundMethod: "cash",
+      reasonCode: "customer_request",
+    };
+
+    expect(processRefundSchema.parse({ ...base, refundAmount: 12.5 })).toEqual(
+      expect.objectContaining({ originalOrderId: "101", refundAmount: 12.5 }),
+    );
+    for (const refundAmount of [0, -5, 12.345]) {
+      expect(
+        processRefundSchema.safeParse({ ...base, refundAmount }).success,
+      ).toBe(false);
+    }
   });
 });

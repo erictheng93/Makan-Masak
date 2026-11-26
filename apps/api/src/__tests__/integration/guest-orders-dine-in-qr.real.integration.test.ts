@@ -104,6 +104,17 @@ describe("Guest dine-in orders — signed QR proof (real D1)", () => {
 
   const items = (id: number) => [{ menuItemId: id, quantity: 1 }];
 
+  // A 403 alone could come from any guard; pin it to the QR check and prove
+  // nothing was written.
+  async function expectQrRefused(res: Response) {
+    expect(res.status).toBe(403);
+    await expect(res.json()).resolves.toMatchObject({
+      success: false,
+      error: { code: "QR_VERIFICATION_FAILED" },
+    });
+    expect(await testApp.testDb.drizzle.select().from(orders)).toHaveLength(0);
+  }
+
   it("stores seat_id for a seat order carrying the valid seat QR", async () => {
     const s = await seedDineIn();
     const res = await post({
@@ -165,7 +176,7 @@ describe("Guest dine-in orders — signed QR proof (real D1)", () => {
       qrCode: `SHOP-${s.restaurantId}-1700000000000`,
       items: items(s.menuItemId),
     });
-    expect(res.status).toBe(403);
+    await expectQrRefused(res);
   });
 
   it("rejects a forged signature", async () => {
@@ -181,7 +192,7 @@ describe("Guest dine-in orders — signed QR proof (real D1)", () => {
       qrCode: forged,
       items: items(s.menuItemId),
     });
-    expect(res.status).toBe(403);
+    await expectQrRefused(res);
   });
 
   it("rejects a stale QR after the table's code was regenerated", async () => {
@@ -197,7 +208,7 @@ describe("Guest dine-in orders — signed QR proof (real D1)", () => {
       qrCode: s.tableQr,
       items: items(s.menuItemId),
     });
-    expect(res.status).toBe(403);
+    await expectQrRefused(res);
   });
 
   it("rejects a valid QR for a different table", async () => {
@@ -209,21 +220,32 @@ describe("Guest dine-in orders — signed QR proof (real D1)", () => {
       qrCode: s.tableQr,
       items: items(s.menuItemId),
     });
-    expect(res.status).toBe(403);
+    await expectQrRefused(res);
   });
 
   it("rejects a seat order whose seat QR belongs to another seat id", async () => {
     const s = await seedDineIn();
+    // A real, active neighbour on the same table: only the seat number in the
+    // signed payload ("01") tells the two apart, so this reaches
+    // SignedQrVerificationService.verifySeat's identifier check rather than
+    // failing early on a missing row.
+    const [neighbour] = await testApp.testDb.drizzle
+      .insert(seats)
+      .values({
+        tableId: s.table.id,
+        seatNumber: "02",
+        qrCode: `seat2-${s.restaurantId}`,
+      })
+      .returning();
     const res = await post({
       restaurantId: s.restaurantId,
       orderType: "seat",
       tableId: s.table.id,
-      seatId: s.seat.id + 1000,
+      seatId: neighbour!.id,
       qrCode: s.seatQr,
       items: items(s.menuItemId),
     });
-    expect(res.status).toBeGreaterThanOrEqual(400);
-    expect(res.status).toBeLessThan(500);
+    await expectQrRefused(res);
   });
 
   it("rejects an inactive table even with a correctly signed QR", async () => {
@@ -239,6 +261,6 @@ describe("Guest dine-in orders — signed QR proof (real D1)", () => {
       qrCode: s.tableQr,
       items: items(s.menuItemId),
     });
-    expect(res.status).toBe(403);
+    await expectQrRefused(res);
   });
 });

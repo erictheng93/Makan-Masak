@@ -37,9 +37,8 @@ vi.mock("../../../shared/middleware", async (importOriginal) => {
       c.set("user", currentUser.value);
       await next();
     }),
-    requireRole: vi.fn(
-      () => async (_c: unknown, next: () => Promise<void>) => next(),
-    ),
+    // Real guard: the owner must pass the role list before the gate is reached.
+    requireRole: vi.fn(actual.requireRole),
   };
 });
 

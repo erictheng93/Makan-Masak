@@ -19,6 +19,8 @@
  * per-route auth chain decide — which is what this test asserts.
  */
 
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { Hono } from "hono";
 import { ApiError } from "../../../shared/utils/api-error";
@@ -347,5 +349,29 @@ describe("orders/* auth gating (bug #4)", () => {
 
     expect(response.status).toBe(401);
     expect(groupServiceMocks.joinGroup).not.toHaveBeenCalled();
+  });
+
+  // buildApp() copies the mount order instead of importing app-factory, so a
+  // blanket gate re-added there would not reach the tests above. Pin the real
+  // wiring: no apiV1.use on /orders, and group mounted before orders.
+  it("app-factory.ts has no blanket /orders gate and mounts group first", () => {
+    const lines = readFileSync(
+      fileURLToPath(new URL("../../../app-factory.ts", import.meta.url).href),
+      "utf8",
+    )
+      .split(/\r?\n/)
+      .map((line) => line.trim());
+
+    expect(
+      lines.filter((line) => /^apiV1\.use\(\s*["']\/orders/.test(line)),
+    ).toEqual([]);
+    const groupMount = lines.indexOf(
+      'apiV1.route("/orders/group", groupOrdersFeature.routes);',
+    );
+    const ordersMount = lines.indexOf(
+      'apiV1.route("/orders", ordersFeature.routes);',
+    );
+    expect(groupMount).toBeGreaterThan(-1);
+    expect(ordersMount).toBeGreaterThan(groupMount);
   });
 });

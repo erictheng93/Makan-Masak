@@ -267,17 +267,29 @@ describe("MarketCheckoutChildOrderSettlement", () => {
         createEnv(),
         paidInput({
           gateway: "credit_balance",
+          // A split that differs from the child-order totals, so the rows can
+          // only match if the caller's allocations were used verbatim.
           allocations: [
-            { orderId: ORDER_A, restaurantId: VENDOR_A, amountCents: AMOUNT_A },
-            { orderId: ORDER_B, restaurantId: VENDOR_B, amountCents: AMOUNT_B },
+            {
+              orderId: ORDER_A,
+              restaurantId: VENDOR_A,
+              amountCents: AMOUNT_A - 1_000,
+            },
+            {
+              orderId: ORDER_B,
+              restaurantId: VENDOR_B,
+              amountCents: AMOUNT_B + 1_000,
+            },
           ],
         }),
       );
 
       expect(result).toEqual({ settled: 2 });
-      expect((await transactionRows()).map((row) => row.gateway)).toEqual([
-        "credit_balance",
-        "credit_balance",
+      expect(
+        (await transactionRows()).map((row) => [row.gateway, row.amountCents]),
+      ).toEqual([
+        ["credit_balance", AMOUNT_A - 1_000],
+        ["credit_balance", AMOUNT_B + 1_000],
       ]);
     });
 

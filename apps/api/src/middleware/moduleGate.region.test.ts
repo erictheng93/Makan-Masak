@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import { moduleGate } from "./moduleGate";
 import { ApiError } from "../shared/utils/api-error";
@@ -53,6 +53,10 @@ describe("moduleGate region policies", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("blocks a module the country disabled even with a shop override", async () => {

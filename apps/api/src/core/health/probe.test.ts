@@ -4,10 +4,14 @@ import { isDeepHealthRequest, probeCache, probeDatabase } from "./probe";
 describe("probeDatabase", () => {
   it("reports healthy when the query round-trips", async () => {
     const first = vi.fn(async () => ({ ok: 1 }));
-    const db = { prepare: vi.fn(() => ({ first })) } as never;
+    const prepare = vi.fn(() => ({ first }));
+    const db = { prepare } as never;
 
     const result = await probeDatabase(db);
 
+    expect(prepare).toHaveBeenCalledOnce();
+    expect(prepare).toHaveBeenCalledWith("SELECT 1 AS ok");
+    expect(first).toHaveBeenCalledOnce();
     expect(result.healthy).toBe(true);
     expect(result.error).toBeUndefined();
     expect(result.latencyMs).toBeGreaterThanOrEqual(0);
@@ -53,11 +57,21 @@ describe("probeDatabase", () => {
 describe("probeCache", () => {
   it("treats a reachable namespace as healthy even on a key miss", async () => {
     // A miss still proves the round trip worked.
-    const kv = { get: vi.fn(async () => null) } as never;
+    const get = vi.fn(async () => null);
+    const kv = { get } as never;
 
     const result = await probeCache(kv);
 
+    expect(get).toHaveBeenCalledOnce();
+    expect(get).toHaveBeenCalledWith("_health_probe");
     expect(result.healthy).toBe(true);
+  });
+
+  it("reports unhealthy when the binding is missing", async () => {
+    const result = await probeCache(undefined);
+
+    expect(result.healthy).toBe(false);
+    expect(result.error).toContain("not configured");
   });
 
   it("does not write, so a public health endpoint cannot burn write quota", async () => {

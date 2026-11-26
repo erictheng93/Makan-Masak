@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   categories,
   dishSearchIndex,
@@ -180,10 +180,14 @@ describe("SearchIndexSyncService fan-out queue", () => {
     updatedRows.length = 0;
     insertedRows.length = 0;
     deletedRows.length = 0;
-    vi.useRealTimers();
     updateMock.mockClear();
     deleteMock.mockClear();
     insertMock.mockClear();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it("onMarketChanged enqueues one restaurant message per member, not inline", async () => {
@@ -255,10 +259,21 @@ describe("SearchIndexSyncService fan-out queue", () => {
   });
 
   it("without a queue, onMarketChanged stays on the inline path", async () => {
-    mockSelectResults({ restaurantMarketMemberships: [[]] });
+    mockSelectResults({
+      restaurantMarketMemberships: [
+        [{ restaurantId: "r1" }, { restaurantId: "r2" }],
+      ],
+    });
     const svc = new SearchIndexSyncService(d1, makeKv());
+    const onRestaurant = vi
+      .spyOn(svc, "onRestaurantChanged")
+      .mockResolvedValue(undefined);
 
-    await expect(svc.onMarketChanged("market-empty")).resolves.toBeUndefined();
+    await svc.onMarketChanged("market-1");
+
+    expect(onRestaurant).toHaveBeenCalledTimes(2);
+    expect(onRestaurant).toHaveBeenCalledWith("r1");
+    expect(onRestaurant).toHaveBeenCalledWith("r2");
   });
 
   it("removes stale index rows when a changed menu item no longer exists", async () => {

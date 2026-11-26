@@ -263,6 +263,10 @@ describe("notification routes", () => {
     });
 
     expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      success: false,
+      error: { code: "RECIPIENT_PHONE_MISSING" },
+    });
     expect(notificationFns.sendNotification).not.toHaveBeenCalled();
   });
 
@@ -323,6 +327,10 @@ describe("notification routes", () => {
     expect(response.status).toBe(200);
     // 查的是呼叫者自己的 id，不是隨便一個 body 帶進來的 id
     expect(env.DB.prepare).toHaveBeenCalledOnce();
+    const statement = env.DB.prepare.mock.results[0]?.value as {
+      bind: ReturnType<typeof vi.fn>;
+    };
+    expect(statement.bind).toHaveBeenCalledWith("user-7");
     expect(notificationFns.sendTestNotification).toHaveBeenCalledWith(
       "email",
       "staff@test.dev",

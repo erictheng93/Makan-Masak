@@ -91,7 +91,7 @@ describe("settlement trust level", () => {
         new URL(
           "../../../../../packages/database/migrations_fresh/0006_split_bill_member_unique.sql",
           import.meta.url,
-        ),
+        ).href,
       ),
       "utf8",
     );

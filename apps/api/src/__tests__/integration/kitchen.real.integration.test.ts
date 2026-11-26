@@ -54,7 +54,7 @@ describe("KitchenService real D1 integration", () => {
       isActive: true,
       createdAt: now,
       updatedAt: now,
-    } as never);
+    });
 
     const [category] = await testDb.drizzle
       .insert(categories)
@@ -66,7 +66,7 @@ describe("KitchenService real D1 integration", () => {
         isVisible: true,
         createdAt: now,
         updatedAt: now,
-      } as never)
+      })
       .returning();
 
     const [menuItem] = await testDb.drizzle
@@ -75,12 +75,11 @@ describe("KitchenService real D1 integration", () => {
         restaurantId,
         categoryId: category.id,
         name: "Nasi Lemak",
-        price: 120,
         priceCents: 12000,
         isAvailable: true,
         createdAt: now,
         updatedAt: now,
-      } as never)
+      })
       .returning();
 
     const [order] = await testDb.drizzle
@@ -91,22 +90,17 @@ describe("KitchenService real D1 integration", () => {
         status: "confirmed",
         orderType: "table",
         orderSource: "direct",
-        subtotal: 120,
-        totalAmount: 120,
         subtotalCents: 12000,
         totalAmountCents: 12000,
-        taxAmount: 0,
         taxAmountCents: 0,
-        serviceCharge: 0,
         serviceChargeCents: 0,
-        discountAmount: 0,
         discountAmountCents: 0,
         paymentStatus: "pending",
         customerInfo: {},
         promotionIds: [],
         createdAt: now,
         updatedAt: now,
-      } as never)
+      })
       .returning();
 
     const [orderItem] = await testDb.drizzle
@@ -115,15 +109,13 @@ describe("KitchenService real D1 integration", () => {
         orderId: order.id,
         menuItemId: menuItem.id,
         quantity: 1,
-        unitPrice: 120,
-        totalPrice: 120,
         unitPriceCents: 12000,
         totalPriceCents: 12000,
         status: "pending",
         itemSnapshot: { name: "Nasi Lemak", price: 120 },
         createdAt: now,
         updatedAt: now,
-      } as never)
+      })
       .returning();
 
     const kitchenService = new KitchenService(buildEnv());

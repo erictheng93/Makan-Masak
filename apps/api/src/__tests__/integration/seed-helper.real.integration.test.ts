@@ -26,11 +26,11 @@ describe("buildSeedHelpers", () => {
     const row = await testDb.db
       .prepare(`SELECT name FROM restaurants WHERE id = ?`)
       .bind(restaurant.id)
-      .first();
-    expect(row).toBeTruthy();
+      .first<{ name: string }>();
+    expect(row?.name).toEqual(expect.any(String));
   });
 
-  it("seed.menuItem requires an existing restaurantId", async () => {
+  it("seed.menuItem inserts an item under the given restaurant", async () => {
     const seed = buildSeedHelpers(testDb);
     const r = await seed.restaurant();
     const item = await seed.menuItem(r.id);
@@ -48,5 +48,11 @@ describe("buildSeedHelpers", () => {
     const r = await seed.restaurant();
     const order = await seed.order(r.id);
     expect(order.id).toBeTruthy();
+
+    const row = await testDb.db
+      .prepare(`SELECT restaurant_id FROM orders WHERE id = ?`)
+      .bind(order.id)
+      .first<{ restaurant_id: string }>();
+    expect(row?.restaurant_id).toBe(String(r.id));
   });
 });

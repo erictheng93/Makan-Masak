@@ -203,6 +203,60 @@ describe("BackupController", () => {
     expect(backupService.getBackupById).toHaveBeenCalledWith(uuid);
   });
 
+  it.each([
+    ["createBackup", { body: { restaurant_id: restaurantId } }, "createBackup"],
+    ["listBackups", { query: { restaurant_id: restaurantId } }, "listBackups"],
+    ["downloadBackup", { params: { id: uuid } }, "downloadBackup"],
+    [
+      "restoreBackup",
+      { params: { id: uuid }, body: { restaurant_id: restaurantId } },
+      "restoreFromBackup",
+    ],
+    ["deleteBackup", { params: { id: uuid } }, "deleteBackup"],
+    [
+      "getRestaurantMetrics",
+      { params: { restaurant_id: restaurantId } },
+      "getRestaurantMetrics",
+    ],
+    [
+      "getRestaurantAlerts",
+      { params: { restaurant_id: restaurantId } },
+      "getRestaurantAlerts",
+    ],
+    ["acknowledgeAlert", { params: { id: "alert-1" } }, "acknowledgeAlert"],
+    ["resolveAlert", { params: { id: "alert-1" } }, "resolveAlert"],
+  ] as const)(
+    "%s answers 403 and never reaches the service when restaurant access is denied",
+    async (action, ctx, serviceMethod) => {
+      validationService.verifyRestaurantAccess.mockRejectedValueOnce(
+        forbidden("Access denied to this restaurant", "FORBIDDEN"),
+      );
+
+      const response = await controller[action](createContext(ctx) as never);
+
+      expect(response.status).toBe(403);
+      await expect(readJson(response)).resolves.toMatchObject({
+        success: false,
+        error: { code: "FORBIDDEN" },
+      });
+      expect(validationService.verifyRestaurantAccess).toHaveBeenCalledOnce();
+      expect(backupService[serviceMethod]).not.toHaveBeenCalled();
+    },
+  );
+
+  it("does not save a configuration for a restaurant the caller cannot access", async () => {
+    validationService.verifyRestaurantAccess.mockRejectedValueOnce(
+      forbidden("Access denied to this restaurant", "FORBIDDEN"),
+    );
+
+    const response = await controller.saveConfiguration(
+      createContext({ body: { restaurant_id: restaurantId } }) as never,
+    );
+
+    expect(response.status).toBe(403);
+    expect(configService.createOrUpdateConfiguration).not.toHaveBeenCalled();
+  });
+
   it("downloads only completed backups and returns service download responses", async () => {
     let response = await controller.downloadBackup(
       createContext({ params: { id: uuid } }) as never,

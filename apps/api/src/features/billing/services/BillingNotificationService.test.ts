@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SendEmail } from "@cloudflare/workers-types";
 import type { Env } from "../../../types/env";
 import {
@@ -122,7 +122,7 @@ describe("BillingNotificationService", () => {
           NOTIFICATION_EMAIL: { send } as unknown as SendEmail,
           BILLING_EMAIL_FROM: "billing@makanmasak.com",
         }),
-      ).send(input({ text: "Trial <ends> & renews" })),
+      ).send(input({ text: `Trial <ends> & "renews" 'today'` })),
     ).resolves.toEqual({
       status: NOTIFICATION_DISPATCH_STATUSES.SENT,
       duplicate: false,
@@ -134,8 +134,8 @@ describe("BillingNotificationService", () => {
         to: "owner@example.test",
         from: "billing@makanmasak.com",
         subject: "Trial ending",
-        text: "Trial <ends> & renews",
-        html: "<pre>Trial &lt;ends&gt; &amp; renews</pre>",
+        text: `Trial <ends> & "renews" 'today'`,
+        html: "<pre>Trial &lt;ends&gt; &amp; &quot;renews&quot; &#39;today&#39;</pre>",
       }),
     );
     expect(insertValues(statements)?.[5]).toBe("sent");
@@ -216,6 +216,28 @@ describe("BillingNotificationService", () => {
       "skipped_provider_unconfigured",
     ]);
     expect(values?.[9]).toBe(JSON.stringify({ trialEndsAt: 1780848000000 }));
+  });
+
+  it("skips email for a restaurant with no recipient even when a provider is bound", async () => {
+    const { db, statements } = createDb();
+    const send = vi.fn().mockResolvedValue({ messageId: "never" });
+
+    await expect(
+      new BillingNotificationService(
+        env({
+          DB: db as never,
+          NOTIFICATION_EMAIL: { send } as unknown as SendEmail,
+          BILLING_EMAIL_FROM: "billing@makanmasak.com",
+        }),
+      ).send(input({ recipient: null })),
+    ).resolves.toEqual({
+      status: NOTIFICATION_DISPATCH_STATUSES.SKIPPED_PROVIDER_UNCONFIGURED,
+      duplicate: false,
+    });
+
+    expect(send).not.toHaveBeenCalled();
+    expect(insertValues(statements)?.[5]).toBe("skipped_provider_unconfigured");
+    expect(insertValues(statements)?.[6]).toBeNull();
   });
 
   it("sends Slack notifications and records failures or missing webhooks", async () => {

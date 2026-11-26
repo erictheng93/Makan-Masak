@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { corsMiddleware } from "./cors";
 
 function createApp() {
@@ -98,6 +98,33 @@ describe("corsMiddleware", () => {
       ]),
     );
   });
+
+  it.each([
+    ["https://evil.example", "https://admin.makanmasak.com"],
+    // Dev ports are never allowed once NODE_ENV is production.
+    ["http://localhost:3001", "https://admin.makanmasak.com"],
+  ])(
+    "sends no allow-origin or credentials to unlisted origin %s",
+    async (origin, configured) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        const response = await createApp().fetch(
+          new Request("https://api.test/api/v1/menu/restaurant-1", {
+            headers: { Origin: origin },
+          }),
+          { NODE_ENV: "production", CORS_ORIGIN: configured },
+        );
+
+        expect(response.headers.get("Access-Control-Allow-Origin")).toBeNull();
+        expect(
+          response.headers.get("Access-Control-Allow-Credentials"),
+        ).toBeNull();
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining(origin));
+      } finally {
+        warn.mockRestore();
+      }
+    },
+  );
 
   it("does not send a browser policy that disables same-origin QR scanning", async () => {
     const app = createApp();

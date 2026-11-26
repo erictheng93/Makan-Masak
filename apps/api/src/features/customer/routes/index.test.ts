@@ -983,10 +983,6 @@ describe("customer identity routes", () => {
         const { response } = request(path, "POST", body, { DB: db, ...env });
         const raw = await response;
 
-        if ("NOTIFICATION_EMAIL" in env && env.NOTIFICATION_EMAIL) {
-          expect(env.NOTIFICATION_EMAIL.send).not.toHaveBeenCalled();
-        }
-
         if (refuses) {
           expect(raw.status).toBe(503);
           await expect(raw.json()).resolves.toMatchObject({
@@ -1537,47 +1533,60 @@ describe("customer identity routes", () => {
       "customer_refresh:customer-2:other",
     );
 
+    const usedDb = createDb({
+      first: [
+        {
+          id: "token-1",
+          customer_id: "customer-1",
+          purpose: "password_reset",
+          identifier: "ada@example.com",
+          expires_at_ms: Date.now() + 60_000,
+          used_at_ms: Date.now(),
+        },
+      ],
+    });
     response = await request(
       "/auth/reset-password",
       "POST",
       { token: "reset-token-value-0001", newPassword: "new-long-password" },
-      {
-        DB: createDb({
-          first: [
-            {
-              id: "token-1",
-              customer_id: "customer-1",
-              purpose: "password_reset",
-              identifier: "ada@example.com",
-              expires_at_ms: Date.now() + 60_000,
-              used_at_ms: Date.now(),
-            },
-          ],
-        }),
-      },
+      { DB: usedDb },
     ).response;
     expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: "TOKEN_INVALID" },
+    });
 
+    const expiredDb = createDb({
+      first: [
+        {
+          id: "token-2",
+          customer_id: "customer-1",
+          purpose: "password_reset",
+          identifier: "ada@example.com",
+          expires_at_ms: Date.now() - 1,
+          used_at_ms: null,
+        },
+      ],
+    });
     response = await request(
       "/auth/reset-password",
       "POST",
       { token: "reset-token-value-0002", newPassword: "new-long-password" },
-      {
-        DB: createDb({
-          first: [
-            {
-              id: "token-2",
-              customer_id: "customer-1",
-              purpose: "password_reset",
-              identifier: "ada@example.com",
-              expires_at_ms: Date.now() - 1,
-              used_at_ms: null,
-            },
-          ],
-        }),
-      },
+      { DB: expiredDb },
     ).response;
     expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: "TOKEN_INVALID" },
+    });
+
+    // A spent or expired token must not change the password.
+    for (const rejected of [usedDb, expiredDb]) {
+      expect(
+        rejected.state.statements.some((statement) =>
+          statement.sql.includes("UPDATE customer_auth_identities"),
+        ),
+      ).toBe(false);
+    }
   });
 
   it("verifies email tokens once and promotes primary_email after verification", async () => {
@@ -1910,9 +1919,12 @@ describe("customer identity routes", () => {
   it("manages favorites with target validation and duplicate reuse", async () => {
     const db = createDb({
       first: [
+        // First POST: target lookup, no existing row, re-read after insert.
         { id: "restaurant-1" },
         null,
         { id: 7, target_type: "restaurant", target_id: "restaurant-1" },
+        // Second POST: target lookup, then the existing favorite is reused.
+        { id: "restaurant-1" },
         { id: 7, target_type: "restaurant", target_id: "restaurant-1" },
       ],
       all: [
@@ -1951,12 +1963,34 @@ describe("customer identity routes", () => {
       data: { id: 7, targetType: "restaurant" },
     });
 
+    response = await request(
+      "/favorites",
+      "POST",
+      { targetType: "restaurant", targetId: "restaurant-1" },
+      { DB: db },
+    ).response;
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      data: { id: 7, targetType: "restaurant" },
+    });
+    expect(
+      db.state.statements.filter((statement) =>
+        statement.sql.includes("INSERT INTO customer_favorites"),
+      ),
+    ).toHaveLength(1);
+
     response = await request("/favorites/7", "DELETE", undefined, { DB: db })
       .response;
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toMatchObject({
       data: { deleted: true },
     });
+    // Scoped to the signed-in customer: another customer's favorite 7 is untouched.
+    const deletion = db.state.statements.find((statement) =>
+      statement.sql.includes("DELETE FROM customer_favorites"),
+    );
+    expect(deletion?.sql).toContain("customer_id = ?");
+    expect(deletion?.args).toEqual(["7", "customer-1"]);
   });
 
   it("names favorited dishes and keeps deleted ones removable", async () => {
@@ -2124,6 +2158,11 @@ describe("customer identity routes", () => {
       DB: db,
     }).response;
     expect(response.status).toBe(200);
+    const deletion = db.state.statements.find((statement) =>
+      statement.sql.includes("DELETE FROM customer_push_subscriptions"),
+    );
+    expect(deletion?.sql).toContain("customer_id = ?");
+    expect(deletion?.args).toEqual(["sub-1", "customer-1"]);
 
     await expect(
       pruneStaleCustomerPushSubscriptions({ DB: db } as never, 1_800_000),

@@ -193,11 +193,22 @@ describe("subscription admin routes", () => {
         ),
         request(
           "/restaurant-1/modules",
-          jsonInit("PATCH", { modules: { pos: true } }),
+          jsonInit("PATCH", { overrides: { pos: true } }),
         ),
+        request(
+          "/",
+          jsonInit("POST", { restaurantId: "restaurant-1", planTier: "pro" }),
+        ),
+        request("/restaurant-1/status", jsonInit("PATCH", { isActive: false })),
+        request("/restaurant-1/usage/events"),
       ]);
 
-      expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403, 403]);
+      expect(responses.map((r) => r.status)).toEqual([
+        403, 403, 403, 403, 403, 403, 403, 403,
+      ]);
+      expect(mocks.subscriptionService.create).not.toHaveBeenCalled();
+      expect(mocks.subscriptionService.setActive).not.toHaveBeenCalled();
+      expect(mocks.usageService.listUsageEvents).not.toHaveBeenCalled();
       expect(mocks.subscriptionService.listAll).not.toHaveBeenCalled();
       expect(
         mocks.subscriptionService.getByRestaurantId,
@@ -455,6 +466,9 @@ describe("subscription admin routes", () => {
       }),
     });
 
+    // The kill switch must drop the cached entitlements too, or a disabled
+    // shop keeps its modules for up to an hour.
+    mocks.invalidateSubscriptionCache.mockClear();
     response = await request("/restaurant-1/status", {
       method: "PATCH",
       body: JSON.stringify({ isActive: false }),
@@ -466,6 +480,11 @@ describe("subscription admin routes", () => {
     expect(mocks.subscriptionService.setActive).toHaveBeenCalledWith(
       "restaurant-1",
       false,
+    );
+    expect(mocks.invalidateSubscriptionCache).toHaveBeenCalledOnce();
+    expect(mocks.invalidateSubscriptionCache).toHaveBeenCalledWith(
+      expect.anything(),
+      "restaurant-1",
     );
     expect(body).toEqual({
       success: true,

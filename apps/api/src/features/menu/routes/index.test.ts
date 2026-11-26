@@ -1097,6 +1097,95 @@ describe("menu routes", () => {
     });
   });
 
+  describe("staff-route role table", () => {
+    // [method, path, body, chef allowed]. Mirrors the requireRole lists in
+    // ./index.ts; the guard runs before validation and before any service call.
+    const routeTable: Array<[string, string, unknown, boolean]> = [
+      ["POST", "/option-groups/backfill", {}, false],
+      ["GET", "/rest-1/option-groups", undefined, false],
+      [
+        "POST",
+        "/rest-1/option-groups",
+        { publicId: "spice", kind: "choice", name: "Spice", type: "single" },
+        false,
+      ],
+      ["PUT", "/option-groups/group-1", { name: "Heat" }, false],
+      ["DELETE", "/option-groups/group-1", undefined, false],
+      [
+        "POST",
+        "/option-groups/group-1/choices",
+        { publicId: "hot", name: "Hot" },
+        false,
+      ],
+      ["PATCH", "/option-choices/choice-1", { isAvailable: false }, false],
+      ["DELETE", "/option-choices/choice-1", undefined, false],
+      ["GET", "/items/11/option-groups", undefined, false],
+      [
+        "PUT",
+        "/items/11/option-groups",
+        { groups: [{ groupId: "group-1" }] },
+        false,
+      ],
+      ["POST", "/rest-1/items", itemBody(), false],
+      ["POST", "/rest-1/items/bulk", { items: [itemBody()] }, false],
+      ["PUT", "/items/11", { isAvailable: false }, true],
+      ["DELETE", "/items/11", undefined, false],
+      [
+        "PATCH",
+        "/rest-1/items/availability",
+        { updates: [{ id: 11, isAvailable: false }] },
+        true,
+      ],
+      [
+        "PATCH",
+        "/rest-1/items/prices",
+        { updates: [{ id: 11, price: 190 }] },
+        false,
+      ],
+      [
+        "PATCH",
+        "/rest-1/items/categories",
+        { updates: [{ id: 11, categoryId: 4 }] },
+        false,
+      ],
+      ["POST", "/rest-1/categories", { name: "Noodles" }, false],
+      ["PUT", "/categories/3", { name: "Updated" }, false],
+      [
+        "PATCH",
+        "/rest-1/categories/reorder",
+        { categories: [{ id: 3, sortOrder: 2 }] },
+        false,
+      ],
+      ["DELETE", "/categories/3", undefined, false],
+      ["GET", "/rest-1/analytics", undefined, false],
+      ["GET", "/rest-1/popularity", undefined, false],
+    ];
+    const refused = [2, 3, 4, 5].flatMap((role) =>
+      routeTable
+        .filter(([, , , chefAllowed]) => !(role === ROLE.CHEF && chefAllowed))
+        .map(([method, path, body]) => [role, method, path, body] as const),
+    );
+
+    it.each(refused)(
+      "refuses role %i on %s %s before any service call",
+      async (role, method, path, body) => {
+        auth.user = buildUser(role);
+
+        const response = await request(path, method, body);
+
+        expect(response.status).toBe(403);
+        await expect(response.json()).resolves.toMatchObject({
+          success: false,
+          error: expect.objectContaining({ code: "INSUFFICIENT_ROLE" }),
+        });
+        for (const fn of Object.values(serviceFns)) {
+          expect(fn).not.toHaveBeenCalled();
+        }
+        expect(backfillMenuItemOptions).not.toHaveBeenCalled();
+      },
+    );
+  });
+
   // Issue #85: these three are public and unauthenticated, and the menu has no
   // pagination ceiling of its own, so an uncapped limit was a free full-catalogue
   // dump; page=0 produced a negative OFFSET.

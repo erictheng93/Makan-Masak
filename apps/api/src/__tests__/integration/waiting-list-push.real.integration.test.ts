@@ -68,7 +68,7 @@ describe("Waiting-list push notifications - real integration", () => {
     );
     const customerSession = await loginCustomer("+886912345678");
 
-    await authedCustomerPost(
+    const subscribeRes = await authedCustomerPost(
       customerSession.accessToken,
       "push-subscriptions",
       {
@@ -78,6 +78,7 @@ describe("Waiting-list push notifications - real integration", () => {
         deviceLabel: "Browser",
       },
     );
+    expect(subscribeRes.status).toBe(201);
 
     const joinRes = await testApp.app.fetch(
       new Request(WAITING_BASE, {

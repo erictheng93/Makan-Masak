@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 const loggerFns = vi.hoisted(() => ({
   info: vi.fn(),
@@ -26,6 +26,13 @@ describe("tables feature module", () => {
   beforeAll(async () => {
     await import("./index");
   }, 60_000);
+
+  // Restore here too: the inline restores below only run if every assertion
+  // passes.
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   it("initializes metadata, health status, routes, and singleton exports", async () => {
     const consoleLog = vi.spyOn(console, "log").mockImplementation(() => {});

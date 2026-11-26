@@ -20,6 +20,7 @@ const serviceMocks = vi.hoisted(() => ({
   addItemsToOrder: vi.fn(),
   changeOrderItemQuantity: vi.fn(),
   applyOrderDiscount: vi.fn(),
+  claimDelivery: vi.fn(),
 }));
 const platformOrderServiceMocks = vi.hoisted(() => ({
   syncStatusToPlatform: vi.fn(),
@@ -683,7 +684,7 @@ describe("orders routes", () => {
 
     const response = await routes.fetch(
       new Request(
-        "https://orders.test/?status=pending,confirmed&paymentStatus=paid,failed&paymentMethod=cash,card&page=2&limit=5&dateFrom=2026-06-01T00:00:00.000Z&scheduledTimeFrom=2026-06-02T00:00:00.000Z",
+        "https://orders.test/?status=pending,confirmed&paymentStatus=paid,failed&paymentMethod=cash,card&page=2&limit=5&dateFrom=2026-06-01T00:00:00.000Z&scheduledTimeFrom=2026-06-02T00:00:00.000Z&restaurantId=restaurant-2",
       ),
       env as never,
     );
@@ -694,6 +695,7 @@ describe("orders routes", () => {
       data: [{ id: 1, createdAt: Date.parse("2026-06-07T00:00:00.000Z") }],
       pagination: { page: 2, limit: 5, total: 1 },
     });
+    // The query asked for restaurant-2; an owner's own restaurant wins.
     expect(serviceMocks.getOrders).toHaveBeenCalledWith(
       expect.objectContaining({
         restaurantId: "restaurant-1",
@@ -758,7 +760,9 @@ describe("orders routes", () => {
     const env = createEnv();
 
     const ownerResponse = await routes.fetch(
-      new Request("https://orders.test/stats?timeRange=week"),
+      new Request(
+        "https://orders.test/stats?timeRange=week&restaurantId=restaurant-2",
+      ),
       env as never,
     );
     expect(ownerResponse.status).toBe(200);
@@ -825,8 +829,42 @@ describe("orders routes", () => {
       );
 
       expect(response.status).toBe(200);
+      expect(serviceMocks.updateOrderStatus).toHaveBeenCalledWith(
+        "order-1",
+        expect.objectContaining({ status, updatedBy: "user-42" }),
+        "user-42",
+        1,
+        expect.objectContaining({ userRestaurantId: "restaurant-1" }),
+        expect.objectContaining({ id: "order-1" }),
+      );
     },
   );
+
+  // ROLE_STATUS_PERMISSIONS: chef 2 -> preparing/ready, crew 3 -> delivered,
+  // cashier 4 -> confirmed. Each role passes requireRole on this route, so
+  // the transition table is the only thing standing in the way.
+  it.each([
+    [2, "delivered"],
+    [2, "cancelled"],
+    [3, "preparing"],
+    [4, "ready"],
+  ] as const)("refuses role %i moving an order to %s", async (role, status) => {
+    authState.user = { id: "staff-1", role, restaurantId: "restaurant-1" };
+    serviceMocks.getOrder.mockResolvedValue({
+      id: "order-1",
+      restaurantId: "restaurant-1",
+    });
+
+    const response = await withSilencedRouteError(() =>
+      routes.fetch(
+        jsonRequest("/order-1/status", { status }, "PUT"),
+        createEnv() as never,
+      ),
+    );
+
+    expect(response.status).toBe(403);
+    expect(serviceMocks.updateOrderStatus).not.toHaveBeenCalled();
+  });
 
   it("rejects paid on the fulfilment status endpoint", async () => {
     serviceMocks.getOrder.mockResolvedValue({
@@ -875,7 +913,7 @@ describe("orders routes", () => {
 
     const analyticsResponse = await routes.fetch(
       new Request(
-        "https://orders.test/analytics?dateFrom=2026-06-01T00:00:00.000Z",
+        "https://orders.test/analytics?dateFrom=2026-06-01T00:00:00.000Z&restaurantId=restaurant-2",
       ),
       env as never,
     );
@@ -1298,6 +1336,77 @@ describe("orders routes", () => {
     );
   });
 
+  it.each([
+    [2, "GET /stats", () => new Request("https://orders.test/stats")],
+    [3, "GET /analytics", () => new Request("https://orders.test/analytics")],
+    [4, "GET /active", () => new Request("https://orders.test/active")],
+    [
+      4,
+      "DELETE /:id",
+      () => new Request("https://orders.test/55", { method: "DELETE" }),
+    ],
+    [
+      2,
+      "POST /bulk",
+      () => jsonRequest("/bulk", { action: "cancel", orderIds: ["55"] }),
+    ],
+    [4, "POST /export", () => jsonRequest("/export", { format: "csv" })],
+    [
+      1,
+      "POST /:id/delivery-claim",
+      () => jsonRequest("/55/delivery-claim", {}),
+    ],
+    [
+      2,
+      "POST /:id/delivery-claim",
+      () => jsonRequest("/55/delivery-claim", {}),
+    ],
+  ] as const)(
+    "refuses role %i on %s before reaching the service",
+    async (role, _label, build) => {
+      authState.user = { id: "staff-1", role, restaurantId: "restaurant-1" };
+
+      const response = await withSilencedRouteError(() =>
+        routes.fetch(build(), createEnv() as never),
+      );
+
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toMatchObject({
+        error: { code: "INSUFFICIENT_ROLE" },
+      });
+      for (const mock of Object.values(serviceMocks)) {
+        expect(mock).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  it("lets service crew claim a delivery with their caller context", async () => {
+    authState.user = { id: "crew-1", role: 3, restaurantId: "restaurant-1" };
+    serviceMocks.claimDelivery.mockResolvedValue({
+      id: "55",
+      restaurantId: "restaurant-1",
+      createdAt: "2026-06-07T00:00:00.000Z",
+    });
+
+    const response = await routes.fetch(
+      jsonRequest("/55/delivery-claim", {}),
+      createEnv() as never,
+    );
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      data: { id: "55", createdAt: Date.parse("2026-06-07T00:00:00.000Z") },
+    });
+    expect(serviceMocks.claimDelivery).toHaveBeenCalledWith(
+      "55",
+      "crew-1",
+      expect.objectContaining({
+        userId: "crew-1",
+        userRestaurantId: "restaurant-1",
+      }),
+    );
+  });
+
   it("denies an unassigned owner on every order access route", async () => {
     authState.user = { id: "unassigned-owner", role: 1, restaurantId: null };
 
@@ -1389,7 +1498,8 @@ describe("orders routes", () => {
         {
           format: "csv",
           includeItems: "true",
-          restaurantId: "restaurant-1",
+          // An owner naming another restaurant still exports only their own.
+          restaurantId: "restaurant-2",
           status: "paid",
         },
         "POST",

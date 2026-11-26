@@ -240,6 +240,18 @@ describe("POS refund routes", () => {
 
     expect(response.status).toBe(403);
     expect(mocks.refundService.getRefundDetail).not.toHaveBeenCalled();
+
+    mocks.tenantAccess.requireRefund.mockRejectedValueOnce(
+      new ApiError("FORBIDDEN", "只能存取自己餐廳的退款", 403),
+    );
+    response = await request(`/${refundId}/approve`, { method: "POST" });
+
+    expect(response.status).toBe(403);
+    expect(mocks.tenantAccess.requireRefund).toHaveBeenLastCalledWith(
+      expect.objectContaining({ restaurantId: "restaurant-1" }),
+      refundId,
+    );
+    expect(mocks.refundService.approveRefund).not.toHaveBeenCalled();
   });
 
   it("creates refunds with register and shift headers", async () => {
@@ -410,6 +422,22 @@ describe("POS refund routes", () => {
 
     expect(response.status).toBe(400);
     expect(body.error?.code).toBe("BAD_REQUEST");
+    expect(mocks.refundService.processRefund).not.toHaveBeenCalled();
+
+    // A refund can move cash out of the drawer, so it needs a shift ledger.
+    response = await request("/create", {
+      method: "POST",
+      body: JSON.stringify(refundPayload()),
+      headers: {
+        "Content-Type": "application/json",
+        "X-Register-Id": registerId,
+      },
+    });
+    body = await json(response);
+
+    expect(response.status).toBe(400);
+    expect(body.error?.code).toBe("BAD_REQUEST");
+    expect(mocks.tenantAccess.requireRegisterAndShift).not.toHaveBeenCalled();
     expect(mocks.refundService.processRefund).not.toHaveBeenCalled();
 
     mocks.refundService.processRefund.mockResolvedValueOnce({

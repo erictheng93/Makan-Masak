@@ -29,6 +29,10 @@ const mocks = vi.hoisted(() => ({
   occupySeat: vi.fn(),
   releaseSeat: vi.fn(),
   regenerateSeatQRCode: vi.fn(),
+  prepareSeatQRCodeRotation: vi.fn(),
+  activateSeatQRCodeRotation: vi.fn(),
+  discardSeatQRCodeRotation: vi.fn(),
+  batchPrepareSeatQRCodeRotations: vi.fn(),
   getTableById: vi.fn(),
   validateRestaurantAccess: vi.fn(),
 }));
@@ -88,6 +92,10 @@ vi.mock("@makanmasak/database", () => ({
       occupySeat: mocks.occupySeat,
       releaseSeat: mocks.releaseSeat,
       regenerateSeatQRCode: mocks.regenerateSeatQRCode,
+      prepareSeatQRCodeRotation: mocks.prepareSeatQRCodeRotation,
+      activateSeatQRCodeRotation: mocks.activateSeatQRCodeRotation,
+      discardSeatQRCodeRotation: mocks.discardSeatQRCodeRotation,
+      batchPrepareSeatQRCodeRotations: mocks.batchPrepareSeatQRCodeRotations,
     };
   }),
 }));
@@ -271,13 +279,50 @@ describe("seats routes", () => {
           new Request("https://test/7/regenerate-qr", { method: "POST" }),
           env,
         ),
+        routes.fetch(
+          jsonRequest("https://test/batch-create", "POST", {
+            tableId: 3,
+            seatCount: 1,
+            numberingStyle: "numeric",
+          }),
+          env,
+        ),
+        routes.fetch(
+          jsonRequest("https://test/batch-regenerate-qr", "POST", {
+            tableId: 3,
+          }),
+          env,
+        ),
+        routes.fetch(
+          jsonRequest("https://test/batch-prepare-qr", "POST", { tableId: 3 }),
+          env,
+        ),
+        routes.fetch(
+          new Request("https://test/table/3", { method: "DELETE" }),
+          env,
+        ),
+        ...(["prepare", "activate", "discard"] as const).map((op) =>
+          routes.fetch(
+            new Request(`https://test/7/qr/${op}`, { method: "POST" }),
+            env,
+          ),
+        ),
       ]);
 
-      expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403]);
+      expect(responses.map((r) => r.status)).toEqual(
+        Array(responses.length).fill(403),
+      );
       expect(mocks.getSeatStats).not.toHaveBeenCalled();
       expect(mocks.updateSeat).not.toHaveBeenCalled();
       expect(mocks.deleteSeat).not.toHaveBeenCalled();
       expect(mocks.regenerateSeatQRCode).not.toHaveBeenCalled();
+      expect(mocks.createSeatsForTable).not.toHaveBeenCalled();
+      expect(mocks.batchGenerateSeatQRCodes).not.toHaveBeenCalled();
+      expect(mocks.batchPrepareSeatQRCodeRotations).not.toHaveBeenCalled();
+      expect(mocks.deleteSeatsForTable).not.toHaveBeenCalled();
+      expect(mocks.prepareSeatQRCodeRotation).not.toHaveBeenCalled();
+      expect(mocks.activateSeatQRCodeRotation).not.toHaveBeenCalled();
+      expect(mocks.discardSeatQRCodeRotation).not.toHaveBeenCalled();
     },
   );
 
@@ -667,5 +712,62 @@ describe("seats routes", () => {
       ),
     );
     expect(failureResponse.status).toBe(400);
+  });
+
+  it.each([
+    ["prepare", "prepareSeatQRCodeRotation"],
+    ["activate", "activateSeatQRCodeRotation"],
+    ["discard", "discardSeatQRCodeRotation"],
+  ] as const)(
+    "runs the %s QR rotation only on the caller's own seat",
+    async (op, method) => {
+      mocks.getSeatById.mockResolvedValue(seat());
+      mocks[method].mockResolvedValue({ success: true, qrCode: "qr-next" });
+
+      const ok = await routes.fetch(
+        new Request(`https://test/7/qr/${op}`, { method: "POST" }),
+        createEnv() as never,
+      );
+      expect(ok.status).toBe(200);
+      await expect(ok.json()).resolves.toMatchObject({
+        success: true,
+        message: `Seat QR code rotation ${op} completed successfully`,
+      });
+      expect(mocks[method]).toHaveBeenCalledWith(7);
+
+      mocks[method].mockClear();
+      mocks.getSeatById.mockResolvedValue(seat({ restaurantId: "other" }));
+      const crossTenant = await withSilencedRouteError(() =>
+        routes.fetch(
+          new Request(`https://test/7/qr/${op}`, { method: "POST" }),
+          createEnv() as never,
+        ),
+      );
+      expect(crossTenant.status).toBe(403);
+      expect(mocks[method]).not.toHaveBeenCalled();
+    },
+  );
+
+  it("refuses batch QR preparation for another restaurant's table", async () => {
+    mocks.getTableById.mockResolvedValueOnce({
+      id: 3,
+      restaurantId: "restaurant-2",
+    });
+    mocks.validateRestaurantAccess.mockReturnValueOnce(false);
+
+    const response = await withSilencedRouteError(() =>
+      routes.fetch(
+        jsonRequest("https://test/batch-prepare-qr", "POST", { tableId: 3 }),
+        createEnv() as never,
+      ),
+    );
+
+    expect(response.status).toBe(403);
+    expect(mocks.validateRestaurantAccess).toHaveBeenCalledWith(
+      "restaurant-2",
+      "restaurant-1",
+      false,
+    );
+    expect(mocks.batchPrepareSeatQRCodeRotations).not.toHaveBeenCalled();
   });
 });

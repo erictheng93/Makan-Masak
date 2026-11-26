@@ -1,5 +1,6 @@
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -139,30 +140,28 @@ describe("SubscriptionService", () => {
     });
 
     const enabled = await service.updateModules("restaurant-1", {
-      overrides: { [MODULES.ONLINE_ORDERING]: true },
+      overrides: { [MODULES.POS]: true },
     });
     expect(enabled.moduleOverrides).toEqual({
-      [MODULES.ONLINE_ORDERING]: true,
+      [MODULES.POS]: true,
     });
-    expect(service.getEffectiveModules(enabled)[MODULES.ONLINE_ORDERING]).toBe(
-      true,
-    );
+    expect(service.getEffectiveModules(enabled)[MODULES.POS]).toBe(true);
 
     const ignored = await service.updateModules("restaurant-1", {
-      overrides: { [MODULES.ONLINE_ORDERING]: undefined },
+      overrides: { [MODULES.POS]: undefined },
     });
     expect(ignored.moduleOverrides).toEqual({
-      [MODULES.ONLINE_ORDERING]: true,
+      [MODULES.POS]: true,
     });
 
     const reset = await service.updateModules("restaurant-1", {
-      overrides: { [MODULES.ONLINE_ORDERING]: null },
+      overrides: { [MODULES.POS]: null },
     });
 
     expect(reset.moduleOverrides).toEqual({});
-    expect(service.getEffectiveModules(reset)[MODULES.ONLINE_ORDERING]).toBe(
-      true,
-    );
+    // POS is not a basic-plan default, so clearing the override must drop it.
+    expect(PLAN_DEFAULT_MODULES.basic[MODULES.POS]).toBeUndefined();
+    expect(service.getEffectiveModules(reset)[MODULES.POS]).toBeUndefined();
     expect(await readSubscription()).toMatchObject({
       moduleOverrides: {},
     });

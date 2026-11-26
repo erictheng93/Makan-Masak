@@ -147,4 +147,31 @@ describe("releaseStaleMarketCheckoutVoucherReservations", () => {
 
     expect(voucherService.releaseReservation).toHaveBeenCalledOnce();
   });
+
+  it("releases stale failed-payment checkouts too and keeps going past a release error", async () => {
+    const { voucherService, run } = await setup([
+      {
+        id: "failed-reserved",
+        paymentStatus: "failed",
+        hoursAgo: 30,
+        appliedVoucher: voucher("reserved"),
+      },
+      {
+        id: "pending-reserved",
+        paymentStatus: "pending",
+        hoursAgo: 26,
+        appliedVoucher: voucher("reserved"),
+      },
+    ]);
+    voucherService.releaseReservation.mockRejectedValueOnce(
+      new Error("coupon store down"),
+    );
+
+    await expect(run()).resolves.toEqual({
+      scanned: 2,
+      released: 1,
+      errors: ["failed-reserved: coupon store down"],
+    });
+    expect(voucherService.releaseReservation).toHaveBeenCalledTimes(2);
+  });
 });

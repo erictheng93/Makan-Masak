@@ -13,6 +13,8 @@
  * moduleGate call is ever reintroduced on this path.
  */
 
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import type { Context, Next } from "hono";
 import type { AuthUser } from "../../../middleware/auth";
@@ -117,5 +119,26 @@ describe("feedback/* is never gated behind a subscription module", () => {
     expect(response.status).toBe(201);
     await expect(response.json()).resolves.toMatchObject({ success: true });
     expect(feedbackServiceFns.createFeedback).toHaveBeenCalledOnce();
+  });
+
+  // The request test above mounts its own copy of the /feedback wiring, so it
+  // cannot see app-factory.ts. This pins the real mount: reintroducing a
+  // moduleGate on /feedback there fails here.
+  it("app-factory.ts mounts /feedback/* with authMiddleware and no moduleGate", () => {
+    const source = readFileSync(
+      fileURLToPath(new URL("../../../app-factory.ts", import.meta.url).href),
+      "utf8",
+    );
+    const feedbackMounts = source
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => /^apiV1\.use\(\s*["']\/feedback/.test(line));
+
+    expect(feedbackMounts).toEqual([
+      'apiV1.use("/feedback/*", authMiddleware);',
+    ]);
+    expect(source).not.toMatch(
+      /apiV1\.use\(\s*["'](\*|\/\*)["']\s*,\s*moduleGate/,
+    );
   });
 });

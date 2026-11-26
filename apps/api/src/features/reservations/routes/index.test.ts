@@ -444,9 +444,8 @@ describe("reservations routes", () => {
       ),
     );
 
-    // This bare route test does not install app-factory's ApiError handler;
-    // the assertion below verifies that no write path is reached. The full API
-    // handler turns the thrown RESTAURANT_NOT_FOUND error into a 404 response.
+    // handleAppError turns the thrown RESTAURANT_NOT_FOUND into a 404, and no
+    // write path is reached.
     expect(response.status).toBe(404);
     expect(createReservation).not.toHaveBeenCalled();
     expect(getPublicReservationRestaurant).toHaveBeenCalledWith(
@@ -728,7 +727,7 @@ describe("reservations routes", () => {
           createEnv() as never,
         ),
       );
-      expect(response.status).toBeGreaterThanOrEqual(400);
+      expect(response.status).toBe(403);
       expect(fn).not.toHaveBeenCalled();
     }
   });
@@ -786,5 +785,42 @@ describe("reservations routes", () => {
     await expect(batchResponse.json()).resolves.toMatchObject({
       data: { created: 7 },
     });
+  });
+
+  it("refuses an owner's stats and slot writes for another restaurant", async () => {
+    const env = createEnv();
+
+    const responses = await withSilencedRouteError(() =>
+      Promise.all([
+        app.fetch(new Request("https://test/stats/restaurant-2"), env as never),
+        app.fetch(
+          new Request("https://test/slots", {
+            method: "POST",
+            body: JSON.stringify({
+              restaurantId: "restaurant-2",
+              date: "2026-06-08",
+              time: "18:00",
+            }),
+          }),
+          env as never,
+        ),
+        app.fetch(
+          new Request("https://test/slots/batch", {
+            method: "POST",
+            body: JSON.stringify({
+              restaurantId: "restaurant-2",
+              date: "2026-06-08",
+              times: ["18:00"],
+            }),
+          }),
+          env as never,
+        ),
+      ]),
+    );
+
+    expect(responses.map((r) => r.status)).toEqual([403, 403, 403]);
+    expect(getReservationStats).not.toHaveBeenCalled();
+    expect(createSlot).not.toHaveBeenCalled();
+    expect(batchCreateSlots).not.toHaveBeenCalled();
   });
 });

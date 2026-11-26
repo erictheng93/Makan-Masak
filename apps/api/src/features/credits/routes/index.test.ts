@@ -210,49 +210,58 @@ describe("credits routes", () => {
     });
   });
 
-  it("keeps card issuing, topup, PIN, status, ledger and export admin-only", async () => {
-    mocks.user = {
-      id: "owner-1",
-      username: "owner",
-      role: 1,
-      restaurantId: "restaurant-1",
-    };
-    const calls: Array<[string, "GET" | "POST", unknown?]> = [
-      ["/cards", "POST", { currency: "TWD", initialBalanceCents: 5000 }],
-      [
-        "/cards/card-public-1/topup",
-        "POST",
-        { amountCents: 2000, currency: "TWD" },
-      ],
-      ["/cards/card-public-1/pin", "POST", { newPin: "654321" }],
-      ["/cards/card-public-1/freeze", "POST", { status: "lost" }],
-      ["/cards/card-public-1/ledger", "GET"],
-      ["/accounting/export", "GET"],
-    ];
+  it.each([
+    ["shop owner", 1],
+    ["chef", 2],
+    ["service crew", 3],
+    ["cashier", 4],
+    ["customer", 5],
+  ])(
+    "keeps card issuing, topup, PIN, status, ledger and export admin-only (%s)",
+    async (_label, role) => {
+      mocks.user = {
+        id: "staff-1",
+        username: "staff",
+        role,
+        restaurantId: "restaurant-1",
+      };
+      const calls: Array<[string, "GET" | "POST", unknown?]> = [
+        ["/cards", "POST", { currency: "TWD", initialBalanceCents: 5000 }],
+        [
+          "/cards/card-public-1/topup",
+          "POST",
+          { amountCents: 2000, currency: "TWD" },
+        ],
+        ["/cards/card-public-1/pin", "POST", { newPin: "654321" }],
+        ["/cards/card-public-1/freeze", "POST", { status: "lost" }],
+        ["/cards/card-public-1/ledger", "GET"],
+        ["/accounting/export", "GET"],
+      ];
 
-    for (const [path, method, body] of calls) {
-      const response = await request(path, {
-        method,
-        ...(body === undefined
-          ? {}
-          : {
-              body: JSON.stringify(body),
-              headers: {
-                "Content-Type": "application/json",
-                "Idempotency-Key": "k-1",
-              },
-            }),
-      });
-      expect(response.status, path).toBe(403);
-    }
+      for (const [path, method, body] of calls) {
+        const response = await request(path, {
+          method,
+          ...(body === undefined
+            ? {}
+            : {
+                body: JSON.stringify(body),
+                headers: {
+                  "Content-Type": "application/json",
+                  "Idempotency-Key": "k-1",
+                },
+              }),
+        });
+        expect(response.status, path).toBe(403);
+      }
 
-    expect(mocks.creditService.issueCard).not.toHaveBeenCalled();
-    expect(mocks.creditService.topup).not.toHaveBeenCalled();
-    expect(mocks.creditService.setPin).not.toHaveBeenCalled();
-    expect(mocks.creditService.setCardStatus).not.toHaveBeenCalled();
-    expect(mocks.creditService.listLedger).not.toHaveBeenCalled();
-    expect(mocks.creditService.listLedgerForExport).not.toHaveBeenCalled();
-  });
+      expect(mocks.creditService.issueCard).not.toHaveBeenCalled();
+      expect(mocks.creditService.topup).not.toHaveBeenCalled();
+      expect(mocks.creditService.setPin).not.toHaveBeenCalled();
+      expect(mocks.creditService.setCardStatus).not.toHaveBeenCalled();
+      expect(mocks.creditService.listLedger).not.toHaveBeenCalled();
+      expect(mocks.creditService.listLedgerForExport).not.toHaveBeenCalled();
+    },
+  );
 
   it("releases a failed topup reservation so the safe ledger retry can run", () => {
     expect(mocks.idempotencyOptions).toContainEqual({

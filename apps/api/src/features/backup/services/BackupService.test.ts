@@ -17,7 +17,6 @@ vi.mock("drizzle-orm/d1", () => ({
 
 import {
   backupAlerts,
-  backupAuditLogs,
   backupConfigurations,
   backupRecords,
   restoreOperations,
@@ -153,13 +152,11 @@ function createService(
  * verbatim from `rejects.toThrow()` on those methods — it comes back wrapped
  * in that method's own error message, so match on the wrapper text (as the
  * existing "wraps ... failures" tests already do) rather than the raw
- * "Missing/No select fixtures..." string. The regression test below calls
- * `mocks.db.select().from(table)` directly, bypassing the service, so it
- * still sees the raw message.
+ * "Missing/No select fixtures..." string. The harness itself is tested in
+ * packages/database/src/testing/select-fixtures.test.ts.
  *
  * `backupAuditLogs` is written to (via `createAuditLog`) but never selected
- * from, so it deliberately stays out of `fixtureTables` — it is the
- * unregistered-table case exercised by the regression test below.
+ * from, so it deliberately stays out of `fixtureTables`.
  */
 const fixtureTables = {
   backupRecords,
@@ -267,31 +264,6 @@ describe("BackupService", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-  });
-
-  it("routes select fixtures by table and reports missing fixtures", async () => {
-    mockSelectResults({
-      backupRecords: [[{ id: "backup-1" }]],
-      backupAlerts: [[{ id: "alert-1" }]],
-    });
-
-    // backupAlerts is declared after backupRecords but read first: routing
-    // follows the table passed to from(), not declaration order.
-    await expect(mocks.db.select().from(backupAlerts)).resolves.toEqual([
-      { id: "alert-1" },
-    ]);
-    await expect(mocks.db.select().from(backupRecords)).resolves.toEqual([
-      { id: "backup-1" },
-    ]);
-    await expect(mocks.db.select().from(backupRecords)).rejects.toThrow(
-      "No select fixtures remaining for backupRecords",
-    );
-    // backupAuditLogs is written to but never selected from, so it is
-    // deliberately absent from fixtureTables — an unregistered table can
-    // never match a fixture.
-    await expect(mocks.db.select().from(backupAuditLogs)).rejects.toThrow(
-      "Missing select fixture for <unknown table>",
-    );
   });
 
   it("normalizes backup records from camel and snake case database rows", () => {
@@ -1328,6 +1300,29 @@ describe("BackupService", () => {
     await expect(service.restoreFromBackup(request, "user-1")).rejects.toThrow(
       "Failed to initiate restore: Backup not found or access denied",
     );
+
+    // Another restaurant's completed backup answers exactly like a missing
+    // one: restaurant A must not restore (or learn of) restaurant B's data.
+    mockSelectResults({
+      backupRecords: [
+        [
+          {
+            id: "backup-1",
+            restaurantId: "restaurant-2",
+            status: "completed",
+            tablesIncluded: ["orders"],
+            storageProvider: "r2",
+            storagePath: "backup.json",
+            encryptionEnabled: false,
+          },
+        ],
+      ],
+    });
+    await expect(service.restoreFromBackup(request, "user-1")).rejects.toThrow(
+      "Failed to initiate restore: Backup not found or access denied",
+    );
+    expect(storageService.backupExists).not.toHaveBeenCalled();
+    expect(storageService.retrieveBackup).not.toHaveBeenCalled();
 
     mockSelectResults({
       backupRecords: [

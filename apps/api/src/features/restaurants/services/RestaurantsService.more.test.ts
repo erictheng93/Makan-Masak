@@ -80,9 +80,8 @@ vi.mock("@makanmasak/database", async (importOriginal) => {
 });
 
 import { RestaurantsService } from "./RestaurantsService";
-import { badRequest } from "../../../shared/utils/api-error";
 
-function createService(waitUntil?: (promise: Promise<unknown>) => void) {
+function createService() {
   return new RestaurantsService(
     {} as D1Database,
     {
@@ -95,7 +94,6 @@ function createService(waitUntil?: (promise: Promise<unknown>) => void) {
       MANAGEMENT_API: mocks.managementApi,
     } as unknown as Env,
     {} as KVNamespace,
-    waitUntil,
   );
 }
 
@@ -118,19 +116,6 @@ function mockSelectRows(rows: unknown[]) {
   mocks.db.select.mockReturnValueOnce(queryChain(rows));
 }
 
-function mockInsertReturning(rows: unknown[] = []) {
-  const promise = Promise.resolve(rows);
-  const chain = {
-    values: vi.fn(() => chain),
-    returning: vi.fn(async () => rows),
-    then: promise.then.bind(promise),
-    catch: promise.catch.bind(promise),
-    finally: promise.finally.bind(promise),
-  };
-  mocks.db.insert.mockReturnValueOnce(chain);
-  return chain;
-}
-
 function mockUpdateReturning(rows: unknown[] = []) {
   const chain = {
     set: vi.fn(() => chain),
@@ -138,14 +123,6 @@ function mockUpdateReturning(rows: unknown[] = []) {
     returning: vi.fn(async () => rows),
   };
   mocks.db.update.mockReturnValueOnce(chain);
-  return chain;
-}
-
-function mockDeleteChain() {
-  const chain = {
-    where: vi.fn(async () => undefined),
-  };
-  mocks.db.delete.mockReturnValueOnce(chain);
   return chain;
 }
 
@@ -302,6 +279,25 @@ describe("RestaurantsService read-through wrappers", () => {
     );
     await expect(service.getRestaurant("r3")).rejects.toThrow(
       "Failed to retrieve restaurant",
+    );
+  });
+
+  it("never serves or fills the list cache for the includeInactive admin view", async () => {
+    const list = {
+      restaurants: [{ id: "r1" }],
+      pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+    };
+    mocks.cache.get.mockResolvedValue({ restaurants: [], pagination: {} });
+    mocks.dbService.getRestaurants.mockResolvedValueOnce(list);
+
+    await expect(
+      createService().getRestaurants({ includeInactive: true }),
+    ).resolves.toBe(list);
+
+    expect(mocks.cache.get).not.toHaveBeenCalled();
+    expect(mocks.cache.set).not.toHaveBeenCalled();
+    expect(mocks.dbService.getRestaurants).toHaveBeenCalledWith(
+      expect.objectContaining({ includeInactive: true }),
     );
   });
 

@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 const loggerFns = vi.hoisted(() => ({
   info: vi.fn(),
@@ -19,11 +19,21 @@ vi.mock("./routes", () => {
 });
 
 describe("monitoring feature module", () => {
+  // Pay the first transform of ./index under the hook's budget (#211), and
+  // never under fake timers, where a slow load cannot make progress.
+  beforeAll(async () => {
+    await import("./index");
+  }, 30_000);
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("initializes metadata, health status, routes, and singleton exports", async () => {
+    const monitoringFeature = await import("./index");
+
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-06-08T08:30:00.000Z"));
-
-    const monitoringFeature = await import("./index");
     const module = new monitoringFeature.MonitoringModule();
 
     expect(module.name).toBe("monitoring");
@@ -67,7 +77,5 @@ describe("monitoring feature module", () => {
       name: "monitoring",
       status: "healthy",
     });
-
-    vi.useRealTimers();
   });
 });

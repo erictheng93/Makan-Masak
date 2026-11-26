@@ -113,7 +113,10 @@ describe("BillingReminderService catch-up", () => {
 
   it("gives a shop without an email a terminal record instead of retrying daily", async () => {
     await seedTrial("no-email", NOW - 3_600_000, "");
-    await run(NOW);
+    expect(await run(NOW)).toEqual({ attempted: 1 });
+    // The terminal record is what stops the retry: without it the second run
+    // would select the row again.
+    expect(await dispatched()).toEqual(["no-email:trial_0d"]);
     expect(await run(NOW)).toEqual({ attempted: 0 });
   });
 });

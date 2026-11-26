@@ -59,12 +59,22 @@ describe("AI analytics validation schemas", () => {
     });
   });
 
+  // One defect per case: with both bad at once, either check alone would
+  // make the parse throw and the other could be gone unnoticed.
   it("rejects short API keys and invalid base URLs", () => {
     expect(() =>
       configureAISchema.parse({
         restaurantId: "restaurant-1",
         provider: "custom",
         apiKey: "short",
+        customBaseUrl: "https://ai.example.test/v1",
+      }),
+    ).toThrow();
+    expect(() =>
+      configureAISchema.parse({
+        restaurantId: "restaurant-1",
+        provider: "custom",
+        apiKey: "sk-1234567890",
         customBaseUrl: "not-a-url",
       }),
     ).toThrow();

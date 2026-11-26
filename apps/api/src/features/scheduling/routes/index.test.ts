@@ -797,13 +797,24 @@ describe("scheduling routes", () => {
         request("/schedules/10", "PUT", { status: "cancelled" }),
         request("/swap-requests/1/approve", "POST", {}),
         request("/rest-1/attendance-report"),
+        request("/rest-1/attendance-report/export"),
+        request("/schedules/10/admin-clock-in", "POST", {}),
+        request("/schedules/10/admin-clock-out", "POST", {}),
+        request("/conflicts/30/resolve", "POST", {}),
+        request("/templates/1", "DELETE"),
       ]);
 
-      expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403]);
+      expect(responses.map((r) => r.status)).toEqual(
+        Array(responses.length).fill(403),
+      );
       expect(serviceFns.createShiftTemplate).not.toHaveBeenCalled();
       expect(serviceFns.updateSchedule).not.toHaveBeenCalled();
       expect(serviceFns.approveSwapRequest).not.toHaveBeenCalled();
       expect(serviceFns.getAttendanceReport).not.toHaveBeenCalled();
+      expect(serviceFns.clockIn).not.toHaveBeenCalled();
+      expect(serviceFns.clockOut).not.toHaveBeenCalled();
+      expect(serviceFns.resolveConflict).not.toHaveBeenCalled();
+      expect(serviceFns.deleteShiftTemplate).not.toHaveBeenCalled();
     },
   );
 

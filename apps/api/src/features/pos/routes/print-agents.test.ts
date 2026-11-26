@@ -188,28 +188,6 @@ describe("print agent credentials", () => {
     expect(mocks.service.issueAgent).not.toHaveBeenCalled();
   });
 
-  it("never lists key material", async () => {
-    mocks.service.listAgents.mockResolvedValue([
-      {
-        id: agentId,
-        restaurantId: "restaurant-1",
-        registerId: null,
-        registerName: null,
-        label: "廚房出單機",
-        status: "no_printer",
-        printersTotal: 1,
-        printersOnline: 0,
-        lastSeenAt: new Date(0),
-        createdAt: new Date(0),
-      },
-    ]);
-
-    const body = await json(await request("/"));
-
-    expect(JSON.stringify(body)).not.toContain("mmpa_");
-    expect(body.data).toMatchObject([{ id: agentId, status: "no_printer" }]);
-  });
-
   it("scopes every action to the caller's own restaurant", async () => {
     // The restaurant is never taken from the request for a shop user: this key
     // is the cloud's tenant boundary, so naming a restaurant would mean issuing

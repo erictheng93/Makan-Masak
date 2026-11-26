@@ -327,6 +327,30 @@ describe("QR code routes", () => {
     ).toBe(403);
   });
 
+  it.each([
+    [2, "PUT", "/templates/1", { name: "x" }, "updateTemplate"],
+    [3, "DELETE", "/templates/1", undefined, "deleteTemplate"],
+    [4, "GET", "/stats", undefined, "getStatistics"],
+    [
+      5,
+      "GET",
+      "/019469a0-0001-7000-8000-000000000001/download",
+      undefined,
+      "downloadQR",
+    ],
+    [5, "GET", "/batch/batch-1/download", undefined, "downloadBatch"],
+  ] as const)(
+    "rejects role %i on %s %s before the service runs",
+    async (role, method, path, body, serviceFn) => {
+      auth.user = { id: "u-x", username: "staff", role, restaurantId: "42" };
+
+      const response = await request(path, method, body);
+
+      expect(response.status).toBe(403);
+      expect(qrServiceFns[serviceFn]).not.toHaveBeenCalled();
+    },
+  );
+
   it("allows admins to request QR statistics for any restaurant or globally", async () => {
     auth.user = {
       id: "user-1",

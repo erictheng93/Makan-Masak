@@ -153,6 +153,7 @@ describe("Role gap coverage: customer order flow with CSRF and idempotency", () 
     expect(res.status).toBe(403);
     const json = await readEnvelope(res);
     expect(json.success).toBe(false);
+    expect(await testApp.testDb.drizzle.select().from(orders)).toHaveLength(0);
   });
 
   it("allows role 5 legacy user token to create an order with valid CSRF token", async () => {
@@ -191,7 +192,12 @@ describe("Role gap coverage: customer order flow with CSRF and idempotency", () 
 
     expect(createRes.status).toBe(201);
     const created = await readData<CustomerOrder>(createRes);
-    expect(String(created.id)).toBeTruthy();
+    // String(undefined) is truthy; prove the order row was really written.
+    const [row] = await testApp.testDb.drizzle
+      .select({ restaurantId: orders.restaurantId })
+      .from(orders)
+      .where(eq(orders.id, created.id));
+    expect(row).toEqual({ restaurantId: String(restaurant.id) });
   });
 
   it.each(["legacy", "canonical"])(

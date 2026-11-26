@@ -13,6 +13,7 @@ const serviceMethods = vi.hoisted(() => ({
   generateWebSocketToken: vi.fn(),
   generateGuestToken: vi.fn(),
   generateMenuToken: vi.fn(),
+  generateGroupOrderToken: vi.fn(),
   verifyWebSocketToken: vi.fn(),
   verifyChannelAccess: vi.fn(),
   revokeToken: vi.fn(),
@@ -217,7 +218,7 @@ describe("realtime routes", () => {
       ),
     );
 
-    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(response.status).toBe(400);
     expect(serviceMethods.generateWebSocketToken).not.toHaveBeenCalled();
   });
 
@@ -241,7 +242,7 @@ describe("realtime routes", () => {
         routes.fetch(jsonRequest("/auth/token", body), createEnv() as never),
       );
 
-      expect(response.status).toBeGreaterThanOrEqual(400);
+      expect(response.status).toBe(400);
     }
 
     expect(serviceMethods.generateWebSocketToken).not.toHaveBeenCalled();
@@ -507,25 +508,110 @@ describe("realtime routes", () => {
       success: false,
       error: "blacklist unavailable",
     });
+    const revokeResponse = await withSilencedRouteError(async () =>
+      routes.fetch(
+        new Request("https://api.test/auth/revoke", {
+          method: "POST",
+          body: JSON.stringify({ token: "token", reason: "manual" }),
+          headers: {
+            "content-type": "application/json",
+            ...(await authHeaders(0)),
+          },
+        }),
+        createEnv() as never,
+      ),
+    );
+    expect(revokeResponse.status).toBe(500);
+    await expect(revokeResponse.json()).resolves.toMatchObject({
+      success: false,
+      error: { code: "INTERNAL_ERROR" },
+    });
+    expect(serviceMethods.revokeToken).toHaveBeenCalledWith(
+      "token",
+      "manual",
+      adminUserId,
+    );
+
+    serviceMethods.revokeUserTokens.mockResolvedValue({
+      success: false,
+      error: "blacklist unavailable",
+    });
+    const userResponse = await withSilencedRouteError(async () =>
+      routes.fetch(
+        new Request("https://api.test/auth/revoke-user", {
+          method: "POST",
+          body: JSON.stringify({ userId: "user-1" }),
+          headers: {
+            "content-type": "application/json",
+            ...(await authHeaders(0)),
+          },
+        }),
+        createEnv() as never,
+      ),
+    );
+    expect(userResponse.status).toBe(500);
+    expect(serviceMethods.revokeUserTokens).toHaveBeenCalledWith(
+      "user-1",
+      "admin_action",
+      adminUserId,
+    );
+  });
+
+  it("rejects unauthenticated revocation before reaching the service", async () => {
     const revokeResponse = await withSilencedRouteError(() =>
       routes.fetch(
         jsonRequest("/auth/revoke", { token: "token", reason: "manual" }),
         createEnv() as never,
       ),
     );
-    expect(revokeResponse.status).toBe(401);
-
-    serviceMethods.revokeUserTokens.mockResolvedValue({
-      success: false,
-      error: "blacklist unavailable",
-    });
     const userResponse = await withSilencedRouteError(() =>
       routes.fetch(
         jsonRequest("/auth/revoke-user", { userId: "user-1" }),
         createEnv() as never,
       ),
     );
+
+    expect(revokeResponse.status).toBe(401);
     expect(userResponse.status).toBe(401);
+    expect(serviceMethods.revokeToken).not.toHaveBeenCalled();
+    expect(serviceMethods.revokeUserTokens).not.toHaveBeenCalled();
+  });
+
+  it("exchanges a group order member token and rejects malformed ids", async () => {
+    const groupOrderId = "018f0000-0000-7000-8000-0000000000a1";
+    const memberToken = "6f1c2d3e-4b5a-4c6d-8e7f-90a1b2c3d4e5";
+    serviceMethods.generateGroupOrderToken.mockResolvedValue({
+      token: "group-ws-token",
+      expiresIn: 300,
+      wsUrl: "wss://realtime.test/customer/group?token=group-ws-token",
+    });
+
+    const response = await routes.fetch(
+      jsonRequest("/auth/group-token", { groupOrderId, memberToken }),
+      createEnv() as never,
+    );
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      success: true,
+      data: { token: "group-ws-token" },
+    });
+    expect(serviceMethods.generateGroupOrderToken).toHaveBeenCalledWith({
+      groupOrderId,
+      memberToken,
+    });
+
+    serviceMethods.generateGroupOrderToken.mockClear();
+    const malformed = await withSilencedRouteError(() =>
+      routes.fetch(
+        jsonRequest("/auth/group-token", {
+          groupOrderId,
+          memberToken: "not-a-uuid",
+        }),
+        createEnv() as never,
+      ),
+    );
+    expect(malformed.status).toBe(400);
+    expect(serviceMethods.generateGroupOrderToken).not.toHaveBeenCalled();
   });
 
   it("reads room stats through the realtime Durable Object binding", async () => {
@@ -597,6 +683,18 @@ describe("realtime routes", () => {
     );
 
     expect(response.status).toBe(403);
+    expect(env.REALTIME_SESSION.idFromName).not.toHaveBeenCalled();
+
+    const overview = await withSilencedRouteError(async () =>
+      routes.fetch(
+        new Request(
+          "https://api.test/stats/overview?restaurantId=restaurant-2",
+          { headers: await authHeaders(1, "restaurant-1") },
+        ),
+        env as never,
+      ),
+    );
+    expect(overview.status).toBe(403);
     expect(env.REALTIME_SESSION.idFromName).not.toHaveBeenCalled();
   });
 

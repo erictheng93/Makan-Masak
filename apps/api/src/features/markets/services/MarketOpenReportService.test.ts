@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("drizzle-orm/d1", () => ({ drizzle: vi.fn(() => ({})) }));
 
 import {
+  DEFAULT_MARKET_BUSINESS_DAY_CUTOFF_MINUTES,
   marketCheckoutChildOrders,
   marketVendorOpenEvents,
   markets,
@@ -111,7 +112,9 @@ describe("MarketOpenReportService.getReport", () => {
       from: "2026-03-01",
       to: "2026-03-01",
     });
-    expect(report?.market.businessDayCutoffMinutes).toEqual(expect.any(Number));
+    expect(report?.market.businessDayCutoffMinutes).toBe(
+      DEFAULT_MARKET_BUSINESS_DAY_CUTOFF_MINUTES,
+    );
     expect(report?.daily).toEqual([
       expect.objectContaining({
         restaurantId: "rest-1",

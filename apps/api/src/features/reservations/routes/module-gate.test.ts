@@ -28,16 +28,19 @@ const cancelReservation = vi.hoisted(() => vi.fn());
 const getReservationByCode = vi.hoisted(() => vi.fn());
 const getAvailableSlots = vi.hoisted(() => vi.fn());
 
-vi.mock("../../../middleware/auth", () => ({
-  authMiddleware: vi.fn(async (c: Context, next: Next) => {
-    authMiddlewareCalls.count += 1;
-    c.set("user", currentUser.value);
-    await next();
-  }),
-  requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
-  ),
-}));
+vi.mock("../../../middleware/auth", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../../../middleware/auth")>();
+  return {
+    authMiddleware: vi.fn(async (c: Context, next: Next) => {
+      authMiddlewareCalls.count += 1;
+      c.set("user", currentUser.value);
+      await next();
+    }),
+    // Real guard: the owner must clear each route's role list first.
+    requireRole: vi.fn(actual.requireRole),
+  };
+});
 
 vi.mock("../../../middleware/idempotency", () => ({
   idempotencyMiddleware: () => async (_c: unknown, next: () => Promise<void>) =>

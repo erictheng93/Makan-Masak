@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../../../types/env";
 import { BillingWebhookService } from "./BillingWebhookService";
 
@@ -177,6 +177,12 @@ describe("BillingWebhookService", () => {
       duplicate: false,
       status: "sent",
     });
+  });
+
+  afterEach(() => {
+    // The reconcile tests pin Date.now with vi.spyOn; without this the
+    // pinned clock leaks into later tests (and later Stripe timestamps).
+    vi.restoreAllMocks();
   });
 
   it("records a received Stripe webhook and ignores unsigned provider headers", async () => {

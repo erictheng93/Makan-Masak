@@ -120,4 +120,29 @@ describe("discovery query validation", () => {
       }),
     ).toThrow();
   });
+
+  it("rejects dish and service search with no search scope", () => {
+    // Without q, a market, a place, or GPS the query would scan every shop.
+    expect(dishSearchQuerySchema.safeParse({ takeaway: true }).success).toBe(
+      false,
+    );
+    expect(serviceSearchQuerySchema.safeParse({ openNow: true }).success).toBe(
+      false,
+    );
+    expect(dishSearchQuerySchema.safeParse({ city: "Taipei" }).success).toBe(
+      true,
+    );
+    expect(
+      serviceSearchQuerySchema.safeParse({ serviceType: "booking" }).success,
+    ).toBe(true);
+  });
+
+  // Bug: z.coerce.boolean() is Boolean(value), so the query-string "false"
+  // parses as true. The customer FilterPanel toggles a filter off by sending
+  // `takeaway=false`, which still filters to takeaway-only shops.
+  it.fails("parses the query-string flag false as false", () => {
+    expect(
+      dishSearchQuerySchema.parse({ city: "Taipei", takeaway: "false" }),
+    ).toMatchObject({ takeaway: false });
+  });
 });

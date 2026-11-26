@@ -91,7 +91,7 @@ describe("manager audit log routes", () => {
     });
   });
 
-  it.each([1, 2, 3, 4])(
+  it.each([1, 2, 3, 4, 5])(
     "is admin-only: rejects role %i without reading logs",
     async (role) => {
       auth.role = role;

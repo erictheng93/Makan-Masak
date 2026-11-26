@@ -180,6 +180,33 @@ describe("staff OAuth identities", () => {
     });
   });
 
+  it("refuses a second, different account of a provider already linked to the user", async () => {
+    const { sqlite, db } = createDb();
+    insertUser(sqlite, { id: "a", username: "a" });
+    await linkIdentity(db, {
+      userId: "a",
+      provider: "google",
+      providerUid: "uid-1",
+      profile,
+      now: 10,
+    });
+
+    const error = await rejection(
+      linkIdentity(db, {
+        userId: "a",
+        provider: "google",
+        providerUid: "uid-2",
+        profile,
+        now: 11,
+      }),
+    );
+    expect(error).toMatchObject({
+      status: 409,
+      code: "OAUTH_PROVIDER_ALREADY_LINKED",
+    });
+    expect(await findLiveIdentities(db, "google", "uid-2")).toEqual([]);
+  });
+
   it("lists live identities without the provider uid", async () => {
     const { sqlite, db } = createDb();
     insertUser(sqlite, { id: "a", username: "a" });
@@ -244,7 +271,11 @@ describe("staff OAuth identities", () => {
         profile,
         now: 11,
       });
-      await expect(revokeIdentity(db, "a", id, 20)).resolves.toBeDefined();
+      await expect(revokeIdentity(db, "a", id, 20)).resolves.toEqual({
+        provider: "google",
+      });
+      expect(await findLiveIdentities(db, "google", "uid-1")).toEqual([]);
+      expect(await findLiveIdentities(db, "line", "line-1")).toHaveLength(1);
     });
 
     it("never lets two concurrent unlinks remove both sign-in methods", async () => {
@@ -280,6 +311,7 @@ describe("staff OAuth identities", () => {
       insertUser(sqlite, { id: "b", username: "b" });
       const error = await rejection(revokeIdentity(db, "b", id, 20));
       expect(error).toMatchObject({ status: 404, code: "IDENTITY_NOT_FOUND" });
+      expect(await findLiveIdentities(db, "google", "uid-1")).toHaveLength(1);
     });
   });
 });

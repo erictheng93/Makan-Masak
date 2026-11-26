@@ -84,15 +84,6 @@ function queueReplayRows(orderRows: unknown[][], paymentRows: unknown[][]) {
   );
 }
 
-// Takes rows and ignores them. Call sites pass things like
-// `[{ status: "paid", paymentStatus: "paid" }]`, which reads as a fixture but
-// configures nothing — the update mock in createD1() supplies its own result.
-// Left as-is so the call sites keep documenting intent, but do not reason
-// about post-update state from those arguments; they are inert.
-function mockOrderUpdate(_returningRows: unknown[] = []) {
-  return [];
-}
-
 function createD1(orderUpdateChanges = 1) {
   const statements: PreparedStatement[] = [];
   const committed: PreparedStatement[] = [];
@@ -413,7 +404,6 @@ describe("PaymentService", () => {
   it("records the verified provider and its transaction reference", async () => {
     const { db, statements } = createD1();
     queueOrderRows([[order()]]);
-    mockOrderUpdate([{ status: "paid", paymentStatus: "paid" }]);
 
     const result = await new PaymentService(env(db)).processPayment(
       {
@@ -466,7 +456,6 @@ describe("PaymentService", () => {
   it("processes full payments from the authoritative order total", async () => {
     const { db, statements } = createD1();
     queueOrderRows([[order()]]);
-    mockOrderUpdate([{ status: "paid", paymentStatus: "paid" }]);
 
     await expect(
       paymentService(env(db)).processPayment(
@@ -888,7 +877,6 @@ describe("PaymentService", () => {
       (statement) => statement.sql.includes("UPDATE payment_transactions"),
     );
     queueOrderRows([[order()], [order()]]);
-    mockOrderUpdate([{ status: "paid", paymentStatus: "paid" }]);
 
     await expect(
       paymentService(env(db)).processPayment({
@@ -901,12 +889,10 @@ describe("PaymentService", () => {
     ).rejects.toThrow("injected batch failure");
 
     expect(db.batch).toHaveBeenCalledOnce();
-    // This is the drift the audit row matters most for: the order was already
-    // flipped to paid, the ledger never landed, and before #350 the only trace
-    // was a console line. The thrown value is a plain Error, not an ApiError,
-    // so it is recorded under UNEXPECTED_ERROR.
-    // The order update lives inside the batch now, so a failed batch leaves
-    // the order unpaid: only the failure audit row is committed.
+    // The order update lives inside the batch, so a failed batch leaves the
+    // order unpaid: only the failure audit row is committed. The thrown value
+    // is a plain Error, not an ApiError, so it is recorded under
+    // UNEXPECTED_ERROR.
     expect(committed.map((statement) => statement.sql)).toEqual([
       expect.stringContaining("payment_audit_log"),
     ]);
@@ -952,7 +938,6 @@ describe("PaymentService", () => {
   it("processes partial payments without closing the order when requested", async () => {
     const { db, statements } = createD1();
     queueOrderRows([[order({ status: "served" })]]);
-    mockOrderUpdate([{ status: "served", paymentStatus: "paid" }]);
 
     await expect(
       paymentService(env(db)).processPayment({
@@ -1066,7 +1051,6 @@ describe("PaymentService", () => {
   it("releases occupied tables when a payment closes the order", async () => {
     const { db, statements } = createD1();
     queueOrderRows([[order({ tableId: 9 })]]);
-    mockOrderUpdate([{ status: "paid", paymentStatus: "paid" }]);
 
     await paymentService(env(db)).processPayment({
       orderId: "order-101",
@@ -1098,7 +1082,6 @@ describe("PaymentService", () => {
         }),
       ],
     ]);
-    mockOrderUpdate([{ status: "paid", paymentStatus: "paid" }]);
 
     await paymentService(setup.env).processPayment(
       {
@@ -1151,7 +1134,6 @@ describe("PaymentService", () => {
     ).mockRejectedValueOnce(new Error("realtime unavailable"));
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     queueOrderRows([[order()]]);
-    mockOrderUpdate([{ status: "paid", paymentStatus: "paid" }]);
 
     await expect(
       paymentService(setup.env).processPayment({
@@ -1187,7 +1169,6 @@ describe("PaymentService", () => {
       [order({ status: "cancelled", paymentStatus: "pending" })],
       [order()],
     ]);
-    mockOrderUpdate();
     const service = paymentService(env(db));
 
     await expect(
@@ -1247,7 +1228,6 @@ describe("PaymentService", () => {
       [order({ totalAmountCents: 12000 })],
       [order({ totalAmountCents: 12000 })],
     ]);
-    mockOrderUpdate();
     const service = paymentService(env(db));
 
     await expect(
@@ -1321,7 +1301,6 @@ describe("PaymentService", () => {
   it("records a failure audit row scoped to the order's restaurant", async () => {
     const { db, statements } = createD1();
     queueOrderRows([[order({ totalAmountCents: 12000 })]]);
-    mockOrderUpdate();
 
     await expect(
       paymentService(env(db)).processPayment({
@@ -1359,7 +1338,6 @@ describe("PaymentService", () => {
   it("attributes a cross-tenant attempt to the target restaurant", async () => {
     const { db, statements } = createD1();
     queueOrderRows([[order({ restaurantId: "restaurant-1" })]]);
-    mockOrderUpdate();
 
     await expect(
       paymentService(env(db)).processPayment(
@@ -1389,7 +1367,6 @@ describe("PaymentService", () => {
   it("records nothing when the order does not exist", async () => {
     const { db } = createD1();
     queueOrderRows([[]]);
-    mockOrderUpdate();
 
     await expect(
       paymentService(env(db)).processPayment({
@@ -1405,7 +1382,6 @@ describe("PaymentService", () => {
   it("surfaces the original rejection when the audit write itself fails", async () => {
     const { db } = createD1();
     queueOrderRows([[order({ totalAmountCents: 12000 })]]);
-    mockOrderUpdate();
     const consoleError = vi
       .spyOn(console, "error")
       .mockImplementation(() => undefined);
@@ -1438,7 +1414,6 @@ describe("PaymentService", () => {
   it("alerts the owner when the submitted amount disagrees with the total", async () => {
     const { db } = createD1();
     queueOrderRows([[order({ totalAmountCents: 12000 })]]);
-    mockOrderUpdate();
 
     await expect(
       paymentService(env(db)).processPayment(
@@ -1468,14 +1443,13 @@ describe("PaymentService", () => {
     );
   });
 
-  // The drift case: `UPDATE orders` already flipped the order to paid and the
-  // ledger write never landed, so only the owner can reconcile it.
-  it("alerts the owner when the closing batch fails after the order flipped", async () => {
+  // A D1 failure inside the closing batch is a real payment failure the owner
+  // has to hear about, even though the batch rolled the order back.
+  it("alerts the owner when the closing payment batch fails", async () => {
     const { db } = createD1WithBatchFailure((statement) =>
       statement.sql.includes("UPDATE payment_transactions"),
     );
     queueOrderRows([[order()], [order()]]);
-    mockOrderUpdate([{ status: "paid", paymentStatus: "paid" }]);
 
     await expect(
       paymentService(env(db)).processPayment({
@@ -1503,7 +1477,6 @@ describe("PaymentService", () => {
   it("keeps a non-payable order out of the owner's alert panel", async () => {
     const { db, statements } = createD1();
     queueOrderRows([[order({ status: "paid", paymentStatus: "completed" })]]);
-    mockOrderUpdate();
 
     await expect(
       paymentService(env(db)).processPayment({
@@ -1524,7 +1497,6 @@ describe("PaymentService", () => {
   it("surfaces the original rejection when the alert producer throws", async () => {
     const { db } = createD1();
     queueOrderRows([[order({ totalAmountCents: 12000 })]]);
-    mockOrderUpdate();
     const consoleError = vi
       .spyOn(console, "error")
       .mockImplementation(() => undefined);
@@ -1551,7 +1523,6 @@ describe("PaymentService", () => {
   it("exposes ApiError details for mismatched expected totals", async () => {
     const { db } = createD1();
     queueOrderRows([[order({ totalAmountCents: 12000 })]]);
-    mockOrderUpdate();
 
     await expect(
       paymentService(env(db)).processPayment({
@@ -1590,7 +1561,6 @@ describe("PaymentService", () => {
   it("collects the rounded figure for an MYR cash payment and records the 2 sen", async () => {
     const { db, statements } = createD1();
     myrOrder(1033);
-    mockOrderUpdate();
 
     await expect(
       paymentService(env(db)).processPayment({
@@ -1618,7 +1588,6 @@ describe("PaymentService", () => {
   it("rounds an MYR cash payment down when the total ends in 1 or 2 sen", async () => {
     const { db, statements } = createD1();
     myrOrder(1032);
-    mockOrderUpdate();
 
     await expect(
       paymentService(env(db)).processPayment({
@@ -1642,7 +1611,6 @@ describe("PaymentService", () => {
     // checked. A till that has not been updated must not be refused.
     const { db, statements } = createD1();
     myrOrder(1033);
-    mockOrderUpdate();
 
     await expect(
       paymentService(env(db)).processPayment({
@@ -1662,7 +1630,6 @@ describe("PaymentService", () => {
   it("rejects a cash amount that is neither the total nor the rounded total", async () => {
     const { db, statements } = createD1();
     myrOrder(1033);
-    mockOrderUpdate();
 
     await expect(
       paymentService(env(db)).processPayment({
@@ -1686,7 +1653,6 @@ describe("PaymentService", () => {
   it("names only one expected figure when rounding did not move the total", async () => {
     const { db } = createD1();
     myrOrder(1035);
-    mockOrderUpdate();
 
     await expect(
       paymentService(env(db)).processPayment({
@@ -1708,7 +1674,6 @@ describe("PaymentService", () => {
   it("collects the exact total for the same MYR order paid by card", async () => {
     const { db, statements } = createD1();
     myrOrder(1033);
-    mockOrderUpdate();
 
     await expect(
       paymentService(env(db)).processPayment({
@@ -1734,7 +1699,6 @@ describe("PaymentService", () => {
   it("collects the exact total for an MYR e-wallet payment", async () => {
     const { db, statements } = createD1();
     myrOrder(1033);
-    mockOrderUpdate();
 
     await expect(
       paymentService(env(db)).processPayment({
@@ -1755,7 +1719,6 @@ describe("PaymentService", () => {
     const { db, statements } = createD1();
     mocks.resolveRestaurantCurrency.mockResolvedValue("TWD");
     queueOrderRows([[order({ totalAmount: 350, totalAmountCents: 35000 })]]);
-    mockOrderUpdate();
 
     await expect(
       paymentService(env(db)).processPayment({
@@ -1781,7 +1744,6 @@ describe("PaymentService", () => {
   it("audits the collected figure, not the priced one", async () => {
     const { db, statements } = createD1();
     myrOrder(1033);
-    mockOrderUpdate();
 
     await paymentService(env(db)).processPayment({
       orderId: "order-101",
@@ -1833,7 +1795,6 @@ describe("PaymentService", () => {
     // bare cash payment at the collectable amount unpayable.
     const { db, statements } = createD1();
     myrOrder(1033);
-    mockOrderUpdate();
 
     await expect(
       paymentService(env(db)).processPayment({
@@ -1851,7 +1812,6 @@ describe("PaymentService", () => {
   it("still rejects an expectedTotal that is neither figure", async () => {
     const { db } = createD1();
     myrOrder(1033);
-    mockOrderUpdate();
 
     await expect(
       paymentService(env(db)).processPayment({
@@ -1870,7 +1830,6 @@ describe("PaymentService", () => {
   it("does not round a split payment, whose legs are priced individually", async () => {
     const { db, statements } = createD1();
     myrOrder(1033);
-    mockOrderUpdate();
 
     await expect(
       paymentService(env(db)).processPayment({

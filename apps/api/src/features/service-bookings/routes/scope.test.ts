@@ -26,8 +26,26 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", auth.user);
     await next();
   }),
+  // Enforces the route's allowed list, so a scope result is never produced by a
+  // role the route would have refused before reaching the scope check.
   requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
   ),
 }));
 
@@ -56,6 +74,12 @@ const batchCreateSlots = vi.hoisted(() => vi.fn());
 const blockSlot = vi.hoisted(() => vi.fn());
 const getSlot = vi.hoisted(() => vi.fn());
 const deleteSlot = vi.hoisted(() => vi.fn());
+const transition = vi.hoisted(() => vi.fn());
+const markReminderSent = vi.hoisted(() => vi.fn());
+const generateCalendarInvite = vi.hoisted(() => vi.fn());
+const listByRestaurant = vi.hoisted(() => vi.fn());
+const listDueReminders = vi.hoisted(() => vi.fn());
+const listSlots = vi.hoisted(() => vi.fn());
 
 vi.mock("../services/ServiceBookingService", () => ({
   MAX_BATCH_SLOT_CREATION_COUNT: 1000,
@@ -68,6 +92,12 @@ vi.mock("../services/ServiceBookingService", () => ({
     blockSlot = blockSlot;
     getSlot = getSlot;
     deleteSlot = deleteSlot;
+    transition = transition;
+    markReminderSent = markReminderSent;
+    generateCalendarInvite = generateCalendarInvite;
+    listByRestaurant = listByRestaurant;
+    listDueReminders = listDueReminders;
+    listSlots = listSlots;
   },
 }));
 
@@ -330,5 +360,42 @@ describe("service-bookings staff route scoping", () => {
     const res = await req("/slots/missing", "DELETE");
     expect(res.status).toBe(404);
     expect(deleteSlot).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["POST", "/bk-1/complete", transition],
+    ["POST", "/bk-1/no-show", transition],
+    ["POST", "/bk-1/reminder-sent", markReminderSent],
+    ["GET", "/bk-1/ics", generateCalendarInvite],
+  ] as const)(
+    "forbids %s %s on another restaurant's booking",
+    async (method, path, mutation) => {
+      const res = await req(path, method);
+      expect(res.status).toBe(403);
+      expect(getById).toHaveBeenCalledWith("bk-1");
+      expect(mutation).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["/?restaurantId=rest-B", listByRestaurant],
+    ["/reminders/due?restaurantId=rest-B", listDueReminders],
+    ["/slots?restaurantId=rest-B", listSlots],
+  ] as const)(
+    "refuses a non-admin naming another restaurant in %s",
+    async (path, list) => {
+      const res = await req(path);
+      expect(res.status).toBe(403);
+      expect(list).not.toHaveBeenCalled();
+    },
+  );
+
+  it("lists bookings for the caller's own restaurant when no id is named", async () => {
+    listByRestaurant.mockResolvedValue([]);
+    const res = await req("/");
+    expect(res.status).toBe(200);
+    expect(listByRestaurant).toHaveBeenCalledWith(
+      expect.objectContaining({ restaurantId: "rest-A" }),
+    );
   });
 });

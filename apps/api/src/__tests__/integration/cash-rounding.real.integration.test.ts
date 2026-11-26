@@ -4,7 +4,7 @@ import {
   type RealIntegrationTestApp,
 } from "./helpers/real-test-app";
 import { buildSeedHelpers } from "./helpers/seed-helper";
-import { readData } from "../helpers/read-json";
+import { readData, readError } from "../helpers/read-json";
 
 /**
  * MYR cash rounding against real D1 (#405).
@@ -237,6 +237,12 @@ describe("MYR cash rounding — real D1", () => {
     });
 
     expect(res.status).toBe(409);
+    // 10.34 is neither the order total (10.33) nor the 5-sen collectable
+    // figure (10.35), so assertCollectableAmount refuses it by name.
+    expect(await readError(res)).toMatchObject({
+      code: "PAYMENT_AMOUNT_MISMATCH",
+      details: { expected: 10.33, expectedCollected: 10.35 },
+    });
     expect(await readPayment(order.id)).toBeNull();
   });
 

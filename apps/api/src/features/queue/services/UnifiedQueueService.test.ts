@@ -251,6 +251,8 @@ describe("UnifiedQueueService", () => {
       success: false,
       error: "No available table for party size",
     });
+    // Neither a foreign entry nor an untabled one may be marked called.
+    expect(waitingServiceFns.callWaiting).not.toHaveBeenCalled();
   });
 
   it("auto-calls the next waiting entry and loads its normalized detail", async () => {

@@ -67,6 +67,8 @@ describe("restaurant currency lock — real integration", () => {
     });
 
     expect(response.status).toBe(200);
+    const [row] = await testApp.testDb.drizzle.select().from(restaurants);
+    expect(row.settings).toMatchObject({ currency: "MYR" });
   });
 
   it("rejects a currency change when the shop has an unpaid order", async () => {
@@ -81,6 +83,8 @@ describe("restaurant currency lock — real integration", () => {
     await expect(response.json()).resolves.toMatchObject({
       error: { code: "CURRENCY_CHANGE_NOT_ALLOWED" },
     });
+    const [row] = await testApp.testDb.drizzle.select().from(restaurants);
+    expect(row.settings).toMatchObject({ currency: "TWD" });
   });
 
   it("allows other settings changes when the currency stays the same", async () => {

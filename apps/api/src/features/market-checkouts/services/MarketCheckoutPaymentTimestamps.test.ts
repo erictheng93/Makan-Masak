@@ -216,11 +216,19 @@ describe("market checkout payment settlement timestamps against real D1", () => 
       await service.reconcile(CHECKOUT_ID, { ...paid, eventId: "evt-first" });
       const first = await storedTimestamps();
 
+      // Both reconciles landing in the same millisecond would let a missing
+      // COALESCE pass unnoticed; make sure the clock has moved on.
+      const firstMs = Date.now();
+      while (Date.now() === firstMs) {
+        // spin until the next millisecond
+      }
+
       await service.reconcile(CHECKOUT_ID, { ...paid, eventId: "evt-second" });
       const second = await storedTimestamps();
 
       // That is what the COALESCE is for: the settlement instant is claimed
       // once, even though `updated_at_ms` moves on every replay.
+      expect(second.updated_at_ms).not.toBe(first.completed_at_ms);
       expect(second.completed_at_ms).toBe(first.completed_at_ms);
     });
   });

@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { rateLimitMiddleware } from "./rateLimiter";
 
 // Guest tokens and locks live in the D1 ephemeral store; tests hand it a fake
@@ -96,6 +96,10 @@ function tenantRequest(tenant: string) {
 }
 
 describe("rateLimitMiddleware", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("limits by tenant identity before IP and isolates tenants sharing an IP", async () => {
     const kv = createKv();
     const app = createApp(kv);
@@ -176,6 +180,8 @@ describe("rateLimitMiddleware", () => {
 
     expect(first.status).toBe(200);
     expect(second.status).toBe(200);
+    // Without this the loop below passes vacuously when nothing was written.
+    expect(kv.putTtls().length).toBeGreaterThan(0);
     for (const ttl of kv.putTtls()) {
       expect(ttl).toBeGreaterThanOrEqual(KV_MIN_EXPIRATION_TTL);
     }

@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import {
   ingredientDefinitions,
   menuItemIngredients,
@@ -51,6 +52,19 @@ function mockBatch() {
   return { deleted, inserted };
 }
 
+/**
+ * Renders the WHERE of the Nth select issued so far. The ownership fixtures
+ * below return [] whether or not the query is scoped, so the scoping itself
+ * has to be read off the query (#265).
+ */
+function selectWhereSql(index: number) {
+  const query = mocks.db.select.mock.results[index]?.value as {
+    where: { mock: { calls: unknown[][] } };
+  };
+  const condition = query.where.mock.calls[0]?.[0];
+  return new SQLiteSyncDialect().sqlToQuery(condition as never);
+}
+
 function createService() {
   return new RecipeService({} as D1Database);
 }
@@ -58,6 +72,10 @@ function createService() {
 describe("RecipeService", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useRealTimers();
+  });
+
+  afterEach(() => {
     vi.useRealTimers();
   });
 
@@ -230,6 +248,10 @@ describe("RecipeService", () => {
     await expect(service.getRecipe(RESTAURANT, 999)).rejects.toMatchObject({
       code: "MENU_ITEM_NOT_FOUND",
     });
+    const ownership = selectWhereSql(0);
+    expect(ownership.sql).toContain('"menu_items"."id" = ?');
+    expect(ownership.sql).toContain('"menu_items"."restaurant_id" = ?');
+    expect(ownership.params).toEqual([999, RESTAURANT]);
     await expect(service.validateRecipe(RESTAURANT, 999)).rejects.toMatchObject(
       { code: "MENU_ITEM_NOT_FOUND" },
     );
@@ -261,6 +283,9 @@ describe("RecipeService", () => {
         { ingredientId: 3, quantityPerServing: 1, unit: "g" },
       ]),
     ).rejects.toMatchObject({ code: "INGREDIENT_NOT_IN_RESTAURANT" });
+    const owned = selectWhereSql(1);
+    expect(owned.sql).toContain('"ingredient_definitions"."restaurant_id" = ?');
+    expect(owned.params).toEqual(expect.arrayContaining([2, 3, RESTAURANT]));
 
     expect(mocks.db.batch).not.toHaveBeenCalled();
     expect(mutations.deleted).toHaveLength(0);
@@ -301,6 +326,11 @@ describe("RecipeService", () => {
       { menuItemId: 51, menuItemName: "Laksa" },
       { menuItemId: 52, menuItemName: "Nasi Lemak" },
     ]);
+    // The 409 on delete lists these names back, so an unscoped query would
+    // leak another restaurant's menu.
+    const usage = selectWhereSql(1);
+    expect(usage.sql).toContain('"menu_items"."restaurant_id" = ?');
+    expect(usage.params).toEqual(expect.arrayContaining([2, RESTAURANT]));
   });
 
   it("rejects a recipe unit that disagrees with the ingredient's stock unit", async () => {

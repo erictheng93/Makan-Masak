@@ -461,6 +461,13 @@ describe("integrations admin routes", () => {
     expect(mocks.drizzle).toHaveBeenCalledWith({ binding: "db" });
     expect(mocks.db.limit).toHaveBeenCalledWith(50);
     expect(mocks.db.offset).toHaveBeenCalledWith(0);
+    // Logs are scoped to the path restaurant; no platform filter by default.
+    expect(mocks.db.where).toHaveBeenLastCalledWith({
+      op: "and",
+      conditions: [
+        { op: "eq", column: "restaurant_id", value: "restaurant-1" },
+      ],
+    });
     expect(body.data).toEqual([{ id: "log-1", platform: "uber_eats" }]);
 
     response = await request(
@@ -470,7 +477,21 @@ describe("integrations admin routes", () => {
     expect(response.status).toBe(200);
     expect(mocks.db.limit).toHaveBeenLastCalledWith(10);
     expect(mocks.db.offset).toHaveBeenLastCalledWith(20);
+    expect(mocks.db.where).toHaveBeenLastCalledWith({
+      op: "and",
+      conditions: [
+        { op: "eq", column: "restaurant_id", value: "restaurant-1" },
+        { op: "eq", column: "platform", value: "uber_eats" },
+      ],
+    });
     expect(body.data).toEqual([{ id: "log-1", platform: "uber_eats" }]);
+  });
+
+  it("refuses another restaurant's webhook logs before querying", async () => {
+    const response = await request("/restaurant-2/webhook-logs");
+
+    expect(response.status).toBe(403);
+    expect(mocks.drizzle).not.toHaveBeenCalled();
   });
 });
 

@@ -164,13 +164,19 @@ describe("POS shift routes", () => {
         headers: { "Content-Type": "application/json" },
       }),
       request(`/${shiftId}/end`, { method: "POST" }),
+      request(`/${shiftId}/suspend`, { method: "POST" }),
+      request(`/${shiftId}/resume`, { method: "POST" }),
       request(`/current/${registerId}`),
       request(`/${shiftId}/report`),
     ]);
 
-    expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403]);
+    expect(responses.map((r) => r.status)).toEqual([
+      403, 403, 403, 403, 403, 403,
+    ]);
     expect(mocks.shiftService.startShift).not.toHaveBeenCalled();
     expect(mocks.shiftService.endShift).not.toHaveBeenCalled();
+    expect(mocks.shiftService.suspendShift).not.toHaveBeenCalled();
+    expect(mocks.shiftService.resumeShift).not.toHaveBeenCalled();
     expect(mocks.shiftService.getCurrentShift).not.toHaveBeenCalled();
     expect(mocks.reportService.generateShiftReport).not.toHaveBeenCalled();
   });
@@ -198,6 +204,38 @@ describe("POS shift routes", () => {
 
     expect(response.status).toBe(403);
     expect(mocks.reportService.generateShiftReport).not.toHaveBeenCalled();
+
+    mocks.tenantAccess.requireRegister.mockRejectedValueOnce(
+      new ApiError("FORBIDDEN", "只能存取自己餐廳的收銀機", 403),
+    );
+    response = await request("/start", {
+      method: "POST",
+      body: JSON.stringify({
+        registerId,
+        operatorId: "user-10",
+        startAmount: 500,
+      }),
+      headers: { "Content-Type": "application/json" },
+    });
+
+    expect(response.status).toBe(403);
+    expect(mocks.tenantAccess.requireRegister).toHaveBeenLastCalledWith(
+      expect.objectContaining({ restaurantId: "restaurant-1" }),
+      registerId,
+    );
+    expect(mocks.shiftService.startShift).not.toHaveBeenCalled();
+
+    mocks.tenantAccess.requireShift.mockRejectedValueOnce(
+      new ApiError("FORBIDDEN", "只能存取自己餐廳的班次", 403),
+    );
+    response = await request(`/${shiftId}/end`, {
+      method: "POST",
+      body: JSON.stringify({ actualAmount: 1000 }),
+      headers: { "Content-Type": "application/json" },
+    });
+
+    expect(response.status).toBe(403);
+    expect(mocks.shiftService.endShift).not.toHaveBeenCalled();
   });
 
   it("starts a shift for the authenticated cashier", async () => {

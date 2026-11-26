@@ -418,6 +418,14 @@ describe("httpShopWalletGateway", () => {
       credentialsStub(),
     ).process(splitInput());
 
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(fetcher).toHaveBeenCalledWith(
+      "https://adapter.test/pay",
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({ authorization: "Bearer token-1" }),
+      }),
+    );
     expect(seen[0]).not.toContain("never-on-the-wire");
     expect(seen[0]).not.toContain("credentials");
     // The merchant id does go, because an adapter has to know which account

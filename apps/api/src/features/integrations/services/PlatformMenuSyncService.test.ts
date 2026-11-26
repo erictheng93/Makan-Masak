@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   categories,
   menuItems,
@@ -104,6 +104,10 @@ describe("PlatformMenuSyncService", () => {
       },
     });
     mocks.loadAssembledMenuItemOptions.mockResolvedValue(new Map());
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("syncs active menu items and upserts returned platform mappings", async () => {

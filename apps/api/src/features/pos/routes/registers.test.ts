@@ -157,12 +157,19 @@ describe("POS register routes", () => {
           body: JSON.stringify({ name: "Till 2" }),
           headers: { "Content-Type": "application/json" },
         }),
+        request(`/${registerId}`, {
+          method: "PUT",
+          body: JSON.stringify({ name: "Till 3" }),
+          headers: { "Content-Type": "application/json" },
+        }),
         request(`/${registerId}/activate`, { method: "POST" }),
+        request(`/${registerId}/deactivate`, { method: "POST" }),
         request(`/${registerId}`, { method: "DELETE" }),
       ]);
 
-      expect(responses.map((r) => r.status)).toEqual([403, 403, 403]);
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403, 403]);
       expect(mocks.registerService.createRegister).not.toHaveBeenCalled();
+      expect(mocks.registerService.updateRegister).not.toHaveBeenCalled();
       expect(mocks.registerService.toggleRegisterStatus).not.toHaveBeenCalled();
       expect(mocks.registerService.deleteRegister).not.toHaveBeenCalled();
     },

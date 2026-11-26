@@ -466,6 +466,78 @@ describe("leaves routes", () => {
     expect(mocks.deleteLeaveType).not.toHaveBeenCalled();
   });
 
+  // Every ADMIN/OWNER-gated route, crossed with every non-manager role. The
+  // caller is in the right restaurant, so only the role list can refuse it.
+  const managerOnlyRoutes: Array<
+    [string, string, unknown, keyof typeof mocks]
+  > = [
+    ["GET", "/types/3", undefined, "getLeaveType"],
+    ["PUT", "/types/3", { name: "Updated" }, "updateLeaveType"],
+    ["DELETE", "/types/3", undefined, "deleteLeaveType"],
+    [
+      "POST",
+      "/balances/adjust",
+      {
+        employeeId: "user-7",
+        leaveTypeId: 3,
+        year: 2026,
+        adjustment: 1,
+        reason: "Correction",
+      },
+      "adjustLeaveBalance",
+    ],
+    [
+      "GET",
+      `/${RESTAURANT_ID}/balances?year=2026`,
+      undefined,
+      "getRestaurantLeaveBalances",
+    ],
+    [
+      "POST",
+      `/${RESTAURANT_ID}/balances/accrue`,
+      { year: 2026 },
+      "accrueLeaveBalances",
+    ],
+    ["POST", "/requests/9/approve", { comments: "ok" }, "approveLeaveRequest"],
+    ["POST", "/requests/9/reject", { reason: "no" }, "rejectLeaveRequest"],
+  ];
+  const nonManagerRoles = [2, 3, 4, 5];
+
+  it.each(
+    nonManagerRoles.flatMap((role) =>
+      managerOnlyRoutes.map(
+        ([method, path, body, serviceMock]) =>
+          [role, method, path, body, serviceMock] as const,
+      ),
+    ),
+  )(
+    "refuses role %i on %s %s with 403",
+    async (role, method, path, body, serviceMock) => {
+      mocks.currentUser.role = role;
+      mocks.getLeaveType.mockResolvedValue(leaveType());
+      mocks.getLeaveRequest.mockResolvedValue({
+        id: 9,
+        employeeId: "user-42",
+        restaurantId: RESTAURANT_ID,
+      });
+      const response = await withSilencedRouteError(() =>
+        app.fetch(
+          body === undefined
+            ? new Request(`https://test${path}`, { method })
+            : jsonRequest(`https://test${path}`, method, body),
+          createEnv() as never,
+        ),
+      );
+
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toMatchObject({
+        success: false,
+        error: { code: "INSUFFICIENT_ROLE" },
+      });
+      expect(mocks[serviceMock]).not.toHaveBeenCalled();
+    },
+  );
+
   it("restricts employees to their own balances and requests", async () => {
     mocks.currentUser.id = "user-7";
     mocks.currentUser.role = 3;

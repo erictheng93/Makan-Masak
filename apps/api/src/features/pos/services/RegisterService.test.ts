@@ -239,6 +239,20 @@ describe("RegisterService", () => {
     ).resolves.toMatchObject({ success: false });
   });
 
+  // The register routes' tenant check (#229) rests on this lookup alone.
+  it("resolves a register's restaurant, or null when it does not exist", async () => {
+    mockSelectResults({
+      cashRegisters: [[{ restaurantId: "restaurant-2" }], []],
+    });
+
+    await expect(
+      createService().getRegisterRestaurantId("register-1"),
+    ).resolves.toBe("restaurant-2");
+    await expect(
+      createService().getRegisterRestaurantId("missing"),
+    ).resolves.toBeNull();
+  });
+
   it("updates register fields and rejects empty updates", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-06-07T00:00:00.000Z"));

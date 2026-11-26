@@ -89,8 +89,43 @@ describe("credits routes — admin gating", () => {
       headers: { "content-type": "application/json", ...CSRF_HEADERS },
       body: JSON.stringify({ currency: "TWD" }),
     });
-    expect([401, 403]).toContain(res.status);
+    // CSRF headers are present, so this reaches authMiddleware and fails there.
+    expect(res.status).toBe(401);
   });
+
+  it.each([1, 2, 3, 4] as const)(
+    "refuses a role-%i staff token on topup and moves no money",
+    async (role) => {
+      const seed = buildSeedHelpers(testApp.testDb);
+      const restaurant = await seed.restaurant();
+      const staff = await seed.user({
+        username: `credits-role-${role}`,
+        role,
+        restaurantId: String(restaurant.id),
+      });
+      const token = await testApp.authHelper.staffToken(
+        staff.id,
+        role,
+        String(restaurant.id),
+      );
+      const service = new CreditService(testApp.env);
+      const card = await service.issueCard({ currency: "TWD" });
+
+      const res = await call(`/api/v1/credits/cards/${card.publicId}/topup`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "Idempotency-Key": `credits-role-${role}`,
+          authorization: `Bearer ${token}`,
+          ...CSRF_HEADERS,
+        },
+        body: JSON.stringify({ amountCents: 1000, currency: "TWD" }),
+      });
+
+      expect(res.status).toBe(403);
+      expect((await service.getBalance(card.publicId)).balanceCents).toBe(0);
+    },
+  );
 
   it("issues a card for an admin", async () => {
     const res = await call("/api/v1/credits/cards", {
@@ -157,6 +192,7 @@ describe("credits routes — topup idempotency", () => {
 
     expect(first.status).toBe(200);
     expect(second.status).toBe(200);
+    expect(second.headers.get("X-Idempotent-Replay")).toBe("true");
     expect((await service.getBalance(card.publicId)).balanceCents).toBe(1500);
   });
 });
@@ -219,6 +255,6 @@ describe("credits routes — accounting export", () => {
 
   it("rejects export without admin auth", async () => {
     const res = await call("/api/v1/credits/accounting/export");
-    expect([401, 403]).toContain(res.status);
+    expect(res.status).toBe(401);
   });
 });

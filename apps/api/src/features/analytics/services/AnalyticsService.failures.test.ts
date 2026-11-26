@@ -157,6 +157,8 @@ describe("AnalyticsService failure paths", () => {
       cached: true,
     });
     expect(mocks.databaseService.getMenuAnalytics).not.toHaveBeenCalled();
+    expect(mocks.databaseService.getCustomerAnalytics).not.toHaveBeenCalled();
+    expect(mocks.databaseService.getOrderAnalytics).not.toHaveBeenCalled();
     expect(mocks.databaseService.getFinancialReport).not.toHaveBeenCalled();
   });
 
