@@ -31,6 +31,13 @@ describe("basic realtime client message validation", () => {
     });
 
     expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(["timestamp"]);
+    expect(
+      validateBasicClientMessage({ type: "ping", extra: true }).success,
+    ).toBe(false);
+    expect(validateBasicClientMessage({ type: "broadcast" }).success).toBe(
+      false,
+    );
   });
 
   it("parses string and ArrayBuffer websocket frames", () => {
@@ -86,6 +93,32 @@ describe("advanced realtime client message validation", () => {
     });
 
     expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual([
+      "data.quantity",
+    ]);
+  });
+
+  it("rejects non-positive payment amounts and unknown order states", () => {
+    const payment = (amount: number) =>
+      validateAdvancedClientMessage({
+        type: "process_payment",
+        data: {
+          groupOrderId: "group-1",
+          memberId: "member-1",
+          paymentMethod: "cash",
+          amount,
+        },
+      });
+    expect(payment(100).success).toBe(true);
+    expect(payment(0).success).toBe(false);
+    expect(payment(-5).success).toBe(false);
+
+    expect(
+      validateAdvancedClientMessage({
+        type: "order_state_change",
+        data: { orderId: "o1", newState: "teleported" },
+      }).success,
+    ).toBe(false);
   });
 
   it("rejects unknown advanced message types", () => {

@@ -1313,6 +1313,34 @@ describe("RealtimeSession message, routing, and validation behavior", () => {
     });
   });
 
+  it.each([
+    ["customer", "customer", true],
+    ["customer", "menu", true],
+    ["customer", "admin", false],
+    ["customer", "kitchen", false],
+    ["staff", "kitchen", true],
+    ["staff", "admin", false],
+    ["staff", "customer", false],
+    ["staff", "menu", false],
+    ["admin", "admin", true],
+    ["admin", "kitchen", true],
+    ["admin", "customer", false],
+    ["admin", "menu", false],
+  ])(
+    "role-room matrix: %s to %s rooms allowed=%s",
+    (role, roomType, allowed) => {
+      const result = internals(
+        createSession(createEnv()),
+      ).validateRoleRoomAccess(role, roomType);
+      expect(result.valid).toBe(allowed);
+      if (!allowed) {
+        expect(result.error).toBe(
+          `Role "${role}" is not authorized to access "${roomType}" rooms`,
+        );
+      }
+    },
+  );
+
   it("validates restaurant access for active users, platform admins, and failures", async () => {
     const regularDb = createDb([
       { restaurant_id: "restaurant-1", role: 2 },

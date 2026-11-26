@@ -16,6 +16,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   silencedConsole.splice(0).forEach((spy) => spy.mockRestore());
+  vi.unstubAllGlobals();
 });
 
 vi.mock("@/services/kitchenApi", () => ({

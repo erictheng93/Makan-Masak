@@ -14,7 +14,7 @@ import { D1DatabaseAdapter } from "../../../../../tests/helpers/d1-adapter";
 import app from "../../index";
 import type { ManagementEnv } from "../../types";
 import { readData, readEnvelope, readError } from "../helpers/read-json";
-import type { OnboardingService } from "../../services/OnboardingService";
+import { OnboardingService } from "../../services/OnboardingService";
 import type { TenantService } from "../../services/TenantService";
 
 type ServiceData<T> = T extends (...args: never[]) => Promise<infer R>
@@ -939,7 +939,10 @@ describe("Onboarding public API workflow — real integration", () => {
       env,
     );
 
-    expect(response.status).not.toBe(200);
+    expect(response.status).toBe(404);
+    await expect(readError(response)).resolves.toMatchObject({
+      code: "NOT_FOUND",
+    });
   });
 
   it("creates an application with an auto-generated subdomain and reads it back", async () => {
@@ -1387,6 +1390,45 @@ describe("Onboarding public API workflow — real integration", () => {
         .get(),
     ).toMatchObject({ count: 1 });
   });
+
+  it.each([
+    ["no", undefined],
+    ["a wrong", "not-the-internal-token"],
+  ])(
+    "refuses internal tenant provisioning with %s token",
+    async (_label, internalToken) => {
+      const db = createManagementDb();
+      const env = createEnv(db);
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (internalToken) headers["X-Internal-API-Token"] = internalToken;
+
+      const response = await app.fetch(
+        new Request(
+          "https://management.test/api/v1/internal/platform-restaurants/restaurant-jp-1/tenant",
+          {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              businessName: "日式料理",
+              contactEmail: "owner@example.test",
+              planId: "trial",
+            }),
+          },
+        ),
+        env,
+      );
+
+      expect(response.status).toBe(401);
+      await expect(readError(response)).resolves.toMatchObject({
+        code: "INTERNAL_AUTH_REQUIRED",
+      });
+      expect(
+        db.raw().prepare("SELECT COUNT(*) AS count FROM tenants").get(),
+      ).toEqual({ count: 0 });
+    },
+  );
 
   it("provisions and links tenants for platform restaurants through the internal API", async () => {
     const db = createManagementDb();
@@ -2052,8 +2094,6 @@ describe("Operator-created applications — real integration", () => {
         "UPDATE onboarding_applications SET status = 'provisioning' WHERE id = ?",
       )
       .run(id);
-    const { OnboardingService } =
-      await import("../../services/OnboardingService");
     const stale = vi
       .spyOn(OnboardingService.prototype, "getApplication")
       .mockResolvedValue({ ...created.application, status: "submitted" });

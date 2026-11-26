@@ -126,8 +126,9 @@ describe("realtime worker routes", () => {
         upgradeRequest("/menu/restaurant-1", token),
         env,
       );
-      expect(res.status).toBeGreaterThanOrEqual(400);
+      expect(res.status).toBe(401);
       expect(env.REALTIME_SESSION.idFromName).not.toHaveBeenCalled();
+      expect(env.REALTIME_SESSION.get).not.toHaveBeenCalled();
     },
   );
   it("normalizes empty CORS origin configuration to no allowed origins", () => {

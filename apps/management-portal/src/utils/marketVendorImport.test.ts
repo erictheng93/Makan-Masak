@@ -53,4 +53,21 @@ describe("marketVendorImport", () => {
       "restaurantId,name,address,district,city,stallNumber",
     );
   });
+
+  it("keeps commas and escaped quotes inside quoted cells and rejects unknown headers", () => {
+    const result = parseMarketVendorImport(
+      ["name,locationLabel,bogus", '"Chicken, Fried","Gate ""A""",x'].join(
+        "\n",
+      ),
+    );
+
+    expect(result.errors).toEqual(["Unknown header: bogus"]);
+    expect(result.vendors).toEqual([
+      {
+        name: "Chicken, Fried",
+        stallNumber: null,
+        locationLabel: 'Gate "A"',
+      },
+    ]);
+  });
 });

@@ -3,6 +3,7 @@ import { sign } from "jsonwebtoken";
 import {
   extractTokenFromUrl,
   isTokenRevoked,
+  tokenRoomIdMatches,
   verifyWebSocketToken,
 } from "./jwtVerifier";
 
@@ -78,7 +79,10 @@ describe("verifyWebSocketToken", () => {
       role: "customer",
       ...overrides,
     });
-    expect((await verifyWebSocketToken(token, secret)).valid).toBe(false);
+    await expect(verifyWebSocketToken(token, secret)).resolves.toEqual({
+      valid: false,
+      error: "Invalid menu token payload",
+    });
   });
   it("accepts a restaurant-scoped public menu token", async () => {
     expect(
@@ -198,6 +202,38 @@ describe("verifyWebSocketToken", () => {
     });
   });
 
+  it("accepts legacy table guests and group-order guests, rejects a mismatched group room", async () => {
+    await expect(
+      verifyWebSocketToken(
+        tokenFor({
+          roomType: "customer",
+          roomId: "customer:table-42",
+          role: "customer",
+          guestFlag: true,
+          tableId: "table-42",
+        }),
+        secret,
+      ),
+    ).resolves.toMatchObject({ valid: true });
+
+    const groupOrderId = "018f0000-0000-7000-8000-000000000077";
+    const groupToken = (roomId: string) =>
+      tokenFor({
+        roomType: "customer",
+        roomId,
+        role: "customer",
+        guestFlag: true,
+        scope: "group-order-realtime",
+        groupOrderId,
+      });
+    await expect(
+      verifyWebSocketToken(groupToken(groupOrderId), secret),
+    ).resolves.toMatchObject({ valid: true });
+    await expect(
+      verifyWebSocketToken(groupToken("some-other-group"), secret),
+    ).resolves.toEqual({ valid: false, error: "Invalid guest token payload" });
+  });
+
   it("maps invalid and expired JWT failures to stable errors", async () => {
     await expect(verifyWebSocketToken("not-a-jwt", secret)).resolves.toEqual({
       valid: false,
@@ -236,6 +272,36 @@ describe("verifyWebSocketToken", () => {
       valid: false,
       error: "Invalid token format",
     });
+  });
+});
+
+describe("tokenRoomIdMatches", () => {
+  const payload = (overrides: Record<string, unknown>) =>
+    ({
+      roomType: "customer",
+      roomId: "customer:table-1",
+      restaurantId: "r1",
+      ...overrides,
+    }) as Parameters<typeof tokenRoomIdMatches>[0];
+
+  it("matches an exact room id", () => {
+    expect(tokenRoomIdMatches(payload({ roomId: "r1" }), "r1")).toBe(true);
+  });
+
+  it("maps a bare table id onto a legacy guest token only", () => {
+    expect(tokenRoomIdMatches(payload({ guestFlag: true }), "table-1")).toBe(
+      true,
+    );
+    expect(tokenRoomIdMatches(payload({}), "table-1")).toBe(false);
+    expect(
+      tokenRoomIdMatches(
+        payload({ guestFlag: true, scope: "guest-realtime" }),
+        "table-1",
+      ),
+    ).toBe(false);
+    expect(tokenRoomIdMatches(payload({ guestFlag: true }), "table-2")).toBe(
+      false,
+    );
   });
 });
 

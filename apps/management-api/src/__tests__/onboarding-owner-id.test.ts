@@ -171,7 +171,16 @@ describe("onboarding platform owner provisioning", () => {
       (row) => row.values.username !== undefined,
     );
 
-    expect(restaurantRow).toBeDefined();
+    // The restaurant insert carries the server-derived currency and timezone
+    // for the application's country, never a client-supplied one.
+    expect(restaurantRow).toMatchObject({
+      table: "restaurants",
+      values: expect.objectContaining({
+        countryCode: "TW",
+        timezone: "Asia/Taipei",
+        settings: expect.objectContaining({ currency: "TWD" }),
+      }),
+    });
     expect(userRow).toMatchObject({
       values: expect.objectContaining({
         id: account.userId,
@@ -240,7 +249,6 @@ describe("onboarding platform owner provisioning", () => {
       (row) => row.values.planTier !== undefined,
     );
 
-    expect(subscriptionRow).toBeDefined();
     expect(subscriptionRow?.table).toBe("shop_subscriptions");
     expect(subscriptionRow).toMatchObject({
       values: expect.objectContaining({

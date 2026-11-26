@@ -68,6 +68,14 @@ describe("VersionSyncService.executeBatchUpdatePlan progress persistence (#21)",
 
     const progress = await service.executeBatchUpdatePlan("plan-1");
 
+    const deployToTenant = (
+      service as unknown as {
+        provisioningService: { deployToTenant: ReturnType<typeof vi.fn> };
+      }
+    ).provisioningService.deployToTenant;
+    expect(deployToTenant).toHaveBeenCalledOnce();
+    expect(deployToTenant).toHaveBeenCalledWith("t1", "1.2.0");
+
     // Progress was persisted under the key the GET route reads.
     expect(kv.store.has("update_progress:plan-1")).toBe(true);
     expect(progress.completedTenants).toBe(1);

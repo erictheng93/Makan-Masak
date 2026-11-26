@@ -223,67 +223,7 @@ describe("kitchen auth API", () => {
     });
   });
 
-  it("validates the current token and returns the user", async () => {
-    const user = {
-      id: "chef-1",
-      username: "chef",
-      role: 2,
-      restaurantId: 7,
-    };
-    mockApi.get.mockResolvedValueOnce({ data: { user } });
-
-    const result = await authApi.validateToken();
-
-    expect(mockApi.get).toHaveBeenCalledWith("/auth/validate");
-    expect(result).toMatchObject({
-      success: true,
-      data: user,
-    });
-  });
-
-  it("keeps the server's reason on a validation failure for the log", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    mockApi.get.mockRejectedValueOnce({
-      response: { data: { message: "Token expired" } },
-    });
-
-    const result = await authApi.validateToken();
-
-    expect(mockApi.get).toHaveBeenCalledWith("/auth/validate");
-    expect(result).toMatchObject({
-      success: false,
-      error: "Token expired",
-    });
-  });
-
-  it("fetches the current user", async () => {
-    const user = {
-      id: "chef-1",
-      username: "chef",
-      role: 2,
-      restaurantId: 7,
-    };
-    mockApi.get.mockResolvedValueOnce({ data: { user } });
-
-    const result = await authApi.getCurrentUser();
-
-    expect(mockApi.get).toHaveBeenCalledWith("/auth/me");
-    expect(result).toMatchObject({
-      success: true,
-      data: user,
-    });
-  });
-
-  it("falls back to the caller's text when the failure says nothing", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    mockApi.get.mockRejectedValueOnce(new Error(""));
-
-    const result = await authApi.getCurrentUser();
-
-    expect(mockApi.get).toHaveBeenCalledWith("/auth/me");
-    expect(result).toMatchObject({
-      success: false,
-      error: "獲取用戶資訊失敗",
-    });
-  });
+  // validateToken/getCurrentUser were removed from this suite: nothing in the app
+  // calls them, GET /auth/validate does not exist on the API, and GET /auth/me
+  // answers { data: user } rather than the { user } shape they read.
 });

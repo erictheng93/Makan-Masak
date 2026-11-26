@@ -73,6 +73,13 @@ function deferred<T>() {
   return { promise, reject, resolve };
 }
 
+// Shared mutable store state: every test starts from a clean slate, including
+// the top-level ones that sit outside a describe with its own reset.
+beforeEach(() => {
+  mocks.store.application = null;
+  mocks.store.draft = null;
+});
+
 async function chooseTaiwanCity(wrapper: ReturnType<typeof mount>) {
   await wrapper.get('[data-testid="onboarding-country"]').setValue("TW");
   await wrapper.get('[data-testid="onboarding-city"]').setValue("臺中市");

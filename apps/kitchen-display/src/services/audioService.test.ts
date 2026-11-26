@@ -117,6 +117,8 @@ describe("audioService browser playback observability", () => {
 
     audioService.setMasterVolume(2);
     expect(audioService.getSettings().masterVolume).toBe(1);
+    // `every` on an empty list is vacuously true, so require instances first.
+    expect(howlMocks.instances.length).toBeGreaterThan(0);
     expect(
       howlMocks.instances.every((sound) => sound.volume.mock.calls.length),
     ).toBe(true);
@@ -131,6 +133,7 @@ describe("audioService browser playback observability", () => {
     audioService.disable();
 
     expect(audioService.getSettings().enabled).toBe(false);
+    expect(howlMocks.instances.length).toBeGreaterThan(0);
     expect(
       howlMocks.instances.every((sound) => sound.stop.mock.calls.length),
     ).toBe(true);

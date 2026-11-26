@@ -1,4 +1,4 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import MarketsView from "./MarketsView.vue";
 import { marketsApi } from "@/services/api";
@@ -212,16 +212,17 @@ describe("MarketsView", () => {
       "/dashboard/settings?adminRestaurantId=restaurant-456&adminRestaurantName=%E7%BC%BA%E5%95%86%E5%93%81%E6%94%A4&tab=contact",
     );
   });
-});
 
-it("retains visible names for every market metadata field after typing", async () => {
-  const wrapper = mount(MarketsView);
-  const form = wrapper.get("form");
-  for (const control of form.findAll(
-    "input:not([type=time]):not([type=checkbox]), select, textarea",
-  )) {
-    const id = control.attributes("id");
-    expect(id).toBeTruthy();
-    expect(form.find(`label[for="${id}"]`).exists()).toBe(true);
-  }
+  it("retains visible names for every market metadata field after typing", async () => {
+    const wrapper = mount(MarketsView);
+    await flushPromises();
+    const form = wrapper.get("form");
+    for (const control of form.findAll(
+      "input:not([type=time]):not([type=checkbox]), select, textarea",
+    )) {
+      const id = control.attributes("id");
+      expect(id).toBeTruthy();
+      expect(form.find(`label[for="${id}"]`).exists()).toBe(true);
+    }
+  });
 });

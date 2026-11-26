@@ -186,6 +186,27 @@ describe("Kitchen Display GET orders — real integration", () => {
     expect(json.error?.code).toBeDefined();
   });
 
+  it("cashier (role=4) is refused kitchen orders even for their own restaurant", async () => {
+    const restaurant = await seed.restaurant();
+    await activateKitchenSubscription(restaurant.id);
+    const cashier = await seed.user({ id: 30, role: 4, username: "cashier" });
+    const token = await testApp.authHelper.staffToken(
+      cashier.id,
+      4,
+      String(restaurant.id),
+    );
+
+    const res = await testApp.app.fetch(
+      new Request(`https://test/api/v1/kitchen/${restaurant.id}/orders`, {
+        headers: { authorization: `Bearer ${token}` },
+      }),
+    );
+
+    expect(res.status).toBe(403);
+    const json: unknown = await res.json();
+    expect(json.success).toBe(false);
+  });
+
   it("service-crew (role=3) is also permitted to fetch kitchen orders", async () => {
     const restaurant = await seed.restaurant();
     await activateKitchenSubscription(restaurant.id);

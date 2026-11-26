@@ -12,6 +12,9 @@ describe("new application platform notification", () => {
   it("notifies Slack without applicant contact details and swallows webhook failures", async () => {
     const fetchMock = vi.fn(async () => new Response("bad", { status: 500 }));
     vi.stubGlobal("fetch", fetchMock);
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
     const service = new OnboardingService({
       SLACK_WEBHOOK_URL: "https://hooks.example.test/onboarding",
     } as ManagementEnv);
@@ -25,6 +28,14 @@ describe("new application platform notification", () => {
       } as OnboardingApplication),
     ).resolves.toBeUndefined();
 
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://hooks.example.test/onboarding",
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(consoleError).toHaveBeenCalledWith(
+      expect.stringContaining("Application notification returned 500"),
+    );
     const [, init] = fetchMock.mock.calls[0] as unknown as [
       string,
       RequestInit,
@@ -113,6 +124,9 @@ describe("new application platform notification", () => {
     >(async () => {
       throw new Error("provider unavailable");
     });
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
     const service = new OnboardingService(
       notificationEnv({
         PLATFORM_NOTIFICATION_EMAIL: "ops@example.test",
@@ -127,6 +141,11 @@ describe("new application platform notification", () => {
         businessName: "Laksa Shop",
       } as OnboardingApplication),
     ).resolves.toBeUndefined();
+    expect(send).toHaveBeenCalledOnce();
+    expect(consoleError).toHaveBeenCalledWith(
+      expect.stringContaining("Application email notification failed"),
+      expect.any(Error),
+    );
   });
 
   it("does not call Email Service until every email setting is configured", async () => {

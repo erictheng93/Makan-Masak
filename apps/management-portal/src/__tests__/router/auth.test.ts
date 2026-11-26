@@ -45,4 +45,20 @@ describe("management portal auth routing", () => {
 
     expect(router.currentRoute.value.name).toBe("Health");
   });
+
+  it.each(["//evil.example/phish", "https://evil.example", "tenants"])(
+    "ignores the unsafe redirect target %j for an authenticated operator",
+    async (redirect) => {
+      saveManagementSession({
+        token: "management-jwt",
+        expiresAt: 4_102_444_800,
+      });
+      await router.push("/health");
+
+      await router.push({ name: "Login", query: { redirect } });
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("Dashboard");
+    },
+  );
 });
