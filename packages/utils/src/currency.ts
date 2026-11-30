@@ -48,11 +48,13 @@ export const CURRENCY_CONFIGS: Record<CurrencyCode, CurrencyFormatConfig> = {
 /** Default currency when restaurant has no setting */
 export const DEFAULT_CURRENCY: CurrencyCode = "TWD";
 
+const formatters = new Map<string, Intl.NumberFormat>();
+
 /**
  * Format an amount with full currency display using Intl.NumberFormat.
  *
  * @param amount - The numeric amount to format
- * @param currency - Currency code (defaults to MYR)
+ * @param currency - Currency code (defaults to TWD)
  * @returns Formatted string like "RM 12.50", "NT$350", "100,000 \u20AB"
  */
 export const formatCurrency = (
@@ -62,10 +64,15 @@ export const formatCurrency = (
   const config = CURRENCY_CONFIGS[currency];
   if (!config) return amount.toString();
 
-  const formatter = new Intl.NumberFormat(config.locale, {
-    minimumFractionDigits: config.decimals,
-    maximumFractionDigits: config.decimals,
-  });
+  const key = `${config.locale}/${config.decimals}`;
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(config.locale, {
+      minimumFractionDigits: config.decimals,
+      maximumFractionDigits: config.decimals,
+    });
+    formatters.set(key, formatter);
+  }
 
   const formatted = formatter.format(amount);
   const space = config.space ? " " : "";

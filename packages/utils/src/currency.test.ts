@@ -1,11 +1,33 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   allocateCents,
   currencyStepCents,
+  formatCurrency,
   isCurrencyAlignedCents,
   normalizeCurrencyCode,
   roundToCurrencyCents,
 } from "./currency";
+
+describe("formatCurrency", () => {
+  it("reuses each formatter when alternating between currencies", () => {
+    const Original = Intl.NumberFormat;
+    const constructor = vi
+      .spyOn(Intl, "NumberFormat")
+      .mockImplementation(function (...args) {
+        return new Original(...args);
+      });
+    try {
+      for (let i = 0; i < 2; i++) {
+        expect(formatCurrency(1234.56, "TWD")).toBe("NT$1,235");
+        expect(formatCurrency(1234.56, "MYR")).toBe("RM 1,234.56");
+        expect(formatCurrency(1234.56, "VND")).toBe("1.235 ₫");
+      }
+      expect(constructor.mock.calls.length).toBeLessThanOrEqual(3);
+    } finally {
+      constructor.mockRestore();
+    }
+  });
+});
 
 describe("normalizeCurrencyCode", () => {
   it.each([
