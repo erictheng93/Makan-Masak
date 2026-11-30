@@ -842,7 +842,16 @@
     "inviteCodeLabel": "邀請代碼",
     "inviteShare": "分享邀請",
     "inviteScanQr": "讓要一起點的人用相機掃描加入",
-    "inviteButton": "邀請"
+    "inviteButton": "邀請",
+    "rename": "改名",
+    "renameFailed": "無法更新名字。",
+    "hostBadge": "（主揪）",
+    "removeMember": "移除",
+    "removeMemberConfirm": "要把 {name} 移出這個揪團嗎？",
+    "removeMemberWithItems": "{name} 點的 {count} 道菜會一起刪除，確定要移出嗎？",
+    "removeMemberFailed": "無法移除這位成員。",
+    "removedTitle": "你已被移出這個揪團",
+    "removedDesc": "主揪把你移出了這個揪團，你點的菜也一併刪除了。如需加入，請再掃一次邀請 QR Code。"
   },
   "messages": {
     "networkError": "網路連接失敗，請檢查您的網路連接",
@@ -924,7 +933,9 @@
     "joinFailed": "無法加入這個揪團。",
     "fulfillmentDineIn": "內用",
     "fulfillmentDelivery": "外送",
-    "fulfillmentPickup": "外帶"
+    "fulfillmentPickup": "外帶",
+    "defaultMemberName": "成員 {n}",
+    "nameTaken": "這個名字已經有人用了，換一個吧。"
   },
   "footer": {
     "copyright": "© {year} MakanMasak. 版權所有。"

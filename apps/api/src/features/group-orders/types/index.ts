@@ -164,6 +164,8 @@ export interface GroupOrderJoinPreview {
   groupOrderId: string;
   restaurantId: string;
   restaurantName: string | null;
+  /** Lets a device that already joined go straight back to the table menu. */
+  tableId: string | null;
   hostName: string;
   memberCount: number;
   fulfillmentType: "dine_in" | "delivery" | "pickup";

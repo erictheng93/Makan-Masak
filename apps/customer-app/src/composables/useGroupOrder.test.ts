@@ -43,6 +43,7 @@ import { apiClient } from "@/services/api";
 import {
   readActiveGroupOrder,
   readHostCredentials,
+  readMemberCredentials,
   saveHostCredentials,
 } from "@/utils/groupOrderSession";
 import {
@@ -199,6 +200,92 @@ describe("useGroupOrder — data layer", () => {
     const group = await createHostedGroup();
 
     expect(group.autoSubmitOnExpiry.value).toBe(false);
+  });
+
+  it("lets the host remove a member, and drops that member's dishes", async () => {
+    const group = await createHostedGroup();
+    const order = group.groupOrder.value!;
+    order.members.push({
+      id: "m-2",
+      name: "Sam",
+      isHost: false,
+      isOnline: true,
+      joinedAt: 0,
+      lastActivity: 0,
+    });
+    order.cartItems.push({
+      id: "c-1",
+      addedBy: "m-2",
+      addedByName: "Sam",
+    } as (typeof order.cartItems)[number]);
+
+    vi.mocked(apiClient.post).mockResolvedValueOnce({});
+    await group.removeMember("m-2");
+
+    expect(apiClient.post).toHaveBeenLastCalledWith(
+      "/orders/group/go-1/leave/m-2",
+      { memberToken: "session-1" },
+    );
+    expect(group.groupOrder.value?.members.map((m) => m.id)).toEqual(["m-1"]);
+    expect(group.groupOrder.value?.cartItems).toEqual([]);
+    expect(group.removedFromGroup.value).toBe(false);
+  });
+
+  it("refuses to remove anyone without the host credential", async () => {
+    const group = useGroupOrder({ restaurantId: "rest-1" });
+    vi.mocked(apiClient.get).mockResolvedValueOnce(summaryResponse());
+    await group.loadGroupOrder("go-1");
+
+    await expect(group.removeMember("m-1")).rejects.toThrow();
+    expect(apiClient.post).not.toHaveBeenCalled();
+  });
+
+  it("renames this diner through the member endpoint with their own token", async () => {
+    const group = await createHostedGroup();
+
+    vi.mocked(apiClient.put).mockResolvedValueOnce({
+      id: "m-1",
+      memberId: "m-1",
+      memberName: "Alexis",
+      isHost: true,
+      joinedAt: new Date("2026-06-07T00:00:00.000Z").toISOString(),
+    });
+    await group.renameMe("Alexis");
+
+    expect(apiClient.put).toHaveBeenCalledWith(
+      "/orders/group/go-1/members/m-1",
+      expect.objectContaining({
+        memberName: "Alexis",
+        memberToken: "session-1",
+      }),
+    );
+    expect(group.groupOrder.value?.members[0]?.name).toBe("Alexis");
+    expect(group.groupOrder.value?.hostName).toBe("Alexis");
+  });
+
+  it("applies another member's rename from realtime instead of adding them twice", async () => {
+    const group = await createHostedGroup();
+    await group.connectToGroupOrder("go-1").catch(() => {});
+
+    pushFromServer("group_member_joined", {
+      groupOrderId: "go-1",
+      member: { id: "m-1", memberName: "Big Al", isHost: true, joinedAt: 0 },
+    });
+
+    expect(group.groupOrder.value?.members).toHaveLength(1);
+    expect(group.groupOrder.value?.members[0]?.name).toBe("Big Al");
+  });
+
+  it("reports a taken name on join as its own message", async () => {
+    const group = useGroupOrder({ restaurantId: "rest-1" });
+    vi.mocked(apiClient.post).mockRejectedValueOnce(
+      Object.assign(new Error("taken"), { code: "GROUP_MEMBER_NAME_TAKEN" }),
+    );
+
+    await expect(group.joinGroupOrder("ABC12345", "成員 3")).resolves.toBe(
+      null,
+    );
+    expect(group.error.value).toBe("groupJoin.nameTaken");
   });
 
   it("turns auto-submit on through the real endpoint with the host token", async () => {
@@ -1344,12 +1431,71 @@ describe("useGroupOrder — a member's session outlives the instance", () => {
     return joining;
   }
 
+  function summaryWithSam() {
+    const summary = summaryResponse();
+    summary.members.push({
+      id: "m-2",
+      memberName: "Sam",
+      isHost: false,
+      joinedAt: new Date("2026-06-07T00:05:00.000Z").toISOString(),
+    });
+    return summary;
+  }
+
+  it("treats a credential the host has since removed as gone", async () => {
+    await joinOnOneInstance();
+
+    const viewing = useGroupOrder({ restaurantId: "rest-1" });
+    vi.mocked(apiClient.get).mockResolvedValueOnce(summaryResponse());
+    await viewing.loadGroupOrder("go-1");
+
+    expect(viewing.removedFromGroup.value).toBe(true);
+    expect(viewing.currentMemberId.value).toBe("");
+    expect(readMemberCredentials("go-1")).toBeNull();
+    expect(readActiveGroupOrder("rest-1", "7")).toBeNull();
+  });
+
+  it("tells a diner the moment the host removes them", async () => {
+    await joinOnOneInstance();
+
+    const viewing = useGroupOrder({ restaurantId: "rest-1" });
+    vi.mocked(apiClient.get).mockResolvedValueOnce(summaryWithSam());
+    await viewing.loadGroupOrder("go-1");
+    expect(readActiveGroupOrder("rest-1", "7")?.groupOrderId).toBe("go-1");
+
+    pushFromServer("group_member_left", {
+      groupOrderId: "go-1",
+      memberId: "m-2",
+    });
+
+    expect(viewing.removedFromGroup.value).toBe(true);
+    expect(ws.disconnect).toHaveBeenCalled();
+    expect(readMemberCredentials("go-1")).toBeNull();
+    expect(readActiveGroupOrder("rest-1", "7")).toBeNull();
+  });
+
+  it("only drops the other member when someone else is removed", async () => {
+    await joinOnOneInstance();
+
+    const viewing = useGroupOrder({ restaurantId: "rest-1" });
+    vi.mocked(apiClient.get).mockResolvedValueOnce(summaryWithSam());
+    await viewing.loadGroupOrder("go-1");
+
+    pushFromServer("group_member_left", {
+      groupOrderId: "go-1",
+      memberId: "m-1",
+    });
+
+    expect(viewing.removedFromGroup.value).toBe(false);
+    expect(viewing.groupOrder.value?.members.map((m) => m.id)).toEqual(["m-2"]);
+  });
+
   it("connects from a fresh instance after joining on another one", async () => {
     await joinOnOneInstance();
 
     // Stands in for the route change from the join view to the cart view.
     const viewing = useGroupOrder({ restaurantId: "rest-1" });
-    vi.mocked(apiClient.get).mockResolvedValueOnce(summaryResponse());
+    vi.mocked(apiClient.get).mockResolvedValueOnce(summaryWithSam());
     await viewing.loadGroupOrder("go-1");
 
     vi.mocked(apiClient.post).mockResolvedValueOnce({ token: "rt-1" });
@@ -1368,7 +1514,7 @@ describe("useGroupOrder — a member's session outlives the instance", () => {
     await joinOnOneInstance();
 
     const viewing = useGroupOrder({ restaurantId: "rest-1" });
-    vi.mocked(apiClient.get).mockResolvedValueOnce(summaryResponse());
+    vi.mocked(apiClient.get).mockResolvedValueOnce(summaryWithSam());
     await viewing.loadGroupOrder("go-1");
 
     // Cart writes are attributed by memberId. Falling back to the host would
@@ -1385,7 +1531,7 @@ describe("useGroupOrder — a member's session outlives the instance", () => {
       await import("./useGroupOrder");
 
     const viewing = useFreshGroupOrder({ restaurantId: "rest-1" });
-    vi.mocked(apiClient.get).mockResolvedValueOnce(summaryResponse());
+    vi.mocked(apiClient.get).mockResolvedValueOnce(summaryWithSam());
     await viewing.loadGroupOrder("go-1");
 
     vi.mocked(apiClient.post).mockResolvedValueOnce({ token: "rt-1" });
@@ -1414,13 +1560,13 @@ describe("useGroupOrder — a member's session outlives the instance", () => {
   it("forgets the member once they leave", async () => {
     const joining = await joinOnOneInstance();
     // Leaving acts on the loaded group, which the landing view reads.
-    vi.mocked(apiClient.get).mockResolvedValueOnce(summaryResponse());
+    vi.mocked(apiClient.get).mockResolvedValueOnce(summaryWithSam());
     await joining.loadGroupOrder("go-1");
     vi.mocked(apiClient.post).mockResolvedValueOnce({});
     await joining.leaveGroupOrder();
 
     const returning = useGroupOrder({ restaurantId: "rest-1" });
-    vi.mocked(apiClient.get).mockResolvedValueOnce(summaryResponse());
+    vi.mocked(apiClient.get).mockResolvedValueOnce(summaryWithSam());
     await returning.loadGroupOrder("go-1");
 
     await expect(returning.connectToGroupOrder("go-1")).rejects.toThrow();
@@ -1432,7 +1578,7 @@ describe("useGroupOrder — a member's session outlives the instance", () => {
     await createHostedGroup();
 
     const viewing = useGroupOrder({ restaurantId: "rest-1" });
-    vi.mocked(apiClient.get).mockResolvedValueOnce(summaryResponse());
+    vi.mocked(apiClient.get).mockResolvedValueOnce(summaryWithSam());
     await viewing.loadGroupOrder("go-1");
 
     vi.mocked(apiClient.post).mockResolvedValueOnce({ token: "rt-1" });
@@ -1454,7 +1600,7 @@ describe("useGroupOrder — a member's session outlives the instance", () => {
     first.disconnectRealtime();
 
     const returning = useGroupOrder({ restaurantId: "rest-1" });
-    vi.mocked(apiClient.get).mockResolvedValueOnce(summaryResponse());
+    vi.mocked(apiClient.get).mockResolvedValueOnce(summaryWithSam());
     await returning.loadGroupOrder("go-1");
     await returning.connectToGroupOrder("go-1");
 

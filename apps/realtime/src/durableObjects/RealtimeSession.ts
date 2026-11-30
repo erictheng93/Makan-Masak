@@ -531,6 +531,7 @@ export class RealtimeSession implements DurableObject {
     switch (eventType) {
       case RealtimeEventType.GROUP_ORDER_CREATED:
       case RealtimeEventType.GROUP_MEMBER_JOINED:
+      case RealtimeEventType.GROUP_MEMBER_LEFT:
       case RealtimeEventType.GROUP_CART_ITEM_ADDED:
       case RealtimeEventType.GROUP_CART_ITEM_UPDATED:
       case RealtimeEventType.GROUP_CART_ITEM_REMOVED:

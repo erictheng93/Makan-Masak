@@ -22,6 +22,7 @@ import {
   type GroupOrderStatus,
 } from "@makanmasak/shared-types";
 import {
+  clearActiveGroupOrder,
   clearHostCredentials,
   clearMemberCredentials,
   readHostCredentials,
@@ -234,6 +235,7 @@ interface GroupOrderRealtimePayload {
   item?: unknown;
   itemId?: unknown;
   member?: unknown;
+  memberId?: unknown;
   splitType?: unknown;
   feeMode?: unknown;
 }
@@ -442,6 +444,8 @@ export function useGroupOrder(options: {
   const error = ref<string | null>(null);
   const isConnected = ref(false);
   const sessionExpired = ref(false);
+  /** The host took this diner out of the group. */
+  const removedFromGroup = ref(false);
   const currentMemberId = ref(userId);
   /**
    * This member's group order credential (`memberToken`), returned exactly once
@@ -497,6 +501,12 @@ export function useGroupOrder(options: {
           handleMemberJoined(
             mapMember(payload.member as unknown as BackendGroupMember),
           );
+        }
+        break;
+
+      case RealtimeEventType.GROUP_MEMBER_LEFT:
+        if (typeof payload.memberId === "string") {
+          handleMemberLeft(payload.memberId);
         }
         break;
 
@@ -784,7 +794,10 @@ export function useGroupOrder(options: {
         tableId,
       };
     } catch (err) {
-      error.value = getGroupOrderErrorI18nKey(err, "groupJoin.joinFailed");
+      error.value =
+        (err as { code?: unknown })?.code === "GROUP_MEMBER_NAME_TAKEN"
+          ? "groupJoin.nameTaken"
+          : getGroupOrderErrorI18nKey(err, "groupJoin.joinFailed");
       return null;
     } finally {
       isLoading.value = false;
@@ -806,6 +819,16 @@ export function useGroupOrder(options: {
       autoSubmitOnExpiry.value = summary.groupOrder.autoSubmitOnExpiry === true;
       hydrateMemberSession(groupOrderId);
       hydrateHostCredentials(groupOrderId);
+      // Removed while this device was away: the stored credential is dead.
+      if (
+        memberToken.value &&
+        currentMemberId.value &&
+        !isHost.value &&
+        !groupOrder.value.members.some((m) => m.id === currentMemberId.value)
+      ) {
+        markRemoved(groupOrderId);
+        return;
+      }
       if (memberToken.value) {
         saveActiveGroupOrder({
           groupOrderId,
@@ -985,11 +1008,76 @@ export function useGroupOrder(options: {
     groupOrder.value.updatedAt = Date.now();
   }
 
+  /** Upsert: the server sends the same event when a member renames. */
   function handleMemberJoined(member: GroupMember): void {
     if (!groupOrder.value) return;
-    if (!groupOrder.value.members.find((m) => m.id === member.id)) {
+    const existing = groupOrder.value.members.find((m) => m.id === member.id);
+    if (!existing) {
       groupOrder.value.members.push(member);
+      return;
     }
+    existing.name = member.name;
+    if (existing.isHost) groupOrder.value.hostName = member.name;
+    for (const item of groupOrder.value.cartItems) {
+      if (item.addedBy === member.id) item.addedByName = member.name;
+    }
+  }
+
+  /** A member left or was removed; their dishes went with them. */
+  function handleMemberLeft(memberId: string): void {
+    const order = groupOrder.value;
+    if (!order) return;
+    if (memberId === currentMemberId.value && !isHost.value) {
+      markRemoved(order.id);
+    }
+    order.members = order.members.filter((m) => m.id !== memberId);
+    order.cartItems = order.cartItems.filter((i) => i.addedBy !== memberId);
+  }
+
+  function markRemoved(groupOrderId: string): void {
+    disconnectRealtime();
+    clearMemberSession(groupOrderId);
+    const order = groupOrder.value;
+    if (order) clearActiveGroupOrder(order.restaurantId, order.tableId);
+    memberToken.value = null;
+    currentMemberId.value = "";
+    removedFromGroup.value = true;
+  }
+
+  /** Host only: take someone out of the group, dishes included. */
+  async function removeMember(memberId: string): Promise<void> {
+    if (!groupOrder.value) {
+      throw groupOrderError("GROUP_NOT_LOADED");
+    }
+    const groupOrderId = groupOrder.value.id;
+    hydrateHostCredentials(groupOrderId);
+    if (!isHost.value || !memberToken.value) {
+      throw groupOrderError("GROUP_HOST_CREDENTIAL_REQUIRED");
+    }
+
+    await apiClient.post(`/orders/group/${groupOrderId}/leave/${memberId}`, {
+      memberToken: memberToken.value,
+    });
+    handleMemberLeft(memberId);
+  }
+
+  /** Change this diner's own display name in the group. */
+  async function renameMe(name: string): Promise<void> {
+    if (!groupOrder.value) {
+      throw groupOrderError("GROUP_NOT_LOADED");
+    }
+    const groupOrderId = groupOrder.value.id;
+    hydrateMemberSession(groupOrderId);
+    hydrateHostCredentials(groupOrderId);
+    if (!memberToken.value || !currentMemberId.value) {
+      throw groupOrderError("GROUP_NOT_A_MEMBER");
+    }
+
+    const member = await apiClient.put<BackendGroupMember>(
+      `/orders/group/${groupOrderId}/members/${currentMemberId.value}`,
+      { memberName: name, memberToken: memberToken.value },
+    );
+    handleMemberJoined(mapMember(member));
   }
 
   // Cart operations
@@ -1415,6 +1503,7 @@ export function useGroupOrder(options: {
     error,
     isConnected,
     sessionExpired,
+    removedFromGroup,
     currentMemberId,
     recoveryCode,
     autoSubmitOnExpiry,
@@ -1451,6 +1540,8 @@ export function useGroupOrder(options: {
     setAutoSubmitOnExpiry,
     setChargeRates,
     recoverHost,
+    renameMe,
+    removeMember,
     getShareLink,
   };
 }

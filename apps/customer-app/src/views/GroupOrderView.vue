@@ -18,7 +18,7 @@ const props = defineProps<{
 }>();
 
 const router = useRouter();
-const { t } = useI18n();
+const { t, tWithParams } = useI18n();
 const group = useGroupOrder({ restaurantId: "" });
 
 const shareCode = computed(() => group.groupOrder.value?.shareCode ?? "");
@@ -48,6 +48,79 @@ const isCompleted = computed(
 );
 
 const currentUserId = computed(() => group.currentMemberId?.value ?? "");
+
+// Scan-to-join names people "Member 3"; this is where they fix that.
+const myName = computed(
+  () =>
+    group.groupOrder.value?.members.find((m) => m.id === currentUserId.value)
+      ?.name ?? "",
+);
+const isRemoved = computed(() => group.removedFromGroup?.value === true);
+
+// Host only. Two taps: the first says what goes with the member.
+const confirmingRemoveId = ref<string | null>(null);
+const removingMemberId = ref<string | null>(null);
+const removeError = ref("");
+
+function itemCountFor(memberId: string): number {
+  return (
+    group.groupOrder.value?.cartItems.filter((i) => i.addedBy === memberId)
+      .length ?? 0
+  );
+}
+
+async function removeMember(memberId: string): Promise<void> {
+  if (removingMemberId.value) return;
+  removingMemberId.value = memberId;
+  removeError.value = "";
+  try {
+    await group.removeMember(memberId);
+    confirmingRemoveId.value = null;
+  } catch (error) {
+    removeError.value = t(
+      getGroupOrderErrorI18nKey(error, "group.removeMemberFailed"),
+    );
+  } finally {
+    removingMemberId.value = null;
+  }
+}
+
+const isRenaming = ref(false);
+const nameDraft = ref("");
+const renameError = ref("");
+const isSavingName = ref(false);
+
+function startRename(): void {
+  nameDraft.value = myName.value;
+  renameError.value = "";
+  isRenaming.value = true;
+}
+
+async function saveName(): Promise<void> {
+  const name = nameDraft.value.trim();
+  if (!name) {
+    renameError.value = t("groupJoin.nameRequired");
+    return;
+  }
+  if (name === myName.value) {
+    isRenaming.value = false;
+    return;
+  }
+  isSavingName.value = true;
+  renameError.value = "";
+  try {
+    await group.renameMe(name);
+    isRenaming.value = false;
+  } catch (error) {
+    renameError.value = t(
+      (error as { code?: unknown })?.code === "GROUP_MEMBER_NAME_TAKEN"
+        ? "groupJoin.nameTaken"
+        : getGroupOrderErrorI18nKey(error, "group.renameFailed"),
+    );
+  } finally {
+    isSavingName.value = false;
+  }
+}
 
 const menuRoute = computed(() => {
   const groupOrder = group.groupOrder.value;
@@ -279,7 +352,28 @@ onUnmounted(() => {
       </p>
 
       <div
-        v-if="isLocked"
+        v-if="isRemoved"
+        data-testid="group-removed"
+        role="status"
+        class="rounded-2xl bg-ios-card p-6 text-center shadow-card-sm"
+      >
+        <h2 class="text-lg font-semibold text-ios-text">
+          {{ t("group.removedTitle") }}
+        </h2>
+        <p class="mt-2 text-sm text-ios-secondary">
+          {{ t("group.removedDesc") }}
+        </p>
+        <button
+          type="button"
+          class="mt-5 rounded-full bg-ios-blue px-5 py-2.5 text-sm font-semibold text-white transition-all duration-200 active:scale-[0.98]"
+          @click="router.push('/')"
+        >
+          {{ t("common.home") }}
+        </button>
+      </div>
+
+      <div
+        v-else-if="isLocked"
         data-testid="group-order-locked"
         class="rounded-2xl bg-ios-card p-6 shadow-card-sm"
       >
@@ -292,6 +386,153 @@ onUnmounted(() => {
       </div>
 
       <template v-else-if="group.groupOrder.value">
+        <section
+          v-if="myName && !isCompleted"
+          data-testid="group-my-name"
+          class="mb-4 rounded-2xl bg-ios-card p-4 shadow-card-sm"
+        >
+          <form
+            v-if="isRenaming"
+            class="flex flex-col gap-3"
+            @submit.prevent="saveName"
+          >
+            <label class="text-sm font-medium text-ios-text">
+              {{ t("groupJoin.yourName") }}
+              <input
+                v-model="nameDraft"
+                data-testid="group-rename-input"
+                type="text"
+                maxlength="50"
+                autocomplete="name"
+                class="mt-2 block w-full rounded-xl border-0 bg-ios-bg px-4 py-3 text-ios-text transition-all duration-200 placeholder:text-ios-tertiary focus:bg-white focus:ring-2 focus:ring-ios-blue/30"
+                :placeholder="t('groupJoin.namePlaceholder')"
+              />
+            </label>
+            <p
+              v-if="renameError"
+              data-testid="group-rename-error"
+              class="text-sm text-ios-red"
+            >
+              {{ renameError }}
+            </p>
+            <div class="flex gap-2">
+              <button
+                type="button"
+                class="flex-1 rounded-full bg-ios-bg px-4 py-2.5 text-sm font-semibold text-ios-secondary transition-all duration-200 active:scale-[0.98]"
+                @click="isRenaming = false"
+              >
+                {{ t("common.cancel") }}
+              </button>
+              <button
+                data-testid="group-rename-save"
+                type="submit"
+                class="flex-1 rounded-full bg-ios-blue px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 active:scale-[0.98] disabled:opacity-60"
+                :disabled="isSavingName"
+              >
+                {{ t("common.save") }}
+              </button>
+            </div>
+          </form>
+          <div v-else class="flex items-center justify-between gap-3">
+            <p class="min-w-0 text-sm text-ios-secondary">
+              {{ t("groupJoin.yourName") }}
+              <span
+                data-testid="group-my-name-value"
+                class="ml-1 font-semibold text-ios-text"
+                >{{ myName }}</span
+              >
+            </p>
+            <button
+              data-testid="group-rename-button"
+              type="button"
+              class="flex-shrink-0 rounded-full bg-ios-blue/10 px-4 py-2 text-sm font-semibold text-ios-blue transition-all duration-200 active:scale-[0.98]"
+              @click="startRename"
+            >
+              {{ t("group.rename") }}
+            </button>
+          </div>
+        </section>
+
+        <section
+          v-if="group.isHost.value && !isCompleted"
+          data-testid="group-member-list"
+          class="mb-4 rounded-2xl bg-ios-card p-4 shadow-card-sm"
+        >
+          <h2 class="text-sm font-semibold text-ios-text">
+            {{ t("group.members") }}
+          </h2>
+          <ul class="mt-2 divide-y divide-ios-separator/60">
+            <li
+              v-for="member in group.groupOrder.value.members"
+              :key="member.id"
+              :data-testid="`group-member-${member.id}`"
+              class="py-2.5"
+            >
+              <div class="flex items-center justify-between gap-3">
+                <span class="min-w-0 truncate text-sm text-ios-text">
+                  {{ member.name }}
+                  <span
+                    v-if="member.isHost"
+                    class="ml-1 text-xs text-ios-secondary"
+                    >{{ t("group.hostBadge") }}</span
+                  >
+                </span>
+                <button
+                  v-if="!member.isHost && confirmingRemoveId !== member.id"
+                  :data-testid="`remove-member-${member.id}`"
+                  type="button"
+                  class="flex-shrink-0 rounded-full bg-ios-red/10 px-3 py-1.5 text-xs font-semibold text-ios-red transition-all duration-200 active:scale-[0.98]"
+                  @click="confirmingRemoveId = member.id"
+                >
+                  {{ t("group.removeMember") }}
+                </button>
+              </div>
+              <div
+                v-if="confirmingRemoveId === member.id"
+                class="mt-2 rounded-xl bg-ios-red/5 p-3"
+              >
+                <p class="text-xs text-ios-text">
+                  {{
+                    itemCountFor(member.id) > 0
+                      ? tWithParams("group.removeMemberWithItems", {
+                          name: member.name,
+                          count: itemCountFor(member.id),
+                        })
+                      : tWithParams("group.removeMemberConfirm", {
+                          name: member.name,
+                        })
+                  }}
+                </p>
+                <div class="mt-2 flex gap-2">
+                  <button
+                    type="button"
+                    class="flex-1 rounded-full bg-ios-bg px-3 py-2 text-xs font-semibold text-ios-secondary transition-all duration-200 active:scale-[0.98]"
+                    @click="confirmingRemoveId = null"
+                  >
+                    {{ t("common.cancel") }}
+                  </button>
+                  <button
+                    :data-testid="`confirm-remove-${member.id}`"
+                    type="button"
+                    class="flex-1 rounded-full bg-ios-red px-3 py-2 text-xs font-semibold text-white transition-all duration-200 active:scale-[0.98] disabled:opacity-60"
+                    :disabled="removingMemberId === member.id"
+                    @click="removeMember(member.id)"
+                  >
+                    {{ t("group.removeMember") }}
+                  </button>
+                </div>
+              </div>
+            </li>
+          </ul>
+          <p
+            v-if="removeError"
+            data-testid="remove-member-error"
+            class="mt-2 text-sm text-ios-red"
+          >
+            {{ removeError }}
+          </p>
+        </section>
+
         <GroupCartPanel
           :cart-items="group.groupOrder.value.cartItems"
           :members="group.groupOrder.value.members"
@@ -351,7 +592,7 @@ onUnmounted(() => {
       </div>
 
       <InvitePanel
-        v-if="!isLocked && !isCompleted"
+        v-if="!isRemoved && !isLocked && !isCompleted"
         :share-code="shareCode"
         :share-link="shareLink"
       />

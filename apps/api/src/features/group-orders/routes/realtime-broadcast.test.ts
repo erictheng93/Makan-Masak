@@ -24,6 +24,8 @@ const groupServiceMocks = vi.hoisted(() => ({
   removeCartItem: vi.fn(),
   getGroupOrder: vi.fn(),
   isMemberSession: vi.fn(),
+  isHostSession: vi.fn(),
+  leaveGroup: vi.fn(),
 }));
 
 vi.mock("../services/GroupOrdersService", () => ({
@@ -235,6 +237,39 @@ describe("group order realtime broadcasts survive validation", () => {
 
     expect(res.status).toBe(200);
     expectEveryBroadcastValid();
+  });
+
+  it("emits a valid member-left event naming who went when the host removes someone", async () => {
+    groupServiceMocks.isMemberSession.mockResolvedValue(false);
+    groupServiceMocks.isHostSession.mockResolvedValue(true);
+    groupServiceMocks.leaveGroup.mockResolvedValue({
+      success: true,
+      restaurantId: RESTAURANT_ID,
+    });
+
+    const res = await buildApp().fetch(
+      request("POST", `/orders/group/${GROUP_ORDER_ID}/leave/${MEMBER_ID}`, {
+        memberToken: "host-token",
+      }),
+      env,
+    );
+
+    expect(res.status).toBe(200);
+    expect(groupServiceMocks.leaveGroup).toHaveBeenCalledWith(
+      GROUP_ORDER_ID,
+      MEMBER_ID,
+    );
+    expectEveryBroadcastValid();
+    expect(broadcasts[0]).toEqual(
+      expect.objectContaining({
+        roomType: "customer",
+        roomId: GROUP_ORDER_ID,
+        event: expect.objectContaining({
+          type: "group_member_left",
+          data: expect.objectContaining({ memberId: MEMBER_ID }),
+        }),
+      }),
+    );
   });
 
   it("carries the fields a client needs to render the cart row", async () => {

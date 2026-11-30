@@ -842,7 +842,16 @@
     "inviteCodeLabel": "Invite code",
     "inviteShare": "Share invite",
     "inviteScanQr": "Others can scan this to join",
-    "inviteButton": "Invite"
+    "inviteButton": "Invite",
+    "rename": "Rename",
+    "renameFailed": "Could not update your name.",
+    "hostBadge": "(host)",
+    "removeMember": "Remove",
+    "removeMemberConfirm": "Remove {name} from this group order?",
+    "removeMemberWithItems": "{name}'s {count} dishes will be removed too. Remove them?",
+    "removeMemberFailed": "Could not remove this member.",
+    "removedTitle": "You were removed from this group order",
+    "removedDesc": "The host removed you from this group order, and your dishes were removed with you. To join again, scan the invite QR code again."
   },
   "messages": {
     "networkError": "Network connection failed, please check your connection",
@@ -924,7 +933,9 @@
     "joinFailed": "Unable to join this group order.",
     "fulfillmentDineIn": "Dine in",
     "fulfillmentDelivery": "Delivery",
-    "fulfillmentPickup": "Pickup"
+    "fulfillmentPickup": "Pickup",
+    "defaultMemberName": "Member {n}",
+    "nameTaken": "Someone in this group already uses that name. Try another."
   },
   "footer": {
     "copyright": "© {year} MakanMasak. All rights reserved."

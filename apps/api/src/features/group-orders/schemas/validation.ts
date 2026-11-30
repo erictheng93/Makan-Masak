@@ -295,6 +295,17 @@ export const recoverHostSchema = z.lazy(() =>
   }),
 );
 
+export const renameMemberSchema = z.lazy(() =>
+  z.object({
+    memberName: z
+      .string()
+      .trim()
+      .min(1, "Member name is required")
+      .max(50, "Member name cannot exceed 50 characters"),
+    memberToken: z.string().min(1, "Member token is required").max(255),
+  }),
+);
+
 export const lockGroupOrderSchema = z.lazy(() =>
   z.object({
     memberToken: z.string().min(1, "Member token is required").max(255),
@@ -499,6 +510,7 @@ export const groupOrderSchemas = {
   recoverFinalization: recoverFinalizationSchema,
   recoverHost: recoverHostSchema,
   lockGroupOrder: lockGroupOrderSchema,
+  renameMember: renameMemberSchema,
 
   // Parameters
   groupOrderIdParam: groupOrderIdParamSchema,

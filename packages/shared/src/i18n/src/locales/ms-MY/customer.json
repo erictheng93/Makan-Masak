@@ -842,7 +842,16 @@
     "inviteCodeLabel": "Kod jemputan",
     "inviteShare": "Kongsi jemputan",
     "inviteScanQr": "Orang lain boleh imbas untuk sertai",
-    "inviteButton": "Jemput"
+    "inviteButton": "Jemput",
+    "rename": "Tukar nama",
+    "renameFailed": "Tidak dapat mengemas kini nama anda.",
+    "hostBadge": "(hos)",
+    "removeMember": "Keluarkan",
+    "removeMemberConfirm": "Keluarkan {name} daripada pesanan kumpulan ini?",
+    "removeMemberWithItems": "{count} hidangan {name} juga akan dibuang. Keluarkan?",
+    "removeMemberFailed": "Tidak dapat mengeluarkan ahli ini.",
+    "removedTitle": "Anda telah dikeluarkan daripada pesanan kumpulan ini",
+    "removedDesc": "Hos telah mengeluarkan anda, dan hidangan anda turut dibuang. Untuk menyertai semula, imbas kod QR jemputan sekali lagi."
   },
   "messages": {
     "networkError": "Sambungan rangkaian gagal, sila semak sambungan anda",
@@ -924,7 +933,9 @@
     "joinFailed": "Tidak dapat menyertai pesanan kumpulan ini.",
     "fulfillmentDineIn": "Makan di sini",
     "fulfillmentDelivery": "Penghantaran",
-    "fulfillmentPickup": "Bungkus"
+    "fulfillmentPickup": "Bungkus",
+    "defaultMemberName": "Ahli {n}",
+    "nameTaken": "Nama itu sudah digunakan dalam kumpulan ini. Cuba nama lain."
   },
   "footer": {
     "copyright": "© {year} MakanMasak. Hak cipta terpelihara."

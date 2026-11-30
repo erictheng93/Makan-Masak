@@ -476,6 +476,10 @@ app.post(
     const result = await groupOrderService.joinGroup(shareCode, memberData);
 
     if (!result.success) {
+      // Scan-to-join picks a numbered name; the client retries the next one.
+      if (result.error === "Member name already exists in this group") {
+        throw conflict(result.error, "GROUP_MEMBER_NAME_TAKEN");
+      }
       throw badRequest(result.error ?? "Failed to join group");
     }
 
@@ -1196,7 +1200,7 @@ app.post(
 );
 
 /**
- * Leave group
+ * Leave group, or (host token) remove a member from it
  * POST /api/v1/orders/group/{groupOrderId}/leave/{memberId}
  */
 app.post(
@@ -1220,10 +1224,74 @@ app.post(
       throw badRequest(result.error ?? "Failed to leave group");
     }
 
+    // Their cart items went with them, so every screen has to drop both.
+    await afterResponse(
+      c,
+      "groupOrder.memberLeft.broadcast",
+      (async () => {
+        const restaurantId = await resolveCartMutationRestaurantId(
+          groupOrderService,
+          groupOrderId,
+          result,
+        );
+        await broadcastGroupOrderEvent(
+          c.env,
+          RealtimeEventType.GROUP_MEMBER_LEFT,
+          { groupOrderId, restaurantId, memberId },
+        );
+      })(),
+    );
+
     return c.json({
       success: true,
       message: "Left group successfully",
     });
+  },
+);
+
+/**
+ * Rename yourself in the group
+ * PUT /api/v1/orders/group/{groupOrderId}/members/{memberId}
+ */
+app.put(
+  "/:groupOrderId/members/:memberId",
+  validateParams(
+    groupOrderSchemas.groupOrderIdParam.merge(groupOrderSchemas.memberIdParam),
+  ),
+  validateBody(groupOrderSchemas.renameMember),
+  async (c) => {
+    const { groupOrderId, memberId } = c.get("validatedParams");
+    const { memberName, memberToken } = c.get("validatedBody");
+
+    const groupOrderService = new GroupOrdersService(c.env.DB, c.env.CACHE_KV);
+    // Only the member themselves: the host renaming people is not a use case.
+    await requireMemberIdentity(
+      groupOrderService,
+      groupOrderId,
+      memberId,
+      memberToken,
+    );
+    const result = await groupOrderService.renameMember(
+      groupOrderId,
+      memberId,
+      memberName,
+    );
+
+    if (!result.success || !result.data || !result.restaurantId) {
+      if (result.error === "Member name already exists in this group") {
+        throw conflict(result.error, "GROUP_MEMBER_NAME_TAKEN");
+      }
+      throw badRequest(result.error ?? "Failed to rename member");
+    }
+
+    // JOINED is an upsert on the client, so a rename reuses it.
+    await broadcastGroupOrderEvent(
+      c.env,
+      RealtimeEventType.GROUP_MEMBER_JOINED,
+      { groupOrderId, restaurantId: result.restaurantId, member: result.data },
+    );
+
+    return c.json({ success: true, data: result.data });
   },
 );
 

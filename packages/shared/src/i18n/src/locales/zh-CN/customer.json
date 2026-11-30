@@ -842,7 +842,16 @@
     "inviteCodeLabel": "邀请代码",
     "inviteShare": "分享邀请",
     "inviteScanQr": "让要一起点的人用相机扫描加入",
-    "inviteButton": "邀请"
+    "inviteButton": "邀请",
+    "rename": "改名",
+    "renameFailed": "无法更新名字。",
+    "hostBadge": "（发起人）",
+    "removeMember": "移除",
+    "removeMemberConfirm": "要把 {name} 移出这个组团吗？",
+    "removeMemberWithItems": "{name} 点的 {count} 道菜会一起删除，确定要移出吗？",
+    "removeMemberFailed": "无法移除这位成员。",
+    "removedTitle": "你已被移出这个组团",
+    "removedDesc": "发起人把你移出了这个组团，你点的菜也一并删除了。如需加入，请再扫一次邀请二维码。"
   },
   "messages": {
     "networkError": "网络连接失败，请检查您的网络连接",
@@ -924,7 +933,9 @@
     "joinFailed": "无法加入该组团。",
     "fulfillmentDineIn": "堂食",
     "fulfillmentDelivery": "外送",
-    "fulfillmentPickup": "外带"
+    "fulfillmentPickup": "外带",
+    "defaultMemberName": "成员 {n}",
+    "nameTaken": "这个名字已经有人用了，换一个吧。"
   },
   "footer": {
     "copyright": "© {year} MakanMasak. 版权所有。"
