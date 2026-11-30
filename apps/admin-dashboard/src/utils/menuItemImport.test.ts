@@ -1,3 +1,4 @@
+import Papa from "papaparse";
 import { describe, expect, it } from "vitest";
 import {
   buildMenuItemImportRetryText,
@@ -257,14 +258,31 @@ describe("menu item import row mapping and retry text", () => {
     expect(result.lines).toEqual([3, 4]);
   });
 
-  it("keeps surplus cells of a TooManyFields row in the retry text", () => {
-    const result = parseMenuItemImport(
-      "名稱,價格,分類,說明\n紅茶,25,飲料,好喝,便宜",
-      categories,
+  it("preserves surplus CSV cells in order when retrying failed rows", () => {
+    const values = [
+      "",
+      "便宜",
+      "a,b",
+      '"quoted"',
+      "two words",
+      "₫50",
+      "🫖",
+      "a\tb",
+    ];
+    const triples = values.flatMap((a) =>
+      values.flatMap((b) => values.map((c) => [a, b, c])),
     );
+    const csv = Papa.unparse([
+      ["名稱", "價格", "分類", "說明"],
+      ...triples.map((extra) => ["紅茶", "25", "飲料", "好喝", ...extra]),
+    ]);
+    const { rows } = parseMenuItemImport(csv, categories);
+    const retry = buildMenuItemImportRetryText(rows);
+    const [header, ...retried] = Papa.parse<string[]>(retry, {
+      delimiter: "\t",
+    }).data;
 
-    const retry = buildMenuItemImportRetryText(result.rows);
-    expect(retry).toContain("好喝");
-    expect(retry).toContain("便宜");
+    expect(retried.map((row) => row.slice(4))).toEqual(triples);
+    expect(retried[0][header.indexOf("說明")]).toBe("好喝");
   });
 });
