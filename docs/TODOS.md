@@ -14,7 +14,7 @@ places, and this file says which:
 | Disposition | Items |
 | --- | --- |
 | **Done** — shipped 2026-09-05 | safeTransaction removal (`1dd7a164`), coupons return type (`719e54f7`), contract-script header (`ac7043de`) |
-| **Moved to issues** — needs design, touches billing, or is multi-week | [#333](https://github.com/erictheng93/Makan-Masak/issues/333) usage meter, [#334](https://github.com/erictheng93/Makan-Masak/issues/334) money cutover, [#335](https://github.com/erictheng93/Makan-Masak/issues/335) marketplace Phase 4, ~~[#336](https://github.com/erictheng93/Makan-Masak/issues/336) contract types~~ (closed 2026-09-06) |
+| **Moved to issues** — needs design, touches billing, or is multi-week | [#333](https://github.com/erictheng93/Makan-Masak/issues/333) usage meter, [#334](https://github.com/erictheng93/Makan-Masak/issues/334) money cutover, ~~[#335](https://github.com/erictheng93/Makan-Masak/issues/335) marketplace Phase 4~~ (closed 2026-09-12), ~~[#336](https://github.com/erictheng93/Makan-Masak/issues/336) contract types~~ (closed 2026-09-06) |
 | **Stays here** — no actionable next step | RealtimeSession (blocked on Cloudflare), payment acquirer (product decision), marketplace Phase 5 (post-MVP), GroupOrders harness (cost exceeds benefit), production deploy (needs credentials only) |
 
 Deliberately not filed as issues: the four "stays here" items have no action
@@ -635,12 +635,14 @@ the rewrite should land on Drizzle, not another template string.)
 
 **Why deferred:** Hard prerequisite — customer-identity work above must land first because "follow" rows live in `customer_favorites` and "broadcast targets" live in `customer_push_subscriptions`. Without those tables, this feature has nowhere to attach.
 
-**Status:** → **[#335](https://github.com/erictheng93/Makan-Masak/issues/335)** (filed 2026-09-05, `needs-planning`). **Re-verified 2026-09-05 — still unblocked, still unbuilt:** No
-market- or restaurant-scoped broadcast endpoint and no "Following" UI exist.
-Note for future searches: `RealtimeBroadcastService` **does** exist and matches a
-naive grep for "Broadcast", but it is the group-order/realtime fan-out in
-`@makanmasak/database`, unrelated to marketing broadcast. This phase is the
-largest genuinely-unbuilt item in this file.
+**Status:** Completed 2026-09-12, [#335](https://github.com/erictheng93/Makan-Masak/issues/335) (closed). Deployed the same day (API `86aab285`, migration `0024_marketing_broadcasts.sql`).
+**Re-verified 2026-11-30:** `apps/api/src/features/broadcasts/` is mounted in
+`app-factory.ts`, `FollowButton` is on `MarketDetailHero` and `RestaurantCard`,
+and admin-dashboard has `BroadcastsView`. **Push still cannot be delivered in
+production:** `wrangler secret list --env production` shows no `WEB_PUSH_VAPID_*`
+secret, so every broadcast is audited and each delivery is recorded `failed`
+(tracked in [#425](https://github.com/erictheng93/Makan-Masak/issues/425)).
+Market broadcasts are role 0 only until Phase 5 adds an operator role.
 
 **Scope:**
 
@@ -665,6 +667,55 @@ largest genuinely-unbuilt item in this file.
 - Self-service market metadata editing (subset of admin endpoints)
 - Vendor membership approval queue (vendor requests → operator approves/rejects)
 - Per-market analytics dashboard in management-portal
+
+### Consumer market browse → order: gaps found 2026-11-30
+
+Read-only audit of the customer-app market path (list → market page → stall
+menu → cross-stall cart → checkout). Browse, menu and cart are built; the items
+below are what is missing or rough. Credentials, flags and production data are
+tracked in [#425](https://github.com/erictheng93/Makan-Masak/issues/425) and
+are not repeated here. Found by reading code, not by driving a browser.
+
+**Map infrastructure (P2, Open)** — `apps/customer-app/src/components/markets/MarketLocationMap.vue`, `.env.production`, `wrangler.toml`
+
+- `VITE_MAP_PM_TILES_URL` points at a `pub-….r2.dev` URL. Cloudflare rate-limits
+  `r2.dev` and documents it as development-only; put the bucket behind a custom
+  domain before real traffic.
+- `VITE_MAP_GLYPHS_URL` is `protomaps.github.io` (third-party GitHub Pages). If it
+  goes away every map label disappears. Copy the font PBFs into the same R2 bucket.
+- The only tile file is `taiwan.pmtiles`, while the platform supports MYR and VND
+  shops. Coverage was inferred from the filename, not measured — check what a
+  market outside Taiwan renders before onboarding one. `VITE_MAP_STYLE_URL`
+  already overrides the whole style if a second source is needed.
+
+**Cross-stall checkout has no usable payment method (P1, Open — product decision)** — `MarketCheckoutTrackingView.vue`, `MarketDetailView.vue`
+
+- The tracking page offers only `market_online`. With no provider configured the
+  pay button is hidden, and the "Connect real payment acquirer" entry above lists
+  pay-at-venue as the supported MVP loop — which this path does not offer. Until
+  credits or a provider is switched on, a market checkout can be created but not
+  paid. Decide: add pay-at-stall here, or keep the checkout button off until #425.
+- The checkout button needs at least two stalls (`canSubmitMarketCheckout`); a
+  single-stall basket only gets a hint and must use the takeaway button instead.
+  Confirm that is intended.
+- `guestName` is hardcoded to `"Guest"` in the checkout payload.
+
+**Browse rough edges (P3, Open)**
+
+- Vendor pins on the geographic map open a text popup only; they do not link to
+  the stall's menu (`MarketLocationMap.vue`). The list and stall map do.
+- `GET /markets/:slug/vendors` returns 404 for a market that fails
+  `publicReadiness` (missing description, full address, opening hours, a vendor,
+  or a searchable product) — `MarketsService.ts` `listVendors`. Not checked:
+  whether the market list and detail hide the same market, or show it with an
+  empty stall list.
+- Market types are `night_market`, `commercial_district`, `food_court`,
+  `event_venue`. There is no "street" type; decide whether `commercial_district`
+  covers it.
+- `DiscoveryView.vue` has three hardcoded zh-TW strings (「在」「攤位」「搜尋結果」)
+  outside i18n.
+- No map on the `/markets` list page (all markets at once). The spec's "list-only
+  without map" decision predates the detail-page map; revisit if wanted.
 
 ## security / rate limiting
 
