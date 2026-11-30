@@ -30,6 +30,27 @@ export interface AppLocaleConfig<Locale extends string = string> {
   dateTimeFormat?: string;
 }
 
+export function createAppLocaleConfigs(): AppLocaleConfig<SupportedLocale>[] {
+  return [
+    { code: "zh-TW", name: "繁體中文", nativeName: "繁體中文", flag: "🇹🇼" },
+    { code: "zh-CN", name: "简体中文", nativeName: "简体中文", flag: "🇨🇳" },
+    { code: "en-US", name: "English", nativeName: "English", flag: "🇺🇸" },
+    { code: "vi-VN", name: "Tiếng Việt", nativeName: "Tiếng Việt", flag: "🇻🇳" },
+    {
+      code: "ms-MY",
+      name: "Bahasa Malaysia",
+      nativeName: "Bahasa Malaysia",
+      flag: "🇲🇾",
+    },
+    {
+      code: "id-ID",
+      name: "Bahasa Indonesia",
+      nativeName: "Bahasa Indonesia",
+      flag: "🇮🇩",
+    },
+  ];
+}
+
 export interface AppI18nOptions<
   Locale extends string,
   Messages extends RuntimeMessages,

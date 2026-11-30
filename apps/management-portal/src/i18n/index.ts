@@ -1,30 +1,11 @@
-import { createI18n, type AppLocaleConfig } from "@makanmasak/i18n";
+import { createAppLocaleConfigs, createI18n } from "@makanmasak/i18n";
 import type { Messages } from "./types";
 import zhTWMessages from "./locales/zh-TW";
 
-export type Locale = "zh-TW" | "zh-CN" | "en-US" | "vi-VN" | "ms-MY" | "id-ID";
-
-export type LocaleConfig = AppLocaleConfig<Locale>;
+export const SUPPORTED_LOCALES = createAppLocaleConfigs();
+export type LocaleConfig = (typeof SUPPORTED_LOCALES)[number];
+export type Locale = LocaleConfig["code"];
 export type { Messages } from "./types";
-
-export const SUPPORTED_LOCALES: LocaleConfig[] = [
-  { code: "zh-TW", name: "繁體中文", nativeName: "繁體中文", flag: "🇹🇼" },
-  { code: "zh-CN", name: "简体中文", nativeName: "简体中文", flag: "🇨🇳" },
-  { code: "en-US", name: "English", nativeName: "English", flag: "🇺🇸" },
-  { code: "vi-VN", name: "Tiếng Việt", nativeName: "Tiếng Việt", flag: "🇻🇳" },
-  {
-    code: "ms-MY",
-    name: "Bahasa Malaysia",
-    nativeName: "Bahasa Malaysia",
-    flag: "🇲🇾",
-  },
-  {
-    code: "id-ID",
-    name: "Bahasa Indonesia",
-    nativeName: "Bahasa Indonesia",
-    flag: "🇮🇩",
-  },
-];
 
 // zh-TW is bundled eagerly (static import above); other locales stay lazy.
 // Explicit loaders keep zh-TW out of the dynamic-import graph, avoiding the
