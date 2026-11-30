@@ -239,6 +239,15 @@ export class TWReceiptFormatter extends BaseReceiptFormatter {
     const order = data.order;
     const restaurant = data.restaurant;
     const payment = data.payment;
+    const invoice = data.invoice;
+    const legalNotice =
+      typeof invoice?.provider === "string" &&
+      invoice.provider.trim() &&
+      typeof invoice.number === "string" &&
+      invoice.number.trim()
+        ? (typeof invoice.notice === "string" && invoice.notice.trim()) ||
+          `電子發票 ${invoice.number.trim()}`
+        : undefined;
     const subtotal = order?.subtotal ?? 0;
     const taxAmount = order?.tax ?? this.roundMoney(subtotal * 0.05);
 
@@ -320,9 +329,7 @@ export class TWReceiptFormatter extends BaseReceiptFormatter {
           size: "medium",
           label: "數位收據",
         },
-        legalNotice: data.invoice
-          ? (data.invoice.notice ?? `電子發票 ${data.invoice.number}`)
-          : undefined,
+        legalNotice,
         contactInfo: {
           supportPhone: restaurant?.supportPhone,
           supportEmail: restaurant?.supportEmail,

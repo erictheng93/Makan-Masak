@@ -125,6 +125,30 @@ describe("regional receipt formatters — legal notice", () => {
     expect(format("TW", receipt(undefined)).footer.legalNotice).toBeUndefined();
   });
 
+  it.each([
+    { provider: "acme", number: "" },
+    { provider: "acme", number: "   " },
+    { provider: "  ", number: "AB-12345678" },
+  ])(
+    "omits the invoice notice for an incomplete issuance result %o",
+    (invoice) => {
+      const data = receipt(undefined);
+      data.invoice = { ...invoice, notice: "電子發票證明聯" };
+      expect(format("TW", data).footer.legalNotice).toBeUndefined();
+    },
+  );
+
+  it.each([{ notice: "   " }, { notice: 42 as unknown as string }])(
+    "falls back to the trimmed number when the notice is unusable %o",
+    ({ notice }) => {
+      const data = receipt(undefined);
+      data.invoice = { provider: "acme", number: "  AB-12345678 ", notice };
+      expect(format("TW", data).footer.legalNotice).toBe(
+        "電子發票 AB-12345678",
+      );
+    },
+  );
+
   it("prints the provider's invoice when one is attached, its own wording first", () => {
     const withNumber = receipt(undefined);
     withNumber.invoice = { provider: "acme", number: "AB-12345678" };
