@@ -14,6 +14,6 @@
     "deploy:prod": "node ../../scripts/api-deploy.cjs --env production"
   },
   "devDependencies": {
-    "wrangler": "^4.156.1"
+    "wrangler": "^4.169.1"
   }
 }
