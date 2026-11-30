@@ -1,4 +1,12 @@
-import { describe, expect, it, vi, beforeEach, beforeAll } from "vitest";
+import {
+  describe,
+  expect,
+  it,
+  vi,
+  beforeEach,
+  beforeAll,
+  afterEach,
+} from "vitest";
 import { mount, RouterLinkStub, flushPromises } from "@vue/test-utils";
 
 const push = vi.hoisted(() => vi.fn());
@@ -44,6 +52,9 @@ const groupOrderMock = vi.hoisted(() => ({
   // calls fails as "not a function" at render, which reads like a view bug
   // rather than a stale mock.
   getShareLink: vi.fn(() => "https://example.test/group/SHARE123"),
+  renameMe: vi.fn(),
+  removeMember: vi.fn(),
+  removedFromGroup: { value: false },
 }));
 
 vi.mock("vue-router", async (importOriginal) => {
@@ -88,6 +99,12 @@ vi.mock("vue-i18n", async (importOriginal) => {
 });
 
 import GroupOrderJoinView from "@/views/GroupOrderJoinView.vue";
+import {
+  readActiveGroupOrder,
+  readMemberCredentials,
+  saveHostCredentials,
+  saveMemberCredentials,
+} from "@/utils/groupOrderSession";
 import GroupOrderView from "@/views/GroupOrderView.vue";
 import GroupCartPanel from "@/components/group/GroupCartPanel.vue";
 
@@ -128,82 +145,34 @@ function loadedGroupOrder(status = "active") {
 describe("GroupOrderJoinView", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     groupOrderMock.groupOrder.value = null;
+    groupOrderMock.error.value = null;
   });
 
-  it("shows the preview without joining", async () => {
-    groupApi.get.mockResolvedValueOnce(previewPayload());
-
-    const wrapper = mount(GroupOrderJoinView, {
+  function mountJoin(shareCode = "ABC12345") {
+    return mount(GroupOrderJoinView, {
       ...mountOptions,
-      props: { shareCode: "ABC12345" },
+      props: { shareCode },
     });
-    await flushPromises();
+  }
 
-    expect(groupApi.get).toHaveBeenCalledWith("/orders/group/join/ABC12345");
-    expect(wrapper.text()).toContain("Alex");
-    expect(wrapper.text()).toContain("2");
-    // Landing on a shared link must not enrol the visitor. Design decision 4:
-    // they see who is ordering and decide, and a link opened by accident costs
-    // nothing.
-    expect(groupOrderMock.joinGroupOrder).not.toHaveBeenCalled();
-  });
-
-  it("names the restaurant so an invitee knows where the order goes", async () => {
-    groupApi.get.mockResolvedValueOnce(
-      previewPayload({ restaurantName: "阿明麵館" }),
-    );
-
-    const wrapper = mount(GroupOrderJoinView, {
-      ...mountOptions,
-      props: { shareCode: "ABC12345" },
-    });
-    await flushPromises();
-
-    expect(wrapper.find('[data-testid="join-restaurant-name"]').text()).toBe(
-      "阿明麵館",
-    );
-  });
-
-  it("requires an explicit action and a name before joining", async () => {
-    groupApi.get.mockResolvedValueOnce(previewPayload());
-
-    const wrapper = mount(GroupOrderJoinView, {
-      ...mountOptions,
-      props: { shareCode: "ABC12345" },
-    });
-    await flushPromises();
-
-    expect(wrapper.find('[data-testid="join-name-input"]').exists()).toBe(
-      false,
-    );
-
-    await wrapper.find('[data-testid="join-confirm-button"]').trigger("click");
-    expect(wrapper.find('[data-testid="join-name-input"]').exists()).toBe(true);
-    expect(groupOrderMock.joinGroupOrder).not.toHaveBeenCalled();
-  });
-
-  it("navigates to the loaded group order id after joining, never undefined", async () => {
+  it("joins straight away under a numbered name when the link is opened", async () => {
     groupApi.get.mockResolvedValueOnce(previewPayload());
     groupOrderMock.joinGroupOrder.mockResolvedValueOnce({
       groupOrderId: "go-1",
       restaurantId: "rest-1",
     });
 
-    const wrapper = mount(GroupOrderJoinView, {
-      ...mountOptions,
-      props: { shareCode: "ABC12345" },
-    });
+    mountJoin();
     await flushPromises();
 
-    await wrapper.find('[data-testid="join-confirm-button"]').trigger("click");
-    await wrapper.find('[data-testid="join-name-input"]').setValue("Sam");
-    await wrapper.find('[data-testid="join-submit-button"]').trigger("click");
-    await flushPromises();
-
+    expect(groupApi.get).toHaveBeenCalledWith("/orders/group/join/ABC12345");
+    // Two people are already in, so this phone becomes member 3.
+    expect(groupOrderMock.joinGroupOrder).toHaveBeenCalledOnce();
     expect(groupOrderMock.joinGroupOrder).toHaveBeenCalledWith(
       "ABC12345",
-      "Sam",
+      'groupJoin.defaultMemberName:{"n":3}',
     );
     expect(push).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -211,6 +180,21 @@ describe("GroupOrderJoinView", () => {
         params: { groupOrderId: "go-1" },
       }),
     );
+  });
+
+  it("names the restaurant so an invitee knows where the order goes", async () => {
+    groupApi.get.mockResolvedValueOnce(
+      previewPayload({ restaurantName: "阿明麵館" }),
+    );
+    groupOrderMock.joinGroupOrder.mockReturnValueOnce(new Promise(() => {}));
+
+    const wrapper = mountJoin();
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="join-restaurant-name"]').text()).toBe(
+      "阿明麵館",
+    );
+    expect(wrapper.find('[data-testid="join-entering"]').exists()).toBe(true);
   });
 
   it("sends a member who joined a table group straight to that table's menu", async () => {
@@ -221,15 +205,7 @@ describe("GroupOrderJoinView", () => {
       tableId: "7",
     });
 
-    const wrapper = mount(GroupOrderJoinView, {
-      ...mountOptions,
-      props: { shareCode: "ABC12345" },
-    });
-    await flushPromises();
-
-    await wrapper.find('[data-testid="join-confirm-button"]').trigger("click");
-    await wrapper.find('[data-testid="join-name-input"]').setValue("Sam");
-    await wrapper.find('[data-testid="join-submit-button"]').trigger("click");
+    mountJoin();
     await flushPromises();
 
     expect(push).toHaveBeenCalledWith(
@@ -238,6 +214,118 @@ describe("GroupOrderJoinView", () => {
         params: { restaurantId: "rest-1", tableId: 7 },
       }),
     );
+  });
+
+  it("tries the next number when two people scan at the same moment", async () => {
+    groupApi.get.mockResolvedValueOnce(previewPayload());
+    groupOrderMock.joinGroupOrder
+      .mockImplementationOnce(async () => {
+        groupOrderMock.error.value = "groupJoin.nameTaken";
+        return null;
+      })
+      .mockResolvedValueOnce({ groupOrderId: "go-1", restaurantId: "rest-1" });
+
+    mountJoin();
+    await flushPromises();
+
+    expect(groupOrderMock.joinGroupOrder).toHaveBeenCalledTimes(2);
+    expect(groupOrderMock.joinGroupOrder).toHaveBeenLastCalledWith(
+      "ABC12345",
+      'groupJoin.defaultMemberName:{"n":4}',
+    );
+    expect(push).toHaveBeenCalledOnce();
+  });
+
+  it("takes a phone that already joined back in without joining twice", async () => {
+    saveMemberCredentials({
+      groupOrderId: "go-1",
+      memberId: "m-2",
+      memberToken: "token-2",
+    });
+    groupApi.get
+      .mockResolvedValueOnce(previewPayload({ tableId: "7" }))
+      .mockResolvedValueOnce({ members: [{ id: "m-1" }, { id: "m-2" }] });
+
+    mountJoin();
+    await flushPromises();
+
+    expect(groupApi.get).toHaveBeenLastCalledWith("/orders/group/go-1");
+    expect(groupOrderMock.joinGroupOrder).not.toHaveBeenCalled();
+    expect(readActiveGroupOrder("rest-1", "7")?.groupOrderId).toBe("go-1");
+    expect(push).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "RestaurantMenu",
+        params: { restaurantId: "rest-1", tableId: 7 },
+      }),
+    );
+  });
+
+  it("joins afresh when this phone was removed from the group", async () => {
+    saveMemberCredentials({
+      groupOrderId: "go-1",
+      memberId: "m-2",
+      memberToken: "dead-token",
+    });
+    groupApi.get
+      .mockResolvedValueOnce(previewPayload())
+      .mockResolvedValueOnce({ members: [{ id: "m-1" }] });
+    groupOrderMock.joinGroupOrder.mockResolvedValueOnce({
+      groupOrderId: "go-1",
+      restaurantId: "rest-1",
+    });
+
+    mountJoin();
+    await flushPromises();
+
+    expect(groupOrderMock.joinGroupOrder).toHaveBeenCalledOnce();
+    expect(readMemberCredentials("go-1")).toBeNull();
+  });
+
+  it("takes the host back in when they scan their own invite", async () => {
+    saveHostCredentials({
+      groupOrderId: "go-1",
+      memberToken: "host-token",
+      recoveryCode: "rc",
+    });
+    groupApi.get.mockResolvedValueOnce(previewPayload());
+
+    mountJoin();
+    await flushPromises();
+
+    expect(groupOrderMock.joinGroupOrder).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "GroupOrder",
+        params: { groupOrderId: "go-1" },
+      }),
+    );
+  });
+
+  it("falls back to the name form when joining automatically fails", async () => {
+    groupApi.get.mockResolvedValueOnce(previewPayload());
+    groupOrderMock.joinGroupOrder
+      .mockImplementationOnce(async () => {
+        groupOrderMock.error.value = "groupJoin.joinFailed";
+        return null;
+      })
+      .mockResolvedValueOnce({ groupOrderId: "go-1", restaurantId: "rest-1" });
+
+    const wrapper = mountJoin();
+    await flushPromises();
+
+    expect(groupOrderMock.joinGroupOrder).toHaveBeenCalledOnce();
+    expect(wrapper.text()).toContain("groupJoin.joinFailed");
+    expect(push).not.toHaveBeenCalled();
+
+    await wrapper.find('[data-testid="join-name-input"]').setValue("Sam");
+    await wrapper.find('[data-testid="join-submit-button"]').trigger("click");
+    await flushPromises();
+
+    expect(groupOrderMock.joinGroupOrder).toHaveBeenLastCalledWith(
+      "ABC12345",
+      "Sam",
+    );
+    expect(push).toHaveBeenCalledOnce();
   });
 
   it("renders a not-found state for an unknown or expired share code", async () => {
@@ -255,9 +343,7 @@ describe("GroupOrderJoinView", () => {
     await flushPromises();
 
     expect(wrapper.find('[data-testid="join-not-found"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="join-confirm-button"]').exists()).toBe(
-      false,
-    );
+    expect(groupOrderMock.joinGroupOrder).not.toHaveBeenCalled();
   });
 
   it("does not collapse transient preview failures into not found", async () => {
@@ -320,6 +406,148 @@ describe("GroupOrderView", () => {
    * what that gap looked like — the panel is absent, and the composable is
    * never asked for a link.
    */
+  describe("removing members", () => {
+    function groupWithSam() {
+      groupOrderMock.groupOrder.value = {
+        ...loadedGroupOrder(),
+        members: [
+          { id: "m-1", name: "Alex", isHost: true, isOnline: true },
+          { id: "m-2", name: "Sam", isHost: false, isOnline: true },
+        ],
+        cartItems: [
+          {
+            id: "c-1",
+            menuItemId: "1",
+            menuItemName: "滷肉飯",
+            menuItemPrice: 100,
+            quantity: 1,
+            addedBy: "m-2",
+            addedByName: "Sam",
+            addedAt: 0,
+          },
+        ],
+      };
+    }
+
+    afterEach(() => {
+      groupOrderMock.isHost.value = true;
+      groupOrderMock.removedFromGroup.value = false;
+    });
+
+    it("lets the host remove a member after saying their dishes go too", async () => {
+      groupWithSam();
+      groupOrderMock.removeMember.mockResolvedValueOnce(undefined);
+      const wrapper = mount(GroupOrderView, {
+        ...mountOptions,
+        props: { groupOrderId: "go-1" },
+      });
+      await flushPromises();
+
+      // The host has no remove button of their own.
+      expect(wrapper.find('[data-testid="remove-member-m-1"]').exists()).toBe(
+        false,
+      );
+      await wrapper.find('[data-testid="remove-member-m-2"]').trigger("click");
+      expect(wrapper.text()).toContain("group.removeMemberWithItems");
+      expect(groupOrderMock.removeMember).not.toHaveBeenCalled();
+
+      await wrapper.find('[data-testid="confirm-remove-m-2"]').trigger("click");
+      await flushPromises();
+      expect(groupOrderMock.removeMember).toHaveBeenCalledWith("m-2");
+    });
+
+    it("shows the error when removing fails", async () => {
+      groupWithSam();
+      groupOrderMock.removeMember.mockRejectedValueOnce(new Error("nope"));
+      const wrapper = mount(GroupOrderView, {
+        ...mountOptions,
+        props: { groupOrderId: "go-1" },
+      });
+      await flushPromises();
+
+      await wrapper.find('[data-testid="remove-member-m-2"]').trigger("click");
+      await wrapper.find('[data-testid="confirm-remove-m-2"]').trigger("click");
+      await flushPromises();
+      expect(wrapper.find('[data-testid="remove-member-error"]').text()).toBe(
+        "group.removeMemberFailed",
+      );
+    });
+
+    it("hides the member controls from anyone but the host", async () => {
+      groupWithSam();
+      groupOrderMock.isHost.value = false;
+      const wrapper = mount(GroupOrderView, {
+        ...mountOptions,
+        props: { groupOrderId: "go-1" },
+      });
+      await flushPromises();
+
+      expect(wrapper.find('[data-testid="group-member-list"]').exists()).toBe(
+        false,
+      );
+    });
+
+    it("tells a removed diner so, without the cart or the invite", async () => {
+      groupOrderMock.removedFromGroup.value = true;
+      groupOrderMock.isHost.value = false;
+      const wrapper = mount(GroupOrderView, {
+        ...mountOptions,
+        props: { groupOrderId: "go-1" },
+      });
+      await flushPromises();
+
+      expect(wrapper.find('[data-testid="group-removed"]').exists()).toBe(true);
+      expect(wrapper.find('[data-testid="group-order-invite"]').exists()).toBe(
+        false,
+      );
+      expect(wrapper.find('[data-testid="group-my-name"]').exists()).toBe(
+        false,
+      );
+    });
+  });
+
+  it("shows my name in the group and lets me change it", async () => {
+    groupOrderMock.renameMe.mockResolvedValueOnce(undefined);
+    const wrapper = mount(GroupOrderView, {
+      ...mountOptions,
+      props: { groupOrderId: "go-1" },
+    });
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="group-my-name-value"]').text()).toBe(
+      "Alex",
+    );
+    await wrapper.find('[data-testid="group-rename-button"]').trigger("click");
+    await wrapper.find('[data-testid="group-rename-input"]').setValue(" Sam ");
+    await wrapper.find("form").trigger("submit");
+    await flushPromises();
+
+    expect(groupOrderMock.renameMe).toHaveBeenCalledWith("Sam");
+    expect(wrapper.find('[data-testid="group-rename-input"]').exists()).toBe(
+      false,
+    );
+  });
+
+  it("says so when the new name is already taken", async () => {
+    groupOrderMock.renameMe.mockRejectedValueOnce(
+      Object.assign(new Error("taken"), { code: "GROUP_MEMBER_NAME_TAKEN" }),
+    );
+    const wrapper = mount(GroupOrderView, {
+      ...mountOptions,
+      props: { groupOrderId: "go-1" },
+    });
+    await flushPromises();
+
+    await wrapper.find('[data-testid="group-rename-button"]').trigger("click");
+    await wrapper.find('[data-testid="group-rename-input"]').setValue("Kim");
+    await wrapper.find("form").trigger("submit");
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="group-rename-error"]').text()).toBe(
+      "groupJoin.nameTaken",
+    );
+  });
+
   it("shows the invite link so other diners can join", async () => {
     const wrapper = mount(GroupOrderView, {
       ...mountOptions,

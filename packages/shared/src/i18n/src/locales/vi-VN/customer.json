@@ -842,7 +842,16 @@
     "inviteCodeLabel": "Mã mời",
     "inviteShare": "Chia sẻ lời mời",
     "inviteScanQr": "Người khác quét mã này để tham gia",
-    "inviteButton": "Mời"
+    "inviteButton": "Mời",
+    "rename": "Đổi tên",
+    "renameFailed": "Không thể cập nhật tên của bạn.",
+    "hostBadge": "(chủ nhóm)",
+    "removeMember": "Xóa",
+    "removeMemberConfirm": "Xóa {name} khỏi đơn nhóm này?",
+    "removeMemberWithItems": "{count} món của {name} cũng sẽ bị xóa. Bạn chắc chứ?",
+    "removeMemberFailed": "Không thể xóa thành viên này.",
+    "removedTitle": "Bạn đã bị xóa khỏi đơn nhóm này",
+    "removedDesc": "Chủ nhóm đã xóa bạn khỏi đơn nhóm, các món bạn gọi cũng bị xóa. Muốn tham gia lại, hãy quét lại mã QR mời."
   },
   "messages": {
     "networkError": "Kết nối mạng thất bại, vui lòng kiểm tra kết nối của bạn",
@@ -924,7 +933,9 @@
     "joinFailed": "Không thể tham gia đơn nhóm này.",
     "fulfillmentDineIn": "Dùng tại chỗ",
     "fulfillmentDelivery": "Giao hàng",
-    "fulfillmentPickup": "Mang đi"
+    "fulfillmentPickup": "Mang đi",
+    "defaultMemberName": "Thành viên {n}",
+    "nameTaken": "Tên này đã có người trong nhóm dùng. Hãy chọn tên khác."
   },
   "footer": {
     "copyright": "© {year} MakanMasak. Bảo lưu mọi quyền."

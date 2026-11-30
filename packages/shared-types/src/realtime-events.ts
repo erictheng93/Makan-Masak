@@ -177,6 +177,8 @@ export enum RealtimeEventType {
   // 群組訂單事件 (G2)
   GROUP_ORDER_CREATED = "group_order_created",
   GROUP_MEMBER_JOINED = "group_member_joined",
+  /** 成員離開或被主揪移出；data 帶 memberId。該成員的購物車品項已一併移除 */
+  GROUP_MEMBER_LEFT = "group_member_left",
   GROUP_CART_ITEM_ADDED = "group_cart_item_added",
   GROUP_CART_ITEM_UPDATED = "group_cart_item_updated",
   GROUP_CART_ITEM_REMOVED = "group_cart_item_removed",
@@ -619,8 +621,9 @@ export interface WaitingListEvent extends BaseRealtimeEvent {
 /**
  * 群組訂單事件 (G2)
  *
- * 同一介面涵蓋 7 個群組訂單事件，由 type 欄位區分：
- *   group_order_created / group_member_joined / group_cart_item_added /
+ * 同一介面涵蓋 8 個群組訂單事件，由 type 欄位區分：
+ *   group_order_created / group_member_joined / group_member_left /
+ *   group_cart_item_added /
  *   group_cart_item_updated / group_cart_item_removed / group_order_completed /
  *   group_order_settings_updated
  *
@@ -632,6 +635,7 @@ export interface GroupOrderEvent extends BaseRealtimeEvent {
   type:
     | RealtimeEventType.GROUP_ORDER_CREATED
     | RealtimeEventType.GROUP_MEMBER_JOINED
+    | RealtimeEventType.GROUP_MEMBER_LEFT
     | RealtimeEventType.GROUP_CART_ITEM_ADDED
     | RealtimeEventType.GROUP_CART_ITEM_UPDATED
     | RealtimeEventType.GROUP_CART_ITEM_REMOVED

@@ -591,6 +591,8 @@ export class GroupOrdersService implements IGroupOrderService {
           restaurantId: groupOrder.restaurantId,
           // The invitee arrives from a shared link with no other way to tell which shop this is.
           restaurantName: restaurantRows[0]?.name ?? null,
+          tableId:
+            groupOrder.tableId == null ? null : String(groupOrder.tableId),
           hostName: host?.name || "Host",
           memberCount: memberRows.length,
           fulfillmentType: settings.fulfillmentType || "dine_in",
@@ -805,6 +807,58 @@ export class GroupOrdersService implements IGroupOrderService {
     } finally {
       this.performance.endTimer(timer);
     }
+  }
+
+  /**
+   * Change a member's display name. Members join from a scanned link under an
+   * automatic name, so this is how they become recognisable to the table.
+   */
+  async renameMember(
+    groupOrderId: string,
+    memberId: string,
+    memberName: string,
+  ): Promise<{
+    success: boolean;
+    data?: GroupOrderMember;
+    restaurantId?: string;
+    error?: string;
+  }> {
+    const validation = await this.validateGroupOrderAndMember(
+      groupOrderId,
+      memberId,
+    );
+    if (!validation.valid) {
+      return { success: false, error: validation.error };
+    }
+
+    const clash = await this.db
+      .select({ id: groupMembers.id })
+      .from(groupMembers)
+      .where(
+        and(
+          eq(groupMembers.groupOrderId, groupOrderId),
+          eq(groupMembers.name, memberName),
+          isNull(groupMembers.leftAt),
+        ),
+      );
+    if (clash.some((row) => row.id !== memberId)) {
+      return {
+        success: false,
+        error: "Member name already exists in this group",
+      };
+    }
+
+    await this.db
+      .update(groupMembers)
+      .set({ name: memberName, lastActiveAt: new Date() })
+      .where(eq(groupMembers.id, memberId));
+    await this.invalidateGroupOrderCache(groupOrderId);
+
+    return {
+      success: true,
+      data: this.formatMember({ ...validation.member, name: memberName }),
+      restaurantId: validation.groupOrder.restaurantId,
+    };
   }
 
   /**
@@ -2434,7 +2488,7 @@ export class GroupOrdersService implements IGroupOrderService {
   async leaveGroup(
     groupOrderId: string,
     memberId: string,
-  ): Promise<{ success: boolean; error?: string }> {
+  ): Promise<{ success: boolean; restaurantId?: string; error?: string }> {
     const timer = this.performance.startTimer("leaveGroup");
 
     try {
@@ -2526,7 +2580,7 @@ export class GroupOrdersService implements IGroupOrderService {
       await this.cache.delete(`group_order:${groupOrderId}`);
       await this.cache.delete(`group_order_summary:${groupOrderId}`);
 
-      return { success: true };
+      return { success: true, restaurantId: groupOrder.restaurantId };
     } catch (error) {
       this.errorTracker.logError("leaveGroup", error as Error, {
         groupOrderId,

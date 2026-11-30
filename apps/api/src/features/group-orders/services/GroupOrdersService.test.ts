@@ -4309,6 +4309,7 @@ describe("GroupOrdersService formatting and cache behavior", () => {
     useDb(service, db);
     await expect(service.leaveGroup("group-1", "member-2")).resolves.toEqual({
       success: true,
+      restaurantId: "restaurant-1",
     });
     expect(db.updates[0].payload).toMatchObject({
       isActive: false,
