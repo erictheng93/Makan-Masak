@@ -194,22 +194,23 @@ test.describe("揪團 (real API + realtime)", () => {
       ).trim();
       expect(inviteLink).toMatch(new RegExp(`/group/${group.shareCode}$`));
 
-      // --- the second diner joins through that link ---------------------------
-      await guest.page.goto(new URL(inviteLink).pathname);
-      await guest.page.getByTestId("join-confirm-button").click({
-        timeout: NAV_TIMEOUT,
-      });
-      const guestName = e2eName("團員");
-      await guest.page.getByTestId("join-name-input").fill(guestName);
+      // --- the second diner joins just by opening that link (#508) ------------
       const joined = guest.page.waitForResponse(
         (response) =>
           response
             .url()
             .endsWith(`/api/v1/orders/group/join/${group.shareCode}`) &&
           response.request().method() === "POST",
+        { timeout: NAV_TIMEOUT },
       );
-      await guest.page.getByTestId("join-submit-button").click();
-      expect((await joined).status(), "group join").toBeLessThan(300);
+      await guest.page.goto(new URL(inviteLink).pathname);
+      const joinResponse = await joined;
+      expect(joinResponse.status(), "group join").toBeLessThan(300);
+      // No name typed: the client sent an automatic, numbered one.
+      expect(
+        (joinResponse.request().postDataJSON() as { memberName?: string })
+          .memberName,
+      ).toBeTruthy();
       // Joining lands the new member on the table menu, ready to order.
       await expect(guest.page).toHaveURL(
         new RegExp(`/restaurant/[^/]+/table/${table.id}$`),

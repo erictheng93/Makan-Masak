@@ -787,8 +787,9 @@ export class GroupOrdersService implements IGroupOrderService {
         memberToken: sessionId,
       };
 
-      // Invalidate cache
-      await this.cache.delete(`group_order:${groupOrder.id}`);
+      // The summary too: a joiner whose own summary read still lacks them is
+      // taken for removed by the client (#508), and loses group mode.
+      await this.invalidateGroupOrderCache(groupOrder.id);
 
       this.logger.info("Member joined group successfully", {
         groupOrderId: groupOrder.id,

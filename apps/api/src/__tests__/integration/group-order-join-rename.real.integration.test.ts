@@ -86,6 +86,31 @@ describe("group order join preview and member rename", () => {
     );
   });
 
+  it("lists a member in the summary right after they join, even when it was cached before", async () => {
+    const restaurant = await seed.restaurant();
+    const service = new GroupOrdersService(
+      testApp.env.DB,
+      testApp.env.CACHE_KV,
+    );
+    const created = await service.createGroupOrder(
+      { restaurantId: String(restaurant.id), hostName: "Alex" } as never,
+      null,
+    );
+    if (!created.data) throw new Error(created.error);
+    const { groupOrderId, shareCode } = created.data;
+    // The host's page reads (and caches) the summary before anyone joins.
+    await call("GET", `/${groupOrderId}`);
+
+    const res = await call("POST", `/join/${shareCode}`, { memberName: "Sam" });
+    const joined = (await res.json()) as { data: { member: { id: string } } };
+
+    const summary = await call("GET", `/${groupOrderId}`);
+    const json = (await summary.json()) as {
+      data: { members: Array<{ id: string }> };
+    };
+    expect(json.data.members.map((m) => m.id)).toContain(joined.data.member.id);
+  });
+
   it("tags a name clash on join so scan-to-join can retry the next number", async () => {
     const { shareCode } = await groupWithTwoMembers();
 
