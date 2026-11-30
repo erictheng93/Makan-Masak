@@ -1,16 +1,7 @@
 import { z } from "zod";
 import { EXPENSE_CATEGORIES, PLATFORM_TYPES } from "@makanmasak/database";
 
-/** YYYY-MM-DD that is a real calendar day (rejects 2026-02-31). */
-const dateSchema = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine(
-    (value) => new Date(`${value}T00:00:00Z`).toISOString().startsWith(value),
-    {
-      message: "Not a real calendar date",
-    },
-  );
+export const dateSchema = z.iso.date("Not a real calendar date");
 
 export const restaurantParamSchema = z.object({
   restaurantId: z.string().trim().min(1),

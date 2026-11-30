@@ -243,6 +243,30 @@ describe("PnlService.getDaily", () => {
 });
 
 describe("PnlService expenses", () => {
+  it("enforces calendar dates on direct expense inserts and updates", () => {
+    const sqlite = createDb();
+    seed(sqlite);
+    const insert = sqlite.prepare(
+      `INSERT INTO restaurant_expenses (id, restaurant_id, business_date, category, amount_cents, created_at_ms)
+       VALUES (?, ?, ?, 'misc', 100, 0)`,
+    );
+    insert.run("valid", SHOP, "2024-02-29");
+    const update = sqlite.prepare(
+      "UPDATE restaurant_expenses SET business_date = ? WHERE id = 'valid'",
+    );
+    for (const date of [
+      "2025-13-01",
+      "2025-01-00",
+      "2025-02-29",
+      "2025-04-31",
+    ]) {
+      expect(() => insert.run("invalid", SHOP, date)).toThrow(/business_date/);
+      expect(() => update.run(date)).toThrow(/business_date/);
+    }
+    expect(update.run("2025-02-28").changes).toBe(1);
+    sqlite.close();
+  });
+
   it("rejects a future date and a TWD amount off the whole-dollar step", async () => {
     const sqlite = createDb();
     seed(sqlite);
@@ -992,7 +1016,12 @@ describe("PnlService rate versions", () => {
     expect(saved.effectiveFrom).toBe("2026-03-10");
     expect(saved.history).toHaveLength(1);
     expect(saved.history[0].paymentFeeBps.card).toBe(200);
-    for (const effectiveFrom of ["2026-03-11", "2026-02-31", "yesterday"]) {
+    for (const effectiveFrom of [
+      "2026-03-11",
+      "2026-02-31",
+      "2025-13-01",
+      "yesterday",
+    ]) {
       await expect(
         svc.setRates(SHOP, { ...card(300), effectiveFrom }),
       ).rejects.toMatchObject({ code: "PNL_RATES_DATE_INVALID", status: 400 });

@@ -147,12 +147,22 @@ describe("pnl routes behaviour", () => {
     expect(getDaily).toHaveBeenCalledWith(SHOP, "2026-03-10");
   });
 
-  it("rejects an impossible date", async () => {
-    expect((await call(`/${SHOP}/daily?date=2026-02-31`)).status).toBe(400);
-    expect((await post({ ...valid, date: "2026-02-31" })).status).toBe(400);
-    expect(getDaily).not.toHaveBeenCalled();
-    expect(createExpense).not.toHaveBeenCalled();
-  });
+  it.each(["2026-02-31", "2025-13-01", "2025-01-00"])(
+    "rejects impossible date %s",
+    async (date) => {
+      expect((await call(`/${SHOP}/daily?date=${date}`)).status).toBe(400);
+      const response = await post({ ...valid, date });
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toMatchObject({
+        error: { code: "VALIDATION_ERROR" },
+      });
+      expect(
+        (await call(`/${SHOP}/range?from=${date}&to=2026-03-10`)).status,
+      ).toBe(400);
+      expect(getDaily).not.toHaveBeenCalled();
+      expect(createExpense).not.toHaveBeenCalled();
+    },
+  );
 
   it("rejects bad category and non-positive or fractional amounts", async () => {
     for (const bad of [
