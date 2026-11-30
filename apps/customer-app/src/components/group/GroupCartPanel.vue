@@ -94,19 +94,55 @@ function getMemberName(memberId: string): string {
   return member.name;
 }
 
-function getMemberColor(memberId: string): string {
-  // Generate consistent color based on member ID
-  // Low-saturation pastel palette (design-system 4.3 pastel accents)
-  const colors = [
-    "bg-ios-blue/15 text-ios-blue",
-    "bg-ios-green/15 text-ios-green",
-    "bg-ios-orange/15 text-ios-orange",
-    "bg-ios-red/15 text-ios-red",
-    "bg-ios-teal/15 text-ios-teal",
-    "bg-ios-blue/15 text-ios-blue",
-  ];
-  const index = Math.abs(memberId.charCodeAt(0)) % colors.length;
-  return colors[index];
+/**
+ * Who ordered what. Colour only backs up the name, never replaces it: the
+ * design system has five hues, and red/green/orange are the ones colour-blind
+ * diners confuse. Pairs are the tokens' soft background + deep text, each
+ * measured at 4.5:1 or better (design-tokens.js).
+ */
+const MEMBER_COLORS = {
+  blue: { tag: "bg-ios-blue-soft text-ios-blue-deep", bar: "bg-ios-blue" },
+  green: { tag: "bg-ios-green-soft text-ios-green-deep", bar: "bg-ios-green" },
+  orange: {
+    tag: "bg-ios-orange-soft text-ios-orange-deep",
+    bar: "bg-ios-orange",
+  },
+  teal: { tag: "bg-ios-teal-soft text-ios-teal-deep", bar: "bg-ios-teal" },
+  red: { tag: "bg-ios-red-soft text-ios-red-deep", bar: "bg-ios-red" },
+} as const;
+type MemberColor = keyof typeof MEMBER_COLORS;
+
+// The host is blue, the primary colour. Everyone else takes the next hue in
+// join order, so the first five people never share one; red comes last
+// because it reads as an error here. From the sixth person colours repeat.
+const GUEST_COLORS: MemberColor[] = ["green", "orange", "teal", "red", "blue"];
+
+const colorByMember = computed(() => {
+  const map: Record<string, MemberColor> = {};
+  const guests = props.members
+    .filter((member) => !member.isHost)
+    .sort((a, b) => a.joinedAt - b.joinedAt);
+  for (const member of props.members) {
+    if (member.isHost) map[member.id] = "blue";
+  }
+  guests.forEach((member, index) => {
+    map[member.id] = GUEST_COLORS[index % GUEST_COLORS.length];
+  });
+  return map;
+});
+
+function memberColor(memberId: string): MemberColor | undefined {
+  return colorByMember.value[memberId];
+}
+
+function memberTagClass(memberId: string): string {
+  const color = memberColor(memberId);
+  return color ? MEMBER_COLORS[color].tag : "bg-ios-bg text-ios-secondary";
+}
+
+function memberBarClass(memberId: string): string {
+  const color = memberColor(memberId);
+  return color ? MEMBER_COLORS[color].bar : "bg-ios-separator";
 }
 </script>
 
@@ -142,14 +178,25 @@ function getMemberColor(memberId: string): string {
     <!-- Cart Items by Member -->
     <div class="divide-y divide-gray-100">
       <template v-for="(items, memberId) in itemsByMember" :key="memberId">
-        <div class="p-4">
+        <div class="relative p-4 pl-5">
+          <!-- A colour bar down the side ties a member's dishes together. -->
+          <span
+            aria-hidden="true"
+            class="absolute left-1.5 top-4 bottom-4 w-1 rounded-full"
+            :class="memberBarClass(memberId)"
+          />
           <!-- Member Header -->
           <div class="flex items-center space-x-2 mb-3">
             <span
+              :data-testid="`member-tag-${memberId}`"
+              :data-member-color="memberColor(memberId) ?? 'none'"
               class="px-2 py-0.5 text-xs font-medium rounded-full"
-              :class="getMemberColor(memberId)"
+              :class="memberTagClass(memberId)"
             >
               {{ getMemberName(memberId) }}
+              <span v-if="memberById[memberId]?.isHost" class="ml-0.5">{{
+                t("group.hostBadge")
+              }}</span>
             </span>
             <span
               v-if="memberById[memberId]?.isOnline"
@@ -404,9 +451,13 @@ function getMemberColor(memberId: string): string {
               :data-testid="`split-bill-${bill.memberId}`"
               class="flex items-center justify-between rounded-xl bg-gray-50 px-3 py-2"
             >
-              <span class="text-sm text-ios-text">{{
-                memberName(bill.memberId)
-              }}</span>
+              <span
+                :data-testid="`bill-tag-${bill.memberId}`"
+                :data-member-color="memberColor(bill.memberId) ?? 'none'"
+                class="rounded-full px-2 py-0.5 text-sm font-medium"
+                :class="memberTagClass(bill.memberId)"
+                >{{ memberName(bill.memberId) }}</span
+              >
               <span class="flex items-center gap-2">
                 <span class="text-sm text-gray-900">{{
                   formatPrice(bill.totalAmount)
