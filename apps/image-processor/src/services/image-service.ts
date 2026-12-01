@@ -6,38 +6,52 @@ import type {
   ImageTransformation,
   StoredImageObject,
 } from "../types/env";
-import { ImageService as DatabaseImageService } from "@makanmasak/database";
+import {
+  ImageService as DatabaseImageService,
+  type Image,
+} from "@makanmasak/database";
 import type { AuthUser } from "../middleware/auth";
-import type { D1Database } from "@cloudflare/workers-types";
 
 type DatabaseImageServiceInstance = InstanceType<typeof DatabaseImageService>;
 type CreateImageData = Parameters<
   DatabaseImageServiceInstance["createImage"]
 >[0];
 
-type DatabaseImageListRow = {
-  id: string;
-  filename: string;
-  originalFilename?: string;
-  original_filename?: string;
-  mimeType?: string;
-  mime_type?: string;
-  size: number;
-  width?: number | null;
-  height?: number | null;
-  variants?: string | ImageMetadata["variants"] | null;
-  uploadedAt?: Date | string | number;
-  uploaded_at?: string;
-  uploadedBy?: string | null;
-  uploaded_by?: string | null;
-  restaurantId?: string | number | null;
-  restaurant_id?: string | number | null;
-  category?: string;
-  tags?: string | string[] | null;
-  altText?: string | null;
-  alt_text?: string | null;
-  caption?: string | null;
-};
+function toImageMetadata(result: Image, detail: boolean): ImageMetadata {
+  let dbMetadata: Pick<
+    ImageMetadata,
+    "tags" | "altText" | "caption" | "exifData"
+  > = {};
+  if (result.metadata) {
+    try {
+      dbMetadata = JSON.parse(result.metadata) ?? {};
+    } catch {
+      // Older images allow arbitrary text in metadata. Their base fields still render.
+    }
+  }
+  return {
+    id: result.id,
+    filename: result.filename,
+    originalFilename: result.originalFilename,
+    mimeType: result.mimeType,
+    size: result.size,
+    width: result.width ?? undefined,
+    height: result.height ?? undefined,
+    variants: result.variants ? JSON.parse(result.variants) : detail ? [] : {},
+    uploadedAt:
+      result.uploadedAt instanceof Date
+        ? result.uploadedAt.toISOString()
+        : String(result.uploadedAt),
+    uploadedBy: result.uploadedBy !== null ? result.uploadedBy : undefined,
+    restaurantId:
+      result.restaurantId !== null ? result.restaurantId : undefined,
+    category: result.category,
+    tags: dbMetadata.tags,
+    altText: dbMetadata.altText,
+    caption: dbMetadata.caption,
+    ...(detail && { exifData: dbMetadata.exifData }),
+  };
+}
 
 type CategoryStatsRow = {
   category: string | null;
@@ -69,14 +83,12 @@ const stripTrailingSlashes = (value: string): string => {
  * Image service for database operations and metadata management
  */
 export class ImageService {
-  private db: D1Database;
   private cache: KVNamespace;
   private dbImageService: DatabaseImageServiceInstance;
   private imagesBucket: Env["IMAGES_BUCKET"];
   private imageBaseUrl: string;
 
   constructor(env: Env) {
-    this.db = env.DB;
     this.cache = env.IMAGE_CACHE;
     this.dbImageService = new DatabaseImageService(env.DB, env);
     this.imagesBucket = env.IMAGES_BUCKET;
@@ -213,7 +225,7 @@ export class ImageService {
         category: metadata.category || "general",
         restaurantId: String(metadata.restaurantId || 1),
         uploadedBy: metadata.uploadedBy,
-        variants: metadata.variants as unknown as string[],
+        variants: metadata.variants,
         metadata: {
           tags: metadata.tags,
           altText: metadata.altText,
@@ -273,29 +285,7 @@ export class ImageService {
       }
 
       // Parse metadata from database service result
-      const dbMetadata = result.metadata ? JSON.parse(result.metadata) : {};
-      const metadata: ImageMetadata = {
-        id: result.id,
-        filename: result.filename,
-        originalFilename: result.originalFilename,
-        mimeType: result.mimeType,
-        size: result.size,
-        width: result.width ?? undefined,
-        height: result.height ?? undefined,
-        variants: result.variants ? JSON.parse(result.variants) : [],
-        uploadedAt:
-          result.uploadedAt instanceof Date
-            ? result.uploadedAt.toISOString()
-            : String(result.uploadedAt),
-        uploadedBy: result.uploadedBy !== null ? result.uploadedBy : undefined,
-        restaurantId:
-          result.restaurantId !== null ? result.restaurantId : undefined,
-        category: result.category,
-        tags: dbMetadata.tags,
-        altText: dbMetadata.altText,
-        caption: dbMetadata.caption,
-        exifData: dbMetadata.exifData,
-      };
+      const metadata = toImageMetadata(result, true);
 
       // Cache the result
       await this.cache.put(`image:${imageId}`, JSON.stringify(metadata), {
@@ -338,10 +328,15 @@ export class ImageService {
         };
       }
 
-      // Use database service for update - cast updates to compatible type
+      const { category, variants, tags, altText, caption } = updates;
+      const metadataPatch =
+        tags !== undefined || altText !== undefined || caption !== undefined
+          ? { tags, altText, caption }
+          : undefined;
       await this.dbImageService.updateImage(
         imageId,
-        updates as Partial<CreateImageData>,
+        { category, variants },
+        metadataPatch,
       );
 
       // Invalidate cache
@@ -402,106 +397,15 @@ export class ImageService {
     error?: string;
   }> {
     try {
-      const {
-        restaurantId,
-        category,
-        uploadedBy,
-        tags,
-        page = 1,
-        limit = 20,
-        sortBy: _sortBy = "uploaded_at",
-        sortOrder: _sortOrder = "DESC",
-      } = options;
-
-      const whereConditions: string[] = [];
-      const params: unknown[] = [];
-
-      if (restaurantId !== undefined) {
-        whereConditions.push("restaurant_id = ?");
-        params.push(restaurantId);
-      }
-
-      if (category !== undefined) {
-        whereConditions.push("category = ?");
-        params.push(category);
-      }
-
-      if (uploadedBy !== undefined) {
-        whereConditions.push("uploaded_by = ?");
-        params.push(uploadedBy);
-      }
-
-      if (tags && tags.length > 0) {
-        // Simple tag search - could be improved with proper tag table
-        const tagConditions = tags.map(() => "tags LIKE ?").join(" AND ");
-        whereConditions.push(`(${tagConditions})`);
-        tags.forEach((tag) => params.push(`%"${tag}"%`));
-      }
-
-      const _whereClause =
-        whereConditions.length > 0
-          ? `WHERE ${whereConditions.join(" AND ")}`
-          : "";
-
-      // Get total count
-      // Use database service for count
-      const totalCount = await this.dbImageService.getImagesCount({
-        restaurantId:
-          restaurantId !== undefined ? String(restaurantId) : undefined,
-        category,
-      });
-
-      const total = totalCount || 0;
-
-      // Get paginated results
-      const offset = (page - 1) * limit;
-      // Use database service for listing images
-      const imageResults = await this.dbImageService.getImages({
-        restaurantId:
-          restaurantId !== undefined ? String(restaurantId) : undefined,
-        category,
-        offset,
+      const { page = 1, limit = 20, ...filters } = options;
+      const { rows, total } = await this.dbImageService.listImages({
+        ...filters,
+        offset: (page - 1) * limit,
         limit,
       });
-      const images = { results: imageResults };
-
-      const imageList: ImageMetadata[] = (
-        images.results as DatabaseImageListRow[]
-      ).map((row) => ({
-        id: row.id,
-        filename: row.filename,
-        originalFilename: row.originalFilename ?? row.original_filename ?? "",
-        mimeType: row.mimeType ?? row.mime_type ?? "",
-        size: row.size,
-        width: row.width ?? undefined,
-        height: row.height ?? undefined,
-        variants:
-          typeof row.variants === "string"
-            ? JSON.parse(row.variants)
-            : (row.variants ?? {}),
-        uploadedAt:
-          row.uploadedAt instanceof Date
-            ? row.uploadedAt.toISOString()
-            : String(row.uploadedAt ?? row.uploaded_at ?? ""),
-        uploadedBy: row.uploadedBy ?? row.uploaded_by ?? undefined,
-        restaurantId:
-          row.restaurantId !== undefined && row.restaurantId !== null
-            ? String(row.restaurantId)
-            : row.restaurant_id !== undefined && row.restaurant_id !== null
-              ? String(row.restaurant_id)
-              : undefined,
-        category: row.category,
-        tags: typeof row.tags === "string" ? JSON.parse(row.tags) : row.tags,
-        altText: row.altText ?? row.alt_text ?? undefined,
-        caption: row.caption ?? undefined,
-      }));
-
       return {
         success: true,
-        data: {
-          images: imageList,
-          total,
-        },
+        data: { images: rows.map((row) => toImageMetadata(row, false)), total },
       };
     } catch (error) {
       console.error("Error listing images:", error);

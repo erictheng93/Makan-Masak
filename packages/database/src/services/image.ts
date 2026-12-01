@@ -1,5 +1,6 @@
 import {
   eq,
+  asc,
   desc,
   count,
   and,
@@ -130,10 +131,42 @@ export interface CreateImageData {
   restaurantId: string;
   uploadedBy?: string;
   cloudflareImageId?: string;
-  variants?: string[];
+  variants?: string[] | Record<string, string>;
   // Caller-supplied and only ever serialised on the way in — `images.metadata`
   // is a plain text column, so nothing here reads a shape back out.
   metadata?: unknown;
+}
+
+interface ImageListOptions {
+  restaurantId?: string;
+  category?: string;
+  uploadedBy?: string;
+  tags?: string[];
+  offset?: number;
+  limit?: number;
+  sortBy?: "uploaded_at" | "filename" | "size";
+  sortOrder?: "ASC" | "DESC";
+}
+
+// The legacy TEXT column has no JSON validity constraint.
+const validImageMetadata = sql`CASE WHEN json_valid(${images.metadata})
+  THEN ${images.metadata} ELSE '{}' END`;
+
+function imageListFilter(options: ImageListOptions) {
+  return and(
+    eq(images.isActive, true),
+    options.restaurantId
+      ? eq(images.restaurantId, options.restaurantId)
+      : undefined,
+    options.category ? eq(images.category, options.category) : undefined,
+    options.uploadedBy ? eq(images.uploadedBy, options.uploadedBy) : undefined,
+    options.tags?.length
+      ? sql`NOT EXISTS (
+      SELECT value FROM json_each(${JSON.stringify(options.tags)})
+      EXCEPT SELECT value FROM json_each(${validImageMetadata}, '$.tags')
+    )`
+      : undefined,
+  );
 }
 
 export class ImageService extends BaseService {
@@ -559,40 +592,47 @@ export class ImageService extends BaseService {
   /**
    * Get images with pagination
    */
-  async getImages(options: {
-    restaurantId?: string;
-    category?: string;
-    offset?: number;
-    limit?: number;
-  }): Promise<Image[]> {
-    const whereConditions = [];
-
-    if (options.restaurantId) {
-      whereConditions.push(eq(images.restaurantId, options.restaurantId));
-    }
-
-    if (options.category) {
-      whereConditions.push(eq(images.category, options.category));
-    }
-
-    whereConditions.push(eq(images.isActive, true));
-
-    const whereClause =
-      whereConditions.length > 0 ? and(...whereConditions) : undefined;
+  getImages(options: ImageListOptions) {
+    const order = options.sortOrder === "ASC" ? asc : desc;
+    const column =
+      options.sortBy === "size"
+        ? images.size
+        : options.sortBy === "filename"
+          ? images.filename
+          : images.uploadedAt;
 
     return this.db
       .select()
       .from(images)
-      .where(whereClause)
-      .orderBy(desc(images.uploadedAt))
+      .where(imageListFilter(options))
+      .orderBy(order(column), asc(images.id))
       .offset(options.offset || 0)
       .limit(options.limit || 20);
+  }
+
+  private imageCountQuery(options: ImageListOptions) {
+    return this.db
+      .select({ count: count() })
+      .from(images)
+      .where(imageListFilter(options));
+  }
+
+  async listImages(options: ImageListOptions) {
+    const [rows, [total]] = await this.db.batch([
+      this.getImages(options),
+      this.imageCountQuery(options),
+    ]);
+    return { rows, total: total.count };
   }
 
   /**
    * Update image
    */
-  async updateImage(id: string, data: Partial<CreateImageData>): Promise<void> {
+  async updateImage(
+    id: string,
+    data: Partial<CreateImageData>,
+    metadataPatch?: Record<string, unknown>,
+  ): Promise<void> {
     const updateData: Partial<typeof images.$inferInsert> = {
       updatedAt: new Date(),
     };
@@ -603,7 +643,15 @@ export class ImageService extends BaseService {
     if (data.metadata) updateData.metadata = JSON.stringify(data.metadata);
     if (data.category) updateData.category = data.category;
 
-    await this.db.update(images).set(updateData).where(eq(images.id, id));
+    await this.db
+      .update(images)
+      .set({
+        ...updateData,
+        ...(metadataPatch && {
+          metadata: sql`json_patch(${validImageMetadata}, ${JSON.stringify(metadataPatch)})`,
+        }),
+      })
+      .where(eq(images.id, id));
   }
 
   /**
@@ -622,31 +670,9 @@ export class ImageService extends BaseService {
   /**
    * Get images count
    */
-  async getImagesCount(options: {
-    restaurantId?: string;
-    category?: string;
-  }): Promise<number> {
-    const whereConditions = [];
-
-    if (options.restaurantId) {
-      whereConditions.push(eq(images.restaurantId, options.restaurantId));
-    }
-
-    if (options.category) {
-      whereConditions.push(eq(images.category, options.category));
-    }
-
-    whereConditions.push(eq(images.isActive, true));
-
-    const whereClause =
-      whereConditions.length > 0 ? and(...whereConditions) : undefined;
-
-    const result = await this.db
-      .select({ count: count() })
-      .from(images)
-      .where(whereClause);
-
-    return result[0]?.count || 0;
+  async getImagesCount(options: ImageListOptions): Promise<number> {
+    const [result] = await this.imageCountQuery(options);
+    return result.count;
   }
 
   /**
