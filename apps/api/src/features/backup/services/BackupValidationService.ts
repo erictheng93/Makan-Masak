@@ -21,17 +21,31 @@ export async function expireStaleBackups(
   db: D1Database,
   scope?: [column: "restaurant_id" | "id", value: string],
 ): Promise<number> {
-  const filter = scope ? `AND ${scope[0]} = ?` : "";
-  const statement = db.prepare(
-    `UPDATE backup_records
-     SET status = 'failed', error_message = 'Backup interrupted before completion',
-         completed_at_ms = unixepoch('now') * 1000, updated_at_ms = unixepoch('now') * 1000
-     WHERE status IN ('pending', 'in_progress') ${filter}
-       AND MAX(COALESCE(updated_at_ms, unixepoch(updated_at) * 1000, 0),
-               COALESCE(started_at_ms, unixepoch(started_at) * 1000, 0))
-           <= unixepoch('now', '-1 hour') * 1000`,
-  );
-  const result = await (scope ? statement.bind(scope[1]) : statement).run();
+  const now = new Date();
+  // Legacy rows may only carry the pre-ms TEXT columns, which the schema no longer maps.
+  const lastActivity = sql`MAX(
+    COALESCE(${backupRecords.updatedAt}, unixepoch(${sql.identifier("updated_at")}) * 1000, 0),
+    COALESCE(${backupRecords.startedAt}, unixepoch(${sql.identifier("started_at")}) * 1000, 0))`;
+  const result = await drizzle(db)
+    .update(backupRecords)
+    .set({
+      status: "failed",
+      errorMessage: "Backup interrupted before completion",
+      completedAt: now,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        inArray(backupRecords.status, ["pending", "in_progress"]),
+        scope &&
+          eq(
+            scope[0] === "id" ? backupRecords.id : backupRecords.restaurantId,
+            scope[1],
+          ),
+        sql`${lastActivity} <= ${now.getTime() - 3_600_000}`,
+      ),
+    )
+    .run();
   return result.meta.changes;
 }
 

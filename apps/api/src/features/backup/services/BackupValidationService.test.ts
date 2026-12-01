@@ -9,6 +9,12 @@ const mocks = vi.hoisted(() => ({
   db: {
     select: vi.fn(),
     run: vi.fn(),
+    // expireStaleBackups: update(...).set(...).where(...).run()
+    update: vi.fn(() => ({
+      set: () => ({
+        where: () => ({ run: async () => ({ meta: { changes: 0 } }) }),
+      }),
+    })),
   },
 }));
 
@@ -30,11 +36,7 @@ const backupId = "019469a0-0002-7000-8000-000000000002";
 const configurationId = "019469a0-0003-7000-8000-000000000003";
 
 function createService() {
-  return new BackupValidationService({
-    prepare: () => ({
-      bind: () => ({ run: async () => ({ meta: { changes: 0 } }) }),
-    }),
-  } as unknown as D1Database);
+  return new BackupValidationService({} as unknown as D1Database);
 }
 
 const fixtureTables = { backupRecords };
@@ -396,11 +398,14 @@ describe("BackupValidationService", () => {
 
     mockSelectResults({ backupRecords: [[{ total: 2 }], [{ total: 9 }]] });
     await expect(service.checkBackupLimits(restaurantId)).resolves.toBeUndefined();
+    expect(mocks.db.update).not.toHaveBeenCalled();
 
     mockSelectResults({ backupRecords: [[{ total: 3 }], [{ total: 3 }]] });
     await expect(service.checkBackupLimits(restaurantId)).rejects.toThrow(
       "Maximum number of concurrent backups reached",
     );
+    // At the limit, stale pending rows are released before the recount.
+    expect(mocks.db.update).toHaveBeenCalledWith(backupRecords);
 
     mockSelectResults({ backupRecords: [[{ total: 0 }], [{ total: 10 }]] });
     await expect(service.checkBackupLimits(restaurantId)).rejects.toThrow(
