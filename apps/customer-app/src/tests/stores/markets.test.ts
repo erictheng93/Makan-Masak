@@ -69,6 +69,26 @@ describe("useMarketsStore", () => {
     expect(store.hasMoreMarkets).toBe(false);
   });
 
+  it("discards a late second page after the directory filter changes", async () => {
+    setActivePinia(createPinia());
+    const store = useMarketsStore();
+    store.total = 2;
+    let finish!: () => void;
+    vi.mocked(marketsApi.listMarkets)
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = () => resolve({ markets: [], total: 2, page: 2, limit: 1 });
+        }),
+      )
+      .mockResolvedValueOnce({ markets: [], total: 0, page: 1, limit: 1 });
+    const oldPage = store.loadMoreMarkets({ q: "old" });
+    await store.loadMarkets({ q: "new" });
+    finish();
+    await oldPage;
+    expect(store.page).toBe(1);
+    expect(store.total).toBe(0);
+  });
+
   it("loads selected market detail with vendors", async () => {
     setActivePinia(createPinia());
     vi.mocked(marketsApi.getMarket).mockResolvedValueOnce({

@@ -26,8 +26,15 @@ export const useMarketsStore = defineStore("markets", () => {
   const total = ref(0);
   const page = ref(1);
   const marketLimit = ref(DEFAULT_MARKET_LIMIT);
-  const loading = ref(false);
-  const vendorsLoading = ref(false);
+  type RequestKind = "List" | "Nearby" | "Detail" | "Vendors";
+  const pending = ref(new Map<RequestKind, symbol>());
+  const vendorsLoading = computed(() => pending.value.has("Vendors"));
+  const loading = computed(
+    () =>
+      pending.value.has("List") ||
+      pending.value.has("Nearby") ||
+      pending.value.has("Detail"),
+  );
   /**
    * An i18n key, never prose — the views render it through `t()`. A server
    * message baked in here can only ever be in one language.
@@ -42,132 +49,119 @@ export const useMarketsStore = defineStore("markets", () => {
     () => vendors.value.length < vendorCount.value,
   );
 
-  async function loadMarkets(params: ListMarketsParams = {}) {
-    loading.value = true;
+  async function load<T>(
+    kind: RequestKind,
+    fetch: () => Promise<T>,
+    apply: (response: T) => void,
+  ) {
+    const request = Symbol();
+    pending.value.set(kind, request);
     error.value = null;
     try {
-      const response = await marketsApi.listMarkets({
-        ...params,
-        page: params.page ?? 1,
-        limit: params.limit ?? DEFAULT_MARKET_LIMIT,
-      });
-      markets.value = response.markets;
-      total.value = response.total;
-      page.value = response.page;
-      marketLimit.value = response.limit;
+      const response = await fetch();
+      if (pending.value.get(kind) === request) apply(response);
     } catch (e) {
-      console.error("Market list load failed:", e);
-      error.value = "markets.loadListFailed";
+      if (pending.value.get(kind) !== request) return;
+      console.error(`Market ${kind} load failed:`, e);
+      error.value = `markets.load${kind}Failed`;
     } finally {
-      loading.value = false;
+      if (pending.value.get(kind) === request) pending.value.delete(kind);
     }
   }
+
+  function fetchMarkets(params: ListMarketsParams, append: boolean) {
+    return load(
+      "List",
+      () =>
+        marketsApi.listMarkets({
+          ...params,
+          page: params.page ?? 1,
+          limit: params.limit ?? DEFAULT_MARKET_LIMIT,
+        }),
+      (response) => {
+        if (append) markets.value.push(...response.markets);
+        else markets.value = response.markets;
+        total.value = response.total;
+        page.value = response.page;
+        marketLimit.value = response.limit;
+      },
+    );
+  }
+
+  const loadMarkets = (params: ListMarketsParams = {}) =>
+    fetchMarkets(params, false);
 
   async function loadMoreMarkets(
     params: Omit<ListMarketsParams, "page" | "limit"> = {},
   ) {
     if (!hasMoreMarkets.value || loading.value) return;
-
-    loading.value = true;
-    error.value = null;
-    try {
-      const response = await marketsApi.listMarkets({
-        ...params,
-        page: page.value + 1,
-        limit: marketLimit.value,
-      });
-      markets.value = [...markets.value, ...response.markets];
-      total.value = response.total;
-      page.value = response.page;
-      marketLimit.value = response.limit;
-    } catch (e) {
-      console.error("Market list load failed:", e);
-      error.value = "markets.loadListFailed";
-    } finally {
-      loading.value = false;
-    }
+    await fetchMarkets(
+      { ...params, page: page.value + 1, limit: marketLimit.value },
+      true,
+    );
   }
 
-  async function loadNearby(params: NearbyMarketsParams) {
-    loading.value = true;
-    error.value = null;
-    try {
-      const response = await marketsApi.findNearby(params);
-      nearbyMarkets.value = response.markets;
-    } catch (e) {
-      console.error("Nearby market load failed:", e);
-      error.value = "markets.loadNearbyFailed";
-    } finally {
-      loading.value = false;
-    }
+  function loadNearby(params: NearbyMarketsParams) {
+    return load(
+      "Nearby",
+      () => marketsApi.findNearby(params),
+      (response) => {
+        nearbyMarkets.value = response.markets;
+      },
+    );
   }
 
-  async function loadMarketDetail(slug: string) {
-    loading.value = true;
-    error.value = null;
-    try {
-      const response = await marketsApi.getMarket(slug);
-      selectedMarket.value = response.market;
-      vendorCount.value = response.vendorCount;
-      explorationSummary.value = response.explorationSummary ?? null;
-    } catch (e) {
-      console.error("Market detail load failed:", e);
-      error.value = "markets.loadDetailFailed";
-      selectedMarket.value = null;
-      explorationSummary.value = null;
-    } finally {
-      loading.value = false;
-    }
+  function loadMarketDetail(slug: string) {
+    selectedMarket.value = null;
+    explorationSummary.value = null;
+    return load(
+      "Detail",
+      () => marketsApi.getMarket(slug),
+      (response) => {
+        selectedMarket.value = response.market;
+        vendorCount.value = response.vendorCount;
+        explorationSummary.value = response.explorationSummary ?? null;
+      },
+    );
   }
 
-  async function loadVendors(slug: string, filters: VendorFilters = {}) {
-    vendorsLoading.value = true;
-    error.value = null;
-    try {
-      const response = await marketsApi.listVendors(slug, {
-        ...filters,
-        page: filters.page ?? 1,
-        limit: filters.limit ?? DEFAULT_VENDOR_LIMIT,
-      });
-      vendors.value = response.vendors;
-      vendorCount.value = response.total;
-      vendorPage.value = response.page;
-      vendorLimit.value = response.limit;
-    } catch (e) {
-      console.error("Market vendor load failed:", e);
-      error.value = "markets.loadVendorsFailed";
-    } finally {
-      vendorsLoading.value = false;
-    }
+  function fetchVendors(slug: string, filters: VendorFilters, append: boolean) {
+    return load(
+      "Vendors",
+      () =>
+        marketsApi.listVendors(slug, {
+          ...filters,
+          page: filters.page ?? 1,
+          limit: filters.limit ?? DEFAULT_VENDOR_LIMIT,
+        }),
+      (response) => {
+        if (append) vendors.value.push(...response.vendors);
+        else vendors.value = response.vendors;
+        vendorCount.value = response.total;
+        vendorPage.value = response.page;
+        vendorLimit.value = response.limit;
+      },
+    );
   }
+
+  const loadVendors = (slug: string, filters: VendorFilters = {}) =>
+    fetchVendors(slug, filters, false);
 
   async function loadMoreVendors(
     slug: string,
     filters: Omit<VendorFilters, "page" | "limit"> = {},
   ) {
     if (!hasMoreVendors.value || vendorsLoading.value) return;
-
-    vendorsLoading.value = true;
-    error.value = null;
-    try {
-      const response = await marketsApi.listVendors(slug, {
-        ...filters,
-        page: vendorPage.value + 1,
-        limit: vendorLimit.value,
-      });
-      vendors.value = [...vendors.value, ...response.vendors];
-      vendorCount.value = response.total;
-      vendorPage.value = response.page;
-      vendorLimit.value = response.limit;
-    } catch (e) {
-      console.error("Market vendor load failed:", e);
-      error.value = "markets.loadVendorsFailed";
-    } finally {
-      vendorsLoading.value = false;
-    }
+    await fetchVendors(
+      slug,
+      { ...filters, page: vendorPage.value + 1, limit: vendorLimit.value },
+      true,
+    );
   }
 
   function resetSelectedMarket() {
+    pending.value.delete("Detail");
+    pending.value.delete("Vendors");
     selectedMarket.value = null;
     explorationSummary.value = null;
     vendors.value = [];

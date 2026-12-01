@@ -66,6 +66,30 @@ describe("useDiscoveryStore", () => {
     });
   });
 
+  it("keeps the latest query and waits for both result and popular requests", async () => {
+    setActivePinia(createPinia());
+    const store = useDiscoveryStore();
+    let finish!: (result: { results: []; total: number }) => void;
+    vi.mocked(discoveryApi.searchDishes).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    vi.mocked(discoveryApi.getPopular).mockResolvedValueOnce({
+      keywords: [],
+      dishes: [],
+      restaurants: [],
+    });
+    const original = store.searchDishes("old");
+    await store.loadPopular();
+    expect(store.loading).toBe(true);
+    await store.browseRestaurants();
+    finish({ results: [], total: 99 });
+    await original;
+    expect(store.total).toBe(0);
+    expect(store.loading).toBe(false);
+  });
+
   it("passes selected market scope to dish search", async () => {
     setActivePinia(createPinia());
     vi.mocked(discoveryApi.searchDishes).mockResolvedValueOnce({

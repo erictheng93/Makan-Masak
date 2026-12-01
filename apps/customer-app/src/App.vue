@@ -17,7 +17,16 @@
     <ErrorBoundary>
       <!-- 主要內容區域 -->
       <main class="flex-1">
-        <RouterView />
+        <RouterView v-slot="{ Component, route }">
+          <component
+            :is="Component"
+            :key="
+              route.name === 'MarketDetail'
+                ? String(route.params.slug)
+                : undefined
+            "
+          />
+        </RouterView>
       </main>
     </ErrorBoundary>
 

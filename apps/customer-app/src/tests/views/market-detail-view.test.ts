@@ -1,4 +1,4 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -495,6 +495,22 @@ describe("MarketDetailView", () => {
       delete routeQuery[key];
     }
     vi.mocked(useMarketsStore).mockReturnValue(marketStore() as never);
+  });
+
+  it("skips vendor loading after leaving a pending market detail page", async () => {
+    let finish!: () => void;
+    const store = marketStore();
+    store.loadMarketDetail.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    vi.mocked(useMarketsStore).mockReturnValue(store as never);
+    const wrapper = mountView();
+    wrapper.unmount();
+    finish();
+    await flushPromises();
+    expect(store.loadVendors).not.toHaveBeenCalled();
   });
 
   it("replaces section navigation while preserving query filters and native link destinations", async () => {

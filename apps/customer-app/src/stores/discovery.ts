@@ -18,7 +18,11 @@ export const useDiscoveryStore = defineStore("discovery", () => {
   const popularKeywords = ref<string[]>([]);
   const popularDishes = ref<DishSearchResult[]>([]);
   const popularRestaurants = ref<RestaurantListItem[]>([]);
-  const loading = ref(false);
+  const resultsLoading = ref(false);
+  const popularLoading = ref(false);
+  const loading = computed(() => resultsLoading.value || popularLoading.value);
+  let latestResults = 0;
+  let latestPopular = 0;
   /**
    * An i18n key, never prose — the views render it through `t()`. A server
    * message baked in here can only ever be in one language.
@@ -55,9 +59,10 @@ export const useDiscoveryStore = defineStore("discovery", () => {
   async function searchDishes(query: string) {
     searchQuery.value = query;
     mode.value = "search";
+    const request = ++latestResults;
     resultsLoadFailed.value = false;
-    loading.value = true;
-    error.value = null;
+    resultsLoading.value = true;
+    error.value = popularLoadFailed.value ? "discovery.popularFailed" : null;
 
     try {
       const trimmedQuery = query.trim();
@@ -101,57 +106,65 @@ export const useDiscoveryStore = defineStore("discovery", () => {
             })
           : Promise.resolve({ results: [], total: 0 }),
       ]);
+      if (request !== latestResults) return;
       dishResults.value = dishResult.results;
       serviceResults.value = serviceResult.results;
       total.value = dishResult.total + serviceResult.total;
     } catch (e) {
+      if (request !== latestResults) return;
       console.error("Discovery search failed:", e);
       resultsLoadFailed.value = true;
       error.value = "discovery.searchFailed";
     } finally {
-      loading.value = false;
+      if (request === latestResults) resultsLoading.value = false;
     }
   }
 
   async function browseRestaurants() {
     mode.value = "browse";
+    const request = ++latestResults;
     resultsLoadFailed.value = false;
-    loading.value = true;
-    error.value = null;
+    resultsLoading.value = true;
+    error.value = popularLoadFailed.value ? "discovery.popularFailed" : null;
 
     try {
       const result = await discoveryApi.browseRestaurants({
         ...filters.value,
         page: page.value,
       });
+      if (request !== latestResults) return;
       serviceResults.value = [];
       restaurantResults.value = result.results;
       total.value = result.total;
     } catch (e) {
+      if (request !== latestResults) return;
       console.error("Discovery browse failed:", e);
       resultsLoadFailed.value = true;
       error.value = "discovery.browseFailed";
     } finally {
-      loading.value = false;
+      if (request === latestResults) resultsLoading.value = false;
     }
   }
 
   async function loadPopular() {
+    const request = ++latestPopular;
     popularLoadFailed.value = false;
-    loading.value = true;
-    error.value = null;
+    popularLoading.value = true;
+    if (!resultsLoadFailed.value) error.value = null;
 
     try {
       const result = await discoveryApi.getPopular();
+      if (request !== latestPopular) return;
       popularKeywords.value = result.keywords;
       popularDishes.value = result.dishes;
       popularRestaurants.value = result.restaurants;
     } catch (e) {
+      if (request !== latestPopular) return;
       console.error("Discovery popular load failed:", e);
       popularLoadFailed.value = true;
-      error.value = "discovery.popularFailed";
+      if (!resultsLoadFailed.value) error.value = "discovery.popularFailed";
     } finally {
-      loading.value = false;
+      if (request === latestPopular) popularLoading.value = false;
     }
   }
 
@@ -169,6 +182,10 @@ export const useDiscoveryStore = defineStore("discovery", () => {
   }
 
   function clearSearch() {
+    latestResults++;
+    resultsLoading.value = false;
+    resultsLoadFailed.value = false;
+    error.value = popularLoadFailed.value ? "discovery.popularFailed" : null;
     searchQuery.value = "";
     dishResults.value = [];
     serviceResults.value = [];
@@ -177,17 +194,14 @@ export const useDiscoveryStore = defineStore("discovery", () => {
   }
 
   function resetAll() {
-    searchQuery.value = "";
+    clearSearch();
+    latestPopular++;
+    popularLoading.value = false;
     filters.value = {};
-    dishResults.value = [];
-    serviceResults.value = [];
     restaurantResults.value = [];
     error.value = null;
     popularLoadFailed.value = false;
-    resultsLoadFailed.value = false;
     total.value = 0;
-    page.value = 1;
-    mode.value = "browse";
   }
 
   return {

@@ -1239,8 +1239,10 @@ const filteredFaqs = computed(() => {
   });
 });
 
+let disposed = false;
 onMounted(async () => {
   await store.loadMarketDetail(slug());
+  if (disposed) return;
   if (store.selectedMarket) {
     marketCartStore.initializeMarket(
       store.selectedMarket.slug,
@@ -1261,6 +1263,7 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  disposed = true;
   if (queryTimer) clearTimeout(queryTimer);
   closeContactProfile();
   store.resetSelectedMarket();
