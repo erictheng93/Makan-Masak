@@ -644,6 +644,15 @@ async function getExpiredBackups(db: D1Database) {
     WHERE COALESCE(br.started_at_ms, unixepoch(br.started_at) * 1000)
         + COALESCE(bc.retention_days, 30) * 86400000 < unixepoch('now') * 1000
       AND br.status = 'completed'
+      -- Never expire the last restore point: a newer completed backup must exist.
+      AND EXISTS (
+        SELECT 1 FROM backup_records newer
+        WHERE newer.restaurant_id = br.restaurant_id
+          AND newer.configuration_id IS br.configuration_id
+          AND newer.status = 'completed'
+          AND COALESCE(newer.started_at_ms, unixepoch(newer.started_at) * 1000)
+            > COALESCE(br.started_at_ms, unixepoch(br.started_at) * 1000)
+      )
   `,
     )
     .all<{ id: string; name: string }>();

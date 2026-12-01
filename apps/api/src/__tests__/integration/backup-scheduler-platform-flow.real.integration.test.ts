@@ -146,3 +146,39 @@ it("cleans up expired backup objects and retains recent ones across both timesta
     ).toBe(keep);
   }
 });
+
+it("keeps an expired backup when it is the restaurant's last completed restore point", async () => {
+  const { id: restaurant } = await buildSeedHelpers(
+    testApp.testDb,
+  ).restaurant();
+  const { DB, BACKUP_STORAGE } = testApp.env;
+  const now = Date.now();
+  const lastGood = crypto.randomUUID();
+  const newerFailed = crypto.randomUUID();
+  for (const [id, status, ms] of [
+    [lastGood, "completed", now - 90 * 86_400_000],
+    [newerFailed, "failed", now - 86_400_000],
+  ] as const) {
+    await BACKUP_STORAGE.put(id, "fixture");
+    await DB.prepare(
+      `INSERT INTO backup_records
+      (id, restaurant_id, name, backup_type, status, storage_path, started_at_ms, created_by)
+      VALUES (?, ?, 'last restore point', 'full', ?, ?, ?, 'system')`,
+    )
+      .bind(id, restaurant, status, id, ms)
+      .run();
+  }
+  await scheduler.scheduled(
+    { cron: "0 2 * * *", scheduledTime: now } as ScheduledEvent,
+    { DB, BACKUP_STORAGE, BACKUP_KV: testApp.env.CACHE_KV } as Parameters<
+      typeof scheduler.scheduled
+    >[1],
+    {} as ExecutionContext,
+  );
+  expect(await BACKUP_STORAGE.head(lastGood)).toBeTruthy();
+  expect(
+    await DB.prepare("SELECT id FROM backup_records WHERE id = ?")
+      .bind(lastGood)
+      .first(),
+  ).toBeTruthy();
+});
