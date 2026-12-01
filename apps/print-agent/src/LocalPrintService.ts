@@ -910,8 +910,8 @@ export class LocalPrintService {
   }
 
   private async startPrinterDiscovery(): Promise<void> {
-    // 立即執行一次發現
-    await this.discoverPrinters();
+    // Successful initialization already scanned all automatic discovery transports.
+    if (!this.printAgentService.initialized) await this.discoverPrinters();
 
     // 設定定期發現
     this.discoveryTimer = setInterval(async () => {

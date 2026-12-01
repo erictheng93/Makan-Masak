@@ -111,6 +111,25 @@ describe("PrintAgentService printer encoding", () => {
   });
 });
 
+describe("PrintAgentService startup", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("shares startup and discovery, including a retry after a failed start", async () => {
+    const start = vi
+      .spyOn(PrinterService.prototype, "initialize")
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(undefined);
+    const service = new PrintAgentService(buildConfig({ autoDiscovery: true }));
+    const discover = vi
+      .spyOn(service, "discoverPrinters")
+      .mockResolvedValue([]);
+    await expect(service.initialize()).rejects.toThrow("offline");
+    await Promise.all([service.initialize(), service.initialize()]);
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(discover).toHaveBeenCalledOnce();
+  });
+});
+
 describe("PrintAgentService health semantics", () => {
   let agent: PrintAgentService | undefined;
 

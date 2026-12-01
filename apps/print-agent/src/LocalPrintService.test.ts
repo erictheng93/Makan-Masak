@@ -4,6 +4,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PrinterDriverFactory } from "@makanmasak/queue-core/print";
 import { WebSocket } from "ws";
 import type { PrintJob } from "@makanmasak/shared-types";
 import { PrintAgentService } from "./services/PrintAgentService";
@@ -204,6 +205,18 @@ describe("LocalPrintService network boundary", () => {
       await service.stop();
     }
     service = undefined;
+  });
+
+  it("scans printers once at startup with automatic discovery enabled", async () => {
+    const scan = vi
+      .spyOn(PrinterDriverFactory.prototype, "scanForPrinters")
+      .mockResolvedValue([]);
+    const [port, wsPort] = await reservePorts(2);
+    service = new LocalPrintService(
+      createConfig({ port, wsPort, autoDiscovery: true }),
+    );
+    await service.start();
+    expect(scan).toHaveBeenCalledOnce();
   });
 
   it("binds HTTP and WebSocket listeners to loopback", async () => {

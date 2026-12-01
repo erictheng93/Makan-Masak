@@ -29,6 +29,7 @@ export class PrintAgentService {
   private driverFactory: PrinterDriverFactory;
   private config: LocalPrintServiceConfig;
   private isInitialized = false;
+  private initializing?: Promise<void>;
 
   constructor(config: LocalPrintServiceConfig) {
     this.config = config;
@@ -53,11 +54,14 @@ export class PrintAgentService {
   // Service Lifecycle
   // =============================================
 
-  async initialize(): Promise<void> {
-    if (this.isInitialized) {
-      return;
-    }
+  initialize(): Promise<void> {
+    if (this.isInitialized) return Promise.resolve();
+    return (this.initializing ??= this.initializeOnce().finally(() => {
+      this.initializing = undefined;
+    }));
+  }
 
+  private async initializeOnce(): Promise<void> {
     try {
       console.log("🔧 Initializing Print Agent Service...");
 
@@ -78,6 +82,7 @@ export class PrintAgentService {
   }
 
   async shutdown(): Promise<void> {
+    if (this.initializing) await this.initializing.catch(() => {});
     if (!this.isInitialized) {
       return;
     }
@@ -128,9 +133,7 @@ export class PrintAgentService {
       // Send to printer service (which handles job creation and queueing).
       // The printer service returns error-shaped responses itself
       // (e.g. NO_PRINTER_AVAILABLE, PRINT_REQUEST_FAILED).
-      const response = await this.printerService.print(request);
-
-      return response;
+      return await this.printerService.print(request);
     } catch (error) {
       const errorMsg =
         error instanceof Error
