@@ -495,106 +495,71 @@ routes.get(
   validateQuery(sseQuerySchema),
   async (c) => {
     const user = c.get("user");
-    const { lastEventId: _lastEventId } = c.get("validatedQuery");
     const targetRestaurantId = scopedAnalyticsRestaurantId(user);
-
-    // Set SSE headers
-    c.header("Content-Type", "text/event-stream");
-    c.header("Cache-Control", "no-cache");
-    c.header("Connection", "keep-alive");
-    c.header("Access-Control-Allow-Origin", "*");
-    c.header("Access-Control-Allow-Headers", "Cache-Control");
-
-    // Create ReadableStream for SSE
-    const stream = new ReadableStream({
+    const signal = c.req.raw.signal;
+    let stopPolling: () => void;
+    const stream = new ReadableStream<Uint8Array>({
       start(controller) {
-        const analyticsService = new AnalyticsService(
-          c.env.DB,
-          c.env,
-          c.env.CACHE_KV,
+        const analytics = new AnalyticsService(c.env.DB, c.env, c.env.CACHE_KV);
+        const encoder = new TextEncoder();
+        let active = true;
+        let polling = false;
+        function send(
+          event: SSEAnalyticsEvent["event"],
+          data: SSEAnalyticsEvent["data"],
+        ) {
+          if (active)
+            controller.enqueue(
+              encoder.encode(
+                `id: ${Date.now()}\nevent: ${event}\ndata: ${JSON.stringify(data)}\n\n`,
+              ),
+            );
+        }
+        function heartbeat(message: string) {
+          send("heartbeat", { message, timestamp: new Date().toISOString() });
+        }
+        function close() {
+          stopPolling();
+          controller.close();
+        }
+
+        heartbeat("SSE connected");
+        const heartbeatInterval = setInterval(
+          () => heartbeat("heartbeat"),
+          30_000,
         );
-
-        // Send initial connection confirmation
-        const welcomeEvent: SSEAnalyticsEvent = {
-          id: Date.now().toString(),
-          event: "heartbeat",
-          data: {
-            message: "SSE connected",
-            timestamp: new Date().toISOString(),
-          },
-        };
-        const welcomeData = `id: ${welcomeEvent.id}\nevent: ${welcomeEvent.event}\ndata: ${JSON.stringify(welcomeEvent.data)}\n\n`;
-        controller.enqueue(new TextEncoder().encode(welcomeData));
-
-        // Set up heartbeat interval
-        const heartbeatInterval = setInterval(() => {
-          try {
-            const heartbeatEvent: SSEAnalyticsEvent = {
-              id: Date.now().toString(),
-              event: "heartbeat",
-              data: {
-                message: "heartbeat",
-                timestamp: new Date().toISOString(),
-              },
-            };
-            const heartbeatData = `id: ${heartbeatEvent.id}\nevent: ${heartbeatEvent.event}\ndata: ${JSON.stringify(heartbeatEvent.data)}\n\n`;
-            controller.enqueue(new TextEncoder().encode(heartbeatData));
-          } catch {
-            clearInterval(heartbeatInterval);
-          }
-        }, 30000); // Every 30 seconds
-
-        // Set up statistics push interval
         const statsInterval = setInterval(async () => {
+          if (polling) return;
+          polling = true;
           try {
-            // Get real-time analytics data
-            const realtimeData =
-              await analyticsService.getRealtimeData(targetRestaurantId);
-
-            const statisticsEvent: SSEAnalyticsEvent = {
-              id: Date.now().toString(),
-              event: "statistics_update",
-              data: realtimeData,
-            };
-            const eventData = `id: ${statisticsEvent.id}\nevent: ${statisticsEvent.event}\ndata: ${JSON.stringify(statisticsEvent.data)}\n\n`;
-            controller.enqueue(new TextEncoder().encode(eventData));
+            send(
+              "statistics_update",
+              await analytics.getRealtimeData(targetRestaurantId),
+            );
           } catch {
-            const errorEvent: SSEAnalyticsEvent = {
-              id: Date.now().toString(),
-              event: "error",
-              data: {
-                error: "Failed to fetch statistics",
-                timestamp: new Date().toISOString(),
-              },
-            };
-            const errorData = `id: ${errorEvent.id}\nevent: ${errorEvent.event}\ndata: ${JSON.stringify(errorEvent.data)}\n\n`;
-            controller.enqueue(new TextEncoder().encode(errorData));
+            send("error", {
+              error: "Failed to fetch statistics",
+              timestamp: new Date().toISOString(),
+            });
+          } finally {
+            polling = false;
           }
-        }, 10000); // Every 10 seconds
-
-        // Cleanup function
-        const cleanup = () => {
+        }, 10_000);
+        const deadline = setTimeout(close, 3_600_000);
+        stopPolling = () => {
+          active = false;
           clearInterval(heartbeatInterval);
           clearInterval(statsInterval);
-          try {
-            controller.close();
-          } catch {
-            // ignore close errors
-          }
+          clearTimeout(deadline);
+          signal?.removeEventListener("abort", close);
         };
-
-        // Listen for abort signal
-        c.req.raw.signal?.addEventListener("abort", cleanup);
-
-        // Set timeout cleanup (prevent connection leaks)
-        setTimeout(cleanup, 3600000); // 1 hour
+        if (signal?.aborted) close();
+        else signal?.addEventListener("abort", close);
       },
-
       cancel() {
-        // stream cancelled by client
+        stopPolling();
       },
     });
-
     return new Response(stream, {
       headers: {
         "Content-Type": "text/event-stream",

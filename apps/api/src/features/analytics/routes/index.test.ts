@@ -386,20 +386,36 @@ describe("analytics routes", () => {
     expect(text).toContain("SSE connected");
   });
 
-  // Known master-flow gap: cancelling the body leaves polling/cleanup timers.
-  // Remove .fails when the route releases them on reader cancellation.
-  it.fails(
-    "releases SSE timers when the client cancels its reader",
-    async () => {
-      const response = await request("/sse").res;
-      expect(response.status).toBe(200);
-      const reader = response.body!.getReader();
-      await reader.read();
-      expect(vi.getTimerCount()).toBe(3);
+  it("releases SSE timers on cancellation while a slow poll is pending", async () => {
+    let finish!: () => void;
+    const data = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    serviceFns.getRealtimeData.mockReturnValueOnce(data);
+    const response = await request("/sse").res;
+    const reader = response.body!.getReader();
+    await reader.read();
+    vi.advanceTimersByTime(20_000);
+    expect(serviceFns.getRealtimeData).toHaveBeenCalledOnce();
+    await reader.cancel();
+    expect(vi.getTimerCount()).toBe(0);
+    finish();
+    await data;
+    vi.advanceTimersByTime(60_000);
+    expect(serviceFns.getRealtimeData).toHaveBeenCalledOnce();
+    await expect(reader.read()).resolves.toMatchObject({ done: true });
+  });
 
-      await reader.cancel();
-
-      expect(vi.getTimerCount()).toBe(0);
-    },
-  );
+  it("closes the stream and releases its deadline on request abort", async () => {
+    const abort = new AbortController();
+    const response = await routes.request("/sse", { signal: abort.signal }, {
+      DB: {},
+      CACHE_KV: createKv(),
+    } as never);
+    const reader = response.body!.getReader();
+    await reader.read();
+    abort.abort();
+    await expect(reader.read()).resolves.toMatchObject({ done: true });
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });
