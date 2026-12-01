@@ -182,9 +182,47 @@ function checkProductionConfig(options = {}) {
     );
   }
 
+  validateBackupPollInterval(root, violations);
   validateStagingEnvFiles(root, violations);
 
   return { violations, warnings, checkedFiles: wranglerFiles.length };
+}
+
+// Tenant schedules are saved by the API and executed by a separate Worker.
+function validateBackupPollInterval(root, violations) {
+  const schedulerFile = "apps/backup-scheduler/wrangler.toml";
+  if (!fs.existsSync(path.join(root, schedulerFile))) return;
+  const { unstable_readConfig } = require("wrangler");
+  const production = (file) =>
+    unstable_readConfig(
+      { config: path.join(root, file), env: "production" },
+      { hideWarnings: true },
+    );
+  const crons = (production(schedulerFile).triggers.crons ?? []).map((cron) =>
+    cron.trim().replace(/\s+/g, " "),
+  );
+  const minutePoll = crons.includes("* * * * *");
+  const sixHourPoll = crons.includes("0 */6 * * *");
+  if (!minutePoll && !sixHourPoll) return;
+  if (minutePoll && sixHourPoll) {
+    violations.push({
+      file: schedulerFile,
+      line: 1,
+      text: "Select one tenant backup polling trigger.",
+    });
+    return;
+  }
+  const apiFile = "apps/api/wrangler.toml";
+  const interval =
+    production(apiFile).vars.BACKUP_POLL_INTERVAL_MINUTES ?? "360";
+  const expected = minutePoll ? "1" : "360";
+  if (interval !== expected) {
+    violations.push({
+      file: apiFile,
+      line: 1,
+      text: `Set BACKUP_POLL_INTERVAL_MINUTES to "${expected}" to match the production backup scheduler.`,
+    });
+  }
 }
 
 function walk(dir, hits) {

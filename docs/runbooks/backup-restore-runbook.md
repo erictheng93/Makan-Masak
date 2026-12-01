@@ -20,14 +20,24 @@ rows, or a DR exercise.
 >   `makanmasak-backups-prod` holds zero objects, so the scheduler had nothing
 >   to back up. As of 2026-07-31 the API answers 404 for `/api/v1/backup`
 >   (`TENANT_BACKUPS_ENABLED`), and the `makanmasak-backup-scheduler-prod`
->   Worker has been deleted — redeploy with `cd apps/backup-scheduler && pnpm
->   run deploy:prod`, and uncomment the schedules in its `wrangler.toml` if you
->   want them back. To restore the tenant-facing feature, also set the
->   `TENANT_BACKUPS_ENABLED` variable on the production `makanmasak-api-prod`
->   Worker to exactly `true`, then redeploy the API with `cd apps/api && pnpm
->   run deploy:prod`; without this, `/api/v1/backup` will continue to return
->   404. The R2 bucket and its 90-day retention rule survive. That feature is a
+>   Worker has been deleted. To enable tenant backups, select a complete trigger
+>   profile in `apps/backup-scheduler/wrangler.toml`. It includes polling,
+>   health checks, daily retention and cleanup, and weekly reports. Set
+>   `BACKUP_POLL_INTERVAL_MINUTES` in the production API vars to the same
+>   polling interval (`1` or `360`). Deploy the scheduler with
+>   `cd apps/backup-scheduler && pnpm run deploy:prod`, then set
+>   `TENANT_BACKUPS_ENABLED` to exactly `true` and deploy the API with
+>   `cd apps/api && pnpm run deploy:prod`. The R2 bucket and its 90-day
+>   retention rule survive. That feature is a
 >   tenant-facing product capability, not this platform's disaster recovery.
+
+### When a tenant backup schedule stops
+
+The first failed poll raises a medium-severity alert. Three consecutive failed
+polls disable that configuration and raise a high-severity alert. Check the
+last error, correct the cause, and re-enable the schedule. For example, an
+hourly schedule requires the minute polling profile. Each restaurant can start
+up to ten recorded backup attempts per rolling hour, including manual backups.
 
 ## Uptime Monitoring
 

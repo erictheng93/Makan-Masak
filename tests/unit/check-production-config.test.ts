@@ -79,6 +79,29 @@ describe("check-production-config", () => {
     expect(result.warnings).toEqual([]);
   });
 
+  it("checks the API polling interval against the scheduler's production triggers", () => {
+    const root = mkdtempSync(join(tmpdir(), "backup-cadence-"));
+    for (const app of ["api", "backup-scheduler"])
+      mkdirSync(join(root, "apps", app), { recursive: true });
+    writeFileSync(
+      join(root, "apps/backup-scheduler/wrangler.toml"),
+      '[triggers]\ncrons = []\n[env.production.triggers]\ncrons = ["* * * * *"]\n',
+    );
+    for (const interval of ["360", "1"]) {
+      writeFileSync(
+        join(root, API_TOML),
+        `[env.production.vars]\nBACKUP_POLL_INTERVAL_MINUTES = "${interval}"\n`,
+      );
+      const result = checkProductionConfig({
+        root,
+        requireDeploymentSecrets: false,
+      });
+      expect(
+        textOf(result.violations).includes("BACKUP_POLL_INTERVAL_MINUTES"),
+      ).toBe(interval !== "1");
+    }
+  });
+
   it("can skip deployment secret checks for non-deploy CI gates", () => {
     const readDeployedSecrets = vi.fn(() => new Set<string>());
 

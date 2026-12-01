@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { BackupConfigService } from "../../features/backup/services/BackupConfigService";
 import scheduler from "../../workers/backup-scheduler";
 import { BackupService } from "../../services/BackupService";
 import {
@@ -334,3 +335,169 @@ it.each(["manual", "health"])(
     ]);
   },
 );
+
+it.each([
+  "legacy invalid cron",
+  "failing backup",
+  "existing exhausted schedule",
+])(
+  "caps retries, deduplicates alerts, and recovers after re-enabling (%s)",
+  async (kind) => {
+    const { id: restaurant } = await buildSeedHelpers(
+      testApp.testDb,
+    ).restaurant();
+    const { DB, BACKUP_STORAGE, CACHE_KV: BACKUP_KV } = testApp.env;
+    const config = crypto.randomUUID();
+    const cron = kind === "legacy invalid cron" ? null : "0 2 * * *";
+    await DB.prepare(
+      `INSERT INTO backup_configurations
+      (id, restaurant_id, name, schedule_enabled, schedule_cron, encryption_enabled, created_by)
+      VALUES (?, ?, 'Broken', 1, ?, 1, 'system')`,
+    )
+      .bind(config, restaurant, cron)
+      .run();
+    if (kind === "existing exhausted schedule") {
+      await DB.prepare(
+        `INSERT INTO backup_schedules
+        (id, configuration_id, restaurant_id, cron_expression, consecutive_failures)
+        VALUES (?, ?, ?, ?, 42)`,
+      )
+        .bind(crypto.randomUUID(), config, restaurant, cron)
+        .run();
+    }
+    const minutePolling = kind === "failing backup";
+    const firstPoll = Date.UTC(2026, 10, 30, minutePolling ? 2 : 6);
+    const interval = minutePolling ? 60_000 : 6 * 3_600_000;
+    const poll = (index: number) =>
+      scheduler.scheduled(
+        {
+          cron: minutePolling ? "* * * * *" : "0 */6 * * *",
+          scheduledTime: firstPoll + index * interval,
+        } as ScheduledEvent,
+        { DB, BACKUP_STORAGE, BACKUP_KV } as Parameters<
+          typeof scheduler.scheduled
+        >[1],
+        {} as ExecutionContext,
+      );
+    await Promise.all([poll(0), poll(0)]);
+    const failures = () =>
+      DB.prepare(
+        "SELECT consecutive_failures FROM backup_schedules WHERE configuration_id = ?",
+      )
+        .bind(config)
+        .first<number>("consecutive_failures");
+    expect(await failures()).toBe(
+      kind === "existing exhausted schedule" ? 3 : 1,
+    );
+    const alerts = async () =>
+      (
+        await DB.prepare(
+          "SELECT severity, message FROM backup_alerts WHERE restaurant_id = ? AND alert_type = 'schedule_missed' ORDER BY severity DESC",
+        )
+          .bind(restaurant)
+          .all()
+      ).results;
+    const firstAlert = {
+      severity: "medium",
+      message: expect.stringContaining("will retry"),
+    };
+    const finalAlert = {
+      severity: "high",
+      message: expect.stringContaining("re-enable"),
+    };
+    expect(await alerts()).toEqual(
+      kind === "existing exhausted schedule" ? [finalAlert] : [firstAlert],
+    );
+    for (const index of [1, 2, 3, 4])
+      await Promise.all([poll(index), poll(index)]);
+    expect(await failures()).toBe(3);
+    expect(
+      await DB.prepare(
+        "SELECT schedule_enabled FROM backup_configurations WHERE id = ?",
+      )
+        .bind(config)
+        .first("schedule_enabled"),
+    ).toBe(0);
+    expect(await alerts()).toEqual(
+      kind === "existing exhausted schedule"
+        ? [finalAlert]
+        : [firstAlert, finalAlert],
+    );
+    const attempts = await DB.prepare(
+      "SELECT count(*) AS n FROM backup_records WHERE configuration_id = ?",
+    )
+      .bind(config)
+      .first("n");
+    expect(attempts).toBe(kind === "failing backup" ? 1 : 0);
+
+    await new BackupConfigService(DB).updateConfiguration(config, {
+      schedule_enabled: true,
+      schedule_cron: kind === "failing backup" ? "0 2 * * *" : "0 */6 * * *",
+      encryption_enabled: false,
+      include_tables: ["orders"],
+    });
+    expect(await failures()).toBe(0);
+    await poll(5);
+    expect(
+      await DB.prepare(
+        "SELECT status FROM backup_records WHERE configuration_id = ?",
+      )
+        .bind(config)
+        .all(),
+    ).toMatchObject({ results: [{ status: "completed" }] });
+  },
+);
+
+it("rejects incompatible schedules through the API before changing D1", async () => {
+  const restaurant = await buildSeedHelpers(testApp.testDb).restaurant();
+  const token = await testApp.authHelper.adminToken();
+  const csrf = "b".repeat(64);
+  const save = (input: Record<string, unknown>, interval: string) =>
+    testApp.app.fetch(
+      new Request("https://test/api/v1/backup/configurations", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${token}`,
+          "content-type": "application/json",
+          origin: "https://test",
+          host: "test",
+          cookie: `csrf_token=${csrf}`,
+          "x-csrf-token": csrf,
+        },
+        body: JSON.stringify({
+          restaurant_id: restaurant.id,
+          name: "Frequent",
+          ...input,
+        }),
+      }),
+      {
+        ...testApp.env,
+        TENANT_BACKUPS_ENABLED: "true",
+        BACKUP_POLL_INTERVAL_MINUTES: interval,
+      },
+    );
+
+  const frequent = { schedule_enabled: true, schedule_cron: "*/5 * * * *" };
+  const rejected = await save(frequent, "360");
+  expect(rejected.status).toBe(400);
+  expect(await rejected.json()).toMatchObject({
+    error: { code: "INVALID_BACKUP_SCHEDULE" },
+  });
+  const created = await save(frequent, "1");
+  expect(created.status).toBe(201);
+  const { data } = (await created.json()) as { data: { id: string } };
+  expect(
+    (await save({ id: data.id, schedule_enabled: false }, "360")).status,
+  ).toBe(201);
+  expect(
+    (await save({ id: data.id, schedule_enabled: true }, "360")).status,
+  ).toBe(400);
+  expect(
+    await testApp.env.DB.prepare(
+      "SELECT id, schedule_enabled FROM backup_configurations WHERE restaurant_id = ?",
+    )
+      .bind(restaurant.id)
+      .all()
+      .then((result) => result.results),
+  ).toEqual([{ id: data.id, schedule_enabled: 0 }]);
+});

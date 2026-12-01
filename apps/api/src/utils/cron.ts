@@ -63,7 +63,10 @@ export function cronMatches(actual: string, expected: string): boolean {
 
 // Compile once per configuration so validation and UTC slot selection accept
 // exactly the same five-field syntax.
-export function parseBackupCron(expression: string): (date: Date) => boolean {
+export function parseBackupCron(
+  expression: string,
+  pollMinutes: 1 | 360 = 1,
+): (date: Date) => boolean {
   const parts = expression.trim().toUpperCase().split(/\s+/);
   if (parts.length !== 5) {
     throw new Error(
@@ -106,18 +109,52 @@ export function parseBackupCron(expression: string): (date: Date) => boolean {
   const months = field(3, "month", 1, 12, MONTH_ALIASES);
   const weekdays = field(4, "day of week", 0, 7, DAY_OF_WEEK_ALIASES);
   if (weekdays.has(7)) weekdays.add(0);
-  return (date) => {
+  function matchesDay(date: Date, dayOfWeek = date.getUTCDay()) {
     const day = days.has(date.getUTCDate());
-    const weekday = weekdays.has(date.getUTCDay());
+    const weekday = weekdays.has(dayOfWeek);
     const calendarDay =
       parts[2].startsWith("*") || parts[4].startsWith("*")
         ? day && weekday
         : day || weekday;
-    return (
-      minutes.has(date.getUTCMinutes()) &&
-      hours.has(date.getUTCHours()) &&
-      months.has(date.getUTCMonth() + 1) &&
-      calendarDay
-    );
-  };
+    return months.has(date.getUTCMonth() + 1) && calendarDay;
+  }
+
+  if (pollMinutes === 360) {
+    const occupied = new Set<number>();
+    const collision = () =>
+      new Error(
+        "Multiple backups in a six-hour polling window require the every-minute backup trigger",
+      );
+    for (const hour of hours) {
+      for (const minute of minutes) {
+        // Polls include the ending minute. Midnight belongs to yesterday.
+        const window = Math.ceil((hour * 60 + minute) / pollMinutes);
+        if (occupied.has(window)) throw collision();
+        occupied.add(window);
+      }
+    }
+
+    if (occupied.has(0) && occupied.has(4)) {
+      // The last window collides with midnight only on consecutive matching
+      // dates. All leap/common month-day pairs can start on any weekday.
+      const previous = new Date(Date.UTC(2000, 0, 1));
+      const next = new Date(Date.UTC(2000, 0, 2));
+      const end = Date.UTC(2002, 0, 1);
+      while (next.getTime() <= end) {
+        for (let weekday = 0; weekday < 7; weekday++) {
+          if (
+            matchesDay(previous, weekday) &&
+            matchesDay(next, (weekday + 1) % 7)
+          )
+            throw collision();
+        }
+        previous.setTime(next.getTime());
+        next.setUTCDate(next.getUTCDate() + 1);
+      }
+    }
+  }
+  return (date) =>
+    minutes.has(date.getUTCMinutes()) &&
+    hours.has(date.getUTCHours()) &&
+    matchesDay(date);
 }

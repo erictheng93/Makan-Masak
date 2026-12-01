@@ -17,16 +17,18 @@ compatibility_flags = ["nodejs_compat"]
 # This is NOT the platform's disaster recovery. That is D1 Time Travel, which
 # is enabled on makanmasak-prod and independent of this Worker.
 #
-# Restore the schedules below when a tenant actually enables a backup
-# configuration. An empty array is what clears the triggers on deploy;
-# deleting the block would leave the existing ones running.
+# When enabling tenant backups, replace the empty array with ONE complete
+# profile below. Each cron dispatches a separate job. The polling trigger alone
+# runs tenant backups; health checks (*/5), daily retention/cleanup (02:00 UTC)
+# and weekly reports (Sunday 00:00 UTC) each need their own trigger.
+# Set BACKUP_POLL_INTERVAL_MINUTES in the matching API Worker environment
+# before accepting schedules, and deploy both Workers with matching settings.
 [triggers]
 crons = []
-# "*/5 * * * *"    # Every 5 minutes - Health checks and monitoring
-# "* * * * *"      # Process tenant schedules at minute precision.
-# For schedules at least six hours apart, "0 */6 * * *" is a lower-frequency alternative.
-# "0 2 * * *"      # Daily at 2 AM - Cleanup and maintenance
-# "0 0 * * SUN"    # Weekly on Sunday - Generate reports and alerts
+# Six-hour polling (API value "360")
+# crons = ["0 */6 * * *", "*/5 * * * *", "0 2 * * *", "0 0 * * SUN"]
+# Minute polling (API value "1")
+# crons = ["* * * * *", "*/5 * * * *", "0 2 * * *", "0 0 * * SUN"]
 
 # Default variables for development
 [vars]

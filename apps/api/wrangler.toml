@@ -44,6 +44,7 @@ local_protocol = "http"
 
 # Default variables for development
 [vars]
+BACKUP_POLL_INTERVAL_MINUTES = "360"
 NODE_ENV = "development"
 API_VERSION = "v1"
 API_BASE_URL = "http://localhost:8787"
@@ -181,6 +182,7 @@ index_name = "makanmasak-discovery-dev"
 [env.development]
 name = "makanmasak-api-dev"
 [env.development.vars]
+BACKUP_POLL_INTERVAL_MINUTES = "360"
 NODE_ENV = "development"
 API_VERSION = "v1"
 API_BASE_URL = "http://localhost:8787"
@@ -260,6 +262,7 @@ index_name = "makanmasak-discovery-dev"
 [env.production]
 name = "makanmasak-api-prod"
 [env.production.vars]
+BACKUP_POLL_INTERVAL_MINUTES = "360"
 NODE_ENV = "production"
 API_VERSION = "v1"
 # Dataset behind the ANALYTICS binding below. Writes use the binding; reading

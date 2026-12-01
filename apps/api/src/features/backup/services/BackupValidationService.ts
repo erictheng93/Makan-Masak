@@ -181,7 +181,10 @@ export class BackupValidationService {
       throw new Error("Max parallel backups must be between 1 and 10");
     }
 
-    if (config.schedule_enabled) {
+    if (
+      config.schedule_enabled &&
+      (!config.id || config.schedule_cron !== undefined)
+    ) {
       parseBackupCron(config.schedule_cron ?? "");
     }
 

@@ -21,6 +21,28 @@ describe("cronMatches", () => {
 });
 
 describe("backup cron calendar", () => {
+  it("checks collisions in the configured UTC polling windows", () => {
+    for (const cron of [
+      "*/15 * * * *",
+      "0 5,6 * * *",
+      "0 0,23 28,29 FEB *",
+      "0 0,23 31 DEC,JAN MON",
+    ]) {
+      expect(() => parseBackupCron(cron, 360)).toThrow(
+        "six-hour polling window",
+      );
+      expect(() => parseBackupCron(cron, 1)).not.toThrow();
+    }
+    for (const cron of [
+      "0 */6 * * *",
+      "0 6,7 * * *",
+      "0 0,23 * * MON",
+      "0 0,23 1,15 * *",
+    ]) {
+      expect(() => parseBackupCron(cron, 360)).not.toThrow();
+    }
+  });
+
   it("matches UTC ranges, lists, steps, and either restricted day field", () => {
     const matches = parseBackupCron("10-30/10 3,9 1 JUN-AUG 7");
     expect(matches(new Date("2026-06-01T03:20:00Z"))).toBe(true);

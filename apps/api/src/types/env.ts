@@ -90,6 +90,7 @@ export interface Env {
   TOKEN_BLACKLIST: KVNamespace; // For JWT token blacklisting security
   IMAGES_BUCKET: R2Bucket;
   BACKUP_STORAGE: R2Bucket;
+  BACKUP_POLL_INTERVAL_MINUTES?: string;
   JOB_QUEUE: Queue;
   // Fan-out queue for search-index re-sync (market/category changes).
   // Optional so the service falls back to inline processing when unbound

@@ -5,16 +5,33 @@
 
 import type { D1Database } from "@cloudflare/workers-types";
 import { drizzle } from "drizzle-orm/d1";
-import { eq, and, count, isNotNull, desc } from "drizzle-orm";
-import { backupConfigurations, backupRecords } from "@makanmasak/database";
+import { eq, and, count, isNotNull, desc, sql } from "drizzle-orm";
+import {
+  backupConfigurations,
+  backupRecords,
+  backupSchedules,
+} from "@makanmasak/database";
 import type { BackupConfiguration } from "@makanmasak/shared-types";
-import { generateUUID } from "@makanmasak/utils";
+import { ApiError, badRequest, conflict, generateUUID } from "@makanmasak/utils";
+import { parseBackupCron } from "../../../utils/cron";
 
 export class BackupConfigService {
   private db;
 
-  constructor(d1: D1Database) {
+  constructor(
+    d1: D1Database,
+    private readonly pollMinutes: 1 | 360 = 360,
+  ) {
     this.db = drizzle(d1);
+  }
+
+  private validateSchedule(config: BackupConfiguration) {
+    if (!config.schedule_enabled) return;
+    try {
+      parseBackupCron(config.schedule_cron ?? "", this.pollMinutes);
+    } catch (error) {
+      throw badRequest((error as Error).message, "INVALID_BACKUP_SCHEDULE");
+    }
   }
 
   /**
@@ -122,6 +139,7 @@ export class BackupConfigService {
   async createConfiguration(
     config: BackupConfiguration,
   ): Promise<BackupConfiguration> {
+    this.validateSchedule(config);
     try {
       await this.db.insert(backupConfigurations).values({
         id: config.id,
@@ -177,7 +195,8 @@ export class BackupConfigService {
         updated_at: new Date().toISOString(),
       };
 
-      await this.db
+      this.validateSchedule(updated);
+      const save = this.db
         .update(backupConfigurations)
         .set({
           name: updated.name,
@@ -198,10 +217,42 @@ export class BackupConfigService {
             ? new Date(updated.updated_at)
             : new Date(),
         })
-        .where(eq(backupConfigurations.id, configId));
+        .where(
+          and(
+            eq(backupConfigurations.id, configId),
+            eq(backupConfigurations.scheduleEnabled, existing.schedule_enabled),
+            sql`${backupConfigurations.scheduleCron} IS ${existing.schedule_cron ?? null}`,
+          ),
+        );
+
+      const resetFailures =
+        (!existing.schedule_enabled && updated.schedule_enabled) ||
+        updated.schedule_cron !== existing.schedule_cron;
+      const result = resetFailures
+        ? (
+            await this.db.batch([
+              save,
+              this.db
+                .update(backupSchedules)
+                .set({ consecutiveFailures: 0 })
+                .where(
+                  and(
+                    eq(backupSchedules.configurationId, configId),
+                    sql`changes() > 0`,
+                  ),
+                ),
+            ])
+          )[0]
+        : await save;
+      if (result.meta.changes === 0) {
+        throw conflict(
+          "Backup schedule changed during save. Reload and retry.",
+        );
+      }
 
       return updated;
     } catch (error) {
+      if (error instanceof ApiError) throw error;
       console.error("Error updating backup configuration:", error);
       throw new Error("Failed to update backup configuration");
     }
@@ -249,6 +300,7 @@ export class BackupConfigService {
         return await this.createConfiguration(config);
       }
     } catch (error) {
+      if (error instanceof ApiError) throw error;
       console.error("Error creating/updating backup configuration:", error);
       throw new Error("Failed to save backup configuration");
     }

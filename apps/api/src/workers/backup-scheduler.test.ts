@@ -52,6 +52,7 @@ function createDb(
   shouldFail?: (sql: string) => boolean,
 ) {
   return {
+    batch: vi.fn(async () => []),
     prepare: vi.fn((sql: string) => {
       const maybeThrow = async () => {
         if (shouldFail?.(sql)) {
@@ -385,7 +386,7 @@ describe("backup scheduler", () => {
   });
 
   it.each(["5oops * * * *", "*/15 * * * *"])(
-    "alerts when the six-hour poll cannot service %s",
+    "records a schedule failure when the six-hour poll cannot service %s",
     async (schedule_cron) => {
       const env = createEnv(
         createDb([
@@ -402,12 +403,10 @@ describe("backup scheduler", () => {
         env as never,
         {} as ExecutionContext,
       );
-      expect(backupServiceState.instances[0].createAlert).toHaveBeenCalledWith(
-        expect.objectContaining({
-          restaurant_id: "b",
-          alert_type: "schedule_missed",
-        }),
-      );
+      expect(env.DB.batch).toHaveBeenCalledOnce();
+      expect(
+        backupServiceState.instances[0].createBackup,
+      ).not.toHaveBeenCalled();
     },
   );
 

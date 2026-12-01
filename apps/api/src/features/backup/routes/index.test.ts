@@ -191,6 +191,7 @@ describe("backup routes", () => {
     );
     expect(mocks.backupConfigServiceCtor).toHaveBeenCalledWith(
       result.bindings.DB,
+      360,
     );
     expect(mocks.backupValidationServiceCtor).toHaveBeenCalledWith(
       result.bindings.DB,

@@ -331,10 +331,23 @@ async function handleScheduledBackups(
     const scheduledConfigs = await getScheduledConfigurations(env.DB);
 
     for (const config of scheduledConfigs) {
+      let attemptedSlot: Date | undefined;
       try {
+        if ((config.consecutive_failures ?? 0) >= MAX_SCHEDULE_FAILURES) {
+          throw new Error(
+            "Previous scheduled backup attempts exhausted the retry limit",
+          );
+        }
+        if (
+          config.last_failed_poll_ms != null &&
+          config.last_failed_poll_ms >= now.getTime()
+        ) {
+          continue;
+        }
         // Check if backup should run now
         for (const due of scheduledBackupSlots(config, now, pollMinutes)) {
-          if (!(await rememberDueSlot(env.DB, config, due))) continue;
+          attemptedSlot = due;
+          if (!(await rememberDueSlot(env.DB, config, due, now))) continue;
           console.log(
             `Starting scheduled backup for restaurant ${config.restaurant_id}, config: ${config.name}`,
           );
@@ -400,16 +413,7 @@ async function handleScheduledBackups(
           error,
         );
 
-        // Create alert for failed scheduled backup
-        await createRestaurantAlert(backupService, config.restaurant_id, {
-          severity: "high",
-          title: "Scheduled Backup Failed",
-          message: `Failed to start scheduled backup "${config.name}": ${error instanceof Error ? error.message : String(error)}`,
-          alert_type: "schedule_missed",
-        });
-
-        // Update consecutive failures count
-        await updateConsecutiveFailures(env.DB, config.id);
+        await recordScheduleFailure(env.DB, config, now, attemptedSlot, error);
       }
     }
 
@@ -564,16 +568,22 @@ async function handleWeeklyReports(
 
 // Helper Functions
 
+const MAX_SCHEDULE_FAILURES = 3;
+
 async function getScheduledConfigurations(db: D1Database) {
   const result = await db
     .prepare(
       `
     SELECT bc.id, bc.restaurant_id, bc.name, bc.backup_type, bc.schedule_cron,
+           bc.updated_at_ms AS config_version, cursor.consecutive_failures,
+           CASE WHEN cursor.consecutive_failures > 0 THEN cursor.updated_at_ms END AS last_failed_poll_ms,
            MAX(COALESCE(bs.last_run_at_ms, unixepoch(bs.last_run_at) * 1000)) AS last_run_at,
-           (SELECT next_run_at_ms FROM backup_schedules
-            WHERE configuration_id = bc.id AND cron_expression = bc.schedule_cron ORDER BY id LIMIT 1) AS next_run_at_ms
+           CASE WHEN cursor.cron_expression = bc.schedule_cron THEN cursor.next_run_at_ms END AS next_run_at_ms
     FROM backup_configurations bc
     LEFT JOIN backup_schedules bs ON bc.id = bs.configuration_id
+    LEFT JOIN backup_schedules cursor ON cursor.id = (
+      SELECT id FROM backup_schedules WHERE configuration_id = bc.id ORDER BY id LIMIT 1
+    )
     WHERE bc.schedule_enabled = true
     GROUP BY bc.id
   `,
@@ -583,11 +593,18 @@ async function getScheduledConfigurations(db: D1Database) {
         BackupConfiguration,
         "id" | "restaurant_id" | "name" | "backup_type"
       > &
-        ScheduleTiming
+        ScheduleTiming &
+        ScheduleFailureState
     >();
 
   return result.results || [];
 }
+
+type ScheduleFailureState = {
+  config_version: number | null;
+  consecutive_failures: number | null;
+  last_failed_poll_ms: number | null;
+};
 
 type ScheduleTiming = Pick<BackupConfiguration, "schedule_cron"> & {
   last_run_at?: string | number | null;
@@ -639,31 +656,40 @@ export function shouldRunBackup(config: ScheduleTiming, now: Date): boolean {
 
 async function rememberDueSlot(
   db: D1Database,
-  config: Pick<BackupConfiguration, "id" | "restaurant_id" | "schedule_cron">,
+  config: Pick<BackupConfiguration, "id" | "schedule_cron"> &
+    ScheduleFailureState,
   timestamp: Date,
+  poll: Date,
 ) {
   // Persist the slot before starting work. The next delivery can then recover
   // it even after the polling window closes or the Worker is interrupted.
+  // Only one delivery may attempt the same slot during the same poll.
   const result = await db
     .prepare(
       `
-    INSERT INTO backup_schedules (id, configuration_id, restaurant_id, cron_expression, next_run_at_ms)
-    VALUES (COALESCE((SELECT id FROM backup_schedules WHERE configuration_id = ? ORDER BY id LIMIT 1), ?), ?, ?, ?, ?)
+    INSERT INTO backup_schedules (id, configuration_id, restaurant_id, cron_expression, next_run_at_ms, updated_at_ms)
+    SELECT COALESCE((SELECT id FROM backup_schedules WHERE configuration_id = bc.id ORDER BY id LIMIT 1), ?),
+      bc.id, bc.restaurant_id, bc.schedule_cron, ?, ?
+    FROM backup_configurations bc
+    WHERE bc.id = ? AND bc.schedule_enabled = 1 AND bc.schedule_cron IS ? AND bc.updated_at_ms IS ?
     ON CONFLICT(id) DO UPDATE SET next_run_at_ms = excluded.next_run_at_ms,
-      cron_expression = excluded.cron_expression
+      cron_expression = excluded.cron_expression, updated_at_ms = excluded.updated_at_ms
     WHERE COALESCE(last_run_at_ms, unixepoch(last_run_at) * 1000, 0) < excluded.next_run_at_ms
+      AND consecutive_failures < ?
+      AND (next_run_at_ms IS NOT excluded.next_run_at_ms OR updated_at_ms IS NULL OR updated_at_ms < excluded.updated_at_ms)
       AND (next_run_at_ms IS NULL OR next_run_at_ms = excluded.next_run_at_ms
         OR next_run_at_ms <= COALESCE(last_run_at_ms, unixepoch(last_run_at) * 1000)
         OR cron_expression <> excluded.cron_expression)
   `,
     )
     .bind(
-      config.id,
       generateUUID(),
-      config.id,
-      config.restaurant_id,
-      config.schedule_cron,
       timestamp.getTime(),
+      poll.getTime(),
+      config.id,
+      config.schedule_cron,
+      config.config_version,
+      MAX_SCHEDULE_FAILURES,
     )
     .run();
   return result.meta.changes > 0;
@@ -691,17 +717,78 @@ async function updateScheduleLastRun(
     .run();
 }
 
-async function updateConsecutiveFailures(db: D1Database, configId: string) {
-  await db
-    .prepare(
-      `
-    UPDATE backup_schedules
-    SET consecutive_failures = consecutive_failures + 1
-    WHERE configuration_id = ?
-  `,
-    )
-    .bind(configId)
-    .run();
+async function recordScheduleFailure(
+  db: D1Database,
+  config: Pick<BackupConfiguration, "id" | "name" | "schedule_cron"> &
+    ScheduleFailureState,
+  poll: Date,
+  slot: Date | undefined,
+  error: unknown,
+) {
+  // Use the scheduled delivery timestamp so redeliveries consume one attempt.
+  // The configuration version and completed cursor exclude stale workers.
+  const reason = error instanceof Error ? error.message : String(error);
+  // Each changes() reads the preceding statement in this atomic D1 batch.
+  await db.batch([
+    db
+      .prepare(
+        `
+      INSERT INTO backup_schedules (id, configuration_id, restaurant_id, cron_expression, consecutive_failures, updated_at_ms)
+      SELECT COALESCE((SELECT id FROM backup_schedules WHERE configuration_id = bc.id ORDER BY id LIMIT 1), ?),
+        bc.id, bc.restaurant_id, COALESCE(bc.schedule_cron, ''), 1, ?
+      FROM backup_configurations bc
+      WHERE bc.id = ? AND bc.schedule_enabled = 1 AND bc.updated_at_ms IS ?
+        AND bc.schedule_cron IS ?
+      ON CONFLICT(id) DO UPDATE SET
+        consecutive_failures = MIN(consecutive_failures + 1, ?),
+        updated_at_ms = excluded.updated_at_ms
+      WHERE (consecutive_failures >= ? OR updated_at_ms IS NULL OR updated_at_ms < excluded.updated_at_ms
+        OR (next_run_at_ms = ?8 AND updated_at_ms = excluded.updated_at_ms))
+        AND (?8 IS NULL OR COALESCE(last_run_at_ms, unixepoch(last_run_at) * 1000, 0) < ?8)
+    `,
+      )
+      .bind(
+        generateUUID(),
+        poll.getTime(),
+        config.id,
+        config.config_version,
+        config.schedule_cron ?? null,
+        MAX_SCHEDULE_FAILURES,
+        MAX_SCHEDULE_FAILURES,
+        slot?.getTime() ?? null,
+      ),
+    db
+      .prepare(
+        `
+      INSERT INTO backup_alerts (id, restaurant_id, alert_type, severity, message, details, triggered_at_ms)
+      SELECT ?, restaurant_id, 'schedule_missed',
+        CASE WHEN consecutive_failures = 1 THEN 'medium' ELSE 'high' END,
+        CASE WHEN consecutive_failures = 1 THEN ? ELSE ? END, ?, ?
+      FROM backup_schedules
+      WHERE id = (SELECT id FROM backup_schedules WHERE configuration_id = ? ORDER BY id LIMIT 1)
+        AND changes() > 0 AND consecutive_failures IN (1, ?)
+    `,
+      )
+      .bind(
+        generateUUID(),
+        `Scheduled backup "${config.name}" failed. The scheduler will retry. Error: ${reason}`,
+        `Scheduled backup "${config.name}" was disabled after ${MAX_SCHEDULE_FAILURES} consecutive failures. Correct the configuration and re-enable the schedule. Last error: ${reason}`,
+        JSON.stringify({ configuration_id: config.id }),
+        Date.now(),
+        config.id,
+        MAX_SCHEDULE_FAILURES,
+      ),
+    db
+      .prepare(
+        `
+      UPDATE backup_configurations SET schedule_enabled = 0
+      WHERE id = ? AND changes() > 0 AND (
+        SELECT consecutive_failures FROM backup_schedules WHERE configuration_id = ? ORDER BY id LIMIT 1
+      ) >= ?
+    `,
+      )
+      .bind(config.id, config.id, MAX_SCHEDULE_FAILURES),
+  ]);
 }
 
 async function getExpiredBackups(db: D1Database) {

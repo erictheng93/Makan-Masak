@@ -108,6 +108,9 @@ function createDb(fixtures: SelectFixtures = {}) {
     updated,
     deleted,
     select: vi.fn(() => createQuery(nextResultFor)),
+    batch: vi.fn(async (statements: Promise<unknown>[]) =>
+      Promise.all(statements),
+    ),
     insert: vi.fn(() => ({
       values: vi.fn(async (payload: unknown) => {
         inserted.push(payload);
@@ -120,7 +123,7 @@ function createDb(fixtures: SelectFixtures = {}) {
           updated.push(payload);
           return builder;
         }),
-        where: vi.fn(async () => undefined),
+        where: vi.fn(async () => ({ meta: { changes: 1 } })),
       };
       return builder;
     }),
@@ -376,6 +379,50 @@ describe("BackupConfigService", () => {
       maxParallelBackups: 1,
       notificationsEnabled: false,
     });
+  });
+
+  it("checks the effective schedule before saving new or partial configurations", async () => {
+    const db = createDb({
+      backupConfigurations: [
+        [row()],
+        [row({ scheduleEnabled: false, scheduleCron: "* * * * *" })],
+      ],
+    });
+    const { service } = createService(db);
+    for (const input of [
+      { id: "config-1", schedule_cron: "* * * * *" },
+      { id: "config-1", schedule_enabled: true },
+    ]) {
+      await expect(
+        service.createOrUpdateConfiguration(input, "user-1"),
+      ).rejects.toMatchObject({ status: 400, code: "INVALID_BACKUP_SCHEDULE" });
+    }
+    await expect(
+      service.createOrUpdateConfiguration(
+        { ...config({ schedule_cron: "* * * * *" }), id: undefined },
+        "user-1",
+      ),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(db.update).not.toHaveBeenCalled();
+    expect(db.insert).not.toHaveBeenCalled();
+    const minuteService = new BackupConfigService({} as D1Database, 1);
+    await expect(
+      minuteService.createConfiguration(config({ schedule_cron: "* * * * *" })),
+    ).resolves.toBeDefined();
+  });
+
+  it("resets schedule failures atomically on re-enable or cron change", async () => {
+    const db = createDb({
+      backupConfigurations: [[row({ scheduleEnabled: false })], [row()]],
+    });
+    const { service } = createService(db);
+    await service.updateConfiguration("config-1", { schedule_enabled: true });
+    await service.updateConfiguration("config-1", {
+      schedule_cron: "0 4 * * *",
+    });
+    expect(db.batch).toHaveBeenCalledTimes(2);
+    expect(db.updated[1]).toEqual({ consecutiveFailures: 0 });
+    expect(db.updated[3]).toEqual({ consecutiveFailures: 0 });
   });
 
   it("rejects missing and cross-restaurant updates through the wrapped save path", async () => {

@@ -32,6 +32,7 @@ type Context = {
     DB: D1Database;
     BACKUP_STORAGE: R2Bucket;
     BACKUP_KV: KVNamespace;
+    BACKUP_POLL_INTERVAL_MINUTES?: string;
     ENCRYPTION_KEY: string;
   };
   Variables: ContextVariableMap;
@@ -113,7 +114,10 @@ export function createBackupRoutes(): Hono<Context> {
       c.env.BACKUP_KV,
     );
 
-    const configService = new BackupConfigService(c.env.DB);
+    const configService = new BackupConfigService(
+      c.env.DB,
+      c.env.BACKUP_POLL_INTERVAL_MINUTES === "1" ? 1 : 360,
+    );
     const validationService = new BackupValidationService(c.env.DB);
 
     const backupService = new BackupService(
