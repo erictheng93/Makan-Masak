@@ -255,7 +255,7 @@ export class RealtimeSession implements DurableObject {
         roomType: authPayload.roomType,
         roomId: authPayload.roomId,
         connectedAt: Date.now(),
-        activeConnections: this.getActiveConnections().length,
+        activeConnections: this.getConnectionEntries().length,
       },
     };
     this.sendEvent(server, ackEvent);
@@ -446,14 +446,16 @@ export class RealtimeSession implements DurableObject {
   /**
    * 發送事件到指定的 WebSocket
    */
-  private sendEvent(socket: WebSocket, event: RealtimeEvent): void {
+  private sendEvent(socket: WebSocket, event: RealtimeEvent | string): boolean {
     if (socket.readyState === WebSocket.OPEN) {
       try {
-        socket.send(JSON.stringify(event));
+        socket.send(typeof event === "string" ? event : JSON.stringify(event));
+        return true;
       } catch (error) {
         console.error("Failed to send event:", error);
       }
     }
+    return false;
   }
 
   /**
@@ -484,11 +486,10 @@ export class RealtimeSession implements DurableObject {
    */
   private routeEvent(event: RealtimeEvent): number {
     let sentCount = 0;
+    let payload: string | undefined;
     const nowSeconds = Math.floor(Date.now() / 1000);
 
     for (const [socket, connectionInfo] of this.getConnectionEntries()) {
-      if (socket.readyState !== WebSocket.OPEN) continue;
-
       // Fan-out is the moment that matters for a passive listener: an attacker
       // holding a revoked token need never send us anything, so checking only
       // on inbound messages would leave the feed flowing. The object is
@@ -500,8 +501,8 @@ export class RealtimeSession implements DurableObject {
 
       // 檢查是否應該發送此事件到此連線
       if (this.shouldSendEventToConnection(event, connectionInfo)) {
-        this.sendEvent(socket, event);
-        sentCount++;
+        payload ??= JSON.stringify(event);
+        if (this.sendEvent(socket, payload)) sentCount++;
       }
     }
 
@@ -621,14 +622,6 @@ export class RealtimeSession implements DurableObject {
     return this.roomInfo;
   }
 
-  private getActiveConnections(): WebSocket[] {
-    return this.state.getWebSockets().filter((socket) => {
-      return (
-        socket.readyState === WebSocket.OPEN && !!this.getConnectionInfo(socket)
-      );
-    });
-  }
-
   private getConnectionInfo(socket: WebSocket): ConnectionInfo | null {
     return socket.deserializeAttachment() as ConnectionInfo | null;
   }
@@ -667,10 +660,13 @@ export class RealtimeSession implements DurableObject {
   }
 
   private getConnectionEntries(): Array<[WebSocket, ConnectionInfo]> {
-    return this.getActiveConnections().map((socket) => [
-      socket,
-      this.getConnectionInfo(socket)!,
-    ]);
+    const entries: Array<[WebSocket, ConnectionInfo]> = [];
+    for (const socket of this.state.getWebSockets()) {
+      if (socket.readyState !== WebSocket.OPEN) continue;
+      const info = this.getConnectionInfo(socket);
+      if (info) entries.push([socket, info]);
+    }
+    return entries;
   }
 
   /**

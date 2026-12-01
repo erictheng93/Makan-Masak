@@ -1131,6 +1131,12 @@ describe("RealtimeSession message, routing, and validation behavior", () => {
     expect(closed.send).not.toHaveBeenCalled();
     expect(otherRestaurant.send).not.toHaveBeenCalled();
 
+    expect(staff.deserializeAttachment).toHaveBeenCalledTimes(1);
+    staff.send.mockImplementationOnce(() => {
+      throw new Error("disconnected");
+    });
+    expect(internals(session).routeEvent(kitchenEvent)).toBe(1);
+
     const heartbeat = event("heartbeat-1");
     heartbeat.type = RealtimeEventType.HEARTBEAT;
     expect(internals(session).routeEvent(heartbeat)).toBe(0);
