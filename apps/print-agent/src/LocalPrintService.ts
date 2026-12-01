@@ -53,6 +53,7 @@ const isWebSocketMessage = (value: unknown): value is WebSocketMessage => {
 };
 
 const LOOPBACK_HOST = "127.0.0.1";
+const CLOUD_REQUEST_TIMEOUT_MS = 30_000;
 
 /**
  * The most receipts one drain will claim.
@@ -245,7 +246,7 @@ export class LocalPrintService {
       // 先拉一次雲端待印工作，不必等第一次心跳。失敗刻意不往外丟：index.ts
       // 對 start() 失敗的處理是 process.exit(1)，而店內的本機列印（HTTP/WS）
       // 不該因為對外連線斷掉、金鑰沒設或雲端回非 2xx 就整個停擺。
-      await this.registerWithCloud().catch((error) => {
+      await this.pollCloudJobs().catch((error) => {
         console.error(
           "⚠️  Initial cloud job poll failed; continuing with local printing:",
           error,
@@ -949,19 +950,11 @@ export class LocalPrintService {
   private startHeartbeat(): void {
     this.heartbeatTimer = setInterval(async () => {
       try {
-        await this.sendHeartbeat();
+        await this.pollCloudJobs();
       } catch (error) {
         console.error("Heartbeat failed:", error);
       }
     }, this.config.heartbeatInterval);
-  }
-
-  private async sendHeartbeat(): Promise<void> {
-    await this.pollCloudJobs();
-  }
-
-  private async registerWithCloud(): Promise<void> {
-    await this.pollCloudJobs();
   }
 
   private async pollCloudJobs(): Promise<void> {
@@ -1036,6 +1029,7 @@ export class LocalPrintService {
     url.searchParams.set("printersOnline", String(devices.online));
 
     const response = await fetch(url, {
+      signal: AbortSignal.timeout(CLOUD_REQUEST_TIMEOUT_MS),
       headers: { "X-Print-Agent-Key": cloudKey },
     });
     if (!response.ok)
@@ -1318,6 +1312,7 @@ export class LocalPrintService {
       ),
       {
         method: "POST",
+        signal: AbortSignal.timeout(CLOUD_REQUEST_TIMEOUT_MS),
         headers: {
           "Content-Type": "application/json",
           "X-Print-Agent-Key": cloudKey,

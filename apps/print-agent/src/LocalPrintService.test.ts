@@ -520,6 +520,7 @@ describe("LocalPrintService cloud job dispatch", () => {
       `${CLOUD_ENDPOINT}/print/jobs/receipt-1/ack`,
     );
     expect(cloudCalls[1]?.init?.method).toBe("POST");
+    expect(cloudCalls[1]?.init?.signal).toBeInstanceOf(AbortSignal);
     expect(acknowledgement()).toEqual({
       status: "printed",
       printerName: "USB-1",
@@ -1037,6 +1038,27 @@ describe("LocalPrintService cloud job dispatch", () => {
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining(String(MAX_CLOUD_JOBS_PER_DRAIN)),
     );
+  });
+
+  it("releases the poll guard when a cloud claim times out", async () => {
+    service = new LocalPrintService(createConfig());
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, "timeout").mockImplementationOnce(() => timeout(1));
+    vi.mocked(fetch).mockImplementationOnce(async (_input, init) => {
+      const signal = init?.signal;
+      if (!signal) throw new Error("Missing claim deadline");
+      return new Promise<Response>((_resolve, reject) => {
+        signal.throwIfAborted();
+        signal.addEventListener("abort", () => reject(signal.reason), {
+          once: true,
+        });
+      });
+    });
+    await expect(pollCloudJobs(service)).rejects.toMatchObject({
+      name: "TimeoutError",
+    });
+    await pollCloudJobs(service);
+    expect(jobPolls()).toHaveLength(1);
   });
 
   it("stops draining on the first failed claim rather than hot-looping", async () => {
