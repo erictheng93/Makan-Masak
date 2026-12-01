@@ -13,6 +13,27 @@ vi.mock("@/services/marketsApi", () => ({
 }));
 
 describe("useMarketsStore", () => {
+  it("keeps failures for other request kinds when a request is retried", async () => {
+    setActivePinia(createPinia());
+    const store = useMarketsStore();
+    vi.mocked(marketsApi.getMarket).mockRejectedValueOnce(new Error("detail"));
+    vi.mocked(marketsApi.listVendors)
+      .mockRejectedValueOnce(new Error("vendors"))
+      .mockResolvedValueOnce({ vendors: [], total: 0, page: 1, limit: 20 });
+
+    await store.loadMarketDetail("fengjia");
+    await store.loadVendors("fengjia");
+    expect(store.errors).toEqual({
+      Detail: "markets.loadDetailFailed",
+      Vendors: "markets.loadVendorsFailed",
+    });
+
+    await store.loadVendors("fengjia");
+    expect(store.errors).toEqual({ Detail: "markets.loadDetailFailed" });
+    store.resetSelectedMarket();
+    expect(store.errors).toEqual({});
+  });
+
   it("loads market list and nearby markets", async () => {
     setActivePinia(createPinia());
     vi.mocked(marketsApi.listMarkets).mockResolvedValueOnce({

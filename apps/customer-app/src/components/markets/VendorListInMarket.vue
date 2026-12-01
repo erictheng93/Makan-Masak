@@ -53,11 +53,14 @@
       </button>
     </div>
 
+    <p v-if="error" role="alert" class="text-sm text-red-500">
+      {{ t(error) }}
+    </p>
     <div v-if="loading" class="py-8 text-center text-sm text-gray-500">
       {{ t("markets.vendors.loading") }}
     </div>
     <div
-      v-else-if="vendors.length === 0"
+      v-else-if="vendors.length === 0 && !error"
       class="py-8 text-center text-sm text-gray-500"
     >
       {{ t("markets.vendors.empty") }}
@@ -210,6 +213,7 @@ const { t, tWithParams } = useI18n();
 defineProps<{
   vendors: MarketVendor[];
   loading: boolean;
+  error?: string;
   query: string;
   takeawayOnly: boolean;
   deliveryOnly: boolean;

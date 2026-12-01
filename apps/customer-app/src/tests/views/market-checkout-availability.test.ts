@@ -132,7 +132,7 @@ function marketsStore() {
     hasMarkets: false,
     hasMoreMarkets: false,
     hasMoreVendors: false,
-    error: null,
+    errors: {},
     loadMarkets: vi.fn(),
     loadMoreMarkets: vi.fn(),
     loadNearby: vi.fn(),

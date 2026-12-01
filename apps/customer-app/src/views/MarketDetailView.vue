@@ -47,10 +47,10 @@
         {{ t("markets.common.loading") }}
       </div>
       <div
-        v-else-if="store.error"
+        v-else-if="store.errors.Detail"
         class="py-8 text-center text-sm text-red-500"
       >
-        {{ t(store.error) }}
+        {{ t(store.errors.Detail) }}
       </div>
       <template v-else-if="store.selectedMarket">
         <MarketDetailHero
@@ -341,6 +341,7 @@
             class="scroll-mt-40"
             :vendors="store.vendors"
             :loading="store.vendorsLoading"
+            :error="store.errors.Vendors"
             :query="vendorQuery"
             :takeaway-only="takeawayOnly"
             :delivery-only="deliveryOnly"
@@ -416,6 +417,13 @@
             <div v-if="contactLoading" class="mt-4 text-sm text-gray-500">
               {{ t("markets.detail.contactLoading") }}
             </div>
+            <p
+              v-else-if="contactFailed"
+              role="alert"
+              class="mt-4 text-sm text-red-500"
+            >
+              {{ t("markets.loadContactFailed") }}
+            </p>
             <template v-else>
               <div v-if="contactProfile?.faqs.length" class="mt-4 space-y-2">
                 <input
@@ -557,6 +565,7 @@ const vendorLocation = ref<{
 const selectedContactVendor = ref<MarketVendor | null>(null);
 const contactProfile = ref<RestaurantContactProfile | null>(null);
 const contactLoading = ref(false);
+const contactFailed = ref(false);
 const faqQuery = ref("");
 const isFavorite = ref(false);
 // Empty, not "000": the submit button stays disabled until three digits are
@@ -945,7 +954,7 @@ async function startTakeawayForRestaurant(
 ) {
   const result = await discoveryApi.getTakeawayEligibility(restaurantId);
   if (!result.eligible) {
-    store.error = "discovery.takeawayUnavailable";
+    toast.error(t("discovery.takeawayUnavailable"));
     return;
   }
   router.push({
@@ -1190,13 +1199,14 @@ async function openContactProfile(vendor: MarketVendor) {
   contactProfile.value = null;
   faqQuery.value = "";
   contactLoading.value = true;
+  contactFailed.value = false;
   try {
     contactProfile.value = await restaurantContactApi.getContactProfile(
       vendor.restaurantId,
     );
   } catch (error) {
     console.error("Failed to load contact profile:", error);
-    store.error = "markets.loadContactFailed";
+    contactFailed.value = true;
   } finally {
     contactLoading.value = false;
   }

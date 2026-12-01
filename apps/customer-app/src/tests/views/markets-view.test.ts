@@ -66,7 +66,7 @@ function marketsStore(overrides: Record<string, unknown> = {}) {
     markets: [],
     nearbyMarkets: [],
     loading: false,
-    error: null,
+    errors: {},
     hasMarkets: false,
     hasMoreMarkets: false,
     loadMarkets: vi.fn(),
@@ -117,6 +117,27 @@ describe("MarketsView", () => {
     vi.mocked(orderApi.listMyMarketCheckouts).mockReset();
     vi.mocked(orderApi.listMyMarketCheckouts).mockResolvedValue([]);
     vi.mocked(useMarketsStore).mockReturnValue(marketsStore() as never);
+  });
+
+  it("shows both directory failures and ignores errors from the detail screen", () => {
+    Object.assign(routeQuery, { nearbyLat: "24", nearbyLng: "120" });
+    vi.mocked(useMarketsStore).mockReturnValue(
+      marketsStore({
+        errors: {
+          List: "markets.loadListFailed",
+          Nearby: "markets.loadNearbyFailed",
+          Detail: "markets.loadDetailFailed",
+        },
+      }) as never,
+    );
+
+    const wrapper = mountView();
+    expect(wrapper.text()).toContain("markets.loadListFailed");
+    expect(wrapper.text()).toContain("markets.loadNearbyFailed");
+    expect(wrapper.text()).not.toContain("markets.loadDetailFailed");
+    expect(wrapper.find('[data-testid="markets-empty-state"]').exists()).toBe(
+      false,
+    );
   });
 
   it("loads city and district filter options from market areas", async () => {

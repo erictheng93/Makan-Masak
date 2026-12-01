@@ -113,12 +113,6 @@
       <div v-if="store.loading" class="py-12 text-center text-sm text-gray-500">
         {{ t("markets.common.loading") }}
       </div>
-      <div
-        v-else-if="store.error"
-        class="py-8 text-center text-sm text-red-500"
-      >
-        {{ t(store.error) }}
-      </div>
       <template v-else>
         <section v-if="favoriteMarkets.length > 0" class="space-y-3">
           <h2 class="text-sm font-medium text-gray-700">
@@ -199,6 +193,13 @@
           </button>
         </section>
 
+        <p
+          v-if="nearbyLocation && store.errors.Nearby"
+          role="alert"
+          class="text-sm text-red-500"
+        >
+          {{ t(store.errors.Nearby) }}
+        </p>
         <section v-if="store.nearbyMarkets.length > 0" class="space-y-3">
           <h2 class="text-sm font-medium text-gray-700">
             {{ t("markets.directory.nearby") }}
@@ -218,6 +219,9 @@
               >({{ store.markets.length }})</span
             >
           </h2>
+          <p v-if="store.errors.List" role="alert" class="text-sm text-red-500">
+            {{ t(store.errors.List) }}
+          </p>
           <MarketCard
             v-for="market in store.markets"
             :key="market.id"
@@ -225,7 +229,7 @@
             @select="openMarket"
           />
           <div
-            v-if="!store.hasMarkets"
+            v-if="!store.hasMarkets && !store.errors.List"
             data-testid="markets-empty-state"
             class="rounded-xl border border-dashed border-gray-200 bg-white px-4 py-6 text-center"
           >

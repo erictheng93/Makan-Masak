@@ -165,7 +165,7 @@ function marketStore(overrides: Record<string, unknown> = {}) {
     loading: false,
     vendorsLoading: false,
     hasMoreVendors: false,
-    error: null,
+    errors: {},
     loadMarketDetail: vi.fn().mockResolvedValue(undefined),
     loadVendors: vi.fn().mockResolvedValue(undefined),
     loadMoreVendors: vi.fn().mockResolvedValue(undefined),

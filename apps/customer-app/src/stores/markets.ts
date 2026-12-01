@@ -39,7 +39,7 @@ export const useMarketsStore = defineStore("markets", () => {
    * An i18n key, never prose — the views render it through `t()`. A server
    * message baked in here can only ever be in one language.
    */
-  const error = ref<string | null>(null);
+  const errors = ref<Partial<Record<RequestKind, string>>>({});
 
   const hasMarkets = computed(
     () => markets.value.length > 0 || nearbyMarkets.value.length > 0,
@@ -56,14 +56,14 @@ export const useMarketsStore = defineStore("markets", () => {
   ) {
     const request = Symbol();
     pending.value.set(kind, request);
-    error.value = null;
+    delete errors.value[kind];
     try {
       const response = await fetch();
       if (pending.value.get(kind) === request) apply(response);
     } catch (e) {
       if (pending.value.get(kind) !== request) return;
       console.error(`Market ${kind} load failed:`, e);
-      error.value = `markets.load${kind}Failed`;
+      errors.value[kind] = `markets.load${kind}Failed`;
     } finally {
       if (pending.value.get(kind) === request) pending.value.delete(kind);
     }
@@ -160,6 +160,8 @@ export const useMarketsStore = defineStore("markets", () => {
   }
 
   function resetSelectedMarket() {
+    delete errors.value.Detail;
+    delete errors.value.Vendors;
     pending.value.delete("Detail");
     pending.value.delete("Vendors");
     selectedMarket.value = null;
@@ -183,7 +185,7 @@ export const useMarketsStore = defineStore("markets", () => {
     hasMoreMarkets,
     loading,
     vendorsLoading,
-    error,
+    errors,
     hasMarkets,
     loadMarkets,
     loadMoreMarkets,
