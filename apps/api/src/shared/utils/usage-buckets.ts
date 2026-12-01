@@ -1,7 +1,8 @@
-import { and, eq, gte, isNotNull, isNull, lt, lte, sql } from "drizzle-orm";
+import { and, eq, gte, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import {
   drizzle,
   usageMeterBuckets,
+  usageEvents,
   usageBucketStartFor,
   USAGE_BUCKET_MS,
   type D1Database,
@@ -16,13 +17,6 @@ export interface UsageBucketDelta {
   quantity: number;
   /** Defaults to now; only the hour it falls in matters. */
   occurredAtMs?: number;
-}
-
-export interface ClosedUsageBucket {
-  restaurantId: string;
-  meterKey: MeterKey;
-  bucketStartMs: number;
-  quantity: number;
 }
 
 /**
@@ -44,7 +38,8 @@ export async function recordUsageBucketDelta(
   const bucketStart = new Date(usageBucketStartFor(now));
   const updatedAt = new Date(now);
 
-  await drizzle(db)
+  const database = drizzle(db);
+  const result = await database
     .insert(usageMeterBuckets)
     .values({
       restaurantId: input.restaurantId,
@@ -64,7 +59,19 @@ export async function recordUsageBucketDelta(
         quantity: sql`${usageMeterBuckets.quantity} + excluded.quantity`,
         updatedAt,
       },
+      setWhere: isNull(usageMeterBuckets.foldedAt),
     });
+
+  // A delayed writer can reach D1 after its hour was folded. Preserve just
+  // the new delta for the next pass without reopening the billed counter.
+  if (result.meta.changes === 0) {
+    await database.insert(usageEvents).values({
+      restaurantId: input.restaurantId,
+      meterKey: input.meterKey,
+      quantity: input.quantity,
+      occurredAt: bucketStart,
+    });
+  }
 }
 
 /**
@@ -102,51 +109,6 @@ export async function sumUnfoldedBucketQuantities(
     .groupBy(usageMeterBuckets.meterKey);
 
   return new Map(rows.map((row) => [row.meterKey, Number(row.total)]));
-}
-
-/**
- * Unfolded buckets whose hour has already ended, oldest first.
- *
- * Only closed buckets are returned. An open bucket is still receiving
- * increments — `recordUsageBucketDelta` always writes into the hour containing
- * `Date.now()` — so folding one would freeze a count that is still moving and
- * lose the rest of the hour.
- *
- * Ascending order matters when `limit` truncates the batch: it leaves the
- * *later* buckets unread, which is what lets the caller mark a
- * (restaurant, meter) pair folded with a single `bucket_start_ms <= max(read)`
- * predicate without sweeping up a bucket it never counted.
- */
-export async function listClosedUnfoldedBuckets(
-  db: D1Database,
-  options: { nowMs?: number; limit?: number } = {},
-): Promise<ClosedUsageBucket[]> {
-  const now = options.nowMs ?? Date.now();
-  const closedBefore = new Date(usageBucketStartFor(now) - 1);
-
-  const rows = await drizzle(db)
-    .select({
-      restaurantId: usageMeterBuckets.restaurantId,
-      meterKey: usageMeterBuckets.meterKey,
-      bucketStartAt: usageMeterBuckets.bucketStartAt,
-      quantity: usageMeterBuckets.quantity,
-    })
-    .from(usageMeterBuckets)
-    .where(
-      and(
-        isNull(usageMeterBuckets.foldedAt),
-        lte(usageMeterBuckets.bucketStartAt, closedBefore),
-      ),
-    )
-    .orderBy(usageMeterBuckets.bucketStartAt)
-    .limit(options.limit ?? 5000);
-
-  return rows.map((row) => ({
-    restaurantId: row.restaurantId,
-    meterKey: row.meterKey,
-    bucketStartMs: row.bucketStartAt.getTime(),
-    quantity: row.quantity,
-  }));
 }
 
 /**

@@ -294,6 +294,34 @@ describe("aggregateUsageMeters bucket folding", () => {
     ]);
   });
 
+  it("counts overlapping cron runs and a delayed bucket increment once", async () => {
+    const delta = {
+      restaurantId: RESTAURANT_ID,
+      meterKey: "api.requests" as const,
+      quantity: 12,
+      occurredAtMs: HOUR_A,
+    };
+    await recordUsageBucketDelta(testDb.bindings.DB, delta);
+    await testDb.drizzle.insert(usageEvents).values({
+      restaurantId: RESTAURANT_ID,
+      meterKey: "api.requests",
+      quantity: 3,
+      occurredAt: new Date(HOUR_A),
+    });
+    await Promise.all([
+      aggregateUsageMeters(buildEnv()),
+      aggregateUsageMeters(buildEnv()),
+    ]);
+    expect(await readMeters()).toEqual([
+      expect.objectContaining({ total_quantity: 15 }),
+    ]);
+    await recordUsageBucketDelta(testDb.bindings.DB, { ...delta, quantity: 5 });
+    await aggregateUsageMeters(buildEnv());
+    expect(await readMeters()).toEqual([
+      expect.objectContaining({ total_quantity: 20 }),
+    ]);
+  });
+
   it("leaves the open bucket alone so the rest of the hour is still counted", async () => {
     // The current hour is still receiving increments.
     await recordUsageBucketDelta(testDb.bindings.DB, {
@@ -377,6 +405,37 @@ describe("aggregateUsageMeters bucket folding", () => {
         cycle_start_at_ms: HOUR_A - 2 * DAY_MS,
         cycle_end_at_ms: HOUR_A + 12 * DAY_MS,
         total_quantity: 9,
+      }),
+    ]);
+  });
+
+  it("splits legacy events across a mid-month trial expiry", async () => {
+    await seedRestaurant(OTHER_RESTAURANT_ID, "Trial Restaurant");
+    const createdAt = HOUR_A - DAY_MS;
+    await testDb.drizzle.insert(shopSubscriptions).values({
+      restaurantId: OTHER_RESTAURANT_ID,
+      planTier: "trial",
+      isActive: true,
+      createdAt: new Date(createdAt),
+      trialEndsAt: new Date(HOUR_B),
+    });
+    await testDb.drizzle.insert(usageEvents).values(
+      [HOUR_B - 1, HOUR_B].map((ms, i) => ({
+        restaurantId: OTHER_RESTAURANT_ID,
+        meterKey: "storage.bytes" as const,
+        occurredAt: new Date(ms),
+        quantity: i + 1,
+      })),
+    );
+    await aggregateUsageMeters(buildEnv());
+    expect(await readMeters(OTHER_RESTAURANT_ID)).toEqual([
+      expect.objectContaining({
+        cycle_start_at_ms: Date.UTC(2026, 5, 1),
+        total_quantity: 2,
+      }),
+      expect.objectContaining({
+        cycle_start_at_ms: createdAt,
+        total_quantity: 1,
       }),
     ]);
   });

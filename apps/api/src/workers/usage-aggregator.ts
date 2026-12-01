@@ -1,17 +1,13 @@
-import { and, eq, isNull, lte, sql } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
+import { eq } from "drizzle-orm";
 import {
   drizzle,
   shopSubscriptions,
-  usageEvents,
-  usageMeterBuckets,
-  usageMeters,
+  usageBucketStartFor,
   type D1Database,
   type MeterKey,
 } from "@makanmasak/database";
 import { generateUUID } from "@makanmasak/utils";
 import type { Env } from "../types/env";
-import { listClosedUnfoldedBuckets } from "../shared/utils/usage-buckets";
 import {
   calendarMonthCycle,
   resolveUsageCycle,
@@ -19,7 +15,6 @@ import {
 } from "../shared/utils/usage-cycle";
 
 type DrizzleDb = ReturnType<typeof drizzle>;
-type SqliteBatchItem = BatchItem<"sqlite">;
 
 interface SubscriptionCycleRow {
   planTier: string;
@@ -81,251 +76,127 @@ function createCycleResolver(db: DrizzleDb) {
   };
 }
 
-/**
- * Add `delta` to the (restaurant, meter, cycle) total. `usage_meters` is the
- * store of record for invoicing, so this stays an additive upsert: folding the
- * same work twice is prevented by the caller marking its source rows consumed
- * in the same batch, not by this statement being idempotent on its own.
- */
-function usageMeterUpsert(
-  db: DrizzleDb,
-  input: {
-    restaurantId: string;
-    meterKey: MeterKey;
-    cycle: UsageCycle;
-    delta: number;
-    now: number;
-  },
-): SqliteBatchItem {
-  const stamp = new Date(input.now);
-
-  return db
-    .insert(usageMeters)
-    .values({
-      id: generateUUID(),
-      restaurantId: input.restaurantId,
-      meterKey: input.meterKey,
-      cycleStartAt: new Date(input.cycle.startAt),
-      cycleEndAt: new Date(input.cycle.endAt),
-      totalQuantity: input.delta,
-      lastAggregatedAt: stamp,
-      createdAt: stamp,
-      updatedAt: stamp,
-    })
-    .onConflictDoUpdate({
-      target: [
-        usageMeters.restaurantId,
-        usageMeters.meterKey,
-        usageMeters.cycleStartAt,
-      ],
-      set: {
-        totalQuantity: sql`${usageMeters.totalQuantity} + excluded.total_quantity`,
-        lastAggregatedAt: stamp,
-        updatedAt: stamp,
-      },
-    });
-}
-
-interface PendingBucketGroup {
+interface PendingRange {
   restaurantId: string;
   meterKey: MeterKey;
-  maxBucketStartMs: number;
-  /** cycle start -> the cycle and the quantity folded into it */
-  cycles: Map<number, { cycle: UsageCycle; delta: number }>;
+  firstMs: number;
+  lastMs: number;
 }
 
-/**
- * Fold closed `usage_meter_buckets` rows into `usage_meters`.
- *
- * Each (restaurant, meter) pair is folded in a single D1 batch: the
- * `usage_meters` upserts for every cycle that pair's buckets fall in, followed
- * by the UPDATE that stamps those buckets folded. D1 runs a batch in one
- * transaction, so the counted-but-not-yet-marked window that would let a retry
- * double count does not exist.
- */
-async function foldClosedBuckets(
-  db: DrizzleDb,
-  rawDb: D1Database,
+const buckets = {
+  table: "usage_meter_buckets",
+  timestamp: "bucket_start_ms",
+  pending: "folded_at_ms",
+};
+const events = {
+  table: "usage_events",
+  timestamp: "occurred_at_ms",
+  pending: "aggregated_at_ms",
+};
+
+/** Discovery chooses ranges. Only the transaction reads the quantity to bill. */
+async function foldRanges(
+  db: D1Database,
+  source: typeof buckets,
+  cycleFor: ReturnType<typeof createCycleResolver>,
   now: number,
 ) {
-  const buckets = await listClosedUnfoldedBuckets(rawDb, {
-    nowMs: now,
-    limit: CLOSED_BUCKET_LIMIT,
-  });
-  const restaurants = new Set<string>();
-  if (buckets.length === 0) return { folded: 0, restaurants };
-
-  const cycleFor = createCycleResolver(db);
-  const groups = new Map<string, PendingBucketGroup>();
-
-  for (const bucket of buckets) {
-    const key = `${bucket.restaurantId}|${bucket.meterKey}`;
-    const group = groups.get(key) ?? {
-      restaurantId: bucket.restaurantId,
-      meterKey: bucket.meterKey,
-      maxBucketStartMs: bucket.bucketStartMs,
-      cycles: new Map(),
-    };
-
-    // Resolved per bucket, not per group: a pair's buckets can straddle a
-    // billing-cycle boundary, and attributing the whole group to the cycle of
-    // its earliest bucket would bill the wrong cycle for the rest.
-    const cycle = await cycleFor(bucket.restaurantId, bucket.bucketStartMs);
-    const existing = group.cycles.get(cycle.startAt);
-    group.cycles.set(cycle.startAt, {
-      cycle,
-      delta: (existing?.delta ?? 0) + bucket.quantity,
-    });
-    group.maxBucketStartMs = Math.max(
-      group.maxBucketStartMs,
-      bucket.bucketStartMs,
-    );
-    groups.set(key, group);
-  }
-
-  let folded = 0;
-
-  for (const group of groups.values()) {
-    const statements: SqliteBatchItem[] = [];
-    for (const { cycle, delta } of group.cycles.values()) {
-      statements.push(
-        usageMeterUpsert(db, {
-          restaurantId: group.restaurantId,
-          meterKey: group.meterKey,
-          cycle,
-          delta,
-          now,
-        }),
-      );
-    }
-
-    statements.push(
-      db
-        .update(usageMeterBuckets)
-        .set({ foldedAt: new Date(now), updatedAt: new Date(now) })
-        .where(
-          and(
-            isNull(usageMeterBuckets.foldedAt),
-            eq(usageMeterBuckets.restaurantId, group.restaurantId),
-            eq(usageMeterBuckets.meterKey, group.meterKey),
-            lte(
-              usageMeterBuckets.bucketStartAt,
-              new Date(group.maxBucketStartMs),
-            ),
-          ),
-        ),
-    );
-
-    const results = await db.batch(
-      statements as [SqliteBatchItem, ...SqliteBatchItem[]],
-    );
-    const markResult = results[results.length - 1] as
-      | { meta?: { changes?: number } }
-      | undefined;
-    folded += markResult?.meta?.changes ?? 0;
-    restaurants.add(group.restaurantId);
-  }
-
-  return { folded, restaurants };
-}
-
-interface PendingEventGroup {
-  restaurantId: string;
-  meterKey: MeterKey;
-  delta: number;
-  firstOccurredAtMs: number;
-  lastOccurredAtMs: number;
-}
-
-/**
- * Fold whatever still lands in `usage_events`.
- *
- * `meterEmit` writes buckets now, but `UsageService.emitStorageSnapshots`
- * still records `storage.bytes` as one event per restaurant per daily
- * snapshot — a gauge reading rather than a request counter, so there is no
- * per-request volume there to collapse into an hourly counter. This path also
- * drains whatever per-request rows the table still held when the bucket writer
- * shipped.
- */
-async function foldPendingEvents(db: DrizzleDb, now: number) {
-  const groups = (await db
-    .select({
-      restaurantId: usageEvents.restaurantId,
-      meterKey: usageEvents.meterKey,
-      delta: sql<number>`SUM(${usageEvents.quantity})`,
-      firstOccurredAtMs: sql<number>`MIN(${usageEvents.occurredAt})`,
-      lastOccurredAtMs: sql<number>`MAX(${usageEvents.occurredAt})`,
-    })
-    .from(usageEvents)
-    .where(isNull(usageEvents.aggregatedAt))
-    .groupBy(usageEvents.restaurantId, usageEvents.meterKey)
-    .limit(PENDING_EVENT_GROUP_LIMIT)) as PendingEventGroup[];
-
+  const { table, timestamp, pending } = source;
+  const isBucket = source === buckets;
+  const candidates = isBucket
+    ? `(SELECT restaurant_id, meter_key, bucket_start_ms FROM usage_meter_buckets
+        WHERE folded_at_ms IS NULL AND bucket_start_ms < ?
+        ORDER BY bucket_start_ms LIMIT ?)`
+    : "usage_events WHERE aggregated_at_ms IS NULL";
+  // Group by month so sparse historical rows don't require probing empty months.
+  const ranges = await db
+    .prepare(
+      `
+    SELECT restaurant_id AS restaurantId, meter_key AS meterKey,
+           MIN(${timestamp}) AS firstMs, MAX(${timestamp}) AS lastMs
+    FROM ${candidates}
+    GROUP BY restaurant_id, meter_key, strftime('%Y-%m', ${timestamp} / 1000, 'unixepoch')
+    LIMIT ?`,
+    )
+    .bind(
+      ...(isBucket
+        ? [usageBucketStartFor(now), CLOSED_BUCKET_LIMIT, CLOSED_BUCKET_LIMIT]
+        : [PENDING_EVENT_GROUP_LIMIT]),
+    )
+    .all<PendingRange>();
   const restaurants = new Set<string>();
   let processed = 0;
-  if (groups.length === 0) return { processed, restaurants };
-
-  const cycleFor = createCycleResolver(db);
-
-  for (const group of groups) {
-    const cycle = await cycleFor(
-      group.restaurantId,
-      Number(group.firstOccurredAtMs),
-    );
-    const results = await db.batch([
-      usageMeterUpsert(db, {
-        restaurantId: group.restaurantId,
-        meterKey: group.meterKey,
-        cycle,
-        delta: Number(group.delta),
-        now,
-      }),
-      db
-        .update(usageEvents)
-        .set({ aggregatedAt: new Date(now) })
-        .where(
-          and(
-            isNull(usageEvents.aggregatedAt),
-            eq(usageEvents.restaurantId, group.restaurantId),
-            eq(usageEvents.meterKey, group.meterKey),
-            lte(
-              usageEvents.occurredAt,
-              new Date(Number(group.lastOccurredAtMs)),
-            ),
+  const predicate = `restaurant_id = ? AND meter_key = ? AND ${pending} IS NULL
+    AND ${timestamp} BETWEEN ? AND ?`;
+  for (const { restaurantId, meterKey, firstMs, lastMs } of ranges.results) {
+    // A trial can end partway through a month. Paid subscriptions attribute
+    // even late-arriving usage to the current contractual billing cycle.
+    for (let from = firstMs; from <= lastMs; ) {
+      const cycle = await cycleFor(restaurantId, from);
+      const to =
+        cycle.kind === "billing" ? lastMs : Math.min(lastMs, cycle.endAt - 1);
+      const bounds = [restaurantId, meterKey, from, to];
+      const [, marked] = await db.batch([
+        db
+          .prepare(
+            `INSERT INTO usage_meters
+          (id, restaurant_id, meter_key, cycle_start_at_ms, cycle_end_at_ms,
+           total_quantity, last_aggregated_at_ms, created_at_ms, updated_at_ms)
+          SELECT ?, ?, ?, ?, ?, SUM(quantity), ?, ?, ? FROM ${table}
+          WHERE ${predicate} HAVING COUNT(*) > 0
+          ON CONFLICT(restaurant_id, meter_key, cycle_start_at_ms) DO UPDATE SET
+            total_quantity = total_quantity + excluded.total_quantity,
+            last_aggregated_at_ms = excluded.last_aggregated_at_ms,
+            updated_at_ms = excluded.updated_at_ms`,
+          )
+          .bind(
+            generateUUID(),
+            restaurantId,
+            meterKey,
+            cycle.startAt,
+            cycle.endAt,
+            now,
+            now,
+            now,
+            ...bounds,
           ),
-        ),
-    ]);
-
-    const markResult = results[1] as
-      | { meta?: { changes?: number } }
-      | undefined;
-    processed += markResult?.meta?.changes ?? 0;
-    restaurants.add(group.restaurantId);
+        db
+          .prepare(
+            `UPDATE ${table} SET ${pending} = ?${isBucket ? ", updated_at_ms = ?" : ""}
+          WHERE ${predicate}`,
+          )
+          .bind(now, ...(isBucket ? [now] : []), ...bounds),
+      ]);
+      processed += marked.meta.changes;
+      if (marked.meta.changes) restaurants.add(restaurantId);
+      from = to + 1;
+    }
   }
-
   return { processed, restaurants };
 }
 
 export async function aggregateUsageMeters(env: Env) {
   const startedAt = Date.now();
-  const db = drizzle(env.DB);
+  const cycleFor = createCycleResolver(drizzle(env.DB));
+  const bucketResult = await foldRanges(env.DB, buckets, cycleFor, startedAt);
+  const eventResult = await foldRanges(env.DB, events, cycleFor, startedAt);
 
-  const buckets = await foldClosedBuckets(db, env.DB, startedAt);
-  const events = await foldPendingEvents(db, startedAt);
-
-  const restaurants = new Set([...buckets.restaurants, ...events.restaurants]);
+  const restaurants = new Set([
+    ...bucketResult.restaurants,
+    ...eventResult.restaurants,
+  ]);
   const durationMs = Date.now() - startedAt;
 
   console.log("usageAggregator.batch", {
-    processed: events.processed,
-    foldedBuckets: buckets.folded,
+    processed: eventResult.processed,
+    foldedBuckets: bucketResult.processed,
     restaurants: restaurants.size,
     durationMs,
   });
 
   return {
-    processed: events.processed,
-    foldedBuckets: buckets.folded,
+    processed: eventResult.processed,
+    foldedBuckets: bucketResult.processed,
     restaurants: restaurants.size,
     durationMs,
   };
