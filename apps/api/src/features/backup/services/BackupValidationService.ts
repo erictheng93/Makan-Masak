@@ -294,7 +294,9 @@ export class BackupValidationService {
       .where(
         and(
           eq(backupRecords.restaurantId, restaurantId),
-          sql`${backupRecords.startedAt} > datetime('now', '-1 hour')`,
+          sql`COALESCE(${backupRecords.startedAt},
+            ROUND(unixepoch(${sql.identifier("started_at")}, 'subsec') * 1000))
+            > ${Date.now() - 3_600_000}`,
         ),
       );
 
