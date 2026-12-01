@@ -62,6 +62,7 @@ overrides:
   "braces": "3.0.3"
   "browserslist": "^4.28.7"
   "caniuse-lite": "1.0.30001799"
+  "cross-spawn@^7": "^7.1.0"
   "dompurify": "^3.4.17"
   "fast-uri@^3": "^3.1.9"
   "fast-xml-builder": "^1.1.7"
