@@ -1,9 +1,19 @@
-import { eq } from "drizzle-orm";
+import {
+  and,
+  between,
+  eq,
+  isNull,
+  lt,
+  sql,
+  type SQLWrapper,
+} from "drizzle-orm";
 import {
   drizzle,
   shopSubscriptions,
   usageBucketStartFor,
-  type D1Database,
+  usageEvents,
+  usageMeterBuckets,
+  usageMeters,
   type MeterKey,
 } from "@makanmasak/database";
 import { generateUUID } from "@makanmasak/utils";
@@ -83,89 +93,146 @@ interface PendingRange {
   lastMs: number;
 }
 
+// Both pending sources fold the same way; only the columns differ.
 const buckets = {
-  table: "usage_meter_buckets",
-  timestamp: "bucket_start_ms",
-  pending: "folded_at_ms",
+  table: usageMeterBuckets,
+  restaurantId: usageMeterBuckets.restaurantId,
+  meterKey: usageMeterBuckets.meterKey,
+  quantity: usageMeterBuckets.quantity,
+  at: usageMeterBuckets.bucketStartAt,
+  pending: usageMeterBuckets.foldedAt,
 };
 const events = {
-  table: "usage_events",
-  timestamp: "occurred_at_ms",
-  pending: "aggregated_at_ms",
+  table: usageEvents,
+  restaurantId: usageEvents.restaurantId,
+  meterKey: usageEvents.meterKey,
+  quantity: usageEvents.quantity,
+  at: usageEvents.occurredAt,
+  pending: usageEvents.aggregatedAt,
 };
+type PendingSource = typeof buckets | typeof events;
+
+async function findPendingRanges(
+  db: DrizzleDb,
+  source: PendingSource,
+  now: number,
+): Promise<PendingRange[]> {
+  // Group by month so sparse historical rows don't require probing empty months.
+  const month = (at: SQLWrapper) =>
+    sql`strftime('%Y-%m', ${at} / 1000, 'unixepoch')`;
+
+  if (source === buckets) {
+    // Closed buckets only: the open hour is still receiving increments.
+    const closed = db
+      .select({
+        restaurantId: buckets.restaurantId,
+        meterKey: buckets.meterKey,
+        at: buckets.at,
+      })
+      .from(buckets.table)
+      .where(
+        and(
+          isNull(buckets.pending),
+          lt(buckets.at, new Date(usageBucketStartFor(now))),
+        ),
+      )
+      .orderBy(buckets.at)
+      .limit(CLOSED_BUCKET_LIMIT)
+      .as("closed");
+    return db
+      .select({
+        restaurantId: closed.restaurantId,
+        meterKey: closed.meterKey,
+        firstMs: sql<number>`MIN(${closed.at})`,
+        lastMs: sql<number>`MAX(${closed.at})`,
+      })
+      .from(closed)
+      .groupBy(closed.restaurantId, closed.meterKey, month(closed.at))
+      .limit(CLOSED_BUCKET_LIMIT);
+  }
+
+  return db
+    .select({
+      restaurantId: source.restaurantId,
+      meterKey: source.meterKey,
+      firstMs: sql<number>`MIN(${source.at})`,
+      lastMs: sql<number>`MAX(${source.at})`,
+    })
+    .from(source.table)
+    .where(isNull(source.pending))
+    .groupBy(source.restaurantId, source.meterKey, month(source.at))
+    .limit(PENDING_EVENT_GROUP_LIMIT);
+}
 
 /** Discovery chooses ranges. Only the transaction reads the quantity to bill. */
 async function foldRanges(
-  db: D1Database,
-  source: typeof buckets,
+  db: DrizzleDb,
+  source: PendingSource,
   cycleFor: ReturnType<typeof createCycleResolver>,
   now: number,
 ) {
-  const { table, timestamp, pending } = source;
-  const isBucket = source === buckets;
-  const candidates = isBucket
-    ? `(SELECT restaurant_id, meter_key, bucket_start_ms FROM usage_meter_buckets
-        WHERE folded_at_ms IS NULL AND bucket_start_ms < ?
-        ORDER BY bucket_start_ms LIMIT ?)`
-    : "usage_events WHERE aggregated_at_ms IS NULL";
-  // Group by month so sparse historical rows don't require probing empty months.
-  const ranges = await db
-    .prepare(
-      `
-    SELECT restaurant_id AS restaurantId, meter_key AS meterKey,
-           MIN(${timestamp}) AS firstMs, MAX(${timestamp}) AS lastMs
-    FROM ${candidates}
-    GROUP BY restaurant_id, meter_key, strftime('%Y-%m', ${timestamp} / 1000, 'unixepoch')
-    LIMIT ?`,
-    )
-    .bind(
-      ...(isBucket
-        ? [usageBucketStartFor(now), CLOSED_BUCKET_LIMIT, CLOSED_BUCKET_LIMIT]
-        : [PENDING_EVENT_GROUP_LIMIT]),
-    )
-    .all<PendingRange>();
+  const ranges = await findPendingRanges(db, source, now);
   const restaurants = new Set<string>();
   let processed = 0;
-  const predicate = `restaurant_id = ? AND meter_key = ? AND ${pending} IS NULL
-    AND ${timestamp} BETWEEN ? AND ?`;
-  for (const { restaurantId, meterKey, firstMs, lastMs } of ranges.results) {
+  const nowAt = new Date(now);
+
+  for (const { restaurantId, meterKey, firstMs, lastMs } of ranges) {
     // A trial can end partway through a month. Paid subscriptions attribute
     // even late-arriving usage to the current contractual billing cycle.
-    for (let from = firstMs; from <= lastMs; ) {
+    for (let from = Number(firstMs); from <= Number(lastMs); ) {
       const cycle = await cycleFor(restaurantId, from);
       const to =
-        cycle.kind === "billing" ? lastMs : Math.min(lastMs, cycle.endAt - 1);
-      const bounds = [restaurantId, meterKey, from, to];
+        cycle.kind === "billing"
+          ? Number(lastMs)
+          : Math.min(Number(lastMs), cycle.endAt - 1);
+      const inRange = and(
+        eq(source.restaurantId, restaurantId),
+        eq(source.meterKey, meterKey),
+        isNull(source.pending),
+        between(source.at, new Date(from), new Date(to)),
+      );
+      // Sum and mark share one predicate inside one batch, so a row is either
+      // billed and stamped together or neither.
       const [, marked] = await db.batch([
         db
-          .prepare(
-            `INSERT INTO usage_meters
-          (id, restaurant_id, meter_key, cycle_start_at_ms, cycle_end_at_ms,
-           total_quantity, last_aggregated_at_ms, created_at_ms, updated_at_ms)
-          SELECT ?, ?, ?, ?, ?, SUM(quantity), ?, ?, ? FROM ${table}
-          WHERE ${predicate} HAVING COUNT(*) > 0
-          ON CONFLICT(restaurant_id, meter_key, cycle_start_at_ms) DO UPDATE SET
-            total_quantity = total_quantity + excluded.total_quantity,
-            last_aggregated_at_ms = excluded.last_aggregated_at_ms,
-            updated_at_ms = excluded.updated_at_ms`,
+          .insert(usageMeters)
+          .select(
+            db
+              .select({
+                id: sql<string>`${generateUUID()}`.as("id"),
+                restaurantId: sql<string>`${restaurantId}`.as("restaurant_id"),
+                meterKey: sql<MeterKey>`${meterKey}`.as("meter_key"),
+                cycleStartAt: sql<Date>`${cycle.startAt}`.as("cycle_start_at"),
+                cycleEndAt: sql<Date>`${cycle.endAt}`.as("cycle_end_at"),
+                totalQuantity: sql<number>`SUM(${source.quantity})`.as(
+                  "total_quantity",
+                ),
+                lastAggregatedAt: sql<Date>`${now}`.as("last_aggregated_at"),
+                createdAt: sql<Date>`${now}`.as("created_at"),
+                updatedAt: sql<Date>`${now}`.as("updated_at"),
+              })
+              .from(source.table)
+              .where(inRange)
+              .having(sql`COUNT(*) > 0`),
           )
-          .bind(
-            generateUUID(),
-            restaurantId,
-            meterKey,
-            cycle.startAt,
-            cycle.endAt,
-            now,
-            now,
-            now,
-            ...bounds,
-          ),
-        db
-          .prepare(
-            `UPDATE ${table} SET ${pending} = ?${isBucket ? ", updated_at_ms = ?" : ""}
-          WHERE ${predicate}`,
-          )
-          .bind(now, ...(isBucket ? [now] : []), ...bounds),
+          .onConflictDoUpdate({
+            target: [
+              usageMeters.restaurantId,
+              usageMeters.meterKey,
+              usageMeters.cycleStartAt,
+            ],
+            set: {
+              totalQuantity: sql`${usageMeters.totalQuantity} + excluded.total_quantity`,
+              lastAggregatedAt: nowAt,
+              updatedAt: nowAt,
+            },
+          }),
+        source === buckets
+          ? db
+              .update(usageMeterBuckets)
+              .set({ foldedAt: nowAt, updatedAt: nowAt })
+              .where(inRange)
+          : db.update(usageEvents).set({ aggregatedAt: nowAt }).where(inRange),
       ]);
       processed += marked.meta.changes;
       if (marked.meta.changes) restaurants.add(restaurantId);
@@ -177,9 +244,10 @@ async function foldRanges(
 
 export async function aggregateUsageMeters(env: Env) {
   const startedAt = Date.now();
-  const cycleFor = createCycleResolver(drizzle(env.DB));
-  const bucketResult = await foldRanges(env.DB, buckets, cycleFor, startedAt);
-  const eventResult = await foldRanges(env.DB, events, cycleFor, startedAt);
+  const db = drizzle(env.DB);
+  const cycleFor = createCycleResolver(db);
+  const bucketResult = await foldRanges(db, buckets, cycleFor, startedAt);
+  const eventResult = await foldRanges(db, events, cycleFor, startedAt);
 
   const restaurants = new Set([
     ...bucketResult.restaurants,
