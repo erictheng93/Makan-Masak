@@ -62,12 +62,6 @@ const recentIssues = computed(() => {
     ...healthStore.groupedByStatus.degraded,
   ].slice(0, 5);
 });
-
-// 獲取租戶名稱
-const getTenantName = (tenantId: string) => {
-  const tenant = tenantsStore.tenants.find((t) => t.id === tenantId);
-  return tenant?.businessName || tenantId;
-};
 </script>
 
 <template>
@@ -238,7 +232,7 @@ const getTenantName = (tenantId: string) => {
             />
             <div class="ml-3 flex-1">
               <p class="text-sm font-medium text-gray-900">
-                {{ getTenantName(issue.tenantId) }}
+                {{ issue.tenantName || issue.tenantId }}
               </p>
               <p class="text-xs text-gray-500">
                 {{

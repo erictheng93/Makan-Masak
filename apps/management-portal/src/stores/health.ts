@@ -4,14 +4,15 @@
  */
 
 import { defineStore } from "pinia";
-import { ref, computed } from "vue";
+import { ref, computed, shallowRef } from "vue";
 import { healthApi } from "@/services/api";
 import type { HealthCheck, HealthStatus } from "@/types";
 
 export const useHealthStore = defineStore("health", () => {
   // 狀態
   const healthChecks = ref<HealthCheck[]>([]);
-  const loading = ref(false);
+  const request = shallowRef<Promise<void> | null>(null);
+  const loading = computed(() => request.value !== null);
   const lastUpdated = ref<Date | null>(null);
 
   // 計算屬性
@@ -58,26 +59,25 @@ export const useHealthStore = defineStore("health", () => {
   });
 
   // 方法
-  async function fetchAllHealthChecks() {
-    loading.value = true;
-    try {
-      const { tenants } = await healthApi.getAllStatus();
-      // The API returns one row per tenant with its latest check nested
-      // under `health`, not a HealthCheck[] — flatten it here.
-      healthChecks.value = tenants.map(({ tenantId, health }) => ({
-        id: tenantId,
-        tenantId,
-        status: health.status,
-        responseTimeMs: health.responseTimeMs ?? undefined,
-        checkedAt: health.lastCheck ?? "",
+  function fetchAllHealthChecks() {
+    return (request.value ??= healthApi
+      .getAllStatus()
+      .then(({ tenants }) => {
+        healthChecks.value = tenants.map(
+          ({ tenantId, tenantName, health }) => ({
+            id: tenantId,
+            tenantId,
+            tenantName,
+            status: health.status,
+            responseTimeMs: health.responseTimeMs ?? undefined,
+            checkedAt: health.lastCheck ?? "",
+          }),
+        );
+        lastUpdated.value = new Date();
+      })
+      .finally(() => {
+        request.value = null;
       }));
-      lastUpdated.value = new Date();
-    } catch (e) {
-      console.error("獲取健康狀態失敗:", e);
-      throw e;
-    } finally {
-      loading.value = false;
-    }
   }
 
   async function checkTenantHealth(tenantId: string) {
@@ -88,7 +88,10 @@ export const useHealthStore = defineStore("health", () => {
         (h) => h.tenantId === tenantId,
       );
       if (index !== -1) {
-        healthChecks.value[index] = check;
+        healthChecks.value[index] = {
+          ...check,
+          tenantName: healthChecks.value[index].tenantName,
+        };
       } else {
         healthChecks.value.push(check);
       }

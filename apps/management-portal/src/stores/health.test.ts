@@ -36,6 +36,7 @@ describe("useHealthStore", () => {
       responseTimeMs: number | null,
     ) => ({
       tenantId,
+      tenantName: "Shop " + tenantId,
       health: {
         status,
         responseTimeMs,
@@ -52,8 +53,15 @@ describe("useHealthStore", () => {
     });
     const store = useHealthStore();
 
-    await store.fetchAllHealthChecks();
+    await Promise.all([
+      store.fetchAllHealthChecks(),
+      store.fetchAllHealthChecks(),
+    ]);
+    expect(healthApi.getAllStatus).toHaveBeenCalledTimes(1);
 
+    expect(store.healthChecks[0]).toMatchObject({
+      tenantName: "Shop tenant-1",
+    });
     expect(store.healthyCount).toBe(1);
     expect(store.degradedCount).toBe(1);
     expect(store.downCount).toBe(1);

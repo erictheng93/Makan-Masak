@@ -314,6 +314,7 @@ export const deploymentsApi = {
 export interface TenantsHealthPayload {
   tenants: Array<{
     tenantId: string;
+    tenantName: string;
     health: {
       status: HealthStatus;
       responseTimeMs: number | null;

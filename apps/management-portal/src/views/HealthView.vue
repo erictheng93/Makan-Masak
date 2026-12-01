@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { useHealthStore } from "@/stores/health";
-import { useTenantsStore } from "@/stores/tenants";
 import { RouterLink } from "vue-router";
 import {
   ArrowPathIcon,
@@ -14,7 +13,6 @@ import type { HealthStatus } from "@/types";
 
 const { t } = useI18n();
 const healthStore = useHealthStore();
-const tenantsStore = useTenantsStore();
 const refreshing = ref(false);
 
 // 健康狀態標籤 (i18n 版本)
@@ -26,12 +24,7 @@ const getHealthStatusLabel = (status: HealthStatus) => {
 };
 
 // 載入資料
-onMounted(async () => {
-  await Promise.all([
-    healthStore.fetchAllHealthChecks(),
-    tenantsStore.fetchTenants(),
-  ]);
-});
+onMounted(() => healthStore.fetchAllHealthChecks());
 
 // 刷新資料
 const handleRefresh = async () => {
@@ -41,12 +34,6 @@ const handleRefresh = async () => {
   } finally {
     refreshing.value = false;
   }
-};
-
-// 獲取租戶名稱
-const getTenantName = (tenantId: string) => {
-  const tenant = tenantsStore.tenants.find((t) => t.id === tenantId);
-  return tenant?.businessName || tenantId;
 };
 </script>
 
@@ -211,7 +198,7 @@ const getTenantName = (tenantId: string) => {
             <XCircleIcon class="h-6 w-6 text-red-500" />
             <div class="ml-3">
               <p class="font-medium text-gray-900">
-                {{ getTenantName(check.tenantId) }}
+                {{ check.tenantName || check.tenantId }}
               </p>
               <p class="text-sm text-gray-500">
                 {{ t("health.attention.serviceDown") }}
@@ -236,7 +223,7 @@ const getTenantName = (tenantId: string) => {
             <ExclamationTriangleIcon class="h-6 w-6 text-yellow-500" />
             <div class="ml-3">
               <p class="font-medium text-gray-900">
-                {{ getTenantName(check.tenantId) }}
+                {{ check.tenantName || check.tenantId }}
               </p>
               <p class="text-sm text-gray-500">
                 {{ t("health.attention.serviceDegraded") }}
@@ -292,7 +279,7 @@ const getTenantName = (tenantId: string) => {
                   :to="`/tenants/${check.tenantId}`"
                   class="font-medium text-primary-600 hover:text-primary-700"
                 >
-                  {{ getTenantName(check.tenantId) }}
+                  {{ check.tenantName || check.tenantId }}
                 </RouterLink>
               </td>
               <td>

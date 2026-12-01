@@ -82,6 +82,7 @@ export interface DeploymentLog {
  * 健康檢查記錄
  */
 export interface HealthCheck {
+  tenantName?: string;
   id: string;
   tenantId: string;
   status: HealthStatus;
