@@ -169,11 +169,15 @@ export const useDashboardStore = defineStore("dashboard", () => {
   const recentOrders = computed(() => recentOrdersData.value);
 
   // Actions
+  let latestStatsRequest = 0;
   const fetchDashboardStats = async (dateRange?: {
     from: string;
     to: string;
   }) => {
-    if (!authStore.restaurantId) {
+    const requestId = ++latestStatsRequest;
+    const restaurantId = authStore.restaurantId;
+    if (!restaurantId) {
+      isLoading.value = false;
       error.value = t("dashboardStore.restaurantIdMissing");
       return;
     }
@@ -183,7 +187,7 @@ export const useDashboardStore = defineStore("dashboard", () => {
 
     try {
       const params = {
-        restaurantId: authStore.restaurantId.toString(),
+        restaurantId: restaurantId.toString(),
         ...(dateRange && { from: dateRange.from, to: dateRange.to }),
       };
 
@@ -191,6 +195,11 @@ export const useDashboardStore = defineStore("dashboard", () => {
         buildAnalyticsUrl("dashboard", params),
       );
 
+      if (
+        requestId !== latestStatsRequest ||
+        authStore.restaurantId !== restaurantId
+      )
+        return;
       if (response.data.success && response.data.data) {
         const payload = response.data.data;
         stats.value = mapDashboardPayload(payload);
@@ -208,6 +217,11 @@ export const useDashboardStore = defineStore("dashboard", () => {
           response.data.error?.message || t("dashboardStore.fetchDataFailed");
       }
     } catch (err: unknown) {
+      if (
+        requestId !== latestStatsRequest ||
+        authStore.restaurantId !== restaurantId
+      )
+        return;
       error.value = resolveUserFacingError(err, t, {
         fallbackKey: "dashboardStore.fetchDashboardFailed",
         codeKeys: {
@@ -218,72 +232,71 @@ export const useDashboardStore = defineStore("dashboard", () => {
       }).message;
       console.error("Dashboard fetch error:", err);
     } finally {
-      isLoading.value = false;
+      if (requestId === latestStatsRequest) isLoading.value = false;
     }
   };
 
-  const fetchRevenueAnalytics = async (period: AnalyticsPeriod) => {
-    if (!authStore.restaurantId) return [];
+  // Both charts use the revenue endpoint. Share just the pending read, so
+  // refreshing after it settles still fetches current totals.
+  let pendingCharts = new Map<
+    string,
+    Promise<RevenueAnalyticsPoint[] | null>
+  >();
+  const latestChartRequest = { revenue: 0, orders: 0 };
+  const fetchChart = async (
+    chart: "revenue" | "orders",
+    period: AnalyticsPeriod,
+  ) => {
+    const requestId = ++latestChartRequest[chart];
+    const restaurantId = authStore.restaurantId;
+    if (!restaurantId) return [];
 
+    const range = getAnalyticsDateRange(period);
+    const key = JSON.stringify([restaurantId, period, range.dateFrom]);
+    const pending = pendingCharts;
     try {
-      const dateRange = getAnalyticsDateRange(period);
-      const response = await api.get(
-        buildAnalyticsUrl("revenue", {
-          restaurantId: authStore.restaurantId,
-          groupBy: periodGroupBy[period],
-          ...dateRange,
-        }),
-      );
-
-      if (response.data.success) {
-        const data = response.data.data as RevenueAnalyticsPoint[];
-        // This request is always scoped to one restaurant, and a restaurant
-        // has one currency, so there is at most one entry. The chart plots
-        // major units.
-        const points = mapRevenuePoints(data, (point) =>
-          point.revenue?.[0] ? point.revenue[0].amountCents / 100 : undefined,
-        );
-        revenueChartData.value = points;
-        return points;
+      let request = pending.get(key);
+      if (!request) {
+        request = api
+          .get<RevenueAnalyticsPoint[]>(
+            buildAnalyticsUrl("revenue", {
+              restaurantId,
+              groupBy: periodGroupBy[period],
+              ...range,
+            }),
+          )
+          .then(({ data }) => (data.success ? (data.data ?? null) : null))
+          .finally(() => pending.delete(key));
+        pending.set(key, request);
       }
-      return [];
+      const data = await request;
+      if (!data) return [];
+      const points = mapRevenuePoints(
+        data,
+        chart === "orders"
+          ? (point) => point.orderCount ?? point.orders
+          : (point) =>
+              point.revenue?.[0]
+                ? point.revenue[0].amountCents / 100
+                : undefined,
+      );
+      if (
+        requestId === latestChartRequest[chart] &&
+        authStore.restaurantId === restaurantId
+      ) {
+        const target = chart === "orders" ? ordersChartData : revenueChartData;
+        target.value = points;
+      }
+      return points;
     } catch (err) {
-      console.error("Revenue analytics fetch error:", err);
+      console.error("Chart analytics fetch error:", err);
       return [];
     }
   };
-
-  const fetchOrderAnalytics = async (period: AnalyticsPeriod) => {
-    if (!authStore.restaurantId) return [];
-
-    try {
-      const dateRange = getAnalyticsDateRange(period);
-      const response = await api.get(
-        // The revenue endpoint is the time-series analytics contract. Its
-        // `orderCount` field supplies the matching orders series; /performance
-        // is a single aggregate and cannot drive a period chart.
-        buildAnalyticsUrl("revenue", {
-          restaurantId: authStore.restaurantId,
-          groupBy: periodGroupBy[period],
-          ...dateRange,
-        }),
-      );
-
-      if (response.data.success) {
-        const data = response.data.data as RevenueAnalyticsPoint[];
-        const points = mapRevenuePoints(
-          data,
-          (point) => point.orderCount ?? point.orders,
-        );
-        ordersChartData.value = points;
-        return points;
-      }
-      return [];
-    } catch (err) {
-      console.error("Order analytics fetch error:", err);
-      return [];
-    }
-  };
+  const fetchRevenueAnalytics = (period: AnalyticsPeriod) =>
+    fetchChart("revenue", period);
+  const fetchOrderAnalytics = (period: AnalyticsPeriod) =>
+    fetchChart("orders", period);
 
   const fetchTopMenuItems = async (
     limit: number = 10,
@@ -321,6 +334,11 @@ export const useDashboardStore = defineStore("dashboard", () => {
   };
 
   const clearStats = () => {
+    latestStatsRequest++;
+    latestChartRequest.orders++;
+    latestChartRequest.revenue++;
+    pendingCharts = new Map();
+    isLoading.value = false;
     stats.value = null;
     revenueChartData.value = [];
     ordersChartData.value = [];

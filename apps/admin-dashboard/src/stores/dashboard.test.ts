@@ -143,6 +143,28 @@ describe("dashboard analytics charts", () => {
     expect(store.ordersChart).toEqual([{ label: "2026-08-26", value: 2 }]);
   });
 
+  it("shares concurrent chart reads and keeps the newest period for each chart", async () => {
+    const store = useDashboardStore();
+    const daily = axiosResponse({ success: true, data: [{ value: 1 }] });
+    let finish!: (response: typeof daily) => void;
+    vi.mocked(api.get).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const revenue = store.fetchRevenueAnalytics("daily");
+    const orders = store.fetchOrderAnalytics("daily");
+    expect(api.get).toHaveBeenCalledTimes(1);
+    vi.mocked(api.get).mockResolvedValueOnce(
+      axiosResponse({ success: true, data: [{ value: 2 }] }),
+    );
+    await store.fetchRevenueAnalytics("weekly");
+    finish(daily);
+    await Promise.all([orders, revenue]);
+    expect(store.revenueChart[0].value).toBe(2);
+    expect(store.ordersChart[0].value).toBe(1);
+  });
+
   it("bounds revenue and order chart requests to the selected Taipei period", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-08-28T10:30:00.000Z"));
