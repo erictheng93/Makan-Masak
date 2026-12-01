@@ -1,4 +1,4 @@
-import { computed, ref, type ComputedRef } from "vue";
+import { computed, ref } from "vue";
 import { hasCustomerAccessToken } from "@/services/customerAccessToken";
 import type { CustomerFavorite } from "@/services/customerIdentityApi";
 
@@ -39,31 +39,30 @@ const FOLLOW_TARGET_TYPES: readonly FollowTargetType[] = [
   "dish",
 ];
 
-const entries = ref<Record<string, FollowedTarget>>({});
-const loaded = ref(false);
-const loading = ref(false);
-const loadFailed = ref(false);
-let inFlight: Promise<void> | null = null;
+function newSession() {
+  return {
+    entries: {} as Record<string, FollowedTarget>,
+    loaded: false,
+    loadFailed: false,
+    request: null as Promise<void> | null,
+    writes: new Map<
+      string,
+      { request: Promise<boolean>; entry: FollowedTarget | null }
+    >(),
+    changedDuringLoad: new Set<string>(),
+  };
+}
 
+const session = ref(newSession());
+type Session = ReturnType<typeof newSession>;
+
+// Keep the API out of the anonymous card's initial module graph.
 type IdentityApi =
   (typeof import("@/services/customerIdentityApi"))["customerIdentityApi"];
-
-let identityApi: IdentityApi | null = null;
-
-/**
- * Reached through a dynamic import rather than a top-level one. `FollowButton`
- * is mounted inside `RestaurantCard` and `MarketDetailHero`, which a dozen
- * component tests mount without mocking the service layer; a static import
- * would drag `@/services/api` into all of those graphs, and that module throws
- * at import time when `VITE_API_BASE_URL` is unset — which it is under vitest,
- * since `.env.development` is not loaded in test mode. Several existing tests
- * document keeping that module out of the graph deliberately, so this follows
- * the same rule instead of stubbing the variable everywhere.
- */
-async function api(): Promise<IdentityApi> {
-  identityApi ??= (await import("@/services/customerIdentityApi"))
-    .customerIdentityApi;
-  return identityApi;
+let identityApi: IdentityApi | undefined;
+async function api() {
+  return (identityApi ??= (await import("@/services/customerIdentityApi"))
+    .customerIdentityApi);
 }
 
 const keyOf = (targetType: FollowTargetType, targetId: string): string =>
@@ -92,10 +91,11 @@ export function hasCustomerSession(): boolean {
   }
 }
 
-async function load(): Promise<void> {
-  loading.value = true;
+async function load(state: Session): Promise<void> {
   try {
-    const rows = await (await api()).listFavorites();
+    const client = await api();
+    if (state !== session.value) return;
+    const rows = await client.listFavorites();
     const next: Record<string, FollowedTarget> = {};
     for (const row of rows ?? []) {
       if (!isFollowTargetType(row.targetType)) continue;
@@ -107,143 +107,121 @@ async function load(): Promise<void> {
         dish: row.dish,
       };
     }
-    entries.value = next;
-    loaded.value = true;
-    loadFailed.value = false;
+    // Merge the GET snapshot without overwriting writes completed during the request.
+    for (const key of state.changedDuringLoad) {
+      if (state.entries[key]) next[key] = state.entries[key];
+      else delete next[key];
+    }
+    state.entries = next;
+    state.loaded = true;
+    state.loadFailed = false;
   } catch (error) {
     // Swallowed rather than rethrown: a follow button whose list failed to load
     // still works. It renders as "not following", and POST /favorites is
     // idempotent — it answers with the existing row, which repopulates the id
     // the unfollow needs.
-    loadFailed.value = true;
+    state.loadFailed = true;
     console.warn("Failed to load followed targets:", error);
   } finally {
-    loading.value = false;
-    inFlight = null;
+    state.changedDuringLoad.clear();
+    state.request = null;
   }
 }
 
 function ensureLoaded(): Promise<void> {
-  if (loaded.value) return Promise.resolve();
-  inFlight ??= load();
-  return inFlight;
+  const state = session.value;
+  if (state.loaded) return Promise.resolve();
+  return (state.request ??= load(state));
 }
 
-/** Discards the cached list. Called on logout so the next diner starts clean. */
+/** Pending requests retain only the session that started them. */
 export function resetFollowing(): void {
-  entries.value = {};
-  loaded.value = false;
-  loading.value = false;
-  loadFailed.value = false;
-  inFlight = null;
+  session.value = newSession();
 }
+
+const visibleEntries = computed(() => {
+  const { entries, writes } = session.value;
+  if (!writes.size) return entries;
+  const visible = { ...entries };
+  for (const [key, { entry }] of writes) {
+    if (entry) visible[key] = entry;
+    else delete visible[key];
+  }
+  return visible;
+});
 
 function sortedOfType(targetType: FollowTargetType): FollowedTarget[] {
-  return Object.values(entries.value)
+  return Object.values(visibleEntries.value)
     .filter((entry) => entry.targetType === targetType)
     .sort((a, b) => b.createdAtMs - a.createdAtMs);
 }
 
-async function follow(
-  targetType: FollowTargetType,
-  targetId: string,
-): Promise<void> {
-  const key = keyOf(targetType, targetId);
-  entries.value[key] = {
-    targetType,
-    targetId,
-    favoriteId: null,
-    createdAtMs: Date.now(),
-  };
-
-  try {
-    const row = await (
-      await api()
-    ).addFavorite({
-      targetType,
-      targetId,
-    });
-    entries.value[key] = {
-      targetType,
-      targetId,
-      favoriteId: row?.id ?? null,
-      createdAtMs: row?.createdAtMs ?? Date.now(),
-      dish: row?.dish,
-    };
-  } catch (error) {
-    delete entries.value[key];
-    throw error;
-  }
+function isFollowing(type: FollowTargetType, id: string): boolean {
+  const key = keyOf(type, id);
+  const state = session.value;
+  const pending = state.writes.get(key);
+  return pending ? Boolean(pending.entry) : key in state.entries;
 }
 
-async function unfollow(
+function toggle(
   targetType: FollowTargetType,
   targetId: string,
-): Promise<void> {
+): Promise<boolean> {
+  const state = session.value;
   const key = keyOf(targetType, targetId);
-  const previous = entries.value[key];
-  if (!previous) return;
+  const wanted = !isFollowing(targetType, targetId);
+  const pending = state.writes.get(key);
 
-  delete entries.value[key];
-
-  // No row id means the follow that created it is still in flight, so there is
-  // nothing to DELETE yet. Dropping the local entry is the whole of the undo:
-  // the POST's own handler writes the row back on success, which is the state
-  // the server holds either way.
-  if (previous.favoriteId === null) return;
-
-  try {
-    await (await api()).removeFavorite(previous.favoriteId);
-  } catch (error) {
-    entries.value[key] = previous;
-    throw error;
-  }
-}
-
-export function useFollowing(): {
-  ensureLoaded: () => Promise<void>;
-  isLoaded: ComputedRef<boolean>;
-  isLoading: ComputedRef<boolean>;
-  loadFailed: ComputedRef<boolean>;
-  isFollowing: (targetType: FollowTargetType, targetId: string) => boolean;
-  toggle: (targetType: FollowTargetType, targetId: string) => Promise<boolean>;
-  followedMarkets: ComputedRef<FollowedTarget[]>;
-  followedRestaurants: ComputedRef<FollowedTarget[]>;
-  favoriteDishes: ComputedRef<FollowedTarget[]>;
-} {
-  const isFollowing = (
-    targetType: FollowTargetType,
-    targetId: string,
-  ): boolean => keyOf(targetType, targetId) in entries.value;
-
-  /**
-   * Flips the follow and resolves with the state the diner asked for. Reverts
-   * and rethrows on failure so the caller can say so; the button's own state
-   * comes back from `isFollowing`, never from a local copy.
-   */
-  const toggle = async (
-    targetType: FollowTargetType,
-    targetId: string,
-  ): Promise<boolean> => {
-    if (isFollowing(targetType, targetId)) {
-      await unfollow(targetType, targetId);
-      return false;
+  async function apply(): Promise<boolean> {
+    // Each operation waits only for its predecessor on this target.
+    if (pending) await pending.request.catch(() => {});
+    const client = await api();
+    if (state !== session.value) throw new Error("Customer session changed");
+    const previous = state.entries[key];
+    if (wanted && !previous) {
+      const row = await client.addFavorite({ targetType, targetId });
+      state.entries[key] = {
+        targetType,
+        targetId,
+        favoriteId: row?.id ?? null,
+        createdAtMs: row?.createdAtMs ?? Date.now(),
+        dish: row?.dish,
+      };
+    } else if (!wanted && previous) {
+      if (previous.favoriteId !== null)
+        await client.removeFavorite(previous.favoriteId);
+      delete state.entries[key];
     }
-    await follow(targetType, targetId);
-    return true;
-  };
+    if (state.request) state.changedDuringLoad.add(key);
+    return wanted;
+  }
 
-  return {
-    ensureLoaded,
-    isLoaded: computed(() => loaded.value),
-    isLoading: computed(() => loading.value),
-    loadFailed: computed(() => loadFailed.value),
-    isFollowing,
-    toggle,
-    followedMarkets: computed(() => sortedOfType("market")),
-    followedRestaurants: computed(() => sortedOfType("restaurant")),
-    favoriteDishes: computed(() => sortedOfType("dish")),
-  };
+  const request = apply().finally(() => {
+    if (state.writes.get(key)?.request === request) state.writes.delete(key);
+  });
+  state.writes.set(key, {
+    request,
+    entry: wanted
+      ? { targetType, targetId, favoriteId: null, createdAtMs: Date.now() }
+      : null,
+  });
+  return request;
+}
+
+const following = {
+  ensureLoaded,
+  isLoaded: computed(() => session.value.loaded),
+  isLoading: computed(() => Boolean(session.value.request)),
+  loadFailed: computed(() => session.value.loadFailed),
+  isFollowing,
+  toggle,
+  followedMarkets: computed(() => sortedOfType("market")),
+  followedRestaurants: computed(() => sortedOfType("restaurant")),
+  favoriteDishes: computed(() => sortedOfType("dish")),
+};
+
+export function useFollowing() {
+  return following;
 }
 
 export default useFollowing;

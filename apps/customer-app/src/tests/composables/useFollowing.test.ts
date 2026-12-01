@@ -38,6 +38,14 @@ function mockFavorites(rows: CustomerFavorite[]) {
   vi.mocked(customerIdentityApi.listFavorites).mockResolvedValue(rows);
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 describe("useFollowing", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -67,6 +75,73 @@ describe("useFollowing", () => {
     // No targetType argument: one unfiltered request covers markets and
     // restaurants, which is what makes a mixed page cost one round trip.
     expect(customerIdentityApi.listFavorites).toHaveBeenCalledWith();
+  });
+
+  it("keeps a late list response out of the next session", async () => {
+    const response = deferred<CustomerFavorite[]>();
+    vi.mocked(customerIdentityApi.listFavorites).mockReturnValueOnce(
+      response.promise,
+    );
+    const following = useFollowing();
+    const oldLoad = following.ensureLoaded();
+    await vi.waitFor(() =>
+      expect(customerIdentityApi.listFavorites).toHaveBeenCalledOnce(),
+    );
+    resetFollowing();
+    await following.ensureLoaded();
+    response.resolve([buildFavorite()]);
+    await oldLoad;
+    expect(following.followedMarkets.value).toEqual([]);
+  });
+
+  it("undoes a pending follow once the server supplies its row id", async () => {
+    const response = deferred<CustomerFavorite>();
+    vi.mocked(customerIdentityApi.addFavorite).mockReturnValueOnce(
+      response.promise,
+    );
+    const following = useFollowing();
+    await following.ensureLoaded();
+    const add = following.toggle("market", "market-1");
+    const remove = following.toggle("market", "market-1");
+    response.resolve(buildFavorite());
+    expect(await Promise.all([add, remove])).toEqual([true, false]);
+    expect(customerIdentityApi.removeFavorite).toHaveBeenCalledWith(41);
+    expect(following.followedMarkets.value).toEqual([]);
+  });
+
+  it("discards late writes and queued changes on logout", async () => {
+    const response = deferred<CustomerFavorite>();
+    vi.mocked(customerIdentityApi.addFavorite).mockReturnValueOnce(
+      response.promise,
+    );
+    const following = useFollowing();
+    const add = following.toggle("market", "market-1");
+    await vi.waitFor(() =>
+      expect(customerIdentityApi.addFavorite).toHaveBeenCalledOnce(),
+    );
+    const remove = following.toggle("market", "market-1");
+    resetFollowing();
+    response.resolve(buildFavorite());
+    await add;
+    await expect(remove).rejects.toThrow("Customer session changed");
+    expect(customerIdentityApi.removeFavorite).not.toHaveBeenCalled();
+    expect(following.followedMarkets.value).toEqual([]);
+  });
+
+  it("preserves a new follow when an earlier list request finishes last", async () => {
+    const response = deferred<CustomerFavorite[]>();
+    vi.mocked(customerIdentityApi.listFavorites).mockReturnValueOnce(
+      response.promise,
+    );
+    vi.mocked(customerIdentityApi.addFavorite).mockResolvedValueOnce(
+      buildFavorite(),
+    );
+    const following = useFollowing();
+    const list = following.ensureLoaded();
+    await following.toggle("market", "market-1");
+    response.resolve([]);
+    await list;
+    expect(following.isFollowing("market", "market-1")).toBe(true);
   });
 
   it("reports whether a target is followed, keyed by type and id together", async () => {
