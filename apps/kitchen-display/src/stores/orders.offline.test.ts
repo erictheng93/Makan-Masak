@@ -124,6 +124,35 @@ describe("orders store offline workflow", () => {
     expect(store.orders).toEqual([cachedOrder]);
   });
 
+  it("ignores an old offline fallback while a newer restaurant is loading", async () => {
+    const store = useOrdersStore();
+    let failFirst!: () => void;
+    let failSecond!: () => void;
+    vi.mocked(kitchenApi.getOrders)
+      .mockReturnValueOnce(
+        new Promise((_resolve, reject) => {
+          failFirst = () => reject(new Error("offline"));
+        }),
+      )
+      .mockReturnValueOnce(
+        new Promise((_resolve, reject) => {
+          failSecond = () => reject(new Error("offline"));
+        }),
+      );
+    vi.mocked(offlineService.getCachedOrders).mockReturnValue([
+      order("pending"),
+    ]);
+    const first = store.fetchOrders("old");
+    const second = store.fetchOrders("new");
+    failFirst();
+    await first;
+    expect(offlineService.getCachedOrders).not.toHaveBeenCalled();
+    expect(store.loading).toBe(true);
+    failSecond();
+    await second;
+    expect(offlineService.getCachedOrders).toHaveBeenCalledWith("new");
+  });
+
   it("loads cached orders when offline fetching fails", async () => {
     const store = useOrdersStore();
     const cachedOrder = order("pending");

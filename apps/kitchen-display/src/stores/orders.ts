@@ -55,8 +55,7 @@ const normalizeEventType = (type: KitchenSSEEvent["type"]) => {
 };
 
 const timestampToIso = (timestamp: KitchenSSEEvent["timestamp"]) => {
-  const date =
-    typeof timestamp === "number" ? new Date(timestamp) : new Date(timestamp);
+  const date = new Date(timestamp);
   return Number.isNaN(date.getTime())
     ? new Date().toISOString()
     : date.toISOString();
@@ -191,6 +190,8 @@ export const useOrdersStore = defineStore("orders", () => {
   const loading = ref(false);
   const error = ref<string | null>(null);
   const lastUpdated = ref<Date | null>(null);
+  let latestFetch = 0;
+  let boardRestaurant: string | undefined;
 
   // Computed
   const pendingOrders = computed(
@@ -215,14 +216,25 @@ export const useOrdersStore = defineStore("orders", () => {
    * 從 API 獲取訂單資料
    */
   const fetchOrders = async (restaurantId: number | string) => {
+    if (
+      boardRestaurant !== undefined &&
+      boardRestaurant !== String(restaurantId)
+    )
+      reset();
+    boardRestaurant = String(restaurantId);
+    const request = ++latestFetch;
     loading.value = true;
     error.value = null;
 
     // 綁定離線快取到本次請求的餐廳，避免共用裝置讀到其他餐廳的舊訂單
     offlineService.setActiveRestaurant(restaurantId);
+    const scope = offlineService.currentRestaurantId;
+    const current = () =>
+      request === latestFetch && scope === offlineService.currentRestaurantId;
 
     try {
       const response = await kitchenApi.getOrders(restaurantId);
+      if (!current()) return;
 
       if (response.success && response.data) {
         // 合併所有狀態的訂單
@@ -244,6 +256,7 @@ export const useOrdersStore = defineStore("orders", () => {
         throw new Error(response.error || "載入訂單失敗");
       }
     } catch (err: unknown) {
+      if (!current()) return;
       const cachedOrders = offlineService.getCachedOrders(restaurantId);
       if (shouldQueueOfflineAction() && cachedOrders.length > 0) {
         orders.value = cachedOrders;
@@ -258,7 +271,7 @@ export const useOrdersStore = defineStore("orders", () => {
       error.value = resolveUserFacingError(err, t).message;
       console.error("Failed to fetch orders:", err);
     } finally {
-      loading.value = false;
+      if (request === latestFetch) loading.value = false;
     }
   };
 
@@ -455,16 +468,10 @@ export const useOrdersStore = defineStore("orders", () => {
    * 計算平均製作時間
    */
   const calculateAverageCookingTime = (): number => {
-    const cookingOrders = orders.value.filter((order) =>
-      order.items.some((item) => item.startedAt && item.completedAt),
-    );
-
-    if (cookingOrders.length === 0) return 0;
-
     let totalTime = 0;
     let count = 0;
 
-    cookingOrders.forEach((order) => {
+    orders.value.forEach((order) => {
       order.items.forEach((item) => {
         if (item.startedAt && item.completedAt) {
           const startTime = new Date(item.startedAt).getTime();
@@ -475,7 +482,7 @@ export const useOrdersStore = defineStore("orders", () => {
       });
     });
 
-    return Math.round(totalTime / count);
+    return count ? Math.round(totalTime / count) : 0;
   };
 
   /**
@@ -726,6 +733,8 @@ export const useOrdersStore = defineStore("orders", () => {
    * 清空訂單列表（保留其他 store 狀態）
    */
   const clearOrders = () => {
+    latestFetch++;
+    loading.value = false;
     orders.value = [];
     updateStats();
   };
@@ -791,6 +800,8 @@ export const useOrdersStore = defineStore("orders", () => {
    * 重置 store 狀態
    */
   const reset = () => {
+    latestFetch++;
+    boardRestaurant = undefined;
     orders.value = [];
     stats.value = {
       pendingCount: 0,
