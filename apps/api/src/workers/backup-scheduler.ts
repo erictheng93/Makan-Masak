@@ -4,6 +4,7 @@
  */
 
 import { BackupService } from "../services/BackupService";
+import { generateUUID, namespacedUUID } from "@makanmasak/utils";
 import { cronMatches } from "../utils/cron";
 import type { BackupConfiguration } from "@makanmasak/shared-types";
 import type {
@@ -20,6 +21,7 @@ interface Env {
   BACKUP_STORAGE: R2Bucket;
   BACKUP_KV: KVNamespace;
   ANALYTICS: AnalyticsEngineDataset;
+  ENCRYPTION_KEY?: string;
 }
 
 type RestoreDrillEnvironment = "development" | "production";
@@ -88,7 +90,7 @@ function assertSafeDatabaseName(databaseName: string): void {
 
 function shellArg(value: string): string {
   if (/^[A-Za-z0-9_./:-]+$/.test(value)) return value;
-  return JSON.stringify(value);
+  return "'" + value.replaceAll("'", "'\\''") + "'";
 }
 
 export function buildRestoreDrillPlan(
@@ -191,12 +193,17 @@ export default {
         env.DB,
         env.BACKUP_STORAGE,
         env.BACKUP_KV,
+        env.ENCRYPTION_KEY,
       );
 
       if (cronMatches(trigger, "*/5 * * * *")) {
         await handleHealthCheck(backupService, env, env.ANALYTICS);
       } else if (cronMatches(trigger, "0 */6 * * *")) {
-        await handleScheduledBackups(backupService, env, env.ANALYTICS);
+        await handleScheduledBackups(
+          backupService,
+          env,
+          new Date(event.scheduledTime),
+        );
       } else if (cronMatches(trigger, "0 2 * * *")) {
         await handleDailyMaintenance(backupService, env, env.ANALYTICS);
       } else if (cronMatches(trigger, "0 0 * * SUN")) {
@@ -304,12 +311,11 @@ async function handleHealthCheck(
 async function handleScheduledBackups(
   backupService: BackupService,
   env: Env,
-  analytics?: AnalyticsEngineDataset,
+  now: Date,
 ): Promise<void> {
   try {
     console.log("Processing scheduled backups...");
 
-    const now = new Date();
     let processedCount = 0;
     let errorCount = 0;
 
@@ -319,7 +325,8 @@ async function handleScheduledBackups(
     for (const config of scheduledConfigs) {
       try {
         // Check if backup should run now
-        if (shouldRunBackup(config, now)) {
+        const due = dailyBackupDue(config, now);
+        if (due) {
           console.log(
             `Starting scheduled backup for restaurant ${config.restaurant_id}, config: ${config.name}`,
           );
@@ -327,26 +334,33 @@ async function handleScheduledBackups(
           const backupRequest = {
             restaurant_id: config.restaurant_id,
             configuration_id: config.id,
-            name: `Scheduled_${config.name}_${now.toISOString().split("T")[0]}`,
+            name: `Scheduled_${config.name}_${due.toISOString().split("T")[0]}`,
             description: `Automated backup created by scheduler`,
             backup_type: config.backup_type,
-            include_tables: config.include_tables,
-            exclude_tables: config.exclude_tables,
-            force_immediate: false,
+            // The backup service reads table filters from the configuration by ID.
+            force_immediate: true,
           };
 
+          const scheduledId = namespacedUUID(
+            JSON.stringify([config.id, due.toISOString()]),
+            namespacedUUID.URL,
+          );
+          if (await backupService.getBackupById(scheduledId)) continue;
           const response = await backupService.createBackup(
             backupRequest,
             "system",
+            scheduledId,
           );
 
+          if (response.alreadyScheduled) continue;
+
           // Update schedule's last run time
-          await updateScheduleLastRun(env.DB, config.id, now);
+          await updateScheduleLastRun(env.DB, config, due);
 
           processedCount++;
 
           // Track successful scheduling
-          analytics?.writeDataPoint({
+          env.ANALYTICS?.writeDataPoint({
             blobs: [
               "scheduled_backup_created",
               config.restaurant_id,
@@ -531,67 +545,79 @@ async function getScheduledConfigurations(db: D1Database) {
   const result = await db
     .prepare(
       `
-    SELECT bc.*, bs.last_run_at, bs.consecutive_failures
+    SELECT bc.id, bc.restaurant_id, bc.name, bc.backup_type, bc.schedule_cron,
+           MAX(COALESCE(bs.last_run_at_ms, unixepoch(bs.last_run_at) * 1000)) AS last_run_at
     FROM backup_configurations bc
     LEFT JOIN backup_schedules bs ON bc.id = bs.configuration_id
     WHERE bc.schedule_enabled = true AND bc.schedule_cron IS NOT NULL
+    GROUP BY bc.id
   `,
     )
     .all<
-      BackupConfiguration & {
-        last_run_at?: string;
-        consecutive_failures?: number;
-      }
+      Pick<
+        BackupConfiguration,
+        "id" | "restaurant_id" | "name" | "backup_type"
+      > &
+        ScheduleTiming
     >();
 
   return result.results || [];
 }
 
-export function shouldRunBackup(
-  config: BackupConfiguration & {
-    last_run_at?: string;
-    consecutive_failures?: number;
-  },
-  now: Date,
-): boolean {
-  if (!config.schedule_cron) return false;
+type ScheduleTiming = Pick<BackupConfiguration, "schedule_cron"> & {
+  last_run_at?: string | number | null;
+};
 
-  // Simple cron parsing - in production, use a proper cron parser
-  const cronParts = config.schedule_cron.split(" ");
-  if (cronParts.length !== 5) return false;
+function dailyBackupDue(config: ScheduleTiming, now: Date): Date | undefined {
+  const daily = config.schedule_cron
+    ?.trim()
+    .match(/^(\d{1,2})\s+(\d{1,2})\s+\*\s+\*\s+\*$/);
+  if (!daily) return;
+  const minute = Number(daily[1]);
+  const hour = Number(daily[2]);
+  if (minute > 59 || hour > 23) return;
+  const due = new Date(now);
+  due.setUTCHours(hour, minute, 0, 0);
+  if (due > now) due.setUTCDate(due.getUTCDate() - 1);
+  // Each six-hour poll owns the daily slots since the previous poll.
+  if (now.getTime() - due.getTime() >= 6 * 3_600_000) return;
+  if (
+    config.last_run_at != null &&
+    due.getTime() - new Date(config.last_run_at).getTime() < 23 * 3_600_000
+  )
+    return;
+  return due;
+}
 
-  const [minute, hour] = cronParts;
-
-  // For this example, only handle simple daily backups (0 2 * * *)
-  if (hour === "2" && minute === "0") {
-    const lastRun = config.last_run_at ? new Date(config.last_run_at) : null;
-
-    if (now.getHours() !== 2) return false;
-    if (!lastRun) return true; // Never run before
-
-    // Check if it's been at least 23 hours since last run
-    const hoursSinceLastRun =
-      (now.getTime() - lastRun.getTime()) / (1000 * 60 * 60);
-    return hoursSinceLastRun >= 23;
-  }
-
-  return false;
+export function shouldRunBackup(config: ScheduleTiming, now: Date): boolean {
+  return Boolean(dailyBackupDue(config, now));
 }
 
 async function updateScheduleLastRun(
   db: D1Database,
-  configId: string,
+  config: Pick<BackupConfiguration, "id" | "restaurant_id" | "schedule_cron">,
   timestamp: Date,
 ) {
+  // Older configurations may not have a schedule row yet.
   await db
     .prepare(
       `
-    UPDATE backup_schedules
-    SET last_run_at = ?, consecutive_failures = 0
-    WHERE configuration_id = ?
+    INSERT INTO backup_schedules (id, configuration_id, restaurant_id, cron_expression, last_run_at, last_run_at_ms)
+    VALUES (COALESCE((SELECT id FROM backup_schedules WHERE configuration_id = ? ORDER BY id LIMIT 1), ?), ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET last_run_at = excluded.last_run_at,
+      last_run_at_ms = excluded.last_run_at_ms, consecutive_failures = 0
+    WHERE COALESCE(backup_schedules.last_run_at_ms, unixepoch(backup_schedules.last_run_at) * 1000, 0) <= excluded.last_run_at_ms
   `,
     )
-    .bind(timestamp.toISOString(), configId)
+    .bind(
+      config.id,
+      generateUUID(),
+      config.id,
+      config.restaurant_id,
+      config.schedule_cron,
+      timestamp.toISOString(),
+      timestamp.getTime(),
+    )
     .run();
 }
 
@@ -615,11 +641,8 @@ async function getExpiredBackups(db: D1Database) {
     SELECT br.id, br.name
     FROM backup_records br
     LEFT JOIN backup_configurations bc ON bc.id = br.configuration_id
-    WHERE br.started_at IS NOT NULL
-      AND datetime(
-        br.started_at,
-        '+' || COALESCE(bc.retention_days, 30) || ' days'
-      ) < datetime('now')
+    WHERE COALESCE(br.started_at_ms, unixepoch(br.started_at) * 1000)
+        + COALESCE(bc.retention_days, 30) * 86400000 < unixepoch('now') * 1000
       AND br.status = 'completed'
   `,
     )
@@ -645,11 +668,10 @@ async function aggregateDailyMetrics(
       COUNT(CASE WHEN status = 'completed' THEN 1 END) as successful_backups,
       COUNT(CASE WHEN status = 'failed' THEN 1 END) as failed_backups,
       SUM(COALESCE(file_size, 0)) as total_size_bytes,
-      AVG(CASE WHEN completed_at IS NOT NULL THEN
-        (julianday(completed_at) - julianday(started_at)) * 24 * 3600
-      END) as average_duration_seconds
+      AVG((COALESCE(completed_at_ms, unixepoch(completed_at) * 1000)
+        - COALESCE(started_at_ms, unixepoch(started_at) * 1000)) / 1000.0) as average_duration_seconds
     FROM backup_records
-    WHERE date(started_at) = ?
+    WHERE date(COALESCE(started_at_ms / 1000, unixepoch(started_at)), 'unixepoch') = ?
     GROUP BY restaurant_id
   `,
     )
@@ -684,7 +706,7 @@ async function cleanupOldAuditLogs(db: D1Database): Promise<number> {
     .prepare(
       `
     DELETE FROM backup_audit_logs
-    WHERE timestamp < datetime('now', '-90 days')
+    WHERE COALESCE(timestamp_ms, unixepoch(timestamp) * 1000) < unixepoch('now', '-90 days') * 1000
   `,
     )
     .run();
@@ -697,7 +719,7 @@ async function cleanupOldAlerts(db: D1Database): Promise<number> {
     .prepare(
       `
     DELETE FROM backup_alerts
-    WHERE resolved = true AND resolved_at < datetime('now', '-30 days')
+    WHERE resolved = true AND COALESCE(resolved_at_ms, unixepoch(resolved_at) * 1000) < unixepoch('now', '-30 days') * 1000
   `,
     )
     .run();
@@ -716,7 +738,7 @@ async function getWeeklyStatistics(db: D1Database) {
       COUNT(CASE WHEN status = 'failed' THEN 1 END) as failed_backups,
       AVG(CASE WHEN file_size > 0 THEN file_size END) as avg_size
     FROM backup_records
-    WHERE started_at >= datetime('now', '-7 days')
+    WHERE COALESCE(started_at_ms, unixepoch(started_at) * 1000) >= unixepoch('now', '-7 days') * 1000
     GROUP BY restaurant_id
   `,
     )

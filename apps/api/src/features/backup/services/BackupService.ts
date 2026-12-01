@@ -101,8 +101,9 @@ export class BackupService {
   async createBackup(
     request: CreateBackupRequest,
     userId: string,
-  ): Promise<CreateBackupResponse> {
-    const backupId = generateUUID();
+    scheduledId?: string,
+  ): Promise<CreateBackupResponse & { alreadyScheduled?: true }> {
+    const backupId = scheduledId ?? generateUUID();
     const timestamp = new Date();
     const timestampIso = timestamp.toISOString();
 
@@ -152,7 +153,7 @@ export class BackupService {
       );
 
       // Create backup record
-      await this.db.insert(backupRecords).values({
+      const insert = this.db.insert(backupRecords).values({
         id: backupId,
         restaurantId: request.restaurant_id,
         configurationId: config.id,
@@ -185,6 +186,17 @@ export class BackupService {
           },
         },
       });
+
+      // Concurrent deliveries of one schedule slot share the same primary key.
+      if (scheduledId) {
+        const result = await insert.onConflictDoNothing({ target: backupRecords.id });
+        if (!result.meta.changes) {
+          return { backup_id: backupId, status: "pending", alreadyScheduled: true,
+            estimated_duration_minutes: 0, message: "Schedule slot already claimed" };
+        }
+      } else {
+        await insert;
+      }
 
       // Execute backup immediately if requested
       if (request.force_immediate) {

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
+import scheduler from "../../workers/backup-scheduler";
 import { BackupService } from "../../services/BackupService";
 import {
   createRealIntegrationTestApp,
@@ -16,9 +17,7 @@ afterAll(async () => {
   await testApp?.dispose();
 });
 
-// Known gap: the scheduler imports this legacy service, whose record writer
-// only logs. Remove .fails once scheduled requests survive process restart.
-it.fails("persists a scheduled backup before acknowledging it", async () => {
+it("persists a scheduled backup before acknowledging it", async () => {
   const restaurant = await buildSeedHelpers(testApp.testDb).restaurant();
   const service = new BackupService(
     testApp.env.DB,
@@ -44,4 +43,106 @@ it.fails("persists a scheduled backup before acknowledging it", async () => {
     .first();
 
   expect(persisted).toEqual({ id: result.backup_id, status: "pending" });
+});
+
+it("completes one configured daily backup across concurrent deliveries of the six-hour cron", async () => {
+  const { id: restaurant } = await buildSeedHelpers(
+    testApp.testDb,
+  ).restaurant();
+  const config = crypto.randomUUID();
+  const db = testApp.env.DB;
+  await db
+    .prepare(
+      `
+    INSERT INTO backup_configurations
+      (id, restaurant_id, name, schedule_enabled, schedule_cron, include_tables, created_by)
+    VALUES (?, ?, 'Nightly', 1, '0 2 * * *', '["orders"]', 'system')
+  `,
+    )
+    .bind(config, restaurant)
+    .run();
+  const poll = () =>
+    scheduler.scheduled(
+      {
+        cron: "0 */6 * * *",
+        scheduledTime: Date.UTC(2026, 10, 30, 6),
+      } as ScheduledEvent,
+      {
+        DB: db,
+        BACKUP_STORAGE: testApp.env.BACKUP_STORAGE,
+        BACKUP_KV: testApp.env.CACHE_KV,
+      } as Parameters<typeof scheduler.scheduled>[1],
+      {} as ExecutionContext,
+    );
+  await Promise.all([poll(), poll()]);
+  await poll();
+  const slot = await db
+    .prepare(
+      "SELECT last_run_at_ms FROM backup_schedules WHERE configuration_id = ?",
+    )
+    .bind(config)
+    .first();
+  expect(slot).toEqual({ last_run_at_ms: Date.UTC(2026, 10, 30, 2) });
+  const rows = await db
+    .prepare(
+      "SELECT status, tables_included, storage_path FROM backup_records WHERE configuration_id = ?",
+    )
+    .bind(config)
+    .all();
+  expect(rows.results).toEqual([
+    {
+      status: "completed",
+      tables_included: '["orders"]',
+      storage_path: expect.any(String),
+    },
+  ]);
+  expect(
+    await testApp.env.BACKUP_STORAGE.head(String(rows.results[0].storage_path)),
+  ).toBeTruthy();
+});
+
+it("cleans up expired backup objects and retains recent ones across both timestamp formats", async () => {
+  const { id: restaurant } = await buildSeedHelpers(
+    testApp.testDb,
+  ).restaurant();
+  const { DB, BACKUP_STORAGE } = testApp.env;
+  const recent = Date.now();
+  const expired = recent - 31 * 86_400_000;
+  const fixtures = [
+    { id: crypto.randomUUID(), legacy: null, ms: recent, keep: true },
+    {
+      id: crypto.randomUUID(),
+      legacy: new Date(expired).toISOString(),
+      ms: null,
+      keep: false,
+    },
+    { id: crypto.randomUUID(), legacy: null, ms: expired, keep: false },
+  ];
+  for (const { id, legacy, ms } of fixtures) {
+    await BACKUP_STORAGE.put(id, "fixture");
+    await DB.prepare(
+      `INSERT INTO backup_records
+      (id, restaurant_id, name, backup_type, status, storage_path, started_at, started_at_ms, created_by)
+      VALUES (?, ?, 'retention test', 'full', 'completed', ?, ?, ?, 'system')`,
+    )
+      .bind(id, restaurant, id, legacy, ms)
+      .run();
+  }
+  await scheduler.scheduled(
+    { cron: "0 2 * * *", scheduledTime: recent } as ScheduledEvent,
+    { DB, BACKUP_STORAGE, BACKUP_KV: testApp.env.CACHE_KV } as Parameters<
+      typeof scheduler.scheduled
+    >[1],
+    {} as ExecutionContext,
+  );
+  for (const { id, keep } of fixtures) {
+    expect(Boolean(await BACKUP_STORAGE.head(id))).toBe(keep);
+    expect(
+      Boolean(
+        await DB.prepare("SELECT id FROM backup_records WHERE id = ?")
+          .bind(id)
+          .first(),
+      ),
+    ).toBe(keep);
+  }
 });

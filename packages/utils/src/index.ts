@@ -50,6 +50,7 @@ export {
 } from "./performance-monitor";
 
 // UUID utilities
+export { v5 as namespacedUUID } from "uuid";
 export { generateUUID, isValidUUID, extractUUIDTimestamp } from "./uuid";
 
 // Phone utilities

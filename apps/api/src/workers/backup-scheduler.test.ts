@@ -306,7 +306,7 @@ describe("backup scheduler", () => {
     );
   });
 
-  it("runs daily backup schedules only during their configured hour", () => {
+  it("runs daily backup schedules once in the six-hour UTC polling window", () => {
     const config = {
       id: "config-1",
       restaurant_id: "restaurant-1",
@@ -315,27 +315,27 @@ describe("backup scheduler", () => {
     };
 
     expect(
-      shouldRunBackup(config as never, new Date(2026, 5, 12, 1, 0, 0)),
+      shouldRunBackup(config as never, new Date(Date.UTC(2026, 5, 12, 1))),
     ).toBe(false);
     expect(
-      shouldRunBackup(config as never, new Date(2026, 5, 12, 2, 0, 0)),
+      shouldRunBackup(config as never, new Date(Date.UTC(2026, 5, 12, 2))),
     ).toBe(true);
     expect(
       shouldRunBackup(
         {
           ...config,
-          last_run_at: new Date(2026, 5, 11, 4, 0, 0).toISOString(),
+          last_run_at: new Date(Date.UTC(2026, 5, 11, 4)).toISOString(),
         } as never,
-        new Date(2026, 5, 12, 2, 0, 0),
+        new Date(Date.UTC(2026, 5, 12, 2)),
       ),
     ).toBe(false);
     expect(
       shouldRunBackup(
         {
           ...config,
-          last_run_at: new Date(2026, 5, 11, 2, 0, 0).toISOString(),
+          last_run_at: new Date(Date.UTC(2026, 5, 11, 2)).toISOString(),
         } as never,
-        new Date(2026, 5, 12, 2, 0, 0),
+        new Date(Date.UTC(2026, 5, 12, 2)),
       ),
     ).toBe(true);
   });
@@ -395,6 +395,17 @@ describe("backup scheduler", () => {
       'pnpm exec wrangler d1 execute makanmasak-restore-drill-20260612 --remote --command "SELECT COUNT(*) AS count FROM menu_items;"',
       'pnpm exec wrangler d1 execute makanmasak-restore-drill-20260612 --remote --command "SELECT COUNT(*) AS count FROM orders;"',
     ]);
+  });
+
+  it("keeps the backup filename literal in a restore drill plan", () => {
+    const plan = buildRestoreDrillPlan({
+      environment: "development",
+      backupFile: "Chef's $50 receipts.sql",
+      restoreDatabase: "drill",
+    });
+    expect(plan.commands[1].command).toContain(
+      "--file 'Chef'\\''s $50 receipts.sql'",
+    );
   });
 
   it("executes restore drills through an injected command runner", async () => {
