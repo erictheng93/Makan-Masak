@@ -92,6 +92,27 @@ describe("useOnboardingStore", () => {
     expect(store.isCompleted).toBe(true);
   });
 
+  it("keeps an accepted application when session storage is blocked", async () => {
+    for (const method of ["getItem", "setItem", "removeItem"] as const) {
+      vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+        throw new DOMException("Blocked", "SecurityError");
+      });
+    }
+    vi.mocked(onboardingApi.createApplication).mockResolvedValue({
+      status: "received",
+    });
+    const store = useOnboardingStore();
+    store.saveDraft({ businessName: "Demo" });
+    await expect(store.submitApplication(applicationData())).resolves.toBe(
+      true,
+    );
+    expect(store.apiErrorCode).toBeNull();
+    expect(store.isCompleted).toBe(true);
+    expect(store.draft).toBeNull();
+    store.reset();
+    expect(store.application).toBeNull();
+  });
+
   it("captures API errors from failed application submission", async () => {
     vi.mocked(onboardingApi.createApplication).mockRejectedValue(
       new ApiError("Validation failed", "VALIDATION_ERROR"),

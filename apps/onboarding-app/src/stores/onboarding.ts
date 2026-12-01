@@ -31,6 +31,7 @@ export interface ApplicationData {
 
 // In-progress form, kept apart from the submitted application so a reload
 // (or a chunk-recovery reload after a deploy) does not wipe the applicant's work.
+const APPLICATION_KEY = "onboarding_application";
 const DRAFT_KEY = "onboarding_draft";
 const DRAFT_STRING_FIELDS = [
   "businessName",
@@ -48,6 +49,15 @@ const DRAFT_STRING_FIELDS = [
 export type ApplicationDraft = Partial<
   Record<(typeof DRAFT_STRING_FIELDS)[number], string>
 > & { latitude?: number | null; longitude?: number | null };
+
+function persistSession(key: string, value: object | null) {
+  try {
+    if (value === null) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage is optional. Keep the in-memory application and its API outcome.
+  }
+}
 
 function readDraft(): ApplicationDraft | null {
   try {
@@ -146,16 +156,15 @@ export const useOnboardingStore = defineStore("onboarding", () => {
    * Load from session storage
    */
   function loadFromSession() {
-    const stored = sessionStorage.getItem("onboarding_application");
-    if (stored) {
-      try {
-        const data = JSON.parse(stored);
-        application.value = data.application || null;
-        applicationId.value = data.applicationId || null;
-        assignedSubdomain.value = data.assignedSubdomain || null;
-      } catch {
-        // Ignore parse errors
-      }
+    try {
+      const stored = sessionStorage.getItem(APPLICATION_KEY);
+      if (!stored) return;
+      const data = JSON.parse(stored);
+      application.value = data.application || null;
+      applicationId.value = data.applicationId || null;
+      assignedSubdomain.value = data.assignedSubdomain || null;
+    } catch {
+      // Blocked storage or malformed data: keep the current state.
     }
   }
 
@@ -169,21 +178,17 @@ export const useOnboardingStore = defineStore("onboarding", () => {
       assignedSubdomain: assignedSubdomain.value,
       completionResult: null,
     };
-    sessionStorage.setItem("onboarding_application", JSON.stringify(data));
+    persistSession(APPLICATION_KEY, data);
   }
 
   function saveDraft(data: ApplicationDraft) {
     draft.value = data;
-    try {
-      sessionStorage.setItem(DRAFT_KEY, JSON.stringify(data));
-    } catch {
-      // Storage full or blocked: the form still works, it just won't survive a reload.
-    }
+    persistSession(DRAFT_KEY, data);
   }
 
   function clearDraft() {
     draft.value = null;
-    sessionStorage.removeItem(DRAFT_KEY);
+    persistSession(DRAFT_KEY, null);
   }
 
   /**
@@ -195,7 +200,7 @@ export const useOnboardingStore = defineStore("onboarding", () => {
     applicationSecret.value = null;
     assignedSubdomain.value = null;
     apiErrorCode.value = null;
-    sessionStorage.removeItem("onboarding_application");
+    persistSession(APPLICATION_KEY, null);
     clearDraft();
   }
 

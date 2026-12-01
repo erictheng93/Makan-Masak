@@ -1,18 +1,23 @@
+import { reactive } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({
-  route: {
+const mocks = vi.hoisted(() => {
+  const route = {
     params: { applicationId: "app-123" },
     hash: "#tracking-secret",
-  },
-  push: vi.fn(),
-  getApplication: vi.fn(),
-}));
+  };
+  return {
+    route,
+    useRoute: vi.fn(() => route),
+    push: vi.fn(),
+    getApplication: vi.fn(),
+  };
+});
 
 vi.mock("vue-router", () => ({
   RouterLink: { props: ["to"], template: '<a :href="to"><slot /></a>' },
-  useRoute: () => mocks.route,
+  useRoute: mocks.useRoute,
   useRouter: () => ({ push: mocks.push }),
 }));
 
@@ -78,6 +83,39 @@ describe("ApplicationStatusView", () => {
       expect(wrapper.text()).toContain(`status.labels.${status}`);
     },
   );
+
+  it("refreshes a changed tracking link and ignores a late previous response", async () => {
+    const route = reactive({
+      ...mocks.route,
+      params: { ...mocks.route.params },
+    });
+    mocks.useRoute.mockReturnValueOnce(route);
+    let finish!: (value: ReturnType<typeof application>) => void;
+    mocks.getApplication.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    mocks.getApplication.mockResolvedValueOnce({
+      ...application("completed"),
+      businessName: "Second shop",
+    });
+    const wrapper = mount(ApplicationStatusView);
+    await flushPromises();
+    route.params.applicationId = "app-456";
+    route.hash = "#new-secret";
+    await flushPromises();
+    expect(mocks.getApplication).toHaveBeenLastCalledWith(
+      "app-456",
+      "new-secret",
+    );
+    finish(application("submitted"));
+    await flushPromises();
+    expect(wrapper.text()).toContain("Second shop");
+    expect(wrapper.text()).not.toContain("Demo Noodles");
+    wrapper.unmount();
+  });
 
   it("tells the owner of a completed application how to sign in", async () => {
     mocks.getApplication.mockResolvedValue(application("completed"));

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import {
   ArrowPathIcon,
@@ -45,9 +45,12 @@ const statusLabel = computed(() => {
   return t(`status.labels.${status}`);
 });
 
+let requestId = 0;
 async function refresh() {
+  const id = ++requestId;
   linkBroken.value = false;
   if (!applicationId.value || !applicationSecret.value) {
+    isLoading.value = false;
     error.value = t("status.error.missingLink");
     linkBroken.value = true;
     return;
@@ -56,11 +59,13 @@ async function refresh() {
   isLoading.value = true;
   error.value = null;
   try {
-    application.value = await onboardingApi.getApplication(
+    const result = await onboardingApi.getApplication(
       applicationId.value,
       applicationSecret.value,
     );
+    if (id === requestId) application.value = result;
   } catch (caught) {
+    if (id !== requestId) return;
     // A wrong id and a wrong secret both mean the link itself is bad; a
     // link replaced by a newer email reads the same way.
     linkBroken.value =
@@ -70,11 +75,11 @@ async function refresh() {
       ? t("status.error.invalidLink")
       : t("status.error.unavailable");
   } finally {
-    isLoading.value = false;
+    if (id === requestId) isLoading.value = false;
   }
 }
 
-onMounted(refresh);
+watch([applicationId, applicationSecret], refresh, { immediate: true });
 </script>
 
 <template>
