@@ -49,7 +49,8 @@ monitoring.get("/overview", async (c) => {
           status,
           COUNT(DISTINCT tenant_id) as count
         FROM health_checks
-        WHERE checked_at > datetime('now', '-1 hour')
+        WHERE checked_at >= date('now', '-1 hour')
+          AND julianday(checked_at) > julianday('now', '-1 hour')
         GROUP BY status
       `,
         )
@@ -63,7 +64,8 @@ monitoring.get("/overview", async (c) => {
           status,
           COUNT(*) as count
         FROM deployment_logs
-        WHERE started_at > datetime('now', '-24 hours')
+        WHERE started_at >= date('now', '-24 hours')
+          AND julianday(started_at) > julianday('now', '-24 hours')
         GROUP BY status
       `,
         )
@@ -134,16 +136,19 @@ monitoring.get(
     const { hours, tenantId } = c.req.valid("query");
     const db = c.env.MANAGEMENT_DB;
     const lookbackHours = parsePositiveInteger(hours, 24);
-    const params: (string | number)[] = [`-${lookbackHours} hours`];
+    const interval = `-${lookbackHours} hours`;
+    const params = [interval, interval];
 
     let query = `
       SELECT
         strftime('%Y-%m-%d %H:00:00', checked_at) as hour,
-        status,
-        COUNT(*) as count,
-        AVG(response_time_ms) as avg_response_time
+        SUM(status = 'healthy') as healthy,
+        SUM(status = 'degraded') as degraded,
+        SUM(status = 'down') as down,
+        CAST(ROUND(COALESCE(AVG(response_time_ms), 0)) AS INTEGER) as avgResponseTime
       FROM health_checks
-      WHERE checked_at > datetime('now', ?)
+      WHERE checked_at >= date('now', ?)
+        AND julianday(checked_at) > julianday('now', ?)
     `;
 
     if (tenantId) {
@@ -152,7 +157,7 @@ monitoring.get(
     }
 
     query += `
-      GROUP BY hour, status
+      GROUP BY hour
       ORDER BY hour ASC
     `;
 
@@ -161,43 +166,10 @@ monitoring.get(
       .bind(...params)
       .all();
 
-    // 組織成時間線格式
-    const timeline: Record<
-      string,
-      {
-        healthy: number;
-        degraded: number;
-        down: number;
-        avgResponseTime: number;
-      }
-    > = {};
-
-    results.results?.forEach((row: Record<string, unknown>) => {
-      const hour = row.hour as string;
-      if (!timeline[hour]) {
-        timeline[hour] = {
-          healthy: 0,
-          degraded: 0,
-          down: 0,
-          avgResponseTime: 0,
-        };
-      }
-      timeline[hour][row.status as "healthy" | "degraded" | "down"] =
-        row.count as number;
-      if (row.avg_response_time) {
-        timeline[hour].avgResponseTime = Math.round(
-          row.avg_response_time as number,
-        );
-      }
-    });
-
     return c.json({
       success: true,
       data: {
-        timeline: Object.entries(timeline).map(([hour, data]) => ({
-          hour,
-          ...data,
-        })),
+        timeline: results.results,
         hours: lookbackHours,
       },
     });
@@ -226,7 +198,8 @@ monitoring.get("/performance", async (c) => {
         SUM(CASE WHEN h.status = 'healthy' THEN 1 ELSE 0 END) as healthy_count
       FROM tenants t
       LEFT JOIN health_checks h ON t.id = h.tenant_id
-        AND h.checked_at > datetime('now', '-24 hours')
+        AND h.checked_at >= date('now', '-24 hours')
+        AND julianday(h.checked_at) > julianday('now', '-24 hours')
       WHERE t.status = 'active'
       GROUP BY t.id
       ORDER BY avg_response_time DESC

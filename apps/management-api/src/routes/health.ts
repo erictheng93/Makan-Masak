@@ -42,11 +42,12 @@ router.get("/tenants", async (c) => {
         h.response_time_ms,
         h.checked_at
       FROM tenants t
-      LEFT JOIN (
-        SELECT tenant_id, status, response_time_ms, checked_at,
-               ROW_NUMBER() OVER (PARTITION BY tenant_id ORDER BY checked_at DESC) as rn
-        FROM health_checks
-      ) h ON t.id = h.tenant_id AND h.rn = 1
+      LEFT JOIN health_checks h ON h.rowid = (
+        SELECT latest.rowid FROM health_checks latest
+        WHERE latest.tenant_id = t.id
+        ORDER BY latest.checked_at DESC
+        LIMIT 1
+      )
       WHERE t.status = 'active'
       ORDER BY t.business_name
     `,
@@ -246,7 +247,7 @@ router.post("/report", async (c) => {
         checkId,
         tenantId,
         status,
-        responseTimeMs || null,
+        responseTimeMs ?? null,
         details ? JSON.stringify(details) : null,
         checkedAt,
       )
