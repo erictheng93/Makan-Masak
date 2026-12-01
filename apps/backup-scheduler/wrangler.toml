@@ -23,7 +23,8 @@ compatibility_flags = ["nodejs_compat"]
 [triggers]
 crons = []
 # "*/5 * * * *"    # Every 5 minutes - Health checks and monitoring
-# "0 */6 * * *"    # Every 6 hours - Process scheduled backups
+# "* * * * *"      # Process tenant schedules at minute precision.
+# For schedules at least six hours apart, "0 */6 * * *" is a lower-frequency alternative.
 # "0 2 * * *"      # Daily at 2 AM - Cleanup and maintenance
 # "0 0 * * SUN"    # Weekly on Sunday - Generate reports and alerts
 

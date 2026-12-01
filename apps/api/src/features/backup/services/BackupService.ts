@@ -153,7 +153,7 @@ export class BackupService {
       );
 
       // Create backup record
-      const insert = this.db.insert(backupRecords).values({
+      const record = {
         id: backupId,
         restaurantId: request.restaurant_id,
         configurationId: config.id,
@@ -185,14 +185,29 @@ export class BackupService {
             total_records: 0,
           },
         },
-      });
+      } satisfies typeof backupRecords.$inferInsert;
+      const insert = this.db.insert(backupRecords).values(record);
 
-      // Concurrent deliveries of one schedule slot share the same primary key.
+      // Only one delivery may claim a new slot or retry a failed slot.
       if (scheduledId) {
-        const result = await insert.onConflictDoNothing({ target: backupRecords.id });
+        const result = await insert.onConflictDoUpdate({
+          target: backupRecords.id,
+          set: {
+            ...record,
+            completedAt: null,
+            errorMessage: null,
+            updatedAt: timestamp,
+          },
+          setWhere: eq(backupRecords.status, "failed"),
+        });
         if (!result.meta.changes) {
-          return { backup_id: backupId, status: "pending", alreadyScheduled: true,
-            estimated_duration_minutes: 0, message: "Schedule slot already claimed" };
+          return {
+            backup_id: backupId,
+            status: "pending",
+            alreadyScheduled: true,
+            estimated_duration_minutes: 0,
+            message: "Schedule slot already claimed",
+          };
         }
       } else {
         await insert;
@@ -435,12 +450,11 @@ export class BackupService {
       };
     } catch (error) {
       console.error(`Backup execution failed for ${backupId}:`, error);
-      await this.updateBackupStatus(backupId, "failed");
-
-      // Update backup record with error message
+      // Publish the failure and its details together before a retry can claim it.
       await this.db
         .update(backupRecords)
         .set({
+          status: "failed",
           errorMessage:
             error instanceof Error ? error.message : "Unknown error",
           completedAt: new Date(),

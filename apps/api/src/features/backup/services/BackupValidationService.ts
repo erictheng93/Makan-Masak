@@ -1,3 +1,4 @@
+import { parseBackupCron } from "../../../utils/cron";
 /**
  * Backup Validation Service - Handles all validation logic for backup operations
  * Migrated to Drizzle ORM
@@ -15,10 +16,29 @@ import type {
   BackupConfiguration,
 } from "@makanmasak/shared-types";
 
+// One hour without activity exceeds the lifetime of a scheduled invocation.
+export async function expireStaleBackups(
+  db: D1Database,
+  scope?: [column: "restaurant_id" | "id", value: string],
+): Promise<number> {
+  const filter = scope ? `AND ${scope[0]} = ?` : "";
+  const statement = db.prepare(
+    `UPDATE backup_records
+     SET status = 'failed', error_message = 'Backup interrupted before completion',
+         completed_at_ms = unixepoch('now') * 1000, updated_at_ms = unixepoch('now') * 1000
+     WHERE status IN ('pending', 'in_progress') ${filter}
+       AND MAX(COALESCE(updated_at_ms, unixepoch(updated_at) * 1000, 0),
+               COALESCE(started_at_ms, unixepoch(started_at) * 1000, 0))
+           <= unixepoch('now', '-1 hour') * 1000`,
+  );
+  const result = await (scope ? statement.bind(scope[1]) : statement).run();
+  return result.meta.changes;
+}
+
 export class BackupValidationService {
   private db;
 
-  constructor(d1: D1Database) {
+  constructor(private readonly d1: D1Database) {
     this.db = drizzle(d1);
   }
 
@@ -147,8 +167,8 @@ export class BackupValidationService {
       throw new Error("Max parallel backups must be between 1 and 10");
     }
 
-    if (config.schedule_enabled && config.schedule_cron) {
-      await this.validateCronExpression(config.schedule_cron);
+    if (config.schedule_enabled) {
+      parseBackupCron(config.schedule_cron ?? "");
     }
 
     if (
@@ -230,91 +250,11 @@ export class BackupValidationService {
   }
 
   /**
-   * Validate cron expression (basic validation)
-   */
-  private async validateCronExpression(cron: string): Promise<void> {
-    const cronParts = cron.trim().split(/\s+/);
-
-    if (cronParts.length !== 5) {
-      throw new Error(
-        "Cron expression must have exactly 5 parts (minute hour day month day-of-week)",
-      );
-    }
-
-    // Basic validation for each part
-    const [minute, hour, day, month, dayOfWeek] = cronParts;
-
-    // Minute: 0-59
-    if (!this.isValidCronField(minute, 0, 59)) {
-      throw new Error("Invalid minute in cron expression (0-59)");
-    }
-
-    // Hour: 0-23
-    if (!this.isValidCronField(hour, 0, 23)) {
-      throw new Error("Invalid hour in cron expression (0-23)");
-    }
-
-    // Day: 1-31
-    if (!this.isValidCronField(day, 1, 31)) {
-      throw new Error("Invalid day in cron expression (1-31)");
-    }
-
-    // Month: 1-12
-    if (!this.isValidCronField(month, 1, 12)) {
-      throw new Error("Invalid month in cron expression (1-12)");
-    }
-
-    // Day of week: 0-7 (0 and 7 are Sunday)
-    if (!this.isValidCronField(dayOfWeek, 0, 7)) {
-      throw new Error("Invalid day of week in cron expression (0-7)");
-    }
-  }
-
-  /**
-   * Validate a single cron field
-   */
-  private isValidCronField(field: string, min: number, max: number): boolean {
-    // Allow wildcard
-    if (field === "*") return true;
-
-    // Allow step values (e.g., */5)
-    if (field.includes("/")) {
-      const [range, step] = field.split("/");
-      if (range === "*") {
-        const stepNum = parseInt(step);
-        return !isNaN(stepNum) && stepNum > 0 && stepNum <= max;
-      }
-    }
-
-    // Allow ranges (e.g., 1-5)
-    if (field.includes("-")) {
-      const [start, end] = field.split("-").map((n) => parseInt(n));
-      return (
-        !isNaN(start) &&
-        !isNaN(end) &&
-        start >= min &&
-        end <= max &&
-        start <= end
-      );
-    }
-
-    // Allow comma-separated values (e.g., 1,3,5)
-    if (field.includes(",")) {
-      const values = field.split(",").map((n) => parseInt(n));
-      return values.every((val) => !isNaN(val) && val >= min && val <= max);
-    }
-
-    // Single numeric value
-    const num = parseInt(field);
-    return !isNaN(num) && num >= min && num <= max;
-  }
-
-  /**
    * Check if backup operation is allowed (rate limiting, concurrent backups, etc.)
    */
   async checkBackupLimits(restaurantId: string): Promise<void> {
     // Check for concurrent backups
-    const activeResult = await this.db
+    const activeCount = this.db
       .select({ total: count() })
       .from(backupRecords)
       .where(
@@ -324,10 +264,13 @@ export class BackupValidationService {
         ),
       );
 
-    if ((activeResult[0]?.total || 0) >= 3) {
-      throw new Error(
-        "Maximum number of concurrent backups reached. Please wait for existing backups to complete.",
-      );
+    if ((await activeCount)[0].total >= 3) {
+      await expireStaleBackups(this.d1, ["restaurant_id", restaurantId]);
+      if ((await activeCount)[0].total >= 3) {
+        throw new Error(
+          "Maximum number of concurrent backups reached. Please wait for existing backups to complete.",
+        );
+      }
     }
 
     // Check for recent backup attempts (prevent spam)

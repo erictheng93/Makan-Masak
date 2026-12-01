@@ -4,8 +4,9 @@
  */
 
 import { BackupService } from "../services/BackupService";
+import { expireStaleBackups } from "../features/backup/services/BackupValidationService";
 import { generateUUID, namespacedUUID } from "@makanmasak/utils";
-import { cronMatches } from "../utils/cron";
+import { cronMatches, parseBackupCron } from "../utils/cron";
 import type { BackupConfiguration } from "@makanmasak/shared-types";
 import type {
   D1Database,
@@ -198,11 +199,15 @@ export default {
 
       if (cronMatches(trigger, "*/5 * * * *")) {
         await handleHealthCheck(backupService, env, env.ANALYTICS);
-      } else if (cronMatches(trigger, "0 */6 * * *")) {
+      } else if (
+        cronMatches(trigger, "0 */6 * * *") ||
+        cronMatches(trigger, "* * * * *")
+      ) {
         await handleScheduledBackups(
           backupService,
           env,
           new Date(event.scheduledTime),
+          cronMatches(trigger, "* * * * *") ? 1 : 360,
         );
       } else if (cronMatches(trigger, "0 2 * * *")) {
         await handleDailyMaintenance(backupService, env, env.ANALYTICS);
@@ -247,6 +252,8 @@ async function handleHealthCheck(
 ): Promise<void> {
   try {
     console.log("Running backup system health check...");
+
+    await expireStaleBackups(env.DB);
 
     // Get system health
     const health = await backupService.getSystemHealth();
@@ -312,6 +319,7 @@ async function handleScheduledBackups(
   backupService: BackupService,
   env: Env,
   now: Date,
+  pollMinutes: number,
 ): Promise<void> {
   try {
     console.log("Processing scheduled backups...");
@@ -325,8 +333,8 @@ async function handleScheduledBackups(
     for (const config of scheduledConfigs) {
       try {
         // Check if backup should run now
-        const due = dailyBackupDue(config, now);
-        if (due) {
+        for (const due of scheduledBackupSlots(config, now, pollMinutes)) {
+          if (!(await rememberDueSlot(env.DB, config, due))) continue;
           console.log(
             `Starting scheduled backup for restaurant ${config.restaurant_id}, config: ${config.name}`,
           );
@@ -345,14 +353,29 @@ async function handleScheduledBackups(
             JSON.stringify([config.id, due.toISOString()]),
             namespacedUUID.URL,
           );
-          if (await backupService.getBackupById(scheduledId)) continue;
+          const existing = await backupService.getBackupById(scheduledId);
+          if (
+            existing?.status === "completed" ||
+            existing?.status === "cancelled"
+          ) {
+            // A terminal slot can outlive the Worker that would advance its cursor.
+            await updateScheduleLastRun(env.DB, config, due);
+            continue;
+          }
+          if (existing && existing.status !== "failed") {
+            const expired = await expireStaleBackups(env.DB, [
+              "id",
+              scheduledId,
+            ]);
+            if (!expired) break;
+          }
           const response = await backupService.createBackup(
             backupRequest,
             "system",
             scheduledId,
           );
 
-          if (response.alreadyScheduled) continue;
+          if (response.alreadyScheduled) break;
 
           // Update schedule's last run time
           await updateScheduleLastRun(env.DB, config, due);
@@ -546,10 +569,12 @@ async function getScheduledConfigurations(db: D1Database) {
     .prepare(
       `
     SELECT bc.id, bc.restaurant_id, bc.name, bc.backup_type, bc.schedule_cron,
-           MAX(COALESCE(bs.last_run_at_ms, unixepoch(bs.last_run_at) * 1000)) AS last_run_at
+           MAX(COALESCE(bs.last_run_at_ms, unixepoch(bs.last_run_at) * 1000)) AS last_run_at,
+           (SELECT next_run_at_ms FROM backup_schedules
+            WHERE configuration_id = bc.id AND cron_expression = bc.schedule_cron ORDER BY id LIMIT 1) AS next_run_at_ms
     FROM backup_configurations bc
     LEFT JOIN backup_schedules bs ON bc.id = bs.configuration_id
-    WHERE bc.schedule_enabled = true AND bc.schedule_cron IS NOT NULL
+    WHERE bc.schedule_enabled = true
     GROUP BY bc.id
   `,
     )
@@ -566,47 +591,70 @@ async function getScheduledConfigurations(db: D1Database) {
 
 type ScheduleTiming = Pick<BackupConfiguration, "schedule_cron"> & {
   last_run_at?: string | number | null;
+  next_run_at_ms?: number | null;
 };
 
-function dailyBackupDue(config: ScheduleTiming, now: Date): Date | undefined {
-  const daily = config.schedule_cron
-    ?.trim()
-    .match(/^(\d{1,2})\s+(\d{1,2})\s+\*\s+\*\s+\*$/);
-  if (!daily) return;
-  const minute = Number(daily[1]);
-  const hour = Number(daily[2]);
-  if (minute > 59 || hour > 23) return;
-  const due = new Date(now);
-  due.setUTCHours(hour, minute, 0, 0);
-  if (due > now) due.setUTCDate(due.getUTCDate() - 1);
-  // Each six-hour poll owns the daily slots since the previous poll.
-  if (now.getTime() - due.getTime() >= 6 * 3_600_000) return;
-  if (
-    config.last_run_at != null &&
-    due.getTime() - new Date(config.last_run_at).getTime() < 23 * 3_600_000
-  )
-    return;
-  return due;
+function scheduledBackupSlots(
+  config: ScheduleTiming,
+  now: Date,
+  pollMinutes: number,
+): Date[] {
+  const matches = parseBackupCron(config.schedule_cron ?? "");
+  const last =
+    config.last_run_at == null
+      ? -Infinity
+      : new Date(config.last_run_at).getTime();
+  const slots: Date[] = [];
+  const pending = config.next_run_at_ms;
+  if (pending != null && pending > last) {
+    if (pending > now.getTime()) return slots;
+    slots.push(new Date(pending));
+  }
+
+  const minute = 60_000;
+  const end = Math.floor(now.getTime() / minute) * minute;
+  const cutoff = Math.max(
+    last,
+    pending ?? -Infinity,
+    end - pollMinutes * minute,
+  );
+  let current: Date | undefined;
+  for (let time = end; time > cutoff; time -= minute) {
+    const slot = new Date(time);
+    if (!matches(slot)) continue;
+    if (current) {
+      throw new Error(
+        "Schedule has multiple backups in a polling window. Configure the every-minute backup trigger.",
+      );
+    }
+    current = slot;
+  }
+  if (current) slots.push(current);
+  return slots;
 }
 
 export function shouldRunBackup(config: ScheduleTiming, now: Date): boolean {
-  return Boolean(dailyBackupDue(config, now));
+  return scheduledBackupSlots(config, now, 360).length > 0;
 }
 
-async function updateScheduleLastRun(
+async function rememberDueSlot(
   db: D1Database,
   config: Pick<BackupConfiguration, "id" | "restaurant_id" | "schedule_cron">,
   timestamp: Date,
 ) {
-  // Older configurations may not have a schedule row yet.
-  await db
+  // Persist the slot before starting work. The next delivery can then recover
+  // it even after the polling window closes or the Worker is interrupted.
+  const result = await db
     .prepare(
       `
-    INSERT INTO backup_schedules (id, configuration_id, restaurant_id, cron_expression, last_run_at, last_run_at_ms)
-    VALUES (COALESCE((SELECT id FROM backup_schedules WHERE configuration_id = ? ORDER BY id LIMIT 1), ?), ?, ?, ?, ?, ?)
-    ON CONFLICT(id) DO UPDATE SET last_run_at = excluded.last_run_at,
-      last_run_at_ms = excluded.last_run_at_ms, consecutive_failures = 0
-    WHERE COALESCE(backup_schedules.last_run_at_ms, unixepoch(backup_schedules.last_run_at) * 1000, 0) <= excluded.last_run_at_ms
+    INSERT INTO backup_schedules (id, configuration_id, restaurant_id, cron_expression, next_run_at_ms)
+    VALUES (COALESCE((SELECT id FROM backup_schedules WHERE configuration_id = ? ORDER BY id LIMIT 1), ?), ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET next_run_at_ms = excluded.next_run_at_ms,
+      cron_expression = excluded.cron_expression
+    WHERE COALESCE(last_run_at_ms, unixepoch(last_run_at) * 1000, 0) < excluded.next_run_at_ms
+      AND (next_run_at_ms IS NULL OR next_run_at_ms = excluded.next_run_at_ms
+        OR next_run_at_ms <= COALESCE(last_run_at_ms, unixepoch(last_run_at) * 1000)
+        OR cron_expression <> excluded.cron_expression)
   `,
     )
     .bind(
@@ -615,7 +663,29 @@ async function updateScheduleLastRun(
       config.id,
       config.restaurant_id,
       config.schedule_cron,
+      timestamp.getTime(),
+    )
+    .run();
+  return result.meta.changes > 0;
+}
+
+async function updateScheduleLastRun(
+  db: D1Database,
+  config: Pick<BackupConfiguration, "id">,
+  timestamp: Date,
+) {
+  await db
+    .prepare(
+      `
+    UPDATE backup_schedules SET last_run_at = ?, last_run_at_ms = ?,
+      next_run_at_ms = NULL, next_run_at = NULL, consecutive_failures = 0
+    WHERE configuration_id = ? AND next_run_at_ms = ?
+  `,
+    )
+    .bind(
       timestamp.toISOString(),
+      timestamp.getTime(),
+      config.id,
       timestamp.getTime(),
     )
     .run();

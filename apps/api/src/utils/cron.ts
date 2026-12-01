@@ -60,3 +60,64 @@ export function normalizeCronExpression(cron: string): string {
 export function cronMatches(actual: string, expected: string): boolean {
   return normalizeCronExpression(actual) === normalizeCronExpression(expected);
 }
+
+// Compile once per configuration so validation and UTC slot selection accept
+// exactly the same five-field syntax.
+export function parseBackupCron(expression: string): (date: Date) => boolean {
+  const parts = expression.trim().toUpperCase().split(/\s+/);
+  if (parts.length !== 5) {
+    throw new Error(
+      "Cron expression must have exactly 5 parts (minute hour day month day-of-week)",
+    );
+  }
+
+  function field(
+    index: number,
+    name: string,
+    min: number,
+    max: number,
+    aliases: Record<string, string> = {},
+  ) {
+    const values = new Set<number>();
+    const part = parts[index].replace(
+      /\b[A-Z]+\b/g,
+      (word) => aliases[word] ?? word,
+    );
+    const invalid = () =>
+      new Error(`Invalid ${name} in cron expression (${min}-${max})`);
+    for (const term of part.split(",")) {
+      const match = /^(?:([0-9]+)(?:-([0-9]+))?|\*)(?:\/([0-9]+))?$/.exec(term);
+      if (!match) throw invalid();
+      const [, first, last, stride] = match;
+      const start = first === undefined ? min : Number(first);
+      const end =
+        last === undefined && (stride || !first) ? max : Number(last ?? first);
+      const step = Number(stride ?? 1);
+      if (start < min || end > max || end < start || step < 1 || step > max)
+        throw invalid();
+      for (let value = start; value <= end; value += step) values.add(value);
+    }
+    return values;
+  }
+
+  const minutes = field(0, "minute", 0, 59);
+  const hours = field(1, "hour", 0, 23);
+  const days = field(2, "day", 1, 31);
+  const months = field(3, "month", 1, 12, MONTH_ALIASES);
+  const weekdays = field(4, "day of week", 0, 7, DAY_OF_WEEK_ALIASES);
+  if (weekdays.has(7)) weekdays.add(0);
+  return (date) => {
+    const day = days.has(date.getUTCDate());
+    const weekday = weekdays.has(date.getUTCDay());
+    const calendarDay =
+      parts[2].startsWith("*") || parts[4].startsWith("*")
+        ? day && weekday
+        : day || weekday;
+    return (
+      minutes.has(date.getUTCMinutes()) &&
+      hours.has(date.getUTCHours()) &&
+      months.has(date.getUTCMonth() + 1) &&
+      calendarDay
+    );
+  };
+}

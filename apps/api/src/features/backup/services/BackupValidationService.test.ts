@@ -30,7 +30,11 @@ const backupId = "019469a0-0002-7000-8000-000000000002";
 const configurationId = "019469a0-0003-7000-8000-000000000003";
 
 function createService() {
-  return new BackupValidationService({} as D1Database);
+  return new BackupValidationService({
+    prepare: () => ({
+      bind: () => ({ run: async () => ({ meta: { changes: 0 } }) }),
+    }),
+  } as unknown as D1Database);
 }
 
 const fixtureTables = { backupRecords };
@@ -393,7 +397,7 @@ describe("BackupValidationService", () => {
     mockSelectResults({ backupRecords: [[{ total: 2 }], [{ total: 9 }]] });
     await expect(service.checkBackupLimits(restaurantId)).resolves.toBeUndefined();
 
-    mockSelectResults({ backupRecords: [[{ total: 3 }]] });
+    mockSelectResults({ backupRecords: [[{ total: 3 }], [{ total: 3 }]] });
     await expect(service.checkBackupLimits(restaurantId)).rejects.toThrow(
       "Maximum number of concurrent backups reached",
     );

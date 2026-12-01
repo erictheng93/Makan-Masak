@@ -30,6 +30,7 @@ const backupServiceState = vi.hoisted(() => {
 vi.mock("../services/BackupService", () => ({
   BackupService: function MockBackupService() {
     const instance = {
+      getBackupById: vi.fn(async () => null),
       getSystemHealth: vi.fn(async () => backupServiceState.health),
       createBackup: vi.fn(async () => ({ backup_id: "backup-1" })),
       deleteBackup: vi.fn(async () => undefined),
@@ -324,7 +325,7 @@ describe("backup scheduler", () => {
       shouldRunBackup(
         {
           ...config,
-          last_run_at: new Date(Date.UTC(2026, 5, 11, 4)).toISOString(),
+          last_run_at: new Date(Date.UTC(2026, 5, 12, 2)).toISOString(),
         } as never,
         new Date(Date.UTC(2026, 5, 12, 2)),
       ),
@@ -339,6 +340,76 @@ describe("backup scheduler", () => {
       ),
     ).toBe(true);
   });
+
+  it.each([
+    ["0 */6 * * *", "2026-06-14T06:00:00Z", "0 */6 * * *"],
+    ["15 22 * * SAT", "2026-06-14T00:00:00Z", "0 */6 * * *"],
+    ["*/15 * * * *", "2026-06-14T00:15:00Z", "* * * * *"],
+  ])("dispatches %s at the UTC poll %s", async (schedule_cron, time, cron) => {
+    const env = createEnv(
+      createDb([
+        { id: "a", restaurant_id: "b", name: "scheduled", schedule_cron },
+      ]),
+    );
+    await worker.scheduled(
+      { cron, scheduledTime: Date.parse(time) } as ScheduledEvent,
+      env as never,
+      {} as ExecutionContext,
+    );
+    expect(backupServiceState.instances[0].createBackup).toHaveBeenCalledOnce();
+  });
+
+  it("recovers the previous six-hour slot and still runs the current one", async () => {
+    const env = createEnv(
+      createDb([
+        {
+          id: "a",
+          restaurant_id: "b",
+          name: "six-hourly",
+          schedule_cron: "0 */6 * * *",
+          next_run_at_ms: Date.parse("2026-06-14T00:00:00Z"),
+        },
+      ]),
+    );
+    await worker.scheduled(
+      {
+        cron: "0 */6 * * *",
+        scheduledTime: Date.parse("2026-06-14T06:00:00Z"),
+      } as ScheduledEvent,
+      env as never,
+      {} as ExecutionContext,
+    );
+    const calls = backupServiceState.instances[0].createBackup.mock.calls;
+    expect(calls).toHaveLength(2);
+    expect(calls[0][2]).not.toBe(calls[1][2]);
+  });
+
+  it.each(["5oops * * * *", "*/15 * * * *"])(
+    "alerts when the six-hour poll cannot service %s",
+    async (schedule_cron) => {
+      const env = createEnv(
+        createDb([
+          {
+            id: "a",
+            name: "broken",
+            restaurant_id: "b",
+            schedule_cron,
+          },
+        ]),
+      );
+      await worker.scheduled(
+        { cron: "0 */6 * * *", scheduledTime: Date.now() } as ScheduledEvent,
+        env as never,
+        {} as ExecutionContext,
+      );
+      expect(backupServiceState.instances[0].createAlert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          restaurant_id: "b",
+          alert_type: "schedule_missed",
+        }),
+      );
+    },
+  );
 
   it("keeps daily maintenance running when one step fails", async () => {
     const db = createDb([], (sql) =>

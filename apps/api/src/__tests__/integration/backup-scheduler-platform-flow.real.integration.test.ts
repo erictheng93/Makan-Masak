@@ -75,6 +75,13 @@ it("completes one configured daily backup across concurrent deliveries of the si
       {} as ExecutionContext,
     );
   await Promise.all([poll(), poll()]);
+  // Simulate interruption between completing the backup and recording its slot.
+  await db
+    .prepare(
+      "UPDATE backup_schedules SET last_run_at_ms = NULL, last_run_at = NULL WHERE configuration_id = ?",
+    )
+    .bind(config)
+    .run();
   await poll();
   const slot = await db
     .prepare(
@@ -182,3 +189,148 @@ it("keeps an expired backup when it is the restaurant's last completed restore p
       .first(),
   ).toBeTruthy();
 });
+
+it.each(["failed", "interrupted"])(
+  "retries the %s scheduled slot once without a health tick",
+  async (state) => {
+    const { id: restaurant } = await buildSeedHelpers(
+      testApp.testDb,
+    ).restaurant();
+    const { DB, BACKUP_STORAGE, CACHE_KV: BACKUP_KV } = testApp.env;
+    const config = crypto.randomUUID();
+    await DB.prepare(
+      `INSERT INTO backup_configurations
+       (id, restaurant_id, name, schedule_enabled, schedule_cron, include_tables, encryption_enabled, created_by)
+     VALUES (?, ?, 'Retry', 1, '0 2 * * *', '["orders"]', 1, 'system')`,
+    )
+      .bind(config, restaurant)
+      .run();
+    const poll = (hour: number) =>
+      scheduler.scheduled(
+        {
+          cron: "0 */6 * * *",
+          scheduledTime: Date.UTC(2026, 10, 30, hour),
+        } as ScheduledEvent,
+        { DB, BACKUP_STORAGE, BACKUP_KV } as Parameters<
+          typeof scheduler.scheduled
+        >[1],
+        {} as ExecutionContext,
+      );
+    const records = () =>
+      DB.prepare(
+        "SELECT id, status, error_message, storage_path FROM backup_records WHERE configuration_id = ?",
+      )
+        .bind(config)
+        .all();
+    await poll(6);
+    const failed = (await records()).results;
+    expect(failed).toEqual([
+      expect.objectContaining({
+        status: "failed",
+        error_message: expect.stringContaining("encryption key"),
+      }),
+    ]);
+
+    if (state === "interrupted") {
+      await DB.prepare(
+        `UPDATE backup_records SET status = 'in_progress',
+         started_at_ms = unixepoch('now', '-2 hours') * 1000,
+         updated_at_ms = unixepoch('now', '-2 hours') * 1000
+       WHERE configuration_id = ?`,
+      )
+        .bind(config)
+        .run();
+    }
+    await DB.prepare(
+      "UPDATE backup_configurations SET encryption_enabled = 0 WHERE id = ?",
+    )
+      .bind(config)
+      .run();
+    await Promise.all([poll(12), poll(12)]);
+    const completed = (await records()).results;
+    expect(completed).toEqual([
+      {
+        id: failed[0].id,
+        status: "completed",
+        error_message: null,
+        storage_path: expect.any(String),
+      },
+    ]);
+    expect(
+      await BACKUP_STORAGE.head(String(completed[0].storage_path)),
+    ).toBeTruthy();
+    const logs = await DB.prepare(
+      "SELECT COUNT(*) AS n FROM backup_audit_logs WHERE restaurant_id = ? AND action = 'backup_created'",
+    )
+      .bind(restaurant)
+      .first();
+    expect(logs).toEqual({ n: 1 });
+  },
+);
+
+it.each(["manual", "health"])(
+  "releases stale records during %s processing and preserves recent activity",
+  async (entryPoint) => {
+    const { id: restaurant } = await buildSeedHelpers(
+      testApp.testDb,
+    ).restaurant();
+    const { DB, BACKUP_STORAGE, CACHE_KV: BACKUP_KV } = testApp.env;
+    const now = Date.now();
+    const stale = now - 2 * 3_600_000;
+    const inputs = [
+      ["old-pending", "pending", new Date(stale).toISOString(), null, null],
+      ["old-running", "in_progress", null, stale, stale],
+      ["undated", "pending", null, null, null],
+      ["active", "in_progress", null, stale, now],
+    ] as const;
+    for (const [name, status, started, startedMs, updatedMs] of inputs) {
+      await DB.prepare(
+        `INSERT INTO backup_records
+       (id, restaurant_id, name, status, backup_type, created_by, started_at, started_at_ms, updated_at_ms)
+       VALUES (?, ?, ?, ?, 'full', 'system', ?, ?, ?)`,
+      )
+        .bind(
+          crypto.randomUUID(),
+          restaurant,
+          name,
+          status,
+          started,
+          startedMs,
+          updatedMs,
+        )
+        .run();
+    }
+    if (entryPoint === "health") {
+      await scheduler.scheduled(
+        { cron: "*/5 * * * *", scheduledTime: now } as ScheduledEvent,
+        { DB, BACKUP_STORAGE, BACKUP_KV } as Parameters<
+          typeof scheduler.scheduled
+        >[1],
+        {} as ExecutionContext,
+      );
+    }
+    const service = new BackupService(DB, BACKUP_STORAGE, BACKUP_KV);
+    await expect(
+      service.createBackup(
+        {
+          restaurant_id: restaurant,
+          name: "Capacity recovered",
+          include_tables: ["orders"],
+          backup_type: "full",
+        },
+        "system",
+      ),
+    ).resolves.toMatchObject({ status: "pending" });
+    const rows = await DB.prepare(
+      "SELECT name, status FROM backup_records WHERE restaurant_id = ? AND name <> 'Capacity recovered' ORDER BY name",
+    )
+      .bind(restaurant)
+      .all();
+    expect(rows.results).toEqual([
+      { name: "active", status: "in_progress" },
+      { name: "old-pending", status: "failed" },
+      { name: "old-running", status: "failed" },
+      { name: "undated", status: "failed" },
+    ]);
+  },
+);
