@@ -52,7 +52,10 @@ describe("VersionSyncService.executeBatchUpdatePlan progress persistence (#21)",
     (
       service as unknown as { provisioningService: unknown }
     ).provisioningService = {
-      deployToTenant: vi.fn(async () => ({ deploymentId: "dep-1" })),
+      deployToTenant: vi.fn(async () => ({
+        success: true,
+        deploymentId: "dep-1",
+      })),
     };
     return service;
   }
@@ -76,8 +79,11 @@ describe("VersionSyncService.executeBatchUpdatePlan progress persistence (#21)",
     expect(readBack?.pendingTenants).toBe(0);
   });
 
-  it("marks the plan completed after a successful run", async () => {
-    await kv.put("update_plan:plan-1", JSON.stringify(makePlan()));
+  it("finishes a successful canary without waiting for an empty rollout", async () => {
+    await kv.put(
+      "update_plan:plan-1",
+      JSON.stringify(makePlan({ strategy: "canary" })),
+    );
     const service = buildService([
       { id: "t1", business_name: "Tenant One", status: "active" },
     ]);

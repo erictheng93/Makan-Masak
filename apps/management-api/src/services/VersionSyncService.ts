@@ -169,7 +169,7 @@ export class VersionSyncService {
       }
 
       // 標記計劃完成並回寫最終進度
-      plan.status = "completed";
+      plan.status = progress.failedTenants > 0 ? "failed" : "completed";
       plan.completedAt = new Date().toISOString();
       await this.env.CACHE_KV.put(
         `update_plan:${plan.id}`,
@@ -261,16 +261,13 @@ export class VersionSyncService {
     await Promise.allSettled(canaryPromises);
 
     // 檢查金絲雀結果
-    const canaryResults = progress.results.filter((r) =>
-      canaryTenants.some((t) => t.id === r.tenantId),
-    );
-    const canaryFailures = canaryResults.filter((r) => r.status === "failed");
-
-    if (canaryFailures.length > 0) {
+    if (progress.failedTenants > 0) {
       // 金絲雀失敗，停止更新
       console.error("Canary update failed, stopping batch update");
       return;
     }
+
+    if (remainingTenants.length === 0) return;
 
     // 等待確認金絲雀運行正常
     await new Promise((resolve) => setTimeout(resolve, 10000));
@@ -302,8 +299,10 @@ export class VersionSyncService {
         tenant.id,
         targetVersion,
       );
-      result.status = "completed";
       result.deploymentId = deployment.deploymentId;
+      if (!deployment.success)
+        throw new Error(deployment.error || "Deployment failed");
+      result.status = "completed";
       progress.completedTenants++;
     } catch (error) {
       result.status = "failed";
