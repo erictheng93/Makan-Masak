@@ -8,6 +8,7 @@ import {
   type D1Database,
   type MeterKey,
 } from "@makanmasak/database";
+import { generateUUID } from "@makanmasak/utils";
 
 export { USAGE_BUCKET_MS, usageBucketStartFor };
 
@@ -23,12 +24,8 @@ export interface UsageBucketDelta {
  * Add `quantity` to the (restaurant, meter, hour) counter, creating it on the
  * first metered call of that hour.
  *
- * This is the metering hot path — it runs once per metered API request — so it
- * is deliberately a single statement that writes a single row. The `ON
- * CONFLICT DO UPDATE` branch, which is what all but the first request of each
- * hour takes, sets only `quantity` and `updated_at_ms`; neither is indexed and
- * neither appears in a partial index's WHERE clause, so SQLite rewrites the
- * table page and no index entry at all.
+ * The guarded increment and its late-event fallback share a D1 transaction.
+ * Ordinary increments update only unindexed columns and write one row.
  */
 export async function recordUsageBucketDelta(
   db: D1Database,
@@ -39,7 +36,7 @@ export async function recordUsageBucketDelta(
   const updatedAt = new Date(now);
 
   const database = drizzle(db);
-  const result = await database
+  const increment = database
     .insert(usageMeterBuckets)
     .values({
       restaurantId: input.restaurantId,
@@ -62,16 +59,29 @@ export async function recordUsageBucketDelta(
       setWhere: isNull(usageMeterBuckets.foldedAt),
     });
 
-  // A delayed writer can reach D1 after its hour was folded. Preserve just
-  // the new delta for the next pass without reopening the billed counter.
-  if (result.meta.changes === 0) {
-    await database.insert(usageEvents).values({
-      restaurantId: input.restaurantId,
-      meterKey: input.meterKey,
-      quantity: input.quantity,
-      occurredAt: bucketStart,
-    });
-  }
+  // changes() reads the preceding upsert's row count in the same transaction.
+  // Only a folded bucket skips the increment and needs a pending event.
+  const lateEvent = database.insert(usageEvents).select(
+    database
+      .select({
+        id: sql<string>`${generateUUID()}`.as(usageEvents.id.name),
+        restaurantId: sql<string>`${input.restaurantId}`.as(
+          usageEvents.restaurantId.name,
+        ),
+        meterKey: sql<MeterKey>`${input.meterKey}`.as(
+          usageEvents.meterKey.name,
+        ),
+        quantity: sql<number>`${input.quantity}`.as(usageEvents.quantity.name),
+        metadata: sql<null>`NULL`.as(usageEvents.metadata.name),
+        aggregatedAt: sql<null>`NULL`.as(usageEvents.aggregatedAt.name),
+        occurredAt: sql<Date>`${bucketStart.getTime()}`.as(
+          usageEvents.occurredAt.name,
+        ),
+      })
+      .from(sql`(SELECT 1)`)
+      .where(sql`changes() = 0`),
+  );
+  await database.batch([increment, lateEvent]);
 }
 
 /**

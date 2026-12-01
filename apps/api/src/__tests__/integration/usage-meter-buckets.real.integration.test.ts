@@ -315,7 +315,25 @@ describe("aggregateUsageMeters bucket folding", () => {
     expect(await readMeters()).toEqual([
       expect.objectContaining({ total_quantity: 15 }),
     ]);
-    await recordUsageBucketDelta(testDb.bindings.DB, { ...delta, quantity: 5 });
+    // Simulate losing the D1 response after commit. No Worker-side fallback
+    // can run, but the delayed increment must still reach the next fold.
+    const db = testDb.bindings.DB;
+    const interruptedDb = Object.create(db) as typeof db;
+    Object.assign(interruptedDb, {
+      async batch(statements: Parameters<typeof db.batch>[0]) {
+        await db.batch(statements);
+        throw new Error("response lost");
+      },
+    });
+    await expect(
+      recordUsageBucketDelta(interruptedDb, { ...delta, quantity: 5 }),
+    ).rejects.toThrow("response lost");
+    expect(await readBuckets()).toEqual([
+      expect.objectContaining({
+        quantity: 12,
+        folded_at_ms: expect.any(Number),
+      }),
+    ]);
     await aggregateUsageMeters(buildEnv());
     expect(await readMeters()).toEqual([
       expect.objectContaining({ total_quantity: 20 }),
