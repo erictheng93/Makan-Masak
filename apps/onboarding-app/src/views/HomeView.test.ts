@@ -48,4 +48,11 @@ describe("home page tour", () => {
       expect(existsSync(PUBLIC_DIR + img.attributes("src"))).toBe(true);
     }
   });
+
+  it("leads with the dashboard screenshot, served from public/", () => {
+    const hero = mount(HomeView).get('[data-testid="home-hero-image"]');
+
+    expect(hero.attributes("src")).toBe("/tour/4-dashboard.jpg");
+    expect(existsSync(PUBLIC_DIR + hero.attributes("src"))).toBe(true);
+  });
 });
