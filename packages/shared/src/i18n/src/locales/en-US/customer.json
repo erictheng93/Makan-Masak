@@ -851,7 +851,8 @@
     "removeMemberWithItems": "{name}'s {count} dishes will be removed too. Remove them?",
     "removeMemberFailed": "Could not remove this member.",
     "removedTitle": "You were removed from this group order",
-    "removedDesc": "The host removed you from this group order, and your dishes were removed with you. To join again, scan the invite QR code again."
+    "removedDesc": "The host removed you from this group order, and your dishes were removed with you. To join again, scan the invite QR code again.",
+    "removedMenuHint": "Anything you add now goes to your own cart, not the group's."
   },
   "messages": {
     "networkError": "Network connection failed, please check your connection",

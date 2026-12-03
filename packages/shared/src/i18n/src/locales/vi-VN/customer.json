@@ -851,7 +851,8 @@
     "removeMemberWithItems": "{count} món của {name} cũng sẽ bị xóa. Bạn chắc chứ?",
     "removeMemberFailed": "Không thể xóa thành viên này.",
     "removedTitle": "Bạn đã bị xóa khỏi đơn nhóm này",
-    "removedDesc": "Chủ nhóm đã xóa bạn khỏi đơn nhóm, các món bạn gọi cũng bị xóa. Muốn tham gia lại, hãy quét lại mã QR mời."
+    "removedDesc": "Chủ nhóm đã xóa bạn khỏi đơn nhóm, các món bạn gọi cũng bị xóa. Muốn tham gia lại, hãy quét lại mã QR mời.",
+    "removedMenuHint": "Món bạn thêm từ giờ sẽ vào giỏ hàng của riêng bạn, không vào đơn nhóm."
   },
   "messages": {
     "networkError": "Kết nối mạng thất bại, vui lòng kiểm tra kết nối của bạn",

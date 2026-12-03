@@ -851,7 +851,8 @@
     "removeMemberWithItems": "{count} hidangan {name} juga akan dibuang. Keluarkan?",
     "removeMemberFailed": "Tidak dapat mengeluarkan ahli ini.",
     "removedTitle": "Anda telah dikeluarkan daripada pesanan kumpulan ini",
-    "removedDesc": "Hos telah mengeluarkan anda, dan hidangan anda turut dibuang. Untuk menyertai semula, imbas kod QR jemputan sekali lagi."
+    "removedDesc": "Hos telah mengeluarkan anda, dan hidangan anda turut dibuang. Untuk menyertai semula, imbas kod QR jemputan sekali lagi.",
+    "removedMenuHint": "Hidangan yang anda tambah sekarang masuk ke troli anda sendiri, bukan troli kumpulan."
   },
   "messages": {
     "networkError": "Sambungan rangkaian gagal, sila semak sambungan anda",

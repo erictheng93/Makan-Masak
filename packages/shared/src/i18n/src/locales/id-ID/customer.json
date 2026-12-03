@@ -851,7 +851,8 @@
     "removeMemberWithItems": "{count} hidangan milik {name} juga akan dihapus. Keluarkan?",
     "removeMemberFailed": "Tidak dapat mengeluarkan anggota ini.",
     "removedTitle": "Anda dikeluarkan dari pesanan grup ini",
-    "removedDesc": "Host mengeluarkan Anda, dan hidangan Anda ikut dihapus. Untuk bergabung lagi, pindai ulang kode QR undangan."
+    "removedDesc": "Host mengeluarkan Anda, dan hidangan Anda ikut dihapus. Untuk bergabung lagi, pindai ulang kode QR undangan.",
+    "removedMenuHint": "Hidangan yang Anda tambahkan sekarang masuk ke keranjang Anda sendiri, bukan grup."
   },
   "messages": {
     "networkError": "Koneksi jaringan gagal, periksa koneksi Anda",

@@ -24,6 +24,7 @@ const groupOrderMock = vi.hoisted(() => ({
   groupOrder: { value: null as null | Record<string, unknown> },
   currentMemberId: { value: "" },
   isHost: { value: false },
+  removedFromGroup: { value: false },
   error: { value: null as string | null },
   createGroupOrder: vi.fn(),
   loadGroupOrder: vi.fn(),
@@ -244,6 +245,7 @@ describe("MenuView table validation", () => {
     groupOrderMock.groupOrder = ref(null);
     groupOrderMock.currentMemberId = ref("");
     groupOrderMock.isHost = ref(false);
+    groupOrderMock.removedFromGroup = ref(false);
     groupOrderMock.error.value = null;
     groupOrderMock.createGroupOrder.mockReset();
     groupOrderMock.loadGroupOrder.mockReset();
@@ -293,6 +295,25 @@ describe("MenuView table validation", () => {
     await flushPromises();
     expect(groupOrderMock.loadGroupOrder).toHaveBeenCalledTimes(1);
     wrapper.unmount();
+  });
+
+  it("tells a diner on the menu that the host removed them from the group", async () => {
+    tableValidationResult.value = { isValid: true, table: { number: "A1" } };
+    restaurantResult.value = { name: "Removal Restaurant" };
+    menuResult.value = {
+      categories: [{ id: 10, name: "Mains", sortOrder: 1 }],
+      menuItems: [],
+    };
+    groupOrderMock.removedFromGroup = ref(true);
+
+    const wrapper = mount(MenuView, {
+      props: { restaurantId: "restaurant-1", tableId: 1 },
+    });
+    await flushPromises();
+
+    const notice = wrapper.find('[data-testid="group-removed"]');
+    expect(notice.exists()).toBe(true);
+    expect(notice.attributes("role")).toBe("status");
   });
 
   it("redirects invalid table deep links to the error page", async () => {
