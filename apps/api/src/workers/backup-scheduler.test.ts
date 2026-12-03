@@ -425,9 +425,10 @@ describe("backup scheduler", () => {
     ).resolves.toBeUndefined();
 
     const preparedSql = db.prepare.mock.calls.map(([sql]) => sql);
-    // The steps after the failed expired-backup query still ran.
+    // The steps after the failed expired-backup query still ran. Anchored on
+    // the metrics select list, not its WHERE, which moved to started_at_ms.
     expect(
-      preparedSql.some((sql) => sql.includes("WHERE date(started_at) = ?")),
+      preparedSql.some((sql) => sql.includes("as average_duration_seconds")),
     ).toBe(true);
     expect(
       preparedSql.some((sql) => sql.includes("DELETE FROM backup_audit_logs")),
