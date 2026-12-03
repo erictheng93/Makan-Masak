@@ -126,9 +126,15 @@ const features = computed(() => [
         </div>
       </div>
       <figure class="min-w-0 rounded-3xl bg-white p-3 shadow-card-lg sm:p-4">
+        <!--
+          Bound, not a static src: plugin-vue turns a static root-relative src
+          into an import, and vitest's module runner then calls createRequire on
+          file:///tour/..., which Windows rejects as not absolute.
+        -->
         <img
-          src="/tour/4-dashboard.jpg"
+          :src="tourSteps[3].src"
           :alt="tourSteps[3].alt"
+          data-testid="home-hero-image"
           width="2880"
           height="1800"
           fetchpriority="high"
