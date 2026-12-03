@@ -1447,12 +1447,45 @@ describe("useGroupOrder — a member's session outlives the instance", () => {
 
     const viewing = useGroupOrder({ restaurantId: "rest-1" });
     vi.mocked(apiClient.get).mockResolvedValueOnce(summaryResponse());
+    vi.mocked(apiClient.post).mockResolvedValueOnce({ active: false });
     await viewing.loadGroupOrder("go-1");
 
+    expect(apiClient.post).toHaveBeenLastCalledWith(
+      "/orders/group/go-1/members/m-2/session",
+      { memberToken: "member-session-1" },
+    );
     expect(viewing.removedFromGroup.value).toBe(true);
     expect(viewing.currentMemberId.value).toBe("");
     expect(readMemberCredentials("go-1")).toBeNull();
     expect(readActiveGroupOrder("rest-1", "7")).toBeNull();
+  });
+
+  // The summary is KV-cached; one that predates the join must not cost the
+  // new member their credential.
+  it("keeps the credential when the summary is stale but the server says active", async () => {
+    await joinOnOneInstance();
+
+    const viewing = useGroupOrder({ restaurantId: "rest-1" });
+    vi.mocked(apiClient.get).mockResolvedValueOnce(summaryResponse());
+    vi.mocked(apiClient.post).mockResolvedValueOnce({ active: true });
+    await viewing.loadGroupOrder("go-1");
+
+    expect(viewing.removedFromGroup.value).toBe(false);
+    expect(viewing.currentMemberId.value).toBe("m-2");
+    expect(readMemberCredentials("go-1")).not.toBeNull();
+    expect(readActiveGroupOrder("rest-1", "7")?.groupOrderId).toBe("go-1");
+  });
+
+  it("keeps the credential when the membership check itself fails", async () => {
+    await joinOnOneInstance();
+
+    const viewing = useGroupOrder({ restaurantId: "rest-1" });
+    vi.mocked(apiClient.get).mockResolvedValueOnce(summaryResponse());
+    vi.mocked(apiClient.post).mockRejectedValueOnce(new Error("offline"));
+    await viewing.loadGroupOrder("go-1");
+
+    expect(viewing.removedFromGroup.value).toBe(false);
+    expect(readMemberCredentials("go-1")).not.toBeNull();
   });
 
   it("tells a diner the moment the host removes them", async () => {

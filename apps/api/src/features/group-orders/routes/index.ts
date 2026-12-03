@@ -1296,6 +1296,33 @@ app.put(
 );
 
 /**
+ * Is this device's member credential still live?
+ * POST /api/v1/orders/group/{groupOrderId}/members/{memberId}/session
+ *
+ * The summary comes through KV, which can lag a join or a removal, so the
+ * client asks here before it throws away a credential the summary no longer
+ * lists. 200 with `active: false` means removed; any error means "don't know".
+ */
+app.post(
+  "/:groupOrderId/members/:memberId/session",
+  validateParams(
+    groupOrderSchemas.groupOrderIdParam.merge(groupOrderSchemas.memberIdParam),
+  ),
+  async (c) => {
+    const { groupOrderId, memberId } = c.get("validatedParams");
+    const memberToken = await readMemberTokenFromBody(c);
+
+    const groupOrderService = new GroupOrdersService(c.env.DB, c.env.CACHE_KV);
+    const active = await groupOrderService.hasMemberSession(
+      groupOrderId,
+      memberId,
+      memberToken,
+    );
+    return c.json({ success: true, data: { active } });
+  },
+);
+
+/**
  * Get group activities
  * GET /api/v1/orders/group/{groupOrderId}/activities
  */

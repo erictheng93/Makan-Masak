@@ -1507,6 +1507,16 @@ describe("GroupOrdersService formatting and cache behavior", () => {
       ],
     });
     useDb(joinService, joinDb);
+    // The conditional INSERT ... SELECT is SQL this mock cannot run; the
+    // real-D1 suite (group-order-join-rename) exercises it, races included.
+    const insertMember = vi
+      .spyOn(
+        joinService as unknown as {
+          insertMemberIfRoom: (row: unknown, max: number) => Promise<boolean>;
+        },
+        "insertMemberIfRoom",
+      )
+      .mockResolvedValue(true);
 
     await expect(
       joinService.joinGroup("ABC12345", {
@@ -1521,12 +1531,15 @@ describe("GroupOrdersService formatting and cache behavior", () => {
         groupOrder: { id: "group-1" },
       },
     });
-    expect(joinDb.inserts[0].payload).toMatchObject({
-      id: "uuid-1",
-      name: "Lin",
-      phone: "0912",
-      email: "lin@example.test",
-    });
+    expect(insertMember).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "uuid-1",
+        name: "Lin",
+        phone: "0912",
+        email: "lin@example.test",
+      }),
+      expect.any(Number),
+    );
     expect(values.has("group_order:group-1")).toBe(false);
   });
 

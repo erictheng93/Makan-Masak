@@ -819,12 +819,15 @@ export function useGroupOrder(options: {
       autoSubmitOnExpiry.value = summary.groupOrder.autoSubmitOnExpiry === true;
       hydrateMemberSession(groupOrderId);
       hydrateHostCredentials(groupOrderId);
-      // Removed while this device was away: the stored credential is dead.
+      // Missing from the summary may mean removed while this device was away,
+      // or only that the summary (KV-cached) predates our join. Ask D1 before
+      // throwing the credential away; if it cannot answer, keep it.
       if (
         memberToken.value &&
         currentMemberId.value &&
         !isHost.value &&
-        !groupOrder.value.members.some((m) => m.id === currentMemberId.value)
+        !groupOrder.value.members.some((m) => m.id === currentMemberId.value) &&
+        !(await isMemberSessionActive(groupOrderId))
       ) {
         markRemoved(groupOrderId);
         return;
@@ -836,6 +839,19 @@ export function useGroupOrder(options: {
           tableId: groupOrder.value.tableId,
         });
       }
+    }
+  }
+
+  /** False only when the server says so; a failed check counts as active. */
+  async function isMemberSessionActive(groupOrderId: string): Promise<boolean> {
+    try {
+      const result = await apiClient.post<{ active: boolean }>(
+        `/orders/group/${groupOrderId}/members/${currentMemberId.value}/session`,
+        { memberToken: memberToken.value },
+      );
+      return result?.active !== false;
+    } catch {
+      return true;
     }
   }
 

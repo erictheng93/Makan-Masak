@@ -162,6 +162,112 @@ describe("group order join preview and member rename", () => {
     expect(json.error.code).toBe("GROUP_MEMBER_NAME_TAKEN");
   });
 
+  it("lets only one of two concurrent renames take the same name", async () => {
+    const { groupOrderId, sam, kim } = await groupWithTwoMembers();
+
+    const results = await Promise.all(
+      [sam, kim].map((m) =>
+        call("PUT", `/${groupOrderId}/members/${m.id}`, {
+          memberName: "Jo",
+          memberToken: m.token,
+        }),
+      ),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+
+    const rows = await testApp.env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM group_members WHERE group_order_id = ? AND name = 'Jo'",
+    )
+      .bind(groupOrderId)
+      .first<{ n: number }>();
+    expect(rows?.n).toBe(1);
+  });
+
+  it("lets only one of two concurrent joins take the same name", async () => {
+    const { shareCode } = await groupWithTwoMembers();
+
+    const results = await Promise.all(
+      [0, 1].map(() =>
+        call("POST", `/join/${shareCode}`, { memberName: "Jo" }),
+      ),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+  });
+
+  it("does not let concurrent joins push a group past its member cap", async () => {
+    const restaurant = await seed.restaurant();
+    const created = await new GroupOrdersService(
+      testApp.env.DB,
+      testApp.env.CACHE_KV,
+    ).createGroupOrder(
+      {
+        restaurantId: String(restaurant.id),
+        hostName: "Alex",
+        maxMembers: 2,
+      } as never,
+      null,
+    );
+    if (!created.data) throw new Error(created.error);
+    const { groupOrderId, shareCode } = created.data;
+
+    const results = await Promise.all(
+      ["Sam", "Kim"].map((memberName) =>
+        call("POST", `/join/${shareCode}`, { memberName }),
+      ),
+    );
+    expect(results.filter((r) => r.status === 200)).toHaveLength(1);
+
+    const rows = await testApp.env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM group_members WHERE group_order_id = ? AND left_at_ms IS NULL",
+    )
+      .bind(groupOrderId)
+      .first<{ n: number }>();
+    expect(rows?.n).toBe(2);
+  });
+
+  describe("member session check", () => {
+    it("reports a live credential as active", async () => {
+      const { groupOrderId, sam } = await groupWithTwoMembers();
+
+      const res = await call(
+        "POST",
+        `/${groupOrderId}/members/${sam.id}/session`,
+        {
+          memberToken: sam.token,
+        },
+      );
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as { data: { active: boolean } };
+      expect(json.data.active).toBe(true);
+    });
+
+    it("reports another member's token as inactive, not as an error", async () => {
+      const { groupOrderId, sam, kim } = await groupWithTwoMembers();
+
+      const res = await call(
+        "POST",
+        `/${groupOrderId}/members/${sam.id}/session`,
+        {
+          memberToken: kim.token,
+        },
+      );
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as { data: { active: boolean } };
+      expect(json.data.active).toBe(false);
+    });
+
+    it("refuses a request without a token", async () => {
+      const { groupOrderId, sam } = await groupWithTwoMembers();
+
+      const res = await call(
+        "POST",
+        `/${groupOrderId}/members/${sam.id}/session`,
+        {},
+      );
+      expect(res.status).toBe(403);
+    });
+  });
+
   describe("host removing a member", () => {
     async function groupWithHostAndOrder() {
       const restaurant = await seed.restaurant();
@@ -221,6 +327,14 @@ describe("group order join preview and member rename", () => {
         memberToken: sam.token,
       });
       expect(rename.status).toBe(403);
+
+      const session = await call(
+        "POST",
+        `/${groupOrderId}/members/${sam.id}/session`,
+        { memberToken: sam.token },
+      );
+      const json = (await session.json()) as { data: { active: boolean } };
+      expect(json.data.active).toBe(false);
     });
 
     it("refuses a member removing someone else", async () => {

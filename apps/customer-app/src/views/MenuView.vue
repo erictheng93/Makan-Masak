@@ -172,6 +172,19 @@
       <!-- 菜單內容 -->
       <div v-else-if="menuStructure" class="lg:flex lg:gap-6 lg:items-start">
         <div class="flex-1 min-w-0 space-y-6 pt-6">
+          <div
+            v-if="groupOrder.removedFromGroup.value"
+            data-testid="group-removed"
+            role="status"
+            class="rounded-2xl bg-ios-card p-4 shadow-card-sm"
+          >
+            <p class="text-sm font-semibold text-ios-text">
+              {{ t("group.removedTitle") }}
+            </p>
+            <p class="mt-1 text-sm text-ios-secondary">
+              {{ t("group.removedDesc") }} {{ t("group.removedMenuHint") }}
+            </p>
+          </div>
           <section
             data-testid="group-order-entry"
             class="rounded-2xl bg-ios-card p-4 shadow-card-sm"

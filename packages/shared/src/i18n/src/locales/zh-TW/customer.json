@@ -851,7 +851,8 @@
     "removeMemberWithItems": "{name} 點的 {count} 道菜會一起刪除，確定要移出嗎？",
     "removeMemberFailed": "無法移除這位成員。",
     "removedTitle": "你已被移出這個揪團",
-    "removedDesc": "主揪把你移出了這個揪團，你點的菜也一併刪除了。如需加入，請再掃一次邀請 QR Code。"
+    "removedDesc": "主揪把你移出了這個揪團，你點的菜也一併刪除了。如需加入，請再掃一次邀請 QR Code。",
+    "removedMenuHint": "現在加入的菜會放進你自己的購物車，不會算進揪團。"
   },
   "messages": {
     "networkError": "網路連接失敗，請檢查您的網路連接",

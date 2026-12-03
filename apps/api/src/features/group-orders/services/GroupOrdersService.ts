@@ -18,7 +18,12 @@ import {
   isNull,
   gte,
   inArray,
+  ne,
+  notExists,
+  getTableColumns,
+  type SQL,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import {
   groupOrders,
   groupMembers,
@@ -747,22 +752,48 @@ export class GroupOrdersService implements IGroupOrderService {
         };
       }
 
-      // Create new member
+      // The checks above give the usual answer; this INSERT repeats both as
+      // its own predicate, so two diners scanning at once cannot both take the
+      // same name or the last seat (D1 runs each statement atomically).
       const memberId = randomUUID();
       const sessionId = randomUUID();
       const now = new Date();
-      await this.db.insert(groupMembers).values({
-        id: memberId,
-        groupOrderId: groupOrder.id,
-        sessionId,
-        name: memberData.memberName,
-        phone: memberData.phone || null,
-        email: memberData.email || null,
-        role: "member",
-        joinedAt: now,
-        lastActiveAt: now,
-        isActive: true,
-      });
+      const inserted = await this.insertMemberIfRoom(
+        {
+          id: memberId,
+          groupOrderId: groupOrder.id,
+          userId: null,
+          sessionId,
+          name: memberData.memberName,
+          phone: memberData.phone || null,
+          email: memberData.email || null,
+          avatarUrl: null,
+          role: "member",
+          permissions: {},
+          joinedAt: now,
+          lastActiveAt: now,
+          isActive: true,
+          leftAt: null,
+        },
+        maxMembers,
+      );
+      if (!inserted) {
+        const [after] = await this.db
+          .select({ count: sql<number>`COUNT(*)` })
+          .from(groupMembers)
+          .where(
+            and(
+              eq(groupMembers.groupOrderId, groupOrder.id),
+              isNull(groupMembers.leftAt),
+            ),
+          );
+        return after.count >= maxMembers
+          ? { success: false, error: "Group order is full" }
+          : {
+              success: false,
+              error: "Member name already exists in this group",
+            };
+      }
 
       // Log activity
       await this.logActivity(
@@ -811,6 +842,63 @@ export class GroupOrdersService implements IGroupOrderService {
   }
 
   /**
+   * INSERT ... SELECT that writes the row only while the name is free among
+   * active members and the group is below `maxMembers`. Drizzle's insert-select
+   * needs every column in table order, hence the full row.
+   */
+  private async insertMemberIfRoom(
+    row: typeof groupMembers.$inferInsert &
+      Record<keyof typeof groupMembers.$inferSelect, unknown>,
+    maxMembers: number,
+  ): Promise<boolean> {
+    const columns = getTableColumns(groupMembers);
+    const fields = Object.fromEntries(
+      Object.entries(columns).map(([key, column]) => [
+        key,
+        sql`${sql.param(row[key as keyof typeof row], column)}`,
+      ]),
+    ) as Record<keyof typeof columns, SQL>;
+    const other = alias(groupMembers, "other_member");
+    const activeCount = this.db
+      .select({ n: sql<number>`COUNT(*)` })
+      .from(other)
+      .where(
+        and(eq(other.groupOrderId, row.groupOrderId), isNull(other.leftAt)),
+      );
+
+    const rows = await this.db
+      .insert(groupMembers)
+      // Cast: the fields are bound params, so their static type is SQL rather
+      // than each column's. Drizzle still checks key order at runtime.
+      .select(
+        (qb) =>
+          qb
+            .select(fields)
+            .from(groupOrders)
+            .where(
+              and(
+                eq(groupOrders.id, row.groupOrderId),
+                notExists(
+                  this.db
+                    .select({ id: other.id })
+                    .from(other)
+                    .where(
+                      and(
+                        eq(other.groupOrderId, row.groupOrderId),
+                        eq(other.name, row.name),
+                        isNull(other.leftAt),
+                      ),
+                    ),
+                ),
+                sql`(${activeCount}) < ${maxMembers}`,
+              ),
+            ) as never,
+      )
+      .returning({ id: groupMembers.id });
+    return rows.length > 0;
+  }
+
+  /**
    * Change a member's display name. Members join from a scanned link under an
    * automatic name, so this is how they become recognisable to the table.
    */
@@ -832,27 +920,39 @@ export class GroupOrdersService implements IGroupOrderService {
       return { success: false, error: validation.error };
     }
 
-    const clash = await this.db
-      .select({ id: groupMembers.id })
-      .from(groupMembers)
+    // One statement, so the clash check and the write cannot interleave with a
+    // concurrent rename to the same name (D1 runs each statement atomically).
+    // `.returning` rather than meta.changes, which D1 does not report reliably
+    // on every path (#487).
+    const other = alias(groupMembers, "other_member");
+    const renamed = await this.db
+      .update(groupMembers)
+      .set({ name: memberName, lastActiveAt: new Date() })
       .where(
         and(
-          eq(groupMembers.groupOrderId, groupOrderId),
-          eq(groupMembers.name, memberName),
-          isNull(groupMembers.leftAt),
+          eq(groupMembers.id, memberId),
+          notExists(
+            this.db
+              .select({ id: other.id })
+              .from(other)
+              .where(
+                and(
+                  eq(other.groupOrderId, groupOrderId),
+                  eq(other.name, memberName),
+                  isNull(other.leftAt),
+                  ne(other.id, memberId),
+                ),
+              ),
+          ),
         ),
-      );
-    if (clash.some((row) => row.id !== memberId)) {
+      )
+      .returning({ id: groupMembers.id });
+    if (renamed.length === 0) {
       return {
         success: false,
         error: "Member name already exists in this group",
       };
     }
-
-    await this.db
-      .update(groupMembers)
-      .set({ name: memberName, lastActiveAt: new Date() })
-      .where(eq(groupMembers.id, memberId));
     await this.invalidateGroupOrderCache(groupOrderId);
 
     return {
@@ -2882,27 +2982,38 @@ export class GroupOrdersService implements IGroupOrderService {
     }
   }
 
+  /**
+   * Straight from D1, never the KV summary, and a failed read throws rather
+   * than answering "no": the client clears its credentials on a "no".
+   */
+  async hasMemberSession(
+    groupOrderId: string,
+    memberId: string,
+    memberToken: string,
+  ): Promise<boolean> {
+    const rows = await this.db
+      .select({ id: groupMembers.id })
+      .from(groupMembers)
+      .where(
+        and(
+          eq(groupMembers.groupOrderId, groupOrderId),
+          eq(groupMembers.id, memberId),
+          eq(groupMembers.sessionId, memberToken),
+          eq(groupMembers.isActive, true),
+          isNull(groupMembers.leftAt),
+        ),
+      )
+      .limit(1);
+    return rows.length > 0;
+  }
+
   async isMemberSession(
     groupOrderId: string,
     memberId: string,
     memberToken: string,
   ): Promise<boolean> {
     try {
-      const rows = await this.db
-        .select({ id: groupMembers.id })
-        .from(groupMembers)
-        .where(
-          and(
-            eq(groupMembers.groupOrderId, groupOrderId),
-            eq(groupMembers.id, memberId),
-            eq(groupMembers.sessionId, memberToken),
-            eq(groupMembers.isActive, true),
-            isNull(groupMembers.leftAt),
-          ),
-        )
-        .limit(1);
-
-      return rows.length > 0;
+      return await this.hasMemberSession(groupOrderId, memberId, memberToken);
     } catch (error) {
       this.errorTracker.logError("isMemberSession", error as Error, {
         groupOrderId,
