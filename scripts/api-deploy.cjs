@@ -25,6 +25,7 @@
 
 const path = require("path");
 const { execFileSync, spawnSync } = require("child_process");
+const { packageBin } = require("./package-bin.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
 const cwdApp = path.relative(ROOT, process.cwd()).split(path.sep).join("/");
@@ -92,11 +93,13 @@ function main() {
     );
   }
 
+  // No shell, so the message reaches wrangler as one argument on Windows too.
+  // --dry-run passes through to check that without deploying.
+  const [node, wrangler] = packageBin("wrangler", process.cwd());
   const result = spawnSync(
-    "pnpm",
+    node,
     [
-      "exec",
-      "wrangler",
+      ...wrangler,
       "deploy",
       "--env",
       env,
@@ -104,8 +107,9 @@ function main() {
       tag,
       "--message",
       `${tag} ${subject}`,
+      ...process.argv.filter((a) => a === "--dry-run"),
     ],
-    { stdio: "inherit", shell: process.platform === "win32" },
+    { stdio: "inherit" },
   );
   if (result.status === 0 && SMOKE_APPS.has(APP)) {
     console.log("\n→ Now run: pnpm smoke:order-flow");

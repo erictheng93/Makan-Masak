@@ -16,6 +16,7 @@
 const fs = require("fs");
 const path = require("path");
 const { execFileSync, spawnSync } = require("child_process");
+const { packageBin } = require("./package-bin.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
 /** Apps whose deploy should be followed by the production smoke check. */
@@ -25,9 +26,9 @@ const SMOKE_APPS = new Set([
   "makanmasak-kitchen-display",
 ]);
 
-const sh = process.platform === "win32";
-const run = (cmd, args, opts = {}) => {
-  const r = spawnSync(cmd, args, { stdio: "inherit", shell: sh, ...opts });
+// No shell: on Windows it split --commit-message=<subject> into stray words.
+const run = ([cmd, lead], args, opts = {}) => {
+  const r = spawnSync(cmd, [...lead, ...args], { stdio: "inherit", ...opts });
   if (r.status !== 0) process.exit(r.status ?? 1);
 };
 
@@ -44,11 +45,14 @@ function main() {
   const allowDirty = argv.includes("--allow-dirty");
   const pkgName = JSON.parse(fs.readFileSync("package.json", "utf8")).name;
 
-  run("node", [
-    path.join(__dirname, "require-clean-build.cjs"),
-    ...argv.filter((a) => a === "--allow-dirty"),
-  ]);
-  run("pnpm", ["exec", "turbo", "run", "build", `--filter=${pkgName}...`], {
+  run(
+    [process.execPath, []],
+    [
+      path.join(__dirname, "require-clean-build.cjs"),
+      ...argv.filter((a) => a === "--allow-dirty"),
+    ],
+  );
+  run(packageBin("turbo", ROOT), ["run", "build", `--filter=${pkgName}...`], {
     cwd: ROOT,
   });
   if (argv.includes("--build-only")) return;
@@ -57,9 +61,7 @@ function main() {
     execFileSync("git", a, { cwd: ROOT, encoding: "utf8" }).trim();
   const sha = git("rev-parse", "--short=12", "HEAD");
   const subject = git("log", "-1", "--format=%s").slice(0, 100);
-  run("pnpm", [
-    "exec",
-    "wrangler",
+  run(packageBin("wrangler", process.cwd()), [
     "pages",
     "deploy",
     "dist",
