@@ -30,6 +30,8 @@ describe("CouponService.updateCoupon", () => {
 
     expect(writtenValues).toMatchObject({ name: "Moved coupon" });
     expect(writtenValues).not.toHaveProperty("restaurantId");
+    expect(set).toHaveBeenCalledOnce();
+    expect(where).toHaveBeenCalledOnce();
   });
 });
 
@@ -118,6 +120,30 @@ describe("CouponService.assertCouponRedeemable per-user limit", () => {
 
     await expect(
       service.assertCouponRedeemable(buildCoupon(), {
+        restaurantId: "restaurant-1",
+        orderAmountCents: 1000,
+        mode: "redeem",
+      }),
+    ).resolves.toBeUndefined();
+    expect(select).not.toHaveBeenCalled();
+  });
+
+  it("rejects another restaurant's coupon but accepts a platform-wide one", async () => {
+    const { service, select } = buildService();
+
+    await expect(
+      service.assertCouponRedeemable(
+        buildCoupon({ restaurantId: "restaurant-2" }),
+        {
+          restaurantId: "restaurant-1",
+          orderAmountCents: 1000,
+          mode: "redeem",
+        },
+      ),
+    ).rejects.toMatchObject({ code: "COUPON_WRONG_RESTAURANT" });
+
+    await expect(
+      service.assertCouponRedeemable(buildCoupon({ restaurantId: null }), {
         restaurantId: "restaurant-1",
         orderAmountCents: 1000,
         mode: "redeem",

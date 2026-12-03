@@ -244,6 +244,28 @@ describe("push subscription routes", () => {
     expect(env.CACHE_KV.put).not.toHaveBeenCalled();
   });
 
+  it("refuses a restaurant scope to a non-admin without a restaurant", async () => {
+    const env = createEnv();
+    auth.user = {
+      id: "user-50",
+      username: "floating",
+      role: 2,
+      restaurantId: undefined,
+    };
+
+    const response = await request("/subscribe", env, {
+      method: "POST",
+      body: JSON.stringify(subscribePayload({ restaurant_id: "restaurant-1" })),
+    });
+
+    expect(response.status).toBe(403);
+    expect((await json(response)).error?.code).toBe(
+      "PUSH_SUBSCRIPTION_FORBIDDEN",
+    );
+    expect(env.CACHE_KV.get).not.toHaveBeenCalled();
+    expect(env.CACHE_KV.put).not.toHaveBeenCalled();
+  });
+
   it("deletes a subscription by explicit id or endpoint hash", async () => {
     const env = createEnv();
     const explicitId = "subscription-abc";

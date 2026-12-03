@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import type { D1Database } from "@cloudflare/workers-types";
-import { restaurants } from "../schema";
 import { RestaurantService } from "./restaurant";
 
 function createServiceWithDb<TDb extends object>(

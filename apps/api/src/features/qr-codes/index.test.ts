@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const loggerFns = vi.hoisted(() => ({
   info: vi.fn(),
@@ -19,6 +19,12 @@ vi.mock("./routes", () => {
 });
 
 describe("qr-codes feature module", () => {
+  // Restored here rather than at the end of the body, which a failed
+  // assertion would skip.
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("initializes metadata, health status, routes, and singleton exports", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-06-08T08:30:00.000Z"));
@@ -65,7 +71,5 @@ describe("qr-codes feature module", () => {
       name: "qr-codes",
       status: "healthy",
     });
-
-    vi.useRealTimers();
   });
 });

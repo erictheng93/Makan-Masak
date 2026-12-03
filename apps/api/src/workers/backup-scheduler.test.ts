@@ -425,10 +425,11 @@ describe("backup scheduler", () => {
     ).resolves.toBeUndefined();
 
     const preparedSql = db.prepare.mock.calls.map(([sql]) => sql);
-    expect(preparedSql.some((sql) => sql.includes("expires_at"))).toBe(false);
+    // The steps after the failed expired-backup query still ran. Anchored on
+    // the metrics select list, not its WHERE, which moved to started_at_ms.
     expect(
-      preparedSql.some((sql) => sql.includes("backup_metrics_daily")),
-    ).toBe(false);
+      preparedSql.some((sql) => sql.includes("as average_duration_seconds")),
+    ).toBe(true);
     expect(
       preparedSql.some((sql) => sql.includes("DELETE FROM backup_audit_logs")),
     ).toBe(true);
@@ -438,8 +439,15 @@ describe("backup scheduler", () => {
     expect(env.ANALYTICS.writeDataPoint).toHaveBeenCalledWith(
       expect.objectContaining({
         blobs: ["daily_maintenance_completed"],
+        // [timestamp, backups cleaned, audit logs, alerts, errors]: the one
+        // failed step is counted, the later deletes report their changes.
+        doubles: [expect.any(Number), 0, 1, 1, 1],
         indexes: ["maintenance"],
       }),
+    );
+    expect(console.error).toHaveBeenCalledWith(
+      "Daily maintenance step failed: expired_backup_cleanup",
+      expect.any(Error),
     );
   });
 
@@ -509,6 +517,7 @@ describe("backup scheduler", () => {
   });
 
   it("refuses production restore drill execution without explicit approval", async () => {
+    const executor = vi.fn();
     await expect(
       executeRestoreDrill(
         {
@@ -516,9 +525,11 @@ describe("backup scheduler", () => {
           backupFile: "backup.sql",
           restoreDatabase: "makanmasak-restore-drill-prod",
           dryRun: false,
+          productionApproval: "yes",
         },
-        vi.fn(),
+        executor,
       ),
     ).rejects.toThrow("Production restore drills require productionApproval");
+    expect(executor).not.toHaveBeenCalled();
   });
 });

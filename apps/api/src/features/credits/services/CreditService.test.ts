@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const bcryptHash = vi.hoisted(() => vi.fn());
 const bcryptCompare = vi.hoisted(() => vi.fn());
@@ -16,7 +16,6 @@ import {
   creditAccounts,
   creditCards,
   creditLedgerEntries,
-  creditTopupIntents,
 } from "@makanmasak/database";
 import {
   createMutationFixtureDb,
@@ -78,11 +77,9 @@ const card = {
  * `listLedgerForExport`, `findLedgerByIdempotencyKey`), so all three are
  * registered below. `findBalanceLedgerDrift` left-joins `creditLedgerEntries`
  * but selects `from(creditAccounts)`, so that call still routes to
- * `creditAccounts` — joins never change the routing table.
- * `creditTopupIntents` belongs to `CreditTopupService`, not this file's
- * service, and is never selected here; it is imported only so the
- * regression test below has a real, unregistered table to demonstrate the
- * "<unknown table>" case.
+ * `creditAccounts` — joins never change the routing table. The harness's own
+ * routing and missing/exhausted-fixture behaviour is covered by
+ * `packages/database/src/testing/select-fixtures.test.ts`.
  *
  * Neither this service's selects nor its mutations are wrapped in try/catch
  * on the read paths — the one try/catch, in `expireStaleAccounts`, wraps
@@ -112,8 +109,8 @@ function createFakeDb() {
   const drizzleBatchFn = vi.fn(
     async (statements: unknown[]) => statements.map(() => []) as unknown[],
   );
-  const prepareFn = vi.fn(() => ({
-    bind: vi.fn(function bind(this: unknown) {
+  const prepareFn = vi.fn((_sql: string) => ({
+    bind: vi.fn(function bind(this: unknown, ..._values: unknown[]) {
       return this;
     }),
   }));
@@ -186,32 +183,8 @@ describe("CreditService", () => {
     );
   });
 
-  it("routes select fixtures by table and reports missing fixtures", async () => {
-    const { db, mockSelectResults } = createService();
-    mockSelectResults({
-      creditAccounts: [[account], [{ ...account, id: "account-2" }]],
-      creditCards: [[card]],
-    });
-
-    // Read in reverse declaration order: routing follows the table passed to
-    // from(), not the execution order.
-    await expect(db.select().from(creditCards).get()).resolves.toEqual(card);
-    await expect(db.select().from(creditAccounts).get()).resolves.toEqual(
-      account,
-    );
-    await expect(db.select().from(creditAccounts).get()).resolves.toEqual({
-      ...account,
-      id: "account-2",
-    });
-    await expect(db.select().from(creditAccounts).get()).rejects.toThrow(
-      "No select fixtures remaining for creditAccounts",
-    );
-    // creditTopupIntents is selected by CreditTopupService, not
-    // CreditService, so it stays out of fixtureTables here and reports
-    // <unknown table>.
-    await expect(db.select().from(creditTopupIntents).get()).rejects.toThrow(
-      "Missing select fixture for <unknown table>",
-    );
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("issues cards, audits opening balances, and rejects negative balances", async () => {
@@ -330,6 +303,7 @@ describe("CreditService", () => {
   it("spends with replay, guard, PIN, and atomic ledger movement branches", async () => {
     const {
       service,
+      rawDb,
       mockSelectResults,
       mockMutationResults,
       mockBatchResults,
@@ -498,6 +472,26 @@ describe("CreditService", () => {
       accountId: "account-1",
       balanceAfterCents: 48000,
     });
+    // The spend debits the balance (negative delta) behind the guard that
+    // keeps it atomic: same currency, still active, balance still covers it.
+    const spendUpdate = rawDb.prepare.mock.results
+      .map((result, index) => ({
+        sql: rawDb.prepare.mock.calls[index]?.[0] ?? "",
+        bind: result.value.bind,
+      }))
+      .filter(({ sql }) => sql.includes("UPDATE credit_accounts"))
+      .at(-1);
+    expect(spendUpdate?.sql).toContain(
+      "AND currency = ? AND status = 'active' AND balance_cents >= ?",
+    );
+    expect(spendUpdate?.bind).toHaveBeenCalledWith(
+      -2000,
+      expect.any(Number),
+      expect.any(Number),
+      "account-1",
+      "TWD",
+      2000,
+    );
 
     mockSelectResults({
       creditLedgerEntries: [

@@ -168,6 +168,20 @@ describe("VerificationService", () => {
       .where(eq(users.id, userId));
     expect(user.tokenVersion).toBe(4);
     expect(user.passwordHash).not.toBe("old-hash");
+
+    // The token is single-use: replaying it must not reset the password again.
+    await expect(
+      service().resetPassword({
+        token,
+        newPassword: "AnotherPass456!",
+        ipAddress: "203.0.113.10",
+      }),
+    ).resolves.toMatchObject({ success: false });
+    const [afterReplay] = await testDb.drizzle
+      .select({ passwordHash: users.passwordHash })
+      .from(users)
+      .where(eq(users.id, userId));
+    expect(afterReplay.passwordHash).toBe(user.passwordHash);
   });
 
   it("leaves sessions alone when the reset token is rejected", async () => {

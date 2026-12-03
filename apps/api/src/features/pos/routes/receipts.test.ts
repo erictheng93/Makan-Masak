@@ -33,8 +33,25 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", mocks.user);
     await next();
   }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
   requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
   ),
 }));
 
@@ -182,6 +199,32 @@ describe("POS receipt routes", () => {
     mocks.tenantAccess.requireRegisterAndShift.mockResolvedValue(undefined);
   });
 
+  it.each([2, 3, 5])(
+    "rejects role %i from every receipt route",
+    async (role) => {
+      mocks.user = { ...mocks.user, role };
+
+      const responses = await Promise.all([
+        request("/print", {
+          method: "POST",
+          body: JSON.stringify(printPayload()),
+          headers: { "Content-Type": "application/json" },
+        }),
+        request(`/${receiptId}/reprint`, { method: "POST" }),
+        request(`/${receiptId}/cancel`, { method: "POST" }),
+        request(`/registers/${registerId}/receipts`),
+        request(`/${receiptId}`),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403, 403]);
+      expect(mocks.receiptService.printReceipt).not.toHaveBeenCalled();
+      expect(mocks.receiptService.reprintReceipt).not.toHaveBeenCalled();
+      expect(mocks.receiptService.cancelPrint).not.toHaveBeenCalled();
+      expect(mocks.receiptService.getReceipts).not.toHaveBeenCalled();
+      expect(mocks.receiptService.getReceiptDetail).not.toHaveBeenCalled();
+    },
+  );
+
   it("blocks foreign receipt and register resources before accessing them", async () => {
     mocks.tenantAccess.requireReceipt.mockRejectedValueOnce(
       new ApiError("FORBIDDEN", "只能存取自己餐廳的收據", 403),
@@ -198,6 +241,28 @@ describe("POS receipt routes", () => {
 
     expect(response.status).toBe(403);
     expect(mocks.receiptService.getReceipts).not.toHaveBeenCalled();
+
+    mocks.tenantAccess.requireRegisterAndShift.mockRejectedValueOnce(
+      new ApiError("FORBIDDEN", "只能存取自己餐廳的收銀機", 403),
+    );
+    response = await request("/print", {
+      method: "POST",
+      body: JSON.stringify(printPayload()),
+      headers: {
+        "Content-Type": "application/json",
+        "X-Register-Id": registerId,
+        "X-Shift-Id": shiftId,
+      },
+    });
+
+    expect(response.status).toBe(403);
+    expect(mocks.tenantAccess.requireRegisterAndShift).toHaveBeenCalledWith(
+      expect.objectContaining({ restaurantId: "restaurant-1" }),
+      registerId,
+      shiftId,
+    );
+    expect(mocks.resolveOrderIdentity).not.toHaveBeenCalled();
+    expect(mocks.receiptService.printReceipt).not.toHaveBeenCalled();
   });
 
   it("prints receipts with register and shift headers", async () => {
@@ -328,6 +393,10 @@ describe("POS receipt routes", () => {
     response = await request(`/${receiptId}/cancel`, { method: "POST" });
     body = await json(response);
     expect(response.status).toBe(200);
+    expect(mocks.tenantAccess.requireReceipt).toHaveBeenCalledWith(
+      expect.objectContaining({ restaurantId: "restaurant-1" }),
+      receiptId,
+    );
     expect(mocks.receiptService.cancelPrint).toHaveBeenCalledWith(receiptId);
     expect(body.success).toBe(true);
   });

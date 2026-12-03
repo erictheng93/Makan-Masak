@@ -94,6 +94,8 @@ describe("group ordering CSRF exemptions", () => {
       // The request may still fail on validation or auth — what it must not do
       // is die at CSRF, which no customer-app request can ever satisfy.
       expect(code).not.toBe("CSRF_TOKEN_MISSING");
+      // ...and it must hit a real route, or a renamed path passes vacuously.
+      expect(code).not.toBe("ROUTE_NOT_FOUND");
     },
   );
 

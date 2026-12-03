@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 const loggerFns = vi.hoisted(() => ({
   info: vi.fn(),
@@ -28,6 +28,13 @@ describe("menu feature module", () => {
   beforeAll(async () => {
     await import("./index");
   }, 60_000);
+
+  // The body installs fake timers and a Date.now spy and only undoes them on
+  // the happy path; a failing assertion must not leak a frozen clock.
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   it("initializes metadata, health, diagnostics, routes, and cleanup exports", async () => {
     // Import before installing fake timers: under fake timers a slow load
@@ -118,7 +125,6 @@ describe("menu feature module", () => {
     expect(module.getStatistics()).toMatchObject({
       name: "menu",
       version: "1.0.0",
-      routes: { total: 24 },
     });
     expect(module.getConfiguration()).toMatchObject({
       name: "menu",

@@ -51,7 +51,6 @@ type CreatedRegister = PosData<RegisterService["createRegister"]>;
 const POS_BASE = "https://test/api/v1/pos";
 const CUSTOMER_ORDERS_ENDPOINT = "https://test/api/v1/customers/me/orders";
 const CUSTOMER_AUTH_BASE = "https://test/api/v1/customer/auth";
-const DUMMY_UUID = "00000000-0000-4000-8000-000000000001";
 const CSRF_HEADERS = {
   host: "test",
   origin: "https://test",
@@ -135,7 +134,7 @@ describe("POS and customer role coverage", () => {
 
   it("allows role 4 (cashier) to open and end a shift", async () => {
     const restaurant = await seed.restaurant();
-    const { restaurantRegister, cashier, cashierToken, cashierId } =
+    const { restaurantRegister, cashierToken, cashierId } =
       await setupCashierAndRegister(restaurant, "cashier-role4-shift-open");
 
     const startShiftRes = await testApp.app.fetch(
@@ -180,7 +179,7 @@ describe("POS and customer role coverage", () => {
 
   it("allows role 4 (cashier) to read cash-movement lists", async () => {
     const restaurant = await seed.restaurant();
-    const { restaurantRegister, cashier, cashierToken, cashierId } =
+    const { restaurantRegister, cashierToken, cashierId } =
       await setupCashierAndRegister(restaurant, "cashier-role4-movement");
 
     const startShiftRes = await testApp.app.fetch(
@@ -721,19 +720,7 @@ describe("POS and customer role coverage", () => {
     );
 
     for (const path of ownerOnlyPaths) {
-      const isPost = path.includes("/activate")
-        ? true
-        : path.startsWith("/cash-movements/") ||
-            path.startsWith("/refunds/") ||
-            path.startsWith("/shifts/stats") ||
-            path.startsWith("/reports/") ||
-            path.startsWith("/cash-movements/") ||
-            path.includes("/appro")
-          ? false
-          : false;
-      // simplify method selection per case
       const method =
-        path.includes("/activate") ||
         path.includes("/approve") ||
         path.includes("/reject") ||
         path.includes("/cancel")
@@ -750,7 +737,7 @@ describe("POS and customer role coverage", () => {
         }),
       );
 
-      expect(denyRes.status).toBe(403);
+      expect(denyRes.status, path).toBe(403);
       const denyJson = await readEnvelope(denyRes);
       expect(denyJson.success).toBe(false);
       expect(denyJson.error?.code).toBe("INSUFFICIENT_ROLE");
@@ -780,6 +767,9 @@ describe("POS and customer role coverage", () => {
 
   it("rejects role 5 (customer) from cashier APIs", async () => {
     const customerSession = await loginCustomerSession("+886911000000");
+    // A real customer JWT, so the 401 below is the staff guard refusing a
+    // customer-typed token, not a malformed or missing one.
+    expect(customerSession.accessToken.split(".")).toHaveLength(3);
     const res = await testApp.app.fetch(
       new Request(`${POS_BASE}/registers`, {
         headers: {
@@ -791,7 +781,7 @@ describe("POS and customer role coverage", () => {
     expect(res.status).toBe(401);
     const json = await readEnvelope(res);
     expect(json.success).toBe(false);
-    expect(json.error?.code).toBeDefined();
+    expect(json.error?.code).toBe("TOKEN_INVALID");
   });
 
   async function loginCustomerSession(phone: string): Promise<{

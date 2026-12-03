@@ -49,9 +49,26 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", currentUser.value);
     await next();
   }),
-  requireRole: vi.fn(() => async (_c: unknown, next: () => Promise<void>) => {
-    await next();
-  }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
+  requireRole: vi.fn(
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
+  ),
 }));
 
 vi.mock("../../../middleware/moduleGate", () => ({
@@ -427,9 +444,8 @@ describe("reservations routes", () => {
       ),
     );
 
-    // This bare route test does not install app-factory's ApiError handler;
-    // the assertion below verifies that no write path is reached. The full API
-    // handler turns the thrown RESTAURANT_NOT_FOUND error into a 404 response.
+    // handleAppError turns the thrown RESTAURANT_NOT_FOUND into a 404, and no
+    // write path is reached.
     expect(response.status).toBe(404);
     expect(createReservation).not.toHaveBeenCalled();
     expect(getPublicReservationRestaurant).toHaveBeenCalledWith(
@@ -524,6 +540,69 @@ describe("reservations routes", () => {
 
     expect(denied.status).toBe(403);
     expect(cancelReservation).not.toHaveBeenCalled();
+  });
+
+  describe("role gate", () => {
+    const call = (path: string, method = "GET") =>
+      app.fetch(
+        new Request(`https://test${path}`, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: method === "GET" ? undefined : JSON.stringify({}),
+        }),
+        createEnv() as never,
+      );
+
+    it.each([2, 5])(
+      "rejects role %i from every staff reservation route",
+      async (role) => {
+        currentUser.value = { ...currentUser.value, role };
+
+        const responses = await Promise.all([
+          call("/reservation-1"),
+          call("/reservation-1/arrive", "POST"),
+          call("/reservation-1/complete", "POST"),
+        ]);
+
+        expect(responses.map((r) => r.status)).toEqual([403, 403, 403]);
+        expect(getReservationById).not.toHaveBeenCalled();
+        expect(markArrived).not.toHaveBeenCalled();
+        expect(completeReservation).not.toHaveBeenCalled();
+      },
+    );
+
+    it("keeps service crew out of booking edits, confirmations and no-shows", async () => {
+      currentUser.value = { ...currentUser.value, role: 3 };
+
+      const responses = await Promise.all([
+        call("/reservation-1", "PUT"),
+        call("/reservation-1/confirm", "POST"),
+        call("/reservation-1/no-show", "POST"),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403]);
+      expect(updateReservation).not.toHaveBeenCalled();
+      expect(confirmReservation).not.toHaveBeenCalled();
+      expect(markNoShow).not.toHaveBeenCalled();
+    });
+
+    it.each([3, 4])(
+      "rejects role %i from reservation stats and slot setup",
+      async (role) => {
+        currentUser.value = { ...currentUser.value, role };
+
+        const responses = await Promise.all([
+          call("/stats/restaurant-1"),
+          call("/slots", "POST"),
+          call("/slots/batch", "POST"),
+        ]);
+
+        expect(responses.map((r) => r.status)).toEqual([403, 403, 403]);
+        expect(getReservationStats).not.toHaveBeenCalled();
+        expect(createSlot).not.toHaveBeenCalled();
+        expect(batchCreateSlots).not.toHaveBeenCalled();
+      },
+    );
   });
 
   it("lists protected reservations with role-scoped filters", async () => {
@@ -648,7 +727,7 @@ describe("reservations routes", () => {
           createEnv() as never,
         ),
       );
-      expect(response.status).toBeGreaterThanOrEqual(400);
+      expect(response.status).toBe(403);
       expect(fn).not.toHaveBeenCalled();
     }
   });
@@ -706,5 +785,42 @@ describe("reservations routes", () => {
     await expect(batchResponse.json()).resolves.toMatchObject({
       data: { created: 7 },
     });
+  });
+
+  it("refuses an owner's stats and slot writes for another restaurant", async () => {
+    const env = createEnv();
+
+    const responses = await withSilencedRouteError(() =>
+      Promise.all([
+        app.fetch(new Request("https://test/stats/restaurant-2"), env as never),
+        app.fetch(
+          new Request("https://test/slots", {
+            method: "POST",
+            body: JSON.stringify({
+              restaurantId: "restaurant-2",
+              date: "2026-06-08",
+              time: "18:00",
+            }),
+          }),
+          env as never,
+        ),
+        app.fetch(
+          new Request("https://test/slots/batch", {
+            method: "POST",
+            body: JSON.stringify({
+              restaurantId: "restaurant-2",
+              date: "2026-06-08",
+              times: ["18:00"],
+            }),
+          }),
+          env as never,
+        ),
+      ]),
+    );
+
+    expect(responses.map((r) => r.status)).toEqual([403, 403, 403]);
+    expect(getReservationStats).not.toHaveBeenCalled();
+    expect(createSlot).not.toHaveBeenCalled();
+    expect(batchCreateSlots).not.toHaveBeenCalled();
   });
 });

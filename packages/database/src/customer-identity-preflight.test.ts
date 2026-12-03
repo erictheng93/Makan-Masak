@@ -75,6 +75,34 @@ describe("customer identity migration preflight", () => {
          VALUES ('identity-b', 'customer-a', 'password', 'b@example.com',
            'hash-b', 1, 1)`,
       ).run(),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/UNIQUE constraint failed/);
+
+    // The partial index only covers provider = 'password'; a second,
+    // non-password identity for the same customer must still be accepted.
+    await testDb.bindings.DB.prepare(
+      `INSERT INTO customer_auth_identities
+        (id, customer_id, provider, provider_uid, created_at_ms, updated_at_ms)
+       VALUES ('identity-c', 'customer-a', 'google', 'google-sub-1', 1, 1)`,
+    ).run();
+  });
+
+  it("reports ok when phones and emails are distinct after normalisation", async () => {
+    await testDb.bindings.DB.prepare(
+      `INSERT INTO customers
+        (id, display_name, primary_phone, primary_email, created_at_ms, updated_at_ms)
+       VALUES ('customer-a', 'Customer A', '+886912345678', 'a@example.com', 1, 1)`,
+    ).run();
+    await testDb.bindings.DB.prepare(
+      `INSERT INTO users
+        (id, username, email, phone, full_name, password_hash, role, is_active,
+         is_verified, created_at_ms, updated_at_ms)
+       VALUES ('018f0000-0000-7000-8000-000000000556',
+         'legacy-b', 'b@example.com', '0912-345-679', 'Legacy B',
+         'hash', 5, 1, 1, 1, 1)`,
+    ).run();
+
+    const report = await runCustomerIdentityPreflight(testDb.bindings.DB);
+
+    expect(report).toEqual({ ok: true, issues: [] });
   });
 });

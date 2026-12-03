@@ -1,8 +1,8 @@
 /**
  * Deployed admin realtime WebSocket smoke.
  *
- * This is intentionally not a mocked E2E: it logs in through the deployed API,
- * lets the deployed admin dashboard create its own WebSocket, then verifies
+ * This is intentionally not a mocked E2E: it logs in through the API,
+ * lets the admin dashboard create its own WebSocket, then verifies
  * public realtime helper routes cannot be used as event injectors.
  */
 
@@ -235,8 +235,14 @@ test.describe("Smoke: admin realtime WebSocket", () => {
     await page.addInitScript(
       ({ token, refreshToken, user, restaurantId }) => {
         localStorage.setItem("auth_token", token);
+        // `vite dev` reads the bearer token from sessionStorage (services/api.ts
+        // getAdminTokenStorageMode); only that mode can be seeded this way. A
+        // production build keeps it in memory, so this spec needs the dev or
+        // local stack and not a deployed bundle.
+        sessionStorage.setItem("auth_token", token);
         if (refreshToken) {
           localStorage.setItem("auth_refresh_token", refreshToken);
+          sessionStorage.setItem("auth_refresh_token", refreshToken);
         }
         localStorage.setItem(
           "auth_user",

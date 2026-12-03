@@ -2656,21 +2656,23 @@ test.describe("Real system workflows", () => {
       await page
         .getByTestId(`kitchen-item-start-${orderId}-${orderItemId}`)
         .click();
-      let queuedSnapshot: {
+      type QueuedSnapshot = {
         buttonExists: boolean;
         navigatorOnline: boolean;
         queued: boolean;
         actions: unknown[];
         cachedItemStatus?: string;
-      } | null = null;
-      for (let attempt = 0; attempt < 20; attempt += 1) {
-        queuedSnapshot = await page.evaluate(
-          ({ targetOrderId, targetItemId }) => {
+      };
+      const readQueuedSnapshot = (): Promise<QueuedSnapshot> =>
+        page.evaluate(
+          ({ targetOrderId, targetItemId, targetRestaurantId }) => {
             const offlineData = window.localStorage.getItem(
               "kitchen-offline-data",
             );
+            // offlineService keeps cached orders per restaurant
+            // (`kitchen-cached-orders:<restaurantId>`), not under one bare key.
             const cachedOrders = window.localStorage.getItem(
-              "kitchen-cached-orders",
+              `kitchen-cached-orders:${targetRestaurantId}`,
             );
             const actions = offlineData
               ? (JSON.parse(offlineData).actions ?? [])
@@ -2706,19 +2708,29 @@ test.describe("Real system workflows", () => {
               cachedItemStatus: cachedItem?.status,
             };
           },
-          { targetOrderId: orderId, targetItemId: orderItemId },
+          {
+            targetOrderId: orderId!,
+            targetItemId: orderItemId!,
+            targetRestaurantId: fixtureIds.restaurantId!,
+          },
         );
-        if (queuedSnapshot.queued) break;
-        await page.waitForTimeout(500);
-      }
+      // The click only queues the action; poll for it instead of sleeping.
+      await expect
+        .poll(async () => (await readQueuedSnapshot()).queued, {
+          timeout: 10_000,
+          message: "start_cooking action queued while offline",
+        })
+        .toBe(true);
+      const queuedSnapshot = await readQueuedSnapshot();
       expect(
-        queuedSnapshot?.navigatorOnline,
+        queuedSnapshot.navigatorOnline,
         JSON.stringify(queuedSnapshot, null, 2),
       ).toBe(false);
-      expect(
-        queuedSnapshot?.queued,
-        JSON.stringify(queuedSnapshot, null, 2),
-      ).toBe(true);
+      // The board applies the change optimistically: the item now offers
+      // "ready" instead of "start" while the server has not seen it yet.
+      await expect(
+        page.getByTestId(`kitchen-item-ready-${orderId}-${orderItemId}`),
+      ).toBeVisible();
 
       const replayResponsePromise = page.waitForResponse(
         (response) =>

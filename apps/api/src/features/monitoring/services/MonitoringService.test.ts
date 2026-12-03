@@ -91,8 +91,11 @@ describe("MonitoringService", () => {
 
     await service.recordApiRequest(120, 500, "/orders");
 
-    // 5xx still goes through recordError, which is rare enough to persist.
-    expect(kv.put).toHaveBeenCalled();
+    // 5xx still goes through recordError, which is rare enough to persist --
+    // as a recent alert, not as the whole metrics object.
+    const writtenKeys = kv.put.mock.calls.map(([key]) => key);
+    expect(writtenKeys).toContain("_recent_alerts");
+    expect(writtenKeys).not.toContain("_system_metrics");
   });
 
   it("records server API failures as critical alerts", async () => {
@@ -539,8 +542,13 @@ describe("MonitoringService", () => {
     await expect(
       service.updateAlertRule(id, { threshold: 1000 }),
     ).resolves.toBe(true);
-    await expect(service.deleteAlertRule(id)).resolves.toBe(true);
+    // The update has to reach the stored list, not just report success.
+    await expect(service.getAlertRules()).resolves.toMatchObject([
+      { id, threshold: 1000, name: "Slow requests" },
+    ]);
     await expect(service.deleteAlertRule("missing")).resolves.toBe(false);
+    await expect(service.deleteAlertRule(id)).resolves.toBe(true);
+    await expect(service.getAlertRules()).resolves.toEqual([]);
   });
 
   it("returns false when updating an unknown alert rule", async () => {
@@ -871,13 +879,12 @@ describe("MonitoringService", () => {
         "Equals threshold",
       ]),
     );
-    expect(alerts.map((alert) => alert.title)).not.toEqual(
-      expect.arrayContaining([
-        "Inactive rule",
-        "Disabled rule",
-        "Unknown operator",
-      ]),
-    );
+    // Checked one by one: a negated arrayContaining of all three would pass
+    // as soon as any single one of them was missing.
+    const titles = alerts.map((alert) => alert.title);
+    expect(titles).not.toContain("Inactive rule");
+    expect(titles).not.toContain("Disabled rule");
+    expect(titles).not.toContain("Unknown operator");
 
     const rules = await service.getAlertRules();
     expect(rules.find((rule) => rule.id === equalityId)).toMatchObject({

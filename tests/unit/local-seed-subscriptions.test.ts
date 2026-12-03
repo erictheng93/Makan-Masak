@@ -2,8 +2,12 @@ import Database from "better-sqlite3";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { fileURLToPath } from "node:url";
 
-const repoRoot = process.cwd();
+// Anchored on this file so the test works from any cwd.
+const ROOT_DIR = fileURLToPath(new URL("../..", import.meta.url)).slice(0, -1);
+
+const repoRoot = ROOT_DIR;
 const demoRestaurantId = "019469a0-0099-7000-8000-000000000099";
 
 describe("local seed subscriptions", () => {

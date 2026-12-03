@@ -11,6 +11,7 @@ import { nextTick } from "vue";
 import { useSettingsStore } from "./settings";
 
 beforeEach(() => {
+  localStorage.clear();
   setActivePinia(createPinia());
   document.documentElement.removeAttribute("data-theme");
   document.documentElement.className = "";

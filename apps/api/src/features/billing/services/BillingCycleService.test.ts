@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   PAYMENT_AUDIT_EVENT_TYPES,
   PLAN_DEFAULT_MODULES,
@@ -24,9 +24,7 @@ interface PreparedStatement {
 
 interface FakeDbOptions {
   dueRows?: unknown[];
-  trialRows?: unknown[];
   usageRows?: unknown[];
-  duplicateNotification?: boolean;
 }
 
 function createDb(options: FakeDbOptions = {}) {
@@ -46,16 +44,9 @@ function createDb(options: FakeDbOptions = {}) {
           if (sql.includes("FROM usage_meters")) {
             return { results: options.usageRows ?? [] };
           }
-          if (sql.includes("s.plan_tier = 'trial'")) {
-            return { results: options.trialRows ?? [] };
-          }
           return { results: options.dueRows ?? [] };
         }),
-        first: vi.fn(async () =>
-          sql.includes("SELECT id") && options.duplicateNotification
-            ? { id: "existing-notification" }
-            : null,
-        ),
+        first: vi.fn(async () => null),
         run: vi.fn(async () => ({ success: true })),
       };
       statements.push(statement);
@@ -70,22 +61,11 @@ function createDb(options: FakeDbOptions = {}) {
   return { db, statements, batches };
 }
 
-function createCacheKv() {
-  return {
-    delete: vi.fn(async (_key: string) => undefined),
-  };
-}
-
 function env(overrides: Partial<Env> = {}) {
   return {
     DB: createDb().db,
-    CACHE_KV: createCacheKv(),
     ...overrides,
   } as Env;
-}
-
-function findStatement(statements: PreparedStatement[], pattern: string) {
-  return statements.find((statement) => statement.sql.includes(pattern));
 }
 
 describe("BillingCycleService", () => {
@@ -105,6 +85,19 @@ describe("BillingCycleService", () => {
     expect(db.batch).not.toHaveBeenCalled();
     expect(statements).toHaveLength(1);
     expect(statements[0].values).toEqual([now, null]);
+  });
+
+  it("narrows the due-cycle sweep to one restaurant for the plan-change applier", async () => {
+    const { db, statements } = createDb();
+
+    await new BillingCycleService(env({ DB: db as never })).closeDueCycles(
+      now,
+      "restaurant-9",
+    );
+
+    expect(statements).toHaveLength(1);
+    expect(statements[0].sql).toContain("restaurant_id = ?2");
+    expect(statements[0].values).toEqual([now, "restaurant-9"]);
   });
 
   it("closes paid cycles with module overrides and usage overages", async () => {

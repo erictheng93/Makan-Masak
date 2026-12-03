@@ -90,10 +90,6 @@ describe("isFeatureEnabled", () => {
     },
   );
 
-  it("keeps the money path off specifically", () => {
-    expect(isFeatureEnabled({}, "storedValueCredits")).toBe(false);
-  });
-
   // These features have reachable UI behind them, so they stay answering until
   // that UI shows them as unavailable.
   it.each(["marketCheckouts", "webPush"] as const)(

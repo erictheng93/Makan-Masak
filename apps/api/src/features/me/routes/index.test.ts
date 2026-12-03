@@ -6,7 +6,6 @@ const authState = vi.hoisted(() => ({
 }));
 
 const subscriptionMocks = vi.hoisted(() => ({
-  getByRestaurantId: vi.fn(),
   getEffectiveModules: vi.fn(),
 }));
 
@@ -27,7 +26,6 @@ vi.mock("../../../middleware/auth", () => ({
 
 vi.mock("../../subscriptions/services/SubscriptionService", () => ({
   SubscriptionService: class {
-    getByRestaurantId = subscriptionMocks.getByRestaurantId;
     getEffectiveModules = subscriptionMocks.getEffectiveModules;
   },
 }));
@@ -108,9 +106,10 @@ describe("me routes", () => {
       role: 5,
       restaurantId: "restaurant-1",
     };
+    const env = createEnv();
 
-    const modulesResponse = await request("/modules");
-    const usageResponse = await request("/usage");
+    const modulesResponse = await request("/modules", env);
+    const usageResponse = await request("/usage", env);
 
     expect(modulesResponse.status).toBe(200);
     await expect(modulesResponse.json()).resolves.toEqual({
@@ -132,7 +131,9 @@ describe("me routes", () => {
         meters: [],
       },
     });
-    expect(subscriptionMocks.getByRestaurantId).not.toHaveBeenCalled();
+    // A customer token carries a restaurantId, but it must not unlock that
+    // shop's subscription lookup.
+    expect(env.CACHE_KV.get).not.toHaveBeenCalled();
     expect(usageMocks.getCurrentUsage).not.toHaveBeenCalled();
   });
 
@@ -143,9 +144,10 @@ describe("me routes", () => {
       role: 1,
       restaurantId: undefined,
     };
+    const env = createEnv();
 
-    const modulesResponse = await request("/modules");
-    const usageResponse = await request("/usage");
+    const modulesResponse = await request("/modules", env);
+    const usageResponse = await request("/usage", env);
 
     expect(modulesResponse.status).toBe(200);
     await expect(modulesResponse.json()).resolves.toMatchObject({
@@ -165,7 +167,7 @@ describe("me routes", () => {
         meters: [],
       },
     });
-    expect(subscriptionMocks.getByRestaurantId).not.toHaveBeenCalled();
+    expect(env.CACHE_KV.get).not.toHaveBeenCalled();
     expect(usageMocks.getCurrentUsage).not.toHaveBeenCalled();
   });
 
@@ -183,8 +185,9 @@ describe("me routes", () => {
       trialEndsAt: null,
     };
     databaseMocks.responses = [[subscription], [{ countryCode: null }]];
+    const env = createEnv();
 
-    const response = await request("/modules?restaurantId=restaurant-2");
+    const response = await request("/modules?restaurantId=restaurant-2", env);
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toMatchObject({
@@ -196,7 +199,10 @@ describe("me routes", () => {
         effectiveModules: { pos: true, analytics: false },
       },
     });
-    expect(subscriptionMocks.getByRestaurantId).not.toHaveBeenCalled();
+    expect(env.CACHE_KV.get).toHaveBeenCalledWith(
+      "subscription:restaurant-2",
+      "json",
+    );
   });
 
   it("returns empty module access for platform admins without a selected restaurant", async () => {
@@ -206,8 +212,9 @@ describe("me routes", () => {
       role: 0,
       restaurantId: undefined,
     };
+    const env = createEnv();
 
-    const response = await request("/modules");
+    const response = await request("/modules", env);
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toMatchObject({
@@ -219,11 +226,12 @@ describe("me routes", () => {
         effectiveModules: {},
       },
     });
-    expect(subscriptionMocks.getByRestaurantId).not.toHaveBeenCalled();
+    expect(env.CACHE_KV.get).not.toHaveBeenCalled();
   });
 
   it("ignores restaurantId query parameters for non-admin users", async () => {
-    const response = await request("/modules?restaurantId=restaurant-2");
+    const env = createEnv();
+    const response = await request("/modules?restaurantId=restaurant-2", env);
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toMatchObject({
@@ -235,10 +243,15 @@ describe("me routes", () => {
         effectiveModules: {},
       },
     });
-    expect(subscriptionMocks.getByRestaurantId).not.toHaveBeenCalledWith(
-      "restaurant-2",
+    // Tenant isolation: the lookup stays on the token's own restaurant.
+    expect(env.CACHE_KV.get).toHaveBeenCalledWith(
+      "subscription:restaurant-1",
+      "json",
     );
-    expect(subscriptionMocks.getByRestaurantId).not.toHaveBeenCalled();
+    expect(env.CACHE_KV.get).not.toHaveBeenCalledWith(
+      "subscription:restaurant-2",
+      "json",
+    );
   });
 
   it("serves cached subscription modules without touching the database", async () => {
@@ -273,7 +286,6 @@ describe("me routes", () => {
       "subscription:restaurant-1",
       "json",
     );
-    expect(subscriptionMocks.getByRestaurantId).not.toHaveBeenCalled();
     expect(env.CACHE_KV.put).not.toHaveBeenCalled();
     expect(subscriptionMocks.getEffectiveModules).toHaveBeenCalledWith({
       planTier: "growth",
@@ -282,7 +294,8 @@ describe("me routes", () => {
   });
 
   it("falls back to empty access when no subscription exists", async () => {
-    const response = await request("/modules");
+    const env = createEnv();
+    const response = await request("/modules", env);
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toMatchObject({
@@ -294,7 +307,11 @@ describe("me routes", () => {
         effectiveModules: {},
       },
     });
-    expect(subscriptionMocks.getByRestaurantId).not.toHaveBeenCalled();
+    expect(env.CACHE_KV.get).toHaveBeenCalledWith(
+      "subscription:restaurant-1",
+      "json",
+    );
+    expect(subscriptionMocks.getEffectiveModules).not.toHaveBeenCalled();
   });
 
   it("reads subscription modules from the database and writes the cache", async () => {

@@ -23,12 +23,14 @@ function request(
   verified = false,
   preorder = false,
   independent = false,
+  user?: { role: number; restaurantId: string | null },
 ) {
   const app = new Hono<{ Bindings: Env }>();
   app.onError((err, c) =>
     c.json({}, err instanceof ApiError ? (err.status as 403) : 500),
   );
   app.get("/", async (c) => {
+    if (user) c.set("user", { id: "staff-1", ...user } as never);
     if (customer)
       c.set("customer", {
         ...customer,
@@ -113,4 +115,38 @@ describe("waiting ticket ownership", () => {
       200,
     );
   });
+
+  // Staff bypass the capability: platform admins anywhere, owner/service
+  // crew/cashier only in their own shop. Chefs never see diner tickets.
+  it.each([
+    [0, null],
+    [1, "rest-1"],
+    [3, "rest-1"],
+    [4, "rest-1"],
+  ] as const)(
+    "lets role %s of %s read the ticket without a capability",
+    async (role, restaurantId) => {
+      const res = await request(undefined, undefined, false, false, false, {
+        role,
+        restaurantId,
+      });
+      expect(res.status).toBe(200);
+    },
+  );
+
+  it.each([
+    [2, "rest-1"],
+    [1, "rest-2"],
+    [4, "rest-2"],
+    [5, "rest-1"],
+  ] as const)(
+    "refuses role %s of %s without a capability",
+    async (role, restaurantId) => {
+      const res = await request(undefined, undefined, false, false, false, {
+        role,
+        restaurantId,
+      });
+      expect(res.status).toBe(403);
+    },
+  );
 });

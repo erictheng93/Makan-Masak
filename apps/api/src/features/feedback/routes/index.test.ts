@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthUser } from "../../../middleware/auth";
 import { Hono } from "hono";
 import feedbackRoutes from "./index";
@@ -35,9 +35,26 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", mocks.currentUser);
     await next();
   }),
-  requireRole: vi.fn(() => async (_c: unknown, next: () => Promise<void>) => {
-    await next();
-  }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
+  requireRole: vi.fn(
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
+  ),
 }));
 
 vi.mock("@makanmasak/database", () => ({
@@ -588,6 +605,43 @@ describe("feedback routes", () => {
     expect(mocks.deleteResponse).toHaveBeenCalledWith(11, "user-10", false);
   });
 
+  it("blocks an owner from mutating another submitter's ticket", async () => {
+    mocks.getFeedbackById.mockResolvedValue(feedback({ userId: "user-99" }));
+    const env = createEnv() as never;
+
+    const responses = await withSilencedRouteError(() =>
+      Promise.all([
+        routes.fetch(
+          jsonRequest("https://test/5", "PATCH", { subject: "Hijack" }),
+          env,
+        ),
+        routes.fetch(new Request("https://test/5", { method: "DELETE" }), env),
+        routes.fetch(
+          jsonRequest("https://test/5/responses", "POST", { message: "Hi" }),
+          env,
+        ),
+        routes.fetch(
+          jsonRequest("https://test/5/responses/11", "PUT", {
+            message: "Edited",
+          }),
+          env,
+        ),
+        routes.fetch(
+          new Request("https://test/5/responses/11", { method: "DELETE" }),
+          env,
+        ),
+      ]),
+    );
+
+    expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403, 403]);
+    expect(mocks.getFeedbackById).toHaveBeenCalledTimes(5);
+    expect(mocks.updateFeedback).not.toHaveBeenCalled();
+    expect(mocks.deleteFeedback).not.toHaveBeenCalled();
+    expect(mocks.addResponse).not.toHaveBeenCalled();
+    expect(mocks.updateResponse).not.toHaveBeenCalled();
+    expect(mocks.deleteResponse).not.toHaveBeenCalled();
+  });
+
   it("returns route errors when response mutations miss", async () => {
     mocks.currentUser.role = 0;
     mocks.updateResponse.mockResolvedValue(null);
@@ -610,4 +664,53 @@ describe("feedback routes", () => {
     );
     expect(deleteResponse.status).toBe(404);
   });
+
+  it.each([0, 2, 3, 4, 5])(
+    "rejects role %i from creating a support ticket (owner only)",
+    async (role) => {
+      mocks.currentUser = { ...mocks.currentUser, role };
+
+      const response = await routes.fetch(
+        jsonRequest("https://test/", "POST", createFeedbackBody()),
+        createEnv() as never,
+      );
+
+      expect(response.status).toBe(403);
+      expect(mocks.createFeedback).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([1, 2, 3, 4, 5])(
+    "rejects role %i from changing a ticket status (admin only)",
+    async (role) => {
+      mocks.currentUser = { ...mocks.currentUser, role };
+
+      const response = await routes.fetch(
+        jsonRequest("https://test/5/status", "PUT", { status: "resolved" }),
+        createEnv() as never,
+      );
+
+      expect(response.status).toBe(403);
+      expect(mocks.updateFeedbackStatus).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([2, 3, 4, 5])(
+    "rejects role %i from reading feedback lists, stats or tickets",
+    async (role) => {
+      mocks.currentUser = { ...mocks.currentUser, role };
+      const env = createEnv() as never;
+
+      const responses = await Promise.all([
+        routes.fetch(new Request("https://test/"), env),
+        routes.fetch(new Request("https://test/stats"), env),
+        routes.fetch(new Request("https://test/5"), env),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403]);
+      expect(mocks.listFeedback).not.toHaveBeenCalled();
+      expect(mocks.getFeedbackStats).not.toHaveBeenCalled();
+      expect(mocks.getFeedbackById).not.toHaveBeenCalled();
+    },
+  );
 });

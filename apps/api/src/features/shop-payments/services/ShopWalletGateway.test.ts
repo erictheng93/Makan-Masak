@@ -156,6 +156,40 @@ describe("ShopWalletPaymentAdapter response verification", () => {
     expect((error as ApiError).code).toBe("SHOP_WALLET_CURRENCY_MISMATCH");
   });
 
+  it("rejects a paid answer that reports no amount instead of trusting it", async () => {
+    const { gateway } = stubGateway({
+      status: "paid",
+      providerAmount: undefined,
+      currency: "MYR",
+    });
+    const error = await new ShopWalletPaymentAdapter(buildConnection(), gateway)
+      .charge(buildInput())
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).code).toBe("SHOP_WALLET_AMOUNT_MISMATCH");
+    // The error goes to logs and clients; the decrypted secret must not.
+    expect(JSON.stringify(error)).not.toContain("live-key-do-not-leak");
+    expect((error as ApiError).message).not.toContain("live-key-do-not-leak");
+  });
+
+  it("reports a failed charge without claiming an amount", async () => {
+    const { gateway } = stubGateway({
+      status: "failed",
+      providerAmount: 1250,
+      currency: "MYR",
+    });
+    const settlement = await new ShopWalletPaymentAdapter(
+      buildConnection(),
+      gateway,
+    ).charge(buildInput());
+
+    expect(settlement).toEqual({
+      providerTransactionId: "tng-txn-1",
+      status: "failed",
+    });
+  });
+
   it("rejects a response with no transaction id", async () => {
     const gateway: ShopWalletGateway = vi.fn(async () => ({
       providerTransactionId: "",

@@ -1610,33 +1610,36 @@ describe("group orders routes", () => {
     isMemberSession.mockResolvedValue(true);
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-    const response = await routes.fetch(
-      new Request(`https://test/${groupOrderId}/cart`, {
-        method: "POST",
-        body: JSON.stringify({
-          memberId,
-          memberToken: "member-session",
-          menuItemId: 101,
-          quantity: 2,
+    try {
+      const response = await routes.fetch(
+        new Request(`https://test/${groupOrderId}/cart`, {
+          method: "POST",
+          body: JSON.stringify({
+            memberId,
+            memberToken: "member-session",
+            menuItemId: 101,
+            quantity: 2,
+          }),
         }),
-      }),
-      createEnv() as never,
-    );
+        createEnv() as never,
+      );
 
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toMatchObject({
-      data: { id: itemId, quantity: 2 },
-    });
-    expect(addCartItem).toHaveBeenCalledWith(
-      groupOrderId,
-      expect.objectContaining({ memberId, menuItemId: 101, quantity: 2 }),
-    );
-    expect(broadcastEvent).toHaveBeenCalledOnce();
-    expect(warnSpy).toHaveBeenCalledWith(
-      "Failed to broadcast group_cart_item_added:",
-      expect.any(Error),
-    );
-    warnSpy.mockRestore();
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toMatchObject({
+        data: { id: itemId, quantity: 2 },
+      });
+      expect(addCartItem).toHaveBeenCalledWith(
+        groupOrderId,
+        expect.objectContaining({ memberId, menuItemId: 101, quantity: 2 }),
+      );
+      expect(broadcastEvent).toHaveBeenCalledOnce();
+      expect(warnSpy).toHaveBeenCalledWith(
+        "Failed to broadcast group_cart_item_added:",
+        expect.any(Error),
+      );
+    } finally {
+      warnSpy.mockRestore();
+    }
   });
 
   /**
@@ -1731,9 +1734,63 @@ describe("group orders routes", () => {
       );
 
       expect(getStatistics).toHaveBeenCalledOnce();
-      expect(getStatistics.mock.calls[0][0]).toBeTruthy();
+      // Falls back to the caller's own restaurant id, never `undefined`.
+      expect(getStatistics).toHaveBeenCalledWith("admin", "week");
     });
   });
+
+  // The mocked requireRole enforces the list it is given, so these exercise
+  // the role lists the routes actually declare.
+  const staffOnlyRoutes: Array<[string, string, number[]]> = [
+    ["GET", "/", [0, 1]],
+    ["GET", "/export", [0, 1]],
+    ["GET", "/statistics", [0, 1]],
+    ["POST", `/${groupOrderId}/finalize/staff`, [0, 1]],
+    ["POST", `/${groupOrderId}/finalize/recover`, [0, 1]],
+    ["POST", "/cleanup/expired", [0]],
+    ["POST", "/generate-code", [0, 1, 2, 3, 4]],
+  ];
+  it.each(
+    staffOnlyRoutes.flatMap(([method, path, allowed]) =>
+      [0, 1, 2, 3, 4, 5]
+        .filter((role) => !allowed.includes(role))
+        .map((role): [string, string, number] => [method, path, role]),
+    ),
+  )(
+    "refuses %s %s to role %i before any service call",
+    async (method, path, role) => {
+      currentUser.value = {
+        id: "user-10",
+        username: "someone",
+        role,
+        restaurantId: "restaurant-1",
+      };
+
+      const response = await routes.fetch(
+        new Request(`https://test${path}`, {
+          method,
+          ...(method === "POST" && {
+            body: JSON.stringify({ restaurantId: "restaurant-1" }),
+          }),
+        }),
+        createEnv() as never,
+      );
+
+      expect(response.status).toBe(403);
+      for (const serviceCall of [
+        listGroupOrders,
+        getStatistics,
+        getGroupOrder,
+        finalizeGroupOrder,
+        recoverFinalization,
+        cleanupExpiredGroups,
+        createGroupOrder,
+      ]) {
+        expect(serviceCall).not.toHaveBeenCalled();
+      }
+      expect(meterEmit).not.toHaveBeenCalled();
+    },
+  );
   // The column exists to say whose word a settlement is. If a diner could set
   // it, it would say nothing: anyone could label their own claim as a
   // restaurant confirmation and have it counted as takings later.

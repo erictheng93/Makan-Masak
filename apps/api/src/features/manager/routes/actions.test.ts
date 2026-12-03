@@ -16,9 +16,17 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", auth.user);
     await next();
   }),
-  requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
-  ),
+  // Mirrors the real guard's role check so the route's role list is exercised.
+  requireRole: vi.fn((allowed: number[]) => async (c: Context, next: Next) => {
+    const user = c.get("user") as AuthUser;
+    if (!allowed.includes(user.role)) {
+      return c.json(
+        { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+        403,
+      );
+    }
+    await next();
+  }),
 }));
 
 const service = vi.hoisted(() => ({
@@ -102,6 +110,22 @@ describe("manager action routes", () => {
       auth.user,
     );
   });
+
+  it.each([2, 3, 4, 5])(
+    "rejects role %i before invoking the service",
+    async (role) => {
+      auth.user = { ...auth.user, role } as AuthUser;
+      const response = await postAction({
+        restaurantId: "rest-1",
+        action: "update_menu_availability",
+        resource: "menu_item",
+        resourceId: 123,
+      });
+
+      expect(response.status).toBe(403);
+      expect(service.execute).not.toHaveBeenCalled();
+    },
+  );
 
   it("rejects unsupported actions before invoking the service", async () => {
     const response = await postAction({

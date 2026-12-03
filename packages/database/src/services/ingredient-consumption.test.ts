@@ -89,7 +89,6 @@ describe("IngredientConsumptionService", () => {
         restaurantId,
         categoryId: category.id,
         name: `Dish ${unique()}`,
-        price: 120,
         priceCents: 12000,
         isAvailable: true,
         sortOrder: 0,
@@ -391,6 +390,24 @@ describe("IngredientConsumptionService", () => {
         reason: "order_cancellation",
       }),
     ]);
+  });
+
+  it("does not restore stock when another restaurant cancels the order id", async () => {
+    const restaurantId = await seedRestaurant();
+    const other = await seedRestaurant();
+    const dish = await seedMenuItem(restaurantId);
+    const rice = await seedIngredient(restaurantId, { currentStock: 20 });
+    await seedRecipe(dish, rice, 0.5);
+
+    await consume(restaurantId, [{ menuItemId: dish, quantity: 2 }], {
+      orderId: "order-cross",
+    });
+
+    const writes = await restore(other, "order-cross");
+
+    expect(writes).toEqual([]);
+    expect(await stockOf(rice)).toBeCloseTo(19);
+    expect(await ledgerOf(restaurantId, rice)).toHaveLength(1);
   });
 
   it("treats a second cancellation as a no-op", async () => {

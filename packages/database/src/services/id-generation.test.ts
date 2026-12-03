@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { businessNumber, prefixedUuid } from "./id-generation";
 
 // Entity ids are UUID v7 so they sort by creation time; apps/image-processor
@@ -7,6 +7,12 @@ const UUID_V7_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 describe("id generation helpers", () => {
+  // Math.random and crypto.randomUUID are process globals; leaving them
+  // stubbed would leak into every later test in this worker.
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("generates prefixed UUID v7 identifiers without Math.random", () => {
     const randomSpy = vi.spyOn(Math, "random").mockImplementation(() => {
       throw new Error("Math.random should not be used for IDs");

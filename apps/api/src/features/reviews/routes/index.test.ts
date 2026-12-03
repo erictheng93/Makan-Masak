@@ -230,17 +230,25 @@ describe("GET /:restaurantId", () => {
     expect(serviceMocks.listRestaurantReviews).not.toHaveBeenCalled();
   });
 
-  it("rejects a kitchen role: no staff role has a reviews surface", async () => {
-    authState.user = CHEF;
+  it.each([
+    ["chef", 2],
+    ["service crew", 3],
+    ["cashier", 4],
+    ["customer", 5],
+  ])(
+    "rejects a %s (role %i): no staff role has a reviews surface",
+    async (_label, role) => {
+      authState.user = { ...CHEF, role };
 
-    const res = await call("/restaurant-1");
+      const res = await call("/restaurant-1");
 
-    expect(res.status).toBe(403);
-    await expect(readJson(res)).resolves.toMatchObject({
-      error: { code: "INSUFFICIENT_ROLE" },
-    });
-    expect(serviceMocks.listRestaurantReviews).not.toHaveBeenCalled();
-  });
+      expect(res.status).toBe(403);
+      await expect(readJson(res)).resolves.toMatchObject({
+        error: { code: "INSUFFICIENT_ROLE" },
+      });
+      expect(serviceMocks.listRestaurantReviews).not.toHaveBeenCalled();
+    },
+  );
 
   it("rejects an owner reaching for another restaurant", async () => {
     const res = await call("/restaurant-2");

@@ -1,6 +1,14 @@
 import { ref } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import MarketCheckoutTrackingView from "@/views/MarketCheckoutTrackingView.vue";
 
 // The failure paths below are driven on purpose and the code logs each one.
@@ -14,6 +22,9 @@ beforeEach(() => {
 });
 afterEach(() => {
   silencedConsole.splice(0).forEach((spy) => spy.mockRestore());
+});
+afterAll(() => {
+  vi.unstubAllGlobals();
 });
 
 const routerPush = vi.hoisted(() => vi.fn());
@@ -1203,9 +1214,6 @@ describe("MarketCheckoutTrackingView", () => {
     expect(
       wrapper.get('[data-testid="market-checkout-payment-failures"]').text(),
     ).toContain("markets.checkout.childPaymentFailure:甜點攤,Gateway declined");
-    expect(
-      wrapper.get('[data-testid="market-checkout-payment-summary"]').classes(),
-    ).toContain("bg-amber-50");
     expect(wrapper.get('[data-testid="market-checkout-pay"]').text()).toContain(
       "markets.checkout.payRetryUnpaid",
     );
@@ -1274,7 +1282,6 @@ describe("MarketCheckoutTrackingView", () => {
     expect(paymentSummary.text()).toContain(
       "markets.checkout.marketPaymentStatus.failed",
     );
-    expect(paymentSummary.classes()).toContain("bg-red-50");
     expect(
       wrapper.get('[data-testid="market-checkout-payment-retry-hint"]').text(),
     ).toContain("markets.checkout.paymentRetryHint");

@@ -1185,8 +1185,10 @@ describe("BroadcastService against real D1", () => {
       } as never),
     ).rejects.toThrow();
 
-    // ...but two customers can both be skipped in one send, because the
-    // unique index sees NULL subscription ids as distinct.
+    // The refused duplicate left the original attempt as the only row. (Two
+    // customers skipped in one send both keep a NULL subscription id, which
+    // the unique index treats as distinct; "records a customer with no live
+    // subscription" shows both of those rows landing.)
     const [{ count }] = await testDb.drizzle
       .select({ count: sql<number>`COUNT(*)` })
       .from(marketingBroadcastRecipients)

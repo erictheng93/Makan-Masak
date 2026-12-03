@@ -29,19 +29,22 @@ const currentUser = vi.hoisted(() => {
   return { value };
 });
 
-vi.mock("../../../middleware/auth", () => ({
-  authMiddleware: vi.fn(async (c: Context, next: Next) => {
-    c.set("user", currentUser.value);
-    await next();
-  }),
-  optionalAuth: vi.fn(async (c: Context, next: Next) => {
-    c.set("user", currentUser.value);
-    await next();
-  }),
-  requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
-  ),
-}));
+vi.mock("../../../middleware/auth", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../../../middleware/auth")>();
+  return {
+    authMiddleware: vi.fn(async (c: Context, next: Next) => {
+      c.set("user", currentUser.value);
+      await next();
+    }),
+    optionalAuth: vi.fn(async (c: Context, next: Next) => {
+      c.set("user", currentUser.value);
+      await next();
+    }),
+    // Real guard: the owner must clear each route's role list first.
+    requireRole: vi.fn(actual.requireRole),
+  };
+});
 
 const restaurantFns = vi.hoisted(() => ({
   createServiceItem: vi.fn(),

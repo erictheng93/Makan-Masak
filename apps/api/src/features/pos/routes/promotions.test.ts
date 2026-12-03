@@ -154,6 +154,19 @@ describe("POS promotions use the electronic coupon backend", () => {
   });
   it("rejects other tenants, module-disabled requests, invalid dates and percentages", async () => {
     expect((await request("/promotions?restaurantId=other")).status).toBe(403);
+    // An owner cannot create a coupon in another shop, nor re-home one.
+    expect(
+      (
+        await request("/promotions", "POST", {
+          ...input,
+          restaurantId: "other",
+        })
+      ).status,
+    ).toBe(403);
+    expect(mocks.service.createCouponWithValidation).not.toHaveBeenCalled();
+    expect(
+      (await request("/promotions/1", "PUT", { restaurantId: "other" })).status,
+    ).toBe(400);
     mocks.service.getCoupon.mockResolvedValue({
       ...coupon,
       restaurantId: "other",

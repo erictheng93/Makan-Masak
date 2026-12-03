@@ -161,6 +161,10 @@ describe("management market routes", () => {
     );
 
     expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toMatchObject({
+      success: false,
+      error: { message: "Invalid token claims" },
+    });
   });
 
   it("does not reflect arbitrary origins when credentialed CORS is enabled", async () => {

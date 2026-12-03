@@ -16,12 +16,44 @@ import { eq } from "drizzle-orm";
 import type { Env } from "../../types/env";
 import { CreditService } from "../../features/credits/services/CreditService";
 
+// The caller's role comes from an x-test-role header (admin by default), and
+// requireRole enforces the list the route passes it, so the route's real
+// ADMIN_ONLY gate stays in force instead of being mocked open.
 vi.mock("../../middleware/auth", () => ({
-  authMiddleware: vi.fn(async (_c: unknown, next: () => Promise<void>) =>
-    next(),
+  authMiddleware: vi.fn(
+    async (
+      c: {
+        req: { header: (name: string) => string | undefined };
+        set: (key: string, value: unknown) => void;
+      },
+      next: () => Promise<void>,
+    ) => {
+      const role = Number(c.req.header("x-test-role") ?? "0");
+      c.set("user", { id: `user-role-${role}`, role, restaurantId: null });
+      await next();
+    },
   ),
   requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: string) => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            {
+              success: false,
+              error: { code: "INSUFFICIENT_ROLE", message: "forbidden" },
+            },
+            403,
+          );
+        }
+        await next();
+      },
   ),
 }));
 
@@ -36,7 +68,7 @@ function env(): Env {
   } as Env;
 }
 
-function topup(publicId: string, idempotencyKey: string) {
+function topup(publicId: string, idempotencyKey: string, role = 0) {
   return routes.request(
     `/cards/${publicId}/topup`,
     {
@@ -44,6 +76,7 @@ function topup(publicId: string, idempotencyKey: string) {
       headers: {
         "Content-Type": "application/json",
         "Idempotency-Key": idempotencyKey,
+        "x-test-role": String(role),
       },
       body: JSON.stringify({ amountCents: 1500, currency: "TWD" }),
     },
@@ -123,4 +156,23 @@ describe("credit topup route — retry after transient failure", () => {
       idempotencyKey,
     });
   });
+
+  it.each([1, 2, 3, 4, 5])(
+    "refuses a role-%i caller and moves no money",
+    async (role) => {
+      const service = new CreditService(env());
+      const card = await service.issueCard({ currency: "TWD" });
+
+      const res = await topup(card.publicId, `topup-role-${role}`, role);
+
+      expect(res.status).toBe(403);
+      expect((await service.getBalance(card.publicId)).balanceCents).toBe(0);
+      const ledger = await testDb.drizzle
+        .select()
+        .from(creditLedgerEntries)
+        .where(eq(creditLedgerEntries.accountId, card.accountId))
+        .all();
+      expect(ledger.filter((e) => e.entryType === "topup")).toHaveLength(0);
+    },
+  );
 });

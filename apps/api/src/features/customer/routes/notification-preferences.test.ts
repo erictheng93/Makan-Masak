@@ -226,16 +226,34 @@ describe("customer notification preferences", () => {
     await call("PUT", { quietHoursStartMin: 1380, quietHoursEndMin: 420 });
     const cleared = await call("PUT", { quietHoursEndMin: null });
     expect(cleared.status).toBe(400);
+    expect((await readJson(cleared)).error?.code).toBe(
+      "QUIET_HOURS_INCOMPLETE",
+    );
   });
 
+  // Each bad minute is sent with a valid partner bound, so the rejection comes
+  // from the schema's range check rather than from QUIET_HOURS_INCOMPLETE.
   it.each([
-    ["a minute past midnight-plus-a-day", { quietHoursStartMin: 1440 }],
-    ["a negative minute", { quietHoursStartMin: -1 }],
-    ["a non-integer minute", { quietHoursStartMin: 12.5 }],
+    [
+      "minute 1440, one past the last minute of the day",
+      { quietHoursStartMin: 1440, quietHoursEndMin: 420 },
+    ],
+    ["a negative minute", { quietHoursStartMin: 1380, quietHoursEndMin: -1 }],
+    [
+      "a non-integer minute",
+      { quietHoursStartMin: 12.5, quietHoursEndMin: 420 },
+    ],
     ["a non-boolean toggle", { marketingEnabled: "yes" }],
   ])("rejects %s", async (_label, body) => {
     const res = await call("PUT", body);
     expect(res.status).toBe(400);
+    expect((await readJson(res)).error?.code).toBe("VALIDATION_ERROR");
+    // Nothing is stored for a rejected body.
+    const rows = await testDb.drizzle
+      .select()
+      .from(customerNotificationPreferences)
+      .where(eq(customerNotificationPreferences.customerId, customerId));
+    expect(rows).toHaveLength(0);
   });
 
   it("requires a customer token", async () => {

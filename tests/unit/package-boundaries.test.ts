@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const repoRoot = process.cwd();
+// Anchored on this file so the test works from any cwd.
+const ROOT_DIR = fileURLToPath(new URL("../..", import.meta.url)).slice(0, -1);
+
+const repoRoot = ROOT_DIR;
 const queueServicePackage = "@makanmasak/" + "queue-service";
 
 const dependencySections = [

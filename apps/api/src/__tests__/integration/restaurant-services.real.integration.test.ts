@@ -566,6 +566,10 @@ describe("Restaurant service items API — real integration", () => {
   it("prevents an owner from managing service items for another restaurant", async () => {
     const ownRestaurant = await seed.restaurant({ name: "Owned Vendor" });
     const otherRestaurant = await seed.restaurant({ name: "Other Vendor" });
+    // Without subscriptions moduleGate("reservations") answers 403
+    // SUBSCRIPTION_NOT_FOUND first, and assertCanManageRestaurant never runs.
+    await insertActiveSubscription(String(ownRestaurant.id));
+    await insertActiveSubscription(String(otherRestaurant.id));
     const owner = await seed.user({
       role: 1,
       restaurantId: String(ownRestaurant.id),
@@ -593,5 +597,12 @@ describe("Restaurant service items API — real integration", () => {
     );
 
     expect(res.status).toBe(403);
+    await expect(res.json()).resolves.toMatchObject({
+      success: false,
+      error: { code: "FORBIDDEN" },
+    });
+    await expect(
+      testApp.testDb.drizzle.select().from(restaurantServiceItems),
+    ).resolves.toEqual([]);
   });
 });

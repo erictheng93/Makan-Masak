@@ -85,6 +85,72 @@ describe("PosTenantAccessService", () => {
     });
   });
 
+  it.each([
+    ["register", { cashRegisters: [[{ restaurantId: "restaurant-2" }]] }],
+    ["shift", { cashShifts: [[{ restaurantId: "restaurant-2" }]] }],
+    [
+      "receipt",
+      {
+        receipts: [
+          [
+            {
+              registerRestaurantId: "restaurant-2",
+              orderRestaurantId: "restaurant-1",
+            },
+          ],
+        ],
+      },
+    ],
+  ] as const)("rejects a foreign %s with 403", async (resource, fixtures) => {
+    mockSelectResults(fixtures as unknown as SelectFixtures<FixtureName>);
+    const s = service();
+    const check =
+      resource === "register"
+        ? s.requireRegister(user(), "register-1")
+        : resource === "shift"
+          ? s.requireShift(user(), "shift-1")
+          : s.requireReceipt(user(), "receipt-1");
+
+    await expect(check).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      status: 403,
+    });
+  });
+
+  it("falls back to the order's restaurant for a receipt with no register", async () => {
+    mockSelectResults({
+      receipts: [
+        [{ registerRestaurantId: null, orderRestaurantId: "restaurant-2" }],
+      ],
+    });
+
+    await expect(
+      service().requireReceipt(user(), "receipt-1"),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
+  });
+
+  it("compares numeric restaurant ids from the token as strings", async () => {
+    mockSelectResults({ cashRegisters: [[{ restaurantId: "7" }]] });
+
+    await expect(
+      service().requireRegister(user({ restaurantId: 7 }), "register-1"),
+    ).resolves.toBeUndefined();
+  });
+
+  it("requires the named shift to be active for a counter payment", async () => {
+    mockSelectResults({
+      cashRegisters: [[{ restaurantId: "restaurant-1" }]],
+      cashShifts: [
+        [{ registerId: "register-1", restaurantId: "restaurant-1" }],
+        [{ status: "suspended" }],
+      ],
+    });
+
+    await expect(
+      service().requireActiveRegisterAndShift(user(), "register-1", "shift-1"),
+    ).rejects.toMatchObject({ code: "SHIFT_NOT_ACTIVE", status: 400 });
+  });
+
   it("returns 404 for a missing cash movement", async () => {
     mockSelectResults({ cashMovements: [[]] });
 

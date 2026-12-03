@@ -82,6 +82,55 @@ describe("moduleGate guest restaurant fallback", () => {
     });
   });
 
+  it("ignores the fallback once a staff user carries a restaurant", async () => {
+    // A body-supplied restaurant id must not let shop A's staff borrow shop
+    // B's entitlements.
+    const fallback = vi.fn(() => "rest-entitled");
+    const app = new Hono();
+    app.onError((err, c) =>
+      err instanceof ApiError
+        ? c.json({ error: { code: err.code } }, err.status as 403)
+        : c.json({ error: String(err) }, 500),
+    );
+    app.use("*", async (c, next) => {
+      c.set(
+        "user" as never,
+        { id: 1, role: 4, restaurantId: "rest-own" } as never,
+      );
+      await next();
+    });
+    app.post("/create", moduleGate("online_ordering", fallback), (c) =>
+      c.json({ success: true }),
+    );
+
+    const res = await app.fetch(
+      new Request("https://test/create", { method: "POST" }),
+      {
+        DB: {},
+        CACHE_KV: new FakeKv({
+          "rest-own": {
+            isActive: true,
+            planTier: "basic",
+            moduleOverrides: { online_ordering: false },
+            trialEndsAt: null,
+          },
+          "rest-entitled": {
+            isActive: true,
+            planTier: "basic",
+            moduleOverrides: {},
+            trialEndsAt: null,
+          },
+        }),
+      } as never,
+    );
+
+    expect(res.status).toBe(403);
+    await expect(res.json()).resolves.toMatchObject({
+      error: { code: "MODULE_NOT_ENABLED" },
+    });
+    expect(fallback).not.toHaveBeenCalled();
+  });
+
   it("awaits async fallback results", async () => {
     const app = buildApp(async () => "rest-guest-async");
 

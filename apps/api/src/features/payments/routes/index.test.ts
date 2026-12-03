@@ -71,17 +71,13 @@ vi.mock("../services/PaymentService", () => ({
   }),
 }));
 
-vi.mock("../services/refundPayment", () => ({
+// Only the refund write is stubbed; the status mapping the routes report
+// through is the real one, so a vocabulary change there reaches these tests.
+vi.mock("../services/refundPayment", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../services/refundPayment")>()),
   refundPaymentTransaction: vi.fn((...args: unknown[]) =>
     mocks.refundPaymentTransaction(...args),
   ),
-  toExternalPaymentStatus: vi.fn((status: string | null) => {
-    if (status === "paid" || status === "completed") return "completed";
-    if (status === "failed") return "failed";
-    if (status === "refunded") return "refunded";
-    if (status === "partially_refunded") return "partially_refunded";
-    return "pending";
-  }),
 }));
 
 vi.mock("../../pos/services/PosTenantAccessService", () => ({
@@ -94,7 +90,6 @@ vi.mock("../../pos/services/PosTenantAccessService", () => ({
 }));
 
 import routes from "./index";
-import { idempotencyMiddleware } from "../../../middleware/idempotency";
 
 routes.onError((err, c) => {
   if (err instanceof ApiError) {
@@ -236,8 +231,8 @@ describe("payments routes", () => {
       refundId: "refund-1",
       transactionId: "pay-1",
       amount: 25,
-      status: "succeeded",
-      paymentStatus: "partially_refunded",
+      status: "completed",
+      paymentStatus: "partial_refunded",
     });
     mocks.tenantAccess.requireActiveRegisterAndShift.mockResolvedValue(
       undefined,
@@ -266,7 +261,6 @@ describe("payments routes", () => {
         releaseOnServerError: true,
       }),
     );
-    expect(idempotencyMiddleware).toHaveBeenCalledTimes(0);
   });
 
   it("creates full payments for UUID orders with default route mapping", async () => {
@@ -742,8 +736,8 @@ describe("payments routes", () => {
         refundId: "refund-1",
         transactionId: "pay-1",
         amount: 25,
-        status: "succeeded",
-        paymentStatus: "partially_refunded",
+        status: "completed",
+        paymentStatus: "partial_refunded",
       },
     });
   });

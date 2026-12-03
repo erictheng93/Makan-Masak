@@ -170,12 +170,10 @@ describe("market checkout child order settlement - real integration", () => {
     const [itemA, itemB] = await Promise.all([
       seed.menuItem(vendorA.id, {
         name: "Item A",
-        price: PRICES[0] / 100,
         priceCents: PRICES[0],
       }),
       seed.menuItem(vendorB.id, {
         name: "Item B",
-        price: PRICES[1] / 100,
         priceCents: PRICES[1],
       }),
     ]);
@@ -503,10 +501,22 @@ describe("market checkout child order settlement - real integration", () => {
     for (const row of childPayments) {
       expect(row.status).toBe("refunded");
     }
-    for (const child of await childOrderRows(checkout.orderIds)) {
+    // A full refund gives each vendor's order back exactly its own share, not
+    // the aggregate and not the other stall's amount.
+    const paidByOrder = new Map(
+      childPayments.map((row) => [row.orderId, row.amountCents]),
+    );
+    const refundedChildren = await childOrderRows(checkout.orderIds);
+    expect(refundedChildren).toHaveLength(2);
+    for (const child of refundedChildren) {
       expect(child.paymentStatus).toBe("refunded");
-      expect(child.refundAmountCents).toBeGreaterThan(0);
+      expect(child.refundAmountCents).toBe(paidByOrder.get(child.id));
     }
+    expect(
+      refundedChildren
+        .map((child) => child.refundAmountCents)
+        .sort((a, b) => (a ?? 0) - (b ?? 0)),
+    ).toEqual([...PRICES].sort((a, b) => a - b));
 
     // A webhook that arrives after the refund must not resurrect the payment.
     await stripeWebhook(paymentIntentSucceeded(checkout, "evt_paid_late"));

@@ -55,6 +55,11 @@ beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => undefined);
 });
 
+afterEach(() => {
+  // One test pins the clock with vi.setSystemTime; put the real Date back.
+  vi.useRealTimers();
+});
+
 describe("useOrderManagementStore", () => {
   it("tracks selected orders and visible order navigation", () => {
     const store = useOrderManagementStore();

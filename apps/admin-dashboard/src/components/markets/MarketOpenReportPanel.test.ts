@@ -193,7 +193,8 @@ describe("MarketOpenReportPanel", () => {
 
     afterEach(() => {
       vi.useRealTimers();
-      process.env.TZ = originalTz;
+      if (originalTz === undefined) delete process.env.TZ;
+      else process.env.TZ = originalTz;
     });
 
     it("ends on the viewer's local date, not the UTC date", async () => {

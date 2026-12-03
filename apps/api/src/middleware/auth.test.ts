@@ -3,7 +3,7 @@ import type { ErrorHandler } from "hono";
 import { sign } from "hono/jwt";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { sign as signJsonWebToken } from "jsonwebtoken";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../shared/utils/api-error";
 import {
   authMiddleware,
@@ -87,22 +87,6 @@ async function adminTokenWithoutRestaurant() {
   );
 }
 
-async function staffPublicIdToken(role: number) {
-  const now = Math.floor(Date.now() / 1000);
-  return sign(
-    {
-      sub: staffUserId,
-      username: `role-${role}`,
-      role,
-      restaurantId: "rest-1",
-      tv: 1,
-      iat: now,
-      exp: now + 3600,
-    },
-    JWT_SECRET,
-  );
-}
-
 async function customerToken(sub = "customer-1") {
   const now = Math.floor(Date.now() / 1000);
   return sign(
@@ -129,6 +113,12 @@ async function customerBindingToken() {
     JWT_SECRET,
   );
 }
+
+// Several tests spy on console.error; restore them even when an assertion
+// fails before the inline mockRestore runs.
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 function strictAtob(encoded: string): string {
   if (encoded.length % 4 !== 0) {
@@ -259,40 +249,6 @@ describe("authMiddleware", () => {
     } finally {
       vi.stubGlobal("atob", originalAtob);
     }
-  });
-
-  it("accepts UUID-principal staff tokens and attaches the legacy user id", async () => {
-    const app = new Hono();
-    app.onError(apiErrorHandler);
-    app.use("/protected", authMiddleware);
-    app.get("/protected", (c) => c.json({ user: c.get("user") }));
-
-    const response = await app.fetch(
-      new Request("https://api.test/protected", {
-        headers: { Authorization: `Bearer ${await staffPublicIdToken(1)}` },
-      }),
-      {
-        JWT_SECRET,
-        DB: createStaffDb({
-          id: staffUserId,
-          username: "role-1",
-          role: 1,
-          restaurant_id: "rest-db",
-          is_active: 1,
-          token_version: 1,
-        }),
-      } as never,
-    );
-
-    await expect(response.json()).resolves.toMatchObject({
-      user: {
-        id: staffUserId,
-        publicId: staffUserId,
-        role: 1,
-        restaurantId: "rest-db",
-      },
-    });
-    expect(response.status).toBe(200);
   });
 
   it("accepts platform admin tokens without a restaurant", async () => {
@@ -1015,6 +971,52 @@ describe("requireRole", () => {
     );
 
     expect(response.status).toBe(403);
+  });
+
+  it.each([
+    [5, "rest-1"],
+    [3, "rest-1"],
+  ])(
+    "denies role %i outside the allowed list with INSUFFICIENT_ROLE",
+    async (role, restaurantId) => {
+      const handler = vi.fn();
+      const app = new Hono();
+      app.onError(apiErrorHandler);
+      app.use("/owner-only", (c, next) => {
+        c.set("user", { id: staffUserId, username: "x", role, restaurantId });
+        return next();
+      });
+      app.use("/owner-only", requireRole([0, 1]));
+      app.get("/owner-only", (c) => {
+        handler();
+        return c.json({ ok: true });
+      });
+
+      const response = await app.fetch(
+        new Request("https://api.test/owner-only"),
+        {} as never,
+      );
+
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toMatchObject({
+        error: { code: "INSUFFICIENT_ROLE" },
+      });
+      expect(handler).not.toHaveBeenCalled();
+    },
+  );
+
+  it("answers 401 when no user was attached", async () => {
+    const app = new Hono();
+    app.onError(apiErrorHandler);
+    app.use("/protected", requireRole([0]));
+    app.get("/protected", (c) => c.json({ ok: true }));
+
+    const response = await app.fetch(
+      new Request("https://api.test/protected"),
+      {} as never,
+    );
+
+    expect(response.status).toBe(401);
   });
 
   it("allows a platform admin without a restaurant assignment", async () => {

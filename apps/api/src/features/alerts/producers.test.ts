@@ -338,6 +338,8 @@ describe("alert announcement", () => {
       alertIfBelowMinimum(env, "restaurant-1", ingredient()),
     ).resolves.toBeUndefined();
 
+    // The broadcast was actually attempted, so the rejection is what got swallowed.
+    expect(mocks.broadcastEvent).toHaveBeenCalledOnce();
     expect(errorSpy).toHaveBeenCalled();
     errorSpy.mockRestore();
   });

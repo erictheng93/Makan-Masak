@@ -43,8 +43,25 @@ vi.mock("../../../shared/middleware", () => ({
     c.set("user", mocks.currentUser.value);
     await next();
   }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
   requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
   ),
 }));
 
@@ -200,6 +217,22 @@ describe("integrations admin routes", () => {
     );
     expect(body.data).toEqual({ platform: "uber_eats", enabled: true });
   });
+
+  it.each([2, 3, 4, 5])(
+    "rejects role %i from its own restaurant's integrations",
+    async (role) => {
+      mocks.currentUser.value = { ...mocks.currentUser.value, role };
+
+      const responses = await Promise.all([
+        request("/restaurant-1"),
+        request("/restaurant-1/uber_eats", { method: "DELETE" }),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403]);
+      expect(mocks.integrationService.getIntegrations).not.toHaveBeenCalled();
+      expect(mocks.integrationService.disconnect).not.toHaveBeenCalled();
+    },
+  );
 
   it("rejects owner access to another restaurant's integrations", async () => {
     const response = await withSilencedRouteError(() =>
@@ -428,6 +461,13 @@ describe("integrations admin routes", () => {
     expect(mocks.drizzle).toHaveBeenCalledWith({ binding: "db" });
     expect(mocks.db.limit).toHaveBeenCalledWith(50);
     expect(mocks.db.offset).toHaveBeenCalledWith(0);
+    // Logs are scoped to the path restaurant; no platform filter by default.
+    expect(mocks.db.where).toHaveBeenLastCalledWith({
+      op: "and",
+      conditions: [
+        { op: "eq", column: "restaurant_id", value: "restaurant-1" },
+      ],
+    });
     expect(body.data).toEqual([{ id: "log-1", platform: "uber_eats" }]);
 
     response = await request(
@@ -437,7 +477,21 @@ describe("integrations admin routes", () => {
     expect(response.status).toBe(200);
     expect(mocks.db.limit).toHaveBeenLastCalledWith(10);
     expect(mocks.db.offset).toHaveBeenLastCalledWith(20);
+    expect(mocks.db.where).toHaveBeenLastCalledWith({
+      op: "and",
+      conditions: [
+        { op: "eq", column: "restaurant_id", value: "restaurant-1" },
+        { op: "eq", column: "platform", value: "uber_eats" },
+      ],
+    });
     expect(body.data).toEqual([{ id: "log-1", platform: "uber_eats" }]);
+  });
+
+  it("refuses another restaurant's webhook logs before querying", async () => {
+    const response = await request("/restaurant-2/webhook-logs");
+
+    expect(response.status).toBe(403);
+    expect(mocks.drizzle).not.toHaveBeenCalled();
   });
 });
 

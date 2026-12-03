@@ -1,9 +1,13 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { fileURLToPath } from "node:url";
+
+// Anchored on this file so the test works from any cwd.
+const ROOT_DIR = fileURLToPath(new URL("../..", import.meta.url)).slice(0, -1);
 
 const packageJson = JSON.parse(
-  readFileSync(resolve(process.cwd(), "package.json"), "utf8"),
+  readFileSync(resolve(ROOT_DIR, "package.json"), "utf8"),
 ) as {
   scripts: Record<string, string>;
 };

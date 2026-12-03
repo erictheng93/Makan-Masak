@@ -162,12 +162,16 @@ const cashierUser = {
   restaurantId: "restaurant-1",
 };
 
-describe("refundPaymentTransaction", () => {
-  beforeEach(() => {
-    vi.restoreAllMocks();
-    vi.spyOn(Date, "now").mockReturnValue(1780833600000);
-  });
+beforeEach(() => {
+  vi.restoreAllMocks();
+  vi.spyOn(Date, "now").mockReturnValue(1780833600000);
+  // restoreAllMocks only restores spies; reset the vi.fn() explicitly so an
+  // MYR test cannot leak its currency into the next one.
+  resolveRestaurantCurrency.mockReset();
+  resolveRestaurantCurrency.mockResolvedValue("TWD");
+});
 
+describe("refundPaymentTransaction", () => {
   it("rejects missing and non-refundable transactions before mutating ledgers", async () => {
     let setup = createD1(null);
 
@@ -457,7 +461,6 @@ describe("refundPaymentTransaction", () => {
   });
 
   it("refunds an off-step remainder in full without asking for a currency", async () => {
-    resolveRestaurantCurrency.mockClear();
     const setup = createD1(
       paidOrder({ totalAmountCents: 17050, refundAmountCents: 5000 }),
     );
@@ -541,8 +544,9 @@ describe("toExternalPaymentStatus", () => {
   ])("maps %s to %s", (input, expected) => {
     expect(toExternalPaymentStatus(input)).toBe(expected);
   });
-  // --- MYR cash rounding (#405) ---------------------------------------
+});
 
+describe("refundPaymentTransaction: MYR cash rounding (#405)", () => {
   it("refunds what the cash payment collected, not the order total", async () => {
     // RM10.33 order, RM10.35 collected. Refunding 10.33 would keep 2 sen
     // that never belonged to the restaurant.

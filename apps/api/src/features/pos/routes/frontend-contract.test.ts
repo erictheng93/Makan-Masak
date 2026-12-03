@@ -55,6 +55,24 @@ describe("POS frontend/backend route contract (#431)", () => {
     });
     await posService.updatePromotion("1", { isActive: false });
     await posService.deletePromotion("1");
+    // Every other method the dashboard actually calls (CashierView, POS
+    // settings, market checkout). Unused client methods are left out.
+    await posService.startShift({
+      registerId: "register-1",
+      startAmount: 1000,
+      operatorId: "user-1",
+    });
+    await posService.endShift("shift-1", { actualAmount: 1000 });
+    await posService.getPrintAgents("restaurant-1");
+    await posService.issuePrintAgent({ label: "Front" }, "restaurant-1");
+    await posService.revokePrintAgent("agent-1", "restaurant-1");
+    await posService.payMarketCheckout({
+      checkoutId: "checkout-1",
+      registerId: "register-1",
+      paymentMethod: "cash",
+    });
+    // Guards the loop below: a capture that recorded nothing would pass it.
+    expect(requests).toHaveLength(14);
     for (const request of requests) {
       const path = request.path.replace(/^\/pos/, "");
       expect(

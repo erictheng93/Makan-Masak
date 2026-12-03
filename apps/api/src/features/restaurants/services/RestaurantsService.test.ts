@@ -296,6 +296,50 @@ describe("RestaurantsService", () => {
     expect(mocks.dbService.updateRestaurant).not.toHaveBeenCalled();
   });
 
+  it("allows a currency change while the shop has no orders", async () => {
+    const queryResult = (rows: unknown[]) => {
+      const builder = {
+        from: vi.fn(() => builder),
+        where: vi.fn(() => builder),
+        limit: vi.fn(async () => rows),
+      };
+      return builder;
+    };
+    mocks.db.select
+      .mockReturnValueOnce(queryResult([{ settings: { currency: "TWD" } }]))
+      .mockReturnValueOnce(queryResult([]));
+    mocks.dbService.updateRestaurant.mockResolvedValue(restaurant);
+
+    await expect(
+      createService().updateRestaurant("restaurant-1", {
+        settings: { currency: "MYR" },
+      }),
+    ).resolves.toBe(restaurant);
+
+    expect(mocks.db.select).toHaveBeenCalledTimes(2);
+    expect(mocks.dbService.updateRestaurant).toHaveBeenCalledWith(
+      "restaurant-1",
+      { settings: { currency: "MYR" } },
+    );
+  });
+
+  it("skips the order lookup when the currency is re-saved unchanged", async () => {
+    const builder = {
+      from: vi.fn(() => builder),
+      where: vi.fn(() => builder),
+      limit: vi.fn(async () => [{ settings: { currency: "TWD" } }]),
+    };
+    mocks.db.select.mockReturnValueOnce(builder);
+    mocks.dbService.updateRestaurant.mockResolvedValue(restaurant);
+
+    await createService().updateRestaurant("restaurant-1", {
+      settings: { currency: "TWD" },
+    });
+
+    expect(mocks.db.select).toHaveBeenCalledOnce();
+    expect(mocks.dbService.updateRestaurant).toHaveBeenCalledOnce();
+  });
+
   it("keeps a rejected settings update as the caller's 400", async () => {
     const rejection = badRequest(
       "Amounts in TWD must be multiples of 1",

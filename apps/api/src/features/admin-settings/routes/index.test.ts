@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthUser } from "../../../middleware/auth";
 import { ApiError } from "../../../shared/utils/api-error";
 
@@ -115,6 +115,11 @@ describe("admin settings routes", () => {
       role: 1,
       restaurantId: "restaurant-1",
     };
+  });
+
+  // setSystemTime mocks Date even without fake timers; undo it per test.
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("returns stored notification settings for the authenticated user scope", async () => {

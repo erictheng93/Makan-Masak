@@ -64,6 +64,7 @@ function addMenuItem(
 function addOrder(
   sqlite: Database.Database,
   o: {
+    restaurantId?: string;
     createdAt: string;
     total: number;
     discount?: number;
@@ -92,7 +93,7 @@ function addOrder(
     )
     .run(
       id,
-      SHOP,
+      o.restaurantId ?? SHOP,
       o.status ?? "paid",
       o.paymentStatus ?? "completed",
       o.total,
@@ -239,6 +240,43 @@ describe("PnlService.getDaily", () => {
     expect(
       (await svc.getDaily(SHOP, "2026-03-09")).revenue.collectedCents,
     ).toBe(4000);
+  });
+
+  it("never counts another restaurant's orders, costs, expenses or payment methods", async () => {
+    const sqlite = createDb();
+    seed(sqlite);
+    const mine = addMenuItem(sqlite, SHOP, 300);
+    const theirs = addMenuItem(sqlite, OTHER_SHOP, 700);
+    addOrder(sqlite, {
+      createdAt: "2026-03-10T01:00:00Z",
+      total: 1000,
+      lines: [{ menuItemId: mine, quantity: 1 }],
+    });
+    addOrder(sqlite, {
+      restaurantId: OTHER_SHOP,
+      createdAt: "2026-03-10T01:00:00Z",
+      total: 50000,
+      paymentMethod: "other_shop_wallet",
+      lines: [{ menuItemId: theirs, quantity: 4 }],
+    });
+    const svc = service(sqlite);
+    await svc.createExpense(OTHER_SHOP, "u2", {
+      date: "2026-03-10",
+      category: "rent",
+      amountCents: 300000,
+    });
+
+    const daily = await svc.getDaily(SHOP, "2026-03-10");
+
+    expect(daily.revenue).toMatchObject({
+      collectedCents: 1000,
+      orderCount: 1,
+    });
+    expect(daily.cogs.totalCents).toBe(300);
+    expect(daily.expenses.totalCents).toBe(0);
+    expect((await svc.getRates(SHOP)).paymentMethods).not.toContain(
+      "other_shop_wallet",
+    );
   });
 });
 

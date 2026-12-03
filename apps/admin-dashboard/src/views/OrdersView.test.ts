@@ -87,6 +87,7 @@ describe("OrdersView", () => {
     vi.clearAllMocks();
     orderStore.orders = [];
     orderStore.error = null;
+    orderStore.pagination = { page: 1, limit: 20, total: 0, totalPages: 1 };
     authStore.user.role = 1;
     authStore.restaurantId = "restaurant-1";
   });

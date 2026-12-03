@@ -13,8 +13,12 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { fileURLToPath } from "node:url";
 
-const repo = process.cwd();
+// Anchored on this file so the test works from any cwd.
+const ROOT_DIR = fileURLToPath(new URL("../..", import.meta.url)).slice(0, -1);
+
+const repo = ROOT_DIR;
 const apps = [
   "admin-dashboard",
   "kitchen-display",
@@ -217,8 +221,14 @@ it.each([
   const mtime = statSync(target).mtimeMs;
   run();
   expect(statSync(target).mtimeMs).toBe(mtime);
+  const after = readFileSync(target, "utf8");
+  // Every approved key survives with its value; the obsolete `old` is gone.
+  for (const key of keys) {
+    expect(after).toMatch(new RegExp(`["'\`]${key.toUpperCase()}["'\`]`));
+  }
+  expect(after).not.toMatch(/\bold\b/);
   if (localeSource.includes("/* keep */"))
-    expect(readFileSync(target, "utf8")).toContain("/* keep */");
+    expect(after).toContain("/* keep */");
 });
 
 it("preserves CRLF and single-quote formatting when changing a value", () => {

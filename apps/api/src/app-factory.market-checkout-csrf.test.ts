@@ -102,6 +102,8 @@ describe("customer self-service CSRF boundaries", () => {
       const { status, code } = await requestWithoutCsrf(method, path);
       expect(code).not.toBe("CSRF_TOKEN_MISSING");
       expect(code).not.toBe("INVALID_REQUEST_ORIGIN");
+      // A renamed route would 404 here and still satisfy the 4xx bounds.
+      expect(code).not.toBe("ROUTE_NOT_FOUND");
       expect(status).toBeGreaterThanOrEqual(400);
       expect(status).toBeLessThan(500);
     },

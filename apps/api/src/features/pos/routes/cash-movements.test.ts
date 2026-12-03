@@ -29,8 +29,25 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", mocks.user);
     await next();
   }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
   requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
   ),
 }));
 
@@ -136,6 +153,49 @@ describe("POS cash movement routes", () => {
     mocks.tenantAccess.requireShift.mockResolvedValue(undefined);
   });
 
+  it.each([2, 3, 5])(
+    "rejects role %i from every cash movement route",
+    async (role) => {
+      mocks.user = { ...mocks.user, role };
+
+      const responses = await Promise.all([
+        request(`/shifts/${shiftId}/cash-movements`, {
+          method: "POST",
+          body: JSON.stringify(movementPayload()),
+          headers: { "Content-Type": "application/json" },
+        }),
+        request(`/registers/${registerId}/cash-count`),
+        request(`/cash-movements/${movementId}/approve`, { method: "POST" }),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403]);
+      expect(
+        mocks.cashMovementService.processCashMovement,
+      ).not.toHaveBeenCalled();
+      expect(mocks.cashMovementService.getCashCount).not.toHaveBeenCalled();
+      expect(
+        mocks.cashMovementService.approveCashMovement,
+      ).not.toHaveBeenCalled();
+    },
+  );
+
+  it("rejects a cashier approving or rejecting cash movements", async () => {
+    const responses = await Promise.all([
+      request(`/cash-movements/${movementId}/approve`, { method: "POST" }),
+      request(`/cash-movements/${movementId}/reject`, {
+        method: "POST",
+        body: JSON.stringify({ reason: "duplicate" }),
+        headers: { "Content-Type": "application/json" },
+      }),
+    ]);
+
+    expect(responses.map((r) => r.status)).toEqual([403, 403]);
+    expect(
+      mocks.cashMovementService.approveCashMovement,
+    ).not.toHaveBeenCalled();
+    expect(mocks.cashMovementService.rejectCashMovement).not.toHaveBeenCalled();
+  });
+
   it("blocks foreign shift, register, and movement resources", async () => {
     mocks.tenantAccess.requireShift.mockRejectedValueOnce(
       new ApiError("FORBIDDEN", "只能存取自己餐廳的班次", 403),
@@ -151,6 +211,9 @@ describe("POS cash movement routes", () => {
     expect(response.status).toBe(403);
     expect(mocks.cashMovementService.getCashCount).not.toHaveBeenCalled();
 
+    // Approval is owner-only, so use an owner: a cashier would be stopped by
+    // the role gate before the tenant check this case is about.
+    mocks.user = { ...mocks.user, role: 1 };
     mocks.tenantAccess.requireCashMovement.mockRejectedValueOnce(
       new ApiError("FORBIDDEN", "只能存取自己餐廳的現金異動", 403),
     );
@@ -158,6 +221,7 @@ describe("POS cash movement routes", () => {
       method: "POST",
     });
     expect(response.status).toBe(403);
+    expect(mocks.tenantAccess.requireCashMovement).toHaveBeenCalledOnce();
     expect(
       mocks.cashMovementService.approveCashMovement,
     ).not.toHaveBeenCalled();
@@ -287,6 +351,8 @@ describe("POS cash movement routes", () => {
   });
 
   it("approves and rejects cash movements", async () => {
+    // Approving or rejecting a movement is owner-only (requireRole([0, 1])).
+    mocks.user = { ...mocks.user, role: 1 };
     let response = await request(`/cash-movements/${movementId}/approve`, {
       method: "POST",
     });
@@ -316,6 +382,8 @@ describe("POS cash movement routes", () => {
   });
 
   it("maps approval and rejection service failures", async () => {
+    // Approving or rejecting a movement is owner-only (requireRole([0, 1])).
+    mocks.user = { ...mocks.user, role: 1 };
     mocks.cashMovementService.approveCashMovement.mockResolvedValueOnce({
       success: false,
       error: "approval unavailable",

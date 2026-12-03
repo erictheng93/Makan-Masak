@@ -170,6 +170,10 @@ describe("AIAnalyticsService", () => {
       await expect(
         service.testProvider({ provider: "openai", apiKey: "k" } as never),
       ).resolves.toEqual({ success: true, latencyMs: 12 });
+      expect(mocks.testProvider).toHaveBeenCalledOnce();
+      expect(mocks.testProvider).toHaveBeenCalledWith(
+        expect.objectContaining({ provider: "openai", apiKey: "k" }),
+      );
     });
 
     it("converts a thrown Error into a failed result", async () => {
@@ -307,6 +311,10 @@ describe("AIAnalyticsService", () => {
       await expect(
         service.analyzeProducts("rest-1", timeRange),
       ).resolves.toEqual(["a"]);
+      expect(mocks.productAnalysis.analyzeProducts).toHaveBeenCalledWith(
+        "rest-1",
+        timeRange,
+      );
     });
   });
 
@@ -335,5 +343,7 @@ describe("AIAnalyticsService", () => {
   it("static helpers delegate to the package", () => {
     expect(AIAnalyticsService.getAvailableModels("openai")).toEqual(["m1"]);
     expect(AIAnalyticsService.getDefaultModel("openai")).toBe("default-openai");
+    expect(mocks.getAvailableModels).toHaveBeenCalledWith("openai");
+    expect(mocks.getDefaultModel).toHaveBeenCalledWith("openai");
   });
 });

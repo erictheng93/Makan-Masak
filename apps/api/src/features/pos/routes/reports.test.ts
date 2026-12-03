@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../../shared/utils/api-error";
 import type { AuthUser } from "../../../middleware/auth";
 
@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => {
     },
     reportServiceCtor: vi.fn(),
     tenantAccess: {
+      requireRegister: vi.fn(),
       requireShift: vi.fn(),
     },
   };
@@ -28,8 +29,25 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", mocks.user);
     await next();
   }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
   requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
   ),
 }));
 
@@ -92,9 +110,16 @@ const dailyReport = {
 };
 
 describe("POS report routes", () => {
+  let dateNowSpy: ReturnType<typeof vi.spyOn> | undefined;
+
+  afterEach(() => {
+    dateNowSpy?.mockRestore();
+    dateNowSpy = undefined;
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.spyOn(Date, "now").mockReturnValue(1710000000000);
+    dateNowSpy = vi.spyOn(Date, "now").mockReturnValue(1710000000000);
     mocks.user = {
       id: "user-10",
       username: "owner",
@@ -114,7 +139,33 @@ describe("POS report routes", () => {
       data: { shiftId: "550e8400-e29b-41d4-a716-446655440000" },
     });
     mocks.tenantAccess.requireShift.mockResolvedValue(undefined);
+    mocks.tenantAccess.requireRegister.mockResolvedValue(undefined);
   });
+
+  it.each([2, 3, 5])("rejects role %i from the daily report", async (role) => {
+    mocks.user = { ...mocks.user, role };
+
+    const response = await request("/daily");
+
+    expect(response.status).toBe(403);
+    expect(mocks.reportService.getDailyReport).not.toHaveBeenCalled();
+  });
+
+  it.each([2, 3, 4, 5])(
+    "rejects role %i from register usage stats and exports",
+    async (role) => {
+      mocks.user = { ...mocks.user, role };
+
+      const responses = await Promise.all([
+        request("/register-usage"),
+        request("/export?type=daily&startDate=2026-06-01"),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403]);
+      expect(mocks.reportService.getRegisterUsageStats).not.toHaveBeenCalled();
+      expect(mocks.reportService.getDailyReport).not.toHaveBeenCalled();
+    },
+  );
 
   it("lets the service choose the restaurant business day when date is omitted", async () => {
     const response = await request("/daily");
@@ -217,6 +268,35 @@ describe("POS report routes", () => {
     expect(mocks.reportService.getDailyReport).toHaveBeenCalledWith(
       "restaurant-1",
       "2026-06-07",
+    );
+  });
+
+  // registerId narrows the report to one till; the restaurant check above
+  // does not prove that till is in the caller's restaurant.
+  it("checks register ownership before a register-scoped daily report", async () => {
+    const registerId = "550e8400-e29b-41d4-a716-446655440031";
+    mocks.tenantAccess.requireRegister.mockRejectedValueOnce(
+      new ApiError("FORBIDDEN", "只能存取自己餐廳的收銀機", 403),
+    );
+
+    let response = await request(
+      `/daily?date=2026-06-07&registerId=${registerId}`,
+    );
+
+    expect(response.status).toBe(403);
+    expect(mocks.tenantAccess.requireRegister).toHaveBeenCalledWith(
+      expect.objectContaining({ restaurantId: "restaurant-1" }),
+      registerId,
+    );
+    expect(mocks.reportService.getDailyReport).not.toHaveBeenCalled();
+
+    response = await request(`/daily?date=2026-06-07&registerId=${registerId}`);
+
+    expect(response.status).toBe(200);
+    expect(mocks.reportService.getDailyReport).toHaveBeenCalledWith(
+      "restaurant-1",
+      "2026-06-07",
+      registerId,
     );
   });
 

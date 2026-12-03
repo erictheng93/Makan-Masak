@@ -40,9 +40,8 @@ vi.mock("../../../shared/middleware", async (importOriginal) => {
       c.set("user", currentUser.value);
       await next();
     }),
-    requireRole: vi.fn(
-      () => async (_c: unknown, next: () => Promise<void>) => next(),
-    ),
+    // requireRole is left real: neither route exercised here carries one,
+    // and a pass-through stub would hide a role gate if one were added.
   };
 });
 

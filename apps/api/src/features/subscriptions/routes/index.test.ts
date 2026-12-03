@@ -34,8 +34,25 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", mocks.user);
     await next();
   }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
   requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
   ),
 }));
 
@@ -112,6 +129,12 @@ function subscription(overrides: Record<string, unknown> = {}) {
 describe("subscription admin routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.user = {
+      id: "user-1",
+      username: "admin",
+      role: 0,
+      restaurantId: undefined,
+    };
     mocks.usageService.getCurrentUsage.mockResolvedValue({
       meters: [{ meterKey: "orders.created", total: 10 }],
     });
@@ -149,6 +172,53 @@ describe("subscription admin routes", () => {
     });
     mocks.invalidateSubscriptionCache.mockResolvedValue(undefined);
   });
+
+  it.each([1, 2, 3, 4, 5])(
+    "rejects role %i from every subscription admin route",
+    async (role) => {
+      mocks.user = { ...mocks.user, role, restaurantId: "restaurant-1" };
+      const jsonInit = (method: string, body: unknown): RequestInit => ({
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+      const responses = await Promise.all([
+        request("/"),
+        request("/restaurant-1"),
+        request("/restaurant-1/usage"),
+        request(
+          "/restaurant-1/plan",
+          jsonInit("PATCH", { planTier: "enterprise" }),
+        ),
+        request(
+          "/restaurant-1/modules",
+          jsonInit("PATCH", { overrides: { pos: true } }),
+        ),
+        request(
+          "/",
+          jsonInit("POST", { restaurantId: "restaurant-1", planTier: "pro" }),
+        ),
+        request("/restaurant-1/status", jsonInit("PATCH", { isActive: false })),
+        request("/restaurant-1/usage/events"),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([
+        403, 403, 403, 403, 403, 403, 403, 403,
+      ]);
+      expect(mocks.subscriptionService.create).not.toHaveBeenCalled();
+      expect(mocks.subscriptionService.setActive).not.toHaveBeenCalled();
+      expect(mocks.usageService.listUsageEvents).not.toHaveBeenCalled();
+      expect(mocks.subscriptionService.listAll).not.toHaveBeenCalled();
+      expect(
+        mocks.subscriptionService.getByRestaurantId,
+      ).not.toHaveBeenCalled();
+      expect(mocks.usageService.getCurrentUsage).not.toHaveBeenCalled();
+      expect(mocks.subscriptionService.changePlan).not.toHaveBeenCalled();
+      expect(mocks.subscriptionService.updateModules).not.toHaveBeenCalled();
+      expect(mocks.invalidateSubscriptionCache).not.toHaveBeenCalled();
+    },
+  );
 
   it("returns current and historical usage for a restaurant", async () => {
     const response = await request(
@@ -396,6 +466,9 @@ describe("subscription admin routes", () => {
       }),
     });
 
+    // The kill switch must drop the cached entitlements too, or a disabled
+    // shop keeps its modules for up to an hour.
+    mocks.invalidateSubscriptionCache.mockClear();
     response = await request("/restaurant-1/status", {
       method: "PATCH",
       body: JSON.stringify({ isActive: false }),
@@ -407,6 +480,11 @@ describe("subscription admin routes", () => {
     expect(mocks.subscriptionService.setActive).toHaveBeenCalledWith(
       "restaurant-1",
       false,
+    );
+    expect(mocks.invalidateSubscriptionCache).toHaveBeenCalledOnce();
+    expect(mocks.invalidateSubscriptionCache).toHaveBeenCalledWith(
+      expect.anything(),
+      "restaurant-1",
     );
     expect(body).toEqual({
       success: true,

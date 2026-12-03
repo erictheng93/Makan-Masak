@@ -42,10 +42,6 @@ function createDb(results: Record<string, QueryResult>) {
     }
     if (sql.includes("FROM usage_meters")) return "meters";
     if (sql.includes("SUM(quantity)")) return "pending";
-    if (sql.includes("COUNT(*) AS total")) return "eventCount";
-    if (sql.includes("FROM usage_events") && sql.includes("ORDER BY")) {
-      return "events";
-    }
     if (sql.includes("FROM storage_counters")) return "storageCounters";
     if (sql.includes("INSERT INTO usage_events")) return "insertUsageEvent";
     return sql;
@@ -82,17 +78,17 @@ describe("UsageService", () => {
     sumUnfoldedBucketQuantities.mockResolvedValue(new Map());
   });
 
-  it("combines aggregated and pending usage for an active paid cycle", async () => {
-    const { db } = createDb({
+  it("combines aggregated, pending and unfolded usage and grades it against the plan quota", async () => {
+    const { db, statements } = createDb({
       subscription: {
-        plan_tier: "growth",
+        plan_tier: "basic",
         trial_ends_at_ms: null,
         billing_cycle_start_at_ms: 1710000000000,
         billing_cycle_end_at_ms: 1712678400000,
         created_at_ms: 1709000000000,
       },
       meters: [
-        { meter_key: "orders.created", total_quantity: 80 },
+        { meter_key: "orders.created", total_quantity: 4000 },
         { meter_key: "storage.bytes", total_quantity: 1_000 },
       ],
       pending: [
@@ -113,6 +109,13 @@ describe("UsageService", () => {
       cycleStartAt: 1710000000000,
       cycleEndAt: 1712678400000,
     });
+    // Every read is scoped to the requested restaurant and the resolved cycle.
+    expect(statements.map((statement) => statement.values)).toEqual([
+      ["restaurant-1"],
+      ["restaurant-1", 1710000000000, 1712678400000],
+      ["restaurant-1", 1710000000000, 1712678400000],
+    ]);
+    expect(sumUnfoldedBucketQuantities).toHaveBeenCalledOnce();
     expect(sumUnfoldedBucketQuantities).toHaveBeenCalledWith(
       expect.anything(),
       "restaurant-1",
@@ -123,14 +126,28 @@ describe("UsageService", () => {
     );
     expect(usage.meters).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({
+        {
           meterKey: "orders.created",
-          // 80 aggregated + 5 pending events + 7 still in an unfolded bucket.
-          total: 92,
-        }),
+          // 4000 aggregated + 5 pending events + 7 still in an unfolded bucket.
+          total: 4012,
+          softLimit: 4000,
+          hardLimit: 5000,
+          percentage: 4012 / 5000,
+          state: "warning",
+        },
         expect.objectContaining({
           meterKey: "storage.bytes",
           total: 1250,
+          hardLimit: 5_000_000_000,
+          state: "ok",
+        }),
+        // basic has no AI quota at all.
+        expect.objectContaining({
+          meterKey: "ai.requests",
+          total: 0,
+          hardLimit: null,
+          percentage: null,
+          state: "ok",
         }),
       ]),
     );

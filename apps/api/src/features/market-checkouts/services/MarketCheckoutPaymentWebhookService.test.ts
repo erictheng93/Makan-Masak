@@ -1276,6 +1276,35 @@ describe("MarketCheckoutPaymentWebhookService", () => {
         new Headers({ "x-webhook-signature": "bad-signature" }),
       ),
     ).rejects.toThrow("Invalid webhook signature");
+
+    // A well-formed, fresh Stripe header signed with someone else's secret.
+    const rawBody = JSON.stringify({
+      id: "evt_forged",
+      type: "payment_intent.succeeded",
+      data: {
+        object: {
+          id: "pi_forged",
+          amount_received: 12500,
+          currency: "twd",
+          metadata: { marketCheckoutId: "checkout-1" },
+        },
+      },
+    });
+    await expect(
+      new MarketCheckoutPaymentWebhookService(env).handle(
+        "stripe",
+        rawBody,
+        new Headers({
+          "stripe-signature": await stripeSignature("attacker-secret", rawBody),
+        }),
+      ),
+    ).rejects.toThrow("Invalid webhook signature");
+
+    const prepareCalls = vi.mocked(env.DB.prepare).mock.calls;
+    expect(
+      prepareCalls.some(([sql]) => sql.includes("payment_audit_log")),
+    ).toBe(false);
+    expectNoPaymentUpdate(env);
   });
 
   it("rejects unsigned provider events before mutating payment state", async () => {

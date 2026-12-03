@@ -35,8 +35,23 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", mocks.user);
     await next();
   }),
+  // Enforces the role list against the stubbed user, like the real gate.
   requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    (roles: number[]) =>
+      async (
+        c: {
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        if (!roles.includes(mocks.user.role)) {
+          return c.json(
+            { success: false, error: { code: "FORBIDDEN", message: "no" } },
+            403,
+          );
+        }
+        await next();
+      },
   ),
 }));
 
@@ -194,6 +209,59 @@ describe("credits routes", () => {
       intentId: "intent-1",
     });
   });
+
+  it.each([
+    ["shop owner", 1],
+    ["chef", 2],
+    ["service crew", 3],
+    ["cashier", 4],
+    ["customer", 5],
+  ])(
+    "keeps card issuing, topup, PIN, status, ledger and export admin-only (%s)",
+    async (_label, role) => {
+      mocks.user = {
+        id: "staff-1",
+        username: "staff",
+        role,
+        restaurantId: "restaurant-1",
+      };
+      const calls: Array<[string, "GET" | "POST", unknown?]> = [
+        ["/cards", "POST", { currency: "TWD", initialBalanceCents: 5000 }],
+        [
+          "/cards/card-public-1/topup",
+          "POST",
+          { amountCents: 2000, currency: "TWD" },
+        ],
+        ["/cards/card-public-1/pin", "POST", { newPin: "654321" }],
+        ["/cards/card-public-1/freeze", "POST", { status: "lost" }],
+        ["/cards/card-public-1/ledger", "GET"],
+        ["/accounting/export", "GET"],
+      ];
+
+      for (const [path, method, body] of calls) {
+        const response = await request(path, {
+          method,
+          ...(body === undefined
+            ? {}
+            : {
+                body: JSON.stringify(body),
+                headers: {
+                  "Content-Type": "application/json",
+                  "Idempotency-Key": "k-1",
+                },
+              }),
+        });
+        expect(response.status, path).toBe(403);
+      }
+
+      expect(mocks.creditService.issueCard).not.toHaveBeenCalled();
+      expect(mocks.creditService.topup).not.toHaveBeenCalled();
+      expect(mocks.creditService.setPin).not.toHaveBeenCalled();
+      expect(mocks.creditService.setCardStatus).not.toHaveBeenCalled();
+      expect(mocks.creditService.listLedger).not.toHaveBeenCalled();
+      expect(mocks.creditService.listLedgerForExport).not.toHaveBeenCalled();
+    },
+  );
 
   it("releases a failed topup reservation so the safe ledger retry can run", () => {
     expect(mocks.idempotencyOptions).toContainEqual({

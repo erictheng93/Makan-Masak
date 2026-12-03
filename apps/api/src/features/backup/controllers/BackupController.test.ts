@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthUser } from "../../../middleware/auth";
+import { forbidden } from "../../../shared/utils/api-error";
 import { BackupController } from "./BackupController";
 
 const uuid = "550e8400-e29b-41d4-a716-446655440000";
@@ -182,6 +183,78 @@ describe("BackupController", () => {
       createContext({ params: { id: uuid } }) as never,
     );
     expect(response.status).toBe(400);
+  });
+
+  it("renders a cross-restaurant ApiError as 403 in the unified error shape", async () => {
+    // verifyRestaurantAccess throws forbidden() in production; it must not be
+    // flattened into the generic 400 used for plain Errors.
+    validationService.verifyRestaurantAccess.mockRejectedValueOnce(
+      forbidden("Access denied to this restaurant", "FORBIDDEN"),
+    );
+    const response = await controller.getBackup(
+      createContext({ params: { id: uuid } }) as never,
+    );
+
+    expect(response.status).toBe(403);
+    await expect(readJson(response)).resolves.toMatchObject({
+      success: false,
+      error: { code: "FORBIDDEN" },
+    });
+    expect(backupService.getBackupById).toHaveBeenCalledWith(uuid);
+  });
+
+  it.each([
+    ["createBackup", { body: { restaurant_id: restaurantId } }, "createBackup"],
+    ["listBackups", { query: { restaurant_id: restaurantId } }, "listBackups"],
+    ["downloadBackup", { params: { id: uuid } }, "downloadBackup"],
+    [
+      "restoreBackup",
+      { params: { id: uuid }, body: { restaurant_id: restaurantId } },
+      "restoreFromBackup",
+    ],
+    ["deleteBackup", { params: { id: uuid } }, "deleteBackup"],
+    [
+      "getRestaurantMetrics",
+      { params: { restaurant_id: restaurantId } },
+      "getRestaurantMetrics",
+    ],
+    [
+      "getRestaurantAlerts",
+      { params: { restaurant_id: restaurantId } },
+      "getRestaurantAlerts",
+    ],
+    ["acknowledgeAlert", { params: { id: "alert-1" } }, "acknowledgeAlert"],
+    ["resolveAlert", { params: { id: "alert-1" } }, "resolveAlert"],
+  ] as const)(
+    "%s answers 403 and never reaches the service when restaurant access is denied",
+    async (action, ctx, serviceMethod) => {
+      validationService.verifyRestaurantAccess.mockRejectedValueOnce(
+        forbidden("Access denied to this restaurant", "FORBIDDEN"),
+      );
+
+      const response = await controller[action](createContext(ctx) as never);
+
+      expect(response.status).toBe(403);
+      await expect(readJson(response)).resolves.toMatchObject({
+        success: false,
+        error: { code: "FORBIDDEN" },
+      });
+      expect(validationService.verifyRestaurantAccess).toHaveBeenCalledOnce();
+      expect(backupService[serviceMethod]).not.toHaveBeenCalled();
+    },
+  );
+
+  it("does not save a configuration for a restaurant the caller cannot access", async () => {
+    validationService.verifyRestaurantAccess.mockRejectedValueOnce(
+      forbidden("Access denied to this restaurant", "FORBIDDEN"),
+    );
+
+    const response = await controller.saveConfiguration(
+      createContext({ body: { restaurant_id: restaurantId } }) as never,
+    );
+
+    expect(response.status).toBe(403);
+    expect(configService.createOrUpdateConfiguration).not.toHaveBeenCalled();
   });
 
   it("downloads only completed backups and returns service download responses", async () => {

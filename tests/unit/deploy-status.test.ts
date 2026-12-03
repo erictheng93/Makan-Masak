@@ -1,5 +1,7 @@
+import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
+const require = createRequire(import.meta.url);
 const { parseWorkerDeployment, parsePagesDeployment, behindCount } =
   require("../../scripts/deploy-status.cjs") as {
     parseWorkerDeployment: (l: unknown[]) => {

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   assertStrongEncryptionKey,
   decrypt,
@@ -7,6 +7,10 @@ import {
   resetEncryptionKeyCache,
   type EncryptionOptions,
 } from "./encryption";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const STRONG_KEY = "k".repeat(MIN_ENCRYPTION_KEY_LENGTH);
 

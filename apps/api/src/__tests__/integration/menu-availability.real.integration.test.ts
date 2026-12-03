@@ -193,6 +193,9 @@ describe("menu availability — real D1", () => {
     await expect(
       service.updateMenuItem(foreign.id, { restaurantId: own.id }),
     ).rejects.toThrow();
+    // The actor must belong to `own`, or execute() 403s on the actor/restaurant
+    // check before it ever loads the item, and the foreign-item guard in
+    // updateMenuAvailability() goes untested.
     await expect(
       new ManagerActionsService(app.env).execute(
         {
@@ -200,10 +203,20 @@ describe("menu availability — real D1", () => {
           resource: "menu_item",
           resourceId: String(foreign.id),
           restaurantId: own.id,
+          payload: { isAvailable: false },
         },
-        { id: "unused", role: 1 } as AuthUser,
+        { id: "unused", role: 1, restaurantId: own.id } as AuthUser,
       ),
-    ).rejects.toMatchObject({ status: 403 });
+    ).rejects.toMatchObject({
+      status: 403,
+      message: "Menu item belongs to another restaurant",
+    });
+    const [foreignRow] = await app.testDb.drizzle
+      .select()
+      .from(menuItems)
+      .where(eq(menuItems.id, foreign.id));
+    expect(foreignRow.isAvailable).toBe(true);
+    expect(foreignRow.restaurantId).toBe(other.id);
   });
 
   it("refuses public tokens for inactive, deleted, and missing restaurants", async () => {

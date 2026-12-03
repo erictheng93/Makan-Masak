@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { platformIntegrations } from "@makanmasak/database";
+import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import {
   createSelectFixtureDb,
   type SelectFixtures,
@@ -19,19 +20,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock("drizzle-orm/d1", () => ({
   drizzle: vi.fn(() => mocks.db),
 }));
-
-function createSelectQuery(result: unknown[]) {
-  const builder = {
-    from: vi.fn(() => builder),
-    where: vi.fn(() => builder),
-    limit: vi.fn(() => builder),
-    then: (
-      resolve: (value: unknown[]) => void,
-      reject?: (reason: unknown) => void,
-    ) => Promise.resolve(result).then(resolve, reject),
-  };
-  return builder;
-}
 
 const fixtureTables = { platformIntegrations };
 type SelectFixtureName = keyof typeof fixtureTables;
@@ -82,6 +70,11 @@ function mockMutations() {
   };
 }
 
+/** Renders a captured Drizzle condition so tenant scoping can be asserted. */
+function renderCondition(condition: unknown) {
+  return new SQLiteSyncDialect().sqlToQuery(condition as never);
+}
+
 function env(overrides: Partial<Env> = {}) {
   return {
     DB: { binding: "db" },
@@ -114,6 +107,14 @@ describe("PlatformIntegrationService", () => {
     ).resolves.toBeNull();
 
     expect(mocks.db.select).toHaveBeenCalledTimes(2);
+    // The list must be scoped to the caller's restaurant, not every tenant's.
+    const listWhere = renderCondition(
+      mocks.db.select.mock.results[0]?.value.where.mock.calls[0]?.[0],
+    );
+    expect(listWhere.sql).toContain(
+      '"platform_integrations"."restaurant_id" = ?',
+    );
+    expect(listWhere.params).toEqual(["restaurant-1"]);
   });
 
   it("connects new integrations with encrypted credentials and default config", async () => {
@@ -146,6 +147,8 @@ describe("PlatformIntegrationService", () => {
         menuSyncEnabled: false,
       },
       menuSyncStatus: "idle",
+      // Plaintext copy the unauthenticated webhook route resolves on (#338).
+      storeId: "store-1",
     });
     expect(payload.credentials).not.toBe("client-secret");
     await expect(
@@ -184,6 +187,8 @@ describe("PlatformIntegrationService", () => {
     expect(mutations.updated).toHaveLength(1);
     expect(mutations.updated[0]).toMatchObject({
       enabled: true,
+      // Must move with the encrypted copy or the webhook orphans the row.
+      storeId: "store-1",
       config: {
         autoAcceptOrders: true,
         menuSyncEnabled: true,
@@ -222,6 +227,13 @@ describe("PlatformIntegrationService", () => {
       }),
     ]);
     expect(mutations.deleted).toBe(1);
+    const deleteWhere = renderCondition(
+      mocks.db.delete.mock.results[0]?.value.where.mock.calls[0]?.[0],
+    );
+    expect(deleteWhere.sql).toContain(
+      '"platform_integrations"."restaurant_id" = ?',
+    );
+    expect(deleteWhere.params).toEqual(["restaurant-1", "uber_eats"]);
   });
 
   it("stores webhook secrets in encrypted credentials instead of config", async () => {

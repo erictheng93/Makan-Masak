@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Env } from "./types/env";
 
 const mocks = vi.hoisted(() => ({
@@ -35,6 +35,14 @@ vi.mock("./services/AlertService", () => ({
 }));
 
 describe("scheduled handler", () => {
+  beforeAll(async () => {
+    await import("./index");
+  }, 120_000);
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("runs the remaining jobs in a tick after one of them fails", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const { default: worker } = await import("./index");
@@ -48,6 +56,9 @@ describe("scheduled handler", () => {
       {} as ExecutionContext,
     );
 
+    // The jobs before and after the failing sweep both still ran.
+    expect(mocks.reconcile).toHaveBeenCalledOnce();
+    expect(mocks.sweep).toHaveBeenCalledOnce();
     expect(mocks.overdue).toHaveBeenCalledOnce();
     expect(mocks.systemError).toHaveBeenCalledOnce();
     expect(mocks.systemError).toHaveBeenCalledWith(
@@ -58,6 +69,5 @@ describe("scheduled handler", () => {
       expect.stringContaining("group order expiry sweep failed"),
       expect.any(Error),
     );
-    errorSpy.mockRestore();
   });
 });

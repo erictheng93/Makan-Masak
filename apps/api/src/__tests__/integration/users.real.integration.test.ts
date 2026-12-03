@@ -243,5 +243,14 @@ describe("Users API — real integration", () => {
       }),
     );
     expect(platformRoleResponse.status).toBe(403);
+
+    // The refused changes must not have reached D1 either.
+    const roleOf = (id: string) =>
+      testApp.env.DB.prepare("SELECT role FROM users WHERE id = ?")
+        .bind(id)
+        .first<{ role: number }>();
+    await expect(roleOf(otherChef.id)).resolves.toEqual({ role: 2 });
+    await expect(roleOf(owner.id)).resolves.toEqual({ role: 1 });
+    await expect(roleOf(chef.id)).resolves.toEqual({ role: 4 });
   });
 });

@@ -1682,6 +1682,13 @@ describe("OrdersService workflows", () => {
       savings: 40,
       error: undefined,
     });
+    expect(validateBaseCoupon).toHaveBeenCalledWith(
+      "SAVE20",
+      "restaurant-1",
+      200,
+      "5",
+      [{ menuItemId: 101, quantity: 2 }],
+    );
 
     await expect(
       service.previewCoupon({
@@ -2217,7 +2224,7 @@ describe("OrdersService workflows", () => {
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
-  it("covers convenience list, popular item cache, receipt miss, and export branches", async () => {
+  it("covers convenience list, popular item cache, and receipt miss branches", async () => {
     const cachedPopular = [
       { menuItemId: 101, name: "Milk Tea", quantity: 4, revenue: 400 },
     ];
@@ -2267,9 +2274,8 @@ describe("OrdersService workflows", () => {
     await expect(service.generateReceipt("404")).rejects.toMatchObject({
       code: "ORDER_NOT_FOUND",
     });
-    await expect(service.exportOrders({}, "csv")).resolves.toEqual(
-      Buffer.from(""),
-    );
+    // exportOrders is not asserted: it is an unimplemented stub that returns
+    // an empty Buffer for every input, and pinning that would lock the bug in.
   });
 
   it("handles broadcast failure branches without failing order workflows", async () => {

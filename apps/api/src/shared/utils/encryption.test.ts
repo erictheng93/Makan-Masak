@@ -4,6 +4,7 @@ import {
   AI_API_KEY_ENCRYPTION_SALT,
   encryptionSettings,
   PLATFORM_CREDENTIALS_ENCRYPTION_SALT,
+  SHOP_PAYMENT_CREDENTIALS_ENCRYPTION_SALT,
   type EncryptionEnv,
 } from "./encryption";
 
@@ -52,16 +53,28 @@ describe("encryptionSettings", () => {
 });
 
 describe("domain salts", () => {
-  it("keeps the two encryption domains separate", () => {
-    expect(AI_API_KEY_ENCRYPTION_SALT).not.toBe(
+  it("keeps the three encryption domains separate", () => {
+    // Shop payment secrets move merchant money: sharing a salt with either
+    // other domain would let a bug there decrypt them.
+    const salts = [
+      AI_API_KEY_ENCRYPTION_SALT,
       PLATFORM_CREDENTIALS_ENCRYPTION_SALT,
-    );
+      SHOP_PAYMENT_CREDENTIALS_ENCRYPTION_SALT,
+    ];
+    expect(new Set(salts).size).toBe(salts.length);
   });
 
-  it("keeps the salt that already has ciphertext in the wild", () => {
-    // Changing this string makes every stored LLM API key undecryptable.
+  it("keeps the salts that already have ciphertext in the wild", () => {
+    // Changing any of these makes every stored secret in that domain
+    // undecryptable.
     expect(AI_API_KEY_ENCRYPTION_SALT).toBe(
       "makanmakan-api-key-encryption-salt",
+    );
+    expect(PLATFORM_CREDENTIALS_ENCRYPTION_SALT).toBe(
+      "makanmakan-platform-credentials-salt",
+    );
+    expect(SHOP_PAYMENT_CREDENTIALS_ENCRYPTION_SALT).toBe(
+      "makanmasak-shop-payment-credentials-salt",
     );
   });
 });

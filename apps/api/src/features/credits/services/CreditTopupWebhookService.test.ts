@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../../../types/env";
 import {
   CreditTopupWebhookService,
@@ -280,6 +280,41 @@ describe("CreditTopupWebhookService", () => {
     });
     expect(topupService.confirmIntent).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["a different secret", { secret: "attacker-secret" }, {}],
+    [
+      "a tampered body",
+      {},
+      { body: '{"intentId":"intent-2","status":"paid"}' },
+    ],
+    ["a swapped timestamp", {}, { timestamp: "2026-06-07T12:01:00.000Z" }],
+  ] as const)(
+    "rejects a signature made with %s",
+    async (
+      _label,
+      signOptions,
+      tamper: { body?: string; timestamp?: string },
+    ) => {
+      const body = JSON.stringify({ intentId: "intent-1", status: "paid" });
+      const headers = await signedHeaders(body, signOptions);
+      if (tamper.timestamp) {
+        headers.set("x-credit-topup-signature-timestamp", tamper.timestamp);
+      }
+      const topupService = fakeTopupService();
+
+      await expect(
+        new CreditTopupWebhookService(env(), topupService as never).handle(
+          tamper.body ?? body,
+          headers,
+        ),
+      ).rejects.toMatchObject({
+        code: "CREDIT_TOPUP_WEBHOOK_SIGNATURE_INVALID",
+        status: 401,
+      });
+      expect(topupService.confirmIntent).not.toHaveBeenCalled();
+    },
+  );
 
   it("rejects stale, future, and malformed signed timestamps", async () => {
     const body = JSON.stringify({ intentId: "intent-1", status: "paid" });

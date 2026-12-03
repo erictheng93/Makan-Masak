@@ -256,10 +256,14 @@ describe("MarketCheckoutPaymentReconciliationService", () => {
       providerTransactionId: "intent-2",
       eventType: "market_checkout.payment_failed",
     });
+    // The row cached by listPendingStatusLookupInputs is reused: findPayment's
+    // per-checkout lookup never runs.
     expect(
       vi
         .mocked(env.DB.prepare)
-        .mock.calls.filter(([sql]) => sql.includes("WHERE p.checkout_id = ?")),
+        .mock.calls.filter(([sql]) =>
+          sql.includes('where "market_checkout_payments"."checkout_id"'),
+        ),
     ).toHaveLength(0);
   });
 

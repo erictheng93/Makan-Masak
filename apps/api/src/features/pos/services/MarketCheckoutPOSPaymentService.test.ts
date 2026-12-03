@@ -193,6 +193,34 @@ describe("MarketCheckoutPOSPaymentService", () => {
     );
   });
 
+  // Card money never enters the drawer, so it is a shift sale but not a cash
+  // movement; recording one made the closing count expect cash it never held.
+  it("books a card payment as a card sale without a cash movement", async () => {
+    const { env } = createEnv();
+
+    const result = await new MarketCheckoutPOSPaymentService(env).process({
+      checkoutId: "checkout-1",
+      registerId: "22222222-2222-4222-8222-222222222222",
+      paymentMethod: "card",
+      operatorId: "user-7",
+      operatorRole: 4,
+      operatorRestaurantId: "restaurant-1",
+    });
+
+    expect(result.payment).toMatchObject({ method: "pos_card" });
+    const preparedSql = vi
+      .mocked(env.DB.prepare)
+      .mock.calls.map(([sql]) => sql.toLowerCase());
+    const shiftUpdate = preparedSql.find((sql) =>
+      sql.includes('update "cash_shifts"'),
+    );
+    expect(shiftUpdate).toContain('"card_sales_cents"');
+    expect(shiftUpdate).not.toContain('"cash_sales_cents"');
+    expect(preparedSql.some((sql) => sql.includes("cash_movements"))).toBe(
+      false,
+    );
+  });
+
   it("records the vendors' currency, not a default", async () => {
     resolveSharedRestaurantCurrency.mockResolvedValueOnce("MYR");
     const { env, preparedStatements } = createEnv();

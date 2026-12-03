@@ -91,7 +91,7 @@ describe("authentication feature module", () => {
     await expect(response.json()).resolves.toEqual({ ok: true });
   });
 
-  it("adds security and rate-limit headers through feature middleware", async () => {
+  it("adds security headers to /health only; routes mounted before the middleware bypass it", async () => {
     const module = new AuthenticationModule();
 
     const response = await module.routes.request("/health", undefined, {
@@ -121,6 +121,10 @@ describe("authentication feature module", () => {
     });
 
     expect(loginResponse.status).toBe(200);
+    // routes.route("/") is registered before routes.use("*"), so the mounted
+    // feature routes never see this middleware: no headers, no placeholder
+    // rate-limit values.
+    expect(loginResponse.headers.get("X-Content-Type-Options")).toBeNull();
     expect(loginResponse.headers.get("X-RateLimit-Limit")).toBeNull();
     expect(loginResponse.headers.get("X-RateLimit-Remaining")).toBeNull();
     expect(loginResponse.headers.get("X-RateLimit-Reset")).toBeNull();

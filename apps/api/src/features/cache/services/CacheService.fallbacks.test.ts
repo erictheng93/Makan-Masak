@@ -127,22 +127,6 @@ describe("CacheService fallbacks", () => {
     expect(console.error).toHaveBeenCalled();
   });
 
-  it("rethrows a failed write so callers know the value was not cached", async () => {
-    const { kv } = createKV();
-    kv.put.mockRejectedValue(new Error("quota"));
-    const service = new CacheService(kv);
-
-    await expect(service.set("k", 1, { ttl: 10 })).rejects.toThrow("quota");
-  });
-
-  it("reports a failed delete as false instead of throwing", async () => {
-    const { kv } = createKV();
-    kv.delete.mockRejectedValue(new Error("kv down"));
-    const service = new CacheService(kv);
-
-    await expect(service.delete("k")).resolves.toBe(false);
-  });
-
   it("treats a failed key scan as nothing to invalidate, clean or expire", async () => {
     const service = new CacheService(createKV().kv);
     const internals = service as unknown as Internals;

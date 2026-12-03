@@ -1,27 +1,16 @@
 import { describe, expect, it } from "vitest";
+// Only the schemas the orders routes actually mount (orderSchemas in
+// ./validation) are exercised here. The other exports in that file have no
+// runtime consumer, so tests of them could not catch a regression anywhere.
 import {
-  advancedOrderQuerySchema,
   bulkOrderOperationSchema,
   createOrderSchema,
   exportOrdersSchema,
-  generateReceiptSchema,
-  kitchenOrderFilterSchema,
-  notificationPreferencesSchema,
-  orderBatchIdParamSchema,
   orderFilterSchema,
   orderIdParamSchema,
-  orderItemIdParamSchema,
-  orderSearchSchema,
+  orderItemPathParamSchema,
   orderStatsQuerySchema,
-  orderSubscriptionSchema,
-  popularItemsQuerySchema,
   previewCouponSchema,
-  updateOrderItemSchema,
-  validateBulkOrderIds,
-  validateOrderAmount,
-  validateOrderStatusTransition,
-  validateOrderTiming,
-  validateUserPermission,
 } from "./validation";
 
 const baseOrder = {
@@ -218,14 +207,6 @@ describe("order validation", () => {
       page: 2,
       limit: 25,
     });
-
-    const search = orderSearchSchema.parse({
-      query: "A100",
-      searchFields: ["orderNumber", "notes"],
-      fuzzy: "true",
-    });
-    expect(search.fuzzy).toBe(true);
-    expect(search.status).toBeUndefined();
   });
 
   it("accepts every canonical order payment status in list filters", () => {
@@ -234,21 +215,12 @@ describe("order validation", () => {
     ).toMatchObject({ paymentStatus: ["completed", "refunded"] });
   });
 
-  it("parses analytics, export, receipt, and kitchen defaults", () => {
+  it("parses stats/analytics and export defaults", () => {
     expect(orderStatsQuerySchema.parse({})).toMatchObject({
       timeRange: "today",
       groupBy: "day",
       includeItems: false,
       includeCustomers: false,
-    });
-
-    expect(
-      popularItemsQuerySchema.parse({ restaurantId: 1, limit: "3" }),
-    ).toMatchObject({
-      restaurantId: 1,
-      timeRange: "month",
-      limit: 3,
-      minQuantity: 1,
     });
 
     expect(
@@ -262,52 +234,27 @@ describe("order validation", () => {
       includeItems: true,
       includeCustomerInfo: false,
     });
-
-    expect(generateReceiptSchema.parse({})).toEqual({
-      format: "pdf",
-      includeQR: true,
-      language: "en",
-      template: "default",
-    });
-
-    expect(kitchenOrderFilterSchema.parse({ restaurantId: 9 })).toMatchObject({
-      restaurantId: 9,
-      status: ["confirmed", "preparing"],
-      limit: 50,
-    });
+    // Export spreads the list filters but must not page.
+    expect(
+      exportOrdersSchema.parse({ format: "csv", page: "3" }),
+    ).not.toHaveProperty("page");
+    expect(exportOrdersSchema.safeParse({ format: "xml" }).success).toBe(false);
   });
 
-  it("validates item, subscription, and parameter schemas", () => {
-    expect(
-      updateOrderItemSchema.parse({
-        status: "ready",
-        quantity: 2,
-        notes: "<b>ready</b>",
-      }),
-    ).toMatchObject({ status: "ready", quantity: 2, notes: "bready/b" });
-
-    expect(
-      orderSubscriptionSchema.parse({
-        restaurantId: 1,
-        roles: [1, 2],
-        events: ["ORDER_CREATED"],
-        tableIds: [3],
-      }),
-    ).toMatchObject({ restaurantId: 1, roles: [1, 2], tableIds: [3] });
-
+  it("validates the order and item path parameters", () => {
     expect(orderIdParamSchema.parse({ id: "55" })).toEqual({ id: "55" });
+    expect(orderIdParamSchema.safeParse({ id: "  " }).success).toBe(false);
+    // Staff item routes are mounted under /:id/items/:itemId.
+    expect(orderItemPathParamSchema.parse({ id: "5", itemId: "6" })).toEqual({
+      id: "5",
+      itemId: 6,
+    });
     expect(
-      orderBatchIdParamSchema.safeParse({ batchId: "not-a-uuid" }).success,
+      orderItemPathParamSchema.safeParse({ id: "5", itemId: "abc" }).success,
     ).toBe(false);
-    expect(orderItemIdParamSchema.parse({ orderId: "5", itemId: "6" })).toEqual(
-      {
-        orderId: "5",
-        itemId: 6,
-      },
-    );
   });
 
-  it("validates bulk operation uniqueness and coupon preview input", () => {
+  it("validates bulk operations and coupon preview input", () => {
     expect(
       bulkOrderOperationSchema.parse({
         action: "cancel",
@@ -344,7 +291,12 @@ describe("order validation", () => {
       }).success,
     ).toBe(true);
 
-    expect(validateBulkOrderIds.safeParse([1, 2, 1]).success).toBe(false);
+    expect(
+      bulkOrderOperationSchema.safeParse({
+        action: "cancel",
+        orderIds: Array.from({ length: 101 }, (_, i) => i + 1),
+      }).success,
+    ).toBe(false);
     expect(
       previewCouponSchema.parse({
         restaurantId: "rest-1",
@@ -354,59 +306,5 @@ describe("order validation", () => {
         menuItems: [{ menuItemId: 1, quantity: 2 }],
       }),
     ).toMatchObject({ couponCode: "SAVE10", userId: "42" });
-  });
-
-  it("parses advanced query and notification defaults", () => {
-    expect(
-      advancedOrderQuerySchema.parse({
-        includeItems: "true",
-        includeCustomer: "true",
-        includeRestaurant: "false",
-        includeTable: "true",
-        includeAnalytics: "false",
-        fields: "id,status,totalAmount",
-        excludeFields: "internalNotes",
-      }),
-    ).toMatchObject({
-      includeItems: true,
-      includeCustomer: true,
-      includeRestaurant: false,
-      includeTable: true,
-      includeAnalytics: false,
-      fields: ["id", "status", "totalAmount"],
-      excludeFields: ["internalNotes"],
-    });
-
-    expect(notificationPreferencesSchema.parse({})).toEqual({
-      enablePush: true,
-      enableEmail: false,
-      enableSMS: false,
-    });
-  });
-
-  it("checks order helper functions", () => {
-    expect(validateOrderStatusTransition("pending", "confirmed")).toBe(true);
-    expect(validateOrderStatusTransition("paid", "confirmed")).toBe(false);
-    expect(validateOrderStatusTransition("missing", "confirmed")).toBe(false);
-
-    expect(validateUserPermission(0, [1])).toBe(true);
-    expect(validateUserPermission(2, [1, 2])).toBe(true);
-    expect(validateUserPermission(3, [1, 2])).toBe(false);
-
-    const now = new Date("2026-06-08T10:00:00.000Z");
-    expect(validateOrderTiming(undefined, now)).toBe(true);
-    expect(validateOrderTiming("2026-06-08T10:20:00.000Z", now)).toBe(true);
-    expect(validateOrderTiming("2026-06-08T10:05:00.000Z", now)).toBe(false);
-
-    expect(
-      validateOrderAmount(
-        [
-          { price: 10, quantity: 2 },
-          { price: 5, quantity: 1 },
-        ],
-        25,
-      ),
-    ).toBe(true);
-    expect(validateOrderAmount([{ price: 10, quantity: 1 }], 20)).toBe(false);
   });
 });

@@ -36,15 +36,14 @@ describe("forecast date range validation", () => {
       });
 
       expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.issues).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({
-              message: "Date range cannot exceed 31 days",
-            }),
-          ]),
-        );
-      }
+      expect(result.error?.issues).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            message: "Date range cannot exceed 31 days",
+            path: ["endDate"],
+          }),
+        ]),
+      );
     }
   });
 });

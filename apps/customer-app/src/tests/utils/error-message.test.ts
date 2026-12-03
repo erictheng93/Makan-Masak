@@ -4,9 +4,8 @@ import { resolve } from "node:path";
 
 describe("customer-facing error copy", () => {
   it("keeps customer-facing error paths free of raw Error.message rendering", () => {
-    const appRoot = process.cwd().endsWith("customer-app")
-      ? process.cwd()
-      : resolve(process.cwd(), "apps/customer-app");
+    // jsdom gives import.meta.url an http: scheme here, so anchor on __dirname.
+    const appRoot = resolve(__dirname, "../../..");
     const files = [
       "src/utils/unknown.ts",
       "src/services/api.ts",

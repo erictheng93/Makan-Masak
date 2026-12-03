@@ -30,9 +30,18 @@ vi.mock("../../../shared/middleware", () => ({
     });
     await next();
   }),
-  requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
-  ),
+  // Enforces the route's role list rather than passing everyone; the 403 cases
+  // for roles 2-5 live in admin.test.ts.
+  requireRole: vi.fn((allowed: number[]) => async (c: Context, next: Next) => {
+    const role = (c.get("user") as { role?: number } | undefined)?.role;
+    if (role === undefined || !allowed.includes(role)) {
+      return c.json(
+        { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+        403,
+      );
+    }
+    await next();
+  }),
 }));
 
 vi.mock("../services/PlatformIntegrationService", () => ({

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import StatCard from "./StatCard.vue";
 
 describe("StatCard", () => {
-  it("renders the metric content with the selected color classes", () => {
+  it("renders the metric content", () => {
     const wrapper = mount(StatCard, {
       props: {
         title: "Open orders",
@@ -19,26 +19,25 @@ describe("StatCard", () => {
     expect(wrapper.text()).toContain("Open orders");
     expect(wrapper.text()).toContain("12");
     expect(wrapper.text()).toContain("4 need attention");
-    expect(wrapper.classes()).toContain("border-l-green-500");
-    expect(wrapper.find(".bg-green-100").exists()).toBe(true);
-    expect(wrapper.find("svg.text-green-600").exists()).toBe(true);
+    expect(wrapper.find("svg").exists()).toBe(true);
   });
 
-  it.each([
-    ["up", ".text-green-500"],
-    ["down", ".text-red-500"],
-    ["stable", ".text-gray-500"],
-  ] as const)("renders the %s trend indicator", (trend, iconClass) => {
-    const wrapper = mount(StatCard, {
-      props: {
-        title: "Revenue",
-        value: "$1,240",
-        icon: "CurrencyDollarIcon",
-        trend,
-      },
+  it("renders a distinct indicator for each trend and none without one", () => {
+    const base = {
+      title: "Revenue",
+      value: "$1,240",
+      icon: "CurrencyDollarIcon",
+    };
+    const baseSvgs = mount(StatCard, { props: base }).findAll("svg").length;
+    const shapes = (["up", "down", "stable"] as const).map((trend) => {
+      const svgs = mount(StatCard, { props: { ...base, trend } }).findAll(
+        "svg",
+      );
+      expect(svgs).toHaveLength(baseSvgs + 1);
+      return svgs[svgs.length - 1].html().replace(/class="[^"]*"/, "");
     });
 
-    expect(wrapper.find(iconClass).exists()).toBe(true);
+    expect(new Set(shapes).size).toBe(3);
   });
 
   it("caps the progress bar width while keeping the original label", () => {
@@ -52,12 +51,12 @@ describe("StatCard", () => {
       },
     });
 
-    const progressBar = wrapper
-      .findAll(".h-2.rounded-full")
-      .find((element) => element.attributes("style")?.includes("100%"));
-
-    expect(progressBar?.exists()).toBe(true);
-    expect(progressBar?.classes()).toContain("bg-red-500");
+    // 125 must be clamped to a 100% inline width, not rendered as 125%.
+    const widths = wrapper
+      .findAll("[style]")
+      .map((element) => element.attributes("style") ?? "");
+    expect(widths.some((style) => style.includes("width: 100%"))).toBe(true);
+    expect(widths.some((style) => style.includes("125%"))).toBe(false);
     expect(wrapper.text()).toContain("125%");
   });
 
@@ -75,6 +74,6 @@ describe("StatCard", () => {
 
     expect(wrapper.find("svg").exists()).toBe(true);
     expect(wrapper.text()).toContain("Review details");
-    expect(wrapper.find(".border-t").exists()).toBe(true);
+    expect(wrapper.find("button").text()).toBe("Review details");
   });
 });

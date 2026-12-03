@@ -88,6 +88,9 @@ beforeAll(async () => {
   jwk = (await crypto.subtle.exportKey("jwk", keyPair.publicKey)) as typeof jwk;
   jwk.kid = "staff-key";
   jwk.alg = "RS256";
+  // Pay the first-use cost (baseline migration replay, sqlite and route graph
+  // warm-up) here under the hook's budget, not inside the first timed test (#211).
+  await buildHarness().start({ query: "?redirectTo=/s/shop1" });
 }, 30_000);
 
 async function signIdToken(payload: Record<string, unknown>) {

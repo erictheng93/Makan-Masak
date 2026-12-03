@@ -86,6 +86,7 @@ describe("verification routes", () => {
       createEnv() as never,
     );
     expect(missingResponse.status).toBe(400);
+    expect(serviceMethods.verifyResetToken).not.toHaveBeenCalled();
     await expect(missingResponse.json()).resolves.toEqual({
       valid: false,
       error: {
@@ -188,6 +189,7 @@ describe("verification routes", () => {
       createEnv() as never,
     );
     expect(unauthenticatedResponse.status).toBe(401);
+    expect(serviceMethods.sendEmailVerification).not.toHaveBeenCalled();
 
     serviceMethods.sendEmailVerification.mockResolvedValue({
       success: true,
@@ -216,6 +218,7 @@ describe("verification routes", () => {
       createEnv() as never,
     );
     expect(invalidResponse.status).toBe(400);
+    expect(serviceMethods.verifyEmail).not.toHaveBeenCalled();
 
     serviceMethods.verifyEmail.mockResolvedValue({
       success: false,
@@ -242,6 +245,7 @@ describe("verification routes", () => {
       createEnv() as never,
     );
     expect(invalidResponse.status).toBe(400);
+    expect(serviceMethods.sendPhoneVerification).not.toHaveBeenCalled();
 
     serviceMethods.sendPhoneVerification.mockResolvedValue({
       success: true,
@@ -282,6 +286,7 @@ describe("verification routes", () => {
       createEnv() as never,
     );
     expect(invalidResponse.status).toBe(400);
+    expect(serviceMethods.verifyPhone).not.toHaveBeenCalled();
 
     serviceMethods.verifyPhone.mockResolvedValue({
       success: false,

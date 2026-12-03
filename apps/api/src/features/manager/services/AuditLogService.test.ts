@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SQL } from "drizzle-orm";
+import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import type { Env } from "../../../types/env";
 import { AuditLogService } from "./AuditLogService";
 
@@ -117,7 +119,27 @@ describe("AuditLogService", () => {
 
     expect(query.limit).toHaveBeenCalledWith(100);
     expect(query.offset).toHaveBeenCalledWith(10);
-    expect(query.where).toHaveBeenCalledWith(expect.anything());
+    expect(query.orderBy).toHaveBeenCalledOnce();
+    // Every filter must reach the WHERE clause, each bound to its own column.
+    // Rendering the real drizzle condition catches a dropped or mis-mapped
+    // filter (e.g. actorId compared against the wrong column).
+    expect(query.where).toHaveBeenCalledOnce();
+    const where = new SQLiteSyncDialect().sqlToQuery(
+      (query.where.mock.calls[0] as unknown[])[0] as SQL,
+    );
+    expect(where.sql).toBe(
+      '("audit_logs"."resource_id" = ? and "audit_logs"."resource" = ? and ' +
+        '"audit_logs"."user_id" = ? and "audit_logs"."on_behalf_of_user_id" = ? and ' +
+        '"audit_logs"."restaurant_id" = ? and "audit_logs"."action" = ?)',
+    );
+    expect(where.params).toEqual([
+      "55",
+      "menu_item",
+      "user-7",
+      "user-8",
+      "restaurant-1",
+      "update_menu_availability",
+    ]);
   });
 
   it("lists without filters and maps unsupported timestamps to null", async () => {

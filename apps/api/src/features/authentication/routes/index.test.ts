@@ -43,8 +43,21 @@ const service = {
 };
 
 const blacklistToken = vi.fn();
+// Mirrors the real guard's role check so the route's role list is exercised.
 const requireRole = vi.fn(
-  () => async (_c: unknown, next: () => Promise<void>) => next(),
+  (allowed: number[]) =>
+    async (
+      c: { json: (body: unknown, status: number) => Response },
+      next: () => Promise<void>,
+    ) => {
+      if (!allowed.includes(currentUser.value.role)) {
+        return c.json(
+          { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+          403,
+        );
+      }
+      await next();
+    },
 );
 
 const app = createAuthRoutes({
@@ -470,20 +483,50 @@ describe("authentication routes", () => {
     );
   });
 
-  it("enforces role constraints for staff registration", async () => {
-    currentUser.value = { id: "user-8", username: "chef", role: 2 };
+  it.each([2, 3, 4, 5])(
+    "refuses staff registration by role %i before calling the service",
+    async (role) => {
+      currentUser.value = {
+        id: "user-8",
+        username: "staff",
+        role,
+        restaurantId: "019fa136-cfe3-709f-a2ab-f8a3ebcd31a1",
+      };
 
-    let response = await request("/register-staff", "POST", staffBody()).res;
+      const response = await request("/register-staff", "POST", staffBody())
+        .res;
 
-    expect(response.status).toBe(403);
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toMatchObject({
+        error: { code: "INSUFFICIENT_ROLE" },
+      });
+      expect(service.register).not.toHaveBeenCalled();
+    },
+  );
 
-    currentUser.value = { id: "user-9", username: "owner", role: 1 };
-    response = await request("/register-staff", "POST", staffBody({ role: 1 }))
-      .res;
+  it.each([0, 1])(
+    "refuses an owner creating a role %i account",
+    async (role) => {
+      currentUser.value = {
+        id: "user-9",
+        username: "owner",
+        role: 1,
+        restaurantId: "019fa136-cfe3-709f-a2ab-f8a3ebcd31a1",
+      };
 
-    expect(response.status).toBe(403);
-    expect(service.register).not.toHaveBeenCalled();
-  });
+      const response = await request(
+        "/register-staff",
+        "POST",
+        staffBody({ role }),
+      ).res;
+
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toMatchObject({
+        error: { code: "ROLE_NOT_ASSIGNABLE" },
+      });
+      expect(service.register).not.toHaveBeenCalled();
+    },
+  );
 
   it("refreshes tokens from the HttpOnly cookie and rejects invalid refresh tokens", async () => {
     let response = await request("/refresh", "POST", undefined, {
@@ -505,6 +548,33 @@ describe("authentication routes", () => {
     }).res;
 
     expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: "TOKEN_INVALID" },
+    });
+    // A rejected token clears the cookie (contrast the 503 case below).
+    expect(response.headers.get("set-cookie")).toContain(
+      "__Host-mm_staff_refresh=;",
+    );
+    expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
+  });
+
+  it("answers a shop_required login failure with 400, not 401", async () => {
+    service.login.mockResolvedValueOnce({
+      success: false,
+      reason: "shop_required",
+      error: "Shop required",
+    });
+
+    const response = await request("/login", "POST", {
+      username: "owner",
+      password: "password",
+    }).res;
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: "SHOP_REQUIRED" },
+    });
+    expect(response.headers.get("set-cookie")).toBeNull();
   });
 
   it("answers a refresh backend failure with 503 and keeps the refresh cookie", async () => {
@@ -549,6 +619,9 @@ describe("authentication routes", () => {
     response = await request("/logout", "POST").res;
 
     expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: "LOGOUT_FAILED" },
+    });
   });
 
   it("returns the auth middleware user for the current user endpoint", async () => {
@@ -810,6 +883,22 @@ describe("authentication routes", () => {
     expect(response.status).toBe(200);
     expect(service.getSecurityEvents).toHaveBeenCalledWith(undefined, 5);
   });
+
+  it.each([1, 2, 3, 4, 5])(
+    "keeps role %i away from auth statistics and security events",
+    async (role) => {
+      currentUser.value = { ...currentUser.value, role, restaurantId: "r-1" };
+
+      const responses = await Promise.all([
+        request("/stats?timeRange=7d").res,
+        request("/security-events?limit=5").res,
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403]);
+      expect(service.getAuthStatistics).not.toHaveBeenCalled();
+      expect(service.getSecurityEvents).not.toHaveBeenCalled();
+    },
+  );
 
   it("no longer exposes the shop guest-token endpoint", () => {
     // Retired with the pickup-digits step: its only caller was the shop

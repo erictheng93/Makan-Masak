@@ -179,6 +179,78 @@ describe("SignedQrVerificationService", () => {
     });
   });
 
+  it("rejects a forged signature, a wrong type, and another shop's table", async () => {
+    const forged = await buildSignedQRUrl(
+      "https://example.test",
+      {
+        type: "table",
+        restaurantId: "restaurant-1",
+        tableId: 10,
+        identifier: "T1",
+        version: 2,
+      },
+      "attacker-key-that-is-also-32-characters-long",
+    );
+    const seatQr = await buildSignedQRUrl(
+      "https://example.test",
+      {
+        type: "seat",
+        restaurantId: "restaurant-1",
+        tableId: 10,
+        identifier: "01",
+        version: 2,
+      },
+      signingKey,
+    );
+    // Signed for restaurant-1, but table 10 now belongs to restaurant-2.
+    const otherShopQr = await buildSignedQRUrl(
+      "https://example.test",
+      {
+        type: "table",
+        restaurantId: "restaurant-1",
+        tableId: 10,
+        identifier: "T1",
+        version: 2,
+      },
+      signingKey,
+    );
+    const otherShopTable = {
+      id: 10,
+      restaurantId: "restaurant-2",
+      number: "T1",
+      qrCodeVersion: 2,
+      isActive: true,
+      deletedAt: null,
+    };
+    const service = new SignedQrVerificationService(
+      { DB: {} as D1Database, QR_SIGNING_KEY: signingKey },
+      createDb([otherShopTable]) as never,
+    );
+
+    await expect(service.verifyTable(forged, 10)).resolves.toEqual({
+      valid: false,
+      reason: "signature_invalid",
+    });
+    await expect(service.verifyTable(seatQr, 10)).resolves.toEqual({
+      valid: false,
+      reason: "wrong_type",
+    });
+    await expect(service.verifyTable(otherShopQr, 10)).resolves.toEqual({
+      valid: false,
+      reason: "mismatch",
+    });
+  });
+
+  it("refuses to construct without a signing key of at least 32 characters", () => {
+    expect(
+      () =>
+        new SignedQrVerificationService(
+          { DB: {} as D1Database, QR_SIGNING_KEY: "short" },
+          createDb() as never,
+        ),
+    ).toThrow("QR_SIGNING_KEY must be set and at least 32 characters");
+  });
+
   it("binds seat QR verification to both seat and table identity", async () => {
     const qrCode = await buildSignedQRUrl(
       "https://example.test",

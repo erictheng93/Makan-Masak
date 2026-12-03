@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { KitchenService } from "./KitchenService";
 
 const serviceMocks = vi.hoisted(() => ({

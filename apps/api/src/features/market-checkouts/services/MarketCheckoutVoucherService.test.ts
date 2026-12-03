@@ -10,7 +10,6 @@ import {
   coupons,
   couponUsage,
   marketCheckoutChildOrders,
-  marketCheckoutSessions,
 } from "@makanmasak/database";
 import {
   createSelectFixtureDb,
@@ -58,8 +57,8 @@ vi.mock("../../coupons/services/coupons-module", () => ({
  * but that function builds its own `drizzle(env.DB)` from a raw D1 binding —
  * the `redeemCachedMarketCheckoutVoucher` tests below exercise that path
  * through `env.DB.prepare(...).bind(...)` mocks, never through this file's
- * `db.select().from()` harness. It is imported only so the regression test
- * has a real, unregistered table to demonstrate the "<unknown table>" case.
+ * `db.select().from()` harness, so it is deliberately not registered. The
+ * harness itself is covered by packages/database/src/testing/select-fixtures.test.ts.
  *
  * None of the selects covered by this harness are wrapped in try/catch:
  * `redeem`'s only try/catch wraps the per-allocation `insert`, after its
@@ -84,39 +83,6 @@ function createSelectMock(fixtures: SelectFixtures<SelectFixtureName> = {}) {
 
 afterEach(() => {
   vi.useRealTimers();
-});
-
-describe("select fixture harness", () => {
-  it("routes select fixtures by table and reports missing fixtures", async () => {
-    const select = createSelectMock({
-      coupons: [[{ id: 7, code: "SAVE10" }]],
-      couponUsage: [[{ orderId: 1001 }], [{ orderId: 1002 }]],
-    });
-    const db = { select };
-
-    // Read in reverse declaration order: routing follows the table passed to
-    // from(), not the execution order.
-    await expect(db.select().from(couponUsage).all()).resolves.toEqual([
-      { orderId: 1001 },
-    ]);
-    await expect(db.select().from(coupons).get()).resolves.toEqual({
-      id: 7,
-      code: "SAVE10",
-    });
-    await expect(db.select().from(couponUsage).all()).resolves.toEqual([
-      { orderId: 1002 },
-    ]);
-    await expect(db.select().from(couponUsage).all()).rejects.toThrow(
-      "No select fixtures remaining for couponUsage",
-    );
-    // marketCheckoutSessions is read only via the raw D1 prepare/bind mocks
-    // in the redeemCachedMarketCheckoutVoucher tests below, never through
-    // this db.select().from() harness, so it stays out of fixtureTables and
-    // reports <unknown table>.
-    await expect(
-      db.select().from(marketCheckoutSessions).get(),
-    ).rejects.toThrow("Missing select fixture for <unknown table>");
-  });
 });
 
 describe("MarketCheckoutVoucherService.computeDiscountCents", () => {
@@ -932,6 +898,58 @@ describe("MarketCheckoutVoucherService.validateAndPrice restrictions", () => {
     await expect(
       service.validateAndPrice({ ...input, customerId: "cust-x" }),
     ).resolves.toMatchObject({ usageIdentity: "customer:cust-x" });
+  });
+
+  it.each([
+    [
+      "an exhausted coupon",
+      { usageLimit: 5, usedCount: 5 },
+      {},
+      "VOUCHER_EXHAUSTED",
+    ],
+    ["an inactive coupon", { isActive: false }, {}, "VOUCHER_NOT_APPLICABLE"],
+    ["a hidden coupon", { isVisible: false }, {}, "VOUCHER_NOT_APPLICABLE"],
+    [
+      "another shop's coupon",
+      { restaurantId: "other-shop" },
+      {},
+      "VOUCHER_NOT_APPLICABLE",
+    ],
+    [
+      // The minimum is checked against the owning shop's orders only, not the
+      // whole market checkout subtotal.
+      "a shop coupon below its minimum on that shop's orders",
+      { restaurantId: "r1", minOrderAmountCents: 1500 },
+      {
+        subtotalCents: 3000,
+        childOrders: [
+          { orderId: "1", restaurantId: "r1", amountCents: 1000 },
+          { orderId: "2", restaurantId: "r2", amountCents: 2000 },
+        ],
+      },
+      "VOUCHER_MIN_ORDER_NOT_MET",
+    ],
+  ])("rejects %s", async (_label, couponPatch, inputPatch, code) => {
+    const service = makeValidateUnitService({ ...baseCoupon, ...couponPatch });
+    await expect(
+      service.validateAndPrice({ ...input, ...inputPatch }),
+    ).rejects.toMatchObject({ code });
+  });
+
+  it("prefers the checkout shop's own coupon over a platform coupon with the same code", async () => {
+    const service = makeValidateUnitService(null, {
+      coupons: [
+        [
+          { ...baseCoupon, id: 1, restaurantId: null, discountValueCents: 100 },
+          { ...baseCoupon, id: 2, restaurantId: "r1", discountValueCents: 300 },
+        ],
+      ],
+    });
+    await expect(service.validateAndPrice(input)).resolves.toMatchObject({
+      couponId: 2,
+      fundedBy: "vendor",
+      discountCents: 300,
+    });
   });
 
   it("rejects item-restricted coupons with VOUCHER_NOT_APPLICABLE", async () => {

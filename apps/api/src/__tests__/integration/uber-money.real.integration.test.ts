@@ -238,7 +238,6 @@ describe("#408 synthetic Uber money boundaries (not sandbox evidence)", () => {
 
   // TWD is blocked, so a wrong TWD conversion factor is unreachable above.
   // Add a TWD persistence case here when #408 unblocks it with real payloads.
-  it.todo("persists verified TWD amounts once the raw Uber unit is confirmed");
 
   it("keeps a failed Uber denial retryable without writing an order", async () => {
     await setup("TWD");

@@ -125,17 +125,20 @@ describe("POST /:id/broadcasts", () => {
     );
   });
 
-  it("refuses a shop owner: markets are platform-managed", async () => {
-    authState.user = OWNER;
-    const res = await call("/market-1/broadcasts", {
-      method: "POST",
-      body: { title: "t", body: "b" },
-    });
+  it.each([1, 2, 3, 4, 5])(
+    "refuses role %i: markets are platform-managed",
+    async (role) => {
+      authState.user = { ...OWNER, role };
+      const res = await call("/market-1/broadcasts", {
+        method: "POST",
+        body: { title: "t", body: "b" },
+      });
 
-    expect(res.status).toBe(403);
-    expect((await readJson(res)).error?.code).toBe("INSUFFICIENT_ROLE");
-    expect(serviceMocks.send).not.toHaveBeenCalled();
-  });
+      expect(res.status).toBe(403);
+      expect((await readJson(res)).error?.code).toBe("INSUFFICIENT_ROLE");
+      expect(serviceMocks.send).not.toHaveBeenCalled();
+    },
+  );
 
   it("refuses an unauthenticated request", async () => {
     authState.user = null;
@@ -170,8 +173,8 @@ describe("GET /:id/broadcasts", () => {
     );
   });
 
-  it("refuses a shop owner", async () => {
-    authState.user = OWNER;
+  it.each([1, 2, 3, 4, 5])("refuses role %i", async (role) => {
+    authState.user = { ...OWNER, role };
     const res = await call("/market-1/broadcasts");
     expect(res.status).toBe(403);
     expect(serviceMocks.listHistory).not.toHaveBeenCalled();

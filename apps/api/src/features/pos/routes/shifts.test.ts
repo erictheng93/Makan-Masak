@@ -36,8 +36,25 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", mocks.user);
     await next();
   }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
   requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
   ),
 }));
 
@@ -137,6 +154,40 @@ describe("POS shift routes", () => {
     mocks.tenantAccess.requireShift.mockResolvedValue(undefined);
   });
 
+  it.each([2, 3, 5])("rejects role %i from every shift route", async (role) => {
+    mocks.user = { ...mocks.user, role };
+
+    const responses = await Promise.all([
+      request("/start", {
+        method: "POST",
+        body: JSON.stringify({ registerId, openingCash: 1000 }),
+        headers: { "Content-Type": "application/json" },
+      }),
+      request(`/${shiftId}/end`, { method: "POST" }),
+      request(`/${shiftId}/suspend`, { method: "POST" }),
+      request(`/${shiftId}/resume`, { method: "POST" }),
+      request(`/current/${registerId}`),
+      request(`/${shiftId}/report`),
+    ]);
+
+    expect(responses.map((r) => r.status)).toEqual([
+      403, 403, 403, 403, 403, 403,
+    ]);
+    expect(mocks.shiftService.startShift).not.toHaveBeenCalled();
+    expect(mocks.shiftService.endShift).not.toHaveBeenCalled();
+    expect(mocks.shiftService.suspendShift).not.toHaveBeenCalled();
+    expect(mocks.shiftService.resumeShift).not.toHaveBeenCalled();
+    expect(mocks.shiftService.getCurrentShift).not.toHaveBeenCalled();
+    expect(mocks.reportService.generateShiftReport).not.toHaveBeenCalled();
+  });
+
+  it("rejects a cashier reading restaurant-wide shift stats", async () => {
+    const response = await request("/stats?restaurantId=restaurant-1");
+
+    expect(response.status).toBe(403);
+    expect(mocks.reportService.getShiftStats).not.toHaveBeenCalled();
+  });
+
   it("blocks foreign registers and shifts before accessing shift data", async () => {
     mocks.tenantAccess.requireRegister.mockRejectedValueOnce(
       new ApiError("FORBIDDEN", "只能存取自己餐廳的收銀機", 403),
@@ -153,6 +204,38 @@ describe("POS shift routes", () => {
 
     expect(response.status).toBe(403);
     expect(mocks.reportService.generateShiftReport).not.toHaveBeenCalled();
+
+    mocks.tenantAccess.requireRegister.mockRejectedValueOnce(
+      new ApiError("FORBIDDEN", "只能存取自己餐廳的收銀機", 403),
+    );
+    response = await request("/start", {
+      method: "POST",
+      body: JSON.stringify({
+        registerId,
+        operatorId: "user-10",
+        startAmount: 500,
+      }),
+      headers: { "Content-Type": "application/json" },
+    });
+
+    expect(response.status).toBe(403);
+    expect(mocks.tenantAccess.requireRegister).toHaveBeenLastCalledWith(
+      expect.objectContaining({ restaurantId: "restaurant-1" }),
+      registerId,
+    );
+    expect(mocks.shiftService.startShift).not.toHaveBeenCalled();
+
+    mocks.tenantAccess.requireShift.mockRejectedValueOnce(
+      new ApiError("FORBIDDEN", "只能存取自己餐廳的班次", 403),
+    );
+    response = await request(`/${shiftId}/end`, {
+      method: "POST",
+      body: JSON.stringify({ actualAmount: 1000 }),
+      headers: { "Content-Type": "application/json" },
+    });
+
+    expect(response.status).toBe(403);
+    expect(mocks.shiftService.endShift).not.toHaveBeenCalled();
   });
 
   it("starts a shift for the authenticated cashier", async () => {
@@ -314,6 +397,8 @@ describe("POS shift routes", () => {
   });
 
   it("returns shift stats with owner restaurant scoping and date ranges", async () => {
+    // Shift stats are owner-only (requireRole([0, 1])).
+    mocks.user = { ...mocks.user, role: 1 };
     const response = await request(
       "/stats?restaurantId=restaurant-1&dateFrom=2026-06-01T00:00:00.000Z&dateTo=2026-06-07T23:59:59.000Z",
     );

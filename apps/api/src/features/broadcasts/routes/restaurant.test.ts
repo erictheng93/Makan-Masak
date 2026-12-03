@@ -72,9 +72,9 @@ const ADMIN: AuthUser = {
   role: 0,
   restaurantId: undefined,
 };
-const CHEF: AuthUser = {
-  id: "user-chef",
-  username: "chef",
+const STAFF: AuthUser = {
+  id: "user-staff",
+  username: "staff",
   role: 2,
   restaurantId: "restaurant-1",
 };
@@ -186,17 +186,22 @@ describe("POST /:id/broadcasts", () => {
     expect(serviceMocks.send).not.toHaveBeenCalled();
   });
 
-  it("refuses a kitchen role outright", async () => {
-    authState.user = CHEF;
-    const res = await call("/restaurant-1/broadcasts", {
-      method: "POST",
-      body: { title: "t", body: "b" },
-    });
+  // Every staff role and customers, all with the right restaurant: only the
+  // role gate can stop them.
+  it.each([2, 3, 4, 5])(
+    "refuses role %i in the owner's own restaurant",
+    async (role) => {
+      authState.user = { ...STAFF, role };
+      const res = await call("/restaurant-1/broadcasts", {
+        method: "POST",
+        body: { title: "t", body: "b" },
+      });
 
-    expect(res.status).toBe(403);
-    expect((await readJson(res)).error?.code).toBe("INSUFFICIENT_ROLE");
-    expect(serviceMocks.send).not.toHaveBeenCalled();
-  });
+      expect(res.status).toBe(403);
+      expect((await readJson(res)).error?.code).toBe("INSUFFICIENT_ROLE");
+      expect(serviceMocks.send).not.toHaveBeenCalled();
+    },
+  );
 
   it("refuses an unauthenticated request", async () => {
     authState.user = null;
@@ -236,6 +241,11 @@ describe("POST /:id/broadcasts", () => {
       env: createEnv({ DEPLOYMENT_MODE: "independent" } as Partial<Env>),
     });
     expect(unconfigured.status).toBe(403);
+    // Only the first, in-tenant request reached the service.
+    expect(serviceMocks.send).toHaveBeenCalledOnce();
+    expect(serviceMocks.send).toHaveBeenCalledWith(
+      expect.objectContaining({ scopeId: "restaurant-1" }),
+    );
   });
 
   it.each([
@@ -312,6 +322,14 @@ describe("GET /:id/broadcasts", () => {
   it("rejects a limit past the ceiling", async () => {
     const res = await call("/restaurant-1/broadcasts?limit=500");
     expect(res.status).toBe(400);
+    expect(serviceMocks.listHistory).not.toHaveBeenCalled();
+  });
+
+  it.each([2, 3, 4, 5])("refuses role %i", async (role) => {
+    authState.user = { ...STAFF, role };
+    const res = await call("/restaurant-1/broadcasts");
+    expect(res.status).toBe(403);
+    expect((await readJson(res)).error?.code).toBe("INSUFFICIENT_ROLE");
     expect(serviceMocks.listHistory).not.toHaveBeenCalled();
   });
 

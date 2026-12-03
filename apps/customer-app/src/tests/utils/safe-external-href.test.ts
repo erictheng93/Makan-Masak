@@ -14,4 +14,20 @@ describe("safeExternalHref", () => {
       safeExternalHref("data:text/html,<script>alert(1)</script>"),
     ).toBeNull();
   });
+
+  it.each([
+    ["uppercase javascript scheme", "JAVASCRIPT:alert(1)"],
+    ["whitespace-padded javascript scheme", "\tjava\nscript:alert(1)"],
+    ["vbscript scheme", "vbscript:msgbox(1)"],
+    ["file scheme", "file:///etc/passwd"],
+    ["scheme-relative URL", "//evil.example.test/x"],
+    ["relative path", "/booking/42"],
+    ["bare host", "booking.example.test"],
+  ])("rejects a %s", (_label, value) => {
+    expect(safeExternalHref(value)).toBeNull();
+  });
+
+  it.each([null, undefined, ""])("returns null for %j", (value) => {
+    expect(safeExternalHref(value)).toBeNull();
+  });
 });

@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   alertRuleSchema,
-  monitoringConfigSchema,
+  metricsQuerySchema,
   overviewQuerySchema,
   paginationSchema,
   performanceReportQuerySchema,
+  testAlertSchema,
   updateAlertRuleSchema,
 } from "./validation";
 
@@ -64,18 +65,29 @@ describe("monitoring validation schemas", () => {
     ).toThrow();
   });
 
-  it("applies monitoring config defaults and validates webhook URLs", () => {
-    expect(monitoringConfigSchema.parse({})).toMatchObject({
-      enableMetrics: true,
-      enableAlerts: true,
-      enablePerformanceTracking: true,
-      metricsRetentionDays: 30,
-      alertThrottleDuration: 300,
-      enableDebugLogging: false,
+  it("defaults the metrics window and rejects unknown periods", () => {
+    expect(metricsQuerySchema.parse({})).toEqual({
+      period: "24h",
+      granularity: "15m",
     });
+    expect(() => metricsQuerySchema.parse({ period: "1y" })).toThrow();
+  });
 
+  // POST /alerts/test makes the platform call the supplied webhookUrl, so the
+  // schema is the first gate on what that outbound request may target.
+  it("limits test alerts to slack/webhook types and real URLs", () => {
+    expect(
+      testAlertSchema.parse({ type: "webhook", severity: "fatal" }),
+    ).toEqual({ type: "webhook", severity: "fatal" });
     expect(() =>
-      monitoringConfigSchema.parse({ defaultSlackWebhook: "not-a-url" }),
+      testAlertSchema.parse({ type: "email", severity: "info" }),
+    ).toThrow();
+    expect(() =>
+      testAlertSchema.parse({
+        type: "webhook",
+        severity: "info",
+        webhookUrl: "not-a-url",
+      }),
     ).toThrow();
   });
 });

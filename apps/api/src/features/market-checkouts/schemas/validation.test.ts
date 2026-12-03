@@ -33,6 +33,28 @@ describe("createMarketCheckoutSchema", () => {
     expect(result.success).toBe(false);
   });
 
+  it("leaves phoneLastDigits unset when omitted instead of defaulting a shared credential", () => {
+    const result = createMarketCheckoutSchema.parse(validPayload);
+    const { phoneLastDigits: _omitted, ...withoutDigits } = validPayload;
+
+    expect(
+      createMarketCheckoutSchema.parse(withoutDigits).phoneLastDigits,
+    ).toBeUndefined();
+    expect(result.phoneLastDigits).toBe("123");
+  });
+
+  it.each([["12"], ["1234"], ["12a"]])(
+    "rejects phoneLastDigits %s that is not exactly 3 digits",
+    (phoneLastDigits) => {
+      const result = createMarketCheckoutSchema.safeParse({
+        ...validPayload,
+        phoneLastDigits,
+      });
+
+      expect(result.success).toBe(false);
+    },
+  );
+
   it("sanitizes user-provided notes", () => {
     const result = createMarketCheckoutSchema.parse({
       ...validPayload,

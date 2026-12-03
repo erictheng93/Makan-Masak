@@ -304,8 +304,10 @@ describe("queue routes", () => {
       role: 1,
       restaurantId: "rest-1",
     };
+    serviceFns.getCurrentQueue.mockClear();
     response = await request("/rest-2/current");
     expect(response.status).toBe(403);
+    expect(serviceFns.getCurrentQueue).not.toHaveBeenCalled();
   });
 
   it("calls the next queue entry after access checks", async () => {
@@ -345,8 +347,10 @@ describe("queue routes", () => {
       role: 1,
       restaurantId: "other",
     };
+    serviceFns.callNext.mockClear();
     response = await request("/rest-1/call-next", "POST", {});
     expect(response.status).toBe(403);
+    expect(serviceFns.callNext).not.toHaveBeenCalled();
   });
 
   it("seats and cancels queue entries", async () => {

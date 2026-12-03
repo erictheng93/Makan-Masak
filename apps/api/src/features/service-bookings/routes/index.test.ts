@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
   // `restaurantId` is optional on the real principal — the admin-scope case
@@ -39,9 +39,26 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", mocks.currentUser);
     await next();
   }),
-  requireRole: vi.fn(() => async (_c: unknown, next: () => Promise<void>) => {
-    await next();
-  }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
+  requireRole: vi.fn(
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
+  ),
 }));
 
 vi.mock("../../../middleware/rateLimiter", () => ({
@@ -427,6 +444,70 @@ describe("service-bookings routes", () => {
     const sentResponse = await request("/booking-1/reminder-sent", "POST");
     expect(sentResponse.status).toBe(200);
     expect(mocks.markReminderSent).toHaveBeenCalledWith("booking-1");
+  });
+
+  it.each([2, 5])(
+    "rejects role %i from every staff booking route",
+    async (role) => {
+      mocks.currentUser = { ...mocks.currentUser, role };
+
+      const responses = await Promise.all([
+        request("/"),
+        request("/booking-1"),
+        request("/booking-1/complete", "POST"),
+        request("/reminders/due"),
+        request("/booking-1/reminder-sent", "POST"),
+        request("/booking-1/ics"),
+        request("/booking-1", "DELETE"),
+        request("/booking-1/confirm-cash", "POST"),
+        request("/booking-1/no-show", "POST"),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual(
+        Array(responses.length).fill(403),
+      );
+      expect(mocks.listByRestaurant).not.toHaveBeenCalled();
+      expect(mocks.getById).not.toHaveBeenCalled();
+      expect(mocks.transition).not.toHaveBeenCalled();
+      expect(mocks.listDueReminders).not.toHaveBeenCalled();
+      expect(mocks.markReminderSent).not.toHaveBeenCalled();
+      expect(mocks.generateCalendarInvite).not.toHaveBeenCalled();
+      expect(mocks.cancelBooking).not.toHaveBeenCalled();
+      expect(mocks.confirmCash).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps service crew out of cancellations, cash confirmation and no-shows", async () => {
+    mocks.currentUser = { ...mocks.currentUser, role: 3 };
+
+    const responses = await Promise.all([
+      request("/booking-1", "DELETE"),
+      request("/booking-1/confirm-cash", "POST"),
+      request("/booking-1/no-show", "POST"),
+    ]);
+
+    expect(responses.map((r) => r.status)).toEqual([403, 403, 403]);
+    expect(mocks.cancelBooking).not.toHaveBeenCalled();
+    expect(mocks.confirmCash).not.toHaveBeenCalled();
+    expect(mocks.transition).not.toHaveBeenCalled();
+  });
+
+  it.each([3, 4])("rejects role %i from slot management", async (role) => {
+    mocks.currentUser = { ...mocks.currentUser, role };
+
+    const responses = await Promise.all([
+      request("/slots"),
+      request("/slots", "POST", {}),
+      request("/slots/slot-1", "DELETE"),
+      request("/slots/batch", "POST", {}),
+      request("/slots/block", "POST", {}),
+    ]);
+
+    expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403, 403]);
+    expect(mocks.listSlots).not.toHaveBeenCalled();
+    expect(mocks.createSlot).not.toHaveBeenCalled();
+    expect(mocks.batchCreateSlots).not.toHaveBeenCalled();
+    expect(mocks.blockSlot).not.toHaveBeenCalled();
   });
 
   it("runs staff booking detail and status transition routes", async () => {

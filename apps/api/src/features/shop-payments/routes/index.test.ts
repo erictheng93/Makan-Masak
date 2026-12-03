@@ -30,8 +30,25 @@ vi.mock("../../../shared/middleware", async (importOriginal) => {
       (c as { set: (k: string, v: unknown) => void }).set("user", auth.user);
       await next();
     }),
+    // Mirrors the real guard's role check so the route's role list is exercised.
     requireRole: vi.fn(
-      () => async (_c: unknown, next: () => Promise<void>) => next(),
+      (allowed: number[]) =>
+        async (
+          c: {
+            get: (key: "user") => { role: number } | undefined;
+            json: (body: unknown, status: number) => Response;
+          },
+          next: () => Promise<void>,
+        ) => {
+          const role = c.get("user")?.role;
+          if (role === undefined || !allowed.includes(role)) {
+            return c.json(
+              { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+              403,
+            );
+          }
+          await next();
+        },
     ),
   };
 });
@@ -189,6 +206,26 @@ describe("tenancy", () => {
     expect(response.status).toBe(200);
     expect(serviceMock.list).toHaveBeenCalledWith("rest-1");
   });
+});
+
+describe("role gate", () => {
+  it.each([2, 3, 4, 5])(
+    "refuses role %i on its own restaurant's payment credentials",
+    async (role) => {
+      auth.user = { ...auth.user, role } as AuthUser;
+
+      const results = await Promise.all([
+        call("/rest-1"),
+        call("/rest-1/tng/connect", jsonBody(CONNECT_BODY)),
+        call("/rest-1/tng", { method: "DELETE" }),
+      ]);
+
+      expect(results.map((r) => r.response.status)).toEqual([403, 403, 403]);
+      expect(serviceMock.list).not.toHaveBeenCalled();
+      expect(serviceMock.connect).not.toHaveBeenCalled();
+      expect(serviceMock.disconnect).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("secrets are write-only", () => {

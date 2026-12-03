@@ -435,6 +435,23 @@ describe("POST /:id/review", () => {
     );
   });
 
+  it("refuses another diner's order before resolving items or writing", async () => {
+    authState.customer = { ...CUSTOMER, id: "some-other-customer" };
+
+    const res = await call(`/${ORDER_ID}/review`, {
+      method: "POST",
+      authorization: CUSTOMER_JWT,
+      body: { rating: 1, content: "差評" },
+    });
+
+    expect(res.status).toBe(403);
+    await expect(readJson(res)).resolves.toMatchObject({
+      error: { code: "ORDER_ACCESS_DENIED" },
+    });
+    expect(serviceMocks.resolveOrderItems).not.toHaveBeenCalled();
+    expect(serviceMocks.submitOrderReview).not.toHaveBeenCalled();
+  });
+
   it("rejects a rating outside 1-5 before touching the order", async () => {
     const res = await call(`/${ORDER_ID}/review`, {
       method: "POST",

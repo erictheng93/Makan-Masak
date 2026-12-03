@@ -370,6 +370,7 @@ describe("GroupOrderJoinView", () => {
 describe("GroupOrderView", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     groupOrderMock.groupOrder.value = loadedGroupOrder();
   });
 

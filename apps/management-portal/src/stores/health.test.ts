@@ -124,9 +124,9 @@ describe("useHealthStore", () => {
     expect(store.getStatusColor("down")).toBe("red");
     expect(store.getStatusColor("unknown")).toBe("gray");
 
-    expect(store.getStatusLabel("healthy")).not.toBe("");
-    expect(store.getStatusLabel("degraded")).not.toBe("");
-    expect(store.getStatusLabel("down")).not.toBe("");
-    expect(store.getStatusLabel("unknown")).not.toBe("");
+    expect(store.getStatusLabel("healthy")).toBe("正常");
+    expect(store.getStatusLabel("degraded")).toBe("降級");
+    expect(store.getStatusLabel("down")).toBe("離線");
+    expect(store.getStatusLabel("unknown")).toBe("未知");
   });
 });

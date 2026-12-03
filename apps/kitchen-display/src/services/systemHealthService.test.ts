@@ -1,4 +1,12 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 vi.mock("./performanceService", () => ({
   performanceService: { getMetrics: vi.fn(() => []) },
@@ -23,6 +31,10 @@ describe("systemHealthService connectivity probe", () => {
     vi.useFakeTimers();
     await import("./systemHealthService");
   }, 30_000);
+
+  afterAll(() => {
+    vi.useRealTimers();
+  });
 
   afterEach(() => {
     vi.unstubAllEnvs();

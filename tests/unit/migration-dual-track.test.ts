@@ -3,6 +3,10 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
+import { fileURLToPath } from "node:url";
+
+// Anchored on this file so the test works from any cwd.
+const ROOT_DIR = fileURLToPath(new URL("../..", import.meta.url)).slice(0, -1);
 
 const require = createRequire(import.meta.url);
 const {
@@ -90,7 +94,7 @@ describe("migration dual-track guard", () => {
   it("legacy cutover drops partnership views before removing partnership money columns", () => {
     const migration = fs.readFileSync(
       path.resolve(
-        process.cwd(),
+        ROOT_DIR,
         "packages/database/migrations/0087_money_cents_cutover.sql",
       ),
       "utf8",
@@ -117,7 +121,7 @@ describe("migration dual-track guard", () => {
   it("fresh baseline carries the post-cutover partnership shape", () => {
     const baseline = fs.readFileSync(
       path.resolve(
-        process.cwd(),
+        ROOT_DIR,
         "packages/database/migrations_fresh/0000_baseline_strict.sql",
       ),
       "utf8",

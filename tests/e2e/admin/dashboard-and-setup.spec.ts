@@ -397,7 +397,12 @@ test.describe("AI 洞察 (real API)", () => {
       expectApi: "/api/v1/me/modules",
     });
     await assertAuthenticated(page);
-    await page.waitForTimeout(2_000);
+    // Let the gate resolve and the view mount before asserting an absence;
+    // a bounded network-idle wait replaces a blind 2s sleep. A page holding a
+    // socket open never idles, so the timeout is swallowed rather than fatal.
+    await page
+      .waitForLoadState("networkidle", { timeout: 10_000 })
+      .catch(() => undefined);
 
     // F14: `onMounted` used to fire a billed generation while the empty state
     // told the owner to click a button. Opening the page must cost nothing.

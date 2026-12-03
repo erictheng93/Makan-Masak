@@ -146,7 +146,14 @@ describe("group order realtime broadcasts survive validation", () => {
 
   function expectEveryBroadcastValid() {
     expect(broadcasts.length).toBeGreaterThan(0);
-    for (const { event } of broadcasts) {
+    for (const { roomType, roomId, event } of broadcasts) {
+      // Clients listen on `customer:{groupOrderId}`; a valid event sent to any
+      // other room reaches nobody (bug-inventory #2).
+      expect({ roomType, roomId }).toEqual({
+        roomType: "customer",
+        roomId: GROUP_ORDER_ID,
+      });
+      expect(event).toMatchObject({ restaurantId: RESTAURANT_ID });
       expect({
         type: (event as { type?: string }).type,
         valid: isValidRealtimeEvent(event),

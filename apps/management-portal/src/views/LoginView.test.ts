@@ -66,4 +66,23 @@ describe("LoginView", () => {
     expect(wrapper.get("textarea").attributes("aria-invalid")).toBe("true");
     expect(replace).not.toHaveBeenCalled();
   });
+
+  it.each(["//evil.example/phish", "https://evil.example", "tenants"])(
+    "falls back to the dashboard for the unsafe redirect %j",
+    async (redirect) => {
+      routeState.query = { redirect };
+      vi.mocked(authApi.exchange).mockResolvedValue({
+        token: "management-jwt",
+        tokenType: "Bearer",
+        expiresAt: 1_780_000_600,
+      });
+      const wrapper = mount(LoginView);
+
+      await wrapper.find("textarea").setValue("api-admin-token");
+      await wrapper.find("form").trigger("submit.prevent");
+
+      expect(replace).toHaveBeenCalledTimes(1);
+      expect(replace).toHaveBeenCalledWith("/");
+    },
+  );
 });

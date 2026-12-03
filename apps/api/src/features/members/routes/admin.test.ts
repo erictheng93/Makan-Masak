@@ -6,13 +6,15 @@ import { ApiError } from "../../../shared/utils/api-error";
 
 const CUSTOMER_ID = "01972f31-05a2-7b8c-a4f8-0000000000c1";
 
+const PLATFORM_ADMIN = {
+  id: "admin-1",
+  username: "platform",
+  role: 0,
+  restaurantId: null,
+} as unknown as AuthUser;
+
 const mocks = vi.hoisted(() => ({
-  currentUser: {
-    id: "admin-1",
-    username: "platform",
-    role: 0,
-    restaurantId: null,
-  } as unknown as AuthUser,
+  currentUser: undefined as unknown as AuthUser,
   list: vi.fn(),
   get: vi.fn(),
   listRestaurants: vi.fn(),
@@ -23,9 +25,9 @@ const mocks = vi.hoisted(() => ({
 /**
  * `admin.ts` carries no `authMiddleware` of its own -- it is mounted under the
  * `/admin/*` prefix that already ran it, and every route declares
- * `requireRole([0])`. Standing in for that prefix is what puts `user` on the
- * context here, so these tests say nothing about whether role 0 is actually
- * enforced; that is the prefix's job and the real-integration suite's.
+ * `requireRole([0])`. The mock stands in for that prefix by putting `user` on
+ * the context, then hands over to the real `requireRole` with the route's own
+ * role list, so a route that loosened `[0]` fails the 403 cases below.
  * Validation stays real, because the request schemas are most of what these
  * handlers do.
  */
@@ -35,9 +37,12 @@ vi.mock("../../../middleware/auth", async () => {
   >("../../../middleware/auth");
   return {
     ...actual,
-    requireRole: () => async (c: Context, next: Next) => {
-      c.set("user", mocks.currentUser);
-      await next();
+    requireRole: (allowed: number[]) => {
+      const enforce = actual.requireRole(allowed);
+      return async (c: Context, next: Next) => {
+        c.set("user", mocks.currentUser);
+        return enforce(c as never, next);
+      };
     },
   };
 });
@@ -86,6 +91,7 @@ async function readData<T>(response: Response) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.currentUser = PLATFORM_ADMIN;
   mocks.enforcePiiRevealThrottle.mockResolvedValue(undefined);
 });
 
@@ -317,4 +323,41 @@ describe("platform reveal-contact", () => {
     expect(response.status).toBe(429);
     expect(mocks.revealContact).not.toHaveBeenCalled();
   });
+});
+
+describe("platform-only role guard", () => {
+  const routes: Array<[string, string]> = [
+    ["GET", "/"],
+    ["GET", `/${CUSTOMER_ID}`],
+    ["GET", `/${CUSTOMER_ID}/restaurants`],
+    ["POST", `/${CUSTOMER_ID}/reveal-contact`],
+  ];
+  const cases = [1, 2, 3, 4, 5].flatMap((role) =>
+    routes.map(([method, path]) => [role, method, path] as const),
+  );
+
+  it.each(cases)(
+    "refuses role %i on %s %s before touching the directory",
+    async (role, method, path) => {
+      mocks.currentUser = {
+        id: `user-${role}`,
+        username: `role-${role}`,
+        role,
+        restaurantId: "restaurant-1",
+      } as unknown as AuthUser;
+
+      const response = await app.fetch(
+        new Request(`https://test${path}`, { method }),
+        createEnv() as never,
+      );
+
+      expect(response.status).toBe(403);
+      expect((await readError(response)).error.code).toBe("INSUFFICIENT_ROLE");
+      expect(mocks.list).not.toHaveBeenCalled();
+      expect(mocks.get).not.toHaveBeenCalled();
+      expect(mocks.listRestaurants).not.toHaveBeenCalled();
+      expect(mocks.revealContact).not.toHaveBeenCalled();
+      expect(mocks.enforcePiiRevealThrottle).not.toHaveBeenCalled();
+    },
+  );
 });

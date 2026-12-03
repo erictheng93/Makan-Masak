@@ -20,6 +20,9 @@ describe("FoodpandaAdapter", () => {
     );
     await expect(adapter.refreshToken(credentials)).rejects.toThrow(error);
     await expect(adapter.parseOrder({ id: "order-1" })).rejects.toThrow(error);
+    await expect(adapter.parseCancellation({ id: "order-1" })).rejects.toThrow(
+      error,
+    );
     await expect(adapter.acceptOrder("order-1", credentials)).rejects.toThrow(
       error,
     );

@@ -1,4 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import axios, { type InternalAxiosRequestConfig } from "axios";
 import { WaitingStatus } from "@makanmasak/shared-types";
 
@@ -32,13 +41,16 @@ const ticket = {
 };
 
 describe("guest waiting ticket credentials", () => {
-  beforeEach(() => {
-    localStorage.clear();
-    vi.stubEnv("VITE_API_BASE_URL", "https://api.test");
-  });
+  const requests: InternalAxiosRequestConfig[] = [];
+  const originalAdapter = axios.defaults.adapter;
+  let waitingListApi: typeof import("@/services/waitingListApi").waitingListApi;
+  let apiClient: typeof import("@/services/api").apiClient;
 
-  it("stores the join credential and sends it for polling, mutation, and both preorder paths", async () => {
-    const requests: InternalAxiosRequestConfig[] = [];
+  // The API client reads VITE_API_BASE_URL and copies axios defaults when it is
+  // first imported, so env and adapter are set before the (heavy) import, which
+  // is paid here under the hook's own budget rather than inside the test body.
+  beforeAll(async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.test");
     axios.defaults.adapter = async (config) => {
       requests.push(config);
       return {
@@ -53,8 +65,21 @@ describe("guest waiting ticket credentials", () => {
       };
     };
     vi.resetModules();
-    const { waitingListApi } = await import("@/services/waitingListApi");
-    const { apiClient } = await import("@/services/api");
+    ({ waitingListApi } = await import("@/services/waitingListApi"));
+    ({ apiClient } = await import("@/services/api"));
+  }, 30_000);
+
+  afterAll(() => {
+    axios.defaults.adapter = originalAdapter;
+    vi.unstubAllEnvs();
+  });
+
+  beforeEach(() => {
+    localStorage.clear();
+    requests.length = 0;
+  });
+
+  it("stores the join credential and sends it for polling, mutation, and both preorder paths", async () => {
     await waitingListApi.join({
       restaurantId: "rest-1",
       customerName: "Diner",

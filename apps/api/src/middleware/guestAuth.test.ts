@@ -280,6 +280,39 @@ describe("guest auth store failures", () => {
   );
 });
 
+describe("guest tokens the store no longer knows", () => {
+  it.each([
+    ["guestTokenAuth", guestTokenAuth],
+    ["guestSessionAuth", guestSessionAuth],
+  ] as const)(
+    "%s answers 401 TOKEN_INVALID for an expired or unknown token",
+    async (_name, middleware) => {
+      const handler = vi.fn();
+      const kv = createKv(null);
+      const app = appWithErrorHandler();
+      app.use("/orders/:id", middleware);
+      app.get("/orders/:id", (c) => {
+        handler();
+        return c.json({ ok: true });
+      });
+
+      const response = await app.fetch(
+        new Request("https://api.test/orders/order-1", {
+          headers: { Authorization: "Bearer gt_expired" },
+        }),
+        { EPHEMERAL: kv } as never,
+      );
+
+      expect(response.status).toBe(401);
+      await expect(response.json()).resolves.toMatchObject({
+        error: { code: "TOKEN_INVALID" },
+      });
+      expect(kv.get).toHaveBeenCalledWith("guest_token:gt_expired", "json");
+      expect(handler).not.toHaveBeenCalled();
+    },
+  );
+});
+
 describe("guest lock identity", () => {
   function reqWith(headers: Record<string, string>) {
     return { header: (name: string) => headers[name] };

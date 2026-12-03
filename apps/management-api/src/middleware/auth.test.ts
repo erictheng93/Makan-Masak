@@ -173,6 +173,52 @@ describe("managementAuthMiddleware", () => {
     expect(response.status).toBe(401);
   });
 
+  describe("support tier is read-only", () => {
+    const support = {
+      role: 0,
+      is_active: 1,
+      token_version: 1,
+      admin_tier: "support",
+    };
+
+    async function call(method: string, state: Record<string, unknown>) {
+      const app = createApp();
+      app.all("/admin", (c) => c.json({ ok: true }));
+      return app.fetch(
+        new Request("https://management.test/admin", {
+          method,
+          headers: {
+            Authorization: `Bearer ${await token({ role: "admin" })}`,
+          },
+        }),
+        envFor(state),
+      );
+    }
+
+    it.each(["POST", "PUT", "PATCH", "DELETE"])(
+      "blocks %s for a support admin",
+      async (method) => {
+        const response = await call(method, support);
+        expect(response.status).toBe(403);
+        await expect(response.json()).resolves.toMatchObject({
+          error: "ADMIN_TIER_READ_ONLY",
+        });
+      },
+    );
+
+    it("lets a support admin read", async () => {
+      expect((await call("GET", support)).status).toBe(200);
+    });
+
+    it.each(["administrator", "operator", null])(
+      "lets a %s-tier admin write",
+      async (tier) => {
+        const response = await call("POST", { ...support, admin_tier: tier });
+        expect(response.status).toBe(200);
+      },
+    );
+  });
+
   it("rejects non-admin JWTs", async () => {
     const app = createApp();
 

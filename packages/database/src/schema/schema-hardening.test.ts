@@ -1,5 +1,4 @@
 import { getTableConfig } from "drizzle-orm/sqlite-core";
-import Database from "better-sqlite3";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,13 +31,9 @@ function columnSqlType(table: Table, columnName: string): string | undefined {
 }
 
 // The fresh track was squashed into a single baseline, so hardening that used
-// to arrive as a migration step now ships as part of the schema itself. The
-// deployment track still carries the executable step, which is the only place
-// a legacy-value conversion can be asserted.
+// to arrive as a migration step now ships as part of the schema itself.
 const FRESH_BASELINE =
   "packages/database/migrations_fresh/0000_baseline_strict.sql";
-const LEGACY_HARDENING =
-  "packages/database/migrations/0089_schema_hardening_payment_idempotency_backup_timestamps.sql";
 const FRESH_WEBHOOK_DEDUP =
   "packages/database/migrations_fresh/0005_platform_webhook_event_dedup.sql";
 
@@ -143,53 +138,5 @@ describe("schema hardening", () => {
         new RegExp(String.raw`\b${column}\b["\`]?\s+integer`, "i"),
       );
     }
-  });
-
-  it("converts ISO backup timestamps through the datetime branch", () => {
-    // Only the deployment track converts: the squashed baseline creates these
-    // columns as INTEGER, so it has no legacy TEXT value to reinterpret.
-    const sql = migrationPath(LEGACY_HARDENING);
-    const db = new Database(":memory:");
-    const timestamp = "2026-06-07T03:04:05.000Z";
-
-    expect(sql).toContain("NOT GLOB '*[^0-9]*' THEN CAST");
-    expect(sql).not.toContain("GLOB '[0-9]*' THEN CAST");
-
-    const converted = db
-      .prepare(
-        `
-        SELECT CASE
-          WHEN @timestamp IS NULL THEN NULL
-          WHEN typeof(@timestamp) = 'integer' THEN @timestamp
-          WHEN @timestamp NOT GLOB '*[^0-9]*' THEN CAST(@timestamp AS INTEGER)
-          ELSE CAST(strftime('%s', @timestamp) AS INTEGER) * 1000
-        END AS value
-        `,
-      )
-      .get({ timestamp }) as { value: number };
-
-    expect(converted.value).toBe(new Date(timestamp).getTime());
-  });
-
-  it("converts empty legacy backup timestamp strings to null", () => {
-    const sql = migrationPath(LEGACY_HARDENING);
-    const db = new Database(":memory:");
-
-    expect(sql).toContain("= '' THEN NULL");
-
-    const converted = db
-      .prepare(
-        `
-        SELECT CASE
-          WHEN @timestamp IS NULL OR @timestamp = '' THEN NULL
-          WHEN typeof(@timestamp) = 'integer' THEN @timestamp
-          WHEN @timestamp NOT GLOB '*[^0-9]*' THEN CAST(@timestamp AS INTEGER)
-          ELSE CAST(strftime('%s', @timestamp) AS INTEGER) * 1000
-        END AS value
-        `,
-      )
-      .get({ timestamp: "" }) as { value: null };
-
-    expect(converted.value).toBeNull();
   });
 });

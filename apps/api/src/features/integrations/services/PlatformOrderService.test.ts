@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   IngredientConsumptionService,
   platformMenuMappings,
@@ -9,6 +9,7 @@ import {
   createSelectFixtureDb,
   type SelectFixtures,
 } from "@makanmasak/database/testing";
+import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import { PlatformOrderService } from "./PlatformOrderService";
 import type { Env } from "../../../types/env";
 
@@ -152,6 +153,20 @@ function mockMutations() {
   return { inserted, updated, batches };
 }
 
+/** Renders a captured Drizzle condition so tenant scoping can be asserted. */
+function renderCondition(condition: unknown) {
+  return new SQLiteSyncDialect().sqlToQuery(condition as never);
+}
+
+function selectBuilder(index: number) {
+  return mocks.db.select.mock.results[index]?.value as {
+    where: { mock: { calls: unknown[][] } };
+    innerJoin: { mock: { calls: unknown[][] } };
+    limit: { mock: { calls: unknown[][] } };
+    offset: { mock: { calls: unknown[][] } };
+  };
+}
+
 function createService() {
   return new PlatformOrderService({ DB: { binding: "db" } } as unknown as Env);
 }
@@ -214,6 +229,11 @@ describe("PlatformOrderService", () => {
     mocks.ingredientConsumption.buildConsumptionWrites.mockResolvedValue([
       { kind: "ingredient-write" },
     ]);
+  });
+
+  // Date.now and console spies; vi.fn mocks keep their implementations.
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("creates internal platform orders and skips unmapped items", async () => {
@@ -302,6 +322,19 @@ describe("PlatformOrderService", () => {
     // so neither a duplicate nor a failed write can leave inventory drift.
     expect(mocks.db.batch).toHaveBeenCalledOnce();
     expect(mutations.batches[0]).toHaveLength(7);
+
+    // Reads: restaurant currency, existing mapping, then menu mappings. The
+    // menu-mapping read must stay inside this restaurant on both the mapping
+    // row and the joined menu item, or another shop's item could be ordered.
+    const mappingQuery = selectBuilder(2);
+    const mappingWhere = renderCondition(mappingQuery.where.mock.calls[0]?.[0]);
+    expect(mappingWhere.sql).toContain(
+      '"platform_menu_mappings"."restaurant_id" = ?',
+    );
+    expect(mappingWhere.params).toEqual(["restaurant-1", "uber_eats"]);
+    const joinOn = renderCondition(mappingQuery.innerJoin.mock.calls[0]?.[1]);
+    expect(joinOn.sql).toContain('"menu_items"."restaurant_id" = ?');
+    expect(joinOn.params).toEqual(["restaurant-1"]);
   });
 
   it("rejects an Uber order whose currency differs from the restaurant", async () => {
@@ -826,5 +859,12 @@ describe("PlatformOrderService", () => {
     expect(mocks.adapter.acceptOrder).not.toHaveBeenCalled();
     expect(mutations.updated).toHaveLength(0);
     expect(results).toEqual([{ id: "platform-row-1", platform: "uber_eats" }]);
+
+    const listQuery = selectBuilder(1);
+    const listWhere = renderCondition(listQuery.where.mock.calls[0]?.[0]);
+    expect(listWhere.sql).toContain('"platform_orders"."restaurant_id" = ?');
+    expect(listWhere.params).toEqual(["restaurant-1", "uber_eats", "received"]);
+    expect(listQuery.limit.mock.calls[0]).toEqual([10]);
+    expect(listQuery.offset.mock.calls[0]).toEqual([10]);
   });
 });

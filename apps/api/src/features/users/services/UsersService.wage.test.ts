@@ -120,6 +120,32 @@ describe("UsersService hourly wage", () => {
       }),
     ).rejects.toMatchObject({ code: "CURRENCY_PRECISION", status: 400 });
     expect(mocks.fns.updateUser).not.toHaveBeenCalled();
+    // The currency comes from the target's restaurant, never the caller.
+    expect(mocks.resolveRestaurantCurrency).toHaveBeenCalledWith(
+      env.DB,
+      "shop-1",
+    );
+  });
+
+  it("accepts a sen-level wage when the shop's currency is MYR", async () => {
+    mocks.resolveRestaurantCurrency.mockResolvedValue("MYR");
+
+    const result = await new UsersService(env).updateUser(owner, "c1", {
+      hourlyRateCents: 15550,
+    });
+
+    expect(result.hourlyRateCents).toBe(15550);
+  });
+
+  it("refuses a wage on a platform account", async () => {
+    mocks.fns.getUserById.mockResolvedValue(
+      row({ id: "a2", role: 0, restaurantId: null }),
+    );
+
+    await expect(
+      new UsersService(env).updateUser(admin, "a2", { hourlyRateCents: 20000 }),
+    ).rejects.toMatchObject({ code: "WAGE_NOT_APPLICABLE", status: 400 });
+    expect(mocks.fns.updateUser).not.toHaveBeenCalled();
   });
 
   it("a cashier cannot read the wage, even on their own row", async () => {

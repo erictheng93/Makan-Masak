@@ -8,9 +8,12 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-const source = path.resolve("scripts/check-single-test-runner.cjs");
+const source = fileURLToPath(
+  new URL("../../scripts/check-single-test-runner.cjs", import.meta.url),
+);
 let root: string;
 
 function link(pkg: string, instance: string, workspace?: string) {

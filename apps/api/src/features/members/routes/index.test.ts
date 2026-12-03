@@ -42,7 +42,15 @@ vi.mock("../../../middleware/auth", async () => {
       c.set("user", mocks.currentUser);
       await next();
     },
-    requireRole: () => async (_c: Context, next: Next) => {
+    // The role list is cheap to enforce here, so do it: it is what keeps
+    // kitchen and floor staff of the same restaurant out.
+    requireRole: (allowed: number[]) => async (c: Context, next: Next) => {
+      if (!allowed.includes(mocks.currentUser.role)) {
+        return c.json(
+          { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+          403,
+        );
+      }
       await next();
     },
     requireRestaurantAccess: () => async (_c: Context, next: Next) => {
@@ -548,6 +556,67 @@ const EMPTY_MEMBER = {
 };
 
 describe("members export", () => {
+  it.each([2, 3, 4, 5])(
+    "refuses role %i on every owner-only member route",
+    async (role) => {
+      mocks.currentUser.role = role;
+      const env = createEnv() as never;
+
+      const responses = await Promise.all([
+        app.fetch(
+          jsonRequest(
+            `https://test/${RESTAURANT_ID}/members/export`,
+            "POST",
+            {},
+          ),
+          env,
+        ),
+        app.fetch(
+          new Request(`https://test/${RESTAURANT_ID}/members/stats`),
+          env,
+        ),
+        app.fetch(
+          new Request(
+            `https://test/${RESTAURANT_ID}/members/${MEMBER_ID}/orders`,
+          ),
+          env,
+        ),
+        app.fetch(new Request(`https://test/${RESTAURANT_ID}/members`), env),
+        app.fetch(
+          new Request(`https://test/${RESTAURANT_ID}/members/${MEMBER_ID}`),
+          env,
+        ),
+        app.fetch(
+          jsonRequest(
+            `https://test/${RESTAURANT_ID}/members/${MEMBER_ID}`,
+            "PATCH",
+            { note: "x" },
+          ),
+          env,
+        ),
+        app.fetch(
+          new Request(
+            `https://test/${RESTAURANT_ID}/members/${MEMBER_ID}/reveal-contact`,
+            { method: "POST" },
+          ),
+          env,
+        ),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([
+        403, 403, 403, 403, 403, 403, 403,
+      ]);
+      expect(mocks.exportMembers).not.toHaveBeenCalled();
+      expect(mocks.stats).not.toHaveBeenCalled();
+      expect(mocks.listOrders).not.toHaveBeenCalled();
+      expect(mocks.list).not.toHaveBeenCalled();
+      expect(mocks.get).not.toHaveBeenCalled();
+      expect(mocks.update).not.toHaveBeenCalled();
+      expect(mocks.revealContact).not.toHaveBeenCalled();
+      expect(mocks.enforcePiiRevealThrottle).not.toHaveBeenCalled();
+    },
+  );
+
   it("writes every column of a populated and an empty member without leaking a null", async () => {
     mocks.exportMembers.mockResolvedValue({
       members: [FULL_MEMBER, EMPTY_MEMBER],
@@ -679,7 +748,26 @@ describe("members export", () => {
 });
 
 describe("members recompute", () => {
+  it.each([1, 2, 3, 4, 5])(
+    "keeps role %i away from the platform-only recompute",
+    async (role) => {
+      mocks.currentUser.role = role;
+
+      const response = await app.fetch(
+        new Request(`https://test/${RESTAURANT_ID}/members/recompute`, {
+          method: "POST",
+        }),
+        createEnv() as never,
+      );
+
+      expect(response.status).toBe(403);
+      expect(mocks.recomputeAll).not.toHaveBeenCalled();
+    },
+  );
+
   it("returns the reconciliation result the service reports", async () => {
+    // Recompute is platform staff only (requireRole([0])).
+    mocks.currentUser.role = 0;
     mocks.recomputeAll.mockResolvedValue({ updated: 3, deleted: 1 });
 
     const response = await app.fetch(

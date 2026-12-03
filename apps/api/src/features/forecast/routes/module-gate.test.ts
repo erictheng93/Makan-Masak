@@ -204,3 +204,31 @@ describe("forecast route module gating", () => {
     expect(generateIngredientForecast).toHaveBeenCalledOnce();
   });
 });
+
+describe("forecast route access control", () => {
+  it("rejects a shop owner reading another restaurant's forecast", async () => {
+    const response = await routes.fetch(
+      new Request("https://api.test/other-restaurant/alerts"),
+      envFor("enterprise"),
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({
+      success: false,
+      error: { code: "FORBIDDEN" },
+    });
+    expect(getAlerts).not.toHaveBeenCalled();
+  });
+
+  it("rejects staff roles outside admin and owner", async () => {
+    currentUser.value = { ...currentUser.value, id: "chef-1", role: 2 };
+
+    const response = await get("/alerts", "enterprise");
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: "INSUFFICIENT_ROLE" },
+    });
+    expect(getAlerts).not.toHaveBeenCalled();
+  });
+});

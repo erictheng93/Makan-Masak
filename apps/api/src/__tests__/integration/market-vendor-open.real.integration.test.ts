@@ -543,7 +543,52 @@ describe("market vendor daily open — real integration", () => {
     expect((await readEnvelope(noMembership)).error).toMatchObject({
       code: "MARKET_MEMBERSHIP_NOT_FOUND",
     });
+    // Another shop's owner must not read this stall's revenue either.
+    expect(
+      (
+        await get(
+          `/restaurants/${vendor.id}/markets/${market.id}/open-report?from=2026-01-01&to=2026-01-02`,
+          token,
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      await testApp.testDb.drizzle.select().from(marketVendorOpenEvents),
+    ).toEqual([]);
   });
+
+  it.each([
+    { role: 2, label: "chef" },
+    { role: 3, label: "service crew" },
+    { role: 4, label: "cashier" },
+  ] as const)(
+    "refuses role $role ($label) of the stall's own shop: open, close and report are owner/admin only",
+    async ({ role }) => {
+      const { market, vendor } = await setup();
+      const staff = await seed.user({ role, restaurantId: vendor.id });
+      const token = await testApp.authHelper.staffToken(
+        staff.id,
+        role,
+        vendor.id,
+      );
+      const base = `/restaurants/${vendor.id}/markets/${market.id}`;
+
+      expect((await post(`${base}/open`, token)).status).toBe(403);
+      expect((await post(`${base}/close`, token)).status).toBe(403);
+      expect(
+        (await get(`${base}/open-report?from=2026-01-01&to=2026-01-02`, token))
+          .status,
+      ).toBe(403);
+      expect(
+        await testApp.testDb.drizzle.select().from(marketVendorOpenEvents),
+      ).toEqual([]);
+      const [membership] = await testApp.testDb.drizzle
+        .select({ openedAt: restaurantMarketMemberships.openedAt })
+        .from(restaurantMarketMemberships)
+        .where(eq(restaurantMarketMemberships.marketId, market.id));
+      expect(membership?.openedAt).toBeNull();
+    },
+  );
 
   it("lets a platform admin open a member stall", async () => {
     const { market, vendor } = await setup();

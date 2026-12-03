@@ -21,6 +21,7 @@ describe("useFeatureAvailability", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it("marks the features /info reports as disabled", async () => {
@@ -117,7 +118,6 @@ describe("useFeatureAvailability", () => {
       "https://api.makanmasak.com/info",
       expect.anything(),
     );
-    vi.unstubAllEnvs();
   });
 
   it("tolerates a trailing slash on the API base", async () => {
@@ -131,6 +131,5 @@ describe("useFeatureAvailability", () => {
       "https://api.makanmasak.com/info",
       expect.anything(),
     );
-    vi.unstubAllEnvs();
   });
 });

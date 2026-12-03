@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CloudflareApiClient } from "./CloudflareApiClient";
 import type { ManagementEnv } from "../types";
 
@@ -18,6 +18,10 @@ const jsonResponse = (body: unknown, init: Partial<Response> = {}) => ({
 });
 
 describe("CloudflareApiClient", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("verifies tokens from the account lookup response", async () => {
     const fetchMock = vi
       .fn()
@@ -39,17 +43,15 @@ describe("CloudflareApiClient", () => {
   });
 
   it("reports detailed token permissions from Cloudflare endpoint checks", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValueOnce(jsonResponse({ success: true }))
-        .mockResolvedValueOnce(jsonResponse({ success: true }))
-        .mockResolvedValueOnce(jsonResponse({ success: false }))
-        .mockResolvedValueOnce(jsonResponse({ success: true }))
-        .mockRejectedValueOnce(new Error("pages unavailable"))
-        .mockResolvedValueOnce(jsonResponse({ success: true })),
-    );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ success: true }))
+      .mockResolvedValueOnce(jsonResponse({ success: true }))
+      .mockResolvedValueOnce(jsonResponse({ success: false }))
+      .mockResolvedValueOnce(jsonResponse({ success: true }))
+      .mockRejectedValueOnce(new Error("pages unavailable"))
+      .mockResolvedValueOnce(jsonResponse({ success: true }));
+    vi.stubGlobal("fetch", fetchMock);
     const client = new CloudflareApiClient(env);
 
     await expect(
@@ -64,6 +66,13 @@ describe("CloudflareApiClient", () => {
         pages: true,
       },
     });
+    // One account lookup, then one probe per permission.
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      "https://api.cloudflare.com/client/v4/accounts/account",
+      expect.anything(),
+    );
   });
 
   it("returns provider errors when creating D1 databases fails", async () => {

@@ -247,7 +247,7 @@ test.describe("營運分析 (real API)", () => {
     await assertNoOverlayError(page);
   });
 
-  test("the two revenue endpoints disagree by design, and both answer", async () => {
+  test("both revenue endpoints answer, and analytics dates must be full ISO datetimes", async () => {
     test.setTimeout(120_000);
     await requireStack();
 

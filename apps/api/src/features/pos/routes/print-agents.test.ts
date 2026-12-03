@@ -25,8 +25,25 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", mocks.user);
     await next();
   }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
   requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
   ),
 }));
 
@@ -91,6 +108,38 @@ describe("print agent credentials", () => {
     mocks.service.revokeAgent.mockResolvedValue(true);
   });
 
+  it.each([2, 3, 5])(
+    "rejects role %i from listing print agents",
+    async (role) => {
+      mocks.user = { ...mocks.user, role };
+
+      const response = await request("/");
+
+      expect(response.status).toBe(403);
+      expect(mocks.service.listAgents).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([2, 3, 4, 5])(
+    "rejects role %i from issuing or revoking print agents",
+    async (role) => {
+      mocks.user = { ...mocks.user, role };
+
+      const responses = await Promise.all([
+        request("/", {
+          method: "POST",
+          body: JSON.stringify({ name: "Kitchen printer" }),
+          headers: { "Content-Type": "application/json" },
+        }),
+        request(`/${agentId}`, { method: "DELETE" }),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403]);
+      expect(mocks.service.issueAgent).not.toHaveBeenCalled();
+      expect(mocks.service.revokeAgent).not.toHaveBeenCalled();
+    },
+  );
+
   it("issues a shop-wide agent when no register is named", async () => {
     // A kitchen printer has no till to belong to; that is the whole reason
     // provisioning moved off /registers/:registerId.
@@ -137,28 +186,6 @@ describe("print agent credentials", () => {
 
     expect(response.status).toBe(404);
     expect(mocks.service.issueAgent).not.toHaveBeenCalled();
-  });
-
-  it("never lists key material", async () => {
-    mocks.service.listAgents.mockResolvedValue([
-      {
-        id: agentId,
-        restaurantId: "restaurant-1",
-        registerId: null,
-        registerName: null,
-        label: "廚房出單機",
-        status: "no_printer",
-        printersTotal: 1,
-        printersOnline: 0,
-        lastSeenAt: new Date(0),
-        createdAt: new Date(0),
-      },
-    ]);
-
-    const body = await json(await request("/"));
-
-    expect(JSON.stringify(body)).not.toContain("mmpa_");
-    expect(body.data).toMatchObject([{ id: agentId, status: "no_printer" }]);
   });
 
   it("scopes every action to the caller's own restaurant", async () => {

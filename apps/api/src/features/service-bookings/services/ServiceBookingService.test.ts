@@ -136,6 +136,9 @@ interface SelectFixtureQuery {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  // restoreAllMocks leaves plain vi.fn() call history alone, so without this a
+  // notification sent by one test would satisfy another test's assertion.
+  notificationSend.mockClear();
 });
 
 /**
@@ -1663,9 +1666,33 @@ describe("ServiceBookingService orchestration helpers", () => {
     expect(calls[2]).toMatchObject(
       expect.objectContaining({ params: expect.arrayContaining([99]) }),
     );
-    expect(notificationSend).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "cancelled" }),
+    expect(notificationSend).toHaveBeenCalledOnce();
+    expect(notificationSend).toHaveBeenCalledWith({
+      type: "cancelled",
+      booking: cancelled,
+    });
+  });
+
+  it("refuses a cancellation that lost the status race and sends nothing", async () => {
+    const booking = {
+      id: "booking-1",
+      serviceItemId: 10,
+      bookingDate: "2026-06-10",
+      bookingTime: "10:00",
+      status: SERVICE_BOOKING_STATUS.PENDING,
+      couponId: null,
+    };
+    // The guarded UPDATE matched no row: someone else moved the booking first.
+    const { d1 } = createD1Mock([{ changes: 0 }, { changes: 0 }]);
+    const { db } = createDbMock({
+      selectFixtures: { serviceBookings: [[booking]] },
+    });
+    const service = createService({ d1: d1 as never, db });
+
+    await expect(service.cancelBooking("booking-1")).rejects.toThrow(
+      "Booking cannot be cancelled",
     );
+    expect(notificationSend).not.toHaveBeenCalled();
   });
 
   it("cancels pending bookings without decrementing voucher usage", async () => {
@@ -1734,6 +1761,10 @@ describe("ServiceBookingService orchestration helpers", () => {
       completedAt: new Date("2026-06-07T00:00:00.000Z"),
       updatedAt: new Date("2026-06-07T00:00:00.000Z"),
     });
+    expect(notificationSend).toHaveBeenCalledOnce();
+    expect(notificationSend).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "completed" }),
+    );
   });
 
   it("marks no-shows and rejects transitions from non-confirmed bookings", async () => {
@@ -1765,6 +1796,11 @@ describe("ServiceBookingService orchestration helpers", () => {
     });
     await expect(service.transition("booking-2", "completed")).rejects.toThrow(
       "Only confirmed bookings can be completed or marked no-show",
+    );
+    // Only the no-show transition notified; the refused one did not.
+    expect(notificationSend).toHaveBeenCalledOnce();
+    expect(notificationSend).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "no_show" }),
     );
   });
 
@@ -1832,6 +1868,10 @@ describe("ServiceBookingService orchestration helpers", () => {
     expect(calls[1]).toMatchObject(
       expect.objectContaining({ params: expect.arrayContaining([99]) }),
     );
+    expect(notificationSend).toHaveBeenCalledWith({
+      type: "confirmed",
+      booking: confirmed,
+    });
   });
 
   it("confirms zero-amount credit bookings without spending credits", async () => {

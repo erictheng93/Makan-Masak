@@ -7,15 +7,12 @@ import {
 } from "./staff-principal";
 
 function createDb(rows: Array<StaffPrincipalRow | null>) {
-  return {
-    prepare: vi.fn((sql: string) => ({
-      bind: vi.fn((...bindings: unknown[]) => ({
-        first: vi.fn(async () => rows.shift() ?? null),
-        sql,
-        bindings,
-      })),
-    })),
-  } as unknown as D1Database;
+  const bind = vi.fn((..._bindings: unknown[]) => ({
+    first: vi.fn(async () => rows.shift() ?? null),
+  }));
+  const prepare = vi.fn((_sql: string) => ({ bind }));
+  const db = { prepare } as unknown as D1Database;
+  return Object.assign(db, { bind, prepare });
 }
 
 describe("staff principal resolver", () => {
@@ -25,24 +22,24 @@ describe("staff principal resolver", () => {
     ).toEqual({ userId: "018f0000-0000-7000-8000-000000000777" });
   });
 
-  it("rejects invalid staff principals before querying", async () => {
-    await expect(resolveStaffPrincipal(createDb([]), "")).rejects.toMatchObject(
-      {
-        code: "STAFF_PRINCIPAL_INVALID",
-        status: 400,
-      },
-    );
-    await expect(resolveStaffPrincipal(createDb([]), 0)).rejects.toMatchObject({
-      code: "STAFF_PRINCIPAL_INVALID",
-      status: 400,
-    });
-    await expect(
-      resolveStaffPrincipal(createDb([]), "owner@example.test"),
-    ).rejects.toMatchObject({
-      code: "STAFF_PRINCIPAL_INVALID",
-      status: 400,
-    });
-  });
+  it.each([
+    "",
+    0,
+    "owner@example.test",
+    "018f0000-0000-4000-8000-000000000777",
+  ])(
+    "rejects invalid staff principal %j before querying",
+    async (identifier) => {
+      const db = createDb([]);
+      await expect(resolveStaffPrincipal(db, identifier)).rejects.toMatchObject(
+        {
+          code: "STAFF_PRINCIPAL_INVALID",
+          status: 400,
+        },
+      );
+      expect(db.prepare).not.toHaveBeenCalled();
+    },
+  );
 
   it("resolves active UUID users", async () => {
     const userId = "018f0000-0000-7000-8000-000000000777";
@@ -73,7 +70,7 @@ describe("staff principal resolver", () => {
     );
   });
 
-  it("uses users.id for UUID principal lookup", async () => {
+  it("defaults a null token_version to 1 and binds the users.id lookup", async () => {
     const userId = "018f0000-0000-7000-8000-000000000888";
     const db = createDb([
       {
@@ -96,10 +93,41 @@ describe("staff principal resolver", () => {
       isActive: true,
       tokenVersion: 1,
     });
-    expect(db.prepare).toHaveBeenCalledWith(
-      expect.stringContaining("WHERE `id` = ?"),
-    );
+    expect(principal.restaurantId).toBeUndefined();
+    expect(principal.adminTier).toBeUndefined();
+    expect(db.bind).toHaveBeenCalledOnce();
+    expect(db.bind).toHaveBeenCalledWith(userId);
   });
+
+  // The tier is read from D1 on every request; a role-0 row with a NULL tier
+  // must read as operator, never as administrator.
+  it.each([
+    [0, "administrator", "administrator"],
+    [0, "support", "support"],
+    [0, null, "operator"],
+    [1, "administrator", undefined],
+  ] as const)(
+    "maps role %s with admin_tier %s to adminTier %s",
+    async (role, adminTier, expected) => {
+      const userId = "018f0000-0000-7000-8000-000000000aaa";
+      const principal = await resolveStaffPrincipal(
+        createDb([
+          {
+            id: userId,
+            username: "staff",
+            role,
+            restaurant_id: role === 0 ? null : "restaurant-1",
+            is_active: 1,
+            token_version: 1,
+            admin_tier: adminTier,
+          },
+        ]),
+        userId,
+      );
+
+      expect(principal.adminTier).toBe(expected);
+    },
+  );
 
   it("rejects inactive users by default", async () => {
     const userId = "018f0000-0000-7000-8000-000000000999";

@@ -113,6 +113,7 @@ describe("meterEmit", () => {
     await meterEmit(ctx as never, "api.requests");
 
     expect(deferred).toHaveLength(1);
+    expect(recordUsageBucketDelta).toHaveBeenCalledOnce();
     settle?.();
     await Promise.all(deferred);
   });

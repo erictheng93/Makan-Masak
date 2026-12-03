@@ -212,8 +212,7 @@ describe("Shop login — real integration", () => {
 
       expect((await login({ username: "solo" })).status).toBe(200);
       // success clears the counter (bookkeeping runs after the response)
-      await new Promise((r) => setTimeout(r, 100));
-      expect(await counter(solo)).toBe(0);
+      await vi.waitFor(async () => expect(await counter(solo)).toBe(0));
     });
 
     it("never counts SHOP_REQUIRED or an unknown shop against any account", async () => {

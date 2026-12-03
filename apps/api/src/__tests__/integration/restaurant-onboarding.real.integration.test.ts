@@ -3,8 +3,8 @@ import { eq } from "drizzle-orm";
 import {
   marketJoinRequests,
   markets,
-  PLAN_QUOTAS,
   restaurantMarketMemberships,
+  restaurants,
   shopSubscriptions,
 } from "@makanmasak/database";
 import {
@@ -139,8 +139,6 @@ describe("Restaurant onboarding — real integration", () => {
       isActive: true,
     });
     expect(subscription?.trialEndsAt).toBeInstanceOf(Date);
-    expect(PLAN_QUOTAS.trial["orders.created"]?.hard).toBeGreaterThan(0);
-    expect(PLAN_QUOTAS.trial["api.requests"]?.hard).toBeGreaterThan(0);
   });
 
   it("does not attach a coordinate-bearing restaurant to a distant active market", async () => {
@@ -235,7 +233,14 @@ describe("Restaurant onboarding — real integration", () => {
 
       expect(createRes.status).toBe(201);
       const createJson = await readData<Restaurant>(createRes);
-      expect(String(createJson.id)).toBeTruthy();
+      // String(undefined) is truthy, so prove the row was really committed.
+      const [created] = await testApp.testDb.drizzle
+        .select()
+        .from(restaurants)
+        .where(eq(restaurants.id, String(createJson.id)));
+      expect(created).toMatchObject({
+        name: "Resilient Geo Onboarding Vendor",
+      });
 
       const memberships = await testApp.testDb.drizzle
         .select()

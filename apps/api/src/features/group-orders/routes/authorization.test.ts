@@ -15,7 +15,7 @@ import { ApiError } from "../../../shared/utils/api-error";
  * the outcome rather than naming a service method:
  *
  *   /split           host only — it locks the group and creates the bills
- *   /payment/:id     host only — it marks money as received
+ *   /payment/:id     that member settling their own share, or the host
  *   /leave/:id       that member, or the host removing someone
  */
 const groupServiceMocks = vi.hoisted(() => ({
@@ -98,15 +98,21 @@ async function call(method: string, path: string, body?: unknown) {
   return { status: response.status };
 }
 
-/** Only the host's token is genuine in these tests. */
+/**
+ * Only the host's token is a host session, and each token only belongs to
+ * GROUP_ORDER_ID, so a route that checks the session against the wrong id
+ * (the member id, say) is refused rather than waved through.
+ */
 function onlyHostTokenIsValid() {
   groupServiceMocks.isHostSession.mockImplementation(
-    async (_groupOrderId: string, token: string) => token === HOST_TOKEN,
+    async (groupOrderId: string, token: string) =>
+      groupOrderId === GROUP_ORDER_ID && token === HOST_TOKEN,
   );
   groupServiceMocks.isMemberSession.mockImplementation(
-    async (_groupOrderId: string, memberId: string, token: string) =>
-      (memberId === HOST_MEMBER_ID && token === HOST_TOKEN) ||
-      (memberId === OTHER_MEMBER_ID && token === OTHER_TOKEN),
+    async (groupOrderId: string, memberId: string, token: string) =>
+      groupOrderId === GROUP_ORDER_ID &&
+      ((memberId === HOST_MEMBER_ID && token === HOST_TOKEN) ||
+        (memberId === OTHER_MEMBER_ID && token === OTHER_TOKEN)),
   );
 }
 
@@ -182,6 +188,25 @@ describe("group order mutations require proof of who is calling", () => {
 
       expect(status).toBe(200);
       expect(groupServiceMocks.splitBill).toHaveBeenCalledOnce();
+    });
+
+    it("refuses a host token presented on a different group", async () => {
+      const otherGroup = "018ffb9a-7b8a-7c3d-9f23-999999999999";
+      const { status } = await call(
+        "POST",
+        `/orders/group/${otherGroup}/split`,
+        {
+          splitType: "equal",
+          memberToken: HOST_TOKEN,
+        },
+      );
+
+      expect(status).toBe(403);
+      expect(groupServiceMocks.isHostSession).toHaveBeenCalledWith(
+        otherGroup,
+        HOST_TOKEN,
+      );
+      expect(groupServiceMocks.splitBill).not.toHaveBeenCalled();
     });
   });
 

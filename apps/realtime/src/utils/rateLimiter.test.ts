@@ -113,14 +113,15 @@ describe("checkClientRateLimit", () => {
 
 describe("rateLimitResponse", () => {
   it("answers 429 with a Retry-After matching the binding period", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const response = rateLimitResponse("ip");
 
     expect(response.status).toBe(429);
     expect(response.headers.get("Retry-After")).toBe("60");
-    expect(console.warn).toHaveBeenCalledWith("Realtime connect rate limited", {
+    expect(warn).toHaveBeenCalledWith("Realtime connect rate limited", {
       layer: "ip",
     });
+    warn.mockRestore();
     await expect(response.json()).resolves.toMatchObject({
       code: "REALTIME_RATE_LIMITED",
     });

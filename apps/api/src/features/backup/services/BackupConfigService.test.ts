@@ -209,23 +209,6 @@ describe("BackupConfigService", () => {
     vi.useRealTimers();
   });
 
-  it("routes select fixtures by table and reports exhausted fixtures", async () => {
-    const db = createDb({
-      backupConfigurations: [[row()]],
-      backupRecords: [[{ total: 1 }]],
-    });
-
-    await expect(db.select().from(backupRecords)).resolves.toEqual([
-      { total: 1 },
-    ]);
-    await expect(db.select().from(backupConfigurations)).resolves.toEqual([
-      row(),
-    ]);
-    await expect(db.select().from(backupConfigurations)).rejects.toThrow(
-      "No select fixtures remaining for backupConfigurations",
-    );
-  });
-
   it("lists and fetches configurations with camel and snake case row normalization", async () => {
     const { service } = createService(
       createDb({
@@ -426,11 +409,14 @@ describe("BackupConfigService", () => {
   });
 
   it("rejects missing and cross-restaurant updates through the wrapped save path", async () => {
-    const { service } = createService(
-      createDb({
-        backupConfigurations: [[], [row({ restaurantId: "restaurant-1" })]],
-      }),
-    );
+    const db = createDb({
+      backupConfigurations: [
+        [],
+        [row({ restaurantId: "restaurant-1" })],
+        [row({ restaurantId: "restaurant-1" })],
+      ],
+    });
+    const { service } = createService(db);
 
     await expect(
       service.updateConfiguration("missing", { name: "Updated" }),
@@ -440,6 +426,18 @@ describe("BackupConfigService", () => {
         restaurant_id: "restaurant-2",
       }),
     ).rejects.toThrow("Failed to update backup configuration");
+    // The controller only checks access to the body's restaurant_id, so an
+    // owner of restaurant-2 posting restaurant-1's config id must be refused
+    // here, by the upsert the route actually calls.
+    await expect(
+      service.createOrUpdateConfiguration(
+        { id: "config-1", restaurant_id: "restaurant-2", name: "Hijack" },
+        "user-2",
+      ),
+    ).rejects.toThrow("Failed to save backup configuration");
+    expect(db.update).not.toHaveBeenCalled();
+    expect(db.updated).toEqual([]);
+    expect(db.inserted).toEqual([]);
   });
 
   it("deletes unused configurations and blocks configurations referenced by backups", async () => {

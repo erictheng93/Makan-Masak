@@ -4573,16 +4573,64 @@ describe("Discovery API — real integration", () => {
   });
 
   // -------------------------------------------------------------------------
-  // Missing q param: validation error (not a 500)
+  // No q and no scope: validation error (not a 500)
   // -------------------------------------------------------------------------
-  it("returns 400 when q param is missing", async () => {
+  it("returns 400 VALIDATION_ERROR when a dish search has neither q nor a scope", async () => {
     const res = await testApp.app.fetch(
       new Request("https://test/api/v1/discovery/search?page=1&limit=10"),
     );
 
-    // dishSearchQuerySchema requires q — should fail validation cleanly
+    // dishSearchQuerySchema accepts a missing q only when a market, category,
+    // city, district or lat/lng scope is given ("browses market dishes by
+    // category without a keyword" above); with none of them it must refuse.
     expect(res.status).toBe(400);
     const json = await readEnvelope<DishSearch>(res);
-    expect(json.success).toBe(false);
+    expect(json).toMatchObject({
+      success: false,
+      error: { code: "VALIDATION_ERROR" },
+    });
+  });
+
+  // Production bug, documented rather than fixed here: every boolean query
+  // flag in features/discovery/schemas/validation.ts is z.coerce.boolean(),
+  // which is Boolean(value), so the string "false" coerces to true. The
+  // customer app's FilterPanel toggles a filter off by sending
+  // `openNow: false`, which axios serialises as `openNow=false` -- and the
+  // server then keeps filtering to open shops. The same applies to takeaway
+  // and delivery. When the schema parses "false" as false, this starts
+  // passing and the `.fails` must come off.
+  it.fails("treats openNow=false as no open-now filter", async () => {
+    const closedRestaurant = await seed.restaurant({
+      name: "Open False Closed Vendor",
+      businessHours: closedAllWeek(),
+    });
+    const openRestaurant = await seed.restaurant({
+      name: "Open False Open Vendor",
+      businessHours: openAllWeek(),
+    });
+    const closedDish = await seed.menuItem(String(closedRestaurant.id), {
+      isAvailable: true,
+      name: "Open False Closed Bao",
+    });
+    const openDish = await seed.menuItem(String(openRestaurant.id), {
+      isAvailable: true,
+      name: "Open False Open Bao",
+    });
+    await seedSearchIndex(testApp, String(closedRestaurant.id), [
+      { menuItemId: closedDish.id, name: "Open False Closed Bao", price: 100 },
+    ]);
+    await seedSearchIndex(testApp, String(openRestaurant.id), [
+      { menuItemId: openDish.id, name: "Open False Open Bao", price: 100 },
+    ]);
+
+    const res = await testApp.app.fetch(
+      new Request(
+        "https://test/api/v1/discovery/search?q=Open+False&openNow=false",
+      ),
+    );
+
+    expect(res.status).toBe(200);
+    const data = await readData<DishSearch>(res);
+    expect(data.total).toBe(2);
   });
 });

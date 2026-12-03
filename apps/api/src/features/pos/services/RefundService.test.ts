@@ -572,33 +572,43 @@ describe("RefundService", () => {
   it("rejects invalid refund requests before inserting rows", async () => {
     const mutations = mockMutations();
 
+    // The order fixtures carry totalAmountCents: without it the service reads
+    // an order total of 0, and every refund fails the first cap for the wrong
+    // reason, so the cumulative-cap check below would never be reached.
+    const paidOrder = {
+      id: 101,
+      totalAmount: 100,
+      totalAmountCents: 10000,
+      paymentStatus: "completed",
+    };
+
     mockSelectResults({ orders: [[]] });
     await expect(
       createService().processRefund(refundRequest(), "register-1", "user-7"),
-    ).resolves.toMatchObject({ success: false });
+    ).resolves.toEqual({ success: false, error: "原訂單不存在" });
 
-    mockSelectResults({
-      orders: [[{ id: 101, totalAmount: 100, paymentStatus: "completed" }]],
-    });
+    mockSelectResults({ orders: [[paidOrder]] });
     await expect(
       createService().processRefund(
         refundRequest({ refundAmount: 125 }),
         "register-1",
         "user-7",
       ),
-    ).resolves.toMatchObject({ success: false });
+    ).resolves.toEqual({
+      success: false,
+      error: "退款金額不能超過原訂單金額",
+    });
 
+    // NT$90 already refunded + NT$25 now > NT$100 order.
     mockSelectResults({
-      orders: [[{ id: 101, totalAmount: 100, paymentStatus: "completed" }]],
+      orders: [[paidOrder]],
       refunds: [[{ totalRefunded: 90 }]],
     });
     await expect(
       createService().processRefund(refundRequest(), "register-1", "user-7"),
-    ).resolves.toMatchObject({ success: false });
+    ).resolves.toEqual({ success: false, error: "退款金額超過可退款額度" });
 
-    mockSelectResults({
-      orders: [[{ id: 101, totalAmount: 100, paymentStatus: "completed" }]],
-    });
+    mockSelectResults({ orders: [[paidOrder]] });
     // Schema failures come back as the field message, not Zod's JSON dump,
     // and are not logged as server errors.
     const invalidAmount = await createService().processRefund(
@@ -693,6 +703,27 @@ describe("RefundService", () => {
       });
     },
   );
+
+  // completeRefund only touches order and shift totals when it is the writer
+  // that moved the refund out of processing; a replayed approval must not
+  // add the refund amount a second time.
+  it("does not re-apply order or shift totals when an approval is replayed", async () => {
+    const mutations = mockMutations({
+      fixtures: { refunds: { update: [{ changes: 0 }] } },
+    });
+    mockSelectResults({
+      refunds: [[refundRow({ status: "completed" })]],
+    });
+
+    await expect(
+      createService().approveRefund("refund-1", "owner-1"),
+    ).resolves.toEqual({ success: true });
+
+    expect(mutations.updated).toEqual([
+      expect.objectContaining({ status: "completed", approvedBy: "owner-1" }),
+    ]);
+    expect(mutations.inserted).toEqual([]);
+  });
 
   it("lists refunds with parsed JSON fields and pagination metadata", async () => {
     mockSelectResults({

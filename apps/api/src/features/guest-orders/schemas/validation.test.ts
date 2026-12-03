@@ -29,4 +29,32 @@ describe("guest order validation", () => {
 
     expect(result.success).toBe(true);
   });
+
+  it.each([
+    ["table order without tableId", { orderType: "table" }, "tableId"],
+    ["seat order without seatId", { orderType: "seat", tableId: 3 }, "seatId"],
+    [
+      "both couponCode and couponCodes",
+      { couponCode: "SAVE10", couponCodes: ["SAVE20"] },
+      "couponCodes",
+    ],
+  ])("rejects a %s", (_case, overrides, field) => {
+    const result = createGuestOrderSchema.safeParse({
+      ...baseGuestOrder,
+      ...overrides,
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path[0])).toContain(field);
+  });
+
+  it("strips HTML metacharacters from free-text notes", () => {
+    const result = createGuestOrderSchema.safeParse({
+      ...baseGuestOrder,
+      notes: '<script>alert("x")</script>',
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.data?.notes).toBe("scriptalert(x)/script");
+  });
 });

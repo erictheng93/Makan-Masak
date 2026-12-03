@@ -163,6 +163,6 @@ describe("credit expiry worker", () => {
     // nowMs default → not lapsed, so nothing expires, but drift is detected.
     const result = await expireStaleCredits(env());
     expect(result.expired).toBe(0);
-    expect(result.driftAccounts).toBeGreaterThanOrEqual(1);
+    expect(result.driftAccounts).toBe(1);
   });
 });

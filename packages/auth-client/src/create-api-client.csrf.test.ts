@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAuthenticatedApiClient } from "./create-api-client";
 import type { ApiClient } from "./types";
 
@@ -58,6 +58,10 @@ function outgoingHeaders(client: ApiClient, method: string) {
   return handler.fulfilled({ method, headers: {} as Record<string, string> })
     .headers;
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe("auth client CSRF token persistence", () => {
   beforeEach(() => {

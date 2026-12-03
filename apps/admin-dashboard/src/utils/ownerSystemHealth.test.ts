@@ -52,6 +52,46 @@ describe("resolveOwnerSystemHealth", () => {
     });
   });
 
+  it("maps critical and down components to error and degraded to warning", () => {
+    const result = resolveOwnerSystemHealth({
+      healthData: {
+        ...healthyPayload,
+        components: {
+          ...healthyPayload.components,
+          api: { ...healthyPayload.components.api!, status: "down" },
+          database: {
+            ...healthyPayload.components.database!,
+            status: "critical",
+          },
+        },
+      },
+      tableTotal: 5,
+      todayOrders: 5,
+    });
+    expect(result).toEqual({
+      api: "error",
+      database: "error",
+      realtime: "error",
+    });
+
+    const degraded = resolveOwnerSystemHealth({
+      healthData: {
+        ...healthyPayload,
+        components: {
+          ...healthyPayload.components,
+          database: {
+            ...healthyPayload.components.database!,
+            status: "warning",
+          },
+        },
+      },
+      tableTotal: 0,
+      todayOrders: 0,
+    });
+    expect(degraded.database).toBe("warning");
+    expect(degraded.api).toBe("healthy");
+  });
+
   it("keeps legacy status ok payloads compatible", () => {
     expect(
       resolveOwnerSystemHealth({

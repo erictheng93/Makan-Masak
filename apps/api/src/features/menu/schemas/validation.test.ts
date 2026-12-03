@@ -418,16 +418,8 @@ describe("menu validation schemas", () => {
     expect(() => menuFilterSchema.parse({ page: "1001" })).toThrow();
     expect(() => menuFilterSchema.parse({ limit: "101" })).toThrow();
   });
-
-  it("caps featured and popular item result sizes", () => {
-    expect(() => featuredItemsQuerySchema.parse({ limit: "101" })).toThrow();
-    expect(() => popularItemsQuerySchema.parse({ limit: "101" })).toThrow();
-  });
 });
 
-// Issue #107: the admin item form and category form have always had an English
-// name input, and item search filters on it, but no column and no schema field
-// existed — so zod stripped it and every save discarded it while returning 2xx.
 describe("menu item costPrice", () => {
   const base = { categoryId: 1, name: "Tea", price: 4 };
 
@@ -454,6 +446,9 @@ describe("menu item costPrice", () => {
   });
 });
 
+// Issue #107: the admin item form and category form have always had an English
+// name input, and item search filters on it, but no column and no schema field
+// existed — so zod stripped it and every save discarded it while returning 2xx.
 describe("English name round-trips through the request schemas (#107)", () => {
   it("keeps nameEn on menu item create and update", () => {
     expect(

@@ -392,6 +392,84 @@ describe("idempotencyMiddleware", () => {
     });
   });
 
+  describe("key misuse", () => {
+    function send(
+      app: Hono<{ Bindings: Env }>,
+      db: { prepare: unknown },
+      body: unknown,
+      key: string | null = KEY,
+    ) {
+      return app.fetch(
+        new Request("https://api.test/", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(key ? { "Idempotency-Key": key } : {}),
+          },
+          body: JSON.stringify(body),
+        }),
+        { DB: db } as never,
+      );
+    }
+
+    it("refuses a reused key carrying a different body without running the handler", async () => {
+      // Replaying the first answer to a different payment would report the
+      // wrong charge as settled.
+      const db = createIdempotencyDb();
+      const handler = vi.fn<Handler>((c) =>
+        c.json({ success: true, data: { orderId: 101 } }, 200),
+      );
+      const app = createApp({}, handler);
+
+      await send(app, db, { amountCents: 15500 });
+      const second = await send(app, db, { amountCents: 99900 });
+
+      expect(handler).toHaveBeenCalledTimes(1);
+      expect(second.status).toBe(422);
+      await expect(second.json()).resolves.toMatchObject({
+        error: { code: "IDEMPOTENCY_BODY_MISMATCH" },
+      });
+    });
+
+    it("refuses a key first used under another scope", async () => {
+      const db = createIdempotencyDb();
+      const handler = vi.fn<Handler>((c) => c.json({ success: true }, 200));
+
+      await send(createApp({ scope: "payments" }, handler), db, { a: 1 });
+      const second = await send(createApp({ scope: "refunds" }, handler), db, {
+        a: 1,
+      });
+
+      expect(handler).toHaveBeenCalledTimes(1);
+      expect(second.status).toBe(422);
+      await expect(second.json()).resolves.toMatchObject({
+        error: { code: "IDEMPOTENCY_SCOPE_MISMATCH" },
+      });
+    });
+
+    it("requires a key by default and lets an optional-key route through", async () => {
+      const db = createIdempotencyDb();
+      const handler = vi.fn<Handler>((c) => c.json({ success: true }, 200));
+
+      const required = await send(createApp({}, handler), db, {}, null);
+      expect(required.status).toBe(400);
+      await expect(required.json()).resolves.toMatchObject({
+        error: { code: "IDEMPOTENCY_KEY_REQUIRED" },
+      });
+      expect(handler).not.toHaveBeenCalled();
+
+      const optional = await send(
+        createApp({ requireKey: false }, handler),
+        db,
+        {},
+        null,
+      );
+      expect(optional.status).toBe(200);
+      expect(handler).toHaveBeenCalledOnce();
+      expect(db.table.size).toBe(0);
+    });
+  });
+
   describe("abandoned reservations", () => {
     it("takes over a reservation no handler ever answered", async () => {
       // The reservation is written before the handler runs and only becomes a

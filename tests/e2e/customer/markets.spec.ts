@@ -285,9 +285,25 @@ test.describe("夜市市集 (real API)", () => {
     await page.getByTestId("market-checkout-submit").click();
     const response = await submitted;
     const body = (await response.json()) as {
-      data?: { checkout: CheckoutSession };
+      data?: {
+        checkout: CheckoutSession;
+        childOrders?: Array<{ order?: { id?: string } }>;
+      };
       error?: unknown;
     };
+    // The next test makes its own checkout, so this one's stall orders would
+    // otherwise be left open on both shops' boards; cancel them at teardown.
+    for (const child of body.data?.childOrders ?? []) {
+      const orderId = child.order?.id;
+      if (!orderId) continue;
+      cleanup.add(`cancel submitted market order ${orderId}`, async () => {
+        const admin = await getAdmin();
+        await apiRequest(`/api/v1/orders/${orderId}`, {
+          token: admin.token,
+          method: "DELETE",
+        });
+      });
+    }
 
     // The submit used to answer 403 CSRF_TOKEN_MISSING (#401): the customer
     // app sends no X-CSRF-Token and /market-checkouts sat behind

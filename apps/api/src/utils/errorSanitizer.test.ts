@@ -18,4 +18,31 @@ describe("ErrorSanitizer.sanitizeMessage", () => {
       "Coupon not found",
     );
   });
+
+  it("hides which constraint a write tripped", () => {
+    expect(
+      ErrorSanitizer.sanitizeMessage(
+        "UNIQUE constraint failed: users.restaurant_id, users.username",
+      ),
+    ).toBe("Database constraint validation failed");
+  });
+
+  it("redacts credentials, emails and internal hosts inside a kept message", () => {
+    const sanitized = ErrorSanitizer.sanitizeMessage(
+      "Upstream rejected Bearer abcdefghijklmnopqrstuvwxyz0123 for owner@shop.test via https://api-staging.workers.dev",
+    );
+
+    expect(sanitized).toContain("Upstream rejected");
+    expect(sanitized).not.toContain("abcdefghijklmnopqrstuvwxyz0123");
+    expect(sanitized).not.toContain("owner@shop.test");
+    expect(sanitized).not.toContain("workers.dev");
+    expect(sanitized.match(/\[REDACTED\]/g)).toHaveLength(3);
+  });
+
+  it("caps long messages at 200 characters", () => {
+    const sanitized = ErrorSanitizer.sanitizeMessage("x".repeat(500));
+
+    expect(sanitized).toHaveLength(200);
+    expect(sanitized.endsWith("...")).toBe(true);
+  });
 });

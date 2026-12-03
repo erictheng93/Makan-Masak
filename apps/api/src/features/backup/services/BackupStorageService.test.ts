@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BackupStorageService } from "./BackupStorageService";
 import type { BackupRecord } from "@makanmasak/shared-types";
 
@@ -282,6 +282,26 @@ describe("BackupStorageService", () => {
     ).rejects.toThrow("Encryption key is required");
   });
 
+  it("refuses to decrypt with the wrong key and round-trips compress + encrypt", async () => {
+    const { service } = createService();
+    const raw = JSON.stringify({ restaurant: "台北夜市", orders: [1, 2, 3] });
+
+    const sealed = await service.processDataForStorage(
+      raw,
+      true,
+      true,
+      "right-key",
+    );
+
+    // AES-GCM authenticates: a different key must fail, never yield garbage.
+    await expect(
+      service.processDataFromStorage(sealed.processedData, true, true, "wrong-key"),
+    ).rejects.toThrow("Failed to decrypt backup data");
+    await expect(
+      service.processDataFromStorage(sealed.processedData, true, true, "right-key"),
+    ).resolves.toBe(raw);
+  });
+
   it("generates download responses from stored backup data", async () => {
     const { service } = createService();
     const stored = await service.storeBackup(backup(), "{\"ok\":true}", "r2");
@@ -301,5 +321,23 @@ describe("BackupStorageService", () => {
     );
     expect(response.headers.get("Content-Length")).toBe("11");
     await expect(response.text()).resolves.toBe("{\"ok\":true}");
+  });
+
+  // Content-Length is set from data.length, which counts UTF-16 code units,
+  // while the body goes out UTF-8 encoded. Any non-ASCII backup (restaurant
+  // and menu names here are mostly Chinese) advertises fewer bytes than it
+  // sends. BackupStorageService.generateDownloadResponse.
+  it.fails("advertises the UTF-8 byte length of a non-ASCII backup", async () => {
+    const { service } = createService();
+    const data = JSON.stringify({ name: "台北" });
+    const stored = await service.storeBackup(backup(), data, "r2");
+
+    const response = await service.generateDownloadResponse(
+      backup({ storage_path: stored.storage_path, checksum: stored.checksum }),
+    );
+
+    expect(response.headers.get("Content-Length")).toBe(
+      String(new TextEncoder().encode(data).byteLength),
+    );
   });
 });

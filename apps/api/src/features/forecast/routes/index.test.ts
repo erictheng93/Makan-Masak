@@ -3,6 +3,15 @@ import type { Context, Next } from "hono";
 import type { AuthUser } from "../../../middleware/auth";
 import { ApiError } from "../../../shared/utils/api-error";
 
+const auth = vi.hoisted(() => ({
+  user: {
+    id: "user-7",
+    username: "owner",
+    role: 1,
+    restaurantId: "restaurant-1",
+  } as AuthUser,
+}));
+
 const serviceFns = vi.hoisted(() => ({
   forecastConstructorArgs: [] as unknown[][],
   ingredientConstructorArgs: [] as unknown[][],
@@ -25,12 +34,7 @@ const serviceFns = vi.hoisted(() => ({
 vi.mock("../../../middleware/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../middleware/auth")>()),
   authMiddleware: vi.fn(async (c: Context, next: Next) => {
-    c.set("user", {
-      id: "user-7",
-      username: "owner",
-      role: 1,
-      restaurantId: "restaurant-1",
-    } satisfies AuthUser);
+    c.set("user", auth.user);
     await next();
   }),
 }));
@@ -113,6 +117,12 @@ function request(path: string, method = "GET", body?: unknown) {
 describe("forecast routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    auth.user = {
+      id: "user-7",
+      username: "owner",
+      role: 1,
+      restaurantId: "restaurant-1",
+    };
     serviceFns.forecastConstructorArgs.length = 0;
     serviceFns.ingredientConstructorArgs.length = 0;
 
@@ -247,5 +257,50 @@ describe("forecast routes", () => {
       error: { code: "VALIDATION_ERROR" },
     });
     expect(serviceFns.getForecast).not.toHaveBeenCalled();
+  });
+
+  function expectNoServiceCalls() {
+    expect(serviceFns.generateForecast).not.toHaveBeenCalled();
+    expect(serviceFns.generateIngredientForecast).not.toHaveBeenCalled();
+    expect(serviceFns.getForecast).not.toHaveBeenCalled();
+    expect(serviceFns.getAccuracy).not.toHaveBeenCalled();
+    expect(serviceFns.getIngredientForecast).not.toHaveBeenCalled();
+    expect(serviceFns.getAlerts).not.toHaveBeenCalled();
+  }
+
+  async function hitEveryRoute(restaurantId: string) {
+    return Promise.all([
+      request(`/${restaurantId}/generate`, "POST", {
+        startDate: "2026-06-10",
+        endDate: "2026-06-11",
+      }),
+      request(`/${restaurantId}?date=2026-06-10`),
+      request(
+        `/${restaurantId}/accuracy?startDate=2026-06-01&endDate=2026-06-10`,
+      ),
+      request(
+        `/${restaurantId}/ingredient-forecast?startDate=2026-06-01&endDate=2026-06-10`,
+      ),
+      request(`/${restaurantId}/alerts`),
+    ]);
+  }
+
+  it.each([2, 3, 4, 5])(
+    "rejects role %i from every forecast route before any service runs",
+    async (role) => {
+      auth.user = { ...auth.user, role };
+
+      const responses = await hitEveryRoute("restaurant-1");
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403, 403]);
+      expectNoServiceCalls();
+    },
+  );
+
+  it("rejects an owner reading or generating another shop's forecasts", async () => {
+    const responses = await hitEveryRoute("restaurant-2");
+
+    expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403, 403]);
+    expectNoServiceCalls();
   });
 });

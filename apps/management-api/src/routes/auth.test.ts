@@ -160,6 +160,9 @@ describe("management auth exchange", () => {
     );
 
     expect(exchangeResponse.status).toBe(401);
+    await expect(exchangeResponse.json()).resolves.toMatchObject({
+      message: "Admin API token required",
+    });
   });
 
   it("exchanges UUID-principal API admin tokens", async () => {
@@ -239,6 +242,10 @@ describe("management auth exchange", () => {
       { JWT_SECRET } as never,
     );
     expect(response.status).toBe(401);
+    // Rejected on its management aud/iss claims, before any principal lookup.
+    await expect(response.json()).resolves.toMatchObject({
+      message: "Admin API token required",
+    });
   });
 
   it("does not exchange non-admin API tokens", async () => {

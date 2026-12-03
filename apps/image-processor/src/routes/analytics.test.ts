@@ -1,20 +1,21 @@
 import { staffAuthDatabase } from "../__tests__/staff-auth-fixture";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { sign } from "hono/jwt";
 import { Hono } from "hono";
 import analyticsRouter from "./analytics";
+import { ImageService } from "../services/image-service";
 import type { Env } from "../types/env";
 
 const JWT_SECRET = "test-jwt-secret-with-at-least-32-chars";
 const ADMIN_UUID = "01890a5d-ac96-774b-bcce-b302099a8057";
 
-async function adminToken(): Promise<string> {
+async function adminToken(role = 0): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
   return sign(
     {
       sub: ADMIN_UUID,
       username: "admin",
-      role: 0,
+      role,
       restaurantId: null,
       iat: now,
       exp: now + 3600,
@@ -53,5 +54,36 @@ describe("GET /analytics/export", () => {
     expect(body).not.toHaveProperty("data");
     expect(JSON.stringify(body)).not.toContain("download_url");
     expect(JSON.stringify(body)).not.toContain("makanmasak.com");
+  });
+});
+
+describe("analytics role guard", () => {
+  it.each([
+    ["/analytics/dashboard", 2],
+    ["/analytics/dashboard", 3],
+    ["/analytics/dashboard", 4],
+    ["/analytics/export?format=json", 2],
+    ["/analytics/export?format=json", 4],
+  ])("%s answers role %i with 403", async (path, role) => {
+    const getAnalytics = vi.spyOn(ImageService.prototype, "getImageAnalytics");
+    const response = await buildApp().fetch(
+      new Request(`https://images.test${path}`, {
+        headers: { Authorization: `Bearer ${await adminToken(role)}` },
+      }),
+      {
+        JWT_SECRET,
+        DB: staffAuthDatabase({
+          id: ADMIN_UUID,
+          username: "admin",
+          role,
+          restaurant_id: null,
+          is_active: 1,
+          token_version: 1,
+        }),
+      } as unknown as Env,
+    );
+
+    expect(response.status).toBe(403);
+    expect(getAnalytics).not.toHaveBeenCalled();
   });
 });

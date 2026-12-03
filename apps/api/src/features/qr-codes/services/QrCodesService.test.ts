@@ -92,6 +92,8 @@ describe("QrCodesService", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    // setSystemTime above freezes Date even without fake timers.
+    vi.useRealTimers();
   });
 
   it("generates QR codes with creator metadata and audit logging", async () => {

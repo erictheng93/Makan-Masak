@@ -5,9 +5,6 @@ import {
   splitBillSchema,
   statisticsQuerySchema,
   updateCartItemSchema,
-  validateCartItemQuantity,
-  validateGroupOrderPermissions,
-  validatePaymentAmount,
 } from "./validation";
 
 const memberId = "018ffb9a-7b8a-7c3d-9f23-123456789abc";
@@ -81,23 +78,44 @@ describe("group order validation schemas", () => {
     });
   });
 
-  it("validates helper permission and amount checks", () => {
+  // Shared fees and the order total are integer cents; a fractional or
+  // negative figure would reach the allocator as money the order never had.
+  it.each([
+    ["sharedServiceChargeCents", 12.5],
+    ["sharedTaxCents", -100],
+    ["orderTotalCents", 3900.5],
+  ] as const)("rejects %s = %d", (field, value) => {
     expect(
-      validateGroupOrderPermissions({ canModifyOthersCart: true }, 3),
+      splitBillSchema.safeParse({ splitType: "equal", [field]: value }).success,
+    ).toBe(false);
+  });
+
+  it("accepts whole-cent shared fees", () => {
+    expect(
+      splitBillSchema.parse({
+        splitType: "equal",
+        sharedServiceChargeCents: 600,
+        sharedTaxCents: 0,
+        orderTotalCents: 3900,
+      }),
     ).toEqual({
-      valid: false,
-      error: "Insufficient permissions for: canModifyOthersCart",
+      splitType: "equal",
+      sharedServiceChargeCents: 600,
+      sharedTaxCents: 0,
+      orderTotalCents: 3900,
     });
-    expect(validateGroupOrderPermissions(undefined, 1)).toEqual({
-      valid: true,
-    });
-    expect(validateCartItemQuantity(3, 2)).toEqual({
-      valid: false,
-      error: "Only 2 items available in stock",
-    });
-    expect(validatePaymentAmount(20, 10)).toEqual({
-      valid: false,
-      error: "Payment amount (20) exceeds total due (10)",
-    });
+  });
+
+  it("requires a qrCode whenever a table group is created", () => {
+    expect(() =>
+      createGroupOrderSchema.parse({ restaurantId: "r-1", tableId: 7 }),
+    ).toThrow("qrCode is required when tableId is provided");
+    expect(
+      createGroupOrderSchema.parse({
+        restaurantId: "r-1",
+        tableId: 7,
+        qrCode: "signed",
+      }),
+    ).toMatchObject({ tableId: 7, qrCode: "signed" });
   });
 });

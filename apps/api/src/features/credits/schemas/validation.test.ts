@@ -23,9 +23,28 @@ describe("credits validation schemas", () => {
       pin: "123456",
     });
 
-    expect(() =>
-      issueCardSchema.parse({ currency: "USD", pin: "123" }),
-    ).toThrow();
+    // One defect per input, so each rule is shown to reject on its own.
+    expect(issueCardSchema.safeParse({ currency: "USD" }).success).toBe(false);
+    expect(
+      issueCardSchema.safeParse({ currency: "TWD", pin: "123" }).success,
+    ).toBe(false);
+    expect(
+      issueCardSchema.safeParse({ currency: "TWD", initialBalanceCents: -1 })
+        .success,
+    ).toBe(false);
+  });
+
+  it.each([
+    ["zero", 0],
+    ["negative", -100],
+    ["fractional cents", 10.5],
+  ])("rejects a %s top-up amount", (_label, amountCents) => {
+    expect(
+      topupSchema.safeParse({ amountCents, currency: "TWD" }).success,
+    ).toBe(false);
+    expect(
+      onlineTopupSchema.safeParse({ amountCents, currency: "TWD" }).success,
+    ).toBe(false);
   });
 
   it("defaults funding source and freeze status", () => {

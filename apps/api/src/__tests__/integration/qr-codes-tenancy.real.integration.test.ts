@@ -96,6 +96,11 @@ describe("QR codes — tenancy columns on the real schema", () => {
     const elsewhere = await seed.restaurant();
     const token = await testApp.authHelper.ownerToken(1, r.id);
     expect((await generate(token)).status).toBe(201);
+    // Another tenant's QR codes must stay out of this restaurant's count;
+    // with only one QR in the database an unscoped count would also read 1.
+    const elsewhereToken = await testApp.authHelper.ownerToken(2, elsewhere.id);
+    expect((await generate(elsewhereToken)).status).toBe(201);
+    expect((await generate(elsewhereToken)).status).toBe(201);
 
     // Templates are scoped by created_by -> users.restaurant_id.
     const mine = await seed.user({ restaurantId: r.id });

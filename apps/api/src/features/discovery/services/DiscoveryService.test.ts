@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   db: {
@@ -207,6 +207,15 @@ describe("DiscoveryService", () => {
     mocks.db.delete.mockImplementation(() => ({
       where: vi.fn(async () => undefined),
     }));
+    // openAllWeek() closes at 23:59 and isOpenNow reads the wall clock, so pin
+    // Date to midday Asia/Taipei; otherwise the open/closed fixtures flip for
+    // one minute every day.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-06-10T04:00:00.000Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("returns cached dish searches with stored scope metadata", async () => {
@@ -1264,6 +1273,36 @@ describe("DiscoveryService", () => {
             businessHours: closedAllWeek(),
           },
         ],
+        [
+          {
+            isActive: false,
+            deletedAt: null,
+            supportsTakeaway: true,
+            enableShopMode: true,
+            shopQrCode: "SHOPQR",
+            businessHours: openAllWeek(),
+          },
+        ],
+        [
+          {
+            isActive: true,
+            deletedAt: null,
+            supportsTakeaway: true,
+            enableShopMode: false,
+            shopQrCode: "SHOPQR",
+            businessHours: openAllWeek(),
+          },
+        ],
+        [
+          {
+            isActive: true,
+            deletedAt: null,
+            supportsTakeaway: true,
+            enableShopMode: true,
+            shopQrCode: null,
+            businessHours: openAllWeek(),
+          },
+        ],
       ],
     });
 
@@ -1277,6 +1316,16 @@ describe("DiscoveryService", () => {
       eligible: false,
       reason: "closed_now",
     });
+    await expect(
+      service.getTakeawayEligibility("inactive-restaurant"),
+    ).resolves.toEqual({ eligible: false, reason: "restaurant_disabled" });
+    // No shop mode or no current shop QR means there is no code to hand out.
+    await expect(
+      service.getTakeawayEligibility("shop-mode-off"),
+    ).resolves.toEqual({ eligible: false, reason: "takeaway_disabled" });
+    await expect(service.getTakeawayEligibility("no-shop-qr")).resolves.toEqual(
+      { eligible: false, reason: "takeaway_disabled" },
+    );
   });
 
   it("handles missing market slugs and duplicate restaurant market vendors", async () => {
@@ -1646,7 +1695,6 @@ describe("DiscoveryService", () => {
       unindexedAvailableDishCount: 2,
       restaurantsWithUnindexedAvailableDishes: 1,
     });
-    vi.useRealTimers();
   });
 
   it("routes select fixtures by table and reports missing fixtures", async () => {

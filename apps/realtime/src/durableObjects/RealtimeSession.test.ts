@@ -351,6 +351,27 @@ describe("RealtimeSession HTTP endpoints", () => {
     expect(history.status).toBe(404);
   });
 
+  it("never schedules a Durable Object alarm", async () => {
+    // An alarm wakes a hibernating object with no traffic and is billed per
+    // invocation; the design deliberately has none (see CLAUDE.md).
+    const state = createState();
+    const setAlarm = vi.fn();
+    (state.storage as unknown as { setAlarm: typeof setAlarm }).setAlarm =
+      setAlarm;
+    const session = createSession(createEnv(), state);
+
+    await session.fetch(
+      new Request("https://do.test/broadcast", {
+        method: "POST",
+        body: JSON.stringify(event("evt-alarm")),
+      }),
+    );
+    await session.fetch(new Request("https://do.test/stats"));
+
+    expect(setAlarm).not.toHaveBeenCalled();
+    expect("alarm" in session).toBe(false);
+  });
+
   it("reports stats for rooms without active websocket connections", async () => {
     const session = createSession(createEnv());
     await session.fetch(
@@ -1291,6 +1312,34 @@ describe("RealtimeSession message, routing, and validation behavior", () => {
       error: 'Role "manager" is not authorized to access "customer" rooms',
     });
   });
+
+  it.each([
+    ["customer", "customer", true],
+    ["customer", "menu", true],
+    ["customer", "admin", false],
+    ["customer", "kitchen", false],
+    ["staff", "kitchen", true],
+    ["staff", "admin", false],
+    ["staff", "customer", false],
+    ["staff", "menu", false],
+    ["admin", "admin", true],
+    ["admin", "kitchen", true],
+    ["admin", "customer", false],
+    ["admin", "menu", false],
+  ])(
+    "role-room matrix: %s to %s rooms allowed=%s",
+    (role, roomType, allowed) => {
+      const result = internals(
+        createSession(createEnv()),
+      ).validateRoleRoomAccess(role, roomType);
+      expect(result.valid).toBe(allowed);
+      if (!allowed) {
+        expect(result.error).toBe(
+          `Role "${role}" is not authorized to access "${roomType}" rooms`,
+        );
+      }
+    },
+  );
 
   it("validates restaurant access for active users, platform admins, and failures", async () => {
     const regularDb = createDb([

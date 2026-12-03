@@ -10,8 +10,11 @@ vi.mock("@/i18n", () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const authState = vi.hoisted(() => ({
+  user: { adminTier: "administrator" as string },
+}));
 vi.mock("@/stores/auth", () => ({
-  useAuthStore: () => ({ user: { adminTier: "administrator" } }),
+  useAuthStore: () => authState,
 }));
 vi.mock("@/composables/useDateFormatter", () => ({
   useDateFormatter: () => ({ formatDateTime: (v: string) => v }),
@@ -53,6 +56,7 @@ function stubCompact() {
 afterEach(() => {
   vi.unstubAllGlobals();
   confirm.mockReset();
+  authState.user.adminTier = "administrator";
 });
 beforeEach(() => confirm.mockResolvedValue(true));
 
@@ -141,5 +145,36 @@ describe("EmployeeListTab disable confirmation", () => {
 
     expect(confirm).not.toHaveBeenCalled();
     expect(wrapper.emitted("toggleStatus")).toHaveLength(1);
+  });
+});
+
+// Only the top admin tier may touch another admin's credentials (API-enforced),
+// so the reset-password action must not be offered on an admin row to anyone else.
+describe("EmployeeListTab admin-row password reset", () => {
+  const resetButtons = (wrapper: ReturnType<typeof mountList>) =>
+    wrapper.findAll('button[aria-label="users.actions.resetPassword"]');
+  const mountAdminRow = () =>
+    mount(EmployeeListTab, {
+      props: { usersWithStatus: [buildUser({ role: 0 })] },
+    });
+
+  it.each(["operator", "support"])(
+    "hides reset password on an admin row for the %s tier",
+    (tier) => {
+      authState.user.adminTier = tier;
+      stubCompact();
+      expect(resetButtons(mountAdminRow())).toHaveLength(0);
+    },
+  );
+
+  it("offers reset password on an admin row to the administrator tier", () => {
+    stubCompact();
+    expect(resetButtons(mountAdminRow())).toHaveLength(1);
+  });
+
+  it("offers reset password on a staff row to a non-administrator tier", () => {
+    authState.user.adminTier = "support";
+    stubCompact();
+    expect(resetButtons(mountList())).toHaveLength(1);
   });
 });

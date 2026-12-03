@@ -315,7 +315,12 @@ describe("verifyIdToken", () => {
     );
     const forged = `${head}.${body}.${base64Url(new Uint8Array(signature))}`;
 
+    // Same kid, wrong key: it must fail on the signature itself, not on some
+    // unrelated claim check that happens to throw the same error class.
     await expect(verify(forged)).rejects.toThrow(IdTokenError);
+    await expect(verify(forged)).rejects.toThrow(
+      /signature verification failed/,
+    );
   });
 
   it("rejects a token whose payload was swapped after signing", async () => {

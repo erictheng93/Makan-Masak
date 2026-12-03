@@ -101,6 +101,39 @@ describe("RestaurantOrderPushService", () => {
     );
   });
 
+  // The order payload carries the customer's name and notes, so a record has
+  // to name this restaurant itself; sitting under its KV prefix is not enough.
+  it("skips a listed subscription whose record belongs to another restaurant", async () => {
+    const deliverer = vi.fn(async () => ({ ok: true, status: 201 }));
+    const env = createEnv({ deliverer });
+    vi.mocked(env.CACHE_KV.list).mockResolvedValueOnce({
+      keys: [{ name: "push:subscription:restaurant-2:user-1:subscription-1" }],
+    } as never);
+    vi.mocked(env.CACHE_KV.get).mockResolvedValueOnce({
+      id: "subscription-1",
+      restaurantId: "restaurant-1",
+      subscription: {
+        endpoint: "https://push.example/subscription-1",
+        keys: { p256dh: "p256dh-key", auth: "auth-key" },
+      },
+    } as never);
+
+    const result = await new RestaurantOrderPushService(env).notifyNewOrder({
+      restaurantId: "restaurant-2",
+      orderId: "order-2001",
+      orderNumber: "B001",
+      totalAmount: 50,
+      itemCount: 1,
+      customerName: "Private Guest",
+    });
+
+    expect(env.CACHE_KV.list).toHaveBeenCalledWith({
+      prefix: "push:subscription:restaurant-2:",
+    });
+    expect(result).toEqual({ attempted: 0, delivered: 0 });
+    expect(deliverer).not.toHaveBeenCalled();
+  });
+
   it("does not read subscriptions when no push deliverer is configured", async () => {
     const env = createEnv({});
 

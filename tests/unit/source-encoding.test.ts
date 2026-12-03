@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +12,8 @@ const repoRoot = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 // control characters travel with it: BaseChart.vue and useDateFormatter.ts both
 // carried stray NUL/BS/SI bytes where CJK text used to be, and the NULs made git
 // classify a .vue component as binary so it could no longer be diffed or merged.
+// CRLF line endings are normalised before the check: a core.autocrlf checkout puts
+// them in every text file and they are not corruption. A lone CR still fails.
 // Written as escapes on purpose: a literal class here would make this file
 // the first thing its own assertion trips over.
 // eslint-disable-next-line no-control-regex
@@ -36,7 +38,12 @@ function trackedTextFiles(): string[] {
 describe("source encoding", () => {
   it("keeps tracked source free of replacement and control characters", () => {
     const damaged = trackedTextFiles().filter((file) => {
-      const contents = readFileSync(resolve(repoRoot, file), "utf8");
+      // git ls-files still lists a file deleted in the working tree.
+      if (!existsSync(resolve(repoRoot, file))) return false;
+      const contents = readFileSync(resolve(repoRoot, file), "utf8").replaceAll(
+        "\r\n",
+        "\n",
+      );
       return FORBIDDEN.test(contents);
     });
 

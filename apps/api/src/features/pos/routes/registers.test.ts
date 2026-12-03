@@ -29,8 +29,25 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", mocks.user);
     await next();
   }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
   requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
   ),
 }));
 
@@ -115,6 +132,48 @@ describe("POS register routes", () => {
     });
     mocks.registerService.deleteRegister.mockResolvedValue({ success: true });
   });
+
+  it.each([2, 3, 5])("rejects role %i from reading registers", async (role) => {
+    mocks.user = { ...mocks.user, role };
+
+    const responses = await Promise.all([
+      request("/"),
+      request(`/${registerId}/status`),
+    ]);
+
+    expect(responses.map((r) => r.status)).toEqual([403, 403]);
+    expect(mocks.registerService.getRegisters).not.toHaveBeenCalled();
+    expect(mocks.registerService.getRegisterStatus).not.toHaveBeenCalled();
+  });
+
+  it.each([2, 3, 4, 5])(
+    "rejects role %i from creating or changing registers",
+    async (role) => {
+      mocks.user = { ...mocks.user, role };
+
+      const responses = await Promise.all([
+        request("/", {
+          method: "POST",
+          body: JSON.stringify({ name: "Till 2" }),
+          headers: { "Content-Type": "application/json" },
+        }),
+        request(`/${registerId}`, {
+          method: "PUT",
+          body: JSON.stringify({ name: "Till 3" }),
+          headers: { "Content-Type": "application/json" },
+        }),
+        request(`/${registerId}/activate`, { method: "POST" }),
+        request(`/${registerId}/deactivate`, { method: "POST" }),
+        request(`/${registerId}`, { method: "DELETE" }),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403, 403]);
+      expect(mocks.registerService.createRegister).not.toHaveBeenCalled();
+      expect(mocks.registerService.updateRegister).not.toHaveBeenCalled();
+      expect(mocks.registerService.toggleRegisterStatus).not.toHaveBeenCalled();
+      expect(mocks.registerService.deleteRegister).not.toHaveBeenCalled();
+    },
+  );
 
   it("creates registers for the owner restaurant", async () => {
     const payload = {

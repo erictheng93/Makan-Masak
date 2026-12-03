@@ -370,6 +370,26 @@ describe("GET /jobs heartbeat and claiming", () => {
     });
   });
 
+  it("drops a cancelled order's kitchen ticket instead of printing it", async () => {
+    const { get, seed, row, db } = await setup();
+    db.prepare(
+      "UPDATE orders SET status = 'cancelled' WHERE id = 'order-1'",
+    ).run();
+    seed({ id: "kitchen-cancelled", type: "kitchen" });
+    seed({ id: "receipt-kept", type: "receipt", createdAt: 2_000 });
+
+    const body = (await (await get("/jobs")).json()) as {
+      data: { receiptId: string };
+    };
+
+    // Only kitchen tickets leave the queue; a customer receipt still prints.
+    expect(body.data.receiptId).toBe("receipt-kept");
+    expect(row("kitchen-cancelled")).toMatchObject({
+      print_status: "cancelled",
+      claimed_at_ms: null,
+    });
+  });
+
   it("does not cancel a cancelled order's ticket that belongs to another shop's agent", async () => {
     const { get, seed, row, db } = await setup();
     db.prepare(

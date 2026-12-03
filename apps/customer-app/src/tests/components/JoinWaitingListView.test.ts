@@ -216,21 +216,7 @@ describe("JoinWaitingListView", () => {
       availableTables: 1,
       confidence: 1,
     });
-    vi.mocked(waitingListApi.join).mockResolvedValue({
-      id: "ticket-1",
-      restaurantId: "restaurant-1",
-      customerName: "Push Customer",
-      customerPhone: "0912345678",
-      partySize: 2,
-      queueNumber: 1,
-      queueLetter: "A",
-      queueDisplay: "A001",
-      priority: 0,
-      status: WaitingStatus.WAITING,
-      createdAt: 1,
-      updatedAt: 1,
-      partiesAhead: 0,
-    });
+    vi.mocked(waitingListApi.join).mockResolvedValue(buildTicket());
     vi.mocked(customerPushService.requestPermission).mockResolvedValue(
       "granted",
     );
@@ -242,22 +228,15 @@ describe("JoinWaitingListView", () => {
       },
     });
 
-    const wrapper = mount(JoinWaitingListView, {
-      props: { restaurantId: "restaurant-1" },
-      global: {
-        stubs: {
-          QueueListIcon: true,
-        },
-      },
-    });
-
-    await wrapper.find('[data-testid="customer-name-input"]').setValue("Push");
-    await wrapper
-      .find('[data-testid="customer-phone-input"]')
-      .setValue("0912345678");
-    await wrapper.find("form").trigger("submit.prevent");
+    await joinQueue();
     await vi.waitFor(() => {
-      expect(waitingListApi.join).toHaveBeenCalled();
+      expect(waitingListApi.join).toHaveBeenCalledWith(
+        expect.objectContaining({
+          restaurantId: "restaurant-1",
+          customerName: "Push",
+          customerPhone: "0912345678",
+        }),
+      );
     });
 
     await vi.waitFor(() => {

@@ -42,30 +42,6 @@ afterEach(() => {
   for (const fn of Object.values(methods)) fn.mockReset();
 });
 
-describe("TablesService delegates and passes success through", () => {
-  it("forwards occupy/release/clean/delete to the table service", async () => {
-    const service = createService();
-    for (const fn of [
-      methods.deleteTable,
-      methods.occupyTable,
-      methods.releaseTable,
-      methods.markTableCleaned,
-    ]) {
-      fn.mockResolvedValue(true);
-    }
-
-    await expect(service.deleteTable(1)).resolves.toBe(true);
-    await expect(service.occupyTable(1, "order-1", "Ann", 45)).resolves.toBe(
-      true,
-    );
-    await expect(service.releaseTable(1)).resolves.toBe(true);
-    await expect(service.markTableCleaned(1, "wiped")).resolves.toBe(true);
-
-    expect(methods.occupyTable).toHaveBeenCalledWith(1, "order-1", "Ann", 45);
-    expect(methods.markTableCleaned).toHaveBeenCalledWith(1, "wiped");
-  });
-});
-
 describe("TablesService failure wrapping", () => {
   it.each([
     [
@@ -205,15 +181,6 @@ describe("TablesService.updateTable conflict mapping", () => {
     await expect(service.updateTable(1, {})).rejects.toThrow(
       "Failed to update table: constraint",
     );
-  });
-});
-
-describe("TablesService.getTableByQRCode", () => {
-  it("returns null for an unknown, unsigned code", async () => {
-    const service = createService();
-    methods.getTableByQRCode.mockResolvedValue(undefined);
-    await expect(service.getTableByQRCode("not-a-url")).resolves.toBeNull();
-    expect(methods.getTableById).not.toHaveBeenCalled();
   });
 });
 

@@ -15,6 +15,8 @@ const dbMocks = vi.hoisted(() => ({
     setAdminTier: vi.fn(),
     getUserStats: vi.fn(),
     searchUsers: vi.fn(),
+    archiveUser: vi.fn(),
+    restoreUser: vi.fn(),
   },
   authServiceFns: {
     changePassword: vi.fn(),
@@ -88,6 +90,9 @@ function user(overrides: Record<string, unknown> = {}) {
 describe("UsersService", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // clearAllMocks keeps queued mockResolvedValueOnce values, so a test that
+    // queues more than it consumes would feed the next test's lookups.
+    for (const fn of Object.values(dbMocks.userServiceFns)) fn.mockReset();
     vi.mocked(env.MANAGEMENT_API!.fetch).mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -613,12 +618,15 @@ describe("UsersService", () => {
       .mockResolvedValueOnce(user({ id: "user-10", role: 1 }))
       .mockResolvedValueOnce(user())
       .mockResolvedValueOnce(user())
+      .mockResolvedValueOnce(user())
       .mockResolvedValueOnce(user());
     dbMocks.userServiceFns.updateUser.mockResolvedValueOnce(user());
     dbMocks.userServiceFns.verifyUser
       .mockResolvedValueOnce(true)
       .mockResolvedValueOnce(false);
-    dbMocks.userServiceFns.resetPassword.mockResolvedValueOnce(true);
+    dbMocks.userServiceFns.resetPassword
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
     const service = createService();
 
     await expect(
@@ -638,10 +646,69 @@ describe("UsersService", () => {
       code: "INTERNAL_ERROR",
       message: "Failed to verify user",
     });
+    await expect(
+      service.resetPassword(owner, "user-42", "Newpass1!"),
+    ).resolves.toBeUndefined();
+    expect(dbMocks.userServiceFns.resetPassword).toHaveBeenCalledWith(
+      "user-42",
+      "Newpass1!",
+    );
+    await expect(
+      service.resetPassword(owner, "user-42", "Newpass1!"),
+    ).rejects.toMatchObject({
+      code: "INTERNAL_ERROR",
+      message: "Failed to reset password",
+    });
+  });
+
+  it("archives and restores only employees the caller manages", async () => {
+    const service = createService();
+    dbMocks.userServiceFns.getUserById
+      .mockResolvedValueOnce(user())
+      .mockResolvedValueOnce(user())
+      .mockResolvedValueOnce(user({ restaurantId: "restaurant-2" }))
+      .mockResolvedValueOnce(user())
+      .mockResolvedValueOnce(user());
+    dbMocks.userServiceFns.archiveUser
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    dbMocks.userServiceFns.restoreUser.mockResolvedValueOnce(true);
+
+    await expect(service.archiveUser(owner, "user-42")).resolves.toBe(
+      "Employee archived successfully",
+    );
+    expect(dbMocks.userServiceFns.archiveUser).toHaveBeenCalledWith("user-42");
+    await expect(service.archiveUser(owner, "user-42")).rejects.toMatchObject({
+      code: "USER_ALREADY_ARCHIVED",
+    });
+    // Shop A's owner must not archive shop B's cashier.
+    await expect(service.archiveUser(owner, "user-42")).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    expect(dbMocks.userServiceFns.archiveUser).toHaveBeenCalledTimes(2);
+
+    await expect(service.restoreUser(owner, "user-42")).resolves.toBe(
+      "Employee restored successfully",
+    );
+    expect(dbMocks.userServiceFns.restoreUser).toHaveBeenCalledWith("user-42");
+    dbMocks.userServiceFns.restoreUser.mockResolvedValueOnce(false);
+    await expect(service.restoreUser(owner, "user-42")).rejects.toMatchObject({
+      code: "USER_NOT_ARCHIVED",
+    });
+  });
+
+  it("refuses removing your own account", async () => {
+    dbMocks.userServiceFns.getUserById.mockResolvedValueOnce(
+      user({ id: "user-1", role: 0, restaurantId: null }),
+    );
+
+    await expect(
+      createService().archiveUser(admin, "user-1"),
+    ).rejects.toMatchObject({ message: "Cannot remove your own account" });
+    expect(dbMocks.userServiceFns.archiveUser).not.toHaveBeenCalled();
   });
 
   it("rejects password resets outside the manager's restaurant", async () => {
-    dbMocks.userServiceFns.getUserById.mockReset();
     dbMocks.userServiceFns.getUserById.mockResolvedValueOnce(
       user({ restaurantId: "restaurant-2" }),
     );
@@ -652,6 +719,7 @@ describe("UsersService", () => {
       code: "FORBIDDEN",
       message: "Insufficient permissions",
     });
+    expect(dbMocks.userServiceFns.resetPassword).not.toHaveBeenCalled();
   });
 
   it("formats stats and constrains stats/search restaurant scopes", async () => {

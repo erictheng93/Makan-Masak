@@ -20,8 +20,9 @@ describe("kitchen API service", () => {
   });
 
   it("fetches kitchen orders for the restaurant and unwraps API data", async () => {
+    // Same shape as GET /api/v1/kitchen/:id/orders (KitchenOrdersResponse).
     const ordersData = {
-      orders: [
+      pending: [
         {
           id: 101,
           orderNumber: "K-101",
@@ -29,11 +30,17 @@ describe("kitchen API service", () => {
           items: [],
         },
       ],
+      preparing: [],
+      ready: [],
       stats: {
-        pending: 1,
-        preparing: 0,
-        ready: 0,
-        completed: 0,
+        pendingCount: 1,
+        preparingCount: 0,
+        readyCount: 0,
+        completedToday: 0,
+        averageCookingTime: 0,
+        averageWaitingTime: 0,
+        efficiency: 0,
+        urgentOrders: 0,
       },
     };
     mockApi.get.mockResolvedValueOnce({

@@ -164,3 +164,31 @@ describe("kitchen notification-settings routes are gated on kitchen_display", ()
     expect(res.status).toBe(200);
   });
 });
+
+describe("the other kitchen routes are gated on kitchen_display too", () => {
+  // KitchenService is not mocked here, so a route that lost its gate would
+  // reach the stub DB and fail with a 500 rather than this 403.
+  it.each([
+    ["GET", "/rest-basic/orders", undefined],
+    ["POST", "/rest-basic/events/token", undefined],
+    ["GET", "/rest-basic/events", undefined],
+    ["PUT", "/rest-basic/orders/44/items/9", { status: "ready" }],
+    ["POST", "/44/items/9/start", {}],
+    ["POST", "/44/items/9/ready", {}],
+  ])("%s %s denies a basic-tier chef", async (method, path, body) => {
+    const res = await routes.fetch(
+      new Request(`https://kitchen.test${path}`, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }),
+      envWithSubscription("rest-basic", "basic") as never,
+    );
+
+    expect(res.status).toBe(403);
+    await expect(res.json()).resolves.toMatchObject({
+      success: false,
+      error: { code: "MODULE_NOT_ENABLED" },
+    });
+  });
+});

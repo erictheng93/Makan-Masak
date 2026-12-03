@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthUser } from "../../../middleware/auth";
 import {
   marketCheckoutChildOrders,
@@ -185,8 +185,25 @@ vi.mock("../../../middleware/auth", () => ({
     }
     await next();
   }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
   requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
   ),
 }));
 
@@ -752,6 +769,7 @@ function setTwoVendorCreateFixtures(options?: {
 describe("market checkout routes", () => {
   beforeEach(() => {
     signedInCustomer.value = null;
+    adminUser.role = 0;
     databaseMocks.selectFixtures.clear();
     databaseMocks.insertValues.length = 0;
     databaseMocks.updateValues.length = 0;
@@ -776,6 +794,14 @@ describe("market checkout routes", () => {
     resolveSharedRestaurantCurrency.mockResolvedValue("TWD");
     resolveDisplaySharedRestaurantCurrency.mockReset();
     resolveDisplaySharedRestaurantCurrency.mockResolvedValue("TWD");
+  });
+
+  // Several tests stub fetch (vi.stubGlobal or a direct assignment) and some
+  // never undo it; restore here so the last test in the file cannot leak a
+  // fake fetch into whatever runs next in this worker.
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    globalThis.fetch = originalFetch;
   });
 
   it("routes select fixtures by table and rejects exhausted fixtures", async () => {
@@ -1843,15 +1869,32 @@ describe("market checkout routes", () => {
       ],
     });
 
+    const env = createEnv();
+
     const response = await routes.fetch(
       new Request("https://test/checkout-1/guest-token", {
         method: "POST",
         body: JSON.stringify({ orderId: "1001" }),
       }),
-      createEnv() as never,
+      env as never,
     );
 
     expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      data: { orderId: "1001", guestToken: "guest-token-1" },
+    });
+    expect(env.EPHEMERAL.put).toHaveBeenCalledWith(
+      "guest_token:guest-token-1",
+      expect.stringContaining('"orderId":"1001"'),
+      { expirationTtl: 14400 },
+    );
+    // The owner path skips the phone credential entirely, so it must not
+    // touch the brute-force counter either.
+    expect(env.CACHE_KV.put).not.toHaveBeenCalledWith(
+      "market_checkout_recover_attempts:checkout-1",
+      expect.any(String),
+      expect.any(Object),
+    );
   });
 
   it("rejects guest token recovery when phone digits do not match", async () => {
@@ -2290,6 +2333,11 @@ describe("market checkout routes", () => {
     );
 
     expect(response.status).toBe(200);
+    expect(env.EPHEMERAL.put).toHaveBeenCalledWith(
+      "guest_token:guest-token-1",
+      expect.stringContaining('"orderId":"1001"'),
+      { expirationTtl: 14400 },
+    );
   });
 
   it("hydrates checkout ownership from D1 when the KV session has expired", async () => {
@@ -5020,6 +5068,52 @@ describe("market checkout routes", () => {
     );
   });
 
+  it.each([1, 2, 3, 4, 5])(
+    "rejects role %i from platform-admin checkout operations",
+    async (role) => {
+      adminUser.role = role;
+      const env = createEnv();
+      const fetcher = vi.fn();
+      globalThis.fetch = fetcher as never;
+
+      // Every route mounted behind requireRole([0]); one left off this list is
+      // one whose role guard nothing exercises.
+      const adminRequests = [
+        new Request("https://test/admin"),
+        new Request("https://test/admin/summary"),
+        new Request("https://test/admin/export"),
+        new Request("https://test/admin/vendors"),
+        new Request("https://test/admin/vendors/export"),
+        new Request("https://test/admin/accounting/export"),
+        new Request("https://test/admin/provider-status"),
+        new Request("https://test/admin/provider-status/check", {
+          method: "POST",
+        }),
+        new Request("https://test/admin/checkout-1/reconcile", {
+          method: "POST",
+        }),
+        new Request("https://test/admin/checkout-1"),
+        new Request("https://test/checkout-1/refund", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason: "customer request" }),
+        }),
+      ];
+      const responses = await Promise.all(
+        adminRequests.map((request) => routes.fetch(request, env as never)),
+      );
+
+      expect(responses.map((r) => r.status)).toEqual(
+        adminRequests.map(() => 403),
+      );
+      expect(databaseMocks.createDatabase).not.toHaveBeenCalled();
+      expect(env.CACHE_KV.get).not.toHaveBeenCalled();
+      expect(env.DB.prepare).not.toHaveBeenCalled();
+      expect(fetcher).not.toHaveBeenCalled();
+      expect(processPayment).not.toHaveBeenCalled();
+    },
+  );
+
   it("lists market checkout sessions for platform admins", async () => {
     const env = createEnv();
     setMarketCheckoutSessionFixtures({
@@ -7222,6 +7316,31 @@ describe("market checkout routes", () => {
         401,
         "MARKET_CHECKOUT_WEBHOOK_SIGNATURE_INVALID",
       );
+
+      // A well-formed paid event signed with the wrong secret is the forgery
+      // that would mark a checkout paid for free.
+      const forgedBody = JSON.stringify(
+        mockMarketCheckoutProviderPaidWebhookPayload,
+      );
+      const forgedResponse = await routes.fetch(
+        new Request("https://test/payment-webhooks/mock_market_provider", {
+          method: "POST",
+          headers: {
+            "x-webhook-signature": await signMockMarketCheckoutWebhook(
+              "attacker-secret",
+              forgedBody,
+            ),
+          },
+          body: forgedBody,
+        }),
+        env as never,
+      );
+      await expectApiError(
+        forgedResponse,
+        401,
+        "MARKET_CHECKOUT_WEBHOOK_SIGNATURE_INVALID",
+      );
+      expect(env.CACHE_KV.put).not.toHaveBeenCalled();
     });
   });
 });

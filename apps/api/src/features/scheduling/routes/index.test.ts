@@ -20,11 +20,51 @@ vi.mock("../../../shared/middleware", async () => {
       c.set("user", auth.user);
       await next();
     }),
+    // Mirrors the real guard's role check so the route's role list is exercised.
     requireRole: vi.fn(
-      () => async (_c: unknown, next: () => Promise<void>) => next(),
+      (allowed: number[]) =>
+        async (
+          c: {
+            get: (key: "user") => { role: number } | undefined;
+            json: (body: unknown, status: number) => Response;
+          },
+          next: () => Promise<void>,
+        ) => {
+          const role = c.get("user")?.role;
+          if (role === undefined || !allowed.includes(role)) {
+            return c.json(
+              { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+              403,
+            );
+          }
+          await next();
+        },
     ),
+    // Faithful stand-in for the real requireRestaurantAccess: admins bypass,
+    // everyone else must match the :restaurantId path param.
     requireRestaurantAccess: vi.fn(
-      () => async (_c: unknown, next: () => Promise<void>) => next(),
+      (param = "restaurantId") =>
+        async (
+          c: {
+            get: (key: "user") => AuthUser | undefined;
+            req: { param: (name: string) => string | undefined };
+            json: (body: unknown, status: number) => Response;
+          },
+          next: () => Promise<void>,
+        ) => {
+          const user = c.get("user");
+          if (user?.role === 0) return next();
+          if (
+            !user?.restaurantId ||
+            String(user.restaurantId) !== c.req.param(param)
+          ) {
+            return c.json(
+              { success: false, error: { code: "FORBIDDEN" } },
+              403,
+            );
+          }
+          await next();
+        },
     ),
     validateBody: validation.validateBody,
     validateQuery: validation.validateQuery,
@@ -745,6 +785,50 @@ describe("scheduling routes", () => {
     res = await request("/conflicts/30");
     expect(res.status).toBe(200);
     expect(serviceFns.getConflict).toHaveBeenCalledWith(30, undefined);
+  });
+
+  it.each([2, 3, 4, 5])(
+    "rejects role %i from manager-only scheduling routes",
+    async (role) => {
+      auth.user = { ...auth.user, role };
+
+      const responses = await Promise.all([
+        request("/rest-1/templates", "POST", templateBody),
+        request("/schedules/10", "PUT", { status: "cancelled" }),
+        request("/swap-requests/1/approve", "POST", {}),
+        request("/rest-1/attendance-report"),
+        request("/rest-1/attendance-report/export"),
+        request("/schedules/10/admin-clock-in", "POST", {}),
+        request("/schedules/10/admin-clock-out", "POST", {}),
+        request("/conflicts/30/resolve", "POST", {}),
+        request("/templates/1", "DELETE"),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual(
+        Array(responses.length).fill(403),
+      );
+      expect(serviceFns.createShiftTemplate).not.toHaveBeenCalled();
+      expect(serviceFns.updateSchedule).not.toHaveBeenCalled();
+      expect(serviceFns.approveSwapRequest).not.toHaveBeenCalled();
+      expect(serviceFns.getAttendanceReport).not.toHaveBeenCalled();
+      expect(serviceFns.clockIn).not.toHaveBeenCalled();
+      expect(serviceFns.clockOut).not.toHaveBeenCalled();
+      expect(serviceFns.resolveConflict).not.toHaveBeenCalled();
+      expect(serviceFns.deleteShiftTemplate).not.toHaveBeenCalled();
+    },
+  );
+
+  it("rejects an owner addressing another restaurant by URL", async () => {
+    const responses = await Promise.all([
+      request("/rest-2/templates"),
+      request("/rest-2/schedules"),
+      request("/rest-2/schedules", "POST", scheduleBody),
+    ]);
+
+    expect(responses.map((r) => r.status)).toEqual([403, 403, 403]);
+    expect(serviceFns.getShiftTemplates).not.toHaveBeenCalled();
+    expect(serviceFns.getSchedules).not.toHaveBeenCalled();
+    expect(serviceFns.createSchedule).not.toHaveBeenCalled();
   });
 
   it("rejects non-admin users without a restaurant binding", async () => {

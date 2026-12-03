@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const loggerFns = vi.hoisted(() => ({
   info: vi.fn(),
@@ -18,6 +18,12 @@ vi.mock("./routes", () => {
 });
 
 describe("discovery feature module", () => {
+  // Restored here rather than at the end of the test body, so a failed
+  // assertion cannot leave the fake clock installed.
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("initializes metadata, health status, routes, and singleton exports", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-06-08T08:30:00.000Z"));
@@ -62,7 +68,5 @@ describe("discovery feature module", () => {
       name: "discovery",
       status: "healthy",
     });
-
-    vi.useRealTimers();
   });
 });

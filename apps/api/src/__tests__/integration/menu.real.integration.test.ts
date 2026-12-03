@@ -148,16 +148,13 @@ describe("Menu API — real integration", () => {
       new Request(`https://test/api/v1/menu/${restaurant.id}`),
     );
 
-    // Route returns 404 when no menu exists (getMenu returns null for unknown
-    // restaurant), so either 200+empty or 404 are valid here.
-    // We assert on the actual behavior rather than an assumption.
-    if (res.status === 200) {
-      const json = await readData<Menu>(res);
-      expect(Array.isArray(json.categories)).toBe(true);
-      expect(Array.isArray(json.menuItems)).toBe(true);
-    } else {
-      expect(res.status).toBe(404);
-    }
+    // An existing, public restaurant with no categories gets an empty menu.
+    // 404 is reserved for an unknown or non-public restaurant
+    // (MenuService.getMenu returns null only from those guards).
+    expect(res.status).toBe(200);
+    const json = await readData<Menu>(res);
+    expect(json.categories).toEqual([]);
+    expect(json.menuItems).toEqual([]);
   });
 
   it("filters unavailable items from public request", async () => {

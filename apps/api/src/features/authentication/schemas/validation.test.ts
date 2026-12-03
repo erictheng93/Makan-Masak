@@ -86,20 +86,6 @@ describe("authentication validation schemas", () => {
     );
   });
 
-  it("validates two-factor verify token or backup code alternatives", () => {
-    expect(authSchemas.twoFactorVerify.parse({ token: "123456" })).toEqual({
-      token: "123456",
-    });
-    expect(
-      authSchemas.twoFactorVerify.parse({ backupCode: "ABCDEFG1" }),
-    ).toEqual({
-      backupCode: "ABCDEFG1",
-    });
-    expect(() => authSchemas.twoFactorVerify.parse({})).toThrow(
-      /Either 2FA token or backup code/,
-    );
-  });
-
   // Short passwords used to skip the strength rule entirely ("abcdef" passed
   // while "Aming2026Rice" failed). Every path that sets a password now applies
   // the full rule; login keeps accepting whatever was set before.

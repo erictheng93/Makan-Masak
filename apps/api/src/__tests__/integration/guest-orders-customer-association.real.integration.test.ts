@@ -282,6 +282,25 @@ describe("Guest orders — customer attribution (real D1)", () => {
         expect(row!.customerId).toBeNull();
       },
     );
+
+    // Control for the table above: the same hand-signed claim shape, for the
+    // same active customer, with the right secret and a live expiry, must be
+    // attributed. Without it every bad-token case would also pass if the
+    // optional middleware stopped attributing anything at all.
+    it("attributes a well-formed, live customer token built by the same helper", async () => {
+      const shop = await seedShop();
+      const ctx = await buildBadTokenContext(shop.restaurantId);
+      const token = await signCustomerToken(ctx.secret, ctx.customerId);
+
+      const res = await postGuestOrder(shop, {
+        authorization: `Bearer ${token}`,
+      });
+
+      expect(res.status).toBe(201);
+      const created = await readData<GuestOrderCreated>(res);
+      const row = await readOrderRow(created.order.id);
+      expect(row!.customerId).toBe(ctx.customerId);
+    });
   });
 
   // ── Case 4 ────────────────────────────────────────────────────────────────

@@ -252,6 +252,13 @@ describe("Recipe endpoints — cross-tenant isolation", () => {
     const body = await res.text();
     expect(body).not.toContain("B店招牌生魚片");
     expect(body).not.toContain("INGREDIENT_IN_USE");
+    // The other half: a 404 that still soft-deleted would pass the lines above.
+    const victimRow = await testApp.testDb.bindings.DB.prepare(
+      "SELECT deleted_at_ms, is_active FROM ingredient_definitions WHERE id = ?",
+    )
+      .bind(victimIngredient)
+      .first<{ deleted_at_ms: number | null; is_active: number }>();
+    expect(victimRow).toEqual({ deleted_at_ms: null, is_active: 1 });
   });
 
   it("still lets an owner manage their own recipe", async () => {

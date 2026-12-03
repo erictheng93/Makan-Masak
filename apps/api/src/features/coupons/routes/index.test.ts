@@ -3,7 +3,7 @@ import type { Context, Next } from "hono";
 import type { AuthUser } from "../../../middleware/auth";
 import { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import app from "./index";
+import couponRoutes from "./index";
 import { ApiError, conflict } from "../../../shared/utils/api-error";
 
 const mocks = vi.hoisted(() => ({
@@ -45,7 +45,14 @@ vi.mock("../../../middleware/auth", () => ({
     if (mocks.customer) c.set("customer", mocks.customer as never);
     await next();
   },
-  requireRole: () => async (_c: Context, next: Next) => {
+  // Mirrors the real guard's role check so the route's role list is exercised.
+  requireRole: (allowed: number[]) => async (c: Context, next: Next) => {
+    if (!allowed.includes(mocks.currentUser.role)) {
+      return c.json(
+        { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+        403,
+      );
+    }
     await next();
   },
 }));
@@ -139,8 +146,16 @@ function createAppWithErrorEnvelope() {
       500,
     );
   });
-  wrapper.route("/", app);
+  wrapper.route("/", couponRoutes);
   return wrapper;
+}
+
+// Every request goes through the unified envelope, so a guard's 403/404 is
+// observable as itself rather than as Hono's bare 500 for any thrown error.
+const app = createAppWithErrorEnvelope();
+
+async function errorCode(response: Response) {
+  return ((await response.json()) as { error?: { code?: string } }).error?.code;
 }
 
 async function withSilencedRouteError<T>(
@@ -238,7 +253,8 @@ describe("coupons routes", () => {
         createEnv() as never,
       ),
     );
-    expect(distributeResponse.status).toBe(500);
+    expect(distributeResponse.status).toBe(403);
+    expect(await errorCode(distributeResponse)).toBe("FORBIDDEN");
     expect(mocks.distributeCouponToAudience).not.toHaveBeenCalled();
 
     const historyResponse = await withSilencedRouteError(() =>
@@ -247,7 +263,8 @@ describe("coupons routes", () => {
         createEnv() as never,
       ),
     );
-    expect(historyResponse.status).toBe(500);
+    expect(historyResponse.status).toBe(403);
+    expect(await errorCode(historyResponse)).toBe("FORBIDDEN");
     expect(mocks.getCouponDistributions).not.toHaveBeenCalled();
   });
 
@@ -273,7 +290,8 @@ describe("coupons routes", () => {
       ),
     );
 
-    expect(response.status).toBe(500);
+    expect(response.status).toBe(403);
+    expect(await errorCode(response)).toBe("FORBIDDEN");
     expect(mocks.distributeCouponToAudience).not.toHaveBeenCalled();
   });
 
@@ -591,29 +609,51 @@ describe("coupons routes", () => {
     expect(mocks.deleteCoupon).toHaveBeenCalledWith(10);
   });
 
-  it("enforces owner coupon ownership checks", async () => {
-    mocks.getCoupon.mockResolvedValue(coupon({ restaurantId: "restaurant-2" }));
+  it.each([
+    ["GET", "/10", undefined],
+    ["PUT", "/10", { name: "Updated" }],
+    ["POST", "/10/deactivate", undefined],
+    ["GET", "/10/stats", undefined],
+  ] as Array<[string, string, unknown]>)(
+    "keeps an owner off another restaurant's coupon: %s %s",
+    async (method, path, body) => {
+      mocks.getCoupon.mockResolvedValue(
+        coupon({ restaurantId: "restaurant-2" }),
+      );
 
-    const detailResponse = await withSilencedRouteError(() =>
-      app.fetch(new Request("https://test/10"), createEnv() as never),
-    );
-    expect(detailResponse.status).toBe(500);
-
-    const updateResponse = await withSilencedRouteError(() =>
-      app.fetch(
-        jsonRequest("https://test/10", "PUT", { name: "Updated" }),
+      const response = await app.fetch(
+        body === undefined
+          ? new Request(`https://test${path}`, { method })
+          : jsonRequest(`https://test${path}`, method, body),
         createEnv() as never,
-      ),
-    );
-    expect(updateResponse.status).toBe(500);
+      );
 
-    const deactivateResponse = await withSilencedRouteError(() =>
-      app.fetch(
-        new Request("https://test/10/deactivate", { method: "POST" }),
-        createEnv() as never,
-      ),
+      expect(response.status).toBe(403);
+      expect(await errorCode(response)).toBe("FORBIDDEN");
+      expect(mocks.getCoupon).toHaveBeenCalledWith(10);
+      expect(mocks.formatCouponMoneyFields).not.toHaveBeenCalled();
+      expect(mocks.updateCoupon).not.toHaveBeenCalled();
+      expect(mocks.deactivateCoupon).not.toHaveBeenCalled();
+      expect(mocks.getComprehensiveCouponStats).not.toHaveBeenCalled();
+    },
+  );
+
+  it("refuses an owner's bulk action when any coupon belongs to another restaurant", async () => {
+    mocks.getCoupon.mockImplementation(async (id: number) =>
+      coupon({ id, restaurantId: id === 11 ? "restaurant-2" : "restaurant-1" }),
     );
-    expect(deactivateResponse.status).toBe(500);
+
+    const response = await app.fetch(
+      jsonRequest("https://test/bulk", "POST", {
+        couponIds: [10, 11],
+        action: "deactivate",
+      }),
+      createEnv() as never,
+    );
+
+    expect(response.status).toBe(403);
+    expect(await errorCode(response)).toBe("FORBIDDEN");
+    expect(mocks.bulkDeactivateCoupons).not.toHaveBeenCalled();
   });
 
   it("handles bulk coupon actions and owner delete restrictions", async () => {
@@ -652,7 +692,8 @@ describe("coupons routes", () => {
         env as never,
       ),
     );
-    expect(forbiddenDelete.status).toBe(500);
+    expect(forbiddenDelete.status).toBe(403);
+    expect(mocks.bulkDeleteCoupons).not.toHaveBeenCalled();
 
     mocks.currentUser.role = 0;
     const deleteResponse = await app.fetch(
@@ -709,7 +750,8 @@ describe("coupons routes", () => {
         env as never,
       ),
     );
-    expect(deniedTrends.status).toBe(500);
+    expect(deniedTrends.status).toBe(403);
+    expect(mocks.getCouponUsageTrends).toHaveBeenCalledOnce();
   });
 
   it("returns the unified error envelope when a redemption is denied", async () => {
@@ -740,21 +782,104 @@ describe("coupons routes", () => {
     expect(mocks.useCouponForOrder).toHaveBeenCalledOnce();
   });
 
+  it.each([2, 3, 4, 5])(
+    "rejects role %i from coupon management",
+    async (role) => {
+      mocks.currentUser.role = role;
+      const env = createEnv() as never;
+
+      const responses = await Promise.all([
+        app.fetch(new Request("https://test/"), env),
+        app.fetch(
+          jsonRequest("https://test/", "POST", createCouponBody()),
+          env,
+        ),
+        app.fetch(new Request("https://test/stats/summary"), env),
+        app.fetch(new Request("https://test/10"), env),
+        app.fetch(jsonRequest("https://test/10", "PUT", { name: "x" }), env),
+        app.fetch(
+          new Request("https://test/10/deactivate", { method: "POST" }),
+          env,
+        ),
+        app.fetch(new Request("https://test/10", { method: "DELETE" }), env),
+        app.fetch(new Request("https://test/10/stats"), env),
+        app.fetch(
+          jsonRequest("https://test/bulk", "POST", {
+            couponIds: [10],
+            action: "activate",
+          }),
+          env,
+        ),
+        app.fetch(new Request("https://test/analytics/trends"), env),
+        app.fetch(
+          jsonRequest("https://test/10/distribute", "POST", {
+            distributionType: "manual",
+            targetType: "all",
+          }),
+          env,
+        ),
+        app.fetch(new Request("https://test/10/distributions"), env),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual(
+        Array(responses.length).fill(403),
+      );
+      // No guard got far enough to load a coupon, let alone act on one.
+      expect(mocks.getCoupon).not.toHaveBeenCalled();
+      expect(mocks.createCouponWithValidation).not.toHaveBeenCalled();
+      expect(mocks.getCouponSummaryStats).not.toHaveBeenCalled();
+      expect(mocks.distributeCouponToAudience).not.toHaveBeenCalled();
+      expect(mocks.getCouponsWithEnhancedFilters).not.toHaveBeenCalled();
+      expect(mocks.updateCoupon).not.toHaveBeenCalled();
+      expect(mocks.bulkActivateCoupons).not.toHaveBeenCalled();
+      expect(mocks.getCouponUsageTrends).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([2, 3, 5])(
+    "rejects role %i from redeeming a coupon",
+    async (role) => {
+      mocks.currentUser.role = role;
+
+      const response = await app.fetch(
+        jsonRequest("https://test/use", "POST", { couponId: 10, orderId: 1 }),
+        createEnv() as never,
+      );
+
+      expect(response.status).toBe(403);
+      expect(mocks.useCoupon).not.toHaveBeenCalled();
+      expect(mocks.useCouponForOrder).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps a shop owner from hard-deleting a coupon", async () => {
+    const response = await app.fetch(
+      new Request("https://test/10", { method: "DELETE" }),
+      createEnv() as never,
+    );
+
+    expect(response.status).toBe(403);
+    expect(mocks.deleteCoupon).not.toHaveBeenCalled();
+  });
+
   it("returns not-found errors for missing coupon resources", async () => {
     mocks.getCoupon.mockResolvedValue(null);
     const env = createEnv();
 
-    const detailResponse = await withSilencedRouteError(() =>
-      app.fetch(new Request("https://test/10"), env as never),
+    const detailResponse = await app.fetch(
+      new Request("https://test/10"),
+      env as never,
     );
-    expect(detailResponse.status).toBe(500);
+    expect(detailResponse.status).toBe(404);
+    expect(await errorCode(detailResponse)).toBe("NOT_FOUND");
 
-    const deleteResponse = await withSilencedRouteError(() =>
-      app.fetch(
-        new Request("https://test/10", { method: "DELETE" }),
-        env as never,
-      ),
+    // Deleting a coupon is platform-admin only (requireRole([0])).
+    mocks.currentUser.role = 0;
+    const deleteResponse = await app.fetch(
+      new Request("https://test/10", { method: "DELETE" }),
+      env as never,
     );
-    expect(deleteResponse.status).toBe(500);
+    expect(deleteResponse.status).toBe(404);
+    expect(mocks.deleteCoupon).not.toHaveBeenCalled();
   });
 });

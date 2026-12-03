@@ -498,6 +498,10 @@ describe("ReceiptService", () => {
       expect.objectContaining({
         printStatus: "pending",
         lastReprintAt: expect.any(Date),
+        // A reprint is a fresh delivery: it restarts the attempt budget and
+        // releases any agent claim, or an exhausted receipt never prints.
+        printAttempts: 0,
+        claimedAt: null,
       }),
       { printStatus: "cancelled" },
     ]);

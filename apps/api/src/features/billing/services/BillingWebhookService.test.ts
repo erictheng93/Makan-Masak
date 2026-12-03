@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../../../types/env";
 import { BillingWebhookService } from "./BillingWebhookService";
 
@@ -179,6 +179,12 @@ describe("BillingWebhookService", () => {
     });
   });
 
+  afterEach(() => {
+    // The reconcile tests pin Date.now with vi.spyOn; without this the
+    // pinned clock leaks into later tests (and later Stripe timestamps).
+    vi.restoreAllMocks();
+  });
+
   it("records a received Stripe webhook and ignores unsigned provider headers", async () => {
     const { env } = createEnv();
     const body = raw({
@@ -338,7 +344,7 @@ describe("BillingWebhookService", () => {
       1710000000000,
     ]);
     // A shop that just paid must not stay locked out of its modules for up
-    // to the 5-minute cache TTL — this is the fail-open-risk case.
+    // to the one-hour cache TTL — this is the fail-open-risk case.
     expect(cacheKv.delete).toHaveBeenCalledOnce();
     expect(cacheKv.delete).toHaveBeenCalledWith("subscription:restaurant-paid");
   });

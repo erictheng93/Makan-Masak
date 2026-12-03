@@ -117,7 +117,7 @@ describe("Menu batch endpoints — cross-tenant isolation", () => {
 
   async function readItem(id: number) {
     const rows = await testApp.testDb.bindings.DB.prepare(
-      "SELECT id, restaurant_id, category_id, price_cents FROM menu_items WHERE id = ?",
+      "SELECT id, restaurant_id, category_id, price_cents, is_available FROM menu_items WHERE id = ?",
     )
       .bind(id)
       .all<{
@@ -125,6 +125,7 @@ describe("Menu batch endpoints — cross-tenant isolation", () => {
         restaurant_id: string;
         category_id: number;
         price_cents: number;
+        is_available: number;
       }>();
     return rows.results[0];
   }
@@ -227,6 +228,10 @@ describe("Menu batch endpoints — cross-tenant isolation", () => {
     // answered 200 for an item it never touched. All three siblings now agree.
     expect(res.status).toBe(403);
     const after = await readItem(victimItem.id);
+    // An availability write never touches restaurant_id, so that column alone
+    // could not show a leaked write; is_available is the field under attack.
+    expect(before.is_available).toBe(1);
+    expect(after.is_available).toBe(1);
     expect(after.restaurant_id).toBe(before.restaurant_id);
   });
 

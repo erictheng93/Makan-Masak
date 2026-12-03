@@ -68,8 +68,13 @@ describe("moduleGate any-of (/payments)", () => {
 
 describe("plan bundles", () => {
   it("every plan default with pos also has online_ordering", () => {
-    for (const modules of Object.values(PLAN_DEFAULT_MODULES)) {
-      if (modules.pos) expect(modules.online_ordering).toBe(true);
+    const withPos = Object.values(PLAN_DEFAULT_MODULES).filter(
+      (modules) => modules.pos,
+    );
+    // Guard against the loop silently checking nothing.
+    expect(withPos.length).toBeGreaterThan(0);
+    for (const modules of withPos) {
+      expect(modules.online_ordering).toBe(true);
     }
   });
 });

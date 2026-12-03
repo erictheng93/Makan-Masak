@@ -237,7 +237,8 @@ describe("MarketOpenTodayCard", () => {
       ).toContain("dashboard.marketOpenToday.openSince:22:05");
       wrapper.unmount();
     } finally {
-      process.env.TZ = previousTimeZone;
+      if (previousTimeZone === undefined) delete process.env.TZ;
+      else process.env.TZ = previousTimeZone;
     }
   });
 

@@ -92,18 +92,18 @@ describe("application success status link", () => {
       mocks.route.hash = "#unique-secret";
     }
   });
-});
 
-it("names the application copy action and announces its result", async () => {
-  const wrapper = mount(SuccessView);
-  const button = wrapper.get("button[aria-label]");
-  expect(button.attributes("aria-label")).toContain(
-    "success.summary.copyApplicationId",
-  );
-  await button.trigger("click");
-  await flushPromises();
-  expect(mocks.copy).toHaveBeenCalledWith("APP-1");
-  expect(wrapper.get('[role="status"]').text()).toBe(
-    "common.toast.copiedToClipboard",
-  );
+  it("names the application copy action and announces its result", async () => {
+    const wrapper = mount(SuccessView);
+    const button = wrapper.get("button[aria-label]");
+    expect(button.attributes("aria-label")).toContain(
+      "success.summary.copyApplicationId",
+    );
+    await button.trigger("click");
+    await flushPromises();
+    expect(mocks.copy).toHaveBeenCalledWith("APP-1");
+    expect(wrapper.get('[role="status"]').text()).toBe(
+      "common.toast.copiedToClipboard",
+    );
+  });
 });

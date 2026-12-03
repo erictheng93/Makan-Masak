@@ -225,6 +225,13 @@ describe("Role gap coverage: reservations & order status transitions", () => {
       }),
     );
     expect(chefConfirmedRes.status).toBe(403);
+    // Both refusals must leave the order where it was.
+    const pendingRow = await testApp.env.DB.prepare(
+      "SELECT status FROM orders WHERE id = ?",
+    )
+      .bind(pendingOrder.id)
+      .first<{ status: string }>();
+    expect(pendingRow?.status).toBe("pending");
 
     const chefPreparingRes = await testApp.app.fetch(
       new Request(`https://test/api/v1/orders/${confirmedOrder.id}/status`, {

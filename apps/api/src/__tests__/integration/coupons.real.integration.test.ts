@@ -15,12 +15,12 @@
  *   - POST /coupons/validate is CSRF-EXCLUDED in app-factory.ts:466
  *     (public endpoint).
  *   - createCouponSchema requires validFrom/validTo as
- *     `z.iso.datetime()` — full ISO 8601, not YYYY-MM-DD.
- *     The DB column is TEXT and the service layer stores whatever
- *     the API receives; seed.coupon() writes YYYY-MM-DD directly to
- *     the DB, which is why API-created and seed-created rows differ
- *     in their stored format. Both round-trip through the validate
- *     endpoint because the service compares as strings.
+ *     `z.iso.datetime()` — full ISO 8601, not YYYY-MM-DD. Since 0019 the
+ *     columns are INTEGER `_ms` (#271), so API- and seed-created rows are
+ *     stored the same way and compared as instants.
+ *   - seed.coupon() still writes the legacy `discountValue` key, which the
+ *     schema no longer has. A test that cares about the amount must pass
+ *     `discountValueCents` (fixed) or `discountPercentageBps` (percentage).
  *   - authHelper.adminToken() defaults userId=1, so the admin user
  *     must be seeded with id: 1 to keep downstream user lookups
  *     happy. See `apps/api/src/__tests__/integration/helpers/issue-test-jwt.ts`.
@@ -773,8 +773,12 @@ describe("Coupons API — real integration", () => {
 
   it("POST /coupons/validate accepts an active coupon and returns discount math", async () => {
     // seed.coupon() defaults to validFrom: yesterday, validTo: +30d,
-    // isActive: true, isVisible: true, discountType: percentage, value: 10.
-    const created = await seed.coupon(restaurantId);
+    // isActive: true, isVisible: true, discountType: percentage. The percent
+    // itself is read from discount_percentage_bps, which the seeder leaves
+    // NULL, so it is set here: 10% = 1000 bps.
+    const created = await seed.coupon(restaurantId, {
+      discountPercentageBps: 1000,
+    });
 
     const res = await testApp.app.fetch(
       new Request("https://test/api/v1/coupons/validate", {
@@ -792,11 +796,9 @@ describe("Coupons API — real integration", () => {
     const body = await readEnvelope<CouponValidation>(res);
     expect(body.success).toBe(true);
     expect(body.data?.valid).toBe(true);
-    // 10% of 500 = 50. The service may or may not surface
-    // discountAmount/finalAmount depending on wire shape; assert what
-    // legacy asserted — just that the fields are populated.
-    expect(body.data?.discountAmount).toBeDefined();
-    expect(body.data?.finalAmount).toBeDefined();
+    // 10% of 500 = 50, in major units like the request's orderAmount.
+    expect(body.data?.discountAmount).toBe(50);
+    expect(body.data?.finalAmount).toBe(450);
   });
 
   it("POST /coupons/validate returns valid:false for an expired coupon", async () => {
@@ -1346,8 +1348,10 @@ describe("Coupons API — real integration", () => {
         expect(response.status).toBe(200);
         const body = await readEnvelope<ListedCoupon[]>(response);
         const codes = (body.data ?? []).map((row) => row.code);
-        expect(codes).toContain(expectedCode);
-        expect(codes).not.toContain("SCHEDULED");
+        // Exactly one seeded coupon satisfies each status, so equality also
+        // proves the filter excludes the other four (a toContain check passed
+        // with no filter at all).
+        expect(codes).toEqual([expectedCode]);
       }
     } finally {
       vi.useRealTimers();

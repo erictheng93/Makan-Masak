@@ -249,6 +249,42 @@ describe("POST /images/upload success", () => {
     }
   });
 
+  it("ignores a client-supplied restaurantId for non-admin uploads (tenant isolation)", async () => {
+    const OTHER_SHOP = "01890a5d-ac96-774b-bcce-b302099a8099";
+    const env = buildEnv(1);
+    const formData = new FormData();
+    formData.set(
+      "file",
+      new File([new Uint8Array([0xff, 0xd8, 0xff, 0x00])], "plate.jpg", {
+        type: "image/jpeg",
+      }),
+    );
+
+    const response = await buildApp().fetch(
+      new Request(
+        `https://images.test/images/upload?restaurantId=${OTHER_SHOP}&category=menu`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${await tokenForRole(1)}` },
+          body: formData,
+        },
+      ),
+      env,
+      {
+        waitUntil: vi.fn(),
+        passThroughOnException: vi.fn(),
+      } as unknown as ExecutionContext,
+    );
+
+    expect(response.status).toBe(201);
+    expect(mocks.createImage).toHaveBeenCalledWith(
+      expect.objectContaining({ restaurantId: RESTAURANT_UUID }),
+    );
+    expect(mocks.createImage).not.toHaveBeenCalledWith(
+      expect.objectContaining({ restaurantId: OTHER_SHOP }),
+    );
+  });
+
   it("rejects service crew and cashier uploads", async () => {
     for (const role of [3, 4]) {
       const env = buildEnv(role);

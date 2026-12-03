@@ -142,6 +142,65 @@ describe("csrfProtection", () => {
     });
   });
 
+  it.each([
+    [
+      "a cookie carrying a different token",
+      `__Host-mm_csrf=${"b".repeat(64)}`,
+      CSRF_TOKEN,
+      "CSRF_TOKEN_INVALID",
+    ],
+    ["no CSRF cookie at all", undefined, CSRF_TOKEN, "CSRF_TOKEN_INVALID"],
+    [
+      "a non-hex header token",
+      `__Host-mm_csrf=${"z".repeat(64)}`,
+      "z".repeat(64),
+      "CSRF_TOKEN_INVALID_FORMAT",
+    ],
+  ])(
+    "refuses a same-origin write with %s",
+    async (_label, cookie, headerToken, code) => {
+      const response = await createApp().fetch(
+        new Request("https://api.test/api/v1/orders/42/status", {
+          method: "PUT",
+          headers: {
+            Host: "api.test",
+            Origin: "https://api.test",
+            "Content-Type": "application/json",
+            "X-CSRF-Token": headerToken,
+            ...(cookie ? { Cookie: cookie } : {}),
+          },
+          body: JSON.stringify({ status: "confirmed" }),
+        }),
+        PRODUCTION_ENV,
+      );
+
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toMatchObject({
+        success: false,
+        error: { code },
+      });
+    },
+  );
+
+  it("accepts a same-origin write whose header matches the __Host- cookie", async () => {
+    const response = await createApp().fetch(
+      new Request("https://api.test/api/v1/orders/42/status", {
+        method: "PUT",
+        headers: {
+          Host: "api.test",
+          Origin: "https://api.test",
+          "Content-Type": "application/json",
+          "X-CSRF-Token": CSRF_TOKEN,
+          Cookie: `__Host-mm_csrf=${CSRF_TOKEN}`,
+        },
+        body: JSON.stringify({ status: "confirmed" }),
+      }),
+      PRODUCTION_ENV,
+    );
+
+    expect(response.status).toBe(200);
+  });
+
   it("returns the unified error envelope for invalid request origins", async () => {
     const app = createApp();
 

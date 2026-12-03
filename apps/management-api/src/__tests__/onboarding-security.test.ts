@@ -222,6 +222,50 @@ describe("onboarding route authorization", () => {
       createEnv(),
     );
     expect(readResponse.status).toBe(401);
+    await expect(readResponse.json()).resolves.toMatchObject({
+      error: { code: "APPLICATION_SECRET_REQUIRED" },
+    });
+    expect(onboardingMocks.verifyApplicationSecret).not.toHaveBeenCalled();
+    expect(onboardingMocks.getApplication).not.toHaveBeenCalled();
+  });
+
+  it("rejects a wrong application secret without reading the application", async () => {
+    onboardingMocks.verifyApplicationSecret.mockResolvedValueOnce(false);
+    const response = await app.fetch(
+      new Request(
+        "https://management.test/api/v1/onboarding/applications/app-123",
+        { headers: { "X-Onboarding-Secret": "onb_wrong" } },
+      ),
+      createEnv(),
+    );
+
+    expect(response.status).toBe(401);
+    expect(onboardingMocks.verifyApplicationSecret).toHaveBeenCalledWith(
+      "app-123",
+      "onb_wrong",
+    );
+    expect(onboardingMocks.getApplication).not.toHaveBeenCalled();
+  });
+
+  it("reads an application with its secret without echoing contact phone or secret", async () => {
+    const response = await app.fetch(
+      new Request(
+        "https://management.test/api/v1/onboarding/applications/app-123",
+        { headers: { "X-Onboarding-Secret": "onb_secret_123" } },
+      ),
+      createEnv(),
+    );
+
+    expect(response.status).toBe(200);
+    expect(onboardingMocks.verifyApplicationSecret).toHaveBeenCalledWith(
+      "app-123",
+      "onb_secret_123",
+    );
+    expect(onboardingMocks.getApplication).toHaveBeenCalledWith("app-123");
+    const body = (await response.json()) as { data: Record<string, unknown> };
+    expect(body.data).toMatchObject({ id: "app-123", status: "submitted" });
+    expect(body.data).not.toHaveProperty("contactPhone");
+    expect(body.data).not.toHaveProperty("applicationSecret");
   });
 
   it("does not expose public application completion", async () => {

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import type { AuthUser } from "../../../middleware/auth";
 import { ApiError } from "../../../shared/utils/api-error";
@@ -401,19 +401,22 @@ describe("backup routes", () => {
   });
 
   it("blocks offline uploads for another restaurant unless the user is admin", async () => {
-    let response = await request("/upload", {
+    const denied = request("/upload", {
       method: "POST",
       body: JSON.stringify({
         restaurant_id: "other-restaurant",
         backup_id: "offline-2",
       }),
-    }).response;
+    });
+    let response = await denied.response;
 
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toMatchObject({
       success: false,
       error: { code: "FORBIDDEN" },
     });
+    expect(denied.bindings.BACKUP_STORAGE.put).not.toHaveBeenCalled();
+    expect(denied.bindings.BACKUP_KV.put).not.toHaveBeenCalled();
 
     mocks.user = { id: "admin-1", username: "admin", role: 0 };
     response = await request("/upload", {
@@ -437,7 +440,16 @@ describe("backup routes", () => {
         method: "POST",
         body: JSON.stringify(body),
       });
-      expect((await result.response).status).toBe(403);
+      const res = await result.response;
+      expect(res.status).toBe(403);
+      await expect(res.json()).resolves.toMatchObject({
+        error: {
+          code:
+            body.restaurant_id === "global"
+              ? "BACKUP_UPLOAD_FORBIDDEN"
+              : "BACKUP_ROLE_FORBIDDEN",
+        },
+      });
       expect(result.bindings.BACKUP_KV.put).not.toHaveBeenCalled();
       expect(result.bindings.BACKUP_STORAGE.put).not.toHaveBeenCalled();
     }

@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 // A deploy replaces every hashed chunk, so a tab opened before it asks for
 // filenames that are gone. With no error view to fall back to, this app used
@@ -12,6 +20,13 @@ const CHUNK_ERROR = new TypeError(
 
 describe("onboarding recovery from a stale build", () => {
   let assign: ReturnType<typeof vi.fn>;
+
+  // Pay the router graph's first transform once, under the hook's budget
+  // (#211); the per-test imports below then only re-evaluate cached modules.
+  beforeAll(async () => {
+    await import("@/router");
+    vi.resetModules();
+  }, 60_000);
 
   beforeEach(() => {
     vi.resetModules();

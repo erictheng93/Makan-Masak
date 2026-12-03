@@ -18,6 +18,14 @@ describe("cache validation schemas", () => {
     });
 
     expect(() => invalidateTagsSchema.parse({ tags: [] })).toThrow();
+    expect(() =>
+      invalidateTagsSchema.parse({
+        tags: Array.from({ length: 11 }, (_, i) => `tag-${i}`),
+      }),
+    ).toThrow();
+    expect(() =>
+      invalidateTagsSchema.parse({ tags: ["menu"], reason: "x".repeat(201) }),
+    ).toThrow();
   });
 
   it("validates warmup key strategies", () => {
@@ -43,5 +51,7 @@ describe("cache validation schemas", () => {
     });
 
     expect(() => cleanupSchema.parse({ maxAge: 86401 })).toThrow();
+    expect(() => cleanupSchema.parse({ maxAge: 0 })).toThrow();
+    expect(() => cleanupSchema.parse({ maxAge: 1.5 })).toThrow();
   });
 });

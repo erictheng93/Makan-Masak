@@ -21,6 +21,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   silencedConsole.splice(0).forEach((spy) => spy.mockRestore());
+  // A failed assertion must not leave MYR set for the next test.
+  clearRestaurantCurrency();
 });
 
 // Pinned so the calendar-day test below means the same thing on a UTC CI runner

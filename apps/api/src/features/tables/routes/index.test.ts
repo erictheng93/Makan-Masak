@@ -15,8 +15,25 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", auth.user);
     await next();
   }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
   requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
   ),
 }));
 
@@ -49,6 +66,9 @@ const serviceFns = vi.hoisted(() => ({
   markTableCleaned: vi.fn(),
   broadcastStatusUpdate: vi.fn(),
   regenerateQRCode: vi.fn(),
+  prepareQRCodeRotation: vi.fn(),
+  activateQRCodeRotation: vi.fn(),
+  discardQRCodeRotation: vi.fn(),
   generateBulkQRCodes: vi.fn(),
   getAvailableTables: vi.fn(),
   getTableStats: vi.fn(),
@@ -71,6 +91,9 @@ vi.mock("../services/TablesService", () => ({
     markTableCleaned = serviceFns.markTableCleaned;
     broadcastStatusUpdate = serviceFns.broadcastStatusUpdate;
     regenerateQRCode = serviceFns.regenerateQRCode;
+    prepareQRCodeRotation = serviceFns.prepareQRCodeRotation;
+    activateQRCodeRotation = serviceFns.activateQRCodeRotation;
+    discardQRCodeRotation = serviceFns.discardQRCodeRotation;
     generateBulkQRCodes = serviceFns.generateBulkQRCodes;
     getAvailableTables = serviceFns.getAvailableTables;
     getTableStats = serviceFns.getTableStats;
@@ -148,8 +171,17 @@ beforeEach(() => {
     pagination: { page: 2, limit: 5, total: 1 },
   });
   serviceFns.getTableById.mockResolvedValue(table);
-  serviceFns.validateTableAccess.mockReturnValue(true);
-  serviceFns.validateRestaurantAccess.mockReturnValue(true);
+  // The same rule TablesService.validateTableAccess / validateRestaurantAccess
+  // apply, so the routes' tenant checks are exercised with the arguments they
+  // really pass rather than answered "yes" whatever those arguments are.
+  serviceFns.validateTableAccess.mockImplementation(
+    (row: { restaurantId: string }, userRestaurantId: string, isAdmin) =>
+      isAdmin || row.restaurantId === userRestaurantId,
+  );
+  serviceFns.validateRestaurantAccess.mockImplementation(
+    (restaurantId: string | undefined, userRestaurantId: string, isAdmin) =>
+      isAdmin || (!!restaurantId && restaurantId === userRestaurantId),
+  );
   serviceFns.createTable.mockResolvedValue(table);
   serviceFns.updateTable.mockResolvedValue({ ...table, name: "Updated" });
   serviceFns.deleteTable.mockResolvedValue(true);
@@ -160,6 +192,15 @@ beforeEach(() => {
     success: true,
     qrCode: "qr-new",
   });
+  serviceFns.prepareQRCodeRotation.mockResolvedValue({
+    success: true,
+    qrCode: "qr-next",
+  });
+  serviceFns.activateQRCodeRotation.mockResolvedValue({
+    success: true,
+    qrCode: "qr-next",
+  });
+  serviceFns.discardQRCodeRotation.mockResolvedValue({ success: true });
   serviceFns.generateBulkQRCodes.mockResolvedValue({
     success: true,
     qrCodes: [{ tableId: 11, qrCode: "qr-11" }],
@@ -497,6 +538,170 @@ describe("tables routes", () => {
     serviceFns.validateRestaurantAccess.mockReturnValueOnce(false);
     response = await request("/available?restaurantId=other");
     expect(response.status).toBe(403);
+  });
+
+  it.each([
+    ["GET", "/11", undefined],
+    ["PUT", "/11", { name: "Mine now" }],
+    ["DELETE", "/11", undefined],
+    ["POST", "/11/occupy", { occupiedBy: "Amy" }],
+    ["POST", "/11/release", {}],
+    ["POST", "/11/clean", {}],
+    ["POST", "/11/regenerate-qr", {}],
+    ["POST", "/11/qr/prepare", undefined],
+    ["POST", "/11/qr/activate", undefined],
+    ["POST", "/11/qr/discard", undefined],
+  ] as const)(
+    "refuses an owner touching another restaurant's table: %s %s",
+    async (method, path, body) => {
+      serviceFns.getTableById.mockResolvedValue({
+        ...table,
+        restaurantId: "rest-2",
+      });
+
+      const response = await request(path, method, body);
+
+      expect(response.status).toBe(403);
+      expect(serviceFns.validateTableAccess).toHaveBeenCalledWith(
+        expect.objectContaining({ restaurantId: "rest-2" }),
+        "rest-1",
+        false,
+      );
+      for (const write of [
+        serviceFns.updateTable,
+        serviceFns.deleteTable,
+        serviceFns.occupyTable,
+        serviceFns.releaseTable,
+        serviceFns.markTableCleaned,
+        serviceFns.regenerateQRCode,
+        serviceFns.prepareQRCodeRotation,
+        serviceFns.activateQRCodeRotation,
+        serviceFns.discardQRCodeRotation,
+        serviceFns.broadcastStatusUpdate,
+      ]) {
+        expect(write).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  it("refuses an owner bulk-generating QR codes for another restaurant", async () => {
+    const response = await request("/bulk-qr", "POST", {
+      restaurantId: "rest-2",
+      tableIds: [11],
+    });
+
+    expect(response.status).toBe(403);
+    expect(serviceFns.generateBulkQRCodes).not.toHaveBeenCalled();
+  });
+
+  it("lets a platform admin read another restaurant's table", async () => {
+    auth.user = { id: "user-1", username: "admin", role: 0 };
+    serviceFns.getTableById.mockResolvedValue({
+      ...table,
+      restaurantId: "rest-2",
+    });
+
+    const response = await request("/11");
+
+    expect(response.status).toBe(200);
+    expect(serviceFns.validateTableAccess).toHaveBeenCalledWith(
+      expect.objectContaining({ restaurantId: "rest-2" }),
+      "",
+      true,
+    );
+  });
+
+  it("prepares, activates and discards a table QR rotation", async () => {
+    let response = await request("/11/qr/prepare", "POST");
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      success: true,
+      data: { qrCode: "qr-next" },
+    });
+    expect(serviceFns.prepareQRCodeRotation).toHaveBeenCalledWith(11);
+
+    response = await request("/11/qr/activate", "POST");
+    expect(response.status).toBe(200);
+    expect(serviceFns.activateQRCodeRotation).toHaveBeenCalledWith(11);
+
+    response = await request("/11/qr/discard", "POST");
+    expect(response.status).toBe(200);
+    expect(serviceFns.discardQRCodeRotation).toHaveBeenCalledWith(11);
+
+    serviceFns.activateQRCodeRotation.mockResolvedValueOnce({
+      success: false,
+      error: "nothing prepared",
+    });
+    response = await request("/11/qr/activate", "POST");
+    expect(response.status).toBe(400);
+  });
+
+  it.each([2, 3, 4, 5])(
+    "rejects role %i from table setup, QR and stats routes",
+    async (role) => {
+      auth.user = { ...auth.user, role };
+
+      const responses = await Promise.all([
+        request("/", "POST", createBody()),
+        request("/5", "PUT", { tableNumber: "B2" }),
+        request("/5", "DELETE"),
+        request("/5/regenerate-qr", "POST"),
+        request("/stats"),
+        request("/5/qr/prepare", "POST"),
+        request("/5/qr/activate", "POST"),
+        request("/5/qr/discard", "POST"),
+        request("/bulk-qr", "POST", { restaurantId: "rest-1", tableIds: [5] }),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([
+        403, 403, 403, 403, 403, 403, 403, 403, 403,
+      ]);
+      expect(serviceFns.prepareQRCodeRotation).not.toHaveBeenCalled();
+      expect(serviceFns.activateQRCodeRotation).not.toHaveBeenCalled();
+      expect(serviceFns.discardQRCodeRotation).not.toHaveBeenCalled();
+      expect(serviceFns.generateBulkQRCodes).not.toHaveBeenCalled();
+      expect(serviceFns.createTable).not.toHaveBeenCalled();
+      expect(serviceFns.updateTable).not.toHaveBeenCalled();
+      expect(serviceFns.deleteTable).not.toHaveBeenCalled();
+      expect(serviceFns.regenerateQRCode).not.toHaveBeenCalled();
+      expect(serviceFns.getTableStats).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([2, 5])("rejects role %i from seating guests", async (role) => {
+    auth.user = { ...auth.user, role };
+
+    const responses = await Promise.all([
+      request("/5/occupy", "POST", {}),
+      request("/5/release", "POST", {}),
+      request("/5/clean", "POST", {}),
+      request("/available"),
+    ]);
+
+    expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403]);
+    expect(serviceFns.occupyTable).not.toHaveBeenCalled();
+    expect(serviceFns.releaseTable).not.toHaveBeenCalled();
+    expect(serviceFns.markTableCleaned).not.toHaveBeenCalled();
+    expect(serviceFns.getAvailableTables).not.toHaveBeenCalled();
+  });
+
+  it("keeps a cashier from marking a table cleaned", async () => {
+    auth.user = { ...auth.user, role: 4 };
+
+    const response = await request("/5/clean", "POST", {});
+
+    expect(response.status).toBe(403);
+    expect(serviceFns.markTableCleaned).not.toHaveBeenCalled();
+  });
+
+  it("rejects a customer token from staff table reads", async () => {
+    auth.user = { ...auth.user, role: 5 };
+
+    const responses = await Promise.all([request("/"), request("/5")]);
+
+    expect(responses.map((r) => r.status)).toEqual([403, 403]);
+    expect(serviceFns.getRestaurantTables).not.toHaveBeenCalled();
+    expect(serviceFns.getTableById).not.toHaveBeenCalled();
   });
 
   it("returns public table information by QR code", async () => {

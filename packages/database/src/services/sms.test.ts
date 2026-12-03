@@ -368,6 +368,15 @@ describe("TwilioSmsProvider", () => {
 
     expect(result).toEqual({ success: true, messageId: "SM123" });
 
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(
+      "https://api.twilio.com/2010-04-01/Accounts/AC1/Messages.json",
+    );
+    expect(new Headers(init.headers).get("Authorization")).toBe(
+      `Basic ${btoa("AC1:token")}`,
+    );
+
     const form = formBodyOf(fetchMock.mock.calls[0]);
     expect(form.get("To")).toBe("+886912345678");
     expect(form.get("From")).toBe("+15550000000");
@@ -413,28 +422,32 @@ describe("SMS providers call fetch unbound", () => {
     }
     return Promise.resolve(new Response("", { status: 599 }));
   }
-  const fetchImpl = vi.fn(strictFetch) as unknown as typeof fetch;
-
   it.each([
     [
       "mitake",
-      () => new MitakeSmsProvider("acct", "secret", undefined, fetchImpl),
+      (f: typeof fetch) =>
+        new MitakeSmsProvider("acct", "secret", undefined, f),
     ],
     [
       "every8d",
-      () => new Every8dSmsProvider("acct", "secret", undefined, fetchImpl),
+      (f: typeof fetch) =>
+        new Every8dSmsProvider("acct", "secret", undefined, f),
     ],
     [
       "twilio",
-      () => new TwilioSmsProvider("sid", "token", "+15550000000", fetchImpl),
+      (f: typeof fetch) =>
+        new TwilioSmsProvider("sid", "token", "+15550000000", f),
     ],
   ])("%s reaches fetch without an Illegal invocation", async (_name, make) => {
-    const result = await make().sendSMS({
+    // One mock per case: a shared one would satisfy toHaveBeenCalled from an
+    // earlier row even if this provider never reached fetch.
+    const fetchImpl = vi.fn(strictFetch);
+    const result = await make(fetchImpl as unknown as typeof fetch).sendSMS({
       to: "+886912345678",
       body: "驗證碼 123456",
     });
 
-    expect(fetchImpl).toHaveBeenCalled();
+    expect(fetchImpl).toHaveBeenCalledOnce();
     expect(JSON.stringify(result)).not.toContain("Illegal invocation");
   });
 });

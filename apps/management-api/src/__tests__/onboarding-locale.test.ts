@@ -189,5 +189,13 @@ describe("onboarding application locale and market route", () => {
     const input = onboardingMocks.createApplication.mock.calls[0]?.[0];
     expect(input).not.toHaveProperty("currency");
     expect(input).not.toHaveProperty("timezone");
+    expect(onboardingMocks.consumeApplicationRateLimit).toHaveBeenCalledOnce();
+    expect(onboardingMocks.sendApplicationReceivedEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "app-1" }),
+      "secret",
+    );
+    expect(onboardingMocks.notifyPlatformOfNewApplication).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "app-1" }),
+    );
   });
 });

@@ -302,8 +302,17 @@ describe("geoIntelligentRateLimitMiddleware", () => {
       .filter((key) => key.startsWith("rl:"));
 
     expect(counterReads).toHaveLength(2);
-    // The old per-second key shape must not come back.
-    expect(counterReads.every((key) => key.startsWith("rl:"))).toBe(true);
+    // The two reads are the current and previous fixed buckets of one
+    // identifier, not two arbitrary per-second keys.
+    const [current, previous] = counterReads.map((key) => {
+      const index = key.lastIndexOf(":");
+      return {
+        prefix: key.slice(0, index),
+        bucket: Number(key.slice(index + 1)),
+      };
+    });
+    expect(previous.prefix).toBe(current.prefix);
+    expect(current.bucket - previous.bucket).toBe(1);
   });
 
   it.each([

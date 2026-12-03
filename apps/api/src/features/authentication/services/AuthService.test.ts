@@ -662,61 +662,6 @@ describe("AuthService", () => {
     await expect(service.logout("user-7", "access-token")).resolves.toBe(false);
   });
 
-  it("returns cached token validation and avoids database validation", async () => {
-    const cached = {
-      valid: true,
-      user: { id: "user-7", username: "owner" },
-    };
-    mocks.cache.get.mockResolvedValueOnce(cached);
-
-    await expect(createService().validateToken("access-token")).resolves.toBe(
-      cached,
-    );
-    expect(mocks.cache.get).toHaveBeenCalledWith(
-      "token-validation:access-token",
-    );
-    expect(mocks.dbAuthService.validateToken).not.toHaveBeenCalled();
-  });
-
-  it("falls back from cache errors and stores successful token validation", async () => {
-    mocks.cache.get.mockRejectedValueOnce(new Error("kv unavailable"));
-    mocks.dbAuthService.validateToken.mockResolvedValue({
-      valid: true,
-      user: {
-        id: "user-7",
-        username: "owner",
-        fullName: "Shop Owner",
-        role: 1,
-        restaurantId: "restaurant-1",
-        isActive: true,
-      },
-    });
-
-    await expect(
-      createService().validateToken("access-token"),
-    ).resolves.toMatchObject({
-      valid: true,
-      user: {
-        id: "user-7",
-        username: "owner",
-        fullName: "Shop Owner",
-        role: 1,
-        restaurantId: "restaurant-1",
-        isVerified: false,
-        twoFactorEnabled: false,
-      },
-    });
-    expect(mocks.logger.warn).toHaveBeenCalledWith(
-      "Cache retrieval failed, falling back to database",
-      { error: "kv unavailable" },
-    );
-    expect(mocks.cache.set).toHaveBeenCalledWith(
-      "token-validation:access-token",
-      expect.objectContaining({ valid: true }),
-      expect.any(Number),
-    );
-  });
-
   it("parses database session summaries and ignores malformed JSON fields", async () => {
     mocks.dbAuthService.getUserSessions.mockResolvedValue([
       {

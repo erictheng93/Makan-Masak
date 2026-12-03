@@ -836,6 +836,12 @@ describe("Reviews — real integration", () => {
         body: { content: "hijack" },
       });
       expect(reply.status).toBe(403);
+      const row = await testApp.testDb.bindings.DB.prepare(
+        `SELECT reply_content FROM reviews WHERE id = ?`,
+      )
+        .bind(review.id)
+        .first<{ reply_content: string | null }>();
+      expect(row?.reply_content).toBeNull();
     });
 
     it("answers 404 — not 403 — when the review id belongs to someone else", async () => {
@@ -890,21 +896,42 @@ describe("Reviews — real integration", () => {
       });
     });
 
-    it("refuses a kitchen role outright", async () => {
-      const { restaurant } = await restaurantWithReview("+886911000017");
-      const chef = await seed.user({
-        id: 38,
-        role: 2,
+    // REVIEW_ROLES is [admin, owner]; every in-shop staff role is refused,
+    // on the read and on the write, even inside their own restaurant.
+    it.each([
+      ["chef", 2],
+      ["service crew", 3],
+      ["cashier", 4],
+    ] as const)("refuses a %s (role %i) outright", async (_label, role) => {
+      const { restaurant, review } = await restaurantWithReview(
+        `+88691100017${role}`,
+      );
+      const staff = await seed.user({
+        id: 38 + role,
+        role,
         restaurantId: restaurant.id,
       });
       const token = await testApp.authHelper.staffToken(
-        chef.id,
-        2,
+        staff.id,
+        role,
         restaurant.id,
       );
 
-      const res = await call(`/reviews/${restaurant.id}`, { token });
-      expect(res.status).toBe(403);
+      const list = await call(`/reviews/${restaurant.id}`, { token });
+      expect(list.status).toBe(403);
+
+      const reply = await call(`/reviews/${restaurant.id}/${review.id}/reply`, {
+        token,
+        method: "POST",
+        body: { content: "staff reply" },
+      });
+      expect(reply.status).toBe(403);
+      const row = await testApp.testDb.bindings.DB.prepare(
+        `SELECT reply_content FROM reviews WHERE id = ?`,
+      )
+        .bind(review.id)
+        .first<{ reply_content: string | null }>();
+      expect(row?.reply_content).toBeNull();
     });
   });
 

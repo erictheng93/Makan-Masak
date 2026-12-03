@@ -28,8 +28,25 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", auth.user);
     await next();
   }),
+  // Mirrors the real guard's role check so the route's role list is exercised.
   requireRole: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    (allowed: number[]) =>
+      async (
+        c: {
+          get: (key: "user") => { role: number } | undefined;
+          json: (body: unknown, status: number) => Response;
+        },
+        next: () => Promise<void>,
+      ) => {
+        const role = c.get("user")?.role;
+        if (role === undefined || !allowed.includes(role)) {
+          return c.json(
+            { success: false, error: { code: "INSUFFICIENT_ROLE" } },
+            403,
+          );
+        }
+        await next();
+      },
   ),
 }));
 
@@ -186,6 +203,10 @@ describe("waiting list routes", () => {
       alreadyJoined: true,
     });
     expect((await request("/", "POST", entry)).status).toBe(403);
+    expect(serviceFns.cancelWaiting).not.toHaveBeenCalled();
+    expect(serviceFns.confirmWaiting).not.toHaveBeenCalled();
+    expect(serviceFns.findActiveTicketByPhone).not.toHaveBeenCalled();
+    expect(serviceFns.listWaitingListHistoryByPhone).not.toHaveBeenCalled();
   });
 
   it("joins the waiting list with optional customer identity", async () => {
@@ -304,6 +325,7 @@ describe("waiting list routes", () => {
       customerPhone: "0912345678",
     });
     expect(response.status).toBe(403);
+    expect(serviceFns.confirmWaiting).toHaveBeenCalledTimes(1);
   });
 
   it("lists protected waiting entries with role-scoped filters", async () => {
@@ -319,6 +341,12 @@ describe("waiting list routes", () => {
       limit: 10,
     });
 
+    // An owner cannot widen the list to another shop through the query.
+    response = await request("/?restaurantId=rest-2");
+    expect(serviceFns.listWaitingList).toHaveBeenLastCalledWith(
+      expect.objectContaining({ restaurantId: "rest-1" }),
+    );
+
     auth.user = { id: "user-1", username: "admin", role: 0 };
     response = await request("/?restaurantId=rest-2");
 
@@ -326,6 +354,37 @@ describe("waiting list routes", () => {
     expect(serviceFns.listWaitingList).toHaveBeenLastCalledWith(
       expect.objectContaining({ restaurantId: "rest-2" }),
     );
+  });
+
+  it.each([2, 5])(
+    "rejects role %i from every staff queue route",
+    async (role) => {
+      auth.user = { ...auth.user, role };
+
+      const responses = await Promise.all([
+        request("/"),
+        request("/ticket-1/call", "POST", { tableId: "table-1" }),
+        request("/ticket-1/seat", "POST"),
+        request("/ticket-1/expire", "POST"),
+        request("/batch-call", "POST", { count: 2 }),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403, 403]);
+      expect(serviceFns.listWaitingList).not.toHaveBeenCalled();
+      expect(serviceFns.callWaiting).not.toHaveBeenCalled();
+      expect(serviceFns.markSeated).not.toHaveBeenCalled();
+      expect(serviceFns.expireWaiting).not.toHaveBeenCalled();
+      expect(serviceFns.batchCallNext).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([2, 3, 4, 5])("rejects role %i from queue stats", async (role) => {
+    auth.user = { ...auth.user, role };
+
+    const response = await request("/stats/rest-1");
+
+    expect(response.status).toBe(403);
+    expect(serviceFns.getWaitingStats).not.toHaveBeenCalled();
   });
 
   it("calls, seats, and expires entries after restaurant access checks", async () => {
@@ -354,6 +413,7 @@ describe("waiting list routes", () => {
       tableId: "table-1",
     });
     expect(response.status).toBe(403);
+    expect(serviceFns.callWaiting).toHaveBeenCalledTimes(1);
 
     response = await request("/ticket-1/call", "POST", {});
     expect(response.status).toBe(400);
@@ -370,6 +430,7 @@ describe("waiting list routes", () => {
 
     response = await request("/stats/other");
     expect(response.status).toBe(403);
+    expect(serviceFns.getWaitingStats).toHaveBeenCalledTimes(1);
   });
 
   it("batch-calls next entries using admin or owner target restaurants", async () => {
@@ -379,6 +440,13 @@ describe("waiting list routes", () => {
 
     expect(response.status).toBe(200);
     expect(serviceFns.batchCallNext).toHaveBeenCalledWith("rest-1", 2);
+
+    // An owner's body restaurantId is ignored in favour of their own shop.
+    response = await request("/batch-call", "POST", {
+      restaurantId: "rest-2",
+      count: 1,
+    });
+    expect(serviceFns.batchCallNext).toHaveBeenLastCalledWith("rest-1", 1);
 
     auth.user = { id: "user-1", username: "admin", role: 0 };
     response = await request("/batch-call", "POST", {

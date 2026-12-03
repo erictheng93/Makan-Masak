@@ -224,6 +224,20 @@ describe("CacheService", () => {
     );
     values.set("_cache_stats", "{bad");
 
+    // Unparseable persisted stats fall back to the in-memory counters.
+    await expect(service.getStats()).resolves.toMatchObject({
+      totalKeys: 0,
+      hitCount: 0,
+      missCount: 0,
+    });
+    expect(console.error).toHaveBeenCalledWith(
+      "Get cache stats error:",
+      expect.any(SyntaxError),
+    );
+
+    // An unparseable value is a miss, not a throw.
+    // ponytail: hitCount is not pinned — get() counts the hit before
+    // JSON.parse, so a corrupt value currently counts as both a hit and a miss.
     await expect(service.get("bad-json")).resolves.toBeNull();
     await expect(service.getStats()).resolves.toMatchObject({
       totalKeys: 0,

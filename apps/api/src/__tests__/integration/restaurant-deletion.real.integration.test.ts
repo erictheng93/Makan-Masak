@@ -4,6 +4,8 @@ import {
   countRestaurantData,
   getRestaurantDeletionPlan,
   orderItems,
+  orders,
+  receipts,
   restaurantExpenses,
   restaurants,
   seats,
@@ -413,6 +415,46 @@ describe("permanent restaurant deletion (real D1)", () => {
     } finally {
       await d1.prepare("DROP TABLE zz_unplanned").run();
     }
+  });
+
+  it("requires acknowledgement before deleting a shop's receipts", async () => {
+    const admin = await administrator();
+    const shop = await seedShop("Paid Shop");
+    const [order] = await db()
+      .select()
+      .from(orders)
+      .where(eq(orders.restaurantId, shop.id));
+    await db()
+      .insert(receipts)
+      .values({
+        id: `receipt-${crypto.randomUUID()}`,
+        orderId: order.id,
+        registerId: null,
+        receiptNumber: "RCPT-1",
+        receiptType: "customer",
+        content: "{}",
+        printStatus: "printed",
+        createdAt: new Date(),
+      });
+    await deactivate(shop.id);
+
+    const refused = await permanentDelete(shop.id, admin.token, {
+      confirmName: "Paid Shop",
+    });
+    expect(refused.status).toBe(409);
+    expect(
+      ((await refused.json()) as { error: { code: string } }).error.code,
+    ).toBe("FINANCIAL_RECORDS_NOT_ACKNOWLEDGED");
+    expect(await exists(shop.id)).toBe(true);
+    expect(await db().select().from(receipts)).toHaveLength(1);
+
+    const acknowledged = await permanentDelete(shop.id, admin.token, {
+      confirmName: "Paid Shop",
+      acknowledgeFinancialRecords: true,
+    });
+    expect(acknowledged.status).toBe(200);
+    expect(await exists(shop.id)).toBe(false);
+    expect(await db().select().from(receipts)).toEqual([]);
   });
 
   it("refuses a live shop, a wrong name, and anyone below administrator", async () => {
