@@ -6,7 +6,6 @@
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",
-    "build:staging": "node ../../scripts/staging/assert-ready.cjs .env.staging && vite build --mode staging",
     "build:full": "vue-tsc && vite build",
     "preview": "vite preview --host",
     "typecheck": "vue-tsc --noEmit",
@@ -17,8 +16,7 @@
     "test:e2e": "playwright test --config=playwright.config.ts",
     "test:real-integration": "vitest --config vitest.real-integration.config.ts",
     "test:coverage": "vitest run --coverage",
-    "deploy:prod": "node ../../scripts/pages-deploy.cjs --project makanmasak-kitchen",
-    "deploy:staging": "pnpm run build:staging && wrangler pages deploy dist --project-name=makanmasak-kitchen-staging --branch=main"
+    "deploy:prod": "node ../../scripts/pages-deploy.cjs --project makanmasak-kitchen"
   },
   "dependencies": {
     "@headlessui/vue": "^1.7.0",
