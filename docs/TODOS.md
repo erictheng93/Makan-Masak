@@ -471,6 +471,18 @@ the rewrite should land on Drizzle, not another template string.)
 
 **Current supported behavior:** The provider contracts, webhook/reconciliation plumbing, admin readiness checks, and online top-up intent flow are implemented for future use. When no provider is configured, online top-up returns `CREDIT_TOPUP_NOT_CONFIGURED` and market checkout provider status reports missing provider configuration.
 
+### Defer an SMS vendor for phone OTP
+
+**Priority:** P2 **Status:** Deferred 2026-12-04 — no vendor account yet **Context:** Production has no SMS vendor credentials on `makanmasak-api-prod`, so the SMS provider resolves to `noop` and phone OTP answers 503. `pnpm check:prod-config` reports this as a non-blocking warning on every deploy. Customer phone-OTP sign-in (`apps/api/src/features/customer/routes/index.ts`, customer-app `LoginView.vue`) does not work in production until this is set.
+
+**To enable:** open an account with one vendor and set its complete secret set on the API Worker. `SMS_PROVIDER` in `apps/api/wrangler.toml` selects it; cost order is mitake -> every8d -> twilio.
+
+- Mitake: `MITAKE_USERNAME`, `MITAKE_PASSWORD` (plus `MITAKE_API_BASE` for personal-tier accounts)
+- Every8D: `EVERY8D_UID`, `EVERY8D_PWD`
+- Twilio: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`
+
+Set each with `pnpm wrangler secret put <NAME> --env production --config apps/api/wrangler.toml`, typed at the prompt rather than passed on a command line, and confirm with `pnpm check:prod-config` that the warning is gone.
+
 ## i18n
 
 ### Consolidate 3 duplicate i18n runtimes into @makanmasak/i18n shared package
