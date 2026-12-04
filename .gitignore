@@ -254,10 +254,8 @@ forensics-*.json
 docs/security/*-audit-*.html
 docs/security/*-audit-*.md
 
-# Staging/prod secret bundles (script-managed, never commit)
-.staging.secrets.env
+# Prod secret bundles (script-managed, never commit)
 .prod.secrets.env
-.staging.secrets.generated.json
 .prod.secrets.generated.json
 
 # macOS Finder/iCloud conflict copies ("name 2.ext")
