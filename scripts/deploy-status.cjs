@@ -10,6 +10,7 @@
  */
 const path = require("path");
 const { execFile } = require("child_process");
+const { packageBin } = require("./package-bin.cjs");
 const { promisify } = require("util");
 const run = promisify(execFile);
 
@@ -62,14 +63,12 @@ function behindCount(logOutput) {
 const git = (...a) => run("git", a, { cwd: ROOT }).then((r) => r.stdout);
 const wrangler = async (dir, args) => {
   try {
-    const { stdout } = await run(
-      "pnpm",
-      ["exec", "wrangler", ...args, "--json"],
-      {
-        cwd: path.join(ROOT, "apps", dir),
-        maxBuffer: 16 * 1024 * 1024,
-      },
-    );
+    const cwd = path.join(ROOT, "apps", dir);
+    const [node, wrangler] = packageBin("wrangler", cwd);
+    const { stdout } = await run(node, [...wrangler, ...args, "--json"], {
+      cwd,
+      maxBuffer: 16 * 1024 * 1024,
+    });
     return JSON.parse(stdout.slice(stdout.indexOf("[")));
   } catch (e) {
     const msg = `${e.stderr ?? ""}${e.stdout ?? ""}${e.message}`;
