@@ -37,7 +37,7 @@
 | 1 | 送出申請（店名、聯絡人、Email、電話、地址、國家／縣市、可選市集、座標） | `POST /onboarding/applications`；每個 IP 每小時 5 筆（D1 條件 upsert） | → `submitted` |
 | 2 | 自動配發 subdomain（內部識別用，不再對申請人顯示網址） | `generateSubdomain` + 最多 5 次重試 | — |
 | 3 | 發出 application secret | DB 存 hash；正式環境透過申請信箱寄出 `/status/:id#secret` 查詢連結 | — |
-| 4 | 通知平台、寄「已收到申請」信 | `notifyPlatformOfNewApplication`（Slack 或 Email Service，見 `apps/management-api/ONBOARDING_NOTIFICATIONS.md`），`waitUntil` 執行，回應 202；同信箱已有待審申請也回 202，不另建申請 | — |
+| 4 | 通知平台、寄「已收到申請」信 | `notifyPlatformOfNewApplication`（Slack 或 Email Service，見 `apps/management-api/ONBOARDING_NOTIFICATIONS.md`），`waitUntil` 執行，回應 202；同信箱已有待審申請也回 202，不另建申請，改走下方「找回進度」的重寄規則（冷卻期滿才寄新連結，舊連結隨之失效） | — |
 | 5 | 平台審核清單（側欄顯示待審數量） | `GET /admin/onboarding/applications` | — |
 | 6 | 核准 | `POST /admin/onboarding/applications/:id/approve` | → `provisioning` |
 | 7 | 建立租戶與訂閱 | `createTenantWithSubscription` | 寫 `MANAGEMENT_DB` |
@@ -55,6 +55,8 @@
 **找回進度**：申請人在 `/find-application` 輸入原信箱。啟用寄信時，`POST /onboarding/applications/status-link` 只為該信箱最新一筆未駁回的申請重寄查詢連結，已開通的申請也適用。若查無申請或所有申請都已駁回，端點同樣回應 `202`，但不寄信。
 
 自助申請從送出當下起算 15 分鐘冷卻。冷卻期間要求重寄也會收到 `202`，系統不寄信，原連結仍有效。冷卻期滿後要求重寄，系統會產生新連結、使舊連結失效，並重新起算 15 分鐘。關閉寄信時，新申請的成功頁才直接提供查詢連結。
+
+重寄端點另有自己的限流：每個 IP 每小時 5 次，與送件的額度分開計算；超過時回 `429` `RATE_LIMITED`，不是 `202`。
 
 重新產生設定連結：`POST /admin/onboarding/applications/:id/setup-link`，只接受 `completed`
 申請；同一個 batch 作廢舊 token、發新的 24h token，並記稽核事件。後台開通資訊面板有按鈕。
