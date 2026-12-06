@@ -52,7 +52,9 @@
 駁回：`POST /admin/onboarding/applications/:id/reject` → `rejected`。原因必填（2–500 字），
 寫入 `rejection_reason` 並記稽核事件；申請人查詢頁會顯示原因。啟用申請人寄信時也會寄出駁回原因。
 
-找回進度：申請人到 `/find-application` 輸入原信箱，系統透過 `POST /onboarding/applications/status-link` 寄出最新查詢連結，舊連結失效。只有關閉寄信時，新申請的成功頁才直接提供查詢連結。
+**找回進度**：申請人在 `/find-application` 輸入原信箱。啟用寄信時，`POST /onboarding/applications/status-link` 只為該信箱最新一筆未駁回的申請重寄查詢連結，已開通的申請也適用。若查無申請或所有申請都已駁回，端點同樣回應 `202`，但不寄信。
+
+自助申請從送出當下起算 15 分鐘冷卻。冷卻期間要求重寄也會收到 `202`，系統不寄信，原連結仍有效。冷卻期滿後要求重寄，系統會產生新連結、使舊連結失效，並重新起算 15 分鐘。關閉寄信時，新申請的成功頁才直接提供查詢連結。
 
 重新產生設定連結：`POST /admin/onboarding/applications/:id/setup-link`，只接受 `completed`
 申請；同一個 batch 作廢舊 token、發新的 24h token，並記稽核事件。後台開通資訊面板有按鈕。
