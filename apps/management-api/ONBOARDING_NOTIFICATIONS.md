@@ -35,13 +35,11 @@ A provider failure never blocks approval: the setup-password delivery row is mar
 
 Production runs with `ONBOARDING_EMAIL_ENABLED = "true"` and the `cloudflare` provider since 2026-09-27. That day a controlled application received the receipt email, the platform alert, and — after approval — the setup-password email, whose link set the owner password; the test tenant was then terminated and its platform rows removed. Replies to `onboarding@makanmasak.com` reach an operator inbox through Email Routing.
 
-## Closing #410
+## Production acceptance record
 
-Do not close #410 based on unit tests or a deployment alone. An operator with Cloudflare production access must record all of the following in #410:
+On 2026-09-22 an operator verified the email channel, receipt of a controlled notification, the sidebar count and the malformed-body response in [#410](https://github.com/erictheng93/Makan-Masak/issues/410). To repeat that acceptance check, record:
 
 1. The UTC time and the enabled channel (Slack or Email Service fallback).
 2. A controlled production application submission and the received notification. Verify that it contains only the business name, application ID, and review URL — never the applicant's name, email address, or phone number.
 3. The platform administrator's sidebar shows the submitted application in its pending-review count, followed by normal rejection/removal of the test record.
 4. The deployed malformed-body contract: `POST` to the production application endpoint with body `{` returns `400` and error code `INVALID_JSON`.
-
-Provider configuration, production sending, and the evidence above require a Cloudflare account operator. They are deliberately outside the worker code change, so this document is a manual acceptance checklist rather than a claim that production notifications have been enabled.

@@ -2,7 +2,7 @@
 
 > **對應 master board**：平台管理 → 入駐流程；店家後台 → 開通與首次設定
 > **主要角色**：申請人（無帳號）、平台管理者（role 0）、新店主（role 1）
-> **最後對照原始碼**：2026-09-22
+> **最後對照原始碼**：2026-12-06（入口 A）
 
 ## 1. 定位
 
@@ -36,21 +36,23 @@
 | --- | --- | --- | --- |
 | 1 | 送出申請（店名、聯絡人、Email、電話、地址、國家／縣市、可選市集、座標） | `POST /onboarding/applications`；每個 IP 每小時 5 筆（D1 條件 upsert） | → `submitted` |
 | 2 | 自動配發 subdomain（內部識別用，不再對申請人顯示網址） | `generateSubdomain` + 最多 5 次重試 | — |
-| 3 | 發出 application secret | 只回給申請人一次，DB 存 hash；成功頁給出 `/status/:id#secret` 查詢連結 | — |
-| 4 | 通知平台、寄「已收到申請」信 | `notifyPlatformOfNewApplication`（Slack 或 Email Service，見 `apps/management-api/ONBOARDING_NOTIFICATIONS.md`），`waitUntil` 執行，失敗不影響 201 | — |
+| 3 | 發出 application secret | DB 存 hash；正式環境透過申請信箱寄出 `/status/:id#secret` 查詢連結 | — |
+| 4 | 通知平台、寄「已收到申請」信 | `notifyPlatformOfNewApplication`（Slack 或 Email Service，見 `apps/management-api/ONBOARDING_NOTIFICATIONS.md`），`waitUntil` 執行，回應 202；同信箱已有待審申請也回 202，不另建申請 | — |
 | 5 | 平台審核清單（側欄顯示待審數量） | `GET /admin/onboarding/applications` | — |
 | 6 | 核准 | `POST /admin/onboarding/applications/:id/approve` | → `provisioning` |
 | 7 | 建立租戶與訂閱 | `createTenantWithSubscription` | 寫 `MANAGEMENT_DB` |
 | 8 | 建立平台餐廳與店主帳號 | `createPlatformOwnerAccount` | 寫 `PLATFORM DB`：`restaurants`（`isAvailable: false`，幣別／時區依國別）、`users`、`shop_subscriptions`、`password_reset_tokens`，有選市集時加一筆 `market_join_requests`（待核准，不直接入市集） |
 | 9 | 產生設定密碼連結 | `createCredentialDelivery` | — |
 | 10 | 標記完成 | `UPDATE onboarding_applications SET status='completed'` | → `completed` |
-| 11 | 寄出憑證 | `dispatchCredentialDelivery` → Resend | 線上為 `manual`，不寄 |
-| 12 | 管理者從核准橫幅取得帳號與連結，轉交店主 | `PlatformOnboardingApplicationsView` | — |
+| 11 | 寄出憑證 | `dispatchCredentialDelivery` → Cloudflare Email Service | 成功記 `sent`，失敗記 `failed` |
+| 12 | 寄送失敗時，管理者從核准橫幅取得帳號與連結，轉交店主 | `PlatformOnboardingApplicationsView` | — |
 | 13 | 店主開連結設定密碼 | `https://admin.makanmasak.com/reset-password?token=…` → `POST /auth/reset-password` | token 作廢、`tokenVersion + 1` |
 | 14 | 店主以該帳號登入 | `POST /auth/login` | — |
 
 駁回：`POST /admin/onboarding/applications/:id/reject` → `rejected`。原因必填（2–500 字），
-寫入 `rejection_reason` 並記稽核事件；申請人查詢頁會顯示原因。駁回信已實作，線上同樣不寄。
+寫入 `rejection_reason` 並記稽核事件；申請人查詢頁會顯示原因。啟用申請人寄信時也會寄出駁回原因。
+
+找回進度：申請人到 `/find-application` 輸入原信箱，系統透過 `POST /onboarding/applications/status-link` 寄出最新查詢連結，舊連結失效。只有關閉寄信時，新申請的成功頁才直接提供查詢連結。
 
 重新產生設定連結：`POST /admin/onboarding/applications/:id/setup-link`，只接受 `completed`
 申請；同一個 batch 作廢舊 token、發新的 24h token，並記稽核事件。後台開通資訊面板有按鈕。
@@ -77,8 +79,7 @@
 > send_email binding，缺一個就記 `failed`。production 自 2026-09-27 起為 `"true"`，
 > 當天實測送達紀錄為 `email / sent`。
 
-> **國別、市集與幣別（9/20–9/21 那批）尚未部署。** 程式與測試在 main 上，但平台 `0028`、
-> 控制面 `0014` 與回填都還沒套到 production；順序見
+> **國別、市集與幣別的部署順序**：平台 `0028`、控制面 `0014` 與回填的歷史規劃見
 > `docs/superpowers/reviews/2026-09-21-onboarding-locale-and-market.md`。
 
 ### 入口 B：平台直接建店
@@ -118,8 +119,8 @@
 | 憑證寄送失敗 | **不回滾**，`credentialDelivery.status = failed` 並附錯誤訊息 | — | 🟠 P1 |
 | 設定連結過期或遺失（24h） | 管理者在開通資訊面板「重新產生連結」，舊 token 一併作廢 | — | 🟡 P2（已防） |
 | 同一 IP 一小時內超過 5 筆申請 | 429 | `RATE_LIMITED` | 🟡 P2（已防） |
-| 申請 body 不是合法 JSON | 400（`f8f5ef29`，截至 2026-09-21 尚未部署，線上仍回 500） | `INVALID_JSON` | ⚪ P3 |
-| 沒設任何通知管道 | 每筆申請 log `notification skipped`；平台只能靠側欄待審數量發現。production 是否已設見 #410 | — | 🟠 P1 |
+| 申請 body 不是合法 JSON | 400（#410 正式驗收） | `INVALID_JSON` | ⚪ P3 |
+| 沒設任何通知管道 | 每筆申請 log `notification skipped`；平台只能靠側欄待審數量發現。production Email 管道於 #410 完成驗收 | — | 🟠 P1 |
 | 缺 `INTERNAL_API_TOKEN`（入口 B） | 建店或建店主都失敗，剛建的列被停用。2026-09-15 查 production：api 與 management-api 都沒有這把 secret，入口 B 從未在線上跑過；之後有沒有補上未再確認 | — | 🔴 P0 |
 | 平台 DB binding 沒設定 | 「Platform DB binding is not configured」 | — | 🔴 P0 |
 | 本機開發沒有套齊兩套 migration | 核准會失敗——management 的 0010–0012 與平台 `migrations_fresh` 都要套進同一個 local D1 | — | 🟡 P2 |
@@ -141,14 +142,15 @@
 **測試**
 
 - `apps/management-api/src/__tests__/integration/onboarding-workflow.real.integration.test.ts`
+- `apps/api/src/__tests__/integration/onboarding-owner-activation.real.integration.test.ts` — 同一間試用店透過收件信查進度、核准後使用開通信設密碼並登入、上架餐點、儲存外帶設定及啟用店家 QR Code，再由訪客送出首單，店主以自己的帳號查到相同訂單。測試在寄信 binding 擷取信件，使用本機資料庫。
 - `apps/admin-dashboard/src/views/PlatformOnboardingApplicationsView.test.ts`
 - `apps/management-api/src/__tests__/onboarding-*.test.ts` — 限流、通知、寄信、國別與市集
 - `tests/e2e/integration/real-workflows.spec.ts` — nightly 走完兩個入口：申請 → 核准 → 設密碼 → 店主登入，以及後台建店 → 店主登入（#379）
 
-## 7. 已知缺口
+## 7. 驗收紀錄與已知缺口
 
 - **申請者信件**（#374）：開通信、駁回信、「已收到申請」信在 2026-09-27 起於 production 開啟（`c0f92c6b`，走 Cloudflare Email Service）。
-- **平台通知管道未確認**（#410）：Slack 或 Email Service 都需要營運者設定。
+- **平台通知已驗收**：2026-09-22 已確認 Email 通知送達及側欄待審數量，見 [#410](https://github.com/erictheng93/Makan-Masak/issues/410)。
 - **入口 B 在 production 從未跑過**：缺 `INTERNAL_API_TOKEN`（見 §5）。
 - **新店在探索頁的呈現**（#386，已修）：入駐不問營業時間，`business_hours` 為 NULL 時
   `getOpeningHoursStatus` 回 `unavailable`，卡片顯示「未提供營業時間」，不再是「休息中」；
