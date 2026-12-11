@@ -32,7 +32,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "vue-i18n": "^11.4.14"
+    "vue-i18n": "^11.4.27"
   },
   "devDependencies": {
     "@typescript/native": "npm:typescript@^7.0.2",

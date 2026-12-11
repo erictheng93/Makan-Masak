@@ -88,6 +88,22 @@ function checkExceptionScope(yaml, installedRoots) {
     }
   }
 
+  // The OSV exception applies to the advisory across all its npm packages.
+  const i18nAdvisoryPackages = new Set([
+    "vue-i18n",
+    "petite-vue-i18n",
+    "@intlify/vue-i18n-core",
+    "vue-i18n-bridge",
+  ]);
+  for (const document of lockDocuments) {
+    for (const key of Object.keys(document.packages || {})) {
+      const name = key.slice(0, key.lastIndexOf("@"));
+      if (i18nAdvisoryPackages.has(name)) {
+        assert.equal(key, "vue-i18n@11.4.27", "Review GHSA-mp7h-j8pr-w35w");
+      }
+    }
+  }
+
   const tarball = "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz";
   const integrity =
     "sha512-oLDq3jw7AcLqKWH2AhCpVTZl8mf6X2YReP+Neh0SJUzV/BdZYjth94tG5toiMB1PPrYtxOCfaoUCkvtuH+3AJA==";

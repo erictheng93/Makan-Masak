@@ -36,3 +36,8 @@ reason = "Version false positive: the integrity-pinned SheetJS CDN build is 0.20
 id = "GHSA-g3hv-75wg-m249"
 ignoreUntil = 2027-01-05
 reason = "minimatch globparts amplification; the only patched line is 11.0.1+ and no release on 3.x or 5.x is fixed. The old majors are pinned by their consumers (eslint/@eslint/eslintrc/@eslint/config-array and matcher-collection on ^3, filelist on ^5) and are not API-compatible with 11, so a blanket override would break lint and build tooling. Exploitation needs an attacker-controlled glob pattern with optimizationLevel >= 2 (default is 1); every consumer is dev/build/CLI tooling (lint, workbox-build, artillery CLI) fed repo-controlled patterns, none ships in a Worker or Vue bundle. Our direct glob dependency was moved to 14.x, which pulls minimatch 11. Remove once consumers move to minimatch 11."
+
+[[IgnoredVulns]]
+id = "GHSA-mp7h-j8pr-w35w"
+effectiveUntil = 2027-01-05
+reason = "OSV omits the <9 upper bound on the 7.x range. Upstream fixed 11.x in 11.4.14. check-dependency-security.cjs limits this exception to vue-i18n@11.4.27. Remove when OSV corrects the range: https://github.com/intlify/vue-i18n/security/advisories/GHSA-mp7h-j8pr-w35w."
