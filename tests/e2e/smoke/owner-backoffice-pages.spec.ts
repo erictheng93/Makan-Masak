@@ -58,7 +58,8 @@ function installBackofficeMocks(page: Page, session: OwnerSession) {
     groupOrders: 0,
     serviceBookings: 0,
     feedback: 0,
-    monitoring: 0,
+    monitoring: [] as string[],
+    alertRequests: 0,
     settings: 0,
   };
 
@@ -310,13 +311,37 @@ function installBackofficeMocks(page: Page, session: OwnerSession) {
     }
 
     if (method === "GET" && path.startsWith("/monitoring/")) {
-      stats.monitoring += 1;
+      stats.monitoring.push(path);
       if (path === "/monitoring/overview") {
         await fulfill(
           route,
           envelope({
             status: "healthy",
             uptime: 3600000,
+            metrics: {
+              apiMetrics: {
+                totalRequests: 200,
+                averageResponseTime: 82,
+                p95ResponseTime: 140,
+                errorRate: 0.01,
+              },
+              databaseMetrics: {
+                totalQueries: 50,
+                averageQueryTime: 12,
+                slowQueries: 0,
+              },
+              cacheMetrics: {
+                hitRate: 0.88,
+                totalHits: 88,
+                totalMisses: 12,
+                keyCount: 20,
+              },
+              errorMetrics: {
+                totalErrors: 1,
+                criticalErrors: 0,
+                errorsByType: {},
+              },
+            },
             keyMetrics: {
               requestsPerMinute: 24,
               averageResponseTime: 82,
@@ -343,58 +368,9 @@ function installBackofficeMocks(page: Page, session: OwnerSession) {
         return;
       }
 
-      if (path === "/monitoring/metrics") {
-        await fulfill(
-          route,
-          envelope({
-            apiMetrics: {
-              totalRequests: 200,
-              averageResponseTime: 82,
-              p95ResponseTime: 140,
-              errorRate: 0.01,
-            },
-            databaseMetrics: {
-              totalQueries: 50,
-              averageQueryTime: 12,
-              slowQueries: 0,
-            },
-            cacheMetrics: {
-              hitRate: 0.88,
-              totalHits: 88,
-              totalMisses: 12,
-              keyCount: 20,
-            },
-            errorMetrics: {
-              totalErrors: 1,
-              criticalErrors: 0,
-              errorsByType: {},
-            },
-          }),
-        );
-        return;
-      }
-
-      if (path === "/monitoring/alerts/rules") {
-        await fulfill(
-          route,
-          envelope({
-            rules: [
-              {
-                id: "rule-1",
-                name: "Smoke latency rule",
-                type: "performance",
-                config: { severity: "warning" },
-                isActive: true,
-                threshold: 1000,
-                condition: "greater_than",
-                triggerCount: 0,
-                lastTriggered: null,
-                createdAt: Date.now(),
-              },
-            ],
-            pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
-          }),
-        );
+      if (path.startsWith("/monitoring/alerts/")) {
+        stats.alertRequests += 1;
+        await route.fulfill({ status: 403 });
         return;
       }
 
@@ -635,7 +611,7 @@ test.describe("Smoke: owner backoffice management pages (owner role)", () => {
     await expect.poll(() => stats.feedback).toBeGreaterThan(0);
   });
 
-  test("6) Monitoring renders health, metrics, and alert rule surfaces", async ({
+  test("6) Monitoring shows performance without requesting platform alerts", async ({
     page,
   }) => {
     const session = await getSmokeOwnerSession();
@@ -647,8 +623,12 @@ test.describe("Smoke: owner backoffice management pages (owner role)", () => {
       page.getByRole("main").getByRole("heading", { name: /Monitoring/i }),
     ).toBeVisible();
     await expect(page.getByText(/Overall/i).first()).toBeVisible();
-    await expect(page.getByText(/Smoke latency rule/)).toBeVisible();
-    await expect.poll(() => stats.monitoring).toBeGreaterThanOrEqual(3);
+    await expect(page.getByText("Smoke recommendation")).toBeVisible();
+    expect(stats.alertRequests).toBe(0);
+    expect(stats.monitoring.sort()).toEqual([
+      "/monitoring/overview",
+      "/monitoring/reports/performance",
+    ]);
   });
 
   test("7) System settings renders persisted restaurant and contact settings", async ({

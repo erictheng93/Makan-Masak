@@ -61,6 +61,7 @@ const defaultActiveOrders = [
     status: "preparing",
     totalAmount: 180,
     tableId: 8,
+    table: { number: "A8" },
     createdAt: new Date().toISOString(),
     items: [{ id: 1 }, { id: 2 }, { id: 3 }],
   },
@@ -70,6 +71,7 @@ const defaultActiveOrders = [
     status: "ready",
     totalAmount: 220,
     tableId: 2,
+    table: { number: "B2" },
     createdAt: new Date(Date.now() - 3 * 60 * 1000).toISOString(),
     items: [{ id: 1 }, { id: 2 }],
   },
@@ -426,8 +428,8 @@ test.describe("Smoke: owner overview workflows (owner role)", () => {
     await openOwnerOverview(page, session);
     await waitForOverviewReady(page);
     const realtimeSection = sectionByHeading(page, LABELS.realtimeOrders);
-    await expect(realtimeSection.getByText(/Table #8/)).toBeVisible();
-    await expect(realtimeSection.getByText(/Table #2/)).toBeVisible();
+    await expect(realtimeSection.getByText(/Table A8/)).toBeVisible();
+    await expect(realtimeSection.getByText(/Table B2/)).toBeVisible();
     await expect(realtimeSection.getByText(/Preparing/)).toBeVisible();
     await expect(realtimeSection.getByText(/Ready/)).toBeVisible();
   });
@@ -582,9 +584,9 @@ test.describe("Smoke: owner overview workflows (owner role)", () => {
     });
     await openOwnerOverview(page, session);
     await waitForOverviewReady(page);
-    await expect(page.getByRole("button", { name: LABELS.retry })).toHaveCount(
-      0,
-    );
+    await expect(
+      page.getByRole("button", { name: LABELS.retry }),
+    ).toBeVisible();
     await expect(firstText(page, /NT\$1,250/)).toBeVisible();
     await expect(page.getByText(/Owner Main/)).toBeVisible();
     await expect(page.getByText(LABELS.noData).first()).toBeVisible();
@@ -624,9 +626,9 @@ test.describe("Smoke: owner overview workflows (owner role)", () => {
 
     await openOwnerOverview(page, session);
     await waitForOverviewReady(page);
-    await expect(page.getByRole("button", { name: LABELS.retry })).toHaveCount(
-      0,
-    );
+    await expect(
+      page.getByRole("button", { name: LABELS.retry }),
+    ).toBeVisible();
     await expect(page.getByText("NT$0", { exact: true }).first()).toBeVisible();
     expect(await page.getByText(LABELS.noData).count()).toBeGreaterThanOrEqual(
       2,

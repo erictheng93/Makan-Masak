@@ -168,7 +168,7 @@ const layer3Reason =
 interface GuestOrderResponse {
   success: boolean;
   data?: {
-    order?: { id?: number };
+    order?: { id?: string };
     guestToken?: string;
   };
 }
@@ -211,29 +211,29 @@ test.describe("Smoke: Layer 3 (guest happy path round-trip)", () => {
       true,
     );
     const createBody = (await createRes.json()) as GuestOrderResponse;
-    expect(createBody.success).toBe(true);
     const orderId = createBody.data?.order?.id;
     const guestToken = createBody.data?.guestToken;
-    expect(typeof orderId, "missing order.id").toBe("number");
-    expect(typeof guestToken, "missing guestToken").toBe("string");
-
+    const headers = { Authorization: `Bearer ${guestToken}` };
+    const url = `${API_URL}/api/v1/guest-orders/${orderId}`;
     try {
-      const readRes = await fetch(`${API_URL}/api/v1/guest-orders/${orderId}`, {
-        headers: { Authorization: `Bearer ${guestToken}` },
-      });
+      expect(createBody.success).toBe(true);
+      expect(orderId).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+      );
+      expect(guestToken).toMatch(/^gt_/);
+      const readRes = await fetch(url, { headers });
       expect(readRes.ok, `guest order read status ${readRes.status}`).toBe(
         true,
       );
     } finally {
-      // Always attempt cleanup so a failed assertion doesn't leak an order
-      // into the target dataset.
-      if (orderId !== undefined && guestToken) {
-        await fetch(`${API_URL}/api/v1/guest-orders/${orderId}/cancel`, {
+      if (orderId && guestToken) {
+        const cancel = await fetch(`${url}/cancel`, {
           method: "POST",
-          headers: { Authorization: `Bearer ${guestToken}` },
-        }).catch(() => {
-          /* best-effort cleanup */
+          headers,
         });
+        expect(cancel.ok, `guest order cancel status ${cancel.status}`).toBe(
+          true,
+        );
       }
     }
   });

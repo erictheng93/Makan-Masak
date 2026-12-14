@@ -684,7 +684,7 @@ async function fillNewItem(
 }
 
 async function confirmDelete(page: Page) {
-  await page.getByTestId("confirm-modal-confirm").click();
+  await page.getByTestId("admin-delete-confirm").click();
 }
 
 function dragFirstCategoryToSecond(page: Page): Promise<void> {
@@ -820,10 +820,7 @@ test.describe("Smoke: owner menu management usage state", () => {
       price: "38",
       description: "Chef special",
     });
-    await page
-      .locator('[data-testid="item-modal"]')
-      .getByRole("button", { name: LABELS.saveButton })
-      .click();
+    await page.getByTestId("menu-item-submit").click();
     await expect(page.locator('[data-testid="item-modal"]')).not.toBeVisible();
 
     await expect.poll(() => mocks.stats.itemCreate).toBeGreaterThan(0);
@@ -843,7 +840,7 @@ test.describe("Smoke: owner menu management usage state", () => {
     const modal = page.locator('[data-testid="item-modal"]');
     await modal.getByTestId("menu-item-name-input").fill("Mango Cheesecake");
     await modal.getByTestId("menu-item-price-input").fill("22");
-    await modal.getByRole("button", { name: LABELS.updateButton }).click();
+    await modal.getByTestId("menu-item-submit").click();
     await expect(page.locator('[data-testid="item-modal"]')).not.toBeVisible();
 
     await expect.poll(() => mocks.stats.itemUpdate).toBeGreaterThan(0);
@@ -965,10 +962,7 @@ test.describe("Smoke: owner menu management usage state", () => {
       price: "18",
       description: "Should fail",
     });
-    await page
-      .locator('[data-testid="item-modal"]')
-      .getByRole("button", { name: LABELS.saveButton })
-      .click();
+    await page.getByTestId("menu-item-submit").click();
 
     await expect.poll(() => mocks.stats.itemCreate).toBe(1);
     // submitMenuItem returns before closeMenuItemModal() on a failed save, so
