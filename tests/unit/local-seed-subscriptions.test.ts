@@ -28,6 +28,33 @@ describe("local seed subscriptions", () => {
     );
     db.exec(seedSql);
 
+    const shop = db.prepare(
+      "SELECT enable_shop_mode, settings FROM restaurants WHERE id = ?",
+    );
+    const demo = shop.get(demoRestaurantId) as {
+      enable_shop_mode: number;
+      settings: string;
+    };
+    expect(demo.enable_shop_mode).toBe(1);
+    expect(JSON.parse(demo.settings)).toMatchObject({
+      enableDineIn: true,
+      enableTakeaway: true,
+    });
+    db.exec(`
+      UPDATE restaurants SET enable_shop_mode = 0;
+      INSERT INTO users (id, username, password_hash, role, restaurant_id)
+      VALUES ('other-chef', 'chef1', 'unchanged', 2, 'other-shop');
+    `);
+    db.exec(seedSql);
+    expect(shop.get(demoRestaurantId)).toMatchObject({ enable_shop_mode: 0 });
+
+    expect(
+      db
+        .prepare("SELECT password_hash FROM users WHERE id = 'other-chef'")
+        .pluck()
+        .get(),
+    ).toBe("unchanged");
+
     const owner = db
       .prepare(
         "SELECT username, role, restaurant_id FROM users WHERE username = ?",
@@ -82,6 +109,7 @@ function createSeedTables(db: Database.Database) {
       phone TEXT,
       email TEXT,
       settings TEXT,
+      enable_shop_mode INTEGER DEFAULT 0,
       is_available INTEGER,
       is_active INTEGER,
       created_at_ms INTEGER,
@@ -90,7 +118,7 @@ function createSeedTables(db: Database.Database) {
 
     CREATE TABLE users (
       id TEXT PRIMARY KEY,
-      username TEXT NOT NULL UNIQUE,
+      username TEXT NOT NULL,
       password_hash TEXT NOT NULL,
       email TEXT,
       full_name TEXT,

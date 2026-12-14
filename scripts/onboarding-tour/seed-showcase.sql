@@ -40,12 +40,6 @@ INSERT OR IGNORE INTO menu_items (
   (9507, '019469a0-0099-7000-8000-000000000099', 9502, '水煎包', '兩顆，底部煎得金黃', 5000, 'http://localhost:3099/food/pan-fried-buns.jpg', 1, 0, 2, 6, unixepoch('now') * 1000, unixepoch('now') * 1000),
   (9508, '019469a0-0099-7000-8000-000000000099', 9503, '珍珠奶茶', '手炒黑糖珍珠', 6500, 'http://localhost:3099/food/pearl-milk-tea.jpg', 1, 0, 0, 3, unixepoch('now') * 1000, unixepoch('now') * 1000);
 
--- seed-local's chef1 hash does not match the "chef123" the docs list, so pin
--- it here for the kitchen-display capture. Throwaway database only.
-UPDATE users
-SET password_hash = '$2a$10$CYu/cxG0pIu3bYV9KKS1/uoVJ69geTPct.gp3grvJBrijxrSnpqCC'
-WHERE username = 'chef1';
-
 -- Dine-in tables, so kitchen tickets read "桌 A3" rather than "No Table".
 INSERT OR IGNORE INTO tables (
   id, restaurant_id, number, name, capacity, qr_code, is_active, is_occupied,

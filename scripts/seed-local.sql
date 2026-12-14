@@ -37,6 +37,14 @@ INSERT OR IGNORE INTO restaurants (
   unixepoch('now') * 1000
 );
 
+-- Enable manual ordering on both fresh and previously seeded demo shops.
+-- Preserve any ordering preferences the developer has already set.
+UPDATE restaurants
+SET enable_shop_mode = 1,
+    settings = json_set(settings, '$.enableDineIn', json('true'), '$.enableTakeaway', json('true'))
+WHERE id = '019469a0-0099-7000-8000-000000000099'
+  AND settings = '{"currency":"TWD","language":"zh-Hant","allowGuestOrders":true}';
+
 INSERT OR IGNORE INTO users (
   id,
   username,
@@ -82,7 +90,7 @@ INSERT OR IGNORE INTO users (
   (
     '019469a1-0002-7000-8000-000000000003',
     'chef1',
-    '$2a$10$QhUvaTv8W79f9YWZFYcXR.GerC0AKNiq.lu1oFgOtxh4Nk0sKadM2',
+    '$2a$10$CYu/cxG0pIu3bYV9KKS1/uoVJ69geTPct.gp3grvJBrijxrSnpqCC',
     'chef1@makanmakan.local',
     'Demo Chef',
     2,
@@ -171,7 +179,7 @@ SET
     WHEN username = 'owner1'
       THEN '$2a$10$WkTTAnK2XuDaViXuuTUJRewW8dy5J3s3MaOC2gukyJx3.9Hf43JM6'
     WHEN username = 'chef1'
-      THEN '$2a$10$QhUvaTv8W79f9YWZFYcXR.GerC0AKNiq.lu1oFgOtxh4Nk0sKadM2'
+      THEN '$2a$10$CYu/cxG0pIu3bYV9KKS1/uoVJ69geTPct.gp3grvJBrijxrSnpqCC'
     WHEN username = 'service1'
       THEN '$2a$10$aO4Gn7RUDvQPBmVYXEBMQeT1uPQ2uKK.pqUov/o6F5qqRgQCbiNce'
     WHEN username = 'cashier1'
@@ -181,7 +189,9 @@ SET
   is_active = 1,
   is_verified = 1,
   updated_at_ms = unixepoch('now') * 1000
-WHERE username IN ('admin', 'owner1', 'chef1', 'service1', 'cashier1');
+WHERE (username = 'admin' AND restaurant_id IS NULL AND role = 0)
+   OR (restaurant_id = '019469a0-0099-7000-8000-000000000099'
+       AND username IN ('owner1', 'chef1', 'service1', 'cashier1'));
 
 -- The local admin is the top tier so it can manage other admin accounts.
-UPDATE users SET admin_tier = 'administrator' WHERE username = 'admin';
+UPDATE users SET admin_tier = 'administrator' WHERE username = 'admin' AND role = 0 AND restaurant_id IS NULL;
