@@ -438,18 +438,15 @@ async function deleteOrphanedImageMetadata(
 ): Promise<void> {
   if (imageIds.length === 0) return;
 
+  // A full page binds 202 values if both ID lists are expanded. D1 allows 100.
+  const ids = sql`(SELECT value FROM json_each(${JSON.stringify(imageIds)}))`;
   await createDatabase(env.DB)
     .update(images)
     .set({
       isActive: false,
       updatedAt: new Date(),
     })
-    .where(
-      or(
-        inArray(images.id, imageIds),
-        inArray(images.cloudflareImageId, imageIds),
-      ),
-    );
+    .where(or(inArray(images.id, ids), inArray(images.cloudflareImageId, ids)));
 }
 
 // 掃描 R2 圖片，刪除「超過 48h 且未被任何選單引用」的孤兒圖片。

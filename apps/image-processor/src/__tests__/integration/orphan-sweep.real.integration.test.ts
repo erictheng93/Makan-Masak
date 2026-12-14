@@ -33,7 +33,7 @@ beforeEach(async () => {
 });
 
 describe("sweepOrphanedImages real D1", () => {
-  it("marks new-pipeline metadata inactive when R2 id is stored as images.id", async () => {
+  it("marks metadata inactive for a full page of 100 R2 images", async () => {
     await testDb.drizzle.insert(images).values({
       id: "r2-orphan-id",
       restaurantId: "sweep-restaurant",
@@ -50,6 +50,12 @@ describe("sweepOrphanedImages real D1", () => {
       success: true,
       result: {
         images: [
+          ...Array.from({ length: 99 }, (_, i) => ({
+            id: `orphan-${i}`,
+            key: `orphan-${i}/original`,
+            variant: "original",
+            uploaded: new Date(Date.now() - 72 * HOUR).toISOString(),
+          })),
           {
             id: "r2-orphan-id",
             key: "r2-orphan-id/original",
@@ -63,9 +69,9 @@ describe("sweepOrphanedImages real D1", () => {
 
     await sweepOrphanedImages({ DB: testDb.bindings.DB } as Env, {
       imageStorage: { listStoredImages, deleteImageVariants },
-      resolveReferenced: async () => new Set<string>(),
     });
 
+    expect(deleteImageVariants).toHaveBeenCalledTimes(100);
     const [image] = await testDb.drizzle
       .select()
       .from(images)
