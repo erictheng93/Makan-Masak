@@ -30,6 +30,7 @@ export class PrintAgentService {
   private config: LocalPrintServiceConfig;
   private isInitialized = false;
   private initializing?: Promise<void>;
+  private registrations = new Map<string, Promise<boolean>>();
 
   constructor(config: LocalPrintServiceConfig) {
     this.config = config;
@@ -191,7 +192,18 @@ export class PrintAgentService {
     }
   }
 
-  async registerPrinter(device: PrinterDevice): Promise<boolean> {
+  registerPrinter(device: PrinterDevice): Promise<boolean> {
+    const pending = this.registrations.get(device.id);
+    if (pending) return pending;
+
+    const registration = this.registerOnce(device).finally(() => {
+      this.registrations.delete(device.id);
+    });
+    this.registrations.set(device.id, registration);
+    return registration;
+  }
+
+  private async registerOnce(device: PrinterDevice): Promise<boolean> {
     try {
       // Check if device is already registered
       const existing = this.printerService.getDevice(device.id);

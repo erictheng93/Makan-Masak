@@ -354,6 +354,12 @@ describe("PrinterDriver execution options", () => {
     await expect(waitForWrite()).resolves.toEqual(
       Buffer.from([0x1d, 0x49, 0x01]),
     );
+
+    const repeated = await factory.detectPrinter({
+      type: "network",
+      address: `127.0.0.1:${tcpPort}`,
+    });
+    expect(repeated?.id).toBe(detected?.id);
   });
 
   it("does not turn a connection timeout into a generic printer", () => {

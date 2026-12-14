@@ -93,6 +93,25 @@ describe("PrintAgentService printer encoding", () => {
     expect(device.capabilities).not.toHaveProperty("encoding");
   });
 
+  it("shares a concurrent registration and retries a failed connection", async () => {
+    vi.spyOn(PrinterService.prototype, "getDevice").mockReturnValue(null);
+    const register = vi
+      .spyOn(PrinterService.prototype, "registerPrinter")
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(undefined);
+    const agent = new PrintAgentService(buildConfig());
+
+    expect(
+      await Promise.all([
+        agent.registerPrinter(device),
+        agent.registerPrinter(device),
+      ]),
+    ).toEqual([false, false]);
+    expect(register).toHaveBeenCalledOnce();
+    expect(await agent.registerPrinter(device)).toBe(true);
+    expect(register).toHaveBeenCalledTimes(2);
+  });
+
   it("does not add encoding when the agent has no override", async () => {
     vi.spyOn(PrinterService.prototype, "getDevice").mockReturnValue(null);
     const registerPrinter = vi

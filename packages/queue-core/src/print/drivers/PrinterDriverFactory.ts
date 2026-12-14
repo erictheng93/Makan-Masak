@@ -9,6 +9,7 @@ import type {
   PrinterConnection,
   PrinterDevice,
 } from "@makanmasak/shared-types";
+import { createHash } from "node:crypto";
 import { createConnection } from "node:net";
 
 import { PRINTER_BRANDS } from "../config/brands";
@@ -177,6 +178,7 @@ export class PrinterDriverFactory {
     path?: string;
   }): Promise<PrinterDevice | null> {
     try {
+      if (connectionInfo.type !== "network") return null;
       const address = this.formatConnectionAddress(connectionInfo);
       console.log(
         `Detecting printer at ${String(connectionInfo.type).replace(/[\r\n\t]/g, " ")}:${String(
@@ -187,7 +189,8 @@ export class PrinterDriverFactory {
       );
 
       // 嘗試連接並查詢設備資訊
-      const deviceInfo = await this.queryDeviceInfo(connectionInfo);
+      const { host, port } = parseNetworkPrinterAddress(address);
+      const deviceInfo = await this.queryDeviceInfo(host, port);
 
       if (!deviceInfo) {
         return null;
@@ -198,7 +201,9 @@ export class PrinterDriverFactory {
       const model = this.identifyModel(deviceInfo, brand);
 
       const device: PrinterDevice = {
-        id: this.generateDeviceId(connectionInfo, model),
+        // Discovery and manual registration must identify the same endpoint,
+        // even when the printer does not answer the optional model query.
+        id: `NETWORK_${createHash("sha256").update(`${host.toLowerCase()}:${port}`).digest("hex")}`,
         name: `${brand.toUpperCase()} ${model}`,
         brand,
         model,
@@ -349,13 +354,9 @@ export class PrinterDriverFactory {
   }
 
   private async queryDeviceInfo(
-    connectionInfo: PrinterConnectionParams,
+    host: string,
+    port: number,
   ): Promise<string | null> {
-    if (connectionInfo.type !== "network") return null;
-
-    const address = this.formatConnectionAddress(connectionInfo);
-    const { host, port } = parseNetworkPrinterAddress(address);
-
     // GS I n is the ESC/POS printer-ID query. Its response is optional across
     // vendors, so a successful TCP connection with no answer is still a
     // discoverable *generic* ESC/POS printer. We never infer a brand from a
@@ -415,20 +416,6 @@ export class PrinterDriverFactory {
 
     // 如果沒有找到特定型號，返回通用型號
     return brandConfig?.defaultModel || "Generic";
-  }
-
-  private generateDeviceId(
-    connectionInfo: PrinterConnectionParams,
-    model: string,
-  ): string {
-    const prefix = (connectionInfo.type ?? "dev").toUpperCase();
-    const address = this.formatConnectionAddress(connectionInfo).replace(
-      /[^a-zA-Z0-9]/g,
-      "_",
-    );
-    const modelSafe = model.replace(/[^a-zA-Z0-9]/g, "_");
-    const timestamp = Date.now().toString(36);
-    return `${prefix}_${modelSafe}_${address}_${timestamp}`;
   }
 
   private async scanConnectionType(
