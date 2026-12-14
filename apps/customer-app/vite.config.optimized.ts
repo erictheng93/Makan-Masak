@@ -163,7 +163,7 @@ export default defineConfig({
           "ui-vendor": ["@headlessui/vue", "@heroicons/vue"],
 
           // Utilities (42KB - acceptable)
-          "utils-vendor": ["axios", "dayjs"],
+          "utils-vendor": ["axios"],
 
           // QR Scanner - LAZY LOADED (not in initial bundle)
           // Loaded only when /scan route is accessed
@@ -239,7 +239,6 @@ export default defineConfig({
       "pinia",
       "@vueuse/core",
       "axios",
-      "dayjs",
       "@tanstack/vue-query",
     ],
     // CRITICAL: Exclude QR library from pre-bundling

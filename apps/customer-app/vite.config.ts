@@ -206,9 +206,6 @@ export default defineConfig({
           if (id.includes("node_modules/axios/")) {
             return "axios";
           }
-          if (id.includes("node_modules/dayjs/")) {
-            return "dayjs";
-          }
 
           // QR code libraries - lazy load these large libraries
           if (id.includes("node_modules/@zxing/library")) {
@@ -305,7 +302,6 @@ export default defineConfig({
       "pinia",
       "@vueuse/core",
       "axios",
-      "dayjs",
       "@tanstack/vue-query",
     ],
     exclude: ["@zxing/library"],

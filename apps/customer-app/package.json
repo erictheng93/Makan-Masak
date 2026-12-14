@@ -32,7 +32,6 @@
     "@zxing/library": "^0.20.0",
     "autoprefixer": "^10.5.0",
     "axios": "^1.17.0",
-    "dayjs": "^1.11.23",
     "maplibre-gl": "6.4.1",
     "pinia": "^2.1.0",
     "pmtiles": "^4.4.1",
