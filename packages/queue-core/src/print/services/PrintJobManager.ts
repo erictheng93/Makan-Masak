@@ -14,6 +14,13 @@ import type {
 
 import { PrintJobError } from "../errors/PrintErrors";
 
+// ponytail: Keep only a fixed in-memory history. Long-term audits need persistent storage.
+const JOB_HISTORY_LIMIT = 200;
+
+function isActive(status: PrintJobStatus): boolean {
+  return status === "pending" || status === "printing" || status === "paused";
+}
+
 export type PrintJobManagerConfig = PrintServiceConfig["queue"];
 
 /**
@@ -101,7 +108,22 @@ export class PrintJobManager {
       content: PrintContent;
     },
   ): Promise<PrintJob> {
-    if (this.jobs.size >= this.config.maxQueueSize) {
+    let active = 0;
+    let finished = 0;
+    for (const job of this.jobs.values()) {
+      if (isActive(job.status)) active++;
+      else finished++;
+    }
+
+    // Map iteration follows creation order, even when jobs finish out of order.
+    for (const [id, job] of this.jobs) {
+      if (finished <= JOB_HISTORY_LIMIT) break;
+      if (isActive(job.status)) continue;
+      this.jobs.delete(id);
+      finished--;
+    }
+
+    if (active >= this.config.maxQueueSize) {
       throw new PrintJobError("Print queue is full");
     }
 
