@@ -174,17 +174,24 @@ describe("dashboard aggregate filters", () => {
         count: 1,
         avg_duration: received?.dateTo === "2026-06-30" ? 10 : 99,
       },
+      { status: "failed", count: 1 },
+      { status: "pending", count: 2 },
     ]);
-    const result = await new ImageService(
+    const pending = new ImageService(
       buildEnv("https://images.test"),
     ).getImageAnalytics(options);
-    expect(result).toMatchObject({
+    // All three independent reads start before the first result arrives.
+    expect(database.getImageAnalyticsSummary).toHaveBeenCalledWith(options);
+    expect(database.getCategoryStats).toHaveBeenCalledWith(options);
+    expect(database.getJobStats).toHaveBeenCalledWith(options);
+    expect(await pending).toMatchObject({
       success: true,
       analytics: {
         totalImages: 2,
         totalSize: 2048,
         uploadsByCategory: [{ category: "menu", count: 2 }],
         avgProcessingTime: 10,
+        errorRate: 25,
       },
     });
   });

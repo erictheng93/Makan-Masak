@@ -53,17 +53,6 @@ function toImageMetadata(result: Image, detail: boolean): ImageMetadata {
   };
 }
 
-type CategoryStatsRow = {
-  category: string | null;
-  count: number;
-};
-
-type JobStatsRow = {
-  status: string;
-  count: number;
-  avg_duration: number | null;
-};
-
 const parseProcessingJobId = (jobId: string): number | null => {
   const id = Number(jobId);
   return Number.isInteger(id) && id > 0 ? id : null;
@@ -606,62 +595,30 @@ export class ImageService {
     } = {},
   ): Promise<{ success: boolean; analytics?: ImageAnalytics; error?: string }> {
     try {
-      // Basic statistics
-      // Use database service for analytics summary
-      const basicStats =
-        await this.dbImageService.getImageAnalyticsSummary(options);
-
-      // Category breakdown
-      // Use database service for category stats
-      const categoryStats = await this.dbImageService.getCategoryStats(options);
-
-      // Processing job statistics
-      // Use database service for job stats
-      const jobStats = await this.dbImageService.getJobStats(options);
-
-      const analytics: ImageAnalytics = {
-        totalImages: (basicStats?.total_images as number) || 0,
-        totalSize: (basicStats?.total_storage as number) || 0,
-        avgProcessingTime: 0, // Will be calculated from job stats
-        mostUsedVariants: [], // Would need variant usage tracking
-        uploadsByCategory: ((categoryStats || []) as CategoryStatsRow[]).map(
-          (row) => ({
-            category: row.category || "uncategorized",
-            count: row.count,
-          }),
-        ),
-        errorRate: 0, // Calculate from job stats
-        storageUsage: {
-          original: (basicStats?.total_storage as number) || 0,
-          variants: 0, // Would need variant size tracking
-          total: (basicStats?.total_storage as number) || 0,
-        },
-      };
-
-      // Calculate processing metrics from job stats
-      const jobResults = jobStats || [];
-      const completedJobs = jobResults.find(
-        (row: JobStatsRow) => row.status === "completed",
-      );
-      const failedJobs = (jobResults as JobStatsRow[]).find(
-        (row) => row.status === "failed",
-      );
-      const totalJobs = (jobResults as JobStatsRow[]).reduce(
-        (sum, row) => sum + row.count,
-        0,
-      );
-
-      if (completedJobs) {
-        analytics.avgProcessingTime = completedJobs.avg_duration || 0;
-      }
-
-      if (failedJobs && totalJobs > 0) {
-        analytics.errorRate = (failedJobs.count / totalJobs) * 100;
-      }
+      const [summary, categories, jobs] = await Promise.all([
+        this.dbImageService.getImageAnalyticsSummary(options),
+        this.dbImageService.getCategoryStats(options),
+        this.dbImageService.getJobStats(options),
+      ]);
+      const totalJobs = jobs.reduce((sum, row) => sum + row.count, 0);
+      const failed = jobs.find((row) => row.status === "failed")?.count ?? 0;
+      const completed = jobs.find((row) => row.status === "completed");
+      const totalSize = summary.total_storage;
 
       return {
         success: true,
-        analytics,
+        analytics: {
+          totalImages: summary.total_images,
+          totalSize,
+          avgProcessingTime: completed?.avg_duration || 0,
+          mostUsedVariants: [],
+          uploadsByCategory: categories.map(({ category, count }) => ({
+            category: category || "uncategorized",
+            count,
+          })),
+          errorRate: totalJobs > 0 ? (failed / totalJobs) * 100 : 0,
+          storageUsage: { original: totalSize, variants: 0, total: totalSize },
+        },
       };
     } catch (error) {
       console.error("Error getting image analytics:", error);
