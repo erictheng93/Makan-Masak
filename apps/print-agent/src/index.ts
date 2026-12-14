@@ -5,13 +5,12 @@
  * Integrates with queue-core printing modules
  */
 
-import { config } from "dotenv";
+import { loadEnvironment } from "./config/environment";
 import { LocalPrintService } from "./LocalPrintService";
 import { createDefaultConfig } from "./config/defaults";
 import { validateConfig } from "./config/validation";
 
-// Load environment variables
-config();
+loadEnvironment();
 
 async function main() {
   try {
