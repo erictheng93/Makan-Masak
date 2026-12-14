@@ -1,65 +1,42 @@
-import dayjs from "dayjs";
-import "dayjs/locale/zh-tw";
-import relativeTime from "dayjs/plugin/relativeTime";
-import localizedFormat from "dayjs/plugin/localizedFormat";
 import { translate as t } from "@/utils/i18n";
 
-// 設定 dayjs
-dayjs.locale("zh-tw");
-dayjs.extend(relativeTime);
-dayjs.extend(localizedFormat);
-
-// Accepts every shape dayjs accepts at runtime. `number` covers Unix-ms
-// integers from the Order wire contract; string covers ISO; Date covers
-// null/undefined short-circuit to "".
 type DateInput = string | Date | number | null | undefined;
+type DateFormat = "YYYY-MM-DD HH:mm" | "YYYY-MM-DD" | "HH:mm";
 
-/**
- * 格式化日期時間
- */
+function parseDate(input: DateInput): Date | undefined {
+  if (input == null || input === "") return;
+  // Bare ISO dates represent a local calendar day in the customer UI.
+  if (typeof input === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input)) {
+    const date = new Date(input + "T00:00:00");
+    return localDate(date) === input ? date : undefined;
+  }
+  const date = input instanceof Date ? input : new Date(input);
+  return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
+const pad = (value: number) => String(value).padStart(2, "0");
+
+function localDate(date: Date): string {
+  return [
+    String(date.getFullYear()).padStart(4, "0"),
+    pad(date.getMonth() + 1),
+    pad(date.getDate()),
+  ].join("-");
+}
+
 export const formatDateTime = (
   date: DateInput,
-  format: string = "YYYY-MM-DD HH:mm",
+  format: DateFormat = "YYYY-MM-DD HH:mm",
 ): string => {
-  if (date == null || date === "") return "";
-
-  try {
-    return dayjs(date).format(format);
-  } catch (error) {
-    console.warn("日期格式化失敗:", error);
-    return String(date);
-  }
+  const value = parseDate(date);
+  if (!value) return "";
+  if (format === "YYYY-MM-DD") return localDate(value);
+  const time = pad(value.getHours()) + ":" + pad(value.getMinutes());
+  return format === "HH:mm" ? time : localDate(value) + " " + time;
 };
 
-/**
- * 格式化相對時間
- */
-export const formatRelativeTime = (date: DateInput): string => {
-  if (date == null || date === "") return "";
-
-  try {
-    return dayjs(date).fromNow();
-  } catch (error) {
-    console.warn("相對時間格式化失敗:", error);
-    return String(date);
-  }
-};
-
-/**
- * 格式化日期 - 僅日期部分
- */
-export const formatDate = (date: DateInput): string => {
-  return formatDateTime(date, "YYYY-MM-DD");
-};
-
-/**
- * 格式化時間 - 僅時間部分
- * @param date 日期字串或 Date 物件
- * @returns 格式化後的時間字串
- */
-export const formatTime = (date: string | Date): string => {
-  return formatDateTime(date, "HH:mm");
-};
+export const formatDate = (date: DateInput): string =>
+  formatDateTime(date, "YYYY-MM-DD");
 
 /**
  * 格式化電話號碼
