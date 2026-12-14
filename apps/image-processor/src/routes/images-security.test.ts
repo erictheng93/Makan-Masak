@@ -54,7 +54,43 @@ function call(path: string, role: number, init: RequestInit = {}) {
   );
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it.each(["single", "bulk"])(
+  "purges the edge copy and reports failed metadata cleanup on %s delete",
+  async (mode) => {
+    const purge = vi.fn().mockResolvedValue(true);
+    vi.stubGlobal("caches", { default: { delete: purge } });
+    vi.spyOn(ImageService.prototype, "getImageMetadata").mockResolvedValue({
+      success: true,
+      data: { variants: { original: "original" } },
+    } as never);
+    vi.spyOn(ImageService.prototype, "deleteImageVariants").mockResolvedValue({
+      success: true,
+    });
+    vi.spyOn(ImageService.prototype, "deleteImageMetadata").mockResolvedValue({
+      success: false,
+      error: "D1 offline",
+    });
+
+    const response =
+      mode === "single"
+        ? await call(`/${IMAGE_ID}`, 0, { method: "DELETE" })
+        : await call("/bulk", 0, {
+            method: "POST",
+            body: JSON.stringify({ imageIds: [IMAGE_ID], operation: "delete" }),
+          });
+    expect(purge).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: `https://images.test/images/${IMAGE_ID}/original`,
+      }),
+    );
+    expect(await response.json()).toMatchObject({ success: false });
+  },
+);
 
 describe("image-processor security regressions", () => {
   it("GET /images returns 403 for a non-admin without restaurantId", async () => {

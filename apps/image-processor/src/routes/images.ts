@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { ImageService } from "../services/image-service";
 import { readImageDimensions } from "../utils/image-dimensions";
@@ -483,6 +483,34 @@ app.put(
   },
 );
 
+async function deleteImage(
+  c: Context<{ Bindings: Env }>,
+  service: ImageService,
+  imageId: string,
+  metadata?: ImageMetadata,
+) {
+  const variants = variantsFromMetadata(metadata);
+  const removed = await service.deleteImageVariants(imageId, variants);
+  if (!removed.success) return removed;
+
+  // Once R2 is gone, purge the edge copies even if metadata cleanup fails.
+  const cache = edgeCache();
+  if (cache)
+    runAfterResponse(
+      c,
+      Promise.all(
+        variants.map((variant) =>
+          cache.delete(variantCacheKey(c.req.url, imageId, variant)),
+        ),
+      ),
+    );
+
+  const result = await service.deleteImageMetadata(imageId);
+  return result.success
+    ? result
+    : { success: false, error: "Failed to delete image metadata" };
+}
+
 /**
  * Delete image
  * DELETE /images/:imageId
@@ -499,12 +527,11 @@ app.delete(
       const imageService = new ImageService(c.env);
 
       const metadataResult = await imageService.getImageMetadata(imageId);
-      const variants = metadataResult.success
-        ? variantsFromMetadata(metadataResult.data)
-        : fallbackVariantKeys;
-      const deleteResult = await imageService.deleteImageVariants(
+      const deleteResult = await deleteImage(
+        c,
+        imageService,
         imageId,
-        variants,
+        metadataResult.data,
       );
 
       if (!deleteResult.success) {
@@ -516,29 +543,6 @@ app.delete(
           500,
         );
       }
-
-      // Delete metadata from database
-      const deleteMetadataResult =
-        await imageService.deleteImageMetadata(imageId);
-
-      if (!deleteMetadataResult.success) {
-        console.error(
-          "Failed to delete image metadata:",
-          deleteMetadataResult.error,
-        );
-        // Continue anyway since the image objects were deleted from R2.
-      }
-
-      const cache = edgeCache();
-      if (cache)
-        runAfterResponse(
-          c,
-          Promise.all(
-            variants.map((variant) =>
-              cache.delete(variantCacheKey(c.req.url, imageId, variant)),
-            ),
-          ),
-        );
 
       return c.json({
         success: true,
@@ -856,18 +860,13 @@ app.post(
 
           switch (operation) {
             case "delete": {
-              const deleteResult = await imageService.deleteImageVariants(
+              const result = await deleteImage(
+                c,
+                imageService,
                 imageId,
-                variantsFromMetadata(metadata),
+                metadata,
               );
-              if (deleteResult.success) {
-                await imageService.deleteImageMetadata(imageId);
-              }
-              results.push({
-                imageId,
-                success: deleteResult.success,
-                error: deleteResult.error,
-              });
+              results.push({ imageId, ...result });
               break;
             }
 
