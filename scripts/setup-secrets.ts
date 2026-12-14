@@ -7,6 +7,7 @@
  * Purpose: Set up secure environment variables and secrets for all environments
  */
 
+import { wranglerCommand } from "./wrangler-command";
 import { spawnSync } from "child_process";
 import { existsSync, readFileSync, writeFileSync, copyFileSync } from "fs";
 import { createInterface } from "readline";
@@ -53,6 +54,8 @@ function runCommand(
     shell: false,
   });
 
+  if (result.error) throw result.error;
+  if (result.status === 9009) throw new Error("Cannot run pnpm.cmd");
   return {
     success: result.status === 0,
     output: result.stdout || "",
@@ -63,17 +66,7 @@ function runWrangler(
   args: string[],
   silent = false,
 ): { success: boolean; output: string } {
-  const wranglerCmd =
-    process.platform === "win32" ? "wrangler.cmd" : "wrangler";
-
-  // Try direct wrangler first, fallback to npx
-  let result = runCommand(wranglerCmd, args, silent);
-  if (!result.success) {
-    const npxCmd = process.platform === "win32" ? "npx.cmd" : "npx";
-    result = runCommand(npxCmd, ["wrangler", ...args], silent);
-  }
-
-  return result;
+  return runCommand(...wranglerCommand(args), silent);
 }
 
 function generateSecret(): string {
@@ -107,11 +100,8 @@ async function setSecret(
     console.log(colors.green(`✅ Added ${secretName} to .env.local`));
   } else {
     // Use wrangler secret put with stdin
-    const wranglerCmd =
-      process.platform === "win32" ? "wrangler.cmd" : "wrangler";
     const result = spawnSync(
-      wranglerCmd,
-      ["secret", "put", secretName, "--env", env],
+      ...wranglerCommand(["secret", "put", secretName, "--env", env]),
       {
         input: secretValue,
         encoding: "utf-8",

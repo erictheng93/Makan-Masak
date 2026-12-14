@@ -7,6 +7,7 @@
  * Purpose: Execute all 16 migrations to a test database and verify structure
  */
 
+import { wranglerCommand } from "./wrangler-command";
 import { spawnSync } from "child_process";
 import { existsSync, mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
@@ -61,12 +62,11 @@ function log(message: string) {
   logBuffer += message + "\n";
 }
 
-function runNpx(
+function runWrangler(
   args: string[],
   silent = false,
 ): { success: boolean; output: string } {
-  const npxCmd = process.platform === "win32" ? "npx.cmd" : "npx";
-  const result = spawnSync(npxCmd, args, {
+  const result = spawnSync(...wranglerCommand(args), {
     encoding: "utf-8",
     stdio: silent ? "pipe" : "inherit",
     shell: false,
@@ -76,13 +76,6 @@ function runNpx(
     success: result.status === 0,
     output: result.stdout || "",
   };
-}
-
-function runWrangler(
-  args: string[],
-  silent = false,
-): { success: boolean; output: string } {
-  return runNpx(["wrangler", ...args], silent);
 }
 
 function getCount(query: string): number {

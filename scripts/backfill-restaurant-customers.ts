@@ -22,6 +22,7 @@
  * runtime recomputed in the meantime is never overwritten.
  */
 
+import { wranglerCommand } from "./wrangler-command";
 import { spawnSync } from "node:child_process";
 
 /**
@@ -93,15 +94,13 @@ interface D1ExecuteResult {
 
 function execute(options: Options, statement: string): D1ExecuteResult {
   const run = spawnSync(
-    "npx",
-    [
-      "wrangler",
+    ...wranglerCommand([
       ...wranglerArgs(options),
       "--json",
       "--command",
       statement,
       "-y",
-    ],
+    ]),
     { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 },
   );
   if (run.status !== 0) {
