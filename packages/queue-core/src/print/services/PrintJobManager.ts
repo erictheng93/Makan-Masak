@@ -53,6 +53,7 @@ export class PrintJobManager {
     keyof PrintJobManagerEvents,
     ((payload: never) => void)[]
   >();
+  private retryTimers = new Set<NodeJS.Timeout>();
   private processingInterval?: NodeJS.Timeout;
   private isInitialized = false;
 
@@ -73,6 +74,9 @@ export class PrintJobManager {
 
   async shutdown(): Promise<void> {
     if (!this.isInitialized) return;
+    this.isInitialized = false;
+    for (const timer of this.retryTimers) clearTimeout(timer);
+    this.retryTimers.clear();
 
     // 停止處理器
     if (this.processingInterval) {
@@ -95,7 +99,6 @@ export class PrintJobManager {
     this.processing.clear();
     this.pausedDevices.clear();
     this.eventHandlers.clear();
-    this.isInitialized = false;
   }
 
   // =============================================
@@ -204,7 +207,13 @@ export class PrintJobManager {
     if (job.status !== "failed") return false;
 
     // 檢查重試次數
-    if (job.attempts >= job.maxAttempts) return false;
+    if (
+      Array.from(this.jobs.values()).filter((j) => isActive(j.status)).length >=
+      this.config.maxQueueSize
+    )
+      return false;
+
+    // Keep the exhausted attempt count so this manual attempt cannot auto-retry.
 
     this.updateJob(jobId, {
       status: "pending",
@@ -218,37 +227,11 @@ export class PrintJobManager {
 
   async pauseDeviceJobs(deviceId: string): Promise<void> {
     this.pausedDevices.add(deviceId);
-
-    // 暫停正在處理的作業
-    const processingJobs = this.getJobsByDevice(deviceId).filter(
-      (job) => job.status === "printing",
-    );
-
-    for (const job of processingJobs) {
-      this.updateJob(job.id, {
-        status: "paused",
-        updatedAt: new Date(),
-      });
-    }
-
     this.emit("device_jobs_paused", { deviceId });
   }
 
   async resumeDeviceJobs(deviceId: string): Promise<void> {
     this.pausedDevices.delete(deviceId);
-
-    // 恢復暫停的作業
-    const pausedJobs = this.getJobsByDevice(deviceId).filter(
-      (job) => job.status === "paused",
-    );
-
-    for (const job of pausedJobs) {
-      this.updateJob(job.id, {
-        status: "pending",
-        updatedAt: new Date(),
-      });
-    }
-
     this.emit("device_jobs_resumed", { deviceId });
   }
 
@@ -386,17 +369,19 @@ export class PrintJobManager {
   }
 
   private handleJobError(job: PrintJob, error: unknown): void {
-    const shouldRetry = job.attempts < job.maxAttempts;
+    const shouldRetry = this.isInitialized && job.attempts < job.maxAttempts;
     const errorMessage = error instanceof Error ? error.message : String(error);
 
     if (shouldRetry) {
       // 重試邏輯 - 延遲後重新加入佇列
-      setTimeout(() => {
+      const timer = setTimeout(() => {
+        this.retryTimers.delete(timer);
         this.updateJob(job.id, {
           status: "pending",
           updatedAt: new Date(),
         });
       }, this.config.retryDelay);
+      this.retryTimers.add(timer);
 
       this.emit("job_retry_scheduled", {
         job: this.jobs.get(job.id)!,

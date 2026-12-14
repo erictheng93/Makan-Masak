@@ -77,7 +77,7 @@ describe("PrintJobManager capacity", () => {
     expect(manager.getQueueStatistics().pending).toBe(2);
   });
 
-  it("counts printing and paused jobs even after they leave pending", async () => {
+  it("counts printing and pending jobs while the device is paused", async () => {
     let finish!: () => void;
     manager.setJobExecutor(
       () =>
@@ -86,19 +86,65 @@ describe("PrintJobManager capacity", () => {
         }),
     );
     await manager.initialize();
-    await manager.createJob(request);
-    await manager.createJob(request);
+    const first = await manager.createJob(request);
+    const second = await manager.createJob(request);
     await vi.advanceTimersByTimeAsync(1000);
     try {
       expect(manager.getQueueStatistics().processing).toBe(1);
       await expect(manager.createJob(request)).rejects.toThrow(PrintJobError);
       await manager.pauseDeviceJobs(request.deviceId);
-      expect(manager.getQueueStatistics().paused).toBe(1);
+      expect(first.status).toBe("printing");
       await expect(manager.createJob(request)).rejects.toThrow(PrintJobError);
     } finally {
       finish();
       await vi.advanceTimersByTimeAsync(0);
     }
+    manager.setJobExecutor(async () => {});
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(first.status).toBe("completed");
+    expect(second.status).toBe("pending");
+    await manager.createJob(request);
+    await expect(manager.createJob(request)).rejects.toThrow(PrintJobError);
+    await manager.resumeDeviceJobs(request.deviceId);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(second.status).toBe("completed");
+  });
+
+  it("allows one manual attempt per retry and respects capacity", async () => {
+    const print = vi.fn().mockRejectedValue(new Error("offline"));
+    manager.setJobExecutor(print);
+    await manager.initialize();
+    const job = await manager.createJob(request);
+    expect(await manager.retryJob(job.id)).toBe(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(job.status).toBe("failed");
+    expect(await manager.retryJob(job.id)).toBe(true);
+    expect(job.status).toBe("pending");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(job.status).toBe("failed");
+    expect(print).toHaveBeenCalledTimes(2);
+    await manager.createJob(request);
+    await manager.createJob(request);
+    expect(await manager.retryJob(job.id)).toBe(false);
+  });
+
+  it("clears scheduled retries on shutdown", async () => {
+    manager = new PrintJobManager({
+      maxQueueSize: 2,
+      maxConcurrentJobs: 1,
+      maxRetries: 2,
+      retryDelay: 5000,
+      jobTimeout: 5000,
+    });
+    manager.setJobExecutor(vi.fn().mockRejectedValue(new Error("offline")));
+    await manager.initialize();
+    const job = await manager.createJob(request);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(vi.getTimerCount()).toBe(2);
+    await manager.shutdown();
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(job.status).not.toBe("pending");
   });
 
   it("keeps the newest 200 completed jobs alongside active jobs", async () => {
