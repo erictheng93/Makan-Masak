@@ -82,28 +82,37 @@ MakanMasak is a serverless, multi-tenant **night-market / 商圈 marketplace pla
 
 ### Prerequisites
 
-- Node.js 22+ (engines requires `>=22.18.0`)
-- pnpm 10+ (required - repo pins `pnpm@10.24.0` via `packageManager`; do not use npm or yarn)
-- Cloudflare Account (paid plan for D1, R2, Images)
-- Wrangler CLI: `pnpm add -g wrangler`
+- Node.js 24 LTS for local development. The workspace minimum is 22.18.0. Node 26 fails the engine check for the pinned version of `better-sqlite3`.
+- pnpm 12 (the root `packageManager` field pins the version). Wrangler is a workspace dependency.
 
 ### Setup
 
 ```bash
-# 1. Clone and install
 git clone https://github.com/erictheng93/Makan-Masak.git
 cd Makan-Masak
 pnpm install
+pnpm exec playwright install chromium
+```
 
-# 2. Authenticate with Cloudflare
-pnpm wrangler login
+For a fresh checkout, copy each worker's `.dev.vars.example` to `.dev.vars` under
+`apps/api`, `apps/realtime` and `apps/management-api`. Replace the example
+secrets with random local values. Run `openssl rand -hex 32` separately for
+each secret. Use the same `JWT_SECRET` in all three files and the same
+`INTERNAL_API_TOKEN` in both API files. Give the API its own `QR_SIGNING_KEY`.
+Keep existing local secrets if present. The default local API runs without
+remote bindings, so Cloudflare-backed AI features require separate setup.
 
-# 3. Set up local database
+```bash
 pnpm db:migrate:local
-
-# 4. Start all apps
+pnpm db:seed:local      # demo restaurant and staff
+pnpm db:seed:local:e2e  # sample menu, tables and management fixtures
 pnpm dev
 ```
+
+The seeds are for local development only. Re-running them resets demo staff
+passwords, the trial period and test fixtures. Sign in to the dashboard as
+`owner1` with `owner123` or the kitchen display as `chef1` with `chef123`.
+On the customer home page, choose **Manual Input** and search for **MakanMasak Demo Restaurant**.
 
 ### Development URLs
 
@@ -119,7 +128,7 @@ API (Workers):      http://localhost:8787
 ### Common Commands
 
 ```bash
-pnpm dev              # Start all apps in parallel
+pnpm dev              # Start the web apps and local Workers
 pnpm build            # Build all apps
 pnpm typecheck        # TypeScript check (0 errors)
 pnpm lint             # ESLint check (0 errors)
