@@ -321,6 +321,36 @@ async function managementToken() {
 }
 
 describe("Onboarding public API workflow — real integration", () => {
+  it("bounds tenant pages and orders equal creation times consistently", async () => {
+    const db = createManagementDb();
+    const env = createEnv(db, createPlatformDb());
+    db.raw().exec(`
+      INSERT INTO tenants (id, business_name, contact_email, subdomain, license_key, created_at)
+      VALUES ('a', 'First', 'a@example.test', 'a', 'a', '2026-01-01'),
+             ('b', 'Second', 'b@example.test', 'b', 'b', '2026-01-01')
+    `);
+    const headers = { Authorization: `Bearer ${await managementToken()}` };
+    const list = async (query: string) => {
+      const response = await app.fetch(
+        new Request(`https://management.test/api/v1/tenants?${query}`, {
+          headers,
+        }),
+        env,
+      );
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    expect(await list("limit=-1&page=0")).toMatchObject({
+      data: [{ id: "b" }],
+      pagination: { page: 1, limit: 1, total: 2, totalPages: 2 },
+    });
+    expect(await list("limit=1&page=2")).toMatchObject({ data: [{ id: "a" }] });
+    expect(await list("limit=bad&search=Second")).toMatchObject({
+      data: [{ id: "b" }],
+      pagination: { limit: 20, total: 1 },
+    });
+  });
+
   it("blocks a paid tier disabled for the application country before provisioning", async () => {
     const db = createManagementDb();
     const platformDb = createPlatformDb();

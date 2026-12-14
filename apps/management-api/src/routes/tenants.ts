@@ -4,6 +4,7 @@
  * CRUD operations for tenant management
  */
 
+import { pagination } from "../utils/pagination";
 import { Hono } from "hono";
 import { z } from "zod";
 import { ApiError, badRequest, notFound } from "@makanmasak/utils";
@@ -39,8 +40,7 @@ router.get("/", async (c) => {
   const tenantService = new TenantService(c.env);
 
   // Parse query parameters
-  const page = parseInt(c.req.query("page") || "1");
-  const limit = Math.min(parseInt(c.req.query("limit") || "20"), 100);
+  const { page, limit } = pagination(c.req.query(), 20);
   const status = c.req.query("status");
   const search = c.req.query("search");
 

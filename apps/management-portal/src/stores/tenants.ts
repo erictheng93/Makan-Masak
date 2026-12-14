@@ -124,17 +124,28 @@ export const useTenantsStore = defineStore("tenants", () => {
   });
 
   // 方法
+  let listRequest = 0;
   async function fetchTenants() {
+    const request = ++listRequest;
     loading.value = true;
     error.value = null;
     try {
-      const response = await tenantsApi.list();
-      tenants.value = response.data;
+      // The dashboard, search and bulk actions all use the complete list.
+      const limit = 100;
+      const first = await tenantsApi.list({ page: 1, limit });
+      const rows = new Map(first.data.map((tenant) => [tenant.id, tenant]));
+      for (let page = 2; page <= first.pagination.totalPages; page++) {
+        if (request !== listRequest) return;
+        const next = await tenantsApi.list({ page, limit });
+        for (const tenant of next.data) rows.set(tenant.id, tenant);
+      }
+      if (request === listRequest) tenants.value = [...rows.values()];
     } catch (e) {
+      if (request !== listRequest) return;
       error.value = e instanceof Error ? e.message : "獲取租戶列表失敗";
       throw e;
     } finally {
-      loading.value = false;
+      if (request === listRequest) loading.value = false;
     }
   }
 

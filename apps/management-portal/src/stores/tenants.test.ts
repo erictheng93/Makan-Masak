@@ -96,10 +96,7 @@ describe("useTenantsStore", () => {
         tenant({ id: "tenant-pending", status: "pending" }),
         tenant({ id: "tenant-provisioning", status: "provisioning" }),
       ],
-      total: 3,
-      page: 1,
-      limit: 50,
-      totalPages: 1,
+      pagination: { total: 3, page: 1, limit: 50, totalPages: 1 },
     });
     const store = useTenantsStore();
 
@@ -123,6 +120,31 @@ describe("useTenantsStore", () => {
     expect(store.loading).toBe(false);
   });
 
+  it("loads every page and ignores a superseded list request", async () => {
+    const page = (id: string, page: number) => ({
+      data: [tenant({ id })],
+      pagination: { page, limit: 100, total: 101, totalPages: 2 },
+    });
+    let finish!: (result: ReturnType<typeof page>) => void;
+    vi.mocked(tenantsApi.list)
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+      )
+      .mockResolvedValueOnce(page("a", 1))
+      .mockResolvedValueOnce(page("b", 2));
+    const store = useTenantsStore();
+    const previous = store.fetchTenants();
+    await store.fetchTenants();
+    finish(page("old", 1));
+    await previous;
+
+    expect(tenantsApi.list).toHaveBeenCalledTimes(3);
+    expect(tenantsApi.list).toHaveBeenLastCalledWith({ page: 2, limit: 100 });
+    expect(store.tenants.map(({ id }) => id)).toEqual(["a", "b"]);
+  });
+
   it("creates, updates, and deletes tenants in local state", async () => {
     const original = tenant();
     const updated = tenant({
@@ -141,10 +163,7 @@ describe("useTenantsStore", () => {
     vi.mocked(tenantsApi.create).mockResolvedValue(onboardingResult);
     vi.mocked(tenantsApi.list).mockResolvedValue({
       data: [original],
-      total: 1,
-      page: 1,
-      limit: 20,
-      totalPages: 1,
+      pagination: { total: 1, page: 1, limit: 20, totalPages: 1 },
     });
     vi.mocked(tenantsApi.update).mockResolvedValue(updated);
     vi.mocked(tenantsApi.delete).mockResolvedValue(undefined);

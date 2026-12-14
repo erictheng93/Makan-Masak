@@ -58,44 +58,20 @@ export class TenantService {
       params.push(searchPattern, searchPattern, searchPattern);
     }
 
-    // Get total count
-    const countQuery = query.replace("SELECT *", "SELECT COUNT(*) as count");
-    const countResult = await this.env.MANAGEMENT_DB.prepare(countQuery)
-      .bind(...params)
-      .first<{ count: number }>();
-
-    // Get paginated results
-    query += " ORDER BY created_at DESC LIMIT ? OFFSET ?";
-    params.push(limit, offset);
-
-    const result = await this.env.MANAGEMENT_DB.prepare(query)
-      .bind(...params)
-      .all<{
-        id: string;
-        business_name: string;
-        contact_email: string;
-        contact_phone: string;
-        latitude: number | null;
-        longitude: number | null;
-        subdomain: string;
-        custom_domain: string;
-        deployed_version: string;
-        license_tier: string;
-        license_key: string;
-        license_expires_at: string;
-        status: TenantStatus;
-        created_at: string;
-        activated_at: string;
-        updated_at: string;
-      }>();
-
-    const tenants: Tenant[] = result.results.map((row) =>
-      this.mapRowToTenant(row),
-    );
+    // One D1 snapshot for both the count and the page.
+    const db = this.env.MANAGEMENT_DB;
+    const [count, rows] = await db.batch<Record<string, unknown>>([
+      db
+        .prepare(query.replace("SELECT *", "SELECT COUNT(*) as count"))
+        .bind(...params),
+      db
+        .prepare(query + " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?")
+        .bind(...params, limit, offset),
+    ]);
 
     return {
-      tenants,
-      total: countResult?.count || 0,
+      tenants: rows.results.map((row) => this.mapRowToTenant(row)),
+      total: Number(count.results[0].count),
     };
   }
 

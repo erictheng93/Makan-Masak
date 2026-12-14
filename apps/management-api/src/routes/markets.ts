@@ -1,3 +1,4 @@
+import { pagination } from "../utils/pagination";
 import { Hono } from "hono";
 import { markets } from "@makanmasak/database";
 import {
@@ -13,22 +14,8 @@ import type { ManagementEnv } from "../types";
 const marketsRouter = new Hono<{ Bindings: ManagementEnv }>();
 const adminMarketsRouter = new Hono<{ Bindings: ManagementEnv }>();
 
-function boundedInteger(
-  value: string | undefined,
-  fallback: number,
-  maximum?: number,
-) {
-  const parsed = Number(value);
-  const lowerBounded = Number.isSafeInteger(parsed)
-    ? Math.max(parsed, 1)
-    : fallback;
-  return maximum === undefined ? lowerBounded : Math.min(lowerBounded, maximum);
-}
-
 marketsRouter.get("/", async (c) => {
-  const limit = boundedInteger(c.req.query("limit"), 50, 100);
-  const maximumPage = Math.floor(Number.MAX_SAFE_INTEGER / limit) + 1;
-  const page = boundedInteger(c.req.query("page"), 1, maximumPage);
+  const { page, limit } = pagination(c.req.query(), 50);
   const countryQuery = c.req.query("country");
   const country = countryQuery ? normalizeCountryCode(countryQuery) : undefined;
   const city = c.req.query("city")?.trim() || undefined;
