@@ -29,6 +29,20 @@ import type {
   IAnalyticsService,
 } from "../types";
 
+// KV lists literal prefixes. Keep sync records outside the report namespace.
+const REPORTS = "analytics:reports:";
+
+function reportPrefix(restaurantId = "") {
+  return `${REPORTS}${encodeURIComponent(restaurantId)}:`;
+}
+
+function reportKey(
+  kind: string,
+  { restaurantId, ...filters }: AnalyticsFilters,
+) {
+  return `${reportPrefix(restaurantId)}${kind}:${JSON.stringify(filters)}`;
+}
+
 // Helper to convert filters for database service (number -> string for restaurantId)
 function toDbFilters(filters: AnalyticsFilters): {
   restaurantId?: string;
@@ -196,7 +210,7 @@ export class AnalyticsService implements IAnalyticsService {
       this.logger.debug("Getting dashboard data", { restaurantId, period });
 
       // Try cache first
-      const cacheKey = `analytics:dashboard:v2:${restaurantId || "all"}:${period}`;
+      const cacheKey = reportKey("dashboard:v2", { restaurantId, period });
       const cached = await this.cache.get<DashboardData>(cacheKey);
       if (cached) {
         this.logger.debug("Returning cached dashboard data");
@@ -242,7 +256,7 @@ export class AnalyticsService implements IAnalyticsService {
       this.logger.debug("Getting revenue analytics", filters);
 
       // Try cache first
-      const cacheKey = `analytics:revenue:${JSON.stringify(filters)}`;
+      const cacheKey = reportKey("revenue", filters);
       const cached = await this.cache.get<RevenueData[]>(cacheKey);
       if (cached) {
         this.logger.debug("Returning cached revenue analytics");
@@ -287,7 +301,7 @@ export class AnalyticsService implements IAnalyticsService {
       this.logger.debug("Getting product analytics", filters);
 
       // Try cache first
-      const cacheKey = `analytics:products:${JSON.stringify(filters)}`;
+      const cacheKey = reportKey("products", filters);
       const cached = await this.cache.get<ProductAnalytics>(cacheKey);
       if (cached) {
         this.logger.debug("Returning cached product analytics");
@@ -336,7 +350,7 @@ export class AnalyticsService implements IAnalyticsService {
       this.logger.debug("Getting customer analytics", filters);
 
       // Try cache first
-      const cacheKey = `analytics:customers:${JSON.stringify(filters)}`;
+      const cacheKey = reportKey("customers", filters);
       const cached = await this.cache.get<CustomerAnalytics>(cacheKey);
       if (cached) {
         this.logger.debug("Returning cached customer analytics");
@@ -385,7 +399,7 @@ export class AnalyticsService implements IAnalyticsService {
       this.logger.debug("Getting performance analytics", filters);
 
       // Try cache first
-      const cacheKey = `analytics:performance:${JSON.stringify(filters)}`;
+      const cacheKey = reportKey("performance", filters);
       const cached = await this.cache.get<PerformanceAnalytics>(cacheKey);
       if (cached) {
         this.logger.debug("Returning cached performance analytics");
@@ -604,7 +618,7 @@ export class AnalyticsService implements IAnalyticsService {
       this.logger.debug("Getting financial report", filters);
 
       // Try cache first
-      const cacheKey = `analytics:financial:${JSON.stringify(filters)}`;
+      const cacheKey = reportKey("financial", filters);
       const cached = await this.cache.get<FinancialReportData>(cacheKey);
       if (cached) {
         this.logger.debug("Returning cached financial report");
@@ -730,11 +744,9 @@ export class AnalyticsService implements IAnalyticsService {
     try {
       this.logger.debug("Clearing analytics cache", { restaurantId });
 
-      const pattern = restaurantId
-        ? `analytics:*:${restaurantId}:*`
-        : "analytics:*";
-
-      await this.cache.clear(pattern);
+      await this.cache.clear(
+        restaurantId ? reportPrefix(restaurantId) : REPORTS,
+      );
 
       this.logger.info("Analytics cache cleared successfully", {
         restaurantId,

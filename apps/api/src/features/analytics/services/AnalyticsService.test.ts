@@ -259,7 +259,7 @@ describe("AnalyticsService", () => {
       expect.objectContaining({ restaurantId: "7", groupBy: "day" }),
     );
     expect(mocks.cache.set).toHaveBeenCalledWith(
-      "analytics:dashboard:v2:7:week",
+      'analytics:reports:7:dashboard:v2:{"period":"week"}',
       dashboardData,
       expect.any(Number),
     );
@@ -369,7 +369,7 @@ describe("AnalyticsService", () => {
     ]);
   });
 
-  it("normalizes financial reports and clears analytics cache patterns", async () => {
+  it("normalizes financial reports and clears analytics report prefixes", async () => {
     mocks.cache.get.mockResolvedValue(null);
     mocks.databaseService.getFinancialReport.mockResolvedValue({
       summary: {
@@ -474,56 +474,72 @@ describe("AnalyticsService", () => {
         dateTo: "2026-06-08T00:00:00.000Z",
       }),
     );
-    expect(mocks.cache.clear).toHaveBeenNthCalledWith(1, "analytics:*:7:*");
-    expect(mocks.cache.clear).toHaveBeenNthCalledWith(2, "analytics:*");
+    expect(mocks.cache.clear).toHaveBeenNthCalledWith(
+      1,
+      "analytics:reports:7:",
+    );
+    expect(mocks.cache.clear).toHaveBeenNthCalledWith(2, "analytics:reports:");
   });
 
-  // Known bug: clearCache(restaurantId) builds the glob "analytics:*:7:*", but
-  // KVCacheService.clear only strips a trailing "*" and lists by literal
-  // prefix, and KV has no glob. No key starts with "analytics:*", so a
-  // restaurant-scoped clear deletes nothing. Remove .fails once it does.
-  it.fails(
-    "clearCache(restaurantId) actually removes that restaurant's cached analytics",
-    async () => {
-      const actual = await vi.importActual<
-        typeof import("../../../core/cache")
-      >("../../../core/cache");
-      const store = new Map<string, string>([
-        ["analytics:dashboard:v2:7:today", "{}"],
-        ['analytics:revenue:{"restaurantId":"7"}', "[]"],
-      ]);
-      const kv = {
-        get: vi.fn(async (key: string) => store.get(key) ?? null),
-        put: vi.fn(async (key: string, value: string) => {
-          store.set(key, value);
-        }),
-        delete: vi.fn(async (key: string) => {
-          store.delete(key);
-        }),
-        list: vi.fn(async ({ prefix }: { prefix?: string }) => ({
-          keys: [...store.keys()]
-            .filter((name) => name.startsWith(prefix ?? ""))
-            .map((name) => ({ name })),
-          list_complete: true,
-        })),
-      };
-      vi.mocked(KVCacheService).mockImplementationOnce(function (
-        namespace: KVNamespace,
-      ) {
-        return new actual.KVCacheService(namespace);
-      } as never);
+  it("clears only the requested restaurant's reports and preserves sync records", async () => {
+    const actual = await vi.importActual<typeof import("../../../core/cache")>(
+      "../../../core/cache",
+    );
+    const store = new Map<string, string>([["analytics:sync:7:latest", "{}"]]);
+    const kv = {
+      get: vi.fn(async (key: string) => store.get(key) ?? null),
+      put: vi.fn(async (key: string, value: string) => {
+        store.set(key, value);
+      }),
+      delete: vi.fn(async (key: string) => {
+        store.delete(key);
+      }),
+      list: vi.fn(async ({ prefix }: { prefix?: string }) => ({
+        keys: [...store.keys()]
+          .filter((name) => name.startsWith(prefix ?? ""))
+          .map((name) => ({ name })),
+        list_complete: true,
+      })),
+    };
+    vi.mocked(KVCacheService).mockImplementationOnce(function (
+      namespace: KVNamespace,
+    ) {
+      return new actual.KVCacheService(namespace);
+    } as never);
 
-      const service = new AnalyticsService(
-        {} as D1Database,
-        { DB: {} as D1Database, CACHE_KV: kv as never } as unknown as Env,
-        kv as never,
-      );
-      await service.clearCache("7");
+    const service = new AnalyticsService(
+      {} as D1Database,
+      { DB: {} as D1Database, CACHE_KV: kv as never } as unknown as Env,
+      kv as never,
+    );
+    mocks.databaseService.getDashboardData.mockResolvedValue(dashboardData);
+    mocks.databaseService.getRevenueAnalytics.mockResolvedValue([]);
+    mocks.databaseService.getMenuAnalytics.mockResolvedValue({
+      popularItems: [],
+      categoryPerformance: [],
+    });
+    mocks.databaseService.getCustomerAnalytics.mockResolvedValue({});
+    mocks.databaseService.getOrderAnalytics.mockResolvedValue({});
+    mocks.databaseService.getFinancialReport.mockResolvedValue({});
 
-      expect(kv.list).toHaveBeenCalled();
-      expect([...store.keys()]).toEqual([]);
-    },
-  );
+    await service.getDashboardData("70");
+    await service.getDashboardData("7:other");
+    await service.getDashboardData();
+    const otherKeys = [...store.keys()];
+    const filters = { dateFrom: "2026-06-01", restaurantId: "7" };
+    await service.getDashboardData("7");
+    await service.getRevenueAnalytics(filters);
+    await service.getProductAnalytics(filters);
+    await service.getCustomerAnalytics(filters);
+    await service.getPerformanceAnalytics(filters);
+    await service.getFinancialReport(filters);
+    expect(store.size).toBe(otherKeys.length + 6);
+
+    await service.clearCache("7");
+    expect([...store.keys()]).toEqual(otherKeys);
+    await service.clearCache();
+    expect([...store.keys()]).toEqual(["analytics:sync:7:latest"]);
+  });
 
   it("reads through a replica-eligible D1 session", () => {
     createService();

@@ -189,13 +189,13 @@ describe("AnalyticsService failure paths", () => {
   it("swallows a cache clear failure so the caller's flow continues", async () => {
     mocks.cache.clear.mockRejectedValue(new Error("kv down"));
     await expect(createService().clearCache("7")).resolves.toBeUndefined();
-    expect(mocks.cache.clear).toHaveBeenCalledWith("analytics:*:7:*");
+    expect(mocks.cache.clear).toHaveBeenCalledWith("analytics:reports:7:");
   });
 
-  it("clears every analytics key when no restaurant is given", async () => {
+  it("clears all cached reports when no restaurant is given", async () => {
     mocks.cache.clear.mockResolvedValue(undefined);
     await createService().clearCache();
-    expect(mocks.cache.clear).toHaveBeenCalledWith("analytics:*");
+    expect(mocks.cache.clear).toHaveBeenCalledWith("analytics:reports:");
   });
 });
 
