@@ -333,6 +333,23 @@ describe("useAuthStore", () => {
     expect(managementAuthClient.setAuthToken).toHaveBeenCalledWith(null);
   });
 
+  it("ignores a refresh that returns after logout", async () => {
+    vi.mocked(getAuthToken).mockReturnValue("old-token");
+    const store = useAuthStore();
+    vi.mocked(api.post).mockResolvedValue(
+      axiosResponse({ data: { success: true } }),
+    );
+    vi.mocked(authClient.instance.post).mockImplementationOnce(async () => {
+      await store.logout();
+      return axiosResponse({
+        data: { success: true, data: { token: "late" } },
+      });
+    });
+
+    await expect(store.refreshToken()).resolves.toBe(false);
+    expect(store.token).toBeNull();
+  });
+
   it("refreshes tokens with cookie credentials and updates user when returned", async () => {
     localStorage.setItem("auth_user", JSON.stringify(user()));
     vi.mocked(getAuthToken).mockReturnValue("old-token");

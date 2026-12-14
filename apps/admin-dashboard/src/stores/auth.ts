@@ -92,10 +92,9 @@ const clearStoredSessionState = () => {
   }
 };
 
-// Module-level deduplication: all callers share the same in-flight refresh
-let sharedRefreshPromise: Promise<RefreshTokenAttempt> | null = null;
-
 export const useAuthStore = defineStore("auth", () => {
+  let sharedRefreshPromise: Promise<RefreshTokenAttempt> | null = null;
+  let sessionVersion = 0;
   const user = ref<User | null>(hydrateUser());
   const token = ref<string | null>(getAuthToken());
 
@@ -139,6 +138,8 @@ export const useAuthStore = defineStore("auth", () => {
   };
 
   const clearLocalSessionState = () => {
+    sessionVersion++;
+    sharedRefreshPromise = null;
     user.value = null;
     token.value = null;
     clearStoredSessionState();
@@ -332,6 +333,8 @@ export const useAuthStore = defineStore("auth", () => {
     data: { token: string; user: User },
     shop?: string,
   ) => {
+    sessionVersion++;
+    sharedRefreshPromise = null;
     token.value = data.token;
     user.value = data.user;
     rememberShop(user.value?.loginSlug ?? shop);
@@ -479,11 +482,13 @@ export const useAuthStore = defineStore("auth", () => {
   const refreshToken = async (
     options: RefreshTokenOptions = {},
   ): Promise<boolean> => {
+    const version = sessionVersion;
     const clearOnAuthFailure = options.clearOnAuthFailure !== false;
 
     // Deduplicate: if a refresh is already in flight, reuse its promise
     if (sharedRefreshPromise) {
       const attempt = await sharedRefreshPromise;
+      if (version !== sessionVersion) return false;
       if (!attempt.refreshed && attempt.authFailure && clearOnAuthFailure) {
         clearLocalSessionState();
       }
@@ -504,6 +509,8 @@ export const useAuthStore = defineStore("auth", () => {
           {},
           refreshConfig,
         );
+        if (version !== sessionVersion)
+          return { refreshed: false, authFailure: false };
         const data = response.data;
 
         if (data.success && data.data) {
@@ -520,6 +527,8 @@ export const useAuthStore = defineStore("auth", () => {
           return { refreshed: true, authFailure: false };
         }
       } catch (error: unknown) {
+        if (version !== sessionVersion)
+          return { refreshed: false, authFailure: false };
         const status = getApiErrorStatus(error);
         const authFailure = status === 400 || status === 401 || status === 403;
         if (clearOnAuthFailure && authFailure) {
@@ -561,7 +570,7 @@ export const useAuthStore = defineStore("auth", () => {
       const attempt = await sharedRefreshPromise;
       return attempt.refreshed;
     } finally {
-      sharedRefreshPromise = null;
+      if (version === sessionVersion) sharedRefreshPromise = null;
     }
   };
 

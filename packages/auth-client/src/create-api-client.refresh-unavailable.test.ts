@@ -56,6 +56,32 @@ describe("refresh failing while the access token is rejected", () => {
     vi.stubGlobal("document", { cookie: "" });
   });
 
+  it.each([200, 401])(
+    "ignores a late refresh (%s) after changing accounts",
+    async (status) => {
+      installStorage({ auth_token: "first" });
+      const { client, onAuthFailure } = buildClient(status);
+      client.instance.defaults.adapter = async (config) => {
+        if (config.url !== "/auth/refresh") throw httpError(config, 401);
+        client.tokens.clearAll();
+        client.tokens.setTokens("second");
+        if (status === 401) throw httpError(config, status);
+        return {
+          config,
+          status,
+          statusText: "",
+          headers: {},
+          data: { data: { token: "late" } },
+        };
+      };
+      await expect(client.get("/orders")).rejects.toMatchObject({
+        response: { status: 401 },
+      });
+      expect(client.tokens.getToken()).toBe("second");
+      expect(onAuthFailure).not.toHaveBeenCalled();
+    },
+  );
+
   it.each([503, 500, 429, undefined])(
     "keeps the session when the refresh endpoint answers %s",
     async (refreshStatus) => {

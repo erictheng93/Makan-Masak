@@ -12,6 +12,7 @@ import {
 import type { ApiClient, AuthClientConfig, CsrfConfig } from "./types";
 
 interface RetryableRequest extends InternalAxiosRequestConfig {
+  _sessionVersion?: number;
   _retry?: boolean;
   _skipErrorHandler?: boolean;
 }
@@ -184,6 +185,8 @@ export function createAuthenticatedApiClient(
   // ── Request interceptor ────────────────────────────────────────────────
   instance.interceptors.request.use(
     (reqConfig) => {
+      (reqConfig as RetryableRequest)._sessionVersion =
+        tokenManager.getSessionVersion();
       // Attach Bearer token
       const token = storage.getToken();
       if (token) {
@@ -242,11 +245,16 @@ export function createAuthenticatedApiClient(
       const original = error.config as RetryableRequest | undefined;
 
       if (error.response?.status === 401 && original && !original._retry) {
+        // Neither retry an old write nor clear a replacement login.
+        const isCurrent = () =>
+          original._sessionVersion === tokenManager.getSessionVersion();
+        if (!isCurrent()) return Promise.reject(error);
         original._retry = true;
 
         if (retryOn401) {
           // Attempt refresh + retry the original request
           const success = await tokenManager.refreshToken();
+          if (!isCurrent()) return Promise.reject(error);
           if (success) {
             const newToken = storage.getToken();
             if (newToken) {
@@ -266,7 +274,7 @@ export function createAuthenticatedApiClient(
         // Refresh failed or retry disabled — clean up and notify. The CSRF
         // token goes with the session: leaving a stale one behind would make
         // the next login's first write fail against a rotated cookie.
-        storage.clearAll();
+        tokenManager.clearAll();
         forgetCsrfToken();
         if (config.onAuthFailure) await config.onAuthFailure();
         return Promise.reject(error);

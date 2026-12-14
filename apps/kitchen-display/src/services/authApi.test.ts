@@ -177,7 +177,7 @@ describe("kitchen auth API", () => {
     expect(result).toMatchObject({ success: true });
   });
 
-  it("refreshes through the HttpOnly refresh cookie and stores only returned access tokens", async () => {
+  it("leaves refresh persistence to the store after it checks the session", async () => {
     const refreshData = {
       user: {
         id: "chef-1",
@@ -195,9 +195,9 @@ describe("kitchen auth API", () => {
     expect(mockApi.post).toHaveBeenCalledWith(
       "/auth/refresh",
       {},
-      { withCredentials: true },
+      { withCredentials: true, _retry: true },
     );
-    expect(mockTokens.setTokens).toHaveBeenCalledWith("new-access-token");
+    expect(mockTokens.setTokens).not.toHaveBeenCalled();
     expect(result).toMatchObject({
       success: true,
       data: refreshData,
@@ -222,8 +222,4 @@ describe("kitchen auth API", () => {
       error: "Refresh denied",
     });
   });
-
-  // validateToken/getCurrentUser were removed from this suite: nothing in the app
-  // calls them, GET /auth/validate does not exist on the API, and GET /auth/me
-  // answers { data: user } rather than the { user } shape they read.
 });

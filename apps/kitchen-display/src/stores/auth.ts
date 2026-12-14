@@ -87,10 +87,12 @@ export const useAuthStore = defineStore("auth", () => {
 
   const refreshToken = async () => {
     if (!token.value) return false;
+    const version = apiClient.tokens.getSessionVersion();
 
     try {
       const response = await authApi.refreshToken();
-      if (response.success && response.data) {
+      if (version !== apiClient.tokens.getSessionVersion()) return false;
+      if (response.success && response.data?.token) {
         const { token: newToken, user: userData } = response.data;
 
         token.value = newToken;
@@ -104,6 +106,7 @@ export const useAuthStore = defineStore("auth", () => {
       }
       return false;
     } catch (error) {
+      if (version !== apiClient.tokens.getSessionVersion()) return false;
       console.error("Token refresh error:", error);
       await logout();
       return false;

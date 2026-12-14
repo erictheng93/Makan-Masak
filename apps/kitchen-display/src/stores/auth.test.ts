@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAuthStore } from "./auth";
-import { authApi } from "@/services/authApi";
+import { apiClient, authApi } from "@/services/authApi";
 
 // The failure paths below are driven on purpose and the code logs each one.
 const silencedConsole: Array<{ mockRestore: () => void }> = [];
@@ -28,6 +28,7 @@ vi.mock("@/services/authApi", () => ({
       setUser: vi.fn(),
       scheduleProactiveRefresh: vi.fn(),
       clearAll: vi.fn(),
+      getSessionVersion: vi.fn(),
       getToken: vi.fn(),
       getUser: vi.fn(),
     },
@@ -51,6 +52,18 @@ describe("kitchen auth store — failed login messages", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     vi.clearAllMocks();
+  });
+
+  it("ignores refresh errors from a previous chef session", async () => {
+    const store = useAuthStore();
+    store.token = "current";
+    vi.mocked(apiClient.tokens.getSessionVersion)
+      .mockReturnValueOnce(1)
+      .mockReturnValue(2);
+    vi.mocked(authApi.refreshToken).mockRejectedValueOnce(new Error("late"));
+    expect(await store.refreshToken()).toBe(false);
+    expect(store.token).toBe("current");
+    expect(authApi.logout).not.toHaveBeenCalled();
   });
 
   /**

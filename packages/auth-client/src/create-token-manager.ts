@@ -33,6 +33,13 @@ export function createTokenManager(config: TokenManagerConfig): TokenManager {
     }
   };
 
+  let sessionVersion = 0;
+  const resetSession = () => {
+    sessionVersion++;
+    sharedRefreshPromise = null;
+    clearRefreshTimer();
+  };
+
   const refreshToken = async (): Promise<boolean> => {
     lastRefreshUnavailable = false;
     if (!refreshFn) return false;
@@ -46,9 +53,11 @@ export function createTokenManager(config: TokenManagerConfig): TokenManager {
     // Deduplicate: if a refresh is already in flight, reuse it
     if (sharedRefreshPromise) return sharedRefreshPromise;
 
+    const version = sessionVersion;
     sharedRefreshPromise = (async () => {
       try {
         const result = await refreshFn();
+        if (version !== sessionVersion) return false;
         if (!result) {
           if (onRefreshFailure) await onRefreshFailure();
           return false;
@@ -61,6 +70,7 @@ export function createTokenManager(config: TokenManagerConfig): TokenManager {
         if (onTokenRefreshed) onTokenRefreshed(result);
         return true;
       } catch (error) {
+        if (version !== sessionVersion) return false;
         if (error instanceof RefreshUnavailableError) {
           lastRefreshUnavailable = true;
           return false;
@@ -73,7 +83,7 @@ export function createTokenManager(config: TokenManagerConfig): TokenManager {
     try {
       return await sharedRefreshPromise;
     } finally {
-      sharedRefreshPromise = null;
+      if (version === sessionVersion) sharedRefreshPromise = null;
     }
   };
 
@@ -87,16 +97,18 @@ export function createTokenManager(config: TokenManagerConfig): TokenManager {
   };
 
   return {
+    getSessionVersion: () => sessionVersion,
     getToken: () => storage.getToken(),
     getRefreshToken: () => storage.getRefreshToken(),
     setTokens: (token) => {
+      resetSession();
       storage.setToken(token);
       storage.removeRefreshToken();
     },
     setUser: (user) => storage.setUser(user),
     getUser: <T = unknown>() => storage.getUser<T>(),
     clearAll: () => {
-      clearRefreshTimer();
+      resetSession();
       storage.clearAll();
     },
     scheduleProactiveRefresh,

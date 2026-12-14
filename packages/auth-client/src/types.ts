@@ -47,6 +47,8 @@ export interface TokenManagerConfig {
 }
 
 export interface TokenManager {
+  /** Identifies the session that issued a request, even after logout and re-login. */
+  getSessionVersion(): number;
   getToken(): string | null;
   getRefreshToken(): string | null;
   setTokens(token: string, refreshToken?: string): void;

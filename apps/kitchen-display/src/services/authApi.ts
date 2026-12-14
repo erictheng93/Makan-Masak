@@ -111,37 +111,19 @@ export const authApi = {
   async logout(): Promise<ApiResponse> {
     try {
       await api.post("/auth/logout");
-
-      return {
-        success: true,
-        timestamp: new Date().toISOString(),
-      };
     } catch (error: unknown) {
       // 即使登出 API 失敗，也視為成功（本地清除認證信息）
       console.error("Logout API error:", error);
-
-      return {
-        success: true,
-        timestamp: new Date().toISOString(),
-      };
     }
+    return { success: true, timestamp: new Date().toISOString() };
   },
 
   // 刷新 token
   async refreshToken(): Promise<ApiResponse<LoginResponse>> {
     try {
-      const response = await api.post(
-        "/auth/refresh",
-        {},
-        {
-          withCredentials: true,
-        },
-      );
-
-      const data = response.data?.data;
-      if (data?.token) {
-        apiClient.tokens.setTokens(data.token);
-      }
+      // A rejected refresh must not trigger a second refresh in the interceptor.
+      const config = { withCredentials: true, _retry: true };
+      const response = await api.post("/auth/refresh", {}, config);
 
       return {
         success: true,
@@ -153,50 +135,6 @@ export const authApi = {
       return {
         success: false,
         error: describeErrorForLog(error, "Token 刷新失敗"),
-        timestamp: new Date().toISOString(),
-      };
-    }
-  },
-
-  // 驗證 token
-  async validateToken(): Promise<ApiResponse<User>> {
-    try {
-      const response = await api.get("/auth/validate");
-
-      return {
-        success: true,
-        data: response.data.user,
-        timestamp: new Date().toISOString(),
-      };
-    } catch (error: unknown) {
-      console.error("Validate token API error:", error);
-
-      const message = describeErrorForLog(error, "Token 驗證失敗");
-      return {
-        success: false,
-        error: message,
-        timestamp: new Date().toISOString(),
-      };
-    }
-  },
-
-  // 獲取用戶資訊
-  async getCurrentUser(): Promise<ApiResponse<User>> {
-    try {
-      const response = await api.get("/auth/me");
-
-      return {
-        success: true,
-        data: response.data.user,
-        timestamp: new Date().toISOString(),
-      };
-    } catch (error: unknown) {
-      console.error("Get current user API error:", error);
-
-      const message = describeErrorForLog(error, "獲取用戶資訊失敗");
-      return {
-        success: false,
-        error: message,
         timestamp: new Date().toISOString(),
       };
     }
