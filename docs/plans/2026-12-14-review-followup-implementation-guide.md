@@ -300,6 +300,124 @@ if (this.jobs.size >= this.config.maxQueueSize) {
 
 ---
 
+## 第二輪工作（T-1 到 T-3）
+
+第一輪的 PR-1 到 PR-5 與 M-1 已完成並通過稽核。以下三項是第一輪留下的後續工作。
+
+| 編號 | 工作 | 分支從哪裡開 |
+| --- | --- | --- |
+| T-1 | 候位預估時間依排隊位置計算，並消除重複查詢 | `main` |
+| T-2 | 列印工作生命週期的三個缺陷 | `fix/print-job-capacity`（同一個檔案） |
+| T-3 | 腳本裡以程式方式呼叫的 `npx` | `chore/locked-cli-scripts`，或直接加在該分支上 |
+
+### T-1：候位預估時間依位置計算
+
+位置：`packages/database/src/services/WaitingListService.ts` 的 `recalculateWaitTimes`（約第 1401 行）與 `estimateWaitTime`（約第 1073 行）。
+
+#### 兩個問題，一次解決
+
+1. **查詢數**：M-1 量到 50 組候位一次重算執行 252 條 SQL。來源是每一組都呼叫一次 `estimateWaitTime`（4 條讀取）再加 1 條 UPDATE。
+2. **算法缺陷**：重算時的「前方人數」是所有等待中、桌型相容的組別，包含自己和排在後面的人。結果是同人數的組別不論排第幾，預估時間都相同；而且隊伍越長，排第一的人顯示的時間也跟著變長。
+
+#### 規則
+
+「桌型相容」沿用現有定義：容量在「人數」到「人數加 2」之間的桌位；相容的候位組別是 `party_size <= 我的人數 + 2` 的組別。
+
+| 情境 | 前方人數 |
+| --- | --- |
+| 新加入的人詢問預估時間 | 所有等待中、桌型相容的組別（維持現況） |
+| 重算已在隊伍中的組別 | 只算候位號碼比我小、桌型相容的組別 |
+
+其餘公式不動：平均翻桌時間、尖峰與離峰係數、有空桌且前方沒人時為 5 分鐘、否則最少 10 分鐘、桌位即將釋出時的扣減。
+
+不要做成全隊強制遞增。不同桌型的組別互不競爭，強制遞增會高估小桌的等待時間。
+
+#### 修法
+
+- 把預估計算抽成一個不碰資料庫的純函式，輸入是：我的人數、前方相容組數、桌位資料、平均翻桌時間、現在時間。
+- `estimateWaitTime`（新加入者詢價）與 `recalculateWaitTimes` 都呼叫這個函式，兩邊不能各算各的。
+- 重算流程改成：一次讀出當天等待中的組別、一次讀出桌位、一次讀出平均翻桌時間，在記憶體算出每一組的預估值，再用一次批次寫回。
+- 依專案規範使用 Drizzle 的寫法，不新增原始 SQL 字串。
+- 確認顧客端顯示的是資料庫裡存的 `estimated_wait_minutes`，還是每次即時呼叫估算。若是即時呼叫，該路徑也要帶入位置，否則畫面上仍是舊算法。結論寫進 PR 描述。
+
+#### 驗收條件
+
+- [ ] 沿用 M-1 的量測方式，50 組（人數 2 到 5）一次重算不超過 6 條查詢。量測結果寫進 PR 描述。
+- [ ] 同桌型的組別，預估時間依候位號碼不遞減。
+- [ ] 排第一且有空桌時為 5 分鐘。
+- [ ] 不同桌型互不影響：前面加一桌 8 人，不會讓後面 2 人桌的預估變長。
+- [ ] 隊伍後方有人加入時，前方組別的預估不變。
+- [ ] 新加入者拿到的預估，等於他加入後立刻重算得到的值。
+- [ ] 重算失敗仍不會讓入座、取消、逾期這三個操作失敗。
+- [ ] 純函式有獨立的單元測試，不需要資料庫；重算流程另有一個使用真實 D1 的測試。
+- [ ] 測試固定現在時間，尖峰與離峰係數不會讓測試依執行時段而變。
+- [ ] 顧客端的資料來源已確認並寫在 PR 描述。
+- [ ] PR 描述說明顧客會看到的變化：排在前面的組別顯示的等待時間會變短。
+
+第一輪曾考慮「每個人數只估算一次」的做法，驗收條件是結果與修改前相同。那個做法保留了算法缺陷，已被本節取代。
+
+### T-2：列印工作生命週期
+
+位置：`packages/queue-core/src/print/services/PrintJobManager.ts`，測試加在同目錄既有的 `PrintJobManager.test.ts`。
+
+#### 三個缺陷與修法
+
+| 缺陷 | 修法 |
+| --- | --- |
+| `retryJob()` 永遠回傳 `false`：工作用完重試次數才會變成 `failed`，它卻要求還有剩餘次數 | 手動重試給失敗的工作一次新的嘗試機會，重新進入佇列 |
+| `handleJobError` 排的重試 `setTimeout` 在 `shutdown()` 時沒有清掉 | 記住計時器，`shutdown()` 時全部清除 |
+| `pauseDeviceJobs()` 把執行中的工作標成 `paused`，但 `processJob` 仍在跑，跑完直接蓋成 `completed` | 已送進印表機的工作不標成 `paused`，讓它印完；暫停只擋還沒開始的工作 |
+
+暫停的語意選「讓它印完」，是因為已送出的資料收不回來，標成 `paused` 只會讓狀態與實際情況不符。
+
+#### 驗收條件
+
+- [ ] 失敗的工作呼叫 `retryJob()` 回傳 `true`，狀態回到 `pending`，之後會被再次執行。
+- [ ] 手動重試後再次失敗，工作回到 `failed`，不會無限重試。
+- [ ] 對非 `failed` 的工作呼叫 `retryJob()` 仍回傳 `false`。
+- [ ] `shutdown()` 之後推進假計時器，沒有任何工作被改回 `pending`，也沒有殘留的計時器。
+- [ ] 暫停裝置時，執行中的工作狀態維持 `printing`，完成後為 `completed`；同裝置尚未開始的工作不會被執行，直到恢復。
+- [ ] 恢復裝置後，被擋住的工作正常執行。
+- [ ] PR-1 的五項容量測試仍全數通過。第三項「counts printing and paused jobs」目前依賴「執行中的工作被標成 `paused`」，語意改變後需要調整；調整後仍須證明暫停期間的工作佔用容量。
+- [ ] `pnpm exec turbo run typecheck lint test --filter=./packages/queue-core --filter=./apps/print-agent` 全綠。
+- [ ] 沒有新增設定欄位；`packages/shared-types` 若有改動，PR 描述說明原因。
+
+不在範圍內：`getQueueStatistics().completed` 改成累計值。要先確認有沒有畫面把它當累計數顯示。
+
+### T-3：腳本裡以程式方式呼叫的 `npx`
+
+第一輪 PR-3 的 C 類。
+
+#### 範圍
+
+- `scripts/audit-qr-format.ts`
+- `scripts/backfill-restaurant-customers.ts`
+- `scripts/backup-database.ts`
+- `scripts/setup-secrets.ts`
+- `scripts/test-migrations-v2.ts`
+- `scripts/build-and-upload-bundle.sh`
+- `scripts/migration/update-imports.js`
+
+檔案開頭的 `#!/usr/bin/env npx tsx` 與註解、使用說明裡的 `npx` 不用改。
+
+#### 注意事項
+
+- Windows 上的執行檔是 `pnpm.cmd`。現有程式對 `npx.cmd` 有平台判斷的地方，要改成對應寫法。
+- `setup-secrets.ts` 目前是「先試 `wrangler`，失敗再退回 `npx`」。改完後退回的對象是 `pnpm exec`，找不到時要失敗，不能再有任何會臨時下載工具的路徑。
+- 這些腳本有幾支會連正式環境（備份、設定 secrets、`--remote`）。驗證時只用本機、dry-run 或唯讀模式，不要對正式環境執行。
+
+#### 驗收條件
+
+- [ ] `git grep -nE "[\"']npx(\.cmd)?[\"']" -- scripts` 沒有輸出。
+- [ ] `git grep -nE "^\s*npx " -- scripts` 沒有輸出。
+- [ ] 在 Windows 上實際執行過 `scripts/backfill-restaurant-customers.ts --dry-run`（本機 D1），輸出貼在 PR 描述。
+- [ ] `scripts/audit-qr-format.ts` 對本機 D1 執行成功。
+- [ ] `bash -n scripts/build-and-upload-bundle.sh` 通過。
+- [ ] 沒有對正式環境執行任何腳本。
+- [ ] diff 只有呼叫方式的改動，腳本的其他行為不變。
+
+---
+
 ## 稽核方式
 
 實作完成後請提供每個 PR 的分支名稱或 PR 編號。稽核會做以下事情：
