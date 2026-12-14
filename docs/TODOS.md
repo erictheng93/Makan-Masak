@@ -23,31 +23,24 @@ rather than tracking anything.
 
 ## Waiting list and print agent follow-up (2026-12-14)
 
-### P1 — Reduce repeated queries when seating a party
+The 2026-12-14 review found that `WaitingListService.recalculateWaitTimes` ran
+252 SQL statements for 50 waiting parties and ignored queue position. Both were
+fixed together (estimates now count only earlier compatible tickets; one
+recalculation is five statements). What is left:
 
-On `fba475506`, seed a migrated, isolated Miniflare D1 database with one
-restaurant and 50 waiting parties of two to five people for the same day.
-Count executed statements on the D1 binding only during
-`WaitingListService.recalculateWaitTimes`. The first run used **252 SQL
-statements** (one timezone lookup, one waiting list read, four reads and one
-update per party). Repeating on the same service used **251** because the
-timezone was cached. Both runs updated all 50 rows with no errors.
+### Wait estimates use the Worker's clock for peak hours
 
-Seating, cancellation and expiration each trigger one recalculation. A timed-out
-confirmation also expires the entry. Calling one or more parties and normal
-confirmation do not trigger it. Seating is routine and exceeds the ten-query
-threshold. Measure production frequency and latency separately before choosing
-a fix.
+`calculateWaitTime` applies the peak (18-20) and off-peak (14-17) multipliers
+from `now.getHours()`. Workers run in UTC, so for a Taiwan shop the peak
+multiplier applies from 02:00 to 04:59 local time. Use the restaurant's
+business timezone offset, which the service already loads for `queue_date`.
 
-### Print job lifecycle
+### Print job statistics count retained jobs only
 
-- Check manual retry eligibility. Failure exhausts the attempt budget, but
-  `retryJob` requires remaining attempts.
-- Define pause semantics for an in-flight executor that completes after
-  `pauseDeviceJobs` sets its job to paused.
-- Cancel retry timeouts on shutdown so they cannot requeue work afterward.
-- Check consumers of `getQueueStatistics().completed`. It counts retained
-  jobs only. Use persistent counters if a lifetime total is required.
+`getQueueStatistics().completed` counts the jobs still held in memory (the
+newest 200 finished ones), not a lifetime total, and `paused` is now always 0
+because pausing a device no longer relabels jobs. Check whether any screen
+shows either as a running total before changing anything.
 
 ### Local D1 test setup
 
