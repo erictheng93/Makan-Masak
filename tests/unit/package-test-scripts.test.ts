@@ -61,6 +61,11 @@ describe("package test scripts", () => {
     );
   });
 
+  it("starts the API without Cloudflare credentials", () => {
+    const { dev } = workspacePackageJson("apps/api/package.json").scripts;
+    expect(dev.split(" ")).toContain("--local");
+  });
+
   it("runs local D1 migrations against the API dev server state path", () => {
     const expectedPersistPath = "--persist-to ./.wrangler/shared-state";
 
