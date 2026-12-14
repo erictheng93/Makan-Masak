@@ -741,7 +741,7 @@ const statusFilter = ref("");
 const typeFilter = ref("");
 const sourceFilter = ref("");
 const selectedOrder = ref<Order | null>(null);
-const isLoading = ref(false);
+const isLoading = computed(() => orderStore.isLoading);
 const isEditingItems = ref(false);
 
 /**
@@ -891,33 +891,9 @@ const refreshOrderStats = async () => {
   }
 };
 
-// 方法
-const refreshOrders = async () => {
-  isLoading.value = true;
-  try {
-    // The stat cards are a supplement to the list, so a failure there must not
-    // take the page down with it (GET /orders/stats is requireRole([0, 1]) while
-    // this screen is also routed for roles 2-4; refreshOrderStats swallows its
-    // own errors). They are independent reads, so start both together.
-    await Promise.all([
-      orderStore.fetchOrders({
-        page: 1,
-        limit: 20,
-        status: statusFilter.value
-          ? [statusFilter.value as OrderStatus]
-          : undefined,
-        fulfillmentType: selectedFulfillmentType(),
-        orderSource: sourceFilter.value || undefined,
-        search: searchQuery.value.trim() || undefined,
-      }),
-      refreshOrderStats(),
-    ]);
-  } finally {
-    isLoading.value = false;
-  }
-};
-
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
 const goToPage = async (page: number) => {
+  clearTimeout(searchTimer);
   await orderStore.fetchOrders({
     page,
     limit: orderStore.pagination.limit,
@@ -929,6 +905,8 @@ const goToPage = async (page: number) => {
     search: searchQuery.value.trim() || undefined,
   });
 };
+
+const refreshOrders = () => Promise.all([goToPage(1), refreshOrderStats()]);
 
 // POST /payments/refund is requireRole([0, 1, 4]), but /dashboard/orders is
 // also routed for role 3 (送菜員). Without the role check the button rendered
@@ -980,9 +958,13 @@ const refundOrder = async (order: Order) => {
   }
 };
 
-watch([searchQuery, statusFilter, typeFilter, sourceFilter], () => {
-  void refreshOrders();
+// The stat cards are restaurant-wide and independent of list filters.
+watch(searchQuery, (value, _, onCleanup) => {
+  if (!value.trim()) return void goToPage(1);
+  searchTimer = setTimeout(() => void goToPage(1), 300);
+  onCleanup(() => clearTimeout(searchTimer));
 });
+watch([statusFilter, typeFilter, sourceFilter], () => void goToPage(1));
 
 const viewOrderDetails = (order: Order) => {
   selectedOrder.value = order;

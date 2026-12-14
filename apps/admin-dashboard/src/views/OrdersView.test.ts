@@ -170,10 +170,18 @@ describe("OrdersView", () => {
   it("requests server-side search and renders pagination", async () => {
     orderStore.pagination = { page: 1, limit: 20, total: 21, totalPages: 2 };
     const wrapper = mount(OrdersView);
-    await wrapper
-      .get('[data-testid="admin-orders-search"]')
-      .setValue("MSBYTLO8");
-
+    const search = wrapper.get('[data-testid="admin-orders-search"]');
+    vi.useFakeTimers();
+    try {
+      await search.setValue("MSB");
+      await search.setValue("MSBYTLO8");
+      expect(orderStore.fetchOrders).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(300);
+      expect(orderStore.fetchOrders).toHaveBeenCalledTimes(2);
+      expect(api.get).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
     expect(orderStore.fetchOrders).toHaveBeenLastCalledWith(
       expect.objectContaining({ search: "MSBYTLO8", page: 1, limit: 20 }),
     );
