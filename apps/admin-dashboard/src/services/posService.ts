@@ -1,5 +1,5 @@
 import type { UserId } from "@/types/api-user";
-import { apiClient, unwrapApiData } from "./api";
+import { api, apiClient, unwrapApiData } from "./api";
 
 // 型別定義
 /** 伺服器端判定的代理狀態，UI 不重算 —— 定義只留一份。 */
@@ -344,16 +344,30 @@ export const posService = {
     }>(response);
   },
 
-  // 快速收銀
-  async processQuickPayment(data: {
-    orderId: string;
-    registerId: string;
-    amount: number;
-    paymentMethod: string;
-    operatorId: UserId;
-  }): Promise<unknown> {
-    const response = await apiClient.post("/pos/quick-payment", data);
-    return unwrapApiData<unknown>(response);
+  // One checkout per mounted view. Only an unchanged retry can replay a key.
+  createOrderPayment() {
+    let pending: { request: string; key: string } | undefined;
+    return async (input: {
+      orderId: string;
+      restaurantId?: string;
+      registerId: string;
+      shiftId: string;
+      amount: number;
+      expectedTotal: number;
+      method: string;
+    }) => {
+      const request = JSON.stringify(input);
+      if (pending?.request !== request) {
+        pending = { request, key: crypto.randomUUID() };
+      }
+      const response = await api.post(
+        "/payments",
+        { ...input, paymentMode: "full", closeOrder: true },
+        { headers: { "Idempotency-Key": pending.key } },
+      );
+      if (response.data.success) pending = undefined;
+      return response;
+    };
   },
 
   async payMarketCheckout(data: {

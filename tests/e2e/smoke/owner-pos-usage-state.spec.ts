@@ -17,14 +17,12 @@ interface MockRouteResult {
 
 interface POSMockHandlers {
   orders: () => MockRouteResult;
-  orderStatus: () => MockRouteResult;
   registers: () => MockRouteResult;
   currentShift: () => MockRouteResult;
   dailyRevenue: () => MockRouteResult;
-  dailyStats: () => MockRouteResult;
   transactions: () => MockRouteResult;
   promotions: () => MockRouteResult;
-  quickPayment: () => MockRouteResult;
+  payment: () => MockRouteResult;
   marketCheckoutPay: () => MockRouteResult;
   shiftStart: () => MockRouteResult;
   shiftEnd: () => MockRouteResult;
@@ -42,14 +40,12 @@ interface POSMockHandlers {
 
 interface POSMockStats {
   orders: number;
-  orderStatus: number;
   registers: number;
   currentShift: number;
   dailyRevenue: number;
-  dailyStats: number;
   transactions: number;
   promotions: number;
-  quickPayment: number;
+  payment: number;
   marketCheckoutPay: number;
   shiftStart: number;
   shiftEnd: number;
@@ -67,37 +63,43 @@ interface POSMockStats {
 
 const defaultOrders = [
   {
-    id: 1001,
+    id: "01890a5d-ac96-774b-bcce-b302099a1001",
     orderNumber: "POS-1001",
     status: "ready",
-    tableNumber: "T01",
-    customerName: "Alice",
+    table: { number: "T01" },
+    customerInfo: { name: "Alice" },
     createdAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
     subtotal: 108,
     serviceCharge: 4,
     taxAmount: 8,
     discountAmount: 0,
     totalAmount: 120,
-    paymentStatus: "unpaid",
+    paymentStatus: "pending",
     items: [
       {
         id: 11,
-        menuItemName: "Roasted Noodles",
+        itemSnapshot: { name: "Roasted Noodles" },
         quantity: 1,
         unitPrice: 108,
         totalPrice: 108,
       },
       {
         id: 12,
-        menuItemName: "Drink",
+        itemSnapshot: { name: "Drink" },
         quantity: 1,
         unitPrice: 4,
         totalPrice: 4,
       },
-      { id: 13, menuItemName: "Tax", quantity: 1, unitPrice: 8, totalPrice: 8 },
+      {
+        id: 13,
+        itemSnapshot: { name: "Tax" },
+        quantity: 1,
+        unitPrice: 8,
+        totalPrice: 8,
+      },
       {
         id: 14,
-        menuItemName: "Service fee",
+        itemSnapshot: { name: "Service fee" },
         quantity: 1,
         unitPrice: 0,
         totalPrice: 4,
@@ -105,30 +107,36 @@ const defaultOrders = [
     ],
   },
   {
-    id: 1002,
+    id: "01890a5d-ac96-774b-bcce-b302099a1002",
     orderNumber: "POS-1002",
     status: "delivered",
-    tableNumber: "T05",
-    customerName: "Bob",
+    table: { number: "T05" },
+    customerInfo: { name: "Bob" },
     createdAt: new Date(Date.now() - 6 * 60 * 1000).toISOString(),
     subtotal: 72,
     serviceCharge: 3,
     taxAmount: 4,
     discountAmount: 0,
     totalAmount: 79,
-    paymentStatus: "unpaid",
+    paymentStatus: "pending",
     items: [
       {
         id: 21,
-        menuItemName: "Soup",
+        itemSnapshot: { name: "Soup" },
         quantity: 1,
         unitPrice: 72,
         totalPrice: 72,
       },
-      { id: 22, menuItemName: "Tax", quantity: 1, unitPrice: 4, totalPrice: 4 },
+      {
+        id: 22,
+        itemSnapshot: { name: "Tax" },
+        quantity: 1,
+        unitPrice: 4,
+        totalPrice: 4,
+      },
       {
         id: 23,
-        menuItemName: "Service fee",
+        itemSnapshot: { name: "Service fee" },
         quantity: 1,
         unitPrice: 0,
         totalPrice: 3,
@@ -141,7 +149,7 @@ const defaultRegisters = [
   {
     id: "reg-front",
     name: "Front Counter",
-    status: "active",
+    isActive: true,
     currentBalance: 1200,
     todayTransactions: 10,
     lastActivity: new Date().toISOString(),
@@ -150,7 +158,7 @@ const defaultRegisters = [
   {
     id: "reg-takeout",
     name: "Takeout Desk",
-    status: "inactive",
+    isActive: false,
     currentBalance: 300,
     todayTransactions: 4,
     lastActivity: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
@@ -173,9 +181,10 @@ const defaultCurrentShift = {
 };
 
 const defaultDailyStats = {
-  totalSales: 680,
+  totalSales: 1320,
   totalOrders: 12,
-  avgServiceValue: 56.67,
+  avgOrderValue: 110,
+  totalRefundAmount: 0,
 };
 
 const defaultTransactions = [
@@ -190,27 +199,39 @@ const defaultTransactions = [
   },
 ];
 
+function movementResponse(rows: typeof defaultTransactions) {
+  return successResponse({
+    movements: rows.map(({ amount, operatorId, ...row }) => ({
+      ...row,
+      amountCents: amount * 100,
+      recordedBy: String(operatorId),
+    })),
+  });
+}
+
 const defaultPromotions = [
   {
-    id: "promo-1",
-    title: "Weekend Pack",
+    id: 1,
+    name: "Weekend Pack",
+    code: "WEEKEND",
     description: "10% off dine-in",
     discountType: "percentage",
     discountValue: 10,
     isActive: true,
-    startDate: "2026-01-01",
-    endDate: "2026-12-31",
+    validFrom: "2020-01-01T00:00:00Z",
+    validTo: "2099-12-31T00:00:00Z",
     conditions: "minAmount>=50",
   },
   {
-    id: "promo-2",
-    title: "Lunch Deal",
+    id: 2,
+    name: "Lunch Deal",
+    code: "LUNCH",
     description: "RM 5 off",
-    discountType: "fixed_amount",
+    discountType: "fixed",
     discountValue: 5,
     isActive: false,
-    startDate: "2026-01-01",
-    endDate: "2026-12-31",
+    validFrom: "2020-01-01T00:00:00Z",
+    validTo: "2099-12-31T00:00:00Z",
     conditions: "minAmount>=30",
   },
 ];
@@ -265,28 +286,30 @@ function installOwnerPOSMocks(
   handlers: Partial<POSMockHandlers> = {},
 ) {
   const registerListRoute = /\/api\/v1\/pos\/registers(?:\?.*)?$/;
-  const dailyStatsRoute =
-    /\/api\/v1\/pos\/registers\/[^/]+\/stats\/daily(?:\?.*)?$/;
   const dailyReportRoute = /\/api\/v1\/pos\/reports\/daily(?:\?.*)?$/;
   const exportReportRoute = /\/api\/v1\/pos\/reports\/export(?:\?.*)?$/;
+  const promotions = defaultPromotions.map((p) => ({ ...p }));
   const resolved: POSMockHandlers = {
     orders: handlers.orders ?? (() => successResponse(defaultOrders)),
-    orderStatus:
-      handlers.orderStatus ?? (() => successResponse({ success: true })),
     registers: handlers.registers ?? (() => successResponse(defaultRegisters)),
     currentShift:
       handlers.currentShift ?? (() => successResponse(defaultCurrentShift)),
     dailyRevenue:
       handlers.dailyRevenue ??
-      (() => successResponse({ summary: { totalSales: 1320 } })),
-    dailyStats:
-      handlers.dailyStats ?? (() => successResponse(defaultDailyStats)),
+      (() =>
+        successResponse({
+          summary: defaultDailyStats,
+          shifts: [{ id: "shift-001" }],
+        })),
     transactions:
-      handlers.transactions ?? (() => successResponse(defaultTransactions)),
+      handlers.transactions ?? (() => movementResponse(defaultTransactions)),
     promotions:
-      handlers.promotions ?? (() => successResponse(defaultPromotions)),
-    quickPayment:
-      handlers.quickPayment ?? (() => successResponse({ success: true })),
+      handlers.promotions ??
+      (() =>
+        successResponse({ promotions, pagination: { page: 1, pages: 1 } })),
+    payment:
+      handlers.payment ??
+      (() => successResponse({ transactionId: "transaction-1" })),
     marketCheckoutPay:
       handlers.marketCheckoutPay ??
       (() =>
@@ -348,14 +371,12 @@ function installOwnerPOSMocks(
 
   const stats: POSMockStats = {
     orders: 0,
-    orderStatus: 0,
     registers: 0,
     currentShift: 0,
     dailyRevenue: 0,
-    dailyStats: 0,
     transactions: 0,
     promotions: 0,
-    quickPayment: 0,
+    payment: 0,
     marketCheckoutPay: 0,
     shiftStart: 0,
     shiftEnd: 0,
@@ -371,28 +392,11 @@ function installOwnerPOSMocks(
     refund: 0,
   };
 
-  page.route("**/api/v1/orders/*/status", async (route) => {
-    if (route.request().method() !== "PUT") return route.continue();
-    stats.orderStatus += 1;
-    await route.fulfill(mockPayload(resolved.orderStatus()));
-  });
-
+  const payments: { key: string; body: Record<string, unknown> }[] = [];
   page.route("**/api/v1/orders*", async (route) => {
     if (route.request().method() !== "GET") return route.continue();
     stats.orders += 1;
     await route.fulfill(mockPayload(resolved.orders()));
-  });
-
-  page.route(dailyStatsRoute, async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
-    stats.dailyStats += 1;
-    await route.fulfill(mockPayload(resolved.dailyStats()));
-  });
-
-  page.route("**/api/v1/pos/registers/*/cash-movements", async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
-    stats.transactions += 1;
-    await route.fulfill(mockPayload(resolved.transactions()));
   });
 
   page.route("**/api/v1/pos/registers/*/activate", async (route) => {
@@ -454,10 +458,14 @@ function installOwnerPOSMocks(
     await route.fulfill(mockPayload(resolved.exportTransactions()));
   });
 
-  page.route("**/api/v1/pos/quick-payment", async (route) => {
+  page.route("**/api/v1/payments", async (route) => {
     if (route.request().method() !== "POST") return route.continue();
-    stats.quickPayment += 1;
-    await route.fulfill(mockPayload(resolved.quickPayment()));
+    payments.push({
+      key: route.request().headers()["idempotency-key"],
+      body: route.request().postDataJSON(),
+    });
+    stats.payment += 1;
+    await route.fulfill(mockPayload(resolved.payment()));
   });
 
   page.route("**/api/v1/pos/market-checkouts/*/pay", async (route) => {
@@ -478,7 +486,7 @@ function installOwnerPOSMocks(
     await route.fulfill(mockPayload(resolved.printReceipt()));
   });
 
-  page.route("**/api/v1/pos/promotions", async (route) => {
+  page.route("**/api/v1/pos/promotions*", async (route) => {
     if (route.request().method() === "POST") {
       stats.createPromotion += 1;
       await route.fulfill(mockPayload(resolved.createPromotion()));
@@ -490,6 +498,11 @@ function installOwnerPOSMocks(
   });
 
   page.route("**/api/v1/pos/shifts/*/cash-movements", async (route) => {
+    if (route.request().method() === "GET") {
+      stats.transactions += 1;
+      await route.fulfill(mockPayload(resolved.transactions()));
+      return;
+    }
     if (route.request().method() !== "POST") return route.continue();
     stats.cashMovement += 1;
     await route.fulfill(mockPayload(resolved.cashMovement()));
@@ -499,7 +512,14 @@ function installOwnerPOSMocks(
   page.route("**/api/v1/pos/promotions/*", async (route) => {
     if (route.request().method() === "PUT") {
       stats.updatePromotion += 1;
-      await route.fulfill(mockPayload(resolved.updatePromotion()));
+      const result = resolved.updatePromotion();
+      const id = Number(
+        new URL(route.request().url()).pathname.split("/").pop(),
+      );
+      const promotion = promotions.find((p) => p.id === id);
+      if (promotion && result.status === 200)
+        promotion.isActive = route.request().postDataJSON().isActive;
+      await route.fulfill(mockPayload(result));
       return;
     }
     return route.continue();
@@ -507,12 +527,10 @@ function installOwnerPOSMocks(
 
   return {
     stats,
+    payments,
     restore: async () => {
       await Promise.all([
-        page.unroute("**/api/v1/orders/*/status"),
         page.unroute("**/api/v1/orders*"),
-        page.unroute(dailyStatsRoute),
-        page.unroute("**/api/v1/pos/registers/*/cash-movements"),
         page.unroute("**/api/v1/pos/registers/*/activate"),
         page.unroute("**/api/v1/pos/registers/*/deactivate"),
         page.unroute(registerListRoute),
@@ -522,12 +540,12 @@ function installOwnerPOSMocks(
         page.unroute("**/api/v1/pos/shifts/*/report"),
         page.unroute(dailyReportRoute),
         page.unroute(exportReportRoute),
-        page.unroute("**/api/v1/pos/quick-payment"),
+        page.unroute("**/api/v1/payments"),
         page.unroute("**/api/v1/pos/market-checkouts/*/pay"),
         page.unroute("**/api/v1/pos/refunds/create"),
         page.unroute("**/api/v1/pos/receipts/print"),
         page.unroute("**/api/v1/pos/promotions/*"),
-        page.unroute("**/api/v1/pos/promotions"),
+        page.unroute("**/api/v1/pos/promotions*"),
         page.unroute("**/api/v1/pos/shifts/*/cash-movements"),
       ]);
     },
@@ -612,7 +630,7 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     await waitForCheckoutReady(page);
     await expect(pendingOrder(page, "POS-1001")).toBeVisible();
     await expect(pendingOrder(page, "POS-1002")).toBeVisible();
-    await expect(mocks.stats.orders).toBeGreaterThan(0);
+    await expect.poll(() => mocks.stats.orders).toBeGreaterThan(0);
 
     await pendingOrder(page, "POS-1001").click();
     await expect(
@@ -665,19 +683,27 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     await expect(
       page.getByRole("heading", { name: /Payment Successful!/i }),
     ).toBeVisible();
-    await expect(mocks.stats.orderStatus).toBe(1);
-    await expect(mocks.stats.quickPayment).toBe(1);
+
+    expect(mocks.payments).toHaveLength(1);
+    expect(mocks.payments[0].body).toMatchObject({
+      orderId: defaultOrders[0].id,
+      method: "cash",
+      amount: 120,
+      registerId: "reg-front",
+      shiftId: "shift-001",
+      closeOrder: true,
+    });
     await page.getByRole("button", { name: /Done/i }).click();
     await expect(page.getByTestId("payment-success")).toBeHidden();
     await expect(pendingOrder(page, "POS-1001")).toHaveCount(0);
   });
 
-  test("6) Owner gets order-level error when order status update fails, while order stays pending", async ({
+  test("6) Owner gets order-level error when payment fails, while order stays pending", async ({
     page,
   }) => {
     const session = await getSmokeOwnerSession();
     const mocks = installOwnerPOSMocks(page, {
-      orderStatus: () => failureResponse("force status update failure"),
+      payment: () => failureResponse("payment failed"),
     });
     await openPOSCheckout(page, session);
     await waitUntilCheckoutAndSelect(page, "POS-1001");
@@ -685,31 +711,38 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     await page.getByTestId("pay-btn").click();
 
     await expect(page.getByTestId("payment-error")).toBeVisible();
-    await expect(mocks.stats.orderStatus).toBe(1);
-    await expect(mocks.stats.quickPayment).toBe(0);
+
+    expect(mocks.stats.payment).toBe(1);
     await expect(pendingOrder(page, "POS-1001")).toBeVisible();
   });
 
-  test("7) Owner still completes checkout payment if POS quick-payment fails after status update", async ({
+  test("7) Owner retries a failed checkout with the same idempotency key", async ({
     page,
   }) => {
     const session = await getSmokeOwnerSession();
+    let attempts = 0;
     const mocks = installOwnerPOSMocks(page, {
-      quickPayment: () => failureResponse("quick payment tracking failed"),
+      payment: () =>
+        ++attempts === 1
+          ? failureResponse("payment failed")
+          : successResponse({ transactionId: "retry-1" }),
     });
     await openPOSCheckout(page, session);
     await waitUntilCheckoutAndSelect(page, "POS-1001");
     await page.getByTestId("received-amount").fill("150");
     await page.getByTestId("pay-btn").click();
 
+    await expect(page.getByTestId("payment-error")).toBeVisible();
+    await page.getByTestId("pay-btn").click();
     await expect(page.getByTestId("payment-success")).toBeVisible();
-    await expect(mocks.stats.orderStatus).toBe(1);
-    await expect(mocks.stats.quickPayment).toBe(1);
+    expect(mocks.payments).toHaveLength(2);
+    expect(mocks.payments[0].key).toBeTruthy();
+    expect(mocks.payments[1]).toEqual(mocks.payments[0]);
     await page.getByRole("button", { name: /Done/i }).click();
     await expect(pendingOrder(page, "POS-1001")).toHaveCount(0);
   });
 
-  test("8) Owner can open shift report from checkout (API used but UI remains stable on fallback", async ({
+  test("8) Owner can open and close the active shift report from checkout", async ({
     page,
   }) => {
     const session = await getSmokeOwnerSession();
@@ -723,7 +756,7 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     await expect(
       page.getByRole("heading", { name: /Shift Report/i }),
     ).toBeVisible();
-    await expect(mocks.stats.shiftReport).toBe(1);
+    await expect.poll(() => mocks.stats.shiftReport).toBe(1);
 
     // close modal by clicking the overlay
     await page.mouse.click(10, 10);
@@ -741,7 +774,7 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     await waitUntilCheckoutAndSelect(page, "POS-1001");
     await page.getByRole("button", { name: /Print Receipt/i }).click();
 
-    await expect(mocks.stats.printReceipt).toBe(1);
+    await expect.poll(() => mocks.stats.printReceipt).toBe(1);
     await expect(page.getByText("Order Details")).toBeVisible();
     await expect(pendingOrder(page, "POS-1001")).toBeVisible();
   });
@@ -788,7 +821,7 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     await waitUntilCheckoutAndSelect(page, "POS-1001");
     const listCard = pendingOrdersCard(page);
     await listCard.getByRole("button").nth(0).click();
-    await expect(mocks.stats.orders).toBeGreaterThanOrEqual(2);
+    await expect.poll(() => mocks.stats.orders).toBeGreaterThanOrEqual(2);
     await expect(pendingOrder(page, "POS-1001")).toHaveCount(0);
   });
 
@@ -827,7 +860,7 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     await expect(registerHeading(page, "Takeout Desk")).toBeVisible();
     await expect(page.getByText("Today's Revenue")).toBeVisible();
     await expect(page.getByText("POS-1001", { exact: false })).toHaveCount(0);
-    await expect(mocks.stats.currentShift).toBeGreaterThanOrEqual(1);
+    await expect.poll(() => mocks.stats.currentShift).toBeGreaterThanOrEqual(1);
   });
 
   test("16) Management can activate an inactive register and keep action recoverable", async ({
@@ -839,7 +872,7 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     await waitForManagementReady(page);
     const inactiveCard = cardByHeader(page, "Takeout Desk");
     await inactiveCard.getByRole("button", { name: /Activate/i }).click();
-    await expect(mocks.stats.activateRegister).toBe(1);
+    await expect.poll(() => mocks.stats.activateRegister).toBe(1);
     await expect(
       inactiveCard.getByRole("button", { name: /Deactivate/i }),
     ).toBeVisible();
@@ -869,13 +902,13 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
       has: page.getByRole("heading", { name: /Start Shift/i }),
     });
     await expect(startShiftModal).toBeVisible();
-    await startShiftModal.getByPlaceholder("0.00").fill("800");
+    await startShiftModal.getByRole("spinbutton").fill("800");
     const confirm = startShiftModal.getByRole("button", {
       name: /^Start Shift$/,
     });
     await expect(confirm).toBeVisible();
     await confirm.click();
-    await expect(mocks.stats.shiftStart).toBe(1);
+    await expect.poll(() => mocks.stats.shiftStart).toBe(1);
     await expect(
       page.getByRole("button", { name: /End Shift/i }),
     ).toBeVisible();
@@ -892,9 +925,10 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
       page.getByRole("button", { name: /End Shift/i }),
     ).toBeVisible();
     await page.getByRole("button", { name: /End Shift/i }).click();
-    const confirm = page.getByRole("button", { name: /End Shift/ }).last();
+    await page.getByTestId("pos-ending-cash-amount").fill("1200");
+    const confirm = page.getByTestId("pos-confirm-end-shift");
     await confirm.click();
-    await expect(mocks.stats.shiftEnd).toBe(1);
+    await expect.poll(() => mocks.stats.shiftEnd).toBe(1);
   });
 
   test("19) Management quick payment records a transaction and refreshes recent list", async ({
@@ -903,13 +937,13 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     const session = await getSmokeOwnerSession();
     let txnRound = 0;
     const mocks = installOwnerPOSMocks(page, {
-      quickPayment: () => successResponse({ id: "qp-1" }),
+      payment: () => successResponse({ id: "qp-1" }),
       transactions: () => {
         txnRound += 1;
         if (txnRound === 1) {
-          return successResponse(defaultTransactions);
+          return movementResponse(defaultTransactions);
         }
-        return successResponse([
+        return movementResponse([
           ...defaultTransactions,
           {
             id: `txn-qp-${txnRound}`,
@@ -935,7 +969,17 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
       .getByRole("button", { name: /Confirm Payment/i })
       .click();
 
-    await expect(mocks.stats.quickPayment).toBe(1);
+    await expect.poll(() => mocks.stats.payment).toBe(1);
+    expect(mocks.payments[0].body).toMatchObject({
+      orderId: "POS-1001",
+      restaurantId: session.user.restaurantId,
+      method: "card",
+      registerId: "reg-front",
+      shiftId: "shift-001",
+      amount: 120,
+      expectedTotal: 120,
+      closeOrder: true,
+    });
     await expect.poll(() => mocks.stats.transactions).toBeGreaterThanOrEqual(2);
     await expect(
       quickPaymentCard.getByRole("textbox", { name: /Order Number/i }),
@@ -947,8 +991,12 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     page,
   }) => {
     const session = await getSmokeOwnerSession();
+    let attempts = 0;
     const mocks = installOwnerPOSMocks(page, {
-      quickPayment: () => failureResponse("quick payment fail"),
+      payment: () =>
+        ++attempts === 1
+          ? failureResponse("quick payment fail")
+          : successResponse({ transactionId: "qp-retry" }),
     });
     await openPOSManagement(page, session);
     await waitForManagementReady(page);
@@ -962,10 +1010,19 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
       .getByRole("button", { name: /Confirm Payment/i })
       .click();
 
-    await expect(mocks.stats.quickPayment).toBe(1);
+    await expect.poll(() => mocks.stats.payment).toBe(1);
     await expect(
       quickPaymentCard.getByRole("textbox", { name: /Order Number/i }),
     ).toHaveValue("POS-1001");
+    await quickPaymentCard
+      .getByRole("button", { name: /Confirm Payment/i })
+      .click();
+    await expect(
+      quickPaymentCard.getByRole("textbox", { name: /Order Number/i }),
+    ).toHaveValue("");
+    expect(mocks.payments).toHaveLength(2);
+    expect(mocks.payments[0].key).toBeTruthy();
+    expect(mocks.payments[1]).toEqual(mocks.payments[0]);
   });
 
   test("21) Management market checkout success clears id and updates transactions", async ({
@@ -982,7 +1039,7 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
       .selectOption("card");
     await page.getByTestId("pos-market-checkout-pay").click();
 
-    await expect(mocks.stats.marketCheckoutPay).toBe(1);
+    await expect.poll(() => mocks.stats.marketCheckoutPay).toBe(1);
     await expect(page.getByTestId("pos-market-checkout-id")).toHaveValue("");
   });
 
@@ -1002,7 +1059,7 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
       .selectOption("cash");
     await page.getByTestId("pos-market-checkout-pay").click();
 
-    await expect(mocks.stats.marketCheckoutPay).toBe(1);
+    await expect.poll(() => mocks.stats.marketCheckoutPay).toBe(1);
     await expect(page.getByTestId("pos-market-checkout-id")).toHaveValue(
       "MC-ERR-01",
     );
@@ -1016,7 +1073,7 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     const mocks = installOwnerPOSMocks(page, {
       transactions: () => {
         movementCall += 1;
-        return successResponse(
+        return movementResponse(
           movementCall === 1
             ? defaultTransactions
             : [
@@ -1061,9 +1118,9 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
       .getByRole("button", { name: /^Confirm$/i })
       .click();
 
-    await expect(mocks.stats.cashMovement).toBe(1);
+    await expect.poll(() => mocks.stats.cashMovement).toBe(1);
     await expect.poll(() => mocks.stats.transactions).toBeGreaterThanOrEqual(2);
-    await expect(page.getByText("Drawer count")).toBeVisible();
+    await expect(page.getByText(/^Drawer count - /)).toBeVisible();
   });
 
   test("24) Management can open promotions management and toggle promotion state", async ({
@@ -1081,7 +1138,7 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
       .getByRole("heading", { name: "Lunch Deal" })
       .locator("xpath=ancestor::div[contains(@class,'border')][1]");
     await lunchCard.getByRole("button", { name: /Enable/i }).click();
-    await expect(mocks.stats.updatePromotion).toBe(1);
+    await expect.poll(() => mocks.stats.updatePromotion).toBe(1);
     await expect(lunchCard.getByText(/Enabled/)).toBeVisible();
   });
 
@@ -1093,7 +1150,7 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     await openPOSManagement(page, session);
     await waitForManagementReady(page);
     await page.getByRole("button", { name: /^Export$/i }).click();
-    await expect(mocks.stats.exportTransactions).toBe(1);
+    await expect.poll(() => mocks.stats.exportTransactions).toBe(1);
   });
 
   test("26) Management single promotions API failure keeps page core controls usable", async ({
@@ -1118,10 +1175,9 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
       registers: () => failureResponse("all fail"),
       currentShift: () => failureResponse("all fail"),
       dailyRevenue: () => failureResponse("all fail"),
-      dailyStats: () => failureResponse("all fail"),
       transactions: () => failureResponse("all fail"),
       promotions: () => failureResponse("all fail"),
-      quickPayment: () => failureResponse("all fail"),
+      payment: () => failureResponse("all fail"),
       marketCheckoutPay: () => failureResponse("all fail"),
       shiftStart: () => failureResponse("all fail"),
       shiftEnd: () => failureResponse("all fail"),
@@ -1136,8 +1192,8 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     const recovered = installOwnerPOSMocks(page);
     await page.reload();
     await waitForManagementReady(page);
-    await expect(recovered.stats.registers).toBeGreaterThan(0);
-    await expect(recovered.stats.currentShift).toBeGreaterThan(0);
+    await expect.poll(() => recovered.stats.registers).toBeGreaterThan(0);
+    await expect.poll(() => recovered.stats.currentShift).toBeGreaterThan(0);
     await expect(registerHeading(page, "Front Counter")).toBeVisible();
   });
 
@@ -1149,7 +1205,7 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     const mocks = installOwnerPOSMocks(page, {
       transactions: () => {
         round += 1;
-        return successResponse([
+        return movementResponse([
           ...defaultTransactions,
           {
             id: `txn-poll-${round}`,
@@ -1166,7 +1222,7 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
 
     await openPOSManagement(page, session);
     await waitForManagementReady(page);
-    await expect(mocks.stats.transactions).toBeGreaterThanOrEqual(1);
+    await expect.poll(() => mocks.stats.transactions).toBeGreaterThanOrEqual(1);
 
     const refreshButton = page.getByTestId("refresh-btn").first();
     await refreshButton.click();
@@ -1207,7 +1263,7 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
           return failureResponse("temporary tx failure");
         }
 
-        return successResponse([
+        return movementResponse([
           ...defaultTransactions,
           {
             id: "txn-recover",
@@ -1224,9 +1280,9 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
 
     await openPOSManagement(page, session);
     await waitForManagementReady(page);
-    await expect(mocks.stats.transactions).toBe(1);
+    await expect.poll(() => mocks.stats.transactions).toBe(1);
     await page.getByTestId("refresh-btn").first().click();
-    await expect(mocks.stats.transactions).toBe(2);
+    await expect.poll(() => mocks.stats.transactions).toBe(2);
     await expect(
       page.getByRole("heading", { name: /Recent Transactions/i }),
     ).toBeVisible();
@@ -1242,10 +1298,9 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
       registers: () => failureResponse("all fail"),
       currentShift: () => failureResponse("all fail"),
       dailyRevenue: () => failureResponse("all fail"),
-      dailyStats: () => failureResponse("all fail"),
       transactions: () => failureResponse("all fail"),
       promotions: () => failureResponse("all fail"),
-      quickPayment: () => failureResponse("all fail"),
+      payment: () => failureResponse("all fail"),
       marketCheckoutPay: () => failureResponse("all fail"),
       shiftStart: () => failureResponse("all fail"),
       shiftEnd: () => failureResponse("all fail"),
@@ -1259,9 +1314,13 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     await broken.restore();
     const recovered = installOwnerPOSMocks(page);
     await page.getByRole("button", { name: /Register Management/i }).click();
-    await expect(recovered.stats.registers).toBeGreaterThanOrEqual(1);
+    await expect
+      .poll(() => recovered.stats.registers)
+      .toBeGreaterThanOrEqual(1);
     await registerHeading(page, "Front Counter").click();
-    await expect(recovered.stats.currentShift).toBeGreaterThanOrEqual(1);
+    await expect
+      .poll(() => recovered.stats.currentShift)
+      .toBeGreaterThanOrEqual(1);
     await expect(registerHeading(page, "Front Counter")).toBeVisible();
     await expect(registerHeading(page, "Takeout Desk")).toBeVisible();
   });
@@ -1293,7 +1352,7 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     await waitForManagementReady(page);
     await expect(page).toHaveURL(/\/dashboard\/pos\/management/);
     await expect(registerHeading(page, "Front Counter")).toBeVisible();
-    await expect(mocks.stats.currentShift).toBeGreaterThanOrEqual(1);
+    await expect.poll(() => mocks.stats.currentShift).toBeGreaterThanOrEqual(1);
   });
 });
 

@@ -36,6 +36,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <button
           data-testid="cashier-open-shift-report"
+          :disabled="isProcessing"
           class="px-3 py-2 bg-primary-700 text-white rounded-full hover:bg-primary-800 transition-colors text-sm"
           @click="openShiftReport"
         >
@@ -43,6 +44,7 @@
         </button>
         <button
           data-testid="cashier-open-refund"
+          :disabled="isProcessing"
           class="px-3 py-2 bg-ios-orange-soft text-ios-orange-deep rounded-full hover:bg-orange-100 transition-colors text-sm"
           @click="openRefundDialog"
         >
@@ -97,6 +99,7 @@
               ]"
               role="button"
               tabindex="0"
+              :aria-disabled="isProcessing"
               :aria-pressed="selectedOrder?.id === order.id"
               @click="selectOrder(order)"
               @keydown.enter.prevent="selectOrder(order)"
@@ -309,6 +312,7 @@
                     : 'border-gray-200 hover:border-gray-300',
                 ]"
                 :data-selected="selectedPaymentMethod === method.id"
+                :disabled="isProcessing"
                 @click="selectedPaymentMethod = method.id"
               >
                 <component :is="method.icon" class="w-6 h-6 mb-2" />
@@ -331,6 +335,7 @@
                   id="cash-received"
                   v-model.number="cashReceived"
                   data-testid="received-amount"
+                  :disabled="isProcessing"
                   type="number"
                   :step="inputStep"
                   min="0"
@@ -1012,6 +1017,7 @@ import {
   DevicePhoneMobileIcon,
   BuildingLibraryIcon,
 } from "@heroicons/vue/24/solid";
+import { posService } from "@/services/posService";
 import { collectableAmount } from "@makanmasak/utils";
 import { useI18n } from "@/i18n";
 import { useCurrency } from "@/composables/useCurrency";
@@ -1464,6 +1470,7 @@ const refreshOrders = async () => {
 };
 
 const selectOrder = (order: CashierOrder) => {
+  if (isProcessing.value) return;
   selectedOrder.value = order;
   paymentError.value = "";
   cashReceived.value = 0;
@@ -1492,11 +1499,7 @@ const getOrderStatusText = (status: string) => {
   return texts[status] || status;
 };
 
-// Held across retries of one checkout, not minted per request. The server
-// requires an Idempotency-Key and uses it to replay the first answer instead of
-// charging again, which only works if a retry presents the same key. Cleared on
-// success so the next customer starts a new one.
-const pendingPaymentKey = ref<string | null>(null);
+const payOrder = posService.createOrderPayment();
 
 const processPayment = async () => {
   if (!canProcessPayment.value || !selectedOrder.value || isProcessing.value)
@@ -1504,47 +1507,19 @@ const processPayment = async () => {
 
   paymentError.value = "";
   isProcessing.value = true;
-  if (!pendingPaymentKey.value) {
-    pendingPaymentKey.value = crypto.randomUUID();
-  }
 
   try {
-    // This used to be `PUT /orders/:id/status {status:"paid"}` followed by an
-    // optional `POST /pos/quick-payment`. Neither recorded a payment:
-    // updateOrderStatus writes only `status` and `paid_at`, and
-    // /pos/quick-payment does not exist in the API at all — its 404 was
-    // swallowed by a catch whose comment claimed the payment had been
-    // recorded. So an order left the counter marked paid with payment_status
-    // still "pending", no payment_transaction row, and therefore no
-    // paymentTransactionId — which is what the refund button requires. Revenue
-    // counted it (status "paid" is in FULFILLED_ORDER_STATUSES) while nothing
-    // recorded that money had arrived, and the order was terminal, so it could
-    // be neither refunded nor cancelled (#310).
-    //
-    // POST /payments does the whole thing in one guarded, idempotent call:
-    // writes the transaction, sets payment_status and payment_transaction_id,
-    // and closes the order.
-    const response = await api.post(
-      "/payments",
-      {
-        orderId: String(selectedOrder.value.id),
-        paymentMode: "full",
-        // What is being handed over, which for an MYR cash payment is the
-        // 5-sen-rounded figure (#405). `expectedTotal` stays the order total:
-        // it is the "we are both looking at the same bill" check, and cash
-        // rounding never moves the bill.
-        amount: amountDueCents.value / 100,
-        expectedTotal: selectedOrder.value.totalAmount,
-        method: selectedPaymentMethod.value,
-        closeOrder: true,
-        registerId: currentShift.value.registerId,
-        shiftId: currentShift.value.id,
-      },
-      { headers: { "Idempotency-Key": pendingPaymentKey.value } },
-    );
+    const response = await payOrder({
+      orderId: String(selectedOrder.value.id),
+      // MYR cash rounds to five sen. The bill itself stays unrounded.
+      amount: amountDueCents.value / 100,
+      expectedTotal: selectedOrder.value.totalAmount,
+      method: selectedPaymentMethod.value,
+      registerId: currentShift.value.registerId,
+      shiftId: currentShift.value.id,
+    });
 
     if (response.data.success) {
-      pendingPaymentKey.value = null;
       const { transactionId } = unwrapApiPayload<{ transactionId?: string }>(
         response.data.data,
       );

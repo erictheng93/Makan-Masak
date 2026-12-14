@@ -371,6 +371,7 @@
                 <input
                   id="posmanagementview-field-1"
                   v-model="quickPayment.orderNumber"
+                  :disabled="quickPaymentAction.pending.value"
                   type="text"
                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   :placeholder="t('pos.orderNumberPlaceholder')"
@@ -387,6 +388,7 @@
                   }}</span>
                   <input
                     v-model.number="quickPayment.amount"
+                    :disabled="quickPaymentAction.pending.value"
                     data-testid="pos-quick-payment-amount"
                     type="number"
                     :step="inputStep"
@@ -406,6 +408,7 @@
                 <select
                   id="posmanagementview-field-2"
                   v-model="quickPayment.paymentMethod"
+                  :disabled="quickPaymentAction.pending.value"
                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 >
                   <option value="">{{ t("pos.selectMethod") }}</option>
@@ -1256,10 +1259,12 @@ const showCreatePromotionModal = ref(false);
 // 計算屬性
 const canProcessQuickPayment = computed(() => {
   return (
-    quickPayment.value.orderNumber &&
+    quickPayment.value.orderNumber.trim() &&
     quickPayment.value.amount > 0 &&
     quickPayment.value.paymentMethod &&
-    currentRegister.value
+    authStore.restaurantId &&
+    currentRegister.value?.id &&
+    currentShift.value?.id
   );
 });
 
@@ -1592,14 +1597,18 @@ const getShiftDuration = () => {
   return hours.toString();
 };
 
+const payOrder = posService.createOrderPayment();
 const quickPaymentAction = useAsyncAction(
   async () => {
-    const response = await api.post("/pos/quick-payment", {
-      orderId: quickPayment.value.orderNumber,
+    const { orderNumber, amount, paymentMethod } = quickPayment.value;
+    const response = await payOrder({
+      orderId: orderNumber.trim(),
+      restaurantId: authStore.restaurantId!,
       registerId: currentRegister.value!.id,
-      amount: quickPayment.value.amount,
-      paymentMethod: quickPayment.value.paymentMethod,
-      operatorId: authStore.user?.id ?? "",
+      shiftId: currentShift.value!.id,
+      amount,
+      expectedTotal: amount,
+      method: paymentMethod,
     });
 
     if (response.data.success) {

@@ -664,7 +664,48 @@ describe("CashierView", () => {
     });
   });
 
-  it("reuses one idempotency key across a retry, and mints a new one after success", async () => {
+  it("locks the submitted order and uses a different key for the next bill", async () => {
+    const get = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (...args) => {
+      const response = await get(...args);
+      if (args[0] === "/orders") {
+        const orders = response.data.data as Record<string, unknown>[];
+        orders.push({ ...orders[0], id: "second", orderNumber: "ORD-207" });
+      }
+      return response;
+    });
+    let reject!: (error: Error) => void;
+    vi.mocked(api.post)
+      .mockImplementationOnce(() => new Promise((_, fail) => (reject = fail)))
+      .mockResolvedValueOnce({
+        data: { success: true, data: { transactionId: "txn-2" } },
+      } as never);
+
+    const wrapper = mount(CashierView);
+    await flushPromises();
+    await checkout(wrapper);
+    const second = wrapper.findAll('[role="button"]')[1];
+    await second.trigger("click");
+    expect(second.attributes("aria-pressed")).toBe("false");
+    expect(
+      wrapper.get('[data-testid="pay-btn"]').attributes("disabled"),
+    ).toBeDefined();
+
+    reject(new Error("offline"));
+    await flushPromises();
+    await second.trigger("click");
+    await wrapper.get('[data-testid="received-amount"]').setValue(100);
+    await wrapper.get('[data-testid="pay-btn"]').trigger("click");
+    await flushPromises();
+
+    const calls = vi.mocked(api.post).mock.calls;
+    expect(calls).toHaveLength(2);
+    expect(calls[1][1]).toMatchObject({ orderId: "second" });
+    expect(calls[1][2]).not.toEqual(calls[0][2]);
+    wrapper.unmount();
+  });
+
+  it("reuses one idempotency key across an unchanged retry", async () => {
     vi.mocked(api.post).mockRejectedValueOnce(new Error("network"));
     vi.mocked(api.post).mockResolvedValue({
       data: { success: true, data: { transactionId: "txn-9" } },
