@@ -76,7 +76,7 @@ describe("image job ownership", () => {
     role: 1,
     restaurantId: "restaurant-a",
   };
-  it.each(["cache", "database"])(
+  it.each(["stale cache", "empty cache"])(
     "rejects another tenant's %s job, including a public image",
     async (source) => {
       const job = {
@@ -89,7 +89,11 @@ describe("image job ownership", () => {
       env.IMAGE_CACHE = {
         get: vi
           .fn()
-          .mockResolvedValue(source === "cache" ? JSON.stringify(job) : null),
+          .mockResolvedValue(
+            source === "stale cache"
+              ? JSON.stringify({ ...job, status: "processing" })
+              : null,
+          ),
       } as never;
       database.getProcessingJob.mockResolvedValue({
         ...job,
@@ -112,7 +116,7 @@ describe("image job ownership", () => {
     },
   );
 
-  it.each(["cache", "database"])(
+  it.each(["stale cache", "empty cache"])(
     "allows current tenant, uploader and platform admin on the %s path",
     async (source) => {
       const job = {
@@ -125,7 +129,11 @@ describe("image job ownership", () => {
       env.IMAGE_CACHE = {
         get: vi
           .fn()
-          .mockResolvedValue(source === "cache" ? JSON.stringify(job) : null),
+          .mockResolvedValue(
+            source === "stale cache"
+              ? JSON.stringify({ ...job, status: "processing" })
+              : null,
+          ),
       } as never;
       database.getProcessingJob.mockResolvedValue({
         ...job,
@@ -147,7 +155,7 @@ describe("image job ownership", () => {
       ]) {
         expect(await service.getJobStatus("1", caller)).toMatchObject({
           success: true,
-          job: { id: "1" },
+          job: { id: "1", status: "pending" },
         });
       }
     },

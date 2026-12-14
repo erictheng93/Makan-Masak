@@ -107,3 +107,39 @@ it("lists and repairs legacy images with unusable metadata", async () => {
     (await service.listImages({ ...options, tags: ["repaired"] })).data?.images,
   ).toMatchObject([{ id: "legacy-0", tags: ["repaired"] }]);
 });
+
+it("returns the committed job result even if KV still says pending", async () => {
+  const imageId = "job-image";
+  await testDb.drizzle.insert(images).values({
+    id: imageId,
+    filename: "job.png",
+    originalFilename: "job.png",
+    mimeType: "image/png",
+    size: 1,
+    category: "jobs",
+    restaurantId,
+  });
+  const { jobId } = await service.createProcessingJob(imageId, [], ["small"]);
+  expect(jobId).toBeDefined();
+  expect(await service.updateJobStatus(jobId!, "completed", 100)).toMatchObject(
+    {
+      success: true,
+    },
+  );
+  await testDb.bindings.CACHE_KV.put(
+    `job:${jobId}`,
+    JSON.stringify({ id: jobId, imageId, status: "pending" }),
+  );
+
+  const owner = { id: "owner", username: "owner", role: 1, restaurantId };
+  expect(await service.getJobStatus(jobId!, owner)).toMatchObject({
+    success: true,
+    job: {
+      id: jobId,
+      imageId,
+      status: "completed",
+      progress: 100,
+      variants: ["small"],
+    },
+  });
+});

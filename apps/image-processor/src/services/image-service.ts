@@ -416,29 +416,7 @@ export class ImageService {
           variants,
         },
       });
-      const jobId = String(dbJob.id);
-
-      const job: ImageProcessingJob = {
-        id: jobId,
-        imageId,
-        status: "pending",
-        transformations,
-        variants,
-        createdAt:
-          dbJob.createdAt instanceof Date
-            ? dbJob.createdAt.toISOString()
-            : new Date().toISOString(),
-      };
-
-      // Cache job for quick access
-      await this.cache.put(`job:${jobId}`, JSON.stringify(job), {
-        expirationTtl: 3600,
-      });
-
-      return {
-        success: true,
-        jobId,
-      };
+      return { success: true, jobId: String(dbJob.id) };
     } catch (error) {
       console.error("Error creating processing job:", error);
       return {
@@ -458,7 +436,6 @@ export class ImageService {
     error?: string,
   ): Promise<{ success: boolean; error?: string }> {
     try {
-      // FINAL NATIVE SQL ELIMINATED! 🎉 Using Drizzle ORM via DatabaseImageService
       const dbJobId = parseProcessingJobId(jobId);
       if (dbJobId === null) {
         return {
@@ -473,20 +450,6 @@ export class ImageService {
         progress !== undefined ? { progress } : undefined,
         error,
       );
-
-      // Update cache
-      const cached = await this.cache.get(`job:${jobId}`);
-      if (cached) {
-        const job = JSON.parse(cached);
-        job.status = status;
-        if (progress !== undefined) job.progress = progress;
-        if (error !== undefined) job.error = error;
-        if (status === "completed") job.completedAt = new Date().toISOString();
-
-        await this.cache.put(`job:${jobId}`, JSON.stringify(job), {
-          expirationTtl: 3600,
-        });
-      }
 
       return { success: true };
     } catch (error) {
@@ -506,18 +469,7 @@ export class ImageService {
     user: AuthUser,
   ): Promise<{ success: boolean; job?: ImageProcessingJob; error?: string }> {
     try {
-      // Try cache first
-      const cached = await this.cache.get(`job:${jobId}`);
-      if (cached) {
-        const job = JSON.parse(cached) as ImageProcessingJob;
-        if (!(await this.canReadJob(job.imageId, user))) {
-          return { success: false, error: "Job not found" };
-        }
-        return { success: true, job };
-      }
-
-      // Fetch from database
-      // Use database service to get processing job
+      // A stale KV snapshot can keep a finished job pending for the full TTL.
       const dbJobId = parseProcessingJobId(jobId);
       if (dbJobId === null) {
         return {
@@ -532,35 +484,22 @@ export class ImageService {
         return { success: false, error: "Job not found" };
       }
 
-      const job: ImageProcessingJob = {
-        id: String(result.id),
-        imageId: result.imageId as string,
-        status: result.status as ImageProcessingJob["status"],
-        transformations: result.inputParams
-          ? JSON.parse(result.inputParams as string).transformations
-          : [],
-        variants: result.inputParams
-          ? JSON.parse(result.inputParams as string).variants
-          : [],
-        createdAt:
-          result.createdAt instanceof Date
-            ? result.createdAt.toISOString()
-            : String(result.createdAt),
-        completedAt:
-          result.completedAt instanceof Date
-            ? result.completedAt.toISOString()
-            : result.completedAt
-              ? String(result.completedAt)
-              : undefined,
-        error: result.error as string | undefined,
-        progress: result.outputData
-          ? JSON.parse(result.outputData as string).progress
-          : undefined,
-      };
-
+      const params = result.inputParams ? JSON.parse(result.inputParams) : null;
       return {
         success: true,
-        job,
+        job: {
+          id: String(result.id),
+          imageId: result.imageId,
+          status: result.status as ImageProcessingJob["status"],
+          transformations: params?.transformations ?? [],
+          variants: params?.variants ?? [],
+          createdAt: result.createdAt.toISOString(),
+          completedAt: result.completedAt?.toISOString(),
+          error: result.error ?? undefined,
+          progress: result.outputData
+            ? JSON.parse(result.outputData).progress
+            : undefined,
+        },
       };
     } catch (error) {
       console.error("Error getting job status:", error);
@@ -573,7 +512,6 @@ export class ImageService {
   }
 
   private async canReadJob(imageId: string, user: AuthUser): Promise<boolean> {
-    // Read current ownership from D1 even when the job itself came from cache.
     const image = await this.dbImageService.getImage(imageId);
     return (
       !!image &&
