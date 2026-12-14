@@ -21,6 +21,40 @@ Deliberately not filed as issues: the four "stays here" items have no action
 anyone could pick up today. Adding them to a thirty-issue backlog dilutes it
 rather than tracking anything.
 
+## Waiting list and print agent follow-up (2026-12-14)
+
+### P1 — Reduce repeated queries when seating a party
+
+On `fba475506`, seed a migrated, isolated Miniflare D1 database with one
+restaurant and 50 waiting parties of two to five people for the same day.
+Count executed statements on the D1 binding only during
+`WaitingListService.recalculateWaitTimes`. The first run used **252 SQL
+statements** (one timezone lookup, one waiting list read, four reads and one
+update per party). Repeating on the same service used **251** because the
+timezone was cached. Both runs updated all 50 rows with no errors.
+
+Seating, cancellation and expiration each trigger one recalculation. A timed-out
+confirmation also expires the entry. Calling one or more parties and normal
+confirmation do not trigger it. Seating is routine and exceeds the ten-query
+threshold. Measure production frequency and latency separately before choosing
+a fix.
+
+### Print job lifecycle
+
+- Check manual retry eligibility. Failure exhausts the attempt budget, but
+  `retryJob` requires remaining attempts.
+- Define pause semantics for an in-flight executor that completes after
+  `pauseDeviceJobs` sets its job to paused.
+- Cancel retry timeouts on shutdown so they cannot requeue work afterward.
+- Check consumers of `getQueueStatistics().completed`. It counts retained
+  jobs only. Use persistent counters if a lifetime total is required.
+
+### Local D1 test setup
+
+Investigate transient IPC failure during cold baseline creation. One retry
+reused a partially migrated directory and failed on the first statement with
+`table qr_codes already exists`. A new process completed the migration.
+
 ## API contracts
 
 ### Record field types in the API contract snapshot
