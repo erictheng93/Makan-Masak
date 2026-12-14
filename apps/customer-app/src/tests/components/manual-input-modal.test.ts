@@ -117,6 +117,51 @@ describe("ManualInputModal", () => {
     }
   });
 
+  it("discards stale searches and cancels pending work on close", async () => {
+    vi.useFakeTimers();
+    const search = vi.mocked(menuApi.searchRestaurants).mockClear();
+    let resolveFirst!: (value: Awaited<ReturnType<typeof search>>) => void;
+    const first = new Promise<Awaited<ReturnType<typeof search>>>((resolve) => {
+      resolveFirst = resolve;
+    });
+    search.mockReturnValueOnce(first).mockResolvedValueOnce([]);
+    const wrapper = mount(ManualInputModal, {
+      props: { show: true },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    const input = new DOMWrapper(document.body).get("#restaurant-name");
+    await input.setValue("Old");
+    await vi.advanceTimersByTimeAsync(300);
+    await input.setValue("New");
+    await vi.advanceTimersByTimeAsync(300);
+    resolveFirst([
+      {
+        restaurantId: "1",
+        name: "Old Cafe",
+        district: null,
+        type: null,
+        imageUrl: null,
+      },
+    ]);
+    await flushPromises();
+    expect(document.body.textContent).not.toContain("Old Cafe");
+    expect(document.body.textContent).toContain("manualInput.noResults");
+
+    search.mockRejectedValueOnce(new Error("offline"));
+    await input.setValue("Missing");
+    await vi.advanceTimersByTimeAsync(300);
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      "messages.networkError",
+    );
+    expect(document.body.textContent).not.toContain("manualInput.noResults");
+
+    await input.setValue("Next");
+    await wrapper.setProps({ show: false });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(search).toHaveBeenCalledTimes(3);
+  });
+
   it("does not expose onboarding placeholders in restaurant search results", async () => {
     vi.useFakeTimers();
     vi.mocked(menuApi.searchRestaurants).mockResolvedValue([

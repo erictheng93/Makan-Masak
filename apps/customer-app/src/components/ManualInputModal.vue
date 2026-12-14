@@ -64,7 +64,7 @@
                 class="w-full px-3 py-2 bg-ios-bg rounded-xl focus:ring-2 focus:ring-ios-blue focus:bg-white transition"
                 :class="{ 'ring-2 ring-ios-red': error }"
                 autocomplete="off"
-                @input="handleSearchInput"
+                @input="selectedRestaurant = null"
               />
               <p
                 v-if="error"
@@ -77,7 +77,7 @@
 
               <!-- 搜尋結果下拉 -->
               <div
-                v-if="showDropdown && searchResults.length > 0"
+                v-if="searchResults.length > 0"
                 class="absolute z-10 mt-1 w-full bg-white border border-gray-200 rounded-xl shadow-lg max-h-48 overflow-y-auto"
               >
                 <button
@@ -120,8 +120,9 @@
               <!-- 無結果提示 -->
               <div
                 v-if="
-                  showDropdown &&
-                  searchQuery.length >= 2 &&
+                  !selectedRestaurant &&
+                  !error &&
+                  searchQuery.trim().length >= 2 &&
                   searchResults.length === 0 &&
                   !isSearching
                 "
@@ -181,7 +182,7 @@
               <button
                 class="text-gray-400 hover:text-gray-600 transition-colors"
                 :aria-label="`${t('cart.remove')} ${selectedRestaurant.name}`"
-                @click="clearSelection"
+                @click="resetForm"
               >
                 <svg
                   class="w-4 h-4"
@@ -293,54 +294,38 @@ const searchQuery = ref("");
 const searchResults = ref<RestaurantResult[]>([]);
 const selectedRestaurant = ref<RestaurantResult | null>(null);
 const isSearching = ref(false);
-const showDropdown = ref(false);
 const error = ref("");
 
-let searchTimeout: ReturnType<typeof setTimeout> | null = null;
-
-// Debounced search
-const handleSearchInput = () => {
-  selectedRestaurant.value = null;
-  error.value = "";
-
-  if (searchTimeout) clearTimeout(searchTimeout);
-
-  if (searchQuery.value.length < 2) {
+watch(
+  () => (selectedRestaurant.value ? "" : searchQuery.value),
+  (value, _, onCleanup) => {
+    const query = value.trim();
+    error.value = "";
     searchResults.value = [];
-    showDropdown.value = false;
-    return;
-  }
+    isSearching.value = query.length >= 2;
+    if (!isSearching.value) return;
 
-  showDropdown.value = true;
-  searchTimeout = setTimeout(() => {
-    performSearch();
-  }, 300);
-};
-
-const performSearch = async () => {
-  if (searchQuery.value.length < 2) return;
-
-  isSearching.value = true;
-  try {
-    searchResults.value = await menuApi.searchRestaurants(searchQuery.value);
-  } catch {
-    searchResults.value = [];
-  } finally {
-    isSearching.value = false;
-  }
-};
+    let stale = false;
+    const timer = setTimeout(async () => {
+      try {
+        const results = await menuApi.searchRestaurants(query);
+        if (!stale) searchResults.value = results;
+      } catch {
+        if (!stale) error.value = t("messages.networkError");
+      } finally {
+        if (!stale) isSearching.value = false;
+      }
+    }, 300);
+    onCleanup(() => {
+      clearTimeout(timer);
+      stale = true;
+    });
+  },
+);
 
 const selectRestaurant = (restaurant: RestaurantResult) => {
   selectedRestaurant.value = restaurant;
   searchQuery.value = restaurant.name;
-  showDropdown.value = false;
-  error.value = "";
-};
-
-const clearSelection = () => {
-  selectedRestaurant.value = null;
-  searchQuery.value = "";
-  searchResults.value = [];
   error.value = "";
 };
 
@@ -363,7 +348,6 @@ const resetForm = () => {
   searchResults.value = [];
   selectedRestaurant.value = null;
   isSearching.value = false;
-  showDropdown.value = false;
   error.value = "";
 };
 
