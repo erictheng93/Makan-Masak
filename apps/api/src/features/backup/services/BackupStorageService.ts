@@ -34,12 +34,13 @@ export class BackupStorageService {
         backup.restaurant_id,
         backup.id,
       );
-      const checksum = await this.calculateChecksum(data);
+      const bytes = new TextEncoder().encode(data);
+      const checksum = await this.calculateChecksum(bytes);
 
       const metadata: StorageMetadata = {
         backup_id: backup.id,
         restaurant_id: backup.restaurant_id,
-        file_size: data.length,
+        file_size: bytes.byteLength,
         checksum,
         compression_enabled: backup.compression_enabled || false,
         encryption_enabled: backup.encryption_enabled || false,
@@ -88,7 +89,9 @@ export class BackupStorageService {
 
       // Verify checksum if available
       if (backup.checksum) {
-        const calculatedChecksum = await this.calculateChecksum(data);
+        const calculatedChecksum = await this.calculateChecksum(
+          new TextEncoder().encode(data),
+        );
         if (calculatedChecksum !== backup.checksum) {
           throw new Error(
             "Backup data integrity check failed - checksum mismatch",
@@ -300,9 +303,7 @@ export class BackupStorageService {
     return `backups/${restaurantId}/${date}/${backupId}.json`;
   }
 
-  private async calculateChecksum(data: string): Promise<string> {
-    const encoder = new TextEncoder();
-    const dataBuffer = encoder.encode(data);
+  private async calculateChecksum(dataBuffer: BufferSource): Promise<string> {
     const hashBuffer = await crypto.subtle.digest("SHA-256", dataBuffer);
     const hashArray = Array.from(new Uint8Array(hashBuffer));
     return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -567,14 +568,14 @@ export class BackupStorageService {
    */
   async generateDownloadResponse(backup: BackupRecord): Promise<Response> {
     try {
-      const data = await this.retrieveBackup(backup);
+      const data = new TextEncoder().encode(await this.retrieveBackup(backup));
       const fileName = `${backup.name}_${backup.started_at.replace(/[:.]/g, "-")}.json`;
 
       return new Response(data, {
         headers: {
           "Content-Type": "application/json",
           "Content-Disposition": `attachment; filename="${fileName}"`,
-          "Content-Length": data.length.toString(),
+          "Content-Length": data.byteLength.toString(),
           "Cache-Control": "no-cache",
         },
       });

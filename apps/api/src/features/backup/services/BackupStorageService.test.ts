@@ -323,12 +323,8 @@ describe("BackupStorageService", () => {
     await expect(response.text()).resolves.toBe("{\"ok\":true}");
   });
 
-  // Content-Length is set from data.length, which counts UTF-16 code units,
-  // while the body goes out UTF-8 encoded. Any non-ASCII backup (restaurant
-  // and menu names here are mostly Chinese) advertises fewer bytes than it
-  // sends. BackupStorageService.generateDownloadResponse.
-  it.fails("advertises the UTF-8 byte length of a non-ASCII backup", async () => {
-    const { service } = createService();
+  it("advertises the UTF-8 byte length of a non-ASCII backup", async () => {
+    const { service, r2 } = createService();
     const data = JSON.stringify({ name: "台北" });
     const stored = await service.storeBackup(backup(), data, "r2");
 
@@ -336,8 +332,11 @@ describe("BackupStorageService", () => {
       backup({ storage_path: stored.storage_path, checksum: stored.checksum }),
     );
 
-    expect(response.headers.get("Content-Length")).toBe(
-      String(new TextEncoder().encode(data).byteLength),
-    );
+    const size = String(new TextEncoder().encode(data).byteLength);
+    expect(response.headers.get("Content-Length")).toBe(size);
+    await expect(response.text()).resolves.toBe(data);
+    expect(r2.put).toHaveBeenCalledWith(stored.storage_path, data, {
+      customMetadata: expect.objectContaining({ "file-size": size }),
+    });
   });
 });
