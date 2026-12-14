@@ -51,7 +51,7 @@ export async function clearGuestActiveOrderLock(
     }
 
     await Promise.allSettled([
-      store.delete(activeOrderKey),
+      store.delete(activeOrderKey, orderId),
       store.delete(lookupKey),
     ]);
   } catch {

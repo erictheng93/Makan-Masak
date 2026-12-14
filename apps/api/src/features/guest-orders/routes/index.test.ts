@@ -193,8 +193,9 @@ function createEnv(
       put: vi.fn(async (key: string, value: string) => {
         ephemeral.set(key, value);
       }),
-      delete: vi.fn(async (key: string) => {
-        ephemeral.delete(key);
+      delete: vi.fn(async (key: string, expectedValue?: string) => {
+        if (expectedValue === undefined || ephemeral.get(key) === expectedValue)
+          ephemeral.delete(key);
       }),
     },
   };
@@ -1231,12 +1232,9 @@ describe("guest order routes", () => {
     expect(getOrder).toHaveBeenCalledWith("501");
     // No reverse lookup is stored, so the slot holding this order is found
     // from the token this request presented; the slot of order 499 stays.
-    expect(env.EPHEMERAL.delete).toHaveBeenCalledWith(
-      `guest_active:restaurant-1:token:${CANCELLING_GUEST_TOKEN}:1`,
-    );
-    expect(env.EPHEMERAL.delete).not.toHaveBeenCalledWith(
-      `guest_active:restaurant-1:token:${CANCELLING_GUEST_TOKEN}`,
-    );
+    const base = `guest_active:restaurant-1:token:${CANCELLING_GUEST_TOKEN}`;
+    expect(await env.EPHEMERAL.get(`${base}:1`)).toBeNull();
+    expect(await env.EPHEMERAL.get(base)).toBe("499");
     expect(env.EPHEMERAL.delete).toHaveBeenCalledWith(
       "guest_active_lookup:501",
     );
@@ -1272,12 +1270,13 @@ describe("guest order routes", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(env.EPHEMERAL.delete).toHaveBeenCalledWith(creationKey);
+    expect(env.EPHEMERAL.delete).toHaveBeenCalledWith(creationKey, "501");
     expect(env.EPHEMERAL.delete).toHaveBeenCalledWith(
       "guest_active_lookup:501",
     );
     expect(env.EPHEMERAL.delete).not.toHaveBeenCalledWith(
       `guest_active:restaurant-1:token:${CANCELLING_GUEST_TOKEN}`,
+      "501",
     );
   });
 

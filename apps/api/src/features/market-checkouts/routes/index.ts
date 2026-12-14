@@ -2889,7 +2889,7 @@ async function compensateFailedMarketCheckout(
 
     const cleanup = await Promise.allSettled([
       ephemeralStore(env).delete(`guest_token:${item.guestToken}`),
-      ephemeralStore(env).delete(item.activeOrderKey),
+      ephemeralStore(env).delete(item.activeOrderKey, item.orderId),
       ephemeralStore(env).delete(`guest_active_lookup:${item.orderId}`),
     ]);
     if (cleanup.some((result) => result.status === "rejected")) {

@@ -1641,6 +1641,7 @@ describe("market checkout routes", () => {
     // retry starts clean.
     expect(env.EPHEMERAL.delete).toHaveBeenCalledWith(
       "guest_active:restaurant-1:token:guest-token-1",
+      "1001",
     );
     expect(env.EPHEMERAL.delete).toHaveBeenCalledWith(
       "guest_active_lookup:1001",

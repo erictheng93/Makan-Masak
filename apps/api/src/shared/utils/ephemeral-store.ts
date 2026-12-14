@@ -1,5 +1,5 @@
 import { drizzle } from "drizzle-orm/d1";
-import { eq, lte } from "drizzle-orm";
+import { and, eq, lte } from "drizzle-orm";
 import { ephemeralKv } from "@makanmasak/database";
 
 /**
@@ -14,7 +14,7 @@ export interface EphemeralStore {
     value: string,
     options: { expirationTtl: number },
   ): Promise<void>;
-  delete(key: string): Promise<void>;
+  delete(key: string, expectedValue?: string): Promise<void>;
 }
 
 /** Drizzle's D1 and better-sqlite3 drivers both satisfy this. */
@@ -61,8 +61,18 @@ export class D1EphemeralStore implements EphemeralStore {
       });
   }
 
-  async delete(key: string): Promise<void> {
-    await this.db.delete(ephemeralKv).where(eq(ephemeralKv.key, key));
+  async delete(key: string, expectedValue?: string): Promise<void> {
+    // A later order can reuse an expired slot before cleanup runs.
+    await this.db
+      .delete(ephemeralKv)
+      .where(
+        and(
+          eq(ephemeralKv.key, key),
+          expectedValue === undefined
+            ? undefined
+            : eq(ephemeralKv.value, expectedValue),
+        ),
+      );
   }
 
   /**

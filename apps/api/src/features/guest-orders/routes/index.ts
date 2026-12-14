@@ -436,26 +436,17 @@ app.post("/:id/cancel", guestTokenAuth, async (c) => {
   const guestData = c.get("guestOrder");
   const requestLockIdentity = resolveGuestLockIdentity(c.req);
   const lookupKey = `guest_active_lookup:${orderId}`;
-  // Without the mapping, free whichever of this device's slots holds the order.
-  let activeOrderKeys: string[] = [];
-  const mappedKey = await ephemeralStore(c.env).get(lookupKey);
-  if (mappedKey) {
-    activeOrderKeys = [mappedKey];
-  } else if (requestLockIdentity) {
-    const slotKeys = guestActiveOrderSlotKeys(
-      guestData.restaurantId,
-      requestLockIdentity,
-    );
-    const holders = await Promise.all(
-      slotKeys.map((key) => ephemeralStore(c.env).get(key)),
-    );
-    activeOrderKeys = slotKeys.filter(
-      (_, slot) => holders[slot] === String(orderId),
-    );
-  }
+  const store = ephemeralStore(c.env);
+  const mappedKey = await store.get(lookupKey);
+  // Without a reverse mapping, only release slots still owned by this order.
+  const activeOrderKeys = mappedKey
+    ? [mappedKey]
+    : requestLockIdentity
+      ? guestActiveOrderSlotKeys(guestData.restaurantId, requestLockIdentity)
+      : [];
   await Promise.allSettled([
-    ...activeOrderKeys.map((key) => ephemeralStore(c.env).delete(key)),
-    ephemeralStore(c.env).delete(lookupKey),
+    ...activeOrderKeys.map((key) => store.delete(key, orderId)),
+    store.delete(lookupKey),
   ]);
 
   // The guest token is left in place. It is scoped to this order and expires

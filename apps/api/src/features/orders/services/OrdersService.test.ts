@@ -1149,6 +1149,7 @@ describe("OrdersService workflows", () => {
     expect(env.EPHEMERAL.get).toHaveBeenCalledWith("guest_active_lookup:42");
     expect(env.EPHEMERAL.delete).toHaveBeenCalledWith(
       "guest_active:restaurant-1:token:guest-token",
+      "42",
     );
     expect(env.EPHEMERAL.delete).toHaveBeenCalledWith("guest_active_lookup:42");
   });
@@ -1173,6 +1174,7 @@ describe("OrdersService workflows", () => {
     expect(env.EPHEMERAL.get).toHaveBeenCalledWith("guest_active_lookup:42");
     expect(env.EPHEMERAL.delete).toHaveBeenCalledWith(
       "guest_active:restaurant-1:token:guest-token",
+      "42",
     );
     expect(env.EPHEMERAL.delete).toHaveBeenCalledWith("guest_active_lookup:42");
   });

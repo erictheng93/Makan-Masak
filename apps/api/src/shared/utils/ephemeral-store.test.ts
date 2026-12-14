@@ -70,6 +70,15 @@ describe("D1EphemeralStore", () => {
     expect(await store.get("b")).toBe("2");
   });
 
+  it("does not release a guest slot that has since changed owners", async () => {
+    const { store } = createStore(() => 1_000);
+    await store.put("slot", "new", { expirationTtl: 60 });
+    await store.delete("slot", "old");
+    expect(await store.get("slot")).toBe("new");
+    await store.delete("slot", "new");
+    expect(await store.get("slot")).toBeNull();
+  });
+
   it("rejects a non-integer expiry, because the table is STRICT", () => {
     const { sqlite } = createStore(() => 1_000);
     expect(() =>
