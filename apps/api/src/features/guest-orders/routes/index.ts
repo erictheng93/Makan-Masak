@@ -19,12 +19,10 @@ import type { Env } from "../../../types/env";
 import {
   guestTokenAuth,
   generateGuestToken,
-  guestActiveOrderKey,
   guestActiveOrderSlotKeys,
   GUEST_ACTIVE_ORDER_LIMIT,
   resolveGuestLockIdentity,
 } from "../../../middleware/guestAuth";
-import type { GuestTokenData } from "../../../middleware/guestAuth";
 import { optionalCanonicalCustomerAuthMiddleware } from "../../../middleware/auth";
 import {
   createGuestOrderSchema,
@@ -139,8 +137,7 @@ app.post(
     }
 
     // 2. Open-order limit for this device (see activeSlotKeys above).
-    const freeSlot = activeSlots.findIndex((orderId) => !orderId);
-    if (activeSlotKeys.length > 0 && freeSlot === -1) {
+    if (activeSlotKeys.length > 0 && activeSlots.every(Boolean)) {
       if (data.clientMutationId) {
         const duplicateMutation = await db
           .select({ id: orders.id })
@@ -208,6 +205,14 @@ app.post(
       (data.orderType === "shop" ? "takeaway" : "dine_in");
 
     const ordersService = new OrdersService(c.env);
+    const guestToken = generateGuestToken();
+    const tokenExpiresAt = new Date(Date.now() + 4 * 60 * 60 * 1000);
+    const slotKeys = requestLockIdentity
+      ? activeSlotKeys
+      : guestActiveOrderSlotKeys(data.restaurantId, {
+          kind: "token",
+          value: guestToken,
+        });
     let order;
     try {
       order = await ordersService.createOrder(
@@ -251,7 +256,7 @@ app.post(
             instructions: data.deliveryInfo?.instructions,
             deliveryFee: data.deliveryInfo?.deliveryFee,
           },
-          isGuestOrder: true,
+          guestAccess: { token: guestToken, tokenExpiresAt, slotKeys },
         },
         undefined,
         { defer: deferAfterResponse(c) },
@@ -280,67 +285,17 @@ app.post(
       throw error;
     }
 
-    // 5. Generate guest token and store in KV
-    const guestToken = generateGuestToken();
-    const tokenData: GuestTokenData = {
-      orderId: String(order.id),
-      restaurantId: data.restaurantId,
-      guestName: data.guestName,
-      createdAt: Date.now(),
-    };
-
-    const fourHoursInSeconds = 4 * 60 * 60;
-    // Token, lock and reverse mapping are independent writes. The response
-    // must not return before all three exist (the client uses the token at
-    // once, and the lock is an abuse control), so overlap rather than defer.
-    const twoHoursInSeconds = 2 * 60 * 60;
-    // A device that presented no identity gets its lock keyed on the token
-    // minted just above — the customer app stores that token, so its next
-    // order arrives holding the matching key.
-    // shortcut: two orders sent at the same instant from one device can pick
-    // the same free slot and count once; the per-IP throttle still bounds it.
-    const activeOrderKey = requestLockIdentity
-      ? activeSlotKeys[freeSlot]
-      : guestActiveOrderKey(data.restaurantId, {
-          kind: "token",
-          value: guestToken,
-        });
-    await Promise.all([
-      ephemeralStore(c.env).put(
-        `guest_token:${guestToken}`,
-        JSON.stringify(tokenData),
-        {
-          expirationTtl: fourHoursInSeconds,
-        },
-      ),
-      ephemeralStore(c.env).put(activeOrderKey, String(order.id), {
-        expirationTtl: twoHoursInSeconds,
-      }),
-      // Reverse mapping so any cancel path (admin DELETE, guest cancel, cleanup
-      // jobs) can locate and clear the active-order key from the order id alone.
-      ephemeralStore(c.env).put(
-        `guest_active_lookup:${order.id}`,
-        activeOrderKey,
-        {
-          expirationTtl: twoHoursInSeconds,
-        },
-      ),
-    ]);
     await meterEmit(c, "orders.created", {
       restaurantId: data.restaurantId,
     });
 
-    // 7. Return order + guestToken
-    const tokenExpiresAt = new Date(
-      Date.now() + fourHoursInSeconds * 1000,
-    ).toISOString();
     return c.json(
       {
         success: true,
         data: {
           order,
           guestToken,
-          tokenExpiresAt,
+          tokenExpiresAt: tokenExpiresAt.toISOString(),
         },
       },
       201,

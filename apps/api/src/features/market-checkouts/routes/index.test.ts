@@ -1014,21 +1014,12 @@ describe("market checkout routes", () => {
     // token, which is the one the customer app keeps as its bearer. Keying each
     // vendor on its own minted token would leave every lock but the first
     // unreadable on the next checkout.
-    expect(env.EPHEMERAL.put).toHaveBeenCalledWith(
+    expect(
+      createOrder.mock.calls.map(([order]) => order.guestAccess.slotKeys[0]),
+    ).toEqual([
       "guest_active:restaurant-1:token:guest-token-1",
-      "1001",
-      { expirationTtl: 7200 },
-    );
-    expect(env.EPHEMERAL.put).toHaveBeenCalledWith(
       "guest_active:restaurant-2:token:guest-token-1",
-      "1002",
-      { expirationTtl: 7200 },
-    );
-    expect(env.EPHEMERAL.put).toHaveBeenCalledWith(
-      "guest_active_lookup:1001",
-      "guest_active:restaurant-1:token:guest-token-1",
-      { expirationTtl: 7200 },
-    );
+    ]);
     expect(databaseMocks.insertValues[0]).toMatchObject({
       phoneLastDigits: "000",
       subtotalCents: 20000,
@@ -1306,16 +1297,9 @@ describe("market checkout routes", () => {
       `guest_active:restaurant-2:device:${GUEST_DEVICE_ID}:1`,
       `guest_active:restaurant-2:device:${GUEST_DEVICE_ID}:2`,
     ]);
-    expect(env.EPHEMERAL.put).toHaveBeenCalledWith(
-      `guest_active:restaurant-1:device:${GUEST_DEVICE_ID}`,
-      "1001",
-      { expirationTtl: 7200 },
-    );
-    expect(env.EPHEMERAL.put).toHaveBeenCalledWith(
-      `guest_active:restaurant-2:device:${GUEST_DEVICE_ID}`,
-      "1002",
-      { expirationTtl: 7200 },
-    );
+    expect(
+      createOrder.mock.calls.flatMap(([order]) => order.guestAccess.slotKeys),
+    ).toEqual(activeLookups);
   });
 
   it("lets a shopper with one open order at a vendor check out there again, in the next slot", async () => {
@@ -1347,15 +1331,11 @@ describe("market checkout routes", () => {
     );
 
     expect(response.status).toBe(201);
-    expect(env.EPHEMERAL.put).toHaveBeenCalledWith(
+    expect(createOrder.mock.calls[0][0].guestAccess.slotKeys).toContain(
       `guest_active:restaurant-1:device:${GUEST_DEVICE_ID}:1`,
-      "1001",
-      { expirationTtl: 7200 },
     );
-    expect(env.EPHEMERAL.put).toHaveBeenCalledWith(
+    expect(createOrder.mock.calls[1][0].guestAccess.slotKeys).toContain(
       `guest_active:restaurant-2:device:${GUEST_DEVICE_ID}`,
-      "1002",
-      { expirationTtl: 7200 },
     );
   });
 

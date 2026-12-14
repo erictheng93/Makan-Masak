@@ -359,21 +359,17 @@ describe("guest order routes", () => {
         customerInfo: { name: "Guest" },
         orderType: "shop",
         deliveryInfo: { type: "takeaway" },
-        isGuestOrder: true,
       }),
       undefined,
       expect.objectContaining({}),
     );
-    expect(env.EPHEMERAL.put).toHaveBeenCalledWith(
-      "guest_token:gt_test_token",
-      expect.stringContaining('"orderId":"501"'),
-      { expirationTtl: 14400 },
-    );
-    expect(env.EPHEMERAL.put).toHaveBeenCalledWith(
-      "guest_active:restaurant-1:token:gt_test_token",
-      "501",
-      { expirationTtl: 7200 },
-    );
+    expect(createOrder.mock.calls[0][0].guestAccess).toMatchObject({
+      token: "gt_test_token",
+      tokenExpiresAt: expect.any(Date),
+      slotKeys: expect.arrayContaining([
+        "guest_active:restaurant-1:token:gt_test_token",
+      ]),
+    });
     expect(meterEmit).toHaveBeenCalledWith(
       expect.anything(),
       "orders.created",
@@ -864,16 +860,11 @@ describe("guest order routes", () => {
 
     expect(response.status).toBe(201);
     expect(createOrder).toHaveBeenCalledOnce();
-    expect(env.EPHEMERAL.put).toHaveBeenCalledWith(
+    expect(createOrder.mock.calls[0][0].guestAccess.slotKeys).toEqual([
+      `guest_active:restaurant-1:device:${deviceId}`,
       `guest_active:restaurant-1:device:${deviceId}:1`,
-      "502",
-      expect.objectContaining({ expirationTtl: expect.any(Number) }),
-    );
-    expect(env.EPHEMERAL.put).toHaveBeenCalledWith(
-      "guest_active_lookup:502",
-      `guest_active:restaurant-1:device:${deviceId}:1`,
-      expect.objectContaining({ expirationTtl: expect.any(Number) }),
-    );
+      `guest_active:restaurant-1:device:${deviceId}:2`,
+    ]);
   });
 
   it("writes the new order's lock under the device id", async () => {
@@ -893,16 +884,11 @@ describe("guest order routes", () => {
     );
 
     expect(response.status).toBe(201);
-    expect(env.EPHEMERAL.put).toHaveBeenCalledWith(
+    expect(createOrder.mock.calls[0][0].guestAccess.slotKeys).toEqual([
       `guest_active:restaurant-1:device:${deviceId}`,
-      "501",
-      { expirationTtl: 7200 },
-    );
-    expect(env.EPHEMERAL.put).toHaveBeenCalledWith(
-      "guest_active_lookup:501",
-      `guest_active:restaurant-1:device:${deviceId}`,
-      { expirationTtl: 7200 },
-    );
+      `guest_active:restaurant-1:device:${deviceId}:1`,
+      `guest_active:restaurant-1:device:${deviceId}:2`,
+    ]);
   });
 
   it("does not block separate anonymous guests sharing the same restaurant, table, and IP", async () => {

@@ -221,8 +221,7 @@ describe("OrdersService realtime broadcasts", () => {
         restaurantId: "restaurant-1",
         items: [{ menuItemId: 101, quantity: 1 }],
         deliveryInfo: { type },
-        isGuestOrder: true,
-      } as never);
+      });
 
       expect(broadcastNewOrder).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -260,6 +259,12 @@ describe("OrdersService realtime broadcasts", () => {
     const env = createEnv();
     const service = new OrdersService(env as never);
 
+    const guestAccess = {
+      token: "guest-token",
+      slotKeys: ["slot"],
+      tokenExpiresAt: new Date(),
+    };
+
     await service.createOrder({
       restaurantId: "restaurant-1",
       customerInfo: { name: "Market Guest" },
@@ -270,7 +275,7 @@ describe("OrdersService realtime broadcasts", () => {
       couponGuestIdentity: "guest-hash",
       orderType: "shop",
       deliveryInfo: { type: "takeaway" },
-      isGuestOrder: true,
+      guestAccess,
     });
 
     expect(createBaseOrder).toHaveBeenCalledWith(
@@ -279,6 +284,7 @@ describe("OrdersService realtime broadcasts", () => {
         orderSource: "market_checkout",
         couponCodes: ["SAVE10", "SAVE20"],
         couponGuestIdentity: "guest-hash",
+        guestAccess,
         deliveryInfo: { type: "takeaway" },
       }),
     );

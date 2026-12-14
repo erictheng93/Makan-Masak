@@ -3,7 +3,7 @@
  * TypeScript type definitions for the orders feature
  */
 
-// BaseEntity import available for future use
+import type { CreateOrderData as DatabaseOrderData } from "@makanmasak/database";
 import type { UserRole } from "../../../shared/constants";
 
 // Import shared order types from packages/shared-types. OrderStatus is a
@@ -80,7 +80,7 @@ export interface CreateOrderData {
   /** Server-resolved guest identity; never accepted from an order body. */
   couponGuestIdentity?: string;
   clientMutationId?: string;
-  isGuestOrder?: boolean;
+  guestAccess?: DatabaseOrderData["guestAccess"];
   deliveryInfo?: {
     type: "dine_in" | "takeaway" | "delivery";
     address?: string;

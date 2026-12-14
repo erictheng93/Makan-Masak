@@ -12,6 +12,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import {
   categories,
   coupons,
+  ephemeralKv,
   waitingList,
   ingredientDefinitions,
   ingredientStockMovements,
@@ -1568,6 +1569,55 @@ describe("OrderService createOrder business-rule rejections", () => {
     expect(error.status).toBe(400);
     expect(error.code).toBe("COUPON_INVALID");
     expect(error.message).toContain("優惠券驗證失敗");
+  });
+
+  it("claims guest slots atomically with each order and rolls back the overflow", async () => {
+    const slotKeys = ["slot", "slot:1", "slot:2"];
+    await testDb.drizzle
+      .insert(ephemeralKv)
+      .values({ key: "slot", value: "expired", expiresAt: new Date(0) });
+    const tokens = ["a", "b", "c", "d"];
+    const tokenExpiresAt = new Date(Date.now() + 14_400_000);
+    const results = await Promise.allSettled(
+      tokens.map((token) =>
+        service().createOrder({
+          restaurantId,
+          customerInfo: { name: "Diner" },
+          items: [{ menuItemId, quantity: 1 }],
+          guestAccess: { token, slotKeys, tokenExpiresAt },
+        }),
+      ),
+    );
+    const accepted = results.flatMap((r) =>
+      r.status === "fulfilled" ? [r.value.id] : [],
+    );
+    expect(accepted).toHaveLength(3);
+    expect(results.find((r) => r.status === "rejected")).toMatchObject({
+      reason: { code: "ACTIVE_GUEST_ORDER_EXISTS", status: 429 },
+    });
+    const rows = await testDb.drizzle.select().from(ephemeralKv);
+    const keys = new Map(rows.map((row) => [row.key, row.value]));
+    expect(keys.size).toBe(9);
+    for (const [index, result] of results.entries()) {
+      if (result.status === "rejected") continue;
+      const id = result.value.id;
+      const token = rows.find(
+        (row) => row.key === `guest_token:${tokens[index]}`,
+      )!;
+      expect(token.expiresAt).toEqual(tokenExpiresAt);
+      expect(JSON.parse(token.value)).toMatchObject({
+        orderId: id,
+        restaurantId,
+        guestName: "Diner",
+        createdAt: expect.any(Number),
+      });
+      const slot = keys.get(`guest_active_lookup:${id}`)!;
+      expect(slotKeys).toContain(slot);
+      expect(keys.get(slot)).toBe(id);
+    }
+    expect(await testDb.drizzle.select().from(orders)).toHaveLength(3);
+    const [item] = await testDb.drizzle.select().from(menuItems);
+    expect(item).toMatchObject({ inventoryCount: 7, orderCount: 3 });
   });
 
   it("only prices items from the order's restaurant on create and add", async () => {

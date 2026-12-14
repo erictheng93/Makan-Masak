@@ -27,7 +27,6 @@ import { meterEmit } from "../../../shared/utils/meter";
 import { rateLimitMiddleware } from "../../../middleware/rateLimiter";
 import {
   generateGuestToken,
-  guestActiveOrderKey,
   guestActiveOrderSlotKeys,
   GUEST_ACTIVE_ORDER_LIMIT,
   resolveGuestLockIdentity,
@@ -636,20 +635,17 @@ app.post("/", optionalCanonicalCustomerAuthMiddleware, async (c) => {
     })),
   );
 
-  // First free slot per vendor; a vendor whose slots are all taken blocks.
-  const freeSlotKeyByRestaurant = new Map<string, string>();
-  await Promise.all(
-    [...activeSlotKeysByRestaurant].map(async ([restaurantId, slotKeys]) => {
+  // Reject a full vendor before creating siblings. Each order also claims
+  // its own slot atomically in case the preflight result goes stale.
+  const fullVendors = await Promise.all(
+    [...activeSlotKeysByRestaurant.values()].map(async (slotKeys) => {
       const holders = await Promise.all(
         slotKeys.map((key) => ephemeralStore(c.env).get(key)),
       );
-      const freeSlot = holders.findIndex((orderId) => !orderId);
-      if (freeSlot !== -1) {
-        freeSlotKeyByRestaurant.set(restaurantId, slotKeys[freeSlot]);
-      }
+      return holders.every(Boolean);
     }),
   );
-  if (freeSlotKeyByRestaurant.size < activeSlotKeysByRestaurant.size) {
+  if (fullVendors.some(Boolean)) {
     throw conflict(
       `You already have ${GUEST_ACTIVE_ORDER_LIMIT} orders in progress at one of these vendors. Ask a member of staff to add to them.`,
       "MARKET_VENDOR_ACTIVE_ORDER_EXISTS",
@@ -688,15 +684,17 @@ app.post("/", optionalCanonicalCustomerAuthMiddleware, async (c) => {
   // checkout — otherwise those vendors see live guest orders (and active-order
   // KV locks) for a checkout that never completed. We record just enough per
   // committed order to void it and clear its locks in reverse order.
-  const createdForCompensation: Array<{
-    orderId: string;
-    restaurantId: string;
-    activeOrderKey: string;
-    guestToken: string;
-  }> = [];
+  const createdForCompensation: FailedMarketCheckoutCompensationItem[] = [];
 
   try {
     for (const { vendor, restaurant } of vendors) {
+      const guestToken = generateGuestToken();
+      const tokenExpiresAt = new Date(Date.now() + 4 * 60 * 60 * 1000);
+      // An anonymous checkout shares the first child's bearer across vendors.
+      checkoutLockIdentity ??= { kind: "token", value: guestToken };
+      const slotKeys =
+        activeSlotKeysByRestaurant.get(vendor.restaurantId) ??
+        guestActiveOrderSlotKeys(vendor.restaurantId, checkoutLockIdentity);
       const childOrder = await ordersService.createOrder({
         restaurantId: vendor.restaurantId,
         // A shopper with an account still checks out through this guest route,
@@ -726,50 +724,15 @@ app.post("/", optionalCanonicalCustomerAuthMiddleware, async (c) => {
         deliveryInfo: {
           type: "takeaway",
         },
-        isGuestOrder: true,
+        guestAccess: { token: guestToken, tokenExpiresAt, slotKeys },
       });
 
-      const guestToken = generateGuestToken();
-      const tokenData: GuestTokenData = {
-        orderId: String(childOrder.id),
-        restaurantId: vendor.restaurantId,
-        guestName: data.guestName,
-        createdAt: Date.now(),
-      };
-
-      const fourHoursInSeconds = 4 * 60 * 60;
-      const twoHoursInSeconds = 2 * 60 * 60;
-      // A device that presented no identity gets the whole checkout's locks
-      // keyed on the first child's token — the one the customer app stores as
-      // its bearer, so its next checkout arrives holding the matching key.
-      checkoutLockIdentity ??= { kind: "token", value: guestToken };
-      const activeOrderKey =
-        freeSlotKeyByRestaurant.get(vendor.restaurantId) ??
-        guestActiveOrderKey(vendor.restaurantId, checkoutLockIdentity);
-
-      // Record for compensation before writing locks: if the KV writes below
-      // partially succeed and a later vendor fails, we still want to attempt to
-      // clear whatever was written.
       createdForCompensation.push({
         orderId: String(childOrder.id),
-        restaurantId: vendor.restaurantId,
-        activeOrderKey,
+        slotKeys,
         guestToken,
       });
 
-      await ephemeralStore(c.env).put(
-        `guest_token:${guestToken}`,
-        JSON.stringify(tokenData),
-        { expirationTtl: fourHoursInSeconds },
-      );
-      await ephemeralStore(c.env).put(activeOrderKey, String(childOrder.id), {
-        expirationTtl: twoHoursInSeconds,
-      });
-      await ephemeralStore(c.env).put(
-        `guest_active_lookup:${childOrder.id}`,
-        activeOrderKey,
-        { expirationTtl: twoHoursInSeconds },
-      );
       await meterEmit(c, "orders.created", {
         restaurantId: vendor.restaurantId,
       });
@@ -779,9 +742,7 @@ app.post("/", optionalCanonicalCustomerAuthMiddleware, async (c) => {
         restaurantName: restaurant.name,
         order: childOrder,
         guestToken,
-        tokenExpiresAt: new Date(
-          Date.now() + fourHoursInSeconds * 1000,
-        ).toISOString(),
+        tokenExpiresAt: tokenExpiresAt.toISOString(),
       });
     }
   } catch (creationError) {
@@ -2836,8 +2797,7 @@ function clampPlatformFeeRateBps(value: unknown) {
 
 interface FailedMarketCheckoutCompensationItem {
   orderId: string;
-  restaurantId: string;
-  activeOrderKey: string;
+  slotKeys: string[];
   guestToken: string;
 }
 
@@ -2889,7 +2849,9 @@ async function compensateFailedMarketCheckout(
 
     const cleanup = await Promise.allSettled([
       ephemeralStore(env).delete(`guest_token:${item.guestToken}`),
-      ephemeralStore(env).delete(item.activeOrderKey, item.orderId),
+      ...item.slotKeys.map((key) =>
+        ephemeralStore(env).delete(key, item.orderId),
+      ),
       ephemeralStore(env).delete(`guest_active_lookup:${item.orderId}`),
     ]);
     if (cleanup.some((result) => result.status === "rejected")) {

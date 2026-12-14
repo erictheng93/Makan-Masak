@@ -286,6 +286,7 @@ export class OrdersService implements IOrdersService {
         // coupon limit is keyed by the server-derived customer hash below.
         couponUserId: data.customerId ? undefined : userId,
         couponGuestIdentity: data.couponGuestIdentity,
+        guestAccess: data.guestAccess,
         clientMutationId: data.clientMutationId,
         orderSource: data.orderSource,
         deliveryInfo: data.deliveryInfo,
@@ -397,7 +398,7 @@ export class OrdersService implements IOrdersService {
       this.logger.error(
         "Failed to create order",
         error instanceof Error ? error : undefined,
-        { data },
+        { restaurantId: data.restaurantId },
       );
       throw error;
     }
