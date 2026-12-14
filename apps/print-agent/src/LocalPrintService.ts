@@ -253,7 +253,7 @@ export class LocalPrintService {
         );
       });
     } catch (error) {
-      await this.stopNetworkServers();
+      await this.stop();
       console.error("❌ Failed to start Local Print Service:", error);
       throw error;
     }
@@ -890,18 +890,17 @@ export class LocalPrintService {
         })
       : Promise.resolve();
 
-    const closeHttpServer =
-      this.httpServer && typeof this.httpServer.close === "function"
-        ? new Promise<void>((resolve, reject) => {
-            this.httpServer!.close((error?: Error) => {
-              if (error) {
-                reject(error);
-                return;
-              }
-              resolve();
-            });
-          })
-        : Promise.resolve();
+    const closeHttpServer = this.httpServer?.listening
+      ? new Promise<void>((resolve, reject) => {
+          this.httpServer!.close((error?: Error) => {
+            if (error) {
+              reject(error);
+              return;
+            }
+            resolve();
+          });
+        })
+      : Promise.resolve();
 
     await Promise.all([closeWebSocketServer, closeHttpServer]);
     this.wsServer = undefined;

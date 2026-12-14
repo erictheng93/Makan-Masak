@@ -219,6 +219,18 @@ describe("LocalPrintService network boundary", () => {
     expect(scan).toHaveBeenCalledOnce();
   });
 
+  it("shuts down the print queue and preserves bind errors on failed startup", async () => {
+    const [port, wsPort] = await reservePorts(2);
+    const config = createConfig({ port, wsPort });
+    service = new LocalPrintService(config);
+    await service.start();
+
+    const shutdown = vi.spyOn(PrintAgentService.prototype, "shutdown");
+    const second = new LocalPrintService(config);
+    await expect(second.start()).rejects.toMatchObject({ code: "EADDRINUSE" });
+    expect(shutdown).toHaveBeenCalledOnce();
+  });
+
   it("binds HTTP and WebSocket listeners to loopback", async () => {
     const [port, wsPort] = await reservePorts(2);
     service = new LocalPrintService(createConfig({ port, wsPort }));
