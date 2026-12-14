@@ -1,4 +1,3 @@
-import { i18n } from "@/i18n";
 import { translate as t } from "@/utils/i18n";
 
 type DateInput = string | Date | number | null | undefined;
@@ -36,33 +35,8 @@ export const formatDateTime = (
   return format === "HH:mm" ? time : localDate(value) + " " + time;
 };
 
-const relativeUnits = [
-  ["year", 365 * 86400],
-  ["month", 30 * 86400],
-  ["day", 86400],
-  ["hour", 3600],
-  ["minute", 60],
-  ["second", 1],
-] as const;
-
-export const formatRelativeTime = (date: DateInput): string => {
-  const value = parseDate(date);
-  if (!value) return "";
-  const seconds = (value.getTime() - Date.now()) / 1000;
-  const [unit, size] = relativeUnits.find(
-    ([, size]) => Math.abs(seconds) >= size,
-  ) ?? ["second", 1];
-  const amount = Math.sign(seconds) * Math.round(Math.abs(seconds) / size);
-  return new Intl.RelativeTimeFormat(i18n.global.locale.value, {
-    numeric: "auto",
-  }).format(amount, unit);
-};
-
 export const formatDate = (date: DateInput): string =>
   formatDateTime(date, "YYYY-MM-DD");
-
-export const formatTime = (date: string | Date): string =>
-  formatDateTime(date, "HH:mm");
 
 /**
  * 格式化電話號碼

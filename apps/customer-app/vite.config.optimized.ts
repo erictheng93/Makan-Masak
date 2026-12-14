@@ -164,10 +164,6 @@ export default defineConfig({
 
           // Utilities (42KB - acceptable)
           "utils-vendor": ["axios"],
-
-          // QR Scanner - LAZY LOADED (not in initial bundle)
-          // Loaded only when /scan route is accessed
-          // This removes 381KB from initial bundle!
         },
 
         // Optimize chunk naming for better caching
