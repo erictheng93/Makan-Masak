@@ -29,6 +29,7 @@ import {
 } from "../../testing/create-test-database";
 import { ReservationStatus, WaitingStatus } from "@makanmasak/shared-types";
 import { ReservationService } from "../ReservationService";
+import { waitingList } from "../../schema/waiting-list";
 import { WaitingListService } from "../WaitingListService";
 import type { CloudflareEnv } from "../base";
 const RESTAURANT_ID = "rest-real-1";
@@ -1131,4 +1132,105 @@ describe("ReservationService status transitions are tenant-scoped — real D1", 
 
     expect(confirmed.status).toBe("confirmed");
   });
+});
+
+describe("WaitingListService wait estimates on real D1", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ["markSeated", WaitingStatus.SEATED],
+    ["cancelWaiting", WaitingStatus.CANCELLED],
+    ["expireWaiting", WaitingStatus.EXPIRED],
+  ] as const)(
+    "keeps %s successful if recalculation fails",
+    async (method, status) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-08-01T04:00:00Z"));
+      await seedWaitingEntry(testDb, "current", {
+        status: WaitingStatus.CALLED,
+      });
+      await seedWaitingEntry(testDb, "next", { queueNumber: 2 });
+      const service = new WaitingListService(testDb.db, {
+        JWT_SECRET: "test",
+        NODE_ENV: "test",
+      });
+      const failure = new Error("estimate unavailable");
+      vi.spyOn(
+        service as unknown as { waitConditions(): Promise<never> },
+        "waitConditions",
+      ).mockRejectedValue(failure);
+      await service[method]("current");
+      expect((await service.getWaitingListEntryById("current"))?.status).toBe(
+        status,
+      );
+      expect(quietError).toHaveBeenCalledWith(
+        "Error recalculating wait times:",
+        failure,
+      );
+    },
+  );
+
+  it("counts only compatible earlier tickets and bounds the SQL for 50 parties", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-08-01T04:00:00Z"));
+    await seedTable(testDb, 1, { capacity: 4 });
+    const add = (queueNumber: number, partySize: number) =>
+      seedWaitingEntry(testDb, "wait-" + queueNumber, {
+        queueNumber,
+        partySize,
+      });
+    const read = () =>
+      testDb.drizzle
+        .select({
+          size: waitingList.partySize,
+          minutes: waitingList.estimatedWaitMinutes,
+        })
+        .from(waitingList)
+        .orderBy(waitingList.queueNumber);
+
+    let queries = 0;
+    const measured = new Proxy(testDb.db, {
+      get(target, key) {
+        if (key === "prepare")
+          return (query: string) => {
+            queries++;
+            return target.prepare(query);
+          };
+        const value = Reflect.get(target, key);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    const service = new WaitingListService(measured, {
+      JWT_SECRET: "test",
+      NODE_ENV: "test",
+    });
+    const recalculate = () => service["recalculateWaitTimes"](RESTAURANT_ID);
+    for (let i = 0; i < 50; i++) await add(i + 2, 2 + (i % 4));
+    await recalculate();
+    console.info("D1 statements for 50 tickets:", queries);
+    expect(queries).toBeGreaterThan(0);
+    expect(queries).toBeLessThanOrEqual(6);
+    const before = await read();
+    expect(before[0].minutes).toBe(5);
+    expect(before[4].minutes).toBeGreaterThan(5);
+    for (let i = 4; i < 50; i++)
+      expect(before[i].minutes).toBeGreaterThanOrEqual(before[i - 4].minutes!);
+
+    const quote = await service.estimateWaitTime({
+      restaurantId: RESTAURANT_ID,
+      partySize: 2,
+    });
+    expect(quote.partiesAhead).toBe(38);
+    await add(52, 2);
+    await recalculate();
+    const after = await read();
+    expect(after.slice(0, 50)).toEqual(before);
+    expect(after[50].minutes).toBe(quote.estimatedWaitMinutes);
+    await add(1, 8);
+    await recalculate();
+    expect((await read()).slice(1)).toEqual(after);
+    expect(quietError).not.toHaveBeenCalled();
+  }, 30000);
 });

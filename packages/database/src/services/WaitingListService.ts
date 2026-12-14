@@ -15,7 +15,8 @@ import type {
 } from "@makanmasak/shared-types";
 import type { D1Database } from "@cloudflare/workers-types";
 import { RealtimeEventType, WaitingStatus } from "@makanmasak/shared-types";
-import { sql, type SQL } from "drizzle-orm";
+import { calculateWaitTime } from "./wait-time";
+import { and, count, eq, isNotNull, lte, sql, type SQL } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { forbidden } from "@makanmasak/utils";
 import { restaurants } from "../schema/restaurants";
@@ -106,18 +107,8 @@ interface CountRow {
   count?: number | null;
 }
 
-interface WaitingPartySizeRow {
-  id: string;
-  party_size: number;
-}
-
 interface TurnoverEstimateRow {
   avg_turnover_minutes?: number | null;
-}
-
-interface OccupiedTableCountRow {
-  occupied_count?: number | null;
-  earliest_available?: number | null;
 }
 
 interface QueueStatusCountRow {
@@ -1076,115 +1067,26 @@ export class WaitingListService extends BaseService {
     try {
       const { restaurantId, partySize } = request;
 
-      // Run all 4 independent queries in parallel
-      const [
-        avgTurnoverResult,
-        suitableTablesResult,
-        aheadResult,
-        occupiedResult,
-      ] = await Promise.all([
-        this.db.get<TurnoverEstimateRow>(sql`
-            SELECT AVG(
-              CASE
-                WHEN COALESCE(o.paid_at_ms, o.delivered_at_ms) IS NOT NULL
-                  AND o.created_at_ms IS NOT NULL
-                THEN (COALESCE(o.paid_at_ms, o.delivered_at_ms) - o.created_at_ms) / 60000.0
-                ELSE NULL
-              END
-            ) as avg_turnover_minutes
-            FROM orders o
-            WHERE o.restaurant_id = ${restaurantId}
-              AND COALESCE(o.paid_at_ms, o.delivered_at_ms) > ${Date.now() - 2 * 60 * 60 * 1000}
-              AND o.status IN ('delivered', 'paid')
-          `),
-        this.db.get<CountRow>(sql`
-            SELECT COUNT(*) as count
-            FROM tables
-            WHERE restaurant_id = ${restaurantId}
-              AND is_active = 1
-              AND capacity >= ${partySize}
-              AND capacity <= ${partySize + 2}
-          `),
-        this.db.get<CountRow>(sql`
-            SELECT COUNT(*) as count
-            FROM waiting_list
-            WHERE restaurant_id = ${restaurantId}
-              AND status = 'waiting'
-              AND party_size <= ${partySize + 2}
-              AND queue_date = ${await this.queueDateSql(restaurantId)}
-          `),
-        this.db.get<OccupiedTableCountRow>(sql`
-            SELECT
-              COUNT(*) as occupied_count,
-              MIN(estimated_free_at_ms) as earliest_available
-            FROM tables
-            WHERE restaurant_id = ${restaurantId}
-              AND is_occupied = 1
-              AND capacity >= ${partySize}
-              AND capacity <= ${partySize + 2}
-          `),
+      const now = new Date();
+      const [conditions, [ahead]] = await Promise.all([
+        this.waitConditions(restaurantId, now),
+        this.db
+          .select({ total: count() })
+          .from(waitingList)
+          .where(
+            and(
+              await this.waitingToday(restaurantId, now),
+              lte(waitingList.partySize, partySize + 2),
+            ),
+          ),
       ]);
-
-      const avgTurnover =
-        avgTurnoverResult?.avg_turnover_minutes || DEFAULT_TURNOVER_MINUTES;
-      const suitableTables = suitableTablesResult?.count || 1;
-      const partiesAhead = aheadResult?.count || 0;
-      const occupiedTables = occupiedResult?.occupied_count || 0;
-      const availableTables = Math.max(0, suitableTables - occupiedTables);
-
-      // 5. 綜合計算
-      let estimatedWaitMinutes = 0;
-
-      if (availableTables > 0 && partiesAhead === 0) {
-        // 有空桌且沒人排隊 -> 立即可用
-        estimatedWaitMinutes = 5;
-      } else {
-        // 基礎等待時間 = (前方人數 × 平均翻桌時間) / 適合桌位數
-        estimatedWaitMinutes =
-          (partiesAhead * avgTurnover) / Math.max(suitableTables, 1);
-
-        // 時段調整因子
-        const currentHour = new Date().getHours();
-        if (currentHour >= 18 && currentHour <= 20) {
-          // 尖峰時段 +20%
-          estimatedWaitMinutes *= 1.2;
-        } else if (currentHour >= 14 && currentHour <= 17) {
-          // 離峰時段 -10%
-          estimatedWaitMinutes *= 0.9;
-        }
-
-        // 如果有桌位即將釋放，減少5分鐘
-        if (occupiedResult?.earliest_available) {
-          const timeUntilAvailable =
-            (occupiedResult.earliest_available - Date.now()) / 60000;
-          if (
-            timeUntilAvailable > 0 &&
-            timeUntilAvailable < estimatedWaitMinutes
-          ) {
-            estimatedWaitMinutes = Math.max(estimatedWaitMinutes - 5, 10);
-          }
-        }
-
-        // 確保最少10分鐘
-        estimatedWaitMinutes = Math.max(estimatedWaitMinutes, 10);
-      }
-
-      // 四捨五入到5的倍數
-      estimatedWaitMinutes = Math.round(estimatedWaitMinutes / 5) * 5;
-
-      // 6. 計算信心度
-      const confidence = this.calculateConfidence(
-        partiesAhead,
-        availableTables,
-        avgTurnover,
+      return calculateWaitTime(
+        partySize,
+        ahead.total,
+        conditions.tables,
+        conditions.avgTurnover,
+        now,
       );
-
-      return {
-        estimatedWaitMinutes: Math.round(estimatedWaitMinutes),
-        partiesAhead,
-        availableTables,
-        confidence,
-      };
     } catch (error) {
       console.error("Error estimating wait time:", error);
       return {
@@ -1395,70 +1297,100 @@ export class WaitingListService extends BaseService {
     }
   }
 
-  /**
-   * 重新計算等待時間（當有人入座或取消時）
-   */
+  private async waitingToday(restaurantId: string, now: Date) {
+    const offset = await this.businessTimezone.offsetMinutes(restaurantId);
+    return and(
+      eq(waitingList.restaurantId, restaurantId),
+      eq(waitingList.status, "waiting"),
+      eq(
+        waitingList.queueDate,
+        businessDateFromUnixMsSql(now.getTime(), offset),
+      ),
+    );
+  }
+
+  private async waitConditions(restaurantId: string, now: Date) {
+    const [tables, turnover] = await Promise.all([
+      this.db
+        .select({
+          capacity: restaurantTables.capacity,
+          isActive: restaurantTables.isActive,
+          isOccupied: restaurantTables.isOccupied,
+          estimatedFreeAt: restaurantTables.estimatedFreeAt,
+        })
+        .from(restaurantTables)
+        .where(eq(restaurantTables.restaurantId, restaurantId)),
+      this.db.get<TurnoverEstimateRow>(sql`
+            SELECT AVG(
+              CASE
+                WHEN COALESCE(o.paid_at_ms, o.delivered_at_ms) IS NOT NULL
+                  AND o.created_at_ms IS NOT NULL
+                THEN (COALESCE(o.paid_at_ms, o.delivered_at_ms) - o.created_at_ms) / 60000.0
+                ELSE NULL
+              END
+            ) as avg_turnover_minutes
+            FROM orders o
+            WHERE o.restaurant_id = ${restaurantId}
+              AND COALESCE(o.paid_at_ms, o.delivered_at_ms) > ${now.getTime() - 2 * 60 * 60 * 1000}
+              AND o.status IN ('delivered', 'paid')
+          `),
+    ]);
+    return {
+      tables,
+      avgTurnover: turnover?.avg_turnover_minutes || DEFAULT_TURNOVER_MINUTES,
+    };
+  }
+
   private async recalculateWaitTimes(restaurantId: string): Promise<void> {
     try {
-      // 取得所有等待中的候位
-      const waitingEntries = await this.db.all<WaitingPartySizeRow>(sql`
-        SELECT id, party_size
-        FROM waiting_list
-        WHERE restaurant_id = ${restaurantId}
-          AND status = 'waiting'
-          AND queue_date = ${await this.queueDateSql(restaurantId)}
-        ORDER BY queue_number ASC
-      `);
-
-      // 更新每個候位的預估時間
-      for (const entry of waitingEntries) {
-        const estimate = await this.estimateWaitTime({
-          restaurantId,
-          partySize: entry.party_size,
-        });
-
-        await this.db.run(sql`
-          UPDATE waiting_list
-          SET estimated_wait_minutes = ${estimate.estimatedWaitMinutes},
-              updated_at = ${Date.now()}
-          WHERE id = ${entry.id}
-        `);
+      const now = new Date();
+      const waiting = await this.waitingToday(restaurantId, now);
+      const entries = await this.db
+        .select({
+          id: waitingList.id,
+          size: waitingList.partySize,
+          number: waitingList.queueNumber,
+        })
+        .from(waitingList)
+        .where(waiting)
+        .orderBy(waitingList.queueNumber);
+      if (!entries.length) return;
+      const { tables, avgTurnover } = await this.waitConditions(
+        restaurantId,
+        now,
+      );
+      const counts = new Map<number, number>();
+      const estimates = new Map<string, number>();
+      let previous = 0;
+      for (const entry of entries) {
+        while (entries[previous].number < entry.number) {
+          const size = entries[previous++].size;
+          counts.set(size, (counts.get(size) ?? 0) + 1);
+        }
+        let ahead = 0;
+        for (const [size, total] of counts) {
+          if (size <= entry.size + 2) ahead += total;
+        }
+        estimates.set(
+          entry.id,
+          calculateWaitTime(entry.size, ahead, tables, avgTurnover, now)
+            .estimatedWaitMinutes,
+        );
       }
+
+      // Bind the snapshot as JSON to stay below D1's parameter limit.
+      // Skip tickets added or removed while the estimates were being computed.
+      const minutes = sql<number>`json_extract(${JSON.stringify(Object.fromEntries(estimates))}, '$."' || ${waitingList.id} || '"')`;
+      await this.db
+        .update(waitingList)
+        .set({
+          estimatedWaitMinutes: minutes,
+          updatedAt: now.getTime(),
+        })
+        .where(and(waiting, isNotNull(minutes)));
     } catch (error) {
       console.error("Error recalculating wait times:", error);
     }
-  }
-
-  /**
-   * 計算預估信心度
-   */
-  private calculateConfidence(
-    partiesAhead: number,
-    availableTables: number,
-    avgTurnover: number,
-  ): number {
-    // 基礎信心度
-    let confidence = 0.8;
-
-    // 前方人數越多，信心度越低
-    if (partiesAhead > 5) {
-      confidence -= 0.1;
-    }
-    if (partiesAhead > 10) {
-      confidence -= 0.1;
-    }
-
-    // 沒有可用桌位，信心度降低
-    if (availableTables === 0) {
-      confidence -= 0.2;
-    }
-
-    // 平均翻桌時間異常，信心度降低
-    if (avgTurnover < 20 || avgTurnover > 90) {
-      confidence -= 0.1;
-    }
-
-    return Math.max(0.3, Math.min(1.0, confidence));
   }
 
   /**
