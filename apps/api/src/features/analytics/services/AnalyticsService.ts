@@ -38,7 +38,10 @@ function reportPrefix(restaurantId = "") {
 
 function reportKey(
   kind: string,
-  { restaurantId, ...filters }: AnalyticsFilters,
+  {
+    restaurantId,
+    ...filters
+  }: AnalyticsFilters | { restaurantId?: string; period: string },
 ) {
   return `${reportPrefix(restaurantId)}${kind}:${JSON.stringify(filters)}`;
 }
