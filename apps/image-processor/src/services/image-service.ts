@@ -235,19 +235,9 @@ export class ImageService {
       };
 
       const result = await this.dbImageService.createImage(imageData);
-      const savedId = result.id;
-
-      // Cache the metadata for quick access
-      await this.cache.put(
-        `image:${savedId}`,
-        JSON.stringify({ id: savedId, ...metadata }),
-        { expirationTtl: 3600 }, // Cache for 1 hour
-      );
-
-      return {
-        success: true,
-        id: savedId,
-      };
+      // D1 has committed. A cache miss must never trigger the route's R2 rollback.
+      await this.cacheMetadata({ ...metadata, id: result.id });
+      return { success: true, id: result.id };
     } catch (error) {
       console.error("Error saving image metadata:", error);
       return {
@@ -258,6 +248,16 @@ export class ImageService {
     }
   }
 
+  private async cacheMetadata(metadata: ImageMetadata): Promise<void> {
+    try {
+      await this.cache.put(`image:${metadata.id}`, JSON.stringify(metadata), {
+        expirationTtl: 3600,
+      });
+    } catch (error) {
+      console.error("Image metadata cache write failed:", error);
+    }
+  }
+
   /**
    * Get image metadata by ID
    */
@@ -265,15 +265,13 @@ export class ImageService {
     imageId: string,
   ): Promise<{ success: boolean; data?: ImageMetadata; error?: string }> {
     try {
-      // Try cache first
       const cached = await this.cache.get(`image:${imageId}`);
-      if (cached) {
-        return {
-          success: true,
-          data: JSON.parse(cached),
-        };
-      }
+      if (cached) return { success: true, data: JSON.parse(cached) };
+    } catch (error) {
+      console.error("Image metadata cache read failed:", error);
+    }
 
+    try {
       // Fetch from database using service
       const result = await this.dbImageService.getImage(imageId);
 
@@ -287,11 +285,7 @@ export class ImageService {
       // Parse metadata from database service result
       const metadata = toImageMetadata(result, true);
 
-      // Cache the result
-      await this.cache.put(`image:${imageId}`, JSON.stringify(metadata), {
-        expirationTtl: 3600,
-      });
-
+      await this.cacheMetadata(metadata);
       return {
         success: true,
         data: metadata,

@@ -91,9 +91,14 @@ describe("POST /images/upload success", () => {
     mocks.recordImageView.mockResolvedValue(undefined);
   });
 
-  it("stores uploaded variants and saves metadata with the generated image id", async () => {
+  it.each([false, true])("retains uploads on KV failure: %s", async (fail) => {
     const token = await adminToken();
     const env = buildEnv();
+    if (fail) {
+      vi.mocked(env.IMAGE_CACHE.put).mockImplementation(async (key) => {
+        if (key.startsWith("image:")) throw new Error("KV unavailable");
+      });
+    }
     const formData = new FormData();
     formData.set(
       "file",
@@ -141,6 +146,7 @@ describe("POST /images/upload success", () => {
     });
     expect(response.status).toBe(201);
 
+    expect(env.IMAGES_BUCKET.delete).not.toHaveBeenCalled();
     expect(env.IMAGES_BUCKET.put).toHaveBeenCalledTimes(2);
     expect(env.IMAGES_BUCKET.put).toHaveBeenCalledWith(
       `${IMAGE_UUID}/original`,

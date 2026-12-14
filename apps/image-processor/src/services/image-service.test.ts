@@ -26,6 +26,22 @@ function buildEnv(imageBaseUrl: string): Env {
 }
 
 describe("ImageService", () => {
+  it("reads committed metadata when KV is down", async () => {
+    const env = buildEnv("https://images.test");
+    env.IMAGE_CACHE = {
+      get: vi.fn().mockRejectedValue(new Error("KV offline")),
+      put: vi.fn().mockRejectedValue(new Error("KV offline")),
+    } as unknown as Env["IMAGE_CACHE"];
+    database.getImage.mockResolvedValueOnce({ id: "saved" });
+
+    expect(await new ImageService(env).getImageMetadata("saved")).toMatchObject(
+      {
+        success: true,
+        data: { id: "saved" },
+      },
+    );
+  });
+
   it("builds image URLs after stripping trailing base URL slashes", () => {
     const service = new ImageService(buildEnv("https://images.test///"));
 
