@@ -71,26 +71,6 @@
   },
   {
     "app": "kitchen-display",
-    "file": "apps/kitchen-display/src/services/authApi.ts",
-    "helper": "describeErrorForLog",
-    "occurrence": 2,
-    "code": "const message = describeErrorForLog(error, \"Token 驗證失敗\");",
-    "category": "transport-envelope",
-    "plan": "retain",
-    "rationale": "Token validation runs on boot and its failure redirects to login rather than rendering a message."
-  },
-  {
-    "app": "kitchen-display",
-    "file": "apps/kitchen-display/src/services/authApi.ts",
-    "helper": "describeErrorForLog",
-    "occurrence": 3,
-    "code": "const message = describeErrorForLog(error, \"獲取用戶資訊失敗\");",
-    "category": "transport-envelope",
-    "plan": "retain",
-    "rationale": "Profile fetch failure is handled by the caller's own state, not by displaying this string."
-  },
-  {
-    "app": "kitchen-display",
     "file": "apps/kitchen-display/src/services/kitchenApi.ts",
     "helper": "describeErrorForLog",
     "occurrence": 1,
