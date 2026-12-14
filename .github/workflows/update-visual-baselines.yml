@@ -60,11 +60,11 @@ jobs:
       - name: 🚀 Start preview servers
         run: |
           mkdir -p /tmp/preview-logs
-          (cd apps/customer-app      && npx vite preview --port 3000 --host 0.0.0.0 > /tmp/preview-logs/customer.log   2>&1 &)
-          (cd apps/admin-dashboard   && npx vite preview --port 3001 --host 0.0.0.0 > /tmp/preview-logs/admin.log      2>&1 &)
-          (cd apps/kitchen-display   && npx vite preview --port 3002 --host 0.0.0.0 > /tmp/preview-logs/kitchen.log    2>&1 &)
-          (cd apps/management-portal && npx vite preview --port 3010 --host 0.0.0.0 > /tmp/preview-logs/management.log 2>&1 &)
-          (cd apps/onboarding-app    && npx vite preview --port 3011 --host 0.0.0.0 > /tmp/preview-logs/onboarding.log 2>&1 &)
+          (cd apps/customer-app      && pnpm exec vite preview --port 3000 --host 0.0.0.0 > /tmp/preview-logs/customer.log   2>&1 &)
+          (cd apps/admin-dashboard   && pnpm exec vite preview --port 3001 --host 0.0.0.0 > /tmp/preview-logs/admin.log      2>&1 &)
+          (cd apps/kitchen-display   && pnpm exec vite preview --port 3002 --host 0.0.0.0 > /tmp/preview-logs/kitchen.log    2>&1 &)
+          (cd apps/management-portal && pnpm exec vite preview --port 3010 --host 0.0.0.0 > /tmp/preview-logs/management.log 2>&1 &)
+          (cd apps/onboarding-app    && pnpm exec vite preview --port 3011 --host 0.0.0.0 > /tmp/preview-logs/onboarding.log 2>&1 &)
 
       - name: ⏳ Wait for preview servers
         run: |
@@ -83,7 +83,7 @@ jobs:
           done
 
       - name: 📸 Regenerate baselines
-        run: npx playwright test --config playwright.visual.config.ts --update-snapshots
+        run: pnpm exec playwright test --config playwright.visual.config.ts --update-snapshots
 
       - name: 🔍 Detect baseline changes
         id: summary
