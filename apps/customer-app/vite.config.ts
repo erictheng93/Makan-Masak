@@ -214,9 +214,6 @@ export default defineConfig({
           if (id.includes("node_modules/@zxing/library")) {
             return "zxing-qr";
           }
-          if (id.includes("node_modules/qrcode-reader")) {
-            return "qrcode-reader";
-          }
 
           // PWA-specific chunks
           if (id.includes("node_modules/workbox-")) {
@@ -243,9 +240,6 @@ export default defineConfig({
             }
             if (id.includes("node_modules/pmtiles/")) {
               return "pmtiles";
-            }
-            if (id.includes("node_modules/lodash-es/")) {
-              return "lodash";
             }
             if (id.includes("node_modules/vue-i18n/")) {
               return "vue-i18n";

@@ -191,7 +191,6 @@ vitest.workspace.ts.bak
 !**/src/**/*.test.js
 !**/src/**/*.spec.js
 !packages/shared/src/i18n/src/eslint-rules.js
-!apps/api/src/__tests__/sql.js.d.ts
 !apps/kitchen-display/src/types/index-signatures.d.ts
 !apps/api/src/types/modules.d.ts
 
