@@ -17,6 +17,7 @@
  * than a bulk regenerate.
  */
 
+import { wranglerCommand } from "./wrangler-command";
 import { execFileSync } from "child_process";
 import { parseSignedQRUrl } from "../packages/utils/src/qr-signing";
 
@@ -57,7 +58,6 @@ const PENDING_STALE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 function query(env: Environment, sql: string): QrRow[] {
   const db = DATABASES[env];
   const args = [
-    "wrangler",
     "d1",
     "execute",
     db.name,
@@ -68,9 +68,9 @@ function query(env: Environment, sql: string): QrRow[] {
     sql,
   ];
   if (db.wranglerEnvironment) args.push("--env", db.wranglerEnvironment);
-  if (!db.remote) args.splice(5, 0, "--persist-to=./.wrangler/shared-state");
+  if (!db.remote) args.splice(4, 0, "--persist-to=./.wrangler/shared-state");
 
-  const raw = execFileSync("npx", args, {
+  const raw = execFileSync(...wranglerCommand(args), {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
     maxBuffer: 64 * 1024 * 1024,

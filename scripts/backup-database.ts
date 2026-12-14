@@ -8,6 +8,7 @@
  * Example: npx tsx scripts/backup-database.ts production --output ~/db-backups
  */
 
+import { wranglerCommand } from "./wrangler-command";
 import { spawnSync } from "child_process";
 import { existsSync, mkdirSync, writeFileSync, statSync } from "fs";
 import { basename, isAbsolute, join, relative, resolve } from "path";
@@ -62,10 +63,8 @@ function runCommand(command: string, args: string[], silent = false): string {
   return result.stdout || "";
 }
 
-function runNpx(args: string[], silent = false): string {
-  // Use npx to run wrangler commands
-  const npxCmd = process.platform === "win32" ? "npx.cmd" : "npx";
-  return runCommand(npxCmd, args, silent);
+function runWrangler(args: string[], silent = false): string {
+  return runCommand(...wranglerCommand(args), silent);
 }
 
 function parseArgs(argv: string[]): {
@@ -206,14 +205,7 @@ async function main() {
       );
       writeFileSync(backupFile, dumpOutput);
     } else {
-      runNpx([
-        "wrangler",
-        "d1",
-        "export",
-        dbConfig.name,
-        "--output",
-        backupFile,
-      ]);
+      runWrangler(["d1", "export", dbConfig.name, "--output", backupFile]);
     }
     console.log(colors.green("Database exported successfully"));
   } catch (error) {
@@ -235,8 +227,8 @@ async function main() {
         true,
       );
     } else {
-      tablesOutput = runNpx(
-        ["wrangler", "d1", "execute", dbConfig.name, "--command", ".tables"],
+      tablesOutput = runWrangler(
+        ["d1", "execute", dbConfig.name, "--command", ".tables"],
         true,
       );
     }
@@ -268,16 +260,8 @@ async function main() {
           true,
         );
       } else {
-        countOutput = runNpx(
-          [
-            "wrangler",
-            "d1",
-            "execute",
-            dbConfig.name,
-            "--command",
-            query,
-            "--json",
-          ],
+        countOutput = runWrangler(
+          ["d1", "execute", dbConfig.name, "--command", query, "--json"],
           true,
         );
       }

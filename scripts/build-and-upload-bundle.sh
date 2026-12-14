@@ -52,21 +52,21 @@ BUCKET="makanmakan-management-bundles-${ENVIRONMENT}"
 echo "Uploading to R2 bucket: $BUCKET"
 
 # Upload worker script
-npx wrangler r2 object put "${BUCKET}/bundles/${VERSION}/worker.js" \
+pnpm exec wrangler r2 object put "${BUCKET}/bundles/${VERSION}/worker.js" \
   --file="$BUNDLE_FILE" \
   --content-type="application/javascript"
 
 # Upload migrations
 MIGRATIONS_TMPFILE=$(mktemp)
 echo "$MIGRATIONS_JSON" > "$MIGRATIONS_TMPFILE"
-npx wrangler r2 object put "${BUCKET}/bundles/${VERSION}/migrations.json" \
+pnpm exec wrangler r2 object put "${BUCKET}/bundles/${VERSION}/migrations.json" \
   --file="$MIGRATIONS_TMPFILE" \
   --content-type="application/json"
 
 # Upload manifest
 MANIFEST_TMPFILE=$(mktemp)
 echo "{\"version\":\"${VERSION}\",\"migrations\":$MIGRATIONS_JSON,\"createdAt\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}" > "$MANIFEST_TMPFILE"
-npx wrangler r2 object put "${BUCKET}/bundles/${VERSION}/manifest.json" \
+pnpm exec wrangler r2 object put "${BUCKET}/bundles/${VERSION}/manifest.json" \
   --file="$MANIFEST_TMPFILE" \
   --content-type="application/json"
 

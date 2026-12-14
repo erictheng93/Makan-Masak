@@ -179,7 +179,7 @@ if (isDryRun) {
   if (process.argv.includes("--check-types")) {
     console.log("🔍 Running TypeScript check...");
     try {
-      execSync("cd apps/api && npx tsc --noEmit", { stdio: "inherit" });
+      execSync("cd apps/api && pnpm exec tsc --noEmit", { stdio: "inherit" });
       console.log("✅ TypeScript check passed!");
     } catch {
       console.error(
