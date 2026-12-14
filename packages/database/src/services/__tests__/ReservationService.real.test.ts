@@ -801,6 +801,9 @@ describe("ReservationService capacity accounting — real D1", () => {
       NODE_ENV: "test",
     });
 
+    await expect(
+      waitingService.findAvailableTable(RESTAURANT_ID, 2, [20]),
+    ).resolves.toMatchObject({ tableId: 21 });
     const result = await waitingService.findAvailableTable(RESTAURANT_ID, 3);
 
     expect(result).toEqual(
@@ -834,6 +837,42 @@ describe("ReservationService capacity accounting — real D1", () => {
     await expect(
       waitingService.callWaiting("wait-held-b", { tableId: 30 }),
     ).rejects.toThrow("桌位不可用");
+  });
+
+  it("allows only one simultaneous call per table and keeps it occupied after seating", async () => {
+    await seedTable(testDb, 30);
+    await seedWaitingEntry(testDb, "first", { queueNumber: 1 });
+    await seedWaitingEntry(testDb, "second", { queueNumber: 2 });
+    const queue = new WaitingListService(testDb.db, {
+      JWT_SECRET: "test",
+      NODE_ENV: "test",
+    });
+
+    const calls = await Promise.allSettled([
+      queue.callWaiting("first", { tableId: 30 }),
+      queue.callWaiting("second", { tableId: 30 }),
+    ]);
+    const winners = calls.flatMap((call) =>
+      call.status === "fulfilled" ? [call.value.id] : [],
+    );
+    expect(winners).toHaveLength(1);
+    await queue.markSeated(winners[0]);
+    expect(await queue.findAvailableTable(RESTAURANT_ID, 2)).toBeNull();
+  });
+
+  it("does not free a table occupied independently when a hold expires", async () => {
+    await seedTable(testDb, 30, { isOccupied: 1 });
+    await seedWaitingEntry(testDb, "held", { status: "called", tableId: 30 });
+    const queue = new WaitingListService(testDb.db, {
+      JWT_SECRET: "test",
+      NODE_ENV: "test",
+    });
+
+    await expect(queue.markSeated("held")).rejects.toMatchObject({
+      status: 409,
+    });
+    await queue.expireWaiting("held");
+    expect(await queue.findAvailableTable(RESTAURANT_ID, 2)).toBeNull();
   });
 
   it("allows waiting-list assignment to walk-in-only tables", async () => {

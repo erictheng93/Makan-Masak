@@ -16,9 +16,18 @@ import type {
 import type { D1Database } from "@cloudflare/workers-types";
 import { RealtimeEventType, WaitingStatus } from "@makanmasak/shared-types";
 import { calculateWaitTime } from "./wait-time";
-import { and, count, eq, isNotNull, lte, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  count,
+  eq,
+  isNotNull,
+  lte,
+  notInArray,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
-import { forbidden } from "@makanmasak/utils";
+import { conflict, forbidden } from "@makanmasak/utils";
 import { restaurants } from "../schema/restaurants";
 import { tables as restaurantTables } from "../schema/tables";
 import { waitingList } from "../schema/waiting-list";
@@ -52,8 +61,6 @@ const WAITING_LIST_REALTIME_EVENT = {
   CANCELLED: "waiting_list_cancelled" as WaitingListEvent["type"],
   EXPIRED: "waiting_list_expired" as WaitingListEvent["type"],
 } as const;
-
-type TableStatusAction = "reserved" | "occupied" | "available";
 
 interface WaitingListDbRow {
   id: string;
@@ -654,35 +661,14 @@ export class WaitingListService extends BaseService {
 
       assertWaitingTransition(entry.status, WaitingStatus.CALLED);
 
-      // 驗證桌位
-      const table = await this.db.get<AvailableTableRow>(sql`
-        SELECT
-          ${restaurantTables.id} as id,
-          ${restaurantTables.number} as table_number,
-          ${restaurantTables.capacity} as capacity
+      // Check the hold in the UPDATE itself. Two callers can both see an
+      // available table before either has changed their own ticket.
+      const available = sql`
+        SELECT ${restaurantTables.capacity} AS capacity
         FROM ${restaurantTables}
         WHERE ${restaurantTables.id} = ${request.tableId}
-          AND ${restaurantTables.restaurantId} = ${entry.restaurantId}
-          AND ${restaurantTables.isActive} = 1
-          AND ${restaurantTables.isOccupied} = 0
-          AND NOT EXISTS (
-            SELECT 1
-            FROM ${waitingList}
-            WHERE ${waitingList.restaurantId} = ${entry.restaurantId}
-              AND ${waitingList.tableId} = ${restaurantTables.id}
-              AND ${waitingList.id} != ${id}
-              AND ${waitingList.status} IN ('called', 'confirmed')
-          )
-      `);
-
-      if (!table) {
-        throw new Error("桌位不可用");
-      }
-
-      if (table.capacity < entry.partySize) {
-        throw new Error("桌位容量不足");
-      }
-
+          AND ${this.availableTableCondition(entry.restaurantId)}
+      `;
       const timeoutAt = now + CALL_TIMEOUT_MS;
 
       // 更新候位記錄（樂觀鎖：WHERE 包含狀態條件防止並發衝突）
@@ -694,14 +680,22 @@ export class WaitingListService extends BaseService {
             timeout_at = ${timeoutAt},
             updated_at = ${now}
         WHERE id = ${id} AND status = 'waiting'
+          AND party_size <= (${available})
       `);
       if (getMutationChanges(callResult) === 0) {
-        throw new Error("叫號失敗：狀態已被其他操作更新，請刷新");
+        const table = await this.db.get<{ capacity: number }>(available);
+        if (!table) throw conflict("桌位不可用", "TABLE_UNAVAILABLE");
+        if (table.capacity < entry.partySize)
+          throw conflict("桌位容量不足", "TABLE_CAPACITY_EXCEEDED");
+        throw conflict(
+          "叫號失敗：狀態已被其他操作更新，請刷新",
+          "WAITING_LIST_CONFLICT",
+        );
       }
 
-      // 更新桌位狀態為預留
-      await this.updateTableStatus(request.tableId, "reserved", null, id);
-
+      const updated = (await this.getWaitingListEntryById(
+        id,
+      )) as WaitingListResponse;
       // 發送叫號通知（非阻塞）
       if (entry.customerPhone) {
         this.queueBackgroundTask(
@@ -710,15 +704,12 @@ export class WaitingListService extends BaseService {
             "waiting_list_called",
             {
               customerName: entry.customerName,
-              tableNumber: table.table_number || `桌${request.tableId}`,
+              tableNumber: updated.table?.number || `桌${request.tableId}`,
             },
           ),
         );
       }
 
-      const updated = (await this.getWaitingListEntryById(
-        id,
-      )) as WaitingListResponse;
       const pushResult = await new CustomerWebPushService(
         this.d1,
         this.env,
@@ -804,20 +795,48 @@ export class WaitingListService extends BaseService {
 
       assertWaitingTransition(entry.status, WaitingStatus.SEATED);
 
-      const seatResult = await this.db.run(sql`
-        UPDATE waiting_list
-        SET status = 'seated',
-            seated_at = ${now},
-            updated_at = ${now}
-        WHERE id = ${id} AND (status = 'called' OR status = 'confirmed')
-      `);
+      // The active ticket holds the table until isOccupied takes over.
+      // Commit both changes together so another call never sees a free table.
+      const seat = this.db
+        .update(waitingList)
+        .set({ status: WaitingStatus.SEATED, seatedAt: now, updatedAt: now })
+        .where(
+          and(
+            eq(waitingList.id, id),
+            sql`${waitingList.status} IN ('called', 'confirmed')`,
+            entry.tableId
+              ? sql`${waitingList.tableId} = ${entry.tableId} AND EXISTS (
+                  SELECT 1 FROM ${restaurantTables}
+                  WHERE ${restaurantTables.id} = ${entry.tableId}
+                    AND ${this.availableTableCondition(entry.restaurantId, id)}
+                )`
+              : undefined,
+          ),
+        );
+      const [seatResult] = entry.tableId
+        ? await this.db.batch([
+            seat,
+            this.db
+              .update(restaurantTables)
+              .set({
+                isOccupied: true,
+                occupiedAt: new Date(now),
+                estimatedFreeAt: new Date(now + DEFAULT_TABLE_OCCUPANCY_MS),
+                updatedAt: new Date(now),
+              })
+              .where(
+                and(eq(restaurantTables.id, entry.tableId), sql`changes() = 1`),
+              ),
+          ])
+        : [await seat];
       if (getMutationChanges(seatResult) === 0) {
-        throw new Error("入座失敗：狀態已被其他操作更新，請刷新");
+        throw conflict(
+          "入座失敗：狀態已被其他操作更新，請刷新",
+          "WAITING_LIST_CONFLICT",
+        );
       }
 
-      // 更新桌位狀態為佔用
       if (entry.tableId) {
-        await this.updateTableStatus(entry.tableId, "occupied");
         const orderService = new OrderService(this.d1, this.env);
         const confirmedOrders = await orderService.confirmWaitingListPreOrders(
           id,
@@ -868,10 +887,6 @@ export class WaitingListService extends BaseService {
         throw new Error("取消失敗：狀態已被其他操作更新，請刷新");
       }
 
-      // 如果已分配桌位，釋放桌位
-      if (entry.tableId) {
-        await this.updateTableStatus(entry.tableId, "available");
-      }
       const orderService = new OrderService(this.d1, this.env);
       await orderService.cancelWaitingListPreOrders(id);
 
@@ -917,10 +932,6 @@ export class WaitingListService extends BaseService {
         throw new Error("過期標記失敗：狀態已被其他操作更新，請刷新");
       }
 
-      // 釋放預留的桌位
-      if (entry.tableId) {
-        await this.updateTableStatus(entry.tableId, "available");
-      }
       const orderService = new OrderService(this.d1, this.env);
       await orderService.cancelWaitingListPreOrders(id);
 
@@ -959,7 +970,7 @@ export class WaitingListService extends BaseService {
 
   /**
    * 自動尋找最適合的可用桌位（best-fit: 容量最小且 >= partySize）
-   * 排除不可預約或已占用的桌位
+   * 排除已占用或本批次已分配的桌位
    */
   async findAvailableTable(
     restaurantId: string,
@@ -972,25 +983,14 @@ export class WaitingListService extends BaseService {
         ${restaurantTables.number} as table_number,
         ${restaurantTables.capacity} as capacity
       FROM ${restaurantTables}
-      WHERE ${restaurantTables.restaurantId} = ${restaurantId}
-        AND ${restaurantTables.isActive} = 1
-        AND ${restaurantTables.isOccupied} = 0
+      WHERE ${this.availableTableCondition(restaurantId)}
         AND ${restaurantTables.capacity} >= ${partySize}
-        AND NOT EXISTS (
-          SELECT 1
-          FROM ${waitingList}
-          WHERE ${waitingList.restaurantId} = ${restaurantId}
-            AND ${waitingList.tableId} = ${restaurantTables.id}
-            AND ${waitingList.status} IN ('called', 'confirmed')
-        )
+        ${excludeTableIds.length ? sql`AND ${notInArray(restaurantTables.id, excludeTableIds)}` : sql``}
       ORDER BY ${restaurantTables.capacity} ASC, ${restaurantTables.id} ASC
       LIMIT 1
     `);
 
     if (!table) return null;
-
-    // 排除已在本次批次中分配的桌位
-    if (excludeTableIds.includes(table.id)) return null;
 
     return {
       tableId: table.id,
@@ -1393,48 +1393,20 @@ export class WaitingListService extends BaseService {
     }
   }
 
-  /**
-   * 更新桌位狀態
-   */
-  private async updateTableStatus(
-    tableId: number,
-    status: TableStatusAction,
-    reservationId?: string | null,
-    waitingListId?: string,
-  ): Promise<void> {
-    void reservationId;
-    void waitingListId;
-    const now = new Date();
-
-    if (status === "reserved") {
-      await this.db
-        .update(restaurantTables)
-        .set({
-          isOccupied: false,
-          updatedAt: now,
-        })
-        .where(sql`${restaurantTables.id} = ${tableId}`);
-    } else if (status === "occupied") {
-      await this.db
-        .update(restaurantTables)
-        .set({
-          isOccupied: true,
-          occupiedAt: now,
-          estimatedFreeAt: new Date(now.getTime() + DEFAULT_TABLE_OCCUPANCY_MS),
-          updatedAt: now,
-        })
-        .where(sql`${restaurantTables.id} = ${tableId}`);
-    } else if (status === "available") {
-      await this.db
-        .update(restaurantTables)
-        .set({
-          isOccupied: false,
-          occupiedAt: null,
-          estimatedFreeAt: null,
-          updatedAt: now,
-        })
-        .where(sql`${restaurantTables.id} = ${tableId}`);
-    }
+  private availableTableCondition(restaurantId: string, ownTicket?: string) {
+    return sql`
+      ${restaurantTables.restaurantId} = ${restaurantId}
+        AND ${restaurantTables.isActive} = 1
+        AND ${restaurantTables.isOccupied} = 0
+        AND NOT EXISTS (
+          SELECT 1
+          FROM ${waitingList}
+          WHERE ${waitingList.restaurantId} = ${restaurantId}
+            AND ${waitingList.tableId} = ${restaurantTables.id}
+            AND ${waitingList.status} IN ('called', 'confirmed')
+            ${ownTicket ? sql`AND ${waitingList.id} != ${ownTicket}` : sql``}
+        )
+    `;
   }
 
   /**
