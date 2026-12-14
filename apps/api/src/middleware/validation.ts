@@ -30,6 +30,18 @@ const formatZodDetails = (error: z.ZodError) =>
     code: err.code,
   }));
 
+// Query values are strings. Boolean("false") and Boolean("0") are both true.
+export const optionalBooleanQuery = z.lazy(() =>
+  z
+    .union([
+      z.boolean(),
+      z
+        .enum(["true", "false", "1", "0", ""])
+        .transform((value) => value === "true" || value === "1"),
+    ])
+    .optional(),
+);
+
 export const boundedPositiveIntegerQuery = (
   defaultValue: string,
   max: number,

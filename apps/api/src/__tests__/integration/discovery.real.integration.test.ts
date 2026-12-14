@@ -4591,15 +4591,7 @@ describe("Discovery API — real integration", () => {
     });
   });
 
-  // Production bug, documented rather than fixed here: every boolean query
-  // flag in features/discovery/schemas/validation.ts is z.coerce.boolean(),
-  // which is Boolean(value), so the string "false" coerces to true. The
-  // customer app's FilterPanel toggles a filter off by sending
-  // `openNow: false`, which axios serialises as `openNow=false` -- and the
-  // server then keeps filtering to open shops. The same applies to takeaway
-  // and delivery. When the schema parses "false" as false, this starts
-  // passing and the `.fails` must come off.
-  it.fails("treats openNow=false as no open-now filter", async () => {
+  it("treats openNow=false as no open-now filter", async () => {
     const closedRestaurant = await seed.restaurant({
       name: "Open False Closed Vendor",
       businessHours: closedAllWeek(),

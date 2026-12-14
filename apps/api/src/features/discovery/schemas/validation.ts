@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { optionalBooleanQuery } from "../../../middleware/validation";
 
 export const dishSearchQuerySchema = z.lazy(() =>
   z
@@ -15,9 +16,9 @@ export const dishSearchQuerySchema = z.lazy(() =>
       radiusKm: z.coerce.number().min(0.1).max(10).optional(),
       priceMin: z.coerce.number().min(0).optional(),
       priceMax: z.coerce.number().min(0).optional(),
-      openNow: z.coerce.boolean().optional(),
-      takeaway: z.coerce.boolean().optional(),
-      delivery: z.coerce.boolean().optional(),
+      openNow: optionalBooleanQuery,
+      takeaway: optionalBooleanQuery,
+      delivery: optionalBooleanQuery,
       sortBy: z
         .enum(["price_asc", "price_desc", "popular", "open_now", "distance"])
         .optional(),
@@ -62,8 +63,8 @@ export const dishCategoryQuerySchema = z.lazy(() =>
     catalogType: z.enum(["menu_item", "product"]).optional(),
     marketId: z.string().optional(),
     marketSlug: z.string().min(1).max(120).optional(),
-    takeaway: z.coerce.boolean().optional(),
-    delivery: z.coerce.boolean().optional(),
+    takeaway: optionalBooleanQuery,
+    delivery: optionalBooleanQuery,
   }),
 );
 
@@ -73,9 +74,9 @@ export const serviceTypeFacetQuerySchema = z.lazy(() =>
     city: z.string().optional(),
     marketId: z.string().optional(),
     marketSlug: z.string().min(1).max(120).optional(),
-    openNow: z.coerce.boolean().optional(),
-    takeaway: z.coerce.boolean().optional(),
-    delivery: z.coerce.boolean().optional(),
+    openNow: optionalBooleanQuery,
+    takeaway: optionalBooleanQuery,
+    delivery: optionalBooleanQuery,
   }),
 );
 
@@ -92,9 +93,9 @@ export const restaurantBrowseQuerySchema = z.lazy(() =>
       radiusKm: z.coerce.number().min(0.1).max(10).optional(),
       cuisineType: z.string().optional(),
       priceRange: z.coerce.number().int().min(1).max(3).optional(),
-      openNow: z.coerce.boolean().optional(),
-      takeaway: z.coerce.boolean().optional(),
-      delivery: z.coerce.boolean().optional(),
+      openNow: optionalBooleanQuery,
+      takeaway: optionalBooleanQuery,
+      delivery: optionalBooleanQuery,
       sortBy: z.enum(["rating", "popular", "open_now", "distance"]).optional(),
       page: z.coerce.number().int().min(1).max(1000).default(1),
       limit: z.coerce.number().int().min(1).max(50).default(20),
@@ -135,9 +136,9 @@ export const serviceSearchQuerySchema = z.lazy(() =>
           "activity",
         ])
         .optional(),
-      takeaway: z.coerce.boolean().optional(),
-      delivery: z.coerce.boolean().optional(),
-      openNow: z.coerce.boolean().optional(),
+      takeaway: optionalBooleanQuery,
+      delivery: optionalBooleanQuery,
+      openNow: optionalBooleanQuery,
       sortBy: z
         .enum(["price_asc", "price_desc", "popular", "open_now", "distance"])
         .optional(),

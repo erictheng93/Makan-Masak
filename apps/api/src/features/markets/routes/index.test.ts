@@ -102,7 +102,7 @@ describe("public market routes", () => {
     });
 
     const response = await request(
-      "/fengjia/vendors?openNow=true&q=tea&sortBy=distance&lat=24.18&lng=120.64&page=2&limit=4",
+      "/fengjia/vendors?openNow=true&takeaway=false&delivery=0&q=tea&sortBy=distance&lat=24.18&lng=120.64&page=2&limit=4",
     );
 
     expect(response.status).toBe(200);
@@ -115,6 +115,8 @@ describe("public market routes", () => {
     });
     expect(marketsFns.listVendors).toHaveBeenCalledWith("fengjia", {
       openNow: true,
+      takeaway: false,
+      delivery: false,
       q: "tea",
       sortBy: "distance",
       lat: 24.18,

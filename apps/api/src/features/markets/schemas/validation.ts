@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { optionalBooleanQuery } from "../../../middleware/validation";
 import { SUPPORTED_COUNTRIES } from "@makanmasak/shared-types";
 import { marketOpeningHoursSchema } from "./opening-hours";
 
@@ -94,9 +95,9 @@ export const marketSlugParamSchema = z.lazy(() =>
 export const marketVendorsQuerySchema = z.lazy(() =>
   z
     .object({
-      openNow: z.coerce.boolean().optional(),
-      takeaway: z.coerce.boolean().optional(),
-      delivery: z.coerce.boolean().optional(),
+      openNow: optionalBooleanQuery,
+      takeaway: optionalBooleanQuery,
+      delivery: optionalBooleanQuery,
       q: z.string().min(1).max(100).optional(),
       lat: z.coerce.number().min(-90).max(90).optional(),
       lng: z.coerce.number().min(-180).max(180).optional(),

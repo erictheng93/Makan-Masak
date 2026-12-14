@@ -4,6 +4,7 @@ import {
   dishSearchQuerySchema,
   restaurantBrowseQuerySchema,
   serviceSearchQuerySchema,
+  serviceTypeFacetQuerySchema,
 } from "./validation";
 
 describe("discovery query validation", () => {
@@ -137,12 +138,39 @@ describe("discovery query validation", () => {
     ).toBe(true);
   });
 
-  // Bug: z.coerce.boolean() is Boolean(value), so the query-string "false"
-  // parses as true. The customer FilterPanel toggles a filter off by sending
-  // `takeaway=false`, which still filters to takeaway-only shops.
-  it.fails("parses the query-string flag false as false", () => {
+  it.each([
+    ["false", false],
+    ["0", false],
+    ["", false],
+    ["true", true],
+    ["1", true],
+    [true, true],
+    [false, false],
+  ] as const)("parses discovery query flags %j as %s", (value, expected) => {
+    const query = {
+      city: "Taipei",
+      takeaway: value,
+      delivery: value,
+      openNow: value,
+    };
+    const flags = { takeaway: expected, delivery: expected };
+    expect(dishCategoryQuerySchema.parse(query)).toMatchObject(flags);
+    for (const schema of [
+      dishSearchQuerySchema,
+      restaurantBrowseQuerySchema,
+      serviceSearchQuerySchema,
+      serviceTypeFacetQuerySchema,
+    ]) {
+      expect(schema.parse(query)).toMatchObject({
+        ...flags,
+        openNow: expected,
+      });
+    }
+  });
+
+  it("rejects malformed boolean filters", () => {
     expect(
-      dishSearchQuerySchema.parse({ city: "Taipei", takeaway: "false" }),
-    ).toMatchObject({ takeaway: false });
+      restaurantBrowseQuerySchema.safeParse({ openNow: "sometimes" }).success,
+    ).toBe(false);
   });
 });

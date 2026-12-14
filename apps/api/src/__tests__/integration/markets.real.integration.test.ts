@@ -1796,6 +1796,14 @@ describe("Markets API — real integration", () => {
       stallNumber: "A-02",
       isOpen: true,
     });
+
+    const unfiltered = await testApp.app.fetch(
+      new Request(
+        "https://test/api/v1/markets/open-vendor-pagination-market/vendors?openNow=false&takeaway=false&delivery=false",
+      ),
+    );
+    expect(unfiltered.status).toBe(200);
+    expect((await readData<MarketVendors>(unfiltered)).total).toBe(2);
   });
 
   it("retains market-specific hours while showing today's open state", async () => {
