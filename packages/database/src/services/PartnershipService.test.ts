@@ -108,6 +108,7 @@ describe("PartnershipService percentage discounts", () => {
   it("calculates percentage plan discounts from basis points first", async () => {
     const plan = {
       id: "plan-1",
+      partnershipId: "partner-1",
       isActive: true,
       validFrom: new Date("2026-01-01T00:00:00Z"),
       validTo: new Date("2026-12-31T23:59:59Z"),
@@ -138,6 +139,7 @@ describe("PartnershipService percentage discounts", () => {
         verifiedMembers: {
           findFirst: vi.fn(async () => ({
             id: "member-1",
+            partnershipId: "partner-1",
             status: "verified",
           })),
         },
@@ -157,6 +159,7 @@ describe("PartnershipService percentage discounts", () => {
   it("validates maximum order amounts from cents first", async () => {
     const plan = {
       id: "plan-1",
+      partnershipId: "partner-1",
       isActive: true,
       validFrom: new Date("2026-01-01T00:00:00Z"),
       validTo: new Date("2026-12-31T23:59:59Z"),
@@ -188,6 +191,7 @@ describe("PartnershipService percentage discounts", () => {
         verifiedMembers: {
           findFirst: vi.fn(async () => ({
             id: "member-1",
+            partnershipId: "partner-1",
             status: "verified",
           })),
         },
@@ -205,10 +209,11 @@ describe("PartnershipService percentage discounts", () => {
   });
 });
 
-describe("PartnershipService currency precision", () => {
+describe("PartnershipService plan validation", () => {
   function buildPlan(overrides: Record<string, unknown> = {}) {
     return {
       id: "plan-1",
+      partnershipId: "partner-1",
       restaurantId: "restaurant-1",
       isActive: true,
       validFrom: new Date("2026-01-01T00:00:00Z"),
@@ -239,6 +244,7 @@ describe("PartnershipService currency precision", () => {
         verifiedMembers: {
           findFirst: vi.fn(async () => ({
             id: "member-1",
+            partnershipId: "partner-1",
             status: "verified",
           })),
         },
@@ -295,51 +301,17 @@ describe("PartnershipService currency precision", () => {
 
     expect(result).toMatchObject({ discountAmount: 19, finalAmount: 81 });
   });
-});
 
-describe("PartnershipService member and plan pairing", () => {
-  // Suspected bug: validatePlan loads the member by id alone and never compares
-  // member.partnershipId with plan.partnershipId, so a member verified by one
-  // partner (school A) is granted another partner's (company B) discount.
-  it.fails("refuses a member verified by a different partnership", async () => {
-    const plan = {
-      id: "plan-1",
-      partnershipId: "partner-1",
-      restaurantId: "restaurant-1",
-      isActive: true,
-      validFrom: new Date("2026-01-01T00:00:00Z"),
-      validTo: new Date("2099-12-31T23:59:59Z"),
-      usageLimitPerDay: null,
-      dailyUsageCount: 0,
-      usageLimitPerMember: null,
-      minOrderAmountCents: 0,
-      maxOrderAmountCents: null,
-      applicableDays: null,
-      applicableTimeSlots: null,
-      discountType: "percentage",
-      discountPercentageBps: 1500,
-      discountValueCents: null,
-      maxDiscountAmountCents: null,
-    };
-    const memberFindFirst = vi.fn(async () => ({
-      id: "member-1",
-      partnershipId: "partner-other",
-      status: "verified",
-    }));
-    const service = createServiceWithDb({
-      query: {
-        partnershipPlans: { findFirst: vi.fn(async () => plan) },
-        restaurants: {
-          findFirst: vi.fn(async () => ({ settings: { currency: "TWD" } })),
-        },
-        verifiedMembers: { findFirst: memberFindFirst },
-      },
-    });
+  it("refuses a member verified by a different partnership", async () => {
+    const { service, restaurantsFindFirst } = buildService(
+      buildPlan({ partnershipId: "partner-other" }),
+      "TWD",
+    );
 
     const result = await service.validatePlan("plan-1", "member-1", 100);
 
-    expect(memberFindFirst).toHaveBeenCalledOnce();
-    expect(result).toMatchObject({ valid: false });
+    expect(result).toMatchObject({ valid: false, error: "會員身份無效" });
+    expect(restaurantsFindFirst).not.toHaveBeenCalled();
   });
 });
 

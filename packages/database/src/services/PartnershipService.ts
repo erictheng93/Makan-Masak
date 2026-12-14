@@ -727,10 +727,14 @@ export class PartnershipService extends BaseService {
 
       // 檢查會員是否有效
       const member = await this.db.query.verifiedMembers.findFirst({
+        columns: { status: true, partnershipId: true },
         where: eq(verifiedMembers.id, memberId),
       });
 
-      if (!member || member.status !== "verified") {
+      if (
+        member?.status !== "verified" ||
+        member.partnershipId !== plan.partnershipId
+      ) {
         return { valid: false, error: "會員身份無效" };
       }
 
