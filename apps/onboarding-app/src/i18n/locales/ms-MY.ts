@@ -38,6 +38,7 @@ const msMY: Messages = {
       market: {
         label: "Pasar atau kawasan perniagaan",
         independent: "Saya kedai bebas di luar kawasan pasar",
+        retry: "Cuba muatkan pasar lagi",
         fetchError: "Pasar untuk bandar ini tidak dapat dimuatkan. Cuba lagi.",
       },
       stallNumber: {

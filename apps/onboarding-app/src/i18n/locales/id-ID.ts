@@ -38,6 +38,7 @@ const idID: Messages = {
       market: {
         label: "Pasar atau kawasan bisnis",
         independent: "Saya toko independen di luar kawasan pasar",
+        retry: "Coba muat pasar lagi",
         fetchError: "Pasar untuk kota ini tidak dapat dimuat. Coba lagi.",
       },
       stallNumber: {

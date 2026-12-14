@@ -38,6 +38,7 @@ const viVN: Messages = {
       market: {
         label: "Chợ hoặc khu thương mại",
         independent: "Tôi là cửa hàng độc lập ngoài khu chợ",
+        retry: "Tải lại danh sách chợ",
         fetchError: "Không thể tải chợ cho thành phố này. Vui lòng thử lại.",
       },
       stallNumber: {

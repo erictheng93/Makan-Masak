@@ -127,6 +127,7 @@ const enUS: Messages = {
       market: {
         label: "Market or business district",
         independent: "I am an independent shop outside a market",
+        retry: "Retry loading markets",
         fetchError: "Unable to load markets for this city. Please try again.",
       },
       stallNumber: {

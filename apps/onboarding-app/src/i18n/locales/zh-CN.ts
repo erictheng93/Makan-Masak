@@ -38,6 +38,7 @@ const zhCN: Messages = {
       market: {
         label: "夜市／商圈",
         independent: "我是独立店面，不属于任何商圈",
+        retry: "重新加载商圈",
         fetchError: "无法载入这个城市的夜市／商圈，请稍后再试",
       },
       stallNumber: {

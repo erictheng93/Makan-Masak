@@ -82,7 +82,7 @@ for (const key of Object.keys(form.value)) {
 const isLocating = ref(false);
 const markets = ref<MarketOption[]>([]);
 const isLoadingMarkets = ref(false);
-const marketError = ref("");
+const marketError = ref(false);
 let marketRequestId = 0;
 
 const cityOptions = computed(() => {
@@ -90,21 +90,20 @@ const cityOptions = computed(() => {
   return country ? selectableCitiesForCountry(country) : [];
 });
 
-// No markets (or none yet) means there is nothing to choose, so the field is
-// hidden rather than shown as a lone disabled "independent" option.
-const showMarketField = computed(
-  () => markets.value.length > 0 || Boolean(marketError.value),
+// Never submit an invisible market ID restored from a draft.
+const marketUnresolved = computed(
+  () =>
+    Boolean(form.value.marketId) &&
+    (isLoadingMarkets.value || marketError.value),
 );
 
-const loadMarkets = async (
-  country: SupportedCountryCode,
-  city: string,
-  preserveSelection = false,
-) => {
+const loadMarkets = async () => {
   const requestId = ++marketRequestId;
+  const { countryCode: country, city } = form.value;
   markets.value = [];
-  marketError.value = "";
-  isLoadingMarkets.value = true;
+  marketError.value = false;
+  isLoadingMarkets.value = Boolean(city && country);
+  if (!city || !country) return;
 
   try {
     const result = await onboardingApi.getMarkets({ country, city });
@@ -118,7 +117,6 @@ const loadMarkets = async (
 
     markets.value = result;
     if (
-      preserveSelection &&
       form.value.marketId &&
       !result.some((market) => market.id === form.value.marketId)
     ) {
@@ -127,7 +125,7 @@ const loadMarkets = async (
     }
   } catch {
     if (requestId === marketRequestId) {
-      marketError.value = t("apply.form.market.fetchError");
+      marketError.value = true;
     }
   } finally {
     if (requestId === marketRequestId) {
@@ -139,30 +137,16 @@ const loadMarkets = async (
 watch(
   () => form.value.countryCode,
   () => {
-    marketRequestId += 1;
     form.value.city = "";
-    form.value.marketId = "";
-    form.value.stallNumber = "";
-    markets.value = [];
-    marketError.value = "";
-    isLoadingMarkets.value = false;
   },
 );
 
 watch(
   () => form.value.city,
-  (city) => {
-    marketRequestId += 1;
+  () => {
     form.value.marketId = "";
     form.value.stallNumber = "";
-    markets.value = [];
-    marketError.value = "";
-    isLoadingMarkets.value = false;
-
-    const country = normalizeCountryCode(form.value.countryCode);
-    if (city && country) {
-      void loadMarkets(country, city);
-    }
+    void loadMarkets();
   },
 );
 
@@ -175,9 +159,7 @@ watch(
   },
 );
 
-if (initialCountry && initialCity) {
-  void loadMarkets(initialCountry, initialCity, true);
-}
+void loadMarkets();
 
 const parseCoordinate = (value: number | string | null): number | null => {
   if (value === null || value === "") {
@@ -269,6 +251,7 @@ const validate = (): boolean => {
 };
 
 const handleSubmit = async () => {
+  if (store.isLoading || marketUnresolved.value) return;
   if (!validate()) {
     await nextTick();
     formEl.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
@@ -600,7 +583,14 @@ const useCurrentLocation = () => {
               {{ errors.district }}
             </p>
           </div>
-          <div v-if="showMarketField">
+          <p
+            v-if="isLoadingMarkets"
+            role="status"
+            class="text-sm text-gray-500"
+          >
+            {{ t("common.loading") }}
+          </p>
+          <div v-else-if="markets.length || marketError">
             <label for="onboarding-market" class="label">
               {{ t("apply.form.market.label") }}
             </label>
@@ -609,8 +599,6 @@ const useCurrentLocation = () => {
               v-model="form.marketId"
               data-testid="onboarding-market"
               class="input"
-              :disabled="!form.city"
-              :aria-busy="isLoadingMarkets"
               :aria-describedby="
                 marketError ? 'onboarding-market-error' : undefined
               "
@@ -630,7 +618,14 @@ const useCurrentLocation = () => {
               role="alert"
               class="mt-1 text-sm text-red-600"
             >
-              {{ marketError }}
+              {{ t("apply.form.market.fetchError") }}
+              <button
+                type="button"
+                class="underline font-medium"
+                @click="loadMarkets"
+              >
+                {{ t("apply.form.market.retry") }}
+              </button>
             </p>
           </div>
         </div>
@@ -755,7 +750,7 @@ const useCurrentLocation = () => {
             type="submit"
             data-testid="onboarding-submit"
             class="btn btn-primary"
-            :disabled="store.isLoading"
+            :disabled="store.isLoading || marketUnresolved"
           >
             <ArrowPathIcon
               v-if="store.isLoading"

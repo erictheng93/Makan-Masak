@@ -294,6 +294,31 @@ describe("ApplyView locale and market selection", () => {
     expect(wrapper.text()).toContain("apply.form.market.fetchError");
   });
 
+  it("retries a failed draft market lookup before submitting a restored stall", async () => {
+    mocks.store.draft = {
+      countryCode: "TW",
+      city: "臺中市",
+      marketId: "market-1",
+      stallNumber: "A-12",
+    };
+    mocks.getMarkets
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce([{ id: "market-1", name: "Fengjia Market" }]);
+    const wrapper = mount(ApplyView);
+    await flushPromises();
+    const submit = wrapper.get('[data-testid="onboarding-submit"]');
+    expect(submit.attributes("disabled")).toBeDefined();
+    await wrapper.get("#onboarding-market-error button").trigger("click");
+    await flushPromises();
+    expect(submit.attributes("disabled")).toBeUndefined();
+    expect(
+      wrapper.get<HTMLSelectElement>("#onboarding-market").element.value,
+    ).toBe("market-1");
+    expect(
+      wrapper.get<HTMLInputElement>("#onboarding-stall-number").element.value,
+    ).toBe("A-12");
+  });
+
   it("normalizes an unsupported persisted country without discarding other draft fields", () => {
     mocks.store.application = {
       businessName: "Legacy Shop",

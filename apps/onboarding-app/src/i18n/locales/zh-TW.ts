@@ -117,6 +117,7 @@ const zhTW = {
       market: {
         label: "夜市／商圈",
         independent: "我是獨立店面，不屬於任何商圈",
+        retry: "重新載入商圈",
         fetchError: "無法載入這個縣市的夜市／商圈，請稍後再試",
       },
       stallNumber: {
