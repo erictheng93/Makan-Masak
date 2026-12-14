@@ -24,16 +24,9 @@ vi.mock("drizzle-orm", async (importOriginal) => ({
   lt: vi.fn((column: unknown, value: unknown) => ({ op: "lt", column, value })),
 }));
 
-vi.mock("@makanmasak/database", () => ({
+vi.mock("@makanmasak/database", async () => ({
   VerificationService: vi.fn(),
-  idempotencyKeys: { scope: "scope", expiresAt: "expiresAt" },
-  IDEMPOTENCY_SCOPES: {
-    PAYMENT: "payment",
-    WEBHOOK: "webhook",
-    PUBLIC_RESERVATION_CREATE: "public-reservation-create",
-    PUBLIC_RESERVATION_CANCEL: "public-reservation-cancel",
-    STAFF_RESERVATION_CREATE: "staff-reservation-create",
-  },
+  ...(await import("../../../../packages/database/src/schema/idempotency-keys")),
 }));
 
 vi.mock("../services/AlertService", () => ({ AlertService: vi.fn() }));
@@ -175,6 +168,7 @@ describe("cleanupExpiredIdempotencyKeys", () => {
     expect(inArray).toHaveBeenCalledWith(
       idempotencyKeys.scope,
       expect.arrayContaining([
+        "credit",
         "payment",
         "webhook",
         "public-reservation-create",
@@ -218,9 +212,7 @@ describe("cleanupExpiredIdempotencyKeys", () => {
     );
     errorSpy.mockRestore();
   });
-});
 
-describe("idempotency scope coverage", () => {
   function routeSources(dir: string): string[] {
     return readdirSync(dir).flatMap((name) => {
       const path = join(dir, name);
@@ -229,14 +221,7 @@ describe("idempotency scope coverage", () => {
     });
   }
 
-  // BUG (reported, not fixed): features/credits/routes/index.ts reserves keys
-  // under scope "credit", which IDEMPOTENCY_SCOPES does not list, so the
-  // scoped delete above never removes an expired credit reservation and those
-  // rows accumulate forever. Flip to `it` once "credit" is added.
-  it.fails("sweeps every scope a route reserves keys under", async () => {
-    const { IDEMPOTENCY_SCOPES } = await vi.importActual<{
-      IDEMPOTENCY_SCOPES: Record<string, string>;
-    }>("../../../../packages/database/src/schema/idempotency-keys");
+  it("sweeps every scope a route reserves keys under", async () => {
     const featuresDir = fileURLToPath(
       new URL("../features", import.meta.url).href,
     );
@@ -251,10 +236,11 @@ describe("idempotency scope coverage", () => {
     }
 
     expect(used.size).toBeGreaterThan(0);
-    expect(
-      [...used].filter(
-        (scope) => !Object.values(IDEMPOTENCY_SCOPES).includes(scope),
-      ),
-    ).toEqual([]);
+    mockDelete({ meta: { changes: 0 } });
+    await cleanupExpiredIdempotencyKeys(buildEnv());
+    expect(inArray).toHaveBeenLastCalledWith(
+      idempotencyKeys.scope,
+      expect.arrayContaining([...used]),
+    );
   });
 });

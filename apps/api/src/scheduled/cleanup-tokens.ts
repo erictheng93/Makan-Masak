@@ -93,7 +93,7 @@ export async function cleanupExpiredTokens(env: Env): Promise<CleanupResult> {
  * SQLite can skip-scan the leading column, but only when statistics tell it
  * that column has few distinct values. D1 does not run ANALYZE, so the
  * realistic plan for the bare predicate is the full scan — of exactly the
- * table this job exists to keep small. Naming both scopes keeps it an index
+ * table this job exists to keep small. Naming every scope keeps it an index
  * seek either way.
  *
  * `expires_at` is in **milliseconds**, despite the plain `integer` column and
