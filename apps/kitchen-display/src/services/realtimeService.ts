@@ -36,6 +36,7 @@ export interface KitchenRealtimeSubscription {
 
 class KitchenRealtimeService {
   private ws: WebSocket | null = null;
+  private generation = 0;
   private statusValue = ref<KitchenRealtimeConnectionStatus>("disconnected");
   private subscriptions = new Map<string, KitchenRealtimeSubscription>();
   private subscriptionCounter = 0;
@@ -55,14 +56,18 @@ class KitchenRealtimeService {
   }
 
   async connect(restaurantId: string): Promise<void> {
-    if (this.ws?.readyState === WebSocket.OPEN) return;
-    if (this.statusValue.value === "connecting") return;
+    if (this.restaurantId && this.restaurantId !== restaurantId) {
+      this.disconnect();
+    }
+    if (this.ws || this.statusValue.value === "connecting") return;
+    const generation = ++this.generation;
 
     this.restaurantId = restaurantId;
     this.statusValue.value = "connecting";
 
     try {
       const auth = await this.getWebSocketToken(restaurantId);
+      if (generation !== this.generation) return;
       this.ws = new WebSocket(auth.wsUrl);
       this.ws.onopen = () => {
         this.statusValue.value = "connected";
@@ -98,6 +103,7 @@ class KitchenRealtimeService {
         }
       };
     } catch (error) {
+      if (generation !== this.generation) return;
       console.error("Failed to connect kitchen realtime WebSocket:", error);
       this.statusValue.value = "error";
       this.scheduleReconnect();
@@ -105,14 +111,23 @@ class KitchenRealtimeService {
   }
 
   disconnect(): void {
+    this.generation++;
+    this.restaurantId = null;
     this.stopHeartbeat();
     this.clearStableTimer();
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
-    this.ws?.close(1000, "Kitchen display disconnect");
-    this.ws = null;
+    if (this.ws) {
+      // close fires asynchronously, possibly after the next board has connected.
+      this.ws.onopen = null;
+      this.ws.onclose = null;
+      this.ws.onmessage = null;
+      this.ws.onerror = null;
+      this.ws.close(1000, "Kitchen display disconnect");
+      this.ws = null;
+    }
     this.statusValue.value = "disconnected";
     this.reconnectAttempts = 0;
   }

@@ -2538,15 +2538,17 @@ test.describe("Real system workflows", () => {
               (url) =>
                 url.includes(`/api/v1/kitchen/${restaurantId}/events?token=`),
             );
-            const realtimeWsConnected =
-              window.__kitchenWebSocketUrls.length > 0;
+            // Vite also opens a socket before the kitchen gets its room token.
+            const realtimeWsConnected = window.__kitchenWebSocketUrls.some(
+              (url) => String(url).includes(`/kitchen/${restaurantId}?`),
+            );
             return legacySseConnected || realtimeWsConnected;
           }, fixtureIds.restaurantId),
         )
         .toBe(true);
       await expect(
         page.getByTestId("kitchen-connection-status"),
-      ).toHaveAttribute("data-connection-status", /^(connected|connecting)$/);
+      ).toHaveAttribute("data-connection-status", "connected");
 
       await page.evaluate(
         ({ restaurantId, syntheticOrderId, syntheticItemId }) => {

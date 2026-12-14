@@ -56,6 +56,32 @@ describe("KitchenRealtimeService reconnect", () => {
     vi.restoreAllMocks();
   });
 
+  it("ignores a late token after disconnect, even when reopening the same shop", async () => {
+    const service = new KitchenRealtimeService();
+    const pending = service.connect("r1");
+    service.disconnect();
+    await service.connect("r1");
+    await pending;
+    expect(MockWebSocket.instances).toHaveLength(1);
+    service.disconnect();
+  });
+
+  it("keeps the replacement socket alive when the old socket closes late", async () => {
+    const service = new KitchenRealtimeService();
+    await service.connect("r1");
+    const first = MockWebSocket.instances[0];
+    first.open();
+    await service.connect("r2");
+    expect(first.close).toHaveBeenCalledOnce();
+    const second = MockWebSocket.instances[1];
+    second.open();
+    first.drop();
+    expect(service.status.value).toBe("connected");
+    vi.advanceTimersByTime(30_000);
+    expect(second.send).toHaveBeenCalledWith("ping");
+    service.disconnect();
+  });
+
   it("does not restore the retry budget for connections that drop at once", async () => {
     const service = new KitchenRealtimeService();
 
