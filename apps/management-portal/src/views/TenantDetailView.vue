@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from "vue";
+import { ref, watch, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useTenantsStore } from "@/stores/tenants";
 import { isSemver } from "@/services/api";
@@ -35,20 +35,21 @@ const activeTab = ref<
 >("overview");
 
 // 載入資料
-onMounted(async () => {
-  try {
-    await Promise.all([
-      tenantsStore.fetchTenant(tenantId.value),
-      tenantsStore.fetchTenantResources(tenantId.value),
-      tenantsStore.fetchTenantDeployments(tenantId.value),
-      tenantsStore.fetchTenantHealthChecks(tenantId.value),
-      tenantsStore.fetchTenantLicenses(tenantId.value),
-    ]);
-  } catch (e) {
-    toast.error(t("tenantDetail.toast.loadFailed"));
-    router.push("/tenants");
-  }
-});
+watch(
+  tenantId,
+  async (id, _, onCleanup) => {
+    if (!id) return;
+    activeTab.value = "overview";
+    onCleanup(() => tenantsStore.clearCurrentTenant());
+    try {
+      await tenantsStore.fetchTenant(id);
+    } catch {
+      toast.error(t("tenantDetail.toast.loadFailed"));
+      router.push("/tenants");
+    }
+  },
+  { immediate: true },
+);
 
 // 便捷存取
 const tenant = computed(() => tenantsStore.currentTenant);
@@ -131,9 +132,10 @@ const provisioning = ref(false);
 const handleProvision = async () => {
   provisioning.value = true;
   try {
-    await tenantsStore.provisionTenant(tenantId.value);
+    const id = tenantId.value;
+    await tenantsStore.provisionTenant(id);
     toast.success(t("tenantDetail.toast.provisionSuccess"));
-    await tenantsStore.fetchTenant(tenantId.value);
+    await tenantsStore.refreshTenant(id);
   } catch (e) {
     toast.error(t("tenantDetail.toast.provisionFailed"));
   } finally {
@@ -157,13 +159,14 @@ const handleDeploy = async () => {
   }
   deploying.value = true;
   try {
+    const id = tenantId.value;
     await tenantsStore.deployTenant(
-      tenantId.value,
+      id,
       version,
       deployed ? "update" : "initial",
     );
     toast.success(t("tenantDetail.toast.deployStarted"));
-    await tenantsStore.fetchTenant(tenantId.value);
+    await tenantsStore.refreshTenant(id);
   } catch (e) {
     toast.error(t("tenantDetail.toast.deployFailed"));
   } finally {
@@ -205,7 +208,7 @@ const tabs = computed(() => [
     </button>
 
     <!-- 載入中 -->
-    <div v-if="tenantsStore.loading && !tenant" class="text-center py-12">
+    <div v-if="!tenant" class="text-center py-12">
       <div class="loading-spinner mx-auto" />
       <p class="mt-2 text-sm text-gray-500">{{ t("common.loading") }}</p>
     </div>
@@ -246,7 +249,7 @@ const tabs = computed(() => [
               v-if="tenant.status === 'pending'"
               type="button"
               class="btn btn-primary"
-              :disabled="provisioning"
+              :disabled="provisioning || deploying"
               @click="handleProvision"
             >
               <CloudIcon class="h-5 w-5 mr-2" />
@@ -260,7 +263,7 @@ const tabs = computed(() => [
               v-if="tenant.status === 'active' || resources.length > 0"
               type="button"
               class="btn btn-secondary"
-              :disabled="deploying"
+              :disabled="provisioning || deploying"
               @click="handleDeploy"
             >
               <ArrowPathIcon class="h-5 w-5 mr-2" />

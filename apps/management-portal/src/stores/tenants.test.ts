@@ -234,6 +234,33 @@ describe("useTenantsStore", () => {
     expect(store.loading).toBe(false);
   });
 
+  beforeEach(() => {
+    vi.mocked(tenantsApi.get).mockResolvedValue(tenant());
+    vi.mocked(tenantsApi.getResources).mockResolvedValue([]);
+    vi.mocked(deploymentsApi.getHistory).mockResolvedValue([]);
+    vi.mocked(healthApi.getTenantStatus).mockResolvedValue([]);
+    vi.mocked(licensesApi.getTenantLicense).mockResolvedValue([]);
+  });
+
+  it("drops late detail responses when the operator switches tenants", async () => {
+    const store = useTenantsStore();
+    await store.fetchTenant("tenant-1");
+    let finish!: (rows: License[]) => void;
+    vi.mocked(licensesApi.getTenantLicense).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const previous = store.fetchTenant("tenant-1");
+    expect(store.currentTenant).toBeNull();
+    vi.mocked(tenantsApi.get).mockResolvedValueOnce(tenant({ id: "tenant-2" }));
+    await store.fetchTenant("tenant-2");
+    finish([license()]);
+    await previous;
+    expect(store.currentTenant?.id).toBe("tenant-2");
+    expect(store.currentLicenses).toEqual([]);
+  });
+
   it("loads tenant detail side panels from resource, deployment, health, and license APIs", async () => {
     vi.mocked(tenantsApi.getResources).mockResolvedValue([resource()]);
     vi.mocked(deploymentsApi.getHistory).mockResolvedValue([deployment()]);
@@ -241,10 +268,7 @@ describe("useTenantsStore", () => {
     vi.mocked(licensesApi.getTenantLicense).mockResolvedValue([license()]);
     const store = useTenantsStore();
 
-    await store.fetchTenantResources("tenant-1");
-    await store.fetchTenantDeployments("tenant-1");
-    await store.fetchTenantHealthChecks("tenant-1");
-    await store.fetchTenantLicenses("tenant-1");
+    await store.fetchTenant("tenant-1");
 
     expect(store.currentResources).toEqual([resource()]);
     expect(store.currentDeployments).toEqual([deployment()]);
@@ -264,7 +288,7 @@ describe("useTenantsStore", () => {
     } as never);
     const store = useTenantsStore();
 
-    await store.fetchTenantHealthChecks("tenant-1");
+    await store.fetchTenant("tenant-1");
 
     expect(store.currentHealthChecks).toEqual([
       {
@@ -286,7 +310,7 @@ describe("useTenantsStore", () => {
     } as never);
     const store = useTenantsStore();
 
-    await store.fetchTenantLicenses("tenant-1");
+    await store.fetchTenant("tenant-1");
 
     expect(store.currentLicenses).toEqual([
       {

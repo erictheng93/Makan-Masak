@@ -149,17 +149,35 @@ export const useTenantsStore = defineStore("tenants", () => {
     }
   }
 
+  let detailRequest = 0;
   async function fetchTenant(id: string) {
-    loading.value = true;
-    error.value = null;
+    clearCurrentTenant();
+    const request = detailRequest;
     try {
-      currentTenant.value = await tenantsApi.get(id);
-    } catch (e) {
-      error.value = e instanceof Error ? e.message : "獲取租戶詳情失敗";
-      throw e;
-    } finally {
-      loading.value = false;
+      const [tenant, resources, deployments, health, licenses] =
+        await Promise.all([
+          tenantsApi.get(id),
+          tenantsApi.getResources(id),
+          deploymentsApi.getHistory(id),
+          healthApi.getTenantStatus(id),
+          licensesApi.getTenantLicense(id),
+        ]);
+      if (request !== detailRequest) return;
+      currentResources.value = resources;
+      currentDeployments.value = deployments;
+      currentHealthChecks.value = normalizeTenantHealthChecks(id, health);
+      currentLicenses.value = normalizeTenantLicenses(id, licenses);
+      currentTenant.value = tenant;
+    } catch (error) {
+      if (request === detailRequest) throw error;
     }
+  }
+
+  async function refreshTenant(id: string) {
+    if (currentTenant.value?.id !== id) return;
+    const request = detailRequest;
+    const tenant = await tenantsApi.get(id);
+    if (request === detailRequest) currentTenant.value = tenant;
   }
 
   async function createTenant(data: OperatorOnboardingRequest) {
@@ -213,60 +231,11 @@ export const useTenantsStore = defineStore("tenants", () => {
     }
   }
 
-  async function fetchTenantResources(id: string) {
-    try {
-      currentResources.value = await tenantsApi.getResources(id);
-    } catch (e) {
-      console.error("獲取資源失敗:", e);
-      throw e;
-    }
-  }
-
-  async function fetchTenantDeployments(id: string) {
-    try {
-      currentDeployments.value = await deploymentsApi.getHistory(id);
-    } catch (e) {
-      console.error("獲取部署歷史失敗:", e);
-      throw e;
-    }
-  }
-
-  async function fetchTenantHealthChecks(id: string) {
-    try {
-      currentHealthChecks.value = normalizeTenantHealthChecks(
-        id,
-        await healthApi.getTenantStatus(id),
-      );
-    } catch (e) {
-      console.error("獲取健康狀態失敗:", e);
-      throw e;
-    }
-  }
-
-  async function fetchTenantLicenses(id: string) {
-    try {
-      currentLicenses.value = normalizeTenantLicenses(
-        id,
-        await licensesApi.getTenantLicense(id),
-      );
-    } catch (e) {
-      console.error("獲取授權失敗:", e);
-      throw e;
-    }
-  }
-
   async function provisionTenant(id: string) {
-    loading.value = true;
-    try {
-      const resources = await deploymentsApi.provision(id);
-      currentResources.value = resources;
-      return resources;
-    } catch (e) {
-      error.value = e instanceof Error ? e.message : "配置資源失敗";
-      throw e;
-    } finally {
-      loading.value = false;
-    }
+    const request = detailRequest;
+    const resources = await deploymentsApi.provision(id);
+    if (request === detailRequest) currentResources.value = resources;
+    return resources;
   }
 
   async function deployTenant(
@@ -274,24 +243,18 @@ export const useTenantsStore = defineStore("tenants", () => {
     targetVersion: string,
     deploymentType?: DeploymentType,
   ) {
-    loading.value = true;
-    try {
-      const deployment = await deploymentsApi.deploy({
-        tenantId: id,
-        targetVersion,
-        deploymentType,
-      });
-      currentDeployments.value.unshift(deployment);
-      return deployment;
-    } catch (e) {
-      error.value = e instanceof Error ? e.message : "部署失敗";
-      throw e;
-    } finally {
-      loading.value = false;
-    }
+    const request = detailRequest;
+    const deployment = await deploymentsApi.deploy({
+      tenantId: id,
+      targetVersion,
+      deploymentType,
+    });
+    if (request === detailRequest) currentDeployments.value.unshift(deployment);
+    return deployment;
   }
 
   function clearCurrentTenant() {
+    detailRequest++;
     currentTenant.value = null;
     currentResources.value = [];
     currentDeployments.value = [];
@@ -322,10 +285,7 @@ export const useTenantsStore = defineStore("tenants", () => {
     createTenant,
     updateTenant,
     deleteTenant,
-    fetchTenantResources,
-    fetchTenantDeployments,
-    fetchTenantHealthChecks,
-    fetchTenantLicenses,
+    refreshTenant,
     provisionTenant,
     deployTenant,
     clearCurrentTenant,
