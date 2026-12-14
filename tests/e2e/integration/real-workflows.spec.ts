@@ -392,8 +392,7 @@ let loginDataPromise: Promise<SmokeLoginData> | undefined;
 let serviceLoginDataPromise: Promise<SmokeLoginData> | undefined;
 let chefLoginDataPromise: Promise<LoginResponse["data"]> | undefined;
 
-function csrfHeaders() {
-  const token = "a".repeat(64);
+function csrfHeaders(token = "a".repeat(64)) {
   const api = new URL(API_URL);
   return {
     "X-CSRF-Token": token,
@@ -454,13 +453,7 @@ async function createSignedTable(restaurantId: string) {
     headers: {
       Authorization: `Bearer ${loginData?.token}`,
       "Content-Type": "application/json",
-      ...(loginData?.csrfToken
-        ? {
-            "X-CSRF-Token": loginData.csrfToken,
-            cookie: `csrf_token=${loginData.csrfToken}`,
-          }
-        : csrfHeaders()),
-      origin: new URL(API_URL).origin,
+      ...csrfHeaders(loginData?.csrfToken),
     },
     body: JSON.stringify({
       restaurantId,
@@ -499,13 +492,7 @@ async function loginChef() {
       headers: {
         Authorization: `Bearer ${ownerLoginData.token}`,
         "Content-Type": "application/json",
-        ...(ownerLoginData.csrfToken
-          ? {
-              "X-CSRF-Token": ownerLoginData.csrfToken,
-              cookie: `csrf_token=${ownerLoginData.csrfToken}`,
-            }
-          : csrfHeaders()),
-        origin: new URL(API_URL).origin,
+        ...csrfHeaders(ownerLoginData.csrfToken),
       },
       body: JSON.stringify({
         username,
@@ -568,13 +555,7 @@ async function deactivateWorkflowChef(
     headers: {
       Authorization: `Bearer ${ownerLoginData.token}`,
       "Content-Type": "application/json",
-      ...(ownerLoginData.csrfToken
-        ? {
-            "X-CSRF-Token": ownerLoginData.csrfToken,
-            cookie: `csrf_token=${ownerLoginData.csrfToken}`,
-          }
-        : csrfHeaders()),
-      origin: new URL(API_URL).origin,
+      ...csrfHeaders(ownerLoginData.csrfToken),
     },
     body: JSON.stringify({ isActive: false }),
   }).catch(() => {
@@ -3309,10 +3290,14 @@ test.describe("Real system workflows", () => {
       });
     } finally {
       if (ownerId) {
-        await fetch(`${API_URL}/api/v1/users/${ownerId}`, {
+        const cleanup = await fetch(`${API_URL}/api/v1/users/${ownerId}`, {
           method: "DELETE",
-          headers: { Authorization: `Bearer ${adminLogin.token}` },
+          headers: {
+            Authorization: `Bearer ${adminLogin.token}`,
+            ...csrfHeaders(adminLogin.csrfToken),
+          },
         });
+        expect(cleanup.status, "archive workflow owner").toBe(200);
       }
     }
   });
