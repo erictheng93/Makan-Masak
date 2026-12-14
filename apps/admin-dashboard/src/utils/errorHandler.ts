@@ -259,7 +259,6 @@ class ErrorReportingService {
   private readonly MAX_QUEUE_SIZE = 50;
   private reportQueue: ErrorDetails[] = [];
   private isReporting = false;
-  private retryCount = 0;
 
   async reportError(error: ErrorDetails) {
     if (this.reportQueue.length >= this.MAX_QUEUE_SIZE) {
@@ -272,68 +271,61 @@ class ErrorReportingService {
       url: window.location.href,
     });
 
-    if (!this.isReporting) {
-      this.processReportQueue();
-    }
+    if (!this.isReporting) void this.processReportQueue();
   }
 
   private async processReportQueue() {
-    if (this.reportQueue.length === 0 || this.retryCount >= this.MAX_RETRIES) {
-      if (this.retryCount >= this.MAX_RETRIES) {
-        this.reportQueue = [];
-        this.retryCount = 0;
-      }
-      this.isReporting = false;
-      return;
-    }
-
     this.isReporting = true;
-
     try {
-      const errors = [...this.reportQueue];
-      this.reportQueue = [];
-
-      // The API compares the header to its `__Host-mm_csrf` cookie. That cookie
-      // is host-only on the API origin, so in production document.cookie on the
-      // admin origin cannot see it: read the token the auth client persisted
-      // from the X-CSRF-Token response header (see auth-client
-      // create-api-client.ts), and fall back to the cookie for the same-origin
-      // dev proxy. The cookie itself reaches the API via credentials: "include".
-      const csrfToken = readPersistedCsrfToken() ?? readCsrfCookie();
-      const response = await fetch(this.REPORT_ENDPOINT, {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-          ...(getAuthToken()
-            ? { Authorization: `Bearer ${getAuthToken()}` }
-            : {}),
-          ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
-        },
-        body: JSON.stringify({ errors }),
-      });
-
-      if (!response.ok) {
-        this.reportQueue.unshift(...errors);
-        throw new Error(`Report failed: ${response.status}`);
+      while (this.reportQueue.length) {
+        // Retry only this batch. New reports wait for their own attempt.
+        await this.sendBatch(this.reportQueue.splice(0));
       }
-
-      this.retryCount = 0;
-    } catch {
-      this.retryCount++;
-      if (this.retryCount < this.MAX_RETRIES) {
-        const delay = Math.min(
-          30000 * Math.pow(2, this.retryCount - 1),
-          120000,
-        );
-        setTimeout(() => void this.processReportQueue(), delay);
-        return;
-      }
-      this.reportQueue = [];
-      this.retryCount = 0;
+    } finally {
+      this.isReporting = false;
     }
+  }
 
-    this.isReporting = false;
+  private async sendBatch(errors: ErrorDetails[]) {
+    const token = getAuthToken();
+    for (let attempt = 0; attempt < this.MAX_RETRIES; attempt++) {
+      try {
+        // The API compares the header to its `__Host-mm_csrf` cookie. That cookie
+        // is host-only on the API origin, so in production document.cookie on the
+        // admin origin cannot see it: read the token the auth client persisted
+        // from the X-CSRF-Token response header (see auth-client
+        // create-api-client.ts), and fall back to the cookie for the same-origin
+        // dev proxy. The cookie itself reaches the API via credentials: "include".
+        if (token !== getAuthToken()) return;
+        const csrfToken = readPersistedCsrfToken() ?? readCsrfCookie();
+        const response = await fetch(this.REPORT_ENDPOINT, {
+          method: "POST",
+          credentials: "include",
+          signal: AbortSignal.timeout(15_000),
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+          },
+          body: JSON.stringify({ errors }),
+        });
+
+        if (
+          response.ok ||
+          (response.status < 500 &&
+            response.status !== 429 &&
+            response.status !== 408)
+        )
+          break;
+      } catch {
+        // A disconnected client can retry the same batch after backoff.
+      }
+      if (attempt + 1 < this.MAX_RETRIES) {
+        await new Promise((resolve) =>
+          setTimeout(resolve, 30_000 * 2 ** attempt),
+        );
+      }
+    }
   }
 }
 

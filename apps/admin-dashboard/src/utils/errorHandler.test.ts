@@ -298,6 +298,37 @@ describe("ErrorReportingService — CSRF", () => {
     localStorage.clear();
   });
 
+  it("retries a lost batch and drains errors queued during the request", async () => {
+    vi.useFakeTimers();
+    try {
+      const send = vi
+        .fn()
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValue({ ok: true });
+      vi.stubGlobal("fetch", send);
+      const reporter = new ErrorHandler().reportingService;
+      for (const message of ["first", "second"]) {
+        void reporter.reportError({
+          type: ErrorType.NETWORK,
+          severity: ErrorSeverity.HIGH,
+          message,
+          timestamp: new Date(),
+        });
+      }
+      expect(send).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(
+        send.mock.calls.map(([, request]) =>
+          JSON.parse(request.body).errors.map(
+            (error: { message: string }) => error.message,
+          ),
+        ),
+      ).toEqual([["first"], ["first"], ["second"]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   async function reportOnce() {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true });
     vi.stubGlobal("fetch", fetchMock);
