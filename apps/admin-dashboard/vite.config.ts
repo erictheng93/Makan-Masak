@@ -172,9 +172,6 @@ export default defineConfig({
           if (id.includes("node_modules/zod")) {
             return "zod";
           }
-          if (id.includes("node_modules/lodash-es")) {
-            return "lodash";
-          }
           if (id.includes("node_modules/date-fns")) {
             return "date-fns";
           }
@@ -213,7 +210,6 @@ export default defineConfig({
       "@vueuse/core",
       "axios",
       "date-fns",
-      "lodash-es",
     ],
     exclude: ["chart.js", "vue-chartjs"],
   },

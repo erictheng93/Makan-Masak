@@ -33,7 +33,6 @@
     "chart.js": "^4.5.0",
     "date-fns": "^3.0.0",
     "jspdf": "^4.2.1",
-    "lodash-es": "^4.17.0",
     "lucide-vue-next": "^0.344.0",
     "papaparse": "^5.5.3",
     "pinia": "^2.1.0",
@@ -47,8 +46,6 @@
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
-    "@pinia/testing": "^0.1.0",
-    "@types/lodash-es": "^4.17.0",
     "@types/node": "^25.0.5",
     "@types/papaparse": "^5.5.0",
     "@types/qrcode": "^1.5.6",

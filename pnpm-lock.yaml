@@ -243,9 +243,6 @@ importers:
       eslint-plugin-vue:
         specifier: ^10.6.2
         version: 10.6.2(@typescript-eslint/parser@8.72.0(@typescript/typescript6@6.0.2)(eslint@9.39.2(jiti@1.21.7)(supports-color@8.1.1))(supports-color@8.1.1))(eslint@9.39.2(jiti@1.21.7)(supports-color@8.1.1))(vue-eslint-parser@10.2.0(eslint@9.39.2(jiti@1.21.7)(supports-color@8.1.1))(supports-color@8.1.1))
-      glob:
-        specifier: ^14.0.6
-        version: 14.0.7
       globals:
         specifier: ^17.0.0
         version: 17.0.0
@@ -261,9 +258,6 @@ importers:
       prettier:
         specifier: ^3.7.4
         version: 3.7.4
-      sql.js:
-        specifier: ^1.13.0
-        version: 1.13.0
       supports-color:
         specifier: ^8.1.1
         version: 8.1.1
@@ -336,9 +330,6 @@ importers:
       jspdf:
         specifier: ^4.2.1
         version: 4.2.1
-      lodash-es:
-        specifier: ^4.18.1
-        version: 4.18.1
       lucide-vue-next:
         specifier: ^0.344.0
         version: 0.344.0(vue@3.5.42(typescript@6.0.3))
@@ -373,12 +364,6 @@ importers:
         specifier: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
         version: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
     devDependencies:
-      '@pinia/testing':
-        specifier: ^0.1.0
-        version: 0.1.7(pinia@2.3.1(typescript@6.0.3)(vue@3.5.42(typescript@6.0.3)))(vue@3.5.42(typescript@6.0.3))
-      '@types/lodash-es':
-        specifier: ^4.17.0
-        version: 4.17.12
       '@types/node':
         specifier: ^25.0.5
         version: 25.0.7
@@ -512,9 +497,6 @@ importers:
       drizzle-orm:
         specifier: 0.45.2
         version: 0.45.2(@cloudflare/workers-types@5.20261006.1)(@opentelemetry/api@1.9.0)(@types/better-sqlite3@7.6.13)(@upstash/redis@1.36.1)(better-sqlite3@12.6.0)(sql.js@1.13.0)
-      sql.js:
-        specifier: ^1.13.0
-        version: 1.13.0
       typescript:
         specifier: npm:@typescript/typescript6@^6.0.2
         version: '@typescript/typescript6@6.0.2'
@@ -563,9 +545,6 @@ importers:
       '@tanstack/vue-query':
         specifier: ^5.102.8
         version: 5.102.8(vue@3.5.42(typescript@6.0.3))
-      '@vueuse/components':
-        specifier: ^10.0.0
-        version: 10.11.1(vue@3.5.42(typescript@6.0.3))
       '@vueuse/core':
         specifier: ^10.0.0
         version: 10.11.1(vue@3.5.42(typescript@6.0.3))
@@ -581,9 +560,6 @@ importers:
       dayjs:
         specifier: ^1.11.23
         version: 1.11.23
-      lodash-es:
-        specifier: ^4.18.1
-        version: 4.18.1
       maplibre-gl:
         specifier: 6.4.1
         version: 6.4.1
@@ -596,9 +572,6 @@ importers:
       postcss:
         specifier: ^8.5.10
         version: 8.5.28
-      qrcode-reader:
-        specifier: ^1.0.4
-        version: 1.0.4
       tailwindcss:
         specifier: ^3.4.0
         version: 3.4.19(tsx@4.21.0)(yaml@2.8.3)
@@ -621,9 +594,6 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@types/lodash-es':
-        specifier: ^4.17.0
-        version: 4.17.12
       '@vitejs/plugin-vue':
         specifier: ^6.0.9
         version: 6.0.9(vite@7.3.7(@types/node@25.0.7)(jiti@1.21.7)(terser@5.51.4)(tsx@4.21.0)(yaml@2.8.3))(vue@3.5.42(typescript@6.0.3))
@@ -891,9 +861,6 @@ importers:
       date-fns:
         specifier: ^3.0.0
         version: 3.6.0
-      lodash-es:
-        specifier: ^4.18.1
-        version: 4.18.1
       lucide-vue-next:
         specifier: ^0.344.0
         version: 0.344.0(vue@3.5.42(typescript@6.0.3))
@@ -913,12 +880,6 @@ importers:
         specifier: ^2.0.0-rc.5
         version: 2.0.0-rc.5(vue@3.5.42(typescript@6.0.3))
     devDependencies:
-      '@pinia/testing':
-        specifier: ^0.1.0
-        version: 0.1.7(pinia@2.3.1(typescript@6.0.3)(vue@3.5.42(typescript@6.0.3)))(vue@3.5.42(typescript@6.0.3))
-      '@types/lodash-es':
-        specifier: ^4.17.0
-        version: 4.17.12
       '@types/node':
         specifier: ^25.0.5
         version: 25.0.7
@@ -1176,9 +1137,6 @@ importers:
       '@makanmasak/utils':
         specifier: workspace:*
         version: link:../utils
-      '@paralleldrive/cuid2':
-        specifier: ^2.2.2
-        version: 2.3.1
       bcryptjs:
         specifier: ^2.4.3
         version: 2.4.3
@@ -2947,10 +2905,6 @@ packages:
   '@maplibre/vt-pbf@4.3.2':
     resolution: {integrity: sha512-j6p0AdjvAR19Z3XaCysle7A4ZSo08tYOzxD0Y9NQylwPAkwJJeYub5b2eVucdeDh7erhv69DahoLOevDRERRUw==}
 
-  '@noble/hashes@1.8.0':
-    resolution: {integrity: sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==}
-    engines: {node: ^14.21.3 || >=16}
-
   '@nodable/entities@3.1.0':
     resolution: {integrity: sha512-LsS/DjHr+uDM647Gru/cA8+J3a3HfhttwCKLyuoyN7yXTFCxKBtSgMQBvrW9yNPa2/zDRUNuGPaH5QUFoa4arQ==}
 
@@ -3117,14 +3071,6 @@ packages:
   '@opentelemetry/semantic-conventions@1.43.0':
     resolution: {integrity: sha512-eSYWTm620tTk45EKSedaUL8MFYI8hW164hIXsgIHyxu3VobUB3fFCu5t0hQby6OoWRPsG1KkKUG2M5UadiLiVg==}
     engines: {node: '>=14'}
-
-  '@paralleldrive/cuid2@2.3.1':
-    resolution: {integrity: sha512-XO7cAxhnTZl0Yggq6jOgjiOHhbgcO4NqFqwSmQpjK3b6TEE6Uj/jfSk6wzYyemh3+I0sHirKSetjQwn5cZktFw==}
-
-  '@pinia/testing@0.1.7':
-    resolution: {integrity: sha512-xcDq6Ry/kNhZ5bsUMl7DeoFXwdume1NYzDggCiDUDKoPQ6Mo0eH9VU7bJvBtlurqe6byAntWoX5IhVFqWzRz/Q==}
-    peerDependencies:
-      pinia: '>=2.2.6'
 
   '@pkgr/core@0.3.6':
     resolution: {integrity: sha512-SEeaJLb3qBNF/OaXnaR1NmmBbFYk1zC0ZH/52fATcRPLFg/p791YrcyFFy44Bo9sLaGuSuLp5Q6axbb/O+v/RA==}
@@ -3702,12 +3648,6 @@ packages:
   '@types/jsonwebtoken@9.0.10':
     resolution: {integrity: sha512-asx5hIG9Qmf/1oStypjanR7iKTv0gXQ1Ov/jfrX6kS/EO0OFni8orbmGCn0672NHR3kXHwpAwR+B368ZGN/2rA==}
 
-  '@types/lodash-es@4.17.12':
-    resolution: {integrity: sha512-0NgftHUcV4v34VhXm8QBSftKVXtbkBG3ViCjs6+eJ5a6y6Mi/jiFGPc1sC7QK+9BFhWrURE3EOggmWaSxL9OzQ==}
-
-  '@types/lodash@4.17.23':
-    resolution: {integrity: sha512-RDvF6wTulMPjrNdCoYRC8gNR880JNGT8uB+REUpC2Ns4pRqQJhGz90wh7rgdXDPpCczF3VGktDuFGVnz8zP7HA==}
-
   '@types/mime@1.3.5':
     resolution: {integrity: sha512-/pyBZWSLD2n0dcHE3hq8s8ZvcETHtEuF+3E7XVt0Ig2nvsVQXdghHVcEkIWjy9A0wKfTn97a/PSDYohKIlnP/w==}
 
@@ -4073,9 +4013,6 @@ packages:
 
   '@vue/test-utils@2.4.6':
     resolution: {integrity: sha512-FMxEjOpYNYiFe0GkaHsnJPXFHxQ6m4t8vI/ElPGpMWxZKpmRvQ33OIrvRXemy6yha03RxhOlQuy+gZMC3CQSow==}
-
-  '@vueuse/components@10.11.1':
-    resolution: {integrity: sha512-ThcreQCX/eq61sLkLKjigD4PQvs3Wy4zglICvQH9tP6xl87y5KsQEoizn6OI+R3hrOgwQHLJe7Y0wLLh3fBKcg==}
 
   '@vueuse/core@10.11.1':
     resolution: {integrity: sha512-guoy26JQktXPcz+0n3GukWIy/JDNKti9v6VEMu6kV2sYBsWuGiTU8OWdg+ADfUbHg3/3DlqySDe7JmdHrktiww==}
@@ -5924,9 +5861,6 @@ packages:
     resolution: {integrity: sha512-iPZK6eYjbxRu3uB4/WZ3EsEIMJFMqAoopl3R+zuq0UjcAm/MO6KCweDgPfP3elTztoKP3KtnVHxTn2NHBSDVUw==}
     engines: {node: '>=10'}
 
-  lodash-es@4.18.1:
-    resolution: {integrity: sha512-J8xewKD/Gk22OZbhpOVSwcs60zhd95ESDwezOFuA3/099925PdHJ7OFHNTGtajL3AlZkykD32HykiMo+BIBI8A==}
-
   lodash.camelcase@4.3.0:
     resolution: {integrity: sha512-TwuEnCnxbc3rAvhf/LbG7tJUDzhqXyFnv3dtzLOPgCG/hODL7WFnsbwktkD7yUV0RrreP/l1PALq/YSg6VvjlA==}
 
@@ -6545,9 +6479,6 @@ packages:
   punycode@2.3.1:
     resolution: {integrity: sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg==}
     engines: {node: '>=6'}
-
-  qrcode-reader@1.0.4:
-    resolution: {integrity: sha512-rRjALGNh9zVqvweg1j5OKIQKNsw3bLC+7qwlnead5K/9cb1cEIAGkwikt/09U0K+2IDWGD9CC6SP7tHAjUeqvQ==}
 
   qrcode@1.5.4:
     resolution: {integrity: sha512-1ca71Zgiu6ORjHqFBDpnSMTR2ReToX4l1Au1VFLyVeBTFavzQnv5JxMFr3ukHVKpSrSA2MCk0lNJSykjUfz7Zg==}
@@ -9627,8 +9558,6 @@ snapshots:
       '@types/geojson': 7946.0.16
       pbf: 5.1.0
 
-  '@noble/hashes@1.8.0': {}
-
   '@nodable/entities@3.1.0': {}
 
   '@nodelib/fs.scandir@2.1.5':
@@ -9828,18 +9757,6 @@ snapshots:
   '@opentelemetry/semantic-conventions@1.38.0': {}
 
   '@opentelemetry/semantic-conventions@1.43.0': {}
-
-  '@paralleldrive/cuid2@2.3.1':
-    dependencies:
-      '@noble/hashes': 1.8.0
-
-  '@pinia/testing@0.1.7(pinia@2.3.1(typescript@6.0.3)(vue@3.5.42(typescript@6.0.3)))(vue@3.5.42(typescript@6.0.3))':
-    dependencies:
-      pinia: 2.3.1(typescript@6.0.3)(vue@3.5.42(typescript@6.0.3))
-      vue-demi: 0.14.10(vue@3.5.42(typescript@6.0.3))
-    transitivePeerDependencies:
-      - '@vue/composition-api'
-      - vue
 
   '@pkgr/core@0.3.6': {}
 
@@ -10271,12 +10188,6 @@ snapshots:
       '@types/ms': 2.1.0
       '@types/node': 25.0.7
 
-  '@types/lodash-es@4.17.12':
-    dependencies:
-      '@types/lodash': 4.17.23
-
-  '@types/lodash@4.17.23': {}
-
   '@types/mime@1.3.5': {}
 
   '@types/ms@2.1.0': {}
@@ -10694,15 +10605,6 @@ snapshots:
     dependencies:
       js-beautify: 1.15.4
       vue-component-type-helpers: 2.2.12
-
-  '@vueuse/components@10.11.1(vue@3.5.42(typescript@6.0.3))':
-    dependencies:
-      '@vueuse/core': 10.11.1(vue@3.5.42(typescript@6.0.3))
-      '@vueuse/shared': 10.11.1(vue@3.5.42(typescript@6.0.3))
-      vue-demi: 0.14.10(vue@3.5.42(typescript@6.0.3))
-    transitivePeerDependencies:
-      - '@vue/composition-api'
-      - vue
 
   '@vueuse/core@10.11.1(vue@3.5.42(typescript@6.0.3))':
     dependencies:
@@ -12718,8 +12620,6 @@ snapshots:
     dependencies:
       p-locate: 5.0.0
 
-  lodash-es@4.18.1: {}
-
   lodash.camelcase@4.3.0: {}
 
   lodash.debounce@4.0.8: {}
@@ -13285,8 +13185,6 @@ snapshots:
 
   punycode@2.3.1: {}
 
-  qrcode-reader@1.0.4: {}
-
   qrcode@1.5.4:
     dependencies:
       dijkstrajs: 1.0.3
@@ -13737,7 +13635,8 @@ snapshots:
 
   sprintf-js@1.0.3(patch_hash=d82fc7178765d69bf911f08fceb00bc9e249ab6052ac217cd232445ded0b96ef): {}
 
-  sql.js@1.13.0: {}
+  sql.js@1.13.0:
+    optional: true
 
   sqs-consumer@6.0.2(@aws-sdk/client-sqs@3.1131.0)(supports-color@8.1.1):
     dependencies:

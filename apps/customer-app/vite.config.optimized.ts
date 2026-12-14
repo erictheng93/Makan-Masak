@@ -163,12 +163,11 @@ export default defineConfig({
           "ui-vendor": ["@headlessui/vue", "@heroicons/vue"],
 
           // Utilities (42KB - acceptable)
-          "utils-vendor": ["axios", "dayjs", "lodash-es"],
+          "utils-vendor": ["axios", "dayjs"],
 
           // QR Scanner - LAZY LOADED (not in initial bundle)
           // Loaded only when /scan route is accessed
           // This removes 381KB from initial bundle!
-          // 'qr-vendor': ['@zxing/library', 'qrcode-reader'], // REMOVED
         },
 
         // Optimize chunk naming for better caching
@@ -245,7 +244,7 @@ export default defineConfig({
     ],
     // CRITICAL: Exclude QR library from pre-bundling
     // This enables lazy loading and removes it from initial bundle
-    exclude: ["@zxing/library", "qrcode-reader"],
+    exclude: ["@zxing/library"],
 
     // Enable esbuild for faster pre-bundling
     esbuildOptions: {
