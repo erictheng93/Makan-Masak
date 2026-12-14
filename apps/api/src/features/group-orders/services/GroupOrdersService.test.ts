@@ -1484,7 +1484,7 @@ describe("GroupOrdersService formatting and cache behavior", () => {
     ).toBe(true);
   });
 
-  it("joins active groups and rejects full or duplicate-member groups", async () => {
+  it("rejects full or duplicate-member groups", async () => {
     const service = createService();
     const fullDb = createDb({
       groupOrders: [[baseGroupOrder]],
@@ -1510,9 +1510,12 @@ describe("GroupOrdersService formatting and cache behavior", () => {
       success: false,
       error: "Member name already exists in this group",
     });
+  });
 
+  it("invalidates the cached summary when a member joins", async () => {
     const { kv, values } = createKV();
     values.set("group_order:group-1", JSON.stringify({ stale: true }));
+    values.set("group_order_summary:group-1", JSON.stringify({ stale: true }));
     const joinService = new GroupOrdersService({} as D1Database, kv);
     const joinDb = createDb({
       groupOrders: [[baseGroupOrder]],
@@ -1557,32 +1560,6 @@ describe("GroupOrdersService formatting and cache behavior", () => {
       expect.any(Number),
     );
     expect(values.has("group_order:group-1")).toBe(false);
-  });
-
-  // Bug: joinGroup deletes only `group_order:{id}`, a key nothing writes any
-  // more (see createGroupOrder). The summary GET /orders/group/:id serves is
-  // cached under `group_order_summary:{id}` for 300s, and the joiner's client
-  // loads exactly that summary right after joining — so it can come back
-  // without the member who just joined. Every other mutation deletes both keys.
-  it.fails("invalidates the cached summary when a member joins", async () => {
-    const { kv, values } = createKV();
-    values.set("group_order_summary:group-1", JSON.stringify({ stale: true }));
-    const service = new GroupOrdersService({} as D1Database, kv);
-    useDb(
-      service,
-      createDb({
-        groupOrders: [[baseGroupOrder]],
-        groupMembers: [
-          [{ count: 1 }],
-          [],
-          [{ ...hostMember, id: "uuid-1", name: "Lin", role: "member" }],
-        ],
-      }),
-    );
-
-    await expect(
-      service.joinGroup("ABC12345", { memberName: "Lin" }),
-    ).resolves.toMatchObject({ success: true });
     expect(values.has("group_order_summary:group-1")).toBe(false);
   });
 
