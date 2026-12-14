@@ -6,7 +6,7 @@ import { licensesApi } from "@/services/api";
 import { useToast } from "vue-toastification";
 import { RouterLink } from "vue-router";
 import { KeyIcon, PlusIcon, ArrowUpIcon } from "@heroicons/vue/24/outline";
-import type { License, LicenseTier, GenerateLicenseRequest } from "@/types";
+import type { LicenseTier, GenerateLicenseRequest } from "@/types";
 import { useI18n } from "@/i18n";
 
 const { t } = useI18n();
@@ -14,8 +14,32 @@ const tenantsStore = useTenantsStore();
 const toast = useToast();
 
 // 狀態
-const licenses = ref<(License & { tenantName?: string })[]>([]);
-const loading = ref(false);
+const licenses = computed(() =>
+  tenantsStore.tenants
+    .flatMap((tenant) => {
+      if (!tenant.licenseKey || !tenant.licenseTier) return [];
+      const expired =
+        !!tenant.licenseExpiresAt &&
+        Date.parse(tenant.licenseExpiresAt) < Date.now();
+      return [
+        {
+          tenantId: tenant.id,
+          tenantName: tenant.businessName,
+          licenseKey: tenant.licenseKey,
+          tier: tenant.licenseTier,
+          expiresAt: tenant.licenseExpiresAt,
+          createdAt: tenant.licenseCreatedAt ?? tenant.createdAt,
+          valid: tenant.status === "active" && !expired,
+          status: expired
+            ? "licenses.expired"
+            : tenant.status === "active"
+              ? "licenses.valid"
+              : `tenants.status.${tenant.status}`,
+        },
+      ];
+    })
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
+);
 const showGenerateModal = ref(false);
 const generating = ref(false);
 
@@ -23,86 +47,75 @@ const generating = ref(false);
 const generateForm = ref<GenerateLicenseRequest>({
   tenantId: "",
   tier: "standard",
-  expiresAt: "",
+  validityMonths: 12,
 });
 
 const closeGenerateModal = () => {
   if (generating.value) return;
   const dirty =
     generateForm.value.tenantId ||
-    generateForm.value.expiresAt ||
+    generateForm.value.validityMonths !== 12 ||
     generateForm.value.tier !== "standard";
   if (dirty && !window.confirm(t("licenses.confirmDiscard"))) return;
   showGenerateModal.value = false;
-  generateForm.value = { tenantId: "", tier: "standard", expiresAt: "" };
+  generateForm.value = { tenantId: "", tier: "standard", validityMonths: 12 };
 };
 
-// 載入資料
-onMounted(async () => {
-  await tenantsStore.fetchTenants();
-  await loadAllLicenses();
+const refresh = async () => {
+  try {
+    await tenantsStore.fetchTenants();
+  } catch {
+    // The API interceptor already reported the failure.
+  }
+};
+onMounted(refresh);
+
+const stats = computed(() => {
+  const counts = { active: 0, standard: 0, professional: 0, enterprise: 0 };
+  for (const license of licenses.value) {
+    if (!license.valid) continue;
+    counts.active++;
+    counts[license.tier]++;
+  }
+  return counts;
 });
 
-// 載入所有授權
-const loadAllLicenses = async () => {
-  loading.value = true;
-  const allLicenses: (License & { tenantName?: string })[] = [];
-  for (const tenant of tenantsStore.tenants) {
-    try {
-      const tenantLicenses = await licensesApi.getTenantLicense(tenant.id);
-      tenantLicenses.forEach((l) => {
-        allLicenses.push({
-          ...l,
-          tenantName: tenant.businessName,
-        });
-      });
-    } catch {
-      // 忽略錯誤
-    }
-  }
-  licenses.value = allLicenses.sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-  );
-  loading.value = false;
-};
-
-// 統計
-const stats = computed(() => ({
-  total: licenses.value.length,
-  active: licenses.value.filter((l) => !l.revokedAt).length,
-  standard: licenses.value.filter((l) => l.tier === "standard" && !l.revokedAt)
-    .length,
-  professional: licenses.value.filter(
-    (l) => l.tier === "professional" && !l.revokedAt,
-  ).length,
-  enterprise: licenses.value.filter(
-    (l) => l.tier === "enterprise" && !l.revokedAt,
-  ).length,
-}));
-
-// 生成授權
 const handleGenerate = async () => {
   if (generating.value) return;
   if (!generateForm.value.tenantId) {
     toast.warning(t("licenses.validation.selectTenant"));
     return;
   }
-
   generating.value = true;
   try {
-    const license = await licensesApi.generate(generateForm.value);
-    const tenant = tenantsStore.tenants.find(
-      (tt) => tt.id === generateForm.value.tenantId,
-    );
-    licenses.value.unshift({
-      ...license,
-      tenantName: tenant?.businessName,
-    });
+    await licensesApi.generate(generateForm.value);
     toast.success(t("licenses.toast.generateSuccess"));
     showGenerateModal.value = false;
-    generateForm.value = { tenantId: "", tier: "standard", expiresAt: "" };
-  } catch (e) {
+    generateForm.value = { tenantId: "", tier: "standard", validityMonths: 12 };
+  } catch {
     toast.error(t("licenses.toast.generateFailed"));
+    return;
+  } finally {
+    generating.value = false;
+  }
+  await refresh();
+};
+
+const upgrade = async (id: string, name: string, tier: LicenseTier) => {
+  const next = tier === "standard" ? "professional" : "enterprise";
+  if (
+    generating.value ||
+    !window.confirm(
+      t("licenses.confirmUpgrade", { name, tier: getTierLabel(next) }),
+    )
+  )
+    return;
+  generating.value = true;
+  try {
+    await licensesApi.upgrade(id, next);
+    await refresh();
+  } catch {
+    // The API interceptor already reported the failure.
   } finally {
     generating.value = false;
   }
@@ -199,7 +212,7 @@ const getTierClass = (tier: LicenseTier) => {
 
     <!-- 授權列表 -->
     <div class="card p-0 overflow-hidden">
-      <div v-if="loading" class="text-center py-12">
+      <div v-if="tenantsStore.loading" class="text-center py-12">
         <div class="loading-spinner mx-auto" />
         <p class="mt-2 text-sm text-gray-500">{{ t("common.loading") }}</p>
       </div>
@@ -223,7 +236,7 @@ const getTierClass = (tier: LicenseTier) => {
             </tr>
           </thead>
           <tbody class="divide-y divide-gray-200 bg-white">
-            <tr v-for="license in licenses" :key="license.id">
+            <tr v-for="license in licenses" :key="license.tenantId">
               <td>
                 <RouterLink
                   :to="`/tenants/${license.tenantId}`"
@@ -241,13 +254,9 @@ const getTierClass = (tier: LicenseTier) => {
               <td>
                 <span
                   class="badge"
-                  :class="license.revokedAt ? 'badge-danger' : 'badge-success'"
+                  :class="license.valid ? 'badge-success' : 'badge-danger'"
                 >
-                  {{
-                    license.revokedAt
-                      ? t("licenses.revoked")
-                      : t("licenses.valid")
-                  }}
+                  {{ t(license.status) }}
                 </span>
               </td>
               <td>
@@ -262,7 +271,11 @@ const getTierClass = (tier: LicenseTier) => {
               </td>
               <td class="text-right">
                 <button
-                  v-if="!license.revokedAt && license.tier !== 'enterprise'"
+                  v-if="license.tier !== 'enterprise'"
+                  :disabled="generating"
+                  @click="
+                    upgrade(license.tenantId, license.tenantName, license.tier)
+                  "
                   type="button"
                   class="text-primary-600 hover:text-primary-700 font-medium text-sm"
                 >
@@ -286,6 +299,8 @@ const getTierClass = (tier: LicenseTier) => {
         <div class="fixed inset-0 bg-gray-500 bg-opacity-75" />
         <div class="flex min-h-full items-center justify-center p-4">
           <DialogPanel
+            as="form"
+            @submit.prevent="handleGenerate"
             class="relative overflow-hidden bg-white rounded-3xl shadow-xl max-w-md w-full"
           >
             <div class="px-6 py-4 border-b">
@@ -340,16 +355,19 @@ const getTierClass = (tier: LicenseTier) => {
               <!-- 有效期 -->
               <div>
                 <label for="license-expiry" class="label">{{
-                  t("licenses.modal.expiresAt")
+                  t("licenses.modal.validityMonths")
                 }}</label>
                 <input
                   id="license-expiry"
-                  v-model="generateForm.expiresAt"
-                  type="date"
+                  v-model.number="generateForm.validityMonths"
+                  type="number"
+                  required
+                  min="1"
+                  max="36"
                   class="input"
                 />
                 <p class="mt-1 text-xs text-gray-500">
-                  {{ t("licenses.modal.expiresAtHint") }}
+                  {{ t("licenses.modal.validityMonthsHint") }}
                 </p>
               </div>
             </div>
@@ -363,10 +381,9 @@ const getTierClass = (tier: LicenseTier) => {
                 {{ t("common.cancel") }}
               </button>
               <button
-                type="button"
+                type="submit"
                 class="btn btn-primary"
                 :disabled="generating"
-                @click="handleGenerate"
               >
                 {{ generating ? t("common.processing") : t("common.generate") }}
               </button>

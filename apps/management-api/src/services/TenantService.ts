@@ -41,7 +41,7 @@ export class TenantService {
     const offset = (page - 1) * limit;
 
     let query = `
-      SELECT * FROM tenants
+      FROM tenants
       WHERE 1=1
     `;
     const params: (string | number)[] = [];
@@ -61,11 +61,12 @@ export class TenantService {
     // One D1 snapshot for both the count and the page.
     const db = this.env.MANAGEMENT_DB;
     const [count, rows] = await db.batch<Record<string, unknown>>([
+      db.prepare("SELECT COUNT(*) as count " + query).bind(...params),
       db
-        .prepare(query.replace("SELECT *", "SELECT COUNT(*) as count"))
-        .bind(...params),
-      db
-        .prepare(query + " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?")
+        .prepare(
+          `SELECT *, (SELECT created_at FROM licenses WHERE license_key = tenants.license_key) AS license_created_at
+           ${query} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+        )
         .bind(...params, limit, offset),
     ]);
 
@@ -444,6 +445,7 @@ export class TenantService {
       deployedVersion: row.deployed_version as string | undefined,
       licenseTier: row.license_tier as Tenant["licenseTier"],
       licenseKey: row.license_key as string,
+      licenseCreatedAt: row.license_created_at as string | null | undefined,
       licenseExpiresAt: row.license_expires_at as string | undefined,
       status: row.status as TenantStatus,
       platformRestaurantId: row.platform_restaurant_id as string | undefined,

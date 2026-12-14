@@ -258,6 +258,9 @@ const enUS: Messages = {
     generate: "Generate License",
     empty: "No license records",
     valid: "Valid",
+    expired: "Expired",
+    confirmUpgrade:
+      "Upgrade {name} to {tier}? This replaces the current license key.",
     revoked: "Revoked",
     permanent: "Permanent",
     permanentValid: "Permanent",
@@ -295,8 +298,9 @@ const enUS: Messages = {
         professional: "Professional - $299/mo",
         enterprise: "Enterprise - Custom",
       },
-      expiresAt: "Expires At (Optional)",
-      expiresAtHint: "Leave blank for permanent license",
+      validityMonths: "Validity in months",
+      validityMonthsHint:
+        "Enter 1 to 36 months. Generating a license replaces the current key.",
     },
   },
 

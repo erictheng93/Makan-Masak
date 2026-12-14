@@ -125,8 +125,9 @@ const viVN: Messages = {
     empty: "Không có hồ sơ giấy phép",
     generate: "Tạo giấy phép",
     modal: {
-      expiresAt: "Hết hạn vào (Tùy chọn)",
-      expiresAtHint: "Để trống để có giấy phép vĩnh viễn",
+      validityMonths: "Thời hạn theo tháng",
+      validityMonthsHint:
+        "Nhập từ 1 đến 36 tháng. Khóa mới sẽ thay thế khóa hiện tại.",
       selectTenant: "Chọn người thuê",
       tier: "Cấp giấy phép",
       tierOption: {
@@ -138,6 +139,9 @@ const viVN: Messages = {
     },
     permanent: "vĩnh viễn",
     permanentValid: "vĩnh viễn",
+    expired: "Đã hết hạn",
+    confirmUpgrade:
+      "Nâng cấp {name} lên {tier}? Khóa giấy phép hiện tại sẽ bị thay thế.",
     revoked: "Đã thu hồi",
     stats: {
       active: "Giấy phép hoạt động",

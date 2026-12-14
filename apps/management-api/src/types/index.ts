@@ -109,6 +109,7 @@ export interface Tenant {
   licenseTier: LicenseTier;
   licenseKey: string;
   licenseExpiresAt?: string;
+  licenseCreatedAt?: string | null;
 
   // Status
   status: TenantStatus;

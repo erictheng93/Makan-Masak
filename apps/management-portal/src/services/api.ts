@@ -353,12 +353,8 @@ export const healthApi = {
  */
 export const licensesApi = {
   // 生成授權
-  async generate(request: GenerateLicenseRequest): Promise<License> {
-    const { data } = await apiClient.post<ApiResponse<License>>(
-      "/licenses/generate",
-      request,
-    );
-    return data.data!;
+  async generate(request: GenerateLicenseRequest): Promise<void> {
+    await apiClient.post("/licenses/generate", request);
   },
 
   // 獲取租戶授權
@@ -369,22 +365,8 @@ export const licensesApi = {
     return data.data!;
   },
 
-  // 續期
-  async renew(tenantId: string, expiresAt: string): Promise<License> {
-    const { data } = await apiClient.post<ApiResponse<License>>(
-      `/licenses/${tenantId}/renew`,
-      { expiresAt },
-    );
-    return data.data!;
-  },
-
-  // 升級
-  async upgrade(tenantId: string, tier: string): Promise<License> {
-    const { data } = await apiClient.post<ApiResponse<License>>(
-      `/licenses/${tenantId}/upgrade`,
-      { tier },
-    );
-    return data.data!;
+  async upgrade(tenantId: string, tier: License["tier"]): Promise<void> {
+    await apiClient.post(`/licenses/${tenantId}/upgrade`, { tier });
   },
 };
 

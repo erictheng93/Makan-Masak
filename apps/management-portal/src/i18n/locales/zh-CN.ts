@@ -125,8 +125,8 @@ const zhCN: Messages = {
     empty: "暂无授权记录",
     generate: "生成授权",
     modal: {
-      expiresAt: "有效期至 (选填)",
-      expiresAtHint: "留空表示永久有效",
+      validityMonths: "有效月数",
+      validityMonthsHint: "请输入 1 到 36 个月。生成授权会替换现有密钥。",
       selectTenant: "选择租户",
       tier: "授权等级",
       tierOption: {
@@ -138,6 +138,8 @@ const zhCN: Messages = {
     },
     permanent: "永久",
     permanentValid: "永久有效",
+    expired: "已过期",
+    confirmUpgrade: "将 {name} 升级至 {tier}？现有授权密钥将被替换。",
     revoked: "已撤销",
     stats: {
       active: "有效授权",

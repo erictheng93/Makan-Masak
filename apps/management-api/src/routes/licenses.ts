@@ -9,6 +9,7 @@ import { z } from "zod";
 import {
   ApiError,
   badRequest,
+  conflict,
   generateUUID,
   notFound,
 } from "@makanmasak/utils";
@@ -66,10 +67,12 @@ const LICENSE_FEATURES: Record<LicenseTier, LicenseFeatures> = {
 // Validation Schemas
 // ============================================================
 
+const validityMonthsSchema = z.number().int().min(1).max(36).default(12);
+
 const generateLicenseSchema = z.object({
   tenantId: z.string().min(1),
   tier: z.enum(["standard", "professional", "enterprise"]),
-  validityMonths: z.number().int().min(1).max(36).default(12),
+  validityMonths: validityMonthsSchema,
 });
 
 const verifyLicenseSchema = z.object({
@@ -96,6 +99,24 @@ function calculateExpirationDate(validityMonths: number): string {
 // Routes
 // ============================================================
 
+// Run in the same batch as the rotation. A failed compare-and-set must
+// not create a history row for a key that was never activated.
+function recordCurrentLicense(
+  db: D1Database,
+  tenantId: string,
+  key: string,
+  id: string,
+  now: string,
+) {
+  return db
+    .prepare(
+      `INSERT INTO licenses (id, tenant_id, license_key, tier, expires_at, created_at)
+    SELECT ?, id, license_key, license_tier, license_expires_at, ?
+    FROM tenants WHERE id = ? AND license_key = ?`,
+    )
+    .bind(id, now, tenantId, key);
+}
+
 /**
  * Generate new license for tenant
  * POST /api/v1/licenses/generate
@@ -109,39 +130,19 @@ router.post("/generate", async (c) => {
     const licenseKey = generateLicenseKey(validated.tier);
     const expiresAt = calculateExpirationDate(validated.validityMonths);
 
-    // Store license in database
-    const stmt = c.env.MANAGEMENT_DB.prepare(`
-      INSERT INTO licenses (id, tenant_id, license_key, tier, expires_at, created_at)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `);
-
     const licenseId = generateUUID();
-    await stmt
-      .bind(
-        licenseId,
-        validated.tenantId,
-        licenseKey,
-        validated.tier,
-        expiresAt,
-        new Date().toISOString(),
-      )
-      .run();
-
-    // Update tenant with license key
-    await c.env.MANAGEMENT_DB.prepare(
-      `
-      UPDATE tenants SET license_key = ?, license_tier = ?, license_expires_at = ?, updated_at = ?
-      WHERE id = ?
-    `,
-    )
-      .bind(
-        licenseKey,
-        validated.tier,
-        expiresAt,
-        new Date().toISOString(),
-        validated.tenantId,
-      )
-      .run();
+    const db = c.env.MANAGEMENT_DB;
+    const now = new Date().toISOString();
+    const [updated] = await db.batch([
+      db
+        .prepare(
+          `UPDATE tenants SET license_key = ?, license_tier = ?,
+        license_expires_at = ?, updated_at = ? WHERE id = ?`,
+        )
+        .bind(licenseKey, validated.tier, expiresAt, now, validated.tenantId),
+      recordCurrentLicense(db, validated.tenantId, licenseKey, licenseId, now),
+    ]);
+    if (!updated.meta.changes) throw notFound("Tenant not found", "NOT_FOUND");
 
     return c.json({
       success: true,
@@ -317,18 +318,22 @@ router.post("/:tenantId/renew", async (c) => {
 
   try {
     const body = await c.req.json();
-    const validityMonths = body.validityMonths || 12;
+    const parsed = validityMonthsSchema.safeParse(body?.validityMonths);
+    if (!parsed.success)
+      throw badRequest("Invalid validity months", "VALIDATION_ERROR");
+    const validityMonths = parsed.data;
 
     // Get current tenant
     const tenant = await c.env.MANAGEMENT_DB.prepare(
       `
-      SELECT id, license_tier, license_expires_at FROM tenants WHERE id = ?
+      SELECT id, license_tier, license_key, license_expires_at FROM tenants WHERE id = ?
     `,
     )
       .bind(tenantId)
       .first<{
         id: string;
         license_tier: LicenseTier;
+        license_key: string;
         license_expires_at: string;
       }>();
 
@@ -344,14 +349,30 @@ router.post("/:tenantId/renew", async (c) => {
     baseDate.setMonth(baseDate.getMonth() + validityMonths);
     const newExpiresAt = baseDate.toISOString();
 
-    // Update tenant
-    await c.env.MANAGEMENT_DB.prepare(
-      `
-      UPDATE tenants SET license_expires_at = ?, updated_at = ? WHERE id = ?
-    `,
-    )
-      .bind(newExpiresAt, new Date().toISOString(), tenantId)
-      .run();
+    const db = c.env.MANAGEMENT_DB;
+    const [updated] = await db.batch([
+      db
+        .prepare(
+          `UPDATE tenants SET license_expires_at = ?, updated_at = ?
+        WHERE id = ? AND license_key = ? AND license_expires_at IS ?`,
+        )
+        .bind(
+          newExpiresAt,
+          new Date().toISOString(),
+          tenantId,
+          tenant.license_key,
+          tenant.license_expires_at,
+        ),
+      db
+        .prepare(
+          `UPDATE licenses SET expires_at = (
+        SELECT license_expires_at FROM tenants WHERE id = ?
+      ) WHERE license_key = (SELECT license_key FROM tenants WHERE id = ?)`,
+        )
+        .bind(tenantId, tenantId),
+    ]);
+    if (!updated.meta.changes)
+      throw conflict("License changed, retry", "LICENSE_CHANGED");
 
     return c.json({
       success: true,
@@ -388,13 +409,14 @@ router.post("/:tenantId/upgrade", async (c) => {
     // Get current tenant
     const tenant = await c.env.MANAGEMENT_DB.prepare(
       `
-      SELECT id, license_tier FROM tenants WHERE id = ?
+      SELECT id, license_key, license_tier FROM tenants WHERE id = ?
     `,
     )
       .bind(tenantId)
       .first<{
         id: string;
         license_tier: LicenseTier;
+        license_key: string;
       }>();
 
     if (!tenant) {
@@ -404,14 +426,26 @@ router.post("/:tenantId/upgrade", async (c) => {
     // Generate new license key for new tier
     const newLicenseKey = generateLicenseKey(newTier);
 
-    // Update tenant
-    await c.env.MANAGEMENT_DB.prepare(
-      `
-      UPDATE tenants SET license_tier = ?, license_key = ?, updated_at = ? WHERE id = ?
-    `,
-    )
-      .bind(newTier, newLicenseKey, new Date().toISOString(), tenantId)
-      .run();
+    const db = c.env.MANAGEMENT_DB;
+    const now = new Date().toISOString();
+    const [updated] = await db.batch([
+      db
+        .prepare(
+          `UPDATE tenants SET license_tier = ?, license_key = ?, updated_at = ?
+        WHERE id = ? AND license_key = ? AND license_tier = ?`,
+        )
+        .bind(
+          newTier,
+          newLicenseKey,
+          now,
+          tenantId,
+          tenant.license_key,
+          tenant.license_tier,
+        ),
+      recordCurrentLicense(db, tenantId, newLicenseKey, generateUUID(), now),
+    ]);
+    if (!updated.meta.changes)
+      throw conflict("License changed, retry", "LICENSE_CHANGED");
 
     return c.json({
       success: true,

@@ -125,8 +125,9 @@ const idID: Messages = {
     empty: "Tidak ada catatan lisensi",
     generate: "Hasilkan Lisensi",
     modal: {
-      expiresAt: "Kedaluwarsa Pada (Opsional)",
-      expiresAtHint: "Biarkan kosong untuk lisensi permanen",
+      validityMonths: "Masa berlaku dalam bulan",
+      validityMonthsHint:
+        "Masukkan 1 hingga 36 bulan. Kunci baru menggantikan kunci yang ada.",
       selectTenant: "Pilih Penyewa",
       tier: "Tingkat Lisensi",
       tierOption: {
@@ -138,6 +139,9 @@ const idID: Messages = {
     },
     permanent: "Permanen",
     permanentValid: "Permanen",
+    expired: "Kedaluwarsa",
+    confirmUpgrade:
+      "Tingkatkan {name} ke {tier}? Kunci lisensi saat ini akan diganti.",
     revoked: "Dicabut",
     stats: {
       active: "Lisensi Aktif",

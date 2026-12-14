@@ -321,6 +321,71 @@ async function managementToken() {
 }
 
 describe("Onboarding public API workflow — real integration", () => {
+  it("keeps the current key, expiry and history together during rotations and renewal", async () => {
+    const db = createManagementDb();
+    const env = createEnv(db, createPlatformDb());
+    db.raw()
+      .exec(`INSERT INTO tenants (id, business_name, contact_email, subdomain, license_key)
+      VALUES ('a', 'First', 'a@example.test', 'a', 'original')`);
+    const headers = {
+      Authorization: `Bearer ${await managementToken()}`,
+      "Content-Type": "application/json",
+    };
+    const post = (path: string, body: object) =>
+      app.fetch(
+        new Request(`https://management.test/api/v1/licenses/${path}`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify(body),
+        }),
+        env,
+      );
+    const generate = () =>
+      post("generate", { tenantId: "a", tier: "standard", validityMonths: 2 });
+    expect((await generate()).status).toBe(200);
+    expect((await post("a/upgrade", { tier: "professional" })).status).toBe(
+      200,
+    );
+    expect((await post("a/renew", { validityMonths: -1 })).status).toBe(400);
+    // A different request extends the same key after the read and before the batch.
+    const batch = db.batch.bind(db);
+    vi.spyOn(db, "batch").mockImplementationOnce((statements) => {
+      db.raw().exec(
+        "UPDATE tenants SET license_expires_at = '2099-01-01' WHERE id = 'a'",
+      );
+      return batch(statements);
+    });
+    expect((await post("a/renew", { validityMonths: 1 })).status).toBe(409);
+    expect(
+      db
+        .raw()
+        .prepare("SELECT license_expires_at FROM tenants WHERE id = 'a'")
+        .get(),
+    ).toEqual({ license_expires_at: "2099-01-01" });
+    const renewed = await readData<{ newExpiresAt: string }>(
+      await post("a/renew", { validityMonths: 1 }),
+    );
+    const current = () =>
+      db
+        .raw()
+        .prepare(
+          `SELECT t.license_key, t.license_tier, l.expires_at
+      FROM tenants t JOIN licenses l ON l.license_key = t.license_key
+        AND l.expires_at = t.license_expires_at AND l.tier = t.license_tier WHERE t.id='a'`,
+        )
+        .get();
+    const before = current();
+    expect(before).toMatchObject({
+      license_tier: "professional",
+      expires_at: renewed.newExpiresAt,
+    });
+    db.raw().exec(
+      "CREATE TRIGGER fail_insert BEFORE INSERT ON licenses BEGIN SELECT RAISE(ABORT, 'test'); END;",
+    );
+    expect((await generate()).status).toBe(500);
+    expect(current()).toEqual(before);
+  });
+
   it("bounds tenant pages and orders equal creation times consistently", async () => {
     const db = createManagementDb();
     const env = createEnv(db, createPlatformDb());

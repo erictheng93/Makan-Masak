@@ -125,8 +125,9 @@ const msMY: Messages = {
     empty: "Tiada rekod lesen",
     generate: "Jana Lesen",
     modal: {
-      expiresAt: "Tamat tempoh Pada (Pilihan)",
-      expiresAtHint: "Biarkan kosong untuk lesen kekal",
+      validityMonths: "Tempoh sah dalam bulan",
+      validityMonthsHint:
+        "Masukkan 1 hingga 36 bulan. Kunci baharu akan menggantikan kunci semasa.",
       selectTenant: "Pilih Penyewa",
       tier: "Peringkat Lesen",
       tierOption: {
@@ -138,6 +139,9 @@ const msMY: Messages = {
     },
     permanent: "Kekal",
     permanentValid: "Kekal",
+    expired: "Tamat tempoh",
+    confirmUpgrade:
+      "Naik taraf {name} kepada {tier}? Kunci lesen semasa akan diganti.",
     revoked: "Dibatalkan",
     stats: {
       active: "Lesen Aktif",

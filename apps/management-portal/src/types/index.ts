@@ -46,6 +46,9 @@ export interface Tenant {
   deployedVersion?: string;
   status: TenantStatus;
   licenseTier?: LicenseTier;
+  licenseKey?: string;
+  licenseCreatedAt?: string | null;
+  licenseExpiresAt?: string | null;
   createdAt: string;
   activatedAt?: string;
 }
@@ -252,7 +255,7 @@ export interface BatchDeployRequest {
 export interface GenerateLicenseRequest {
   tenantId: string;
   tier: LicenseTier;
-  expiresAt?: string;
+  validityMonths: number;
 }
 
 export interface Market {
