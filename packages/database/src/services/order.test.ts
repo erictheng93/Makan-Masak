@@ -1570,6 +1570,35 @@ describe("OrderService createOrder business-rule rejections", () => {
     expect(error.message).toContain("優惠券驗證失敗");
   });
 
+  it("only prices items from the order's restaurant on create and add", async () => {
+    await seedMenuItem(testDb, "other-restaurant", 102);
+    const foreignItems = [{ menuItemId: 102, quantity: 1 }];
+    const unavailable = { status: 409, code: "MENU_ITEM_UNAVAILABLE" };
+    await expect(
+      service().createOrder({ restaurantId, items: foreignItems }),
+    ).rejects.toMatchObject(unavailable);
+
+    const order = await service().createOrder({
+      restaurantId,
+      items: [{ menuItemId, quantity: 1 }],
+    });
+    await expect(
+      service().addItemsToOrder(order.id, foreignItems),
+    ).rejects.toMatchObject(unavailable);
+  });
+
+  it("counts duplicate dishes together without merging customized lines", async () => {
+    const items = [
+      { menuItemId, quantity: 2, notes: "normal" },
+      { menuItemId, quantity: 1, notes: "no peanuts" },
+    ];
+    const order = await service().createOrder({ restaurantId, items });
+    const updated = await service().addItemsToOrder(order.id, items);
+    expect(updated.items).toHaveLength(4);
+    const [item] = await testDb.drizzle.select().from(menuItems);
+    expect(item).toMatchObject({ inventoryCount: 4, orderCount: 6 });
+  });
+
   // The up-front catalog check, as opposed to the lost-the-race case below.
   // Both conditions now answer with the same code and status; before #352 this
   // one was a 500 on every route and the race was a 500 too.
@@ -2906,9 +2935,13 @@ describe("OrderService currency precision", () => {
   });
 });
 
-async function seedMenuItem(testDb: TestDatabase) {
+async function seedMenuItem(
+  testDb: TestDatabase,
+  shopId = restaurantId,
+  itemId = menuItemId,
+) {
   await testDb.drizzle.insert(restaurants).values({
-    id: restaurantId,
+    id: shopId,
     name: "Price Test Restaurant",
     type: "restaurant",
     category: "casual",
@@ -2930,15 +2963,15 @@ async function seedMenuItem(testDb: TestDatabase) {
   const [category] = await testDb.drizzle
     .insert(categories)
     .values({
-      restaurantId,
+      restaurantId: shopId,
       name: "Meals",
       sortOrder: 1,
     })
     .returning({ id: categories.id });
 
   await testDb.drizzle.insert(menuItems).values({
-    id: menuItemId,
-    restaurantId,
+    id: itemId,
+    restaurantId: shopId,
     categoryId: category.id,
     name: "Nasi Lemak",
     priceCents: 1000,

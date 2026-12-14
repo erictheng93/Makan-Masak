@@ -710,9 +710,8 @@ export class OrderService extends BaseService {
         );
       }
 
-      const { subtotalCents, orderItemsData } = await this.prepareOrderItems(
-        data.items,
-      );
+      const { subtotalCents, orderItemsData, requestedQuantities } =
+        await this.prepareOrderItems(restaurantIdStr, data.items);
 
       const subtotal = fromCents(subtotalCents);
 
@@ -893,33 +892,8 @@ export class OrderService extends BaseService {
         );
       }
 
-      // `prepareOrderItems` already rejects insufficient menu inventory.
-      // These writes share the order/items/ledger batch, so an injected D1
-      // failure rolls every one back together.
-      for (const { menuItemId, quantity } of data.items) {
-        writeStatements.push(
-          this.db
-            .update(menuItems)
-            .set({
-              inventoryCount: sql`CASE WHEN ${menuItems.inventoryCount} IS NULL THEN NULL ELSE ${menuItems.inventoryCount} - ${quantity} END`,
-            })
-            .where(
-              and(
-                eq(menuItems.id, menuItemId),
-                sql`(${menuItems.inventoryCount} IS NULL OR ${menuItems.inventoryCount} >= ${quantity})`,
-              ),
-            ),
-          this.db
-            .update(restaurants)
-            .set({
-              id: sql<string>`CASE WHEN changes() = 0 THEN NULL ELSE ${restaurants.id} END`,
-            })
-            .where(
-              eq(restaurants.id, data.restaurantId),
-            ) as BatchItem<"sqlite">,
-        );
-      }
       writeStatements.push(
+        ...this.menuStockWrites(restaurantIdStr, requestedQuantities),
         ...(await ingredientConsumption.buildConsumptionWrites(
           data.restaurantId,
           data.items,
@@ -927,16 +901,6 @@ export class OrderService extends BaseService {
         )),
       );
 
-      for (const { menuItemId, quantity } of data.items) {
-        writeStatements.push(
-          this.db
-            .update(menuItems)
-            .set({
-              orderCount: sql`${menuItems.orderCount} + ${quantity}`,
-            })
-            .where(eq(menuItems.id, menuItemId)),
-        );
-      }
       writeStatements.push(
         this.db
           .update(restaurants)
@@ -1212,8 +1176,11 @@ export class OrderService extends BaseService {
         throw new Error("Order version conflict");
       }
 
-      const { subtotalCents: addedSubtotalCents, orderItemsData } =
-        await this.prepareOrderItems(items);
+      const {
+        subtotalCents: addedSubtotalCents,
+        orderItemsData,
+        requestedQuantities,
+      } = await this.prepareOrderItems(existingOrder.restaurantId, items);
 
       const currentSubtotalCents = resolveMoneyCents(
         existingOrder.subtotalCents,
@@ -1323,32 +1290,11 @@ export class OrderService extends BaseService {
         );
       }
 
-      for (const { menuItemId, quantity } of items) {
-        writeStatements.push(
-          this.db
-            .update(menuItems)
-            .set({
-              inventoryCount: sql`CASE WHEN ${menuItems.inventoryCount} IS NULL THEN NULL ELSE ${menuItems.inventoryCount} - ${quantity} END`,
-              orderCount: sql`${menuItems.orderCount} + ${quantity}`,
-            })
-            .where(
-              and(
-                eq(menuItems.id, menuItemId),
-                sql`(${menuItems.inventoryCount} IS NULL OR ${menuItems.inventoryCount} >= ${quantity})`,
-              ),
-            ),
-          this.db
-            .update(restaurants)
-            .set({
-              id: sql<string>`CASE WHEN changes() = 0 THEN NULL ELSE ${restaurants.id} END`,
-            })
-            .where(
-              eq(restaurants.id, existingOrder.restaurantId),
-            ) as BatchItem<"sqlite">,
-        );
-      }
-
       writeStatements.push(
+        ...this.menuStockWrites(
+          existingOrder.restaurantId,
+          requestedQuantities,
+        ),
         ...(await ingredientConsumption.buildConsumptionWrites(
           existingOrder.restaurantId,
           items,
@@ -2383,17 +2329,60 @@ export class OrderService extends BaseService {
     }
   }
 
-  private async prepareOrderItems(items: CreateOrderData["items"]): Promise<{
+  // Customizations stay on separate lines, but stock and sales are per dish.
+  private menuStockWrites(
+    restaurantId: string,
+    quantities: Map<number, number>,
+  ): BatchItem<"sqlite">[] {
+    const writes: BatchItem<"sqlite">[] = [];
+    for (const [menuItemId, quantity] of quantities) {
+      writes.push(
+        this.db
+          .update(menuItems)
+          .set({
+            // NULL stock means unlimited and stays NULL after subtraction.
+            inventoryCount: sql`${menuItems.inventoryCount} - ${quantity}`,
+            orderCount: sql`${menuItems.orderCount} + ${quantity}`,
+          })
+          .where(
+            and(
+              eq(menuItems.id, menuItemId),
+              eq(menuItems.restaurantId, restaurantId),
+              eq(menuItems.isAvailable, true),
+              isNull(menuItems.deletedAt),
+              sql`(${menuItems.inventoryCount} IS NULL OR ${menuItems.inventoryCount} >= ${quantity})`,
+            ),
+          ),
+        // A zero-row update must abort the batch before any ledger writes.
+        this.db
+          .update(restaurants)
+          .set({
+            id: sql<string>`CASE WHEN changes() = 0 THEN NULL ELSE ${restaurants.id} END`,
+          })
+          .where(eq(restaurants.id, restaurantId)) as BatchItem<"sqlite">,
+      );
+    }
+    return writes;
+  }
+
+  private async prepareOrderItems(
+    restaurantId: string,
+    items: CreateOrderData["items"],
+  ): Promise<{
     subtotalCents: number;
     orderItemsData: PreparedOrderItem[];
-    menuItemMap: Map<number, MenuItemRecord>;
+    requestedQuantities: Map<number, number>;
   }> {
     let subtotalCents = 0;
     const orderItemsData: PreparedOrderItem[] = [];
 
-    const menuItemIds = items.map((item) => item.menuItemId);
+    const menuItemIds = [...new Set(items.map((item) => item.menuItemId))];
     const fetchedMenuItems = await this.db.query.menuItems.findMany({
-      where: inArray(menuItems.id, menuItemIds),
+      where: and(
+        eq(menuItems.restaurantId, restaurantId),
+        isNull(menuItems.deletedAt),
+        inArray(menuItems.id, menuItemIds),
+      ),
     });
     const assembledOptions = await loadAssembledMenuItemOptions(
       this.db,
@@ -2490,7 +2479,7 @@ export class OrderService extends BaseService {
       });
     }
 
-    return { subtotalCents, orderItemsData, menuItemMap };
+    return { subtotalCents, orderItemsData, requestedQuantities };
   }
 
   // 計算預估準備時間
