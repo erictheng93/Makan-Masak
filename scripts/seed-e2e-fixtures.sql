@@ -110,8 +110,8 @@ INSERT OR IGNORE INTO tables (
 
 -- The guest-order test posts `orderType: "shop"` (takeaway), which
 -- POST /api/v1/guest-orders gates on the owner's shop-mode switch
--- (assertShopModeEnabled → 403 SHOP_MODE_DISABLED). seed-local.sql leaves it
--- off, so the test 403s before it can read anything back. No shop_qr_code is
+-- (assertShopModeEnabled → 403 SHOP_MODE_DISABLED). Older local seeds left
+-- this off, so refresh it when loading the E2E fixtures. No shop_qr_code is
 -- set: assertShopQrCurrent only compares when the client sends one, and this
 -- flow does not.
 UPDATE restaurants
@@ -271,53 +271,33 @@ INSERT OR IGNORE INTO shop_subscriptions (
   unixepoch('now') * 1000
 );
 
-INSERT OR IGNORE INTO categories (
-  id,
-  restaurant_id,
-  name,
-  description,
-  sort_order,
-  is_active,
-  is_visible,
-  created_at_ms,
-  updated_at_ms
-) VALUES (
-  9002,
-  '019469a0-0099-7000-8000-000000009002',
-  'E2E 攤位分類',
-  'Fixture category for the seed vendor',
-  0,
-  1,
-  1,
-  unixepoch('now') * 1000,
-  unixepoch('now') * 1000
-);
+-- Older seeds stopped at 9001/9002. Local menu edits can already own
+-- the next IDs, so let SQLite allocate these and resolve the category by shop.
+INSERT INTO categories (
+  restaurant_id, name, description, sort_order, is_active, is_visible,
+  created_at_ms, updated_at_ms
+)
+SELECT id, 'E2E 攤位分類', 'Fixture category for the seed vendor', 0, 1, 1,
+       unixepoch('now') * 1000, unixepoch('now') * 1000
+FROM restaurants r
+WHERE r.id = '019469a0-0099-7000-8000-000000009002'
+  AND NOT EXISTS (
+    SELECT 1 FROM categories WHERE restaurant_id = r.id AND name = 'E2E 攤位分類'
+  );
 
-INSERT OR IGNORE INTO menu_items (
-  id,
-  restaurant_id,
-  category_id,
-  name,
-  description,
-  price_cents,
-  is_available,
-  sort_order,
-  preparation_time,
-  created_at_ms,
-  updated_at_ms
-) VALUES (
-  9003,
-  '019469a0-0099-7000-8000-000000009002',
-  9002,
-  'E2E 測試蚵仔煎',
-  'Fixture item for the seed vendor',
-  7000,
-  1,
-  0,
-  8,
-  unixepoch('now') * 1000,
-  unixepoch('now') * 1000
-);
+INSERT INTO menu_items (
+  restaurant_id, category_id, name, description, price_cents, is_available,
+  sort_order, preparation_time, created_at_ms, updated_at_ms
+)
+SELECT c.restaurant_id, c.id, 'E2E 測試蚵仔煎', 'Fixture item for the seed vendor',
+       7000, 1, 0, 8, unixepoch('now') * 1000, unixepoch('now') * 1000
+FROM categories c
+WHERE c.restaurant_id = '019469a0-0099-7000-8000-000000009002'
+  AND c.name = 'E2E 攤位分類'
+  AND NOT EXISTS (
+    SELECT 1 FROM menu_items WHERE restaurant_id = c.restaurant_id AND name = 'E2E 測試蚵仔煎'
+  )
+ORDER BY c.id LIMIT 1;
 
 -- A public-ready market: description, location, opening hours, and one active
 -- member with something to sell (the consultation above counts) - every

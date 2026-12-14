@@ -1,4 +1,5 @@
-import Database from "better-sqlite3";
+import { createTestDB } from "../helpers/test-db";
+import type Database from "better-sqlite3";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -18,9 +19,8 @@ describe("local seed subscriptions", () => {
     db = undefined;
   });
 
-  it("provisions owner1's demo restaurant with modules used by the owner dashboard", () => {
-    db = new Database(":memory:");
-    createSeedTables(db);
+  it("provisions owner1's demo restaurant with modules used by the owner dashboard", async () => {
+    db = (await createTestDB()).raw();
 
     const seedSql = readFileSync(
       join(repoRoot, "scripts/seed-local.sql"),
@@ -40,10 +40,13 @@ describe("local seed subscriptions", () => {
       enableDineIn: true,
       enableTakeaway: true,
     });
+    db.exec(
+      readFileSync(join(repoRoot, "scripts/seed-e2e-fixtures.sql"), "utf8"),
+    );
     db.exec(`
       UPDATE restaurants SET enable_shop_mode = 0;
-      INSERT INTO users (id, username, password_hash, role, restaurant_id)
-      VALUES ('other-chef', 'chef1', 'unchanged', 2, 'other-shop');
+      INSERT INTO users (id, username, password_hash, role, restaurant_id,full_name,created_at_ms,updated_at_ms)
+      VALUES ('other-chef', 'chef1', 'unchanged', 2, '019469a0-0099-7000-8000-000000009002','Other Chef',1,1);
     `);
     db.exec(seedSql);
     expect(shop.get(demoRestaurantId)).toMatchObject({ enable_shop_mode: 0 });
@@ -93,57 +96,30 @@ describe("local seed subscriptions", () => {
       analytics: true,
     });
   });
+
+  it("seeds the second vendor once when other shops already use the next IDs", async () => {
+    db = (await createTestDB()).raw();
+    db.exec(readFileSync(join(repoRoot, "scripts/seed-local.sql"), "utf8"));
+    db.exec(`
+      INSERT INTO categories (id, restaurant_id, name, created_at_ms, updated_at_ms)
+      VALUES (9002, '${demoRestaurantId}', 'Other', 1, 1);
+      INSERT INTO menu_items (id, restaurant_id, category_id, name, price_cents, created_at_ms, updated_at_ms)
+      VALUES (9003, '${demoRestaurantId}', 9002, 'Other', 100, 1, 1);
+    `);
+    const fixtures = readFileSync(
+      join(repoRoot, "scripts/seed-e2e-fixtures.sql"),
+      "utf8",
+    );
+    db.exec(fixtures);
+    db.exec(fixtures);
+    expect(
+      db
+        .prepare(
+          `SELECT i.name FROM menu_items i JOIN categories c
+      ON c.id = i.category_id AND c.restaurant_id = i.restaurant_id
+      WHERE i.restaurant_id = '019469a0-0099-7000-8000-000000009002'`,
+        )
+        .all(),
+    ).toEqual([{ name: "E2E 測試蚵仔煎" }]);
+  });
 });
-
-function createSeedTables(db: Database.Database) {
-  db.exec(`
-    CREATE TABLE restaurants (
-      id TEXT PRIMARY KEY,
-      name TEXT NOT NULL,
-      type TEXT,
-      category TEXT,
-      description TEXT,
-      address TEXT,
-      district TEXT,
-      city TEXT,
-      phone TEXT,
-      email TEXT,
-      settings TEXT,
-      enable_shop_mode INTEGER DEFAULT 0,
-      is_available INTEGER,
-      is_active INTEGER,
-      created_at_ms INTEGER,
-      updated_at_ms INTEGER
-    );
-
-    CREATE TABLE users (
-      id TEXT PRIMARY KEY,
-      username TEXT NOT NULL,
-      password_hash TEXT NOT NULL,
-      email TEXT,
-      full_name TEXT,
-      role INTEGER NOT NULL,
-      restaurant_id TEXT,
-      is_active INTEGER,
-      is_verified INTEGER,
-      token_version INTEGER,
-      admin_tier TEXT,
-      created_at_ms INTEGER,
-      updated_at_ms INTEGER
-    );
-
-    CREATE TABLE shop_subscriptions (
-      id TEXT PRIMARY KEY,
-      restaurant_id TEXT NOT NULL UNIQUE,
-      plan_tier TEXT DEFAULT 'trial' NOT NULL,
-      module_overrides TEXT DEFAULT '{}',
-      is_active INTEGER DEFAULT 1 NOT NULL,
-      trial_ends_at_ms INTEGER,
-      billing_cycle_start_at_ms INTEGER,
-      billing_cycle_end_at_ms INTEGER,
-      notes TEXT,
-      created_at_ms INTEGER NOT NULL,
-      updated_at_ms INTEGER NOT NULL
-    );
-  `);
-}
