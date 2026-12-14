@@ -83,6 +83,23 @@ describe("OwnerView data loading", () => {
     vi.useRealTimers();
   });
 
+  it("does not start background requests after leaving during the initial load", async () => {
+    let finish!: (value: typeof dashboard) => void;
+    respondWith({
+      "/analytics/dashboard": () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    });
+    const wrapper = await mountView();
+    wrapper.unmount();
+    apiGet.mockClear();
+    finish(dashboard);
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(apiGet).not.toHaveBeenCalled();
+  });
+
   it("passes the selected restaurant to emergency-alert loading", async () => {
     const wrapper = await mountView();
     expect(ownerService.listEmergencyAlerts).toHaveBeenCalledWith("rest-1");

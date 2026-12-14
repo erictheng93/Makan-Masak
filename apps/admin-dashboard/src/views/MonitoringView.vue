@@ -1145,6 +1145,7 @@ const errorBarChartData = computed(() => {
  *   Failures are still reported either way.
  */
 async function refreshAllData(options: { silent?: boolean } = {}) {
+  if (initialLoading.value || loading.value) return;
   loading.value = true;
   try {
     // Alert rules are deliberately not reloaded here. They are configuration,
@@ -1455,6 +1456,8 @@ function handleReconnectWebSocket() {
 
 onMounted(async () => {
   initialLoading.value = true;
+  if (autoRefresh.value) startAutoRefresh();
+  connectWebSocket();
   try {
     await Promise.all([
       loadOverviewWithMetrics(),
@@ -1467,13 +1470,6 @@ onMounted(async () => {
   } finally {
     initialLoading.value = false;
   }
-
-  if (autoRefresh.value) {
-    startAutoRefresh();
-  }
-
-  // Connect to WebSocket for real-time alerts
-  connectWebSocket();
 });
 
 onUnmounted(() => {

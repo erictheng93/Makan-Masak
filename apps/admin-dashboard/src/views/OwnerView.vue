@@ -754,6 +754,7 @@ async function fetchHealth() {
 
 // --- Fetch all data with graceful degradation ---
 async function fetchAllData() {
+  if (isLoading.value) return;
   void fetchHealth();
   isLoading.value = true;
   error.value = null;
@@ -908,8 +909,8 @@ const dataPoller = createVisibilityAwarePoller({
   onTick: () => fetchAllData(),
 });
 
-onMounted(async () => {
-  await fetchAllData();
+onMounted(() => {
+  void fetchAllData();
   dataPoller.start();
 });
 

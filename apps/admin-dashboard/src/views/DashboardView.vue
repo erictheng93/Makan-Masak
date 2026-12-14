@@ -444,11 +444,9 @@ const dashboardPoller = createVisibilityAwarePoller({
   },
 });
 
-onMounted(async () => {
-  // Initial data load
-  await refreshData();
-
+onMounted(() => {
   dashboardPoller.start();
+  return refreshData();
 });
 
 onUnmounted(() => {
