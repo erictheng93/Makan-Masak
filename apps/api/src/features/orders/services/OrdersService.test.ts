@@ -709,6 +709,39 @@ describe("OrdersService workflows", () => {
     );
   });
 
+  it("holds pre-orders until seating even when automatic confirmation is on", async () => {
+    const service = new OrdersService(createEnv() as never);
+    createBaseOrder.mockResolvedValue(
+      createOrder({ status: "pending", waitingListId: "ticket-1" }),
+    );
+    isAutoAcceptOrdersEnabled.mockResolvedValue(true);
+
+    await expect(
+      service.createOrder({
+        restaurantId: "restaurant-1",
+        orderType: "shop",
+        waitingListId: "ticket-1",
+        waitingListCustomerPhone: "0912345678",
+        items: [{ menuItemId: 101, quantity: 1 }],
+      }),
+    ).resolves.toMatchObject({ status: "pending" });
+
+    expect(updateBaseOrderStatus).not.toHaveBeenCalled();
+    expect(createKitchenTicket).not.toHaveBeenCalled();
+    expect(broadcastNewOrder).not.toHaveBeenCalled();
+  });
+
+  it("does not let staff confirmation bypass seating", async () => {
+    const service = new OrdersService(createEnv() as never);
+    getBaseOrder.mockResolvedValue(
+      createOrder({ id: "held", status: "pending", waitingListId: "ticket-1" }),
+    );
+    await expect(
+      service.updateOrderStatus("held", { status: "confirmed" }, "1", 1),
+    ).rejects.toMatchObject({ code: "WAITING_LIST_NOT_SEATED" });
+    expect(updateBaseOrderStatus).not.toHaveBeenCalled();
+  });
+
   it("keeps a pending order pending when automatic confirmation is absent or off", async () => {
     const service = new OrdersService(createEnv() as never);
     createBaseOrder.mockResolvedValue(

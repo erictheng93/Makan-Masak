@@ -70,6 +70,7 @@ import { TenantMemberDirectoryService } from "./TenantMemberDirectoryService";
 // stock deducted with no way back (#282). A comment saying "keep these in
 // step" is not a mechanism — this is.
 const cancellableOrderStatuses = CANCELLABLE_ORDER_STATUSES;
+const preOrderStatuses = ["waiting", "called", "confirmed"];
 
 // `status` is a workflow state, not proof that no money has moved. The POS
 // intentionally supports collecting payment without closing the ticket, so a
@@ -826,7 +827,15 @@ export class OrderService extends BaseService {
         this.db
           .insert(orders)
           .values({
-            restaurantId: data.restaurantId,
+            // A ticket may close after validation. No matching row yields
+            // NULL, so orders.restaurant_id aborts the entire D1 batch.
+            restaurantId: data.waitingListId
+              ? sql<string>`(SELECT ${waitingList.restaurantId} FROM ${waitingList}
+                  WHERE ${waitingList.id} = ${data.waitingListId}
+                  AND ${waitingList.restaurantId} = ${data.restaurantId}
+                  AND ${waitingList.customerPhone} = ${data.waitingListCustomerPhone}
+                  AND ${inArray(waitingList.status, preOrderStatuses)})`
+              : data.restaurantId,
             tableId: data.tableId,
             seatId: data.seatId,
             customerId: data.customerId,
@@ -966,6 +975,12 @@ export class OrderService extends BaseService {
       if (error instanceof ApiError) throw error;
 
       const message = error instanceof Error ? error.message : String(error);
+      if (
+        data.waitingListId &&
+        /NOT NULL constraint failed: orders\.restaurant_id/i.test(message)
+      ) {
+        throw new Error("WAITING_LIST_TICKET_NOT_ACTIVE");
+      }
       // Different SQLite / D1 surfaces quote the UNIQUE violation column
       // differently:
       //   - local miniflare:    "UNIQUE constraint failed: orders.restaurant_id, orders.client_mutation_id"
@@ -1004,7 +1019,7 @@ export class OrderService extends BaseService {
       throw new Error("WAITING_LIST_TICKET_NOT_FOUND");
     }
 
-    if (!["waiting", "called", "confirmed"].includes(entry.status)) {
+    if (!preOrderStatuses.includes(entry.status)) {
       throw new Error("WAITING_LIST_TICKET_NOT_ACTIVE");
     }
 
@@ -1023,6 +1038,7 @@ export class OrderService extends BaseService {
       .set({
         tableId,
         status: ORDER_STATUS.CONFIRMED,
+        version: sql`${orders.version} + 1`,
         confirmedAt: now,
         updatedAt: now,
       })

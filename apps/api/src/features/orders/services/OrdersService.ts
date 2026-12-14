@@ -300,6 +300,7 @@ export class OrdersService implements IOrdersService {
       // automatic confirmation on that path makes a customer order behave the
       // same way as a staff member pressing Confirm.
       if (
+        !data.waitingListId &&
         order.status === "pending" &&
         (await this.baseOrderService.isAutoAcceptOrdersEnabled(
           order.restaurantId,
@@ -800,7 +801,18 @@ export class OrdersService implements IOrdersService {
         );
       }
 
-      // Validate status transition
+      // Seating assigns the table and confirms the held order together.
+      if (
+        order.waitingListId &&
+        order.status === "pending" &&
+        statusData.status === "confirmed"
+      ) {
+        throw conflict(
+          "Seat the waiting party before confirming their pre-order",
+          "WAITING_LIST_NOT_SEATED",
+        );
+      }
+
       this.validateStatusTransition(order.status, statusData.status, userRole);
 
       // Update using base service

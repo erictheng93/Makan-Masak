@@ -2565,8 +2565,7 @@ describe("OrderService ingredient consumption", () => {
     expect(row.cancelledAt).toBeInstanceOf(Date);
   });
 
-  it("restores both inventories when a waiting list entry is cancelled", async () => {
-    const rice = await seedIngredientWithRecipe(0.5);
+  async function preOrderRequest() {
     const [entry] = await testDb.drizzle
       .insert(waitingList)
       .values({
@@ -2582,15 +2581,59 @@ describe("OrderService ingredient consumption", () => {
       } as never)
       .returning({ id: waitingList.id });
 
-    const order = await service().createOrder({
+    return {
       restaurantId,
       items: [{ menuItemId, quantity: 2 }],
       waitingListId: entry.id,
       waitingListCustomerPhone: "0912345678",
+    };
+  }
+
+  it("refuses a pre-order if its ticket closes while the cart is priced", async () => {
+    const request = await preOrderRequest();
+    const racingService = new OrderService(
+      withBeforeBatch(testDb.bindings.DB as unknown as D1Database, async () => {
+        await testDb.drizzle
+          .update(waitingList)
+          .set({ status: "cancelled" })
+          .where(eq(waitingList.id, request.waitingListId));
+      }),
+      { JWT_SECRET: "test" },
+    );
+
+    await expect(racingService.createOrder(request)).rejects.toThrow(
+      "WAITING_LIST_TICKET_NOT_ACTIVE",
+    );
+    expect(await testDb.drizzle.select().from(orders)).toHaveLength(0);
+    const [item] = await testDb.drizzle.select().from(menuItems);
+    expect(item.inventoryCount).toBe(10);
+  });
+
+  it("invalidates pending order edits when seating the party", async () => {
+    const request = await preOrderRequest();
+    const order = await service().createOrder(request);
+    const [table] = await testDb.drizzle
+      .insert(tables)
+      .values({ restaurantId, number: "A1", qrCode: "A1" })
+      .returning();
+    const [confirmed] = await service().confirmWaitingListPreOrders(
+      request.waitingListId,
+      table.id,
+    );
+    expect(confirmed).toMatchObject({
+      status: "confirmed",
+      tableId: table.id,
+      version: (order.version ?? 0) + 1,
     });
+  });
+
+  it("restores both inventories when a waiting list entry is cancelled", async () => {
+    const rice = await seedIngredientWithRecipe(0.5);
+    const request = await preOrderRequest();
+    const order = await service().createOrder(request);
     expect(await stockOf(rice)).toBeCloseTo(19);
 
-    await service().cancelWaitingListPreOrders(entry.id);
+    await service().cancelWaitingListPreOrders(request.waitingListId);
 
     // The bare UPDATE this replaced restored neither of these.
     expect(await stockOf(rice)).toBe(20);
