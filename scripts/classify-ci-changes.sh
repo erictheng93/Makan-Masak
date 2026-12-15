@@ -63,7 +63,7 @@ else
           guard_tests=true
         fi
         ;;
-      .github/workflows/*)
+      .github/workflows/* | .github/actions/*)
         full=true
         app=true
         backend=true

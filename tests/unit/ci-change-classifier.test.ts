@@ -141,8 +141,11 @@ describe.skipIf(bashCommand === null)("CI change classifier", () => {
     },
   );
 
-  it("uses full validation when a GitHub Actions workflow changes", () => {
-    expect(classify([".github/workflows/test.yml"])).toEqual(fullValidation);
+  it.each([
+    ".github/workflows/test.yml",
+    ".github/actions/setup-playwright/action.yml",
+  ])("uses full validation when %s changes", (file) => {
+    expect(classify([file])).toEqual(fullValidation);
   });
 
   it("runs full lint when the root ESLint configuration changes", () => {

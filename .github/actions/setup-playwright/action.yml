@@ -1,0 +1,51 @@
+name: Set up Playwright on Ubuntu
+description: Install workspace dependencies and the headless Chromium runtime for CI.
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+        cache: pnpm
+
+    # Keep the token out of dependency lifecycle scripts. The hosted runner
+    # also has a compiler if the native binary cannot be downloaded.
+    - name: Fetch better-sqlite3 prebuild
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: node scripts/fetch-better-sqlite3-prebuilt.mjs "$RUNNER_TEMP/better-sqlite3-prebuilds"
+
+    - name: Install dependencies
+      shell: bash
+      env:
+        npm_config_better_sqlite3_local_prebuilds: ${{ runner.temp }}/better-sqlite3-prebuilds
+      run: pnpm install --frozen-lockfile
+
+    # A single slow MCR image pull took 799s on run 49313088966. These
+    # projects only need the headless shell and FFmpeg for failure videos.
+    - id: playwright
+      shell: bash
+      run: |
+        version=$(node -p "require('@playwright/test/package.json').version")
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-shell-ubuntu-24.04-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
+
+    # Always let Playwright verify its revision, even after a cache hit.
+    # Hosted Ubuntu already has Chrome libraries. Only pay for apt if needed.
+    - name: Install and launch Chromium
+      shell: bash
+      run: |
+        pnpm exec playwright install --only-shell chromium
+        probe() {
+          node -e "require('@playwright/test').chromium.launch().then(browser => browser.close())"
+        }
+        if ! probe; then
+          pnpm exec playwright install-deps chromium
+          probe
+        fi
