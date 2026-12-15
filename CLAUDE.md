@@ -578,7 +578,8 @@ never commit those.
 Run it after deploying `apps/api`, `apps/realtime`, the customer app, the admin
 dashboard or the kitchen display. It covers a table-code order with staff
 confirmation, shop-code takeaway and dine-in with auto-accept, the kitchen
-board catching up after going offline, and a diner cancelling. Both defects it
+board catching up after going offline, a diner cancelling, and waiting-list
+estimates following the queue position (API only, no browser). Both defects it
 was written after (#476, #478) had passed CI. The demo restaurant cannot be
 used for this: it refuses orders by design.
 

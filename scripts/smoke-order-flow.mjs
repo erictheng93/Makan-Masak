@@ -452,6 +452,57 @@ try {
     await page.getByTestId("confirmation-confirm").click();
     return waitForStatus(page, "已取消");
   });
+
+  // --- 5. Waiting list: the estimate follows the queue position --------------
+  await step(
+    "a later waiting party is quoted longer and moves up",
+    async () => {
+      const join = async (customerPhone) => {
+        const response = await fetch(`${API}/api/v1/waiting-list`, {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: CUSTOMER },
+          body: JSON.stringify({
+            restaurantId: restaurant.id,
+            customerName: "Smoke",
+            customerPhone,
+            partySize: 2,
+          }),
+        });
+        const json = await response.json();
+        if (!response.ok) {
+          throw new Error(
+            `join ${response.status}: ${JSON.stringify(json.error)}`,
+          );
+        }
+        return json.data;
+      };
+      const first = await join("0900000001");
+      const second = await join("0900000002");
+      if (!(second.estimatedWaitMinutes > first.estimatedWaitMinutes)) {
+        throw new Error(
+          `second party quoted ${second.estimatedWaitMinutes} min, first ${first.estimatedWaitMinutes} min`,
+        );
+      }
+      // Cancelling the first recalculates in the background; the second is now
+      // at the front and should be quoted what the first was.
+      await owner("DELETE", `/waiting-list/${first.id}`);
+      const from = Date.now();
+      let now;
+      while (Date.now() - from < LIVE_MS) {
+        const waiting = await owner("GET", "/waiting-list?status=waiting");
+        now = waiting.find(
+          (entry) => entry.id === second.id,
+        )?.estimatedWaitMinutes;
+        if (now === first.estimatedWaitMinutes) {
+          return `${first.estimatedWaitMinutes} → ${second.estimatedWaitMinutes} min, then ${now} after ${seconds(from)}`;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+      throw new Error(
+        `second party still quoted ${now} min, expected ${first.estimatedWaitMinutes}`,
+      );
+    },
+  );
 } catch {
   failed = true;
   mkdirSync(ARTIFACTS, { recursive: true });
