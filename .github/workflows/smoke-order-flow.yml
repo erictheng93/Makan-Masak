@@ -8,6 +8,11 @@ name: 🔥 Production order-flow smoke
 #   SMOKE_ADMIN_USERNAME, SMOKE_ADMIN_PASSWORD
 on:
   workflow_dispatch:
+    inputs:
+      waiting_list:
+        description: "Check waiting list (may send two billable SMS to SMOKE_WAITING_PHONES)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -40,8 +45,14 @@ jobs:
         env:
           SMOKE_ADMIN_USERNAME: ${{ secrets.SMOKE_ADMIN_USERNAME }}
           SMOKE_ADMIN_PASSWORD: ${{ secrets.SMOKE_ADMIN_PASSWORD }}
+          SMOKE_WAITING_PHONES: ${{ inputs.waiting_list && secrets.SMOKE_WAITING_PHONES || '' }}
           SMOKE_ARTIFACTS: ${{ github.workspace }}/smoke-artifacts
-        run: pnpm smoke:order-flow
+        run: |
+          if [[ "${{ inputs.waiting_list }}" == "true" && -z "$SMOKE_WAITING_PHONES" ]]; then
+            echo "::error::Set the SMOKE_WAITING_PHONES secret for the waiting-list check."
+            exit 1
+          fi
+          pnpm smoke:order-flow
 
       - name: 📸 Upload failure screenshots
         if: failure()

@@ -578,10 +578,15 @@ never commit those.
 Run it after deploying `apps/api`, `apps/realtime`, the customer app, the admin
 dashboard or the kitchen display. It covers a table-code order with staff
 confirmation, shop-code takeaway and dine-in with auto-accept, the kitchen
-board catching up after going offline, a diner cancelling, and waiting-list
-estimates following the queue position (API only, no browser). Both defects it
+board catching up after going offline, and a diner cancelling. Both defects it
 was written after (#476, #478) had passed CI. The demo restaurant cannot be
 used for this: it refuses orders by design.
+
+The optional waiting-list check verifies that estimates follow queue position.
+Each join may send a billable confirmation SMS. Set `SMOKE_WAITING_PHONES`
+only to two distinct test mobiles you control (comma-separated, 09XXXXXXXX).
+Without it the check is skipped. In CI, configure the secret of the same name
+and enable the waiting-list check on the manual run.
 
 There is no staging stack. The `-staging` Workers, Pages, D1, KV, R2, queues
 and Vectorize index were deleted on 2026-12-04 along with `scripts/staging/`,

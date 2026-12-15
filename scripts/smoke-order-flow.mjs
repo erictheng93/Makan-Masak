@@ -17,12 +17,16 @@
  * SMOKE_KITCHEN_URL (default to production), SMOKE_KEEP=1 to skip the delete
  * when you want to look at the shop afterwards, SMOKE_ARTIFACTS for the
  * directory failure screenshots go to.
+ * Set SMOKE_WAITING_PHONES only to two comma-separated numbers you control
+ * to enable the waiting-list check. Each join may send a billable SMS.
  */
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, devices } from "@playwright/test";
+import { waitingPhones } from "./smoke-waiting-phones.mjs";
 
+const phones = waitingPhones(process.env.SMOKE_WAITING_PHONES);
 const API = process.env.SMOKE_API_URL ?? "https://api.makanmasak.com";
 const CUSTOMER = process.env.SMOKE_CUSTOMER_URL ?? "https://makanmasak.com";
 const ADMIN = process.env.SMOKE_ADMIN_URL ?? "https://admin.makanmasak.com";
@@ -454,55 +458,59 @@ try {
   });
 
   // --- 5. Waiting list: the estimate follows the queue position --------------
-  await step(
-    "a later waiting party is quoted longer and moves up",
-    async () => {
-      const join = async (customerPhone) => {
-        const response = await fetch(`${API}/api/v1/waiting-list`, {
-          method: "POST",
-          headers: { "content-type": "application/json", origin: CUSTOMER },
-          body: JSON.stringify({
-            restaurantId: restaurant.id,
-            customerName: "Smoke",
-            customerPhone,
-            partySize: 2,
-          }),
-        });
-        const json = await response.json();
-        if (!response.ok) {
+  if (!phones) {
+    console.log("  SKIP  waiting list (SMOKE_WAITING_PHONES unset)");
+  } else {
+    await step(
+      "a later waiting party is quoted longer and moves up",
+      async () => {
+        const join = async (customerPhone) => {
+          const response = await fetch(`${API}/api/v1/waiting-list`, {
+            method: "POST",
+            headers: { "content-type": "application/json", origin: CUSTOMER },
+            body: JSON.stringify({
+              restaurantId: restaurant.id,
+              customerName: "Smoke",
+              customerPhone,
+              partySize: 2,
+            }),
+          });
+          const json = await response.json();
+          if (!response.ok) {
+            throw new Error(
+              `join ${response.status}: ${JSON.stringify(json.error)}`,
+            );
+          }
+          return json.data;
+        };
+        const first = await join(phones[0]);
+        const second = await join(phones[1]);
+        if (!(second.estimatedWaitMinutes > first.estimatedWaitMinutes)) {
           throw new Error(
-            `join ${response.status}: ${JSON.stringify(json.error)}`,
+            `second party quoted ${second.estimatedWaitMinutes} min, first ${first.estimatedWaitMinutes} min`,
           );
         }
-        return json.data;
-      };
-      const first = await join("0900000001");
-      const second = await join("0900000002");
-      if (!(second.estimatedWaitMinutes > first.estimatedWaitMinutes)) {
-        throw new Error(
-          `second party quoted ${second.estimatedWaitMinutes} min, first ${first.estimatedWaitMinutes} min`,
-        );
-      }
-      // Cancelling the first recalculates in the background; the second is now
-      // at the front and should be quoted what the first was.
-      await owner("DELETE", `/waiting-list/${first.id}`);
-      const from = Date.now();
-      let now;
-      while (Date.now() - from < LIVE_MS) {
-        const waiting = await owner("GET", "/waiting-list?status=waiting");
-        now = waiting.find(
-          (entry) => entry.id === second.id,
-        )?.estimatedWaitMinutes;
-        if (now === first.estimatedWaitMinutes) {
-          return `${first.estimatedWaitMinutes} → ${second.estimatedWaitMinutes} min, then ${now} after ${seconds(from)}`;
+        // Cancelling the first recalculates in the background; the second is now
+        // at the front and should be quoted what the first was.
+        await owner("DELETE", `/waiting-list/${first.id}`);
+        const from = Date.now();
+        let now;
+        while (Date.now() - from < LIVE_MS) {
+          const waiting = await owner("GET", "/waiting-list?status=waiting");
+          now = waiting.find(
+            (entry) => entry.id === second.id,
+          )?.estimatedWaitMinutes;
+          if (now === first.estimatedWaitMinutes) {
+            return `${first.estimatedWaitMinutes} → ${second.estimatedWaitMinutes} min, then ${now} after ${seconds(from)}`;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 1000));
         }
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-      }
-      throw new Error(
-        `second party still quoted ${now} min, expected ${first.estimatedWaitMinutes}`,
-      );
-    },
-  );
+        throw new Error(
+          `second party still quoted ${now} min, expected ${first.estimatedWaitMinutes}`,
+        );
+      },
+    );
+  }
 } catch {
   failed = true;
   mkdirSync(ARTIFACTS, { recursive: true });
