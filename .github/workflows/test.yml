@@ -46,6 +46,7 @@ jobs:
       turbo_base: ${{ steps.filter.outputs.turbo_base }}
       turbo_head: ${{ steps.filter.outputs.turbo_head }}
       unit_timings: ${{ steps.timings.outputs.history }}
+      integration_parallelism: ${{ steps.capacity.outputs.parallelism }}
 
     steps:
       - name: 📦 Checkout 程式碼
@@ -115,6 +116,25 @@ jobs:
             echo "- full lint: $full_lint"
             echo "- full: $full"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # Leave the four unit shards and their coverage gate on the critical
+      # path alone. During bursts, let the shorter other-apps suite use
+      # the first slot released by an API shard. Never cancel a main check.
+      - name: Check concurrent test runs
+        id: capacity
+        if: steps.filter.outputs.integration == 'true' || steps.filter.outputs.full == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          parallelism=4
+          if active=$(timeout 5s gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?per_page=30" \
+            --jq '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress")] | length'); then
+            if (( active >= 3 )); then parallelism=3; fi
+          else
+            echo "::warning::Could not check runner demand, keeping all four integration slots"
+          fi
+          echo "parallelism=$parallelism" >> "$GITHUB_OUTPUT"
+          echo "Integration concurrency: $parallelism (active workflows: ${active:-unknown})" >> "$GITHUB_STEP_SUMMARY"
 
       # Resolve once. Independent latest-cache lookups could give different
       # shards different partitions if main publishes during fan-out.
@@ -486,6 +506,7 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
+      max-parallel: ${{ fromJSON(needs.changes.outputs.integration_parallelism || '4') }}
       matrix:
         shard: [1, 2, 3, 4]
 

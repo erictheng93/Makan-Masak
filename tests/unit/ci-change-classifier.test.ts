@@ -80,6 +80,49 @@ function resolveBash(): string | null {
 
 const bashCommand = resolveBash();
 
+describe.skipIf(bashCommand === null)("CI integration capacity", () => {
+  const workflow = readFileSync(
+    path.join(repoRoot, ".github/workflows/test.yml"),
+    "utf8",
+  );
+  const step = workflow
+    .split("id: capacity")[1]
+    .split("run: |")[1]
+    .split(/\r?\n(?= {6}\S)/)[0];
+
+  it.each([
+    ["echo 1", 4],
+    ["echo 2", 4],
+    ["echo 3", 3],
+    ["return 124", 4],
+  ] as const)(
+    "sets the integration limit when the probe runs %s",
+    (probe, limit) => {
+      // Run the workflow's shell with a stub for the bounded network call.
+      const result = spawnSync(
+        bashCommand as string,
+        [
+          "-e",
+          "-c",
+          `
+      timeout() { ${probe}; }
+      GITHUB_STEP_SUMMARY=/dev/null
+      GITHUB_OUTPUT=$(mktemp)
+      trap 'rm -f "$GITHUB_OUTPUT"' EXIT
+      ${step}
+      cat "$GITHUB_OUTPUT"
+    `,
+        ],
+        { encoding: "utf8" },
+      );
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout.trim().split("\n").at(-1)).toBe(
+        `parallelism=${limit}`,
+      );
+    },
+  );
+});
+
 function classify(files: string[], initialFull = false): Scope {
   const result = spawnSync(
     bashCommand as string,
