@@ -1,6 +1,7 @@
 import { defineConfig } from "vitest/config";
 import vue from "@vitejs/plugin-vue";
 import path from "path";
+import { TimedSequencer } from "./vitest.shard.config";
 
 export default defineConfig({
   plugins: [vue()],
@@ -54,6 +55,7 @@ export default defineConfig({
 
     // Pool configuration (Vitest 4 flat format)
     pool: "forks",
+    sequence: { sequencer: TimedSequencer },
     maxWorkers: 2,
     minWorkers: 1,
     execArgv: ["--max-old-space-size=8192"],
@@ -61,7 +63,17 @@ export default defineConfig({
     // Coverage configuration (global)
     coverage: {
       provider: "v8",
-      reporter: ["text", "json", "html", "lcov"],
+      // PRs only need the summary and machine-readable coverage. On main
+      // keep the HTML report and avoid rendering it a second time via lcov.
+      reporter:
+        process.env.GITHUB_EVENT_NAME === "pull_request"
+          ? ["text-summary", "json"]
+          : [
+              "text",
+              "json",
+              "html",
+              process.env.GITHUB_ACTIONS ? "lcovonly" : "lcov",
+            ],
       // A CI shard (`--shard=i/n --reporter=blob`) only holds part of the
       // coverage, so it must not judge thresholds; the `--merge-reports` job
       // re-reads this config without the variable and enforces them once.

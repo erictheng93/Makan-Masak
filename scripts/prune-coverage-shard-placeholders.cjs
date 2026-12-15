@@ -72,6 +72,32 @@ function prunePlaceholders(coverages) {
   return removed;
 }
 
+// Reuse the decoded blobs. Bound the job output to the slowest suites
+// so the shared history fits comfortably in a Linux environment variable.
+function unitTimings(blobs) {
+  const times = blobs
+    .flatMap((blob) => blob[1])
+    .map((file) => {
+      const ms = Math.round(
+        file.prepareDuration +
+          file.environmentLoad +
+          file.setupDuration +
+          file.collectDuration +
+          file.result?.duration,
+      );
+      return [
+        path.relative(process.cwd(), file.filepath).split(path.sep).join("/"),
+        ms,
+      ];
+    });
+  return Object.fromEntries(
+    times
+      .filter(([, ms]) => ms > 0)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 256),
+  );
+}
+
 if (require.main === module) {
   const dir = process.argv[2];
   if (!dir) {
@@ -101,9 +127,12 @@ if (require.main === module) {
     process.exit(1);
   }
   blobPaths.forEach((p, i) => fs.writeFileSync(p, stringify(blobs[i])));
+  if (process.argv[3]) {
+    fs.writeFileSync(process.argv[3], JSON.stringify(unitTimings(blobs)));
+  }
   console.log(
     `Pruned ${removed} placeholder entries across ${blobPaths.length} blobs.`,
   );
 }
 
-module.exports = { prunePlaceholders, assertCoverageShape };
+module.exports = { prunePlaceholders, assertCoverageShape, unitTimings };
