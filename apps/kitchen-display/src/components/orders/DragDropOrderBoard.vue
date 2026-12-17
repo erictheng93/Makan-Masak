@@ -220,6 +220,7 @@
 <script setup lang="ts">
 import { ref, onMounted, nextTick } from "vue";
 import { useSortable } from "@vueuse/integrations/useSortable";
+import type { MoveEvent, SortableEvent } from "sortablejs";
 import { useToast } from "vue-toastification";
 import { Clock, Flame, CheckCircle } from "lucide-vue-next";
 import { useI18n } from "@/i18n";
@@ -303,13 +304,13 @@ const setupSortable = () => {
       forceFallback: true,
       fallbackClass: "sortable-fallback",
 
-      onStart: (evt) => {
+      onStart: (evt: SortableEvent) => {
         const orderId = resolveDraggedOrderId(evt.item.dataset.orderId);
         draggedOrderId.value = orderId;
         document.body.classList.add("dragging-order");
       },
 
-      onEnd: (evt) => {
+      onEnd: (evt: SortableEvent) => {
         draggedOrderId.value = null;
         dragOverColumn.value = null;
         document.body.classList.remove("dragging-order");
@@ -329,7 +330,7 @@ const setupSortable = () => {
         }
       },
 
-      onMove: (evt) => {
+      onMove: (evt: MoveEvent) => {
         const targetStatus = evt.to.dataset.status;
         dragOverColumn.value = targetStatus || null;
         return true;
