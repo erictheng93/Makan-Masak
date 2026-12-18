@@ -430,10 +430,14 @@ export class LeaveAnalyticsService {
     restaurantId: string,
     year: number,
   ): Promise<PeakLeaveAnalysis> {
-    // Get most common month
-    const monthResult = await this.db
-      .prepare(
-        `
+    const yearStart = `${year}-01-01`;
+    const nextYearStart = `${year + 1}-01-01`;
+
+    const [monthResult, weekResult, dayResult, topDaysResult, totalsResult] =
+      await Promise.all([
+        this.db
+          .prepare(
+            `
         SELECT strftime('%Y-%m', start_date) as month, COUNT(*) as count
         FROM leave_requests
         WHERE restaurant_id = ? AND start_date >= ? AND start_date < ?
@@ -441,14 +445,12 @@ export class LeaveAnalyticsService {
         ORDER BY count DESC
         LIMIT 1
       `,
-      )
-      .bind(restaurantId, `${year}-01-01`, `${year + 1}-01-01`)
-      .first<PeakCountRow>();
-
-    // Get most common week
-    const weekResult = await this.db
-      .prepare(
-        `
+          )
+          .bind(restaurantId, yearStart, nextYearStart)
+          .first<PeakCountRow>(),
+        this.db
+          .prepare(
+            `
         SELECT strftime('%Y-W%W', start_date) as week, COUNT(*) as count
         FROM leave_requests
         WHERE restaurant_id = ? AND start_date >= ? AND start_date < ?
@@ -456,14 +458,12 @@ export class LeaveAnalyticsService {
         ORDER BY count DESC
         LIMIT 1
       `,
-      )
-      .bind(restaurantId, `${year}-01-01`, `${year + 1}-01-01`)
-      .first<PeakCountRow>();
-
-    // Get most common day of week
-    const dayResult = await this.db
-      .prepare(
-        `
+          )
+          .bind(restaurantId, yearStart, nextYearStart)
+          .first<PeakCountRow>(),
+        this.db
+          .prepare(
+            `
         SELECT
           CASE strftime('%w', start_date)
             WHEN '0' THEN 'Sunday'
@@ -481,14 +481,12 @@ export class LeaveAnalyticsService {
         ORDER BY count DESC
         LIMIT 1
       `,
-      )
-      .bind(restaurantId, `${year}-01-01`, `${year + 1}-01-01`)
-      .first<PeakCountRow>();
-
-    // Top 5 days with highest leave demand
-    const topDaysResult = await this.db
-      .prepare(
-        `
+          )
+          .bind(restaurantId, yearStart, nextYearStart)
+          .first<PeakCountRow>(),
+        this.db
+          .prepare(
+            `
         SELECT
           start_date as date,
           COUNT(*) as request_count,
@@ -501,27 +499,26 @@ export class LeaveAnalyticsService {
         ORDER BY request_count DESC
         LIMIT 5
       `,
-      )
-      .bind(restaurantId, `${year}-01-01`, `${year + 1}-01-01`)
-      .all<PeakDemandDayRow>();
+          )
+          .bind(restaurantId, yearStart, nextYearStart)
+          .all<PeakDemandDayRow>(),
+        this.db
+          .prepare(
+            `
+        SELECT COUNT(*) as total
+        FROM leave_requests
+        WHERE restaurant_id = ? AND start_date >= ? AND start_date < ?
+      `,
+          )
+          .bind(restaurantId, yearStart, nextYearStart)
+          .first<LeaveTotalRow>(),
+      ]);
 
     const highestDemandDays = (topDaysResult.results || []).map((row) => ({
       date: row.date,
       requestCount: row.request_count || 0,
       employeesOnLeave: row.employees_on_leave || 0,
     }));
-
-    // Year totals → average per day. Use leap-year aware day count.
-    const totalsResult = await this.db
-      .prepare(
-        `
-        SELECT COUNT(*) as total
-        FROM leave_requests
-        WHERE restaurant_id = ? AND start_date >= ? AND start_date < ?
-      `,
-      )
-      .bind(restaurantId, `${year}-01-01`, `${year + 1}-01-01`)
-      .first<LeaveTotalRow>();
 
     const yearDays =
       (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0 ? 366 : 365;
@@ -545,9 +542,10 @@ export class LeaveAnalyticsService {
     restaurantId: string,
     year: number,
   ): Promise<LeaveBalanceAnalytics> {
-    const result = await this.db
-      .prepare(
-        `
+    const [result, balances] = await Promise.all([
+      this.db
+        .prepare(
+          `
         SELECT
           AVG(lb.remaining_days) as avg_balance,
           SUM(lb.remaining_days) as total_unused,
@@ -558,9 +556,22 @@ export class LeaveAnalyticsService {
         JOIN users u ON lb.employee_id = u.id
         WHERE u.restaurant_id = ? AND lb.year = ?
       `,
-      )
-      .bind(restaurantId, year)
-      .first<LeaveBalanceRow>();
+        )
+        .bind(restaurantId, year)
+        .first<LeaveBalanceRow>(),
+      this.db
+        .prepare(
+          `
+        SELECT lb.remaining_days
+        FROM employee_leave_balances lb
+        JOIN users u ON lb.employee_id = u.id
+        WHERE u.restaurant_id = ? AND lb.year = ?
+        ORDER BY lb.remaining_days
+      `,
+        )
+        .bind(restaurantId, year)
+        .all<RemainingBalanceRow>(),
+    ]);
 
     if (!result) {
       return {
@@ -573,20 +584,6 @@ export class LeaveAnalyticsService {
         carryoverDays: 0,
       };
     }
-
-    // Median: pull all balances sorted, pick middle value(s).
-    const balances = await this.db
-      .prepare(
-        `
-        SELECT lb.remaining_days
-        FROM employee_leave_balances lb
-        JOIN users u ON lb.employee_id = u.id
-        WHERE u.restaurant_id = ? AND lb.year = ?
-        ORDER BY lb.remaining_days
-      `,
-      )
-      .bind(restaurantId, year)
-      .all<RemainingBalanceRow>();
 
     const sorted = (balances.results || []).map(
       (r) => Number(r.remaining_days) || 0,

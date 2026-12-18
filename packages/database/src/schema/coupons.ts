@@ -188,7 +188,6 @@ export const couponUsage = sqliteTable(
     }),
   },
   (table) => ({
-    couponIdIdx: index("idx_coupon_usage_coupon_id").on(table.couponId),
     orderIdIdx: index("idx_coupon_usage_order_id").on(table.orderId),
     userIdIdx: index("idx_coupon_usage_user_id").on(table.userId),
     guestIdentityIdx: index("idx_coupon_usage_guest_identity")

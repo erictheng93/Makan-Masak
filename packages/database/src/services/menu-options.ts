@@ -342,82 +342,88 @@ export async function loadAssembledMenuItemOptions(
 
   const result = new Map<number, MenuItemOptions | undefined>();
   const itemIds = [...new Set(items.map((item) => item.id))];
-  const links: OptionGroupLink[] = [];
+  const itemIdChunks = chunk(itemIds, D1_IN_CLAUSE_LIMIT);
 
-  for (const ids of chunk(itemIds, D1_IN_CLAUSE_LIMIT)) {
-    const linkQuery = db
-      .select({
-        menuItemId: menuItemOptionGroups.menuItemId,
-        groupId: menuItemOptionGroups.groupId,
-        sortOrder: menuItemOptionGroups.sortOrder,
-        requiredOverride: menuItemOptionGroups.requiredOverride,
-        maxSelectionsOverride: menuItemOptionGroups.maxSelectionsOverride,
-        groupPublicId: optionGroups.publicId,
-        kind: optionGroups.kind,
-        name: optionGroups.name,
-        type: optionGroups.type,
-        required: optionGroups.required,
-        maxSelections: optionGroups.maxSelections,
-        groupSortOrder: optionGroups.sortOrder,
-      })
-      .from(menuItemOptionGroups);
-    links.push(
-      ...(await linkQuery
-        .innerJoin(
-          optionGroups,
-          eq(menuItemOptionGroups.groupId, optionGroups.id),
-        )
-        .where(
-          and(
-            inArray(menuItemOptionGroups.menuItemId, ids),
-            isNull(optionGroups.deletedAt),
+  const [linkChunks, overrideChunks] = await Promise.all([
+    Promise.all(
+      itemIdChunks.map((ids) =>
+        db
+          .select({
+            menuItemId: menuItemOptionGroups.menuItemId,
+            groupId: menuItemOptionGroups.groupId,
+            sortOrder: menuItemOptionGroups.sortOrder,
+            requiredOverride: menuItemOptionGroups.requiredOverride,
+            maxSelectionsOverride: menuItemOptionGroups.maxSelectionsOverride,
+            groupPublicId: optionGroups.publicId,
+            kind: optionGroups.kind,
+            name: optionGroups.name,
+            type: optionGroups.type,
+            required: optionGroups.required,
+            maxSelections: optionGroups.maxSelections,
+            groupSortOrder: optionGroups.sortOrder,
+          })
+          .from(menuItemOptionGroups)
+          .innerJoin(
+            optionGroups,
+            eq(menuItemOptionGroups.groupId, optionGroups.id),
+          )
+          .where(
+            and(
+              inArray(menuItemOptionGroups.menuItemId, ids),
+              isNull(optionGroups.deletedAt),
+            ),
+          )
+          .orderBy(
+            asc(menuItemOptionGroups.sortOrder),
+            asc(optionGroups.sortOrder),
+            asc(optionGroups.name),
           ),
-        )
-        .orderBy(
-          asc(menuItemOptionGroups.sortOrder),
-          asc(optionGroups.sortOrder),
-          asc(optionGroups.name),
-        )),
-    );
-  }
+      ),
+    ),
+    Promise.all(
+      itemIdChunks.map((ids) =>
+        db
+          .select({
+            menuItemId: menuItemOptionChoiceOverrides.menuItemId,
+            choiceId: menuItemOptionChoiceOverrides.choiceId,
+            isHidden: menuItemOptionChoiceOverrides.isHidden,
+            priceAdjustmentCents:
+              menuItemOptionChoiceOverrides.priceAdjustmentCents,
+          })
+          .from(menuItemOptionChoiceOverrides)
+          .where(inArray(menuItemOptionChoiceOverrides.menuItemId, ids)),
+      ),
+    ),
+  ]);
+
+  const links: OptionGroupLink[] = linkChunks.flat();
+  const overrides: ChoiceOverrideRow[] = overrideChunks.flat();
 
   const groupIds = [...new Set(links.map((link) => link.groupId))];
-  const choices: OptionChoiceRow[] = [];
-  for (const ids of chunk(groupIds, D1_IN_CLAUSE_LIMIT)) {
-    choices.push(
-      ...(await db
-        .select({
-          id: optionChoices.id,
-          groupId: optionChoices.groupId,
-          publicId: optionChoices.publicId,
-          name: optionChoices.name,
-          priceAdjustmentCents: optionChoices.priceAdjustmentCents,
-          isDefault: optionChoices.isDefault,
-          isAvailable: optionChoices.isAvailable,
-          maxQuantity: optionChoices.maxQuantity,
-          sortOrder: optionChoices.sortOrder,
-        })
-        .from(optionChoices)
-        .where(inArray(optionChoices.groupId, ids))
-        .orderBy(asc(optionChoices.sortOrder), asc(optionChoices.name))),
-    );
-  }
-
-  const overrides: ChoiceOverrideRow[] = [];
-  for (const ids of chunk(itemIds, D1_IN_CLAUSE_LIMIT)) {
-    overrides.push(
-      ...(await db
-        .select({
-          menuItemId: menuItemOptionChoiceOverrides.menuItemId,
-          choiceId: menuItemOptionChoiceOverrides.choiceId,
-          isHidden: menuItemOptionChoiceOverrides.isHidden,
-          priceAdjustmentCents:
-            menuItemOptionChoiceOverrides.priceAdjustmentCents,
-        })
-        .from(menuItemOptionChoiceOverrides)
-        .where(inArray(menuItemOptionChoiceOverrides.menuItemId, ids))),
-    );
-  }
+  const choices: OptionChoiceRow[] =
+    groupIds.length === 0
+      ? []
+      : (
+          await Promise.all(
+            chunk(groupIds, D1_IN_CLAUSE_LIMIT).map((ids) =>
+              db
+                .select({
+                  id: optionChoices.id,
+                  groupId: optionChoices.groupId,
+                  publicId: optionChoices.publicId,
+                  name: optionChoices.name,
+                  priceAdjustmentCents: optionChoices.priceAdjustmentCents,
+                  isDefault: optionChoices.isDefault,
+                  isAvailable: optionChoices.isAvailable,
+                  maxQuantity: optionChoices.maxQuantity,
+                  sortOrder: optionChoices.sortOrder,
+                })
+                .from(optionChoices)
+                .where(inArray(optionChoices.groupId, ids))
+                .orderBy(asc(optionChoices.sortOrder), asc(optionChoices.name)),
+            ),
+          )
+        ).flat();
 
   const linksByItem = new Map<number, OptionGroupLink[]>();
   for (const link of links) {

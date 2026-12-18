@@ -206,6 +206,10 @@
     {
       "fresh": "0051_query_indexes.sql",
       "reason": "Platform-only query indexes and removal of redundant indexes covered by unique constraints."
+    },
+    {
+      "fresh": "0052_drop_redundant_coupon_usage_index.sql",
+      "reason": "Platform-only drop of idx_coupon_usage_coupon_id, which is shadowed by idx_coupon_usage_unique (coupon_id, order_id)."
     }
   ],
   "legacyOnly": [

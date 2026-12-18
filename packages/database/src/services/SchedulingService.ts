@@ -2222,52 +2222,50 @@ export class SchedulingService extends BaseService {
     shiftTemplateId?: number;
   }): Promise<AvailableEmployee[]> {
     try {
-      // Get all active employees in the restaurant. Archiving deactivates as
-      // well, so `isActive` alone would already hide a departed employee --
-      // but this picker must not depend on the two columns staying in step
-      // (#337).
-      const allEmployees = await this.db
-        .select({
-          id: users.id,
-          fullName: users.fullName,
-          role: users.role,
-        })
-        .from(users)
-        .where(
-          and(
-            eq(users.restaurantId, params.restaurantId),
-            eq(users.isActive, true),
-            isNull(users.deletedAt),
-          ),
-        );
-
-      // Get employees on approved leave for this date
-      const employeesOnLeave = await this.db
-        .select({ employeeId: leaveRequests.employeeId })
-        .from(leaveRequests)
-        .where(
-          and(
-            eq(leaveRequests.restaurantId, params.restaurantId),
-            eq(leaveRequests.status, "approved"),
-            lte(leaveRequests.startDate, params.date),
-            gte(leaveRequests.endDate, params.date),
-          ),
-        );
+      // Get active employees, approved leaves, and existing schedules in parallel.
+      // Archiving deactivates as well, so `isActive` alone would already hide a
+      // departed employee -- but this picker must not depend on the two columns
+      // staying in step (#337).
+      const [allEmployees, employeesOnLeave, alreadyScheduled] =
+        await Promise.all([
+          this.db
+            .select({
+              id: users.id,
+              fullName: users.fullName,
+              role: users.role,
+            })
+            .from(users)
+            .where(
+              and(
+                eq(users.restaurantId, params.restaurantId),
+                eq(users.isActive, true),
+                isNull(users.deletedAt),
+              ),
+            ),
+          this.db
+            .select({ employeeId: leaveRequests.employeeId })
+            .from(leaveRequests)
+            .where(
+              and(
+                eq(leaveRequests.restaurantId, params.restaurantId),
+                eq(leaveRequests.status, "approved"),
+                lte(leaveRequests.startDate, params.date),
+                gte(leaveRequests.endDate, params.date),
+              ),
+            ),
+          this.db
+            .select({ employeeId: employeeSchedules.employeeId })
+            .from(employeeSchedules)
+            .where(
+              and(
+                eq(employeeSchedules.restaurantId, params.restaurantId),
+                eq(employeeSchedules.workDate, params.date),
+                sql`${employeeSchedules.status} != 'cancelled'`,
+              ),
+            ),
+        ]);
 
       const onLeaveIds = new Set(employeesOnLeave.map((r) => r.employeeId));
-
-      // Get employees already scheduled for this date
-      const alreadyScheduled = await this.db
-        .select({ employeeId: employeeSchedules.employeeId })
-        .from(employeeSchedules)
-        .where(
-          and(
-            eq(employeeSchedules.restaurantId, params.restaurantId),
-            eq(employeeSchedules.workDate, params.date),
-            sql`${employeeSchedules.status} != 'cancelled'`,
-          ),
-        );
-
       const scheduledIds = new Set(alreadyScheduled.map((s) => s.employeeId));
 
       // Filter available employees
@@ -2401,73 +2399,62 @@ export class SchedulingService extends BaseService {
     date: string,
   ): Promise<DailySchedulingStats> {
     try {
-      // Get total schedules for the day
-      const [scheduleStats] = await this.db
-        .select({
-          totalSchedules: sql<number>`COUNT(*)`,
-          totalEmployees: sql<number>`COUNT(DISTINCT ${employeeSchedules.employeeId})`,
-          totalHours: sql<number>`SUM(${employeeSchedules.scheduledHours})`,
-          scheduled: sql<number>`SUM(CASE WHEN ${employeeSchedules.status} = 'scheduled' THEN 1 ELSE 0 END)`,
-          confirmed: sql<number>`SUM(CASE WHEN ${employeeSchedules.status} = 'confirmed' THEN 1 ELSE 0 END)`,
-          completed: sql<number>`SUM(CASE WHEN ${employeeSchedules.status} = 'completed' THEN 1 ELSE 0 END)`,
-          cancelled: sql<number>`SUM(CASE WHEN ${employeeSchedules.status} = 'cancelled' THEN 1 ELSE 0 END)`,
-          noShow: sql<number>`SUM(CASE WHEN ${employeeSchedules.status} = 'no_show' THEN 1 ELSE 0 END)`,
-        })
-        .from(employeeSchedules)
-        .where(
-          and(
-            eq(employeeSchedules.restaurantId, restaurantId),
-            eq(employeeSchedules.workDate, date),
+      // Combine schedule totals and clock-in metrics into one scan and run in
+      // parallel with shift type breakdown.
+      const [[scheduleStats], shiftBreakdown] = await Promise.all([
+        this.db
+          .select({
+            totalSchedules: sql<number>`COUNT(*)`,
+            totalEmployees: sql<number>`COUNT(DISTINCT ${employeeSchedules.employeeId})`,
+            totalHours: sql<number>`SUM(${employeeSchedules.scheduledHours})`,
+            scheduled: sql<number>`SUM(CASE WHEN ${employeeSchedules.status} = 'scheduled' THEN 1 ELSE 0 END)`,
+            confirmed: sql<number>`SUM(CASE WHEN ${employeeSchedules.status} = 'confirmed' THEN 1 ELSE 0 END)`,
+            completed: sql<number>`SUM(CASE WHEN ${employeeSchedules.status} = 'completed' THEN 1 ELSE 0 END)`,
+            cancelled: sql<number>`SUM(CASE WHEN ${employeeSchedules.status} = 'cancelled' THEN 1 ELSE 0 END)`,
+            noShow: sql<number>`SUM(CASE WHEN ${employeeSchedules.status} = 'no_show' THEN 1 ELSE 0 END)`,
+            clockedIn: sql<number>`SUM(CASE WHEN ${employeeSchedules.clockInTime} IS NOT NULL THEN 1 ELSE 0 END)`,
+            currentlyWorking: sql<number>`SUM(CASE WHEN ${employeeSchedules.clockInTime} IS NOT NULL AND ${employeeSchedules.clockOutTime} IS NULL THEN 1 ELSE 0 END)`,
+            totalActualHours: sql<number>`COALESCE(SUM(${employeeSchedules.actualHours}), 0)`,
+            totalOvertimeHours: sql<number>`COALESCE(SUM(${employeeSchedules.overtimeHours}), 0)`,
+          })
+          .from(employeeSchedules)
+          .where(
+            and(
+              eq(employeeSchedules.restaurantId, restaurantId),
+              eq(employeeSchedules.workDate, date),
+            ),
           ),
-        );
-
-      // Get shift type breakdown
-      const shiftBreakdown = await this.db
-        .select({
-          shiftType: shiftTemplates.shiftType,
-          count: sql<number>`COUNT(*)`,
-        })
-        .from(employeeSchedules)
-        .leftJoin(
-          shiftTemplates,
-          and(
-            eq(employeeSchedules.shiftTemplateId, shiftTemplates.id),
-            eq(shiftTemplates.restaurantId, employeeSchedules.restaurantId),
-          ),
-        )
-        .where(
-          and(
-            eq(employeeSchedules.restaurantId, restaurantId),
-            eq(employeeSchedules.workDate, date),
-          ),
-        )
-        .groupBy(shiftTemplates.shiftType);
-
-      // Get clock-in metrics
-      const [clockMetrics] = await this.db
-        .select({
-          clockedIn: sql<number>`SUM(CASE WHEN ${employeeSchedules.clockInTime} IS NOT NULL THEN 1 ELSE 0 END)`,
-          currentlyWorking: sql<number>`SUM(CASE WHEN ${employeeSchedules.clockInTime} IS NOT NULL AND ${employeeSchedules.clockOutTime} IS NULL THEN 1 ELSE 0 END)`,
-          totalActualHours: sql<number>`COALESCE(SUM(${employeeSchedules.actualHours}), 0)`,
-          totalOvertimeHours: sql<number>`COALESCE(SUM(${employeeSchedules.overtimeHours}), 0)`,
-        })
-        .from(employeeSchedules)
-        .where(
-          and(
-            eq(employeeSchedules.restaurantId, restaurantId),
-            eq(employeeSchedules.workDate, date),
-          ),
-        );
+        this.db
+          .select({
+            shiftType: shiftTemplates.shiftType,
+            count: sql<number>`COUNT(*)`,
+          })
+          .from(employeeSchedules)
+          .leftJoin(
+            shiftTemplates,
+            and(
+              eq(employeeSchedules.shiftTemplateId, shiftTemplates.id),
+              eq(shiftTemplates.restaurantId, employeeSchedules.restaurantId),
+            ),
+          )
+          .where(
+            and(
+              eq(employeeSchedules.restaurantId, restaurantId),
+              eq(employeeSchedules.workDate, date),
+            ),
+          )
+          .groupBy(shiftTemplates.shiftType),
+      ]);
 
       return {
         date,
         totalSchedules: Number(scheduleStats.totalSchedules),
         totalEmployees: Number(scheduleStats.totalEmployees),
         totalHours: Number(scheduleStats.totalHours),
-        clockedIn: Number(clockMetrics.clockedIn),
-        currentlyWorking: Number(clockMetrics.currentlyWorking),
-        totalActualHours: Number(clockMetrics.totalActualHours),
-        totalOvertimeHours: Number(clockMetrics.totalOvertimeHours),
+        clockedIn: Number(scheduleStats.clockedIn),
+        currentlyWorking: Number(scheduleStats.currentlyWorking),
+        totalActualHours: Number(scheduleStats.totalActualHours),
+        totalOvertimeHours: Number(scheduleStats.totalOvertimeHours),
         statusBreakdown: {
           scheduled: Number(scheduleStats.scheduled),
           confirmed: Number(scheduleStats.confirmed),

@@ -641,12 +641,43 @@ export class OrderService extends BaseService {
   // 創建訂單
   async createOrder(data: CreateOrderData): Promise<Order> {
     try {
-      // 驗證餐廳和桌子
+      // 驗證餐廳、桌子、候位預點與餐點品項（唯讀前置檢查並行執行，維持既有錯誤優先順序）
       // Convert restaurantId to string for UUID comparison
       const restaurantIdStr = String(data.restaurantId);
-      const restaurant = await this.db.query.restaurants.findFirst({
-        where: eq(restaurants.id, restaurantIdStr),
-      });
+      const [
+        restaurantOutcome,
+        tableOutcome,
+        waitingListOutcome,
+        preparedItemsOutcome,
+      ] = await Promise.allSettled([
+        this.db.query.restaurants.findFirst({
+          where: eq(restaurants.id, restaurantIdStr),
+        }),
+        data.tableId
+          ? this.db.query.tables.findFirst({
+              columns: {
+                id: true,
+                number: true,
+                isActive: true,
+                restaurantId: true,
+              },
+              where: eq(tables.id, data.tableId),
+            })
+          : Promise.resolve(undefined),
+        data.waitingListId
+          ? this.validateWaitingListPreOrder(
+              data.waitingListId,
+              data.restaurantId,
+              data.waitingListCustomerPhone,
+            )
+          : Promise.resolve(undefined),
+        this.prepareOrderItems(restaurantIdStr, data.items),
+      ]);
+
+      if (restaurantOutcome.status === "rejected") {
+        throw restaurantOutcome.reason;
+      }
+      const restaurant = restaurantOutcome.value;
 
       // 這些是顧客請求本身的問題，不是伺服器故障。丟 ApiError（來自
       // @makanmasak/utils，與 API 層 re-export 的是同一個類別）讓
@@ -694,15 +725,10 @@ export class OrderService extends BaseService {
       let orderTable: OrderTableRelation | undefined;
       // Only validate table for dine-in orders (tableId provided)
       if (data.tableId) {
-        const table = await this.db.query.tables.findFirst({
-          columns: {
-            id: true,
-            number: true,
-            isActive: true,
-            restaurantId: true,
-          },
-          where: eq(tables.id, data.tableId),
-        });
+        if (tableOutcome.status === "rejected") {
+          throw tableOutcome.reason;
+        }
+        const table = tableOutcome.value;
 
         if (
           !table ||
@@ -714,20 +740,19 @@ export class OrderService extends BaseService {
         orderTable = { id: table.id, number: table.number };
       }
 
-      if (data.waitingListId) {
-        await this.validateWaitingListPreOrder(
-          data.waitingListId,
-          data.restaurantId,
-          data.waitingListCustomerPhone,
-        );
+      if (waitingListOutcome.status === "rejected") {
+        throw waitingListOutcome.reason;
       }
 
+      if (preparedItemsOutcome.status === "rejected") {
+        throw preparedItemsOutcome.reason;
+      }
       const {
         subtotalCents,
         orderItemsData,
         requestedQuantities,
         menuItemMap,
-      } = await this.prepareOrderItems(restaurantIdStr, data.items);
+      } = preparedItemsOutcome.value;
 
       const subtotal = fromCents(subtotalCents);
 

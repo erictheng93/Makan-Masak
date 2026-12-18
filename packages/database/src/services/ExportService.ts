@@ -24,6 +24,9 @@ export interface ExportResult {
 type ExportRecord = Record<string, string | number | boolean | null>;
 
 export class ExportService {
+  /** Upper bound per export to prevent Worker memory exhaustion on unfiltered queries. */
+  private static readonly MAX_EXPORT_ROWS = 10000;
+
   constructor(private db: D1Database) {}
 
   /**
@@ -80,7 +83,8 @@ export class ExportService {
         params.push(...options.leaveTypeIds);
       }
 
-      query += " ORDER BY lr.created_at DESC";
+      query += " ORDER BY lr.created_at DESC LIMIT ?";
+      params.push(ExportService.MAX_EXPORT_ROWS);
 
       const results = await this.db
         .prepare(query)
@@ -146,7 +150,8 @@ export class ExportService {
         params.push(...options.employeeIds);
       }
 
-      query += " ORDER BY u.full_name, lt.name";
+      query += " ORDER BY u.full_name, lt.name LIMIT ?";
+      params.push(ExportService.MAX_EXPORT_ROWS);
 
       const results = await this.db
         .prepare(query)
@@ -223,7 +228,8 @@ export class ExportService {
         params.push(...options.employeeIds);
       }
 
-      query += " ORDER BY es.work_date DESC, u.full_name";
+      query += " ORDER BY es.work_date DESC, u.full_name LIMIT ?";
+      params.push(ExportService.MAX_EXPORT_ROWS);
 
       const results = await this.db
         .prepare(query)
