@@ -12,11 +12,11 @@
           class="flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100"
         >
           <img
+            v-if="restaurant.imageUrl"
             width="56"
             height="56"
             loading="lazy"
             decoding="async"
-            v-if="restaurant.imageUrl"
             :src="restaurant.imageUrl"
             :alt="restaurant.name"
             class="h-full w-full object-cover"

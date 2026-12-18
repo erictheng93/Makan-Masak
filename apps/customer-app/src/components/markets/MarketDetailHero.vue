@@ -2,8 +2,8 @@
   <section class="bg-white">
     <div class="h-44 bg-gray-100">
       <img
-        fetchpriority="high"
         v-if="market.bannerUrl || market.logoUrl"
+        fetchpriority="high"
         :src="market.bannerUrl || market.logoUrl || ''"
         :alt="market.name"
         class="h-full w-full object-cover"

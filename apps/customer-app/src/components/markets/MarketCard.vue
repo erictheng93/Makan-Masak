@@ -9,11 +9,11 @@
     >
       <div class="h-32 bg-gray-100">
         <img
+          v-if="heroImageUrl"
           width="320"
           height="128"
           loading="lazy"
           decoding="async"
-          v-if="heroImageUrl"
           :src="heroImageUrl"
           :alt="market.name"
           class="h-full w-full object-cover"
