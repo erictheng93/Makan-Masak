@@ -27,7 +27,9 @@ interface DisabledFeatureEntry {
   prefix: string;
 }
 
-const disabled = ref<ReadonlySet<string>>(new Set());
+const disabled = ref<ReadonlySet<string>>(
+  new Set(import.meta.env.PROD ? ["marketCheckouts", "customerWebPush"] : []),
+);
 let inFlight: Promise<void> | null = null;
 
 /**

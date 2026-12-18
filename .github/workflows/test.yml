@@ -888,6 +888,7 @@ jobs:
       - name: 🏗️ 建置 customer-app + admin-dashboard + kitchen-display
         env:
           VITE_API_BASE_URL: /api/v1
+          VITE_SMS_ENABLED: "true"
         run: |
           pnpm build \
             --filter=makanmasak-customer-app \

@@ -28,6 +28,7 @@
     </div>
 
     <div
+      v-if="mapConfigured"
       ref="mapContainer"
       data-testid="market-location-map-canvas"
       class="h-72 overflow-hidden rounded-lg border border-gray-200 bg-gray-100"
@@ -69,10 +70,15 @@ import type {
 import { loadMarketMapRuntime } from "./mapRuntime";
 import { useI18n } from "@/composables/useI18n";
 
-const PRODUCTION_PM_TILES_URL =
-  "https://pub-2c3683e1158d4d579317f24fc66a34b3.r2.dev/taiwan.pmtiles";
-const PRODUCTION_MAP_GLYPHS_URL =
-  "https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf";
+const mapConfigured = computed(
+  () =>
+    !import.meta.env.PROD ||
+    !!import.meta.env.VITE_MAP_STYLE_URL ||
+    !!(
+      import.meta.env.VITE_MAP_PM_TILES_URL &&
+      import.meta.env.VITE_MAP_GLYPHS_URL
+    ),
+);
 const DEMO_STYLE_URL = "https://demotiles.maplibre.org/style.json";
 const DEMO_GLYPHS_URL =
   "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf";
@@ -160,14 +166,10 @@ function mapStyle(): string | StyleSpecification {
   const configuredStyle = import.meta.env.VITE_MAP_STYLE_URL;
   if (configuredStyle) return configuredStyle;
 
-  const pmTilesUrl =
-    import.meta.env.VITE_MAP_PM_TILES_URL ||
-    (import.meta.env.PROD ? PRODUCTION_PM_TILES_URL : "");
+  const pmTilesUrl = import.meta.env.VITE_MAP_PM_TILES_URL || "";
   if (!pmTilesUrl) return DEMO_STYLE_URL;
 
-  const glyphsUrl =
-    import.meta.env.VITE_MAP_GLYPHS_URL ||
-    (import.meta.env.PROD ? PRODUCTION_MAP_GLYPHS_URL : DEMO_GLYPHS_URL);
+  const glyphsUrl = import.meta.env.VITE_MAP_GLYPHS_URL || DEMO_GLYPHS_URL;
 
   return {
     version: 8,

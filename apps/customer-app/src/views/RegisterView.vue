@@ -122,7 +122,7 @@
               for="identifier"
               class="block text-sm font-medium text-ios-text mb-2"
             >
-              {{ t("auth.identifier") }}
+              {{ t(smsEnabled ? "auth.identifier" : "auth.email") }}
             </label>
             <input
               id="identifier"
@@ -131,12 +131,18 @@
               :aria-describedby="
                 errors.identifier ? 'identifier-error' : undefined
               "
-              type="text"
+              :type="smsEnabled ? 'text' : 'email'"
               required
               autocomplete="username"
               data-testid="identifier-input"
               class="w-full px-4 py-3 bg-ios-bg rounded-2xl text-ios-text placeholder:text-ios-tertiary focus:ring-2 focus:ring-ios-blue focus:bg-white transition"
-              :placeholder="t('auth.identifierPlaceholder')"
+              :placeholder="
+                t(
+                  smsEnabled
+                    ? 'auth.identifierPlaceholder'
+                    : 'auth.emailPlaceholderForgot',
+                )
+              "
             />
             <p
               v-if="errors.identifier"
@@ -273,6 +279,7 @@
 </template>
 
 <script setup lang="ts">
+import { smsEnabled } from "@/utils/sms";
 import { ref, reactive, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";

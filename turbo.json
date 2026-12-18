@@ -3,6 +3,12 @@
   "ui": "tui",
   "tasks": {
     "build": {
+      "env": [
+        "VITE_SMS_ENABLED",
+        "VITE_MAP_STYLE_URL",
+        "VITE_MAP_PM_TILES_URL",
+        "VITE_MAP_GLYPHS_URL"
+      ],
       "dependsOn": ["^build"],
       "outputs": ["dist/**", ".next/**", "build/**", ".output/**"],
       "cache": true

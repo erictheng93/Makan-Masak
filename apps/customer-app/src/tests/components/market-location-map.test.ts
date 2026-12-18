@@ -248,33 +248,23 @@ describe("MarketLocationMap", () => {
     );
   });
 
-  it("uses the production PMTiles style when production map env is not injected", async () => {
+  it("keeps directions without loading demo tiles in unconfigured production", async () => {
     vi.stubEnv("PROD", true);
     vi.stubEnv("VITE_MAP_STYLE_URL", "");
     vi.stubEnv("VITE_MAP_PM_TILES_URL", "");
     vi.stubEnv("VITE_MAP_GLYPHS_URL", "");
 
-    mount(MarketLocationMap, {
+    const wrapper = mount(MarketLocationMap, {
       props: {
         market: market(),
         vendors: [vendor()],
       },
     });
     await vi.dynamicImportSettled();
-
-    expect(maplibreMock.Map).toHaveBeenCalledWith(
-      expect.objectContaining({
-        style: expect.objectContaining({
-          glyphs:
-            "https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf",
-          sources: expect.objectContaining({
-            protomaps: expect.objectContaining({
-              url: "pmtiles://https://pub-2c3683e1158d4d579317f24fc66a34b3.r2.dev/taiwan.pmtiles",
-            }),
-          }),
-        }),
-      }),
-    );
+    expect(maplibreMock.Map).not.toHaveBeenCalled();
+    expect(
+      wrapper.find('[data-testid="market-location-navigation"]').exists(),
+    ).toBe(true);
   });
 
   it("removes the map instance on unmount", async () => {

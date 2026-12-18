@@ -18,7 +18,10 @@
         class="bg-ios-card rounded-3xl shadow-[0_4px_16px_rgba(0,0,0,0.06)] p-8"
       >
         <!-- 登入方式切換 -->
-        <div class="flex gap-1 bg-ios-bg rounded-full p-1 mb-6">
+        <div
+          v-if="smsEnabled"
+          class="flex gap-1 bg-ios-bg rounded-full p-1 mb-6"
+        >
           <button
             v-for="option in modeOptions"
             :key="option.value"
@@ -246,6 +249,7 @@
 </template>
 
 <script setup lang="ts">
+import { smsEnabled } from "@/utils/sms";
 import {
   ref,
   reactive,
@@ -282,7 +286,7 @@ const modeOptions: Array<{ value: LoginMode; labelKey: string }> = [
   { value: "password", labelKey: "auth.tabPassword" },
 ];
 
-const mode = ref<LoginMode>("otp");
+const mode = ref<LoginMode>(smsEnabled ? "otp" : "password");
 const isLoading = ref(false);
 const error = ref("");
 const otpRequested = ref(false);
@@ -446,7 +450,11 @@ onMounted(async () => {
 
   // Registration with a phone identifier already sent a code. Landing straight
   // on the code field keeps that SMS the only one the diner is charged for.
-  if (form.phone && firstQueryValue(route.query.otpSent) === "1") {
+  if (
+    smsEnabled &&
+    form.phone &&
+    firstQueryValue(route.query.otpSent) === "1"
+  ) {
     mode.value = "otp";
     otpRequested.value = true;
     fromRegistration.value = true;
