@@ -393,12 +393,23 @@ describe("RealtimeSession HTTP endpoints", () => {
 });
 
 describe("RealtimeSession message, routing, and validation behavior", () => {
+  it("persists activity at most once per minute", async () => {
+    const session = createSession(createEnv());
+    const socket = createSocket();
+    const info = connection({ lastActivity: Date.now() - 61000 });
+    await internals(session).handleMessage(socket, "ping", info);
+    await internals(session).handleMessage(socket, "ping", info);
+    expect(socket.serializeAttachment).toHaveBeenCalledOnce();
+  });
+
   it("responds to ping messages and reports invalid or malformed client messages", async () => {
     const session = createSession(createEnv());
     const socket = createSocket();
     const info = connection();
 
     await internals(session).handleMessage(socket, "ping", info);
+    expect(socket.serializeAttachment).not.toHaveBeenCalled();
+
     await internals(session).handleMessage(
       socket,
       JSON.stringify({ type: "subscribe", channel: "orders" }),
@@ -554,8 +565,7 @@ describe("RealtimeSession message, routing, and validation behavior", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
       const staffDb = createDb([
-        { restaurant_id: "restaurant-2", role: 2 },
-        { id: "session-1" },
+        { restaurant_id: "restaurant-2", role: 2, session_valid: 1 },
       ]);
       const staffDenied = await createSession(
         createAuthEnv({ DB: staffDb.DB }),
@@ -651,8 +661,12 @@ describe("RealtimeSession message, routing, and validation behavior", () => {
 
   it("rejects a derived staff token after its source session is terminated", async () => {
     const db = createDb([
-      { restaurant_id: "restaurant-1", role: 1, token_version: 1 },
-      null,
+      {
+        restaurant_id: "restaurant-1",
+        role: 1,
+        token_version: 1,
+        session_valid: 0,
+      },
     ]);
     const response = await internals(
       createSession(createAuthEnv({ DB: db.DB })),
@@ -681,10 +695,7 @@ describe("RealtimeSession message, routing, and validation behavior", () => {
       return { 0: client, 1: server };
     });
     try {
-      const db = createDb([
-        { restaurant_id: null, role: 0 },
-        { id: "session-1" },
-      ]);
+      const db = createDb([{ restaurant_id: null, role: 0, session_valid: 1 }]);
       const state = createState();
       const session = createSession(createAuthEnv({ DB: db.DB }), state);
 
@@ -1343,8 +1354,7 @@ describe("RealtimeSession message, routing, and validation behavior", () => {
 
   it("validates restaurant access for active users, platform admins, and failures", async () => {
     const regularDb = createDb([
-      { restaurant_id: "restaurant-1", role: 2 },
-      { id: "session-1" },
+      { restaurant_id: "restaurant-1", role: 2, session_valid: 1 },
     ]);
     const regularSession = createSession({
       ...createEnv(),
@@ -1362,8 +1372,7 @@ describe("RealtimeSession message, routing, and validation behavior", () => {
     ).resolves.toEqual({ valid: true });
 
     const mismatchDb = createDb([
-      { restaurant_id: "restaurant-2", role: 2 },
-      { id: "session-1" },
+      { restaurant_id: "restaurant-2", role: 2, session_valid: 1 },
     ]);
     const mismatchSession = createSession({
       ...createEnv(),
@@ -1384,8 +1393,7 @@ describe("RealtimeSession message, routing, and validation behavior", () => {
     });
 
     const adminDb = createDb([
-      { restaurant_id: null, role: 0 },
-      { id: "session-1" },
+      { restaurant_id: null, role: 0, session_valid: 1 },
     ]);
     const adminSession = createSession({
       ...createEnv(),

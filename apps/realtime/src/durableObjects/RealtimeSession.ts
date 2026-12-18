@@ -299,6 +299,13 @@ export class RealtimeSession implements DurableObject {
     socket.close(1011, "WebSocket error");
   }
 
+  private recordActivity(socket: WebSocket, info: ConnectionInfo) {
+    const now = Date.now();
+    if (now - info.lastActivity < 60000) return;
+    info.lastActivity = now;
+    socket.serializeAttachment(info);
+  }
+
   private async handleMessage(
     socket: WebSocket,
     data: string | ArrayBuffer,
@@ -306,8 +313,7 @@ export class RealtimeSession implements DurableObject {
   ): Promise<void> {
     try {
       if (data === HEARTBEAT_REQUEST) {
-        connectionInfo.lastActivity = Date.now();
-        socket.serializeAttachment(connectionInfo);
+        this.recordActivity(socket, connectionInfo);
         const heartbeatEvent: HeartbeatEvent = {
           type: RealtimeEventType.HEARTBEAT,
           eventId: this.generateEventId(),
@@ -335,8 +341,7 @@ export class RealtimeSession implements DurableObject {
       const message = validation.data;
 
       // Update last activity
-      connectionInfo.lastActivity = Date.now();
-      socket.serializeAttachment(connectionInfo);
+      this.recordActivity(socket, connectionInfo);
 
       // Message received and validated
 
@@ -719,9 +724,18 @@ export class RealtimeSession implements DurableObject {
     try {
       // 查詢數據庫驗證用戶的 restaurantId
       const stmt = this.env.DB.prepare(
-        "SELECT restaurant_id, role, token_version FROM users WHERE id = ? AND is_active = 1 AND deleted_at_ms IS NULL",
+        `SELECT restaurant_id, role, token_version, EXISTS (
+          SELECT 1 FROM sessions WHERE id = ? AND user_id = users.id AND is_active = 1 AND expires_at_ms > ?
+        ) AS session_valid FROM users WHERE id = ? AND is_active = 1 AND deleted_at_ms IS NULL`,
       );
-      const result = (await stmt.bind(authPayload.userId).first()) as {
+      const result = (await stmt
+        .bind(
+          typeof authPayload.sid === "string" ? authPayload.sid : null,
+          Date.now(),
+          authPayload.userId,
+        )
+        .first()) as {
+        session_valid: number;
         restaurant_id: string | null;
         role: number;
         token_version: number | null;
@@ -741,12 +755,7 @@ export class RealtimeSession implements DurableObject {
       ) {
         return { valid: false, error: "Staff token has been invalidated" };
       }
-      const session = await this.env.DB.prepare(
-        "SELECT id FROM sessions WHERE id = ? AND user_id = ? AND is_active = 1 AND expires_at_ms > ? LIMIT 1",
-      )
-        .bind(authPayload.sid, authPayload.userId, Date.now())
-        .first();
-      if (!session)
+      if (result.session_valid !== 1)
         return { valid: false, error: "Session has been invalidated" };
 
       // Platform admins can select and monitor any restaurant from the admin
