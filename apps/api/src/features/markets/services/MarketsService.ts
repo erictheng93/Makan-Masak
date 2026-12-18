@@ -1172,14 +1172,17 @@ export class MarketsService {
       );
     }
 
-    const [{ count = 0 } = { count: 0 }] = await this.db
-      .select({ count: sql<number>`count(*)` })
-      .from(restaurantMarketMemberships)
-      .innerJoin(
-        restaurants,
-        eq(restaurantMarketMemberships.restaurantId, restaurants.id),
-      )
-      .where(whereClause);
+    const [{ count = 0 } = { count: 0 }] =
+      filters.openNow || geoFilter
+        ? []
+        : await this.db
+            .select({ count: sql<number>`count(*)` })
+            .from(restaurantMarketMemberships)
+            .innerJoin(
+              restaurants,
+              eq(restaurantMarketMemberships.restaurantId, restaurants.id),
+            )
+            .where(whereClause);
 
     const total = filters.openNow || geoFilter ? vendors.length : Number(count);
     const pagedVendors = requiresPostFilterPagination

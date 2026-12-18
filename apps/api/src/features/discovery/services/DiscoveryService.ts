@@ -288,14 +288,16 @@ export class DiscoveryService {
         )
         .limit(queryLimit)
         .offset(queryOffset),
-      this.db
-        .select({ count: sql<number>`count(*)` })
-        .from(dishSearchIndex)
-        .innerJoin(
-          restaurants,
-          eq(dishSearchIndex.restaurantId, restaurants.id),
-        )
-        .where(whereClause),
+      filters.openNow || geoFilter
+        ? []
+        : this.db
+            .select({ count: sql<number>`count(*)` })
+            .from(dishSearchIndex)
+            .innerJoin(
+              restaurants,
+              eq(dishSearchIndex.restaurantId, restaurants.id),
+            )
+            .where(whereClause),
     ]);
     const rawTotal = Number(countRows[0]?.count);
     let total =
@@ -385,7 +387,9 @@ export class DiscoveryService {
     }
 
     // 5. Map results + openNow filter
-    let results: DishSearchResult[] = allRows.map((row) => {
+    let results: DishSearchResult[] = allRows.flatMap((row) => {
+      const distance = this.resultDistanceKm(geoFilter, row);
+      if (geoFilter && distance === undefined) return [];
       const openingHoursStatus = getOpeningHoursStatus(
         row.businessHours ?? null,
         row.timezone,
@@ -411,30 +415,10 @@ export class DiscoveryService {
         menuUrl: this.restaurantMenuUrl(row.restaurantId),
         menuItemUrl: this.menuItemUrl(row.menuItemId),
         serviceItemsUrl: this.restaurantServiceItemsUrl(row.restaurantId),
-        ...(geoFilter && row.latitude != null && row.longitude != null
-          ? {
-              distanceKm: this.resultDistanceKm(geoFilter, {
-                latitude: row.latitude,
-                longitude: row.longitude,
-              }),
-            }
-          : {}),
+        ...(distance !== undefined ? { distanceKm: distance } : {}),
         marketVendor: this.marketVendorContext(row),
       };
     });
-
-    if (geoFilter) {
-      results = results.filter((result) => {
-        const row = allRows.find((r) => r.menuItemId === result.menuItemId);
-        if (row?.latitude == null || row.longitude == null) return false;
-        return (
-          distanceKm(
-            { lat: geoFilter.lat, lng: geoFilter.lng },
-            { lat: row.latitude, lng: row.longitude },
-          ) <= geoFilter.radiusKm
-        );
-      });
-    }
 
     if (filters.openNow) {
       // Missing hours are not proof the restaurant is closed. Keep those
@@ -694,29 +678,21 @@ export class DiscoveryService {
         .orderBy(orderByClause)
         .limit(queryLimit)
         .offset(queryOffset),
-      this.db
-        .select({ count: sql<number>`count(*)` })
-        .from(restaurants)
-        .where(and(...conditions)),
+      filters.openNow || geoFilter
+        ? []
+        : this.db
+            .select({ count: sql<number>`count(*)` })
+            .from(restaurants)
+            .where(and(...conditions)),
     ]);
 
-    const restaurantIds = result.map((row) => row.id);
-    const [marketVendorByRestaurant, accessCountsByRestaurant] =
-      await Promise.all([
-        this.restaurantBrowseMarketVendors(restaurantIds, filters.marketId),
-        this.restaurantAccessCounts(restaurantIds),
-      ]);
-
-    const restaurantList: RestaurantListItem[] = result.map((row) => {
-      const marketVendor = marketVendorByRestaurant.get(row.id);
+    const restaurantList: RestaurantListItem[] = result.flatMap((row) => {
+      const distance = this.resultDistanceKm(geoFilter, row);
+      if (geoFilter && distance === undefined) return [];
       const openingHoursStatus = getOpeningHoursStatus(
         row.businessHours ?? null,
         row.timezone,
       );
-      const accessCounts = accessCountsByRestaurant.get(row.id) ?? {
-        availableMenuItemCount: 0,
-        publicServiceItemCount: 0,
-      };
       return {
         restaurantId: row.id,
         name: row.name,
@@ -734,48 +710,13 @@ export class DiscoveryService {
         detailUrl: this.restaurantDetailUrl(row.id),
         menuUrl: this.restaurantMenuUrl(row.id),
         serviceItemsUrl: this.restaurantServiceItemsUrl(row.id),
-        ...accessCounts,
-        ...(geoFilter && row.latitude != null && row.longitude != null
-          ? {
-              distanceKm: this.resultDistanceKm(geoFilter, {
-                latitude: row.latitude,
-                longitude: row.longitude,
-              }),
-            }
-          : {}),
-        ...(marketVendor ? { marketVendor } : {}),
+        availableMenuItemCount: 0,
+        publicServiceItemCount: 0,
+        ...(distance !== undefined ? { distanceKm: distance } : {}),
       };
     });
 
-    // Cache district results in KV (only when no secondary filters and page=1 to avoid partial cache)
-    if (
-      canUseDistrictCache &&
-      !filters.takeaway &&
-      !filters.delivery &&
-      !filters.priceRange &&
-      page === 1
-    ) {
-      const kvKey = `search:restaurants:hours2:district:${filters.district}`;
-      await this.kv.put(kvKey, JSON.stringify(restaurantList), {
-        expirationTtl: KV_RESTAURANT_TTL,
-      });
-    }
-
     let filtered = restaurantList;
-    if (geoFilter) {
-      filtered = result
-        .filter(
-          (row) =>
-            row.latitude != null &&
-            row.longitude != null &&
-            distanceKm(
-              { lat: geoFilter.lat, lng: geoFilter.lng },
-              { lat: row.latitude, lng: row.longitude },
-            ) <= geoFilter.radiusKm,
-        )
-        .map((row) => restaurantList.find((r) => r.restaurantId === row.id)!)
-        .filter(Boolean);
-    }
     if (filters.openNow) {
       filtered = filtered.filter((r) => r.openingHoursStatus !== "closed");
     }
@@ -797,6 +738,29 @@ export class DiscoveryService {
       ? filtered.slice(offset, offset + limit)
       : filtered;
 
+    const restaurantIds = results.map((row) => row.restaurantId);
+    const [vendors, counts] = await Promise.all([
+      this.restaurantBrowseMarketVendors(restaurantIds, filters.marketId),
+      this.restaurantAccessCounts(restaurantIds),
+    ]);
+    for (const item of results) {
+      const vendor = vendors.get(item.restaurantId);
+      if (vendor) item.marketVendor = vendor;
+      Object.assign(item, counts.get(item.restaurantId));
+    }
+    if (
+      canUseDistrictCache &&
+      !filters.takeaway &&
+      !filters.delivery &&
+      !filters.priceRange &&
+      page === 1
+    ) {
+      await this.kv.put(
+        `search:restaurants:hours2:district:${filters.district}`,
+        JSON.stringify(results),
+        { expirationTtl: KV_RESTAURANT_TTL },
+      );
+    }
     return { results, total, page, limit };
   }
 
@@ -939,14 +903,16 @@ export class DiscoveryService {
         .orderBy(...this.getServiceSearchOrderBy(filters))
         .limit(queryLimit)
         .offset(queryOffset),
-      this.db
-        .select({ count: sql<number>`count(*)` })
-        .from(restaurantServiceItems)
-        .innerJoin(
-          restaurants,
-          eq(restaurantServiceItems.restaurantId, restaurants.id),
-        )
-        .where(whereClause),
+      filters.openNow || geoFilter
+        ? []
+        : this.db
+            .select({ count: sql<number>`count(*)` })
+            .from(restaurantServiceItems)
+            .innerJoin(
+              restaurants,
+              eq(restaurantServiceItems.restaurantId, restaurants.id),
+            )
+            .where(whereClause),
     ]);
 
     let results: ServiceSearchResult[] = rows.map((row) => {
@@ -978,7 +944,7 @@ export class DiscoveryService {
         serviceItemsUrl: this.restaurantServiceItemsUrl(row.restaurantId),
         ...(geoFilter && row.latitude != null && row.longitude != null
           ? {
-              distanceKm: this.resultDistanceKm(geoFilter, {
+              distanceKm: this.roundedDistanceKm(geoFilter, {
                 latitude: row.latitude,
                 longitude: row.longitude,
               }),
@@ -1993,18 +1959,16 @@ export class DiscoveryService {
         asc(restaurantMarketMemberships.joinedAt),
       );
 
-    const entries: Array<
-      [string, NonNullable<ReturnType<DiscoveryService["marketVendorContext"]>>]
-    > = [];
+    const entries = new Map<
+      string,
+      NonNullable<ReturnType<DiscoveryService["marketVendorContext"]>>
+    >();
     for (const row of rows) {
-      if (entries.some(([restaurantId]) => restaurantId === row.restaurantId)) {
-        continue;
-      }
+      if (entries.has(row.restaurantId)) continue;
       const context = this.marketVendorContext(row);
-      if (context) entries.push([row.restaurantId, context]);
+      if (context) entries.set(row.restaurantId, context);
     }
-
-    return new Map(entries);
+    return entries;
   }
 
   private async restaurantAccessCounts(restaurantIds: string[]) {
@@ -2332,6 +2296,16 @@ export class DiscoveryService {
   }
 
   private resultDistanceKm(
+    geo: ReturnType<DiscoveryService["getGeoFilter"]>,
+    row: { latitude: number | null; longitude: number | null },
+  ) {
+    if (!geo || row.latitude == null || row.longitude == null) return undefined;
+    // Test the exact distance before rounding for display.
+    const km = distanceKm(geo, { lat: row.latitude, lng: row.longitude });
+    return km <= geo.radiusKm ? Number(km.toFixed(3)) : undefined;
+  }
+
+  private roundedDistanceKm(
     geoFilter: NonNullable<ReturnType<DiscoveryService["getGeoFilter"]>>,
     row: { latitude: number; longitude: number },
   ) {
