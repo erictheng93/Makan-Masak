@@ -29,9 +29,13 @@ const SHEET_STYLE = [
   `.qr-card img{display:block;width:${QR_PRINT_SIZE}px;height:${QR_PRINT_SIZE}px}`,
 ].join("");
 
+// One shared import: batch printing encodes many codes concurrently.
+const loadQrcode = () => import("qrcode");
+let qrcodeModule: ReturnType<typeof loadQrcode> | undefined;
+
 /** Encode one QR payload to a PNG data URL at print resolution. */
 export async function toPrintableDataUrl(content: string): Promise<string> {
-  const { default: QRCode } = await import("qrcode");
+  const { default: QRCode } = await (qrcodeModule ??= loadQrcode());
   return QRCode.toDataURL(content, {
     width: QR_PRINT_SIZE,
     margin: 1,

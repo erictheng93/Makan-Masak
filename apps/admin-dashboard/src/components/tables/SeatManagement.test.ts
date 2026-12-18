@@ -202,6 +202,8 @@ describe("SeatManagement QR output", () => {
     try {
       expect(openWindow).toHaveBeenCalledOnce();
     } finally {
+      // qrcode loads lazily, so encoding starts after the window opens.
+      await vi.waitFor(() => expect(finishEncoding).toBeDefined());
       finishEncoding?.(qrDataUrl);
       await printing;
     }
