@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Env } from "../../../types/env";
 import { authMiddleware } from "../../../middleware/auth";
 import { validateBody } from "../../../middleware/validation";
+import { pushSubscriptionIndexKey } from "../services/RestaurantOrderPushService";
 
 const SUBSCRIPTION_TTL_SECONDS = 60 * 60 * 24 * 365;
 
@@ -114,6 +115,7 @@ routes.post(
     await c.env.CACHE_KV.put(key, JSON.stringify(record), {
       expirationTtl: SUBSCRIPTION_TTL_SECONDS,
     });
+    await updateSubscriptionIndex(c.env.CACHE_KV, restaurantId, key, "add");
 
     return c.json({
       success: true,
@@ -169,6 +171,12 @@ routes.post(
         subscriptionId,
       ].join(":");
       await c.env.CACHE_KV.delete(key);
+      await updateSubscriptionIndex(
+        c.env.CACHE_KV,
+        restaurantId,
+        key,
+        "remove",
+      );
     }
 
     return c.json({
@@ -182,6 +190,35 @@ routes.post(
     });
   },
 );
+
+async function updateSubscriptionIndex(
+  kv: KVNamespace,
+  restaurantId: string | null,
+  key: string,
+  action: "add" | "remove",
+): Promise<void> {
+  if (typeof kv.get !== "function" || typeof kv.put !== "function") return;
+  const indexKey = pushSubscriptionIndexKey(restaurantId);
+  const existing = await kv.get<string[]>(indexKey, "json");
+  const list = Array.isArray(existing)
+    ? existing.filter((entry): entry is string => typeof entry === "string")
+    : [];
+
+  if (action === "add") {
+    if (list.includes(key)) return;
+    await kv.put(indexKey, JSON.stringify([...list, key]), {
+      expirationTtl: SUBSCRIPTION_TTL_SECONDS,
+    });
+    return;
+  }
+
+  const next = list.filter((entry) => entry !== key);
+  if (next.length !== list.length) {
+    await kv.put(indexKey, JSON.stringify(next), {
+      expirationTtl: SUBSCRIPTION_TTL_SECONDS,
+    });
+  }
+}
 
 async function createSubscriptionId(endpoint: string): Promise<string> {
   if (typeof crypto !== "undefined" && crypto.subtle) {

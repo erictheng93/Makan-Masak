@@ -134,6 +134,43 @@ describe("RestaurantOrderPushService", () => {
     expect(deliverer).not.toHaveBeenCalled();
   });
 
+  it("uses the per-restaurant subscription index without calling KV.list", async () => {
+    const deliverer = vi.fn(async () => ({ ok: true, status: 201 }));
+    const subscriptionKey =
+      "push:subscription:restaurant-1:user-1:subscription-1";
+    const env = createEnv({ deliverer });
+    (env.CACHE_KV.get as ReturnType<typeof vi.fn>).mockImplementation(
+      async (key: string) => {
+        if (key === "push:subscriptions:index:restaurant-1") {
+          return [subscriptionKey];
+        }
+        if (key === subscriptionKey) {
+          return {
+            id: "subscription-1",
+            restaurantId: "restaurant-1",
+            subscription: {
+              endpoint: "https://push.example/subscription-1",
+              keys: { p256dh: "p256dh-key", auth: "auth-key" },
+            },
+          };
+        }
+        return null;
+      },
+    );
+
+    const result = await new RestaurantOrderPushService(env).notifyNewOrder({
+      restaurantId: "restaurant-1",
+      orderId: "order-1005",
+      orderNumber: "A005",
+      totalAmount: 90,
+      currency: "MYR",
+      itemCount: 1,
+    });
+
+    expect(result).toEqual({ attempted: 1, delivered: 1 });
+    expect(env.CACHE_KV.list).not.toHaveBeenCalled();
+  });
+
   it("does not read subscriptions when no push deliverer is configured", async () => {
     const env = createEnv({});
 

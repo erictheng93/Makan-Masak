@@ -332,61 +332,58 @@ export class CouponsService extends BaseCouponService {
     return row.owned === unique.length;
   }
 
-  async bulkActivateCoupons(
+  private async runBulkOperation(
     couponIds: number[],
+    actionLabel: string,
+    operation: (id: number) => Promise<unknown>,
   ): Promise<{ success: number; failed: number }> {
+    const BULK_CONCURRENCY = 8;
     let success = 0;
     let failed = 0;
 
-    for (const id of couponIds) {
-      try {
-        await this.updateCoupon(id, { isActive: true });
-        success++;
-      } catch (error) {
-        failed++;
-        console.error(`Failed to activate coupon ${id}:`, error);
-      }
+    for (let i = 0; i < couponIds.length; i += BULK_CONCURRENCY) {
+      const batch = couponIds.slice(i, i + BULK_CONCURRENCY);
+      const outcomes = await Promise.allSettled(
+        batch.map((id) => operation(id)),
+      );
+      outcomes.forEach((outcome, index) => {
+        if (outcome.status === "fulfilled") {
+          success++;
+        } else {
+          failed++;
+          console.error(
+            `Failed to ${actionLabel} coupon ${batch[index]}:`,
+            outcome.reason,
+          );
+        }
+      });
     }
 
     return { success, failed };
+  }
+
+  async bulkActivateCoupons(
+    couponIds: number[],
+  ): Promise<{ success: number; failed: number }> {
+    return this.runBulkOperation(couponIds, "activate", (id) =>
+      this.updateCoupon(id, { isActive: true }),
+    );
   }
 
   async bulkDeactivateCoupons(
     couponIds: number[],
   ): Promise<{ success: number; failed: number }> {
-    let success = 0;
-    let failed = 0;
-
-    for (const id of couponIds) {
-      try {
-        await this.deactivateCoupon(id);
-        success++;
-      } catch (error) {
-        failed++;
-        console.error(`Failed to deactivate coupon ${id}:`, error);
-      }
-    }
-
-    return { success, failed };
+    return this.runBulkOperation(couponIds, "deactivate", (id) =>
+      this.deactivateCoupon(id),
+    );
   }
 
   async bulkDeleteCoupons(
     couponIds: number[],
   ): Promise<{ success: number; failed: number }> {
-    let success = 0;
-    let failed = 0;
-
-    for (const id of couponIds) {
-      try {
-        await this.deleteCoupon(id);
-        success++;
-      } catch (error) {
-        failed++;
-        console.error(`Failed to delete coupon ${id}:`, error);
-      }
-    }
-
-    return { success, failed };
+    return this.runBulkOperation(couponIds, "delete", (id) =>
+      this.deleteCoupon(id),
+    );
   }
 
   /**

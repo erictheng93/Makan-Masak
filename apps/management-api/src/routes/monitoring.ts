@@ -203,6 +203,7 @@ monitoring.get("/performance", async (c) => {
       WHERE t.status = 'active'
       GROUP BY t.id
       ORDER BY avg_response_time DESC
+      LIMIT 200
     `,
     )
     .all();

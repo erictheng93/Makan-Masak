@@ -40,6 +40,11 @@ export interface RestaurantOrderPushInput {
 }
 
 const SUBSCRIPTION_PREFIX = "push:subscription:";
+const SUBSCRIPTION_INDEX_PREFIX = "push:subscriptions:index:";
+
+export function pushSubscriptionIndexKey(restaurantId: string | null): string {
+  return `${SUBSCRIPTION_INDEX_PREFIX}${keySegment(restaurantId ?? "global")}`;
+}
 
 export class RestaurantOrderPushService {
   constructor(private readonly env: Env) {}
@@ -59,6 +64,7 @@ export class RestaurantOrderPushService {
       (await this.loadRestaurantCurrency(input.restaurantId));
     const payload = buildNewOrderPayload(input, currency);
     let delivered = 0;
+    const staleKeys: string[] = [];
 
     await Promise.all(
       subscriptions.map(async ({ key, record }) => {
@@ -77,10 +83,15 @@ export class RestaurantOrderPushService {
           return;
         }
         if (result?.status === 404 || result?.status === 410) {
+          staleKeys.push(key);
           await this.env.CACHE_KV.delete(key);
         }
       }),
     );
+
+    if (staleKeys.length > 0) {
+      await this.pruneSubscriptionIndex(input.restaurantId, staleKeys);
+    }
 
     return { attempted: subscriptions.length, delivered };
   }
@@ -102,10 +113,22 @@ export class RestaurantOrderPushService {
   }
 
   private async listRestaurantSubscriptions(restaurantId: string) {
-    const prefix = `${SUBSCRIPTION_PREFIX}${keySegment(restaurantId)}:`;
-    const listed = await this.env.CACHE_KV.list({ prefix });
+    const indexKey = pushSubscriptionIndexKey(restaurantId);
+    const indexed = await this.env.CACHE_KV.get<string[]>(indexKey, "json");
+
+    let names: string[];
+    if (Array.isArray(indexed)) {
+      names = indexed.filter(
+        (name): name is string => typeof name === "string",
+      );
+    } else {
+      const prefix = `${SUBSCRIPTION_PREFIX}${keySegment(restaurantId)}:`;
+      const listed = await this.env.CACHE_KV.list({ prefix });
+      names = listed.keys.map(({ name }) => name);
+    }
+
     const records = await Promise.all(
-      listed.keys.map(async ({ name }) => {
+      names.map(async (name) => {
         const record = await this.env.CACHE_KV.get<PushSubscriptionRecord>(
           name,
           "json",
@@ -119,6 +142,21 @@ export class RestaurantOrderPushService {
       (record): record is { key: string; record: PushSubscriptionRecord } =>
         record !== null,
     );
+  }
+
+  private async pruneSubscriptionIndex(
+    restaurantId: string,
+    removedKeys: string[],
+  ): Promise<void> {
+    if (typeof this.env.CACHE_KV.put !== "function") return;
+    const indexKey = pushSubscriptionIndexKey(restaurantId);
+    const indexed = await this.env.CACHE_KV.get<string[]>(indexKey, "json");
+    if (!Array.isArray(indexed)) return;
+    const removed = new Set(removedKeys);
+    const next = indexed.filter((name) => !removed.has(name));
+    if (next.length !== indexed.length) {
+      await this.env.CACHE_KV.put(indexKey, JSON.stringify(next));
+    }
   }
 }
 
