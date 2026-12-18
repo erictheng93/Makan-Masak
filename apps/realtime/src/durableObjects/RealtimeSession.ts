@@ -226,6 +226,9 @@ export class RealtimeSession implements DurableObject {
 
     await this.ensureRoomInfo(roomType, roomId);
 
+    if (this.state.getWebSockets().length >= 500) {
+      return new Response("Room capacity reached", { status: 429 });
+    }
     const webSocketPair = new WebSocketPair();
     const [client, server] = Object.values(webSocketPair);
 
@@ -555,23 +558,26 @@ export class RealtimeSession implements DurableObject {
 
     // 根據事件類型和連線角色決定是否發送
     switch (eventType) {
-      // 訂單事件 - 所有角色都接收
       case RealtimeEventType.NEW_ORDER:
-        return true;
-
-      case RealtimeEventType.ORDER_STATUS_UPDATE:
-      case RealtimeEventType.ORDER_ITEM_STATUS_UPDATE:
-        // 顧客只接收與自己相關的訂單更新
-        if (role === "customer") {
-          // 這裡需要檢查訂單是否屬於該顧客的桌號/座位
-          // 暫時允許所有顧客接收（之後可以優化）
-          return true;
-        }
-        // 廚房和管理員接收所有訂單更新
-        return role === "staff" || role === "admin";
-
       case RealtimeEventType.ORDER_CANCELLED:
-        return true;
+      case RealtimeEventType.ORDER_STATUS_UPDATE:
+      case RealtimeEventType.ORDER_ITEM_STATUS_UPDATE: {
+        if (role !== "customer") return role === "staff" || role === "admin";
+        const auth = connectionInfo.auth;
+        const data = event.data;
+        if (!auth || !data || typeof data !== "object") return false;
+        // Order tokens must never fall back to a wider seat/table match.
+        if (auth.orderId)
+          return "orderId" in data && auth.orderId === String(data.orderId);
+        return (
+          !!auth.seatId &&
+          !!auth.tableId &&
+          "seatId" in data &&
+          auth.seatId === String(data.seatId) &&
+          "tableId" in data &&
+          auth.tableId === String(data.tableId)
+        );
+      }
 
       // 廚房事件 - 只有廚房和管理員接收
       case RealtimeEventType.KITCHEN_ITEM_STATUS:

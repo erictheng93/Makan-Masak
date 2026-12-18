@@ -71,6 +71,7 @@ interface CustomerBindingTokenPayload {
 }
 
 interface SseAuthTokenPayload extends AuthTokenPayload {
+  sid: string;
   purpose: "kitchen_sse";
   aud: "kitchen_sse";
 }
@@ -159,10 +160,16 @@ function isSseAuthTokenPayload(
 ): decoded is SseAuthTokenPayload {
   if (!isAuthTokenPayload(decoded)) return false;
   const payload = decoded as AuthTokenPayload & {
+    sid?: unknown;
     purpose?: unknown;
     aud?: unknown;
   };
-  return payload.purpose === "kitchen_sse" && payload.aud === "kitchen_sse";
+  return (
+    typeof payload.sid === "string" &&
+    !!payload.sid &&
+    payload.purpose === "kitchen_sse" &&
+    payload.aud === "kitchen_sse"
+  );
 }
 
 function normalizeTokenRestaurantId(
@@ -621,64 +628,57 @@ export const sseAuthMiddleware = async (
 ) => {
   try {
     const authHeader = c.req.header("Authorization");
-    let token: string | undefined;
-    let requiresScopedSseToken = false;
-
     if (authHeader?.startsWith("Bearer ")) {
-      token = authHeader.substring(7);
+      const { user } = await authenticateStaffToken(c, authHeader.slice(7), 4);
+      c.set("user", user);
     } else {
-      token = c.req.query("sseToken");
-      requiresScopedSseToken = true;
-    }
-
-    if (!token) {
-      throw unauthorized("Missing authentication token", "MISSING_AUTH_TOKEN");
-    }
-
-    if (!c.env.JWT_SECRET || c.env.JWT_SECRET.length < 32) {
-      console.error(
-        "JWT_SECRET is not set or too short (minimum 32 characters required)",
-      );
-      throw new ApiError(
-        "SERVER_CONFIG_ERROR",
-        "Server configuration error",
-        500,
-      );
-    }
-
-    const decoded = requestJwt(c, token);
-
-    // Verify the signature first: an unsigned/garbage token must never reach
-    // KV (keys over 512 bytes throw, which would surface as a 503).
-    if (c.env.TOKEN_BLACKLIST) {
-      const blacklisted = await c.env.TOKEN_BLACKLIST.get(`token:${token}`);
-      if (blacklisted) {
-        throw unauthorized("Token has been invalidated", "TOKEN_BLACKLISTED");
+      const token = c.req.query("sseToken");
+      if (!token) {
+        throw unauthorized(
+          "Missing authentication token",
+          "MISSING_AUTH_TOKEN",
+        );
       }
-    }
 
-    if (requiresScopedSseToken) {
-      if (!isSseAuthTokenPayload(decoded)) {
+      if (!c.env.JWT_SECRET || c.env.JWT_SECRET.length < 32) {
+        console.error(
+          "JWT_SECRET is not set or too short (minimum 32 characters required)",
+        );
+        throw new ApiError(
+          "SERVER_CONFIG_ERROR",
+          "Server configuration error",
+          500,
+        );
+      }
+
+      const decoded = requestJwt(c, token);
+
+      // Verify the signature first: an unsigned/garbage token must never reach
+      // KV (keys over 512 bytes throw, which would surface as a 503).
+      if (c.env.TOKEN_BLACKLIST) {
+        const blacklisted = await c.env.TOKEN_BLACKLIST.get(`token:${token}`);
+        if (blacklisted) {
+          throw unauthorized("Token has been invalidated", "TOKEN_BLACKLISTED");
+        }
+      }
+
+      if (!isSseAuthTokenPayload(decoded))
         throw unauthorized("Invalid SSE token claims", "TOKEN_INVALID");
+      const now = Math.floor(Date.now() / 1000);
+      if (decoded.exp <= now) {
+        throw unauthorized("Token has expired", "TOKEN_EXPIRED");
       }
-    } else if (!isAuthTokenPayload(decoded)) {
-      throw unauthorized("Invalid token claims", "TOKEN_INVALID");
-    }
 
-    const now = Math.floor(Date.now() / 1000);
-    if (decoded.exp <= now) {
-      throw unauthorized("Token has expired", "TOKEN_EXPIRED");
-    }
-
-    const userRecord = await loadTokenUser(c, tokenPrincipal(decoded));
-    if (!userRecord) {
-      if (decoded.sub) {
+      const userRecord = await loadTokenUser(c, tokenPrincipal(decoded));
+      if (!userRecord)
         throw unauthorized("User not found or inactive", "USER_INACTIVE");
-      }
-      if (c.env.NODE_ENV === "production") {
-        throw unauthorized("User not found or inactive", "USER_INACTIVE");
-      }
-    } else {
+      const session = await c.env.DB.prepare(
+        "SELECT id FROM sessions WHERE id = ? AND user_id = ? AND is_active = 1 AND expires_at_ms > ? LIMIT 1",
+      )
+        .bind(decoded.sid, userRecord.id, Date.now())
+        .first();
+      if (!session || userRecord.restaurantId !== decoded.restaurantId)
+        throw unauthorized("Session has been invalidated", "TOKEN_INVALIDATED");
       const tokenVersion = typeof decoded.tv === "number" ? decoded.tv : 1;
       if (!userRecord.isActive) {
         throw unauthorized("User not found or inactive", "USER_INACTIVE");
@@ -692,17 +692,14 @@ export const sseAuthMiddleware = async (
       ) {
         throw unauthorized("Invalid token claims", "TOKEN_INVALID");
       }
+      c.set("user", {
+        id: userRecord.id,
+        publicId: userRecord.publicId,
+        username: decoded.username,
+        role: decoded.role,
+        restaurantId: userRecord.restaurantId,
+      });
     }
-
-    c.set("user", {
-      id: userRecord?.id ?? tokenPrincipal(decoded),
-      publicId: userRecord?.publicId ?? tokenPrincipal(decoded),
-      username: decoded.username,
-      role: decoded.role,
-      restaurantId:
-        userRecord?.restaurantId ??
-        normalizeTokenRestaurantId(decoded.restaurantId),
-    });
   } catch (error) {
     throw toAuthFailure(error);
   }

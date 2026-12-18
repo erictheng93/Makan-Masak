@@ -1099,7 +1099,8 @@ export class AuthService implements IAuthService {
       };
 
       // Store in cache for quick access
-      const eventKey = `security-event:${Date.now()}`;
+      // KV lists keys lexically. Reverse the timestamp so the first page is newest.
+      const eventKey = `security-event:v2:${Number.MAX_SAFE_INTEGER - Date.now()}:${crypto.randomUUID()}`;
       await this.cache.set(eventKey, securityEvent, CACHE_TTL.LONG);
 
       this.logger.info("Security event logged", {
@@ -1119,11 +1120,24 @@ export class AuthService implements IAuthService {
     userId?: string,
     limit = 50,
   ): Promise<SecurityEvent[]> {
-    this.logger.warn("getSecurityEvents not fully implemented", {
-      userId,
-      limit,
-    });
-    return [];
+    const events: SecurityEvent[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await this.env.CACHE_KV.list({
+        prefix: "security-event:v2:",
+        limit: Math.min(100, limit - events.length),
+        cursor,
+      });
+      const rows = await Promise.all(
+        page.keys.map(({ name }) => this.cache.get<SecurityEvent>(name)),
+      );
+      for (const event of rows) {
+        if (event && (!userId || event.userId === userId))
+          events.push({ ...event, timestamp: new Date(event.timestamp) });
+      }
+      cursor = page.list_complete ? undefined : page.cursor;
+    } while (cursor && events.length < limit);
+    return events;
   }
 
   async checkAccountSecurity(userId: string): Promise<AccountSecurity> {
@@ -1135,11 +1149,13 @@ export class AuthService implements IAuthService {
       .where(eq(users.id, userId))
       .get();
 
+    const failedLoginAttempts =
+      (await this.cache.get<number>(accountFailureKey(userId))) ?? 0;
     return {
-      failedLoginAttempts: 0,
-      passwordStrength: "MEDIUM",
+      failedLoginAttempts,
+      passwordStrength: "UNKNOWN",
       lastPasswordChangeAt: user?.passwordChangedAt || undefined,
-      suspiciousActivity: false,
+      suspiciousActivity: failedLoginAttempts >= LOGIN_USERNAME_FAILURE_LIMIT,
     };
   }
 

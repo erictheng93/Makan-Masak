@@ -222,12 +222,23 @@ app.post(
     }
 
     const now = Math.floor(Date.now() / 1000);
+    const verified = c.get("verifiedJwt");
+    if (!verified || typeof verified.payload === "string")
+      throw forbidden("Missing staff session");
+    const session = await c.env.DB.prepare(
+      "SELECT id FROM sessions WHERE user_id = ? AND token = ? AND is_active = 1 AND expires_at_ms > ? LIMIT 1",
+    )
+      .bind(user.id, verified.token, Date.now())
+      .first<{ id: string }>();
+    if (!session) throw forbidden("Invalid staff session");
     const sseToken = await sign(
       {
         id: user.id,
         username: user.username,
         role: user.role,
         restaurantId,
+        sid: session.id,
+        tv: verified.payload.tv ?? 1,
         purpose: "kitchen_sse",
         aud: "kitchen_sse",
         iat: now,

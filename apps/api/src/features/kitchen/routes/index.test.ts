@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("../../../middleware/auth", () => ({
   authMiddleware: vi.fn(async (c, next) => {
+    c.set("verifiedJwt", { token: "staff", payload: { tv: 3 } });
     c.set("user", mocks.currentUser);
     await next();
   }),
@@ -98,7 +99,12 @@ function createEnv() {
   const store = new Map<string, string>();
   return {
     JWT_SECRET: "test-jwt-secret-for-kitchen-routes-32",
-    DB: { binding: "db" },
+    DB: {
+      binding: "db",
+      prepare: () => ({
+        bind: () => ({ first: async () => ({ id: "session-1" }) }),
+      }),
+    },
     CACHE_KV: {
       get: vi.fn(async (key: string, type?: string) => {
         const value = store.get(key) ?? null;
@@ -326,6 +332,8 @@ describe("kitchen routes", () => {
       id: "user-22",
       role: 2,
       restaurantId: "restaurant-1",
+      sid: "session-1",
+      tv: 3,
       purpose: "kitchen_sse",
       aud: "kitchen_sse",
     });
@@ -369,7 +377,7 @@ describe("kitchen routes", () => {
       { defer: undefined },
     );
     expect(mocks.resolveOrderIdentity).toHaveBeenCalledWith(
-      { binding: "db" },
+      expect.objectContaining({ binding: "db" }),
       "44",
       { restaurantId: "restaurant-1" },
     );
@@ -389,7 +397,7 @@ describe("kitchen routes", () => {
 
     expect(response.status).toBe(200);
     expect(mocks.resolveOrderIdentity).toHaveBeenCalledWith(
-      { binding: "db" },
+      expect.objectContaining({ binding: "db" }),
       "018f0000-0000-7000-8000-000000000044",
       { restaurantId: "restaurant-1" },
     );

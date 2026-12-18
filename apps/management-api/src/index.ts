@@ -53,6 +53,19 @@ function resolveCorsOrigin(
 // Global Middleware
 // ============================================================
 
+app.use("*", async (c, next) => {
+  await next();
+  c.res.headers.set("X-Content-Type-Options", "nosniff");
+  c.res.headers.set("X-Frame-Options", "DENY");
+  c.res.headers.set("Referrer-Policy", "no-referrer");
+  c.res.headers.set(
+    "Content-Security-Policy",
+    "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+  );
+  if (c.env.NODE_ENV === "production")
+    c.res.headers.set("Strict-Transport-Security", "max-age=31536000");
+});
+
 // CORS configuration
 app.use(
   "*",
@@ -78,6 +91,43 @@ app.use("*", async (c, next) => {
   if (!c.res.headers.get("Access-Control-Allow-Origin")) {
     c.res.headers.delete("Access-Control-Allow-Credentials");
   }
+});
+
+app.use("/api/*", async (c, next) => {
+  const limiter = c.env.MANAGEMENT_RATE_LIMITER;
+  if (
+    limiter &&
+    !(
+      await limiter.limit({
+        key: c.req.header("CF-Connecting-IP") || "unknown",
+      })
+    ).success
+  ) {
+    c.header("Retry-After", "60");
+    return c.json(
+      {
+        success: false,
+        error: { code: "RATE_LIMITED", message: "Too many requests" },
+      },
+      429,
+    );
+  }
+  if (
+    c.env.NODE_ENV === "production" &&
+    (!limiter ||
+      !c.env.JWT_SECRET ||
+      c.env.JWT_SECRET.length < 32 ||
+      (c.env.MANAGEMENT_JWT_SECRET && c.env.MANAGEMENT_JWT_SECRET.length < 32))
+  ) {
+    return c.json(
+      {
+        success: false,
+        error: { code: "SERVER_CONFIG_ERROR", message: "Service unavailable" },
+      },
+      503,
+    );
+  }
+  await next();
 });
 
 // Logging and timing

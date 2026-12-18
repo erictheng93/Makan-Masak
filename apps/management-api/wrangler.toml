@@ -137,3 +137,13 @@ name = "ONBOARDING_NOTIFICATION_EMAIL"
 # - PLATFORM_NOTIFICATION_EMAIL_FROM: Sender on a domain onboarded to
 #   Cloudflare Email Service
 # - CF_API_TOKEN / CF_ACCOUNT_ID: Legacy fallback names for platform provisioning
+
+[env.production.observability]
+enabled = true
+
+[[env.production.ratelimits]]
+name = "MANAGEMENT_RATE_LIMITER"
+namespace_id = "2001"
+[env.production.ratelimits.simple]
+limit = 60
+period = 60

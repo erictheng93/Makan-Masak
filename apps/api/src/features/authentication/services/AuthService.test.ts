@@ -81,7 +81,12 @@ function createService(waitUntil?: (work: Promise<unknown>) => void) {
   return new AuthService(
     {
       DB: {} as D1Database,
-      CACHE_KV: {} as KVNamespace,
+      CACHE_KV: {
+        list: async () => ({
+          keys: [{ name: "security-event:v2:test" }],
+          list_complete: true,
+        }),
+      } as unknown as KVNamespace,
     } as Env,
     waitUntil,
   );
@@ -395,7 +400,7 @@ describe("AuthService", () => {
       ),
     ).toBe(true);
     expect(mocks.cache.set).toHaveBeenCalledWith(
-      "security-event:1780790400000",
+      expect.stringMatching(/^security-event:v2:\d+:/),
       expect.objectContaining({
         type: "LOGIN",
         userId: "user-7",
@@ -463,7 +468,7 @@ describe("AuthService", () => {
       expect.any(Number),
     );
     expect(mocks.cache.set).toHaveBeenCalledWith(
-      "security-event:1780790400000",
+      expect.stringMatching(/^security-event:v2:\d+:/),
       expect.objectContaining({
         type: "LOGIN_FAILED",
         username: "owner",
@@ -496,7 +501,7 @@ describe("AuthService", () => {
 
     expect(mocks.dbAuthService.login).not.toHaveBeenCalled();
     expect(mocks.cache.set).toHaveBeenCalledWith(
-      "security-event:1780790400000",
+      expect.stringMatching(/^security-event:v2:\d+:/),
       expect.objectContaining({
         type: "ACCOUNT_LOCKED",
         username: "owner",
@@ -649,7 +654,7 @@ describe("AuthService", () => {
     await expect(service.logout("user-7", "access-token")).resolves.toBe(true);
     expect(mocks.cache.delete).toHaveBeenCalledWith("token:access-token");
     expect(mocks.cache.set).toHaveBeenCalledWith(
-      "security-event:1780790400000",
+      expect.stringMatching(/^security-event:v2:\d+:/),
       expect.objectContaining({ type: "LOGOUT", userId: "user-7" }),
       expect.any(Number),
     );
@@ -880,11 +885,15 @@ describe("AuthService", () => {
     mockSelectGet({ passwordChangedAt: new Date("2026-01-01T00:00:00.000Z") });
     const service = createService();
 
+    mocks.cache.get.mockResolvedValueOnce(5).mockResolvedValueOnce({
+      type: "LOGIN",
+      timestamp: "2026-01-01T00:00:00Z",
+    });
     await expect(service.checkAccountSecurity("user-7")).resolves.toMatchObject(
       {
-        failedLoginAttempts: 0,
-        passwordStrength: "MEDIUM",
-        suspiciousActivity: false,
+        failedLoginAttempts: 5,
+        passwordStrength: "UNKNOWN",
+        suspiciousActivity: true,
         lastPasswordChangeAt: new Date("2026-01-01T00:00:00.000Z"),
       },
     );
@@ -907,7 +916,9 @@ describe("AuthService", () => {
       platformDistribution: { ios: 4, web: 8 },
       topCountries: [],
       twoFactorAdoptionRate: 0,
-      recentSecurityEvents: [],
+      recentSecurityEvents: [
+        { type: "LOGIN", timestamp: new Date("2026-01-01T00:00:00Z") },
+      ],
     });
   });
 

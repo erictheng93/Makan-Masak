@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { Context, Next } from "hono";
 import { verify } from "hono/jwt";
 import type { Env } from "../types/env";
@@ -339,9 +340,14 @@ export const apiKeyAuth = async (c: Context<{ Bindings: Env }>, next: Next) => {
       );
     }
 
-    const validApiKey = c.env.API_KEY;
+    const encoder = new TextEncoder();
+    const supplied = encoder.encode(apiKey);
+    const expected = encoder.encode(c.env.API_KEY);
 
-    if (apiKey !== validApiKey) {
+    if (
+      supplied.length !== expected.length ||
+      !timingSafeEqual(supplied, expected)
+    ) {
       return c.json(
         {
           success: false,

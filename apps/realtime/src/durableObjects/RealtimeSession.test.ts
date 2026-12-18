@@ -1066,7 +1066,19 @@ describe("RealtimeSession message, routing, and validation behavior", () => {
 
     expect(
       internals(session).shouldSendEventToConnection(statusEvent, customer),
-    ).toBe(true);
+    ).toBe(false);
+    const bound = connection({ auth: { ...customer.auth!, orderId: "1001" } });
+    for (const update of [statusEvent, itemStatusEvent]) {
+      expect(
+        internals(session).shouldSendEventToConnection(update, bound),
+      ).toBe(true);
+      expect(
+        internals(session).shouldSendEventToConnection(
+          update,
+          connection({ auth: { ...customer.auth!, orderId: "1002" } }),
+        ),
+      ).toBe(false);
+    }
     expect(
       internals(session).shouldSendEventToConnection(itemStatusEvent, staff),
     ).toBe(true);

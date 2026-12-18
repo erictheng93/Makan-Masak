@@ -289,7 +289,7 @@ export interface AccountSecurity {
   failedLoginAttempts: number;
   lastFailedLoginAt?: Date;
   lockoutUntil?: Date;
-  passwordStrength: "WEAK" | "MEDIUM" | "STRONG" | "VERY_STRONG";
+  passwordStrength: "UNKNOWN" | "WEAK" | "MEDIUM" | "STRONG" | "VERY_STRONG";
   lastPasswordChangeAt?: Date;
   suspiciousActivity: boolean;
 }

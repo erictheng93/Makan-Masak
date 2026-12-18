@@ -21,6 +21,7 @@ import type {
 export interface ManagementEnv {
   // Environment variables
   NODE_ENV: string;
+  MANAGEMENT_RATE_LIMITER?: RateLimit;
   API_VERSION: string;
   API_BASE_URL: string;
   CORS_ORIGIN: string;
