@@ -51,8 +51,7 @@
         "apps/kitchen-display/src/components/performance/PerformanceDashboard.vue",
         "apps/kitchen-display/src/components/shortcuts/EnhancedShortcutsPanel.vue",
         "apps/kitchen-display/src/components/shortcuts/KeyboardShortcutsHelp.vue",
-        "apps/kitchen-display/src/components/statistics/InteractiveStatsPanel.vue",
-        "apps/kitchen-display/src/components/workflow/WorkflowAutomation.vue"
+        "apps/kitchen-display/src/components/statistics/InteractiveStatsPanel.vue"
       ],
       "unreachableOther": [],
       "needsReview": []
