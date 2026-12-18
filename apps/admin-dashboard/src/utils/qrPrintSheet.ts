@@ -1,5 +1,3 @@
-import QRCode from "qrcode";
-
 /**
  * Builds the printable QR sheet used for table and seat stickers.
  *
@@ -32,7 +30,8 @@ const SHEET_STYLE = [
 ].join("");
 
 /** Encode one QR payload to a PNG data URL at print resolution. */
-export function toPrintableDataUrl(content: string): Promise<string> {
+export async function toPrintableDataUrl(content: string): Promise<string> {
+  const { default: QRCode } = await import("qrcode");
   return QRCode.toDataURL(content, {
     width: QR_PRINT_SIZE,
     margin: 1,

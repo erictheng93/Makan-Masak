@@ -31,7 +31,6 @@
 
 <script setup lang="ts">
 import { ref, watchEffect } from "vue";
-import QRCode from "qrcode";
 
 const props = withDefaults(
   defineProps<{
@@ -62,6 +61,7 @@ watchEffect(async () => {
     return;
   }
   try {
+    const { default: QRCode } = await import("qrcode");
     dataUrl.value = await QRCode.toDataURL(props.content, {
       width: props.size,
       margin: 1,

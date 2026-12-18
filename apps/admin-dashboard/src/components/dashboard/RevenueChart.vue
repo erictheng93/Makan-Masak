@@ -202,14 +202,20 @@ const getPeriodLabel = () => {
 };
 
 watch(
-  () => [props.loading, props.data, props.period, currencyCode.value],
+  () => [
+    props.loading,
+    props.data,
+    props.data?.length,
+    props.period,
+    currencyCode.value,
+  ],
   () => {
     if (props.loading || !props.data?.length) {
       chartInstance?.destroy();
       chartInstance = null;
     } else createChart();
   },
-  { deep: true, flush: "post" },
+  { flush: "post" },
 );
 
 onMounted(() => {

@@ -366,11 +366,10 @@ const renderPieLegend = (
 };
 
 watch(
-  () => props.data,
+  () => [props.data, props.data?.labels?.length, props.data?.datasets?.length],
   () => {
     renderChart();
   },
-  { deep: true },
 );
 
 watch(
