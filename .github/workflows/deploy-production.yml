@@ -30,25 +30,26 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
   deployments: write
 
 env:
   NODE_VERSION: "26"
 
 jobs:
-  # Manual operator gate. Before dispatching, verify that the latest main CI
-  # run is green; this workflow only validates the explicit confirmation text.
   check-tests:
     name: ✅ 確認測試通過
     runs-on: ubuntu-latest
-    if: >-
-      (github.event_name == 'workflow_dispatch' &&
-        inputs.confirm_production == 'DEPLOY PRODUCTION') ||
-      github.event.workflow_run.conclusion == 'success'
-
-
+    if: github.ref == 'refs/heads/main' && inputs.confirm_production == 'DEPLOY PRODUCTION'
     steps:
-      - run: echo "Production deploy gate passed."
+      - name: Require green push CI for the current main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA&per_page=1" --jq '.workflow_runs[0].conclusion')
+          test "$result" = success || { echo "::error::CI is missing, pending or unsuccessful for $GITHUB_SHA"; exit 1; }
 
   deploy-production:
     name: 🚀 部署到正式環境
@@ -61,7 +62,7 @@ jobs:
       - name: 📦 Checkout 程式碼
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.sha }}
 
       - name: 📦 安裝 pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -79,6 +80,20 @@ jobs:
         run: pnpm run build
         env:
           NODE_ENV: production
+
+      - name: Check both D1 migration tracks
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          check_migrations() {
+            result=$(pnpm exec wrangler d1 migrations list "$1" --remote --env production --config="apps/$2/wrangler.toml")
+            echo "$result"
+            grep -Fq 'No migrations to apply!' <<< "$result" || { echo "::error::Review pending migrations for $1 before deploying"; exit 1; }
+          }
+          check_migrations makanmasak-prod api
+          check_migrations makanmasak-management-prod management-api
 
       - name: 🚀 部署到 Cloudflare (Production)
         run: pnpm run deploy:prod
@@ -135,6 +150,11 @@ jobs:
           probe "Customer app" "${PRODUCTION_CUSTOMER_URL}" '<div id="app"'
           probe "Kitchen display" "${PRODUCTION_KITCHEN_URL}" '<div id="app"'
 
+          probe "Realtime" "https://realtime.makanmasak.com/health" '"status":"healthy"'
+          probe "Management API" "https://manage-api.makanmasak.com/health" '"status":"healthy"'
+          for app in admin management onboarding; do
+            probe "$app" "https://$app.makanmasak.com" '<div id="app"'
+          done
           exit "$failed"
         env:
           # Three distinct hosts. PRODUCTION_URL is the API origin

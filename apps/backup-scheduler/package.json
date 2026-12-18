@@ -10,8 +10,7 @@
     "typecheck": "pnpm --filter @makanmasak/api typecheck",
     "lint": "pnpm --filter @makanmasak/api lint",
     "test": "pnpm run build",
-    "deploy": "wrangler deploy",
-    "deploy:prod": "node ../../scripts/api-deploy.cjs --env production"
+    "deploy": "wrangler deploy"
   },
   "devDependencies": {
     "wrangler": "^4.175.0"

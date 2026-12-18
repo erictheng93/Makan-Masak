@@ -122,3 +122,6 @@ namespace_id = "2002"
   [env.production.ratelimits.simple]
   limit = 30
   period = 60
+
+[env.production.observability]
+enabled = true

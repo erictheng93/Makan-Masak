@@ -58,14 +58,39 @@ const REQUIRED_PRODUCTION_RUNTIME_VARS = new Map([
 // escape hatch (CHECK_PRODUCTION_CONFIG_REQUIRE_DEPLOYMENT_SECRETS=false) is
 // all-or-nothing, so every deploy blocked over a confined feature raises the
 // odds someone sets it and disables the JWT_SECRET/QR_SIGNING_KEY checks too.
+const jwt = {
+  name: "JWT_SECRET",
+  level: "required",
+  why: "verifies platform tokens",
+};
+const internalToken = {
+  name: "INTERNAL_API_TOKEN",
+  level: "required",
+  why: "authenticates API to management API requests",
+};
 const REQUIRED_DEPLOYMENT_SECRETS = new Map([
+  [
+    "apps/realtime/wrangler.toml",
+    [
+      {
+        anyOf: [["REALTIME_JWT_SECRET"], ["JWT_SECRET"]],
+        label: "realtime signing secret",
+        level: "required",
+        why: "verifies WebSocket tokens",
+      },
+    ],
+  ],
+  ["apps/management-api/wrangler.toml", [jwt, internalToken]],
+  ["apps/image-processor/wrangler.toml", [jwt]],
   [
     "apps/api/wrangler.toml",
     [
+      jwt,
+      internalToken,
       {
-        name: "JWT_SECRET",
-        level: "required",
-        why: "signs and verifies every staff/customer session token",
+        name: "SLACK_WEBHOOK_URL",
+        level: "recommended",
+        why: "delivers critical API and browser error alerts from the Worker",
       },
       {
         name: "QR_SIGNING_KEY",

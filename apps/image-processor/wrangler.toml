@@ -87,3 +87,6 @@ binding = "DB"
 database_name = "makanmakan-local"
 # Provision with: wrangler d1 create makanmakan-local --local
 database_id = "local"
+
+[env.production.observability]
+enabled = true

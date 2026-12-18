@@ -39,6 +39,21 @@ last error, correct the cause, and re-enable the schedule. For example, an
 hourly schedule requires the minute polling profile. Each restaurant can start
 up to ten recorded backup attempts per rolling hour, including manual backups.
 
+## Encrypted D1 archive recovery
+
+Follow the [age decryption and D1 import procedure](../../scripts/archive/README.md)
+on an isolated host. Match the database prefix, timestamp and workflow attempt.
+Use the offline identity, restrict permissions with `umask 077` and restore into
+an empty local database first. Require integrity_check to return `ok`, zero
+foreign-key violations and representative order totals matching the source.
+Record the archive key, recovery duration and results without customer data.
+Keep the production database intact until a separate cutover is approved.
+
+For an alert drill, point a disposable external probe at a controlled failing
+endpoint. Verify the on-call recipient receives both failure and recovery,
+record their timestamps, and remove the test probe. Verify the latest successful
+archive for each database independently and escalate a missing daily archive.
+
 ## Uptime Monitoring
 
 Configure external uptime monitoring against these production targets:

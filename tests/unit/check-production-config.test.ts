@@ -55,7 +55,9 @@ function allApiSecretNames(): string[] {
 /** A deployed-secret reader that reports the given names for the API Worker. */
 function deployedSecrets(names: string[]) {
   return (relativeFile: string) =>
-    relativeFile === API_TOML ? new Set(names) : new Set<string>();
+    relativeFile === API_TOML
+      ? new Set(names)
+      : new Set(["JWT_SECRET", "INTERNAL_API_TOKEN"]);
 }
 
 function textOf(findings: Finding[]): string {
@@ -63,6 +65,21 @@ function textOf(findings: Finding[]): string {
 }
 
 describe("check-production-config", () => {
+  it.each(["management-api", "realtime", "image-processor"])(
+    "checks live secrets for %s",
+    (app) => {
+      const file = "apps/" + app + "/wrangler.toml";
+      const result = checkProductionConfig({
+        root: ROOT_DIR,
+        env: {},
+        readDeployedSecrets: (path) =>
+          path === file
+            ? new Set()
+            : deployedSecrets(allApiSecretNames())(path),
+      });
+      expect(result.violations.some((v) => v.file === file)).toBe(true);
+    },
+  );
   it("still requires at least one deployment secret", () => {
     // Regression guard for the incident this gate exists to prevent: the map
     // was an empty Map, so `pnpm deploy:prod` deployed a Worker with three
@@ -159,6 +176,7 @@ describe("check-production-config", () => {
         "CLOUDFLARE_API_TOKEN",
         "JWT_SECRET",
         "QR_SIGNING_KEY",
+        "INTERNAL_API_TOKEN",
       ]),
     });
 
@@ -249,6 +267,7 @@ describe("check-production-config", () => {
       readDeployedSecrets: deployedSecrets([
         "JWT_SECRET",
         "QR_SIGNING_KEY",
+        "INTERNAL_API_TOKEN",
         "ENCRYPTION_KEY",
         // A username without its password is not a usable vendor.
         "MITAKE_USERNAME",

@@ -104,3 +104,6 @@ bucket_name = "makanmasak-backups-prod"
 binding = "ANALYTICS"
 dataset = "makanmasak-backup-metrics-prod"
 
+
+[env.production.observability]
+enabled = true
