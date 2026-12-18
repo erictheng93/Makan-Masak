@@ -16,11 +16,12 @@ import type {
   TimeSlotAvailability,
   UpdateReservationRequest,
 } from "@makanmasak/shared-types";
-import { normalizeE164Phone } from "@makanmasak/utils";
+import { z } from "zod";
+import { badRequest, normalizeE164Phone } from "@makanmasak/utils";
 import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { orders } from "../schema/orders";
 import type { NewReservation } from "../schema/reservations";
-import { reservations } from "../schema/reservations";
+import { reservations, reservationSlots } from "../schema/reservations";
 import { restaurants } from "../schema/restaurants";
 import { tables } from "../schema/tables";
 import { BaseService, type CloudflareEnv } from "./base";
@@ -31,6 +32,20 @@ import {
 } from "./ReservationNotificationService";
 import { DEFAULT_TABLE_OCCUPANCY_MS } from "./table-state";
 import { assertReservationTransition } from "./ticket-primitives/reservation-state-machine";
+
+// Match the service-booking batch ceiling, including both ends of the date range.
+const MAX_BATCH_SLOTS = 1000;
+const slotBatchSchema = z.object({
+  restaurantId: z.string().min(1),
+  startDate: z.iso.date(),
+  endDate: z.iso.date(),
+  timeSlots: z
+    .array(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/))
+    .min(1)
+    .max(MAX_BATCH_SLOTS),
+  maxCapacity: z.number().int().positive(),
+  maxTables: z.number().int().positive(),
+});
 
 interface ReservationDbRow {
   id: string;
@@ -804,26 +819,48 @@ export class ReservationService extends BaseService {
    * 批次建立時段
    */
   async batchCreateSlots(data: BatchCreateSlotsRequest): Promise<number> {
+    if (!slotBatchSchema.safeParse(data).success) {
+      throw badRequest("預約時段參數格式不正確");
+    }
+    const start = Date.parse(data.startDate);
+    const days = (Date.parse(data.endDate) - start) / 86400000 + 1;
+    if (days < 1 || days > 366) {
+      throw badRequest("預約日期範圍須為 1 至 366 天");
+    }
+    const times = [...new Set(data.timeSlots)];
+    if (days * times.length > MAX_BATCH_SLOTS) {
+      throw badRequest(`每批最多建立 ${MAX_BATCH_SLOTS} 個預約時段`);
+    }
     try {
-      const startDate = new Date(data.startDate);
-      const endDate = new Date(data.endDate);
-      const days =
-        Math.ceil(
-          (endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24),
-        ) + 1;
-
-      if (days <= 0 || !data.timeSlots.length) return 0;
       const dates = Array.from({ length: days }, (_, i) =>
-        new Date(startDate.getTime() + i * 86400000).toISOString().slice(0, 10),
+        new Date(start + i * 86400000).toISOString().slice(0, 10),
       );
+      const slots = reservationSlots;
+      const columns = [
+        slots.id,
+        slots.restaurantId,
+        slots.date,
+        slots.timeSlot,
+        slots.maxCapacity,
+        slots.maxTables,
+        slots.createdAt,
+        slots.updatedAt,
+      ];
+      const unique = [slots.restaurantId, slots.date, slots.timeSlot];
+      // SQLite INSERT and ON CONFLICT require unqualified column names.
+      const names = (fields: typeof columns) =>
+        sql.join(
+          fields.map((field) => sql.identifier(field.name)),
+          sql`, `,
+        );
       const now = Date.now();
       // Match generateUUID's 96-bit rsv_ IDs. Only the two input axes cross the wire.
       const result = await this.db.run(sql`
-        INSERT INTO reservation_slots (id, restaurant_id, date, time_slot, max_capacity, max_tables, created_at, updated_at)
+        INSERT INTO ${slots} (${names(columns)})
         SELECT 'rsv_' || lower(hex(randomblob(12))), ${data.restaurantId}, d.value, t.value,
                ${data.maxCapacity}, ${data.maxTables}, ${now}, ${now}
-        FROM json_each(${JSON.stringify(dates)}) d CROSS JOIN json_each(${JSON.stringify(data.timeSlots)}) t WHERE true
-        ON CONFLICT(restaurant_id,date,time_slot) DO NOTHING
+        FROM json_each(${JSON.stringify(dates)}) d CROSS JOIN json_each(${JSON.stringify(times)}) t WHERE true
+        ON CONFLICT(${names(unique)}) DO NOTHING
       `);
       return result.meta.changes;
     } catch (error) {

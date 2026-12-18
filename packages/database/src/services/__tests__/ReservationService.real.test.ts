@@ -249,6 +249,29 @@ beforeEach(async () => {
   service = new ReservationService(testDb.db as D1Database, env);
 });
 
+it("bounds the inclusive date range and slot grid before writing any rows", async () => {
+  const batch = {
+    restaurantId: RESTAURANT_ID,
+    startDate: "2028-01-01",
+    endDate: "2028-12-31",
+    timeSlots: ["11:00"],
+    maxCapacity: 12,
+    maxTables: 3,
+  };
+  for (const invalid of [
+    { endDate: "2029-01-01" },
+    { endDate: "2027-12-31" },
+    { startDate: "2028-02-30" },
+    { timeSlots: ["24:00"] },
+    { timeSlots: ["11:00", "12:00", "13:00"] },
+  ]) {
+    await expect(
+      service.batchCreateSlots({ ...batch, ...invalid }),
+    ).rejects.toMatchObject({ status: 400 });
+  }
+  expect(await service.batchCreateSlots(batch)).toBe(366);
+});
+
 it("creates the date × time grid once and counts only new slots", async () => {
   const data = {
     restaurantId: RESTAURANT_ID,
