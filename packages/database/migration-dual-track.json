@@ -202,6 +202,10 @@
     {
       "fresh": "0050_expense_calendar_date.sql",
       "reason": "Enforces calendar dates on the platform-only restaurant_expenses table."
+    },
+    {
+      "fresh": "0051_query_indexes.sql",
+      "reason": "Platform-only query indexes and removal of redundant indexes covered by unique constraints."
     }
   ],
   "legacyOnly": [

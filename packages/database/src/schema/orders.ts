@@ -162,6 +162,11 @@ export const orders = sqliteTable(
   },
   (table) => ({
     // 關鍵索引優化
+    restaurantCreatedIdx: index("orders_restaurant_created_idx").on(
+      table.restaurantId,
+      table.createdAt,
+    ),
+    seatIdx: index("orders_seat_idx").on(table.seatId),
     restaurantStatusIdx: index("orders_restaurant_status_idx").on(
       table.restaurantId,
       table.status,

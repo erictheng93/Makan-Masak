@@ -58,7 +58,6 @@ export const sessions = sqliteTable(
       table.userId,
       table.isActive,
     ),
-    tokenIdx: index("sessions_token_idx").on(table.token),
     expiresIdx: index("sessions_expires_idx").on(table.expiresAt),
   }),
 );

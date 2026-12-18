@@ -249,6 +249,19 @@ beforeEach(async () => {
   service = new ReservationService(testDb.db as D1Database, env);
 });
 
+it("creates the date × time grid once and counts only new slots", async () => {
+  const data = {
+    restaurantId: RESTAURANT_ID,
+    startDate: "2026-12-31",
+    endDate: "2027-01-01",
+    timeSlots: ["11:00", "11:30", "11:00"],
+    maxCapacity: 12,
+    maxTables: 3,
+  };
+  expect(await service.batchCreateSlots(data)).toBe(4);
+  expect(await service.batchCreateSlots(data)).toBe(0);
+});
+
 describe("ReservationService.updateReservation — real D1", () => {
   it("persists field updates via the real Drizzle update path", async () => {
     const id = "rsv-real-happy";

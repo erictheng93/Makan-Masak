@@ -110,7 +110,6 @@ export const tables = sqliteTable(
       table.isOccupied,
       table.isActive,
     ),
-    qrCodeIdx: index("tables_qr_code_idx").on(table.qrCode),
   }),
 );
 

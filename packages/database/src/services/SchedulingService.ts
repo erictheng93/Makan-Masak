@@ -903,32 +903,41 @@ export class SchedulingService extends BaseService {
       currentDate.setDate(currentDate.getDate() + 1);
     }
 
-    // Pre-fetch conflict data for the entire range (2 queries instead of N×6-12)
-    const weekBefore = new Date(startDate);
-    weekBefore.setDate(weekBefore.getDate() - 7);
-    const dayAfter = new Date(endDate);
-    dayAfter.setDate(dayAfter.getDate() + 1);
-
+    const employeeIds = sql`(SELECT value FROM json_each(${JSON.stringify(data.employeeIds)}))`;
     const [existingSchedules, existingLeaves] = await Promise.all([
       this.db
-        .select()
+        .select({
+          id: employeeSchedules.id,
+          employeeId: employeeSchedules.employeeId,
+          workDate: employeeSchedules.workDate,
+          startTime: employeeSchedules.startTime,
+          endTime: employeeSchedules.endTime,
+        })
         .from(employeeSchedules)
         .where(
           and(
             eq(employeeSchedules.restaurantId, data.restaurantId),
+            sql`${employeeSchedules.employeeId} IN ${employeeIds}`,
             between(
               employeeSchedules.workDate,
-              weekBefore.toISOString().split("T")[0],
-              dayAfter.toISOString().split("T")[0],
+              data.dateRange.startDate,
+              data.dateRange.endDate,
             ),
             sql`${employeeSchedules.status} != 'cancelled'`,
           ),
         ),
       this.db
-        .select()
+        .select({
+          id: leaveRequests.id,
+          employeeId: leaveRequests.employeeId,
+          startDate: leaveRequests.startDate,
+          endDate: leaveRequests.endDate,
+        })
         .from(leaveRequests)
         .where(
           and(
+            eq(leaveRequests.restaurantId, data.restaurantId),
+            sql`${leaveRequests.employeeId} IN ${employeeIds}`,
             eq(leaveRequests.status, "approved"),
             lte(leaveRequests.startDate, data.dateRange.endDate),
             gte(leaveRequests.endDate, data.dateRange.startDate),
@@ -1297,79 +1306,35 @@ export class SchedulingService extends BaseService {
     const warnings: DetectedSchedulingConflict[] = [];
     const info: DetectedSchedulingConflict[] = [];
 
-    // Check overlapping shifts
-    const overlapping = await this.checkOverlappingShifts(
-      scheduleData.employeeId,
-      scheduleData.workDate,
-      scheduleData.startTime,
-      scheduleData.endTime,
-    );
-    conflicts.push(...overlapping);
-
-    // Check rest period (11 hours)
-    const restViolations = await this.checkRestPeriod(
-      scheduleData.employeeId,
-      scheduleData.workDate,
-      scheduleData.startTime,
-    );
-    conflicts.push(...restViolations);
-
-    // Check daily hours (max 12 hours)
-    const dailyHours = await this.checkDailyHours(
-      scheduleData.employeeId,
-      scheduleData.workDate,
-      scheduleData.scheduledHours,
-    );
-    if (dailyHours) warnings.push(dailyHours);
-
-    // Check weekly hours (max 46 hours)
-    const weeklyHours = await this.checkWeeklyHours(
-      scheduleData.employeeId,
-      scheduleData.workDate,
-      scheduleData.scheduledHours,
-    );
-    if (weeklyHours) warnings.push(weeklyHours);
-
-    // Check consecutive days (max 6 days)
-    const consecutiveDays = await this.checkConsecutiveDays(
-      scheduleData.employeeId,
-      scheduleData.workDate,
-    );
-    if (consecutiveDays) warnings.push(consecutiveDays);
-
-    // Check leave conflicts
-    const leaveConflict = await this.checkLeaveConflict(
-      scheduleData.employeeId,
-      scheduleData.workDate,
-    );
-    if (leaveConflict) conflicts.push(leaveConflict);
-
-    return {
-      hasConflicts: conflicts.length > 0 || warnings.length > 0,
-      conflicts,
-      warnings,
-      info,
-    };
-  }
-
-  private async checkOverlappingShifts(
-    employeeId: string,
-    workDate: string,
-    startTime: string,
-    endTime: string,
-  ): Promise<DetectedSchedulingConflict[]> {
-    const existingSchedules = await this.db
-      .select()
-      .from(employeeSchedules)
-      .where(
-        and(
-          eq(employeeSchedules.employeeId, employeeId),
-          eq(employeeSchedules.workDate, workDate),
-          sql`${employeeSchedules.status} != 'cancelled'`,
+    const { employeeId, workDate, startTime, endTime, scheduledHours } =
+      scheduleData;
+    const date = new Date(workDate);
+    const day = (offset: number) =>
+      new Date(date.getTime() + offset * 86400000).toISOString().slice(0, 10);
+    const weekStart = day(-date.getUTCDay());
+    const weekEnd = day(6 - date.getUTCDay());
+    const [rows, leaveConflict] = await Promise.all([
+      this.db
+        .select({
+          id: employeeSchedules.id,
+          workDate: employeeSchedules.workDate,
+          startTime: employeeSchedules.startTime,
+          endTime: employeeSchedules.endTime,
+          scheduledHours: employeeSchedules.scheduledHours,
+        })
+        .from(employeeSchedules)
+        .where(
+          and(
+            eq(employeeSchedules.employeeId, employeeId),
+            between(employeeSchedules.workDate, day(-7), weekEnd),
+            sql`${employeeSchedules.status} != 'cancelled'`,
+          ),
         ),
-      );
-
-    const conflicts: DetectedSchedulingConflict[] = [];
+      this.checkLeaveConflict(employeeId, workDate),
+    ]);
+    const existingSchedules = rows.filter((row) => row.workDate === workDate);
+    const yesterday = day(-1);
+    const previousSchedules = rows.filter((row) => row.workDate === yesterday);
     for (const schedule of existingSchedules) {
       if (
         this.timesOverlap(
@@ -1389,30 +1354,6 @@ export class SchedulingService extends BaseService {
       }
     }
 
-    return conflicts;
-  }
-
-  private async checkRestPeriod(
-    employeeId: string,
-    workDate: string,
-    startTime: string,
-  ): Promise<DetectedSchedulingConflict[]> {
-    const yesterday = new Date(workDate);
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = yesterday.toISOString().split("T")[0];
-
-    const previousSchedules = await this.db
-      .select()
-      .from(employeeSchedules)
-      .where(
-        and(
-          eq(employeeSchedules.employeeId, employeeId),
-          eq(employeeSchedules.workDate, yesterdayStr),
-          sql`${employeeSchedules.status} != 'cancelled'`,
-        ),
-      );
-
-    const conflicts: DetectedSchedulingConflict[] = [];
     for (const prevSchedule of previousSchedules) {
       const restHours = this.calculateRestHours(
         prevSchedule.endTime,
@@ -1429,132 +1370,42 @@ export class SchedulingService extends BaseService {
       }
     }
 
-    return conflicts;
-  }
-
-  private async checkDailyHours(
-    employeeId: string,
-    workDate: string,
-    additionalHours: number,
-  ): Promise<DetectedSchedulingConflict | null> {
-    const [result] = await this.db
-      .select({
-        totalHours: sql<number>`SUM(${employeeSchedules.scheduledHours})`,
-      })
-      .from(employeeSchedules)
-      .where(
-        and(
-          eq(employeeSchedules.employeeId, employeeId),
-          eq(employeeSchedules.workDate, workDate),
-          sql`${employeeSchedules.status} != 'cancelled'`,
-        ),
-      );
-
-    const currentHours = Number(result?.totalHours || 0);
-    const newTotal = currentHours + additionalHours;
-
-    if (newTotal > 12) {
-      return {
+    if (leaveConflict) conflicts.push(leaveConflict);
+    const hours = (items: typeof rows) =>
+      items.reduce((sum, row) => sum + row.scheduledHours, 0) + scheduledHours;
+    const daily = hours(existingSchedules);
+    const weekly = hours(rows.filter((row) => row.workDate >= weekStart));
+    if (daily > 12)
+      warnings.push({
         conflictType: "max_hours_exceeded",
         severity: "warning",
-        message: `Daily hours exceeded: ${newTotal} hours (maximum 12 hours)`,
+        message: `Daily hours exceeded: ${daily} hours (maximum 12 hours)`,
         employeeIds: JSON.stringify([employeeId]),
-      };
-    }
-
-    return null;
-  }
-
-  private async checkWeeklyHours(
-    employeeId: string,
-    workDate: string,
-    additionalHours: number,
-  ): Promise<DetectedSchedulingConflict | null> {
-    const date = new Date(workDate);
-    const weekStart = new Date(date);
-    weekStart.setDate(date.getDate() - date.getDay());
-    const weekEnd = new Date(weekStart);
-    weekEnd.setDate(weekStart.getDate() + 6);
-
-    const [result] = await this.db
-      .select({
-        totalHours: sql<number>`SUM(${employeeSchedules.scheduledHours})`,
-      })
-      .from(employeeSchedules)
-      .where(
-        and(
-          eq(employeeSchedules.employeeId, employeeId),
-          between(
-            employeeSchedules.workDate,
-            weekStart.toISOString().split("T")[0],
-            weekEnd.toISOString().split("T")[0],
-          ),
-          sql`${employeeSchedules.status} != 'cancelled'`,
-        ),
-      );
-
-    const currentHours = Number(result?.totalHours || 0);
-    const newTotal = currentHours + additionalHours;
-
-    if (newTotal > 46) {
-      return {
+      });
+    if (weekly > 46)
+      warnings.push({
         conflictType: "max_hours_exceeded",
         severity: "warning",
-        message: `Weekly hours exceeded: ${newTotal} hours (maximum 46 hours)`,
+        message: `Weekly hours exceeded: ${weekly} hours (maximum 46 hours)`,
         employeeIds: JSON.stringify([employeeId]),
-      };
-    }
-
-    return null;
-  }
-
-  private async checkConsecutiveDays(
-    employeeId: string,
-    workDate: string,
-  ): Promise<DetectedSchedulingConflict | null> {
-    const date = new Date(workDate);
-    const weekAgo = new Date(date);
-    weekAgo.setDate(date.getDate() - 7);
-
-    // Single query: fetch all work dates in the past 7 days
-    const results = await this.db
-      .select({ workDate: employeeSchedules.workDate })
-      .from(employeeSchedules)
-      .where(
-        and(
-          eq(employeeSchedules.employeeId, employeeId),
-          between(
-            employeeSchedules.workDate,
-            weekAgo.toISOString().split("T")[0],
-            workDate,
-          ),
-          sql`${employeeSchedules.status} != 'cancelled'`,
-        ),
-      );
-
-    // Build a set of worked dates, then count consecutive days backwards from workDate
-    const workedDates = new Set(results.map((r) => r.workDate));
-    let consecutiveDays = 1; // Count the new date itself
-    for (let i = 1; i <= 7; i++) {
-      const checkDate = new Date(date);
-      checkDate.setDate(date.getDate() - i);
-      if (workedDates.has(checkDate.toISOString().split("T")[0])) {
-        consecutiveDays++;
-      } else {
-        break;
-      }
-    }
-
-    if (consecutiveDays > 6) {
-      return {
+      });
+    const workedDates = new Set(rows.map((row) => row.workDate));
+    let consecutiveDays = 1;
+    while (consecutiveDays <= 7 && workedDates.has(day(-consecutiveDays)))
+      consecutiveDays++;
+    if (consecutiveDays > 6)
+      warnings.push({
         conflictType: "consecutive_days_exceeded",
         severity: "warning",
         message: `Consecutive work days exceeded: ${consecutiveDays} days (maximum 6 days)`,
         employeeIds: JSON.stringify([employeeId]),
-      };
-    }
-
-    return null;
+      });
+    return {
+      hasConflicts: conflicts.length > 0 || warnings.length > 0,
+      conflicts,
+      warnings,
+      info,
+    };
   }
 
   private async checkLeaveConflict(
@@ -1562,7 +1413,7 @@ export class SchedulingService extends BaseService {
     workDate: string,
   ): Promise<DetectedSchedulingConflict | null> {
     const [leave] = await this.db
-      .select()
+      .select({ id: leaveRequests.id })
       .from(leaveRequests)
       .where(
         and(

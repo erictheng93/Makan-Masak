@@ -88,6 +88,11 @@ export const leaveRequests = sqliteTable(
       table.restaurantId,
       table.status,
     ),
+    restaurantDateIdx: index("idx_leave_requests_restaurant_date").on(
+      table.restaurantId,
+      table.startDate,
+      table.endDate,
+    ),
     employeeDateIdx: index("idx_leave_requests_employee_date").on(
       table.employeeId,
       table.startDate,

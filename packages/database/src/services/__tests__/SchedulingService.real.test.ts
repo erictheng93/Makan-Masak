@@ -63,6 +63,25 @@ describe("employee_schedules active slot uniqueness", () => {
       .run();
   }
 
+  it("uses the same shifts for overlap and daily hours, excluding cancelled shifts", async () => {
+    const service = new SchedulingService(testDb.bindings.DB, {
+      JWT_SECRET: "test",
+    });
+    await insertSchedule("cancelled");
+    await insertSchedule();
+    const result = await service.checkScheduleConflicts({
+      employeeId,
+      workDate: "2026-06-05",
+      startTime: "15:00",
+      endTime: "23:00",
+      scheduledHours: 8,
+    });
+    expect(result.conflicts.map((c) => c.conflictType)).toEqual([
+      "overlapping_shifts",
+    ]);
+    expect(result.warnings).toEqual([]);
+  });
+
   it("rejects duplicate active schedules for the same employee, date, and time", async () => {
     await insertSchedule("scheduled");
 

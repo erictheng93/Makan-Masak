@@ -3,18 +3,7 @@
  * Business logic for employee leave/time-off management
  */
 
-import {
-  eq,
-  and,
-  gte,
-  lte,
-  between,
-  sql,
-  desc,
-  asc,
-  or,
-  isNull,
-} from "drizzle-orm";
+import { eq, and, gte, lte, between, sql, desc, asc, or } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { D1Database } from "@cloudflare/workers-types";
 import { BaseService, type CloudflareEnv } from "./base";
@@ -693,85 +682,23 @@ export class LeaveService extends BaseService {
     year: number,
   ): Promise<number> {
     try {
-      // Read all data outside the transaction
-      const types = await this.db
-        .select()
-        .from(leaveTypes)
-        .where(
-          and(
-            or(
-              eq(leaveTypes.restaurantId, restaurantId),
-              sql`${leaveTypes.restaurantId} IS NULL`,
-            ),
-            eq(leaveTypes.isActive, true),
-            sql`${leaveTypes.accrualType} != 'none'`,
-          ),
-        );
-
-      // Departed employees accrue nothing: a year's entitlement handed to
-      // someone who has left leaves a balance nobody can spend and inflates
-      // every restaurant-wide balance report (#337).
-      const employees = await this.db
-        .select()
-        .from(users)
-        .where(
-          and(
-            eq(users.restaurantId, restaurantId),
-            eq(users.isActive, true),
-            isNull(users.deletedAt),
-          ),
-        );
-
-      // Pre-check which balances already exist
-      const balancesToCreate: {
-        employeeId: string;
-        leaveTypeId: number;
-        accrualAmount: number;
-      }[] = [];
-      for (const employee of employees) {
-        for (const type of types) {
-          const existingBalance = await this.getLeaveBalance(
-            employee.id,
-            type.id,
-            year,
-          );
-          if (!existingBalance) {
-            balancesToCreate.push({
-              employeeId: employee.id,
-              leaveTypeId: type.id,
-              accrualAmount: type.accrualAmount,
-            });
-          }
-        }
-      }
-
-      if (balancesToCreate.length === 0) {
-        return 0;
-      }
-
-      const writes = balancesToCreate.map(
-        (item) =>
-          this.db.insert(employeeLeaveBalances).values({
-            employeeId: item.employeeId,
-            leaveTypeId: item.leaveTypeId,
-            restaurantId,
-            year,
-            totalDays: item.accrualAmount,
-            usedDays: 0,
-            pendingDays: 0,
-            carryoverFromPrevious: 0,
-            carryoverToNext: 0,
-            manualAdjustment: 0,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          }) as BatchItem<"sqlite">,
-      );
-      await this.db.batch(
-        writes as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]],
-      );
-      const count = balancesToCreate.length;
-
-      return count;
+      // One atomic statement also prevents concurrent accrual runs from
+      // both observing the same missing balance.
+      const now = Date.now();
+      const result = await this.db.run(sql`
+        INSERT INTO employee_leave_balances
+          (employee_id, leave_type_id, restaurant_id, year, total_days, created_at_ms, updated_at_ms)
+        SELECT u.id, t.id, u.restaurant_id, ${year}, t.accrual_amount, ${now}, ${now}
+        FROM users u CROSS JOIN leave_types t
+        WHERE u.restaurant_id = ${restaurantId} AND u.is_active = 1 AND u.deleted_at_ms IS NULL
+          AND (t.restaurant_id = u.restaurant_id OR t.restaurant_id IS NULL)
+          AND t.is_active = 1 AND t.accrual_type != 'none'
+          AND NOT EXISTS (
+            SELECT 1 FROM employee_leave_balances b
+            WHERE b.employee_id = u.id AND b.leave_type_id = t.id AND b.year = ${year}
+          )
+      `);
+      return result.meta.changes;
     } catch (error) {
       return this.handleError(error, "accrueLeaveBalances");
     }

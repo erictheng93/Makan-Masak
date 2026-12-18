@@ -74,7 +74,6 @@ export const seats = sqliteTable(
   (table) => ({
     // 索引優化
     tableIdIdx: index("seats_table_id_idx").on(table.tableId),
-    qrCodeIdx: index("seats_qr_code_idx").on(table.qrCode),
     tableSeatNumberIdx: uniqueIndex("seats_table_seat_number_idx")
       .on(table.tableId, table.seatNumber)
       .where(sql`${table.deletedAt} IS NULL`),

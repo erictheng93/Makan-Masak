@@ -301,14 +301,14 @@ export class LeaveAnalyticsService {
             FROM leave_requests lr2
             JOIN leave_types lt ON lt.id = lr2.leave_type_id
             WHERE lr2.employee_id = u.id
-              AND strftime('%Y', lr2.start_date) = ?
+              AND lr2.start_date >= ? AND lr2.start_date < ?
             GROUP BY lr2.leave_type_id
             ORDER BY COUNT(*) DESC
             LIMIT 1
           ) as most_used_leave_type
         FROM users u
         LEFT JOIN leave_requests lr ON u.id = lr.employee_id
-          AND strftime('%Y', lr.start_date) = ?
+          AND lr.start_date >= ? AND lr.start_date < ?
         LEFT JOIN employee_leave_balances lb ON u.id = lb.employee_id
           AND lb.year = ?
         WHERE u.restaurant_id = ?
@@ -317,7 +317,15 @@ export class LeaveAnalyticsService {
         LIMIT ?
       `,
       )
-      .bind(String(year), String(year), year, restaurantId, limit)
+      .bind(
+        `${year}-01-01`,
+        `${year + 1}-01-01`,
+        `${year}-01-01`,
+        `${year + 1}-01-01`,
+        year,
+        restaurantId,
+        limit,
+      )
       .all<EmployeeLeaveStatsRow>();
 
     return (results.results || []).map((row) => ({
@@ -428,13 +436,13 @@ export class LeaveAnalyticsService {
         `
         SELECT strftime('%Y-%m', start_date) as month, COUNT(*) as count
         FROM leave_requests
-        WHERE restaurant_id = ? AND strftime('%Y', start_date) = ?
+        WHERE restaurant_id = ? AND start_date >= ? AND start_date < ?
         GROUP BY month
         ORDER BY count DESC
         LIMIT 1
       `,
       )
-      .bind(restaurantId, String(year))
+      .bind(restaurantId, `${year}-01-01`, `${year + 1}-01-01`)
       .first<PeakCountRow>();
 
     // Get most common week
@@ -443,13 +451,13 @@ export class LeaveAnalyticsService {
         `
         SELECT strftime('%Y-W%W', start_date) as week, COUNT(*) as count
         FROM leave_requests
-        WHERE restaurant_id = ? AND strftime('%Y', start_date) = ?
+        WHERE restaurant_id = ? AND start_date >= ? AND start_date < ?
         GROUP BY week
         ORDER BY count DESC
         LIMIT 1
       `,
       )
-      .bind(restaurantId, String(year))
+      .bind(restaurantId, `${year}-01-01`, `${year + 1}-01-01`)
       .first<PeakCountRow>();
 
     // Get most common day of week
@@ -468,13 +476,13 @@ export class LeaveAnalyticsService {
           END as day_of_week,
           COUNT(*) as count
         FROM leave_requests
-        WHERE restaurant_id = ? AND strftime('%Y', start_date) = ?
+        WHERE restaurant_id = ? AND start_date >= ? AND start_date < ?
         GROUP BY day_of_week
         ORDER BY count DESC
         LIMIT 1
       `,
       )
-      .bind(restaurantId, String(year))
+      .bind(restaurantId, `${year}-01-01`, `${year + 1}-01-01`)
       .first<PeakCountRow>();
 
     // Top 5 days with highest leave demand
@@ -487,14 +495,14 @@ export class LeaveAnalyticsService {
           COUNT(DISTINCT employee_id) as employees_on_leave
         FROM leave_requests
         WHERE restaurant_id = ?
-          AND strftime('%Y', start_date) = ?
+          AND start_date >= ? AND start_date < ?
           AND status = 'approved'
         GROUP BY start_date
         ORDER BY request_count DESC
         LIMIT 5
       `,
       )
-      .bind(restaurantId, String(year))
+      .bind(restaurantId, `${year}-01-01`, `${year + 1}-01-01`)
       .all<PeakDemandDayRow>();
 
     const highestDemandDays = (topDaysResult.results || []).map((row) => ({
@@ -509,10 +517,10 @@ export class LeaveAnalyticsService {
         `
         SELECT COUNT(*) as total
         FROM leave_requests
-        WHERE restaurant_id = ? AND strftime('%Y', start_date) = ?
+        WHERE restaurant_id = ? AND start_date >= ? AND start_date < ?
       `,
       )
-      .bind(restaurantId, String(year))
+      .bind(restaurantId, `${year}-01-01`, `${year + 1}-01-01`)
       .first<LeaveTotalRow>();
 
     const yearDays =

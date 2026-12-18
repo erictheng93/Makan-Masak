@@ -812,32 +812,20 @@ export class ReservationService extends BaseService {
           (endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24),
         ) + 1;
 
-      let count = 0;
-
-      for (let i = 0; i < days; i++) {
-        const date = new Date(startDate);
-        date.setDate(date.getDate() + i);
-        const dateStr = date.toISOString().split("T")[0];
-
-        for (const timeSlot of data.timeSlots) {
-          try {
-            await this.createSlot({
-              restaurantId: data.restaurantId,
-              date: dateStr,
-              timeSlot,
-              maxCapacity: data.maxCapacity,
-              maxTables: data.maxTables,
-              isAvailable: true,
-            });
-            count++;
-          } catch {
-            // 忽略重複錯誤
-            console.warn(`Slot already exists: ${dateStr} ${timeSlot}`);
-          }
-        }
-      }
-
-      return count;
+      if (days <= 0 || !data.timeSlots.length) return 0;
+      const dates = Array.from({ length: days }, (_, i) =>
+        new Date(startDate.getTime() + i * 86400000).toISOString().slice(0, 10),
+      );
+      const now = Date.now();
+      // Match generateUUID's 96-bit rsv_ IDs. Only the two input axes cross the wire.
+      const result = await this.db.run(sql`
+        INSERT INTO reservation_slots (id, restaurant_id, date, time_slot, max_capacity, max_tables, created_at, updated_at)
+        SELECT 'rsv_' || lower(hex(randomblob(12))), ${data.restaurantId}, d.value, t.value,
+               ${data.maxCapacity}, ${data.maxTables}, ${now}, ${now}
+        FROM json_each(${JSON.stringify(dates)}) d CROSS JOIN json_each(${JSON.stringify(data.timeSlots)}) t WHERE true
+        ON CONFLICT(restaurant_id,date,time_slot) DO NOTHING
+      `);
+      return result.meta.changes;
     } catch (error) {
       console.error("Error batch creating slots:", error);
       throw error;
@@ -936,7 +924,9 @@ export class ReservationService extends BaseService {
               SELECT COUNT(*)
               FROM ${orders}
               WHERE ${orders.tableId} = ${tables.id}
-                AND DATE(${orders.createdAt} / 1000, 'unixepoch') = DATE('now')
+                AND ${orders.restaurantId} = ${tables.restaurantId}
+                AND ${orders.createdAt} >= unixepoch('now','start of day') * 1000
+                AND ${orders.createdAt} < unixepoch('now','start of day','+1 day') * 1000
             ),
             0
           ) as turnover_count

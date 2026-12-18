@@ -276,7 +276,8 @@ describe("employee archive (#337)", () => {
 
     await userService.archiveUser(roster.departingId);
 
-    await leave.accrueLeaveBalances(restaurantId, year);
+    expect(await leave.accrueLeaveBalances(restaurantId, year)).toBe(2);
+    expect(await leave.accrueLeaveBalances(restaurantId, year)).toBe(0);
     const balances = await testDb.drizzle
       .select({ employeeId: employeeLeaveBalances.employeeId })
       .from(employeeLeaveBalances);
