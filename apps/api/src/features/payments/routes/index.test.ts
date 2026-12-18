@@ -761,6 +761,18 @@ describe("payments routes", () => {
     expect(mocks.refundPaymentTransaction).not.toHaveBeenCalled();
   });
 
+  it("rejects unconnected online methods", async () => {
+    expect(
+      (
+        await postJson("/", {
+          orderId: orderId101,
+          method: "line_pay",
+          amount: 100,
+        })
+      ).status,
+    ).toBe(400);
+  });
+
   it("lists supported payment methods by country", async () => {
     let response = await request("/methods/my");
     let body = await json(response);
@@ -770,13 +782,7 @@ describe("payments routes", () => {
       success: true,
       data: {
         country: "MY",
-        supportedMethods: [
-          "credit_card",
-          "debit_card",
-          "fpx",
-          "touch_n_go",
-          "grab_pay",
-        ],
+        supportedMethods: ["cash", "card", "credit_card", "debit_card"],
       },
     });
 

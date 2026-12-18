@@ -11,71 +11,68 @@ export const securityHeadersMiddleware = async (
 ) => {
   await next();
 
-  // Only add security headers to successful responses
-  if (c.res.status < 400) {
-    // Prevent MIME-type sniffing attacks
-    c.res.headers.set("X-Content-Type-Options", "nosniff");
+  // Prevent MIME-type sniffing attacks
+  c.res.headers.set("X-Content-Type-Options", "nosniff");
 
-    // Prevent clickjacking attacks
-    c.res.headers.set("X-Frame-Options", "DENY");
+  // Prevent clickjacking attacks
+  c.res.headers.set("X-Frame-Options", "DENY");
 
-    // Enable XSS protection in browsers
-    c.res.headers.set("X-XSS-Protection", "1; mode=block");
+  // Enable XSS protection in browsers
+  c.res.headers.set("X-XSS-Protection", "1; mode=block");
 
-    // Control referrer information
-    c.res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  // Control referrer information
+  c.res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
 
-    // Restrict permissions for browser features
+  // Restrict permissions for browser features
+  c.res.headers.set(
+    "Permissions-Policy",
+    "geolocation=(), microphone=(), camera=(self), payment=(), usb=(), autoplay=(), encrypted-media=(), picture-in-picture=()",
+  );
+
+  // Prevent DNS prefetching to avoid information leakage
+  c.res.headers.set("X-DNS-Prefetch-Control", "off");
+
+  // Prevent IE from opening downloads in the site's context
+  c.res.headers.set("X-Download-Options", "noopen");
+
+  // Prevent cross-domain policy files
+  c.res.headers.set("X-Permitted-Cross-Domain-Policies", "none");
+
+  // HSTS for HTTPS enforcement (production only)
+  if (c.env.NODE_ENV === "production") {
     c.res.headers.set(
-      "Permissions-Policy",
-      "geolocation=(), microphone=(), camera=(self), payment=(), usb=(), autoplay=(), encrypted-media=(), picture-in-picture=()",
+      "Strict-Transport-Security",
+      "max-age=31536000; includeSubDomains; preload",
     );
+  }
 
-    // Prevent DNS prefetching to avoid information leakage
-    c.res.headers.set("X-DNS-Prefetch-Control", "off");
+  // Enhanced Content Security Policy
+  const cspDirectives = [
+    "default-src 'self'",
+    "script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "img-src 'self' data: https: blob:",
+    "font-src 'self' https://fonts.gstatic.com",
+    "connect-src 'self' https: wss: https://*.makanmasak.com https://api.cloudflare.com",
+    "media-src 'self' data: blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "block-all-mixed-content",
+    "upgrade-insecure-requests",
+  ].join("; ");
 
-    // Prevent IE from opening downloads in the site's context
-    c.res.headers.set("X-Download-Options", "noopen");
+  c.res.headers.set("Content-Security-Policy", cspDirectives);
 
-    // Prevent cross-domain policy files
-    c.res.headers.set("X-Permitted-Cross-Domain-Policies", "none");
-
-    // HSTS for HTTPS enforcement (production only)
-    if (c.env.NODE_ENV === "production") {
-      c.res.headers.set(
-        "Strict-Transport-Security",
-        "max-age=31536000; includeSubDomains; preload",
-      );
-    }
-
-    // Enhanced Content Security Policy
-    const cspDirectives = [
-      "default-src 'self'",
-      "script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com",
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-      "img-src 'self' data: https: blob:",
-      "font-src 'self' https://fonts.gstatic.com",
-      "connect-src 'self' https: wss: https://*.makanmasak.com https://api.cloudflare.com",
-      "media-src 'self' data: blob:",
-      "object-src 'none'",
-      "base-uri 'self'",
-      "form-action 'self'",
-      "frame-ancestors 'none'",
-      "block-all-mixed-content",
-      "upgrade-insecure-requests",
-    ].join("; ");
-
-    c.res.headers.set("Content-Security-Policy", cspDirectives);
-
-    // Add security-focused cache control
-    if (c.req.path.includes("/auth/") || c.req.path.includes("/users/")) {
-      c.res.headers.set(
-        "Cache-Control",
-        "no-store, no-cache, must-revalidate, proxy-revalidate",
-      );
-      c.res.headers.set("Pragma", "no-cache");
-      c.res.headers.set("Expires", "0");
-    }
+  // Add security-focused cache control
+  if (c.req.path.includes("/auth/") || c.req.path.includes("/users/")) {
+    c.res.headers.set(
+      "Cache-Control",
+      "no-store, no-cache, must-revalidate, proxy-revalidate",
+    );
+    c.res.headers.set("Pragma", "no-cache");
+    c.res.headers.set("Expires", "0");
   }
 };
 

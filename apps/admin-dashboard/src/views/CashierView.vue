@@ -1,5 +1,6 @@
 <template>
   <div class="ui-page cashier-checkout">
+    <p v-if="reportError" role="alert">{{ reportError }}</p>
     <!-- 結帳操作列 -->
     <div
       class="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
@@ -36,7 +37,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <button
           data-testid="cashier-open-shift-report"
-          :disabled="isProcessing"
+          :disabled="isProcessing || !currentShift.id"
           class="px-3 py-2 bg-primary-700 text-white rounded-full hover:bg-primary-800 transition-colors text-sm"
           @click="openShiftReport"
         >
@@ -457,7 +458,10 @@
     </div>
 
     <!-- 班次報告模態框 -->
-    <div v-if="showShiftReport" class="fixed inset-0 z-50 overflow-y-auto">
+    <div
+      v-if="showShiftReport"
+      class="shift-print fixed inset-0 z-50 overflow-y-auto"
+    >
       <div class="flex items-center justify-center min-h-screen px-4">
         <div
           class="fixed inset-0 bg-black opacity-30"
@@ -547,10 +551,10 @@
                 </div>
                 <div class="bg-gray-50 p-3 rounded">
                   <p class="text-sm text-gray-600">
-                    {{ t("cashier.refundCount") }}
+                    {{ t("cashier.refundAmount") }}
                   </p>
                   <p class="text-2xl font-bold text-gray-900">
-                    {{ shiftReport.refundCount }}
+                    {{ formatPrice(shiftReport.refundAmount) }}
                   </p>
                 </div>
               </div>
@@ -999,6 +1003,7 @@
 </template>
 
 <script setup lang="ts">
+import { loadShiftReport } from "@/services/shiftReport";
 import { ref, computed, onBeforeUnmount, onMounted } from "vue";
 import {
   MagnifyingGlassIcon,
@@ -1011,12 +1016,7 @@ import {
   CheckCircleIcon,
   XMarkIcon,
 } from "@heroicons/vue/24/outline";
-import {
-  CreditCardIcon,
-  BanknotesIcon,
-  DevicePhoneMobileIcon,
-  BuildingLibraryIcon,
-} from "@heroicons/vue/24/solid";
+import { CreditCardIcon, BanknotesIcon } from "@heroicons/vue/24/solid";
 import { posService } from "@/services/posService";
 import { collectableAmount } from "@makanmasak/utils";
 import { useI18n } from "@/i18n";
@@ -1106,30 +1106,6 @@ interface DailyReportPayload {
   totalSales?: number;
 }
 
-interface ShiftReportPayload {
-  shift?: {
-    name?: string;
-    startTime?: string;
-    endTime?: string;
-  };
-  sales?: {
-    cash?: number;
-    card?: number;
-    digital?: number;
-    total?: number;
-  };
-  cashTotal?: number;
-  cardTotal?: number;
-  digitalTotal?: number;
-  totalRevenue?: number;
-  totalOrders?: number;
-  avgOrderValue?: number;
-  refundCount?: number;
-  systemCashAmount?: number;
-  orders?: number;
-  refunds?: number;
-}
-
 // 響應式數據
 const searchQuery = ref("");
 const selectedOrder = ref<CashierOrder | null>(null);
@@ -1189,7 +1165,7 @@ const shiftReport = ref({
   totalRevenue: 0,
   totalOrders: 0,
   avgOrderValue: 0,
-  refundCount: 0,
+  refundAmount: 0,
   systemCashAmount: 0,
 });
 
@@ -1208,16 +1184,6 @@ const refundError = ref<string | null>(null);
 const paymentMethods = computed(() => [
   { id: "cash", name: t("cashier.paymentMethods.cash"), icon: BanknotesIcon },
   { id: "card", name: t("cashier.paymentMethods.card"), icon: CreditCardIcon },
-  {
-    id: "digital_wallet",
-    name: t("cashier.paymentMethods.digitalWallet"),
-    icon: DevicePhoneMobileIcon,
-  },
-  {
-    id: "bank_transfer",
-    name: t("cashier.paymentMethods.bankTransfer"),
-    icon: BuildingLibraryIcon,
-  },
 ]);
 
 // 待結帳訂單 (loaded from API)
@@ -1709,47 +1675,38 @@ const closePaymentSuccess = () => {
 };
 
 // 班次報告相關方法
+const reportError = ref("");
 const openShiftReport = async () => {
-  if (!currentShift.value.id) {
-    showShiftReport.value = true;
-    actualCashAmount.value = null;
-    return;
-  }
+  reportError.value = "";
+  const id = currentShift.value.id;
+  if (!id) return;
   isProcessing.value = true;
   try {
-    const response = await api.get(
-      `/pos/shifts/${currentShift.value.id}/report`,
-    );
-    if (response.data.success && response.data.data) {
-      const report = unwrapApiPayload<ShiftReportPayload>(response.data.data);
-      const shift = report.shift || {};
-      shiftReport.value = {
-        name: shift.name || currentShift.value.name,
-        startTime: shift.startTime || currentShift.value.startTime,
-        endTime: shift.endTime || currentShift.value.endTime,
-        cashierName: currentShift.value.cashierName,
-        cashTotal: report.sales?.cash ?? report.cashTotal ?? 0,
-        cardTotal: report.sales?.card ?? report.cardTotal ?? 0,
-        digitalTotal: report.sales?.digital ?? report.digitalTotal ?? 0,
-        totalRevenue: report.sales?.total ?? report.totalRevenue ?? 0,
-        totalOrders: report.orders ?? 0,
-        avgOrderValue:
-          (report.orders ?? 0) > 0
-            ? Math.round(
-                ((report.sales?.total ?? 0) / (report.orders ?? 1)) * 100,
-              ) / 100
-            : 0,
-        refundCount: report.refunds ?? 0,
-        systemCashAmount: report.sales?.cash ?? 0,
-      };
-    }
-  } catch (error) {
-    console.error("Failed to load shift report:", error);
+    const report = await loadShiftReport(id);
+    if (currentShift.value.id !== id) return;
+    shiftReport.value = {
+      name: currentShift.value.name || id,
+      startTime: formatDateTime(currentShift.value.startTime),
+      endTime: currentShift.value.endTime
+        ? formatDateTime(currentShift.value.endTime)
+        : "",
+      cashierName: currentShift.value.cashierName,
+      cashTotal: report.breakdown.cashSales,
+      cardTotal: report.breakdown.cardSales,
+      digitalTotal: report.breakdown.digitalSales,
+      totalRevenue: report.summary.totalSales,
+      totalOrders: report.orderStats.totalOrders,
+      avgOrderValue: report.orderStats.avgOrderValue,
+      refundAmount: report.summary.totalRefunds,
+      systemCashAmount: report.summary.expectedCashAmount,
+    };
+    actualCashAmount.value = null;
+    showShiftReport.value = true;
+  } catch {
+    reportError.value = t("pos.alerts.operationFailed");
   } finally {
     isProcessing.value = false;
   }
-  showShiftReport.value = true;
-  actualCashAmount.value = null;
 };
 
 const closeShiftReport = () => {
@@ -1757,8 +1714,7 @@ const closeShiftReport = () => {
 };
 
 const printShiftReport = () => {
-  // TODO: Integrate with print service when available
-  console.log("Print shift report for shift:", currentShift.value.id);
+  window.print();
 };
 
 const endShift = () => {
@@ -1842,8 +1798,7 @@ const refundAction = useAsyncAction(async () => {
     }
 
     // 更新統計數據
-    shiftReport.value.refundCount++;
-    shiftReport.value.totalRevenue -= refundData.value.amount;
+
     if (todayRevenue.value !== null) {
       todayRevenue.value -= refundData.value.amount;
     }
@@ -1883,6 +1838,24 @@ onBeforeUnmount(() => ordersPoller.stop());
 </script>
 
 <style scoped>
+@media print {
+  :global(body:has(.shift-print) *) {
+    visibility: hidden;
+  }
+  .shift-print,
+  .shift-print * {
+    visibility: visible !important;
+  }
+  .shift-print {
+    position: absolute;
+    overflow: visible;
+  }
+  .shift-print button,
+  .shift-print .fixed {
+    display: none;
+  }
+}
+
 .cashier-checkout {
   /* Inherits padding from parent POSView container */
 }

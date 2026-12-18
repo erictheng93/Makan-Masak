@@ -17,6 +17,8 @@ export type UnlaunchedFeature =
   | "storedValueCredits"
   | "tenantBackups"
   | "marketCheckouts"
+  | "integrations"
+  | "shopPayments"
   | "webPush";
 
 interface DisabledFeatureEntry {
@@ -25,7 +27,13 @@ interface DisabledFeatureEntry {
   prefix: string;
 }
 
-const disabled = ref<ReadonlySet<string>>(new Set());
+const disabled = ref<ReadonlySet<string>>(
+  new Set(
+    import.meta.env.PROD
+      ? ["integrations", "shopPayments", "marketCheckouts"]
+      : [],
+  ),
+);
 let inFlight: Promise<void> | null = null;
 
 /**

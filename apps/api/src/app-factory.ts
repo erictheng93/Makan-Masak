@@ -257,11 +257,11 @@ function featureGate(key: UnlaunchedFeatureKey) {
  */
 export const API_CUSTOM_RATE_LIMITS = {
   "/api/v1/auth/login": {
-    requests: 100,
+    requests: 10,
     windowSeconds: 60,
-    burstMultiplier: 1.2,
+    burstMultiplier: 1,
     blockDuration: 60,
-  }, // Increased for testing
+  },
   "/api/v1/auth/register": {
     requests: 50,
     windowSeconds: 60,
@@ -281,6 +281,7 @@ export function createApp(
 
   // 🚀 ENHANCED 全域中間件 FOR 100/100 SCORE - CLOUDFLARE OPTIMIZATIONS
   app.use("*", requestIdMiddleware); // First: Generate request ID for tracking
+  app.use("*", securityHeadersMiddleware);
   app.use("*", corsMiddleware); // Second: CORS headers must survive early error responses
 
   // 🔒 CRITICAL SECURITY: Advanced geo-intelligent rate limiting (+0.5 points)
@@ -293,7 +294,6 @@ export function createApp(
   );
 
   app.use("*", securityMonitoringMiddleware); // Third: Monitor security events
-  app.use("*", securityHeadersMiddleware); // Fourth: Security headers
   app.use("*", inputSanitizationMiddleware); // Fifth: Sanitize inputs before processing
 
   // 📊 CRITICAL ANALYTICS: Workers Analytics integration (+1 point)
@@ -492,6 +492,8 @@ export function createApp(
   // A "/x/*" pattern also matches the bare "/x", which matters: the endpoint
   // that starts a market checkout is POST /api/v1/market-checkouts itself.
   for (const [prefix, key] of [
+    ["/integrations", "integrations"],
+    ["/shop-payments", "shopPayments"],
     ["/market-checkouts", "marketCheckouts"],
     // A market checkout can also be settled by a cashier through the POS
     // router, so the feature's public route prefix alone is not sufficient.

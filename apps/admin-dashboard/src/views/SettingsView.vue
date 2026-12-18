@@ -1902,12 +1902,18 @@
   </div>
 
   <!-- 外送平台串接設定 -->
-  <div v-show="activeTab === 'integrations'" class="space-y-8">
+  <div
+    v-if="activeTab === 'integrations' && !isDisabled('integrations')"
+    class="space-y-8"
+  >
     <IntegrationsSettings />
   </div>
 
   <!-- 店家自有電子錢包收款 (Touch 'n Go / GrabPay) -->
-  <div v-show="activeTab === 'payments'" class="space-y-8">
+  <div
+    v-if="activeTab === 'payments' && !isDisabled('shopPayments')"
+    class="space-y-8"
+  >
     <ShopWalletSettings />
   </div>
 
@@ -1937,6 +1943,7 @@ import { useRoute } from "vue-router";
 import { CheckCircleIcon } from "@heroicons/vue/24/outline";
 import ChangePasswordCard from "@/components/settings/ChangePasswordCard.vue";
 import SignInMethodsCard from "@/components/settings/SignInMethodsCard.vue";
+import { useFeatureAvailability } from "@/composables/useFeatureAvailability";
 import IntegrationsSettings from "@/components/settings/IntegrationsSettings.vue";
 import StaffLoginLinkCard from "@/components/settings/StaffLoginLinkCard.vue";
 import { UserRole } from "@/types";
@@ -1992,7 +1999,8 @@ const authStore = useAuthStore();
 const route = useRoute();
 
 // 分頁選項
-const tabs = [
+const { isDisabled } = useFeatureAvailability();
+const allTabs = [
   { id: "general", name: t("settings.tabs.general") },
   { id: "markets", name: t("settings.tabs.markets") },
   { id: "contact", name: t("settings.tabs.contact") },
@@ -2004,7 +2012,14 @@ const tabs = [
   { id: "payments", name: t("settings.tabs.payments") },
 ];
 
-const tabIds = tabs.map((tab) => tab.id);
+const tabs = computed(() =>
+  allTabs.filter((tab) =>
+    tab.id === "integrations"
+      ? !isDisabled("integrations")
+      : tab.id !== "payments" || !isDisabled("shopPayments"),
+  ),
+);
+const tabIds = allTabs.map((tab) => tab.id);
 const activeTab = ref(
   typeof route.query.tab === "string" && tabIds.includes(route.query.tab)
     ? route.query.tab

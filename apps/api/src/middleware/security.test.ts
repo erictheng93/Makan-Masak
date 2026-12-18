@@ -23,6 +23,16 @@ describe("inputSanitizationMiddleware", () => {
 });
 
 describe("securityHeadersMiddleware", () => {
+  it.each([401, 500] as const)("protects HTTP %i", async (status) => {
+    const app = new Hono();
+    app.use("*", securityHeadersMiddleware);
+    app.get("/", (c) => c.text("error", status));
+    const res = await app.request("/", {}, { NODE_ENV: "production" });
+    expect(res.headers.get("Content-Security-Policy")).toContain(
+      "script-src 'self' 'wasm-unsafe-eval'",
+    );
+    expect(res.headers.has("Strict-Transport-Security")).toBe(true);
+  });
   it("does not disable same-origin camera access for customer QR scanning", async () => {
     const app = new Hono();
     app.use("*", securityHeadersMiddleware);

@@ -44,6 +44,20 @@ export const UNLAUNCHED_FEATURES = {
       "0 backup_configurations and an empty makanmasak-backups-prod bucket as of 2026-07-30, and the scheduler's cron triggers are stopped, so a tenant configuring a schedule here would get a silent no-op. It has no admin UI: the backup views were never routed and were deleted on 2026-09-25. Nothing a user can reach calls this.",
     enabledByDefault: false,
   },
+  integrations: {
+    flag: "DELIVERY_INTEGRATIONS_ENABLED",
+    prefix: "/integrations",
+    adoption:
+      "Disable delivery providers in production until amount units and callbacks are verified.",
+    enabledByDefault: true,
+  },
+  shopPayments: {
+    flag: "SHOP_PAYMENTS_ENABLED",
+    prefix: "/shop-payments",
+    adoption:
+      "Disable wallet setup in production until sandbox transactions have been reconciled.",
+    enabledByDefault: true,
+  },
   marketCheckouts: {
     flag: "MARKET_CHECKOUTS_ENABLED",
     prefix: "/market-checkouts",

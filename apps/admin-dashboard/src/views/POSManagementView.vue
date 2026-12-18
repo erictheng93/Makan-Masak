@@ -1,5 +1,27 @@
 <template>
   <div class="ui-page pos-management">
+    <dialog
+      ref="reportDialog"
+      class="ui-panel m-auto rounded-lg p-6"
+      aria-labelledby="report-title"
+    >
+      <h2 id="report-title" class="font-semibold">
+        {{ t("cashier.shiftReport") }} {{ report?.shift.id }}
+      </h2>
+      <dl v-if="report" class="my-4 grid grid-cols-2 gap-3">
+        <dt>{{ t("cashier.totalOrders") }}</dt>
+        <dd>{{ report.orderStats.totalOrders }}</dd>
+        <dt>{{ t("cashier.total") }}</dt>
+        <dd>{{ formatPrice(report.summary.totalSales) }}</dd>
+        <dt>{{ t("cashier.refundAmount") }}</dt>
+        <dd>{{ formatPrice(report.summary.totalRefunds) }}</dd>
+        <dt>{{ t("cashier.systemAmount") }}</dt>
+        <dd>{{ formatPrice(report.summary.expectedCashAmount) }}</dd>
+      </dl>
+      <form method="dialog">
+        <button>{{ t("common.close") }}</button>
+      </form>
+    </dialog>
     <!-- 收銀櫃管理操作列 -->
     <div
       class="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
@@ -414,12 +436,6 @@
                   <option value="">{{ t("pos.selectMethod") }}</option>
                   <option value="cash">{{ t("pos.methods.cash") }}</option>
                   <option value="card">{{ t("pos.methods.card") }}</option>
-                  <option value="digital_wallet">
-                    {{ t("pos.methods.digitalWallet") }}
-                  </option>
-                  <option value="bank_transfer">
-                    {{ t("pos.methods.bankTransfer") }}
-                  </option>
                 </select>
               </div>
 
@@ -441,7 +457,10 @@
         </div>
 
         <!-- 市場結帳收款 -->
-        <div class="ui-panel bg-white rounded-lg shadow">
+        <div
+          v-if="!isDisabled('marketCheckouts')"
+          class="ui-panel bg-white rounded-lg shadow"
+        >
           <div class="p-6">
             <h3 class="text-lg font-semibold text-gray-900 mb-4">
               {{ t("pos.marketCheckoutPayment") }}
@@ -478,9 +497,6 @@
                 >
                   <option value="cash">{{ t("pos.methods.cash") }}</option>
                   <option value="card">{{ t("pos.methods.card") }}</option>
-                  <option value="digital_wallet">
-                    {{ t("pos.methods.digitalWallet") }}
-                  </option>
                 </select>
               </div>
 
@@ -1085,6 +1101,8 @@
 </template>
 
 <script setup lang="ts">
+import { useFeatureAvailability } from "@/composables/useFeatureAvailability";
+import { loadShiftReport } from "@/services/shiftReport";
 import {
   ref,
   computed,
@@ -1130,6 +1148,7 @@ const { formatPrice, currencySymbol, inputStep, inputPlaceholder } =
   useCurrency();
 const { formatDateTime, formatTime } = useDateFormatter();
 const authStore = useAuthStore();
+const { isDisabled } = useFeatureAvailability();
 const toast = useToast();
 const operationFailed = () => t("pos.alerts.operationFailed");
 const moduleAccess = useModuleAccessStore();
@@ -1823,18 +1842,18 @@ const exportTransactions = async () => {
   }
 };
 
+const reportDialog = ref<HTMLDialogElement>();
+const report = ref<Awaited<ReturnType<typeof loadShiftReport>>>();
 const generateShiftReport = async () => {
-  if (!currentShift.value) return;
+  const id = currentShift.value?.id;
+  if (!id) return;
   try {
-    const response = await api.get(
-      `/pos/shifts/${currentShift.value.id}/report`,
-    );
-    if (response.data.success && response.data.data) {
-      console.log("Shift report:", response.data.data);
-      // TODO: Display shift report in a dialog
-    }
-  } catch (error) {
-    console.error("Failed to generate shift report:", error);
+    const result = await loadShiftReport(id);
+    if (currentShift.value?.id !== id) return;
+    report.value = result;
+    reportDialog.value?.showModal();
+  } catch {
+    toast.error(operationFailed());
   }
 };
 

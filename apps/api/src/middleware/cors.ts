@@ -104,7 +104,7 @@ export const corsMiddleware = async (
   // SECURITY ENHANCEMENT: Add comprehensive Content Security Policy
   const cspDirectives = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://api.cloudflare.com https://challenges.cloudflare.com",
+    "script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' data: https: blob:",
     "font-src 'self' https://fonts.gstatic.com",

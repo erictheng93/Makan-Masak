@@ -264,6 +264,11 @@ name = "makanmasak-api-prod"
 [env.production.vars]
 BACKUP_POLL_INTERVAL_MINUTES = "360"
 NODE_ENV = "production"
+DELIVERY_INTEGRATIONS_ENABLED = "false"
+SHOP_PAYMENTS_ENABLED = "false"
+MARKET_CHECKOUTS_ENABLED = "false"
+WEB_PUSH_ENABLED = "false"
+CUSTOMER_WEB_PUSH_ENABLED = "false"
 API_VERSION = "v1"
 # Dataset behind the ANALYTICS binding below. Writes use the binding; reading
 # aggregates back needs the dataset name, the account id, and a
@@ -480,3 +485,6 @@ crons = [
 # [[env.independent-template.r2_buckets]]
 # binding = "BACKUP_STORAGE"
 # bucket_name = "makanmasak-backups-{TENANT_CODE}"
+
+[env.production.observability]
+enabled = true

@@ -22,6 +22,8 @@ import {
 import { isCentAlignedAmount } from "../../../shared/utils/money";
 import { PosTenantAccessService } from "../../pos/services/PosTenantAccessService";
 
+const inStoreMethods = ["cash", "card", "credit_card", "debit_card"] as const;
+
 const posLedgerFields = {
   registerId: z.uuid().optional(),
   shiftId: z.uuid().optional(),
@@ -56,7 +58,7 @@ const createPaymentRequestSchema = z.lazy(() =>
       country: z.enum(["TW", "MY", "VN"]).optional(),
       currency: z.enum(["TWD", "MYR", "VND"]).optional(),
       amount: centAlignedAmount(z.number().finite().positive()),
-      method: z.string().min(1).max(50),
+      method: z.enum(inStoreMethods),
       customerInfo: z
         .object({
           name: z.string().optional(),
@@ -69,7 +71,6 @@ const createPaymentRequestSchema = z.lazy(() =>
       cancelUrl: z.url().optional(),
       ...posLedgerFields,
     })
-    .loose()
     .superRefine(requireCompletePosLedgerBinding),
 );
 
@@ -90,7 +91,7 @@ const rootPaymentRequestSchema = z.lazy(() =>
       payments: z
         .array(
           z.object({
-            method: z.string().min(1).max(50),
+            method: z.enum(inStoreMethods),
             amount: centAlignedAmount(z.number().finite().nonnegative()),
           }),
         )
@@ -98,9 +99,9 @@ const rootPaymentRequestSchema = z.lazy(() =>
         .max(20)
         .optional(),
       closeOrder: z.boolean().optional(),
-      method: z.string().min(1).max(50).optional(),
+      method: z.enum(inStoreMethods).optional(),
       amount: centAlignedAmount(z.number().finite().nonnegative()).optional(),
-      gateway: z.string().min(1).max(50).optional(),
+      gateway: z.enum([...inStoreMethods, "mixed"]).optional(),
       customerInfo: z
         .object({
           name: z.string().optional(),
@@ -140,12 +141,6 @@ const refundSchema = z.lazy(() =>
     reason: z.string().max(500).optional(),
   }),
 );
-
-const paymentMethodsByCountry: Record<string, string[]> = {
-  TW: ["credit_card", "debit_card", "ecpay", "newebpay", "line_pay"],
-  MY: ["credit_card", "debit_card", "fpx", "touch_n_go", "grab_pay"],
-  VN: ["credit_card", "debit_card", "momo", "zalo_pay", "viet_qr", "vnpay"],
-};
 
 const paymentEffectId = async (_c: unknown, response: Response) => {
   const body = (await response.clone().json()) as {
@@ -379,7 +374,9 @@ app.post(
 
 app.get("/methods/:country", async (c) => {
   const country = c.req.param("country").toUpperCase();
-  const supportedMethods = paymentMethodsByCountry[country] ?? [];
+  const supportedMethods = ["TW", "MY", "VN"].includes(country)
+    ? [...inStoreMethods]
+    : [];
 
   return c.json({
     success: true,

@@ -99,6 +99,24 @@ describe("CashierView", () => {
           },
         } as never;
       }
+      if (url === "/pos/shifts/shift-1/report")
+        return {
+          data: {
+            success: true,
+            data: {
+              reportData: {
+                shift: { id: "shift-1" },
+                summary: {
+                  totalSales: 432,
+                  totalRefunds: 25,
+                  expectedCashAmount: 245,
+                },
+                breakdown: { cashSales: 200, cardSales: 232, digitalSales: 0 },
+                orderStats: { totalOrders: 3, avgOrderValue: 144 },
+              },
+            },
+          },
+        } as never;
       if (url === "/pos/registers") {
         return {
           data: {
@@ -642,6 +660,7 @@ describe("CashierView", () => {
       .get('[data-testid="cashier-open-shift-report"]')
       .trigger("click");
     await flushPromises();
+    expect(wrapper.get(".shift-print").text()).toContain("432");
     await wrapper
       .get('[data-testid="cashier-open-end-shift"]')
       .trigger("click");
