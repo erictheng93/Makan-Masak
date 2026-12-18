@@ -104,6 +104,20 @@ export const inputSanitizationMiddleware = async (
   await next();
 };
 
+const attackPatterns = [
+  /\.\./,
+  /\/etc\/passwd/,
+  /\/proc\//,
+  /\.php$/,
+  /\.asp$/,
+  /admin\.php/,
+  /wp-admin/,
+  /phpmyadmin/,
+  /<script/i,
+  /javascript:/i,
+  /vbscript:/i,
+];
+
 /**
  * Security Monitoring Middleware
  * Logs suspicious activities for security analysis
@@ -135,22 +149,12 @@ export const securityMonitoringMiddleware = async (
   }
 
   // Check for common attack patterns in path
-  const attackPatterns = [
-    /\.\./,
-    /\/etc\/passwd/,
-    /\/proc\//,
-    /\.php$/,
-    /\.asp$/,
-    /admin\.php/,
-    /wp-admin/,
-    /phpmyadmin/,
-    /<script/i,
-    /javascript:/i,
-    /vbscript:/i,
-  ];
-
+  const decodedPath = path.includes("%") ? decodeURIComponent(path) : path;
   attackPatterns.forEach((pattern) => {
-    if (pattern.test(path) || pattern.test(decodeURIComponent(path))) {
+    if (
+      pattern.test(path) ||
+      (decodedPath !== path && pattern.test(decodedPath))
+    ) {
       securityEvents.push("SUSPICIOUS_PATH_PATTERN");
     }
   });

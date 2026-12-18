@@ -229,10 +229,10 @@ export class EdgeCacheManager {
     const baseCacheKey = this.buildCacheKey(key);
 
     try {
-      // Parallel storage across all cache layers
+      const serialized = JSON.stringify(metadata);
       const storagePromises = [
         // Store in KV with metadata
-        this.kv.put(key, JSON.stringify(metadata), {
+        this.kv.put(key, serialized, {
           expirationTtl: options.ttl,
           metadata: {
             tags: JSON.stringify(options.tags || []),
@@ -243,7 +243,7 @@ export class EdgeCacheManager {
         // Store in Cache API with optimized headers
         caches.default.put(
           cacheKey,
-          new Response(JSON.stringify(metadata), {
+          new Response(serialized, {
             headers: {
               "Content-Type": "application/json",
               "Cache-Control": `max-age=${options.ttl}, s-maxage=${options.ttl}`,
@@ -668,12 +668,18 @@ export function smartCacheMiddleware(
             ?.map((header) => c.req.header(header) || "")
             .filter(Boolean);
 
-          await cacheManager.set(cacheKey, responseData, {
-            ttl,
-            tags,
-            vary,
-            priority: path.includes("/popular/") ? "high" : "normal",
-          });
+          c.executionCtx.waitUntil(
+            cacheManager
+              .set(cacheKey, responseData, {
+                ttl,
+                tags,
+                vary,
+                priority: path.includes("/popular/") ? "high" : "normal",
+              })
+              .catch((error) =>
+                console.error("Failed to cache response:", error),
+              ),
+          );
         }
       } catch (error) {
         console.error("Failed to cache response:", error);

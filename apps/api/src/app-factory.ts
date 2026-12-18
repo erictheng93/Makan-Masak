@@ -168,30 +168,29 @@ function routePathToRegex(path: string): RegExp {
   return regex;
 }
 
-function routeCanHandleMethod(routeMethod: string, requestMethod: string) {
-  if (routeMethod === "ALL") return true;
-  if (requestMethod === "HEAD" && routeMethod === "GET") return true;
-  return routeMethod === requestMethod;
-}
-
-function hasConcreteApiRoute(
-  routes: HonoRoute[],
-  requestPath: string,
-  requestMethod: string,
-) {
-  const path = normalizeRoutePath(
-    requestPath.startsWith("/api/v1")
-      ? requestPath.slice("/api/v1".length)
-      : requestPath,
-  );
-
-  return routes.some((route) => {
-    if (route.method === "ALL") return false;
-    return (
-      routeCanHandleMethod(route.method, requestMethod) &&
-      routePathToRegex(route.path).test(path)
+// Build once per app after route registration. Never cache request paths (IDs are unbounded).
+function indexApiRoutes(routes: HonoRoute[]) {
+  const groups = new Map<string, Set<RegExp>>();
+  for (const { method, path } of routes) {
+    if (method === "ALL") continue;
+    const first = path.split("/")[1] ?? "";
+    const key = method + "/" + (first.startsWith(":") ? "*" : first);
+    if (!groups.has(key)) groups.set(key, new Set());
+    groups.get(key)!.add(routePathToRegex(path));
+  }
+  return (requestPath: string, method: string) => {
+    const path = normalizeRoutePath(
+      requestPath.startsWith("/api/v1") ? requestPath.slice(7) : requestPath,
     );
-  });
+    const first = path.split("/")[1];
+    for (const verb of method === "HEAD" ? ["GET", "HEAD"] : [method]) {
+      for (const key of [verb + "/" + first, verb + "/*"]) {
+        for (const pattern of groups.get(key) ?? [])
+          if (pattern.test(path)) return true;
+      }
+    }
+    return false;
+  };
 }
 
 function apiV1RouteNotFound(method: string, path: string) {
@@ -644,13 +643,7 @@ export function createApp(
   apiV1.route("/shop-payments", shopPaymentsFeature.routes);
 
   apiV1.use("*", async (c, next) => {
-    if (
-      !hasConcreteApiRoute(
-        apiV1.routes as HonoRoute[],
-        c.req.path,
-        c.req.method,
-      )
-    ) {
+    if (!hasConcreteApiRoute(c.req.path, c.req.method)) {
       return c.json(apiV1RouteNotFound(c.req.method, c.req.path), 404);
     }
 
@@ -806,6 +799,7 @@ export function createApp(
   apiV1.route("/admin/subscriptions", subscriptionsFeature.routes);
 
   // 掛載 API 路由
+  const hasConcreteApiRoute = indexApiRoutes(apiV1.routes as HonoRoute[]);
   app.route("/api/v1", apiV1);
 
   app.route("/", marketsFeature.seoRoutes);

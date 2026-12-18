@@ -33,6 +33,7 @@ export interface AuthCustomer {
 }
 
 interface TokenUserRecord {
+  sessionValid?: boolean;
   id: string;
   publicId?: string;
   username: string;
@@ -95,6 +96,7 @@ const UUID_V7_PATTERN =
 
 declare module "hono" {
   interface ContextVariableMap {
+    verifiedJwt?: { token: string; payload: JwtPayload | string };
     user: AuthUser;
     customer: AuthCustomer;
   }
@@ -247,6 +249,18 @@ export function toAuthFailure(error: unknown): ApiError {
  * 撤銷的 staff token 仍能在公開路由上取得特權身分——共用這個函式就是為了不讓兩條
  * 路徑再次漂移。
  */
+function requestJwt(c: Context<{ Bindings: Env }>, token: string) {
+  const cached = c.get("verifiedJwt");
+  if (cached?.token === token) return cached.payload;
+  const payload = verifyJwtToken(
+    token,
+    c.env.JWT_SECRET,
+    DEFER_TIME_CLAIM_VALIDATION,
+  );
+  c.set("verifiedJwt", { token, payload });
+  return payload;
+}
+
 async function authenticateStaffToken(
   c: Context<{ Bindings: Env }>,
   token: string,
@@ -264,27 +278,24 @@ async function authenticateStaffToken(
     );
   }
 
-  const decoded = verifyJwtToken(
-    token,
-    c.env.JWT_SECRET,
-    DEFER_TIME_CLAIM_VALIDATION,
-  );
+  const decoded = requestJwt(c, token);
 
-  // Verify the signature first: an unsigned/garbage token must never reach
-  // KV (keys over 512 bytes throw, which would surface as a 503).
-  // 檢查 token 是否在黑名單中 (如果 KV 可用)
-  if (c.env.TOKEN_BLACKLIST) {
-    const blacklisted = await c.env.TOKEN_BLACKLIST.get(`token:${token}`);
-    if (blacklisted) {
-      throw unauthorized("Token has been invalidated", "TOKEN_BLACKLISTED");
-    }
-  }
+  // A bad signature must never reach KV. Preserve blacklist precedence
+  // even for expired tokens, without fetching a user for invalid claims.
+  const now = Math.floor(Date.now() / 1000);
+  const [blacklist, lookup] = await Promise.allSettled([
+    c.env.TOKEN_BLACKLIST?.get(`token:${token}`),
+    isAuthTokenPayload(decoded) && decoded.exp > now
+      ? loadTokenUser(c, tokenPrincipal(decoded), token)
+      : null,
+  ]);
+  if (blacklist.status === "rejected") throw blacklist.reason;
+  if (blacklist.value)
+    throw unauthorized("Token has been invalidated", "TOKEN_BLACKLISTED");
 
   if (!isAuthTokenPayload(decoded)) {
     throw unauthorized("Invalid token claims", "TOKEN_INVALID");
   }
-
-  const now = Math.floor(Date.now() / 1000);
 
   if (decoded.exp <= now) {
     throw unauthorized("Token has expired", "TOKEN_EXPIRED");
@@ -307,7 +318,8 @@ async function authenticateStaffToken(
     throw unauthorized("Token too old, please refresh", "TOKEN_EXPIRED");
   }
 
-  const userRecord = await loadTokenUser(c, tokenPrincipal(decoded));
+  if (lookup.status === "rejected") throw lookup.reason;
+  const userRecord = lookup.value;
   if (!userRecord) {
     throw unauthorized("User not found or inactive", "USER_INACTIVE");
   }
@@ -326,12 +338,7 @@ async function authenticateStaffToken(
     throw unauthorized("Invalid token claims", "TOKEN_INVALID");
   }
 
-  const session = await c.env.DB.prepare(
-    "SELECT id FROM sessions WHERE user_id = ? AND token = ? AND is_active = 1 AND expires_at_ms > ? LIMIT 1",
-  )
-    .bind(userRecord.id, token, Date.now())
-    .first();
-  if (!session) {
+  if (!userRecord.sessionValid) {
     throw unauthorized("Session has been invalidated", "TOKEN_INVALIDATED");
   }
 
@@ -433,11 +440,7 @@ export const canonicalCustomerAuthMiddleware = async (
       );
     }
 
-    const decoded = verifyJwtToken(
-      token,
-      c.env.JWT_SECRET,
-      DEFER_TIME_CLAIM_VALIDATION,
-    );
+    const decoded = requestJwt(c, token);
 
     // Verify the signature first: an unsigned/garbage token must never reach
     // KV (keys over 512 bytes throw, which would surface as a 503).
@@ -511,11 +514,7 @@ export const customerOrderAuthMiddleware = async (
   let decoded: unknown;
   try {
     if (authHeader?.startsWith("Bearer ")) {
-      decoded = verifyJwtToken(
-        authHeader.slice(7),
-        c.env.JWT_SECRET,
-        DEFER_TIME_CLAIM_VALIDATION,
-      );
+      decoded = requestJwt(c, authHeader.slice(7));
     }
   } catch {
     // The legacy middleware below maps its own invalid token errors.
@@ -548,11 +547,7 @@ export const optionalCanonicalCustomerAuthMiddleware = async (
 
   try {
     const token = authHeader.substring(7);
-    const decoded = verifyJwtToken(
-      token,
-      c.env.JWT_SECRET,
-      DEFER_TIME_CLAIM_VALIDATION,
-    );
+    const decoded = requestJwt(c, token);
 
     // Verify the signature first: an unsigned/garbage token must never reach
     // KV (keys over 512 bytes throw, which would surface as a 503).
@@ -623,11 +618,7 @@ export const sseAuthMiddleware = async (
       );
     }
 
-    const decoded = verifyJwtToken(
-      token,
-      c.env.JWT_SECRET,
-      DEFER_TIME_CLAIM_VALIDATION,
-    );
+    const decoded = requestJwt(c, token);
 
     // Verify the signature first: an unsigned/garbage token must never reach
     // KV (keys over 512 bytes throw, which would surface as a 503).
@@ -694,12 +685,15 @@ export const sseAuthMiddleware = async (
 async function loadTokenUser(
   c: Context<{ Bindings: Env }>,
   principalId: string,
+  sessionToken?: string,
 ): Promise<TokenUserRecord | null> {
   try {
     const principal = await resolveStaffPrincipal(c.env.DB, principalId, {
       requireActive: false,
+      sessionToken,
     });
     return {
+      sessionValid: principal.sessionValid,
       id: principal.id,
       publicId: principal.publicUserId,
       username: principal.username,
@@ -716,7 +710,7 @@ async function loadTokenUser(
     ) {
       return null;
     }
-    if (c.env.NODE_ENV !== "production") return null;
+    if (!sessionToken && c.env.NODE_ENV !== "production") return null;
     throw error;
   }
 }

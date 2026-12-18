@@ -36,7 +36,7 @@ function createStaffDb(row: Record<string, unknown> | null) {
   return {
     prepare: vi.fn(() => ({
       bind: vi.fn(() => ({
-        first: vi.fn(async () => row),
+        first: vi.fn(async () => row && { session_valid: 1, ...row }),
       })),
     })),
   };
@@ -137,23 +137,14 @@ describe("authMiddleware", () => {
     app.onError(apiErrorHandler);
     app.use("/protected", authMiddleware);
     app.get("/protected", (c) => c.json({ ok: true }));
-    const db = {
-      prepare: vi.fn((sql: string) => ({
-        bind: vi.fn(() => ({
-          first: vi.fn(async () =>
-            sql.includes("FROM sessions")
-              ? null
-              : {
-                  id: staffUserId,
-                  username: "role-1",
-                  role: 1,
-                  is_active: 1,
-                  token_version: 1,
-                },
-          ),
-        })),
-      })),
-    };
+    const db = createStaffDb({
+      id: staffUserId,
+      username: "role-1",
+      role: 1,
+      is_active: 1,
+      token_version: 1,
+      session_valid: 0,
+    });
     const response = await app.fetch(
       new Request("https://api.test/protected", {
         headers: { Authorization: `Bearer ${await staffToken(1)}` },

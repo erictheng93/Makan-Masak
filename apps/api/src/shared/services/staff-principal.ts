@@ -13,6 +13,7 @@ export interface StaffPrincipalRow {
 }
 
 export interface StaffPrincipal {
+  sessionValid?: boolean;
   id: string;
   publicUserId: string;
   username: string;
@@ -25,6 +26,7 @@ export interface StaffPrincipal {
 }
 
 export interface StaffPrincipalResolveOptions {
+  sessionToken?: string;
   requireActive?: boolean;
 }
 
@@ -55,12 +57,25 @@ export async function resolveStaffPrincipal(
 ): Promise<StaffPrincipal> {
   const requireActive = options.requireActive ?? true;
   const lookup = toStaffPrincipalLookupInput(identifier);
-  const row = await db
-    .prepare(
-      "SELECT `id`, `username`, `role`, `restaurant_id`, `is_active`, `token_version`, `admin_tier` FROM `users` WHERE `id` = ? LIMIT 1",
-    )
-    .bind(lookup.userId)
-    .first<StaffPrincipalRow>();
+  const fields =
+    "id, username, role, restaurant_id, is_active, token_version, admin_tier";
+  // EXISTS preserves the distinction between missing users and revoked sessions.
+  const query =
+    options.sessionToken === undefined
+      ? db
+          .prepare(`SELECT ${fields} FROM \`users\` WHERE \`id\` = ? LIMIT 1`)
+          .bind(lookup.userId)
+      : db
+          .prepare(
+            `SELECT ${fields}, EXISTS (
+      SELECT 1 FROM sessions WHERE user_id = users.id AND token = ?
+        AND is_active = 1 AND expires_at_ms > ?
+    ) AS session_valid FROM \`users\` WHERE \`id\` = ? LIMIT 1`,
+          )
+          .bind(options.sessionToken, Date.now(), lookup.userId);
+  const row = await query.first<
+    StaffPrincipalRow & { session_valid?: number }
+  >();
 
   if (!row) {
     throw new ApiError(
@@ -79,6 +94,8 @@ export async function resolveStaffPrincipal(
     );
   }
 
+  if (options.sessionToken !== undefined)
+    principal.sessionValid = row.session_valid === 1;
   return principal;
 }
 

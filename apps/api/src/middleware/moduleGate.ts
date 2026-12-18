@@ -76,6 +76,7 @@ function resolveModule(sub: CachedSubscription, module: ModuleKey): boolean {
 export async function loadCachedSubscription(
   env: Pick<Env, "DB" | "CACHE_KV">,
   restaurantId: string,
+  context?: Context,
 ): Promise<CachedSubscription | null> {
   const cacheKey = subscriptionCacheKey(restaurantId);
 
@@ -85,35 +86,44 @@ export async function loadCachedSubscription(
   const db = drizzle(env.DB);
   const [row] = await db
     .select({
+      countryCode: restaurants.countryCode,
       isActive: shopSubscriptions.isActive,
       planTier: shopSubscriptions.planTier,
       moduleOverrides: shopSubscriptions.moduleOverrides,
       trialEndsAt: shopSubscriptions.trialEndsAt,
     })
     .from(shopSubscriptions)
+    .leftJoin(restaurants, eq(shopSubscriptions.restaurantId, restaurants.id))
     .where(eq(shopSubscriptions.restaurantId, restaurantId))
     .limit(1);
 
   if (!row) return null;
-
-  const [restaurant] = await db
-    .select({ countryCode: restaurants.countryCode })
-    .from(restaurants)
-    .where(eq(restaurants.id, restaurantId))
-    .limit(1);
 
   const sub: CachedSubscription = {
     isActive: row.isActive,
     planTier: row.planTier as PlanTier,
     moduleOverrides: (row.moduleOverrides ?? {}) as ModuleMap,
     trialEndsAt: row.trialEndsAt ? row.trialEndsAt.getTime() : null,
-    countryCode: normalizeCountryCode(restaurant?.countryCode),
+    countryCode: normalizeCountryCode(row.countryCode),
   };
 
-  await env.CACHE_KV.put(cacheKey, JSON.stringify(sub), {
+  const write = env.CACHE_KV.put(cacheKey, JSON.stringify(sub), {
     expirationTtl: CACHE_TTL_SECONDS,
   });
 
+  let ctx;
+  try {
+    ctx = context?.executionCtx;
+  } catch {
+    /* Hono without a Worker context */
+  }
+  if (ctx)
+    ctx.waitUntil(
+      write.catch((error) =>
+        console.error("Subscription cache write failed", error),
+      ),
+    );
+  else await write;
   return sub;
 }
 
@@ -195,7 +205,7 @@ export function moduleGate(
       );
     }
 
-    const sub = await loadCachedSubscription(c.env, restaurantId);
+    const sub = await loadCachedSubscription(c.env, restaurantId, c);
 
     if (!sub) {
       // No subscription record means the restaurant hasn't been onboarded yet

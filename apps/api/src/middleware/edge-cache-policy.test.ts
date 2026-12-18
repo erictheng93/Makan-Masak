@@ -112,12 +112,23 @@ describe("isPublicApiCacheableRequest", () => {
       passThroughOnException: vi.fn(),
     };
 
+    let release!: () => void;
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(cacheKv, "put").mockImplementationOnce(async (key, value) => {
+      await blocked;
+      kvEntries.set(key, value);
+    });
     const firstMenu = await app.request(
       "/api/v1/menu/restaurant-1",
       undefined,
       env as never,
       executionCtx as never,
     );
+    expect(executionCtx.waitUntil).toHaveBeenCalled();
+    release();
+    await Promise.all(executionCtx.waitUntil.mock.calls.map(([work]) => work));
     const secondMenu = await app.request(
       "/api/v1/menu/restaurant-1",
       undefined,

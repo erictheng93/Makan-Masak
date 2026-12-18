@@ -165,9 +165,10 @@ function isStaffRegistrationEndpoint(path: string): boolean {
 }
 
 function extractAuthenticatedRateLimitIdentity(
-  request: Request,
-  env: Env,
+  c: Context<{ Bindings: Env }>,
 ): RateLimitIdentity | undefined {
+  const request = c.req.raw;
+  const env = c.env;
   const authHeader = request.headers.get("Authorization");
   if (
     !authHeader?.startsWith("Bearer ") ||
@@ -181,6 +182,7 @@ function extractAuthenticatedRateLimitIdentity(
     const decoded = verifyJwtToken(authHeader.substring(7), env.JWT_SECRET);
     if (!decoded || typeof decoded !== "object") return undefined;
 
+    c.set("verifiedJwt", { token: authHeader.substring(7), payload: decoded });
     const payload = decoded as RateLimitTokenPayload;
     const principal =
       typeof payload.sub === "string" && payload.sub.length > 0
@@ -942,7 +944,7 @@ export function geoIntelligentRateLimitMiddleware(
     const user = c.get("user");
     const tokenIdentity = user
       ? undefined
-      : extractAuthenticatedRateLimitIdentity(c.req.raw, c.env);
+      : extractAuthenticatedRateLimitIdentity(c);
     const ip = c.req.header("CF-Connecting-IP") || "unknown";
     const identifier =
       user?.id != null
