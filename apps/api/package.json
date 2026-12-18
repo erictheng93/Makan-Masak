@@ -27,7 +27,6 @@
     "@makanmasak/shared-types": "workspace:*",
     "@makanmasak/utils": "workspace:*",
     "bcryptjs": "^2.4.3",
-    "better-sqlite3": "^13.2.0",
     "fflate": "^0.8.2",
     "hono": "^4.12.24",
     "jsonwebtoken": "^9.0.2",
@@ -35,6 +34,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "better-sqlite3": "^13.2.0",
     "@cloudflare/workers-types": "^5.20261006.1",
     "@hono/node-server": "^2.1.6",
     "@types/bcryptjs": "^2.4.6",

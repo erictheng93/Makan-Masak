@@ -456,9 +456,6 @@ importers:
       bcryptjs:
         specifier: ^2.4.3
         version: 2.4.3
-      better-sqlite3:
-        specifier: 13.2.0
-        version: 13.2.0
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
@@ -496,6 +493,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: 4.1.12
         version: 4.1.12(vitest@4.1.12)
+      better-sqlite3:
+        specifier: 13.2.0
+        version: 13.2.0
       drizzle-orm:
         specifier: 0.45.2
         version: 0.45.2(@cloudflare/workers-types@5.20261006.1)(@opentelemetry/api@1.9.0)(@types/better-sqlite3@7.6.13)(@upstash/redis@1.36.1)(better-sqlite3@13.2.0)(sql.js@1.13.0)
