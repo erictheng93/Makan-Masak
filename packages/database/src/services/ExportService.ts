@@ -83,14 +83,8 @@ export class ExportService {
         params.push(...options.leaveTypeIds);
       }
 
-      query += " ORDER BY lr.created_at DESC LIMIT ?";
-      params.push(ExportService.MAX_EXPORT_ROWS);
-
-      const results = await this.db
-        .prepare(query)
-        .bind(...params)
-        .all<ExportRecord>();
-      const records = results.results || [];
+      query += " ORDER BY lr.created_at DESC";
+      const records = await this.loadExportRows(query, params);
 
       // Generate export based on format
       switch (options.format) {
@@ -150,14 +144,8 @@ export class ExportService {
         params.push(...options.employeeIds);
       }
 
-      query += " ORDER BY u.full_name, lt.name LIMIT ?";
-      params.push(ExportService.MAX_EXPORT_ROWS);
-
-      const results = await this.db
-        .prepare(query)
-        .bind(...params)
-        .all<ExportRecord>();
-      const records = results.results || [];
+      query += " ORDER BY u.full_name, lt.name";
+      const records = await this.loadExportRows(query, params);
 
       switch (options.format || "csv") {
         case "csv":
@@ -228,14 +216,8 @@ export class ExportService {
         params.push(...options.employeeIds);
       }
 
-      query += " ORDER BY es.work_date DESC, u.full_name LIMIT ?";
-      params.push(ExportService.MAX_EXPORT_ROWS);
-
-      const results = await this.db
-        .prepare(query)
-        .bind(...params)
-        .all<ExportRecord>();
-      const records = results.results || [];
+      query += " ORDER BY es.work_date DESC, u.full_name";
+      const records = await this.loadExportRows(query, params);
 
       switch (options.format) {
         case "csv":
@@ -255,6 +237,17 @@ export class ExportService {
         error: error instanceof Error ? error.message : "Export failed",
       };
     }
+  }
+
+  private async loadExportRows(query: string, params: unknown[]) {
+    const { results } = await this.db
+      .prepare(`${query} LIMIT ?`)
+      .bind(...params, ExportService.MAX_EXPORT_ROWS + 1)
+      .all<ExportRecord>();
+    if (results.length > ExportService.MAX_EXPORT_ROWS) {
+      throw new Error("匯出筆數超過 10,000 筆，請縮小匯出範圍");
+    }
+    return results;
   }
 
   /**
