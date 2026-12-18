@@ -464,7 +464,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, watch } from "vue";
+import { ref, reactive, onMounted, onUnmounted, watch } from "vue";
 import { Settings as CogIcon, X as XMarkIcon } from "lucide-vue-next";
 import { useToast } from "vue-toastification";
 import { useI18n } from "@/i18n";
@@ -778,6 +778,8 @@ watch(
 );
 
 // Lifecycle
+let statsTimer: ReturnType<typeof setInterval>;
+onUnmounted(() => clearInterval(statsTimer));
 onMounted(() => {
   // Load saved rules
   const savedRules = localStorage.getItem("kitchen-workflow-rules");
@@ -791,7 +793,7 @@ onMounted(() => {
   }
 
   // Update statistics periodically
-  setInterval(() => {
+  statsTimer = setInterval(() => {
     automationStats.tasksAutomated += Math.floor(Math.random() * 3);
     automationStats.efficiencyGain = Math.min(
       50,

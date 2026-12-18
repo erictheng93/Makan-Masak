@@ -452,10 +452,14 @@ class EnhancedAudioNotificationService {
     this.setupSoundTestingShortcuts();
   }
 
+  private ambientTimer?: ReturnType<typeof setInterval>;
+  private contextTimer?: ReturnType<typeof setInterval>;
+  private readonly shortcuts = new AbortController();
   private startAmbientNoiseDetection(): void {
     // Simplified ambient noise detection
     // In a real implementation, this would use microphone input
-    setInterval(() => {
+    clearInterval(this.ambientTimer);
+    this.ambientTimer = setInterval(() => {
       const timeOfDay = new Date().getHours();
 
       // Simulate higher ambient noise during busy hours
@@ -472,7 +476,8 @@ class EnhancedAudioNotificationService {
   }
 
   private startContextAnalysis(): void {
-    setInterval(() => {
+    clearInterval(this.contextTimer);
+    this.contextTimer = setInterval(() => {
       this.analyzeOrderFrequency();
     }, 10000); // Analyze every 10 seconds
   }
@@ -530,24 +535,28 @@ class EnhancedAudioNotificationService {
   }
 
   private setupSoundTestingShortcuts(): void {
-    document.addEventListener("keydown", (event) => {
-      if (event.ctrlKey && event.shiftKey) {
-        switch (event.key) {
-          case "N":
-            this.playNewOrderAlert({ tableNumber: "TEST" });
-            event.preventDefault();
-            break;
-          case "U":
-            this.playUrgentAlert("測試緊急警報");
-            event.preventDefault();
-            break;
-          case "R":
-            this.playOrderReadyAlert("TEST-001");
-            event.preventDefault();
-            break;
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.ctrlKey && event.shiftKey) {
+          switch (event.key) {
+            case "N":
+              this.playNewOrderAlert({ tableNumber: "TEST" });
+              event.preventDefault();
+              break;
+            case "U":
+              this.playUrgentAlert("測試緊急警報");
+              event.preventDefault();
+              break;
+            case "R":
+              this.playOrderReadyAlert("TEST-001");
+              event.preventDefault();
+              break;
+          }
         }
-      }
-    });
+      },
+      { signal: this.shortcuts.signal },
+    );
   }
 
   // Utility methods
@@ -669,6 +678,9 @@ class EnhancedAudioNotificationService {
 
   // Cleanup
   cleanup(): void {
+    this.shortcuts.abort();
+    clearInterval(this.ambientTimer);
+    clearInterval(this.contextTimer);
     this.stopAllSounds();
 
     if (this.audioContext && this.audioContext.state !== "closed") {

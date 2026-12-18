@@ -256,7 +256,6 @@ const { t, locale, localeConfig, switchLocale, supportedLocales } = useI18n();
 // Props
 interface Props {
   restaurantName: string;
-  currentTime: Date;
   stats: KitchenStats;
   connectionStatus?: string;
   isConnected?: boolean;

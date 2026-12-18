@@ -395,7 +395,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useI18n } from "@/i18n";
 import {
   BarChart2 as ChartBarIcon,
@@ -499,7 +499,10 @@ const getScoreLabel = (score: number): string => {
 };
 
 // Initialize
+let stopMemoryMonitoring: (() => void) | undefined;
+onUnmounted(() => stopMemoryMonitoring?.());
 onMounted(() => {
+  stopMemoryMonitoring = performanceOptimizationService.startMemoryMonitoring();
   config.value = optimizationConfig.value;
   refreshAnalysis();
 });

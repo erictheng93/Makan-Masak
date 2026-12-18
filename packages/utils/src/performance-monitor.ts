@@ -25,6 +25,7 @@ declare const PerformanceObserver: {
 
 declare const window: {
   addEventListener(type: string, listener: () => void): void;
+  removeEventListener(type: string, listener: () => void): void;
   location: { href: string };
 };
 
@@ -165,6 +166,10 @@ type LayoutShiftPerformanceEntry = BrowserPerformanceEntry & {
 };
 
 export class PerformanceMonitor {
+  private reportTimer?: ReturnType<typeof setInterval>;
+  private readonly report = () => {
+    this.sendReport();
+  };
   private options: Required<Omit<PerformanceMonitorOptions, "onReport">> &
     Pick<PerformanceMonitorOptions, "onReport">;
   private metrics: PerformanceMetric[] = [];
@@ -353,6 +358,9 @@ export class PerformanceMonitor {
    * Disconnect observer
    */
   disconnect(): void {
+    clearInterval(this.reportTimer);
+    if (typeof window !== "undefined")
+      window.removeEventListener("beforeunload", this.report);
     this.observer?.disconnect();
   }
 
@@ -368,15 +376,8 @@ export class PerformanceMonitor {
       this.trackResourceMetrics();
     }
 
-    // Send report on page unload
-    window.addEventListener("beforeunload", () => {
-      this.sendReport();
-    });
-
-    // Send report periodically (every 30 seconds)
-    setInterval(() => {
-      this.sendReport();
-    }, 30000);
+    window.addEventListener("beforeunload", this.report);
+    this.reportTimer = setInterval(this.report, 30000);
   }
 
   /**

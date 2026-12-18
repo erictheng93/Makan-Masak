@@ -142,7 +142,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onErrorCaptured } from "vue";
+import { ref, computed, onMounted, onUnmounted, onErrorCaptured } from "vue";
 import { AlertTriangle, RefreshCw, Bug } from "lucide-vue-next";
 import { useToast } from "vue-toastification";
 import { useI18n } from "@/i18n";
@@ -179,20 +179,34 @@ onErrorCaptured((err: Error, instance: unknown, info: string) => {
   return false; // Prevent error from propagating
 });
 
+const listeners = new AbortController();
+let memoryTimer: ReturnType<typeof setInterval> | undefined;
+onUnmounted(() => {
+  listeners.abort();
+  clearInterval(memoryTimer);
+});
 // Global error handlers
 onMounted(() => {
   // Capture unhandled Promise rejections
-  window.addEventListener("unhandledrejection", (event) => {
-    console.error("Unhandled promise rejection:", event.reason);
-    captureError(new Error(event.reason), "unhandledrejection");
-    event.preventDefault();
-  });
+  window.addEventListener(
+    "unhandledrejection",
+    (event) => {
+      console.error("Unhandled promise rejection:", event.reason);
+      captureError(new Error(event.reason), "unhandledrejection");
+      event.preventDefault();
+    },
+    { signal: listeners.signal },
+  );
 
   // Capture general errors
-  window.addEventListener("error", (event) => {
-    console.error("Global error:", event.error);
-    captureError(event.error, "global");
-  });
+  window.addEventListener(
+    "error",
+    (event) => {
+      console.error("Global error:", event.error);
+      captureError(event.error, "global");
+    },
+    { signal: listeners.signal },
+  );
 
   // Monitor system status
   setupSystemMonitoring();
@@ -298,8 +312,12 @@ function setupSystemMonitoring() {
     networkStatus.value = navigator.onLine ? "online" : "offline";
   };
 
-  window.addEventListener("online", updateNetworkStatus);
-  window.addEventListener("offline", updateNetworkStatus);
+  window.addEventListener("online", updateNetworkStatus, {
+    signal: listeners.signal,
+  });
+  window.addEventListener("offline", updateNetworkStatus, {
+    signal: listeners.signal,
+  });
   updateNetworkStatus();
 
   // Storage availability check
@@ -322,7 +340,7 @@ function setupSystemMonitoring() {
     };
 
     checkMemory();
-    setInterval(checkMemory, 30000); // Check every 30 seconds
+    memoryTimer = setInterval(checkMemory, 30000); // Check every 30 seconds
   }
 
   // Check for safe mode

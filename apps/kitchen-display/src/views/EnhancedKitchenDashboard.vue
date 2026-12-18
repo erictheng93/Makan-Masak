@@ -6,7 +6,6 @@
     <!-- Kitchen Header (fixed top) -->
     <KitchenHeader
       :restaurant-name="restaurantName"
-      :current-time="currentTime"
       :stats="stats"
       :connection-status="realtimeConnectionStatus"
       :is-connected="isRealtimeConnected"
@@ -189,7 +188,6 @@ const handleRealtimeOrderEvent = (event: KitchenSSEEvent) => {
 };
 
 // State
-const currentTime = ref(new Date());
 const selectedOrder = ref<KitchenOrder | null>(null);
 const showDetailsModal = ref(false);
 const viewMode = ref<"kanban" | "grid">("kanban");
@@ -433,10 +431,6 @@ const toggleFullscreen = () => {
   }
 };
 
-const updateCurrentTime = () => {
-  currentTime.value = new Date();
-};
-
 // Auto-refresh logic
 let refreshInterval: ReturnType<typeof setInterval> | null = null;
 // Bounds how late a ticket can appear if an event is never sent (a failed
@@ -444,7 +438,6 @@ let refreshInterval: ReturnType<typeof setInterval> | null = null;
 // delivery in a real shop.
 const LIVE_POLL_INTERVAL_MS = 60_000;
 let lastPollAt = Date.now();
-let timeInterval: ReturnType<typeof setInterval> | null = null;
 let realtimeSubscriptionId: string | null = null;
 let menuSubscriptionId: string | null = null;
 let disposed = false;
@@ -452,6 +445,7 @@ let disposed = false;
 const startAutoRefresh = () => {
   if (settingsStore.autoRefresh && refreshInterval === null) {
     refreshInterval = setInterval(() => {
+      if (document.hidden) return;
       // Realtime events (and the catch-up fetch on reconnect) keep the board
       // current while the socket is up, so the poll only runs as a fallback
       // then: every tick when disconnected, once a minute when connected.
@@ -467,6 +461,16 @@ const startAutoRefresh = () => {
   }
 };
 
+const resumePolling = () => {
+  if (
+    document.hidden ||
+    refreshInterval === null ||
+    Date.now() - lastPollAt < settingsStore.refreshInterval * 1000
+  )
+    return;
+  lastPollAt = Date.now();
+  void fetchOrders();
+};
 const stopAutoRefresh = () => {
   if (refreshInterval) {
     clearInterval(refreshInterval);
@@ -547,9 +551,7 @@ onMounted(async () => {
 
   // Start auto-refresh
   startAutoRefresh();
-
-  // Start time updates
-  timeInterval = setInterval(updateCurrentTime, 1000);
+  document.addEventListener("visibilitychange", resumePolling);
 });
 
 // Cleanup — registered at setup scope (NOT inside async onMounted after await,
@@ -557,10 +559,7 @@ onMounted(async () => {
 onUnmounted(() => {
   disposed = true;
   stopAutoRefresh();
-  if (timeInterval) {
-    clearInterval(timeInterval);
-    timeInterval = null;
-  }
+  document.removeEventListener("visibilitychange", resumePolling);
   if (realtimeSubscriptionId) {
     kitchenRealtime.unsubscribe(realtimeSubscriptionId);
     realtimeSubscriptionId = null;

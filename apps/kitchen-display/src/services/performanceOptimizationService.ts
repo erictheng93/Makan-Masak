@@ -77,9 +77,6 @@ class PerformanceOptimizationService {
       this.collectLoadMetrics();
     });
 
-    // Monitor memory usage
-    this.startMemoryMonitoring();
-
     // Monitor render performance
     this.setupRenderMetrics();
   }
@@ -109,7 +106,7 @@ class PerformanceOptimizationService {
     this.metrics.value.bundleSize = totalSize;
   }
 
-  private startMemoryMonitoring(): void {
+  startMemoryMonitoring() {
     if (!performance.memory) return;
 
     const updateMemory = () => {
@@ -117,7 +114,8 @@ class PerformanceOptimizationService {
     };
 
     updateMemory();
-    setInterval(updateMemory, 30000); // Update every 30 seconds
+    const timer = setInterval(updateMemory, 30000);
+    return () => clearInterval(timer);
   }
 
   private setupRenderMetrics(): void {

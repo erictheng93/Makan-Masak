@@ -55,9 +55,6 @@ export class RequestDeduplicator {
       debug: options.debug ?? false,
       keyGenerator: options.keyGenerator ?? ((...args) => JSON.stringify(args)),
     };
-
-    // Periodic cleanup of expired entries
-    setInterval(() => this.cleanup(), this.options.cacheDuration);
   }
 
   /**
@@ -98,6 +95,7 @@ export class RequestDeduplicator {
       .then((result) => {
         // Keep successful result briefly for additional subscribers
         setTimeout(() => {
+          if (this.cache.get(cacheKey)?.promise !== promise) return;
           this.cache.delete(cacheKey);
           if (this.options.debug) {
             console.log(`[RequestDedup] Expired key: ${cacheKey}`);
@@ -106,8 +104,8 @@ export class RequestDeduplicator {
         return result;
       })
       .catch((error) => {
-        // Remove failed request immediately so it can be retried
-        this.cache.delete(cacheKey);
+        if (this.cache.get(cacheKey)?.promise === promise)
+          this.cache.delete(cacheKey);
         if (this.options.debug) {
           console.error(`[RequestDedup] Error for key: ${cacheKey}`, error);
         }
@@ -207,25 +205,6 @@ export class RequestDeduplicator {
         subscribers: entry.subscribers,
       })),
     };
-  }
-
-  /**
-   * Cleanup expired entries
-   */
-  private cleanup(): void {
-    const now = Date.now();
-    let cleaned = 0;
-
-    for (const [key, entry] of this.cache.entries()) {
-      if (now - entry.timestamp > this.options.cacheDuration) {
-        this.cache.delete(key);
-        cleaned++;
-      }
-    }
-
-    if (this.options.debug && cleaned > 0) {
-      console.log(`[RequestDedup] Cleaned up ${cleaned} expired entries`);
-    }
   }
 
   /**
