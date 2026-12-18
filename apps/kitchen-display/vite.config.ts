@@ -66,6 +66,10 @@ export default defineConfig({
       },
     },
   },
+  esbuild:
+    process.env.NODE_ENV === "production"
+      ? { drop: ["debugger", "console"] }
+      : {},
   build: {
     target: "esnext",
     outDir: "dist",
@@ -99,20 +103,6 @@ export default defineConfig({
         preset: "recommended",
       },
     },
-    minify: "terser",
-    terserOptions: {
-      compress: {
-        drop_console: true,
-        drop_debugger: true,
-        pure_funcs: ["console.log", "console.info", "console.debug"],
-        passes: 2,
-      },
-      mangle: {
-        safari10: true,
-      },
-      format: {
-        comments: false,
-      },
-    },
+    minify: "esbuild",
   },
 });

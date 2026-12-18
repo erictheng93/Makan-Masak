@@ -95,26 +95,18 @@ export default defineConfig({
       },
     },
   },
+  esbuild:
+    process.env.NODE_ENV === "production"
+      ? {
+          drop: ["debugger"],
+          pure: ["console.log", "console.debug", "console.info"],
+        }
+      : {},
   build: {
     target: "esnext",
     outDir: "dist",
     sourcemap: process.env.NODE_ENV !== "production", // SECURITY FIX: Disable sourcemaps in production
-    minify: "terser",
-    terserOptions: {
-      compress: {
-        // console.error/console.warn survive production builds on purpose:
-        // dropping every console call is what made #60 invisible in the field.
-        drop_debugger: true,
-        pure_funcs: ["console.log", "console.info", "console.debug"],
-        passes: 2,
-      },
-      mangle: {
-        safari10: true,
-      },
-      format: {
-        comments: false,
-      },
-    },
+    minify: "esbuild",
     cssMinify: true,
     chunkSizeWarningLimit: 500,
     reportCompressedSize: true,
