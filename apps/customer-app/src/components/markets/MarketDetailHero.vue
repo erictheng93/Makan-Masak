@@ -3,9 +3,11 @@
     <div class="h-44 bg-gray-100">
       <img
         v-if="market.bannerUrl || market.logoUrl"
-        fetchpriority="high"
         :src="market.bannerUrl || market.logoUrl || ''"
         :alt="market.name"
+        width="640"
+        height="176"
+        fetchpriority="high"
         class="h-full w-full object-cover"
       />
       <div
@@ -72,8 +74,11 @@
           :key="imageUrl"
           :src="imageUrl"
           :alt="tWithParams('markets.hero.galleryAlt', { name: market.name })"
-          class="aspect-square rounded-lg object-cover"
+          width="160"
+          height="160"
           loading="lazy"
+          decoding="async"
+          class="aspect-square rounded-lg object-cover"
           data-testid="market-gallery-image"
         />
       </div>

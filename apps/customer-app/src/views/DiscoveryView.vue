@@ -605,20 +605,27 @@ function toggleMarketFilter(market: MarketListItem) {
 }
 
 async function loadMarketOptions() {
-  try {
-    const response = await marketsApi.listMarkets({ limit: 20 });
-    marketOptions.value = response.markets;
-  } catch (error) {
-    console.error("Failed to load discovery markets:", error);
-  }
-  await loadSelectedMarketOption();
+  const [marketsOutcome, areasOutcome] = await Promise.allSettled([
+    marketsApi.listMarkets({ limit: 20 }),
+    marketsApi.listAreas(),
+  ]);
 
-  try {
-    const response = await marketsApi.listAreas();
-    marketAreas.value = response.areas;
-  } catch (error) {
-    console.error("Failed to load discovery market areas:", error);
+  if (marketsOutcome.status === "fulfilled") {
+    marketOptions.value = marketsOutcome.value.markets;
+  } else {
+    console.error("Failed to load discovery markets:", marketsOutcome.reason);
   }
+
+  if (areasOutcome.status === "fulfilled") {
+    marketAreas.value = areasOutcome.value.areas;
+  } else {
+    console.error(
+      "Failed to load discovery market areas:",
+      areasOutcome.reason,
+    );
+  }
+
+  await loadSelectedMarketOption();
 }
 
 async function loadSelectedMarketOption() {

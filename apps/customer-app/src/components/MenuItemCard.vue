@@ -24,7 +24,10 @@
           v-if="item.imageUrl"
           v-bind="featuredImage"
           :alt="getLocalizedMenuName(item, currentLanguage)"
+          width="320"
+          height="160"
           loading="lazy"
+          decoding="async"
           class="w-full h-full object-cover lazy-image"
         />
         <div
@@ -206,7 +209,10 @@
                 v-if="item.imageUrl"
                 v-bind="listImage"
                 :alt="getLocalizedMenuName(item, currentLanguage)"
+                width="80"
+                height="80"
                 loading="lazy"
+                decoding="async"
                 class="w-full h-full object-cover lazy-image"
               />
               <div

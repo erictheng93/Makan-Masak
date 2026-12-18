@@ -454,21 +454,34 @@ export const cacheHelper = {
 };
 
 // 定期清理過期項目
+let storageCleanupTimer: ReturnType<typeof setInterval> | null = null;
+
+function runStorageCleanup() {
+  storage.cleanup();
+  cartStorage.cleanup();
+  cacheStorage.cleanup();
+}
+
+export function stopStorageCleanup() {
+  if (storageCleanupTimer !== null) {
+    clearInterval(storageCleanupTimer);
+    storageCleanupTimer = null;
+  }
+}
+
 if (typeof window !== "undefined") {
-  // 每10分鐘清理一次
-  setInterval(
+  // 每10分鐘清理一次（分頁隱藏時跳過背景工作）
+  storageCleanupTimer = setInterval(
     () => {
-      storage.cleanup();
-      cartStorage.cleanup();
-      cacheStorage.cleanup();
+      if (typeof document !== "undefined" && document.hidden) return;
+      runStorageCleanup();
     },
     10 * 60 * 1000,
   );
 
-  // 頁面卸載時清理
+  // 頁面卸載時清理並釋放計時器
   window.addEventListener("beforeunload", () => {
-    storage.cleanup();
-    cartStorage.cleanup();
-    cacheStorage.cleanup();
+    stopStorageCleanup();
+    runStorageCleanup();
   });
 }
