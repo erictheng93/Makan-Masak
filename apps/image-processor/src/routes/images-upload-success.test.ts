@@ -150,7 +150,7 @@ describe("POST /images/upload success", () => {
     expect(env.IMAGES_BUCKET.put).toHaveBeenCalledTimes(2);
     expect(env.IMAGES_BUCKET.put).toHaveBeenCalledWith(
       `${IMAGE_UUID}/original`,
-      expect.any(ArrayBuffer),
+      expect.any(File),
       expect.objectContaining({
         customMetadata: expect.objectContaining({
           imageId: IMAGE_UUID,

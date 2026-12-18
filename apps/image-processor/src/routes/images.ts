@@ -306,18 +306,20 @@ app.post(
       const uploadedVariants: string[] = [];
       const imageService = new ImageService(c.env);
 
-      try {
-        for (const variantFile of variantFiles) {
-          await imageService.putImageVariant(
-            imageId,
-            variantFile.variant,
-            variantFile.file,
-          );
-          uploadedVariants.push(variantFile.variant);
-        }
-      } catch (error) {
+      // Wait for every in-flight put before rolling back successful variants.
+      const uploads = await Promise.allSettled(
+        variantFiles.map(({ variant, file }) =>
+          imageService.putImageVariant(imageId, variant, file),
+        ),
+      );
+      uploads.forEach((result, i) => {
+        if (result.status === "fulfilled")
+          uploadedVariants.push(variantFiles[i].variant);
+      });
+      const failure = uploads.find((result) => result.status === "rejected");
+      if (failure) {
         await imageService.deleteImageVariants(imageId, uploadedVariants);
-        throw error;
+        throw failure.reason;
       }
 
       const variants = imageService.buildVariantUrls(imageId, uploadedVariants);
@@ -838,24 +840,20 @@ app.post(
       ) as ImageBulkOperationBody;
       const imageService = new ImageService(c.env);
 
-      const results = [];
-
-      for (const imageId of imageIds) {
+      const processImage = async (imageId: string) => {
         try {
           // Check access to each image
           const metadataResult = await imageService.getImageMetadata(imageId);
 
           if (!metadataResult.success) {
-            results.push({ imageId, success: false, error: "Image not found" });
-            continue;
+            return { imageId, success: false, error: "Image not found" };
           }
 
           const metadata = metadataResult.data!;
 
           // Access control check
           if (user.role !== 0 && metadata.restaurantId !== user.restaurantId) {
-            results.push({ imageId, success: false, error: "Access denied" });
-            continue;
+            return { imageId, success: false, error: "Access denied" };
           }
 
           switch (operation) {
@@ -866,8 +864,7 @@ app.post(
                 imageId,
                 metadata,
               );
-              results.push({ imageId, ...result });
-              break;
+              return { imageId, ...result };
             }
 
             case "update_category":
@@ -878,17 +875,17 @@ app.post(
                     category: data.category,
                   },
                 );
-                results.push({
+                return {
                   imageId,
                   success: updateResult.success,
                   error: updateResult.error,
-                });
+                };
               } else {
-                results.push({
+                return {
                   imageId,
                   success: false,
                   error: "Category required",
-                });
+                };
               }
               break;
 
@@ -900,17 +897,17 @@ app.post(
                     tags: data.tags,
                   },
                 );
-                results.push({
+                return {
                   imageId,
                   success: updateResult.success,
                   error: updateResult.error,
-                });
+                };
               } else {
-                results.push({
+                return {
                   imageId,
                   success: false,
                   error: "Tags required",
-                });
+                };
               }
               break;
 
@@ -921,29 +918,38 @@ app.post(
                 [],
                 ["all"],
               );
-              results.push({
+              return {
                 imageId,
                 success: jobResult.success,
                 jobId: jobResult.jobId,
                 error: jobResult.error,
-              });
-              break;
+              };
             }
 
             default:
-              results.push({
+              return {
                 imageId,
                 success: false,
                 error: "Unknown operation",
-              });
+              };
           }
         } catch (error) {
-          results.push({
+          return {
             imageId,
             success: false,
             error: error instanceof Error ? error.message : "Operation failed",
-          });
+          };
         }
+      };
+      const results = [];
+      // Repeated IDs must execute in request order, especially for deletes.
+      const width = new Set(imageIds).size === imageIds.length ? 4 : 1;
+      for (let i = 0; i < imageIds.length; i += width) {
+        results.push(
+          ...(await Promise.all(
+            imageIds.slice(i, i + width).map(processImage),
+          )),
+        );
       }
 
       const successCount = results.filter((r) => r.success).length;

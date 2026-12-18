@@ -11,7 +11,6 @@ import {
   sql,
   count,
   PLATFORM_BUSINESS_TIMEZONE_OFFSET_MINUTES,
-  dateFromUnixMs,
   images,
   imageViews,
   imageProcessingJobs,
@@ -571,7 +570,11 @@ async function sendDailyStats(env: Env) {
 
     // Use Drizzle ORM for daily statistics
     const db = createDatabase(env.DB);
-    const statsResult = await db
+    const start =
+      Date.parse(dateStr + "T00:00:00Z") -
+      PLATFORM_BUSINESS_TIMEZONE_OFFSET_MINUTES * 60000;
+    const end = start + 86400000;
+    const statsQuery = db
       .select({
         images_uploaded: count(),
         total_size: sql<number>`SUM(${images.size})`,
@@ -581,13 +584,11 @@ async function sendDailyStats(env: Env) {
       // Platform-wide daily digest -- it spans every tenant, so there is no
       // one shop's midnight to cut it at (#329).
       .where(
-        sql`${dateFromUnixMs(images.uploadedAt, PLATFORM_BUSINESS_TIMEZONE_OFFSET_MINUTES)} = ${dateStr}`,
+        sql`${images.uploadedAt} >= ${start} AND ${images.uploadedAt} < ${end}`,
       );
 
-    const stats = statsResult[0];
-
     // Use Drizzle ORM for processing statistics
-    const processingStatsResult = await db
+    const processingQuery = db
       .select({
         jobs_processed: count(),
         jobs_completed: sql<number>`SUM(CASE WHEN ${imageProcessingJobs.status} = 'completed' THEN 1 ELSE 0 END)`,
@@ -595,10 +596,13 @@ async function sendDailyStats(env: Env) {
       })
       .from(imageProcessingJobs)
       .where(
-        sql`${dateFromUnixMs(imageProcessingJobs.createdAt, PLATFORM_BUSINESS_TIMEZONE_OFFSET_MINUTES)} = ${dateStr}`,
+        sql`${imageProcessingJobs.createdAt} >= ${start} AND ${imageProcessingJobs.createdAt} < ${end}`,
       );
 
-    const processingStats = processingStatsResult[0];
+    const [[stats], [processingStats]] = await db.batch([
+      statsQuery,
+      processingQuery,
+    ]);
 
     if (env.SLACK_WEBHOOK_URL) {
       await sendSlackMessage(env.SLACK_WEBHOOK_URL, {

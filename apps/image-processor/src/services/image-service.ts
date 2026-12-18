@@ -1,3 +1,4 @@
+import type { Blob as WorkerBlob } from "@cloudflare/workers-types";
 import type {
   Env,
   ImageMetadata,
@@ -111,7 +112,9 @@ export class ImageService {
   ): Promise<void> {
     await this.imagesBucket.put(
       this.imageObjectKey(imageId, variant),
-      await file.arrayBuffer(),
+      // A multipart File is a native Worker Blob with a known size. DOM and
+      // Workers disagree on the overload order of stream().getReader().
+      file as unknown as WorkerBlob,
       {
         httpMetadata: {
           contentType: file.type || "application/octet-stream",
