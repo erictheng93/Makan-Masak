@@ -6558,6 +6558,7 @@ const viVN: Messages = {
       scheduleDowngrade: "Lên lịch hạ cấp, có hiệu lực {date}",
       unavailable: "Không khả dụng",
       unavailableRegion: "Gói này chưa có ở khu vực của bạn.",
+      approvalRequired: "Liên hệ bộ phận hỗ trợ để nâng cấp.",
       unavailableTrial:
         "Gói dùng thử chỉ dành cho cửa hàng mới và không thể quay lại.",
       changed: "Đã đổi sang gói {plan}",

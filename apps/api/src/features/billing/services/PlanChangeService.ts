@@ -39,7 +39,7 @@ import {
 } from "@makanmasak/database";
 import type { Env } from "../../../types/env";
 import { invalidateSubscriptionCacheForEnv } from "../../../middleware/moduleGate";
-import { conflict, notFound } from "../../../shared/utils/api-error";
+import { conflict, forbidden, notFound } from "../../../shared/utils/api-error";
 import { assertPlanTierAllowed } from "../../../shared/policy/regionPolicyGuards";
 import {
   requirePolicy,
@@ -143,7 +143,7 @@ const NO_PENDING = {
 type PlanEvent = "applied" | "scheduled" | "cancelled";
 
 /**
- * Owner self-service plan changes (no payment): upgrades and leaving trial
+ * Only platform administrators may approve upgrades or trial exits. These
  * apply at once and restart the billing cycle; downgrades are stored on the
  * subscription and applied at the end of the cycle by the daily billing cron
  * or, lazily, by the owner's next read of the plan page.
@@ -153,7 +153,10 @@ type PlanEvent = "applied" | "scheduled" | "cancelled";
 export class PlanChangeService {
   private readonly db: ReturnType<typeof drizzle>;
 
-  constructor(private readonly env: Env) {
+  constructor(
+    private readonly env: Env,
+    private readonly isAdmin = false,
+  ) {
     this.db = drizzle(env.DB);
   }
 
@@ -199,6 +202,11 @@ export class PlanChangeService {
     await assertPlanTierAllowed(this.env, { restaurantId, planTier: toTier });
 
     if (isImmediate(sub.planTier, toTier)) {
+      if (!this.isAdmin)
+        throw forbidden(
+          "Contact support to upgrade your plan",
+          "PLAN_APPROVAL_REQUIRED",
+        );
       if (
         this.losesPos(sub, toTier, region) &&
         (await this.hasOpenCashShift(restaurantId))
@@ -553,7 +561,9 @@ export class PlanChangeService {
             }),
           ),
         };
-        const unavailable = (reason: "region" | "trial_not_reenterable") => ({
+        const unavailable = (
+          reason: "region" | "trial_not_reenterable" | "approval_required",
+        ) => ({
           ...base,
           action: "unavailable" as const,
           unavailableReason: reason,
@@ -576,6 +586,8 @@ export class PlanChangeService {
         ) {
           return unavailable("region");
         }
+        if (!this.isAdmin && isImmediate(sub.planTier, tier))
+          return unavailable("approval_required");
         return isImmediate(sub.planTier, tier)
           ? {
               ...base,

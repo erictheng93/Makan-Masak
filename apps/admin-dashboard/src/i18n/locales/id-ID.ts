@@ -6598,6 +6598,7 @@ const idID: Messages = {
       scheduleDowngrade: "Jadwalkan downgrade, berlaku {date}",
       unavailable: "Tidak tersedia",
       unavailableRegion: "Paket ini belum tersedia di wilayah Anda.",
+      approvalRequired: "Hubungi dukungan untuk meminta peningkatan paket.",
       unavailableTrial:
         "Uji coba hanya untuk toko baru dan tidak dapat dipakai kembali.",
       changed: "Paket diubah menjadi {plan}",

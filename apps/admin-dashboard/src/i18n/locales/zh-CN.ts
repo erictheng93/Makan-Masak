@@ -6376,6 +6376,7 @@ const zhCN: Messages = {
       scheduleDowngrade: "预约降级，{date} 生效",
       unavailable: "无法选择",
       unavailableRegion: "此方案在您所在的地区暂未提供。",
+      approvalRequired: "请联系客服申请升级。",
       unavailableTrial: "试用版仅限新店铺，无法再回到试用版。",
       changed: "方案已更改为{plan}",
       scheduled: "已预约降级为{plan}",
