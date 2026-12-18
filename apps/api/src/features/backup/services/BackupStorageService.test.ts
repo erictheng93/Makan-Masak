@@ -10,21 +10,22 @@ function createR2() {
 
   return {
     objects,
-    put: vi.fn(
-      async (key: string, data: string, options?: R2PutOptions) => {
-        objects.set(key, {
-          data,
-          customMetadata: options?.customMetadata,
-        });
-      },
-    ),
+    put: vi.fn(async (key: string, data: string, options?: R2PutOptions) => {
+      objects.set(key, {
+        data,
+        customMetadata: options?.customMetadata,
+      });
+    }),
     get: vi.fn(async (key: string) => {
       const object = objects.get(key);
-      return object ? { arrayBuffer:async()=>object.data,text: vi.fn(async () => object.data) } : null;
+      return object
+        ? {
+            arrayBuffer: async () => object.data,
+            text: vi.fn(async () => object.data),
+          }
+        : null;
     }),
-    head: vi.fn(async (key: string) =>
-      objects.has(key) ? { key } : null,
-    ),
+    head: vi.fn(async (key: string) => (objects.has(key) ? { key } : null)),
     delete: vi.fn(async (key: string) => {
       objects.delete(key);
     }),
@@ -48,11 +49,7 @@ function createKv() {
   return {
     values,
     put: vi.fn(
-      async (
-        key: string,
-        value: string,
-        options?: KVNamespacePutOptions,
-      ) => {
+      async (key: string, value: string, options?: KVNamespacePutOptions) => {
         values.set(key, { value, metadata: options?.metadata ?? undefined });
       },
     ),
@@ -109,7 +106,7 @@ describe("BackupStorageService", () => {
 
     const stored = await service.storeBackup(
       backup({ compression_enabled: true, encryption_enabled: true }),
-      "{\"orders\":[]}",
+      '{"orders":[]}',
       "r2",
     );
 
@@ -117,27 +114,23 @@ describe("BackupStorageService", () => {
       "backups/restaurant-1/2026-06-07/backup-1.json",
     );
     expect(stored.checksum).toMatch(/^[a-f0-9]{64}$/);
-    expect(r2.put).toHaveBeenCalledWith(
-      stored.storage_path,
-      "{\"orders\":[]}",
-      {
-        customMetadata: expect.objectContaining({
-          "backup-id": "backup-1",
-          "restaurant-id": "restaurant-1",
-          "file-size": "13",
-          checksum: stored.checksum,
-          "compression-enabled": "true",
-          "encryption-enabled": "true",
-        }),
-      },
-    );
+    expect(r2.put).toHaveBeenCalledWith(stored.storage_path, '{"orders":[]}', {
+      customMetadata: expect.objectContaining({
+        "backup-id": "backup-1",
+        "restaurant-id": "restaurant-1",
+        "file-size": "13",
+        checksum: stored.checksum,
+        "compression-enabled": "true",
+        "encryption-enabled": "true",
+      }),
+    });
 
     const storedBackup = backup({
       storage_path: stored.storage_path,
       checksum: stored.checksum,
     });
     await expect(service.retrieveBackup(storedBackup)).resolves.toBe(
-      "{\"orders\":[]}",
+      '{"orders":[]}',
     );
     await expect(service.backupExists(storedBackup)).resolves.toBe(true);
 
@@ -155,18 +148,14 @@ describe("BackupStorageService", () => {
       "kv",
     );
 
-    expect(kv.put).toHaveBeenCalledWith(
-      "backup:backup-kv",
-      "kv-data",
-      {
-        metadata: expect.objectContaining({
-          backup_id: "backup-kv",
-          restaurant_id: "restaurant-1",
-          file_size: 7,
-          checksum: stored.checksum,
-        }),
-      },
-    );
+    expect(kv.put).toHaveBeenCalledWith("backup:backup-kv", "kv-data", {
+      metadata: expect.objectContaining({
+        backup_id: "backup-kv",
+        restaurant_id: "restaurant-1",
+        file_size: 7,
+        checksum: stored.checksum,
+      }),
+    });
 
     const storedBackup = backup({
       id: "backup-kv",
@@ -193,9 +182,7 @@ describe("BackupStorageService", () => {
       service.storeBackup(backup(), "data", "unknown" as never),
     ).rejects.toThrow("Failed to store backup: Unsupported storage provider");
     await expect(
-      service.retrieveBackup(
-        backup({ storage_provider: "unknown" as never }),
-      ),
+      service.retrieveBackup(backup({ storage_provider: "unknown" as never })),
     ).rejects.toThrow(
       "Failed to retrieve backup: Unsupported storage provider",
     );
@@ -257,26 +244,27 @@ describe("BackupStorageService", () => {
     const raw = JSON.stringify({ orders: [{ id: 1, total: 100 }] });
     const key = "test-encryption-key";
 
-    const compressed = await service.processDataForStorage(
-      raw,
-      true,
-      false,
-    );
+    const compressed = await service.processDataForStorage(raw, true, false);
     expect(compressed.originalSize).toBe(new Blob([raw]).size);
     expect(compressed.processedData).not.toBe(raw);
     await expect(
       service.processDataFromStorage(compressed.processedData, true, false),
     ).resolves.toBe(raw);
 
-    const encrypted = await service.processDataForStorage(raw, false, true, key);
+    const encrypted = await service.processDataForStorage(
+      raw,
+      false,
+      true,
+      key,
+    );
     expect(encrypted.processedData).not.toBe(raw);
     await expect(
       service.processDataFromStorage(encrypted.processedData, false, true, key),
     ).resolves.toBe(raw);
 
-    await expect(service.processDataForStorage(raw, false, true)).rejects.toThrow(
-      "Encryption key is required",
-    );
+    await expect(
+      service.processDataForStorage(raw, false, true),
+    ).rejects.toThrow("Encryption key is required");
     await expect(
       service.processDataFromStorage(encrypted.processedData, false, true),
     ).rejects.toThrow("Encryption key is required");
@@ -295,16 +283,26 @@ describe("BackupStorageService", () => {
 
     // AES-GCM authenticates: a different key must fail, never yield garbage.
     await expect(
-      service.processDataFromStorage(sealed.processedData, true, true, "wrong-key"),
+      service.processDataFromStorage(
+        sealed.processedData,
+        true,
+        true,
+        "wrong-key",
+      ),
     ).rejects.toThrow("Failed to decrypt backup data");
     await expect(
-      service.processDataFromStorage(sealed.processedData, true, true, "right-key"),
+      service.processDataFromStorage(
+        sealed.processedData,
+        true,
+        true,
+        "right-key",
+      ),
     ).resolves.toBe(raw);
   });
 
   it("generates download responses from stored backup data", async () => {
     const { service } = createService();
-    const stored = await service.storeBackup(backup(), "{\"ok\":true}", "r2");
+    const stored = await service.storeBackup(backup(), '{"ok":true}', "r2");
 
     const response = await service.generateDownloadResponse(
       backup({
@@ -317,10 +315,10 @@ describe("BackupStorageService", () => {
 
     expect(response.headers.get("Content-Type")).toBe("application/json");
     expect(response.headers.get("Content-Disposition")).toBe(
-      "attachment; filename=\"daily_2026-06-07T01-02-03-004Z.json\"",
+      'attachment; filename="daily_2026-06-07T01-02-03-004Z.json"',
     );
     expect(response.headers.get("Content-Length")).toBe("11");
-    await expect(response.text()).resolves.toBe("{\"ok\":true}");
+    await expect(response.text()).resolves.toBe('{"ok":true}');
   });
 
   it("advertises the UTF-8 byte length of a non-ASCII backup", async () => {
@@ -341,16 +339,29 @@ describe("BackupStorageService", () => {
   });
 });
 
-it("round trips binary R2 backups and still restores legacy base64 gzip",async()=>{
- const {service,r2}=createService();
- const raw='{"name":"滷肉飯"}';
- const gzip=await service.processDataForStorage(raw,true,false);
- const binary=gzip.processedData as ArrayBuffer;
- expect(new Uint8Array(binary).slice(0,2)).toEqual(new Uint8Array([31,139]));
- const legacy=btoa(String.fromCharCode(...new Uint8Array(binary)));
- expect(await service.processDataFromStorage(legacy,true,false)).toBe(raw);
- const stored=await service.storeBackup(backup(),binary,"r2");
- expect(r2.put.mock.calls[0][1]).toBe(binary);
- const data=await service.retrieveBackup({...backup(),...stored,metadata:{...backup().metadata,storage:{binary:true}}} as BackupRecord);
- expect(await service.processDataFromStorage(data,true,false)).toBe(raw);
+it("round trips binary R2 and KV backups and still restores legacy base64 gzip", async () => {
+  const { service, r2, kv } = createService();
+  const raw = '{"name":"滷肉飯"}';
+  const gzip = await service.processDataForStorage(raw, true, false);
+  const binary = gzip.processedData as ArrayBuffer;
+  expect(new Uint8Array(binary).slice(0, 2)).toEqual(new Uint8Array([31, 139]));
+  const legacy = btoa(String.fromCharCode(...new Uint8Array(binary)));
+  expect(await service.processDataFromStorage(legacy, true, false)).toBe(raw);
+  const stored = await service.storeBackup(backup(), binary, "r2");
+  expect(r2.put.mock.calls[0][1]).toBe(binary);
+  const data = await service.retrieveBackup({
+    ...backup(),
+    ...stored,
+    metadata: { ...backup().metadata, storage: { binary: true } },
+  } as BackupRecord);
+  expect(await service.processDataFromStorage(data, true, false)).toBe(raw);
+  const record = backup({ id: "kv-binary", storage_provider: "kv" });
+  const kvStored = await service.storeBackup(record, binary, "kv");
+  const kvData = await service.retrieveBackup({
+    ...record,
+    ...kvStored,
+    metadata: { ...record.metadata, storage: { binary: true } },
+  } as BackupRecord);
+  expect(kv.get).toHaveBeenCalledWith("backup:kv-binary", "arrayBuffer");
+  expect(await service.processDataFromStorage(kvData, true, false)).toBe(raw);
 });

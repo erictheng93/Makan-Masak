@@ -6,16 +6,7 @@
 
 import type { D1Database } from "@cloudflare/workers-types";
 import { drizzle } from "drizzle-orm/d1";
-import {
-  eq,
-  and,
-  sql,
-  count,
-  desc,
-  asc,
-  gte,
-  lte,
-} from "drizzle-orm";
+import { eq, and, sql, count, desc, asc, gte, lte } from "drizzle-orm";
 import {
   backupRecords,
   backupAlerts,
@@ -147,10 +138,16 @@ export class BackupService {
         await this.validationService.validateTableNames(tablesToBackup);
       }
 
-      const manifest = request.force_immediate ? {tables:tablesToBackup,rowCounts:{},createdAt:new Date().toISOString()} : await this.createBackupManifest(
-        request.restaurant_id,
-        tablesToBackup,
-      );
+      const manifest = request.force_immediate
+        ? {
+            tables: tablesToBackup,
+            rowCounts: {},
+            createdAt: new Date().toISOString(),
+          }
+        : await this.createBackupManifest(
+            request.restaurant_id,
+            tablesToBackup,
+          );
 
       // Create backup record
       const record = {
@@ -293,8 +290,8 @@ export class BackupService {
       }
 
       // Extract data from tables
-      const parts:string[]=[];
-      const sizes:Record<string,number>={};
+      const parts: string[] = [];
+      const sizes: Record<string, number> = {};
       let totalRecords = 0;
       const rowCounts: Record<string, number> = {};
 
@@ -304,10 +301,10 @@ export class BackupService {
             backup.restaurant_id,
             tableName,
           );
-          const json=JSON.stringify(tableData);
+          const json = JSON.stringify(tableData);
           parts.push(`${JSON.stringify(tableName)}:${json}`);
-          sizes[tableName]=json.length;
-          const rowCount=tableData.length;
+          sizes[tableName] = json.length;
+          const rowCount = tableData.length;
           rowCounts[tableName] = rowCount;
           totalRecords += rowCount;
         } catch (error) {
@@ -317,8 +314,8 @@ export class BackupService {
         }
       }
 
-      const backupJson=`{${parts.join(",")}}`;
-      parts.length=0;
+      const backupJson = `{${parts.join(",")}}`;
+      parts.length = 0;
 
       // Apply the configured compression/encryption before storing. The stored
       // bytes (and therefore the checksum) reflect the processed payload; the
@@ -332,7 +329,7 @@ export class BackupService {
             "(set the ENCRYPTION_KEY environment secret).",
         );
       }
-      const { processedData,originalSize,compressedSize,processedSize } =
+      const { processedData, originalSize, compressedSize, processedSize } =
         await this.storageService.processDataForStorage(
           backupJson,
           compress,
@@ -340,7 +337,9 @@ export class BackupService {
           this.encryptionKey,
         );
 
-      const compressionRatio=compressedSize?originalSize/compressedSize:1;
+      const compressionRatio = compressedSize
+        ? originalSize / compressedSize
+        : 1;
       const { storage_path, checksum } = await this.storageService.storeBackup(
         backup,
         processedData,
@@ -364,7 +363,7 @@ export class BackupService {
         // Persist how the payload was processed so restore can reverse it.
         // No schema change — this rides in the existing metadata JSON column.
         storage: {
-          binary:typeof processedData!=="string",
+          binary: typeof processedData !== "string",
           compressed: compress,
           encrypted: encrypt,
         },
@@ -497,9 +496,9 @@ export class BackupService {
         "file_size",
         "name",
       ] as const;
-      const sortColumn = (
-        validSortColumns as readonly string[]
-      ).includes(sort_by)
+      const sortColumn = (validSortColumns as readonly string[]).includes(
+        sort_by,
+      )
         ? sort_by
         : "started_at";
 
@@ -702,7 +701,10 @@ export class BackupService {
         })
         .from(backupRecords)
         .where(
-          gte(backupRecords.startedAt, sql`(unixepoch('now', '-30 days') * 1000)`),
+          gte(
+            backupRecords.startedAt,
+            sql`(unixepoch('now', '-30 days') * 1000)`,
+          ),
         );
 
       const stat = stats[0] || {};
@@ -760,8 +762,7 @@ export class BackupService {
                   (totalBackupsCount || 1)) *
                 100
               : 100,
-          average_compression_ratio:
-            Number(stat?.avgCompressionRatio) || 1,
+          average_compression_ratio: Number(stat?.avgCompressionRatio) || 1,
         },
         alerts_summary: this.buildAlertSummary(unresolvedAlerts),
       };
@@ -1194,7 +1195,9 @@ export class BackupService {
         const encoder = new TextEncoder();
         const hashBuffer = await crypto.subtle.digest(
           "SHA-256",
-          typeof backupDataText==="string"?encoder.encode(backupDataText):backupDataText,
+          typeof backupDataText === "string"
+            ? encoder.encode(backupDataText)
+            : backupDataText,
         );
         checksum = Array.from(new Uint8Array(hashBuffer))
           .map((b) => b.toString(16).padStart(2, "0"))
@@ -1210,7 +1213,9 @@ export class BackupService {
       // encryption_enabled column) — never by sniffing — so legacy plaintext
       // backups (no storage metadata) pass through unchanged.
       const storageMeta = (
-        backup.metadata as { storage?: { compressed?: boolean; encrypted?: boolean } } | undefined
+        backup.metadata as
+          | { storage?: { compressed?: boolean; encrypted?: boolean } }
+          | undefined
       )?.storage;
       const wasCompressed = Boolean(storageMeta?.compressed);
       const wasEncrypted = Boolean(
@@ -1255,8 +1260,7 @@ export class BackupService {
         tablesRestored = targetTables.length;
         recordsRestored = targetTables.reduce(
           (total: number, table: string) =>
-            total +
-            (manifest.rowCounts[table] ?? 0),
+            total + (manifest.rowCounts[table] ?? 0),
           0,
         );
       } else {
@@ -1515,9 +1519,7 @@ export class BackupService {
   /**
    * Parse backup alerts from database results
    */
-  private parseBackupAlerts(
-    results: Record<string, unknown>[],
-  ): BackupAlert[] {
+  private parseBackupAlerts(results: Record<string, unknown>[]): BackupAlert[] {
     return results.map((result) => {
       const details = this.parseAlertDetails(result.details);
       const alertType = String(
@@ -1529,7 +1531,9 @@ export class BackupService {
         id: String(result.id),
         restaurant_id: String(result.restaurant_id ?? result.restaurantId),
         alert_type: alertType as BackupAlert["alert_type"],
-        severity: String(result.severity ?? "medium") as BackupAlert["severity"],
+        severity: String(
+          result.severity ?? "medium",
+        ) as BackupAlert["severity"],
         title: String(
           result.title ?? details.title ?? this.formatAlertTitle(alertType),
         ),
@@ -1539,7 +1543,9 @@ export class BackupService {
             result.relatedBackupId ??
             details.related_backup_id,
         ),
-        triggered_at: this.toIsoString(result.triggered_at ?? result.triggeredAt),
+        triggered_at: this.toIsoString(
+          result.triggered_at ?? result.triggeredAt,
+        ),
         acknowledged: Boolean(result.acknowledged),
         acknowledged_by: this.optionalString(
           result.acknowledged_by ?? result.acknowledgedBy,

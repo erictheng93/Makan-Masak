@@ -26,10 +26,7 @@ import {
   type SelectFixtures,
 } from "@makanmasak/database/testing";
 import { BackupService } from "./BackupService";
-import type {
-  BackupRecord,
-  ListBackupsQuery,
-} from "@makanmasak/shared-types";
+import type { BackupRecord, ListBackupsQuery } from "@makanmasak/shared-types";
 import type { BackupStorageService } from "./BackupStorageService";
 import type { BackupConfigService } from "./BackupConfigService";
 import type { BackupValidationService } from "./BackupValidationService";
@@ -102,7 +99,8 @@ function createService(
       async (data: string, _c?: boolean, _e?: boolean, _k?: string) => ({
         processedData: data,
         originalSize: data.length,
-        processedSize: data.length,compressedSize:data.length,
+        processedSize: data.length,
+        compressedSize: data.length,
       }),
     ),
     processDataFromStorage: vi.fn(async (data: string) => data),
@@ -166,7 +164,6 @@ const fixtureTables = {
 };
 type SelectFixtureName = keyof typeof fixtureTables;
 
-
 function mockSelectResults(fixtures: SelectFixtures<SelectFixtureName> = {}) {
   const fixtureDb = createSelectFixtureDb(fixtureTables, fixtures);
   mocks.db.select.mockImplementation(fixtureDb.select);
@@ -205,7 +202,8 @@ function mockMutations() {
 function createD1Mock(
   handlers: Record<
     string,
-    Array<Record<string, unknown>> | ((values: unknown[]) => Array<Record<string, unknown>>)
+    | Array<Record<string, unknown>>
+    | ((values: unknown[]) => Array<Record<string, unknown>>)
   > = {},
 ) {
   const calls: Array<{ statement: string; values: unknown[]; kind: string }> =
@@ -224,7 +222,7 @@ function createD1Mock(
               const results =
                 typeof handler === "function"
                   ? handler(values)
-                  : handler ?? [];
+                  : (handler ?? []);
               return { results };
             }),
             run: vi.fn(async () => {
@@ -238,7 +236,7 @@ function createD1Mock(
               statement.includes(pattern),
             )?.[1];
             const results =
-              typeof handler === "function" ? handler([]) : handler ?? [];
+              typeof handler === "function" ? handler([]) : (handler ?? []);
             return { results };
           }),
           run: vi.fn(async () => {
@@ -423,15 +421,11 @@ describe("BackupService", () => {
   it("guards SQL identifiers and converts values for D1 bindings", () => {
     const { service } = createService();
 
-    expect(() =>
-      service["assertSafeIdentifier"]("orders_2026"),
-    ).not.toThrow();
+    expect(() => service["assertSafeIdentifier"]("orders_2026")).not.toThrow();
     expect(() => service["assertSafeIdentifier"]("orders;drop")).toThrow(
       "Unsafe SQL identifier: orders;drop",
     );
-    expect(service["resolvePhysicalTableName"]("menus")).toBe(
-      "menu_items",
-    );
+    expect(service["resolvePhysicalTableName"]("menus")).toBe("menu_items");
     expect(service["resolvePhysicalTableName"]("orders")).toBe("orders");
     expect(service["toD1Value"](undefined)).toBeNull();
     expect(service["toD1Value"](false)).toBe(0);
@@ -447,14 +441,16 @@ describe("BackupService", () => {
     const response = new Response("backup data");
     storageService.generateDownloadResponse.mockResolvedValue(response);
 
-    await expect(service.downloadBackup(buildBackupRecord())).resolves
-      .toBe(response);
+    await expect(service.downloadBackup(buildBackupRecord())).resolves.toBe(
+      response,
+    );
 
     storageService.generateDownloadResponse.mockRejectedValue(
       new Error("storage offline"),
     );
-    await expect(service.downloadBackup(buildBackupRecord())).rejects
-      .toThrow("Failed to download backup");
+    await expect(service.downloadBackup(buildBackupRecord())).rejects.toThrow(
+      "Failed to download backup",
+    );
   });
 
   it("writes audit logs with request context fallbacks", async () => {
@@ -560,10 +556,14 @@ describe("BackupService", () => {
       ],
     });
 
-    await expect(service.deleteBackup("backup-1", "user-1")).resolves
-      .toBeUndefined();
+    await expect(
+      service.deleteBackup("backup-1", "user-1"),
+    ).resolves.toBeUndefined();
     expect(storageService.deleteBackup).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "backup-1", restaurant_id: "restaurant-1" }),
+      expect.objectContaining({
+        id: "backup-1",
+        restaurant_id: "restaurant-1",
+      }),
     );
     expect(mutations.deleted).toHaveLength(1);
     expect(mutations.inserted[0]).toMatchObject({
@@ -667,17 +667,19 @@ describe("BackupService", () => {
       id: "alert-1",
       restaurant_id: "restaurant-1",
     });
-    await expect(service.acknowledgeAlert("alert-1", "user-1")).resolves
-      .toMatchObject({
-        id: "alert-1",
-        acknowledged: true,
-        acknowledged_by: "user-1",
-      });
-    await expect(service.resolveAlert("alert-1", "user-2")).resolves
-      .toMatchObject({
-        id: "alert-1",
-        resolved: true,
-      });
+    await expect(
+      service.acknowledgeAlert("alert-1", "user-1"),
+    ).resolves.toMatchObject({
+      id: "alert-1",
+      acknowledged: true,
+      acknowledged_by: "user-1",
+    });
+    await expect(
+      service.resolveAlert("alert-1", "user-2"),
+    ).resolves.toMatchObject({
+      id: "alert-1",
+      resolved: true,
+    });
 
     expect(mutations.updated).toEqual([
       { acknowledged: true },
@@ -815,7 +817,11 @@ describe("BackupService", () => {
       expect.stringContaining('"total":120'),
       "r2",
     );
-    expect(calls.some(call=>call.statement.includes('SELECT COUNT(*) as total FROM "orders"'))).toBe(false);
+    expect(
+      calls.some((call) =>
+        call.statement.includes('SELECT COUNT(*) as total FROM "orders"'),
+      ),
+    ).toBe(false);
     expect(calls).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -1086,10 +1092,9 @@ describe("BackupService", () => {
     ).resolves.toBe(4);
 
     await expect(
-      service["validateRestoreSchemaCompatibility"](
-        ["orders"],
-        { orders: [{ id: 1, missing_column: true }] },
-      ),
+      service["validateRestoreSchemaCompatibility"](["orders"], {
+        orders: [{ id: 1, missing_column: true }],
+      }),
     ).rejects.toThrow("Restore schema mismatch for orders: missing_column");
 
     const inserted = await service["restoreTableData"]({
@@ -1119,9 +1124,7 @@ describe("BackupService", () => {
     );
 
     const noPrepare = createService({} as D1Database).service;
-    await expect(
-      noPrepare["runPreparedAll"]("SELECT 1"),
-    ).resolves.toEqual([]);
+    await expect(noPrepare["runPreparedAll"]("SELECT 1")).resolves.toEqual([]);
   });
 
   it("wraps list, delete, metrics, health, and alert failures", async () => {
@@ -1155,9 +1158,9 @@ describe("BackupService", () => {
     mocks.db.select.mockImplementationOnce(() => {
       throw new Error("alerts down");
     });
-    await expect(
-      service.getRestaurantAlerts("restaurant-1"),
-    ).rejects.toThrow("Failed to get restaurant alerts");
+    await expect(service.getRestaurantAlerts("restaurant-1")).rejects.toThrow(
+      "Failed to get restaurant alerts",
+    );
 
     mocks.db.select.mockImplementationOnce(() => {
       throw new Error("alert down");
@@ -1431,13 +1434,11 @@ describe("BackupService", () => {
       message: "scheduled",
       manifest: { rowCounts: {}, tables: [], createdAt: "" },
     });
-    const executeBackup = vi
-      .spyOn(service, "executeBackup")
-      .mockResolvedValue({
-        checksum: "",
-        manifest: { rowCounts: {}, tables: [], createdAt: "" },
-        backup: buildBackupRecord(),
-      });
+    const executeBackup = vi.spyOn(service, "executeBackup").mockResolvedValue({
+      checksum: "",
+      manifest: { rowCounts: {}, tables: [], createdAt: "" },
+      backup: buildBackupRecord(),
+    });
 
     await expect(
       service["createPreRestoreSafetyBackup"]({
@@ -1791,9 +1792,7 @@ describe("BackupService compression/encryption wiring (#20)", () => {
     // Never reached storage when the key is missing.
     expect(storageService.storeBackup).not.toHaveBeenCalled();
     expect(mutations.updated).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ status: "failed" }),
-      ]),
+      expect.arrayContaining([expect.objectContaining({ status: "failed" })]),
     );
   });
 
@@ -1806,7 +1805,8 @@ describe("BackupService compression/encryption wiring (#20)", () => {
     storageService.processDataForStorage.mockResolvedValueOnce({
       processedData: "ENCRYPTED-BLOB",
       originalSize: 100,
-      processedSize: 40,compressedSize:35,
+      processedSize: 40,
+      compressedSize: 35,
     });
     storageService.storeBackup.mockResolvedValue({
       storage_path: "backups/enc.json",
@@ -1815,7 +1815,10 @@ describe("BackupService compression/encryption wiring (#20)", () => {
 
     await service.executeBackup(
       "enc-backup",
-      encBackupOverride({ compression_enabled: true, encryption_enabled: true }),
+      encBackupOverride({
+        compression_enabled: true,
+        encryption_enabled: true,
+      }),
     );
 
     // Both the compression and encryption flags flow through with the key.
@@ -1837,7 +1840,7 @@ describe("BackupService compression/encryption wiring (#20)", () => {
         expect.objectContaining({
           status: "completed",
           metadata: expect.objectContaining({
-            storage: { binary:false, compressed: true, encrypted: true },
+            storage: { binary: false, compressed: true, encrypted: true },
           }),
         }),
       ]),
@@ -1936,14 +1939,12 @@ describe("BackupService compression/encryption wiring (#20)", () => {
     });
     storageService.retrieveBackup.mockResolvedValue("ENCRYPTED-BLOB");
 
-    await expect(
-      service["executeRestore"]("restore-2"),
-    ).rejects.toThrow(/encryption key/i);
+    await expect(service["executeRestore"]("restore-2")).rejects.toThrow(
+      /encryption key/i,
+    );
     expect(storageService.processDataFromStorage).not.toHaveBeenCalled();
     expect(mutations.updated).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ status: "failed" }),
-      ]),
+      expect.arrayContaining([expect.objectContaining({ status: "failed" })]),
     );
   });
 });
