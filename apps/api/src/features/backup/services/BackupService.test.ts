@@ -102,7 +102,7 @@ function createService(
       async (data: string, _c?: boolean, _e?: boolean, _k?: string) => ({
         processedData: data,
         originalSize: data.length,
-        processedSize: data.length,
+        processedSize: data.length,compressedSize:data.length,
       }),
     ),
     processDataFromStorage: vi.fn(async (data: string) => data),
@@ -812,19 +812,14 @@ describe("BackupService", () => {
         restaurant_id: "restaurant-1",
         tables_included: ["orders"],
       }),
-      expect.stringContaining('"total": 120'),
+      expect.stringContaining('"total":120'),
       "r2",
     );
+    expect(calls.some(call=>call.statement.includes('SELECT COUNT(*) as total FROM "orders"'))).toBe(false);
     expect(calls).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           statement: expect.stringContaining('SELECT * FROM "orders"'),
-          values: ["restaurant-1"],
-        }),
-        expect.objectContaining({
-          statement: expect.stringContaining(
-            'SELECT COUNT(*) as total FROM "orders"',
-          ),
           values: ["restaurant-1"],
         }),
       ]),
@@ -1811,7 +1806,7 @@ describe("BackupService compression/encryption wiring (#20)", () => {
     storageService.processDataForStorage.mockResolvedValueOnce({
       processedData: "ENCRYPTED-BLOB",
       originalSize: 100,
-      processedSize: 40,
+      processedSize: 40,compressedSize:35,
     });
     storageService.storeBackup.mockResolvedValue({
       storage_path: "backups/enc.json",
@@ -1842,7 +1837,7 @@ describe("BackupService compression/encryption wiring (#20)", () => {
         expect.objectContaining({
           status: "completed",
           metadata: expect.objectContaining({
-            storage: { compressed: true, encrypted: true },
+            storage: { binary:false, compressed: true, encrypted: true },
           }),
         }),
       ]),

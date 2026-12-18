@@ -5,6 +5,9 @@
 import type { R2Bucket, KVNamespace } from "@cloudflare/workers-types";
 import type { BackupRecord, StorageProvider } from "@makanmasak/shared-types";
 
+type Payload = string | ArrayBuffer;
+const bytesOf=(data:Payload)=>typeof data==="string"?new TextEncoder().encode(data):new Uint8Array(data);
+
 export interface StorageMetadata {
   backup_id: string;
   restaurant_id: string;
@@ -26,7 +29,7 @@ export class BackupStorageService {
    */
   async storeBackup(
     backup: BackupRecord,
-    data: string,
+    data: Payload,
     provider: StorageProvider = "r2",
   ): Promise<{ storage_path: string; checksum: string }> {
     try {
@@ -34,7 +37,7 @@ export class BackupStorageService {
         backup.restaurant_id,
         backup.id,
       );
-      const bytes = new TextEncoder().encode(data);
+      const bytes = bytesOf(data);
       const checksum = await this.calculateChecksum(bytes);
 
       const metadata: StorageMetadata = {
@@ -70,16 +73,17 @@ export class BackupStorageService {
   /**
    * Retrieve backup data from storage
    */
-  async retrieveBackup(backup: BackupRecord): Promise<string> {
+  async retrieveBackup(backup: BackupRecord): Promise<Payload> {
     try {
-      let data: string;
+      let data: Payload;
+      const binary=(backup.metadata as {storage?:{binary?:boolean}}|undefined)?.storage?.binary===true;
 
       switch (backup.storage_provider) {
         case "r2":
-          data = await this.retrieveFromR2(backup.storage_path);
+          data = await this.retrieveFromR2(backup.storage_path,binary);
           break;
         case "kv":
-          data = await this.retrieveFromKV(backup.id);
+          data = await this.retrieveFromKV(backup.id,binary);
           break;
         default:
           throw new Error(
@@ -90,7 +94,7 @@ export class BackupStorageService {
       // Verify checksum if available
       if (backup.checksum) {
         const calculatedChecksum = await this.calculateChecksum(
-          new TextEncoder().encode(data),
+          bytesOf(data),
         );
         if (calculatedChecksum !== backup.checksum) {
           throw new Error(
@@ -222,7 +226,7 @@ export class BackupStorageService {
 
   private async storeToR2(
     path: string,
-    data: string,
+    data: Payload,
     metadata: StorageMetadata,
   ): Promise<void> {
     await this.r2Storage.put(path, data, {
@@ -238,12 +242,12 @@ export class BackupStorageService {
     });
   }
 
-  private async retrieveFromR2(path: string): Promise<string> {
+  private async retrieveFromR2(path: string,binary:boolean): Promise<Payload> {
     const object = await this.r2Storage.get(path);
     if (!object) {
       throw new Error("Backup file not found in R2 storage");
     }
-    return await object.text();
+    return binary ? object.arrayBuffer():object.text();
   }
 
   private async deleteFromR2(path: string): Promise<void> {
@@ -259,7 +263,7 @@ export class BackupStorageService {
 
   private async storeToKV(
     backupId: string,
-    data: string,
+    data: Payload,
     metadata: StorageMetadata,
   ): Promise<void> {
     const key = `backup:${backupId}`;
@@ -276,9 +280,9 @@ export class BackupStorageService {
     });
   }
 
-  private async retrieveFromKV(backupId: string): Promise<string> {
+  private async retrieveFromKV(backupId: string,binary:boolean): Promise<Payload> {
     const key = `backup:${backupId}`;
-    const data = await this.kvStorage.get(key);
+    const data = binary ? await this.kvStorage.get(key,"arrayBuffer"):await this.kvStorage.get(key);
     if (!data) {
       throw new Error("Backup file not found in KV storage");
     }
@@ -317,22 +321,9 @@ export class BackupStorageService {
    * 壓縮資料 (使用 gzip)
    * 使用 Web Streams API 的 CompressionStream，相容 Cloudflare Workers
    */
-  private async compressData(data: string): Promise<string> {
+  private async compressData(data: Blob): Promise<ArrayBuffer> {
     try {
-      const encoder = new TextEncoder();
-      const inputData = encoder.encode(data);
-
-      // 創建壓縮串流
-      const stream = new Blob([inputData])
-        .stream()
-        .pipeThrough(new CompressionStream("gzip"));
-
-      // 讀取壓縮後的資料
-      const compressedBuffer = await new Response(stream).arrayBuffer();
-      const compressedArray = new Uint8Array(compressedBuffer);
-
-      // 轉換為 base64 以便儲存
-      return this.arrayBufferToBase64(compressedArray);
+      return await new Response(data.stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
     } catch (error) {
       console.error("Compression failed:", error);
       throw new Error("Failed to compress backup data");
@@ -342,10 +333,10 @@ export class BackupStorageService {
   /**
    * 解壓縮資料
    */
-  private async decompressData(compressedData: string): Promise<string> {
+  private async decompressData(compressedData: Payload): Promise<string> {
     try {
       // 從 base64 還原
-      const compressedArray = this.base64ToArrayBuffer(compressedData);
+      const compressedArray = typeof compressedData==="string"? this.base64ToArrayBuffer(compressedData):compressedData;
 
       // 創建解壓縮串流
       const stream = new Blob([compressedArray])
@@ -366,13 +357,11 @@ export class BackupStorageService {
 
   /**
    * 加密資料 (AES-256-GCM)
-   * 返回格式: base64(iv + encrypted_data)
+   * Binary IV followed by AES-GCM ciphertext.
    */
-  private async encryptData(data: string, keyString: string): Promise<string> {
+  private async encryptData(data: Payload, keyString: string): Promise<ArrayBuffer> {
     try {
-      const encoder = new TextEncoder();
-      const dataBuffer = encoder.encode(data);
-
+      const dataBuffer=bytesOf(data);
       // 從密鑰字串衍生加密金鑰
       const key = await this.deriveKey(keyString);
 
@@ -392,8 +381,7 @@ export class BackupStorageService {
       combined.set(iv, 0);
       combined.set(encryptedArray, iv.length);
 
-      // 轉換為 base64
-      return this.arrayBufferToBase64(combined);
+      return combined.buffer;
     } catch (error) {
       console.error("Encryption failed:", error);
       throw new Error("Failed to encrypt backup data");
@@ -404,16 +392,16 @@ export class BackupStorageService {
    * 解密資料
    */
   private async decryptData(
-    encryptedData: string,
+    encryptedData: Payload,
     keyString: string,
-  ): Promise<string> {
+  ): Promise<Payload> {
     try {
-      // 從 base64 還原
-      const combined = this.base64ToArrayBuffer(encryptedData);
+      const legacy=typeof encryptedData==="string";
+      const combined = legacy?this.base64ToArrayBuffer(encryptedData):new Uint8Array(encryptedData);
 
       // 提取 IV (前 12 bytes)
-      const iv = combined.slice(0, 12);
-      const encryptedBuffer = combined.slice(12);
+      const iv = combined.subarray(0, 12);
+      const encryptedBuffer = combined.subarray(12);
 
       // 從密鑰字串衍生加密金鑰
       const key = await this.deriveKey(keyString);
@@ -425,9 +413,8 @@ export class BackupStorageService {
         encryptedBuffer,
       );
 
-      // 轉換為字串
-      const decoder = new TextDecoder();
-      return decoder.decode(decryptedBuffer);
+      // Legacy encryption wrapped base64 gzip text. New ciphertext wraps raw gzip.
+      return legacy?new TextDecoder().decode(decryptedBuffer):decryptedBuffer;
     } catch (error) {
       console.error("Decryption failed:", error);
       throw new Error("Failed to decrypt backup data");
@@ -466,20 +453,9 @@ export class BackupStorageService {
   // ============================================================================
 
   /**
-   * ArrayBuffer 轉 Base64
-   */
-  private arrayBufferToBase64(buffer: Uint8Array): string {
-    let binary = "";
-    for (let i = 0; i < buffer.length; i++) {
-      binary += String.fromCharCode(buffer[i]);
-    }
-    return btoa(binary);
-  }
-
-  /**
    * Base64 轉 ArrayBuffer
    */
-  private base64ToArrayBuffer(base64: string): Uint8Array {
+  private base64ToArrayBuffer(base64: string) {
     const binary = atob(base64);
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) {
@@ -500,22 +476,25 @@ export class BackupStorageService {
    * @param encryptionKey 加密金鑰 (encrypt=true 時必須提供)
    */
   async processDataForStorage(
-    data: string,
+    data: Payload,
     compress: boolean,
     encrypt: boolean,
     encryptionKey?: string,
   ): Promise<{
-    processedData: string;
+    processedData: Payload;
+    compressedSize:number;
     originalSize: number;
     processedSize: number;
   }> {
-    const originalSize = new Blob([data]).size;
-    let processedData = data;
+    const input=new Blob([data]);
+    const originalSize = input.size;
+    let processedData:Payload = data;
 
     // 先壓縮
     if (compress) {
-      processedData = await this.compressData(processedData);
+      processedData = await this.compressData(input);
     }
+    const compressedSize=typeof processedData==="string"?originalSize:processedData.byteLength;
 
     // 再加密
     if (encrypt) {
@@ -527,9 +506,9 @@ export class BackupStorageService {
       processedData = await this.encryptData(processedData, encryptionKey);
     }
 
-    const processedSize = new Blob([processedData]).size;
+    const processedSize=typeof processedData==="string"?originalSize:processedData.byteLength;
 
-    return { processedData, originalSize, processedSize };
+    return { processedData, originalSize, processedSize,compressedSize };
   }
 
   /**
@@ -540,12 +519,12 @@ export class BackupStorageService {
    * @param encryptionKey 加密金鑰 (wasEncrypted=true 時必須提供)
    */
   async processDataFromStorage(
-    data: string,
+    data: Payload,
     wasCompressed: boolean,
     wasEncrypted: boolean,
     encryptionKey?: string,
   ): Promise<string> {
-    let processedData = data;
+    let processedData:Payload = data;
 
     // 先解密
     if (wasEncrypted) {
@@ -560,7 +539,7 @@ export class BackupStorageService {
       processedData = await this.decompressData(processedData);
     }
 
-    return processedData;
+    return typeof processedData==="string"?processedData:new TextDecoder().decode(processedData);
   }
 
   /**
@@ -568,12 +547,14 @@ export class BackupStorageService {
    */
   async generateDownloadResponse(backup: BackupRecord): Promise<Response> {
     try {
-      const data = new TextEncoder().encode(await this.retrieveBackup(backup));
-      const fileName = `${backup.name}_${backup.started_at.replace(/[:.]/g, "-")}.json`;
+      const payload=await this.retrieveBackup(backup);
+      const data=bytesOf(payload);
+      const binary=typeof payload!=="string";
+      const fileName = `${backup.name}_${backup.started_at.replace(/[:.]/g, "-")}.${binary?"bin":"json"}`;
 
       return new Response(data, {
         headers: {
-          "Content-Type": "application/json",
+          "Content-Type": binary?"application/octet-stream":"application/json",
           "Content-Disposition": `attachment; filename="${fileName}"`,
           "Content-Length": data.byteLength.toString(),
           "Cache-Control": "no-cache",

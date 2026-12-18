@@ -147,7 +147,7 @@ export class BackupService {
         await this.validationService.validateTableNames(tablesToBackup);
       }
 
-      const manifest = await this.createBackupManifest(
+      const manifest = request.force_immediate ? {tables:tablesToBackup,rowCounts:{},createdAt:new Date().toISOString()} : await this.createBackupManifest(
         request.restaurant_id,
         tablesToBackup,
       );
@@ -293,7 +293,8 @@ export class BackupService {
       }
 
       // Extract data from tables
-      const backupData: Record<string, Record<string, unknown>[]> = {};
+      const parts:string[]=[];
+      const sizes:Record<string,number>={};
       let totalRecords = 0;
       const rowCounts: Record<string, number> = {};
 
@@ -303,11 +304,10 @@ export class BackupService {
             backup.restaurant_id,
             tableName,
           );
-          backupData[tableName] = tableData;
-          const rowCount = await this.countTableRows(
-            backup.restaurant_id,
-            tableName,
-          );
+          const json=JSON.stringify(tableData);
+          parts.push(`${JSON.stringify(tableName)}:${json}`);
+          sizes[tableName]=json.length;
+          const rowCount=tableData.length;
           rowCounts[tableName] = rowCount;
           totalRecords += rowCount;
         } catch (error) {
@@ -317,24 +317,8 @@ export class BackupService {
         }
       }
 
-      // Serialize backup data
-      const backupJson = JSON.stringify(backupData, null, 2);
-
-      // Compute gzip-compressed size when compression is enabled so we can
-      // report compressedSize / compression_ratio honestly. The storage
-      // service still receives the raw payload — gzip here is purely for
-      // metrics and does not duplicate any storage-side compression.
-      let compressedSize = backupJson.length;
-      let compressionRatio = 1.0;
-      if (backup.compression_enabled) {
-        const stream = new Blob([backupJson])
-          .stream()
-          .pipeThrough(new CompressionStream("gzip"));
-        const compressedBuffer = await new Response(stream).arrayBuffer();
-        compressedSize = compressedBuffer.byteLength;
-        compressionRatio =
-          compressedSize > 0 ? backupJson.length / compressedSize : 1.0;
-      }
+      const backupJson=`{${parts.join(",")}}`;
+      parts.length=0;
 
       // Apply the configured compression/encryption before storing. The stored
       // bytes (and therefore the checksum) reflect the processed payload; the
@@ -348,7 +332,7 @@ export class BackupService {
             "(set the ENCRYPTION_KEY environment secret).",
         );
       }
-      const { processedData } =
+      const { processedData,originalSize,compressedSize,processedSize } =
         await this.storageService.processDataForStorage(
           backupJson,
           compress,
@@ -356,7 +340,7 @@ export class BackupService {
           this.encryptionKey,
         );
 
-      // Store backup using storage service
+      const compressionRatio=compressedSize?originalSize/compressedSize:1;
       const { storage_path, checksum } = await this.storageService.storeBackup(
         backup,
         processedData,
@@ -380,20 +364,21 @@ export class BackupService {
         // Persist how the payload was processed so restore can reverse it.
         // No schema change — this rides in the existing metadata JSON column.
         storage: {
+          binary:typeof processedData!=="string",
           compressed: compress,
           encrypted: encrypt,
         },
         tables_info: backup.tables_included.map((table) => ({
           table_name: table,
-          record_count: rowCounts[table] ?? backupData[table]?.length ?? 0,
-          estimated_size: JSON.stringify(backupData[table] || []).length,
+          record_count: rowCounts[table] ?? 0,
+          estimated_size: sizes[table] ?? 2,
         })),
         performance_metrics: {
           backup_duration_ms: duration,
           compression_ratio: compressionRatio,
           upload_speed_mbps:
-            backupJson.length > 0
-              ? backupJson.length / 1024 / 1024 / (duration / 1000)
+            processedSize > 0
+              ? processedSize / 1024 / 1024 / (duration / 1000)
               : 0,
         },
         database_snapshot: {
@@ -409,7 +394,7 @@ export class BackupService {
         .update(backupRecords)
         .set({
           status: "completed",
-          fileSize: backupJson.length,
+          fileSize: originalSize,
           compressedSize,
           recordsCount: totalRecords,
           storagePath: storage_path,
@@ -428,7 +413,7 @@ export class BackupService {
           backup_id: backupId,
           tables_count: backup.tables_included.length,
           records_count: totalRecords,
-          file_size: backupJson.length,
+          file_size: originalSize,
         },
         performed_by: backup.created_by,
       });
@@ -439,8 +424,8 @@ export class BackupService {
         backup: {
           ...backup,
           status: "completed",
-          file_size: backupJson.length,
-          compressed_size: backupJson.length,
+          file_size: originalSize,
+          compressed_size: compressedSize,
           records_count: totalRecords,
           storage_path,
           checksum,
@@ -1209,7 +1194,7 @@ export class BackupService {
         const encoder = new TextEncoder();
         const hashBuffer = await crypto.subtle.digest(
           "SHA-256",
-          encoder.encode(backupDataText),
+          typeof backupDataText==="string"?encoder.encode(backupDataText):backupDataText,
         );
         checksum = Array.from(new Uint8Array(hashBuffer))
           .map((b) => b.toString(16).padStart(2, "0"))
@@ -1271,7 +1256,7 @@ export class BackupService {
         recordsRestored = targetTables.reduce(
           (total: number, table: string) =>
             total +
-            (manifest.rowCounts[table] ?? backupData[table]?.length ?? 0),
+            (manifest.rowCounts[table] ?? 0),
           0,
         );
       } else {

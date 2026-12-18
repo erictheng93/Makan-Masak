@@ -20,7 +20,7 @@ function createR2() {
     ),
     get: vi.fn(async (key: string) => {
       const object = objects.get(key);
-      return object ? { text: vi.fn(async () => object.data) } : null;
+      return object ? { arrayBuffer:async()=>object.data,text: vi.fn(async () => object.data) } : null;
     }),
     head: vi.fn(async (key: string) =>
       objects.has(key) ? { key } : null,
@@ -339,4 +339,18 @@ describe("BackupStorageService", () => {
       customMetadata: expect.objectContaining({ "file-size": size }),
     });
   });
+});
+
+it("round trips binary R2 backups and still restores legacy base64 gzip",async()=>{
+ const {service,r2}=createService();
+ const raw='{"name":"滷肉飯"}';
+ const gzip=await service.processDataForStorage(raw,true,false);
+ const binary=gzip.processedData as ArrayBuffer;
+ expect(new Uint8Array(binary).slice(0,2)).toEqual(new Uint8Array([31,139]));
+ const legacy=btoa(String.fromCharCode(...new Uint8Array(binary)));
+ expect(await service.processDataFromStorage(legacy,true,false)).toBe(raw);
+ const stored=await service.storeBackup(backup(),binary,"r2");
+ expect(r2.put.mock.calls[0][1]).toBe(binary);
+ const data=await service.retrieveBackup({...backup(),...stored,metadata:{...backup().metadata,storage:{binary:true}}} as BackupRecord);
+ expect(await service.processDataFromStorage(data,true,false)).toBe(raw);
 });
