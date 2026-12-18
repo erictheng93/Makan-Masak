@@ -765,16 +765,19 @@ const getLeastLoadedChef = (): number => {
   return Math.floor(Math.random() * 5) + 1;
 };
 
-// Watchers
+// Watchers — track order id/status/item-count signature instead of deep-traversing
+// nested order trees on every reactive read.
 watch(
-  () => props.orders,
+  () =>
+    props.orders
+      .map((order) => `${order.id}:${order.status}:${order.items?.length ?? 0}`)
+      .join("|"),
   () => {
     if (automationActive.value) {
       processAutoAssignment();
       processAutoProgression();
     }
   },
-  { deep: true },
 );
 
 // Lifecycle
