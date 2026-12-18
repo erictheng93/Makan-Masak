@@ -1251,6 +1251,10 @@ const filteredFaqs = computed(() => {
 
 let disposed = false;
 onMounted(async () => {
+  // Start both requests together unless navigation immediately disposes the view.
+  queueMicrotask(() => {
+    if (!disposed) loadVendors();
+  });
   await store.loadMarketDetail(slug());
   if (disposed) return;
   if (store.selectedMarket) {
@@ -1265,11 +1269,10 @@ onMounted(async () => {
     refreshFavoriteState();
     applyMarketSeoMeta({
       market: store.selectedMarket,
-      vendorCount: store.vendorCount,
+      vendorCount: store.marketVendorCount,
       path: route.fullPath,
     });
   }
-  loadVendors();
 });
 
 onBeforeUnmount(() => {

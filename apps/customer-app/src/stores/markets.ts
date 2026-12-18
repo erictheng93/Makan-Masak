@@ -20,7 +20,12 @@ export const useMarketsStore = defineStore("markets", () => {
   const selectedMarket = ref<MarketDetail | null>(null);
   const explorationSummary = ref<MarketExplorationSummary | null>(null);
   const vendors = ref<MarketVendor[]>([]);
-  const vendorCount = ref(0);
+  // The filtered list can arrive before the market summary.
+  const marketVendorCount = ref(0);
+  const filteredVendorCount = ref<number>();
+  const vendorCount = computed(
+    () => filteredVendorCount.value ?? marketVendorCount.value,
+  );
   const vendorPage = ref(1);
   const vendorLimit = ref(DEFAULT_VENDOR_LIMIT);
   const total = ref(0);
@@ -114,12 +119,14 @@ export const useMarketsStore = defineStore("markets", () => {
   function loadMarketDetail(slug: string) {
     selectedMarket.value = null;
     explorationSummary.value = null;
+    filteredVendorCount.value = undefined;
+    marketVendorCount.value = 0;
     return load(
       "Detail",
       () => marketsApi.getMarket(slug),
       (response) => {
         selectedMarket.value = response.market;
-        vendorCount.value = response.vendorCount;
+        marketVendorCount.value = response.vendorCount;
         explorationSummary.value = response.explorationSummary ?? null;
       },
     );
@@ -137,7 +144,7 @@ export const useMarketsStore = defineStore("markets", () => {
       (response) => {
         if (append) vendors.value.push(...response.vendors);
         else vendors.value = response.vendors;
-        vendorCount.value = response.total;
+        filteredVendorCount.value = response.total;
         vendorPage.value = response.page;
         vendorLimit.value = response.limit;
       },
@@ -167,7 +174,8 @@ export const useMarketsStore = defineStore("markets", () => {
     selectedMarket.value = null;
     explorationSummary.value = null;
     vendors.value = [];
-    vendorCount.value = 0;
+    marketVendorCount.value = 0;
+    filteredVendorCount.value = undefined;
     vendorPage.value = 1;
     vendorLimit.value = DEFAULT_VENDOR_LIMIT;
   }
@@ -179,6 +187,7 @@ export const useMarketsStore = defineStore("markets", () => {
     explorationSummary,
     vendors,
     vendorCount,
+    marketVendorCount,
     hasMoreVendors,
     total,
     page,

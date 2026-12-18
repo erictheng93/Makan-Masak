@@ -13,6 +13,32 @@ vi.mock("@/services/marketsApi", () => ({
 }));
 
 describe("useMarketsStore", () => {
+  it("keeps a filtered zero total when the market summary arrives last", async () => {
+    setActivePinia(createPinia());
+    const store = useMarketsStore();
+    let finish!: () => void;
+    vi.mocked(marketsApi.getMarket).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () =>
+            resolve({ market: { slug: "fengjia" }, vendorCount: 5 } as never);
+        }),
+    );
+    vi.mocked(marketsApi.listVendors).mockResolvedValueOnce({
+      vendors: [],
+      total: 0,
+      page: 1,
+      limit: 20,
+    });
+    const detail = store.loadMarketDetail("fengjia");
+    await store.loadVendors("fengjia", { takeaway: true });
+    finish();
+    await detail;
+    expect(store.marketVendorCount).toBe(5);
+    expect(store.vendorCount).toBe(0);
+    expect(store.hasMoreVendors).toBe(false);
+  });
+
   it("keeps failures for other request kinds when a request is retried", async () => {
     setActivePinia(createPinia());
     const store = useMarketsStore();
