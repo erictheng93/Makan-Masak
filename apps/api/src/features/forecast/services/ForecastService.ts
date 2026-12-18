@@ -168,76 +168,78 @@ export class ForecastService implements IForecastService {
     type: string = "item_level",
   ): Promise<ForecastResult[]> {
     const dates = this.getDateRange(startDate, endDate);
-    const results: ForecastResult[] = [];
-
-    for (const date of dates) {
-      const kvKey = `forecast:${restaurantId}:${date}:${type}`;
-      const cached = await this.kv.get(kvKey);
-      if (cached) {
-        const parsed = JSON.parse(cached) as ForecastResult[];
-        results.push(...parsed);
-        continue;
-      }
-
-      const dbResult = await this.db
-        .select({
-          data: forecastCache.data,
-          metadata: forecastCache.metadata,
-          generatedBy: forecastCache.generatedBy,
-          expiresAt: forecastCache.expiresAt,
-        })
-        .from(forecastCache)
-        .where(
-          and(
-            eq(forecastCache.restaurantId, restaurantId),
-            eq(forecastCache.forecastDate, date),
-            eq(forecastCache.forecastType, type),
-          ),
-        )
-        .limit(1);
-
-      if (
-        dbResult.length &&
-        (!dbResult[0].expiresAt || dbResult[0].expiresAt.getTime() > Date.now())
-      ) {
-        const row = dbResult[0];
-        const dataDict =
-          (row.data as Record<string, CachedItemData> | null) || {};
-        const items: ForecastItemResult[] = Object.entries(dataDict).map(
-          ([id, v]) => ({
-            menuItemId: Number(id),
-            menuItemName: v.menuItemName || "",
-            predicted: v.predicted,
-            confidence: v.confidence,
-            trend: v.trend as "up" | "down" | "stable",
-            trendPercent: v.trendPercent || 0,
-            historicalAvg: v.historicalAvg || 0,
-          }),
-        );
-
-        const forecast: ForecastResult = {
-          date,
-          type: type as "item_level" | "ingredient_level",
-          items,
-          generatedBy: row.generatedBy as "statistical" | "ai_enhanced",
-          metadata: row.metadata as ForecastMetadata,
-        };
-        results.push(forecast);
-        await this.kv.put(kvKey, JSON.stringify([forecast]), {
-          expirationTtl: KV_TTL_SECONDS,
-        });
-        continue;
-      }
-
-      const generated = await this.generateForecast(restaurantId, {
-        startDate: date,
-        endDate: date,
-        type: type as "item_level" | "ingredient_level",
-      });
-      results.push(...generated);
+    const byDate = new Map<string, ForecastResult[]>();
+    const key = (date: string) => `forecast:${restaurantId}:${date}:${type}`;
+    for (let i = 0; i < dates.length; i += 6) {
+      await Promise.all(
+        dates.slice(i, i + 6).map(async (date) => {
+          const cached = await this.kv.get(key(date));
+          if (cached) byDate.set(date, JSON.parse(cached) as ForecastResult[]);
+        }),
+      );
     }
+    const missing = dates.filter((date) => !byDate.has(date));
+    if (!missing.length) return dates.flatMap((date) => byDate.get(date)!);
+    const rows = await this.db
+      .select({
+        date: forecastCache.forecastDate,
+        data: forecastCache.data,
+        metadata: forecastCache.metadata,
+        generatedBy: forecastCache.generatedBy,
+        expiresAt: forecastCache.expiresAt,
+      })
+      .from(forecastCache)
+      .where(
+        and(
+          eq(forecastCache.restaurantId, restaurantId),
+          eq(forecastCache.forecastType, type),
+          sql`${forecastCache.forecastDate} IN (SELECT value FROM json_each(${JSON.stringify(missing)}))`,
+        ),
+      );
+    const saved = new Map(rows.map((row) => [row.date, row]));
+    for (let i = 0; i < missing.length; i += 3) {
+      await Promise.all(
+        missing.slice(i, i + 3).map(async (date) => {
+          const row = saved.get(date);
+          if (row && (!row.expiresAt || row.expiresAt.getTime() > Date.now())) {
+            const dataDict =
+              (row.data as Record<string, CachedItemData> | null) || {};
+            const items: ForecastItemResult[] = Object.entries(dataDict).map(
+              ([id, v]) => ({
+                menuItemId: Number(id),
+                menuItemName: v.menuItemName || "",
+                predicted: v.predicted,
+                confidence: v.confidence,
+                trend: v.trend as "up" | "down" | "stable",
+                trendPercent: v.trendPercent || 0,
+                historicalAvg: v.historicalAvg || 0,
+              }),
+            );
 
-    return results;
+            const forecast: ForecastResult = {
+              date,
+              type: type as "item_level" | "ingredient_level",
+              items,
+              generatedBy: row.generatedBy as "statistical" | "ai_enhanced",
+              metadata: row.metadata as ForecastMetadata,
+            };
+            byDate.set(date, [forecast]);
+            await this.kv.put(key(date), JSON.stringify([forecast]), {
+              expirationTtl: KV_TTL_SECONDS,
+            });
+            return;
+          }
+
+          const generated = await this.generateForecast(restaurantId, {
+            startDate: date,
+            endDate: date,
+            type: type as "item_level" | "ingredient_level",
+          });
+          byDate.set(date, generated);
+        }),
+      );
+    }
+    return dates.flatMap((date) => byDate.get(date)!);
   }
 
   async getAccuracy(

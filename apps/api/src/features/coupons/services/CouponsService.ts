@@ -318,6 +318,20 @@ export class CouponsService extends BaseCouponService {
   /**
    * Bulk coupon operations
    */
+  async ownsAllCoupons(ids: number[], restaurantId: string) {
+    const unique = [...new Set(ids)];
+    const [row] = await this.db
+      .select({ owned: sql<number>`count(*)` })
+      .from(coupons)
+      .where(
+        and(
+          eq(coupons.restaurantId, restaurantId),
+          sql`${coupons.id} IN (SELECT value FROM json_each(${JSON.stringify(unique)}))`,
+        ),
+      );
+    return row.owned === unique.length;
+  }
+
   async bulkActivateCoupons(
     couponIds: number[],
   ): Promise<{ success: number; failed: number }> {

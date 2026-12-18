@@ -517,15 +517,11 @@ routes.post(
     const user = c.get("user");
     const couponsService = createCouponsService(c.env);
 
-    // 權限檢查：店主只能操作自己餐廳的優惠券
-    if (user.role === 1) {
-      // Check if all coupons belong to the user's restaurant
-      for (const id of couponIds) {
-        const coupon = await couponsService.getCoupon(id);
-        if (!coupon || String(coupon.restaurantId) !== userRestaurantId(user)) {
-          throw forbidden("Access denied for one or more coupons");
-        }
-      }
+    if (
+      user.role === 1 &&
+      !(await couponsService.ownsAllCoupons(couponIds, userRestaurantId(user)))
+    ) {
+      throw forbidden("Access denied for one or more coupons");
     }
 
     let result: { success: number; failed: number };

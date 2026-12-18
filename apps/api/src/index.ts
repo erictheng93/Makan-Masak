@@ -149,19 +149,23 @@ export default {
         const formatDate = (d: Date) => d.toISOString().split("T")[0];
 
         let successCount = 0;
-        for (const restaurant of restaurants.results) {
-          try {
-            await forecastService.generateForecast(restaurant.id, {
-              startDate: formatDate(tomorrow),
-              endDate: formatDate(day3),
-            });
-            successCount++;
-          } catch (error) {
-            console.error(
-              `[Cron] Forecast warmup failed for restaurant ${restaurant.id}:`,
-              error,
-            );
-          }
+        for (let i = 0; i < restaurants.results.length; i += 3) {
+          await Promise.all(
+            restaurants.results.slice(i, i + 3).map(async (restaurant) => {
+              try {
+                await forecastService.generateForecast(restaurant.id, {
+                  startDate: formatDate(tomorrow),
+                  endDate: formatDate(day3),
+                });
+                successCount++;
+              } catch (error) {
+                console.error(
+                  `[Cron] Forecast warmup failed for restaurant ${restaurant.id}:`,
+                  error,
+                );
+              }
+            }),
+          );
         }
         console.log(
           `[Cron] Forecast warmup complete: ${successCount}/${restaurants.results.length} restaurants`,

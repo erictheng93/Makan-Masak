@@ -442,10 +442,18 @@ export class CacheService {
 
   private async getAllKeys(): Promise<string[]> {
     try {
-      const list = await this.kv.list();
-      return list.keys
-        .map((k) => k.name)
-        .filter((name) => !name.startsWith(this.METADATA_PREFIX));
+      const keys: string[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await this.kv.list({
+          prefix: this.METADATA_PREFIX,
+          cursor,
+        });
+        for (const { name } of page.keys)
+          keys.push(name.slice(this.METADATA_PREFIX.length));
+        cursor = page.list_complete ? undefined : page.cursor;
+      } while (cursor);
+      return keys;
     } catch {
       return [];
     }

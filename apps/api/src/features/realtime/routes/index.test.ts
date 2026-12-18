@@ -49,6 +49,7 @@ function userRowForRole(role: number, restaurantId: string) {
     restaurant_id: role === 0 ? null : restaurantId,
     is_active: 1,
     token_version: 1,
+    session_valid: 1,
   };
 }
 

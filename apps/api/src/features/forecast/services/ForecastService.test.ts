@@ -402,6 +402,7 @@ describe("ForecastService", () => {
         forecastCache: [
           [
             {
+              date: "2026-06-08",
               data: {
                 1: {
                   predicted: 14,
@@ -462,6 +463,7 @@ describe("ForecastService", () => {
         forecastCache: [
           [
             {
+              date: "2026-06-08",
               data: {},
               metadata: { generatedAt: "old" },
               generatedBy: "statistical",

@@ -2719,7 +2719,11 @@ export class GroupOrdersService implements IGroupOrderService {
 
     try {
       const expiredGroups = await this.db
-        .select()
+        .select({
+          id: groupOrders.id,
+          expiresAt: groupOrders.expiresAt,
+          shareCode: groupOrders.shareCode,
+        })
         .from(groupOrders)
         .where(
           and(
@@ -2731,31 +2735,38 @@ export class GroupOrdersService implements IGroupOrderService {
 
       let cleaned = 0;
 
-      for (const groupOrder of expiredGroups) {
-        try {
-          await this.db
-            .update(groupOrders)
-            .set({
-              status: "cancelled",
-              updatedAt: now,
-            })
-            .where(eq(groupOrders.id, groupOrder.id));
+      for (let i = 0; i < expiredGroups.length; i += 4) {
+        const failures = await Promise.all(
+          expiredGroups.slice(i, i + 4).map(async (groupOrder) => {
+            try {
+              await this.db
+                .update(groupOrders)
+                .set({
+                  status: "cancelled",
+                  updatedAt: now,
+                })
+                .where(eq(groupOrders.id, groupOrder.id));
 
-          await this.logActivity(
-            groupOrder.id,
-            null,
-            "group_expired",
-            "Group order expired and was cancelled",
-            { expiredAt: groupOrder.expiresAt },
-          );
+              await this.logActivity(
+                groupOrder.id,
+                null,
+                "group_expired",
+                "Group order expired and was cancelled",
+                { expiredAt: groupOrder.expiresAt },
+              );
 
-          await this.cache.delete(`group_order:${groupOrder.id}`);
-          await this.cache.delete(`group_order_summary:${groupOrder.id}`);
-          await this.cache.delete(`share_code:${groupOrder.shareCode}`);
-          cleaned++;
-        } catch (error) {
-          errors.push(`${groupOrder.id}: ${(error as Error).message}`);
-        }
+              await Promise.all([
+                this.cache.delete(`group_order:${groupOrder.id}`),
+                this.cache.delete(`group_order_summary:${groupOrder.id}`),
+                this.cache.delete(`share_code:${groupOrder.shareCode}`),
+              ]);
+              cleaned++;
+            } catch (error) {
+              return `${groupOrder.id}: ${(error as Error).message}`;
+            }
+          }),
+        );
+        for (const failure of failures) if (failure) errors.push(failure);
       }
 
       return { cleaned, errors };

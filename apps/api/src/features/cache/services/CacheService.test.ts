@@ -37,8 +37,11 @@ function createKV() {
         values.delete(key);
         expirationTtls.delete(key);
       }),
-      list: vi.fn(async () => ({
-        keys: Array.from(values.keys()).map((name) => ({ name })),
+      list: vi.fn(async ({ prefix = "" } = {}) => ({
+        list_complete: true,
+        keys: Array.from(values.keys())
+          .filter((key) => key.startsWith(prefix))
+          .map((name) => ({ name })),
       })),
       // The assertions below drive these through their vi.fn surface, so the
       // stub keeps both.

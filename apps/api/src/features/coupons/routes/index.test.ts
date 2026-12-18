@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   deactivateCoupon: vi.fn(),
   deleteCoupon: vi.fn(),
   getComprehensiveCouponStats: vi.fn(),
+  ownsAllCoupons: vi.fn(),
   bulkActivateCoupons: vi.fn(),
   bulkDeactivateCoupons: vi.fn(),
   bulkDeleteCoupons: vi.fn(),
@@ -77,6 +78,7 @@ vi.mock("../services/CouponsService", () => ({
       deactivateCoupon: mocks.deactivateCoupon,
       deleteCoupon: mocks.deleteCoupon,
       getComprehensiveCouponStats: mocks.getComprehensiveCouponStats,
+      ownsAllCoupons: mocks.ownsAllCoupons,
       bulkActivateCoupons: mocks.bulkActivateCoupons,
       bulkDeactivateCoupons: mocks.bulkDeactivateCoupons,
       bulkDeleteCoupons: mocks.bulkDeleteCoupons,
@@ -639,10 +641,7 @@ describe("coupons routes", () => {
   );
 
   it("refuses an owner's bulk action when any coupon belongs to another restaurant", async () => {
-    mocks.getCoupon.mockImplementation(async (id: number) =>
-      coupon({ id, restaurantId: id === 11 ? "restaurant-2" : "restaurant-1" }),
-    );
-
+    mocks.ownsAllCoupons.mockResolvedValue(false);
     const response = await app.fetch(
       jsonRequest("https://test/bulk", "POST", {
         couponIds: [10, 11],
@@ -658,6 +657,7 @@ describe("coupons routes", () => {
 
   it("handles bulk coupon actions and owner delete restrictions", async () => {
     mocks.getCoupon.mockResolvedValue(coupon());
+    mocks.ownsAllCoupons.mockResolvedValue(true);
     mocks.bulkActivateCoupons.mockResolvedValue({ success: 2, failed: 0 });
     mocks.bulkDeactivateCoupons.mockResolvedValue({ success: 1, failed: 1 });
     mocks.bulkDeleteCoupons.mockResolvedValue({ success: 2, failed: 0 });

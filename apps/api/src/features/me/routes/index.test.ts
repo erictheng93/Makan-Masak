@@ -42,6 +42,7 @@ vi.mock("drizzle-orm/d1", () => ({
       const rows = databaseMocks.responses.shift() ?? [];
       const query = {
         from: () => query,
+        leftJoin: () => query,
         where: () => query,
         limit: async () => rows,
         then: (
@@ -184,7 +185,7 @@ describe("me routes", () => {
       moduleOverrides: { analytics: true },
       trialEndsAt: null,
     };
-    databaseMocks.responses = [[subscription], [{ countryCode: null }]];
+    databaseMocks.responses = [[{ ...subscription, countryCode: null }]];
     const env = createEnv();
 
     const response = await request("/modules?restaurantId=restaurant-2", env);
@@ -324,7 +325,7 @@ describe("me routes", () => {
       moduleOverrides: { pos: true },
       trialEndsAt,
     };
-    databaseMocks.responses = [[subscription], [{ countryCode: null }]];
+    databaseMocks.responses = [[{ ...subscription, countryCode: null }]];
 
     const response = await request("/modules", env);
 
@@ -365,7 +366,7 @@ describe("me routes", () => {
       moduleOverrides: null,
       trialEndsAt: null,
     };
-    databaseMocks.responses = [[subscription], [{ countryCode: null }]];
+    databaseMocks.responses = [[{ ...subscription, countryCode: null }]];
 
     const response = await request("/modules", env);
 
