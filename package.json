@@ -180,7 +180,7 @@
     "typescript-eslint": "^8.72.0",
     "vitest": "^4.1.0",
     "vue-eslint-parser": "^10.2.0",
-    "wrangler": "^4.169.1",
+    "wrangler": "^4.175.0",
     "zod": "^4.6.7"
   }
 }
