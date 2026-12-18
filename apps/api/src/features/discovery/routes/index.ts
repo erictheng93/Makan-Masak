@@ -18,6 +18,11 @@ import type { Env } from "../../../shared/types";
 
 const routes = new Hono<{ Bindings: Env }>();
 
+const PUBLIC_DISCOVERY_CACHE_CONTROL =
+  "public, max-age=30, s-maxage=60, stale-while-revalidate=120";
+const PUBLIC_FACET_CACHE_CONTROL =
+  "public, max-age=60, s-maxage=300, stale-while-revalidate=600";
+
 // GET /api/v1/discovery/index-status — admin only (role 0)
 routes.get("/index-status", authMiddleware, requireRole([0]), async (c) => {
   // Admin freshness check → read from primary, not a replica.
@@ -37,6 +42,7 @@ routes.get("/search", validateQuery(dishSearchQuerySchema), async (c) => {
 
   const results = await service.searchDishes(query);
 
+  c.header("Cache-Control", PUBLIC_DISCOVERY_CACHE_CONTROL);
   return c.json({ success: true, data: results });
 });
 
@@ -47,6 +53,7 @@ routes.get("/categories", validateQuery(dishCategoryQuerySchema), async (c) => {
 
   const data = await service.listDishCategories(query);
 
+  c.header("Cache-Control", PUBLIC_FACET_CACHE_CONTROL);
   return c.json({ success: true, data });
 });
 
@@ -57,6 +64,7 @@ routes.get("/services", validateQuery(serviceSearchQuerySchema), async (c) => {
 
   const results = await service.searchServices(query);
 
+  c.header("Cache-Control", PUBLIC_DISCOVERY_CACHE_CONTROL);
   return c.json({ success: true, data: results });
 });
 
@@ -70,6 +78,7 @@ routes.get(
 
     const data = await service.listServiceTypes(query);
 
+    c.header("Cache-Control", PUBLIC_FACET_CACHE_CONTROL);
     return c.json({ success: true, data });
   },
 );
@@ -84,6 +93,7 @@ routes.get(
 
     const results = await service.browseRestaurants(query);
 
+    c.header("Cache-Control", PUBLIC_DISCOVERY_CACHE_CONTROL);
     return c.json({ success: true, data: results });
   },
 );
@@ -150,6 +160,7 @@ routes.get("/popular", async (c) => {
 
   const results = await service.getPopular();
 
+  c.header("Cache-Control", PUBLIC_FACET_CACHE_CONTROL);
   return c.json({ success: true, data: results });
 });
 

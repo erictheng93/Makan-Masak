@@ -11,10 +11,16 @@ import {
 
 const routes = new Hono<{ Bindings: Env }>();
 
+const PUBLIC_LIST_CACHE_CONTROL =
+  "public, max-age=30, s-maxage=60, stale-while-revalidate=120";
+const PUBLIC_FACET_CACHE_CONTROL =
+  "public, max-age=60, s-maxage=300, stale-while-revalidate=600";
+
 routes.get("/", validateQuery(marketListQuerySchema), async (c) => {
   const query = c.get("validatedQuery");
   const service = new MarketsService(c.env.DB, c.env.CACHE_KV);
   const data = await service.listMarkets(query);
+  c.header("Cache-Control", PUBLIC_LIST_CACHE_CONTROL);
   return c.json({ success: true, data });
 });
 
@@ -22,12 +28,14 @@ routes.get("/nearby", validateQuery(nearbyMarketsQuerySchema), async (c) => {
   const { lat, lng, radiusKm, limit } = c.get("validatedQuery");
   const service = new MarketsService(c.env.DB, c.env.CACHE_KV);
   const data = await service.findNearby(lat, lng, radiusKm, limit);
+  c.header("Cache-Control", PUBLIC_LIST_CACHE_CONTROL);
   return c.json({ success: true, data });
 });
 
 routes.get("/areas", async (c) => {
   const service = new MarketsService(c.env.DB, c.env.CACHE_KV);
   const data = await service.listAreas();
+  c.header("Cache-Control", PUBLIC_FACET_CACHE_CONTROL);
   return c.json({ success: true, data });
 });
 
@@ -49,6 +57,7 @@ routes.get(
         404,
       );
     }
+    c.header("Cache-Control", PUBLIC_LIST_CACHE_CONTROL);
     return c.json({ success: true, data });
   },
 );
@@ -66,6 +75,7 @@ routes.get("/:slug", validateParams(marketSlugParamSchema), async (c) => {
       404,
     );
   }
+  c.header("Cache-Control", PUBLIC_LIST_CACHE_CONTROL);
   return c.json({ success: true, data });
 });
 

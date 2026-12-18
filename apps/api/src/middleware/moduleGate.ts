@@ -131,10 +131,21 @@ export async function loadCachedSubscription(
 export async function regionDisabledModules(
   env: Pick<Env, "DB" | "CACHE_KV">,
   sub: CachedSubscription,
+  context?: Context,
 ): Promise<ReadonlySet<ModuleKey>> {
-  const effective = await resolveRegionPolicies(env, {
-    countryCode: sub.countryCode ?? null,
-  });
+  let waitUntil: ((promise: Promise<unknown>) => void) | undefined;
+  try {
+    const ctx = context?.executionCtx;
+    if (ctx) waitUntil = (p) => ctx.waitUntil(p);
+  } catch {
+    /* Hono without a Worker context */
+  }
+  const effective = await resolveRegionPolicies(
+    waitUntil ? { ...env, waitUntil } : env,
+    {
+      countryCode: sub.countryCode ?? null,
+    },
+  );
   requirePolicy(effective, "modules.disabled");
   return effective.modulesDisabled;
 }
@@ -225,7 +236,7 @@ export function moduleGate(
     }
 
     // 地區政策是上限：國家關掉的模組，方案與單店覆寫都開不起來。
-    const regionOff = await regionDisabledModules(c.env, sub);
+    const regionOff = await regionDisabledModules(c.env, sub, c);
     if (enabled.every((m) => regionOff.has(m))) {
       throw forbidden(
         "This feature is not available in your region.",

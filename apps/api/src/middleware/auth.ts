@@ -443,12 +443,24 @@ export const canonicalCustomerAuthMiddleware = async (
     const decoded = requestJwt(c, token);
 
     // Verify the signature first: an unsigned/garbage token must never reach
-    // KV (keys over 512 bytes throw, which would surface as a 503).
-    if (c.env.TOKEN_BLACKLIST) {
-      const blacklisted = await c.env.TOKEN_BLACKLIST.get(`token:${token}`);
-      if (blacklisted) {
-        throw unauthorized("Token has been invalidated", "TOKEN_BLACKLISTED");
-      }
+    // KV (keys over 512 bytes throw, which would surface as a 503). Preserve
+    // blacklist precedence even for expired tokens, while overlapping the KV
+    // read and D1 customer lookup on the valid path.
+    const now = Math.floor(Date.now() / 1000);
+    const canLookupCustomer =
+      !isCustomerBindingTokenPayload(decoded) &&
+      isCustomerAuthTokenPayload(decoded) &&
+      decoded.exp > now &&
+      (!decoded.iat || decoded.iat <= now + 60) &&
+      (!decoded.nbf || decoded.nbf <= now + 60);
+
+    const [blacklist, lookup] = await Promise.allSettled([
+      c.env.TOKEN_BLACKLIST?.get(`token:${token}`),
+      canLookupCustomer ? loadTokenCustomer(c, decoded.sub) : null,
+    ]);
+    if (blacklist.status === "rejected") throw blacklist.reason;
+    if (blacklist.value) {
+      throw unauthorized("Token has been invalidated", "TOKEN_BLACKLISTED");
     }
 
     if (isCustomerBindingTokenPayload(decoded)) {
@@ -462,8 +474,6 @@ export const canonicalCustomerAuthMiddleware = async (
       throw unauthorized("Invalid customer token claims", "TOKEN_INVALID");
     }
 
-    const now = Math.floor(Date.now() / 1000);
-
     if (decoded.exp <= now) {
       throw unauthorized("Token has expired", "TOKEN_EXPIRED");
     }
@@ -476,15 +486,17 @@ export const canonicalCustomerAuthMiddleware = async (
       throw unauthorized("Token not yet valid", "TOKEN_INVALID");
     }
 
-    const customer = await loadTokenCustomer(c, decoded.sub);
+    if (lookup.status === "rejected") throw lookup.reason;
+    const customer = lookup.value;
     if (!customer) {
       throw unauthorized("Customer not found or inactive", "CUSTOMER_INACTIVE");
     }
 
     // Hourly resolution: an UPDATE per request spent a D1 row write on every
-    // customer call; one that matches no row writes nothing.
+    // customer call; one that matches no row writes nothing. Defer via waitUntil
+    // when running in a Worker so it never blocks the response path.
     const seenAt = Date.now();
-    await c.env.DB.prepare(
+    const updateLastSeen = c.env.DB.prepare(
       `UPDATE customers
           SET last_seen_at_ms = ?, updated_at_ms = ?
         WHERE id = ?
@@ -492,6 +504,22 @@ export const canonicalCustomerAuthMiddleware = async (
     )
       .bind(seenAt, seenAt, customer.id, seenAt - LAST_SEEN_RESOLUTION_MS)
       .run();
+
+    let executionCtx;
+    try {
+      executionCtx = c.executionCtx;
+    } catch {
+      /* Hono without a Worker executionCtx (e.g. unit tests) */
+    }
+    if (executionCtx) {
+      executionCtx.waitUntil(
+        updateLastSeen.catch((error) =>
+          console.error("Failed to update customer last_seen_at_ms:", error),
+        ),
+      );
+    } else {
+      await updateLastSeen;
+    }
 
     c.set("customer", customer);
   } catch (error) {

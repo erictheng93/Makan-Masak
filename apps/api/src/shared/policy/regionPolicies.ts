@@ -39,6 +39,7 @@ export const REGION_POLICY_CACHE_TTL_SECONDS = 3600;
 export interface RegionPolicyDeps {
   DB: D1Database;
   CACHE_KV?: KVNamespace;
+  waitUntil?: (promise: Promise<unknown>) => void;
 }
 
 export function policyUnavailable(cause: unknown): ApiError {
@@ -97,9 +98,18 @@ async function loadLayer(
   }
 
   if (deps.CACHE_KV) {
-    await deps.CACHE_KV.put(cacheKey, JSON.stringify(layer), {
+    const write = deps.CACHE_KV.put(cacheKey, JSON.stringify(layer), {
       expirationTtl: REGION_POLICY_CACHE_TTL_SECONDS,
     });
+    if (deps.waitUntil) {
+      deps.waitUntil(
+        write.catch((error) =>
+          console.error("[region-policies] cache write failed", error),
+        ),
+      );
+    } else {
+      await write;
+    }
   }
   return layer;
 }
