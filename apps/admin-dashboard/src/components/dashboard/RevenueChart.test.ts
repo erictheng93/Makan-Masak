@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import OrdersChart from "./OrdersChart.vue";
 import RevenueChart from "./RevenueChart.vue";
 import {
   clearRestaurantCurrency,
@@ -18,7 +19,9 @@ const chartConfigs = vi.hoisted(() => [] as unknown[]);
 vi.mock("chart.js", () => {
   class Chart {
     static register = vi.fn();
-    constructor(_ctx: unknown, config: unknown) {
+    update = vi.fn();
+    constructor(ctx: CanvasRenderingContext2D, config: object) {
+      Object.assign(this, config, { canvas: ctx.canvas });
       chartConfigs.push(config);
     }
     destroy() {}
@@ -70,16 +73,41 @@ async function renderChart() {
   return wrapper;
 }
 
-describe("RevenueChart currency", () => {
+describe("dashboard charts", () => {
   beforeAll(() => {
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
-      {} as CanvasRenderingContext2D,
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
+      function (this: HTMLCanvasElement) {
+        return { canvas: this } as CanvasRenderingContext2D;
+      },
     );
   });
   afterEach(() => {
     clearRestaurantCurrency();
     chartConfigs.length = 0;
   });
+
+  it.each(["revenueChart", "ordersChart"] as const)(
+    "updates the %s period without recreating the canvas chart",
+    async (name) => {
+      const wrapper =
+        name === "revenueChart"
+          ? await renderChart()
+          : mount(OrdersChart, {
+              props: {
+                period: "daily",
+                data: [{ label: "9/18", total: 7, date: "2026-09-18" }],
+              },
+            });
+      await wrapper.setProps({ period: "weekly" });
+      expect(chartConfigs).toHaveLength(1);
+      expect(chartConfigs[0]).toMatchObject({
+        options: {
+          scales: { x: { title: { text: `charts.${name}.periodWeekly` } } },
+        },
+      });
+      wrapper.unmount();
+    },
+  );
 
   it("labels the axis and tooltip in NT$ with no decimals for a TWD shop", async () => {
     const wrapper = await renderChart();
@@ -107,7 +135,7 @@ describe("RevenueChart currency", () => {
     const drawn = chartConfigs.length;
     setRestaurantCurrency("VND");
     await flushPromises();
-    expect(chartConfigs.length).toBeGreaterThan(drawn);
+    expect(chartConfigs.length).toBe(drawn);
     expect(latestCallbacks().tick(350000)).toBe("350.000 ₫");
     wrapper.unmount();
   });

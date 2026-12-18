@@ -72,6 +72,8 @@ const createChart = async () => {
   if (chartInstance?.canvas === chartCanvas.value) {
     chartInstance.data.labels = labels;
     chartInstance.data.datasets[0].data = values;
+    const x = chartInstance.options.scales?.x;
+    if (x && "title" in x && x.title) x.title.text = getPeriodLabel();
     const y = chartInstance.options.scales?.y;
     if (y) y.suggestedMax = suggestedMax;
     chartInstance.update("none");
