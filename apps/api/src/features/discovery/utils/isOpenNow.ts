@@ -1,4 +1,4 @@
-import { resolveBusinessTimezone } from "@makanmasak/database";
+import { businessTimezoneOffsetMinutes } from "@makanmasak/database";
 import type { BusinessHours } from "../types";
 
 /**
@@ -9,6 +9,26 @@ import type { BusinessHours } from "../types";
  * closed.
  */
 export type OpeningHoursStatus = "open" | "closed" | "unavailable";
+
+const weekdays = [
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+];
+// Supported business zones have fixed offsets (guarded by the database package).
+export function localClock(timezone: string | null | undefined, now: Date) {
+  const local = new Date(
+    now.getTime() + businessTimezoneOffsetMinutes(timezone) * 60000,
+  );
+  return {
+    day: weekdays[local.getUTCDay()],
+    time: local.toISOString().slice(11, 16),
+  };
+}
 
 export function getOpeningHoursStatus(
   businessHours: BusinessHours | null | undefined,
@@ -29,8 +49,7 @@ export function getOpeningHoursStatus(
  * `timezone` is the shop's own `restaurants.timezone`. It used to default to
  * Asia/Taipei and no caller ever passed anything, so a Jakarta stall trading
  * until 22:00 read as closed from 21:00 local onwards (#329). It is resolved
- * rather than used raw because an unrecognised name makes Intl throw a
- * RangeError, and a discovery listing must not 500 over one bad row.
+ * using the same fixed offsets as the reporting queries.
  */
 export function isOpenNow(
   businessHours: BusinessHours | null | undefined,
@@ -38,23 +57,10 @@ export function isOpenNow(
   now?: Date,
 ): boolean {
   if (!businessHours) return false;
-
-  const currentTime = now || new Date();
-
-  const formatter = new Intl.DateTimeFormat("en-US", {
-    timeZone: resolveBusinessTimezone(timezone),
-    weekday: "long",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-  const parts = formatter.formatToParts(currentTime);
-  const weekdayPart =
-    parts.find((p) => p.type === "weekday")?.value?.toLowerCase() || "";
-  const hourPart = parts.find((p) => p.type === "hour")?.value || "00";
-  const minutePart = parts.find((p) => p.type === "minute")?.value || "00";
-
-  const dayKey = weekdayPart;
+  const { day: dayKey, time: currentHHmm } = localClock(
+    timezone,
+    now ?? new Date(),
+  );
   const todayHours = businessHours[dayKey];
 
   if (
@@ -65,6 +71,5 @@ export function isOpenNow(
     return false;
   }
 
-  const currentHHmm = `${hourPart}:${minutePart}`;
   return currentHHmm >= todayHours.open && currentHHmm < todayHours.close;
 }

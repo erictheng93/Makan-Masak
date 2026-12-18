@@ -26,6 +26,7 @@ import {
   restaurantMarketMemberships,
   restaurantServiceItems,
   restaurants,
+  SUPPORTED_BUSINESS_TIMEZONES,
   businessTimezoneOffsetMinutes,
   DEFAULT_MARKET_BUSINESS_DAY_CUTOFF_MINUTES,
   getMarketBusinessDate,
@@ -56,7 +57,7 @@ import {
 } from "../../../shared/utils/restaurant-currency";
 
 const MARKET_CACHE_VERSION_KEY = "markets:version";
-const OPEN_NOW_VENDOR_SCAN_LIMIT = 50000;
+const GEO_VENDOR_SCAN_LIMIT = 50000;
 // The shared resolver binds one parameter per restaurant; D1 allows 100.
 const CURRENCY_RESOLUTION_BATCH_SIZE = 100;
 
@@ -1090,12 +1091,31 @@ export class MarketsService {
       );
     }
 
+    const cutoffMinutes =
+      marketDetail.market.businessDayCutoffMinutes ??
+      DEFAULT_MARKET_BUSINESS_DAY_CUTOFF_MINUTES;
+    if (filters.openNow) {
+      // Compare opened_at_ms with each shop's local business-day boundary.
+      const endFor = (zone: string | null) => {
+        const minutes = businessTimezoneOffsetMinutes(zone);
+        return marketBusinessDayEndMs(
+          getMarketBusinessDate(minutes, cutoffMinutes, now),
+          minutes,
+          cutoffMinutes,
+        );
+      };
+      const cases = SUPPORTED_BUSINESS_TIMEZONES.map(
+        (zone) => sql`WHEN ${zone} THEN ${endFor(zone)}`,
+      );
+      const end = sql`(CASE ${restaurants.timezone} ${sql.join(cases, sql` `)} ELSE ${endFor(null)} END)`;
+      conditions.push(
+        sql`${restaurantMarketMemberships.openedAt} >= ${end} - 86400000 AND ${restaurantMarketMemberships.openedAt} < ${end}`,
+      );
+    }
     const whereClause = and(...conditions);
-    const requiresPostFilterPagination = Boolean(
-      filters.openNow || geoFilter || filters.sortBy === "distance",
-    );
+    const requiresPostFilterPagination = Boolean(geoFilter);
     const queryLimit = requiresPostFilterPagination
-      ? OPEN_NOW_VENDOR_SCAN_LIMIT
+      ? GEO_VENDOR_SCAN_LIMIT
       : limit;
     const queryOffset = requiresPostFilterPagination ? 0 : offset;
     const rows = await this.db
@@ -1132,9 +1152,6 @@ export class MarketsService {
       .limit(queryLimit)
       .offset(queryOffset);
 
-    const cutoffMinutes =
-      marketDetail.market.businessDayCutoffMinutes ??
-      DEFAULT_MARKET_BUSINESS_DAY_CUTOFF_MINUTES;
     let vendors = rows.map(({ timezone, openedAt, ...row }) => ({
       ...row,
       effectiveBusinessHours: row.marketHours ?? row.businessHours ?? null,
@@ -1167,24 +1184,23 @@ export class MarketsService {
       vendors = vendors.filter((row) => row.isOpen);
     }
     if (filters.sortBy === "distance") {
-      vendors = [...vendors].sort(
+      vendors.sort(
         (a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity),
       );
     }
 
-    const [{ count = 0 } = { count: 0 }] =
-      filters.openNow || geoFilter
-        ? []
-        : await this.db
-            .select({ count: sql<number>`count(*)` })
-            .from(restaurantMarketMemberships)
-            .innerJoin(
-              restaurants,
-              eq(restaurantMarketMemberships.restaurantId, restaurants.id),
-            )
-            .where(whereClause);
+    const [{ count = 0 } = { count: 0 }] = geoFilter
+      ? []
+      : await this.db
+          .select({ count: sql<number>`count(*)` })
+          .from(restaurantMarketMemberships)
+          .innerJoin(
+            restaurants,
+            eq(restaurantMarketMemberships.restaurantId, restaurants.id),
+          )
+          .where(whereClause);
 
-    const total = filters.openNow || geoFilter ? vendors.length : Number(count);
+    const total = geoFilter ? vendors.length : Number(count);
     const pagedVendors = requiresPostFilterPagination
       ? vendors.slice(offset, offset + limit)
       : vendors;

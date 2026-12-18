@@ -14,6 +14,8 @@ import {
 } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import {
+  SUPPORTED_BUSINESS_TIMEZONES,
+  DEFAULT_BUSINESS_TIMEZONE,
   dishSearchIndex,
   restaurants,
   markets,
@@ -32,7 +34,11 @@ import type {
   SearchResponse,
   ServiceSearchResult,
 } from "../types";
-import { getOpeningHoursStatus, isOpenNow } from "../utils/isOpenNow";
+import {
+  getOpeningHoursStatus,
+  isOpenNow,
+  localClock,
+} from "../utils/isOpenNow";
 import { catalogResultTypeFromTags } from "../utils/catalog-result-type";
 import { normalizeSearchTags } from "../utils/search-normalization";
 import { fromCents, toRequiredCents } from "../../../shared/utils/money";
@@ -52,6 +58,25 @@ const KV_RESTAURANT_TTL = 30 * 60; // 30 minutes
 const KV_SEARCH_VERSION_KEY = "search:query:version";
 const KV_SEARCH_REINDEXED_AT_KEY = "search:last_reindexed_at";
 const POST_FILTER_SCAN_LIMIT = 50000;
+
+// Keep the open-hours filter ahead of LIMIT/OFFSET. An unpublished schedule
+// remains discoverable. Both current and legacy closed-day flags are honored.
+function openForDiscovery(now: Date) {
+  const clocks = SUPPORTED_BUSINESS_TIMEZONES.map((zone) => ({
+    zone,
+    ...localClock(zone, now),
+  }));
+  const hours = restaurants.businessHours;
+  return sql`(${hours} IS NULL OR NOT EXISTS (SELECT 1 FROM json_each(${hours})) OR EXISTS (
+   SELECT 1 FROM json_each(${JSON.stringify(clocks)}) clock, json_each(${hours}) day
+   WHERE json_extract(clock.value,'$.zone') = CASE WHEN ${inArray(restaurants.timezone, SUPPORTED_BUSINESS_TIMEZONES)} THEN ${restaurants.timezone} ELSE ${DEFAULT_BUSINESS_TIMEZONE} END
+     AND day.key=json_extract(clock.value,'$.day') AND day.type='object'
+     AND coalesce(json_extract(day.value,'$.isOpen'),1)=1
+     AND coalesce(json_extract(day.value,'$.closed'),0)=0
+     AND json_extract(clock.value,'$.time') >= json_extract(day.value,'$.open')
+     AND json_extract(clock.value,'$.time') < json_extract(day.value,'$.close')
+ ))`;
+}
 
 export class DiscoveryService {
   private db;
@@ -113,13 +138,25 @@ export class DiscoveryService {
     // 2. Normalize query
     const serviceIntent = q ? this.getServiceIntent(q) : null;
     const normalized = q && !serviceIntent ? this.normalizeQuery(q) : null;
-    const semanticResult = normalized
-      ? await this.semanticSearch.searchDishIdsWithStatus(q, {
-          topK: Math.max(limit * 5, 50),
-          namespace: "dishes",
-          embeddingMode: "cache-only",
-        })
-      : { matches: [], embeddingStatus: "disabled" as const };
+    // Resolve both sources before pagination so tag hits share the same
+    // filters, ordering and total as prefix hits.
+    const [semanticResult, tagIndex] = await Promise.all([
+      normalized
+        ? this.semanticSearch.searchDishIdsWithStatus(q, {
+            topK: Math.max(limit * 5, 50),
+            namespace: "dishes",
+            embeddingMode: "cache-only",
+          })
+        : { matches: [], embeddingStatus: "disabled" as const },
+      normalized ? this.kv.get("search:tags:index") : null,
+    ]);
+    const tags: Record<string, { menuItemId: number }[]> = tagIndex
+      ? JSON.parse(tagIndex)
+      : {};
+    const matches = normalized && q ? (tags[normalized] ?? tags[q]) : undefined;
+    const tagIds = Array.isArray(matches)
+      ? matches.map((t) => t.menuItemId)
+      : [];
     const semanticMenuItemIds = semanticResult.matches
       .map((match) => match.menuItemId)
       .slice(0, 50);
@@ -127,11 +164,9 @@ export class DiscoveryService {
     // 3. D1 prefix search
     const offset = (page - 1) * limit;
     const geoFilter = this.getGeoFilter(filters);
+    const now = new Date();
     const requiresPostFilterPagination = Boolean(
-      filters.openNow ||
-      geoFilter ||
-      filters.sortBy === "open_now" ||
-      filters.sortBy === "distance",
+      geoFilter || filters.sortBy === "open_now",
     );
     const queryLimit = requiresPostFilterPagination
       ? POST_FILTER_SCAN_LIMIT
@@ -196,6 +231,7 @@ export class DiscoveryService {
       );
     }
 
+    if (filters.openNow) baseConditions.push(openForDiscovery(now));
     const prefixConditions: SQL[] = [...baseConditions];
     if (normalized) {
       const rawQuery = q?.trim() ?? "";
@@ -229,8 +265,11 @@ export class DiscoveryService {
         likeAny(restaurants.city, tagPattern),
         likeAny(restaurants.district, tagPattern),
         this.marketVendorKeywordCondition(tagPattern, filters.marketId),
+        tagIds.length
+          ? sql`${dishSearchIndex.menuItemId} IN (SELECT value FROM json_each(${JSON.stringify(tagIds)}))`
+          : undefined,
         semanticMenuItemIds.length > 0
-          ? inArray(dishSearchIndex.menuItemId, semanticMenuItemIds)
+          ? sql`${dishSearchIndex.menuItemId} IN (SELECT value FROM json_each(${JSON.stringify(semanticMenuItemIds)}))`
           : undefined,
       ];
       const searchCondition = or(
@@ -288,7 +327,7 @@ export class DiscoveryService {
         )
         .limit(queryLimit)
         .offset(queryOffset),
-      filters.openNow || geoFilter
+      (filters.openNow && requiresPostFilterPagination) || geoFilter
         ? []
         : this.db
             .select({ count: sql<number>`count(*)` })
@@ -305,95 +344,24 @@ export class DiscoveryService {
         ? rawTotal
         : queryResult.length;
 
-    // 4. KV tag index lookup
-    let tagMatches: number[] = [];
-    const tagIndex = normalized ? await this.kv.get("search:tags:index") : null;
-    if (tagIndex && normalized) {
-      const index: Record<string, { menuItemId: number }[]> =
-        JSON.parse(tagIndex);
-      if (index[normalized] || (q && index[q])) {
-        tagMatches = (
-          index[normalized] ||
-          (q ? index[q] : undefined) ||
-          []
-        ).map((t) => t.menuItemId);
-      }
-    }
-
-    // Merge tag matches not already in prefix results (cap at 50 to stay within D1's 100-param limit)
-    const prefixIds = new Set(queryResult.map((r) => r.menuItemId));
-    const allRows = [...queryResult];
-    if (tagMatches.length > 0) {
-      const missingIds = tagMatches
-        .filter((id) => !prefixIds.has(id))
-        .slice(0, 50);
-      if (missingIds.length > 0) {
-        const tagResults = await this.db
-          .select({
-            menuItemId: dishSearchIndex.menuItemId,
-            dishName: dishSearchIndex.dishName,
-            priceCents: dishSearchIndex.priceCents,
-            catalogType: dishSearchIndex.catalogType,
-            categoryName: dishSearchIndex.categoryName,
-            restaurantId: dishSearchIndex.restaurantId,
-            restaurantName: restaurants.name,
-            restaurantSettings: restaurants.settings,
-            district: dishSearchIndex.district,
-            businessHours: restaurants.businessHours,
-            timezone: restaurants.timezone,
-            supportsTakeaway: dishSearchIndex.supportsTakeaway,
-            supportsDelivery: dishSearchIndex.supportsDelivery,
-            tags: dishSearchIndex.tags,
-            latitude: dishSearchIndex.latitude,
-            longitude: dishSearchIndex.longitude,
-            marketVendorMarketId: this.marketVendorMarketId(filters.marketId),
-            marketVendorStallNumber: this.marketVendorStallNumber(
-              filters.marketId,
-            ),
-            marketVendorLocationLabel: this.marketVendorLocationLabel(
-              filters.marketId,
-            ),
-            marketVendorIsPrimary: this.marketVendorIsPrimary(filters.marketId),
-            marketVendorMarketSlug: this.marketVendorMarketSlug(
-              filters.marketId,
-            ),
-            marketVendorMarketName: this.marketVendorMarketName(
-              filters.marketId,
-            ),
-          })
-          .from(dishSearchIndex)
-          .innerJoin(
-            restaurants,
-            eq(dishSearchIndex.restaurantId, restaurants.id),
-          )
-          .innerJoin(menuItems, eq(dishSearchIndex.menuItemId, menuItems.id))
-          .where(
-            and(
-              ...baseConditions,
-              inArray(dishSearchIndex.menuItemId, missingIds),
-            ),
-          )
-          .orderBy(
-            ...this.getDishSearchOrderBy(
-              filters,
-              effectivePrice,
-              normalized,
-              semanticMenuItemIds,
-            ),
-          )
-          .limit(50);
-        allRows.push(...tagResults);
-      }
-    }
-
-    // 5. Map results + openNow filter
-    let results: DishSearchResult[] = allRows.flatMap((row) => {
+    // Dishes from the same restaurant share the same hours and clock.
+    const statusByRestaurant = new Map<
+      string,
+      ReturnType<typeof getOpeningHoursStatus>
+    >();
+    let results: DishSearchResult[] = queryResult.flatMap((row) => {
       const distance = this.resultDistanceKm(geoFilter, row);
       if (geoFilter && distance === undefined) return [];
-      const openingHoursStatus = getOpeningHoursStatus(
-        row.businessHours ?? null,
-        row.timezone,
-      );
+      let openingHoursStatus = statusByRestaurant.get(row.restaurantId);
+      if (!openingHoursStatus) {
+        openingHoursStatus = getOpeningHoursStatus(
+          row.businessHours,
+          row.timezone,
+          now,
+        );
+        statusByRestaurant.set(row.restaurantId, openingHoursStatus);
+      }
+      if (filters.openNow && openingHoursStatus === "closed") return [];
       return {
         resultType: catalogResultTypeFromTags(row.tags, row.catalogType),
         menuItemId: row.menuItemId,
@@ -420,12 +388,6 @@ export class DiscoveryService {
       };
     });
 
-    if (filters.openNow) {
-      // Missing hours are not proof the restaurant is closed. Keep those
-      // results visible with the explicit "unavailable" label instead of
-      // silently making an incomplete profile disappear from discovery.
-      results = results.filter((r) => r.openingHoursStatus !== "closed");
-    }
     if (filters.sortBy === "distance") {
       results = this.sortDistanceResultsFirst(results);
     }
@@ -434,14 +396,8 @@ export class DiscoveryService {
     }
 
     // 6. Cache and return
-    if (tagMatches.length > 0 && total < results.length) {
-      total = results.length;
-    }
     if (requiresPostFilterPagination) {
-      if (filters.openNow) {
-        total = results.length;
-      }
-      if (geoFilter) {
+      if (filters.openNow || geoFilter) {
         total = results.length;
       }
       results = results.slice(offset, offset + limit);
@@ -579,11 +535,9 @@ export class DiscoveryService {
     }
 
     const offset = (page - 1) * limit;
+    const now = new Date();
     const requiresPostFilterPagination = Boolean(
-      filters.openNow ||
-      geoFilter ||
-      filters.sortBy === "open_now" ||
-      filters.sortBy === "distance",
+      geoFilter || filters.sortBy === "open_now",
     );
     const queryLimit = requiresPostFilterPagination
       ? POST_FILTER_SCAN_LIMIT
@@ -596,6 +550,7 @@ export class DiscoveryService {
       eq(restaurants.isDemo, false),
       isNull(restaurants.deletedAt),
     ];
+    if (filters.openNow) conditions.push(openForDiscovery(now));
 
     if (filters.q) {
       const pattern = `%${filters.q}%`;
@@ -678,7 +633,7 @@ export class DiscoveryService {
         .orderBy(orderByClause)
         .limit(queryLimit)
         .offset(queryOffset),
-      filters.openNow || geoFilter
+      (filters.openNow && requiresPostFilterPagination) || geoFilter
         ? []
         : this.db
             .select({ count: sql<number>`count(*)` })
@@ -692,6 +647,7 @@ export class DiscoveryService {
       const openingHoursStatus = getOpeningHoursStatus(
         row.businessHours ?? null,
         row.timezone,
+        now,
       );
       return {
         restaurantId: row.id,
@@ -729,7 +685,7 @@ export class DiscoveryService {
 
     const rawTotal = Number(countRows[0]?.count);
     const total =
-      filters.openNow || geoFilter
+      (filters.openNow && requiresPostFilterPagination) || geoFilter
         ? filtered.length
         : Number.isFinite(rawTotal) && rawTotal >= 0
           ? rawTotal
@@ -771,11 +727,9 @@ export class DiscoveryService {
     const { q, page = 1, limit = 20 } = filters;
     const offset = (page - 1) * limit;
     const geoFilter = this.getGeoFilter(filters);
+    const now = new Date();
     const requiresPostFilterPagination = Boolean(
-      filters.openNow ||
-      geoFilter ||
-      filters.sortBy === "open_now" ||
-      filters.sortBy === "distance",
+      geoFilter || filters.sortBy === "open_now",
     );
     const queryLimit = requiresPostFilterPagination
       ? POST_FILTER_SCAN_LIMIT
@@ -790,6 +744,7 @@ export class DiscoveryService {
       eq(restaurants.isDemo, false),
       isNull(restaurants.deletedAt),
     ];
+    if (filters.openNow) conditions.push(openForDiscovery(now));
 
     if (filters.city) {
       conditions.push(inArray(restaurants.city, cityVariants(filters.city)));
@@ -903,7 +858,7 @@ export class DiscoveryService {
         .orderBy(...this.getServiceSearchOrderBy(filters))
         .limit(queryLimit)
         .offset(queryOffset),
-      filters.openNow || geoFilter
+      (filters.openNow && requiresPostFilterPagination) || geoFilter
         ? []
         : this.db
             .select({ count: sql<number>`count(*)` })
@@ -919,6 +874,7 @@ export class DiscoveryService {
       const openingHoursStatus = getOpeningHoursStatus(
         row.businessHours ?? null,
         row.timezone,
+        now,
       );
       return {
         resultType: "service",
@@ -972,7 +928,7 @@ export class DiscoveryService {
 
     const rawTotal = Number(countRows[0]?.count);
     const total =
-      filters.openNow || geoFilter
+      (filters.openNow && requiresPostFilterPagination) || geoFilter
         ? results.length
         : Number.isFinite(rawTotal) && rawTotal >= 0
           ? rawTotal
@@ -2207,7 +2163,7 @@ export class DiscoveryService {
       const rawQuery = filters.q?.trim() ?? "";
       const tagPattern = `%${rawQuery}%`;
       const semanticMatch = semanticMenuItemIds.length
-        ? sql`WHEN ${inArray(dishSearchIndex.menuItemId, semanticMenuItemIds)} THEN 3`
+        ? sql`WHEN ${dishSearchIndex.menuItemId} IN (SELECT value FROM json_each(${JSON.stringify(semanticMenuItemIds)})) THEN 3`
         : sql``;
       const relevance = sql<number>`CASE
         WHEN ${dishSearchIndex.dishNameNormalized} = ${normalizedQuery} THEN 0
@@ -2320,13 +2276,13 @@ export class DiscoveryService {
   private sortDistanceResultsFirst<T extends { distanceKm?: number }>(
     results: T[],
   ) {
-    return [...results].sort(
+    return results.sort(
       (a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity),
     );
   }
 
   private sortOpenResultsFirst<T extends { isOpen: boolean }>(results: T[]) {
-    return [...results].sort((a, b) => Number(b.isOpen) - Number(a.isOpen));
+    return results.sort((a, b) => Number(b.isOpen) - Number(a.isOpen));
   }
 
   /**

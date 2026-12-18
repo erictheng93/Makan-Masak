@@ -676,9 +676,8 @@ describe("DiscoveryService", () => {
     };
     mockSelectResults({
       dishSearchIndex: [
-        [prefixRow],
-        [{ count: 1 }],
         [
+          prefixRow,
           {
             ...prefixRow,
             menuItemId: 2,
@@ -688,6 +687,7 @@ describe("DiscoveryService", () => {
             restaurantSettings: { currency: "USD" },
           },
         ],
+        [{ count: 2 }],
       ],
     });
 

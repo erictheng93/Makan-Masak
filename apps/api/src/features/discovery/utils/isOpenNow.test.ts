@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { getOpeningHoursStatus, isOpenNow } from "./isOpenNow";
 
 describe("isOpenNow", () => {
+  it("switches weekday at local midnight for each restaurant", () => {
+    const now = new Date("2026-08-09T16:30:00.000Z");
+    const hours = { monday: { open: "00:00", close: "01:00", isOpen: true } };
+    expect(isOpenNow(hours, "Asia/Taipei", now)).toBe(true);
+    expect(isOpenNow(hours, "Asia/Jakarta", now)).toBe(false);
+  });
   it("keeps missing hours distinct from an explicitly closed day", () => {
     expect(getOpeningHoursStatus(null)).toBe("unavailable");
     expect(getOpeningHoursStatus({})).toBe("unavailable");
