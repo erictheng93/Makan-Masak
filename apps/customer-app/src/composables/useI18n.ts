@@ -19,7 +19,7 @@ interface UseI18nReturn {
   currentLanguage: ComputedRef<SupportedLanguage>;
   currentLanguageInfo: ComputedRef<LocaleInfo | undefined>;
   supportedLanguages: ComputedRef<typeof SUPPORTED_LANGUAGES>;
-  changeLanguage: (language: SupportedLanguage) => void;
+  changeLanguage: (language: SupportedLanguage) => Promise<void>;
   hasTranslation: (key: string) => boolean;
 }
 
@@ -35,7 +35,7 @@ export function useI18n(): UseI18nReturn {
   const supportedLanguages = computed(() => SUPPORTED_LANGUAGES);
 
   const changeLanguage = (language: SupportedLanguage) => {
-    switchLanguage(language);
+    return switchLanguage(language);
   };
 
   const hasTranslation = (key: string) => {

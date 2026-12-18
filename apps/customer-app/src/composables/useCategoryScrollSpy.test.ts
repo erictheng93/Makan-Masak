@@ -30,6 +30,7 @@ describe("useCategoryScrollSpy", () => {
   >;
 
   beforeEach(() => {
+    vi.useFakeTimers();
     scrollIntoView = vi.fn<(arg?: boolean | ScrollIntoViewOptions) => void>();
     for (const id of [16, 17, 18]) {
       const el = document.createElement("section");
@@ -51,6 +52,7 @@ describe("useCategoryScrollSpy", () => {
 
   afterEach(() => {
     wrapper?.unmount();
+    vi.useRealTimers();
     document.body.innerHTML = "";
   });
 
@@ -60,6 +62,7 @@ describe("useCategoryScrollSpy", () => {
 
     mounted.api.scrollToCategory(18);
     window.dispatchEvent(new Event("scroll"));
+    vi.advanceTimersToNextFrame();
 
     expect(scrollIntoView).toHaveBeenCalledWith(
       expect.objectContaining({ block: "start" }),
@@ -74,6 +77,7 @@ describe("useCategoryScrollSpy", () => {
     mounted.api.scrollToCategory(18);
     window.dispatchEvent(new Event("touchstart"));
     window.dispatchEvent(new Event("scroll"));
+    vi.advanceTimersToNextFrame();
 
     expect(mounted.api.activeCategoryId.value).toBe(17);
   });
@@ -87,6 +91,7 @@ describe("useCategoryScrollSpy", () => {
     });
 
     window.dispatchEvent(new Event("scroll"));
+    vi.advanceTimersToNextFrame();
 
     expect(mounted.api.activeCategoryId.value).toBe(18);
   });

@@ -9,6 +9,10 @@
     >
       <div class="h-32 bg-gray-100">
         <img
+          width="320"
+          height="128"
+          loading="lazy"
+          decoding="async"
           v-if="heroImageUrl"
           :src="heroImageUrl"
           :alt="market.name"

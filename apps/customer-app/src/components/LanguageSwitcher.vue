@@ -95,7 +95,9 @@ const toggleDropdown = () => {
 };
 
 const selectLanguage = (language: SupportedLanguage) => {
-  changeLanguage(language);
+  void changeLanguage(language).catch((error) =>
+    console.error("Language switch failed", error),
+  );
   isOpen.value = false;
 };
 

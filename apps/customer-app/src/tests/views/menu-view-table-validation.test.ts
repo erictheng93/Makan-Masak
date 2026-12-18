@@ -147,17 +147,6 @@ vi.mock("@/utils/groupOrderSession", () => ({
   clearActiveGroupOrder,
 }));
 
-vi.mock("@/utils/localized-menu-content", () => ({
-  getLocalizedMenuName: (item: { name?: string }) => item.name ?? "",
-  menuItemMatchesQuery: (
-    item: { name?: string; description?: string },
-    query: string,
-  ) =>
-    [item.name, item.description]
-      .filter(Boolean)
-      .some((value) => value?.toLowerCase().includes(query)),
-}));
-
 vi.mock("@/services/menuApi", () => ({
   menuApi: {
     validateTable: vi.fn(),

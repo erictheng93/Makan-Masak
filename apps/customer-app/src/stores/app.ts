@@ -21,10 +21,8 @@ export const useAppStore = defineStore("app", () => {
   });
 
   // Actions
-  const initialize = async () => {
+  const initialize = () => {
     try {
-      isLoading.value = true;
-
       // 監聽網路狀態變化
       window.addEventListener("online", () => {
         isOnline.value = true;
@@ -37,12 +35,10 @@ export const useAppStore = defineStore("app", () => {
       });
 
       // 從 URL 或 localStorage 恢復餐廳上下文
-      await restoreContext();
+      restoreContext();
     } catch (err) {
       error.value = translate("toast.appLoadFailed");
       throw err;
-    } finally {
-      isLoading.value = false;
     }
   };
 
@@ -67,7 +63,7 @@ export const useAppStore = defineStore("app", () => {
     localStorage.removeItem("makanmakan_restaurant_context");
   };
 
-  const restoreContext = async () => {
+  const restoreContext = () => {
     try {
       const saved = localStorage.getItem("makanmakan_restaurant_context");
       if (!saved) return;

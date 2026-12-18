@@ -619,7 +619,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from "vue";
+import { ref, computed, onMounted, onBeforeUnmount, watch } from "vue";
 import { useElementSize } from "@vueuse/core";
 import { useRouter } from "vue-router";
 import { useQuery, useMutation } from "@tanstack/vue-query";
@@ -1230,10 +1230,28 @@ const restoreCustomerInfo = () => {
 };
 
 // 監聽顧客資訊變化並保存
-watch(customerInfo, saveCustomerInfo, { deep: true });
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+function flushCustomerInfo() {
+  if (saveTimer === undefined) return;
+  clearTimeout(saveTimer);
+  saveTimer = undefined;
+  saveCustomerInfo();
+}
+watch(
+  () => [customerInfo.value.name, customerInfo.value.phone],
+  () => {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flushCustomerInfo, 250);
+  },
+);
+onBeforeUnmount(() => {
+  window.removeEventListener("pagehide", flushCustomerInfo);
+  flushCustomerInfo();
+});
 
 // 組件掛載時恢復顧客資訊
 onMounted(() => {
   restoreCustomerInfo();
+  window.addEventListener("pagehide", flushCustomerInfo);
 });
 </script>

@@ -24,7 +24,7 @@ app.use(createPinia());
 app.use(router);
 
 // Vue I18n for internationalization
-setupI18n(app);
+const localeReady = setupI18n(app);
 
 // Vue Query for API state management
 app.use(VueQueryPlugin, {
@@ -55,6 +55,6 @@ app.use(Toast, {
   rtl: false,
 });
 
-app.mount("#app");
+void localeReady.then(() => app.mount("#app"));
 
 void cleanupLegacyPWAStorage();

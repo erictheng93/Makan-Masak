@@ -1,3 +1,4 @@
+import "@/tests/load-locales";
 /**
  * Module integration test: exercises interaction between i18n module and locale
  * consistency checker across all supported languages. This is NOT an end-to-end

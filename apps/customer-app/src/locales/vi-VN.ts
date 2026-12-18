@@ -1,3 +1,5 @@
+import common from "@makanmasak/i18n/locales/vi-VN/common.json";
+import customer from "@makanmasak/i18n/locales/vi-VN/customer.json";
 export const waitingListViVn = {
   pwa: {
     installTitle: "Cài đặt MakanMasak",
@@ -78,3 +80,5 @@ export const waitingListViVn = {
     },
   },
 };
+
+export default { ...common, ...customer, ...waitingListViVn };

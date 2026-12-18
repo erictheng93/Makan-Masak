@@ -1,3 +1,4 @@
+import "@/tests/load-locales";
 import { describe, it, expect } from "vitest";
 import { i18n, switchLanguage, SUPPORTED_LANGUAGES } from "@/i18n";
 import type { SupportedLanguage } from "@/i18n";

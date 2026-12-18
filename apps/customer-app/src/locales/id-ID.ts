@@ -1,3 +1,5 @@
+import common from "@makanmasak/i18n/locales/id-ID/common.json";
+import customer from "@makanmasak/i18n/locales/id-ID/customer.json";
 export const waitingListIdId = {
   pwa: {
     installTitle: "Pasang MakanMasak",
@@ -74,3 +76,5 @@ export const waitingListIdId = {
     },
   },
 };
+
+export default { ...common, ...customer, ...waitingListIdId };

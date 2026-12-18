@@ -1,3 +1,4 @@
+import type { MenuItem } from "@makanmasak/shared-types";
 export interface LocalizedMenuName {
   name: string;
   nameEn?: string | null;
@@ -64,4 +65,27 @@ export function menuItemMatchesQuery(
     !!item.nameEn?.toLowerCase().includes(needle) ||
     !!item.description?.toLowerCase().includes(needle)
   );
+}
+
+export function groupMenuItems(
+  items: MenuItem[],
+  search: string,
+  include?: (item: MenuItem) => boolean,
+) {
+  const groups = new Map<number, MenuItem[]>();
+  const query = search.toLowerCase().trim();
+  for (const item of items) {
+    if (
+      !item.isAvailable ||
+      (include && !include(item)) ||
+      (query && !menuItemMatchesQuery(item, query))
+    )
+      continue;
+    const group = groups.get(item.categoryId);
+    if (group) group.push(item);
+    else groups.set(item.categoryId, [item]);
+  }
+  for (const group of groups.values())
+    group.sort((a, b) => a.sortOrder - b.sortOrder);
+  return groups;
 }

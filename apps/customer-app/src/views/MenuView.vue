@@ -578,7 +578,7 @@ import type {
 } from "@makanmasak/shared-types";
 import {
   getLocalizedMenuName,
-  menuItemMatchesQuery,
+  groupMenuItems,
 } from "@/utils/localized-menu-content";
 import {
   clearActiveGroupOrder,
@@ -796,7 +796,6 @@ const error = computed(
 
 const categories = computed(() => menuStructure.value?.categories || []);
 const menuItems = computed(() => menuStructure.value?.menuItems || []);
-type MenuCategory = (typeof categories.value)[number];
 
 const featuredItems = computed(() =>
   menuItems.value.filter(
@@ -822,32 +821,12 @@ const visibleCategories = computed(() =>
   ),
 );
 
-const filteredCategories = computed(() => {
-  if (!searchQuery.value.trim()) {
-    return visibleCategories.value;
-  }
-
-  const query = searchQuery.value.toLowerCase().trim();
-  return categories.value.filter((category: MenuCategory) => {
-    const categoryItems = getItemsByCategory(category.id);
-    return categoryItems.some((item: MenuItem) =>
-      menuItemMatchesQuery(item, query),
-    );
-  });
-});
-
-// Methods
+const filteredCategories = visibleCategories;
+const itemsByCategory = computed(() =>
+  groupMenuItems(menuItems.value, searchQuery.value),
+);
 const getItemsByCategory = (categoryId: number) => {
-  let items = menuItems.value.filter(
-    (item: MenuItem) => item.categoryId === categoryId && item.isAvailable,
-  );
-
-  if (searchQuery.value.trim()) {
-    const query = searchQuery.value.toLowerCase().trim();
-    items = items.filter((item: MenuItem) => menuItemMatchesQuery(item, query));
-  }
-
-  return items.sort((a: MenuItem, b: MenuItem) => a.sortOrder - b.sortOrder);
+  return itemsByCategory.value.get(categoryId) ?? [];
 };
 
 async function createGroupOrderFromMenu(): Promise<void> {

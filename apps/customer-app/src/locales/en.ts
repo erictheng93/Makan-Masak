@@ -1,3 +1,5 @@
+import common from "@makanmasak/i18n/locales/en-US/common.json";
+import customer from "@makanmasak/i18n/locales/en-US/customer.json";
 export const waitingListEn = {
   pwa: {
     installTitle: "Install MakanMasak",
@@ -79,3 +81,5 @@ export const waitingListEn = {
     },
   },
 };
+
+export default { ...common, ...customer, ...waitingListEn };

@@ -1,3 +1,4 @@
+import "@/tests/load-locales";
 import { describe, expect, it } from "vitest";
 import {
   isMarketType,

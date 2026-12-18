@@ -1,18 +1,5 @@
 <template>
   <div id="app" class="min-h-screen bg-ios-bg">
-    <!-- 載入中指示器 -->
-    <div
-      v-if="isLoading"
-      class="fixed inset-0 bg-white bg-opacity-90 flex items-center justify-center z-50"
-    >
-      <div class="text-center">
-        <div
-          class="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600 mx-auto"
-        />
-        <p class="mt-4 text-gray-600">{{ t("common.loadingApp") }}</p>
-      </div>
-    </div>
-
     <!-- 錯誤邊界 -->
     <ErrorBoundary>
       <!-- 主要內容區域 -->
@@ -39,7 +26,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onErrorCaptured } from "vue";
+import { onErrorCaptured } from "vue";
 import { RouterView } from "vue-router";
 import { useToast } from "vue-toastification";
 import ErrorBoundary from "@/components/ErrorBoundary.vue";
@@ -50,19 +37,12 @@ import { useI18n } from "@/composables/useI18n";
 const appStore = useAppStore();
 const toast = useToast();
 const { t } = useI18n();
-const isLoading = ref(true);
-
-// 應用初始化
-onMounted(async () => {
-  try {
-    await appStore.initialize();
-  } catch (error) {
-    console.error("應用初始化失敗:", error);
-    toast.error(t("toast.appLoadFailed"));
-  } finally {
-    isLoading.value = false;
-  }
-});
+try {
+  appStore.initialize();
+} catch (error) {
+  console.error("應用初始化失敗:", error);
+  toast.error(t("toast.appLoadFailed"));
+}
 
 // 全域錯誤處理
 onErrorCaptured((error: Error) => {

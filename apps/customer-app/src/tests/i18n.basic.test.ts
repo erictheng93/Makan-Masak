@@ -1,3 +1,4 @@
+import "@/tests/load-locales";
 import { describe, it, expect, beforeEach } from "vitest";
 import { i18n, SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE } from "@/i18n";
 

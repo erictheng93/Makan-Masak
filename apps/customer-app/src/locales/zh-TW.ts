@@ -1,3 +1,5 @@
+import common from "@makanmasak/i18n/locales/zh-TW/common.json";
+import customer from "@makanmasak/i18n/locales/zh-TW/customer.json";
 export const waitingListZhTw = {
   pwa: {
     installTitle: "安裝 MakanMasak",
@@ -74,3 +76,5 @@ export const waitingListZhTw = {
     },
   },
 };
+
+export default { ...common, ...customer, ...waitingListZhTw };

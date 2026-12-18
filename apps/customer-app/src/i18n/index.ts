@@ -6,45 +6,20 @@ import {
   type SupportedLocale,
   type LocaleInfo,
 } from "@makanmasak/i18n/types";
-import { getCustomerMessages } from "@makanmasak/i18n/static-messages";
-import { waitingListEn } from "@/locales/en";
-import { waitingListZhTw } from "@/locales/zh-TW";
-import { waitingListZhCn } from "@/locales/zh-CN";
-import { waitingListMsMy } from "@/locales/ms-MY";
-import { waitingListIdId } from "@/locales/id-ID";
-import { waitingListViVn } from "@/locales/vi-VN";
+import english from "@/locales/en";
 
-// Load all translations statically
 type I18nInstance = ReturnType<typeof createI18n> & {
   global: ReturnType<typeof createI18n>["global"] & {
     locale: { value: SupportedLanguage };
   };
 };
 
-const messages = getCustomerMessages();
-messages["en-US"] = {
-  ...messages["en-US"],
-  ...waitingListEn,
-};
-messages["zh-TW"] = {
-  ...messages["zh-TW"],
-  ...waitingListZhTw,
-};
-messages["zh-CN"] = {
-  ...messages["zh-CN"],
-  ...waitingListZhCn,
-};
-messages["ms-MY"] = {
-  ...messages["ms-MY"],
-  ...waitingListMsMy,
-};
-messages["id-ID"] = {
-  ...messages["id-ID"],
-  ...waitingListIdId,
-};
-messages["vi-VN"] = {
-  ...messages["vi-VN"],
-  ...waitingListViVn,
+const loaders = {
+  "zh-TW": () => import("@/locales/zh-TW"),
+  "zh-CN": () => import("@/locales/zh-CN"),
+  "ms-MY": () => import("@/locales/ms-MY"),
+  "id-ID": () => import("@/locales/id-ID"),
+  "vi-VN": () => import("@/locales/vi-VN"),
 };
 
 // Supported languages for this app
@@ -57,19 +32,36 @@ export const DEFAULT_LANGUAGE: SupportedLanguage = "zh-TW";
 // Create i18n instance
 export const i18n = createI18n({
   legacy: false,
-  locale: LocaleManager.getStoredLocale(),
+  locale: "en-US",
   fallbackLocale: "en-US",
   globalInjection: true,
-  messages: messages as never,
+  messages: { "en-US": english } as never,
 }) as I18nInstance;
 
-// Vue plugin install
-export function setupI18n(app: App) {
-  app.use(i18n);
+export async function loadLanguage(language: SupportedLanguage) {
+  if (language === "en-US" || i18n.global.availableLocales.includes(language))
+    return;
+  const messages = await loaders[language]();
+  i18n.global.setLocaleMessage(language, messages.default as never);
 }
 
-// Switch language
-export function switchLanguage(language: SupportedLanguage) {
+export async function setupI18n(app: App) {
+  app.use(i18n);
+  const language = LocaleManager.getStoredLocale();
+  try {
+    await loadLanguage(language);
+    i18n.global.locale.value = language;
+  } catch (error) {
+    console.error("Could not load saved language", error);
+  }
+}
+
+let requested: SupportedLanguage;
+export async function switchLanguage(language: SupportedLanguage) {
+  requested = language;
+  if (!i18n.global.availableLocales.includes(language))
+    await loadLanguage(language);
+  if (requested !== language) return;
   i18n.global.locale.value = language;
   LocaleManager.setLocale(language);
 }

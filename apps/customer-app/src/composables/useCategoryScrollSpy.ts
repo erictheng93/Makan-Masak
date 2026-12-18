@@ -61,8 +61,16 @@ export function useCategoryScrollSpy(
   // second tap re-locks correctly.
   const userScrollEvents = ["wheel", "touchstart", "keydown"] as const;
 
+  let frame: number | undefined;
+  const onScroll = () => {
+    if (tapLocked || frame !== undefined) return;
+    frame = requestAnimationFrame(() => {
+      frame = undefined;
+      updateActiveCategoryOnScroll();
+    });
+  };
   onMounted(() => {
-    window.addEventListener("scroll", updateActiveCategoryOnScroll, {
+    window.addEventListener("scroll", onScroll, {
       passive: true,
     });
     for (const event of userScrollEvents) {
@@ -71,7 +79,8 @@ export function useCategoryScrollSpy(
   });
 
   onUnmounted(() => {
-    window.removeEventListener("scroll", updateActiveCategoryOnScroll);
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    window.removeEventListener("scroll", onScroll);
     for (const event of userScrollEvents) {
       window.removeEventListener(event, releaseTapLock);
     }
