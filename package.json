@@ -162,7 +162,7 @@
     "@vitest/coverage-v8": "^4.1.9",
     "@vue/test-utils": "^2.4.6",
     "artillery": "^2.0.34",
-    "better-sqlite3": "^12.6.0",
+    "better-sqlite3": "^13.2.0",
     "cross-env": "^10.1.0",
     "eslint": "^9.39.2",
     "eslint-config-prettier": "^10.1.8",

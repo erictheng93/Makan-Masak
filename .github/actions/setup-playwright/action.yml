@@ -9,18 +9,10 @@ runs:
         node-version: ${{ env.NODE_VERSION }}
         cache: pnpm
 
-    # Keep the token out of dependency lifecycle scripts. The hosted runner
-    # also has a compiler if the native binary cannot be downloaded.
-    - name: Fetch better-sqlite3 prebuild
-      shell: bash
-      env:
-        GH_TOKEN: ${{ github.token }}
-      run: node scripts/fetch-better-sqlite3-prebuilt.mjs "$RUNNER_TEMP/better-sqlite3-prebuilds"
-
+    # better-sqlite3 13+ ships its Node-API prebuilds inside the npm tarball,
+    # so install no longer fetches anything from GitHub releases.
     - name: Install dependencies
       shell: bash
-      env:
-        npm_config_better_sqlite3_local_prebuilds: ${{ runner.temp }}/better-sqlite3-prebuilds
       run: pnpm install --frozen-lockfile
 
     # A single slow MCR image pull took 799s on run 49313088966. These

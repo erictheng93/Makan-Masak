@@ -28,4 +28,10 @@
 export const sharedTestConfig = {
   maxWorkers: Number(process.env.VITEST_MAX_WORKERS ?? 2),
   minWorkers: 1,
+  // Node 25+ defines its own Storage / localStorage / sessionStorage on
+  // globalThis, and the jsdom environment does not replace globals that already
+  // exist: localStorage comes back undefined and Storage.prototype is not the
+  // prototype of jsdom's sessionStorage. Turn Node's copy off so the DOM
+  // environment owns them, as it did on Node 22.
+  execArgv: ["--no-experimental-webstorage"],
 };

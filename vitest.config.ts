@@ -58,7 +58,7 @@ export default defineConfig({
     sequence: { sequencer: TimedSequencer },
     maxWorkers: 2,
     minWorkers: 1,
-    execArgv: ["--max-old-space-size=8192"],
+    execArgv: ["--max-old-space-size=8192", "--no-experimental-webstorage"],
 
     // Coverage configuration (global)
     coverage: {
