@@ -101,10 +101,12 @@ export class RealtimeSession implements DurableObject {
       return new Response("Server configuration error", { status: 500 });
     }
 
+    const blacklistAlreadyVerified =
+      request.headers.get("X-Realtime-Blacklist-Verified") === "1";
     const verification = await verifyWebSocketToken(
       token,
       jwtSecret,
-      this.env.TOKEN_BLACKLIST,
+      blacklistAlreadyVerified ? undefined : this.env.TOKEN_BLACKLIST,
     );
 
     if (!verification.valid) {
@@ -811,6 +813,53 @@ export class RealtimeSession implements DurableObject {
     }
 
     try {
+      if (authPayload.seatId) {
+        // 單一查詢同時驗證桌號與座位，減少 D1 往返次數
+        const row = (await this.env.DB.prepare(
+          `SELECT t.id, t.restaurant_id, s.id AS seat_id, s.table_id AS seat_table_id
+             FROM tables t
+             LEFT JOIN seats s ON s.id = ? AND s.is_active = 1
+            WHERE t.id = ? AND t.is_active = 1`,
+        )
+          .bind(authPayload.seatId, authPayload.tableId)
+          .first()) as {
+          id: number;
+          restaurant_id: string;
+          seat_id: number | null;
+          seat_table_id: number | null;
+        } | null;
+
+        if (!row) {
+          return {
+            valid: false,
+            error: "Table not found or inactive",
+          };
+        }
+
+        if (row.restaurant_id !== authPayload.restaurantId) {
+          return {
+            valid: false,
+            error: "Table does not belong to this restaurant",
+          };
+        }
+
+        if (row.seat_id == null) {
+          return {
+            valid: false,
+            error: "Seat not found or inactive",
+          };
+        }
+
+        if (row.seat_table_id !== row.id) {
+          return {
+            valid: false,
+            error: "Seat does not belong to this table",
+          };
+        }
+
+        return { valid: true };
+      }
+
       // 驗證桌號是否屬於該餐廳
       const stmt = this.env.DB.prepare(
         "SELECT id, restaurant_id FROM tables WHERE id = ? AND is_active = 1",
@@ -832,31 +881,6 @@ export class RealtimeSession implements DurableObject {
           valid: false,
           error: "Table does not belong to this restaurant",
         };
-      }
-
-      // 如果提供了 seatId，驗證座位
-      if (authPayload.seatId) {
-        const seatStmt = this.env.DB.prepare(
-          "SELECT id, table_id FROM seats WHERE id = ? AND is_active = 1",
-        );
-        const seat = (await seatStmt.bind(authPayload.seatId).first()) as {
-          id: number;
-          table_id: number;
-        } | null;
-
-        if (!seat) {
-          return {
-            valid: false,
-            error: "Seat not found or inactive",
-          };
-        }
-
-        if (seat.table_id !== table.id) {
-          return {
-            valid: false,
-            error: "Seat does not belong to this table",
-          };
-        }
       }
 
       return { valid: true };

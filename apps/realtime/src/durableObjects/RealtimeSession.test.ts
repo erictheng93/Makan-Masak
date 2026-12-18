@@ -1532,8 +1532,12 @@ describe("RealtimeSession message, routing, and validation behavior", () => {
     });
 
     const okDb = createDb([
-      { id: 7, restaurant_id: "restaurant-1" },
-      { id: 3, table_id: 7 },
+      {
+        id: 7,
+        restaurant_id: "restaurant-1",
+        seat_id: 3,
+        seat_table_id: 7,
+      },
     ]);
     const okSession = createSession({ ...createEnv(), DB: okDb.DB });
     await expect(
@@ -1543,6 +1547,7 @@ describe("RealtimeSession message, routing, and validation behavior", () => {
         seatId: "3",
       }),
     ).resolves.toEqual({ valid: true });
+    expect(okDb.prepare).toHaveBeenCalledTimes(1);
 
     const mismatchDb = createDb([{ id: 7, restaurant_id: "restaurant-2" }]);
     const mismatchSession = createSession({
@@ -1560,8 +1565,12 @@ describe("RealtimeSession message, routing, and validation behavior", () => {
     });
 
     const seatMismatchDb = createDb([
-      { id: 7, restaurant_id: "restaurant-1" },
-      { id: 3, table_id: 8 },
+      {
+        id: 7,
+        restaurant_id: "restaurant-1",
+        seat_id: 3,
+        seat_table_id: 8,
+      },
     ]);
     const seatMismatchSession = createSession({
       ...createEnv(),

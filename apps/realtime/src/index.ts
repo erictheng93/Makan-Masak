@@ -93,7 +93,14 @@ async function connectToRoom(
   if (clientLimited) return clientLimited;
 
   const id = c.env.REALTIME_SESSION.idFromName(`${roomType}:${roomId}`);
-  return c.env.REALTIME_SESSION.get(id).fetch(c.req.raw);
+  // Mark that the edge worker already verified TOKEN_BLACKLIST so the DO can
+  // verify the JWT locally without paying a duplicate KV round-trip.
+  const forwardedHeaders = new Headers(c.req.raw.headers);
+  forwardedHeaders.set("X-Realtime-Blacklist-Verified", "1");
+  const forwardedRequest = new Request(c.req.raw, {
+    headers: forwardedHeaders,
+  });
+  return c.env.REALTIME_SESSION.get(id).fetch(forwardedRequest);
 }
 
 // CORS configuration
