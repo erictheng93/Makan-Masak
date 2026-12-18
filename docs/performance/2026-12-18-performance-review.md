@@ -54,8 +54,9 @@ ORDER BY created_at_ms DESC LIMIT 20;
 
 - 公開探索已有服務層快取。整段路由套用共用邊緣快取可能涵蓋管理、個人化或需要即時更新的回應。擴大範圍前須逐條確認公開性、快取鍵與失效時機。
 - 推播訂閱原本按餐廳前綴列舉。單一 JSON 讀改寫會有並發覆蓋風險，改 D1 則需遷移既有訂閱與撤銷狀態。刪店清理跨多種鍵名，保留完整搜尋以免遺漏。
-- WebSocket 入口與 Durable Object 保留各自驗證。JWT 函式庫替換也需獨立驗證相容性。將 better-sqlite3 移到開發相依項只修正分類，未計入部署包節省。
-- 探索頁原本已無此串行等待。預約及服務預訂先確認餐廳或服務可用，再查時段。完整匯出未硬加 LIMIT，避免無提示截斷。優惠券使用紀錄的部分唯一索引不含已取消紀錄，保留既有單欄索引。
+- WebSocket 入口與 Durable Object 保留各自驗證。`4700e873d` 曾讓 Durable Object 看到 `X-Realtime-Blacklist-Verified` 標頭就跳過黑名單，只省下每次連線一次 KV 讀取，卻讓日後任何轉發原始請求的路徑都能讓已撤銷的 token 連線。`bdb293a8d` 已撤回，並加上帶此標頭仍會被拒絕的測試。JWT 函式庫替換也需獨立驗證相容性。將 better-sqlite3 移到開發相依項只修正分類，未計入部署包節省。
+- 探索頁原本已無此串行等待。預約及服務預訂先確認餐廳或服務可用，再查時段。請假、休假額度與排班匯出超過 10,000 筆時回傳錯誤，要求縮小範圍，不做無提示截斷（`8e26bab6d`）。
+- 優惠券使用紀錄的部分唯一索引不含已取消紀錄，不能取代單欄索引。`0052` 刪除 `idx_coupon_usage_coupon_id` 的依據是另一個非部分索引 `idx_coupon_usage_unique (coupon_id, order_id)`，它的前導欄涵蓋相同查詢。套用前已確認正式環境確實有這個索引。
 
 ## 報表與批次行為變更
 
@@ -64,6 +65,37 @@ ORDER BY created_at_ms DESC LIMIT 20;
 
 ## 驗證及部署
 
-先前的 `pnpm verify` 指定 `TURBO_SCM_BASE=691b6a9674661c997fe189635cf28d2298c66c3f`，47 個任務中有 21 個快取命中。直接推送 main 前仍需在最後一次提交後執行 `pnpm verify:push`。
+36 個提交以 `bdb293a8d` 推上 main。推送前在最後一次提交後執行 `pnpm verify:push`，全部通過；main 上的測試流水線、CodeQL 與 OSV-Scanner 也通過。第一次 `verify:push` 抓到 `fa0976ff1` 延遲載入 qrcode 後的回歸：批次列印座位 QR 時，每次編碼各自匯入一次套件。`ddc288574` 改成共用同一次匯入。
 
-0051 僅調整索引，應用程式不依賴其部署順序。先前測試使用本機遷移重建的資料庫。若手動套用至正式 D1，須依 CLAUDE.md 從實際 sqlite_master 建立結構副本並重放，確認後才套用及核對遷移紀錄。相關應用部署完成後再對該版本執行 `pnpm smoke:order-flow`。
+### 正式 D1 遷移（2026-12-19）
+
+依 CLAUDE.md 從正式環境的 `sqlite_master` 取出 134 張表、395 個索引和 108 個觸發器，建立結構副本，再依序重放 0051 與 0052：
+
+- 新增 `orders_restaurant_created_idx`、`orders_seat_idx`、`idx_leave_requests_restaurant_date`。
+- 刪除 `tables_qr_code_idx`、`seats_qr_code_idx`、`sessions_token_idx`、`idx_coupon_usage_coupon_id`。對應的 `*_unique` 與 `idx_coupon_usage_unique` 都存在。
+- 沒有殘留 `__new_*` 表，`integrity_check` 為 ok。訂單列表查詢直接使用新索引。
+
+正式環境的 `orders`、`leave_requests`、`coupon_usage` 都是 0 列，`sessions` 7 列，建索引沒有鎖表疑慮。以 `pnpm db:migrate:prod` 套用後，正式環境的索引與副本一致，`d1_migrations` 已記錄兩筆，`migrations list` 顯示沒有待套用項目。管理 API 的遷移軌道沒有變動。
+
+### 應用部署（2026-12-19）
+
+只部署這批提交實際改動的應用，依序為後端、前端。部署前各服務原本執行的版本：
+
+| 服務 | 部署前提交 | 部署後版本 |
+| --- | --- | --- |
+| api | `177d246b6` | `092e1da8-04cf-4623-b40e-29b319bf25c3` |
+| realtime | `079d72eb3` | `07d8ce13-a12b-4691-8248-837e53c1dcf4` |
+| image-processor | `079d72eb3` | `a3766f8c-e18c-4655-8a3e-c69ab7700225` |
+| management-api | `079d72eb3` | `3711cf3e-c92b-4475-94c0-254e21e17df5` |
+| customer-app | `177d246` | Pages `e3d7293e` |
+| admin-dashboard | `177d246` | Pages `d1d48984` |
+| kitchen-display | `177d246` | Pages `7286251a` |
+
+`backup-scheduler`、`management-portal`、`onboarding-app` 這批只改了 `package.json` 的 wrangler 版本，也沒有引用改動過的共用程式碼，因此沒有部署。
+
+部署後核對：
+
+- API 的 `/info` 與 `/api/v1/system/health` 回 200，D1 和 KV 都正常。公開市集路由已帶新的 `Cache-Control`。
+- realtime、image-processor、management-api 的 `/health` 回 200。
+- 三個前端正式網域載入的入口檔雜湊與本機 `dist` 一致。
+- 以 GitHub Actions 手動執行 `smoke-order-flow.yml`（run `50338406796`，未啟用候位簡訊檢查），12/12 步通過，耗時 59.6 秒。涵蓋桌號點餐、店主即時看到並確認、廚房看板內用標示、顧客即時看到狀態變化、重新整理後保留訂單、店碼外帶與內用、廚房斷線後補齊，以及顧客自行取消。臨時店家已刪除（33 列）。
