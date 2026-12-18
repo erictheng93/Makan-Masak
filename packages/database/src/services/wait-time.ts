@@ -13,6 +13,7 @@ export function calculateWaitTime(
   tables: readonly WaitTable[],
   avgTurnover: number,
   now: Date,
+  offsetMinutes: number,
 ): WaitTimeEstimateResult {
   let active = 0;
   let occupied = 0;
@@ -31,7 +32,7 @@ export function calculateWaitTime(
   let minutes = 5;
   if (!availableTables || partiesAhead > 0) {
     minutes = (partiesAhead * avgTurnover) / suitable;
-    const hour = now.getHours();
+    const hour = new Date(now.getTime() + offsetMinutes * 60000).getUTCHours();
     if (hour >= 18 && hour <= 20) minutes *= 1.2;
     else if (hour >= 14 && hour <= 17) minutes *= 0.9;
     const untilFree = (earliest - now.getTime()) / 60000;

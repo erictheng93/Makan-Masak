@@ -680,47 +680,6 @@
                         </option>
                       </select>
                     </div>
-                    <div>
-                      <label
-                        class="block text-sm font-medium text-gray-700 mb-2"
-                        >{{ t("waitingList.notificationMethod") }}</label
-                      >
-                      <div class="space-y-2">
-                        <label class="flex items-center">
-                          <input
-                            v-model="callForm.notificationMethod"
-                            type="radio"
-                            value="sms"
-                            class="form-radio"
-                          />
-                          <span class="ml-2 text-sm text-gray-700">{{
-                            t("waitingList.sms")
-                          }}</span>
-                        </label>
-                        <label class="flex items-center">
-                          <input
-                            v-model="callForm.notificationMethod"
-                            type="radio"
-                            value="display"
-                            class="form-radio"
-                          />
-                          <span class="ml-2 text-sm text-gray-700">{{
-                            t("waitingList.display")
-                          }}</span>
-                        </label>
-                        <label class="flex items-center">
-                          <input
-                            v-model="callForm.notificationMethod"
-                            type="radio"
-                            value="both"
-                            class="form-radio"
-                          />
-                          <span class="ml-2 text-sm text-gray-700">{{
-                            t("waitingList.both")
-                          }}</span>
-                        </label>
-                      </div>
-                    </div>
                   </div>
                 </div>
                 <div
@@ -789,6 +748,7 @@ import { useToast } from "vue-toastification";
 import { useI18n } from "@/i18n";
 import { useConfirmModal } from "@/composables/useConfirmModal";
 import { useAuthStore } from "@/stores/auth";
+import { api, unwrapApiData } from "@/services/api";
 import { WaitingListService } from "@/services/waitingListService";
 import { notifySeatingChanged } from "./seatingEvents";
 import { useWebSocketService } from "@/services/websocketService";
@@ -876,7 +836,6 @@ const form = reactive<Partial<JoinWaitingListRequest>>({
 // Call form
 const callForm = reactive({
   tableId: null as number | null,
-  notificationMethod: "both" as "sms" | "display" | "both",
 });
 
 let waitingRealtimeSubscriptionId: string | null = null;
@@ -1022,12 +981,27 @@ async function addToQueue() {
 /**
  * Call customer
  */
-function callCustomer(entry: WaitingListEntry) {
+async function callCustomer(entry: WaitingListEntry) {
   selectedEntry.value = entry;
   callForm.tableId = null;
-  // TODO: Load available tables
   availableTables.value = [];
-  showCallDialog.value = true;
+  const shop = restaurantId.value;
+  try {
+    const response = await api.get(`/waiting-list/${entry.id}/tables`);
+    if (selectedEntry.value?.id !== entry.id || shop !== restaurantId.value)
+      return;
+    availableTables.value = unwrapApiData<AvailableTable[]>(response);
+    if (!availableTables.value.length) {
+      toast.warning(t("waitingList.availableTablesCount", { count: 0 }));
+      return;
+    }
+    showCallDialog.value = true;
+  } catch (error) {
+    toast.error(
+      resolveUserFacingError(error, t, { fallbackKey: "waitingList.callError" })
+        .message,
+    );
+  }
 }
 
 /**

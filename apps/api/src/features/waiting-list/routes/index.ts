@@ -368,6 +368,25 @@ app.get("/", requireRole([0, 1, 3, 4]), async (c) => {
   });
 });
 
+app.get("/:id/tables", requireRole([0, 1, 3, 4]), async (c) => {
+  const service = new WaitingListService(c.env.DB, c.env);
+  const id = c.req.param("id");
+  if (!id) throw badRequest("Missing id parameter", "MISSING_PARAM");
+  const entry = await requireEntryAccess(service, id, c.get("user"));
+  const tables = await service.listAvailableTables(
+    entry.restaurantId,
+    entry.partySize,
+  );
+  return c.json({
+    success: true,
+    data: tables.map(({ id, table_number, capacity }) => ({
+      id,
+      number: table_number || `T${id}`,
+      capacity,
+    })),
+  });
+});
+
 /**
  * POST /waiting-list/:id/call
  * 叫號

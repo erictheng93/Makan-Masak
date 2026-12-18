@@ -968,16 +968,13 @@ export class WaitingListService extends BaseService {
     }
   }
 
-  /**
-   * 自動尋找最適合的可用桌位（best-fit: 容量最小且 >= partySize）
-   * 排除已占用或本批次已分配的桌位
-   */
-  async findAvailableTable(
+  async listAvailableTables(
     restaurantId: string,
     partySize: number,
     excludeTableIds: number[] = [],
-  ): Promise<TableAssignmentResult | null> {
-    const table = await this.db.get<AvailableTableRow>(sql`
+    firstOnly = false,
+  ) {
+    return this.db.all<AvailableTableRow>(sql`
       SELECT
         ${restaurantTables.id} as id,
         ${restaurantTables.number} as table_number,
@@ -987,9 +984,25 @@ export class WaitingListService extends BaseService {
         AND ${restaurantTables.capacity} >= ${partySize}
         ${excludeTableIds.length ? sql`AND ${notInArray(restaurantTables.id, excludeTableIds)}` : sql``}
       ORDER BY ${restaurantTables.capacity} ASC, ${restaurantTables.id} ASC
-      LIMIT 1
+      ${firstOnly ? sql`LIMIT 1` : sql``}
     `);
+  }
 
+  /**
+   * 自動尋找最適合的可用桌位（best-fit: 容量最小且 >= partySize）
+   * 排除已占用或本批次已分配的桌位
+   */
+  async findAvailableTable(
+    restaurantId: string,
+    partySize: number,
+    excludeTableIds: number[] = [],
+  ): Promise<TableAssignmentResult | null> {
+    const [table] = await this.listAvailableTables(
+      restaurantId,
+      partySize,
+      excludeTableIds,
+      true,
+    );
     if (!table) return null;
 
     return {
@@ -1086,6 +1099,7 @@ export class WaitingListService extends BaseService {
         conditions.tables,
         conditions.avgTurnover,
         now,
+        await this.businessTimezone.offsetMinutes(restaurantId),
       );
     } catch (error) {
       console.error("Error estimating wait time:", error);
@@ -1359,6 +1373,8 @@ export class WaitingListService extends BaseService {
         restaurantId,
         now,
       );
+      const offsetMinutes =
+        await this.businessTimezone.offsetMinutes(restaurantId);
       const counts = new Map<number, number>();
       const estimates = new Map<string, number>();
       let previous = 0;
@@ -1373,8 +1389,14 @@ export class WaitingListService extends BaseService {
         }
         estimates.set(
           entry.id,
-          calculateWaitTime(entry.size, ahead, tables, avgTurnover, now)
-            .estimatedWaitMinutes,
+          calculateWaitTime(
+            entry.size,
+            ahead,
+            tables,
+            avgTurnover,
+            now,
+            offsetMinutes,
+          ).estimatedWaitMinutes,
         );
       }
 
@@ -1397,6 +1419,7 @@ export class WaitingListService extends BaseService {
     return sql`
       ${restaurantTables.restaurantId} = ${restaurantId}
         AND ${restaurantTables.isActive} = 1
+        AND ${restaurantTables.deletedAt} IS NULL
         AND ${restaurantTables.isOccupied} = 0
         AND NOT EXISTS (
           SELECT 1

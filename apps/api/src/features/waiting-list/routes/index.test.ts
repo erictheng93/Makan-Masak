@@ -70,6 +70,7 @@ const serviceFns = vi.hoisted(() => ({
   cancelWaiting: vi.fn(),
   confirmWaiting: vi.fn(),
   listWaitingList: vi.fn(),
+  listAvailableTables: vi.fn(),
   callWaiting: vi.fn(),
   markSeated: vi.fn(),
   expireWaiting: vi.fn(),
@@ -89,6 +90,7 @@ vi.mock("@makanmasak/database", () => ({
     cancelWaiting = serviceFns.cancelWaiting;
     confirmWaiting = serviceFns.confirmWaiting;
     listWaitingList = serviceFns.listWaitingList;
+    listAvailableTables = serviceFns.listAvailableTables;
     callWaiting = serviceFns.callWaiting;
     markSeated = serviceFns.markSeated;
     expireWaiting = serviceFns.expireWaiting;
@@ -385,6 +387,18 @@ describe("waiting list routes", () => {
 
     expect(response.status).toBe(403);
     expect(serviceFns.getWaitingStats).not.toHaveBeenCalled();
+  });
+
+  it("looks up tables using the authorized ticket's shop and size", async () => {
+    serviceFns.listAvailableTables.mockResolvedValue([
+      { id: 2, table_number: "B", capacity: 4 },
+    ]);
+    const result = await request("/ticket-1/tables");
+    expect(await result.json()).toEqual({
+      success: true,
+      data: [{ id: 2, number: "B", capacity: 4 }],
+    });
+    expect(serviceFns.listAvailableTables).toHaveBeenCalledWith("rest-1", 2);
   });
 
   it("calls, seats, and expires entries after restaurant access checks", async () => {
