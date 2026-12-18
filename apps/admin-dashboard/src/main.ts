@@ -17,8 +17,7 @@ import "vue-toastification/dist/index.css";
 import "./assets/css/main.css";
 
 async function bootstrap() {
-  // Load translations before creating the app so t() works on first render
-  await initI18n();
+  const translations = initI18n();
 
   // The shared store defaults to a same-origin base, which is only correct in
   // dev behind the Vite proxy. Production serves the admin app from a different
@@ -63,7 +62,7 @@ async function bootstrap() {
   // the now-authenticated user to their role's default page. Reloading
   // /dashboard/monitoring as an admin reliably ended on /dashboard/platform
   // (#66 fixed the token loss; this fixes the ordering that still leaked it).
-  await authStore.restoreSession();
+  await Promise.all([translations, authStore.restoreSession()]);
 
   app.use(router);
 

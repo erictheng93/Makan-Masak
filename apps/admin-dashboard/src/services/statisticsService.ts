@@ -1,3 +1,7 @@
+import {
+  createVisibilityAwarePoller,
+  type VisibilityAwarePoller,
+} from "./visibilityAwarePoller";
 // Comprehensive statistics dashboard service for real-time data management
 import { ref, reactive } from "vue";
 import { api } from "./api";
@@ -111,7 +115,7 @@ class StatisticsService {
   public autoRefresh = ref(true);
   public refreshInterval = ref(30000); // 30 seconds
 
-  private refreshTimer: NodeJS.Timeout | null = null;
+  private refreshTimer: VisibilityAwarePoller | null = null;
 
   constructor() {
     // Don't auto-start polling — let consuming components control lifecycle
@@ -157,22 +161,18 @@ class StatisticsService {
   // Detailed performance data fetching
   // Auto refresh functionality
   public startAutoRefresh(): void {
-    if (this.refreshTimer) {
-      clearInterval(this.refreshTimer);
-    }
-
-    this.refreshTimer = setInterval(() => {
-      if (this.autoRefresh.value) {
-        this.fetchDashboardData();
-      }
-    }, this.refreshInterval.value);
+    this.stopAutoRefresh();
+    this.refreshTimer = createVisibilityAwarePoller({
+      intervalMs: this.refreshInterval.value,
+      onTick: () => {
+        if (this.autoRefresh.value) void this.fetchDashboardData();
+      },
+    });
+    this.refreshTimer.start();
   }
-
   public stopAutoRefresh(): void {
-    if (this.refreshTimer) {
-      clearInterval(this.refreshTimer);
-      this.refreshTimer = null;
-    }
+    this.refreshTimer?.stop();
+    this.refreshTimer = null;
   }
 
   public setAutoRefresh(enabled: boolean): void {

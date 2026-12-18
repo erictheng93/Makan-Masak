@@ -3,6 +3,7 @@
  * Realtime Monitor Panel
  * WebSocket 連接監控儀表板組件
  */
+import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useI18n } from "@/i18n";
 import { api, unwrapApiPayload } from "@/services/api";
@@ -33,7 +34,6 @@ const isLoading = ref(false);
 const lastError = ref<string | null>(null);
 const overview = ref<RealtimeOverview | null>(null);
 const lastRefresh = ref<Date | null>(null);
-let refreshTimer: ReturnType<typeof setInterval> | null = null;
 
 // Computed
 const totalConnections = computed(() => overview.value?.totalConnections ?? 0);
@@ -141,28 +141,18 @@ function formatTime(dateString: string): string {
   }
 }
 
-function startAutoRefresh() {
-  if (refreshTimer) {
-    clearInterval(refreshTimer);
-  }
-  refreshTimer = setInterval(fetchOverview, props.refreshInterval * 1000);
-}
-
-function stopAutoRefresh() {
-  if (refreshTimer) {
-    clearInterval(refreshTimer);
-    refreshTimer = null;
-  }
-}
-
+const poller = createVisibilityAwarePoller({
+  intervalMs: props.refreshInterval * 1000,
+  onTick: fetchOverview,
+});
 // Lifecycle
 onMounted(() => {
   fetchOverview();
-  startAutoRefresh();
+  poller.start();
 });
 
 onUnmounted(() => {
-  stopAutoRefresh();
+  poller.stop();
 });
 </script>
 

@@ -28,7 +28,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, watch, nextTick } from "vue";
+import { ref, onMounted, onUnmounted, watch } from "vue";
 import { Chart as ChartJS } from "chart.js";
 import "@/utils/chartRegistry";
 import { BarChart3 } from "lucide-vue-next";
@@ -58,15 +58,8 @@ let chartInstance: ChartJS | null = null;
 const createChart = async () => {
   if (!chartCanvas.value || !props.data || props.data.length === 0) return;
 
-  await nextTick();
-
   const ctx = chartCanvas.value.getContext("2d");
   if (!ctx) return;
-
-  // Destroy existing chart
-  if (chartInstance) {
-    chartInstance.destroy();
-  }
 
   const labels = props.data.map((item) => item.label);
   const totalData = props.data.map((item) => item.total);
@@ -74,6 +67,15 @@ const createChart = async () => {
   const maxValue = Math.max(...props.data.map((item) => item.total));
   const suggestedMax = Math.ceil(maxValue * 1.1);
 
+  if (chartInstance?.canvas === chartCanvas.value) {
+    chartInstance.data.labels = labels;
+    chartInstance.data.datasets[0].data = totalData;
+    const y = chartInstance.options.scales?.y;
+    if (y) y.suggestedMax = suggestedMax;
+    chartInstance.update("none");
+    return;
+  }
+  chartInstance?.destroy();
   chartInstance = new ChartJS(ctx, {
     type: "bar",
     data: {
@@ -198,13 +200,14 @@ const getPeriodLabel = () => {
 };
 
 watch(
-  () => [props.data, props.period],
+  () => [props.loading, props.data, props.period],
   () => {
-    if (!props.loading) {
-      createChart();
-    }
+    if (props.loading || !props.data?.length) {
+      chartInstance?.destroy();
+      chartInstance = null;
+    } else createChart();
   },
-  { deep: true },
+  { deep: true, flush: "post" },
 );
 
 onMounted(() => {

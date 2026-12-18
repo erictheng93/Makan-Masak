@@ -3,9 +3,8 @@
  * 監控儀表板導出服務 - 支持 CSV、Excel 和 PDF 格式
  */
 
-import jsPDF from "jspdf";
-import Papa from "papaparse";
-import * as XLSX from "xlsx";
+import type jsPDF from "jspdf";
+
 import type {
   ExportOptions,
   ExportResult,
@@ -86,6 +85,7 @@ export class ExportService {
     const formattedData = data.map((row) => this.formatDataRow(row, "csv"));
 
     // 使用 papaparse 生成 CSV
+    const { default: Papa } = await import("papaparse");
     const csv = Papa.unparse(formattedData, {
       delimiter: csvOptions.delimiter,
       header: csvOptions.includeHeaders,
@@ -105,6 +105,7 @@ export class ExportService {
     const formattedData = data.map((row) => this.formatDataRow(row, "excel"));
 
     // 創建工作表
+    const XLSX = await import("xlsx");
     const ws = XLSX.utils.json_to_sheet(formattedData);
 
     // 設置列寬
@@ -145,6 +146,7 @@ export class ExportService {
     };
 
     // 創建 PDF 文檔
+    const { default: jsPDF } = await import("jspdf");
     const doc = new jsPDF({
       orientation: pdfOptions.orientation,
       unit: "mm",
