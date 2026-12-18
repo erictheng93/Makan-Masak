@@ -22,7 +22,9 @@ enablePrePostScripts: true
 # pnpm writes the placeholder itself and then refuses to install until it is
 # resolved.
 allowBuilds:
-  "better-sqlite3": true
+  # v13 ships Node-API prebuilds in the tarball; letting pnpm run its implicit
+  # `node-gyp rebuild` (it has a binding.gyp) only adds a compiler dependency.
+  "better-sqlite3": false
   "workerd": true
   # Chromium comes from `playwright install`, not from this postinstall.
   "@playwright/browser-chromium": false
@@ -40,7 +42,7 @@ allowBuilds:
 overrides:
   "esbuild": "^0.25.0"
   "drizzle-orm": "0.45.2"
-  "better-sqlite3": "12.6.0"
+  "better-sqlite3": "13.2.0"
   "incur>zod": "^4.6.7"
   "uuid": "^14.0.0"
   "@grpc/grpc-js": "^1.14.5"

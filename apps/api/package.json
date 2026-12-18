@@ -27,7 +27,7 @@
     "@makanmasak/shared-types": "workspace:*",
     "@makanmasak/utils": "workspace:*",
     "bcryptjs": "^2.4.3",
-    "better-sqlite3": "^12.4.1",
+    "better-sqlite3": "^13.2.0",
     "fflate": "^0.8.2",
     "hono": "^4.12.24",
     "jsonwebtoken": "^9.0.2",

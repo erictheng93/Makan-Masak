@@ -211,7 +211,9 @@ them has a snapshot.
   entries) carries both the transitive security pins and the `@types/node` /
   `jsdom` / `terser` pins that keep the workspace on a single vitest/vite
   instance, and `onlyBuiltDependencies` became `allowBuilds`, without which
-  `better-sqlite3` and `workerd` never build and every real-D1 test fails. If
+  `workerd` never builds. `better-sqlite3` is listed there as `false` on
+  purpose: from v13 it ships Node-API prebuilds in the tarball, and allowing
+  its implicit `node-gyp rebuild` only fails on machines without a compiler. If
   you add a pnpm setting, put it in `pnpm-workspace.yaml` and nowhere else.
 
   One lockfile entry needs a hand: `xlsx` is a CDN tarball
