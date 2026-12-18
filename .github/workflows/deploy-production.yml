@@ -33,7 +33,7 @@ permissions:
   deployments: write
 
 env:
-  NODE_VERSION: "22"
+  NODE_VERSION: "26"
 
 jobs:
   # Manual operator gate. Before dispatching, verify that the latest main CI
