@@ -194,11 +194,6 @@ describe("push subscription routes", () => {
       expect.any(String),
       expect.any(Object),
     );
-    expect(env.CACHE_KV.put).toHaveBeenLastCalledWith(
-      "push:subscriptions:index:global",
-      JSON.stringify([`push:subscription:global:user-1:${expectedId}`]),
-      expect.any(Object),
-    );
 
     response = await request("/subscribe", env, {
       method: "POST",
@@ -210,16 +205,10 @@ describe("push subscription routes", () => {
 
     expect(response.status).toBe(200);
     expect(body.data?.restaurantId).toBe("night market/store 7");
+    expect(env.CACHE_KV.put).toHaveBeenCalledTimes(2);
     expect(env.CACHE_KV.put).toHaveBeenCalledWith(
       `push:subscription:night%20market%2Fstore%207:user-1:${expectedId}`,
       expect.any(String),
-      expect.any(Object),
-    );
-    expect(env.CACHE_KV.put).toHaveBeenLastCalledWith(
-      "push:subscriptions:index:night%20market%2Fstore%207",
-      JSON.stringify([
-        `push:subscription:night%20market%2Fstore%207:user-1:${expectedId}`,
-      ]),
       expect.any(Object),
     );
   });
@@ -310,6 +299,7 @@ describe("push subscription routes", () => {
 
     expect(response.status).toBe(200);
     expect(body.data?.subscriptionId).toBe(expectedId);
+    expect(env.CACHE_KV.get).not.toHaveBeenCalled();
     expect(env.CACHE_KV.delete).toHaveBeenLastCalledWith(
       `push:subscription:restaurant-1:user-42:${expectedId}`,
     );

@@ -134,27 +134,35 @@ describe("RestaurantOrderPushService", () => {
     expect(deliverer).not.toHaveBeenCalled();
   });
 
-  it("uses the per-restaurant subscription index without calling KV.list", async () => {
+  it("delivers across pages even when the old index omits a device", async () => {
     const deliverer = vi.fn(async () => ({ ok: true, status: 201 }));
     const subscriptionKey =
       "push:subscription:restaurant-1:user-1:subscription-1";
     const env = createEnv({ deliverer });
+    const secondKey = "push:subscription:restaurant-1:user-2:subscription-2";
+    vi.mocked(env.CACHE_KV.list)
+      .mockResolvedValueOnce({
+        keys: [{ name: subscriptionKey }],
+        list_complete: false,
+        cursor: "next",
+      } as never)
+      .mockResolvedValueOnce({
+        keys: [{ name: secondKey }],
+        list_complete: true,
+      } as never);
     (env.CACHE_KV.get as ReturnType<typeof vi.fn>).mockImplementation(
       async (key: string) => {
-        if (key === "push:subscriptions:index:restaurant-1") {
-          return [subscriptionKey];
-        }
-        if (key === subscriptionKey) {
-          return {
-            id: "subscription-1",
-            restaurantId: "restaurant-1",
-            subscription: {
-              endpoint: "https://push.example/subscription-1",
-              keys: { p256dh: "p256dh-key", auth: "auth-key" },
-            },
-          };
-        }
-        return null;
+        if (key === "push:subscriptions:index:restaurant-1") return [secondKey];
+        const id =
+          key === subscriptionKey ? "subscription-1" : "subscription-2";
+        return {
+          id,
+          restaurantId: "restaurant-1",
+          subscription: {
+            endpoint: `https://push.example/${id}`,
+            keys: { p256dh: "p256dh-key", auth: "auth-key" },
+          },
+        };
       },
     );
 
@@ -167,8 +175,13 @@ describe("RestaurantOrderPushService", () => {
       itemCount: 1,
     });
 
-    expect(result).toEqual({ attempted: 1, delivered: 1 });
-    expect(env.CACHE_KV.list).not.toHaveBeenCalled();
+    expect(result).toEqual({ attempted: 2, delivered: 2 });
+    expect(env.CACHE_KV.list).toHaveBeenLastCalledWith({
+      prefix: "push:subscription:restaurant-1:",
+      cursor: "next",
+    });
+    expect(env.CACHE_KV.get).toHaveBeenCalledWith(subscriptionKey, "json");
+    expect(env.CACHE_KV.get).toHaveBeenCalledWith(secondKey, "json");
   });
 
   it("does not read subscriptions when no push deliverer is configured", async () => {
