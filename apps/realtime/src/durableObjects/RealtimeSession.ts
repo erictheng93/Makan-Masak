@@ -101,12 +101,10 @@ export class RealtimeSession implements DurableObject {
       return new Response("Server configuration error", { status: 500 });
     }
 
-    const blacklistAlreadyVerified =
-      request.headers.get("X-Realtime-Blacklist-Verified") === "1";
     const verification = await verifyWebSocketToken(
       token,
       jwtSecret,
-      blacklistAlreadyVerified ? undefined : this.env.TOKEN_BLACKLIST,
+      this.env.TOKEN_BLACKLIST,
     );
 
     if (!verification.valid) {

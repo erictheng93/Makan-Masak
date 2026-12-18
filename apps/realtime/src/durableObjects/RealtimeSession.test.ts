@@ -477,6 +477,41 @@ describe("RealtimeSession message, routing, and validation behavior", () => {
     }
   });
 
+  it("checks the blacklist itself, whatever headers the request carries", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const blacklistGet = vi.fn(async () => "revoked");
+      const session = createSession(
+        createAuthEnv({
+          TOKEN_BLACKLIST: { get: blacklistGet } as unknown as KVNamespace,
+        }),
+      );
+
+      const response = await session.fetch(
+        new Request(
+          `https://do.test/admin/restaurant-1?token=${tokenFor({})}`,
+          {
+            headers: {
+              Upgrade: "websocket",
+              "X-Realtime-Blacklist-Verified": "1",
+            },
+          },
+        ),
+      );
+
+      expect(response.status).toBe(401);
+      await expect(response.text()).resolves.toBe(
+        "Unauthorized: Token has been revoked",
+      );
+      expect(blacklistGet).toHaveBeenCalledOnce();
+      expect(blacklistGet).toHaveBeenCalledWith(
+        expect.stringMatching(/^token:revoked:sha256:/),
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("rejects websocket upgrades for invalid token and room claims", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const error = vi
