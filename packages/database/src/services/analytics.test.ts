@@ -1172,6 +1172,17 @@ describe("AnalyticsService table analytics", () => {
     ]);
   });
 
+  it("keeps live tables but excludes revenue outside the reporting window", async () => {
+    const service = new AnalyticsService(testDb.bindings.DB, {} as never);
+    const result = await service.getTableAnalytics({
+      restaurantId: "analytics-restaurant",
+      dateFrom: "2026-02-01T00:00:00Z",
+    });
+    expect(result.tableUtilization).toContainEqual(
+      expect.objectContaining({ tableId: 1, totalRevenue: 0 }),
+    );
+  });
+
   it("excludes soft-deleted tables from dashboard status and table analytics", async () => {
     const service = new AnalyticsService(testDb.bindings.DB, {} as never);
 

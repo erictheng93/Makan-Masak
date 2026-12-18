@@ -1575,10 +1575,6 @@ export class MenuService extends BaseService {
    */
   async softDeleteOptionGroup(id: string): Promise<boolean> {
     try {
-      const linkedItems = await this.db
-        .select({ menuItemId: menuItemOptionGroups.menuItemId })
-        .from(menuItemOptionGroups)
-        .where(eq(menuItemOptionGroups.groupId, id));
       const [group] = await this.db
         .update(optionGroups)
         .set({ deletedAt: new Date(), updatedAt: new Date() })
@@ -1589,28 +1585,25 @@ export class MenuService extends BaseService {
       // its legacy JSON during the migration. Once this deletion leaves it
       // with no active group, retaining that JSON would resurrect stale
       // options and prices in the customer menu.
-      for (const linkedItem of linkedItems) {
-        const [remainingGroup] = await this.db
-          .select({ id: menuItemOptionGroups.groupId })
-          .from(menuItemOptionGroups)
-          .innerJoin(
-            optionGroups,
-            eq(menuItemOptionGroups.groupId, optionGroups.id),
-          )
-          .where(
-            and(
-              eq(menuItemOptionGroups.menuItemId, linkedItem.menuItemId),
-              isNull(optionGroups.deletedAt),
+      await this.db
+        .update(menuItems)
+        .set({ options: null, updatedAt: new Date() })
+        .where(
+          and(
+            inArray(
+              menuItems.id,
+              this.db
+                .select({ id: menuItemOptionGroups.menuItemId })
+                .from(menuItemOptionGroups)
+                .where(eq(menuItemOptionGroups.groupId, id)),
             ),
-          )
-          .limit(1);
-        if (!remainingGroup) {
-          await this.db
-            .update(menuItems)
-            .set({ options: null, updatedAt: new Date() })
-            .where(eq(menuItems.id, linkedItem.menuItemId));
-        }
-      }
+            sql`NOT EXISTS (
+            SELECT 1 FROM ${menuItemOptionGroups} JOIN ${optionGroups}
+              ON ${menuItemOptionGroups.groupId} = ${optionGroups.id}
+            WHERE ${menuItemOptionGroups.menuItemId} = ${menuItems.id} AND ${optionGroups.deletedAt} IS NULL
+          )`,
+          ),
+        );
       await this.invalidateRestaurantMenuCache(group.restaurantId);
       return true;
     } catch (error) {
@@ -1715,52 +1708,54 @@ export class MenuService extends BaseService {
         }
       }
 
-      // D1 has no transaction primitive spanning this service-level sequence.
-      // Delete first so replacing a per-item group with another group carrying
-      // the same public_id cannot trip the conflict guard. If a later write
-      // fails, each prior step has already invalidated the menu cache; saving
-      // the same desired list again replays the full state.
-      await this.db
-        .delete(menuItemOptionChoiceOverrides)
-        .where(eq(menuItemOptionChoiceOverrides.menuItemId, menuItemId));
-      await this.invalidateRestaurantMenuCache(restaurantId);
-
-      await this.db
-        .delete(menuItemOptionGroups)
-        .where(eq(menuItemOptionGroups.menuItemId, menuItemId));
-      await this.invalidateRestaurantMenuCache(restaurantId);
-
+      // All restaurant, price and public-ID checks above must precede the atomic replacement.
+      const writes: [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]] = [
+        this.db
+          .delete(menuItemOptionChoiceOverrides)
+          .where(eq(menuItemOptionChoiceOverrides.menuItemId, menuItemId)),
+        this.db
+          .delete(menuItemOptionGroups)
+          .where(eq(menuItemOptionGroups.menuItemId, menuItemId)),
+      ];
       for (const group of groups) {
-        await this.linkMenuItemOptionGroup({
-          menuItemId,
-          groupId: group.groupId,
-          sortOrder: group.sortOrder ?? 0,
-          requiredOverride: group.requiredOverride,
-          maxSelectionsOverride: group.maxSelectionsOverride,
-        });
-
-        for (const override of group.choiceOverrides ?? []) {
-          await this.upsertMenuItemOptionChoiceOverride({
+        writes.push(
+          this.db.insert(menuItemOptionGroups).values({
             menuItemId,
-            choiceId: override.choiceId,
+            groupId: group.groupId,
+            sortOrder: group.sortOrder ?? 0,
+            requiredOverride: group.requiredOverride,
+            maxSelectionsOverride: group.maxSelectionsOverride,
+          }),
+        );
+        for (const override of group.choiceOverrides ?? []) {
+          const values = {
             isHidden: override.isHidden ?? false,
             priceAdjustmentCents: override.priceAdjustmentCents,
-          });
+          };
+          writes.push(
+            this.db
+              .insert(menuItemOptionChoiceOverrides)
+              .values({ menuItemId, choiceId: override.choiceId, ...values })
+              .onConflictDoUpdate({
+                target: [
+                  menuItemOptionChoiceOverrides.menuItemId,
+                  menuItemOptionChoiceOverrides.choiceId,
+                ],
+                set: { ...values, updatedAt: new Date() },
+              }),
+          );
         }
       }
-
-      // Same hazard as softDeleteOptionGroup: an item on shared groups keeps
-      // its legacy `options` JSON, and loadAssembledMenuItemOptions falls back
-      // to that JSON the moment the item has no group links left. Removing the
-      // last group from the item editor would otherwise republish the
-      // pre-migration options and prices to the customer menu, silently.
-      if (groups.length === 0) {
-        await this.db
-          .update(menuItems)
-          .set({ options: null, updatedAt: new Date() })
-          .where(eq(menuItems.id, menuItemId));
-        await this.invalidateRestaurantMenuCache(restaurantId);
-      }
+      // Without a shared group the menu falls back to legacy options.
+      if (!groups.length)
+        writes.push(
+          this.db
+            .update(menuItems)
+            .set({ options: null, updatedAt: new Date() })
+            .where(eq(menuItems.id, menuItemId)),
+        );
+      await this.db.batch(writes);
+      await this.invalidateRestaurantMenuCache(restaurantId);
     } catch (error) {
       this.handleError(error, "replaceMenuItemOptionGroups");
     }
@@ -2146,17 +2141,19 @@ export class MenuService extends BaseService {
     updates: Array<{ id: number; sortOrder: number }>,
   ): Promise<void> {
     try {
-      for (const { id, sortOrder } of updates) {
-        await this.db
+      const updatedAt = new Date();
+      const writes = updates.map(({ id, sortOrder }) =>
+        this.db
           .update(categories)
-          .set({ sortOrder, updatedAt: new Date() })
+          .set({ sortOrder, updatedAt })
           .where(
             and(
               eq(categories.id, id),
               eq(categories.restaurantId, restaurantId),
             ),
-          );
-      }
+          ),
+      );
+      if (writes.length) await this.db.batch([writes[0], ...writes.slice(1)]);
 
       await this.invalidateCache(
         [`menu:${restaurantId}`, `restaurant:${restaurantId}`],

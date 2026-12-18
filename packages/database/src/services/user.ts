@@ -530,36 +530,36 @@ export class UserService extends BaseService {
       }
 
       // 查詢用戶列表
-      const usersList = await this.db
-        .select({
-          id: users.id,
-          username: users.username,
-          email: users.email,
-          phone: users.phone,
-          fullName: users.fullName,
-          role: users.role,
-          restaurantId: users.restaurantId,
-          hourlyRateCents: users.hourlyRateCents,
-          isActive: users.isActive,
-          isVerified: users.isVerified,
-          totalOrders: users.totalOrders,
-          totalSpent: users.totalSpent,
-          lastLoginAt: users.lastLoginAt,
-          createdAt: users.createdAt,
-          updatedAt: users.updatedAt,
-          deletedAt: users.deletedAt,
-        })
-        .from(users)
-        .where(and(...conditions))
-        .orderBy(desc(users.createdAt))
-        .limit(limit)
-        .offset(offset);
-
-      // 計算總數 (使用安全解構避免 undefined 錯誤)
-      const countResult = await this.db
-        .select({ total: count() })
-        .from(users)
-        .where(and(...conditions));
+      const [usersList, countResult] = await this.db.batch([
+        this.db
+          .select({
+            id: users.id,
+            username: users.username,
+            email: users.email,
+            phone: users.phone,
+            fullName: users.fullName,
+            role: users.role,
+            restaurantId: users.restaurantId,
+            hourlyRateCents: users.hourlyRateCents,
+            isActive: users.isActive,
+            isVerified: users.isVerified,
+            totalOrders: users.totalOrders,
+            totalSpent: users.totalSpent,
+            lastLoginAt: users.lastLoginAt,
+            createdAt: users.createdAt,
+            updatedAt: users.updatedAt,
+            deletedAt: users.deletedAt,
+          })
+          .from(users)
+          .where(and(...conditions))
+          .orderBy(desc(users.createdAt))
+          .limit(limit)
+          .offset(offset),
+        this.db
+          .select({ total: count() })
+          .from(users)
+          .where(and(...conditions)),
+      ]);
 
       const total = countResult?.[0]?.total ?? 0;
       const totalPages = Math.ceil(total / limit);
@@ -641,36 +641,36 @@ export class UserService extends BaseService {
       }
 
       // 查詢用戶列表
-      const usersList = await this.db
-        .select({
-          id: users.id,
-          username: users.username,
-          email: users.email,
-          phone: users.phone,
-          fullName: users.fullName,
-          role: users.role,
-          restaurantId: users.restaurantId,
-          hourlyRateCents: users.hourlyRateCents,
-          adminTier: users.adminTier,
-          isActive: users.isActive,
-          isVerified: users.isVerified,
-          totalOrders: users.totalOrders,
-          totalSpent: users.totalSpent,
-          lastLoginAt: users.lastLoginAt,
-          createdAt: users.createdAt,
-          updatedAt: users.updatedAt,
-        })
-        .from(users)
-        .where(conditions.length > 0 ? and(...conditions) : undefined)
-        .orderBy(desc(users.createdAt))
-        .limit(limit)
-        .offset(offset);
-
-      // 計算總數 (使用安全解構避免 undefined 錯誤)
-      const countResult = await this.db
-        .select({ total: count() })
-        .from(users)
-        .where(conditions.length > 0 ? and(...conditions) : undefined);
+      const [usersList, countResult] = await this.db.batch([
+        this.db
+          .select({
+            id: users.id,
+            username: users.username,
+            email: users.email,
+            phone: users.phone,
+            fullName: users.fullName,
+            role: users.role,
+            restaurantId: users.restaurantId,
+            hourlyRateCents: users.hourlyRateCents,
+            adminTier: users.adminTier,
+            isActive: users.isActive,
+            isVerified: users.isVerified,
+            totalOrders: users.totalOrders,
+            totalSpent: users.totalSpent,
+            lastLoginAt: users.lastLoginAt,
+            createdAt: users.createdAt,
+            updatedAt: users.updatedAt,
+          })
+          .from(users)
+          .where(conditions.length > 0 ? and(...conditions) : undefined)
+          .orderBy(desc(users.createdAt))
+          .limit(limit)
+          .offset(offset),
+        this.db
+          .select({ total: count() })
+          .from(users)
+          .where(conditions.length > 0 ? and(...conditions) : undefined),
+      ]);
 
       const total = countResult?.[0]?.total ?? 0;
       const totalPages = Math.ceil(total / limit);

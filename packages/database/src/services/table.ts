@@ -572,49 +572,49 @@ export class TableService extends BaseService {
       }
 
       // 查詢桌子列表
-      const tablesList = await this.db
-        .select({
-          id: tables.id,
-          restaurantId: tables.restaurantId,
-          number: tables.number,
-          name: tables.name,
-          capacity: tables.capacity,
-          location: tables.location,
-          floor: tables.floor,
-          section: tables.section,
-          isOccupied: tables.isOccupied,
-          isActive: tables.isActive,
-          isReservable: tables.isReservable,
-          currentOrderId: tables.currentOrderId,
-          occupiedAt: tables.occupiedAt,
-          estimatedFreeAt: tables.estimatedFreeAt,
-          totalUsage: tables.totalUsage,
-          lastCleanedAt: tables.lastCleanedAt,
-          createdAt: tables.createdAt,
-          updatedAt: tables.updatedAt,
-          qrMode: tables.qrMode,
-          seatCount: tables.seatCount,
-          seatNumberingStyle: tables.seatNumberingStyle,
-          // The admin table-setup grid renders each card's QR straight from
-          // this list payload — omitting it blanks every preview, the view
-          // modal, download and print.
-          qrCode: tables.qrCode,
-          qrCodeVersion: tables.qrCodeVersion,
-          pendingQrCode: tables.pendingQrCode,
-          pendingQrCodeVersion: tables.pendingQrCodeVersion,
-          pendingQrPreparedAt: tables.pendingQrPreparedAt,
-        })
-        .from(tables)
-        .where(and(...conditions))
-        .orderBy(asc(tables.floor), asc(tables.number))
-        .limit(limit)
-        .offset(offset);
-
-      // 計算總數 (使用安全解構避免 undefined 錯誤)
-      const countResult = await this.db
-        .select({ total: count() })
-        .from(tables)
-        .where(and(...conditions));
+      const [tablesList, countResult] = await this.db.batch([
+        this.db
+          .select({
+            id: tables.id,
+            restaurantId: tables.restaurantId,
+            number: tables.number,
+            name: tables.name,
+            capacity: tables.capacity,
+            location: tables.location,
+            floor: tables.floor,
+            section: tables.section,
+            isOccupied: tables.isOccupied,
+            isActive: tables.isActive,
+            isReservable: tables.isReservable,
+            currentOrderId: tables.currentOrderId,
+            occupiedAt: tables.occupiedAt,
+            estimatedFreeAt: tables.estimatedFreeAt,
+            totalUsage: tables.totalUsage,
+            lastCleanedAt: tables.lastCleanedAt,
+            createdAt: tables.createdAt,
+            updatedAt: tables.updatedAt,
+            qrMode: tables.qrMode,
+            seatCount: tables.seatCount,
+            seatNumberingStyle: tables.seatNumberingStyle,
+            // The admin table-setup grid renders each card's QR straight from
+            // this list payload — omitting it blanks every preview, the view
+            // modal, download and print.
+            qrCode: tables.qrCode,
+            qrCodeVersion: tables.qrCodeVersion,
+            pendingQrCode: tables.pendingQrCode,
+            pendingQrCodeVersion: tables.pendingQrCodeVersion,
+            pendingQrPreparedAt: tables.pendingQrPreparedAt,
+          })
+          .from(tables)
+          .where(and(...conditions))
+          .orderBy(asc(tables.floor), asc(tables.number))
+          .limit(limit)
+          .offset(offset),
+        this.db
+          .select({ total: count() })
+          .from(tables)
+          .where(and(...conditions)),
+      ]);
 
       const total = countResult?.[0]?.total ?? 0;
       const totalPages = Math.ceil(total / limit);

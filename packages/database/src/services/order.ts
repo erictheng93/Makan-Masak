@@ -691,9 +691,16 @@ export class OrderService extends BaseService {
         }
       }
 
+      let orderTable: OrderTableRelation | undefined;
       // Only validate table for dine-in orders (tableId provided)
       if (data.tableId) {
         const table = await this.db.query.tables.findFirst({
+          columns: {
+            id: true,
+            number: true,
+            isActive: true,
+            restaurantId: true,
+          },
           where: eq(tables.id, data.tableId),
         });
 
@@ -704,6 +711,7 @@ export class OrderService extends BaseService {
         ) {
           throw conflict("Table is not available", "TABLE_UNAVAILABLE");
         }
+        orderTable = { id: table.id, number: table.number };
       }
 
       if (data.waitingListId) {
@@ -714,8 +722,12 @@ export class OrderService extends BaseService {
         );
       }
 
-      const { subtotalCents, orderItemsData, requestedQuantities } =
-        await this.prepareOrderItems(restaurantIdStr, data.items);
+      const {
+        subtotalCents,
+        orderItemsData,
+        requestedQuantities,
+        menuItemMap,
+      } = await this.prepareOrderItems(restaurantIdStr, data.items);
 
       const subtotal = fromCents(subtotalCents);
 
@@ -993,19 +1005,34 @@ export class OrderService extends BaseService {
 
       await this.recomputeMemberProjection(order);
 
-      // Re-fetch with full relations (menuItem name/image) so callers
-      // and downstream caches get complete data. The insert().returning()
-      // above only returns columns from the order_items table itself.
-      try {
-        const fullOrder = await this.getOrder(order.id);
-        if (fullOrder) return fullOrder;
-      } catch {
-        // Some legacy adapters do not expose query.orders;
-        // fall back to the inserted rows instead of failing order creation.
+      // Only member orders need the customer relation, which wasn't read during validation.
+      if (order.customerId) {
+        try {
+          const fullOrder = await this.getOrder(order.id);
+          if (fullOrder) return fullOrder;
+        } catch {
+          // A read failure after commit must not turn a successful order into a retry.
+        }
       }
-
-      // Fallback: should not happen, but safe to degrade gracefully
-      return this.mapToOrder({ ...order, items });
+      return this.mapToOrder({
+        ...order,
+        restaurant: {
+          id: restaurant.id,
+          name: restaurant.name,
+          phone: restaurant.phone,
+          settings: restaurant.settings,
+        },
+        table: orderTable,
+        items: items.map((item) => {
+          const menu = menuItemMap.get(item.menuItemId);
+          if (!menu) return item;
+          const { id, name, nameEn, description, imageUrl } = menu;
+          return {
+            ...item,
+            menuItem: { id, name, nameEn, description, imageUrl },
+          };
+        }),
+      });
     } catch (error) {
       // A business-rule rejection raised above already carries its code and
       // status. Everything below this line inspects `message` and ends at
@@ -1962,32 +1989,30 @@ export class OrderService extends BaseService {
       const sortColumn =
         ORDER_SORT_COLUMNS[filters.sortBy ?? "createdAt"] ?? orders.createdAt;
 
-      const orderList = await this.db.query.orders.findMany({
-        where: whereClause,
-        with: {
-          restaurant: {
-            columns: { id: true, name: true, settings: true },
-          },
-          table: {
-            columns: { id: true, number: true },
-          },
-          items: {
-            with: {
-              menuItem: {
-                columns: orderMenuItemSummaryColumns,
+      const [orderList, countResult] = await this.db.batch([
+        this.db.query.orders.findMany({
+          where: whereClause,
+          with: {
+            restaurant: {
+              columns: { id: true, name: true, settings: true },
+            },
+            table: {
+              columns: { id: true, number: true },
+            },
+            items: {
+              with: {
+                menuItem: {
+                  columns: orderMenuItemSummaryColumns,
+                },
               },
             },
           },
-        },
-        orderBy: sortDirection(sortColumn),
-        limit,
-        offset,
-      });
-
-      const countResult = await this.db
-        .select({ totalCount: count() })
-        .from(orders)
-        .where(whereClause);
+          orderBy: sortDirection(sortColumn),
+          limit,
+          offset,
+        }),
+        this.db.select({ totalCount: count() }).from(orders).where(whereClause),
+      ]);
 
       const totalCount = countResult?.[0]?.totalCount ?? 0;
 
@@ -2444,6 +2469,7 @@ export class OrderService extends BaseService {
     subtotalCents: number;
     orderItemsData: PreparedOrderItem[];
     requestedQuantities: Map<number, number>;
+    menuItemMap: Map<number, OrderMenuItemSummary>;
   }> {
     let subtotalCents = 0;
     const orderItemsData: PreparedOrderItem[] = [];
@@ -2551,7 +2577,7 @@ export class OrderService extends BaseService {
       });
     }
 
-    return { subtotalCents, orderItemsData, requestedQuantities };
+    return { subtotalCents, orderItemsData, requestedQuantities, menuItemMap };
   }
 
   // 計算預估準備時間

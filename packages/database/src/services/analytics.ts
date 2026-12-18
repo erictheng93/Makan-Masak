@@ -347,17 +347,25 @@ export class AnalyticsService extends BaseService {
       // being three cancellations (#312). The two queries immediately below
       // this one always did filter by status, so the distinction was known --
       // it was only the headline figures that missed it.
-      const [orderStats] = await this.db
-        .select({ totalOrders: count() })
+      const fulfilled = inArray(orders.status, FULFILLED_ORDER_STATUSES);
+      const statsQuery = this.db
+        .select({
+          totalOrders: count(),
+          completedOrders: sql<number>`count(case when ${fulfilled} then 1 end)`,
+          cancelledOrders: sql<number>`count(case when ${orders.status} = 'cancelled' then 1 end)`,
+          averagePreparationTime: sql<
+            number | null
+          >`avg(case when ${fulfilled} then ${orders.actualPrepTime} end)`,
+        })
         .from(orders)
-        .where(conditions.length > 0 ? and(...conditions) : undefined);
+        .where(and(...conditions));
 
       // Cents from different restaurant currencies are incomparable. The
       // platform view therefore groups recognised revenue before it ever
       // leaves D1; restaurant-scoped callers still receive the one-element
       // shape for their restaurant's currency.
       const currency = displayRestaurantCurrencySql(restaurants.settings);
-      const revenueStats = await this.db
+      const revenueQuery = this.db
         .select({
           currency,
           totalRevenueCents: sumOrderRevenueCents(),
@@ -367,51 +375,6 @@ export class AnalyticsService extends BaseService {
         .innerJoin(restaurants, eq(restaurants.id, orders.restaurantId))
         .where(and(...conditions, revenueReportableOrder()))
         .groupBy(currency);
-      const totalRevenue = this.toMoneyByCurrency(
-        revenueStats,
-        (row) => Number(row.totalRevenueCents) || 0,
-      );
-      const averageOrderValue = this.toMoneyByCurrency(revenueStats, (row) =>
-        roundToCurrencyCents(
-          Number(row.averageOrderValueCents) || 0,
-          row.currency,
-        ),
-      );
-
-      // 已完成訂單數
-      const [{ completedOrders }] = await this.db
-        .select({ completedOrders: count() })
-        .from(orders)
-        .where(
-          and(...conditions, inArray(orders.status, FULFILLED_ORDER_STATUSES)),
-        );
-
-      // 已取消訂單數
-      const [{ cancelledOrders }] = await this.db
-        .select({ cancelledOrders: count() })
-        .from(orders)
-        .where(and(...conditions, eq(orders.status, "cancelled")));
-
-      // 轉換率
-      const conversionRate =
-        orderStats.totalOrders > 0
-          ? (completedOrders / orderStats.totalOrders) * 100
-          : 0;
-
-      // 平均準備時間
-      const [{ averagePreparationTime }] = await this.db
-        .select({
-          averagePreparationTime: avg(orders.actualPrepTime),
-        })
-        .from(orders)
-        .where(
-          and(
-            ...conditions,
-            inArray(orders.status, FULFILLED_ORDER_STATUSES),
-            sql`${orders.actualPrepTime} IS NOT NULL`,
-          ),
-        );
-
       // 熱門時段分析。
       //
       // The hour has to be cut at the shop's own offset, like every other
@@ -430,7 +393,7 @@ export class AnalyticsService extends BaseService {
         orders.createdAt,
         await this.offsetMinutesFor(restaurantId),
       );
-      const popularTimeSlots = await this.db
+      const slotsQuery = this.db
         .select({
           hour: sql<number>`CAST(${orderHour} AS INTEGER)`,
           orderCount: count(),
@@ -439,6 +402,25 @@ export class AnalyticsService extends BaseService {
         .where(conditions.length > 0 ? and(...conditions) : undefined)
         .groupBy(orderHour)
         .orderBy(desc(count()));
+
+      const [[orderStats], revenueStats, popularTimeSlots] =
+        await this.db.batch([statsQuery, revenueQuery, slotsQuery]);
+      const { completedOrders, cancelledOrders, averagePreparationTime } =
+        orderStats;
+      const conversionRate =
+        orderStats.totalOrders > 0
+          ? (completedOrders / orderStats.totalOrders) * 100
+          : 0;
+      const totalRevenue = this.toMoneyByCurrency(
+        revenueStats,
+        (row) => Number(row.totalRevenueCents) || 0,
+      );
+      const averageOrderValue = this.toMoneyByCurrency(revenueStats, (row) =>
+        roundToCurrencyCents(
+          Number(row.averageOrderValueCents) || 0,
+          row.currency,
+        ),
+      );
 
       // Growth against the window immediately before this one, the same
       // construction getFinancialReport uses. The alternative in place before
@@ -518,13 +500,13 @@ export class AnalyticsService extends BaseService {
       priorConditions.push(eq(orders.restaurantId, filters.restaurantId));
     }
 
-    const [priorOrders] = await this.db
+    const priorCountQuery = this.db
       .select({ total: count() })
       .from(orders)
       .where(and(...priorConditions));
 
     const currency = displayRestaurantCurrencySql(restaurants.settings);
-    const priorRevenue = await this.db
+    const priorRevenueQuery = this.db
       .select({
         currency,
         totalCents: sumOrderRevenueCents(),
@@ -535,6 +517,10 @@ export class AnalyticsService extends BaseService {
       .where(and(...priorConditions, revenueReportableOrder()))
       .groupBy(currency);
 
+    const [[priorOrders], priorRevenue] = await this.db.batch([
+      priorCountQuery,
+      priorRevenueQuery,
+    ]);
     const priorRevenueByCurrency = this.toMoneyByCurrency(
       priorRevenue,
       (row) => Number(row.totalCents) || 0,
@@ -725,46 +711,6 @@ export class AnalyticsService extends BaseService {
       // restaurant that has served exactly one person. Latent while every
       // `customer_id` was NULL; #294 starts attributing orders, so it would
       // have begun showing owners a wrong number rather than a zero.
-      const [{ totalCustomers }] = await this.db
-        .select({ totalCustomers: countDistinct(orders.customerId) })
-        .from(orders)
-        .where(and(...conditions, sql`${orders.customerId} IS NOT NULL`));
-
-      // 新顧客數（第一次下單）
-      //
-      // The bound value must be the epoch-ms integer, not a `Date`. Drizzle
-      // encodes a `Date` for `orders.createdAt` because it knows that column is
-      // `timestamp_ms`, but `MIN(...)` here is a raw `sql` expression with no
-      // column type behind it, so the `Date` went to D1 unencoded and every
-      // request carrying `dateFrom` failed with `Failed query` — a 500 on
-      // GET /api/v1/analytics/customers for any date-filtered range, which is
-      // what the dashboard always sends.
-      //
-      // Note the clause is currently redundant: `conditions` already restricts
-      // `created_at_ms >= dateFrom`, so MIN over the surviving rows cannot be
-      // smaller. It also means "new" is measured inside the window rather than
-      // against the customer's first order ever — kept as-is here because
-      // changing that is a metric definition change, not a bug fix.
-      const newCustomers = await this.db
-        .select({
-          customerId: orders.customerId,
-          firstOrder: sql<number>`MIN(${orders.createdAt})`,
-        })
-        .from(orders)
-        .where(and(...conditions, sql`${orders.customerId} IS NOT NULL`))
-        .groupBy(orders.customerId)
-        .having(
-          dateFrom
-            ? gte(
-                sql<number>`MIN(${orders.createdAt})`,
-                new Date(dateFrom).getTime(),
-              )
-            : undefined,
-        );
-
-      // 回頭客數
-      const returningCustomers = totalCustomers - newCustomers.length;
-
       // 平均每客戶訂單數
       //
       // These two rollups used to be raw `sql` subqueries that named their
@@ -788,8 +734,9 @@ export class AnalyticsService extends BaseService {
         .groupBy(orders.customerId)
         .as("customer_order_counts");
 
-      const [{ averageOrdersPerCustomer }] = await this.db
+      const customerStatsQuery = this.db
         .select({
+          totalCustomers: count(),
           averageOrdersPerCustomer: avg(customerOrderCounts.orderCount),
         })
         .from(customerOrderCounts);
@@ -814,7 +761,7 @@ export class AnalyticsService extends BaseService {
         .groupBy(orders.customerId, currency)
         .as("customer_totals");
 
-      const customerLifetimeValue = await this.db
+      const lifetimeQuery = this.db
         .select({
           currency: customerTotals.currency,
           customerLifetimeValueCents: sql<number>`coalesce(avg(${customerTotals.totalSpentCents}), 0)`,
@@ -851,7 +798,7 @@ export class AnalyticsService extends BaseService {
         .limit(limit)
         .as("top_customer_totals");
 
-      const topCustomers = await this.db
+      const topQuery = this.db
         .select({
           customerId: topCustomerTotals.customerId,
           customerName: topCustomerTotals.customerName,
@@ -875,6 +822,15 @@ export class AnalyticsService extends BaseService {
           currency,
         );
 
+      const [
+        [{ totalCustomers, averageOrdersPerCustomer }],
+        customerLifetimeValue,
+        topCustomers,
+      ] = await this.db.batch([customerStatsQuery, lifetimeQuery, topQuery]);
+      // The existing "new" metric measures the first order *within* the
+      // filtered window, so each grouped customer qualifies exactly once.
+      const newCustomers = totalCustomers;
+      const returningCustomers = totalCustomers - newCustomers;
       const topCustomersById = new Map<
         string,
         {
@@ -902,7 +858,7 @@ export class AnalyticsService extends BaseService {
 
       return {
         totalCustomers,
-        newCustomers: newCustomers.length,
+        newCustomers,
         returningCustomers,
         averageOrdersPerCustomer: Number(averageOrdersPerCustomer) || 0,
         customerLifetimeValue: this.toMoneyByCurrency(
@@ -980,7 +936,14 @@ export class AnalyticsService extends BaseService {
           ),
         })
         .from(tables)
-        .leftJoin(orders, eq(tables.id, orders.tableId))
+        .leftJoin(
+          orders,
+          and(
+            eq(tables.id, orders.tableId),
+            eq(orders.restaurantId, tables.restaurantId),
+            ...conditions,
+          ),
+        )
         .where(and(...tableConditions))
         .groupBy(
           tables.id,
@@ -1994,20 +1957,14 @@ export class AnalyticsService extends BaseService {
     businessTrends: RevenueData[];
   }> {
     try {
-      const dashboardData = await this.getDashboardData(restaurantId);
-      const revenueData = await this.getRevenueAnalytics({
-        ...filters,
-        restaurantId,
-      });
-      const customerAnalytics = await this.getCustomerAnalytics({
-        ...filters,
-        restaurantId,
-      });
-      const tableAnalytics = await this.getTableAnalytics({
-        ...filters,
-        restaurantId,
-      });
-
+      const scope = { ...filters, restaurantId };
+      const [dashboardData, revenueData, customerAnalytics, tableAnalytics] =
+        await Promise.all([
+          this.getDashboardData(restaurantId),
+          this.getRevenueAnalytics(scope),
+          this.getCustomerAnalytics(scope),
+          this.getTableAnalytics(scope),
+        ]);
       return {
         financialSummary: {
           monthRevenue: dashboardData.summary.monthRevenue,
@@ -2077,13 +2034,17 @@ export class AnalyticsService extends BaseService {
     }>;
   }> {
     try {
-      const revenueData = await this.getRevenueAnalytics(filters);
-      const menuAnalytics = await this.getMenuAnalytics(filters);
-      const totals = await this.getRevenueTotalsByCurrency(filters);
+      const [revenueData, menuAnalytics, totals, taxAmount] = await Promise.all(
+        [
+          this.getRevenueAnalytics(filters),
+          this.getMenuAnalytics(filters),
+          this.getRevenueTotalsByCurrency(filters),
+          this.getTaxTotal(filters),
+        ],
+      );
       const totalRevenue = totals.revenue;
       const totalOrders = totals.orderCount;
       const projections = this.buildRevenueProjections(revenueData);
-      const taxAmount = await this.getTaxTotal(filters);
 
       // Period-over-period growth: build a same-length prior window
       // immediately preceding the current one and compare revenue.
