@@ -141,9 +141,11 @@ name = "ONBOARDING_NOTIFICATION_EMAIL"
 [env.production.observability]
 enabled = true
 
+# namespace_id is account-wide: a binding in another Worker with the same id
+# shares its counters. 2001/2002 are realtime's, 1001-1003 the API's.
 [[env.production.ratelimits]]
 name = "MANAGEMENT_RATE_LIMITER"
-namespace_id = "2001"
+namespace_id = "3001"
 [env.production.ratelimits.simple]
 limit = 60
 period = 60

@@ -95,13 +95,14 @@ app.use("*", async (c, next) => {
 
 app.use("/api/*", async (c, next) => {
   const limiter = c.env.MANAGEMENT_RATE_LIMITER;
+  // Cloudflare sets CF-Connecting-IP on every request from the edge. Only a
+  // service-binding call (apps/api provisioning a tenant) arrives without it,
+  // and those would otherwise all share one bucket.
+  const clientIp = c.req.header("CF-Connecting-IP");
   if (
     limiter &&
-    !(
-      await limiter.limit({
-        key: c.req.header("CF-Connecting-IP") || "unknown",
-      })
-    ).success
+    clientIp &&
+    !(await limiter.limit({ key: clientIp })).success
   ) {
     c.header("Retry-After", "60");
     return c.json(

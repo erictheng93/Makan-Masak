@@ -27,3 +27,20 @@ it.each(["auth/exchange", "onboarding/applications", "licenses/verify"])(
     expect((await request()).status).toBe(503);
   },
 );
+
+it("does not put service-binding calls, which carry no client IP, in one shared bucket", async () => {
+  const limit = vi.fn().mockResolvedValue({ success: false });
+  const response = await worker.fetch(
+    new Request("https://manage.test/api/v1/internal/tenants", {
+      method: "POST",
+    }),
+    {
+      NODE_ENV: "production",
+      JWT_SECRET: "short",
+      MANAGEMENT_RATE_LIMITER: { limit },
+    } as never,
+  );
+  expect(limit).not.toHaveBeenCalled();
+  // The production config check behind the limiter still applies.
+  expect(response.status).toBe(503);
+});

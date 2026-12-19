@@ -344,8 +344,10 @@ namespace_id = "1001"
 # request (~$6.50 per million) and a few hundred ms, to protect an endpoint
 # whose only real cost of abuse is Workers and Durable Object time.
 #
-# `namespace_id` is just a label that has to be unique within this Worker — it
-# provisions nothing, so adding a bucket costs a deploy and nothing else.
+# `namespace_id` is a label that has to be unique within the Cloudflare account:
+# two bindings with the same id share counters, across Workers too (realtime
+# uses 2001-2002, management-api 3001). It provisions nothing, so adding a
+# bucket costs a deploy and nothing else.
 # Keep `period` at 60: NATIVE_RATE_LIMIT_WINDOW_SECONDS in geo-rate-limiting.ts
 # mirrors it to fill Retry-After for every native bucket.
 [[env.production.ratelimits]]

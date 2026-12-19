@@ -256,8 +256,11 @@ function featureGate(key: UnlaunchedFeatureKey) {
  * a path the KV limiter never sees.
  */
 export const API_CUSTOM_RATE_LIMITS = {
+  // Keyed by IP alone and successful logins count, so this has to clear a whole
+  // shop signing in behind one NAT at shift change. Brute force is stopped by
+  // the per-account and per-IP failure lockouts in AuthService, not by this.
   "/api/v1/auth/login": {
-    requests: 10,
+    requests: 30,
     windowSeconds: 60,
     burstMultiplier: 1,
     blockDuration: 60,
