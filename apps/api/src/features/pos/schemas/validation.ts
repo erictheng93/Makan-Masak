@@ -92,7 +92,7 @@ export const marketCheckoutPosPaymentSchema = z.lazy(() =>
   z.object({
     registerId: z.uuid(),
     shiftId: z.uuid().optional(),
-    paymentMethod: z.enum(["cash", "card", "digital_wallet"]).default("cash"),
+    paymentMethod: z.enum(["cash", "card"]).default("cash"),
     // Optional and only compared — the checkout's vendors decide.
     country: z.enum(["TW", "MY", "VN"]).optional(),
     currency: z.enum(["TWD", "MYR", "VND"]).optional(),

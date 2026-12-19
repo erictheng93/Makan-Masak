@@ -92,7 +92,7 @@ export type PromotionInput = Omit<
   usageLimitPerUser?: number | null;
 };
 
-export type MarketCheckoutPosPaymentMethod = "cash" | "card" | "digital_wallet";
+export type MarketCheckoutPosPaymentMethod = "cash" | "card";
 
 export interface MarketCheckoutPosPaymentResult {
   checkout: {

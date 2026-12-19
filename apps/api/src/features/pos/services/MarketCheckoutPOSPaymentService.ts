@@ -36,7 +36,7 @@ type MarketCheckoutPaymentStatus =
   | "refunded"
   | "partial_refunded";
 
-type MarketCheckoutPaymentMethod = "cash" | "card" | "digital_wallet";
+type MarketCheckoutPaymentMethod = "cash" | "card";
 type MarketCheckoutSplitMode = "child_transactions" | "provider_split";
 
 interface MarketCheckoutSessionRow {
@@ -661,14 +661,8 @@ function posShiftMethodColumn(paymentMethod: MarketCheckoutPaymentMethod) {
       centsColumn: cashShifts.cashSalesCents,
     } as const;
   }
-  if (paymentMethod === "card") {
-    return {
-      centsKey: "cardSalesCents",
-      centsColumn: cashShifts.cardSalesCents,
-    } as const;
-  }
   return {
-    centsKey: "digitalSalesCents",
-    centsColumn: cashShifts.digitalSalesCents,
+    centsKey: "cardSalesCents",
+    centsColumn: cashShifts.cardSalesCents,
   } as const;
 }
