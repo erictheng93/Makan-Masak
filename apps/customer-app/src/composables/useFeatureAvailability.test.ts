@@ -155,4 +155,28 @@ describe("useFeatureAvailability", () => {
       expect.anything(),
     );
   });
+
+  it("hides every unlaunched feature in a production build until /info answers", async () => {
+    vi.stubEnv("PROD", true);
+    vi.resetModules();
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue({
+        ok: true,
+        json: async () => ({ disabledFeatures: [] }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+    const fresh = await import("./useFeatureAvailability");
+    const { isDisabled } = fresh.useFeatureAvailability();
+    await fresh.loadFeatureAvailability();
+
+    expect(isDisabled("storedValueCredits")).toBe(true);
+    expect(isDisabled("marketCheckouts")).toBe(true);
+    expect(isDisabled("customerWebPush")).toBe(true);
+
+    await fresh.loadFeatureAvailability();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(isDisabled("storedValueCredits")).toBe(false);
+  });
 });

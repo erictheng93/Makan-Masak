@@ -13,13 +13,15 @@ import { computed, ref, type ComputedRef } from "vue";
  */
 
 /** Mirrors the keys of UNLAUNCHED_FEATURES in the API. */
-export type UnlaunchedFeature =
-  | "storedValueCredits"
-  | "tenantBackups"
-  | "marketCheckouts"
-  | "integrations"
-  | "shopPayments"
-  | "webPush";
+const UNLAUNCHED_FEATURES = [
+  "storedValueCredits",
+  "tenantBackups",
+  "marketCheckouts",
+  "integrations",
+  "shopPayments",
+  "webPush",
+] as const;
+export type UnlaunchedFeature = (typeof UNLAUNCHED_FEATURES)[number];
 
 interface DisabledFeatureEntry {
   feature: string;
@@ -27,12 +29,10 @@ interface DisabledFeatureEntry {
   prefix: string;
 }
 
+// A production build starts with every unlaunched feature hidden and lets /info
+// reveal the launched ones, so no hand-kept list can drift from the API's flags.
 const disabled = ref<ReadonlySet<string>>(
-  new Set(
-    import.meta.env.PROD
-      ? ["integrations", "shopPayments", "marketCheckouts"]
-      : [],
-  ),
+  new Set(import.meta.env.PROD ? UNLAUNCHED_FEATURES : []),
 );
 let inFlight: Promise<void> | null = null;
 
@@ -61,9 +61,9 @@ async function load(): Promise<void> {
     );
   } catch {
     // Keeps the starting set, and lets the next mount try again. That set is
-    // empty in development, so a failure there shows everything; a production
-    // build starts with the features production has switched off, so those stay
-    // hidden until /info answers. Either way this is presentation only: the
+    // empty in development, so a failure there shows everything; in a
+    // production build every unlaunched feature stays hidden until /info
+    // answers. Either way this is presentation only: the
     // API's own gate is what enforces availability.
     inFlight = null;
   }
