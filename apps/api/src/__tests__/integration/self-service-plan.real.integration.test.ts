@@ -68,7 +68,7 @@ beforeEach(async () => {
 });
 
 const db = () => testApp.testDb.drizzle;
-const service = () => new PlanChangeService(testApp.env, true);
+const service = () => new PlanChangeService(testApp.env);
 
 let userSeq = 0;
 async function shop(
@@ -196,35 +196,17 @@ function quotaContext(restaurantId: string) {
 }
 
 describe("POST /billing/plan/change — immediate", () => {
-  it.each(["trial", "basic", "pro"] as const)(
-    "rejects owner upgrades from %s",
-    async (tier) => {
-      const { restaurantId, ownerToken } = await shop({ tier });
-      const res = await call("/billing/plan/change", ownerToken, "POST", {
-        planTier: "enterprise",
-        role: 0,
-      });
-      expect(res.status).toBe(403);
-      expect((await subOf(restaurantId)).planTier).toBe(tier);
-    },
-  );
-
   it.each(["basic", "pro", "enterprise"] as const)(
     "trial -> %s applies now and starts a fresh cycle",
     async (toTier) => {
-      const { restaurantId } = await shop({
+      const { restaurantId, ownerToken } = await shop({
         overrides: { loyalty: true },
       });
       const before = Date.now();
 
-      const res = await call(
-        `/billing/plan/change?restaurantId=${restaurantId}`,
-        await testApp.authHelper.adminToken(),
-        "POST",
-        {
-          planTier: toTier,
-        },
-      );
+      const res = await call("/billing/plan/change", ownerToken, "POST", {
+        planTier: toTier,
+      });
       const body = await json(res);
 
       expect(res.status).toBe(200);
@@ -245,38 +227,28 @@ describe("POST /billing/plan/change — immediate", () => {
 
   it("basic -> pro applies now", async () => {
     const now = Date.now();
-    const { restaurantId } = await shop({
+    const { restaurantId, ownerToken } = await shop({
       tier: "basic",
       cycle: [now - 10 * DAY, now + 20 * DAY],
     });
-    const res = await call(
-      `/billing/plan/change?restaurantId=${restaurantId}`,
-      await testApp.authHelper.adminToken(),
-      "POST",
-      {
-        planTier: "pro",
-      },
-    );
+    const res = await call("/billing/plan/change", ownerToken, "POST", {
+      planTier: "pro",
+    });
     expect(res.status).toBe(200);
     expect((await subOf(restaurantId)).planTier).toBe("pro");
   });
 
   it("an upgrade while a downgrade is pending applies now and clears it", async () => {
     const now = Date.now();
-    const { restaurantId } = await shop({
+    const { restaurantId, ownerToken } = await shop({
       tier: "pro",
       cycle: [now - 10 * DAY, now + 20 * DAY],
       pending: { toTier: "basic", effectiveAt: now + 20 * DAY },
     });
     const body = await json(
-      await call(
-        `/billing/plan/change?restaurantId=${restaurantId}`,
-        await testApp.authHelper.adminToken(),
-        "POST",
-        {
-          planTier: "enterprise",
-        },
-      ),
+      await call("/billing/plan/change", ownerToken, "POST", {
+        planTier: "enterprise",
+      }),
     );
     expect(body.data.pendingChange).toBeNull();
     const sub = await subOf(restaurantId);
@@ -285,17 +257,12 @@ describe("POST /billing/plan/change — immediate", () => {
   });
 
   it("refuses to drop POS while a cash shift is open", async () => {
-    const { restaurantId, ownerId } = await shop();
+    const { restaurantId, ownerId, ownerToken } = await shop();
     await openCashShift(restaurantId, ownerId);
 
-    const res = await call(
-      `/billing/plan/change?restaurantId=${restaurantId}`,
-      await testApp.authHelper.adminToken(),
-      "POST",
-      {
-        planTier: "basic",
-      },
-    );
+    const res = await call("/billing/plan/change", ownerToken, "POST", {
+      planTier: "basic",
+    });
     expect(res.status).toBe(409);
     expect((await json(res)).error?.code).toBe(
       "PLAN_CHANGE_BLOCKED_OPEN_SHIFT",
@@ -643,14 +610,9 @@ describe("quota counter after an immediate upgrade", () => {
 
     expect(
       (
-        await call(
-          `/billing/plan/change?restaurantId=${restaurantId}`,
-          await testApp.authHelper.adminToken(),
-          "POST",
-          {
-            planTier: "pro",
-          },
-        )
+        await call("/billing/plan/change", ownerToken, "POST", {
+          planTier: "pro",
+        })
       ).status,
     ).toBe(200);
 
@@ -727,8 +689,8 @@ describe("GET /billing/plan options and impact", () => {
       unavailableReason: "trial_not_reenterable",
     });
     expect(byTier.pro).toMatchObject({
-      action: "unavailable",
-      unavailableReason: "approval_required",
+      action: "upgrade",
+      effective: "immediately",
     });
     expect(byTier.pro.modules).not.toContain("pos");
     expect(byTier.pro.modules).toContain("loyalty");

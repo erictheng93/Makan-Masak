@@ -320,11 +320,9 @@
               :data-testid="`plan-unavailable-${option.tier}`"
             >
               {{
-                option.unavailableReason === "approval_required"
-                  ? t("billing.plans.approvalRequired")
-                  : option.unavailableReason === "region"
-                    ? t("billing.plans.unavailableRegion")
-                    : t("billing.plans.unavailableTrial")
+                option.unavailableReason === "region"
+                  ? t("billing.plans.unavailableRegion")
+                  : t("billing.plans.unavailableTrial")
               }}
             </p>
           </div>
