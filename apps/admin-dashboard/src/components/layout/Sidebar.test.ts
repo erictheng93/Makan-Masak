@@ -149,6 +149,18 @@ describe("Sidebar", () => {
     expect(wrapper.find('[data-testid="nav-item-menu"]').exists()).toBe(false);
   });
 
+  it("offers subscription management to platform admins only", () => {
+    // No restaurant context: the entry must survive the platform-only filter.
+    expect(
+      mountSidebar().find('[data-testid="nav-item-subscriptions"]').exists(),
+    ).toBe(true);
+
+    authState.isAdminRole = false;
+    expect(
+      mountSidebar().find('[data-testid="nav-item-subscriptions"]').exists(),
+    ).toBe(false);
+  });
+
   it("shows the submitted application total on the platform onboarding entry", async () => {
     vi.mocked(onboardingApplicationsService.list).mockResolvedValue({
       applications: [],

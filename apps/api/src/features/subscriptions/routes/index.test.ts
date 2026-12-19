@@ -16,8 +16,11 @@ const mocks = vi.hoisted(() => ({
     listUsageEvents: vi.fn(),
   },
   usageServiceCtor: vi.fn(),
+  planChangeService: {
+    adminChange: vi.fn(),
+  },
+  planChangeServiceCtor: vi.fn(),
   subscriptionService: {
-    changePlan: vi.fn(),
     create: vi.fn(),
     getByRestaurantId: vi.fn(),
     getEffectiveModules: vi.fn(),
@@ -64,6 +67,13 @@ vi.mock("../../../middleware/moduleGate", () => ({
 
 vi.mock("../../../shared/policy/regionPolicyGuards", () => ({
   assertPlanTierAllowed: vi.fn(async () => {}),
+}));
+
+vi.mock("../../billing/services/PlanChangeService", () => ({
+  PlanChangeService: vi.fn(function PlanChangeService(...args: unknown[]) {
+    mocks.planChangeServiceCtor(...args);
+    return mocks.planChangeService;
+  }),
 }));
 
 vi.mock("../../billing/services/UsageService", () => ({
@@ -160,7 +170,7 @@ describe("subscription admin routes", () => {
     mocks.subscriptionService.updateModules.mockResolvedValue(
       subscription({ moduleOverrides: { pos: true } }),
     );
-    mocks.subscriptionService.changePlan.mockResolvedValue(
+    mocks.planChangeService.adminChange.mockResolvedValue(
       subscription({ planTier: "enterprise" }),
     );
     mocks.subscriptionService.setActive.mockResolvedValue(
@@ -214,7 +224,7 @@ describe("subscription admin routes", () => {
         mocks.subscriptionService.getByRestaurantId,
       ).not.toHaveBeenCalled();
       expect(mocks.usageService.getCurrentUsage).not.toHaveBeenCalled();
-      expect(mocks.subscriptionService.changePlan).not.toHaveBeenCalled();
+      expect(mocks.planChangeService.adminChange).not.toHaveBeenCalled();
       expect(mocks.subscriptionService.updateModules).not.toHaveBeenCalled();
       expect(mocks.invalidateSubscriptionCache).not.toHaveBeenCalled();
     },
@@ -450,13 +460,13 @@ describe("subscription admin routes", () => {
     let body = await json(response);
 
     expect(response.status).toBe(200);
-    expect(mocks.subscriptionService.changePlan).toHaveBeenCalledWith(
+    expect(mocks.planChangeServiceCtor).toHaveBeenCalledWith(
+      expect.objectContaining({ DB: { binding: "db" } }),
+    );
+    expect(mocks.planChangeService.adminChange).toHaveBeenCalledWith(
       "restaurant-1",
       "enterprise",
-    );
-    expect(mocks.invalidateSubscriptionCache).toHaveBeenCalledWith(
-      expect.anything(),
-      "restaurant-1",
+      "user-1",
     );
     expect(body).toEqual({
       success: true,
@@ -492,22 +502,8 @@ describe("subscription admin routes", () => {
     });
   });
 
-  it("checks the region before changing plan", async () => {
-    const response = await request("/rest-1/plan", {
-      method: "PATCH",
-      body: JSON.stringify({ planTier: "pro" }),
-      headers: { "Content-Type": "application/json" },
-    });
-
-    expect(response.status).toBe(200);
-    expect(assertPlanTierAllowed).toHaveBeenCalledWith(
-      expect.objectContaining({ DB: expect.anything() }),
-      { restaurantId: "rest-1", planTier: "pro" },
-    );
-  });
-
-  it("does not change the plan when the region refuses it", async () => {
-    vi.mocked(assertPlanTierAllowed).mockRejectedValueOnce(
+  it("propagates PlanChangeService errors", async () => {
+    mocks.planChangeService.adminChange.mockRejectedValueOnce(
       new ApiError("PLAN_NOT_AVAILABLE_IN_REGION", "no", 400),
     );
 
@@ -523,6 +519,5 @@ describe("subscription admin routes", () => {
       code: "PLAN_NOT_AVAILABLE_IN_REGION",
       message: "no",
     });
-    expect(mocks.subscriptionService.changePlan).not.toHaveBeenCalled();
   });
 });

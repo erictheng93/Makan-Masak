@@ -248,6 +248,55 @@ export class PlanChangeService {
     return this.view(updated, region, now, null);
   }
 
+  /**
+   * Platform-admin immediate plan switch. Downgrades apply right away and
+   * inactive subscriptions can still be moved; otherwise it follows the same
+   * guards, cycle restart, override preservation, and audit/notification path
+   * as owner self-service.
+   */
+  async adminChange(
+    restaurantId: string,
+    toTier: PlanTier,
+    actorUserId: string,
+    now = Date.now(),
+  ): Promise<Subscription> {
+    const sub = await this.load(restaurantId);
+    const region = await this.region(restaurantId);
+
+    if (toTier === "trial") {
+      throw conflict(
+        "A shop cannot return to the trial plan",
+        "PLAN_TRIAL_NOT_REENTERABLE",
+      );
+    }
+    if (toTier === sub.planTier) {
+      throw conflict("The shop is already on this plan", "PLAN_UNCHANGED");
+    }
+    await assertPlanTierAllowed(this.env, { restaurantId, planTier: toTier });
+
+    if (
+      this.losesPos(sub, toTier, region) &&
+      (await this.hasOpenCashShift(restaurantId))
+    ) {
+      throw conflict(
+        "Close the open cash shift before leaving a plan with POS",
+        "PLAN_CHANGE_BLOCKED_OPEN_SHIFT",
+      );
+    }
+
+    const updated = await this.switchTier(sub, toTier, now, now, false);
+    if (!updated) throw this.lostRace();
+
+    await this.record("applied", sub, {
+      toTier,
+      effectiveAt: now,
+      immediate: true,
+      actorUserId,
+      now,
+    });
+    return updated;
+  }
+
   async cancelPending(
     restaurantId: string,
     actorUserId: string,
@@ -615,7 +664,7 @@ export class PlanChangeService {
       mode: input.immediate ? "immediate" : "scheduled",
       effectiveAt: input.effectiveAt,
       actorUserId: input.actorUserId,
-      requestedBy: before.pendingRequestedBy ?? null,
+      requestedBy: input.immediate ? null : (before.pendingRequestedBy ?? null),
     };
     const kind = {
       applied: BILLING_NOTIFICATION_KINDS.PLAN_CHANGE_APPLIED,

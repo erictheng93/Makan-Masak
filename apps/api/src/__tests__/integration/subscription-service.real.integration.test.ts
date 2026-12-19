@@ -167,24 +167,15 @@ describe("SubscriptionService", () => {
     });
   });
 
-  it("changes plan tiers, resets overrides, and toggles active status", async () => {
+  it("toggles active status", async () => {
     await seedRestaurant();
     await service.create({
       restaurantId: "restaurant-1",
       planTier: "basic",
     });
-    await service.updateModules("restaurant-1", {
-      overrides: { [MODULES.AI_ANALYTICS]: true },
-    });
 
-    const planChanged = await service.changePlan("restaurant-1", "enterprise");
     const deactivated = await service.setActive("restaurant-1", false);
 
-    expect(planChanged).toMatchObject({
-      restaurantId: "restaurant-1",
-      planTier: "enterprise",
-      moduleOverrides: {},
-    });
     expect(deactivated).toMatchObject({
       restaurantId: "restaurant-1",
       isActive: false,
@@ -195,11 +186,6 @@ describe("SubscriptionService", () => {
     await expect(
       service.updateModules("missing", { overrides: { [MODULES.POS]: true } }),
     ).rejects.toMatchObject({
-      code: "SUBSCRIPTION_NOT_FOUND",
-      status: 404,
-    });
-
-    await expect(service.changePlan("missing", "pro")).rejects.toMatchObject({
       code: "SUBSCRIPTION_NOT_FOUND",
       status: 404,
     });
