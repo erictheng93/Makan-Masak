@@ -208,7 +208,15 @@ describe("SubscriptionService", () => {
       planTier: "pro",
     });
 
+    await testDb.drizzle
+      .update(restaurants)
+      .set({ isActive: false, name: "Inactive cafe" })
+      .where(eq(restaurants.id, "restaurant-2"));
     const rows = await service.listAll();
+    expect(rows.map((row) => row.restaurantName)).toEqual([
+      "Subscription Test Restaurant",
+      "Inactive cafe",
+    ]);
 
     expect(rows.map((row) => row.restaurantId)).toEqual([
       "restaurant-1",

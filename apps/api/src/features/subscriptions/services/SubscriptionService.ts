@@ -1,8 +1,9 @@
 import { drizzle } from "drizzle-orm/d1";
-import { eq } from "drizzle-orm";
+import { eq, getTableColumns } from "drizzle-orm";
 import type { D1Database } from "@makanmasak/database";
 import {
   shopSubscriptions,
+  restaurants,
   PLAN_DEFAULT_MODULES,
   TRIAL_DURATION_DAYS,
   type ModuleKey,
@@ -51,8 +52,12 @@ export class SubscriptionService {
 
   async listAll() {
     return this.db
-      .select()
+      .select({
+        ...getTableColumns(shopSubscriptions),
+        restaurantName: restaurants.name,
+      })
       .from(shopSubscriptions)
+      .leftJoin(restaurants, eq(restaurants.id, shopSubscriptions.restaurantId))
       .orderBy(shopSubscriptions.createdAt);
   }
 

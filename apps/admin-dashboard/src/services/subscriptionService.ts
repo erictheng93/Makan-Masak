@@ -8,6 +8,7 @@ import { api } from "@/services/api";
 export interface Subscription {
   id: string;
   restaurantId: string;
+  restaurantName?: string | null;
   planTier: "trial" | "basic" | "pro" | "enterprise";
   moduleOverrides: Record<string, boolean>;
   isActive: boolean;

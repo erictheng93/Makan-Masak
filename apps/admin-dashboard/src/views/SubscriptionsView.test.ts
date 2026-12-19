@@ -8,7 +8,6 @@ import type { Subscription } from "@/services/subscriptionService";
 const getAll = vi.hoisted(() => vi.fn());
 const changePlan = vi.hoisted(() => vi.fn());
 const getImpact = vi.hoisted(() => vi.fn());
-const apiGet = vi.hoisted(() => vi.fn());
 const confirmModal = vi.hoisted(() => vi.fn());
 
 // `@/i18n` is deliberately not mocked: a key-echo stub hides missing keys.
@@ -16,10 +15,6 @@ vi.mock("@/services/subscriptionService", () => ({
   subscriptionService: { getAll, changePlan },
 }));
 vi.mock("@/services/planService", () => ({ planService: { getImpact } }));
-vi.mock("@/services/api", () => ({
-  api: { get: apiGet },
-  unwrapApiList: (payload: unknown) => payload,
-}));
 vi.mock("@/composables/useConfirmModal", () => ({
   useConfirmModal: () => ({ confirm: confirmModal }),
 }));
@@ -71,22 +66,16 @@ describe("SubscriptionsView", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    apiGet.mockResolvedValue({
-      data: {
-        data: [
-          { id: "rest-1", name: "阿明小吃" },
-          { id: "rest-2", name: "Kopi Corner" },
-        ],
-      },
-    });
     getAll.mockResolvedValue([
       buildSubscription({
+        restaurantName: "阿明小吃",
         moduleOverrides: { pos: true },
         pendingPlanTier: "basic",
         pendingEffectiveAt: "2027-01-15T00:00:00.000Z",
       }),
       buildSubscription({
         id: "sub-2",
+        restaurantName: "Kopi Corner",
         restaurantId: "rest-2",
         planTier: "trial",
         isActive: false,
@@ -161,6 +150,7 @@ describe("SubscriptionsView", () => {
 
     expect(changePlan).toHaveBeenCalledWith("rest-1", "basic");
     expect((select.element as HTMLSelectElement).value).toBe("basic");
+    expect(wrapper.text()).toContain("阿明小吃");
   });
 
   it("blocks the change while a cash shift is open", async () => {

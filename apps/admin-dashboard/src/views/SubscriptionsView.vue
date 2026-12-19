@@ -484,7 +484,6 @@ import {
   type PlanTier,
 } from "@/services/subscriptionService";
 import { planService, type PlanImpact } from "@/services/planService";
-import { api, unwrapApiList } from "@/services/api";
 import { useConfirmModal } from "@/composables/useConfirmModal";
 import { extractApiErrorCode, markErrorHandled } from "@/utils/errorHandler";
 import UsageTab from "@/components/billing/UsageTab.vue";
@@ -521,7 +520,7 @@ const createForm = reactive({
 const confirmDeactivate = ref<string | null>(null);
 
 // Shop names, keyed by restaurant id. The subscription list carries ids only.
-const restaurantNames = ref<Record<string, string>>({});
+const restaurantNames = ref<Record<string, string | null>>({});
 const filters = reactive({
   search: "",
   plan: "" as PlanTier | "",
@@ -602,20 +601,6 @@ function shopLabel(restaurantId: string): string {
   return restaurantNames.value[restaurantId] ?? truncateId(restaurantId);
 }
 
-async function loadRestaurantNames() {
-  try {
-    const response = await api.get<unknown>("/restaurants");
-    restaurantNames.value = Object.fromEntries(
-      unwrapApiList<{ id: string | number; name: string }>(
-        response.data.data,
-      ).map((r) => [String(r.id), r.name]),
-    );
-  } catch (error) {
-    // silent-catch-ok: names are a convenience; rows fall back to the id.
-    console.error("Failed to load restaurant names:", error);
-  }
-}
-
 // ─── Data loading ─────────────────────────────────────────────────────────────
 
 async function loadSubscriptions() {
@@ -623,6 +608,13 @@ async function loadSubscriptions() {
   errorMessage.value = null;
   try {
     subscriptions.value = await subscriptionService.getAll();
+    // Mutation responses omit the joined name. Keep it across row replacements.
+    restaurantNames.value = Object.fromEntries(
+      subscriptions.value.map((sub) => [
+        sub.restaurantId,
+        sub.restaurantName ?? null,
+      ]),
+    );
   } catch (err: unknown) {
     errorMessage.value = resolveUserFacingError(err, t, {
       fallbackKey: "subscriptions.loadError",
@@ -839,14 +831,14 @@ async function onCreateSubscription() {
 
   isCreating.value = true;
   try {
-    const created = await subscriptionService.create({
+    await subscriptionService.create({
       restaurantId: createForm.restaurantId.trim(),
       planTier: createForm.planTier,
       trialEndsAt: createForm.trialEndsAt
         ? new Date(createForm.trialEndsAt).toISOString()
         : null,
     });
-    subscriptions.value.unshift(created);
+    await loadSubscriptions();
     closeCreateModal();
   } catch (err: unknown) {
     createError.value = resolveUserFacingError(err, t, {
@@ -888,10 +880,7 @@ function moduleToggleClass(sub: Subscription, moduleKey: string): string {
 
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 
-onMounted(() => {
-  loadSubscriptions();
-  loadRestaurantNames();
-});
+onMounted(loadSubscriptions);
 </script>
 
 <style scoped>
