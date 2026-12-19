@@ -28,13 +28,6 @@ The 2026-12-14 review found that `WaitingListService.recalculateWaitTimes` ran
 fixed together (estimates now count only earlier compatible tickets; one
 recalculation is five statements). What is left:
 
-### Wait estimates use the Worker's clock for peak hours
-
-`calculateWaitTime` applies the peak (18-20) and off-peak (14-17) multipliers
-from `now.getHours()`. Workers run in UTC, so for a Taiwan shop the peak
-multiplier applies from 02:00 to 04:59 local time. Use the restaurant's
-business timezone offset, which the service already loads for `queue_date`.
-
 ### Print job statistics count retained jobs only
 
 `getQueueStatistics().completed` counts the jobs still held in memory (the

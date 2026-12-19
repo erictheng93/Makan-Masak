@@ -831,7 +831,7 @@ so a token can never be replayed against a different room.
 | POST | `/billing/webhooks/:provider` | 計費供應商 webhook 回呼 | Public (signature verified) |
 | GET | `/billing/plan` | 目前方案、計量週期、排程中的降級與各方案選項（模組／配額） | Owner / Admin |
 | GET | `/billing/plan/impact?planTier=` | 換到該方案會失去的模組與受影響項目數 | Owner / Admin |
-| POST | `/billing/plan/change` | 店主自助換方案（無線上付款） | Owner / Admin |
+| POST | `/billing/plan/change` | 排定降級，升級與離開試用版限平台管理員 | Owner / Admin |
 | DELETE | `/billing/plan/pending` | 取消排程中的降級 | Owner / Admin |
 
 `/billing/plan*` 只開放 role 0 與 1，走一般的 auth + Origin/CSRF 檢查
@@ -842,9 +842,12 @@ so a token can never be replayed against a different room.
 
 規則（`features/billing/services/PlanChangeService.ts`）：
 
-- 付費方案排序 basic < pro < enterprise。升級立即生效；降級在當期計量週期結束時
-  生效（有 `billing_cycle_*` 時取其結束時間，否則取當月 UTC 月底）。離開 trial
-  到任何付費方案一律立即生效；不能回到 trial。
+- 付費方案排序 basic < pro < enterprise。只有平台管理員可升級或從 trial 轉到任何
+  付費方案，變更立即生效。店主須聯絡客服，這些選項會回傳
+  `action: "unavailable"`、`unavailableReason: "approval_required"`，
+  直接送出變更則回 403 `PLAN_APPROVAL_REQUIRED`。不能回到 trial。
+- 店主可自行排定降級或取消排程。降級在當期計量週期結束時生效
+  （有 `billing_cycle_*` 時取其結束時間，否則取當月 UTC 月底）。
 - 立即生效時清掉排程中的降級、保留平台管理員給的 `module_overrides`，並開一個新的
   30 天計量週期（`billing_cycle_start = now`），用量計數因此從 0 開始——已達配額的
   店升級後馬上能再接單。

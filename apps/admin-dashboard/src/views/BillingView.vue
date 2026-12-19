@@ -294,7 +294,10 @@
               }}
             </p>
             <button
-              v-if="option.action !== 'current'"
+              v-if="
+                option.action !== 'current' &&
+                option.unavailableReason !== 'approval_required'
+              "
               type="button"
               class="w-full rounded-full px-5 py-2.5 text-sm font-semibold transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50"
               :class="
@@ -320,9 +323,11 @@
               :data-testid="`plan-unavailable-${option.tier}`"
             >
               {{
-                option.unavailableReason === "region"
-                  ? t("billing.plans.unavailableRegion")
-                  : t("billing.plans.unavailableTrial")
+                option.unavailableReason === "approval_required"
+                  ? t("billing.plans.approvalRequired")
+                  : option.unavailableReason === "region"
+                    ? t("billing.plans.unavailableRegion")
+                    : t("billing.plans.unavailableTrial")
               }}
             </p>
           </div>

@@ -3,7 +3,7 @@
 > **Version**: 2.0
 > **Last Updated**: 2025-10-26
 > **Target Audience**: Restaurant Owners, Managers
-> **Plans, trial and usage**: Shop owners change plans themselves under "Plan & Usage" in the admin dashboard (upgrades are immediate, downgrades take effect at the end of the period, no online payment). See [Plans, trial and usage](../en-US/plans-and-usage.html).
+> **Plans, trial and usage** Contact MakanMasak support to upgrade or switch from trial to a paid plan. Shop owners can schedule a downgrade for the end of the current period and cancel it before it takes effect. [Plans, trial and usage](../en-US/plans-and-usage.html).
 
 ---
 

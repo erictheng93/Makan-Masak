@@ -3,7 +3,7 @@
 > **Phiên bản**: 2.0
 > **Cập nhật**: 2025-10-26
 > **Đối tượng**: Chủ nhà hàng, Quản lý
-> **Gói, dùng thử và mức dùng**: Chủ cửa hàng tự đổi gói tại "Gói & Mức dùng" trong trang quản trị (nâng cấp có hiệu lực ngay, hạ cấp có hiệu lực vào cuối kỳ, không cần thanh toán trực tuyến). Xem [Gói, dùng thử và mức dùng](../vi-VN/plans-and-usage.html).
+> **Gói, dùng thử và mức dùng** Liên hệ bộ phận hỗ trợ MakanMasak để nâng cấp hoặc chuyển từ gói dùng thử sang gói trả phí. Chủ quán có thể lên lịch hạ cấp vào cuối kỳ này và hủy trước khi thay đổi có hiệu lực. [Gói, dùng thử và mức dùng](../vi-VN/plans-and-usage.html).
 
 ---
 

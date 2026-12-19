@@ -6572,8 +6572,8 @@ const idID: Messages = {
     statusInactive: "Nonaktif",
     trialRemaining: "Sisa {days} hari masa uji coba",
     trialExpiredBanner:
-      "Masa uji coba Anda telah berakhir. Semua fitur tetap berfungsi, tetapi mohon pilih paket untuk mendukung MakanMasak.",
-    trialExpiredAction: "Pilih paket",
+      "Masa uji coba telah berakhir. Semua fitur tetap tersedia. Hubungi tim dukungan MakanMasak untuk beralih ke paket berbayar.",
+    trialExpiredAction: "Lihat paket",
     trialExpiredTitle: "Masa uji coba telah berakhir",
     trialExpiredContinue: "Lanjutkan",
     usageTitle: "Pemakaian siklus ini",
@@ -6623,6 +6623,8 @@ const idID: Messages = {
       scheduleDowngrade: "Jadwalkan downgrade, berlaku {date}",
       unavailable: "Tidak tersedia",
       unavailableRegion: "Paket ini belum tersedia di wilayah Anda.",
+      approvalRequired:
+        "Hubungi tim dukungan MakanMasak untuk upgrade atau beralih dari uji coba ke paket berbayar.",
       unavailableTrial:
         "Uji coba hanya untuk toko baru dan tidak dapat dipakai kembali.",
       changed: "Paket diubah menjadi {plan}",

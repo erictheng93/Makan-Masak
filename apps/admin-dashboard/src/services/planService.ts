@@ -16,7 +16,7 @@ export type PlanQuotas = Record<string, { soft: number; hard: number } | null>;
 export interface PlanOption {
   tier: PlanTier;
   action: PlanAction;
-  unavailableReason?: "region" | "trial_not_reenterable";
+  unavailableReason?: "region" | "trial_not_reenterable" | "approval_required";
   effective: "immediately" | "cycle_end" | null;
   effectiveAt: number | null;
   modules: string[];
