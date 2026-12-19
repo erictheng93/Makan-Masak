@@ -256,7 +256,13 @@ router.patch(
     const updated = await service.setActive(restaurantId, isActive);
     await invalidateSubscriptionCache(c, restaurantId);
 
-    return c.json({ success: true, data: updated });
+    return c.json({
+      success: true,
+      data: {
+        ...updated,
+        effectiveModules: service.getEffectiveModules(updated),
+      },
+    });
   },
 );
 

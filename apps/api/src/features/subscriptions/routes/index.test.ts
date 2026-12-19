@@ -499,7 +499,10 @@ describe("subscription admin routes", () => {
     );
     expect(body).toEqual({
       success: true,
-      data: subscription({ isActive: false }),
+      data: {
+        ...subscription({ isActive: false }),
+        effectiveModules: { menu_management: true, pos: true },
+      },
     });
   });
 
