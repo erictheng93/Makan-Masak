@@ -86,10 +86,8 @@ Content-Type: application/json
 The payload is a **sparse patch**: `SubscriptionService.updateModules` merges it
 into the existing map rather than replacing it, so untouched keys survive. The
 admin dashboard's Subscriptions page exposes the same call as a per-module
-toggle chip. Note that the admin `changePlan`
-(`PATCH /api/v1/admin/subscriptions/:restaurantId/plan`) deliberately resets
-`module_overrides` to `{}` — an admin tier switch wipes every override. The
-owner's self-service change (see [Plan Changes](#plan-changes)) keeps them.
+toggle chip. Both the admin subscription route and the billing plan routes
+preserve `module_overrides` across [plan changes](#plan-changes).
 
 Direct SQL (remote D1, break-glass) — write the whole map:
 
@@ -259,10 +257,12 @@ The admin dashboard exposes this data from the Subscriptions page's Usage tab.
 
 ## Plan Changes
 
-Shop owners (role 1, own shop) and platform admins (role 0, `?restaurantId=`)
-change the plan themselves under `/api/v1/billing/plan` — routes and error codes
-in `docs/api/README.md`. There is no online payment; a change is a plain switch,
-implemented in `apps/api/src/features/billing/services/PlanChangeService.ts`.
+Shop owners (role 1, own shop) can schedule and cancel downgrades under
+`/api/v1/billing/plan`. Upgrades and all conversions from trial require a
+platform admin (role 0, `?restaurantId=`). Owners see these options as
+`unavailable` with reason `approval_required` and are directed to support.
+`PlanChangeService.requestChange()` rejects direct attempts with HTTP 403
+`PLAN_APPROVAL_REQUIRED`. See `docs/api/README.md` for the route details.
 
 - Paid tiers rank `basic < pro < enterprise`. An upgrade, or leaving `trial` for
   any paid tier, applies at once: the tier changes, any scheduled downgrade is
@@ -281,5 +281,6 @@ implemented in `apps/api/src/features/billing/services/PlanChangeService.ts`.
   change too. `moduleGate` and `quotaGate` ignore pending changes.
 - An immediate change does not snapshot the partial cycle it ends: there is no
   proration and nothing reads that snapshot.
-- The admin `PATCH /api/v1/admin/subscriptions/:restaurantId/plan` is
-  unchanged: immediate, wipes overrides, keeps the billing dates.
+- The admin `PATCH /api/v1/admin/subscriptions/:restaurantId/plan`
+  calls `adminChange()` directly. It applies even downgrades immediately,
+  preserves overrides, clears pending changes and starts a new 30-day cycle.

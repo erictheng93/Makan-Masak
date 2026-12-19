@@ -69,7 +69,7 @@ role 0 完全繞過閘門。
 ### 4.2 快取
 
 訂閱狀態在 KV 快取 **1 小時**（`CACHE_TTL_SECONDS = 3600`，`subscription:{restaurantId}`）。
-任何改動 `is_active` / `plan_tier` / `module_overrides` 的寫入者——後台、店主自助換方案、
+任何改動 `is_active` / `plan_tier` / `module_overrides` 的寫入者——後台、店主自助降級、
 billing webhook、cron——都必須呼叫 `invalidateSubscriptionCacheForEnv`，否則最長 1 小時內
 舊狀態仍然生效。
 
@@ -80,7 +80,7 @@ billing webhook、cron——都必須呼叫 `invalidateSubscriptionCacheForEnv`�
 | 訂閱列表／單店 | `GET /api/v1/admin/subscriptions`、`/:restaurantId` | 0 |
 | 建立訂閱 | `POST /admin/subscriptions` | 0 |
 | 改模組／方案／狀態 | `PATCH /admin/subscriptions/:restaurantId/modules`、`/plan`、`/status` | 0 |
-| 店主自助換方案（無線上付款） | `GET /api/v1/billing/plan`、`GET /billing/plan/impact`、`POST /billing/plan/change`、`DELETE /billing/plan/pending` | 0、1 |
+| 查詢方案、排定或取消降級、管理員升級或轉付費 | `GET /api/v1/billing/plan`、`GET /billing/plan/impact`、`POST /billing/plan/change`、`DELETE /billing/plan/pending` | 0、1 |
 | 用量與事件 | `GET /admin/subscriptions/:restaurantId/usage`、`/usage/events` | 0 |
 | 金流商回調 | `POST /api/v1/billing/webhooks/:provider` | 公開 + 驗簽 |
 
@@ -93,12 +93,16 @@ billing webhook、cron——都必須呼叫 `invalidateSubscriptionCacheForEnv`�
 店家配額用完（一般限流的 429 沒有這個欄位）。用量由每小時的 `usage-aggregator` 彙總；
 `GET /api/v1/me/usage` 的每個 meter 帶 `state`（`ok` / `warning` / `over`）與 `enforced`。
 
-### 4.5 店主自助換方案
+### 4.5 方案變更
 
-升級（basic < pro < enterprise）與離開 trial 立即生效，並開新的 30 天計量週期，用量從 0
-重新計算；降級排在當期週期結束時，由每日 billing cron 或店主下一次開方案頁時套用。
-不能回到 trial。店主換方案**保留**平台管理員給的模組覆寫；後台的 `PATCH .../plan`
-仍會清掉覆寫。細節見 `docs/architecture/modular-billing.md` 的 Plan Changes。
+店主要升級（basic < pro < enterprise）或從 trial 轉到任何付費方案，須聯絡客服，
+由平台管理員（role 0）操作。店主看到的選項標示 `approval_required`，不顯示升級按鈕。
+直接送出變更會收到 403 `PLAN_APPROVAL_REQUIRED`。試用到期仍可使用，轉付費後不能回到 trial。
+
+店主可自行排定降級，也可在生效前取消。降級於本期結束時生效，由每日 billing cron
+或店主下一次開方案頁時套用。管理後台的 `PATCH .../plan` 走 `adminChange()`，
+包含降級在內的方案變更都立即生效。兩條路徑在變更生效時都保留模組覆寫，
+並開啟新的 30 天計量週期，用量從 0 重新計算。詳見 `docs/architecture/modular-billing.md` 的 Plan Changes。
 
 ## 5. 系統設定
 
