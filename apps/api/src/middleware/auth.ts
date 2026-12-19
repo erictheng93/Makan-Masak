@@ -8,7 +8,10 @@ import {
   forbidden,
   serviceUnavailable,
 } from "../shared/utils/api-error";
-import { resolveStaffPrincipal } from "../shared/services/staff-principal";
+import {
+  findActiveStaffSession,
+  resolveStaffPrincipal,
+} from "../shared/services/staff-principal";
 import { USER_ROLES } from "../shared/constants";
 
 export interface AuthUser {
@@ -672,11 +675,9 @@ export const sseAuthMiddleware = async (
       const userRecord = await loadTokenUser(c, tokenPrincipal(decoded));
       if (!userRecord)
         throw unauthorized("User not found or inactive", "USER_INACTIVE");
-      const session = await c.env.DB.prepare(
-        "SELECT id FROM sessions WHERE id = ? AND user_id = ? AND is_active = 1 AND expires_at_ms > ? LIMIT 1",
-      )
-        .bind(decoded.sid, userRecord.id, Date.now())
-        .first();
+      const session = await findActiveStaffSession(c.env.DB, userRecord.id, {
+        id: decoded.sid,
+      });
       if (!session || userRecord.restaurantId !== decoded.restaurantId)
         throw unauthorized("Session has been invalidated", "TOKEN_INVALIDATED");
       const tokenVersion = typeof decoded.tv === "number" ? decoded.tv : 1;

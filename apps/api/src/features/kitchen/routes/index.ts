@@ -17,6 +17,7 @@ import { orderItemStatusUpdateSchema } from "../schemas/validation";
 import type { OrderItemStatusUpdate } from "../types";
 import { createSuccessResponse } from "../../../shared/utils/response";
 import { forbidden, badRequest } from "../../../shared/utils/api-error";
+import { findActiveStaffSession } from "../../../shared/services/staff-principal";
 import { resolveOrderIdentity } from "../../../shared/services/order-identity";
 
 const app = new Hono<{ Bindings: Env }>();
@@ -225,15 +226,13 @@ app.post(
     const verified = c.get("verifiedJwt");
     if (!verified || typeof verified.payload === "string")
       throw forbidden("Missing staff session");
-    const session = await c.env.DB.prepare(
-      "SELECT id FROM sessions WHERE user_id = ? AND token = ? AND is_active = 1 AND expires_at_ms > ? LIMIT 1",
-    )
-      .bind(user.id, verified.token, Date.now())
-      .first<{ id: string }>();
+    const session = await findActiveStaffSession(c.env.DB, user.id, {
+      token: verified.token,
+    });
     if (!session) throw forbidden("Invalid staff session");
     const sseToken = await sign(
       {
-        id: user.id,
+        sub: user.id,
         username: user.username,
         role: user.role,
         restaurantId,

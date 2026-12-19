@@ -22,17 +22,22 @@ const mocks = vi.hoisted(() => {
   };
 });
 
-vi.mock("../../../middleware/auth", () => ({
-  authMiddleware: vi.fn(async (c, next) => {
-    c.set("verifiedJwt", { token: "staff", payload: { tv: 3 } });
-    c.set("user", mocks.currentUser);
-    await next();
-  }),
-  sseAuthMiddleware: vi.fn(async (c, next) => {
-    c.set("user", mocks.currentUser);
-    await next();
-  }),
-}));
+vi.mock("../../../middleware/auth", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../../../middleware/auth")>();
+  return {
+    authMiddleware: vi.fn(async (c, next) => {
+      c.set("verifiedJwt", { token: "staff", payload: { tv: 3 } });
+      c.set("user", { ...mocks.currentUser, username: "chef" });
+      await next();
+    }),
+    sseAuthMiddleware: vi.fn(async (c, next) => {
+      if (c.req.query("sseToken")) return actual.sseAuthMiddleware(c, next);
+      c.set("user", mocks.currentUser);
+      await next();
+    }),
+  };
+});
 
 const gateMocks = vi.hoisted(() => ({
   // The real `moduleGate(module, resolveGuestRestaurantId?)` takes the module
@@ -96,13 +101,26 @@ vi.mock("../../../shared/services/order-identity", () => ({
 }));
 
 function createEnv() {
+  const sessionRows = vi.fn(async () => [["session-1"]]);
+  const bind = vi.fn(() => ({
+    first: async () => ({
+      ...mocks.currentUser,
+      username: "chef",
+      restaurant_id: mocks.currentUser.restaurantId,
+      is_active: 1,
+      token_version: 3,
+    }),
+    raw: sessionRows,
+  }));
   const store = new Map<string, string>();
   return {
     JWT_SECRET: "test-jwt-secret-for-kitchen-routes-32",
+    sessionRows,
+    bind,
     DB: {
       binding: "db",
       prepare: () => ({
-        bind: () => ({ first: async () => ({ id: "session-1" }) }),
+        bind,
       }),
     },
     CACHE_KV: {
@@ -313,6 +331,8 @@ describe("kitchen routes", () => {
   });
 
   it("issues short-lived scoped tokens for kitchen SSE connections", async () => {
+    const id = "01900000-0000-7000-8000-000000000022";
+    mocks.currentUser.id = id;
     const env = createEnv();
     const response = await app.fetch(
       new Request("https://kitchen.test/restaurant-1/events/token", {
@@ -329,7 +349,7 @@ describe("kitchen routes", () => {
     expect(body.data.expiresIn).toBe(60);
     const payload = await verify(body.data.sseToken, env.JWT_SECRET, "HS256");
     expect(payload).toMatchObject({
-      id: "user-22",
+      sub: id,
       role: 2,
       restaurantId: "restaurant-1",
       sid: "session-1",
@@ -341,9 +361,28 @@ describe("kitchen routes", () => {
     expect(issuedAt).toEqual(expect.any(Number));
     expect(payload.exp).toBe((issuedAt ?? 0) + 60);
     expect(mocks.validateChefAccess).toHaveBeenCalledWith(
-      "user-22",
+      id,
       2,
       "restaurant-1",
+    );
+
+    const url = `https://kitchen.test/restaurant-1/events?sseToken=${body.data.sseToken}`;
+    const controller = new AbortController();
+    const stream = await app.fetch(
+      new Request(url, { signal: controller.signal }),
+      env as never,
+    );
+    controller.abort();
+    expect(stream.status).toBe(200);
+    expect(stream.headers.get("content-type")).toContain("text/event-stream");
+    expect(env.bind).toHaveBeenCalledWith(id, "staff", 1, Date.now(), 1);
+    expect(env.bind).toHaveBeenCalledWith(id, "session-1", 1, Date.now(), 1);
+
+    env.sessionRows.mockResolvedValue([]);
+    await expectApiError(
+      () => app.fetch(new Request(url), env as never),
+      401,
+      "TOKEN_INVALIDATED",
     );
   });
 

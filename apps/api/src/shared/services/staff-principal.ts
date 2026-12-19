@@ -1,3 +1,6 @@
+import { sessions } from "@makanmasak/database";
+import { and, eq, gt } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
 import { ApiError } from "../utils/api-error";
 
 export type StaffPrincipalIdentifier = string | number;
@@ -119,4 +122,26 @@ function invalidPrincipal(): ApiError {
     "Staff principal must be a UUID-v7 user id",
     400,
   );
+}
+
+export function findActiveStaffSession(
+  db: D1Database,
+  userId: string,
+  lookup: { token: string } | { id: string },
+) {
+  return drizzle(db)
+    .select({ id: sessions.id })
+    .from(sessions)
+    .where(
+      and(
+        eq(sessions.userId, userId),
+        "token" in lookup
+          ? eq(sessions.token, lookup.token)
+          : eq(sessions.id, lookup.id),
+        eq(sessions.isActive, true),
+        gt(sessions.expiresAt, new Date()),
+      ),
+    )
+    .limit(1)
+    .get();
 }
