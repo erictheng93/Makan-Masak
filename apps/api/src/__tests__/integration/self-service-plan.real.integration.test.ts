@@ -202,6 +202,7 @@ describe("POST /billing/plan/change — immediate", () => {
       const { restaurantId, ownerToken } = await shop({ tier });
       const res = await call("/billing/plan/change", ownerToken, "POST", {
         planTier: "enterprise",
+        // A forged admin role in the body must not override the owner token.
         role: 0,
       });
       expect(res.status).toBe(403);
