@@ -6638,7 +6638,7 @@ const zhTWRuntimeKeys = {
     trialRemaining: "試用期剩餘 {days} 天",
     trialExpiredBanner:
       "試用期已結束。所有功能仍可使用，如需轉為付費方案，請聯絡 MakanMasak 客服。",
-    trialExpiredAction: "選擇方案",
+    trialExpiredAction: "查看方案",
     trialExpiredTitle: "試用期已結束",
     trialExpiredContinue: "繼續使用",
     usageTitle: "本期用量",

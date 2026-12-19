@@ -6534,7 +6534,7 @@ const viVN: Messages = {
     trialRemaining: "Còn {days} ngày dùng thử",
     trialExpiredBanner:
       "Thời gian dùng thử đã kết thúc. Mọi tính năng vẫn hoạt động. Hãy liên hệ bộ phận hỗ trợ MakanMasak để chuyển sang gói trả phí.",
-    trialExpiredAction: "Chọn gói",
+    trialExpiredAction: "Xem các gói",
     trialExpiredTitle: "Thời gian dùng thử đã kết thúc",
     trialExpiredContinue: "Tiếp tục",
     usageTitle: "Mức dùng kỳ này",

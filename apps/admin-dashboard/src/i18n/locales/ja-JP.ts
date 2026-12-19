@@ -6532,7 +6532,7 @@ const jaJP: Messages = {
     trialRemaining: "試用期間はあと {days} 日です",
     trialExpiredBanner:
       "トライアルは終了しました。全機能を引き続き利用できます。有料プランへの移行は MakanMasak サポートにお問い合わせください。",
-    trialExpiredAction: "プランを選ぶ",
+    trialExpiredAction: "プランを見る",
     trialExpiredTitle: "無料トライアルは終了しました",
     trialExpiredContinue: "続ける",
     usageTitle: "今期の使用量",

@@ -6352,7 +6352,7 @@ const zhCN: Messages = {
     trialRemaining: "试用期剩余 {days} 天",
     trialExpiredBanner:
       "试用期已结束。所有功能仍可使用，如需转为付费方案，请联系 MakanMasak 客服。",
-    trialExpiredAction: "选择方案",
+    trialExpiredAction: "查看方案",
     trialExpiredTitle: "试用期已结束",
     trialExpiredContinue: "继续使用",
     usageTitle: "本期用量",

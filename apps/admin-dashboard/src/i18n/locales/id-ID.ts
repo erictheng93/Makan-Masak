@@ -6573,7 +6573,7 @@ const idID: Messages = {
     trialRemaining: "Sisa {days} hari masa uji coba",
     trialExpiredBanner:
       "Masa uji coba telah berakhir. Semua fitur tetap tersedia. Hubungi tim dukungan MakanMasak untuk beralih ke paket berbayar.",
-    trialExpiredAction: "Pilih paket",
+    trialExpiredAction: "Lihat paket",
     trialExpiredTitle: "Masa uji coba telah berakhir",
     trialExpiredContinue: "Lanjutkan",
     usageTitle: "Pemakaian siklus ini",

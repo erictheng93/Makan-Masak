@@ -6536,7 +6536,7 @@ const enUS: Messages = {
     trialRemaining: "{days} days left in your trial",
     trialExpiredBanner:
       "Your trial has ended. All features still work. Contact MakanMasak support to switch to a paid plan.",
-    trialExpiredAction: "Choose a plan",
+    trialExpiredAction: "View plans",
     trialExpiredTitle: "Your free trial has ended",
     trialExpiredContinue: "Continue",
     usageTitle: "Usage this cycle",
