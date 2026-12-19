@@ -569,13 +569,18 @@ export class RealtimeSession implements DurableObject {
         // Order tokens must never fall back to a wider seat/table match.
         if (auth.orderId)
           return "orderId" in data && auth.orderId === String(data.orderId);
+        if (
+          !auth.tableId ||
+          !("tableId" in data) ||
+          auth.tableId !== String(data.tableId)
+        )
+          return false;
+        if (auth.seatId)
+          return "seatId" in data && auth.seatId === String(data.seatId);
+        // A table QR does not grant access to seat-specific orders.
         return (
-          !!auth.seatId &&
-          !!auth.tableId &&
-          "seatId" in data &&
-          auth.seatId === String(data.seatId) &&
-          "tableId" in data &&
-          auth.tableId === String(data.tableId)
+          eventType === RealtimeEventType.ORDER_STATUS_UPDATE &&
+          (!("seatId" in data) || data.seatId == null)
         );
       }
 

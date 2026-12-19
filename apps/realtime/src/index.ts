@@ -92,7 +92,12 @@ async function connectToRoom(
   );
   if (clientLimited) return clientLimited;
 
-  const id = c.env.REALTIME_SESSION.idFromName(`${roomType}:${roomId}`);
+  // Both /customer/7 and the minted /customer/customer:7 address customer:7.
+  const target =
+    payload.guestFlag && !payload.scope && payload.tableId
+      ? payload.tableId
+      : roomId;
+  const id = c.env.REALTIME_SESSION.idFromName(`${roomType}:${target}`);
   return c.env.REALTIME_SESSION.get(id).fetch(c.req.raw);
 }
 

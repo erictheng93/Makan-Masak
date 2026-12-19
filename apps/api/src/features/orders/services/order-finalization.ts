@@ -19,6 +19,8 @@ export interface OrderStatusBroadcastSnapshot {
   id: string;
   restaurantId: string | number;
   orderNumber?: string | null;
+  tableId?: number | null;
+  seatId?: number | null;
 }
 
 export interface FinalizeOrderStatusSideEffectsOptions {
@@ -108,6 +110,8 @@ async function broadcastOrderStatusUpdate({
     restaurantId: String(order.restaurantId),
     data: {
       orderId: order.id,
+      tableId: order.tableId?.toString(),
+      seatId: order.seatId?.toString(),
       orderNumber: order.orderNumber || `#${order.id}`,
       status: newStatus,
       previousStatus,

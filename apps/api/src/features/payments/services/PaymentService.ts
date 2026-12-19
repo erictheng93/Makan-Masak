@@ -492,11 +492,7 @@ export class PaymentService {
       try {
         await finalizeOrderStatusSideEffects({
           env: this.env,
-          order: {
-            id: existing.id,
-            restaurantId: existing.restaurantId,
-            orderNumber: existing.orderNumber,
-          },
+          order: existing,
           previousStatus: existing.status as OrderStatus,
           newStatus: "paid",
           updatedBy:

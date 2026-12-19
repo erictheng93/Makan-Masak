@@ -1086,7 +1086,11 @@ describe("OrdersService workflows", () => {
   it("updates order status with version guard and realtime event", async () => {
     const env = createEnv();
     const previous = createOrder({ status: "confirmed", version: 7 });
-    const updated = createOrder({ status: "preparing", version: 8 });
+    const updated = createOrder({
+      status: "preparing",
+      version: 8,
+      tableId: 7,
+    });
     updateBaseOrderStatus.mockResolvedValue(updated);
     const service = new OrdersService(env as never);
 
@@ -1115,6 +1119,7 @@ describe("OrdersService workflows", () => {
         restaurantId: "restaurant-1",
         data: expect.objectContaining({
           orderId: "42",
+          tableId: "7",
           previousStatus: "confirmed",
           status: "preparing",
           message: "started",

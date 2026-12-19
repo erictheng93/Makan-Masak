@@ -132,7 +132,11 @@ export class RealtimeBroadcastService {
   async broadcastOrderStatusUpdate(
     event: OrderStatusUpdateEvent,
   ): Promise<BroadcastResult> {
-    return this.broadcastStaffAndCustomer(event, event.data.orderId);
+    return this.broadcastStaffAndCustomer(
+      event,
+      event.data.orderId,
+      event.data.tableId,
+    );
   }
 
   async broadcastOrderItemStatusUpdate(
@@ -183,10 +187,12 @@ export class RealtimeBroadcastService {
   private async broadcastStaffAndCustomer(
     event: NewOrderEvent | OrderStatusUpdateEvent | OrderCancelledEvent,
     orderId: string | number,
+    tableId?: string,
   ): Promise<BroadcastResult> {
     const results = await Promise.all([
       this.broadcastRestaurantAndKitchen(event),
       this.broadcastEvent("customer", `order:${orderId}`, event),
+      ...(tableId ? [this.broadcastEvent("customer", tableId, event)] : []),
     ]);
 
     const failed = results.find((result) => !result.success);

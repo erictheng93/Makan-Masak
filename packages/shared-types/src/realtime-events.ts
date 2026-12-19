@@ -258,6 +258,8 @@ export interface OrderStatusUpdateEvent extends BaseRealtimeEvent {
   data: {
     /** 訂單 ID */
     orderId: string;
+    tableId?: string;
+    seatId?: string;
     /** 訂單公開 UUID */
     orderPublicId?: string;
     /** 訂單編號 */

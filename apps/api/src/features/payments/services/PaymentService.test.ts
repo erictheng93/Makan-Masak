@@ -1079,6 +1079,8 @@ describe("PaymentService", () => {
         order({
           orderNumber: "A001",
           status: "served",
+          tableId: 7,
+          seatId: 3,
         }),
       ],
     ]);
@@ -1101,10 +1103,11 @@ describe("PaymentService", () => {
       },
     );
 
-    // kitchen + admin rooms (admin added in bug-inventory fix #1), plus the
-    // per-order customer room that 2b894649 added so the diner's order
-    // tracking page updates on payment.
-    expect(setup.fetch).toHaveBeenCalledTimes(3);
+    // Kitchen, admin, order and table rooms.
+    expect(setup.fetch).toHaveBeenCalledTimes(4);
+    expect(setup.env.REALTIME_SESSION!.idFromName).toHaveBeenCalledWith(
+      "customer:7",
+    );
 
     const event = JSON.parse(
       String(setup.fetch.mock.calls[0]?.[1]?.body),
@@ -1115,6 +1118,8 @@ describe("PaymentService", () => {
       data: {
         orderId: "order-101",
         orderNumber: "A001",
+        tableId: "7",
+        seatId: "3",
         previousStatus: "served",
         status: "paid",
         updatedBy: {

@@ -1023,6 +1023,30 @@ describe("RealtimeSession message, routing, and validation behavior", () => {
     ).toBe(false);
   });
 
+  it("isolates status updates by table, seat and order", () => {
+    const session = internals(createSession(createEnv()));
+    const table = connection();
+    const seat = connection({ auth: { ...table.auth!, seatId: "3" } });
+    const update = event("status");
+    update.type = RealtimeEventType.ORDER_STATUS_UPDATE;
+    update.data.tableId = "7";
+    expect(session.shouldSendEventToConnection(update, table)).toBe(true);
+    expect(session.shouldSendEventToConnection(update, seat)).toBe(false);
+    expect(
+      session.shouldSendEventToConnection(
+        update,
+        connection({ auth: { ...table.auth!, orderId: "1002" } }),
+      ),
+    ).toBe(false);
+    update.data.seatId = "3";
+    expect(session.shouldSendEventToConnection(update, table)).toBe(false);
+    expect(session.shouldSendEventToConnection(update, seat)).toBe(true);
+    update.data.seatId = "4";
+    expect(session.shouldSendEventToConnection(update, seat)).toBe(false);
+    update.data = { orderId: 1001, tableId: "8" };
+    expect(session.shouldSendEventToConnection(update, table)).toBe(false);
+  });
+
   it("covers event routing decisions for roles and event families", () => {
     const session = createSession(createEnv());
     const customer = connection();

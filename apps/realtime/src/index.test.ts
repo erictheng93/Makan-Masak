@@ -188,28 +188,31 @@ describe("realtime worker routes", () => {
     expect(response.headers.get("Access-Control-Allow-Origin")).toBeNull();
   });
 
-  it("forwards an authenticated customer upgrade to the room Durable Object", async () => {
-    const env = createEnv();
-    const token = buildToken({
-      roomType: "customer",
-      roomId: "customer:table-1",
-      role: "customer",
-      guestFlag: true,
-      tableId: "table-1",
-    });
-    const response = await worker.fetch(
-      upgradeRequest("/customer/table-1", token),
-      env,
-    );
+  it.each(["table-1", "customer:table-1"])(
+    "routes customer path %s to the same table room",
+    async (room) => {
+      const env = createEnv();
+      const token = buildToken({
+        roomType: "customer",
+        roomId: "customer:table-1",
+        role: "customer",
+        guestFlag: true,
+        tableId: "table-1",
+      });
+      const response = await worker.fetch(
+        upgradeRequest(`/customer/${room}`, token),
+        env,
+      );
 
-    expect(response.status).toBe(200);
-    expect(env.REALTIME_SESSION.idFromName).toHaveBeenCalledWith(
-      "customer:table-1",
-    );
-    const durable = vi.mocked(env.REALTIME_SESSION.get).mock.results[0]
-      .value as { fetch: ReturnType<typeof vi.fn> };
-    expect(durable.fetch).toHaveBeenCalledWith(expect.any(Request));
-  });
+      expect(response.status).toBe(200);
+      expect(env.REALTIME_SESSION.idFromName).toHaveBeenCalledWith(
+        "customer:table-1",
+      );
+      const durable = vi.mocked(env.REALTIME_SESSION.get).mock.results[0]
+        .value as { fetch: ReturnType<typeof vi.fn> };
+      expect(durable.fetch).toHaveBeenCalledWith(expect.any(Request));
+    },
+  );
 
   it("forwards admin and kitchen upgrades to matching Durable Objects", async () => {
     const adminEnv = createEnv();
