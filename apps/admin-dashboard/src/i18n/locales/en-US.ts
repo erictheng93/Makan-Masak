@@ -6585,6 +6585,7 @@ const enUS: Messages = {
       scheduleDowngrade: "Schedule downgrade, effective {date}",
       unavailable: "Unavailable",
       unavailableRegion: "This plan is not available in your region yet.",
+      approvalRequired: "Contact support to request an upgrade.",
       unavailableTrial:
         "The trial is for new shops only and cannot be re-entered.",
       changed: "Plan changed to {plan}",

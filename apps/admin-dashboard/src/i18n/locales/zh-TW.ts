@@ -6686,6 +6686,7 @@ const zhTWRuntimeKeys = {
       scheduleDowngrade: "排定降級，{date} 生效",
       unavailable: "無法選擇",
       unavailableRegion: "此方案在您所在的地區尚未提供。",
+      approvalRequired: "請聯絡客服申請升級。",
       unavailableTrial: "試用版僅限新店家，無法再回到試用版。",
       changed: "方案已變更為{plan}",
       scheduled: "已排定降級為{plan}",

@@ -81,7 +81,10 @@ function planRestaurantId<E extends { Bindings: Env }>(c: Context<E>): string {
 }
 
 plan.get("/", async (c) => {
-  const data = await new PlanChangeService(c.env).getPlan(planRestaurantId(c));
+  const data = await new PlanChangeService(
+    c.env,
+    c.get("user").role === 0,
+  ).getPlan(planRestaurantId(c));
   return c.json({ success: true, data });
 });
 
@@ -92,10 +95,10 @@ plan.get(
   ),
   async (c) => {
     const { planTier } = c.get("validatedQuery") as { planTier: PlanTier };
-    const data = await new PlanChangeService(c.env).getImpact(
-      planRestaurantId(c),
-      planTier,
-    );
+    const data = await new PlanChangeService(
+      c.env,
+      c.get("user").role === 0,
+    ).getImpact(planRestaurantId(c), planTier);
     return c.json({ success: true, data });
   },
 );
@@ -105,20 +108,19 @@ plan.post(
   validateBody(z.object({ planTier: planTierSchema })),
   async (c) => {
     const { planTier } = c.get("validatedBody") as { planTier: PlanTier };
-    const data = await new PlanChangeService(c.env).requestChange(
-      planRestaurantId(c),
-      planTier,
-      c.get("user").id,
-    );
+    const data = await new PlanChangeService(
+      c.env,
+      c.get("user").role === 0,
+    ).requestChange(planRestaurantId(c), planTier, c.get("user").id);
     return c.json({ success: true, data });
   },
 );
 
 plan.delete("/pending", async (c) => {
-  const data = await new PlanChangeService(c.env).cancelPending(
-    planRestaurantId(c),
-    c.get("user").id,
-  );
+  const data = await new PlanChangeService(
+    c.env,
+    c.get("user").role === 0,
+  ).cancelPending(planRestaurantId(c), c.get("user").id);
   return c.json({ success: true, data });
 });
 

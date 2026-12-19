@@ -6582,6 +6582,7 @@ const jaJP: Messages = {
       unavailable: "選択できません",
       unavailableRegion:
         "このプランはお住まいの地域ではまだ提供されていません。",
+      approvalRequired: "アップグレードはサポートにお問い合わせください。",
       unavailableTrial:
         "トライアルは新規店舗のみで、再度利用することはできません。",
       changed: "プランを{plan}に変更しました",
