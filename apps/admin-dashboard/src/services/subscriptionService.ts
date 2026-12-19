@@ -88,7 +88,7 @@ class SubscriptionService {
   async create(data: {
     restaurantId: string;
     planTier: PlanTier;
-    trialEndsAt?: string | null;
+    trialEndsAt?: string;
     notes?: string | null;
   }): Promise<Subscription> {
     const response = await this.api.post<Subscription>(

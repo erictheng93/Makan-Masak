@@ -5,6 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Component } from "vue";
 import type { Subscription } from "@/services/subscriptionService";
 
+const create = vi.hoisted(() => vi.fn());
 const getAll = vi.hoisted(() => vi.fn());
 const changePlan = vi.hoisted(() => vi.fn());
 const getImpact = vi.hoisted(() => vi.fn());
@@ -12,7 +13,7 @@ const confirmModal = vi.hoisted(() => vi.fn());
 
 // `@/i18n` is deliberately not mocked: a key-echo stub hides missing keys.
 vi.mock("@/services/subscriptionService", () => ({
-  subscriptionService: { getAll, changePlan },
+  subscriptionService: { create, getAll, changePlan },
 }));
 vi.mock("@/services/planService", () => ({ planService: { getImpact } }));
 vi.mock("@/composables/useConfirmModal", () => ({
@@ -121,6 +122,24 @@ describe("SubscriptionsView", () => {
     await status.setValue("inactive");
     expect(rows()).toHaveLength(0);
     expect(wrapper.text()).toContain("沒有符合條件的訂閱");
+  });
+
+  it("omits a hidden trial date when creating a paid subscription", async () => {
+    const wrapper = await mountView();
+    await wrapper.get("button").trigger("click");
+    await wrapper.get('input[type="text"]').setValue("rest-3");
+    await wrapper.get('input[type="date"]').setValue("2027-01-01");
+    await wrapper.findAll("select").at(-1)!.setValue("basic");
+    await wrapper
+      .findAll("button")
+      .find((b) => b.text() === "建立訂閱")!
+      .trigger("click");
+    await flushPromises();
+    expect(create).toHaveBeenCalledWith({
+      restaurantId: "rest-3",
+      planTier: "basic",
+    });
+    expect(getAll).toHaveBeenCalledTimes(2);
   });
 
   it("asks for confirmation with the impact before changing a plan", async () => {

@@ -841,9 +841,9 @@ async function onCreateSubscription() {
     await subscriptionService.create({
       restaurantId: createForm.restaurantId.trim(),
       planTier: createForm.planTier,
-      trialEndsAt: createForm.trialEndsAt
-        ? new Date(createForm.trialEndsAt).toISOString()
-        : null,
+      ...(createForm.planTier === "trial" && createForm.trialEndsAt
+        ? { trialEndsAt: new Date(createForm.trialEndsAt).toISOString() }
+        : {}),
     });
     await loadSubscriptions();
     closeCreateModal();
