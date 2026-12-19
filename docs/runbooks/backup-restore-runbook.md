@@ -24,10 +24,14 @@ rows, or a DR exercise.
 >   profile in `apps/backup-scheduler/wrangler.toml`. It includes polling,
 >   health checks, daily retention and cleanup, and weekly reports. Set
 >   `BACKUP_POLL_INTERVAL_MINUTES` in the production API vars to the same
->   polling interval (`1` or `360`). Deploy the scheduler with
->   `cd apps/backup-scheduler && pnpm run deploy:prod`, then set
->   `TENANT_BACKUPS_ENABLED` to exactly `true` and deploy the API with
->   `cd apps/api && pnpm run deploy:prod`. The R2 bucket and its 90-day
+>   polling interval (`1` or `360`). The production workflow skips the
+>   scheduler. From the repository root on the verified commit, run
+>   `pnpm run check:prod-config` and `pnpm --dir apps/backup-scheduler run build:prod`.
+>   Deploy it explicitly with
+>   `pnpm --dir apps/backup-scheduler run deploy --env production`.
+>   Verify the cron triggers before setting
+>   `TENANT_BACKUPS_ENABLED` to exactly `true` and deploying the API through
+>   the Production Deploy workflow. The R2 bucket and its 90-day
 >   retention rule survive. That feature is a
 >   tenant-facing product capability, not this platform's disaster recovery.
 
