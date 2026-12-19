@@ -230,6 +230,8 @@ function mapStyle(): string | StyleSpecification {
         "source-layer": "places",
         layout: {
           "text-field": ["coalesce", ["get", "name:zh"], ["get", "name"]],
+          // MapLibre's default "Open Sans Regular,Arial Unicode MS Regular" 404s on every glyph host we use.
+          "text-font": ["Noto Sans Regular"],
           "text-size": 12,
         },
         paint: {

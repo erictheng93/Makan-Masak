@@ -267,6 +267,29 @@ describe("MarketLocationMap", () => {
     ).toBe(true);
   });
 
+  it("requests a label font the glyph host serves", async () => {
+    vi.stubEnv("VITE_MAP_STYLE_URL", "");
+    vi.stubEnv("VITE_MAP_PM_TILES_URL", "https://tiles.test/taiwan.pmtiles");
+    vi.stubEnv(
+      "VITE_MAP_GLYPHS_URL",
+      "https://tiles.test/fonts/{fontstack}/{range}.pbf",
+    );
+
+    mount(MarketLocationMap, {
+      props: { market: market(), vendors: [vendor()] },
+    });
+    await vi.dynamicImportSettled();
+
+    const { style } = maplibreMock.Map.mock.calls.at(-1)![0];
+    const places = style.layers.find(
+      (layer: { id: string }) => layer.id === "places",
+    );
+    expect(style.glyphs).toBe(
+      "https://tiles.test/fonts/{fontstack}/{range}.pbf",
+    );
+    expect(places.layout["text-font"]).toEqual(["Noto Sans Regular"]);
+  });
+
   it("removes the map instance on unmount", async () => {
     mapOn.mockImplementation((event: string, callback: () => void) => {
       if (event === "load") callback();

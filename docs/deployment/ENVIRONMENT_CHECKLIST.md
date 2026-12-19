@@ -273,9 +273,10 @@
   - [ ] `apps/image-processor/wrangler.toml`
 
 - [ ] 🚀 Map Tiles Bucket / Object 已準備（若使用 Protomaps PMTiles）
-  - [ ] `makanmakan-map-tiles-prod` 或等效 production bucket 已建立
+  - [ ] `makanmasak-map-tiles-prod` 或等效 production bucket 已建立
   - [ ] production PMTiles archive 已上傳
-  - [ ] public/custom domain URL 可被瀏覽器讀取
+  - [ ] glyph PBF（`fonts/Noto Sans Regular/`）已上傳到同一個 bucket
+  - [ ] 透過 custom domain（`tiles.makanmasak.com`）可被瀏覽器讀取；`r2.dev` 已關閉
   - [ ] CORS 已允許 PMTiles Range requests
 
 ### Customer App Map Variables (Production)

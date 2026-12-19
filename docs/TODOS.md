@@ -715,17 +715,20 @@ below are what is missing or rough. Credentials, flags and production data are
 tracked in [#425](https://github.com/erictheng93/Makan-Masak/issues/425) and
 are not repeated here. Found by reading code, not by driving a browser.
 
-**Map infrastructure (P2, Open)** — `apps/customer-app/src/components/markets/MarketLocationMap.vue`, `.env.production`, `wrangler.toml`
+**Map infrastructure (P2, Open)** — `apps/customer-app/src/components/markets/MarketLocationMap.vue`, `.env.production`
 
-- `VITE_MAP_PM_TILES_URL` points at a `pub-….r2.dev` URL. Cloudflare rate-limits
-  `r2.dev` and documents it as development-only; put the bucket behind a custom
-  domain before real traffic.
-- `VITE_MAP_GLYPHS_URL` is `protomaps.github.io` (third-party GitHub Pages). If it
-  goes away every map label disappears. Copy the font PBFs into the same R2 bucket.
-- The only tile file is `taiwan.pmtiles`, while the platform supports MYR and VND
-  shops. Coverage was inferred from the filename, not measured — check what a
-  market outside Taiwan renders before onboarding one. `VITE_MAP_STYLE_URL`
-  already overrides the whole style if a second source is needed.
+- Done 2026-12-19: tiles and glyphs moved off `r2.dev` and `protomaps.github.io`.
+  `makanmasak-map-tiles-prod` is served at `tiles.makanmasak.com` (custom domain,
+  Cloudflare-cached), the `Noto Sans Regular` glyph PBFs live in the same bucket
+  under `fonts/`, and the bucket's `r2.dev` URL is disabled. The URLs are in
+  `apps/customer-app/.env.production` because `VITE_*` is fixed at build time.
+  The `places` layer now names `Noto Sans Regular`; before, MapLibre asked for
+  its default font stack, which 404'd, so street labels never rendered.
+- Still open: the only tile file is `taiwan.pmtiles`, while the platform supports
+  MYR and VND shops. Coverage was inferred from the filename, not measured —
+  check what a market outside Taiwan renders before onboarding one.
+  `VITE_MAP_STYLE_URL` already overrides the whole style if a second source is
+  needed.
 
 **Cross-stall checkout has no usable payment method (P1, Open — product decision)** — `MarketCheckoutTrackingView.vue`, `MarketDetailView.vue`
 
