@@ -351,7 +351,8 @@ cat <<'NEXT'
     gh run watch $(gh run list --workflow=deploy-production.yml -L1 \
       --json databaseId -q '.[0].databaseId')
 
-  apps/backup-scheduler is the first package that "pnpm -r run deploy:prod"
-  reaches, so that is where a bad token surfaces first.
+  A bad token surfaces in the first package "pnpm -r run deploy:prod"
+  reaches. apps/backup-scheduler is no longer one of them: it has no
+  deploy:prod script and is deployed by hand.
 
 NEXT

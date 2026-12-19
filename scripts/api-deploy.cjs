@@ -13,8 +13,9 @@
  * Otherwise the version is tagged with its commit so the rollback guard can
  * check it against apps/api/rollback-floor.json.
  *
- * Despite the name it serves every production Worker (api, management-api,
- * realtime, image-processor, backup-scheduler): the app is the cwd's
+ * Despite the name it serves every production Worker that has a deploy:prod
+ * script (api, management-api, realtime, image-processor; backup-scheduler is
+ * deployed by hand, see docs/runbooks/backup-restore-runbook.md): the app is the cwd's
  * `apps/<name>`, so each version carries the commit in its message and
  * `pnpm deploy:status` can read it back. The tag only matters to api's
  * rollback guard.
