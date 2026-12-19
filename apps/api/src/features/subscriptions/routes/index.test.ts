@@ -454,7 +454,7 @@ describe("subscription admin routes", () => {
   it("changes plan tiers and active status", async () => {
     let response = await request("/restaurant-1/plan", {
       method: "PATCH",
-      body: JSON.stringify({ planTier: "enterprise" }),
+      body: JSON.stringify({ planTier: "enterprise", expectedPlanTier: "pro" }),
       headers: { "Content-Type": "application/json" },
     });
     let body = await json(response);
@@ -467,6 +467,7 @@ describe("subscription admin routes", () => {
       "restaurant-1",
       "enterprise",
       "user-1",
+      "pro",
     );
     expect(body).toEqual({
       success: true,

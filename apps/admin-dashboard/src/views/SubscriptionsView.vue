@@ -745,6 +745,7 @@ async function onPlanChange(sub: Subscription, event: Event) {
     const updated = await subscriptionService.changePlan(
       sub.restaurantId,
       planTier,
+      sub.planTier,
     );
     const idx = subscriptions.value.findIndex(
       (s) => s.restaurantId === sub.restaurantId,

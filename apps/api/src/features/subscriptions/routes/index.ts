@@ -225,11 +225,12 @@ router.patch(
   zValidator("json", changePlanSchema, unifiedValidationHook),
   async (c) => {
     const restaurantId = requirePathParam(c, "restaurantId");
-    const { planTier } = c.req.valid("json");
+    const { planTier, expectedPlanTier } = c.req.valid("json");
     const updated = await new PlanChangeService(c.env).adminChange(
       restaurantId,
       planTier,
       c.get("user").id,
+      expectedPlanTier,
     );
     const service = new SubscriptionService(c.env.DB);
 

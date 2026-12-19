@@ -34,6 +34,7 @@ export const updateModulesSchema = z.lazy(() =>
 export const changePlanSchema = z.lazy(() =>
   z.object({
     planTier: planTierEnum,
+    expectedPlanTier: planTierEnum.optional(),
   }),
 );
 

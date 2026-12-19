@@ -1065,6 +1065,20 @@ describe("PATCH /admin/subscriptions/:restaurantId/plan — admin change", () =>
     expect((await subOf(restaurantId)).planTier).toBe("pro");
   });
 
+  it("rejects an outdated admin confirmation even before the server loads the plan", async () => {
+    const { restaurantId } = await shop({ tier: "pro" });
+    const { adminToken } = await adminActor();
+    const res = await call(
+      `/admin/subscriptions/${restaurantId}/plan`,
+      adminToken,
+      "PATCH",
+      { planTier: "enterprise", expectedPlanTier: "basic" },
+    );
+    expect(res.status).toBe(409);
+    expect((await json(res)).error?.code).toBe("PLAN_CHANGE_CONFLICT");
+    expect((await subOf(restaurantId)).planTier).toBe("pro");
+  });
+
   it("answers PLAN_CHANGE_CONFLICT when the tier moved underneath adminChange", async () => {
     const now = Date.now();
     const { restaurantId } = await shop({

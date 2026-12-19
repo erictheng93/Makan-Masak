@@ -118,10 +118,11 @@ class SubscriptionService {
   async changePlan(
     restaurantId: string,
     planTier: PlanTier,
+    expectedPlanTier: PlanTier,
   ): Promise<Subscription> {
     const response = await this.api.patch<Subscription>(
       `/admin/subscriptions/${restaurantId}/plan`,
-      { planTier },
+      { planTier, expectedPlanTier },
     );
     return response.data.data!;
   }

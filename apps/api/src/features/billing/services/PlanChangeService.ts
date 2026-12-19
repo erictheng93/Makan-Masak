@@ -258,9 +258,12 @@ export class PlanChangeService {
     restaurantId: string,
     toTier: PlanTier,
     actorUserId: string,
+    expectedPlanTier?: PlanTier,
     now = Date.now(),
   ): Promise<Subscription> {
     const sub = await this.load(restaurantId);
+    if (expectedPlanTier && expectedPlanTier !== sub.planTier)
+      throw this.lostRace();
     const region = await this.region(restaurantId);
 
     if (toTier === "trial") {

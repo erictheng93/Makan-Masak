@@ -148,7 +148,7 @@ describe("SubscriptionsView", () => {
     await select.setValue("basic");
     await flushPromises();
 
-    expect(changePlan).toHaveBeenCalledWith("rest-1", "basic");
+    expect(changePlan).toHaveBeenCalledWith("rest-1", "basic", "pro");
     expect((select.element as HTMLSelectElement).value).toBe("basic");
     expect(wrapper.text()).toContain("阿明小吃");
   });
