@@ -47,7 +47,7 @@
               </h3>
               <p
                 id="confirm-modal-message"
-                class="text-[14px] text-ios-secondary mb-6"
+                class="break-words text-[14px] text-ios-secondary mb-6"
               >
                 {{ modalState.message }}
               </p>

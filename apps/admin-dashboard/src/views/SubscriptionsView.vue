@@ -1,7 +1,9 @@
 <template>
   <div class="ui-page min-h-screen bg-ios-bg p-5 space-y-5">
     <!-- Header -->
-    <div class="ui-toolbar flex items-center justify-between">
+    <div
+      class="ui-toolbar flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+    >
       <div>
         <h1 class="ui-page-heading text-3xl font-bold text-ios-text">
           {{ t("subscriptions.title") }}
@@ -11,7 +13,7 @@
         </p>
       </div>
       <button
-        class="flex items-center gap-2 px-5 py-2.5 rounded-full bg-primary-700 text-white text-sm font-semibold hover:bg-primary-800 transition-all duration-200 shadow-sm"
+        class="flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-primary-700 text-white text-sm font-semibold hover:bg-primary-800 transition-all duration-200 shadow-sm"
         @click="showCreateModal = true"
       >
         <Plus class="w-4 h-4" />
@@ -151,11 +153,15 @@
       >
         <!-- Card header -->
         <div class="p-5">
-          <div class="ui-toolbar flex items-start justify-between gap-4">
+          <div
+            class="ui-toolbar flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
+          >
             <!-- Left: restaurant info + plan badge -->
-            <div class="flex-1 min-w-0">
+            <div class="flex-1 min-w-0 max-w-full">
               <div class="flex items-center gap-2.5 flex-wrap">
-                <span class="text-base font-semibold text-ios-text">
+                <span
+                  class="min-w-0 [overflow-wrap:anywhere] text-base font-semibold text-ios-text"
+                >
                   {{ shopLabel(sub.restaurantId) }}
                 </span>
                 <span
@@ -214,7 +220,7 @@
             </div>
 
             <!-- Right: kill switch + plan change -->
-            <div class="flex items-center gap-3 flex-shrink-0">
+            <div class="flex flex-wrap items-center gap-3 sm:shrink-0">
               <!-- Plan change dropdown -->
               <div class="relative">
                 <select
@@ -438,7 +444,7 @@
               </h2>
               <p class="text-sm text-ios-secondary">
                 {{ t("subscriptions.confirmDeactivateMessage") }}
-                <span class="font-medium text-ios-text">{{
+                <span class="break-words font-medium text-ios-text">{{
                   shopLabel(confirmDeactivate)
                 }}</span>
               </p>
