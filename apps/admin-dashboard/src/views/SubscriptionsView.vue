@@ -611,7 +611,7 @@ async function loadRestaurantNames() {
       ).map((r) => [String(r.id), r.name]),
     );
   } catch (error) {
-    // Names are a convenience: rows fall back to the id and stay usable.
+    // silent-catch-ok: names are a convenience; rows fall back to the id.
     console.error("Failed to load restaurant names:", error);
   }
 }
