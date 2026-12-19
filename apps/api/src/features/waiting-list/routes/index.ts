@@ -31,6 +31,7 @@ import {
   notFound,
   forbidden,
   badRequest,
+  conflict,
 } from "../../../shared/utils/api-error";
 import { strictRateLimit } from "../../../middleware/rateLimit";
 
@@ -373,6 +374,9 @@ app.get("/:id/tables", requireRole([0, 1, 3, 4]), async (c) => {
   const id = c.req.param("id");
   if (!id) throw badRequest("Missing id parameter", "MISSING_PARAM");
   const entry = await requireEntryAccess(service, id, c.get("user"));
+  if (entry.status !== WaitingStatus.WAITING) {
+    throw conflict("僅等待中的候位票可查詢桌位", "WAITING_TICKET_NOT_WAITING");
+  }
   const tables = await service.listAvailableTables(
     entry.restaurantId,
     entry.partySize,

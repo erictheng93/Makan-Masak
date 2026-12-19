@@ -850,6 +850,29 @@ describe("ReservationService capacity accounting — real D1", () => {
     );
   });
 
+  it("lists free tables while excluding called and confirmed holds", async () => {
+    const queue = new WaitingListService(testDb.db, {
+      JWT_SECRET: "test",
+      NODE_ENV: "test",
+    });
+    for (const id of [30, 31, 32, 33])
+      await seedTable(testDb, id, { capacity: 2 });
+    await seedWaitingEntry(testDb, "called", { status: "called", tableId: 31 });
+    await seedWaitingEntry(testDb, "confirmed", {
+      status: "confirmed",
+      tableId: 32,
+      queueNumber: 2,
+    });
+    await seedWaitingEntry(testDb, "expired", {
+      status: "expired",
+      tableId: 33,
+      queueNumber: 3,
+    });
+
+    const tables = await queue.listAvailableTables(RESTAURANT_ID, 2);
+    expect(tables.map(({ id }) => id)).toEqual([30, 33]);
+  });
+
   it("does not assign a waiting-list table already held by another active ticket", async () => {
     await seedTable(testDb, 30, { number: "B1", capacity: 2 });
     await seedTable(testDb, 31, { number: "B2", capacity: 2 });

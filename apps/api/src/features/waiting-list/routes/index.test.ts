@@ -143,6 +143,7 @@ const entry = {
   customerPhone: "0912345678",
   partySize: 2,
   queueDisplay: "A001",
+  status: "waiting",
 };
 
 beforeEach(() => {
@@ -388,6 +389,19 @@ describe("waiting list routes", () => {
     expect(response.status).toBe(403);
     expect(serviceFns.getWaitingStats).not.toHaveBeenCalled();
   });
+
+  it.each(["called", "confirmed", "seated", "cancelled", "expired", "no_show"])(
+    "rejects table lookup for a %s ticket",
+    async (status) => {
+      serviceFns.getWaitingListEntryById.mockResolvedValueOnce({
+        ...entry,
+        status,
+      });
+      const response = await request("/ticket-1/tables");
+      expect(response.status).toBe(409);
+      expect(serviceFns.listAvailableTables).not.toHaveBeenCalled();
+    },
+  );
 
   it("looks up tables using the authorized ticket's shop and size", async () => {
     serviceFns.listAvailableTables.mockResolvedValue([
