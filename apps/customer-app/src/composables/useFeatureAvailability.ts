@@ -47,7 +47,7 @@ async function load(): Promise<void> {
     const response = await fetch(infoUrl(), {
       headers: { accept: "application/json" },
     });
-    if (!response.ok) return;
+    if (!response.ok) throw new Error(`/info ${response.status}`);
 
     const body = (await response.json()) as {
       disabledFeatures?: DisabledFeatureEntry[];
@@ -56,9 +56,12 @@ async function load(): Promise<void> {
       (body.disabledFeatures ?? []).map((entry) => entry.feature),
     );
   } catch {
-    // Fails open on purpose. Hiding a working feature because /info was briefly
-    // unreachable is worse than the reverse: the API's own gate is what
-    // actually enforces availability, and this is only presentation.
+    // Keeps the starting set, and lets the next mount try again. That set is
+    // empty in development, so a failure there shows everything; a production
+    // build starts with the features production has switched off, so those stay
+    // hidden until /info answers. Either way this is presentation only: the
+    // API's own gate is what enforces availability.
+    inFlight = null;
   }
 }
 

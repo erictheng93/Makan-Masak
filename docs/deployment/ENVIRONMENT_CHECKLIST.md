@@ -280,7 +280,7 @@
 
 ### Customer App Map Variables (Production)
 
-- [ ] 🚀 `VITE_MAP_PM_TILES_URL` plus `VITE_MAP_GLYPHS_URL`，或 `VITE_MAP_STYLE_URL`，已在 Customer App Pages production 環境設定
+- [ ] 🚀 `VITE_MAP_PM_TILES_URL` plus `VITE_MAP_GLYPHS_URL`，或 `VITE_MAP_STYLE_URL`，已在 build 環境設定（執行 `deploy:prod` 的 shell 或 `apps/customer-app/.env.production`；Pages 後台的變數進不了本機 build）
 - [ ] 🚀 若使用 `VITE_MAP_PM_TILES_URL`，URL 指向 production R2/custom-domain PMTiles object
 - [ ] 🚀 若使用 `VITE_MAP_GLYPHS_URL`，URL 指向 production glyph PBF path
 - [ ] 🚀 PMTiles object 支援 browser Range requests（`HEAD` 回 `Accept-Ranges: bytes`，`Range: bytes=0-16383` 回 `206 Partial Content`）

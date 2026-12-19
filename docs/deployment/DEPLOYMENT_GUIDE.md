@@ -469,7 +469,7 @@ wrangler pages deploy dist --project-name makanmakan-kitchen-prod
 - [ ] Database IDs 已更新為 production
 - [ ] KV Namespace IDs 已更新為 production
 - [ ] R2 Bucket 名稱已更新為 production
-- [ ] Customer App map variables 已設定：`VITE_MAP_PM_TILES_URL` plus `VITE_MAP_GLYPHS_URL`，或 `VITE_MAP_STYLE_URL`
+- [ ] Customer App map variables 已設定：`VITE_MAP_PM_TILES_URL` plus `VITE_MAP_GLYPHS_URL`，或 `VITE_MAP_STYLE_URL`。必須在執行 `deploy:prod` 的 shell 環境或 `apps/customer-app/.env.production` 中：build 在本機進行，Pages 後台的變數不會生效。未設定時市集頁不顯示位置地圖
 - [ ] 若使用 Protomaps PMTiles，R2 map tile bucket/object 已上傳並允許 browser Range requests
 - [ ] Admin Dashboard 已設定 `VITE_MANAGEMENT_API_URL` 指向已部署的 management-api（例如 `https://management-api.example.com/api/v1`）。生產 build **不走 Vite proxy**，此值會直接當作 management-api 請求的 baseURL；未設定則平台 onboarding 頁面無法連到 management-api。
 - [ ] CORS 設定為正確的 production 域名

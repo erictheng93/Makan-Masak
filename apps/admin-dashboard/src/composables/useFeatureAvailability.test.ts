@@ -88,6 +88,25 @@ describe("useFeatureAvailability", () => {
     expect(isDisabled("webPush")).toBe(false);
   });
 
+  it("asks again on the next call after a failed read", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          disabledFeatures: [{ feature: "webPush", flag: "Y", prefix: "/p" }],
+        }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await loadFeatureAvailability();
+    await loadFeatureAvailability();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(useFeatureAvailability().isDisabled("webPush")).toBe(true);
+  });
+
   it("fails open on a non-ok response", async () => {
     vi.stubGlobal("fetch", respond({}, false));
 
