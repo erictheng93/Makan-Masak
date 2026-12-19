@@ -205,6 +205,7 @@ describe("POST /billing/plan/change — immediate", () => {
         role: 0,
       });
       expect(res.status).toBe(403);
+      expect((await json(res)).error?.code).toBe("PLAN_APPROVAL_REQUIRED");
       expect((await subOf(restaurantId)).planTier).toBe(tier);
     },
   );

@@ -6351,7 +6351,7 @@ const zhCN: Messages = {
     statusInactive: "已停用",
     trialRemaining: "试用期剩余 {days} 天",
     trialExpiredBanner:
-      "试用期已结束。所有功能仍可继续使用，但请选择方案以支持 MakanMasak。",
+      "试用期已结束。所有功能仍可使用，如需转为付费方案，请联系 MakanMasak 客服。",
     trialExpiredAction: "选择方案",
     trialExpiredTitle: "试用期已结束",
     trialExpiredContinue: "继续使用",
@@ -6400,7 +6400,8 @@ const zhCN: Messages = {
       scheduleDowngrade: "预约降级，{date} 生效",
       unavailable: "无法选择",
       unavailableRegion: "此方案在您所在的地区暂未提供。",
-      approvalRequired: "请联系客服申请升级。",
+      approvalRequired:
+        "请联系 MakanMasak 客服申请升级或从试用版转为付费方案。",
       unavailableTrial: "试用版仅限新店铺，无法再回到试用版。",
       changed: "方案已更改为{plan}",
       scheduled: "已预约降级为{plan}",

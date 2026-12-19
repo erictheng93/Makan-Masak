@@ -6531,7 +6531,7 @@ const jaJP: Messages = {
     statusInactive: "無効",
     trialRemaining: "試用期間はあと {days} 日です",
     trialExpiredBanner:
-      "無料トライアルは終了しました。引き続きすべての機能をご利用いただけますが、MakanMasak を支援するためプランをご選択ください。",
+      "トライアルは終了しました。全機能を引き続き利用できます。有料プランへの移行は MakanMasak サポートにお問い合わせください。",
     trialExpiredAction: "プランを選ぶ",
     trialExpiredTitle: "無料トライアルは終了しました",
     trialExpiredContinue: "続ける",
@@ -6582,7 +6582,8 @@ const jaJP: Messages = {
       unavailable: "選択できません",
       unavailableRegion:
         "このプランはお住まいの地域ではまだ提供されていません。",
-      approvalRequired: "アップグレードはサポートにお問い合わせください。",
+      approvalRequired:
+        "アップグレードやトライアルから有料プランへの移行は、MakanMasak サポートにお問い合わせください。",
       unavailableTrial:
         "トライアルは新規店舗のみで、再度利用することはできません。",
       changed: "プランを{plan}に変更しました",

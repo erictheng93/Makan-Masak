@@ -294,7 +294,10 @@
               }}
             </p>
             <button
-              v-if="option.action !== 'current'"
+              v-if="
+                option.action !== 'current' &&
+                option.unavailableReason !== 'approval_required'
+              "
               type="button"
               class="w-full rounded-full px-5 py-2.5 text-sm font-semibold transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50"
               :class="

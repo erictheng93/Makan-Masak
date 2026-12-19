@@ -6533,7 +6533,7 @@ const viVN: Messages = {
     statusInactive: "Ngừng hoạt động",
     trialRemaining: "Còn {days} ngày dùng thử",
     trialExpiredBanner:
-      "Thời gian dùng thử đã kết thúc. Mọi tính năng vẫn hoạt động bình thường, nhưng vui lòng chọn một gói để ủng hộ MakanMasak.",
+      "Thời gian dùng thử đã kết thúc. Mọi tính năng vẫn hoạt động. Hãy liên hệ bộ phận hỗ trợ MakanMasak để chuyển sang gói trả phí.",
     trialExpiredAction: "Chọn gói",
     trialExpiredTitle: "Thời gian dùng thử đã kết thúc",
     trialExpiredContinue: "Tiếp tục",
@@ -6582,7 +6582,8 @@ const viVN: Messages = {
       scheduleDowngrade: "Lên lịch hạ cấp, có hiệu lực {date}",
       unavailable: "Không khả dụng",
       unavailableRegion: "Gói này chưa có ở khu vực của bạn.",
-      approvalRequired: "Liên hệ bộ phận hỗ trợ để nâng cấp.",
+      approvalRequired:
+        "Liên hệ bộ phận hỗ trợ MakanMasak để nâng cấp hoặc chuyển từ gói dùng thử sang gói trả phí.",
       unavailableTrial:
         "Gói dùng thử chỉ dành cho cửa hàng mới và không thể quay lại.",
       changed: "Đã đổi sang gói {plan}",

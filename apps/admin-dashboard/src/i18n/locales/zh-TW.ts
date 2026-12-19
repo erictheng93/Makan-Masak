@@ -6637,7 +6637,7 @@ const zhTWRuntimeKeys = {
     statusInactive: "已停用",
     trialRemaining: "試用期剩餘 {days} 天",
     trialExpiredBanner:
-      "試用期已結束。所有功能仍可繼續使用，但請選擇方案以支持 MakanMasak。",
+      "試用期已結束。所有功能仍可使用，如需轉為付費方案，請聯絡 MakanMasak 客服。",
     trialExpiredAction: "選擇方案",
     trialExpiredTitle: "試用期已結束",
     trialExpiredContinue: "繼續使用",
@@ -6686,7 +6686,8 @@ const zhTWRuntimeKeys = {
       scheduleDowngrade: "排定降級，{date} 生效",
       unavailable: "無法選擇",
       unavailableRegion: "此方案在您所在的地區尚未提供。",
-      approvalRequired: "請聯絡客服申請升級。",
+      approvalRequired:
+        "請聯絡 MakanMasak 客服申請升級或從試用版轉為付費方案。",
       unavailableTrial: "試用版僅限新店家，無法再回到試用版。",
       changed: "方案已變更為{plan}",
       scheduled: "已排定降級為{plan}",

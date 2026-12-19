@@ -207,7 +207,7 @@ describe("BillingView plan section", () => {
     expect(action(wrapper, "basic").text()).toMatch(/^排定降級，.+ 生效$/);
   });
 
-  it("disables unavailable plans and says why", async () => {
+  it("hides upgrades requiring approval and disables other unavailable plans", async () => {
     getPlan.mockResolvedValue(
       overview({
         currentTier: "basic",
@@ -216,6 +216,12 @@ describe("BillingView plan section", () => {
             tier: "trial",
             action: "unavailable",
             unavailableReason: "trial_not_reenterable",
+            effective: null,
+          }),
+          option({
+            tier: "pro",
+            action: "unavailable",
+            unavailableReason: "approval_required",
             effective: null,
           }),
           option({
@@ -230,6 +236,12 @@ describe("BillingView plan section", () => {
 
     const wrapper = await mountView();
 
+    expect(wrapper.find('[data-testid="plan-action-pro"]').exists()).toBe(
+      false,
+    );
+    expect(
+      wrapper.get('[data-testid="plan-unavailable-pro"]').text(),
+    ).toContain("聯絡 MakanMasak 客服");
     expect(action(wrapper, "trial").attributes("disabled")).toBeDefined();
     expect(
       wrapper.get('[data-testid="plan-unavailable-trial"]').text(),

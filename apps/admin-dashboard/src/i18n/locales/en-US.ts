@@ -6535,7 +6535,7 @@ const enUS: Messages = {
     statusInactive: "Inactive",
     trialRemaining: "{days} days left in your trial",
     trialExpiredBanner:
-      "Your free trial has ended. Everything keeps working, but please choose a plan to support MakanMasak.",
+      "Your trial has ended. All features still work. Contact MakanMasak support to switch to a paid plan.",
     trialExpiredAction: "Choose a plan",
     trialExpiredTitle: "Your free trial has ended",
     trialExpiredContinue: "Continue",
@@ -6585,7 +6585,8 @@ const enUS: Messages = {
       scheduleDowngrade: "Schedule downgrade, effective {date}",
       unavailable: "Unavailable",
       unavailableRegion: "This plan is not available in your region yet.",
-      approvalRequired: "Contact support to request an upgrade.",
+      approvalRequired:
+        "Contact MakanMasak support to upgrade or switch from trial to a paid plan.",
       unavailableTrial:
         "The trial is for new shops only and cannot be re-entered.",
       changed: "Plan changed to {plan}",
