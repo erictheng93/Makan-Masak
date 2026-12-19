@@ -14,6 +14,9 @@ export interface Subscription {
   trialEndsAt: string | null;
   billingCycleStartAt: string | null;
   billingCycleEndAt: string | null;
+  /** Owner-scheduled downgrade; both set together or both null. */
+  pendingPlanTier: PlanTier | null;
+  pendingEffectiveAt: string | null;
   notes: string | null;
   createdAt: string;
   updatedAt: string;

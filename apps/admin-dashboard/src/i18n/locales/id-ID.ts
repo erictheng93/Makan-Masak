@@ -6505,6 +6505,31 @@ const idID: Messages = {
       staff_management: "Manajemen Staf",
     },
     modules: "Modul",
+    tabs: { subscriptions: "Langganan", usage: "Pemakaian" },
+    searchPlaceholder: "Cari nama atau ID toko",
+    noMatches: "Tidak ada langganan yang cocok",
+    filters: {
+      allPlans: "Semua paket",
+      status: "Status",
+      allStatuses: "Semua status",
+    },
+    stats: {
+      total: "Total langganan",
+      active: "Aktif",
+      trial: "Masa uji coba",
+      trialEndingSoon: "Uji coba berakhir dalam 7 hari atau sudah berakhir",
+      pendingDowngrade: "Penurunan paket terjadwal",
+      inactive: "Dinonaktifkan",
+    },
+    trialDaysLeft: "(sisa {days} hari)",
+    trialExpired: "(sudah berakhir)",
+    pendingChange: "Dijadwalkan berubah ke {plan} pada {date}",
+    confirm: {
+      pendingDropped:
+        "Penurunan paket yang dijadwalkan pemilik juga dibatalkan.",
+    },
+    planChanged: "Diubah ke {plan}",
+    planChangeError: "Gagal mengubah paket. Silakan coba lagi.",
     plans: {
       pro: "Pro",
       enterprise: "Perusahaan",

@@ -14,6 +14,7 @@ import { authMiddleware, requireRole } from "../../../middleware/auth";
 import { invalidateSubscriptionCache } from "../../../middleware/moduleGate";
 import { badRequest } from "../../../shared/utils/api-error";
 import { assertPlanTierAllowed } from "../../../shared/policy/regionPolicyGuards";
+import { PlanChangeService } from "../../billing/services/PlanChangeService";
 import { UsageService } from "../../billing/services/UsageService";
 import { SubscriptionService } from "../services/SubscriptionService";
 import {
@@ -225,11 +226,12 @@ router.patch(
   async (c) => {
     const restaurantId = requirePathParam(c, "restaurantId");
     const { planTier } = c.req.valid("json");
-    await assertPlanTierAllowed(c.env, { restaurantId, planTier });
+    const updated = await new PlanChangeService(c.env).adminChange(
+      restaurantId,
+      planTier,
+      c.get("user").id,
+    );
     const service = new SubscriptionService(c.env.DB);
-
-    const updated = await service.changePlan(restaurantId, planTier);
-    await invalidateSubscriptionCache(c, restaurantId);
 
     return c.json({
       success: true,

@@ -858,3 +858,245 @@ describe("role and scope", () => {
     expect((await subOf(restaurantId)).planTier).toBe("trial");
   });
 });
+
+describe("PATCH /admin/subscriptions/:restaurantId/plan — admin change", () => {
+  async function adminActor() {
+    const admin = await seed.user({
+      username: `plan-admin-${++userSeq}`,
+      role: 0,
+    });
+    const token = await testApp.authHelper.adminToken(undefined, admin.id);
+    return { adminId: admin.id, adminToken: token };
+  }
+
+  it("preserves module overrides, clears pending downgrade, restarts cycle, and records admin audit", async () => {
+    const now = Date.now();
+    const { restaurantId } = await shop({
+      tier: "pro",
+      cycle: [now - 10 * DAY, now + 20 * DAY],
+      overrides: { loyalty: true, coupons: false },
+      pending: { toTier: "basic", effectiveAt: now + 20 * DAY },
+    });
+    const { adminId, adminToken } = await adminActor();
+    await testApp.env.CACHE_KV.put(
+      `subscription:${restaurantId}`,
+      JSON.stringify({ isActive: true, planTier: "pro", moduleOverrides: {} }),
+    );
+    const before = Date.now();
+
+    const res = await call(
+      `/admin/subscriptions/${restaurantId}/plan`,
+      adminToken,
+      "PATCH",
+      { planTier: "enterprise" },
+    );
+    const body = await json(res);
+
+    expect(res.status).toBe(200);
+    expect(body.data).toMatchObject({
+      restaurantId,
+      planTier: "enterprise",
+      moduleOverrides: { loyalty: true, coupons: false },
+      pendingPlanTier: null,
+      effectiveModules: expect.objectContaining({
+        loyalty: true,
+        coupons: false,
+      }),
+    });
+
+    expect(
+      await testApp.env.CACHE_KV.get(`subscription:${restaurantId}`),
+    ).toBeNull();
+
+    const sub = await subOf(restaurantId);
+    expect(sub.planTier).toBe("enterprise");
+    expect(sub.moduleOverrides).toEqual({ loyalty: true, coupons: false });
+    expect(sub.pendingPlanTier).toBeNull();
+    expect(sub.pendingEffectiveAt).toBeNull();
+    expect(sub.pendingRequestedBy).toBeNull();
+    expect(sub.pendingRequestedAt).toBeNull();
+    expect(sub.billingCycleStartAt!.getTime()).toBeGreaterThanOrEqual(before);
+    expect(
+      sub.billingCycleEndAt!.getTime() - sub.billingCycleStartAt!.getTime(),
+    ).toBe(DEFAULT_BILLING_CYCLE_MS);
+
+    const audits = await db()
+      .select()
+      .from(auditLogs)
+      .where(
+        and(
+          eq(auditLogs.restaurantId, restaurantId),
+          eq(auditLogs.action, "plan_change"),
+        ),
+      );
+    expect(audits).toHaveLength(1);
+    expect(audits[0].userId).toBe(adminId);
+    expect(audits[0].changes).toMatchObject({
+      metadata: {
+        actorUserId: adminId,
+        requestedBy: null,
+      },
+    });
+
+    const paymentAudits = await db()
+      .select()
+      .from(paymentAuditLog)
+      .where(
+        and(
+          eq(paymentAuditLog.restaurantId, restaurantId),
+          eq(paymentAuditLog.eventType, "plan_change"),
+        ),
+      );
+    expect(paymentAudits).toHaveLength(1);
+
+    const mails = await db()
+      .select({ kind: notificationDispatchLog.kind })
+      .from(notificationDispatchLog)
+      .where(eq(notificationDispatchLog.restaurantId, restaurantId));
+    expect(mails.map((m) => m.kind)).toEqual(["plan_change_applied"]);
+  });
+
+  it("downgrades immediately (pro -> basic) when no cash shift is open", async () => {
+    const now = Date.now();
+    const { restaurantId } = await shop({
+      tier: "pro",
+      cycle: [now - 5 * DAY, now + 25 * DAY],
+      overrides: { loyalty: true },
+    });
+    const { adminToken } = await adminActor();
+    const before = Date.now();
+
+    const res = await call(
+      `/admin/subscriptions/${restaurantId}/plan`,
+      adminToken,
+      "PATCH",
+      { planTier: "basic" },
+    );
+    const body = await json(res);
+
+    expect(res.status).toBe(200);
+    expect(body.data).toMatchObject({
+      restaurantId,
+      planTier: "basic",
+      moduleOverrides: { loyalty: true },
+      pendingPlanTier: null,
+    });
+    expect(body.data.effectiveModules.pos).toBeUndefined();
+    expect(body.data.effectiveModules.loyalty).toBe(true);
+
+    const sub = await subOf(restaurantId);
+    expect(sub.planTier).toBe("basic");
+    expect(sub.pendingPlanTier).toBeNull();
+    expect(sub.billingCycleStartAt!.getTime()).toBeGreaterThanOrEqual(before);
+    expect(
+      sub.billingCycleEndAt!.getTime() - sub.billingCycleStartAt!.getTime(),
+    ).toBe(DEFAULT_BILLING_CYCLE_MS);
+  });
+
+  it("blocks admin downgrade with 409 when losing POS while a cash shift is open", async () => {
+    const now = Date.now();
+    const { restaurantId, ownerId } = await shop({
+      tier: "pro",
+      cycle: [now - 5 * DAY, now + 25 * DAY],
+    });
+    await openCashShift(restaurantId, ownerId);
+    const { adminToken } = await adminActor();
+
+    const res = await call(
+      `/admin/subscriptions/${restaurantId}/plan`,
+      adminToken,
+      "PATCH",
+      { planTier: "basic" },
+    );
+    expect(res.status).toBe(409);
+    expect((await json(res)).error?.code).toBe(
+      "PLAN_CHANGE_BLOCKED_OPEN_SHIFT",
+    );
+    expect((await subOf(restaurantId)).planTier).toBe("pro");
+  });
+
+  it("refuses trial, the same tier, and a tier not offered in the region", async () => {
+    await db()
+      .insert(regionPolicies)
+      .values({
+        scopeType: "country",
+        scopeId: "TW",
+        policyKey: "plans.allowed_tiers",
+        value: JSON.stringify(["basic"]),
+      } as never);
+    const now = Date.now();
+    const { restaurantId } = await shop({
+      tier: "pro",
+      countryCode: "TW",
+      cycle: [now - DAY, now + 29 * DAY],
+    });
+    const { adminToken } = await adminActor();
+
+    const trialRes = await call(
+      `/admin/subscriptions/${restaurantId}/plan`,
+      adminToken,
+      "PATCH",
+      { planTier: "trial" },
+    );
+    expect(trialRes.status).toBe(409);
+    expect((await json(trialRes)).error?.code).toBe(
+      "PLAN_TRIAL_NOT_REENTERABLE",
+    );
+
+    const sameRes = await call(
+      `/admin/subscriptions/${restaurantId}/plan`,
+      adminToken,
+      "PATCH",
+      { planTier: "pro" },
+    );
+    expect(sameRes.status).toBe(409);
+    expect((await json(sameRes)).error?.code).toBe("PLAN_UNCHANGED");
+
+    const regionRes = await call(
+      `/admin/subscriptions/${restaurantId}/plan`,
+      adminToken,
+      "PATCH",
+      { planTier: "enterprise" },
+    );
+    expect(regionRes.status).toBe(400);
+    expect((await json(regionRes)).error?.code).toBe(
+      "PLAN_NOT_AVAILABLE_IN_REGION",
+    );
+    expect((await subOf(restaurantId)).planTier).toBe("pro");
+  });
+
+  it("answers PLAN_CHANGE_CONFLICT when the tier moved underneath adminChange", async () => {
+    const now = Date.now();
+    const { restaurantId } = await shop({
+      tier: "pro",
+      cycle: [now - DAY, now + 29 * DAY],
+    });
+    const { adminId } = await adminActor();
+    const stale = {
+      ...(await subOf(restaurantId)),
+      planTier: "basic" as const,
+    };
+    const svc = service();
+    vi.spyOn(
+      svc as unknown as { load: () => Promise<unknown> },
+      "load",
+    ).mockResolvedValue(stale);
+
+    await expect(
+      svc.adminChange(restaurantId, "enterprise", adminId),
+    ).rejects.toMatchObject({ code: "PLAN_CHANGE_CONFLICT", status: 409 });
+    expect((await subOf(restaurantId)).planTier).toBe("pro");
+  });
+
+  it("rejects non-Role-0 callers with 403", async () => {
+    const { restaurantId, ownerToken } = await shop({ tier: "basic" });
+    const res = await call(
+      `/admin/subscriptions/${restaurantId}/plan`,
+      ownerToken,
+      "PATCH",
+      { planTier: "pro" },
+    );
+    expect(res.status).toBe(403);
+    expect((await subOf(restaurantId)).planTier).toBe("basic");
+  });
+});

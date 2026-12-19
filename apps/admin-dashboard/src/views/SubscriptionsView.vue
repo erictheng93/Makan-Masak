@@ -29,7 +29,7 @@
         "
         @click="activeTab = 'subscriptions'"
       >
-        訂閱
+        {{ t("subscriptions.tabs.subscriptions") }}
       </button>
       <button
         class="rounded-full px-4 py-2 text-sm font-semibold transition"
@@ -40,7 +40,7 @@
         "
         @click="activeTab = 'usage'"
       >
-        用量
+        {{ t("subscriptions.tabs.usage") }}
       </button>
     </div>
 
@@ -79,9 +79,73 @@
 
     <!-- Subscription cards -->
     <div v-else class="space-y-4">
+      <!-- Overview -->
+      <dl class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        <div
+          v-for="stat in stats"
+          :key="stat.key"
+          class="ui-panel rounded-2xl bg-white p-4 shadow-sm"
+          :data-testid="`subscription-stat-${stat.key}`"
+        >
+          <dt class="text-xs font-medium text-ios-secondary">
+            {{ t(`subscriptions.stats.${stat.key}`) }}
+          </dt>
+          <dd
+            class="mt-1 text-2xl font-bold tabular-nums"
+            :class="
+              stat.attention && stat.value > 0
+                ? 'text-ios-orange'
+                : 'text-ios-text'
+            "
+          >
+            {{ stat.value }}
+          </dd>
+        </div>
+      </dl>
+
+      <!-- Search and filters -->
       <div
-        v-for="sub in subscriptions"
+        class="ui-panel grid grid-cols-1 gap-3 rounded-2xl bg-white p-4 shadow-sm md:grid-cols-4"
+      >
+        <input
+          v-model="filters.search"
+          type="search"
+          :aria-label="t('subscriptions.searchPlaceholder')"
+          :placeholder="t('subscriptions.searchPlaceholder')"
+          class="w-full rounded-xl border-0 bg-ios-bg px-4 py-2.5 text-sm text-ios-text placeholder-ios-secondary focus:ring-2 focus:ring-ios-blue/30 md:col-span-2"
+        />
+        <select
+          v-model="filters.plan"
+          :aria-label="t('subscriptions.form.planTier')"
+          class="w-full rounded-xl border-0 bg-ios-bg px-3 py-2.5 text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30"
+        >
+          <option value="">{{ t("subscriptions.filters.allPlans") }}</option>
+          <option v-for="tier in planTiers" :key="tier" :value="tier">
+            {{ t(`subscriptions.plans.${tier}`) }}
+          </option>
+        </select>
+        <select
+          v-model="filters.status"
+          :aria-label="t('subscriptions.filters.status')"
+          class="w-full rounded-xl border-0 bg-ios-bg px-3 py-2.5 text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30"
+        >
+          <option value="">{{ t("subscriptions.filters.allStatuses") }}</option>
+          <option value="active">{{ t("subscriptions.active") }}</option>
+          <option value="inactive">{{ t("subscriptions.inactive") }}</option>
+        </select>
+      </div>
+
+      <p
+        v-if="filteredSubscriptions.length === 0"
+        class="ui-panel rounded-2xl bg-white p-8 text-center text-sm text-ios-secondary shadow-sm"
+      >
+        {{ t("subscriptions.noMatches") }}
+      </p>
+
+      <div
+        v-for="sub in filteredSubscriptions"
         :key="sub.id"
+        data-testid="subscription-row"
         class="ui-panel bg-white rounded-2xl shadow-sm overflow-hidden transition-all duration-200"
         :class="{ 'opacity-60': !sub.isActive }"
       >
@@ -91,7 +155,13 @@
             <!-- Left: restaurant info + plan badge -->
             <div class="flex-1 min-w-0">
               <div class="flex items-center gap-2.5 flex-wrap">
-                <span class="text-base font-semibold text-ios-text font-mono">
+                <span class="text-base font-semibold text-ios-text">
+                  {{ shopLabel(sub.restaurantId) }}
+                </span>
+                <span
+                  v-if="restaurantNames[sub.restaurantId]"
+                  class="text-xs text-ios-secondary font-mono"
+                >
                   {{ truncateId(sub.restaurantId) }}
                 </span>
                 <!-- Plan badge -->
@@ -105,10 +175,22 @@
               <!-- Trial end date -->
               <p
                 v-if="sub.planTier === 'trial' && sub.trialEndsAt"
-                class="text-xs text-ios-orange mt-1"
+                class="text-xs mt-1"
+                :class="
+                  (trialDaysLeft(sub) ?? 1) <= 0
+                    ? 'text-ios-red font-semibold'
+                    : 'text-ios-orange'
+                "
               >
                 {{ t("subscriptions.trialEndsAt") }}
                 {{ formatDate(sub.trialEndsAt) }}
+                {{
+                  (trialDaysLeft(sub) ?? 1) <= 0
+                    ? t("subscriptions.trialExpired")
+                    : t("subscriptions.trialDaysLeft", {
+                        days: trialDaysLeft(sub) ?? 0,
+                      })
+                }}
               </p>
               <p
                 v-else-if="sub.billingCycleEndAt"
@@ -117,6 +199,18 @@
                 {{ t("subscriptions.billingUntil") }}
                 {{ formatDate(sub.billingCycleEndAt) }}
               </p>
+              <p
+                v-if="sub.pendingPlanTier && sub.pendingEffectiveAt"
+                class="text-xs text-ios-orange mt-1"
+                data-testid="subscription-pending"
+              >
+                {{
+                  t("subscriptions.pendingChange", {
+                    date: formatDate(sub.pendingEffectiveAt),
+                    plan: t(`subscriptions.plans.${sub.pendingPlanTier}`),
+                  })
+                }}
+              </p>
             </div>
 
             <!-- Right: kill switch + plan change -->
@@ -124,18 +218,19 @@
               <!-- Plan change dropdown -->
               <div class="relative">
                 <select
-                  :aria-label="`${sub.restaurantId} / ${t('subscriptions.form.planTier')}`"
+                  :aria-label="`${shopLabel(sub.restaurantId)} / ${t('subscriptions.form.planTier')}`"
                   :value="sub.planTier"
                   class="appearance-none pl-3 pr-8 py-2 bg-ios-bg border-0 rounded-xl text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30 transition-all cursor-pointer"
                   :disabled="updatingPlan[sub.restaurantId]"
-                  @change="
-                    onPlanChange(
-                      sub,
-                      ($event.target as HTMLSelectElement).value as PlanTier,
-                    )
-                  "
+                  @change="onPlanChange(sub, $event)"
                 >
-                  <option v-for="tier in planTiers" :key="tier" :value="tier">
+                  <!-- A shop cannot return to trial; shown only as the current value. -->
+                  <option
+                    v-for="tier in planTiers"
+                    :key="tier"
+                    :value="tier"
+                    :disabled="tier === 'trial'"
+                  >
                     {{ t(`subscriptions.plans.${tier}`) }}
                   </option>
                 </select>
@@ -152,7 +247,7 @@
                     ? 'bg-ios-green/10 text-ios-green hover:bg-ios-green/20'
                     : 'bg-ios-red/10 text-ios-red hover:bg-ios-red/20'
                 "
-                :aria-label="`${sub.restaurantId} / ${sub.isActive ? t('subscriptions.active') : t('subscriptions.inactive')}`"
+                :aria-label="`${shopLabel(sub.restaurantId)} / ${sub.isActive ? t('subscriptions.active') : t('subscriptions.inactive')}`"
                 :disabled="updatingStatus[sub.restaurantId]"
                 @click="onToggleActive(sub)"
               >
@@ -343,8 +438,8 @@
               </h2>
               <p class="text-sm text-ios-secondary">
                 {{ t("subscriptions.confirmDeactivateMessage") }}
-                <span class="font-mono font-medium text-ios-text">{{
-                  truncateId(confirmDeactivate)
+                <span class="font-medium text-ios-text">{{
+                  shopLabel(confirmDeactivate)
                 }}</span>
               </p>
             </div>
@@ -370,7 +465,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from "vue";
+import { computed, ref, reactive, onMounted } from "vue";
+import { useToast } from "vue-toastification";
 import {
   Plus,
   CreditCard,
@@ -387,11 +483,17 @@ import {
   type Subscription,
   type PlanTier,
 } from "@/services/subscriptionService";
+import { planService, type PlanImpact } from "@/services/planService";
+import { api, unwrapApiList } from "@/services/api";
+import { useConfirmModal } from "@/composables/useConfirmModal";
+import { extractApiErrorCode, markErrorHandled } from "@/utils/errorHandler";
 import UsageTab from "@/components/billing/UsageTab.vue";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 
 const { t } = useI18n();
 const { formatDate } = useDateFormatter();
+const toast = useToast();
+const { confirm } = useConfirmModal();
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
@@ -418,6 +520,14 @@ const createForm = reactive({
 // Deactivation confirmation
 const confirmDeactivate = ref<string | null>(null);
 
+// Shop names, keyed by restaurant id. The subscription list carries ids only.
+const restaurantNames = ref<Record<string, string>>({});
+const filters = reactive({
+  search: "",
+  plan: "" as PlanTier | "",
+  status: "" as "active" | "inactive" | "",
+});
+
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const planTiers: PlanTier[] = ["trial", "basic", "pro", "enterprise"];
@@ -431,10 +541,80 @@ const allModules = [
   "coupons",
   "reservations",
   "analytics",
+  "pos",
   "ai_analytics",
   "platform_integration",
   "loyalty",
+  "inventory",
+  "staff_management",
 ] as const;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const TRIAL_ENDING_SOON_DAYS = 7;
+
+// ─── Overview and filters ─────────────────────────────────────────────────────
+
+/** Whole days until the trial ends; 0 or less once it has. Null off trial. */
+function trialDaysLeft(sub: Subscription): number | null {
+  if (sub.planTier !== "trial" || !sub.trialEndsAt) return null;
+  return Math.ceil((Date.parse(sub.trialEndsAt) - Date.now()) / DAY_MS);
+}
+
+const stats = computed(() => {
+  const subs = subscriptions.value;
+  const count = (test: (sub: Subscription) => boolean) =>
+    subs.filter(test).length;
+  return [
+    { key: "total", value: subs.length },
+    { key: "active", value: count((s) => s.isActive) },
+    { key: "trial", value: count((s) => s.planTier === "trial") },
+    {
+      key: "trialEndingSoon",
+      value: count(
+        (s) => (trialDaysLeft(s) ?? Infinity) <= TRIAL_ENDING_SOON_DAYS,
+      ),
+      attention: true,
+    },
+    {
+      key: "pendingDowngrade",
+      value: count((s) => !!s.pendingPlanTier),
+      attention: true,
+    },
+    { key: "inactive", value: count((s) => !s.isActive), attention: true },
+  ];
+});
+
+const filteredSubscriptions = computed(() => {
+  const query = filters.search.trim().toLowerCase();
+  return subscriptions.value.filter(
+    (sub) =>
+      (!filters.plan || sub.planTier === filters.plan) &&
+      (!filters.status || sub.isActive === (filters.status === "active")) &&
+      (!query ||
+        sub.restaurantId.toLowerCase().includes(query) ||
+        (restaurantNames.value[sub.restaurantId] ?? "")
+          .toLowerCase()
+          .includes(query)),
+  );
+});
+
+function shopLabel(restaurantId: string): string {
+  return restaurantNames.value[restaurantId] ?? truncateId(restaurantId);
+}
+
+async function loadRestaurantNames() {
+  try {
+    const response = await api.get<unknown>("/restaurants");
+    restaurantNames.value = Object.fromEntries(
+      unwrapApiList<{ id: string | number; name: string }>(
+        response.data.data,
+      ).map((r) => [String(r.id), r.name]),
+    );
+  } catch (error) {
+    // Names are a convenience: rows fall back to the id and stay usable.
+    console.error("Failed to load restaurant names:", error);
+  }
+}
 
 // ─── Data loading ─────────────────────────────────────────────────────────────
 
@@ -496,10 +676,80 @@ async function onToggleModule(sub: Subscription, moduleKey: string) {
 
 // ─── Plan change ──────────────────────────────────────────────────────────────
 
-async function onPlanChange(sub: Subscription, planTier: PlanTier) {
-  if (planTier === sub.planTier) return;
+// Same refusals, same copy as the owner's plan page.
+const PLAN_ERROR_KEYS: Record<string, string> = {
+  PLAN_UNCHANGED: "billing.errors.unchanged",
+  PLAN_TRIAL_NOT_REENTERABLE: "billing.errors.trialNotReenterable",
+  PLAN_NOT_AVAILABLE_IN_REGION: "billing.errors.notInRegion",
+  PLAN_CHANGE_BLOCKED_OPEN_SHIFT: "billing.errors.openShift",
+  PLAN_CHANGE_CONFLICT: "billing.errors.conflict",
+};
+
+function buildPlanConfirm(
+  sub: Subscription,
+  planTier: PlanTier,
+  impact: PlanImpact,
+) {
+  const sentence = (item: PlanImpact["items"][number]) =>
+    t(`billing.impact.${item.key}`, { count: item.count });
+  // An admin change is always immediate, so an open cash shift always blocks.
+  const blocking = impact.items.filter((i) => i.key === "open_cash_shift");
+  const notes = impact.items.filter((i) => i.key !== "open_cash_shift");
+
+  const sections = [];
+  if (impact.lostModules.length) {
+    sections.push({
+      heading: t("billing.confirm.lost"),
+      items: impact.lostModules.map((m) => t(`subscriptions.moduleNames.${m}`)),
+    });
+  }
+  if (sub.pendingPlanTier) {
+    sections.push({
+      heading: t("subscriptions.stats.pendingDowngrade"),
+      items: [t("subscriptions.confirm.pendingDropped")],
+      caution: true,
+    });
+  }
+  if (blocking.length) {
+    sections.push({
+      heading: t("billing.confirm.blocking"),
+      items: blocking.map(sentence),
+      blocking: true,
+    });
+  }
+  if (notes.length) {
+    sections.push({
+      heading: t("billing.confirm.impact"),
+      items: notes.map(sentence),
+    });
+  }
+
+  return {
+    type: impact.lostModules.length
+      ? ("danger" as const)
+      : ("warning" as const),
+    title: t("billing.confirm.title", {
+      plan: t(`subscriptions.plans.${planTier}`),
+    }),
+    message: `${shopLabel(sub.restaurantId)} — ${t("billing.confirm.effectiveNow")}`,
+    confirmLabel: t("billing.confirm.confirmChange"),
+    sections,
+    confirmDisabled: blocking.length > 0,
+  };
+}
+
+async function onPlanChange(sub: Subscription, event: Event) {
+  const select = event.target as HTMLSelectElement;
+  const planTier = select.value as PlanTier;
+  // The select is one-way bound, so nothing puts it back on cancel or failure.
+  select.value = sub.planTier;
+  if (planTier === sub.planTier || updatingPlan[sub.restaurantId]) return;
+
   updatingPlan[sub.restaurantId] = true;
   try {
+    const impact = await planService.getImpact(planTier, sub.restaurantId);
+    if (!(await confirm(buildPlanConfirm(sub, planTier, impact)))) return;
+
     const updated = await subscriptionService.changePlan(
       sub.restaurantId,
       planTier,
@@ -508,8 +758,23 @@ async function onPlanChange(sub: Subscription, planTier: PlanTier) {
       (s) => s.restaurantId === sub.restaurantId,
     );
     if (idx !== -1) subscriptions.value[idx] = updated;
-  } catch {
-    // no-op: select will reset via v-model binding to original
+    toast.success(
+      t("subscriptions.planChanged", {
+        plan: t(`subscriptions.plans.${planTier}`),
+      }),
+    );
+  } catch (err: unknown) {
+    markErrorHandled(err);
+    const key = PLAN_ERROR_KEYS[extractApiErrorCode(err) ?? ""];
+    toast.error(
+      key
+        ? t(key)
+        : resolveUserFacingError(err, t, {
+            fallbackKey: "subscriptions.planChangeError",
+          }).message,
+    );
+    // Someone else moved the plan: show what is true now.
+    if (key === PLAN_ERROR_KEYS.PLAN_CHANGE_CONFLICT) void loadSubscriptions();
   } finally {
     updatingPlan[sub.restaurantId] = false;
   }
@@ -625,6 +890,7 @@ function moduleToggleClass(sub: Subscription, moduleKey: string): string {
 
 onMounted(() => {
   loadSubscriptions();
+  loadRestaurantNames();
 });
 </script>
 

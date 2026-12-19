@@ -208,33 +208,7 @@ describe("SubscriptionService.updateModules", () => {
   });
 });
 
-describe("SubscriptionService.changePlan and setActive", () => {
-  it("changePlan resets overrides and drops a scheduled downgrade", async () => {
-    const sub = buildSub({ moduleOverrides: { pos: true } });
-    const { service, mutationDb } = createService({
-      select: { shopSubscriptions: [[sub]] },
-      mutate: { shopSubscriptions: { update: [[sub]] } },
-    });
-    await service.changePlan("rest-1", "enterprise");
-    expect(mutationDb.updated).toEqual([
-      {
-        planTier: "enterprise",
-        moduleOverrides: {},
-        pendingPlanTier: null,
-        pendingEffectiveAt: null,
-        pendingRequestedBy: null,
-        pendingRequestedAt: null,
-      },
-    ]);
-  });
-
-  it("changePlan 404s for an unknown restaurant", async () => {
-    const { service } = createService({ select: { shopSubscriptions: [[]] } });
-    await expect(service.changePlan("x", "pro")).rejects.toMatchObject({
-      code: "SUBSCRIPTION_NOT_FOUND",
-    });
-  });
-
+describe("SubscriptionService.setActive", () => {
   it("setActive flips the kill switch", async () => {
     const sub = buildSub();
     const { service, mutationDb } = createService({

@@ -129,32 +129,6 @@ export class SubscriptionService {
     return updated;
   }
 
-  /**
-   * Admin tier switch: immediate, resets module overrides to the new plan
-   * defaults, and drops any owner-scheduled downgrade — otherwise the stale
-   * downgrade would apply at cycle end on top of the admin's choice.
-   */
-  async changePlan(restaurantId: string, planTier: PlanTier) {
-    const sub = await this.getByRestaurantId(restaurantId);
-    if (!sub)
-      throw notFound("Subscription not found", "SUBSCRIPTION_NOT_FOUND");
-
-    const [updated] = await this.db
-      .update(shopSubscriptions)
-      .set({
-        planTier,
-        moduleOverrides: {},
-        pendingPlanTier: null,
-        pendingEffectiveAt: null,
-        pendingRequestedBy: null,
-        pendingRequestedAt: null,
-      })
-      .where(eq(shopSubscriptions.restaurantId, restaurantId))
-      .returning();
-
-    return updated;
-  }
-
   /** Kill switch — immediately locks or unlocks the entire shop */
   async setActive(restaurantId: string, isActive: boolean) {
     const sub = await this.getByRestaurantId(restaurantId);

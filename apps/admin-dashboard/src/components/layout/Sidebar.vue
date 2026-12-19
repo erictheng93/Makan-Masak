@@ -192,6 +192,7 @@ import {
   TrendingUp,
   Star,
   Megaphone,
+  Layers,
 } from "lucide-vue-next";
 
 interface Props {
@@ -241,6 +242,7 @@ const platformItemNames = new Set([
   "monitoring",
   "settings",
   "account-management",
+  "subscriptions",
   "feedback",
 ]);
 
@@ -540,6 +542,14 @@ const navigationItems = computed(() => {
       path: "/dashboard/account-management",
       label: t("nav.accountManagement"),
       icon: UserPlus,
+      visible: authStore.isAdminRole,
+      section: "platform",
+    },
+    {
+      name: "subscriptions",
+      path: "/dashboard/subscriptions",
+      label: t("pages.subscriptions"),
+      icon: Layers,
       visible: authStore.isAdminRole,
       section: "platform",
     },
