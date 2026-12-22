@@ -39,7 +39,7 @@ Authorization: Bearer <your_jwt_token>
 > 自動生成，請勿手動編輯。執行 `node scripts/check-docs-drift.cjs --write` 重新生成。
 > Source of truth: `apps/api/src/app-factory.ts` 的 `apiV1.route(...)` 掛載點。
 
-共 **61** 個掛載點（全部相對於 `/api/v1`）。
+共 **60** 個掛載點（全部相對於 `/api/v1`）。
 
 | Prefix | Router | 說明 |
 | ------ | ------ | ---- |
