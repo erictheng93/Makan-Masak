@@ -71,7 +71,9 @@ function mockSelectResults(fixtures: SelectFixtures<FixtureName>) {
  * its batch runs. The SQL guards are covered by the real-D1 suite
  * (pos-refunds.real.integration.test.ts).
  */
-function mockMutations(options: { failBatch?: boolean } = {}) {
+function mockMutations(
+  options: { failBatch?: boolean; orderStatusAfter?: string } = {},
+) {
   const inserted: unknown[] = [];
   const updated: unknown[] = [];
 
@@ -87,6 +89,7 @@ function mockMutations(options: { failBatch?: boolean } = {}) {
         return builder;
       }),
       where: vi.fn(() => builder),
+      returning: vi.fn(() => builder),
       commit: () => sink.push(payload),
       then: (resolve: (value: unknown) => void) => {
         builder.commit();
@@ -101,7 +104,11 @@ function mockMutations(options: { failBatch?: boolean } = {}) {
   mocks.db.batch = vi.fn(async (statements: Array<{ commit: () => void }>) => {
     if (options.failBatch) throw new Error("injected insert failure");
     statements.forEach((s) => s.commit());
-    return statements.map(() => undefined);
+    return statements.map(() =>
+      options.orderStatusAfter
+        ? [{ status: options.orderStatusAfter }]
+        : undefined,
+    );
   });
 
   return { inserted, updated };
@@ -307,6 +314,41 @@ describe("RefundService", () => {
       amountCents: -2500,
       recordedBy: "owner-1",
     });
+  });
+
+  it("audits the status change when an approved refund closes the order", async () => {
+    const mutations = mockMutations({ orderStatusAfter: "refunded" });
+    mockSelectResults({
+      refunds: [[refundRow()]],
+      orders: [
+        [
+          {
+            id: "101",
+            restaurantId: "restaurant-1",
+            status: "paid",
+            totalAmountCents: 2500,
+          },
+        ],
+      ],
+    });
+
+    await expect(
+      createService().approveRefund("refund-1", "owner-1"),
+    ).resolves.toEqual({ success: true });
+
+    expect(mutations.inserted).toEqual([
+      expect.objectContaining({
+        userId: "owner-1",
+        restaurantId: "restaurant-1",
+        resource: "orders",
+        resourceId: "101",
+        changes: {
+          before: { status: "paid" },
+          after: { status: "refunded" },
+          metadata: { event: "ORDER_STATUS_CHANGED", refundId: "refund-1" },
+        },
+      }),
+    ]);
   });
 
   it("records post-close refunds without mutating the live cash ledger", async () => {

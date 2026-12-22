@@ -16,6 +16,8 @@ import {
   amountFromCents,
   businessNumber,
   dateFromUnixMs,
+  orderStatusAuditEntry,
+  recordAudit,
   sumMoneyAmount,
 } from "@makanmasak/database";
 import type { Refund, ProcessRefundRequest } from "../types";
@@ -302,9 +304,17 @@ export class RefundService {
       }
 
       try {
-        await this.db.batch(
+        const [updated] = await this.db.batch(
           writeStatements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]],
         );
+        if (!options.requireApproval) {
+          await this.auditOrderRefund(
+            originalOrder,
+            updated,
+            refundId,
+            processedBy,
+          );
+        }
       } catch (error) {
         if (isNoChangeAbort(error)) {
           return { success: false, error: EXCEEDS_REFUNDABLE };
@@ -662,7 +672,30 @@ export class RefundService {
         status: sql`CASE WHEN ${isFullyRefunded} THEN 'refunded' ELSE ${orders.status} END`,
         updatedAt: now,
       })
-      .where(where);
+      .where(where)
+      .returning({ status: orders.status });
+  }
+
+  /** `updated` is what `buildOrderRefundUpdate` returned from the batch. */
+  private async auditOrderRefund(
+    order: { id: string; restaurantId: string; status: string },
+    updated: unknown,
+    refundId: string,
+    userId: string,
+  ): Promise<void> {
+    const status = (updated as Array<{ status: string }> | undefined)?.[0]
+      ?.status;
+    if (!status || status === order.status) return;
+    await recordAudit(this.db, [
+      orderStatusAuditEntry({
+        orderId: order.id,
+        restaurantId: order.restaurantId,
+        from: order.status,
+        to: status,
+        userId,
+        metadata: { refundId },
+      }),
+    ]);
   }
 
   private buildShiftRefundUpdate(
@@ -766,9 +799,10 @@ export class RefundService {
         }
       }
 
-      await this.db.batch(
+      const [updated] = await this.db.batch(
         statements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]],
       );
+      await this.auditOrderRefund(order, updated, refundId, approvedBy);
       return { success: true };
     } catch (error) {
       if (isNoChangeAbort(error)) {

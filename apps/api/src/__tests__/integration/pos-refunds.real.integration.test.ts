@@ -147,6 +147,15 @@ describe("POS and payment refunds — real D1", () => {
       movements: 1,
       shiftRefunds: 2000,
     });
+
+    // Only the refund that closed the order moved its status.
+    const { results: audits } = await testApp.env.DB.prepare(
+      `SELECT user_id AS userId, json_extract(changes, '$.after.status') AS status
+         FROM audit_logs WHERE resource = 'orders' AND resource_id = ?`,
+    )
+      .bind(shop.orderId)
+      .all();
+    expect(audits).toEqual([{ userId: shop.ownerId, status: "refunded" }]);
   });
 
   it.each([[false], [true]])(

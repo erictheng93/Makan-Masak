@@ -25,7 +25,19 @@ import {
   badRequest,
 } from "../../../shared/utils/api-error";
 import { moduleGate } from "../../../middleware/moduleGate";
-import { toRequiredCents, backfillMenuItemOptions } from "@makanmasak/database";
+import {
+  AUDIT_ACTIONS,
+  backfillMenuItemOptions,
+  categories as categoriesTable,
+  menuItems as menuItemsTable,
+  optionChoices as optionChoicesTable,
+  optionGroups as optionGroupsTable,
+  toRequiredCents,
+} from "@makanmasak/database";
+import {
+  auditedChange,
+  auditedRowChange,
+} from "../../../shared/utils/audited-change";
 import { generateUUID } from "@makanmasak/utils";
 
 // Import schemas
@@ -439,17 +451,27 @@ app.post(
 
     let group;
     try {
-      group = await service.createOptionGroup({
-        id: generateUUID(),
-        restaurantId,
-        publicId: data.publicId,
-        kind: data.kind,
-        name: data.name,
-        type: data.type,
-        required: data.required ?? false,
-        maxSelections: data.maxSelections,
-        sortOrder: data.sortOrder ?? 0,
-      });
+      group = await auditedRowChange(
+        c,
+        {
+          action: AUDIT_ACTIONS.MENU_CREATE,
+          table: optionGroupsTable,
+          restaurantId: restaurantId,
+          createdIds: (row) => [row.id],
+        },
+        () =>
+          service.createOptionGroup({
+            id: generateUUID(),
+            restaurantId,
+            publicId: data.publicId,
+            kind: data.kind,
+            name: data.name,
+            type: data.type,
+            required: data.required ?? false,
+            maxSelections: data.maxSelections,
+            sortOrder: data.sortOrder ?? 0,
+          }),
+      );
     } catch (error) {
       mapOptionGroupMutationError(error);
     }
@@ -481,7 +503,16 @@ app.put(
     }
     assertUserCanAccessRestaurantResource(user, existingGroup.restaurantId);
 
-    const group = await service.updateOptionGroup(groupId, data);
+    const group = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.MENU_UPDATE,
+        table: optionGroupsTable,
+        restaurantId: existingGroup.restaurantId,
+        ids: [groupId],
+      },
+      () => service.updateOptionGroup(groupId, data),
+    );
 
     return c.json(
       createSuccessResponse(group, "Option group updated successfully"),
@@ -508,7 +539,16 @@ app.delete(
     }
     assertUserCanAccessRestaurantResource(user, existingGroup.restaurantId);
 
-    const deleted = await service.deleteOptionGroup(groupId);
+    const deleted = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.MENU_DELETE,
+        table: optionGroupsTable,
+        restaurantId: existingGroup.restaurantId,
+        ids: [groupId],
+      },
+      () => service.deleteOptionGroup(groupId),
+    );
     if (!deleted) {
       throw notFound("Option group not found");
     }
@@ -542,20 +582,30 @@ app.post(
 
     let choice;
     try {
-      choice = await service.createOptionChoice({
-        id: generateUUID(),
-        groupId,
-        publicId: data.publicId,
-        name: data.name,
-        priceAdjustmentCents:
-          data.priceAdjustment === undefined
-            ? 0
-            : toRequiredCents(data.priceAdjustment),
-        isDefault: data.isDefault ?? false,
-        isAvailable: data.isAvailable ?? true,
-        maxQuantity: data.maxQuantity,
-        sortOrder: data.sortOrder ?? 0,
-      });
+      choice = await auditedRowChange(
+        c,
+        {
+          action: AUDIT_ACTIONS.MENU_CREATE,
+          table: optionChoicesTable,
+          restaurantId: existingGroup.restaurantId,
+          createdIds: (row) => [row.id],
+        },
+        () =>
+          service.createOptionChoice({
+            id: generateUUID(),
+            groupId,
+            publicId: data.publicId,
+            name: data.name,
+            priceAdjustmentCents:
+              data.priceAdjustment === undefined
+                ? 0
+                : toRequiredCents(data.priceAdjustment),
+            isDefault: data.isDefault ?? false,
+            isAvailable: data.isAvailable ?? true,
+            maxQuantity: data.maxQuantity,
+            sortOrder: data.sortOrder ?? 0,
+          }),
+      );
     } catch (error) {
       mapOptionGroupMutationError(error);
     }
@@ -591,12 +641,22 @@ app.patch(
     );
 
     const { priceAdjustment, ...choiceData } = data;
-    const choice = await service.updateOptionChoice(choiceId, {
-      ...choiceData,
-      ...(priceAdjustment !== undefined
-        ? { priceAdjustmentCents: toRequiredCents(priceAdjustment) }
-        : {}),
-    });
+    const choice = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.MENU_UPDATE,
+        table: optionChoicesTable,
+        restaurantId: String(existingChoice.restaurantId),
+        ids: [choiceId],
+      },
+      () =>
+        service.updateOptionChoice(choiceId, {
+          ...choiceData,
+          ...(priceAdjustment !== undefined
+            ? { priceAdjustmentCents: toRequiredCents(priceAdjustment) }
+            : {}),
+        }),
+    );
 
     return c.json(
       createSuccessResponse(choice, "Option choice updated successfully"),
@@ -626,7 +686,16 @@ app.delete(
       String(existingChoice.restaurantId),
     );
 
-    const deleted = await service.deleteOptionChoice(choiceId);
+    const deleted = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.MENU_DELETE,
+        table: optionChoicesTable,
+        restaurantId: String(existingChoice.restaurantId),
+        ids: [choiceId],
+      },
+      () => service.deleteOptionChoice(choiceId),
+    );
     if (!deleted) {
       throw notFound("Option choice not found");
     }
@@ -682,24 +751,42 @@ app.put(
     }
     assertUserCanAccessRestaurantResource(user, existingItem.restaurantId);
 
-    try {
-      await service.replaceMenuItemOptionGroups(
+    const readOptionGroups = async () => [
+      {
         id,
-        data.groups.map((group) => ({
-          groupId: group.groupId,
-          sortOrder: group.sortOrder,
-          requiredOverride: group.requiredOverride,
-          maxSelectionsOverride: group.maxSelectionsOverride,
-          choiceOverrides: group.choiceOverrides?.map((override) => ({
-            choiceId: override.choiceId,
-            isHidden: override.isHidden,
-            priceAdjustmentCents:
-              override.priceAdjustment === undefined ||
-              override.priceAdjustment === null
-                ? override.priceAdjustment
-                : toRequiredCents(override.priceAdjustment),
-          })),
-        })),
+        name: existingItem.name,
+        optionGroups: (await service.listMenuItemOptionGroups(id)).groups,
+      },
+    ];
+    try {
+      await auditedChange(
+        c,
+        {
+          action: AUDIT_ACTIONS.MENU_UPDATE,
+          resource: "menu_items",
+          restaurantId: existingItem.restaurantId,
+          before: readOptionGroups,
+          after: readOptionGroups,
+        },
+        () =>
+          service.replaceMenuItemOptionGroups(
+            id,
+            data.groups.map((group) => ({
+              groupId: group.groupId,
+              sortOrder: group.sortOrder,
+              requiredOverride: group.requiredOverride,
+              maxSelectionsOverride: group.maxSelectionsOverride,
+              choiceOverrides: group.choiceOverrides?.map((override) => ({
+                choiceId: override.choiceId,
+                isHidden: override.isHidden,
+                priceAdjustmentCents:
+                  override.priceAdjustment === undefined ||
+                  override.priceAdjustment === null
+                    ? override.priceAdjustment
+                    : toRequiredCents(override.priceAdjustment),
+              })),
+            })),
+          ),
       );
     } catch (error) {
       mapOptionGroupMutationError(error);
@@ -732,10 +819,20 @@ app.post(
     const data = c.get("validatedBody");
     const service = menuService(c);
 
-    const item = await service.createMenuItem({
-      ...data,
-      restaurantId,
-    });
+    const item = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.MENU_CREATE,
+        table: menuItemsTable,
+        restaurantId: restaurantId,
+        createdIds: (row) => [row.id],
+      },
+      () =>
+        service.createMenuItem({
+          ...data,
+          restaurantId,
+        }),
+    );
     syncMenuItems(c, [item.id]);
 
     return c.json(
@@ -762,7 +859,16 @@ app.post(
     const { items } = c.get("validatedBody");
     const service = menuService(c);
 
-    const created = await service.bulkCreateMenuItems(restaurantId, items);
+    const created = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.MENU_CREATE,
+        table: menuItemsTable,
+        restaurantId: restaurantId,
+        createdIds: (rows) => rows.map((row) => row.id),
+      },
+      () => service.bulkCreateMenuItems(restaurantId, items),
+    );
     syncMenuItems(
       c,
       created.map((item) => item.id),
@@ -812,7 +918,16 @@ app.put(
       throw forbidden("Access denied");
     }
 
-    const item = await service.updateMenuItem(id, data, existingItem);
+    const item = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.MENU_UPDATE,
+        table: menuItemsTable,
+        restaurantId: existingItem.restaurantId,
+        ids: [id],
+      },
+      () => service.updateMenuItem(id, data, existingItem),
+    );
     syncMenuItems(c, [id]);
 
     return c.json(
@@ -846,7 +961,16 @@ app.delete(
       throw forbidden("Access denied");
     }
 
-    const deleted = await service.deleteMenuItem(id, existingItem);
+    const deleted = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.MENU_DELETE,
+        table: menuItemsTable,
+        restaurantId: existingItem.restaurantId,
+        ids: [id],
+      },
+      () => service.deleteMenuItem(id, existingItem),
+    );
 
     if (!deleted) {
       throw notFound("Menu item not found");
@@ -874,7 +998,16 @@ app.patch(
     const { updates } = c.get("validatedBody");
     const service = menuService(c);
 
-    await service.batchUpdateAvailability(restaurantId, updates);
+    await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.MENU_UPDATE,
+        table: menuItemsTable,
+        restaurantId: restaurantId,
+        ids: updates.map((update) => update.id),
+      },
+      () => service.batchUpdateAvailability(restaurantId, updates),
+    );
     syncMenuItems(
       c,
       updates.map((update) => update.id),
@@ -904,7 +1037,16 @@ app.patch(
     const { updates } = c.get("validatedBody");
     const service = menuService(c);
 
-    await service.batchUpdatePrices(restaurantId, updates);
+    await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.MENU_UPDATE,
+        table: menuItemsTable,
+        restaurantId: restaurantId,
+        ids: updates.map((update) => update.id),
+      },
+      () => service.batchUpdatePrices(restaurantId, updates),
+    );
     syncMenuItems(
       c,
       updates.map((update) => update.id),
@@ -931,7 +1073,16 @@ app.patch(
     const { updates } = c.get("validatedBody");
     const service = menuService(c);
 
-    await service.batchMoveItems(restaurantId, updates);
+    await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.MENU_UPDATE,
+        table: menuItemsTable,
+        restaurantId: restaurantId,
+        ids: updates.map((update) => update.id),
+      },
+      () => service.batchMoveItems(restaurantId, updates),
+    );
     syncMenuItems(
       c,
       updates.map((update) => update.id),
@@ -963,10 +1114,20 @@ app.post(
     const data = c.get("validatedBody");
     const service = menuService(c);
 
-    const category = await service.createCategory({
-      ...data,
-      restaurantId,
-    });
+    const category = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.MENU_CREATE,
+        table: categoriesTable,
+        restaurantId: restaurantId,
+        createdIds: (row) => [row.id],
+      },
+      () =>
+        service.createCategory({
+          ...data,
+          restaurantId,
+        }),
+    );
 
     return c.json(
       createSuccessResponse(category, "Category created successfully"),
@@ -1001,7 +1162,16 @@ app.put(
       throw forbidden("Access denied");
     }
 
-    const category = await service.updateCategory(id, data);
+    const category = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.MENU_UPDATE,
+        table: categoriesTable,
+        restaurantId: existingCategory.restaurantId,
+        ids: [id],
+      },
+      () => service.updateCategory(id, data),
+    );
     syncCategoryItems(c, id);
 
     return c.json(
@@ -1025,7 +1195,16 @@ app.patch(
     const { categories } = c.get("validatedBody");
     const service = menuService(c);
 
-    await service.reorderCategories(restaurantId, categories);
+    await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.MENU_UPDATE,
+        table: categoriesTable,
+        restaurantId: restaurantId,
+        ids: categories.map((category) => category.id),
+      },
+      () => service.reorderCategories(restaurantId, categories),
+    );
 
     return c.json(
       createSuccessResponse(null, "Categories reordered successfully"),
@@ -1058,7 +1237,16 @@ app.delete(
       throw forbidden("Access denied");
     }
 
-    const deleted = await service.deleteCategory(id);
+    const deleted = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.MENU_DELETE,
+        table: categoriesTable,
+        restaurantId: existingCategory.restaurantId,
+        ids: [id],
+      },
+      () => service.deleteCategory(id),
+    );
 
     if (!deleted) {
       throw notFound("Category not found or cannot be deleted");

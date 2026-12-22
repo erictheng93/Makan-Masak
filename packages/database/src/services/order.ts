@@ -16,6 +16,7 @@ import {
 } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { BaseService } from "./base";
+import { orderStatusAuditEntry, recordAudit } from "./audit-trail";
 import {
   orders,
   orderItems,
@@ -1177,7 +1178,7 @@ export class OrderService extends BaseService {
     tableId: number,
   ): Promise<Order[]> {
     const now = new Date();
-    await this.db
+    const changed = await this.db
       .update(orders)
       .set({
         tableId,
@@ -1191,7 +1192,20 @@ export class OrderService extends BaseService {
           eq(orders.waitingListId, waitingListId),
           eq(orders.status, ORDER_STATUS.PENDING),
         ),
-      );
+      )
+      .returning({ id: orders.id, restaurantId: orders.restaurantId });
+    await recordAudit(
+      this.db,
+      changed.map((order) =>
+        orderStatusAuditEntry({
+          orderId: order.id,
+          restaurantId: order.restaurantId,
+          from: ORDER_STATUS.PENDING,
+          to: ORDER_STATUS.CONFIRMED,
+          metadata: { source: "waiting_list", waitingListId },
+        }),
+      ),
+    );
 
     const confirmedOrders = await this.db.query.orders.findMany({
       where: and(
@@ -1226,7 +1240,7 @@ export class OrderService extends BaseService {
     // one place that knows that. Duplicating it here is how the halves drift
     // apart.
     const pending = await this.db
-      .select({ id: orders.id })
+      .select({ id: orders.id, restaurantId: orders.restaurantId })
       .from(orders)
       .where(
         and(
@@ -1235,9 +1249,18 @@ export class OrderService extends BaseService {
         ),
       );
 
-    for (const { id } of pending) {
+    for (const { id, restaurantId } of pending) {
       try {
         await this.cancelOrder(id, "Waiting list entry cancelled");
+        await recordAudit(this.db, [
+          orderStatusAuditEntry({
+            orderId: id,
+            restaurantId,
+            from: ORDER_STATUS.PENDING,
+            to: ORDER_STATUS.CANCELLED,
+            metadata: { source: "waiting_list", waitingListId },
+          }),
+        ]);
       } catch (error) {
         // A pre-order that moved out of pending between the read and the
         // cancel is somebody else's business now. Losing one must not leave

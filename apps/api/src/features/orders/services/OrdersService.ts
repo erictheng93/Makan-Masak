@@ -746,6 +746,7 @@ export class OrdersService implements IOrdersService {
         userId,
         undefined,
         order.restaurantId,
+        { before: { status: order.status }, after: { status: "cancelled" } },
       );
 
       return true;
@@ -887,9 +888,11 @@ export class OrdersService implements IOrdersService {
     options: { refusePaid?: boolean } = {},
   ): Promise<Order | null> {
     try {
+      // Also the audit row's "before", which is why it is read without a caller.
+      const order = prefetchedOrder ?? (await this.getOrder(id));
+
       // Defence-in-depth: verify caller has access before cancelling
       if (caller) {
-        const order = prefetchedOrder ?? (await this.getOrder(id));
         if (order) {
           this.assertRestaurantAccess(order, caller);
         }
@@ -917,6 +920,10 @@ export class OrdersService implements IOrdersService {
             userId,
             { reason },
             cancelledOrder.restaurantId,
+            {
+              before: { status: order?.status },
+              after: { status: "cancelled" },
+            },
           ),
           this.broadcastOrderCancelled(
             cancelledOrder,
@@ -1667,6 +1674,10 @@ export class OrdersService implements IOrdersService {
     userId?: string,
     metadata?: unknown,
     restaurantId?: string,
+    values?: {
+      before: Record<string, unknown>;
+      after: Record<string, unknown>;
+    },
   ): Promise<void> {
     this.logger.info("Order activity logged", {
       orderId,
@@ -1685,6 +1696,7 @@ export class OrdersService implements IOrdersService {
         resourceId: orderId,
         description: `${action} on order ${orderId}`,
         changes: {
+          ...values,
           metadata: {
             event: action,
             ...(metadata && typeof metadata === "object"

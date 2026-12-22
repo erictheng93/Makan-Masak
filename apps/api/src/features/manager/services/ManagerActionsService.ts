@@ -17,6 +17,8 @@ export interface ManagerActionResult {
   executed: boolean;
 }
 
+type AuditValues = Record<"before" | "after", Record<string, unknown>>;
+
 export class ManagerActionsService {
   private db;
 
@@ -57,9 +59,11 @@ export class ManagerActionsService {
     }
 
     let executed = false;
+    let values: AuditValues | undefined;
 
     if (input.action === "update_menu_availability") {
-      executed = await this.updateMenuAvailability(input);
+      values = await this.updateMenuAvailability(input);
+      executed = true;
     }
 
     const description =
@@ -77,6 +81,7 @@ export class ManagerActionsService {
         resourceId: input.resourceId,
         description,
         changes: {
+          ...values,
           metadata: {
             onBehalfOfUserId: input.onBehalfOfUserId ?? null,
             payload: input.payload ?? null,
@@ -110,7 +115,7 @@ export class ManagerActionsService {
 
   private async updateMenuAvailability(
     input: ManagerActionCommand,
-  ): Promise<boolean> {
+  ): Promise<AuditValues> {
     const menuItemId = Number(input.resourceId);
     if (!Number.isSafeInteger(menuItemId) || menuItemId <= 0) {
       throw new ApiError(
@@ -147,6 +152,9 @@ export class ManagerActionsService {
 
     await menu.updateMenuItem(menuItemId, { isAvailable: targetValue }, item);
 
-    return true;
+    return {
+      before: { isAvailable: item.isAvailable },
+      after: { isAvailable: targetValue },
+    };
   }
 }

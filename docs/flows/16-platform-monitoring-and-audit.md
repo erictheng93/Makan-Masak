@@ -2,7 +2,7 @@
 
 > **對應 master board**：平台管理 → 監控與稽核
 > **主要角色**：平台管理者（role 0）、店主（部分）
-> **最後對照原始碼**：2026-08-21
+> **最後對照原始碼**：2026-12-22（§4 稽核日誌、§8 已知缺口）；其餘章節 2026-08-21
 
 ## 1. 定位
 
@@ -70,12 +70,45 @@ DB 查詢 100ms／500ms、錯誤率 5%／10%、快取命中率 60%／30%。
 
 | 動作 | 端點 | 角色 |
 | --- | --- | --- |
-| 前端回報操作 | `POST /api/v1/audit/actions` | 已登入；寫入前檢查 `canWriteRestaurantScope` |
+| 離線操作回報 | `POST /api/v1/audit/actions` | 已登入；寫入前檢查 `canWriteRestaurantScope`。目前沒有前端呼叫 |
 | 查詢稽核日誌 | `GET /api/v1/audit-logs` | **僅 role 0** |
 | 管理者動作 | `POST /api/v1/manager/...` | role 0/1 |
 
 `POST /audit/actions` 的 `restaurant_id` 若沒帶會退回 `user.restaurantId`，而且會擋掉跨店寫入——
 不能替別家店寫稽核紀錄。
+
+### 後端自動寫入的範圍
+
+`audit_logs` 由後端在變更成功後寫入，不依賴前端回報。
+
+| 範圍 | `action` | 變更前的值 |
+| --- | --- | --- |
+| 訂單狀態（含付款結單、全額退款、POS 退款、外送平台自動接單、候位入座／取消） | `order_confirm`、`order_cancel`、`order_update` | 有 |
+| 訂單內容：建立、加點、改數量、折扣 | `order_create`、`order_update` | 沒有，細節在 `changes.metadata` |
+| 菜單品項、分類、選項群組、選項（含批次價格／供應狀態／搬分類） | `menu_create`、`menu_update`、`menu_delete` | 有 |
+| 經理代操作的供應狀態 | `update_menu_availability` | 有 |
+| 餐廳資料與設定、店家代碼、店家 QR、店家模式、聯絡管道與 FAQ、服務項目、停用 | `restaurant_update` | 有 |
+| 員工角色、方案、地區政策 | `user_role_change`、`plan_change`、`system_config` | 有 |
+| 會員個資揭露、名單匯出、封鎖標記，QR code，永久刪除餐廳 | 各自的 action | 沒有或只有 metadata |
+
+菜單與餐廳的紀錄由 `apps/api/src/shared/utils/audited-change.ts` 比對變更前後的資料列產生：
+
+- 只存**有變動的欄位**；新增與硬刪除存整列。內容沒變就不寫。批次操作每個品項一筆。
+- 值是資料庫欄位，**金額是分**（`priceCents: 15000` 是 NT$150）。
+- 變更後的讀取在回應送出後才做，同一毫秒級區間內的其他寫入可能被記到同一位操作者名下。
+- 寫入失敗只記 error log，不影響原本的操作。
+
+**沒有寫入稽核的操作**：登入登出、餐廳建立、員工新增／編輯／封存／復原、桌位與座位、優惠券、金流設定、損益費率、
+庫存（另有 `ingredient_stock_movements`）、廚房品項狀態。
+
+### 能不能拿來還原？
+
+不能直接還原：沒有讀取 `audit_logs` 並寫回的程式。它能回答「改之前是多少」，再由人改回去。
+現有的還原是其他機制：員工封存可復原（`POST /users/:id/restore`）、優惠券啟停可復原，
+整庫則用 D1 Time Travel（見 §5 與 runbook）。菜單品項、桌位是軟刪除，資料還在，但沒有復原入口。
+
+永久刪除餐廳會一併刪掉該店的 `audit_logs`，只留下一筆 `restaurant_delete`。表上沒有禁止修改或刪除的 trigger，
+也沒有保留期限。
 
 ## 5. 備份與還原
 
@@ -113,12 +146,14 @@ DB 查詢 100ms／500ms、錯誤率 5%／10%、快取命中率 60%／30%。
 - `apps/api/src/features/monitoring/routes/index.ts`
 - `apps/api/src/features/system/routes/index.ts` — 深度健檢與錯誤回報
 - `apps/api/src/features/audit/routes/index.ts`、`manager/routes/audit-logs.ts`
+- `packages/database/src/services/audit-trail.ts`、`apps/api/src/shared/utils/audited-change.ts` — 後端寫入
 - `apps/api/src/features/backup/routes/index.ts`
 - `apps/backup-scheduler/` — 排程備份
 
 **測試**
 
 - `apps/api/src/features/audit/routes/index.test.ts`
+- `apps/api/src/__tests__/integration/audit-trail.real.integration.test.ts`
 - `apps/api/src/features/backup/routes/index.test.ts`
 - `apps/admin-dashboard/src/views/MonitoringView.test.ts`
 
@@ -130,8 +165,7 @@ DB 查詢 100ms／500ms、錯誤率 5%／10%、快取命中率 60%／30%。
 
 ## 8. 已知缺口
 
-- **業務層面的稽核鏈很薄**。訂單狀態變更沒有逐筆紀錄（見 [02](./02-customer-order-tracking.md) §9），
-  請假餘額調整只留最後一次（見 [07](./07-merchant-workforce.md) §8）。
-  `audit_logs` 主要靠前端主動回報，不是後端強制寫入。
+- **稽核沒有畫面，也沒開放給店主**。查詢端點僅限 role 0，沒有日期篩選，`count` 是本頁筆數而不是總數。
+- **稽核涵蓋仍有缺口**：未涵蓋的操作見 §4；請假餘額調整只留最後一次（見 [07](./07-merchant-workforce.md) §8）。
 - **監控門檻與效能目標是兩套數字**，沒有對齊。
 - **備份還原沒有定期演練紀錄**，還原路徑只在 runbook 裡描述。

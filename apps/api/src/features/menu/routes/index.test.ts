@@ -534,8 +534,8 @@ describe("menu routes", () => {
       restaurantId: "rest-1",
     });
     expect(syncFns.onMenuItemChanged).toHaveBeenCalledWith(11);
-    // Search-index sync rides waitUntil, not the response.
-    expect(waitUntilPromises).toHaveLength(1);
+    // Search-index sync and the audit row ride waitUntil, not the response.
+    expect(waitUntilPromises).toHaveLength(2);
 
     response = await request("/items/11", "PUT", {
       name: "Updated",
@@ -1514,8 +1514,9 @@ describe("menu write routes: search index sync", () => {
     });
 
     expect(response.status).toBe(201);
-    expect(waitUntilPromises).toHaveLength(1);
-    await expect(waitUntilPromises[0]).resolves.toBeUndefined();
+    // The audit row and the search sync; neither may reject.
+    expect(waitUntilPromises).toHaveLength(2);
+    await expect(Promise.all(waitUntilPromises)).resolves.toBeDefined();
     expect(log).toHaveBeenCalledWith(
       "Menu search index sync failed",
       expect.any(Error),
