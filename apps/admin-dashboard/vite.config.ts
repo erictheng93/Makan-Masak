@@ -167,17 +167,11 @@ export default defineConfig({
           if (id.includes("node_modules/date-fns")) {
             return "date-fns";
           }
-          if (id.includes("node_modules/@vueuse/core")) {
-            return "vueuse";
-          }
           if (id.includes("node_modules/xlsx")) {
             return "xlsx";
           }
           if (id.includes("node_modules/jspdf")) {
             return "jspdf";
-          }
-          if (id.includes("node_modules/@stripe/stripe-js")) {
-            return "stripe";
           }
           if (id.includes("node_modules/qrcode")) {
             return "qrcode";
@@ -195,14 +189,7 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-    include: [
-      "vue",
-      "vue-router",
-      "pinia",
-      "@vueuse/core",
-      "axios",
-      "date-fns",
-    ],
+    include: ["vue", "vue-router", "pinia", "axios", "date-fns"],
     exclude: ["chart.js", "vue-chartjs"],
   },
   css: {

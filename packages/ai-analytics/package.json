@@ -23,8 +23,7 @@
   "license": "MIT",
   "dependencies": {
     "@makanmasak/database": "workspace:*",
-    "@makanmasak/shared-types": "workspace:*",
-    "uuid": "^14.0.0"
+    "uuid": "^14.0.3"
   },
   "devDependencies": {
     "@typescript/native": "npm:typescript@^7.0.2",

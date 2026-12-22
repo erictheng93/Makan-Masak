@@ -19,11 +19,11 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@hono/zod-validator": "^0.9.1",
+    "@hono/zod-validator": "^0.9.2",
     "@makanmasak/utils": "workspace:*",
     "bcryptjs": "^2.4.3",
-    "drizzle-orm": "^0.45.2",
-    "hono": "^4.12.24",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.27",
     "pinyin-pro": "^3.28.1",
     "zod": "^4.6.7"
   },
