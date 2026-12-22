@@ -30,7 +30,7 @@ import { ForecastService } from "../../features/forecast/services/ForecastServic
 
 // SQLite does its own +8 arithmetic (packages/database/src/utils/sql-time.ts),
 // but `generateForecast` still derives the weekday in JS from the target date.
-// `new Date("2026-02-02").getDay()` is Monday at UTC and at +08 and *Sunday*
+// `new Date("2026-01-19").getDay()` is Monday at UTC and at +08 and *Sunday*
 // west of Greenwich, so a suite running at UTC — which is what CI and Workers
 // both do — cannot tell a host-independent implementation from a lucky one.
 // Pinning a negative offset makes the host hostile on purpose. Node re-reads
@@ -46,11 +46,10 @@ const TAIPEI_BUSINESS_DATE = "2026-01-12";
 const UTC_DATE = "2026-01-11";
 const ORDERED_QUANTITY = 7;
 
-// Both targets sit inside the service's 28-day lookback from the seeded order
-// (windows open 2026-01-05 and 2026-01-04 respectively), so only the weekday
-// separates them.
-const MONDAY_TARGET = "2026-02-02";
-const SUNDAY_TARGET = "2026-02-01";
+// Both targets are the week after the seeded order, so it is the only weekly
+// slot and only the weekday separates them.
+const MONDAY_TARGET = "2026-01-19";
+const SUNDAY_TARGET = "2026-01-18";
 
 let testDb: TestDatabase;
 let menuItemId: number;

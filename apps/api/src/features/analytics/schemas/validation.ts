@@ -47,9 +47,19 @@ export const dashboardQuerySchema = queryWithRestaurantId({
   period: z.enum(["today", "week", "month", "year"]).default("today"),
 });
 
+// No default: the service picks one that depends on whether a range was asked
+// for, so a requested range is not cut to 30 buckets.
+const optionalLimitQuery = z
+  .string()
+  .regex(/^\d+$/)
+  .transform(Number)
+  .pipe(z.number().int().min(1).max(100))
+  .optional();
+
 // Revenue analytics query schema
 export const revenueQuerySchema = queryWithRestaurantId({
   ...analyticsQueryShape,
+  limit: optionalLimitQuery,
   includeComparison: z
     .string()
     .transform((val) => val === "true")
@@ -67,6 +77,7 @@ export const performanceQuerySchema = queryWithRestaurantId({
 // Export query schema
 export const exportQuerySchema = queryWithRestaurantId({
   ...analyticsQueryShape,
+  limit: optionalLimitQuery,
   type: z
     .enum(["dashboard", "revenue", "products", "customers", "performance"])
     .default("dashboard"),
@@ -81,6 +92,9 @@ export const ownerDashboardQuerySchema = queryWithRestaurantId({});
 
 // Financial report query schema
 export const financialReportQuerySchema = queryWithRestaurantId({
+  dateFrom: analyticsQueryShape.dateFrom,
+  dateTo: analyticsQueryShape.dateTo,
+  groupBy: z.enum(["day", "week", "month", "year"]).optional(),
   period: z.enum(["daily", "weekly", "monthly", "yearly"]).default("monthly"),
   year: z
     .string()

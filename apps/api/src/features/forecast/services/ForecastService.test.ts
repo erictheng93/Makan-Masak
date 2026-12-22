@@ -382,6 +382,16 @@ describe("ForecastService", () => {
     ).toBeNull();
   });
 
+  it("caps confidence by the number of weeks observed", () => {
+    const service = new ForecastService({} as D1Database, createKV().kv);
+    const confidence = (weeklySales: number[]) =>
+      service["calculatePrediction"](7, { name: "Tea", weeklySales })
+        ?.confidence;
+
+    expect(confidence([8])).toBe(0.25);
+    expect(confidence([8, 8, 8])).toBe(0.75);
+  });
+
   it("clamps the produced date range to MAX_FORECAST_RANGE_DAYS", () => {
     const service = new ForecastService({} as D1Database, createKV().kv);
 
@@ -732,5 +742,23 @@ describe("ForecastService", () => {
       1: { name: "Tea", weeklySales: [12, 8] },
       2: { name: "Rice", weeklySales: [4] },
     });
+  });
+
+  it("fills unsold weeks after the first sale with zero and skips unfinished ones", async () => {
+    const service = new ForecastService({} as D1Database, createKV().kv);
+    const row = { menuItemId: 1, itemName: "Tea", quantitySum: 8 };
+    const history = () =>
+      createSelectDb({ orderItems: [[{ ...row, orderDate: "2026-05-18" }]] });
+
+    useSelectDb(service, history());
+    await expect(
+      service["getHistoricalSales"]("restaurant-1", "2026-06-08", 1),
+    ).resolves.toEqual({ 1: { name: "Tea", weeklySales: [0, 0, 8] } });
+
+    // Today is 2026-06-07, so the 06-08 and 06-15 slots have no data yet.
+    useSelectDb(service, history());
+    await expect(
+      service["getHistoricalSales"]("restaurant-1", "2026-06-15", 1),
+    ).resolves.toEqual({ 1: { name: "Tea", weeklySales: [0, 0, 8] } });
   });
 });

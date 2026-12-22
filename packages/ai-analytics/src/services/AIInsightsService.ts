@@ -4,6 +4,17 @@
  */
 
 import { v7 as uuidv7 } from "uuid";
+import {
+  and,
+  BusinessTimezoneResolver,
+  dateFromUnixMs,
+  eq,
+  gte,
+  orders,
+  revenueReportableOrder,
+  sql,
+  strftimeFromUnixMs,
+} from "@makanmasak/database";
 import { createProvider } from "../providers";
 import type { BaseLLMProvider } from "../providers";
 import type {
@@ -13,7 +24,14 @@ import type {
   LLMConfig,
   TimeRangeParams,
 } from "../types";
-import { ProductAnalysisService } from "./ProductAnalysisService";
+import {
+  analysisWindow,
+  ProductAnalysisService,
+  selectBestsellers,
+  selectProfitLeaders,
+  selectTrafficDrivers,
+  selectUnderperformers,
+} from "./ProductAnalysisService";
 import type { DrizzleDb } from "./ProductAnalysisService";
 
 interface D1Database {
@@ -47,13 +65,29 @@ interface DailyMetricData {
   profit?: number;
 }
 
+/** Order total less refunds, for orders `revenueReportableOrder()` admits. */
+const netRevenueCents = () =>
+  sql`MAX(${orders.totalAmountCents} - COALESCE(${orders.refundAmountCents}, 0), 0)`;
+
+/**
+ * `ai_insights_cache.time_range` value. Bump the version whenever the figures
+ * in a report change meaning, so older cached reports are not served.
+ */
+function reportCacheKey({ range, startDate, endDate }: TimeRangeParams) {
+  return range === "custom" && startDate && endDate
+    ? `v2:custom:${startDate.slice(0, 10)}:${endDate.slice(0, 10)}`
+    : `v2:${range}`;
+}
+
 export class AIInsightsService {
   private productAnalysis: ProductAnalysisService;
+  private businessTimezone;
 
   constructor(
     private db: D1Database,
-    drizzleDb: DrizzleDb,
+    private drizzleDb: DrizzleDb,
   ) {
+    this.businessTimezone = new BusinessTimezoneResolver(drizzleDb);
     // ProductAnalysisService uses Drizzle Layer 2 queries
     this.productAnalysis = new ProductAnalysisService(drizzleDb);
   }
@@ -133,121 +167,71 @@ export class AIInsightsService {
     restaurantId: string,
     timeRange: TimeRangeParams,
   ): Promise<BusinessMetrics> {
-    const { startDate, endDate } = this.getDateRange(timeRange);
+    const offsetMinutes =
+      await this.businessTimezone.offsetMinutes(restaurantId);
+    const { start, end } = analysisWindow(timeRange, offsetMinutes);
+    const inWindow = this.reportableOrdersIn(restaurantId, start, end);
 
-    // Fetch overall metrics.
-    // Real schema: monetary columns are integer *cents* (total_amount_cents),
-    // the customer FK is customer_id, and timestamps are Unix-ms (created_at_ms).
-    // Revenue/AOV are divided by 100 so downstream code sees major units.
-    // orders.status has no "completed" value — fulfilled orders are paid/delivered.
-    const overallQuery = `
-      SELECT
-        COUNT(*) AS total_orders,
-        COALESCE(SUM(total_amount_cents), 0) / 100.0 AS total_revenue,
-        COALESCE(AVG(total_amount_cents), 0) / 100.0 AS avg_order_value,
-        COUNT(DISTINCT customer_id) AS unique_customers
-      FROM orders
-      WHERE restaurant_id = ?
-        AND DATE(created_at_ms / 1000, 'unixepoch') BETWEEN ? AND ?
-        AND status IN ('paid', 'delivered')
-    `;
+    // Revenue is net of refunds, in major units. Every figure below counts the
+    // same orders: the ones the revenue report counts.
+    const revenue = sql<number>`COALESCE(SUM(${netRevenueCents()}), 0) / 100.0`;
+    const avgOrderValue = sql<number>`COALESCE(AVG(${netRevenueCents()}), 0) / 100.0`;
 
-    const overall = await this.db
-      .prepare(overallQuery)
-      .bind(restaurantId, startDate, endDate)
-      .first<{
-        total_orders: number;
-        total_revenue: number;
-        avg_order_value: number;
-        unique_customers: number;
-      }>();
+    const [overall] = await this.drizzleDb
+      .select({
+        total_orders: sql<number>`COUNT(*)`,
+        total_revenue: revenue,
+        avg_order_value: avgOrderValue,
+        unique_customers: sql<number>`COUNT(DISTINCT ${orders.customerId})`,
+      })
+      .from(orders)
+      .where(inWindow);
 
-    // Fetch peak hours
-    const peakHoursQuery = `
-      SELECT
-        CAST(strftime('%H', created_at_ms / 1000, 'unixepoch') AS INTEGER) AS hour,
-        COUNT(*) AS orderCount,
-        COALESCE(SUM(total_amount_cents), 0) / 100.0 AS revenue
-      FROM orders
-      WHERE restaurant_id = ?
-        AND DATE(created_at_ms / 1000, 'unixepoch') BETWEEN ? AND ?
-        AND status IN ('paid', 'delivered')
-      GROUP BY hour
-      ORDER BY orderCount DESC
-      LIMIT 5
-    `;
+    const hour = sql<number>`CAST(${strftimeFromUnixMs("%H", orders.createdAt, offsetMinutes)} AS INTEGER)`;
+    const peakHours: PeakHourData[] = await this.drizzleDb
+      .select({ hour, orderCount: sql<number>`COUNT(*)`, revenue })
+      .from(orders)
+      .where(inWindow)
+      .groupBy(hour)
+      .orderBy(sql`COUNT(*) DESC`)
+      .limit(5);
 
-    const peakHours = await this.db
-      .prepare(peakHoursQuery)
-      .bind(restaurantId, startDate, endDate)
-      .all<PeakHourData>();
+    const dayOfWeek = sql<number>`CAST(${strftimeFromUnixMs("%w", orders.createdAt, offsetMinutes)} AS INTEGER)`;
+    const peakDays: PeakDayData[] = await this.drizzleDb
+      .select({ dayOfWeek, orderCount: sql<number>`COUNT(*)`, revenue })
+      .from(orders)
+      .where(inWindow)
+      .groupBy(dayOfWeek)
+      .orderBy(sql`COUNT(*) DESC`);
 
-    // Fetch peak days
-    const peakDaysQuery = `
-      SELECT
-        CAST(strftime('%w', created_at_ms / 1000, 'unixepoch') AS INTEGER) AS dayOfWeek,
-        COUNT(*) AS orderCount,
-        COALESCE(SUM(total_amount_cents), 0) / 100.0 AS revenue
-      FROM orders
-      WHERE restaurant_id = ?
-        AND DATE(created_at_ms / 1000, 'unixepoch') BETWEEN ? AND ?
-        AND status IN ('paid', 'delivered')
-      GROUP BY dayOfWeek
-      ORDER BY orderCount DESC
-    `;
+    const date = dateFromUnixMs(orders.createdAt, offsetMinutes);
+    const dailyMetrics: DailyMetricData[] = await this.drizzleDb
+      .select({
+        date,
+        revenue,
+        orders: sql<number>`COUNT(*)`,
+        avgOrderValue,
+      })
+      .from(orders)
+      .where(inWindow)
+      .groupBy(date)
+      .orderBy(date);
 
-    const peakDays = await this.db
-      .prepare(peakDaysQuery)
-      .bind(restaurantId, startDate, endDate)
-      .all<PeakDayData>();
-
-    // Fetch daily metrics
-    const dailyQuery = `
-      SELECT
-        DATE(created_at_ms / 1000, 'unixepoch') AS date,
-        COALESCE(SUM(total_amount_cents), 0) / 100.0 AS revenue,
-        COUNT(*) AS orders,
-        COALESCE(AVG(total_amount_cents), 0) / 100.0 AS avgOrderValue
-      FROM orders
-      WHERE restaurant_id = ?
-        AND DATE(created_at_ms / 1000, 'unixepoch') BETWEEN ? AND ?
-        AND status IN ('paid', 'delivered')
-      GROUP BY DATE(created_at_ms / 1000, 'unixepoch')
-      ORDER BY date ASC
-    `;
-
-    const dailyMetrics = await this.db
-      .prepare(dailyQuery)
-      .bind(restaurantId, startDate, endDate)
-      .all<DailyMetricData>();
-
-    // Get product analyses
-    const topProducts = await this.productAnalysis.getBestsellers(
+    // One product analysis, sliced four ways.
+    const products = await this.productAnalysis.analyzeProducts(
       restaurantId,
       timeRange,
-      10,
     );
-    const trafficDrivers = await this.productAnalysis.getTrafficDrivers(
-      restaurantId,
-      timeRange,
-      10,
-    );
-    const profitLeaders = await this.productAnalysis.getProfitLeaders(
-      restaurantId,
-      timeRange,
-      10,
-    );
-    const underperformers = await this.productAnalysis.getUnderperformers(
-      restaurantId,
-      timeRange,
-      5,
-    );
+    const topProducts = selectBestsellers(products, 10);
+    const trafficDrivers = selectTrafficDrivers(products, 10);
+    const profitLeaders = selectProfitLeaders(products, 10);
+    const underperformers = selectUnderperformers(products, 5);
 
     // Calculate growth (compare to previous period)
     const previousPeriodMetrics = await this.getPreviousPeriodMetrics(
       restaurantId,
-      startDate,
-      endDate,
+      start,
+      end,
     );
 
     const revenueGrowth =
@@ -278,13 +262,13 @@ export class AIInsightsService {
       averageOrdersPerCustomer: overall?.unique_customers
         ? (overall?.total_orders || 0) / overall.unique_customers
         : 0,
-      peakHours: peakHours.results || [],
-      peakDays: peakDays.results || [],
+      peakHours,
+      peakDays,
       topProducts,
       trafficDrivers,
       profitLeaders,
       underperformers,
-      dailyMetrics: dailyMetrics.results || [],
+      dailyMetrics,
     };
   }
 
@@ -463,75 +447,31 @@ ${metrics.profitLeaders
   }
 
   // Helper methods
-  private getDateRange(timeRange: TimeRangeParams): {
-    startDate: string;
-    endDate: string;
-  } {
-    const now = new Date();
-
-    if (
-      timeRange.range === "custom" &&
-      timeRange.startDate &&
-      timeRange.endDate
-    ) {
-      return {
-        startDate: timeRange.startDate,
-        endDate: timeRange.endDate,
-      };
-    }
-
-    const daysMap: Record<string, number> = {
-      "7d": 7,
-      "14d": 14,
-      "30d": 30,
-      "90d": 90,
-      "180d": 180,
-      "1y": 365,
-    };
-
-    const days = daysMap[timeRange.range] || 30;
-    const startDate = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
-
-    return {
-      startDate: startDate.toISOString().split("T")[0],
-      endDate: now.toISOString().split("T")[0],
-    };
+  private reportableOrdersIn(restaurantId: string, start: Date, end: Date) {
+    return and(
+      eq(orders.restaurantId, restaurantId),
+      gte(orders.createdAt, start),
+      sql`${orders.createdAt} < ${end.getTime()}`,
+      revenueReportableOrder(),
+    );
   }
 
+  /** The equally long window that ends where the current one starts. */
   private async getPreviousPeriodMetrics(
     restaurantId: string,
-    startDate: string,
-    endDate: string,
+    start: Date,
+    end: Date,
   ): Promise<{ revenue: number; orders: number }> {
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-    const periodDays = Math.ceil(
-      (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24),
-    );
-
     const previousStart = new Date(
-      start.getTime() - periodDays * 24 * 60 * 60 * 1000,
+      start.getTime() - (end.getTime() - start.getTime()),
     );
-    const previousEnd = start;
-
-    const query = `
-      SELECT
-        COALESCE(SUM(total_amount_cents), 0) / 100.0 AS revenue,
-        COUNT(*) AS orders
-      FROM orders
-      WHERE restaurant_id = ?
-        AND DATE(created_at_ms / 1000, 'unixepoch') BETWEEN ? AND ?
-        AND status IN ('paid', 'delivered')
-    `;
-
-    const result = await this.db
-      .prepare(query)
-      .bind(
-        restaurantId,
-        previousStart.toISOString().split("T")[0],
-        previousEnd.toISOString().split("T")[0],
-      )
-      .first<{ revenue: number; orders: number }>();
+    const [result] = await this.drizzleDb
+      .select({
+        revenue: sql<number>`COALESCE(SUM(${netRevenueCents()}), 0) / 100.0`,
+        orders: sql<number>`COUNT(*)`,
+      })
+      .from(orders)
+      .where(this.reportableOrdersIn(restaurantId, previousStart, start));
 
     return result || { revenue: 0, orders: 0 };
   }
@@ -557,7 +497,7 @@ ${metrics.profitLeaders
 
     const result = await this.db
       .prepare(query)
-      .bind(restaurantId, timeRange.range, now)
+      .bind(restaurantId, reportCacheKey(timeRange), now)
       .first<{ data: string }>();
 
     if (result) {
@@ -602,7 +542,7 @@ ${metrics.profitLeaders
         crypto.randomUUID(),
         report.restaurantId,
         "full_report",
-        report.timeRange.range,
+        reportCacheKey(report.timeRange),
         JSON.stringify(report),
         0.85,
         now,
