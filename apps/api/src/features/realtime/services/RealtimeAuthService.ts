@@ -274,6 +274,53 @@ export class RealtimeAuthService {
   }
 
   /**
+   * The signed-in counterpart of the guest order token: same room, scope and
+   * lifetime, limited to one order the customer owns. Null when they do not.
+   */
+  async generateCustomerOrderToken(
+    orderId: string,
+    customerId: string,
+  ): Promise<GuestRealtimeTokenResponse | { error: string } | null> {
+    try {
+      const [order] = await this.db
+        .select({ restaurantId: orders.restaurantId })
+        .from(orders)
+        .where(and(eq(orders.id, orderId), eq(orders.customerId, customerId)))
+        .limit(1);
+      if (!order) return null;
+
+      const issuedAt = Math.floor(Date.now() / 1000);
+      const expiresAt = issuedAt + 15 * 60;
+      const roomId = `order:${orderId}`;
+      const payload: RealtimeAuthPayload = {
+        roomType: "customer",
+        roomId,
+        restaurantId: order.restaurantId,
+        role: "customer",
+        // The room treats this like a guest: one order's events and no more.
+        guestFlag: true,
+        scope: "guest-realtime",
+        orderId,
+        exp: expiresAt,
+        iat: issuedAt,
+      };
+      const token = sign(payload, this.realtimeJwtSecret);
+
+      return {
+        token,
+        expiresAt: new Date(expiresAt * 1000).toISOString(),
+        wsUrl: this.buildWebSocketUrl("customer", roomId, token),
+      };
+    } catch (error) {
+      this.logger.error(
+        "Failed to generate customer realtime token",
+        error as Error,
+      );
+      return { error: "Failed to generate customer realtime token" };
+    }
+  }
+
+  /**
    * Exchange a group order membership credential for a realtime token.
    *
    * The credential is `group_members.session_id`, handed to a member exactly

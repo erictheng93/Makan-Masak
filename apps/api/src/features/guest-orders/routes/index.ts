@@ -52,8 +52,34 @@ import { meterEmit } from "../../../shared/utils/meter";
 import { validateBody } from "../../../shared/middleware";
 import { deferAfterResponse } from "../../../shared/utils/defer-after-response";
 import { assertOrderCouponsAllowed } from "../../coupons/services/coupons-module";
+import {
+  findReplayedOrder,
+  orderReplayContext,
+  orderReplayRecord,
+  type OrderReplayRecord,
+} from "../../orders/services/order-replay";
+import { toDinerOrder } from "../../orders/services/diner-order";
+import type { Order } from "@makanmasak/shared-types";
 
 const app = new Hono<{ Bindings: Env }>();
+
+function replayBody({
+  order,
+  record,
+}: {
+  order: Order;
+  record: OrderReplayRecord;
+}) {
+  return {
+    success: true,
+    data: {
+      order: toDinerOrder(order),
+      guestToken: record.guestToken,
+      tokenExpiresAt: record.tokenExpiresAt,
+      replayed: true,
+    },
+  };
+}
 
 // ─── POST / ─── Create guest order (optional customer auth, rate limited) ───
 app.post(
@@ -63,13 +89,28 @@ app.post(
   async (c) => {
     const data = c.get("validatedBody");
     const customer = c.get("customer");
-    await enforceQuota(c, "orders.created", {
-      restaurantId: data.restaurantId,
-    });
 
     // Before any database work: the cheapest request to serve is the one a
     // flooder never gets to pay for.
     await enforceGuestOrderThrottle(c, data.restaurantId);
+
+    // Before every other check: the order this repeats may itself have used up
+    // the quota, the stock, the coupon or the last open-order slot.
+    const requestLockIdentity = resolveGuestLockIdentity(c.req);
+    const replay = await orderReplayContext(
+      data,
+      customer
+        ? `customer:${customer.id}`
+        : requestLockIdentity &&
+            `${requestLockIdentity.kind}:${requestLockIdentity.value}`,
+    );
+    const ordersService = new OrdersService(c.env);
+    const replayed = await findReplayedOrder(c.env, ordersService, replay);
+    if (replayed) return c.json(replayBody(replayed), 200);
+
+    await enforceQuota(c, "orders.created", {
+      restaurantId: data.restaurantId,
+    });
 
     const db = createDatabase(c.env.DB);
 
@@ -77,7 +118,6 @@ app.post(
     // (each is a ~100-200ms round trip) and then judge the results in the
     // original order, which keeps every error's precedence unchanged.
     const isDineIn = data.orderType === "table" || data.orderType === "seat";
-    const requestLockIdentity = resolveGuestLockIdentity(c.req);
     // Brand-new anonymous guests have no identity yet; using IP here
     // incorrectly makes a restaurant's shared WiFi/CGNAT address the lock.
     const activeSlotKeys = requestLockIdentity
@@ -204,7 +244,6 @@ app.post(
       data.deliveryInfo?.type ??
       (data.orderType === "shop" ? "takeaway" : "dine_in");
 
-    const ordersService = new OrdersService(c.env);
     const guestToken = generateGuestToken();
     const tokenExpiresAt = new Date(Date.now() + 4 * 60 * 60 * 1000);
     const slotKeys = requestLockIdentity
@@ -257,11 +296,22 @@ app.post(
             deliveryFee: data.deliveryInfo?.deliveryFee,
           },
           guestAccess: { token: guestToken, tokenExpiresAt, slotKeys },
+          replayRecord: replay
+            ? orderReplayRecord(replay, {
+                guestToken,
+                tokenExpiresAt: tokenExpiresAt.toISOString(),
+              })
+            : undefined,
         },
         undefined,
         { defer: deferAfterResponse(c) },
       );
     } catch (error) {
+      // A first attempt still in flight can commit between the lookup above
+      // and this insert.
+      const committed = await findReplayedOrder(c.env, ordersService, replay);
+      if (committed) return c.json(replayBody(committed), 200);
+
       // The database service now rejects its own business rules as ApiErrors
       // (#352), so they arrive complete with code, status and details. Rewrap
       // one here and the details are lost and the status is decided twice.
@@ -293,7 +343,7 @@ app.post(
       {
         success: true,
         data: {
-          order,
+          order: toDinerOrder(order),
           guestToken,
           tokenExpiresAt: tokenExpiresAt.toISOString(),
         },
@@ -315,7 +365,7 @@ app.get("/:id", guestTokenAuth, async (c) => {
     throw notFound("Order not found");
   }
 
-  return c.json({ success: true, data: { order } });
+  return c.json({ success: true, data: { order: toDinerOrder(order) } });
 });
 
 // ─── POST /:id/items ─── Add items to guest order (guest token required) ───
@@ -354,7 +404,7 @@ app.post(
 
     return c.json({
       success: true,
-      data: { order: updatedOrder },
+      data: { order: updatedOrder && toDinerOrder(updatedOrder) },
       message: "Items added successfully",
     });
   },
@@ -381,6 +431,10 @@ app.post("/:id/cancel", guestTokenAuth, async (c) => {
   const cancelledOrder = await ordersService.cancelOrder(
     orderId,
     "Cancelled by guest",
+    undefined,
+    undefined,
+    undefined,
+    { refusePaid: true },
   );
 
   // Clean up KV keys. The active-order lock is keyed by whatever identity the
@@ -411,7 +465,7 @@ app.post("/:id/cancel", guestTokenAuth, async (c) => {
 
   return c.json({
     success: true,
-    data: { order: cancelledOrder },
+    data: { order: cancelledOrder && toDinerOrder(cancelledOrder) },
     message: "Order cancelled successfully",
   });
 });

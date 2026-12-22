@@ -547,6 +547,9 @@ export function createApp(
         // Member order creation is authorized by an explicit Bearer token; the
         // customer app does not use ambient cookies for this request.
         "/api/v1/orders$",
+        // The diner cancelling their own order: Bearer token only, no cookie.
+        // Exact, so the staff /api/v1/customers routes stay protected.
+        "/api/v1/customers/me/orders/*/cancel$",
         // Customer self-service flows on features mounted before this
         // middleware used to bypass CSRF entirely; once the ordering was
         // fixed they started 403ing. None of them use a session cookie —

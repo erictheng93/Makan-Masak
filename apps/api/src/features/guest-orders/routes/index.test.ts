@@ -1214,7 +1214,14 @@ describe("guest order routes", () => {
       message: "Order cancelled successfully",
       data: { order: { status: "cancelled" } },
     });
-    expect(cancelOrder).toHaveBeenCalledWith("501", "Cancelled by guest");
+    expect(cancelOrder).toHaveBeenCalledWith(
+      "501",
+      "Cancelled by guest",
+      undefined,
+      undefined,
+      undefined,
+      { refusePaid: true },
+    );
     expect(getOrder).toHaveBeenCalledWith("501");
     // No reverse lookup is stored, so the slot holding this order is found
     // from the token this request presented; the slot of order 499 stays.

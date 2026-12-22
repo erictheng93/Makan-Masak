@@ -71,6 +71,12 @@ export const groupOrderRealtimeTokenRequestSchema = z.lazy(() =>
   }),
 );
 
+export const customerOrderRealtimeTokenRequestSchema = z.lazy(() =>
+  z.object({
+    orderId: z.string().min(1, "Order ID is required").max(100),
+  }),
+);
+
 /**
  * 導出 schemas 集合
  */
@@ -83,4 +89,5 @@ export const realtimeSchemas = {
   webSocketTokenRequest: webSocketTokenRequestSchema,
   guestRealtimeTokenRequest: guestRealtimeTokenRequestSchema,
   groupOrderRealtimeTokenRequest: groupOrderRealtimeTokenRequestSchema,
+  customerOrderRealtimeTokenRequest: customerOrderRealtimeTokenRequestSchema,
 };

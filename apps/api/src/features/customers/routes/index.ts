@@ -7,6 +7,8 @@ import { Hono } from "hono";
 import { count, desc, eq } from "drizzle-orm";
 import { validateQuery } from "../../../shared/middleware";
 import { OrdersService } from "../../orders/services/OrdersService";
+import { toDinerOrder } from "../../orders/services/diner-order";
+import { notFound, badRequest } from "../../../shared/utils/api-error";
 import { createDatabase, marketCheckoutSessions } from "@makanmasak/database";
 import { ConsoleLogger } from "../../../core/monitoring";
 import type { Env } from "../../../shared/types";
@@ -84,8 +86,60 @@ app.get(
 
     return c.json({
       success: true,
-      data: result.orders,
+      data: result.orders.map(toDinerOrder),
       pagination: result.pagination,
+    });
+  },
+);
+
+async function getOwnOrder(env: Env, id: string, customerId: string) {
+  const order = await new OrdersService(env).getOrderForCustomer(
+    id,
+    customerId,
+  );
+  // Someone else's order answers exactly like one that does not exist.
+  if (!order) throw notFound("Order not found", "ORDER_NOT_FOUND");
+  return order;
+}
+
+/**
+ * Get one of the current customer's orders
+ * GET /api/v1/customers/me/orders/:id
+ */
+app.get("/me/orders/:id", canonicalCustomerAuthMiddleware, async (c) => {
+  const id = c.req.param("id");
+  if (!id) throw badRequest("Missing order id");
+  const order = await getOwnOrder(c.env, id, c.get("customer").id);
+
+  return c.json({ success: true, data: { order: toDinerOrder(order) } });
+});
+
+/**
+ * Cancel one of the current customer's orders
+ * POST /api/v1/customers/me/orders/:id/cancel
+ */
+app.post(
+  "/me/orders/:id/cancel",
+  canonicalCustomerAuthMiddleware,
+  async (c) => {
+    const id = c.req.param("id");
+    if (!id) throw badRequest("Missing order id");
+    const order = await getOwnOrder(c.env, id, c.get("customer").id);
+
+    const cancelled = await new OrdersService(c.env).cancelOrder(
+      id,
+      "Cancelled by customer",
+      undefined,
+      undefined,
+      order,
+      { refusePaid: true },
+    );
+    if (!cancelled) throw notFound("Order not found", "ORDER_NOT_FOUND");
+
+    return c.json({
+      success: true,
+      data: { order: toDinerOrder(cancelled) },
+      message: "Order cancelled successfully",
     });
   },
 );

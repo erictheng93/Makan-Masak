@@ -81,6 +81,7 @@ export interface CreateOrderData {
   couponGuestIdentity?: string;
   clientMutationId?: string;
   guestAccess?: DatabaseOrderData["guestAccess"];
+  replayRecord?: DatabaseOrderData["replayRecord"];
   deliveryInfo?: {
     type: "dine_in" | "takeaway" | "delivery";
     address?: string;

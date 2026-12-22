@@ -9,13 +9,18 @@ import type { Env } from "../../../shared/types";
 import { HTTP_STATUS } from "../../../shared/constants";
 
 import { ConsoleLogger } from "../../../core/monitoring";
-import { authMiddleware, requireRole } from "../../../middleware/auth";
+import {
+  authMiddleware,
+  canonicalCustomerAuthMiddleware,
+  requireRole,
+} from "../../../middleware/auth";
 import { validateBody } from "../../../middleware/validation";
 import { rateLimitMiddleware } from "../../../middleware/rateLimiter";
 import {
   ApiError,
   badRequest,
   forbidden,
+  notFound,
   unauthorized,
 } from "../../../shared/utils/api-error";
 import type { RealtimeAuthPayload } from "@makanmasak/shared-types";
@@ -174,6 +179,33 @@ realtimeRoutes.post(
       },
       HTTP_STATUS.OK,
     );
+  },
+);
+
+/**
+ * Realtime token for one of a signed-in customer's own orders.
+ * POST /auth/customer-token
+ */
+realtimeRoutes.post(
+  "/auth/customer-token",
+  rateLimitMiddleware({
+    windowMs: 60 * 1000,
+    maxRequests: 10,
+    keyPrefix: "realtime_customer_token",
+    message: "Too many customer realtime token requests",
+  }),
+  canonicalCustomerAuthMiddleware,
+  validateBody(realtimeSchemas.customerOrderRealtimeTokenRequest),
+  async (c) => {
+    const { orderId } = c.get("validatedBody");
+    const result = await new RealtimeAuthService(
+      c.env,
+    ).generateCustomerOrderToken(orderId, c.get("customer").id);
+
+    if (!result) throw notFound("Order not found", "ORDER_NOT_FOUND");
+    if ("error" in result) throw badRequest(result.error);
+
+    return c.json({ success: true, data: result }, HTTP_STATUS.OK);
   },
 );
 
