@@ -552,6 +552,21 @@ describe("LocalPrintService cloud job dispatch", () => {
     });
   });
 
+  it("prints a claimed job when RESTAURANT_ID is still the example value", async () => {
+    service = new LocalPrintService(createConfig({ restaurantId: "default" }));
+    const createPrintJob = printsCompletedJobs(service);
+    serveOneJob();
+
+    await pollCloudJobs(service);
+
+    // The agent refuses any request whose restaurant is not its own, so the
+    // claimed job has to arrive under the agent's configured id.
+    expect(createPrintJob).toHaveBeenCalledWith(
+      expect.objectContaining({ restaurantId: "default" }),
+    );
+    expect(acknowledgement()).toMatchObject({ status: "printed" });
+  });
+
   it("retries a persisted acknowledgement before claiming again after an ack outage", async () => {
     const stateDirectory = await mkdtemp(join(tmpdir(), "makan-print-agent-"));
     stateDirectories.push(stateDirectory);

@@ -10,7 +10,7 @@
  */
 const path = require("path");
 const { execFileSync } = require("child_process");
-const { dirtyBuildInputs } = require("./api-deploy.cjs");
+const { dirtyBuildInputs, SHARED_BUILD_INPUTS } = require("./api-deploy.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
 const app = path.relative(ROOT, process.cwd()).split(path.sep).join("/");
@@ -20,7 +20,7 @@ if (!app.startsWith("apps/")) {
   );
   process.exit(2);
 }
-const inputs = [app, "packages", "package.json", "pnpm-lock.yaml"];
+const inputs = [app, ...SHARED_BUILD_INPUTS];
 const dirty = dirtyBuildInputs(
   execFileSync(
     "git",

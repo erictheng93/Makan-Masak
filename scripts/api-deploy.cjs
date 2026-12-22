@@ -31,8 +31,18 @@ const { packageBin } = require("./package-bin.cjs");
 const ROOT = path.resolve(__dirname, "..");
 const cwdApp = path.relative(ROOT, process.cwd()).split(path.sep).join("/");
 const APP = /^apps\/[^/]+$/.test(cwdApp) ? cwdApp : "apps/api";
+/** What any app's build reads besides its own directory. */
+const SHARED_BUILD_INPUTS = [
+  "packages",
+  "patches",
+  "package.json",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+  "tsconfig.json",
+  "design-tokens.js",
+];
 /** Everything `wrangler deploy` in the app bundles or resolves from. */
-const BUILD_INPUTS = [APP, "packages", "package.json", "pnpm-lock.yaml"];
+const BUILD_INPUTS = [APP, ...SHARED_BUILD_INPUTS];
 /** Workers whose deploy should be followed by the production smoke check. */
 const SMOKE_APPS = new Set(["apps/api", "apps/realtime"]);
 
@@ -120,4 +130,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { dirtyBuildInputs, BUILD_INPUTS };
+module.exports = { dirtyBuildInputs, BUILD_INPUTS, SHARED_BUILD_INPUTS };

@@ -15,7 +15,7 @@ const { promisify } = require("util");
 const run = promisify(execFile);
 
 const ROOT = path.resolve(__dirname, "..");
-const SHARED = ["packages", "package.json", "pnpm-lock.yaml"];
+const { SHARED_BUILD_INPUTS: SHARED } = require("./api-deploy.cjs");
 
 const WORKERS = [
   "api",
