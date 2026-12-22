@@ -13,13 +13,12 @@ export type KitchenRealtimeConnectionStatus =
   | "reconnecting"
   | "error";
 
-// A connection has to stay up this long before the retry budget is restored.
+// A connection has to stay up this long before the backoff starts over.
 // Resetting on open let "connect, drop at once" loop forever, re-minting a
 // token and waking the room's Durable Object on every lap.
 const STABLE_CONNECTION_MS = 30_000;
 const RECONNECT_DELAY_MS = 3_000;
 const MAX_RECONNECT_DELAY_MS = 30_000;
-const MAX_RECONNECT_ATTEMPTS = 5;
 // The server auto-answers the literal text "ping" without waking the room, so
 // this is free. It is what makes "connected" trustworthy: the dashboard stops
 // polling while connected, and a half-open socket would otherwise show a stale
@@ -64,6 +63,9 @@ class KitchenRealtimeService {
 
     this.restaurantId = restaurantId;
     this.statusValue.value = "connecting";
+    this.clearReconnectTimer();
+    window.addEventListener("online", this.reconnectNow);
+    document.addEventListener("visibilitychange", this.reconnectNow);
 
     try {
       const auth = await this.getWebSocketToken(restaurantId);
@@ -93,32 +95,28 @@ class KitchenRealtimeService {
         console.error("Kitchen realtime WebSocket error:", error);
         this.statusValue.value = "error";
       };
-      this.ws.onclose = (event) => {
+      // disconnect() detaches this first, so every close seen here was not
+      // asked for and is retried, whatever its code.
+      this.ws.onclose = () => {
         this.ws = null;
-        this.statusValue.value = "disconnected";
         this.stopHeartbeat();
         this.clearStableTimer();
-        if (event.code !== 1000 && event.code !== 1001) {
-          this.scheduleReconnect();
-        }
+        this.scheduleReconnect();
       };
     } catch (error) {
       if (generation !== this.generation) return;
       console.error("Failed to connect kitchen realtime WebSocket:", error);
       this.statusValue.value = "error";
-      this.scheduleReconnect();
+      if (this.isAuthRejection(error)) this.stopRetrying();
+      else this.scheduleReconnect();
     }
   }
 
   disconnect(): void {
     this.generation++;
-    this.restaurantId = null;
+    this.stopRetrying();
     this.stopHeartbeat();
     this.clearStableTimer();
-    if (this.reconnectTimer) {
-      clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
-    }
     if (this.ws) {
       // close fires asynchronously, possibly after the next board has connected.
       this.ws.onopen = null;
@@ -168,6 +166,43 @@ class KitchenRealtimeService {
       throw new Error("Realtime auth response missing token or wsUrl");
     }
     return tokenResponse;
+  }
+
+  private readonly reconnectNow = (): void => {
+    if (document.hidden || !this.restaurantId || this.ws) return;
+    void this.connect(this.restaurantId);
+  };
+
+  /**
+   * A refused session cannot heal by retrying. A 401 whose token survived is a
+   * refresh that could not be reached, and CSRF rejections rotate, so both are
+   * retried.
+   */
+  private isAuthRejection(error: unknown): boolean {
+    if (!apiClient.tokens.getToken()) return true;
+    const response = (
+      error as {
+        response?: { status?: number; data?: { error?: { code?: string } } };
+      }
+    ).response;
+    return (
+      response?.status === 403 &&
+      !response.data?.error?.code?.startsWith("CSRF_")
+    );
+  }
+
+  private stopRetrying(): void {
+    this.restaurantId = null;
+    this.clearReconnectTimer();
+    window.removeEventListener("online", this.reconnectNow);
+    document.removeEventListener("visibilitychange", this.reconnectNow);
+  }
+
+  private clearReconnectTimer(): void {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
   }
 
   private handleMessage(event: RealtimeEvent): void {
@@ -224,13 +259,7 @@ class KitchenRealtimeService {
   }
 
   private scheduleReconnect(): void {
-    if (
-      !this.restaurantId ||
-      this.reconnectAttempts >= MAX_RECONNECT_ATTEMPTS
-    ) {
-      this.statusValue.value = "error";
-      return;
-    }
+    if (!this.restaurantId) return;
 
     this.statusValue.value = "reconnecting";
     this.reconnectAttempts += 1;

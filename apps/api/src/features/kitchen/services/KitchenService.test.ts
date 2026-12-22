@@ -5,7 +5,8 @@ const serviceMocks = vi.hoisted(() => ({
   getOrders: vi.fn(),
   getDailyStats: vi.fn(),
   getOrder: vi.fn(),
-  updateItemStatus: vi.fn(),
+  advanceSet: vi.fn(),
+  advanceRows: vi.fn(),
   updateOrderStatus: vi.fn(),
   ctor: vi.fn(),
   prepare: vi.fn(),
@@ -24,8 +25,17 @@ vi.mock("@makanmasak/database", () => ({
   eq: vi.fn(),
   inArray: vi.fn(),
   sql: vi.fn(() => ({})),
+  orderItems: {},
   orders: {},
   createDatabase: vi.fn(() => ({
+    update: () => ({
+      set: (values: unknown) => {
+        serviceMocks.advanceSet(values);
+        return {
+          where: () => ({ returning: () => serviceMocks.advanceRows() }),
+        };
+      },
+    }),
     select: () => ({
       from: () => ({
         where: () => ({ groupBy: () => serviceMocks.queueRows() }),
@@ -50,7 +60,6 @@ vi.mock("../../orders/services/OrdersService", () => ({
       getOrders: serviceMocks.getOrders,
       getDailyStats: serviceMocks.getDailyStats,
       getOrder: serviceMocks.getOrder,
-      updateItemStatus: serviceMocks.updateItemStatus,
       updateOrderStatus: serviceMocks.updateOrderStatus,
     };
   }),
@@ -119,7 +128,7 @@ describe("KitchenService", () => {
       completedOrders: 0,
       averagePreparationTime: 0,
     });
-    serviceMocks.updateItemStatus.mockResolvedValue(undefined);
+    serviceMocks.advanceRows.mockResolvedValue([{ id: 501 }]);
     serviceMocks.kvDelete.mockResolvedValue(undefined);
     serviceMocks.getOrder.mockResolvedValue(order());
     serviceMocks.updateOrderStatus.mockImplementation(
@@ -324,10 +333,8 @@ describe("KitchenService", () => {
       "user-22",
     );
 
-    expect(serviceMocks.updateItemStatus).toHaveBeenCalledWith(
-      501,
-      "ready",
-      "plated",
+    expect(serviceMocks.advanceSet).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "ready", kitchenNotes: "plated" }),
     );
     expect(serviceMocks.kvDelete).not.toHaveBeenCalled();
     expect(serviceMocks.prepare).toHaveBeenCalledWith(
@@ -504,7 +511,7 @@ describe("KitchenService", () => {
       "user-22",
     );
 
-    expect(serviceMocks.updateItemStatus).not.toHaveBeenCalled();
+    expect(serviceMocks.advanceSet).not.toHaveBeenCalled();
     expect(serviceMocks.updateOrderStatus).not.toHaveBeenCalled();
     expect(serviceMocks.broadcastOrderItemStatusUpdate).not.toHaveBeenCalled();
     expect(result.orderStatus).toBe("preparing");
@@ -553,7 +560,30 @@ describe("KitchenService", () => {
       code: "KITCHEN_ITEM_SCOPE_DENIED",
     });
 
-    expect(serviceMocks.updateItemStatus).not.toHaveBeenCalled();
+    expect(serviceMocks.advanceSet).not.toHaveBeenCalled();
+    expect(serviceMocks.broadcastOrderItemStatusUpdate).not.toHaveBeenCalled();
+  });
+
+  it("answers 409 without side effects when the item cannot move there", async () => {
+    serviceMocks.first.mockResolvedValueOnce(
+      scopedKitchenItem({ previous_status: "ready" }),
+    );
+    serviceMocks.advanceRows.mockResolvedValueOnce([]);
+
+    await expect(
+      createService().updateOrderItemStatus(
+        "restaurant-1",
+        "order-101",
+        501,
+        { status: "preparing" },
+        "user-22",
+      ),
+    ).rejects.toMatchObject({
+      code: "ORDER_ITEM_STATUS_CONFLICT",
+      status: 409,
+    });
+
+    expect(serviceMocks.updateOrderStatus).not.toHaveBeenCalled();
     expect(serviceMocks.broadcastOrderItemStatusUpdate).not.toHaveBeenCalled();
   });
 
@@ -587,7 +617,7 @@ describe("KitchenService", () => {
       createService().getKitchenOrders("restaurant-1"),
     ).rejects.toThrow("orders down");
 
-    serviceMocks.updateItemStatus.mockRejectedValueOnce(
+    serviceMocks.advanceRows.mockRejectedValueOnce(
       new Error("item update down"),
     );
     await expect(

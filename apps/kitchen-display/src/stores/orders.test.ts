@@ -1,7 +1,8 @@
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useOrdersStore } from "./orders";
-import type { KitchenSSEEvent } from "@/types";
+import { kitchenApi } from "@/services/kitchenApi";
+import type { KitchenOrder, KitchenSSEEvent } from "@/types";
 
 // The failure paths below are driven on purpose and the code logs each one.
 const silencedConsole: Array<{ mockRestore: () => void }> = [];
@@ -278,5 +279,70 @@ describe("orders store realtime events", () => {
 
     expect(store.orders[0].priority).toBe("urgent");
     expect(store.getOrderById(uuid)?.orderNumber).toBe("D001");
+  });
+});
+
+describe("orders store catch-up fetches", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const board = (...ids: string[]) =>
+    ({
+      success: true,
+      data: {
+        pending: ids.map(
+          (id) =>
+            ({
+              id,
+              orderNumber: id,
+              status: "confirmed",
+              items: [],
+              elapsedTime: 0,
+            }) as unknown as KitchenOrder,
+        ),
+        preparing: [],
+        ready: [],
+        stats: {},
+      },
+    }) as never;
+
+  const confirmed = (orderId: string) =>
+    ({
+      type: "ORDER_STATUS_UPDATE",
+      timestamp: Date.now(),
+      restaurantId: "r1",
+      data: { orderId, status: "confirmed" },
+    }) as unknown as KitchenSSEEvent;
+
+  it("reports only orders that arrived without an event, after the first load", async () => {
+    const getOrders = vi.spyOn(kitchenApi, "getOrders");
+    const store = useOrdersStore();
+
+    getOrders.mockResolvedValueOnce(board("a"));
+    await store.fetchOrders("r1");
+    expect(store.missedOrders).toBeNull();
+
+    store.handleSSEEvent(confirmed("b"));
+    getOrders.mockResolvedValueOnce(board("a", "b", "c"));
+    await store.fetchOrders("r1");
+    expect(store.missedOrders).toEqual({ ids: ["c"] });
+  });
+
+  it("refetches once when events arrive during a fetch", async () => {
+    const getOrders = vi.spyOn(kitchenApi, "getOrders");
+    const store = useOrdersStore();
+    getOrders.mockImplementation(async () => {
+      store.handleSSEEvent(confirmed("a"));
+      return board("a");
+    });
+
+    await store.fetchOrders("r1");
+
+    expect(getOrders).toHaveBeenCalledTimes(2);
+    expect(store.orders).toHaveLength(1);
   });
 });

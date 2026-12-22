@@ -16,6 +16,11 @@ afterEach(() => {
   silencedConsole.splice(0).forEach((spy) => spy.mockRestore());
 });
 
+const toastWarning = vi.hoisted(() => vi.fn());
+vi.mock("vue-toastification", () => ({
+  useToast: () => ({ warning: toastWarning }),
+}));
+
 vi.mock("@/services/authApi", () => ({
   apiClient: {
     put: vi.fn(),
@@ -34,6 +39,7 @@ describe("offlineService kitchen action replay", () => {
 
   it("replays queued kitchen item actions through the real update endpoint", async () => {
     vi.mocked(apiClient.put).mockResolvedValue({
+      status: 200,
       data: { success: true },
     } as never);
 
@@ -50,13 +56,13 @@ describe("offlineService kitchen action replay", () => {
     expect(apiClient.put).toHaveBeenCalledWith(
       "/kitchen/restaurant-1/orders/1001/items/501",
       { status: "preparing" },
-      { validateStatus: expect.any(Function) },
     );
     expect(offlineService.pendingActions.value).toHaveLength(0);
   });
 
   it("keeps queued actions when replay fails", async () => {
     vi.mocked(apiClient.put).mockResolvedValue({
+      status: 200,
       data: { success: false, error: "server unavailable" },
     } as never);
 
@@ -73,7 +79,6 @@ describe("offlineService kitchen action replay", () => {
     expect(apiClient.put).toHaveBeenCalledWith(
       "/kitchen/restaurant-1/orders/1001/items/501",
       { status: "ready" },
-      { validateStatus: expect.any(Function) },
     );
     expect(offlineService.pendingActions.value).toHaveLength(1);
     expect(offlineService.pendingActions.value[0]).toMatchObject({
@@ -217,6 +222,7 @@ describe("offlineService kitchen action replay", () => {
 
   it("tracks and resolves sync conflicts", async () => {
     vi.mocked(apiClient.put).mockResolvedValue({
+      status: 200,
       data: {
         success: false,
         conflict: {
@@ -242,6 +248,83 @@ describe("offlineService kitchen action replay", () => {
       "server",
     );
     expect(offlineService.syncConflicts.value).toHaveLength(0);
+  });
+});
+
+describe("offlineService replay failures", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    offlineService.clearOfflineData();
+    offlineService.setActiveRestaurant("restaurant-1");
+    offlineService.isOnline.value = false;
+  });
+
+  const queueTwo = () => {
+    for (const itemId of [501, 502]) {
+      offlineService.queueAction(
+        "mark_ready",
+        1001,
+        { restaurantId: "restaurant-1", status: "ready" },
+        itemId,
+      );
+    }
+    offlineService.isOnline.value = true;
+  };
+
+  const httpError = (status: number, code?: string) =>
+    Object.assign(new Error(`HTTP ${status}`), {
+      response: { status, data: { success: false, error: { code } } },
+    });
+
+  it.each([
+    ["an HTML gateway page", { status: 502, data: "<html></html>" }],
+    ["a 200 HTML page", { status: 200, data: "<html></html>" }],
+  ])("keeps the action for %s", async (_name, response) => {
+    vi.mocked(apiClient.put).mockResolvedValue(response as never);
+    queueTwo();
+
+    await offlineService.syncPendingActions();
+
+    expect(apiClient.put).toHaveBeenCalledOnce();
+    expect(offlineService.pendingActions.value).toHaveLength(2);
+  });
+
+  it.each([403, 404, 409])(
+    "discards a %i action, tells the user and carries on",
+    async (status) => {
+      vi.mocked(apiClient.put)
+        .mockRejectedValueOnce(httpError(status))
+        .mockResolvedValue({ status: 200, data: { success: true } } as never);
+      queueTwo();
+
+      await offlineService.syncPendingActions();
+
+      expect(apiClient.put).toHaveBeenCalledTimes(2);
+      expect(offlineService.pendingActions.value).toHaveLength(0);
+      expect(toastWarning).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each([
+    [401, undefined],
+    [408, undefined],
+    [425, undefined],
+    [429, undefined],
+    [500, undefined],
+    [403, "CSRF_TOKEN_INVALID"],
+    [409, "ORDER_VERSION_CONFLICT"],
+  ])("stops and keeps the queue in order on %i %s", async (status, code) => {
+    vi.mocked(apiClient.put).mockRejectedValue(httpError(status, code));
+    queueTwo();
+
+    await offlineService.syncPendingActions();
+
+    expect(apiClient.put).toHaveBeenCalledOnce();
+    expect(offlineService.pendingActions.value.map((a) => a.itemId)).toEqual([
+      501, 502,
+    ]);
+    expect(toastWarning).not.toHaveBeenCalled();
   });
 });
 

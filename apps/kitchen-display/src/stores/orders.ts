@@ -192,6 +192,12 @@ export const useOrdersStore = defineStore("orders", () => {
   const lastUpdated = ref<Date | null>(null);
   let latestFetch = 0;
   let boardRestaurant: string | undefined;
+  let realtimeEventCount = 0;
+  // Orders already heard or shown, so catching up chimes only for the rest.
+  const knownOrderIds = new Set<string>();
+  let hasServerBaseline = false;
+  /** Confirmed orders a later fetch turned up without any realtime event. */
+  const missedOrders = ref<{ ids: string[] } | null>(null);
 
   // Computed
   const pendingOrders = computed(
@@ -233,8 +239,16 @@ export const useOrdersStore = defineStore("orders", () => {
       request === latestFetch && scope === offlineService.currentRestaurantId;
 
     try {
-      const response = await kitchenApi.getOrders(restaurantId);
+      let eventsBefore = realtimeEventCount;
+      let response = await kitchenApi.getOrders(restaurantId);
       if (!current()) return;
+      // The response may predate an event applied while it was in flight, so
+      // ask again. Only once: constant traffic must not keep this looping.
+      if (eventsBefore !== realtimeEventCount) {
+        eventsBefore = realtimeEventCount;
+        response = await kitchenApi.getOrders(restaurantId);
+        if (!current()) return;
+      }
 
       if (response.success && response.data) {
         // 合併所有狀態的訂單
@@ -243,6 +257,15 @@ export const useOrdersStore = defineStore("orders", () => {
           ...response.data.preparing,
           ...response.data.ready,
         ];
+
+        const missed = response.data.pending
+          .map((order) => String(order.id))
+          .filter((id) => !knownOrderIds.has(id));
+        allOrders.forEach((order) => knownOrderIds.add(String(order.id)));
+        if (hasServerBaseline && missed.length > 0) {
+          missedOrders.value = { ids: missed };
+        }
+        hasServerBaseline = true;
 
         orders.value = allOrders;
         offlineService.cacheOrders(allOrders, restaurantId);
@@ -283,6 +306,13 @@ export const useOrdersStore = defineStore("orders", () => {
    */
   const handleSSEEvent = (event: KitchenSSEEvent): boolean => {
     let needsRefetch = false;
+    realtimeEventCount++;
+    // The event announces the order itself, so a later fetch must not.
+    const data = eventData(event);
+    const announcedId = eventOrderId(event, data);
+    if (announcedId !== null && isKitchenBoardStatus(data?.status)) {
+      knownOrderIds.add(announcedId);
+    }
     switch (normalizeEventType(event.type)) {
       case "NEW_ORDER":
         handleNewOrder(event);
@@ -802,6 +832,9 @@ export const useOrdersStore = defineStore("orders", () => {
   const reset = () => {
     latestFetch++;
     boardRestaurant = undefined;
+    knownOrderIds.clear();
+    hasServerBaseline = false;
+    missedOrders.value = null;
     orders.value = [];
     stats.value = {
       pendingCount: 0,
@@ -825,6 +858,7 @@ export const useOrdersStore = defineStore("orders", () => {
     loading,
     error,
     lastUpdated,
+    missedOrders,
 
     // Computed
     pendingOrders,

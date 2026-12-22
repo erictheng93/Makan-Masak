@@ -21,12 +21,13 @@ import type {
   OrderItemStatusUpdate,
 } from "../types";
 import { OrdersService } from "../../orders/services/OrdersService";
-import { forbidden } from "../../../shared/utils/api-error";
+import { conflict, forbidden } from "../../../shared/utils/api-error";
 import {
   and,
   createDatabase,
   eq,
   inArray,
+  orderItems,
   orders,
   RealtimeBroadcastService,
   sql,
@@ -60,6 +61,13 @@ function tableLabel(
   if (number) return `Table ${number}`;
   return tableId ? `Table ${tableId}` : "No Table";
 }
+
+const EARLIER_ITEM_STATUSES: Record<KitchenOrderItemStatus, string[]> = {
+  pending: [],
+  preparing: ["pending"],
+  ready: ["pending", "preparing"],
+  completed: ["pending", "preparing", "ready"],
+};
 
 export class KitchenService implements IKitchenService {
   private logger: ConsoleLogger;
@@ -249,11 +257,7 @@ export class KitchenService implements IKitchenService {
       // status update.
       const itemChanged = scopedItem.previous_status !== statusUpdate.status;
       if (itemChanged) {
-        await this.ordersService.updateItemStatus(
-          itemId,
-          statusUpdate.status,
-          statusUpdate.notes,
-        );
+        await this.advanceItemStatus(itemId, statusUpdate);
       }
 
       const orderStatus = await this.syncOrderStatusAfterItemUpdate(
@@ -320,6 +324,41 @@ export class KitchenService implements IKitchenService {
     }
 
     return true;
+  }
+
+  /**
+   * Items only move forward. The allowed current statuses sit in the WHERE so
+   * a late offline replay cannot pull a ready dish back, even mid-race.
+   */
+  private async advanceItemStatus(
+    itemId: number,
+    { status, notes }: OrderItemStatusUpdate,
+  ): Promise<void> {
+    const now = new Date();
+    const updated = await createDatabase(this.env.DB)
+      .update(orderItems)
+      .set({
+        status,
+        updatedAt: now,
+        ...(notes ? { kitchenNotes: notes } : {}),
+        ...(status === "ready" || status === "completed"
+          ? { preparedAt: now }
+          : {}),
+      })
+      .where(
+        and(
+          eq(orderItems.id, itemId),
+          inArray(orderItems.status, EARLIER_ITEM_STATUSES[status]),
+        ),
+      )
+      .returning({ id: orderItems.id });
+
+    if (updated.length === 0) {
+      throw conflict(
+        "Order item has already moved on. Reload before retrying.",
+        "ORDER_ITEM_STATUS_CONFLICT",
+      );
+    }
   }
 
   private async getScopedKitchenItem(
