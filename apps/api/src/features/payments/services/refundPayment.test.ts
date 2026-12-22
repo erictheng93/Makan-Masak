@@ -35,6 +35,7 @@ interface RefundOrderRow {
   refundAmountCents: number | null;
   paymentMethod: string | null;
   paymentStatus: string | null;
+  status: string;
 }
 
 /**
@@ -141,6 +142,7 @@ function paidOrder(overrides: Partial<RefundOrderRow> = {}): RefundOrderRow {
     refundAmountCents: null,
     paymentMethod: "line_pay",
     paymentStatus: "completed",
+    status: "delivered",
     ...overrides,
   };
 }
@@ -390,6 +392,13 @@ describe("refundPaymentTransaction", () => {
         "INSERT OR IGNORE INTO payment_audit_log",
       )?.values[8],
     ).toBe(3000);
+    expect(
+      fullRefund.committed
+        .find(({ sql }) => sql.includes('insert into "audit_logs"'))
+        ?.values.filter(
+          (value) => typeof value === "string" && value.startsWith("Order"),
+        ),
+    ).toEqual(["Order status delivered -> refunded"]);
 
     await expect(
       refundPaymentTransaction(

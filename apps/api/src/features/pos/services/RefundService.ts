@@ -15,6 +15,9 @@ import {
   amountFromCents,
   businessNumber,
   dateFromUnixMs,
+  orderStatusAuditEntry,
+  readOrderStatusForAudit,
+  recordAudit,
   sumMoneyAmount,
 } from "@makanmasak/database";
 import type { Refund, ProcessRefundRequest } from "../types";
@@ -253,6 +256,7 @@ export class RefundService {
           refundMethod: validatedData.refundMethod,
           mutateShift: !isPostClose,
           recordCashMovement: false,
+          processedBy,
         });
       }
 
@@ -589,6 +593,7 @@ export class RefundService {
       metadata?: unknown;
       mutateShift: boolean;
       recordCashMovement: boolean;
+      processedBy: string;
     },
     approvedBy?: string,
   ): Promise<void> {
@@ -604,6 +609,7 @@ export class RefundService {
               registerId: refunds.registerId,
               refundMethod: refunds.refundMethod,
               metadata: refunds.metadata,
+              processedBy: refunds.processedBy,
             })
             .from(refunds)
             .where(eq(refunds.id, refundId))
@@ -640,7 +646,11 @@ export class RefundService {
       const nextRefundTotalCents = sql<number>`COALESCE(${orders.refundAmountCents}, 0) + ${refundAmountCents}`;
       const isFullyRefunded = sql<boolean>`${nextRefundTotalCents} >= COALESCE(${orders.totalAmountCents}, 0)`;
 
-      await this.db
+      const previousStatus = await readOrderStatusForAudit(
+        this.db,
+        refund.originalOrderId,
+      );
+      const [updatedOrder] = await this.db
         .update(orders)
         .set({
           refundAmountCents: nextRefundTotalCents,
@@ -648,7 +658,27 @@ export class RefundService {
           status: sql`CASE WHEN ${isFullyRefunded} THEN 'refunded' ELSE ${orders.status} END`,
           updatedAt: completedAt,
         })
-        .where(eq(orders.id, refund.originalOrderId));
+        .where(eq(orders.id, refund.originalOrderId))
+        .returning({
+          status: orders.status,
+          restaurantId: orders.restaurantId,
+        });
+      if (
+        previousStatus &&
+        updatedOrder &&
+        previousStatus !== updatedOrder.status
+      ) {
+        await recordAudit(this.db, [
+          orderStatusAuditEntry({
+            orderId: refund.originalOrderId,
+            restaurantId: updatedOrder.restaurantId,
+            from: previousStatus,
+            to: updatedOrder.status,
+            userId: approvedBy ?? refund.processedBy,
+            metadata: { refundId },
+          }),
+        ]);
+      }
 
       if (refund.shiftId && (knownRefund?.mutateShift ?? true)) {
         await this.db

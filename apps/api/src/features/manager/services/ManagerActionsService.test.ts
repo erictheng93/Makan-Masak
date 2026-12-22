@@ -180,6 +180,8 @@ describe("ManagerActionsService", () => {
         description: "Temporarily sold out",
         success: true,
         changes: {
+          before: { isAvailable: true },
+          after: { isAvailable: false },
           metadata: {
             onBehalfOfUserId: "user-8",
             payload: { isAvailable: false },

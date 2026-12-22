@@ -25,6 +25,10 @@ export const AUDIT_ACTIONS = {
   MENU_DELETE: "menu_delete",
   MENU_VIEW: "menu_view",
 
+  // 餐廳資料與設定：resource 為 restaurants 或 restaurant_service_items。
+  // 永久刪除另寫 restaurant_delete。
+  RESTAURANT_UPDATE: "restaurant_update",
+
   // 會員相關（issue #299 §9.2）
   // 揭露顧客完整聯絡資料（PII）：resource 為 restaurant_customers，
   // resourceId 一律是租戶端的 member id，永不寫入 customers.id 或原始 PII。

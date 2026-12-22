@@ -13,6 +13,7 @@ const addBaseOrderItems = vi.hoisted(() => vi.fn());
 const changeBaseOrderItemQuantity = vi.hoisted(() => vi.fn());
 const auditValues = vi.hoisted(() => vi.fn());
 const auditInsert = vi.hoisted(() => vi.fn(() => ({ values: auditValues })));
+const recordAudit = vi.hoisted(() => vi.fn());
 const cancelBaseOrder = vi.hoisted(() => vi.fn());
 const updateBaseOrderItemStatus = vi.hoisted(() => vi.fn());
 const getDailyOrderStats = vi.hoisted(() => vi.fn());
@@ -49,6 +50,10 @@ vi.mock("@makanmasak/database", () => ({
     OTHER: "other",
   },
   auditLogs: { __table: "audit_logs" },
+  // Status changes go through these; the entry is handed over unbuilt so a
+  // test can assert what the service reported.
+  orderStatusAuditEntry: (input: unknown) => input,
+  recordAudit,
   createDatabase: () => ({ insert: auditInsert }),
   // Must mirror the real export: the service matches base-service errors
   // against this prefix, so a missing one turns every mapping test red.
@@ -1085,6 +1090,7 @@ describe("OrdersService workflows", () => {
 
   it("updates order status with version guard and realtime event", async () => {
     const env = createEnv();
+    recordAudit.mockClear();
     const previous = createOrder({ status: "confirmed", version: 7 });
     const updated = createOrder({
       status: "preparing",
@@ -1127,6 +1133,17 @@ describe("OrdersService workflows", () => {
         }),
       }),
     );
+    expect(recordAudit).toHaveBeenCalledOnce();
+    expect(recordAudit).toHaveBeenCalledWith(expect.anything(), [
+      {
+        orderId: "42",
+        restaurantId: "restaurant-1",
+        from: "confirmed",
+        to: "preparing",
+        userId: "20",
+        metadata: { role: "admin", notes: "started" },
+      },
+    ]);
   });
 
   it("clears guest active locks when status updates enter terminal states", async () => {

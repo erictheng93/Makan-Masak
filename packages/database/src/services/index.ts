@@ -1,5 +1,13 @@
 // 匯出所有服務類別
 export { BaseService } from "./base";
+export {
+  buildRowAuditEntries,
+  orderStatusAuditEntry,
+  readOrderStatusForAudit,
+  recordAudit,
+  type AuditEntry,
+  type AuditRow,
+} from "./audit-trail";
 export { USER_ROLES } from "../schema";
 export { RestaurantService } from "./restaurant";
 export { MenuService } from "./menu";

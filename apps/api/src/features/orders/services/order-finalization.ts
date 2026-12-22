@@ -1,4 +1,9 @@
-import { RealtimeBroadcastService } from "@makanmasak/database";
+import {
+  createDatabase,
+  orderStatusAuditEntry,
+  RealtimeBroadcastService,
+  recordAudit,
+} from "@makanmasak/database";
 import type { DurableObjectNamespace } from "@cloudflare/workers-types";
 import type {
   OrderStatus,
@@ -84,6 +89,21 @@ export async function finalizeOrderStatusSideEffects({
       estimatedReadyTime,
     }),
   ];
+
+  if (previousStatus !== newStatus) {
+    sideEffects.push(
+      recordAudit(createDatabase(env.DB), [
+        orderStatusAuditEntry({
+          orderId: order.id,
+          restaurantId: String(order.restaurantId),
+          from: previousStatus,
+          to: newStatus,
+          userId: updatedBy,
+          metadata: { role: updatedByRole, ...(notes ? { notes } : {}) },
+        }),
+      ]),
+    );
+  }
 
   if (GUEST_ACTIVE_RELEASE_STATUSES.has(newStatus)) {
     sideEffects.push(clearGuestActiveOrderLock(ephemeralStore(env), order.id));
