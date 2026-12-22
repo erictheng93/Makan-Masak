@@ -536,6 +536,11 @@ export function useGroupOrder(options: {
   } = useWebSocket({
     getUrl: async () => realtimeUrl,
     onMessage: handleRealtimeMessage,
+    onOpen: () => {
+      isConnected.value = true;
+      // Events sent while the socket was down are gone; read the order again.
+      refetchGroupOrder();
+    },
     onClose: () => {
       isConnected.value = false;
     },
@@ -547,6 +552,24 @@ export function useGroupOrder(options: {
       realtimeUrl = await buildGroupRealtimeUrl(realtimeGroupOrderId);
     },
   });
+
+  function refetchGroupOrder(): void {
+    if (!groupOrder.value || removedFromGroup.value) return;
+    void loadGroupOrder(groupOrder.value.id).catch((error) => {
+      console.warn("Failed to refresh the group order:", error);
+    });
+  }
+
+  // A phone that slept may still report an open socket that missed everything.
+  if (getCurrentInstance()) {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") refetchGroupOrder();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    onUnmounted(() => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    });
+  }
 
   // Computed
   const isHost = computed(
@@ -1555,6 +1578,7 @@ export function useGroupOrder(options: {
     getOrderTrackingToken,
     setAutoSubmitOnExpiry,
     setChargeRates,
+    currency: computed(() => chargeRates.value.currency),
     recoverHost,
     renameMe,
     removeMember,

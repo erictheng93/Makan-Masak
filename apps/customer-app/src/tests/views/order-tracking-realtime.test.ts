@@ -1,6 +1,10 @@
 import { mount } from "@vue/test-utils";
 import { nextTick, ref } from "vue";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  clearCustomerAccessToken,
+  setCustomerAccessToken,
+} from "@/services/customerAccessToken";
 import OrderTrackingView from "@/views/OrderTrackingView.vue";
 import { orderApi } from "@/services/orderApi";
 import { RealtimeEventType } from "@makanmasak/shared-types";
@@ -86,6 +90,7 @@ vi.mock("@/services/orderApi", () => ({
     getOrder: vi.fn(),
     cancelOrder: vi.fn(),
     cancelGuestOrder: vi.fn(),
+    getCustomerRealtimeToken: vi.fn(),
   },
 }));
 
@@ -473,6 +478,36 @@ describe("OrderTrackingView cancel button", () => {
 
     expect(orderApi.cancelGuestOrder).toHaveBeenCalledWith("1001");
     expect(orderApi.cancelOrder).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+});
+
+describe("OrderTrackingView for a signed-in diner", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.mocked(orderApi.cancelOrder).mockReset();
+    vi.mocked(orderApi.cancelGuestOrder).mockReset();
+    setCustomerAccessToken("customer-token");
+  });
+  afterEach(() => clearCustomerAccessToken());
+
+  it("reads nothing as a guest, and connects with the customer's own token", async () => {
+    // Another order's guest token must not turn this one into a guest read.
+    localStorage.setItem("guest_auth_token", "gt_other-order");
+    vi.mocked(orderApi.getCustomerRealtimeToken).mockResolvedValue({
+      token: "customer-realtime",
+      expiresAt: "2099-01-01T00:00:00.000Z",
+      wsUrl: "wss://realtime.example.test/customer/order:1001?token=c",
+    });
+    const wrapper = mountView();
+
+    await expect(websocketOptions.current?.getUrl()).resolves.toBe(
+      "wss://realtime.example.test/customer/order:1001?token=c",
+    );
+    expect(orderApi.getCustomerRealtimeToken).toHaveBeenCalledWith("1001");
+    await mutationOptions.current?.mutationFn();
+    expect(orderApi.cancelOrder).toHaveBeenCalledWith("1001");
+    expect(orderApi.cancelGuestOrder).not.toHaveBeenCalled();
     wrapper.unmount();
   });
 });

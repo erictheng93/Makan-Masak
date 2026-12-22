@@ -34,6 +34,7 @@ const MarketCartVendorSchema = z.object({
   restaurantId: z.string().min(1),
   name: z.string().min(1).max(200),
   items: z.array(CartItemSchema).max(100),
+  currency: z.string().max(8).optional(),
 });
 
 const MarketCartSchema = z.object({
@@ -49,6 +50,7 @@ export interface MarketCartVendor {
   restaurantId: string;
   name: string;
   items: CartItem[];
+  currency?: string;
 }
 
 export interface MarketCart {
@@ -63,6 +65,7 @@ interface AddMarketCartItemInput {
   marketName: string;
   restaurantId: string;
   restaurantName: string;
+  currency?: string;
   item: MenuItem;
   quantity: number;
   customizations?: SelectedCustomizations;
@@ -119,6 +122,7 @@ export const useMarketCartStore = defineStore("marketCart", () => {
 
     cart.marketName = input.marketName;
     vendor.name = input.restaurantName;
+    if (input.currency) vendor.currency = input.currency;
     cart.updatedAt = Date.now();
     saveCarts();
   }

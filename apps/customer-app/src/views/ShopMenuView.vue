@@ -1179,6 +1179,9 @@ const handleAddToCart = (data: {
       marketName: marketEntryContext.value.name,
       restaurantId: props.restaurantId,
       restaurantName: restaurant.value?.name ?? "店鋪",
+      currency: (
+        restaurant.value?.settings as { currency?: string } | undefined
+      )?.currency,
       item: data.item,
       quantity: data.quantity,
       customizations: data.customizations,

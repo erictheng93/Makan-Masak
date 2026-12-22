@@ -544,6 +544,7 @@ onUnmounted(() => {
           :my-tax="group.myTax.value"
           :my-share="group.myShare.value"
           :fee-mode="group.groupOrder.value.feeMode"
+          :currency="group.currency.value"
           :is-host="group.isHost.value"
           :order-status="group.groupOrder.value.status"
           :split-bills="group.splitBills.value"

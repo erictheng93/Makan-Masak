@@ -1,6 +1,12 @@
 import common from "@makanmasak/i18n/locales/zh-CN/common.json";
 import customer from "@makanmasak/i18n/locales/zh-CN/customer.json";
 export const waitingListZhCn = {
+  orderAttempt: {
+    earlierPlaced: "您之前的订单已成功提交。",
+    earlierPlacedCartKept:
+      "您之前的订单已成功提交。之后加点的餐品仍保留在购物车，请另外下单。",
+    cancelPaidRequiresStaff: "此订单已付款，请联系店员取消。",
+  },
   pwa: {
     installTitle: "安装 MakanMasak",
     installDescription: "从主屏幕快速打开菜单并追踪订单。",

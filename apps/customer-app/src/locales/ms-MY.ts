@@ -1,6 +1,13 @@
 import common from "@makanmasak/i18n/locales/ms-MY/common.json";
 import customer from "@makanmasak/i18n/locales/ms-MY/customer.json";
 export const waitingListMsMy = {
+  orderAttempt: {
+    earlierPlaced: "Pesanan anda sebelum ini telah berjaya dihantar.",
+    earlierPlacedCartKept:
+      "Pesanan anda sebelum ini telah berjaya dihantar. Hidangan yang anda tambah kemudian masih dalam troli; sila pesan secara berasingan.",
+    cancelPaidRequiresStaff:
+      "Pesanan ini sudah dibayar. Sila minta kakitangan membatalkannya.",
+  },
   pwa: {
     installTitle: "Pasang MakanMasak",
     installDescription: "Buka menu dan ikuti pesanan dari skrin utama anda.",

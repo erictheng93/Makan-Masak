@@ -101,10 +101,14 @@ import { getLocalizedMenuName } from "@/utils/localized-menu-content";
 const props = defineProps<{
   item: OrderItem;
   showStatus?: boolean;
+  /** The order's currency; an order may belong to another shop. */
+  currency?: string;
 }>();
 
 const { t, currentLanguage } = useI18n();
-const { formatPrice } = useCurrency();
+const { formatPrice } = useCurrency(
+  props.currency ? () => props.currency : undefined,
+);
 
 // Computed
 const itemTotal = computed(() => {

@@ -1,6 +1,13 @@
 import common from "@makanmasak/i18n/locales/vi-VN/common.json";
 import customer from "@makanmasak/i18n/locales/vi-VN/customer.json";
 export const waitingListViVn = {
+  orderAttempt: {
+    earlierPlaced: "Đơn hàng trước đó của bạn đã được gửi thành công.",
+    earlierPlacedCartKept:
+      "Đơn hàng trước đó của bạn đã được gửi thành công. Các món bạn thêm sau vẫn còn trong giỏ; vui lòng đặt riêng.",
+    cancelPaidRequiresStaff:
+      "Đơn hàng này đã thanh toán. Vui lòng nhờ nhân viên hủy.",
+  },
   pwa: {
     installTitle: "Cài đặt MakanMasak",
     installDescription: "Mở thực đơn và theo dõi đơn hàng từ màn hình chính.",

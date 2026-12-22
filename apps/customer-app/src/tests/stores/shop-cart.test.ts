@@ -255,3 +255,20 @@ describe("useShopCartStore", () => {
     });
   });
 });
+
+describe("useShopCartStore after a reload", () => {
+  it("keeps a customised item, its price and its customisations", () => {
+    localStorage.clear();
+    const store = useShopCartStore();
+    store.initializeCart("restaurant-1");
+    store.addItem(menuItem(), 2, customizations());
+
+    setActivePinia(createPinia());
+    const reloaded = useShopCartStore();
+    reloaded.initializeCart("restaurant-1");
+
+    expect(reloaded.items).toHaveLength(1);
+    expect(reloaded.items[0]).toMatchObject({ price: 140, totalPrice: 280 });
+    expect(reloaded.items[0].customizations).toEqual(customizations());
+  });
+});

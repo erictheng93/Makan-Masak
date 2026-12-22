@@ -1,6 +1,13 @@
 import common from "@makanmasak/i18n/locales/id-ID/common.json";
 import customer from "@makanmasak/i18n/locales/id-ID/customer.json";
 export const waitingListIdId = {
+  orderAttempt: {
+    earlierPlaced: "Pesanan Anda sebelumnya sudah berhasil dikirim.",
+    earlierPlacedCartKept:
+      "Pesanan Anda sebelumnya sudah berhasil dikirim. Hidangan yang Anda tambahkan setelahnya masih ada di keranjang; silakan pesan secara terpisah.",
+    cancelPaidRequiresStaff:
+      "Pesanan ini sudah dibayar. Silakan minta staf untuk membatalkannya.",
+  },
   pwa: {
     installTitle: "Pasang MakanMasak",
     installDescription: "Buka menu dan pantau pesanan dari layar utama.",

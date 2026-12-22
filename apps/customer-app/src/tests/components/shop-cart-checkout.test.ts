@@ -105,6 +105,7 @@ async function checkout(props: Record<string, unknown> = {}) {
 
 describe("ShopCartModal checkout payload", () => {
   beforeEach(() => {
+    localStorage.clear();
     post.mockReset();
     post.mockResolvedValue({ order: { id: 501 }, guestToken: "gt_test" });
     hasCustomerAccessToken.mockReset();

@@ -1,3 +1,4 @@
+import { mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ws = vi.hoisted(() => ({
@@ -1667,5 +1668,33 @@ describe("useGroupOrder — a member's session outlives the instance", () => {
       .mocked(apiClient.post)
       .mock.calls.filter(([path]) => path === "/realtime/auth/group-token");
     expect(realtimeRequests).toHaveLength(1);
+  });
+});
+
+describe("useGroupOrder — catching up after a gap", () => {
+  it("reads the group again on reopen and when the page is shown", async () => {
+    vi.mocked(apiClient.get).mockReset();
+    vi.mocked(apiClient.get).mockResolvedValue(summaryResponse());
+    let group!: ReturnType<typeof useGroupOrder>;
+    const wrapper = mount({
+      setup() {
+        group = useGroupOrder({ restaurantId: "" });
+        return () => null;
+      },
+    });
+    await group.loadGroupOrder("go-1");
+    vi.mocked(apiClient.get).mockClear();
+
+    (ws.options as unknown as { onOpen: () => void }).onOpen();
+    expect(apiClient.get).toHaveBeenCalledWith("/orders/group/go-1");
+
+    vi.mocked(apiClient.get).mockClear();
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(apiClient.get).toHaveBeenCalledWith("/orders/group/go-1");
+
+    wrapper.unmount();
+    vi.mocked(apiClient.get).mockClear();
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(apiClient.get).not.toHaveBeenCalled();
   });
 });

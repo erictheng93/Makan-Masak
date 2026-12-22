@@ -259,3 +259,18 @@ describe("orderApi reviews", () => {
     );
   });
 });
+
+describe("orderApi signed-in order routes", () => {
+  it("reads and cancels through /customers/me, not the staff routes", async () => {
+    vi.mocked(apiClient.get).mockResolvedValueOnce({ order: { id: "o1" } });
+    vi.mocked(apiClient.post).mockResolvedValueOnce({ order: { id: "o1" } });
+
+    await expect(orderApi.getOrder("o1")).resolves.toEqual({ id: "o1" });
+    await expect(orderApi.cancelOrder("o1")).resolves.toEqual({ id: "o1" });
+
+    expect(apiClient.get).toHaveBeenCalledWith("/customers/me/orders/o1");
+    expect(apiClient.post).toHaveBeenCalledWith(
+      "/customers/me/orders/o1/cancel",
+    );
+  });
+});

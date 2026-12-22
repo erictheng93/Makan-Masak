@@ -38,6 +38,7 @@ const groupOrderMock = vi.hoisted(() => ({
   autoSubmitOnExpiry: { value: false },
   setFeeMode: vi.fn(),
   setChargeRates: vi.fn(),
+  currency: { value: "TWD" },
   mySubtotal: { value: 10 },
   myServiceCharge: { value: 1 },
   myTax: { value: 0.5 },

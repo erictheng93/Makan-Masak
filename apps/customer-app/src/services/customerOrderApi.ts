@@ -82,17 +82,20 @@ export const customerOrderApi = {
    * 獲取訂單詳情
    */
   async getOrderDetail(orderId: string): Promise<Order> {
-    const response = await apiClient.get<Order>(`/orders/${orderId}`);
-    return response;
+    const response = await apiClient.get<{ order: Order }>(
+      `/customers/me/orders/${orderId}`,
+    );
+    return response.order;
   },
 
   /**
    * 取消訂單
    */
-  async cancelOrder(orderId: string, reason?: string): Promise<Order> {
-    const url = `/orders/${orderId}${reason ? `?reason=${encodeURIComponent(reason)}` : ""}`;
-    const response = await apiClient.delete<Order>(url);
-    return response;
+  async cancelOrder(orderId: string): Promise<Order> {
+    const response = await apiClient.post<{ order: Order }>(
+      `/customers/me/orders/${orderId}/cancel`,
+    );
+    return response.order;
   },
 
   /**
