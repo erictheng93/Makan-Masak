@@ -15,7 +15,7 @@ reason = "deepmerge 4.3.1 (latest; every 4.2.0-4.3.1 release affected, no fix pu
 [[IgnoredVulns]]
 id = "GHSA-ch52-4w7c-c8xp"
 effectiveUntil = 2027-01-05
-reason = "http-cache-semantics 4.2.0 is locally patched to require revalidation for security-zeroed lifetimes on every stale reuse path; patches/http-cache-semantics@4.2.0.patch. Upstream 4.3.0 still reproduces https://github.com/kornelski/http-cache-semantics/issues/56."
+reason = "http-cache-semantics 4.3.0 is locally patched to require revalidation for security-zeroed lifetimes on every stale reuse path; patches/http-cache-semantics@4.3.0.patch. Upstream 4.3.0 still reproduces https://github.com/kornelski/http-cache-semantics/issues/56."
 
 [[IgnoredVulns]]
 id = "GHSA-hp3w-g68c-fv3c"

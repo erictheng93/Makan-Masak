@@ -35,7 +35,7 @@ function checkExceptionScope(yaml, installedRoots) {
     artillery: "2.0.34",
     braces: "3.0.3",
     deepmerge: "4.3.1",
-    "http-cache-semantics": "4.2.0",
+    "http-cache-semantics": "4.3.0",
     "sprintf-js": "1.0.3",
     "csv-parse": "7.0.3",
     xlsx: "0.20.3",

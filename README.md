@@ -82,7 +82,7 @@ MakanMasak is a serverless, multi-tenant **night-market / 商圈 marketplace pla
 
 ### Prerequisites
 
-- Node.js 24 LTS for local development. The workspace minimum is 22.18.0. Node 26 fails the engine check for the pinned version of `better-sqlite3`.
+- Node.js 24 LTS for local development. The workspace minimum is 22.19.0. Node 26 fails the engine check for the pinned version of `better-sqlite3`.
 - pnpm 12 (the root `packageManager` field pins the version). Wrangler is a workspace dependency.
 
 ### Setup
