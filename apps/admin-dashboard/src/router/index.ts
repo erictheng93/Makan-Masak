@@ -447,6 +447,17 @@ const routes: RouteRecordRaw[] = [
         },
       },
       {
+        // Who changed what in this shop. Restaurant-scoped, so absent from
+        // adminRestaurantOptionalRoutes.
+        path: "audit-log",
+        name: "AuditLog",
+        component: () => import("@/views/AuditLogView.vue"),
+        meta: {
+          titleKey: "pages.auditLog",
+          roles: [UserRole.ADMIN, UserRole.OWNER],
+        },
+      },
+      {
         path: "pos",
         component: () => import("@/views/POSView.vue"),
         meta: {

@@ -70,12 +70,12 @@ DB 查詢 100ms／500ms、錯誤率 5%／10%、快取命中率 60%／30%。
 
 | 動作 | 端點 | 角色 |
 | --- | --- | --- |
-| 離線操作回報 | `POST /api/v1/audit/actions` | 已登入；寫入前檢查 `canWriteRestaurantScope`。目前沒有前端呼叫 |
-| 查詢稽核日誌 | `GET /api/v1/audit-logs` | **僅 role 0** |
+| 查詢全平台稽核日誌 | `GET /api/v1/audit-logs` | **僅 role 0** |
+| 查詢單店稽核日誌 | `GET /api/v1/audit-logs/restaurants/:restaurantId` | role 0/1，店主限自己的店 |
 | 管理者動作 | `POST /api/v1/manager/...` | role 0/1 |
 
-`POST /audit/actions` 的 `restaurant_id` 若沒帶會退回 `user.restaurantId`，而且會擋掉跨店寫入——
-不能替別家店寫稽核紀錄。
+沒有任何端點接受外部送來的稽核紀錄。舊的 `POST /api/v1/audit/actions`（離線操作回報）讓任何已登入員工
+寫入未經查證的內容，前端也早已不用，2026-12-23 移除。
 
 ### 後端自動寫入的範圍
 
@@ -100,6 +100,15 @@ DB 查詢 100ms／500ms、錯誤率 5%／10%、快取命中率 60%／30%。
 
 **沒有寫入稽核的操作**：登入登出、餐廳建立、員工新增／編輯／封存／復原、桌位與座位、優惠券、金流設定、損益費率、
 庫存（另有 `ingredient_stock_movements`）、廚房品項狀態。
+
+### 店主看得到什麼？
+
+後台「操作紀錄」頁（`/dashboard/audit-log`，role 0、1）讀 `GET /api/v1/audit-logs/restaurants/:restaurantId`，
+可依類別與日期篩選。店主只能查自己的店，而且：
+
+- 只列訂單、菜單、餐廳、員工角色、會員五類；方案變更等平台紀錄不列。
+- 平台管理員只顯示身分，不顯示姓名或 id；回應不含 IP 與 user agent。
+- 排除 `metadata.offline` 的紀錄：那是已移除的 `POST /audit/actions` 寫的，內容未經查證。
 
 ### 能不能拿來還原？
 
@@ -145,15 +154,17 @@ DB 查詢 100ms／500ms、錯誤率 5%／10%、快取命中率 60%／30%。
 - `apps/api/src/features/monitoring/services/MonitoringService.ts:360` — `getHealthStatus`、探針快取、門檻
 - `apps/api/src/features/monitoring/routes/index.ts`
 - `apps/api/src/features/system/routes/index.ts` — 深度健檢與錯誤回報
-- `apps/api/src/features/audit/routes/index.ts`、`manager/routes/audit-logs.ts`
+- `apps/api/src/features/manager/routes/audit-logs.ts`
+- `apps/admin-dashboard/src/views/AuditLogView.vue` — 單店操作紀錄頁
 - `packages/database/src/services/audit-trail.ts`、`apps/api/src/shared/utils/audited-change.ts` — 後端寫入
 - `apps/api/src/features/backup/routes/index.ts`
 - `apps/backup-scheduler/` — 排程備份
 
 **測試**
 
-- `apps/api/src/features/audit/routes/index.test.ts`
+- `apps/api/src/features/manager/routes/audit-logs.test.ts`
 - `apps/api/src/__tests__/integration/audit-trail.real.integration.test.ts`
+- `apps/admin-dashboard/src/views/AuditLogView.test.ts`
 - `apps/api/src/features/backup/routes/index.test.ts`
 - `apps/admin-dashboard/src/views/MonitoringView.test.ts`
 
@@ -165,7 +176,9 @@ DB 查詢 100ms／500ms、錯誤率 5%／10%、快取命中率 60%／30%。
 
 ## 8. 已知缺口
 
-- **稽核沒有畫面，也沒開放給店主**。查詢端點僅限 role 0，沒有日期篩選，`count` 是本頁筆數而不是總數。
+- **全平台稽核沒有畫面**。`GET /audit-logs` 僅限 role 0，沒有日期篩選，`count` 是本頁筆數而不是總數。
+- **單店稽核頁不能依操作者或單一品項篩選**，也不顯示總筆數。排序會讀該店全部紀錄，量大時要補
+  `(restaurant_id, created_at_ms)` 索引。
 - **稽核涵蓋仍有缺口**：未涵蓋的操作見 §4；請假餘額調整只留最後一次（見 [07](./07-merchant-workforce.md) §8）。
 - **監控門檻與效能目標是兩套數字**，沒有對齊。
 - **備份還原沒有定期演練紀錄**，還原路徑只在 runbook 裡描述。

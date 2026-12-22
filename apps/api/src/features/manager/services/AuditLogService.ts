@@ -1,8 +1,13 @@
 import { drizzle } from "drizzle-orm/d1";
-import { eq, and, desc } from "drizzle-orm";
-import { auditLogs } from "@makanmasak/database";
+import { eq, and, desc, gte, inArray, lte, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
+import { auditLogs, orders, users } from "@makanmasak/database";
 import type { Env } from "../../../types/env";
-import type { AuditLogQuery } from "../schemas/validation";
+import {
+  SHOP_AUDIT_CATEGORIES,
+  type AuditLogQuery,
+  type ShopAuditLogQuery,
+} from "../schemas/validation";
 
 export interface AuditLogEntry {
   id: number;
@@ -26,6 +31,20 @@ export interface AuditLogEntry {
 export interface AuditLogListResult {
   logs: AuditLogEntry[];
   count: number;
+}
+
+/** One row as a shop sees it: no ids of platform staff, no IP or user agent. */
+export interface ShopAuditLogEntry {
+  id: number;
+  action: string;
+  resource: string;
+  resourceId: string | null;
+  /** Order number or staff name; menu rows carry theirs in changes.metadata. */
+  resourceLabel: string | null;
+  changes: unknown;
+  createdAt: number;
+  /** null: a guest, a delivery platform or the system. */
+  actor: { name: string | null; role: number } | null;
 }
 
 const MAX_LIMIT = 100;
@@ -98,5 +117,98 @@ export class AuditLogService {
     });
 
     return { logs, count: logs.length };
+  }
+
+  /**
+   * One shop's own trail, newest first. Only the resources a shop manages are
+   * listed, so plan reviews and other platform records stay out.
+   *
+   * `metadata.offline` marks unverified rows from POST /audit/actions, which
+   * let any staff member write them. The route is gone; the filter stays
+   * because rolling the API back brings it, and new such rows, with it.
+   *
+   * shortcut: sorting reads every row the shop has; add an index on
+   * (restaurant_id, created_at_ms) once a shop passes ~100k rows.
+   */
+  async listForRestaurant(
+    restaurantId: string,
+    query: ShopAuditLogQuery,
+  ): Promise<{ logs: ShopAuditLogEntry[]; page: number; hasMore: boolean }> {
+    const resources = query.category
+      ? SHOP_AUDIT_CATEGORIES[query.category]
+      : Object.values(SHOP_AUDIT_CATEGORIES).flat();
+    const targetUsers = alias(users, "target_users");
+
+    const rows = await this.db
+      .select({
+        id: auditLogs.id,
+        action: auditLogs.action,
+        resource: auditLogs.resource,
+        resourceId: auditLogs.resourceId,
+        changes: auditLogs.changes,
+        createdAt: auditLogs.createdAt,
+        actorRole: users.role,
+        actorName: sql<
+          string | null
+        >`COALESCE(${users.fullName}, ${users.username})`,
+        orderNumber: orders.orderNumber,
+        targetName: sql<
+          string | null
+        >`COALESCE(${targetUsers.fullName}, ${targetUsers.username})`,
+      })
+      .from(auditLogs)
+      .leftJoin(users, eq(users.id, auditLogs.userId))
+      .leftJoin(
+        orders,
+        and(
+          eq(auditLogs.resource, "orders"),
+          eq(orders.id, auditLogs.resourceId),
+        ),
+      )
+      .leftJoin(
+        targetUsers,
+        and(
+          eq(auditLogs.resource, "users"),
+          eq(targetUsers.id, auditLogs.resourceId),
+        ),
+      )
+      .where(
+        and(
+          eq(auditLogs.restaurantId, restaurantId),
+          inArray(auditLogs.resource, [...resources]),
+          sql`COALESCE(json_extract(${auditLogs.changes}, '$.metadata.offline'), 0) = 0`,
+          query.from === undefined
+            ? undefined
+            : gte(auditLogs.createdAt, new Date(query.from)),
+          query.to === undefined
+            ? undefined
+            : lte(auditLogs.createdAt, new Date(query.to)),
+        ),
+      )
+      .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
+      .limit(query.limit + 1)
+      .offset((query.page - 1) * query.limit);
+
+    return {
+      logs: rows.slice(0, query.limit).map((row) => ({
+        id: row.id,
+        action: row.action,
+        resource: row.resource,
+        resourceId: row.resourceId,
+        resourceLabel: row.orderNumber ?? row.targetName,
+        changes: row.changes,
+        createdAt: row.createdAt.getTime(),
+        actor:
+          row.actorRole === null
+            ? null
+            : {
+                // Platform staff are named by role only.
+                name: row.actorRole === 0 ? null : row.actorName,
+                role: row.actorRole,
+              },
+      })),
+      page: query.page,
+      hasMore: rows.length > query.limit,
+    };
   }
 }

@@ -135,9 +135,9 @@ pending ──→ confirmed ──→ preparing ──→ ready ──→ delive
 - **品項狀態與訂單狀態沒有連動**（見 §2）。「整單好了」目前完全靠人工再推一次訂單狀態。
 - **廣播失敗沒有重送或補償**，也沒有告警；只能靠各端重新拉清單自癒。
 - **「預估還需 N 分鐘」寫死 15 分鐘基數**（#388），不讀每道菜設定的準備時間。
-- **狀態歷史查得到，但沒有畫面**。每次狀態變更都會在 `audit_logs` 留一筆（`resource = 'orders'`、
+- **狀態歷史在後台「操作紀錄」頁**（`/dashboard/audit-log`，店主與平台管理者）。每次狀態變更都會在 `audit_logs` 留一筆（`resource = 'orders'`、
   `resourceId` 為訂單 id、`changes.before/after.status`，操作者在 `user_id`；系統、外送平台與候位觸發的沒有操作者），
-  範圍見 [16](./16-platform-monitoring-and-audit.md) §4。目前只能由平台管理者透過 `GET /api/v1/audit-logs` 查。
+  範圍見 [16](./16-platform-monitoring-and-audit.md) §4。顧客端看不到這份歷史。
   `OrdersService.getOrderStatusHistory` 仍只回傳「當下狀態」單筆，沒有任何呼叫端，不要拿它當歷史用。
 - **稽核寫入是盡力而為**。狀態已經寫入後才寫稽核，寫入失敗只記 error log，不會讓狀態變更失敗，
   所以理論上可能缺筆。**品項**狀態（廚房逐項推進）不寫稽核。
