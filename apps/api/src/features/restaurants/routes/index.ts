@@ -24,7 +24,16 @@ import {
   forbidden,
 } from "../../../shared/utils/api-error";
 
-import { isValidLoginSlug } from "@makanmasak/database";
+import {
+  AUDIT_ACTIONS,
+  isValidLoginSlug,
+  restaurants as restaurantsTable,
+  restaurantServiceItems,
+} from "@makanmasak/database";
+import {
+  auditedChange,
+  auditedRowChange,
+} from "../../../shared/utils/audited-change";
 import { RestaurantsService } from "../services/RestaurantsService";
 import { RestaurantDeletionService } from "../services/RestaurantDeletionService";
 import { raiseSearchSyncFailedAlert } from "../../alerts/producers";
@@ -290,7 +299,31 @@ app.put(
       throw forbidden("Access denied");
     }
 
-    const profile = await restaurantsService.updateContactProfile(id, body);
+    const readProfile = async () => {
+      const current = await restaurantsService.getContactProfile(id, {
+        includeInactiveFaqs: true,
+      });
+      if (!current) return [];
+      return [
+        {
+          id,
+          messagingChannels: current.messagingChannels,
+          // Every save re-inserts the FAQs, so their ids always differ.
+          faqs: current.faqs.map(({ id: _id, ...faq }) => faq),
+        },
+      ];
+    };
+    const profile = await auditedChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RESTAURANT_UPDATE,
+        resource: "restaurants",
+        restaurantId: id,
+        before: readProfile,
+        after: readProfile,
+      },
+      () => restaurantsService.updateContactProfile(id, body),
+    );
 
     if (!profile) {
       throw notFound("Restaurant not found");
@@ -410,7 +443,16 @@ app.post(
       c.env,
       c.env.CACHE_KV,
     );
-    const serviceItem = await restaurantsService.createServiceItem(id, body);
+    const serviceItem = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RESTAURANT_UPDATE,
+        table: restaurantServiceItems,
+        restaurantId: id,
+        createdIds: (row) => (row ? [row.id] : []),
+      },
+      () => restaurantsService.createServiceItem(id, body),
+    );
 
     if (!serviceItem) {
       throw notFound("Restaurant not found");
@@ -447,10 +489,15 @@ app.put(
       c.env,
       c.env.CACHE_KV,
     );
-    const serviceItem = await restaurantsService.updateServiceItem(
-      id,
-      serviceItemId,
-      body,
+    const serviceItem = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RESTAURANT_UPDATE,
+        table: restaurantServiceItems,
+        restaurantId: id,
+        ids: [serviceItemId],
+      },
+      () => restaurantsService.updateServiceItem(id, serviceItemId, body),
     );
 
     if (!serviceItem) {
@@ -486,9 +533,15 @@ app.delete(
       c.env,
       c.env.CACHE_KV,
     );
-    const deleted = await restaurantsService.deleteServiceItem(
-      id,
-      serviceItemId,
+    const deleted = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RESTAURANT_UPDATE,
+        table: restaurantServiceItems,
+        restaurantId: id,
+        ids: [serviceItemId],
+      },
+      () => restaurantsService.deleteServiceItem(id, serviceItemId),
     );
 
     if (!deleted) {
@@ -548,7 +601,16 @@ app.put(
       c.env,
       c.env.CACHE_KV,
     );
-    const stored = await restaurantsService.updateLoginSlug(id, loginSlug);
+    const stored = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RESTAURANT_UPDATE,
+        table: restaurantsTable,
+        restaurantId: id,
+        ids: [id],
+      },
+      () => restaurantsService.updateLoginSlug(id, loginSlug),
+    );
     return c.json(
       { success: true, data: { loginSlug: stored } },
       HTTP_STATUS.OK,
@@ -810,7 +872,16 @@ app.put(
       data.district !== undefined
         ? await restaurantsService.getRestaurantDistrict(id)
         : undefined;
-    const restaurant = await restaurantsService.updateRestaurant(id, data);
+    const restaurant = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RESTAURANT_UPDATE,
+        table: restaurantsTable,
+        restaurantId: id,
+        ids: [id],
+      },
+      () => restaurantsService.updateRestaurant(id, data),
+    );
 
     if (!restaurant) {
       throw notFound("Restaurant not found");
@@ -872,7 +943,16 @@ app.delete(
       c.env.CACHE_KV,
     );
 
-    const success = await restaurantsService.deactivateRestaurant(id);
+    const success = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RESTAURANT_UPDATE,
+        table: restaurantsTable,
+        restaurantId: id,
+        ids: [id],
+      },
+      () => restaurantsService.deactivateRestaurant(id),
+    );
 
     if (!success) {
       throw notFound("Restaurant not found");
@@ -1009,7 +1089,16 @@ app.post(
       throw forbidden("Access denied");
     }
 
-    const result = await restaurantsService.generateShopQrCode(id);
+    const result = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RESTAURANT_UPDATE,
+        table: restaurantsTable,
+        restaurantId: id,
+        ids: [id],
+      },
+      () => restaurantsService.generateShopQrCode(id),
+    );
 
     return c.json(
       {
@@ -1050,7 +1139,16 @@ app.post(
       throw forbidden("Access denied");
     }
 
-    const result = await restaurantsService.regenerateShopQrCode(id);
+    const result = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RESTAURANT_UPDATE,
+        table: restaurantsTable,
+        restaurantId: id,
+        ids: [id],
+      },
+      () => restaurantsService.regenerateShopQrCode(id),
+    );
 
     return c.json(
       {
@@ -1135,7 +1233,16 @@ app.post(
       throw forbidden("Access denied");
     }
 
-    await restaurantsService.updateShopQrCodeImage(id, imageUrl);
+    await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RESTAURANT_UPDATE,
+        table: restaurantsTable,
+        restaurantId: id,
+        ids: [id],
+      },
+      () => restaurantsService.updateShopQrCodeImage(id, imageUrl),
+    );
 
     return c.json(
       {
@@ -1180,7 +1287,16 @@ app.put(
       throw forbidden("Access denied");
     }
 
-    await restaurantsService.updateShopMode(id, enabled, settings);
+    await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RESTAURANT_UPDATE,
+        table: restaurantsTable,
+        restaurantId: id,
+        ids: [id],
+      },
+      () => restaurantsService.updateShopMode(id, enabled, settings),
+    );
 
     return c.json(
       {

@@ -8,6 +8,9 @@ import {
   platformMenuMappings,
   orders,
   orderItems,
+  orderStatusAuditEntry,
+  readOrderStatusForAudit,
+  recordAudit,
   restaurants,
 } from "@makanmasak/database";
 import { generateUUID } from "@makanmasak/utils";
@@ -415,10 +418,22 @@ export class PlatformOrderService {
             .where(eq(platformOrders.orderId, orderId));
         }
 
+        const previousStatus = await readOrderStatusForAudit(this.db, orderId);
         await this.db
           .update(orders)
           .set({ status: "confirmed", updatedAt: new Date() })
           .where(eq(orders.id, orderId));
+        if (previousStatus && previousStatus !== "confirmed") {
+          await recordAudit(this.db, [
+            orderStatusAuditEntry({
+              orderId,
+              restaurantId,
+              from: previousStatus,
+              to: "confirmed",
+              metadata: { source: platform },
+            }),
+          ]);
+        }
 
         await this.emitKitchenTicket(orderId);
       } catch (error) {

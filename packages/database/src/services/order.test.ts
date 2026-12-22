@@ -10,6 +10,7 @@ import {
 import { eq, getTableColumns, sql } from "drizzle-orm";
 import type { D1Database } from "@cloudflare/workers-types";
 import {
+  auditLogs,
   categories,
   coupons,
   ephemeralKv,
@@ -2674,6 +2675,22 @@ describe("OrderService ingredient consumption", () => {
       status: "confirmed",
       tableId: table.id,
       version: (order.version ?? 0) + 1,
+    });
+    const [audit] = await testDb.drizzle
+      .select()
+      .from(auditLogs)
+      .where(eq(auditLogs.resourceId, order.id));
+    expect(audit).toMatchObject({
+      action: "order_confirm",
+      restaurantId,
+      changes: {
+        before: { status: "pending" },
+        after: { status: "confirmed" },
+        metadata: {
+          source: "waiting_list",
+          waitingListId: request.waitingListId,
+        },
+      },
     });
   });
 

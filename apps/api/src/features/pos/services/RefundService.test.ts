@@ -81,7 +81,7 @@ function mockMutations(
   const mutationDb = createMutationFixtureDb(fixtureTables, {
     // Successful order/shift reconciliation is the default completion path;
     // individual tests override it when they exercise a write failure.
-    orders: { update: [{ changes: 1 }] },
+    orders: { update: [[{ status: "paid", restaurantId: "restaurant-1" }]] },
     cashShifts: { update: [{ changes: 1 }] },
     ...options.fixtures,
   });
@@ -329,6 +329,39 @@ describe("RefundService", () => {
       amountCents: -2500,
       recordedBy: "owner-1",
     });
+  });
+
+  it("audits the status change when an approved refund closes the order", async () => {
+    const mutations = mockMutations({
+      fixtures: {
+        refunds: { update: [{ changes: 1 }] },
+        orders: {
+          update: [[{ status: "refunded", restaurantId: "restaurant-1" }]],
+        },
+      },
+    });
+    mockSelectResults({
+      refunds: [[refundRow()]],
+      orders: [[{ status: "paid" }]],
+    });
+
+    await expect(
+      createService().approveRefund("refund-1", "owner-1"),
+    ).resolves.toEqual({ success: true });
+
+    expect(mutations.inserted).toEqual([
+      expect.objectContaining({
+        userId: "owner-1",
+        restaurantId: "restaurant-1",
+        resource: "orders",
+        resourceId: "101",
+        changes: {
+          before: { status: "paid" },
+          after: { status: "refunded" },
+          metadata: { event: "ORDER_STATUS_CHANGED", refundId: "refund-1" },
+        },
+      }),
+    ]);
   });
 
   it("records post-close refunds without mutating the live cash ledger", async () => {

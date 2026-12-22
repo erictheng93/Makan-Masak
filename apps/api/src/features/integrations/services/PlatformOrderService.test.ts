@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   IngredientConsumptionService,
+  orders,
   platformMenuMappings,
   platformOrders,
   restaurants,
@@ -93,7 +94,12 @@ function createQuery(result: unknown) {
   return builder;
 }
 
-const fixtureTables = { platformMenuMappings, platformOrders, restaurants };
+const fixtureTables = {
+  orders,
+  platformMenuMappings,
+  platformOrders,
+  restaurants,
+};
 type SelectFixtureName = keyof typeof fixtureTables;
 
 function mockSelectResults(fixtures: SelectFixtures<SelectFixtureName>) {
@@ -386,6 +392,7 @@ describe("PlatformOrderService", () => {
       platformOrders: [
         [{ orderId: "order-existing", platformStatus: "received" }],
       ],
+      orders: [[{ status: "pending" }]],
     });
     mocks.integrationService.getIntegration.mockResolvedValueOnce({
       config: { autoAcceptOrders: true },
@@ -399,8 +406,18 @@ describe("PlatformOrderService", () => {
       ),
     ).resolves.toBe("order-existing");
 
-    expect(mutations.inserted).toHaveLength(0);
-    expect(mocks.db.batch).not.toHaveBeenCalled();
+    // No second order: the only insert is the confirmation's audit row.
+    expect(mutations.inserted).toEqual([
+      expect.objectContaining({
+        action: "order_confirm",
+        resourceId: "order-existing",
+        restaurantId: "restaurant-1",
+        changes: expect.objectContaining({
+          before: { status: "pending" },
+          after: { status: "confirmed" },
+        }),
+      }),
+    ]);
     expect(mocks.adapter.acceptOrder).toHaveBeenCalledWith("uber-order-1", {
       accessToken: "token",
     });

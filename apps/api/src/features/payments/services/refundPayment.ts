@@ -6,7 +6,9 @@ import type { AuthUser } from "../../../middleware/auth";
 import { ApiError } from "../../../shared/utils/api-error";
 import {
   orders,
+  orderStatusAuditEntry,
   paymentTransactions,
+  recordAudit,
   refundTransactions,
 } from "@makanmasak/database";
 import {
@@ -56,6 +58,7 @@ export async function refundPaymentTransaction(
       refundAmountCents: orders.refundAmountCents,
       paymentMethod: orders.paymentMethod,
       paymentStatus: orders.paymentStatus,
+      status: orders.status,
     })
     .from(orders)
     .where(eq(orders.paymentTransactionId, input.transactionId))
@@ -212,6 +215,19 @@ export async function refundPaymentTransaction(
       occurredAtMs: now,
     }),
   ] as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
+
+  if (isFullRefund) {
+    await recordAudit(db, [
+      orderStatusAuditEntry({
+        orderId: row.id,
+        restaurantId: row.restaurantId,
+        from: row.status,
+        to: "refunded",
+        userId: options.user.id,
+        metadata: { refundId, reason: input.reason ?? null },
+      }),
+    ]);
+  }
 
   return {
     refundId,
