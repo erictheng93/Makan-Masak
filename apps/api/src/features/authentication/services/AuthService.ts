@@ -7,6 +7,10 @@ import type { Env } from "../../../shared/types";
 import { getDatabaseConnection } from "../../../core/database";
 import { KVCacheService } from "../../../core/cache";
 import {
+  ephemeralStore,
+  type D1EphemeralStore,
+} from "../../../shared/utils/ephemeral-store";
+import {
   ConsoleLogger,
   SimplePerformanceTracker,
 } from "../../../core/monitoring";
@@ -86,6 +90,8 @@ export class AuthService implements IAuthService {
   private dbAuthService: DatabaseAuthService;
   private verificationService: VerificationService;
   private cache: KVCacheService;
+  /** Failed-login counters. D1, because KV cannot count parallel attempts. */
+  private counters: D1EphemeralStore;
   private logger: ConsoleLogger;
   private performance: SimplePerformanceTracker;
   private env: Env;
@@ -105,6 +111,7 @@ export class AuthService implements IAuthService {
     this.dbAuthService = new DatabaseAuthService(env.DB, env);
     this.verificationService = new VerificationService(env.DB, env);
     this.cache = new KVCacheService(env.CACHE_KV);
+    this.counters = ephemeralStore(env);
     this.logger = new ConsoleLogger("auth-service");
     this.performance = new SimplePerformanceTracker();
     this.waitUntil = waitUntil;
@@ -154,9 +161,19 @@ export class AuthService implements IAuthService {
       if (rateLimitError) return lockedOut(rateLimitError);
 
       // Call the existing DatabaseAuthService
+      let attemptReserved = false;
       const dbResult = await this.dbAuthService.login({
         ...data,
-        isAccountLocked: (userId) => this.isAccountLocked(userId),
+        // Runs right before bcrypt, so this is where the attempt is spent.
+        isAccountLocked: async (userId) => {
+          attemptReserved = await this.reservePasswordAttempt(
+            userId,
+            data.username,
+            data.deviceInfo?.ipAddress,
+            data.shop,
+          );
+          return !attemptReserved;
+        },
       });
 
       if (dbResult.reason === "rate_limited") {
@@ -208,18 +225,17 @@ export class AuthService implements IAuthService {
 
         this.performance.recordMetric("auth.login.success", 1);
       } else {
-        // Same reasoning as the success path. Deferring the counter increment
-        // does not widen the window an attacker gets: waitUntil starts the
-        // write immediately, and KV is eventually consistent across colos
-        // regardless of whether we await it here.
+        // A wrong password was already counted before bcrypt. What is left
+        // never reached a comparison, so counting it can wait.
         await this.runInBackground(
           Promise.all([
-            this.logFailedLoginAttempt(
-              data.username,
-              data.deviceInfo?.ipAddress,
-              data.shop,
-              dbResult.failedAccountId,
-            ),
+            attemptReserved
+              ? Promise.resolve()
+              : this.logFailedLoginAttempt(
+                  data.username,
+                  data.deviceInfo?.ipAddress,
+                  data.shop,
+                ),
             this.logSecurityEvent({
               type: "LOGIN_FAILED",
               username: data.username,
@@ -1149,8 +1165,9 @@ export class AuthService implements IAuthService {
       .where(eq(users.id, userId))
       .get();
 
-    const failedLoginAttempts =
-      (await this.cache.get<number>(accountFailureKey(userId))) ?? 0;
+    const failedLoginAttempts = Number(
+      (await this.counters.get(accountFailureKey(userId))) ?? 0,
+    );
     return {
       failedLoginAttempts,
       passwordStrength: "UNKNOWN",
@@ -1232,15 +1249,56 @@ export class AuthService implements IAuthService {
     });
   }
 
-  /** Per-account lockout, read after the shop-scoped lookup, before bcrypt. */
-  private async isAccountLocked(userId: string): Promise<boolean> {
+  /**
+   * Spend one password comparison from the IP, username+IP and account
+   * budgets before bcrypt runs, so parallel guesses cannot all pass the same
+   * count. A successful login deletes all three.
+   */
+  private async reservePasswordAttempt(
+    userId: string,
+    username: string,
+    ipAddress?: string,
+    shop?: string,
+  ): Promise<boolean> {
     try {
-      const attempts = await this.cache.get<number>(accountFailureKey(userId));
-      return Number(attempts ?? 0) >= LOGIN_USERNAME_FAILURE_LIMIT;
+      // Read first: a locked account must not use up the shared-IP budget.
+      const failures = await this.counters.get(accountFailureKey(userId));
+      if (Number(failures ?? 0) >= LOGIN_USERNAME_FAILURE_LIMIT) return false;
+
+      // IP budgets first, so an IP over its limit cannot lock accounts.
+      if (!(await this.countIpFailure(username, ipAddress, shop))) return false;
+
+      const count = await this.counters.increment(accountFailureKey(userId), {
+        limit: LOGIN_USERNAME_FAILURE_LIMIT,
+        expirationTtl: LOGIN_RATE_LIMIT_TTL_SECONDS,
+      });
+      return count !== null;
     } catch (error) {
       this.logger.error("Failed to check account lockout", error as Error);
-      return false;
+      return true;
     }
+  }
+
+  /** Counts one attempt per IP key; false when either is already at its limit. */
+  private async countIpFailure(
+    username: string,
+    ipAddress?: string,
+    shop?: string,
+  ): Promise<boolean> {
+    const { usernameIpKey, ipKey } = loginRateLimitKeys(
+      username,
+      ipAddress,
+      shop,
+    );
+    const counts = await Promise.all(
+      [usernameIpKey, ...(ipKey ? [ipKey] : [])].map((key) =>
+        this.counters.increment(key, {
+          limit: LOGIN_IP_FAILURE_LIMIT,
+          expirationTtl: LOGIN_RATE_LIMIT_TTL_SECONDS,
+        }),
+      ),
+    );
+    return !counts.includes(null);
   }
 
   private async checkRateLimit(
@@ -1256,8 +1314,8 @@ export class AuthService implements IAuthService {
       );
 
       const [usernameIpAttempts, ipAttempts] = await Promise.all([
-        this.cache.get<number>(usernameIpKey),
-        ipKey ? this.cache.get<number>(ipKey) : Promise.resolve(null),
+        this.counters.get(usernameIpKey),
+        ipKey ? this.counters.get(ipKey) : Promise.resolve(null),
       ]);
 
       const usernameIpCount = Number(usernameIpAttempts ?? 0);
@@ -1282,60 +1340,16 @@ export class AuthService implements IAuthService {
   }
 
   /**
-   * Counts a failed attempt: the IP counters always, the account counter only
-   * when the shop-scoped lookup resolved a real account (wrong password).
+   * Counts a failure that never reached bcrypt (unknown user or shop, retired
+   * login): IP counters only, never an account.
    */
   private async logFailedLoginAttempt(
     username: string,
     ipAddress?: string,
     shop?: string,
-    accountId?: string,
   ): Promise<void> {
     try {
-      const { usernameIpKey, ipKey } = loginRateLimitKeys(
-        username,
-        ipAddress,
-        shop,
-      );
-      const accountKey = accountId ? accountFailureKey(accountId) : null;
-      const [usernameIpAttempts, ipAttempts, accountAttempts] =
-        await Promise.all([
-          this.cache.get<number>(usernameIpKey),
-          ipKey ? this.cache.get<number>(ipKey) : Promise.resolve(null),
-          accountKey
-            ? this.cache.get<number>(accountKey)
-            : Promise.resolve(null),
-        ]);
-
-      const writes = [
-        this.cache.set(
-          usernameIpKey,
-          Number(usernameIpAttempts ?? 0) + 1,
-          LOGIN_RATE_LIMIT_TTL_SECONDS,
-        ),
-      ];
-
-      if (accountKey) {
-        writes.push(
-          this.cache.set(
-            accountKey,
-            Number(accountAttempts ?? 0) + 1,
-            LOGIN_RATE_LIMIT_TTL_SECONDS,
-          ),
-        );
-      }
-
-      if (ipKey) {
-        writes.push(
-          this.cache.set(
-            ipKey,
-            Number(ipAttempts ?? 0) + 1,
-            LOGIN_RATE_LIMIT_TTL_SECONDS,
-          ),
-        );
-      }
-
-      await Promise.all(writes);
+      await this.countIpFailure(username, ipAddress, shop);
     } catch (error) {
       this.logger.error("Failed to log failed login attempt", error as Error);
     }
@@ -1353,15 +1367,13 @@ export class AuthService implements IAuthService {
         ipAddress,
         shop,
       );
-      // delete(), not clear(): these are exact keys, and clear() treats its
-      // argument as a prefix — a paginated kv.list() per call.
       const clears = [
-        this.cache.delete(accountFailureKey(userId)),
-        this.cache.delete(usernameIpKey),
+        this.counters.delete(accountFailureKey(userId)),
+        this.counters.delete(usernameIpKey),
       ];
 
       if (ipKey) {
-        clears.push(this.cache.delete(ipKey));
+        clears.push(this.counters.delete(ipKey));
       }
 
       await Promise.all(clears);

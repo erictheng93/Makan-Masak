@@ -258,6 +258,50 @@ describe("VerificationService", () => {
     });
   });
 
+  it("verifies a phone against the newest OTP, not the first one sent", async () => {
+    await seed("phone-otp");
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+    await testDb.drizzle.insert(phoneVerificationTokens).values(
+      ["111111", "222222"].map((otpCode) => ({
+        userId,
+        phone: "+60123456789",
+        otpCode,
+        expiresAt,
+      })),
+    );
+
+    await expect(
+      service().verifyPhone({
+        userId,
+        phone: "+60123456789",
+        otpCode: "222222",
+      }),
+    ).resolves.toMatchObject({ success: true });
+  });
+
+  it("compares at most three of many parallel phone OTP guesses", async () => {
+    await seed("phone-otp");
+    await testDb.drizzle.insert(phoneVerificationTokens).values({
+      userId,
+      phone: "+60123456789",
+      otpCode: "111111",
+      expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+    });
+    const verify = (otpCode: string) =>
+      service().verifyPhone({ userId, phone: "+60123456789", otpCode });
+
+    const results = await Promise.all(
+      Array.from({ length: 10 }, () => verify("000000")),
+    );
+
+    // A refused guess reports 0 too, so count the "wrong code" answers.
+    expect(results.filter((r) => r.message === "驗證碼錯誤")).toHaveLength(3);
+    await expect(verify("111111")).resolves.toMatchObject({
+      success: false,
+      attemptsLeft: 0,
+    });
+  });
+
   it("propagates a D1 batch failure instead of reporting zero deletions", async () => {
     const error = new Error("D1 unavailable");
     const batch = vi.fn().mockRejectedValueOnce(error);

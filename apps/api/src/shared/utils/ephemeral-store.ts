@@ -1,5 +1,5 @@
 import { drizzle } from "drizzle-orm/d1";
-import { and, eq, lte } from "drizzle-orm";
+import { and, eq, lte, or, sql } from "drizzle-orm";
 import { ephemeralKv } from "@makanmasak/database";
 
 /**
@@ -59,6 +59,35 @@ export class D1EphemeralStore implements EphemeralStore {
         target: ephemeralKv.key,
         set: { value, expiresAt },
       });
+  }
+
+  /**
+   * Count one attempt unless `limit` is already reached. One statement, so
+   * parallel callers cannot all pass on the same read. An expired counter
+   * restarts at 1. A refused attempt changes nothing, so it does not extend
+   * the window. Returns the new count, or null when refused.
+   */
+  async increment(
+    key: string,
+    options: { limit: number; expirationTtl: number },
+  ): Promise<number | null> {
+    const now = this.now();
+    const expiresAt = new Date(now + options.expirationTtl * 1000);
+    const expired = lte(ephemeralKv.expiresAt, new Date(now));
+    const count = sql`CAST(${ephemeralKv.value} AS INTEGER)`;
+    const [row] = await this.db
+      .insert(ephemeralKv)
+      .values({ key, value: "1", expiresAt })
+      .onConflictDoUpdate({
+        target: ephemeralKv.key,
+        set: {
+          value: sql`CASE WHEN ${expired} THEN '1' ELSE CAST(${count} + 1 AS TEXT) END`,
+          expiresAt,
+        },
+        setWhere: or(expired, sql`${count} < ${options.limit}`),
+      })
+      .returning({ value: ephemeralKv.value });
+    return row ? Number(row.value) : null;
   }
 
   async delete(key: string, expectedValue?: string): Promise<void> {

@@ -515,8 +515,9 @@ export function createAuthRoutes(
       const { id: userId } = c.get("validatedParams");
       const updateData = c.get("validatedBody");
 
-      // Users can only update their own profile unless they are admin
-      if (currentUser.role !== 0 && String(currentUser.id) !== userId) {
+      // Self only. Admins edit others through /users/:id, which applies the
+      // admin-tier rules; an email change here would allow account takeover.
+      if (String(currentUser.id) !== userId) {
         throw forbidden("Insufficient permissions", "INSUFFICIENT_ROLE");
       }
 

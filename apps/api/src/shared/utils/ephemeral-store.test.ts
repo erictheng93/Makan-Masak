@@ -28,6 +28,33 @@ function createStore(now: () => number) {
 }
 
 describe("D1EphemeralStore", () => {
+  it("lets only `limit` of many parallel increments through", async () => {
+    const { store } = createStore(() => 1_000);
+    const options = { limit: 3, expirationTtl: 60 };
+
+    const results = await Promise.all(
+      Array.from({ length: 10 }, () => store.increment("c", options)),
+    );
+
+    expect(results.filter((count) => count !== null)).toEqual([1, 2, 3]);
+    expect(await store.get("c")).toBe("3");
+  });
+
+  it("keeps the window on a refused increment and restarts an expired one", async () => {
+    let now = 1_000;
+    const { store } = createStore(() => now);
+    const options = { limit: 1, expirationTtl: 60 };
+
+    expect(await store.increment("c", options)).toBe(1);
+    now += 59_999;
+    expect(await store.increment("c", options)).toBeNull();
+
+    now += 1;
+    expect(await store.increment("c", options)).toBe(1);
+    now += 59_999;
+    expect(await store.get("c")).toBe("1");
+  });
+
   it("round-trips strings and JSON, and overwrites on a second put", async () => {
     const { store } = createStore(() => 1_000);
 

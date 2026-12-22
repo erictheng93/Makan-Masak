@@ -3,7 +3,7 @@
  * Handles password reset, email verification, and phone verification
  */
 
-import { eq, and, lt, isNull, sql } from "drizzle-orm";
+import { eq, and, desc, lt, isNull, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { BaseService, type CloudflareEnv } from "./base";
 import { resolveAppBaseUrl } from "./app-base-url";
@@ -669,7 +669,11 @@ export class VerificationService extends BaseService {
             isNull(phoneVerificationTokens.verifiedAt),
           ),
         )
-        .orderBy(phoneVerificationTokens.createdAt)
+        // created_at_ms only has second precision, so id breaks the tie.
+        .orderBy(
+          desc(phoneVerificationTokens.createdAt),
+          desc(phoneVerificationTokens.id),
+        )
         .get();
 
       if (!verificationToken) {
@@ -682,8 +686,21 @@ export class VerificationService extends BaseService {
         return { success: false, message: "驗證碼已過期，請重新發送" };
       }
 
-      // Check attempts
-      if (verificationToken.attemptCount >= 3) {
+      // Reserve the attempt before comparing, in one statement: parallel
+      // guesses would otherwise all pass the same stale count.
+      const [reserved] = await this.db
+        .update(phoneVerificationTokens)
+        .set({
+          attemptCount: sql`${phoneVerificationTokens.attemptCount} + 1`,
+        })
+        .where(
+          and(
+            eq(phoneVerificationTokens.id, verificationToken.id),
+            lt(phoneVerificationTokens.attemptCount, 3),
+          ),
+        )
+        .returning({ attemptCount: phoneVerificationTokens.attemptCount });
+      if (!reserved) {
         return {
           success: false,
           message: "驗證碼已失效，請重新發送",
@@ -693,17 +710,10 @@ export class VerificationService extends BaseService {
 
       // Verify OTP
       if (verificationToken.otpCode !== otpCode) {
-        // Increment attempt count
-        await this.db
-          .update(phoneVerificationTokens)
-          .set({ attemptCount: verificationToken.attemptCount + 1 })
-          .where(eq(phoneVerificationTokens.id, verificationToken.id))
-          .run();
-
         return {
           success: false,
           message: "驗證碼錯誤",
-          attemptsLeft: 2 - verificationToken.attemptCount,
+          attemptsLeft: 3 - reserved.attemptCount,
         };
       }
 

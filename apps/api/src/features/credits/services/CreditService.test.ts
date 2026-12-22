@@ -311,7 +311,18 @@ describe("CreditService", () => {
       CREDIT_PIN_THRESHOLD_CENTS_TWD: "1000",
     } as Partial<Env>);
     const mutations = mockMutationResults({
-      creditCards: { update: [{ changes: 1 }] }, // failed PIN bumps the retry count
+      // Every PIN check reserves an attempt; a correct PIN then resets it.
+      creditCards: {
+        update: [
+          [{ id: "card-1" }], // bad-pin
+          [{ id: "card-1" }], // overspend
+          { changes: 1 },
+          [{ id: "card-1" }], // spend-ok
+          { changes: 1 },
+          [{ id: "card-1" }], // spend-race
+          { changes: 1 },
+        ],
+      },
     });
     mockBatchResults([
       [{ meta: { changes: 0 } }, { results: [] }],
@@ -433,7 +444,8 @@ describe("CreditService", () => {
         pin: "0000",
       }),
     ).rejects.toMatchObject({ code: "CREDIT_PIN_INVALID" });
-    expect(mutations.updated.at(-1)).toMatchObject({ pinRetryCount: 1 });
+    // Only the reservation: a wrong PIN never resets the counter.
+    expect(mutations.updated).toHaveLength(1);
 
     mockSelectResults({
       creditLedgerEntries: [[]],
