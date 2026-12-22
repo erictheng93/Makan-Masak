@@ -480,7 +480,7 @@ async function loadConflictContext(restaurantId: string) {
     );
     mergeRequests([...allRequests.value, ...approved]);
   } catch (e) {
-    // The queue stays usable without the staffing hints.
+    // silent-catch-ok: the queue stays usable without the staffing hints
     console.error("Failed to load roster for leave conflicts:", e);
   }
 }
