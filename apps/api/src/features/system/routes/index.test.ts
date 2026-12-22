@@ -370,6 +370,27 @@ describe("system routes", () => {
     );
   });
 
+  it("bounds the number of errors in one report", async () => {
+    auth.user = { id: "user-9", username: "chef", role: 2 };
+    const errors = Array.from({ length: 101 }, (_, index) => ({
+      type: "api",
+      severity: "low",
+      message: `error ${index}`,
+      timestamp: "2026-01-01T00:00:00.000Z",
+    }));
+
+    const strict = await request("/error-report", "POST", { errors }).res;
+    expect(strict.status).toBe(400);
+    expect(serviceFns.createErrorReport).not.toHaveBeenCalled();
+
+    // The loose tracker endpoint keeps the newest instead of rejecting.
+    const loose = await request("/errors", "POST", { errors }).res;
+    expect(loose.status).toBe(200);
+    const [report] = serviceFns.createErrorReport.mock.calls[0]!;
+    expect(report.errors).toHaveLength(100);
+    expect(report.errors[99]).toMatchObject({ message: "error 100" });
+  });
+
   it("normalizes loose browser error telemetry", async () => {
     auth.user = {
       id: "user-9",

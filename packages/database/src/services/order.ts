@@ -55,6 +55,7 @@ import {
   formatCurrency,
 } from "@makanmasak/utils";
 import { amountFromCents, fromCents, toRequiredCents } from "../utils/money";
+import { chunkForD1 } from "../utils/d1-chunk";
 import {
   recoverChargeRate,
   displayRestaurantCurrency,
@@ -85,6 +86,10 @@ const FINALIZED_PAYMENT_STATUSES: readonly string[] = [
   "refunded",
   "partial_refunded",
 ] as const;
+
+// Money the restaurant is still holding. A diner cannot cancel these: nothing
+// would send it back. A fully `refunded` order is deliberately not listed.
+const HELD_PAYMENT_STATUSES = ["paid", "completed", "partial_refunded"];
 
 function assertOrderTotalIsMutable(order: {
   paymentStatus?: string | null;
@@ -159,6 +164,16 @@ export interface CreateOrderData {
     phone?: string;
     instructions?: string;
     deliveryFee?: number;
+  };
+  /**
+   * Written to `ephemeral_kv` in the same batch as the order, with the new
+   * order's id added to `value` as `orderId`, so a repeat of this submission
+   * can be answered with the order it already created.
+   */
+  replayRecord?: {
+    key: string;
+    value: Record<string, unknown>;
+    expiresAt: Date;
   };
 }
 
@@ -863,6 +878,19 @@ export class OrderService extends BaseService {
       // order_number 子查詢在同一批次內回填外鍵。
       const orderIdRef = sql<string>`(select ${orders.id} from ${orders} where ${orders.orderNumber} = ${orderNumber})`;
 
+      // One statement per chunk: D1 binds at most 100 parameters each.
+      const itemInserts = chunkForD1(orderItemsData, orderItems).map((chunk) =>
+        this.db
+          .insert(orderItems)
+          .values(
+            chunk.map((item) => ({
+              ...this.toOrderItemInsert(item),
+              orderId: orderIdRef as unknown as string,
+            })),
+          )
+          .returning(),
+      );
+
       const writeStatements: BatchItem<"sqlite">[] = [
         this.db
           .insert(orders)
@@ -904,15 +932,7 @@ export class OrderService extends BaseService {
             estimatedPrepTime: this.calculateEstimatedPrepTime(orderItemsData),
           })
           .returning(),
-        this.db
-          .insert(orderItems)
-          .values(
-            orderItemsData.map((item) => ({
-              ...this.toOrderItemInsert(item),
-              orderId: orderIdRef as unknown as string,
-            })),
-          )
-          .returning(),
+        ...itemInserts,
       ];
 
       if (data.guestAccess) {
@@ -949,6 +969,20 @@ export class OrderService extends BaseService {
             value: sql<string>`json_object('orderId', ${orderIdRef}, 'restaurantId', ${restaurantIdStr}, 'guestName', ${data.customerInfo?.name ?? ""}, 'createdAt', ${now})`,
             expiresAt: tokenExpiresAt,
           }),
+        );
+      }
+
+      if (data.replayRecord) {
+        const { key, expiresAt } = data.replayRecord;
+        const value = sql<string>`json_set(${JSON.stringify(data.replayRecord.value)}, '$.orderId', ${orderIdRef})`;
+        writeStatements.push(
+          this.db
+            .insert(ephemeralKv)
+            .values({ key, value, expiresAt })
+            .onConflictDoUpdate({
+              target: ephemeralKv.key,
+              set: { value, expiresAt },
+            }),
         );
       }
 
@@ -1026,7 +1060,9 @@ export class OrderService extends BaseService {
       }
 
       const [order] = batchResults[0] as (typeof orders.$inferSelect)[];
-      const items = batchResults[1] as (typeof orderItems.$inferSelect)[];
+      const items = batchResults
+        .slice(1, 1 + itemInserts.length)
+        .flat() as (typeof orderItems.$inferSelect)[];
 
       await this.recomputeMemberProjection(order);
 
@@ -1215,10 +1251,16 @@ export class OrderService extends BaseService {
   }
 
   // 獲取訂單詳情
-  async getOrder(id: string): Promise<Order | null> {
+  async getOrder(
+    id: string,
+    /** Restrict the read to one customer's own order. */
+    scope?: { customerId: string },
+  ): Promise<Order | null> {
     try {
       const order = await this.db.query.orders.findFirst({
-        where: eq(orders.id, id),
+        where: scope
+          ? and(eq(orders.id, id), eq(orders.customerId, scope.customerId))
+          : eq(orders.id, id),
         with: {
           restaurant: {
             columns: {
@@ -2116,21 +2158,21 @@ export class OrderService extends BaseService {
         throw new Error("Order not found");
       }
 
-      // 如果訂單完成，釋放桌子（僅限有桌號的訂單）
+      // 如果訂單完成，釋放桌子（僅限有桌號的訂單）。送達不等於吃完：
+      // 尚未付款的客人還在座位上，付款時 PaymentService 會釋放桌子。
       if (
+        order.tableId &&
         (data.status === ORDER_STATUS.PAID ||
-          data.status === ORDER_STATUS.DELIVERED) &&
-        order.tableId
+          (data.status === ORDER_STATUS.DELIVERED &&
+            FINALIZED_PAYMENT_STATUSES.includes(
+              order.paymentStatus ?? "pending",
+            )))
       ) {
-        await this.db
-          .update(tables)
-          .set({
-            isOccupied: false,
-            currentOrderId: null,
-            occupiedAt: null,
-            occupiedBy: null,
-          })
-          .where(eq(tables.id, order.tableId));
+        await this.releaseTableAfterOrder(
+          order.id,
+          order.restaurantId,
+          order.tableId,
+        );
       }
 
       await this.recomputeMemberProjection(order);
@@ -2139,6 +2181,47 @@ export class OrderService extends BaseService {
     } catch (error) {
       this.handleError(error, "updateOrderStatus");
     }
+  }
+
+  /**
+   * Free the table unless another order still holds it, in which case only move
+   * `currentOrderId` on to that order. An order holds its table until it is
+   * closed, or both served and paid.
+   */
+  private async releaseTableAfterOrder(
+    orderId: string,
+    restaurantId: string,
+    tableId: number,
+  ): Promise<void> {
+    const otherOpen = sql`FROM ${orders} WHERE ${orders.tableId} = ${tableId} AND ${orders.restaurantId} = ${restaurantId} AND ${orders.id} <> ${orderId} AND ${orders.status} NOT IN ('paid', 'cancelled', 'refunded') AND NOT (${orders.status} = 'delivered' AND COALESCE(${orders.paymentStatus}, 'pending') IN ${[...FINALIZED_PAYMENT_STATUSES]})`;
+    const tableScope = and(
+      eq(tables.id, tableId),
+      eq(tables.restaurantId, restaurantId),
+    );
+
+    await this.db.batch([
+      this.db
+        .update(tables)
+        .set({
+          currentOrderId: sql`(SELECT ${orders.id} ${otherOpen} ORDER BY ${orders.createdAt} ASC LIMIT 1)`,
+        })
+        .where(
+          and(
+            tableScope,
+            eq(tables.currentOrderId, orderId),
+            sql`EXISTS (SELECT 1 ${otherOpen})`,
+          ),
+        ),
+      this.db
+        .update(tables)
+        .set({
+          isOccupied: false,
+          currentOrderId: null,
+          occupiedAt: null,
+          occupiedBy: null,
+        })
+        .where(and(tableScope, sql`NOT EXISTS (SELECT 1 ${otherOpen})`)),
+    ]);
   }
 
   async claimDelivery(id: string, userId: string): Promise<Order | null> {
@@ -2168,6 +2251,8 @@ export class OrderService extends BaseService {
     id: string,
     reason?: string,
     expectedVersion?: number,
+    /** `refusePaid`: a diner's own cancel, which must not strand their money. */
+    options: { refusePaid?: boolean } = {},
   ): Promise<Order> {
     try {
       const order = await this.getOrder(id);
@@ -2192,25 +2277,29 @@ export class OrderService extends BaseService {
         );
       const observedVersion = order.version ?? 0;
 
-      const writeStatements: BatchItem<"sqlite">[] = (order.items || []).map(
-        (item) =>
+      // One restore per dish, not per line: repeated additions leave an order
+      // with any number of lines, but only as many dishes as the menu has.
+      const restoreQuantities = new Map<number, number>();
+      for (const item of order.items || []) {
+        restoreQuantities.set(
+          item.menuItemId,
+          (restoreQuantities.get(item.menuItemId) ?? 0) + item.quantity,
+        );
+      }
+      // The CAS/sentinel below is first in the batch. Its success is the
+      // authorization for every dependent restore.
+      const writeStatements: BatchItem<"sqlite">[] = [...restoreQuantities].map(
+        ([menuItemId, quantity]) =>
           this.db
             .update(menuItems)
             .set({
-              inventoryCount: sql`CASE WHEN ${menuItems.inventoryCount} IS NULL THEN NULL ELSE ${menuItems.inventoryCount} + ${item.quantity} END`,
+              inventoryCount: sql`CASE WHEN ${menuItems.inventoryCount} IS NULL THEN NULL ELSE ${menuItems.inventoryCount} + ${quantity} END`,
               // Keep the sold-count reversal with the inventory reversal in
               // this CAS-authorized batch. A duplicate cancellation aborts
               // before either change can run.
-              orderCount: sql`MAX(0, ${menuItems.orderCount} - ${item.quantity})`,
+              orderCount: sql`MAX(0, ${menuItems.orderCount} - ${quantity})`,
             })
-            .where(
-              and(
-                eq(menuItems.id, item.menuItemId),
-                // The CAS/sentinel below is first in the batch. Its success
-                // is the authorization for every dependent restore.
-                sql`1 = 1`,
-              ),
-            ),
+            .where(eq(menuItems.id, menuItemId)),
       );
 
       writeStatements.unshift(
@@ -2233,6 +2322,10 @@ export class OrderService extends BaseService {
               expectedVersion == null
                 ? undefined
                 : eq(orders.version, expectedVersion),
+              // Checked here as well: a payment can land after the read above.
+              options.refusePaid
+                ? sql`COALESCE(${orders.paymentStatus}, 'pending') NOT IN ${HELD_PAYMENT_STATUSES}`
+                : undefined,
             ),
           )
           .returning({ id: orders.id }),
@@ -2267,9 +2360,13 @@ export class OrderService extends BaseService {
           error instanceof Error &&
           /NOT NULL constraint failed: restaurants\.id/i.test(error.message)
         ) {
-          if (expectedVersion != null) {
+          if (expectedVersion != null || options.refusePaid) {
+            if (options.refusePaid && (await this.hasHeldPayment(id))) {
+              throw new Error("Paid order cannot be cancelled");
+            }
             const current = await this.getOrder(id);
             if (
+              expectedVersion != null &&
               current &&
               cancellableOrderStatuses.includes(current.status) &&
               current.version !== expectedVersion
@@ -2310,6 +2407,21 @@ export class OrderService extends BaseService {
     } catch (error) {
       this.handleError(error, "cancelOrder");
     }
+  }
+
+  /** Reads the column itself: the Order DTO shows legacy "paid" as pending. */
+  private async hasHeldPayment(id: string): Promise<boolean> {
+    const rows = await this.db
+      .select({ id: orders.id })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.id, id),
+          inArray(orders.paymentStatus, HELD_PAYMENT_STATUSES),
+        ),
+      )
+      .limit(1);
+    return rows.length > 0;
   }
 
   /** Projection failures must not turn an already-committed order into a retry. */
@@ -2500,13 +2612,19 @@ export class OrderService extends BaseService {
     const orderItemsData: PreparedOrderItem[] = [];
 
     const menuItemIds = [...new Set(items.map((item) => item.menuItemId))];
-    const fetchedMenuItems = await this.db.query.menuItems.findMany({
-      where: and(
-        eq(menuItems.restaurantId, restaurantId),
-        isNull(menuItems.deletedAt),
-        inArray(menuItems.id, menuItemIds),
-      ),
-    });
+    const fetchedMenuItems = (
+      await Promise.all(
+        chunkForD1(menuItemIds, 1, 1).map((ids) =>
+          this.db.query.menuItems.findMany({
+            where: and(
+              eq(menuItems.restaurantId, restaurantId),
+              isNull(menuItems.deletedAt),
+              inArray(menuItems.id, ids),
+            ),
+          }),
+        ),
+      )
+    ).flat();
     const assembledOptions = await loadAssembledMenuItemOptions(
       this.db,
       fetchedMenuItems,

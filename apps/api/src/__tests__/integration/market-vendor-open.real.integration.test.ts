@@ -163,6 +163,28 @@ describe("market vendor daily open — real integration", () => {
     );
   });
 
+  it("reports a range with more than 100 distinct actors", async () => {
+    const { market, vendor, token } = await setup();
+    const businessDate = new Date().toISOString().slice(0, 10);
+    for (let i = 0; i < 101; i += 1) {
+      await testApp.testDb.drizzle.insert(marketVendorOpenEvents).values({
+        marketId: market.id,
+        restaurantId: vendor.id,
+        action: "open",
+        businessDate,
+        occurredAt: new Date(),
+        actorUserId: `actor-${i}`,
+      });
+    }
+
+    const res = await get(
+      `/restaurants/${vendor.id}/markets/${market.id}/open-report?from=${businessDate}&to=${businessDate}`,
+      token,
+    );
+
+    expect(res.status).toBe(200);
+  });
+
   it("exports the platform report as CSV", async () => {
     const { market, vendor, token } = await setup();
     const open = await post(

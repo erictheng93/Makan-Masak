@@ -19,6 +19,7 @@ import {
   orders,
   restaurants,
   reviews,
+  chunkForD1,
 } from "@makanmasak/database";
 import { ApiError, badRequest } from "../../../shared/utils/api-error";
 import type {
@@ -227,21 +228,18 @@ export class ReviewService {
       }) as BatchItem<"sqlite">,
     ];
 
-    if (data.items.length > 0) {
-      writes.push(
-        this.db.insert(reviews).values(
-          data.items.map((item) => ({
-            restaurantId: order.restaurantId,
-            orderId: order.id,
-            menuItemId: item.menuItemId,
-            customerId: data.customerId,
-            rating: item.rating,
-            content: null,
-            createdAt: now,
-            updatedAt: now,
-          })),
-        ) as BatchItem<"sqlite">,
-      );
+    const itemRows = data.items.map((item) => ({
+      restaurantId: order.restaurantId,
+      orderId: order.id,
+      menuItemId: item.menuItemId,
+      customerId: data.customerId,
+      rating: item.rating,
+      content: null,
+      createdAt: now,
+      updatedAt: now,
+    }));
+    for (const chunk of chunkForD1(itemRows, reviews)) {
+      writes.push(this.db.insert(reviews).values(chunk) as BatchItem<"sqlite">);
     }
 
     // The order keeps its own copy so order history renders without a join,

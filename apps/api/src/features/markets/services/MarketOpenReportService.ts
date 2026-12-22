@@ -10,6 +10,7 @@ import {
   restaurantMarketMemberships,
   restaurants,
   users,
+  chunkForD1,
 } from "@makanmasak/database";
 import { and, eq, gte, inArray, isNull, lt, lte } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
@@ -152,16 +153,21 @@ export class MarketOpenReportService {
           .filter((id): id is string => Boolean(id)),
       ),
     ];
-    const actorRows = actorIds.length
-      ? await this.db
-          .select({
-            id: users.id,
-            fullName: users.fullName,
-            username: users.username,
-          })
-          .from(users)
-          .where(inArray(users.id, actorIds))
-      : [];
+    // A large market has more stall staff than one D1 statement can bind.
+    const actorRows = (
+      await Promise.all(
+        chunkForD1(actorIds, 1).map((ids) =>
+          this.db
+            .select({
+              id: users.id,
+              fullName: users.fullName,
+              username: users.username,
+            })
+            .from(users)
+            .where(inArray(users.id, ids)),
+        ),
+      )
+    ).flat();
 
     const report = buildOpenReport({
       from: input.from,

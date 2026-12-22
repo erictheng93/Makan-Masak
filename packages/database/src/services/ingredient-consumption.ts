@@ -16,6 +16,7 @@ import {
   menuItemIngredients,
   menuItems,
 } from "../schema";
+import { chunkForD1 } from "../utils/d1-chunk";
 
 type Db = ReturnType<typeof drizzle<typeof schema>>;
 
@@ -177,33 +178,43 @@ export class IngredientConsumptionService {
     const menuItemIds = [...new Set(items.map((item) => item.menuItemId))];
     if (menuItemIds.length === 0) return required;
 
-    const rows = await this.db
-      .select({
-        menuItemId: menuItemIngredients.menuItemId,
-        ingredientId: menuItemIngredients.ingredientId,
-        quantityPerServing: menuItemIngredients.quantityPerServing,
-        recipeUnit: menuItemIngredients.unit,
-        stockUnit: ingredientDefinitions.unit,
-        currentStock: ingredientDefinitions.currentStock,
-      })
-      .from(menuItemIngredients)
-      .innerJoin(
-        ingredientDefinitions,
-        eq(menuItemIngredients.ingredientId, ingredientDefinitions.id),
-      )
-      .innerJoin(menuItems, eq(menuItemIngredients.menuItemId, menuItems.id))
-      .where(
-        and(
-          inArray(menuItemIngredients.menuItemId, menuItemIds),
-          // Both sides are scoped: an ingredient id is a global autoincrement,
-          // so the dish's restaurant alone does not establish that the
-          // ingredient belongs here (#265).
-          eq(menuItems.restaurantId, restaurantId),
-          eq(ingredientDefinitions.restaurantId, restaurantId),
-          eq(ingredientDefinitions.isActive, true),
-          isNull(ingredientDefinitions.deletedAt),
+    // Three parameters besides the ids: both restaurant ids and isActive.
+    const rows = (
+      await Promise.all(
+        chunkForD1(menuItemIds, 1, 3).map((ids) =>
+          this.db
+            .select({
+              menuItemId: menuItemIngredients.menuItemId,
+              ingredientId: menuItemIngredients.ingredientId,
+              quantityPerServing: menuItemIngredients.quantityPerServing,
+              recipeUnit: menuItemIngredients.unit,
+              stockUnit: ingredientDefinitions.unit,
+              currentStock: ingredientDefinitions.currentStock,
+            })
+            .from(menuItemIngredients)
+            .innerJoin(
+              ingredientDefinitions,
+              eq(menuItemIngredients.ingredientId, ingredientDefinitions.id),
+            )
+            .innerJoin(
+              menuItems,
+              eq(menuItemIngredients.menuItemId, menuItems.id),
+            )
+            .where(
+              and(
+                inArray(menuItemIngredients.menuItemId, ids),
+                // Both sides are scoped: an ingredient id is a global autoincrement,
+                // so the dish's restaurant alone does not establish that the
+                // ingredient belongs here (#265).
+                eq(menuItems.restaurantId, restaurantId),
+                eq(ingredientDefinitions.restaurantId, restaurantId),
+                eq(ingredientDefinitions.isActive, true),
+                isNull(ingredientDefinitions.deletedAt),
+              ),
+            ),
         ),
-      );
+      )
+    ).flat();
 
     const perDish = new Map<number, typeof rows>();
     for (const row of rows) {

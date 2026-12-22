@@ -12,6 +12,7 @@ import {
 } from "drizzle-orm";
 import { errorReports, restaurants, systemAlerts, users } from "../schema";
 import type { ErrorReport, SystemAlert } from "../schema/error-reports";
+import { chunkForD1 } from "../utils/d1-chunk";
 import { paginateWithCursor } from "../utils/pagination-helpers";
 import { BaseService } from "./base";
 
@@ -106,7 +107,12 @@ export class ErrorReportingService extends BaseService {
         timestamp: data.timestamp,
       }));
 
-      return await this.db.insert(errorReports).values(newReports).returning();
+      const [first, ...rest] = chunkForD1(newReports, errorReports).map(
+        (rows) => this.db.insert(errorReports).values(rows).returning(),
+      );
+      if (!first) return [];
+
+      return (await this.db.batch([first, ...rest])).flat();
     } catch (error) {
       this.handleError(error, "createBulkErrorReports");
     }

@@ -10,6 +10,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { restaurants, seats, tables } from "../schema";
+import { chunkForD1 } from "../utils/d1-chunk";
 import { resolveAppBaseUrl } from "./app-base-url";
 import { BaseService } from "./base";
 
@@ -149,10 +150,10 @@ export class SeatService extends BaseService {
         totalUsage: 0,
       }));
 
-      const createdSeats = await this.db
-        .insert(seats)
-        .values(seatValues)
-        .returning();
+      const [first, ...rest] = chunkForD1(seatValues, seats).map((rows) =>
+        this.db.insert(seats).values(rows).returning(),
+      );
+      const createdSeats = (await this.db.batch([first!, ...rest])).flat();
 
       await this.syncTableSeatCount(tableId);
 
