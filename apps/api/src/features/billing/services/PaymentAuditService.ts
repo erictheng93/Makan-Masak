@@ -4,6 +4,8 @@ import type { PaymentAuditEventType } from "@makanmasak/database";
 import { generateUUID } from "@makanmasak/utils";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { Env } from "../../../types/env";
+import { and, eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
 
 export interface PaymentAuditEventInput {
   restaurantId?: string | null;
@@ -96,6 +98,21 @@ export class PaymentAuditService {
     const result = await this.prepareAppend(event).run();
 
     return { inserted: (result.meta?.changes ?? 0) > 0 };
+  }
+
+  async hasEvent(provider: string, providerEventId: string): Promise<boolean> {
+    const row = await drizzle(this.db)
+      .select({ id: paymentAuditLog.id })
+      .from(paymentAuditLog)
+      .where(
+        and(
+          eq(paymentAuditLog.provider, provider),
+          eq(paymentAuditLog.providerEventId, providerEventId),
+        ),
+      )
+      .limit(1)
+      .get();
+    return Boolean(row);
   }
 }
 

@@ -20,7 +20,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { asc, eq, inArray } from "drizzle-orm";
 import {
   marketCheckoutPayments,
+  marketCheckoutSessions,
   markets,
+  paymentAuditLog,
+  restaurantAlerts,
   orders,
   paymentTransactions,
   restaurantMarketMemberships,
@@ -52,6 +55,8 @@ const CSRF_HEADERS = {
 
 interface AdapterState {
   requests: Array<{ url: string; body: Record<string, unknown> }>;
+  /** Runs while a provider call is in flight. */
+  whileCharging?: () => Promise<void>;
   createResponse?: (body: Record<string, unknown>) => Record<string, unknown>;
   statusResponse?: (body: Record<string, unknown>) => Record<string, unknown>;
   refundResponse?: (body: Record<string, unknown>) => Record<string, unknown>;
@@ -94,6 +99,7 @@ describe("market checkout child order settlement - real integration", () => {
         unknown
       >;
       adapter.requests.push({ url, body });
+      if (url.endsWith("/payments")) await adapter.whileCharging?.();
       return Response.json(fakeAdapterAnswer(url, body));
     }) as typeof fetch;
   });
@@ -278,11 +284,11 @@ describe("market checkout child order settlement - real integration", () => {
     };
   }
 
-  async function stripeWebhook(event: Record<string, unknown>) {
+  async function sendStripeWebhook(event: Record<string, unknown>) {
     const raw = JSON.stringify(event);
     const timestamp = String(Math.floor(Date.now() / 1000));
     const signature = await hmacHex(WEBHOOK_SECRET, `${timestamp}.${raw}`);
-    const response = await testApp.app.fetch(
+    return testApp.app.fetch(
       new Request(
         "https://test/api/v1/market-checkouts/payment-webhooks/stripe",
         {
@@ -295,6 +301,10 @@ describe("market checkout child order settlement - real integration", () => {
         },
       ),
     );
+  }
+
+  async function stripeWebhook(event: Record<string, unknown>) {
+    const response = await sendStripeWebhook(event);
     expect(response.status).toBe(200);
     return readData<Record<string, unknown>>(response);
   }
@@ -523,6 +533,334 @@ describe("market checkout child order settlement - real integration", () => {
     for (const child of await childOrderRows(checkout.orderIds)) {
       expect(child.paymentStatus).toBe("refunded");
     }
+  }, 60000);
+
+  async function paymentStatuses(checkoutId: string) {
+    const [payment, session] = await Promise.all([
+      testApp.testDb.drizzle
+        .select({
+          status: marketCheckoutPayments.status,
+          refunded: marketCheckoutPayments.refundedAmountCents,
+        })
+        .from(marketCheckoutPayments)
+        .where(eq(marketCheckoutPayments.checkoutId, checkoutId))
+        .get(),
+      testApp.testDb.drizzle
+        .select({ status: marketCheckoutSessions.paymentStatus })
+        .from(marketCheckoutSessions)
+        .where(eq(marketCheckoutSessions.id, checkoutId))
+        .get(),
+    ]);
+    return {
+      payment: payment?.status,
+      session: session?.status,
+      refunded: payment?.refunded,
+    };
+  }
+
+  function webhookEvent(
+    checkout: { checkoutId: string; paymentId: string },
+    id: string,
+    type: string,
+    extra: Record<string, unknown> = {},
+  ) {
+    return {
+      id,
+      type: `market_checkout.payment_${type}`,
+      currency: "TWD",
+      metadata: {
+        marketCheckoutId: checkout.checkoutId,
+        marketCheckoutPaymentId: checkout.paymentId,
+      },
+      ...extra,
+    };
+  }
+
+  it("applies a retried event whose first delivery failed, then deduplicates it", async () => {
+    const checkout = await createCheckout();
+    const event = paymentIntentSucceeded(checkout, "evt_early");
+
+    // Delivered before the payment row exists.
+    expect((await sendStripeWebhook(event)).status).toBe(404);
+
+    expect((await pay(checkout)).status).toBe(202);
+    expect(await stripeWebhook(event)).toMatchObject({
+      duplicate: false,
+      reconciled: true,
+    });
+    expect(await childPaymentRows(checkout.checkoutId)).toHaveLength(2);
+    expect(await stripeWebhook(event)).toMatchObject({
+      duplicate: true,
+      reconciled: false,
+    });
+  }, 60000);
+
+  it("finishes the child orders on retry when the first delivery died after the payment update", async () => {
+    const checkout = await createCheckout();
+    expect((await pay(checkout)).status).toBe(202);
+    const event = paymentIntentSucceeded(checkout, "evt_midway");
+
+    await testApp.env.DB.prepare(
+      `CREATE TRIGGER fail_child BEFORE INSERT ON payment_transactions
+       BEGIN SELECT RAISE(ABORT, 'boom'); END`,
+    ).run();
+    expect((await sendStripeWebhook(event)).status).toBeGreaterThanOrEqual(400);
+    await testApp.env.DB.prepare("DROP TRIGGER fail_child").run();
+
+    expect(await stripeWebhook(event)).toMatchObject({ reconciled: true });
+    expect(await childPaymentRows(checkout.checkoutId)).toHaveLength(2);
+  }, 60000);
+
+  it("does not double-apply concurrent deliveries of one event", async () => {
+    const checkout = await createCheckout();
+    expect((await pay(checkout)).status).toBe(202);
+    const event = paymentIntentSucceeded(checkout, "evt_twice");
+
+    await Promise.all([stripeWebhook(event), stripeWebhook(event)]);
+
+    expect(await childPaymentRows(checkout.checkoutId)).toHaveLength(2);
+    expect(await paymentStatuses(checkout.checkoutId)).toMatchObject({
+      payment: "paid",
+      session: "paid",
+    });
+  }, 60000);
+
+  it("only moves a payment forward, and a refunded checkout cannot be paid again", async () => {
+    const checkout = await createCheckout();
+    expect((await pay(checkout)).status).toBe(202);
+    const partial = (id: string, cents: number) =>
+      webhookEvent(checkout, id, "partial_refunded", {
+        refunded_amount_cents: cents,
+      });
+
+    await stripeWebhook(webhookEvent(checkout, "evt_f", "failed"));
+    await stripeWebhook(paymentIntentSucceeded(checkout, "evt_p"));
+    expect(
+      await stripeWebhook(webhookEvent(checkout, "evt_late_f", "failed")),
+    ).toMatchObject({ reconciled: false });
+    expect(await paymentStatuses(checkout.checkoutId)).toMatchObject({
+      payment: "paid",
+      session: "paid",
+    });
+
+    await stripeWebhook(partial("evt_r1", 1000));
+    await stripeWebhook(partial("evt_r2", 3000));
+    expect(await paymentStatuses(checkout.checkoutId)).toMatchObject({
+      payment: "partial_refunded",
+      refunded: 3000,
+    });
+    expect(await stripeWebhook(partial("evt_r_old", 2000))).toMatchObject({
+      reconciled: false,
+    });
+    const refusedPartial = await pay(checkout);
+    expect(refusedPartial.status).toBe(409);
+
+    await stripeWebhook(
+      webhookEvent(checkout, "evt_full", "refunded", {
+        refunded_amount_cents: TOTAL_CENTS,
+      }),
+    );
+    await stripeWebhook(paymentIntentSucceeded(checkout, "evt_p_late"));
+    expect(await paymentStatuses(checkout.checkoutId)).toEqual({
+      payment: "refunded",
+      session: "refunded",
+      refunded: TOTAL_CENTS,
+    });
+    for (const row of await childPaymentRows(checkout.checkoutId)) {
+      expect(row.status).toBe("refunded");
+    }
+
+    // A stale KV copy must not let the checkout be charged again.
+    const key = `market_checkout:${checkout.checkoutId}`;
+    const cached = JSON.parse((await testApp.env.CACHE_KV.get(key))!);
+    delete cached.payment;
+    await testApp.env.CACHE_KV.put(key, JSON.stringify(cached));
+    const requestsBefore = adapter.requests.length;
+    const refused = await pay(checkout);
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({
+      error: { code: "MARKET_CHECKOUT_REFUNDED" },
+    });
+    expect(adapter.requests).toHaveLength(requestsBefore);
+  }, 60000);
+
+  it("refuses to charge a checkout with a cancelled child order", async () => {
+    const checkout = await createCheckout();
+    await testApp.testDb.drizzle
+      .update(orders)
+      .set({ status: "cancelled" })
+      .where(eq(orders.id, checkout.orderIds[0]!))
+      .run();
+    const [cancelled] = await testApp.testDb.drizzle
+      .select({ orderNumber: orders.orderNumber })
+      .from(orders)
+      .where(eq(orders.id, checkout.orderIds[0]!))
+      .all();
+
+    const response = await pay(checkout);
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      error: {
+        code: "MARKET_CHECKOUT_ORDER_CANCELLED",
+        details: { orderNumbers: [cancelled!.orderNumber] },
+      },
+    });
+    expect(adapter.requests).toHaveLength(0);
+  }, 60000);
+
+  /** What the POS claim leaves behind, written as if it won a race. */
+  async function stallCollects(checkout: {
+    checkoutId: string;
+    paymentId: string;
+  }) {
+    const session = await testApp.testDb.drizzle
+      .update(marketCheckoutSessions)
+      .set({
+        paymentStatus: "paid",
+        paymentSummary: {
+          status: "paid",
+          method: "pos_cash",
+          totalAmountCents: TOTAL_CENTS,
+          childPayments: [],
+        },
+      })
+      .where(eq(marketCheckoutSessions.id, checkout.checkoutId))
+      .returning()
+      .get();
+    const stall = {
+      provider: "pos_cash",
+      status: "paid",
+      amountCents: TOTAL_CENTS,
+      paidAmountCents: TOTAL_CENTS,
+    } as const;
+    await testApp.testDb.drizzle
+      .insert(marketCheckoutPayments)
+      .values({
+        ...stall,
+        paymentId: checkout.paymentId,
+        checkoutId: checkout.checkoutId,
+        marketId: session!.marketId,
+        splitMode: "child_transactions",
+        currency: "TWD",
+        childPaymentIds: [],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: marketCheckoutPayments.paymentId,
+        set: stall,
+      });
+  }
+
+  async function expectStallKeptAndDoubleCollectionRecorded(checkout: {
+    checkoutId: string;
+    paymentId: string;
+  }) {
+    const payment = await testApp.testDb.drizzle
+      .select()
+      .from(marketCheckoutPayments)
+      .where(eq(marketCheckoutPayments.checkoutId, checkout.checkoutId))
+      .get();
+    expect(payment).toMatchObject({ provider: "pos_cash", status: "paid" });
+    expect(await paymentStatuses(checkout.checkoutId)).toMatchObject({
+      session: "paid",
+    });
+    expect(await childPaymentRows(checkout.checkoutId)).toHaveLength(0);
+
+    const audits = (
+      await testApp.testDb.drizzle.select().from(paymentAuditLog).all()
+    ).filter((row) => row.errorCode === "MARKET_CHECKOUT_DOUBLE_COLLECTION");
+    expect(audits).toEqual([
+      expect.objectContaining({
+        paymentTransactionId: checkout.paymentId,
+        amount: TOTAL_CENTS,
+        rawPayload: expect.objectContaining({
+          checkoutId: checkout.checkoutId,
+          extraReference: `pi_${checkout.checkoutId}`,
+        }),
+      }),
+    ]);
+    const alerts = await testApp.testDb.drizzle
+      .select()
+      .from(restaurantAlerts)
+      .all();
+    expect(alerts).toHaveLength(2);
+    expect(alerts[0]).toMatchObject({
+      alertType: "market_double_collection",
+      severity: "critical",
+    });
+  }
+
+  it("keeps the stall payment when the online charge finishes after it", async () => {
+    const checkout = await createCheckout();
+    adapter.createResponse = (body) => ({
+      provider: "stripe",
+      providerTransactionId: `pi_${checkout.checkoutId}`,
+      authorizedAmountCents: TOTAL_CENTS,
+      currency: "TWD",
+      allocations: (
+        body.allocations as Array<{ orderId: string; amountCents: number }>
+      ).map(({ orderId, amountCents }) => ({ orderId, amountCents })),
+    });
+    adapter.whileCharging = () => stallCollects(checkout);
+
+    const response = await pay(checkout);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      data: { payment: { method: "pos_cash" } },
+    });
+    // The provider's webhook for the same charge adds nothing.
+    expect(
+      await stripeWebhook(paymentIntentSucceeded(checkout, "evt_after")),
+    ).toMatchObject({ reconciled: false });
+    await expectStallKeptAndDoubleCollectionRecorded(checkout);
+  }, 60000);
+
+  it("records an online success on a checkout the stall already collected", async () => {
+    const checkout = await createCheckout();
+    expect((await pay(checkout)).status).toBe(202);
+    await stallCollects(checkout);
+
+    expect(
+      await stripeWebhook(paymentIntentSucceeded(checkout, "evt_double")),
+    ).toMatchObject({ reconciled: false });
+
+    await expectStallKeptAndDoubleCollectionRecorded(checkout);
+  }, 60000);
+
+  it("does not record a failed charge over a stall payment", async () => {
+    const checkout = await createCheckout();
+    adapter.createResponse = () => ({ broken: true });
+    adapter.whileCharging = () => stallCollects(checkout);
+
+    expect((await pay(checkout)).status).toBe(200);
+
+    expect(await paymentStatuses(checkout.checkoutId)).toMatchObject({
+      payment: "paid",
+      session: "paid",
+    });
+  }, 60000);
+
+  it("does not let a status lookup move a paid payment back", async () => {
+    const checkout = await createCheckout();
+    expect((await pay(checkout)).status).toBe(202);
+    await stripeWebhook(paymentIntentSucceeded(checkout, "evt_paid_1"));
+    adapter.statusResponse = (body) => ({
+      provider: "stripe",
+      providerTransactionId: body.providerTransactionId,
+      status: "failed",
+      eventId: "lookup-stale",
+    });
+
+    expect(await reconcile(checkout)).toMatchObject({
+      reconciliation: { status: "paid" },
+    });
+    expect(await paymentStatuses(checkout.checkoutId)).toMatchObject({
+      payment: "paid",
+      session: "paid",
+    });
   }, 60000);
 });
 

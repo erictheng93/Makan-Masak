@@ -1318,6 +1318,308 @@ describe("Market checkouts API - real integration", () => {
     );
   });
 
+  // 20 vendors is the schema's maximum, and their child rows alone bind more
+  // than D1 takes in one statement.
+  it("creates a checkout with the maximum number of vendors", async () => {
+    const market = await seedMarket(testApp);
+    const vendors = [];
+    for (let index = 0; index < 20; index++) {
+      const vendor = await seed.restaurant({ name: `Stall ${index}` });
+      const item = await seed.menuItem(vendor.id, { priceCents: 1000 });
+      vendors.push({
+        restaurantId: String(vendor.id),
+        items: [{ menuItemId: item.id, quantity: 1 }],
+      });
+    }
+    await testApp.testDb.drizzle.insert(restaurantMarketMemberships).values(
+      vendors.slice(0, 10).map((vendor, index) => ({
+        restaurantId: vendor.restaurantId,
+        marketId: market.id,
+        stallNumber: `M${index}`,
+        joinedAt: new Date(),
+        openedAt: new Date(),
+      })),
+    );
+    await testApp.testDb.drizzle.insert(restaurantMarketMemberships).values(
+      vendors.slice(10).map((vendor, index) => ({
+        restaurantId: vendor.restaurantId,
+        marketId: market.id,
+        stallNumber: `N${index}`,
+        joinedAt: new Date(),
+        openedAt: new Date(),
+      })),
+    );
+
+    const response = await testApp.app.fetch(
+      new Request("https://test/api/v1/market-checkouts", {
+        method: "POST",
+        headers: { ...CSRF_HEADERS, "content-type": "application/json" },
+        body: JSON.stringify({
+          marketSlug: market.slug,
+          guestName: "Big Group",
+          phoneLastDigits: "456",
+          vendors,
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(201);
+    const rows = await testApp.testDb.drizzle
+      .select()
+      .from(marketCheckoutChildOrders)
+      .all();
+    expect(rows).toHaveLength(20);
+  }, 60000);
+
+  describe("POS pay guards", () => {
+    async function setupPosCheckout() {
+      const market = await seedMarket(testApp);
+      const vendorA = await seed.restaurant({ name: "POS A" });
+      const vendorB = await seed.restaurant({ name: "POS B" });
+      const [itemA, itemB] = await Promise.all([
+        seed.menuItem(vendorA.id, { name: "A", priceCents: 12000 }),
+        seed.menuItem(vendorB.id, { name: "B", priceCents: 8000 }),
+      ]);
+      await testApp.testDb.drizzle.insert(restaurantMarketMemberships).values(
+        [vendorA, vendorB].map((vendor, index) => ({
+          restaurantId: String(vendor.id),
+          marketId: market.id,
+          stallNumber: `G0${index}`,
+          joinedAt: new Date(),
+          openedAt: new Date(),
+        })),
+      );
+      await insertSubscription(String(vendorA.id));
+      const owner = await seed.user({
+        role: 1,
+        restaurantId: String(vendorA.id),
+      });
+      const cashier = await seed.user({
+        role: 4,
+        restaurantId: String(vendorA.id),
+      });
+      const ownerToken = await testApp.authHelper.ownerToken(
+        owner.id,
+        String(vendorA.id),
+      );
+      const cashierToken = await testApp.authHelper.staffToken(
+        cashier.id,
+        4,
+        String(vendorA.id),
+      );
+      const post = (
+        url: string,
+        headers: Record<string, string>,
+        body: unknown,
+      ) =>
+        testApp.app.fetch(
+          new Request(url, {
+            method: "POST",
+            headers: {
+              ...CSRF_HEADERS,
+              "content-type": "application/json",
+              ...headers,
+            },
+            body: JSON.stringify(body),
+          }),
+        );
+      const asCashier = { authorization: `Bearer ${cashierToken}` };
+      const { id: registerId } = await readData<{ id: string }>(
+        await post(
+          `${POS_BASE}/registers`,
+          { authorization: `Bearer ${ownerToken}` },
+          { name: "Register", restaurantId: String(vendorA.id) },
+        ),
+      );
+      const { id: shiftId } = await readData<{ id: string }>(
+        await post(`${POS_BASE}/shifts/start`, asCashier, {
+          registerId,
+          operatorId: cashier.id,
+          startAmount: 500,
+        }),
+      );
+      const created = await readData<CreatedCheckout>(
+        await post(
+          "https://test/api/v1/market-checkouts",
+          {},
+          {
+            marketSlug: market.slug,
+            guestName: "POS Guest",
+            phoneLastDigits: "456",
+            vendors: [
+              {
+                restaurantId: String(vendorA.id),
+                items: [{ menuItemId: itemA.id, quantity: 1 }],
+              },
+              {
+                restaurantId: String(vendorB.id),
+                items: [{ menuItemId: itemB.id, quantity: 1 }],
+              },
+            ],
+          },
+        ),
+      );
+      const checkoutId = created.checkout.id as string;
+      return {
+        checkoutId,
+        shiftId,
+        applyVoucher: (code: string) =>
+          post(
+            `https://test/api/v1/market-checkouts/${checkoutId}/voucher`,
+            holderHeaders(created),
+            { code },
+          ),
+        posPay: () =>
+          post(`${POS_BASE}/market-checkouts/${checkoutId}/pay`, asCashier, {
+            registerId,
+            shiftId,
+            paymentMethod: "cash",
+          }),
+      };
+    }
+
+    async function ledger(checkoutId: string, shiftId: string) {
+      const [shift, movements, session] = await Promise.all([
+        testApp.testDb.drizzle
+          .select()
+          .from(cashShifts)
+          .where(eq(cashShifts.id, shiftId))
+          .get(),
+        testApp.testDb.drizzle
+          .select()
+          .from(cashMovements)
+          .where(eq(cashMovements.referenceType, "market_checkout"))
+          .all(),
+        testApp.testDb.drizzle
+          .select()
+          .from(marketCheckoutSessions)
+          .where(eq(marketCheckoutSessions.id, checkoutId))
+          .get(),
+      ]);
+      return {
+        sales: shift?.totalSalesCents ?? 0,
+        movements: movements.map((movement) => movement.amountCents),
+        status: session?.paymentStatus,
+      };
+    }
+
+    it("books one sale for a double click", async () => {
+      const pos = await setupPosCheckout();
+
+      const responses = await Promise.all([pos.posPay(), pos.posPay()]);
+
+      expect(responses.map((response) => response.status)).toEqual([200, 200]);
+      expect(await ledger(pos.checkoutId, pos.shiftId)).toEqual({
+        sales: 20000,
+        movements: [20000],
+        status: "paid",
+      });
+    });
+
+    it("writes nothing when the sale write fails, so a retry records it", async () => {
+      const pos = await setupPosCheckout();
+      await testApp.env.DB.prepare(
+        `CREATE TRIGGER fail_sale BEFORE INSERT ON cash_movements
+         BEGIN SELECT RAISE(ABORT, 'boom'); END`,
+      ).run();
+
+      expect((await pos.posPay()).status).toBe(500);
+      await testApp.env.DB.prepare("DROP TRIGGER fail_sale").run();
+      expect(await ledger(pos.checkoutId, pos.shiftId)).toEqual({
+        sales: 0,
+        movements: [],
+        status: "pending",
+      });
+
+      expect((await pos.posPay()).status).toBe(200);
+      expect(await ledger(pos.checkoutId, pos.shiftId)).toMatchObject({
+        sales: 20000,
+        status: "paid",
+      });
+    });
+
+    it("charges the voucher-reduced amount and redeems the voucher", async () => {
+      const couponId = await seedPlatformVoucher(testApp, "STALL10");
+      const pos = await setupPosCheckout();
+      expect((await pos.applyVoucher("STALL10")).status).toBe(200);
+
+      const response = await pos.posPay();
+
+      expect(response.status).toBe(200);
+      const paid = await readData<PaidCheckout>(response);
+      expect(paid.payment).toMatchObject({
+        totalAmountCents: 18000,
+        paidAmountCents: 18000,
+      });
+      expect(await ledger(pos.checkoutId, pos.shiftId)).toMatchObject({
+        sales: 18000,
+        movements: [18000],
+      });
+      const transactions = await testApp.testDb.drizzle
+        .select()
+        .from(paymentTransactions)
+        .all();
+      expect(
+        transactions.map((row) => row.amountCents).sort((a, b) => a - b),
+      ).toEqual([7200, 10800]);
+      const usage = await testApp.testDb.drizzle
+        .select()
+        .from(couponUsage)
+        .where(eq(couponUsage.couponId, couponId))
+        .all();
+      expect(usage.map((row) => row.status)).toEqual(["active", "active"]);
+      const coupon = await testApp.testDb.drizzle
+        .select()
+        .from(coupons)
+        .where(eq(coupons.id, couponId))
+        .get();
+      expect(coupon).toMatchObject({ usedCount: 1, reservedCount: 0 });
+    });
+
+    it.each(["refunded", "partial_refunded"] as const)(
+      "refuses a %s checkout",
+      async (status) => {
+        const pos = await setupPosCheckout();
+        await testApp.testDb.drizzle
+          .update(marketCheckoutSessions)
+          .set({ paymentStatus: status })
+          .where(eq(marketCheckoutSessions.id, pos.checkoutId))
+          .run();
+
+        expect((await pos.posPay()).status).toBe(409);
+        expect(await ledger(pos.checkoutId, pos.shiftId)).toMatchObject({
+          sales: 0,
+          status,
+        });
+      },
+    );
+
+    it("refuses a checkout with a cancelled child order", async () => {
+      const pos = await setupPosCheckout();
+      const [child] = await testApp.testDb.drizzle
+        .select()
+        .from(marketCheckoutChildOrders)
+        .where(eq(marketCheckoutChildOrders.checkoutId, pos.checkoutId))
+        .all();
+      await testApp.testDb.drizzle
+        .update(orders)
+        .set({ status: "cancelled" })
+        .where(eq(orders.id, child!.orderId))
+        .run();
+
+      const response = await pos.posPay();
+
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({
+        error: { details: { orderNumbers: [child!.orderNumber] } },
+      });
+      expect(await ledger(pos.checkoutId, pos.shiftId)).toMatchObject({
+        sales: 0,
+        status: "pending",
+      });
+    });
+  });
+
   describe("currency authority", () => {
     /**
      * A checkout whose vendors price in the given currencies. Returns the

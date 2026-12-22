@@ -1,5 +1,5 @@
 import { drizzle } from "drizzle-orm/d1";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import {
   cashMovements,
@@ -14,9 +14,23 @@ import {
 import type { Env } from "../../../types/env";
 import {
   badRequest,
+  conflict,
   forbidden,
   notFound,
 } from "../../../shared/utils/api-error";
+import {
+  assertMarketCheckoutNotRefunded,
+  assertNoCancelledMarketCheckoutOrders,
+  marketCheckoutSessionUnsettled,
+  readPersistedMarketCheckoutPaymentStatuses,
+} from "../../market-checkouts/services/MarketCheckoutPaymentGuards";
+import {
+  MarketCheckoutVoucherService,
+  combineAppliedMarketCheckoutVouchers,
+  listAppliedMarketCheckoutVouchers,
+  readAppliedMarketCheckoutVoucher,
+  type AppliedVoucher,
+} from "../../market-checkouts/services/MarketCheckoutVoucherService";
 import { fromCents } from "../../../shared/utils/money";
 import {
   generateUUID,
@@ -47,6 +61,7 @@ interface MarketCheckoutSessionRow {
   platform_fee_rate_bps: number | null;
   payment_status: MarketCheckoutPaymentStatus;
   payment_summary: string | Record<string, unknown> | null;
+  applied_voucher: Record<string, unknown> | null;
   subtotal_cents: number;
   child_order_count: number;
   created_at_ms: number;
@@ -92,16 +107,25 @@ export class MarketCheckoutPOSPaymentService {
     if (!session) {
       throw notFound("Market checkout not found");
     }
+    const persistedStatuses = await readPersistedMarketCheckoutPaymentStatuses(
+      this.env,
+      input.checkoutId,
+    );
+    assertMarketCheckoutNotRefunded([
+      session.payment_status,
+      ...persistedStatuses,
+    ]);
     if (session.payment_status === "paid") {
-      return {
-        checkout: this.buildResponseCheckout(
-          session,
-          [],
-          session.payment_summary,
-        ),
-        payment: parseJsonObject(session.payment_summary),
-        alreadyPaid: true,
-      };
+      return this.alreadyPaidResult(session);
+    }
+    // `pending` stays payable: it is also the never-attempted state, and an
+    // abandoned online redirect must not block paying at the stall.
+    assertClaimable(session.payment_status);
+    if (persistedStatuses.includes("paid")) {
+      throw conflict(
+        "This checkout has already been paid",
+        "MARKET_CHECKOUT_ALREADY_PAID",
+      );
     }
 
     const [children, shift] = await Promise.all([
@@ -115,6 +139,10 @@ export class MarketCheckoutPOSPaymentService {
       throw badRequest("Active POS shift not found for register");
     }
     this.assertCanUseRegister(input, shift, children);
+    await assertNoCancelledMarketCheckoutOrders(
+      this.env,
+      children.map((child) => child.order_id),
+    );
     // The vendors decide the currency; a POS client that still sends one is
     // only checked. This defaulted to TWD, so an MYR market's cash sale was
     // recorded as TWD.
@@ -130,8 +158,18 @@ export class MarketCheckoutPOSPaymentService {
     const nowIso = new Date(nowMs).toISOString();
     const parentIdempotencyKey =
       input.idempotencyKey ?? `pos-market-checkout:${input.checkoutId}`;
+    const appliedVouchers = listAppliedMarketCheckoutVouchers(
+      readAppliedMarketCheckoutVoucher({
+        appliedVoucher: parseJsonObject(session.applied_voucher),
+      }),
+    );
+    const discounts = voucherDiscountsByOrderId(appliedVouchers);
     const childPayments = children.map((child) => {
-      const amountCents = orderChildTotalCents(child);
+      const amountCents = Math.max(
+        0,
+        orderChildTotalCents(child) -
+          (discounts.get(child.order_id)?.total ?? 0),
+      );
       return {
         restaurantId: child.restaurant_id,
         restaurantName: child.restaurant_name,
@@ -173,54 +211,132 @@ export class MarketCheckoutPOSPaymentService {
         createdAt: nowIso,
         updatedAt: nowIso,
       },
-      settlement: buildSettlement(session, childPayments, currency),
+      settlement: buildSettlement(
+        session,
+        children,
+        childPayments,
+        discounts,
+        currency,
+      ),
     };
 
-    await Promise.all(
-      children.map((child) =>
-        this.recordChildPayment({
-          child,
-          paymentId: `pos_market_${input.checkoutId}_${child.order_id}`,
+    const voucherService = new MarketCheckoutVoucherService(this.env);
+    const reservedVouchers: AppliedVoucher[] = [];
+    // Only the slots this request took are its to give back.
+    const newlyReserved: AppliedVoucher[] = [];
+    try {
+      for (const voucher of appliedVouchers) {
+        const reserved = await voucherService.reserveUsage(voucher);
+        reservedVouchers.push(reserved);
+        if (reserved !== voucher) newlyReserved.push(reserved);
+      }
+
+      // One batch: the claim and every ledger write commit together or not at
+      // all, so a double click or a failed write cannot half-record a sale.
+      await this.db.batch([
+        this.claimSession(
+          input.checkoutId,
+          payment,
+          combineAppliedMarketCheckoutVouchers(reservedVouchers),
+          nowMs,
+        ),
+        ...children.flatMap((child, index) =>
+          this.childPaymentStatements({
+            child,
+            paymentId: childPayments[index].paymentId,
+            paymentMethod: input.paymentMethod,
+            amountCents: childPayments[index].amountCents,
+            currency,
+            country,
+            checkoutId: input.checkoutId,
+            registerId: input.registerId,
+            shiftId: shift.shift_id,
+            idempotencyKey: `${parentIdempotencyKey}:${child.order_id}`,
+            nowMs,
+          }),
+        ),
+        this.upsertParentPayment({
+          session,
+          payment,
+          registerId: input.registerId,
+          shiftId: shift.shift_id,
           paymentMethod: input.paymentMethod,
-          amountCents: orderChildTotalCents(child),
-          currency,
-          country,
+          nowMs,
+        }),
+        ...this.posSaleStatements({
           checkoutId: input.checkoutId,
           registerId: input.registerId,
           shiftId: shift.shift_id,
-          idempotencyKey: `${parentIdempotencyKey}:${child.order_id}`,
+          operatorId: input.operatorId,
+          paymentMethod: input.paymentMethod,
+          amountCents: totalAmountCents,
           nowMs,
         }),
-      ),
-    );
-    await Promise.all([
-      this.updateSessionPayment(input.checkoutId, payment, nowMs),
-      this.upsertParentPayment({
-        session,
-        payment,
-        registerId: input.registerId,
-        shiftId: shift.shift_id,
-        paymentMethod: input.paymentMethod,
-        nowMs,
-      }),
-      this.recordPOSSale({
-        checkoutId: input.checkoutId,
-        registerId: input.registerId,
-        shiftId: shift.shift_id,
-        operatorId: input.operatorId,
-        paymentMethod: input.paymentMethod,
-        amountCents: totalAmountCents,
-        nowMs,
-      }),
-    ]);
+      ] as unknown as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
+    } catch (error) {
+      for (const voucher of newlyReserved) {
+        await voucherService.releaseReservation(voucher);
+      }
+      // Lost the claim to a concurrent request: answer from what it wrote.
+      const current = await this.readSession(input.checkoutId);
+      if (current?.payment_status === "paid") {
+        return this.alreadyPaidResult(current);
+      }
+      if (current) assertClaimable(current.payment_status);
+      // A webhook writes its payment row before the session.
+      if (
+        (
+          await readPersistedMarketCheckoutPaymentStatuses(
+            this.env,
+            input.checkoutId,
+          )
+        ).includes("paid")
+      ) {
+        throw conflict(
+          "This checkout has already been paid",
+          "MARKET_CHECKOUT_ALREADY_PAID",
+        );
+      }
+      throw error;
+    }
 
-    const checkout = this.buildResponseCheckout(session, children, payment);
+    // Audit rows only, as on the online path: the slot is already counted, so
+    // a failure here must not fail a sale that is committed.
+    try {
+      for (const voucher of reservedVouchers) {
+        await voucherService.redeem(voucher);
+      }
+    } catch (error) {
+      console.error(
+        `Voucher redemption failed for checkout ${input.checkoutId}:`,
+        error,
+      );
+    }
+
+    const appliedVoucher =
+      combineAppliedMarketCheckoutVouchers(reservedVouchers);
+    const checkout = {
+      ...this.buildResponseCheckout(session, children, payment),
+      ...(appliedVoucher ? { appliedVoucher } : {}),
+    };
     await Promise.all([
       this.updateCachedSession(input.checkoutId, checkout),
       this.updateCachedIndex(input.checkoutId),
     ]);
 
     return { checkout, payment, alreadyPaid: false };
+  }
+
+  private alreadyPaidResult(session: MarketCheckoutSessionRow) {
+    return {
+      checkout: this.buildResponseCheckout(
+        session,
+        [],
+        session.payment_summary,
+      ),
+      payment: parseJsonObject(session.payment_summary),
+      alreadyPaid: true,
+    };
   }
 
   private readSession(checkoutId: string) {
@@ -233,6 +349,7 @@ export class MarketCheckoutPOSPaymentService {
         platform_fee_rate_bps: marketCheckoutSessions.platformFeeRateBps,
         payment_status: marketCheckoutSessions.paymentStatus,
         payment_summary: marketCheckoutSessions.paymentSummary,
+        applied_voucher: marketCheckoutSessions.appliedVoucher,
         subtotal_cents: marketCheckoutSessions.subtotalCents,
         child_order_count: marketCheckoutSessions.childOrderCount,
         created_at_ms: marketCheckoutSessions.createdAt,
@@ -315,7 +432,7 @@ export class MarketCheckoutPOSPaymentService {
     }
   }
 
-  private async recordChildPayment(input: {
+  private childPaymentStatements(input: {
     child: MarketCheckoutChildOrderRow;
     paymentId: string;
     paymentMethod: MarketCheckoutPaymentMethod;
@@ -329,7 +446,7 @@ export class MarketCheckoutPOSPaymentService {
     nowMs: number;
   }) {
     const timestamp = sql`${input.nowMs}`;
-    await this.db.batch([
+    return [
       this.db
         .insert(paymentTransactions)
         .values({
@@ -366,26 +483,38 @@ export class MarketCheckoutPOSPaymentService {
           updatedAt: timestamp,
         })
         .where(eq(orders.id, input.child.order_id)),
-    ] as [BatchItem<"sqlite">, BatchItem<"sqlite">]);
+    ];
   }
 
-  private async updateSessionPayment(
+  /**
+   * Marks the session paid, or aborts the whole batch: when it is no longer
+   * claimable the CASE yields NULL and the NOT NULL column rejects it.
+   */
+  private claimSession(
     checkoutId: string,
     payment: Record<string, unknown>,
+    appliedVoucher: object | undefined,
     nowMs: number,
   ) {
-    await this.db
+    return this.db
       .update(marketCheckoutSessions)
       .set({
-        paymentStatus: "paid",
+        paymentStatus: sql`CASE WHEN ${and(
+          inArray(marketCheckoutSessions.paymentStatus, [
+            ...CLAIMABLE_PAYMENT_STATUSES,
+          ]),
+          marketCheckoutSessionUnsettled(this.env, checkoutId),
+        )} THEN 'paid' END`,
         paymentSummary: payment,
+        ...(appliedVoucher
+          ? { appliedVoucher: appliedVoucher as Record<string, unknown> }
+          : {}),
         updatedAt: sql`${nowMs}`,
       })
-      .where(eq(marketCheckoutSessions.id, checkoutId))
-      .run();
+      .where(eq(marketCheckoutSessions.id, checkoutId));
   }
 
-  private async upsertParentPayment(input: {
+  private upsertParentPayment(input: {
     session: MarketCheckoutSessionRow;
     payment: Record<string, unknown> & {
       parentPayment?: {
@@ -407,11 +536,9 @@ export class MarketCheckoutPOSPaymentService {
     paymentMethod: MarketCheckoutPaymentMethod;
     nowMs: number;
   }) {
-    const parentPayment = input.payment.parentPayment;
-    if (!parentPayment) return;
-
+    const parentPayment = input.payment.parentPayment!;
     const timestamp = sql`${input.nowMs}`;
-    await this.db
+    return this.db
       .insert(marketCheckoutPayments)
       .values({
         paymentId: parentPayment.paymentId,
@@ -461,11 +588,10 @@ export class MarketCheckoutPOSPaymentService {
           updatedAt: timestamp,
           completedAt: sql`COALESCE(${marketCheckoutPayments.completedAt}, ${input.nowMs})`,
         },
-      })
-      .run();
+      });
   }
 
-  private async recordPOSSale(input: {
+  private posSaleStatements(input: {
     checkoutId: string;
     registerId: string;
     shiftId: string;
@@ -510,9 +636,7 @@ export class MarketCheckoutPOSPaymentService {
       );
     }
 
-    await this.db.batch(
-      statements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]],
-    );
+    return statements;
   }
 
   private buildResponseCheckout(
@@ -583,12 +707,44 @@ export class MarketCheckoutPOSPaymentService {
   }
 }
 
+const CLAIMABLE_PAYMENT_STATUSES = ["pending", "failed"] as const;
+
+function assertClaimable(status: string) {
+  if (!(CLAIMABLE_PAYMENT_STATUSES as readonly string[]).includes(status)) {
+    throw conflict(
+      `This checkout cannot be paid at the stall while its payment is ${status}`,
+      "MARKET_CHECKOUT_NOT_PAYABLE",
+    );
+  }
+}
+
 function orderChildTotalCents(child: { total_amount_cents?: number | null }) {
   return Number(child.total_amount_cents ?? 0);
 }
 
+type VoucherDiscount = { total: number; platform: number; vendor: number };
+
+function voucherDiscountsByOrderId(vouchers: AppliedVoucher[]) {
+  const discounts = new Map<string, VoucherDiscount>();
+  for (const voucher of vouchers) {
+    for (const alloc of voucher.allocations) {
+      const entry = discounts.get(alloc.orderId) ?? {
+        total: 0,
+        platform: 0,
+        vendor: 0,
+      };
+      entry.total += alloc.discountCents;
+      entry[voucher.fundedBy] += alloc.discountCents;
+      discounts.set(alloc.orderId, entry);
+    }
+  }
+  return discounts;
+}
+
+/** Same attribution as the online path: a vendor funds only its own voucher. */
 function buildSettlement(
   session: MarketCheckoutSessionRow,
+  children: MarketCheckoutChildOrderRow[],
   childPayments: Array<{
     restaurantId: string;
     restaurantName: string;
@@ -596,16 +752,23 @@ function buildSettlement(
     orderNumber: string;
     amountCents: number;
   }>,
+  discounts: Map<string, VoucherDiscount>,
   currency: CurrencyCode,
 ) {
   const platformFeeRateBps = clampPlatformFeeRateBps(
     session.platform_fee_rate_bps,
   );
-  const vendorAllocations = childPayments.map((child) => {
+  const vendorAllocations = childPayments.map((child, index) => {
+    const originalAmountCents = orderChildTotalCents(children[index]);
+    const discount = discounts.get(child.orderId);
+    const settlementBaseCents = Math.max(
+      0,
+      originalAmountCents - (discount?.vendor ?? 0),
+    );
     // Each vendor's fee is on the currency's step (NT$ and ₫ whole units), so
     // its net payout is too.
     const platformFeeCents = roundToCurrencyCents(
-      (child.amountCents * platformFeeRateBps) / 10000,
+      (settlementBaseCents * platformFeeRateBps) / 10000,
       currency,
     );
     return {
@@ -614,9 +777,13 @@ function buildSettlement(
       orderId: child.orderId,
       orderNumber: child.orderNumber,
       grossAmountCents: child.amountCents,
+      originalAmountCents,
+      platformDiscountCents: discount?.platform ?? 0,
+      vendorDiscountCents: discount?.vendor ?? 0,
+      settlementBaseCents,
       refundedAmountCents: 0,
       platformFeeCents,
-      netAmountCents: child.amountCents - platformFeeCents,
+      netAmountCents: settlementBaseCents - platformFeeCents,
     };
   });
 

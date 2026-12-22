@@ -315,6 +315,7 @@ function createMockDb() {
 
   return {
     select: vi.fn(() => createSelectChain()),
+    batch: vi.fn(async (statements: unknown[]) => Promise.all(statements)),
     insert: vi.fn(() => ({
       values: vi.fn(async (values: unknown) => {
         databaseMocks.insertValues.push(values);
@@ -2191,6 +2192,7 @@ describe("market checkout routes", () => {
       paymentStatus: "pending",
       updatedAt: 1780308400000,
     });
+    resolveDisplaySharedRestaurantCurrency.mockResolvedValueOnce("MYR");
     const env = createEnv();
 
     const response = await routes.fetch(
@@ -2203,6 +2205,7 @@ describe("market checkout routes", () => {
       data: {
         checkout: {
           phoneLastDigits?: string;
+          currency?: string;
           childOrders: Array<{
             totalAmountCents?: number | null;
             status?: string;
@@ -2214,6 +2217,8 @@ describe("market checkout routes", () => {
       "market_checkout:checkout-1",
     );
     expect(json.data.checkout.phoneLastDigits).toBeUndefined();
+    // No payment yet, so the vendors' setting names the currency.
+    expect(json.data.checkout.currency).toBe("MYR");
     expect(json.data.checkout.childOrders[0]).toMatchObject({
       totalAmountCents: 12000,
       status: "ready",

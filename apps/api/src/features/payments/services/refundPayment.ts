@@ -8,6 +8,7 @@ import {
   orders,
   paymentTransactions,
   refundTransactions,
+  restaurants,
 } from "@makanmasak/database";
 import {
   PAYMENT_AUDIT_EVENT_TYPES,
@@ -135,7 +136,7 @@ export async function refundPaymentTransaction(
   const timestamp = new Date(now);
 
   const currentRefundCentsSql = sql<number>`COALESCE(${orders.refundAmountCents}, 0)`;
-  const updateResult = await db
+  const guardedOrderUpdate = db
     .update(orders)
     .set({
       paymentStatus,
@@ -159,59 +160,62 @@ export async function refundPaymentTransaction(
         // only the bound itself moved (#405).
         sql`${currentRefundCentsSql} + ${refundAmountCents} <= ${collectedCents}`,
       ),
-    )
-    .run();
+    );
 
-  if (mutationChanges(updateResult) === 0) {
+  const paymentAudit = new PaymentAuditService(env.DB);
+  try {
+    await db.batch([
+      guardedOrderUpdate,
+      // Must stay immediately after the guarded update (see changes()).
+      prepareAbortIfNoChange(db, row.restaurantId),
+      preparePaymentLedgerForRefund(db, {
+        transactionId: input.transactionId,
+        orderId: row.id,
+        restaurantId: row.restaurantId,
+        amountCents: collectedCents,
+        paymentMethod: row.paymentMethod ?? "unknown",
+        status: toLedgerPaymentStatus(row.paymentStatus),
+        now,
+      }),
+      db
+        .update(paymentTransactions)
+        .set({ status: paymentStatus, updatedAt: timestamp })
+        .where(eq(paymentTransactions.transactionId, input.transactionId)),
+      db.insert(refundTransactions).values({
+        refundId,
+        paymentTransactionId: input.transactionId,
+        orderId: row.id,
+        restaurantId: row.restaurantId,
+        amountCents: refundAmountCents,
+        reason: input.reason ?? null,
+        status: "completed",
+        createdAt: timestamp,
+        updatedAt: timestamp,
+        completedAt: timestamp,
+      }),
+      paymentAudit.buildAppendQuery(db, {
+        restaurantId: row.restaurantId,
+        paymentTransactionId: input.transactionId,
+        eventType: PAYMENT_AUDIT_EVENT_TYPES.REFUND,
+        provider: row.paymentMethod ?? "internal",
+        amount: refundAmountCents,
+        rawPayload: {
+          refundId,
+          orderId: row.id,
+          reason: input.reason ?? null,
+          paymentStatus,
+        },
+        occurredAtMs: now,
+      }),
+    ] as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
+  } catch (error) {
+    if (!isNoChangeAbort(error)) throw error;
     throw new ApiError(
       "REFUND_AMOUNT_EXCEEDS_PAYMENT",
       "Refund amount exceeds payment total",
       409,
     );
   }
-
-  const paymentAudit = new PaymentAuditService(env.DB);
-  await db.batch([
-    preparePaymentLedgerForRefund(db, {
-      transactionId: input.transactionId,
-      orderId: row.id,
-      restaurantId: row.restaurantId,
-      amountCents: collectedCents,
-      paymentMethod: row.paymentMethod ?? "unknown",
-      status: toLedgerPaymentStatus(row.paymentStatus),
-      now,
-    }),
-    db
-      .update(paymentTransactions)
-      .set({ status: paymentStatus, updatedAt: timestamp })
-      .where(eq(paymentTransactions.transactionId, input.transactionId)),
-    db.insert(refundTransactions).values({
-      refundId,
-      paymentTransactionId: input.transactionId,
-      orderId: row.id,
-      restaurantId: row.restaurantId,
-      amountCents: refundAmountCents,
-      reason: input.reason ?? null,
-      status: "completed",
-      createdAt: timestamp,
-      updatedAt: timestamp,
-      completedAt: timestamp,
-    }),
-    paymentAudit.buildAppendQuery(db, {
-      restaurantId: row.restaurantId,
-      paymentTransactionId: input.transactionId,
-      eventType: PAYMENT_AUDIT_EVENT_TYPES.REFUND,
-      provider: row.paymentMethod ?? "internal",
-      amount: refundAmountCents,
-      rawPayload: {
-        refundId,
-        orderId: row.id,
-        reason: input.reason ?? null,
-        paymentStatus,
-      },
-      occurredAtMs: now,
-    }),
-  ] as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
 
   return {
     refundId,
@@ -221,6 +225,32 @@ export async function refundPaymentTransaction(
     status: "completed",
     paymentStatus,
   };
+}
+
+/**
+ * Batch sentinel: `changes()` observes only the statement right before this
+ * one. If that matched no row, writing NULL into a primary key makes D1 roll
+ * the whole batch back.
+ */
+export function prepareAbortIfNoChange(
+  db: ReturnType<typeof drizzle>,
+  restaurantId: string,
+) {
+  return db
+    .update(restaurants)
+    .set({
+      id: sql<string>`CASE WHEN changes() = 0 THEN NULL ELSE ${restaurants.id} END`,
+    })
+    .where(eq(restaurants.id, restaurantId));
+}
+
+export function isNoChangeAbort(error: unknown): boolean {
+  for (let e = error; e instanceof Error; e = e.cause) {
+    if (e.message.includes("NOT NULL constraint failed: restaurants.id")) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function assertAuthenticatedRefundUser(
@@ -305,9 +335,4 @@ function preparePaymentLedgerForRefund(
       completedAt: new Date(data.now),
     })
     .onConflictDoNothing();
-}
-
-function mutationChanges(result: unknown): number {
-  const meta = (result as { meta?: { changes?: unknown } } | null)?.meta;
-  return typeof meta?.changes === "number" ? meta.changes : 0;
 }
