@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context, Next } from "hono";
 import type { AuthUser } from "../../../middleware/auth";
 
-const auth = vi.hoisted(() => ({ role: 0 }));
+const auth = vi.hoisted(() => ({ role: 0, restaurantId: "platform" }));
 
 vi.mock("../../../middleware/auth", () => ({
   authMiddleware: vi.fn(async (c: Context, next: Next) => {
@@ -10,7 +10,7 @@ vi.mock("../../../middleware/auth", () => ({
       id: "user-1",
       username: "admin",
       role: auth.role,
-      restaurantId: "platform",
+      restaurantId: auth.restaurantId,
     } satisfies AuthUser);
     await next();
   }),
@@ -29,11 +29,13 @@ vi.mock("../../../middleware/auth", () => ({
 
 const service = vi.hoisted(() => ({
   list: vi.fn(),
+  listForRestaurant: vi.fn(),
 }));
 
 vi.mock("../services/AuditLogService", () => ({
   AuditLogService: class {
     list = service.list;
+    listForRestaurant = service.listForRestaurant;
   },
 }));
 
@@ -59,6 +61,12 @@ function getAuditLogs(query = "") {
 beforeEach(() => {
   vi.clearAllMocks();
   auth.role = 0;
+  auth.restaurantId = "platform";
+  service.listForRestaurant.mockResolvedValue({
+    logs: [],
+    page: 1,
+    hasMore: false,
+  });
   service.list.mockResolvedValue({
     logs: [{ id: 1, action: "update_menu_availability" }],
     count: 1,
@@ -108,6 +116,56 @@ describe("manager audit log routes", () => {
     expect(response.status).toBe(200);
     expect(service.list).toHaveBeenCalledWith(
       expect.objectContaining({ actorId: "owner" }),
+    );
+  });
+});
+
+describe("one shop's audit trail", () => {
+  it("serves an owner their own shop with parsed filters", async () => {
+    auth.role = 1;
+    auth.restaurantId = "rest-1";
+    const response = await getAuditLogs(
+      "restaurants/rest-1?category=menu&page=2&limit=10&from=1000&to=2000",
+    );
+
+    expect(response.status).toBe(200);
+    expect(service.listForRestaurant).toHaveBeenCalledWith("rest-1", {
+      category: "menu",
+      page: 2,
+      limit: 10,
+      from: 1000,
+      to: 2000,
+    });
+  });
+
+  it("refuses an owner another shop's trail", async () => {
+    auth.role = 1;
+    auth.restaurantId = "rest-1";
+    const response = await getAuditLogs("restaurants/rest-2");
+
+    expect(response.status).toBe(403);
+    expect(service.listForRestaurant).not.toHaveBeenCalled();
+  });
+
+  it.each([2, 3, 4, 5])(
+    "refuses role %i even in its own shop",
+    async (role) => {
+      auth.role = role;
+      auth.restaurantId = "rest-1";
+      const response = await getAuditLogs("restaurants/rest-1");
+
+      expect(response.status).toBe(403);
+      expect(service.listForRestaurant).not.toHaveBeenCalled();
+    },
+  );
+
+  it("lets an admin open any shop", async () => {
+    const response = await getAuditLogs("restaurants/rest-2");
+
+    expect(response.status).toBe(200);
+    expect(service.listForRestaurant).toHaveBeenCalledWith(
+      "rest-2",
+      expect.objectContaining({ page: 1 }),
     );
   });
 });

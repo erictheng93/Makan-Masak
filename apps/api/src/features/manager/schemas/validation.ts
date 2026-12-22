@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { boundedLimitQuery } from "../../../middleware/validation";
+import {
+  boundedLimitQuery,
+  boundedPageQuery,
+} from "../../../middleware/validation";
 
 // Supported proxy actions. Start narrow and grow the enum deliberately;
 // every addition needs a matching handler branch in ManagerActionsService.
@@ -35,6 +38,47 @@ export const auditLogQuerySchema = z.lazy(() =>
     offset: z.string().regex(/^\d+$/).transform(Number).prefault("0"),
   }),
 );
+
+/** What a shop may see of its own trail, grouped the way the page filters it. */
+export const SHOP_AUDIT_CATEGORIES = {
+  orders: ["orders"],
+  menu: [
+    "menu_items",
+    "menu_item",
+    "categories",
+    "option_groups",
+    "option_choices",
+  ],
+  shop: ["restaurants", "restaurant_service_items"],
+  staff: ["users"],
+  members: ["restaurant_customers"],
+} as const;
+
+type ShopAuditCategory = keyof typeof SHOP_AUDIT_CATEGORIES;
+
+const epochMsQuery = z
+  .string()
+  .regex(/^\d{1,15}$/)
+  .transform(Number)
+  .optional();
+
+export const shopAuditLogParamSchema = z.lazy(() =>
+  z.object({ restaurantId: z.string().trim().min(1) }),
+);
+
+export const shopAuditLogQuerySchema = z.lazy(() =>
+  z.object({
+    page: boundedPageQuery(),
+    limit: boundedLimitQuery(),
+    category: z
+      .enum(Object.keys(SHOP_AUDIT_CATEGORIES) as [ShopAuditCategory])
+      .optional(),
+    from: epochMsQuery,
+    to: epochMsQuery,
+  }),
+);
+
+export type ShopAuditLogQuery = z.infer<typeof shopAuditLogQuerySchema>;
 
 export type ManagerActionInput = z.infer<typeof managerActionSchema>;
 
