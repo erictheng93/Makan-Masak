@@ -454,11 +454,7 @@ export class WaitingListService extends BaseService {
 
       if (!result) return null;
 
-      const partiesAhead = await this.getPartiesAhead(
-        result.restaurant_id,
-        result.queue_number,
-        result.party_size,
-      );
+      const partiesAhead = await this.getPartiesAhead(result);
 
       return this.formatWaitingListResponse(result, partiesAhead);
     } catch (error) {
@@ -494,11 +490,7 @@ export class WaitingListService extends BaseService {
         results.map(async (result) => {
           const partiesAhead =
             result.status === WaitingStatus.WAITING
-              ? await this.getPartiesAhead(
-                  result.restaurant_id,
-                  result.queue_number,
-                  result.party_size,
-                )
+              ? await this.getPartiesAhead(result)
               : 0;
           return this.formatWaitingListResponse(result, partiesAhead);
         }),
@@ -532,11 +524,7 @@ export class WaitingListService extends BaseService {
       if (!result) return null;
 
       // 計算前方還有幾組
-      const partiesAhead = await this.getPartiesAhead(
-        result.restaurant_id,
-        result.queue_number,
-        result.party_size,
-      );
+      const partiesAhead = await this.getPartiesAhead(result);
 
       return this.formatWaitingListResponse(result, partiesAhead);
     } catch (error) {
@@ -622,17 +610,14 @@ export class WaitingListService extends BaseService {
             WHEN 'called' THEN 2
             ELSE 3
           END,
-          ${waitingList.queueNumber} ASC
+          ${waitingList.createdAt} ASC,
+          ${waitingList.id} ASC
         LIMIT ${limit} OFFSET ${offset}
       `);
 
       const data = await Promise.all(
         results.map(async (r) => {
-          const partiesAhead = await this.getPartiesAhead(
-            r.restaurant_id,
-            r.queue_number,
-            r.party_size,
-          );
+          const partiesAhead = await this.getPartiesAhead(r);
           return this.formatWaitingListResponse(r, partiesAhead);
         }),
       );
@@ -1287,21 +1272,25 @@ export class WaitingListService extends BaseService {
 
   /**
    * 計算前方還有幾組
+   *
+   * 依加入時間排序（id 作 tiebreak）。queue_number 在 A/B/C 各自從 1 起算，
+   * 跨字母比較號碼會讓後到的 B001 排在先到的 A002 前面。
    */
   private async getPartiesAhead(
-    restaurantId: string,
-    queueNumber: number,
-    partySize: number,
+    ticket: Pick<
+      WaitingListDbRow,
+      "id" | "restaurant_id" | "created_at" | "party_size"
+    >,
   ): Promise<number> {
     try {
       const result = await this.db.get<CountRow>(sql`
         SELECT COUNT(*) as count
         FROM waiting_list
-        WHERE restaurant_id = ${restaurantId}
+        WHERE restaurant_id = ${ticket.restaurant_id}
           AND status = 'waiting'
-          AND queue_number < ${queueNumber}
-          AND party_size <= ${partySize + 2}
-          AND queue_date = ${await this.queueDateSql(restaurantId)}
+          AND (created_at, id) < (${ticket.created_at}, ${ticket.id})
+          AND party_size <= ${ticket.party_size + 2}
+          AND queue_date = ${await this.queueDateSql(ticket.restaurant_id)}
       `);
 
       return result?.count || 0;
@@ -1363,11 +1352,10 @@ export class WaitingListService extends BaseService {
         .select({
           id: waitingList.id,
           size: waitingList.partySize,
-          number: waitingList.queueNumber,
         })
         .from(waitingList)
         .where(waiting)
-        .orderBy(waitingList.queueNumber);
+        .orderBy(waitingList.createdAt, waitingList.id);
       if (!entries.length) return;
       const { tables, avgTurnover } = await this.waitConditions(
         restaurantId,
@@ -1377,12 +1365,7 @@ export class WaitingListService extends BaseService {
         await this.businessTimezone.offsetMinutes(restaurantId);
       const counts = new Map<number, number>();
       const estimates = new Map<string, number>();
-      let previous = 0;
       for (const entry of entries) {
-        while (entries[previous].number < entry.number) {
-          const size = entries[previous++].size;
-          counts.set(size, (counts.get(size) ?? 0) + 1);
-        }
         let ahead = 0;
         for (const [size, total] of counts) {
           if (size <= entry.size + 2) ahead += total;
@@ -1398,6 +1381,7 @@ export class WaitingListService extends BaseService {
             offsetMinutes,
           ).estimatedWaitMinutes,
         );
+        counts.set(entry.size, (counts.get(entry.size) ?? 0) + 1);
       }
 
       // Bind the snapshot as JSON to stay below D1's parameter limit.

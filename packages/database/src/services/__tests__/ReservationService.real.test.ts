@@ -176,9 +176,11 @@ async function seedWaitingEntry(
     status?: string;
     tableId?: number | null;
     queueNumber?: number;
+    createdAt?: number;
   } = {},
 ): Promise<void> {
-  const now = Date.now();
+  // Tickets join in queue-number order unless a test says otherwise.
+  const now = opts.createdAt ?? Date.now() + (opts.queueNumber ?? 1);
   await db.db
     .prepare(
       `INSERT INTO waiting_list
@@ -536,15 +538,9 @@ describe("ReservationService forward status transitions — real D1", () => {
       .prepare(`UPDATE reservations SET table_id = ? WHERE id = ?`)
       .bind(60, "rsv-seat-race")
       .run();
-    const updateTableStatus = vi.spyOn(
-      service as unknown as {
-        updateTableStatus: (
-          tableId: number,
-          status: string,
-          reservationId?: string,
-        ) => Promise<void>;
-      },
-      "updateTableStatus",
+    const occupyTable = vi.spyOn(
+      service as unknown as { occupyTable: () => Promise<void> },
+      "occupyTable",
     );
 
     const results = await Promise.allSettled([
@@ -553,7 +549,7 @@ describe("ReservationService forward status transitions — real D1", () => {
     ]);
 
     expect(results.some((result) => result.status === "fulfilled")).toBe(true);
-    expect(updateTableStatus).toHaveBeenCalledTimes(1);
+    expect(occupyTable).toHaveBeenCalledTimes(1);
     expect(await statusOf(testDb, "rsv-seat-race")).toBe("seated");
   });
 });
@@ -1270,6 +1266,40 @@ describe("WaitingListService wait estimates on real D1", () => {
     },
   );
 
+  it("orders parties ahead by join time, not by the per-letter number", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-08-01T04:00:00Z"));
+    // A001, A002, then the first four-person party gets B001.
+    await seedWaitingEntry(testDb, "a1", { queueNumber: 1, createdAt: 1000 });
+    await seedWaitingEntry(testDb, "a2", { queueNumber: 2, createdAt: 2000 });
+    await seedWaitingEntry(testDb, "b1", {
+      queueNumber: 1,
+      partySize: 4,
+      createdAt: 3000,
+      customerPhone: "0912999999",
+    });
+    await testDb.db
+      .prepare("UPDATE waiting_list SET queue_letter = 'B' WHERE id = 'b1'")
+      .run();
+    // "Today" for these lookups is the database's clock, not the faked one.
+    await testDb.db
+      .prepare(
+        "UPDATE waiting_list SET queue_date = DATE('now', '+480 minutes')",
+      )
+      .run();
+    const service = new WaitingListService(testDb.db, {
+      JWT_SECRET: "test",
+      NODE_ENV: "test",
+    });
+    const ahead = async (id: string) =>
+      (await service.getWaitingListEntryById(id))?.partiesAhead;
+
+    expect(await ahead("a2")).toBe(1);
+    expect(await ahead("b1")).toBe(2);
+    const list = await service.listWaitingList({ restaurantId: RESTAURANT_ID });
+    expect(list.data.map((e) => e.id)).toEqual(["a1", "a2", "b1"]);
+  });
+
   it("counts only compatible earlier tickets and bounds the SQL for 50 parties", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-08-01T04:00:00Z"));
@@ -1331,4 +1361,187 @@ describe("WaitingListService wait estimates on real D1", () => {
     expect((await read()).slice(1)).toEqual(after);
     expect(quietError).not.toHaveBeenCalled();
   }, 30000);
+});
+
+describe("ReservationService tables, time and slot moves — real D1", () => {
+  const DATE = "2026-08-01";
+
+  beforeEach(() => {
+    // 03:00Z is 11:00 at the restaurant (Asia/Taipei).
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-08-01T03:00:00Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const book = (overrides: Record<string, unknown> = {}) =>
+    service.createReservation({
+      restaurantId: RESTAURANT_ID,
+      customerName: "王小明",
+      customerPhone: "0912345678",
+      partySize: 2,
+      reservationDate: DATE,
+      reservationTime: "18:30",
+      ...overrides,
+    });
+
+  const isOccupied = async (tableId: number) =>
+    (
+      await testDb.db
+        .prepare("SELECT is_occupied FROM tables WHERE id = ?")
+        .bind(tableId)
+        .first<{ is_occupied: number }>()
+    )?.is_occupied;
+
+  it("books a table that is occupied now for a later window only", async () => {
+    await seedTable(testDb, 1, { isOccupied: 1 });
+    await seedSlot(testDb, "later", { date: DATE });
+    await seedSlot(testDb, "soon", { date: DATE, timeSlot: "11:30" });
+
+    await expect(book({ reservationTime: "11:30" })).rejects.toThrow(
+      "無法分配合適的桌位",
+    );
+    await expect(book()).resolves.toMatchObject({ tableId: 1 });
+    // Booking ahead does not clear the party sitting there now.
+    expect(await isOccupied(1)).toBe(1);
+  });
+
+  it.each(["cancelReservation", "markNoShow"] as const)(
+    "%s leaves a walk-in's table occupied",
+    async (method) => {
+      await seedTable(testDb, 1);
+      await seedSlot(testDb, "slot", { date: DATE });
+      const { id } = await book();
+      await testDb.db
+        .prepare("UPDATE tables SET is_occupied = 1 WHERE id = 1")
+        .run();
+
+      await service[method](id);
+
+      expect(await isOccupied(1)).toBe(1);
+    },
+  );
+
+  it("frees the table on completion only while this seating holds it", async () => {
+    await seedTable(testDb, 1);
+    await seedSlot(testDb, "slot", { date: DATE });
+    await seedSlot(testDb, "slot-2", { date: DATE, timeSlot: "21:00" });
+    const first = await book();
+    await service.markArrived(first.id);
+    await service.markSeated(first.id);
+    await service.completeReservation(first.id);
+    expect(await isOccupied(1)).toBe(0);
+
+    const second = await book({ reservationTime: "21:00" });
+    await service.markArrived(second.id);
+    await service.markSeated(second.id);
+    // Staff cleared the table and someone else sat down.
+    await testDb.db
+      .prepare("UPDATE tables SET occupied_at_ms = 1 WHERE id = 1")
+      .run();
+    await service.completeReservation(second.id);
+    expect(await isOccupied(1)).toBe(1);
+  });
+
+  it("never gives one table to two concurrent bookings", async () => {
+    await seedTable(testDb, 1);
+    await seedSlot(testDb, "slot", { date: DATE });
+
+    const results = await Promise.allSettled([book(), book()]);
+
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(await readSlot(testDb, "slot")).toEqual({
+      current_reservations: 1,
+      current_capacity: 2,
+    });
+  });
+
+  it("gives concurrent bookings different tables when there are two", async () => {
+    await seedTable(testDb, 1);
+    await seedTable(testDb, 2);
+    await seedSlot(testDb, "slot", { date: DATE });
+
+    const results = await Promise.all([book(), book()]);
+
+    expect(results.map((r) => r.tableId).sort()).toEqual([1, 2]);
+  });
+
+  it("judges past times on the restaurant's clock", async () => {
+    await seedTable(testDb, 1);
+    await seedSlot(testDb, "past", { date: DATE, timeSlot: "10:00" });
+    await seedSlot(testDb, "ahead", { date: DATE, timeSlot: "12:00" });
+
+    await expect(book({ reservationTime: "10:00" })).rejects.toThrow(
+      "無法訂位過去的時間",
+    );
+    const availability = await service.getAvailableSlots({
+      restaurantId: RESTAURANT_ID,
+      date: DATE,
+      partySize: 2,
+    });
+    expect(availability.slots.map((s) => s.time)).toEqual(["12:00"]);
+  });
+
+  it("moves the slot claim with the booking, or changes nothing", async () => {
+    await seedTable(testDb, 1, { capacity: 6 });
+    await seedSlot(testDb, "from", { date: DATE });
+    await seedSlot(testDb, "to", { date: DATE, timeSlot: "20:00" });
+    await seedSlot(testDb, "full", {
+      date: DATE,
+      timeSlot: "21:00",
+      maxCapacity: 1,
+    });
+    const { id } = await book();
+
+    await expect(
+      service.updateReservation(id, { reservationTime: "21:00" }),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(await readSlot(testDb, "from")).toEqual({
+      current_reservations: 1,
+      current_capacity: 2,
+    });
+
+    await expect(
+      service.updateReservation(id, {
+        reservationTime: "20:00",
+        partySize: 3,
+      }),
+    ).resolves.toMatchObject({ reservationTime: "20:00", partySize: 3 });
+    expect(await readSlot(testDb, "from")).toEqual({
+      current_reservations: 0,
+      current_capacity: 0,
+    });
+    expect(await readSlot(testDb, "to")).toEqual({
+      current_reservations: 1,
+      current_capacity: 3,
+    });
+
+    await service.updateReservation(id, { partySize: 5 });
+    expect(await readSlot(testDb, "to")).toEqual({
+      current_reservations: 1,
+      current_capacity: 5,
+    });
+    await expect(
+      service.updateReservation(id, { partySize: 11 }),
+    ).rejects.toMatchObject({ status: 409 });
+    expect((await service.getReservationById(id))?.partySize).toBe(5);
+  });
+
+  it("does not move a booking onto a table that is already taken", async () => {
+    await seedTable(testDb, 1);
+    await seedSlot(testDb, "early", { date: DATE });
+    await seedSlot(testDb, "late", { date: DATE, timeSlot: "20:30" });
+    await book();
+    const { id } = await book({ reservationTime: "20:30" });
+
+    await expect(
+      service.updateReservation(id, { reservationTime: "18:30" }),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(await readSlot(testDb, "late")).toEqual({
+      current_reservations: 1,
+      current_capacity: 2,
+    });
+  });
 });

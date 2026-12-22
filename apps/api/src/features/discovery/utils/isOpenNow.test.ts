@@ -63,6 +63,38 @@ describe("isOpenNow", () => {
     expect(isOpenNow(businessHours, "Asia/Tokyo", instant)).toBe(false);
   });
 
+  // 2026-08-10 is a Monday; Taipei is UTC+8.
+  const at = (taipei: string) => new Date(`2026-08-${taipei}:00+08:00`);
+  const open = (hours: Parameters<typeof isOpenNow>[0], taipei: string) =>
+    isOpenNow(hours, "Asia/Taipei", at(taipei));
+
+  it("keeps an overnight window open past midnight", () => {
+    const hours = { monday: { open: "17:00", close: "01:00", isOpen: true } };
+
+    expect(open(hours, "10T16:59")).toBe(false);
+    expect(open(hours, "10T17:00")).toBe(true);
+    expect(open(hours, "10T23:59")).toBe(true);
+    // Tuesday has no hours of its own; Monday's window is still running.
+    expect(open(hours, "11T00:59")).toBe(true);
+    expect(open(hours, "11T01:00")).toBe(false);
+    // Monday's small hours belong to Sunday, which is not configured.
+    expect(open(hours, "10T00:30")).toBe(false);
+  });
+
+  it("does not carry over from a closed day", () => {
+    const hours = { monday: { open: "17:00", close: "01:00", isOpen: false } };
+
+    expect(open(hours, "11T00:30")).toBe(false);
+  });
+
+  it("reads equal open and close as round the clock", () => {
+    const hours = { monday: { open: "00:00", close: "00:00", isOpen: true } };
+
+    expect(open(hours, "10T00:00")).toBe(true);
+    expect(open(hours, "10T23:59")).toBe(true);
+    expect(open(hours, "11T00:00")).toBe(false);
+  });
+
   // Intl throws a RangeError on a name it does not know, and one hand-edited
   // row must not take a whole discovery listing down with it.
   it("falls back to the default zone instead of throwing on an unknown one", () => {

@@ -1,6 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  BusinessTimezoneResolver,
   CouponService,
+  coupons,
+  creditLedgerEntries,
   employeeAvailability,
   restaurantServiceItems,
   serviceBookings,
@@ -98,6 +101,8 @@ type ServiceBookingSlotRow = typeof serviceBookingSlots.$inferSelect;
 const fixtureTables = {
   restaurantServiceItems,
   users,
+  coupons,
+  creditLedgerEntries,
   employeeAvailability,
   serviceBookingSlots,
   serviceBookings,
@@ -132,6 +137,17 @@ interface SelectFixtureQuery {
     reject?: (reason: unknown) => void,
   ) => Promise<void>;
 }
+
+// Bookings here are dated June 2026 and past dates are refused. The past-date
+// rule itself is covered against real D1.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-06-01T00:00:00.000Z"));
+  vi.spyOn(
+    BusinessTimezoneResolver.prototype,
+    "offsetMinutes",
+  ).mockResolvedValue(480);
+});
 
 afterEach(() => {
   vi.useRealTimers();
@@ -1643,7 +1659,27 @@ describe("ServiceBookingService orchestration helpers", () => {
       }),
     ).resolves.toBe(cancelled);
     expect(calls).toHaveLength(3);
+    // The releases are gated on the status being left; the status change is
+    // last and decides the outcome.
     expect(calls[0]).toMatchObject({
+      params: [
+        Date.parse("2026-06-07T00:00:00.000Z"),
+        10,
+        "2026-06-10",
+        "10:00",
+        "booking-1",
+        SERVICE_BOOKING_STATUS.CONFIRMED,
+      ],
+    });
+    expect(calls[1]).toMatchObject({
+      params: [
+        Date.parse("2026-06-07T00:00:00.000Z"),
+        99,
+        "booking-1",
+        SERVICE_BOOKING_STATUS.CONFIRMED,
+      ],
+    });
+    expect(calls[2]).toMatchObject({
       params: [
         SERVICE_BOOKING_STATUS.CANCELLED,
         Date.parse("2026-06-07T00:00:00.000Z"),
@@ -1652,20 +1688,6 @@ describe("ServiceBookingService orchestration helpers", () => {
         SERVICE_BOOKING_STATUS.CONFIRMED,
       ],
     });
-    expect(calls[1]).toMatchObject({
-      params: [
-        Date.parse("2026-06-07T00:00:00.000Z"),
-        10,
-        "2026-06-10",
-        "10:00",
-        "booking-1",
-        SERVICE_BOOKING_STATUS.CANCELLED,
-        Date.parse("2026-06-07T00:00:00.000Z"),
-      ],
-    });
-    expect(calls[2]).toMatchObject(
-      expect.objectContaining({ params: expect.arrayContaining([99]) }),
-    );
     expect(notificationSend).toHaveBeenCalledOnce();
     expect(notificationSend).toHaveBeenCalledWith({
       type: "cancelled",
@@ -1718,7 +1740,7 @@ describe("ServiceBookingService orchestration helpers", () => {
     await service.cancelBooking("booking-1");
 
     expect(calls).toHaveLength(2);
-    expect(calls[1]).toMatchObject({
+    expect(calls[0]).toMatchObject({
       params: expect.arrayContaining([10, "2026-06-10", "10:00"]),
     });
   });
@@ -1829,7 +1851,11 @@ describe("ServiceBookingService orchestration helpers", () => {
     };
     const { d1, calls } = createD1Mock([{ changes: 1 }, { changes: 1 }]);
     const { db } = createDbMock({
-      selectFixtures: { serviceBookings: [[booking], [confirmed]] },
+      selectFixtures: {
+        serviceBookings: [[booking], [confirmed]],
+        creditLedgerEntries: [[]],
+        coupons: [[{ id: 99 }]],
+      },
     });
     const service = createService({ d1: d1 as never, db });
 
@@ -1863,6 +1889,8 @@ describe("ServiceBookingService orchestration helpers", () => {
         Date.parse("2026-06-07T00:00:00.000Z"),
         "booking-1",
         SERVICE_BOOKING_STATUS.PENDING,
+        99,
+        "service-booking-refund:booking-1",
       ],
     });
     expect(calls[1]).toMatchObject(

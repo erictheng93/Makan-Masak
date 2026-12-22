@@ -307,6 +307,34 @@ describe("SchedulingService.approveSwapRequest", () => {
     expect(row.status).toBe("cancelled");
   });
 
+  it.each(["swap", "cover"])(
+    "%s: gives an accepted open request's shift to whoever accepted it",
+    async (requestType) => {
+      await insertSchedule(40, employeeId, "2026-07-06", "09:00", "13:00");
+      await insertSwapRequest({
+        id: 104,
+        requestType: requestType as "swap" | "cover",
+        requesterScheduleId: 40,
+      });
+      await testDb.db
+        .prepare(
+          `UPDATE schedule_swap_requests
+             SET is_open_request = 1, target_employee_id = NULL
+           WHERE id = 104`,
+        )
+        .run();
+      const service = new SchedulingService(testDb.bindings.DB, {
+        JWT_SECRET: "test",
+      });
+
+      await service.acceptSwapRequest(104, ownerId);
+      const result = await service.approveSwapRequest(104, ownerId);
+
+      expect(result.status).toBe("approved");
+      expect((await scheduleRow(40)).employee_id).toBe(ownerId);
+    },
+  );
+
   it("rejects approving a request that is not pending", async () => {
     await insertSchedule(60, employeeId, "2026-07-05", "09:00", "13:00");
     await insertSwapRequest({

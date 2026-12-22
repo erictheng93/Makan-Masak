@@ -670,11 +670,22 @@ describe("leaves routes", () => {
       jsonRequest(
         `https://test/${RESTAURANT_ID}/requests`,
         "POST",
-        createLeaveRequestBody({ employeeId: "8" }),
+        createLeaveRequestBody({
+          employeeId: "8",
+          startDate: "2031-12-30",
+          endDate: "2031-12-31",
+        }),
       ),
       createEnv() as never,
     );
     expect(response.status).toBe(201);
+    // Balance check uses the leave's start year, not the current one.
+    expect(mocks.getLeaveBalance).toHaveBeenCalledWith(
+      "user-7",
+      3,
+      2031,
+      RESTAURANT_ID,
+    );
     expect(mocks.createLeaveRequest).toHaveBeenCalledOnce();
     expect(mocks.createLeaveRequest).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -35,6 +35,7 @@ import {
 import { amountFromCents, toCents } from "../utils/money";
 import { BusinessTimezoneResolver } from "../utils/business-timezone";
 import { businessDateNow } from "../utils/sql-time";
+import { chunkForD1 } from "../utils/d1-chunk";
 
 // ========================================
 // Types
@@ -1187,15 +1188,23 @@ export class SchedulingService extends BaseService {
     const uniqueIds = [...new Set(employeeIds)];
     if (uniqueIds.length === 0) return map;
 
-    const rows = await this.db
-      .select({
-        id: users.id,
-        fullName: users.fullName,
-        username: users.username,
-        deletedAt: users.deletedAt,
-      })
-      .from(users)
-      .where(inArray(users.id, uniqueIds));
+    // A long report range can name more past and present staff than one D1
+    // statement can bind.
+    const rows = (
+      await Promise.all(
+        chunkForD1(uniqueIds, 1).map((ids) =>
+          this.db
+            .select({
+              id: users.id,
+              fullName: users.fullName,
+              username: users.username,
+              deletedAt: users.deletedAt,
+            })
+            .from(users)
+            .where(inArray(users.id, ids)),
+        ),
+      )
+    ).flat();
 
     for (const row of rows) {
       const base = row.fullName || row.username;
@@ -1705,12 +1714,21 @@ export class SchedulingService extends BaseService {
       throw new Error("Requester schedule not found");
     }
 
+    // An open request names nobody; whoever accepted it takes the shift.
+    const replacementId = request.targetEmployeeId ?? request.acceptedBy;
+    if (replacementId && request.requestType !== "drop") {
+      await this.assertEmployeesInRestaurant(
+        [replacementId],
+        request.restaurantId,
+      );
+    }
+
     // Build the schedule reassignment writes according to the request type.
     const scheduleWrites: BatchItem<"sqlite">[] = [];
     switch (request.requestType) {
       case "swap": {
         // Exchange the assigned employee between the two shifts.
-        if (!request.targetEmployeeId) {
+        if (!replacementId) {
           throw new Error("Swap request is missing a target employee");
         }
         if (request.targetScheduleId) {
@@ -1726,6 +1744,11 @@ export class SchedulingService extends BaseService {
             .limit(1);
           if (!targetRow) {
             throw new Error("Target schedule not found");
+          }
+          if (targetRow.employeeId !== replacementId) {
+            throw new Error(
+              "Target schedule does not belong to the target employee",
+            );
           }
           // Swap the employeeId on each row.
           scheduleWrites.push(
@@ -1764,10 +1787,10 @@ export class SchedulingService extends BaseService {
             this.db
               .update(employeeSchedules)
               .set({
-                employeeId: request.targetEmployeeId,
+                employeeId: replacementId,
                 hourlyRateCents: await this.reassignedRateCents(
                   requesterRow,
-                  request.targetEmployeeId,
+                  replacementId,
                 ),
                 updatedBy: managerId,
                 updatedAt: now,
@@ -1781,17 +1804,17 @@ export class SchedulingService extends BaseService {
       }
       case "cover": {
         // Someone else covers the shift — reassign to the target employee.
-        if (!request.targetEmployeeId) {
+        if (!replacementId) {
           throw new Error("Cover request is missing a target employee");
         }
         scheduleWrites.push(
           this.db
             .update(employeeSchedules)
             .set({
-              employeeId: request.targetEmployeeId,
+              employeeId: replacementId,
               hourlyRateCents: await this.reassignedRateCents(
                 requesterRow,
-                request.targetEmployeeId,
+                replacementId,
               ),
               updatedBy: managerId,
               updatedAt: now,
@@ -1885,16 +1908,16 @@ export class SchedulingService extends BaseService {
       }
 
       // Also notify target employee if specified
-      if (updated.targetEmployeeId) {
+      if (replacementId && updated.requestType !== "drop") {
         const target = await this.db
           .select()
           .from(users)
-          .where(eq(users.id, updated.targetEmployeeId))
+          .where(eq(users.id, replacementId))
           .limit(1);
 
         if (target[0]?.email) {
           await this.notificationService.sendNotification({
-            recipientId: updated.targetEmployeeId,
+            recipientId: replacementId,
             recipientEmail: target[0].email,
             category: "swap_request_approved",
             type: "email",

@@ -672,6 +672,29 @@ describe("reservations routes", () => {
     });
   });
 
+  it("rejects update bodies outside the explicit schema", async () => {
+    getReservationById.mockResolvedValue(reservation());
+
+    for (const body of [
+      { status: "completed" },
+      { restaurantId: "restaurant-2" },
+      { partySize: "4" },
+      { reservationTime: "25:00" },
+    ]) {
+      const response = await withSilencedRouteError(() =>
+        app.fetch(
+          new Request("https://test/reservation-1", {
+            method: "PUT",
+            body: JSON.stringify(body),
+          }),
+          createEnv() as never,
+        ),
+      );
+      expect(response.status).toBe(400);
+    }
+    expect(updateReservation).not.toHaveBeenCalled();
+  });
+
   it("runs status actions for protected reservations", async () => {
     getReservationById.mockResolvedValue(reservation());
     confirmReservation.mockResolvedValue(reservation({ status: "confirmed" }));

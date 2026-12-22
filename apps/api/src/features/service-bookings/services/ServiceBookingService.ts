@@ -13,8 +13,11 @@
  */
 
 import { drizzle } from "drizzle-orm/d1";
-import { and, eq, inArray, isNull, lte } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import {
+  BusinessTimezoneResolver,
+  coupons,
+  creditLedgerEntries,
   employeeAvailability,
   serviceBookings,
   serviceBookingSlots,
@@ -46,6 +49,17 @@ type ServiceBookingRow = typeof serviceBookings.$inferSelect;
 type ServiceBookingSlotRow = typeof serviceBookingSlots.$inferSelect;
 type ServiceBookingWaitlistRow = typeof serviceBookingWaitlist.$inferSelect;
 type EmployeeAvailabilityRow = typeof employeeAvailability.$inferSelect;
+
+/**
+ * The voucher half of CouponService.claimUsageSlot's guard, applied where the
+ * booking is confirmed so both commit or neither does.
+ */
+const CLAIMABLE_VOUCHER_SQL = `SELECT 1 FROM coupons
+  WHERE id = ?
+    AND deleted_at_ms IS NULL AND is_active = 1
+    AND valid_from_ms <= unixepoch('now') * 1000
+    AND valid_to_ms >= unixepoch('now') * 1000
+    AND (usage_limit IS NULL OR coalesce(used_count, 0) < usage_limit)`;
 
 type ServiceBookingPaymentRequirement =
   (typeof SERVICE_BOOKING_PAYMENT_REQUIREMENT)[keyof typeof SERVICE_BOOKING_PAYMENT_REQUIREMENT];
@@ -199,6 +213,7 @@ export class ServiceBookingService {
       );
     }
 
+    await this.assertNotPastDate(input.restaurantId, input.bookingDate);
     assertWithinServiceHours(
       service.availableHours,
       input.bookingDate,
@@ -618,32 +633,90 @@ export class ServiceBookingService {
       );
     }
 
-    let paymentRef: string | null = null;
-    if (booking.amountDueCents > 0) {
-      // The booking is priced in the restaurant's currency. Passing the card's
-      // own currency here made CreditService.spend's currency check compare
-      // the card with itself, so a TWD card settled an MYR booking.
-      const currency = await resolveRestaurantCurrency(
-        this.d1,
-        booking.restaurantId,
-      );
-      const result = await new CreditService(this.env).spend({
-        publicId: input.creditCardPublicId,
-        amountCents: booking.amountDueCents,
-        currency,
-        idempotencyKey: `service-booking:${booking.id}`,
-        sourceType: "service_booking",
-        sourceId: booking.id,
-        pin: input.pin,
-      });
-      paymentRef = result.ledgerEntryId;
-    }
-
-    return this.markConfirmed(booking, {
+    const payment = {
       method: SERVICE_BOOKING_PAYMENT_METHOD.CREDITS,
       amountPaidCents: booking.amountDueCents,
-      paymentRef,
+    };
+    if (booking.amountDueCents <= 0) {
+      return this.markConfirmed(booking, { ...payment, paymentRef: null });
+    }
+
+    // The booking is priced in the restaurant's currency. Passing the card's
+    // own currency here made CreditService.spend's currency check compare
+    // the card with itself, so a TWD card settled an MYR booking.
+    const currency = await resolveRestaurantCurrency(
+      this.d1,
+      booking.restaurantId,
+    );
+    const ledger = await this.db
+      .select({
+        entryType: creditLedgerEntries.entryType,
+        idempotencyKey: creditLedgerEntries.idempotencyKey,
+      })
+      .from(creditLedgerEntries)
+      .where(
+        and(
+          eq(creditLedgerEntries.sourceType, "service_booking"),
+          eq(creditLedgerEntries.sourceId, booking.id),
+        ),
+      )
+      .all();
+    // A refunded spend must never be replayed as payment, so every refund
+    // moves this booking on to a fresh pair of keys.
+    const refunds = ledger.filter((entry) => entry.entryType === "refund");
+    const suffix = refunds.length === 0 ? "" : `:${refunds.length}`;
+    const spendKey = `service-booking:${booking.id}${suffix}`;
+    const refundKey = `service-booking-refund:${booking.id}${suffix}`;
+
+    // Refuse before any credits move when the voucher cannot be claimed. An
+    // earlier unconfirmed spend goes on, so the failure below refunds it.
+    if (
+      booking.couponId &&
+      !ledger.some((entry) => entry.idempotencyKey === spendKey)
+    ) {
+      await this.assertVoucherClaimable(booking.couponId);
+    }
+
+    const credits = new CreditService(this.env);
+    const { ledgerEntryId } = await credits.spend({
+      publicId: input.creditCardPublicId,
+      amountCents: booking.amountDueCents,
+      currency,
+      idempotencyKey: spendKey,
+      sourceType: "service_booking",
+      sourceId: booking.id,
+      pin: input.pin,
     });
+
+    try {
+      return await this.markConfirmed(
+        booking,
+        { ...payment, paymentRef: ledgerEntryId },
+        refundKey,
+      );
+    } catch (error) {
+      try {
+        // A concurrent request may have confirmed with this same spend.
+        const current = await this.requireBooking(booking.id);
+        if (current.paymentRef !== ledgerEntryId) {
+          await credits.refundByOriginalSpend({
+            spendIdempotencyKey: spendKey,
+            refundIdempotencyKey: refundKey,
+            amountCents: booking.amountDueCents,
+            currency,
+            sourceType: "service_booking",
+            sourceId: booking.id,
+          });
+        }
+      } catch (refundError) {
+        // Retrying the payment replays the spend and reaches this again.
+        console.error("serviceBooking.credits.refund.failed", {
+          bookingId: booking.id,
+          refundError,
+        });
+      }
+      throw error;
+    }
   }
 
   /** Staff confirm for a pay-at-venue (cash) booking. */
@@ -688,22 +761,13 @@ export class ServiceBookingService {
     }
 
     const now = new Date();
+    // The releases run first, each gated on the status this cancel is about to
+    // leave. The batch is one transaction, so a second cancel of the same
+    // booking finds it already cancelled and releases nothing -- whatever the
+    // clock says.
+    const stillHeld = `EXISTS (
+      SELECT 1 FROM service_bookings WHERE id = ? AND status = ?)`;
     const batch = [
-      this.d1
-        .prepare(
-          `UPDATE service_bookings
-              SET status = ?,
-                  cancelled_at_ms = ?,
-                  updated_at_ms = ?
-            WHERE id = ? AND status = ?`,
-        )
-        .bind(
-          SERVICE_BOOKING_STATUS.CANCELLED,
-          now.getTime(),
-          now.getTime(),
-          booking.id,
-          booking.status,
-        ),
       this.d1
         .prepare(
           `UPDATE service_booking_slots
@@ -713,12 +777,7 @@ export class ServiceBookingService {
             WHERE service_item_id = ?
               AND date = ?
               AND time_slot = ?
-              AND EXISTS (
-                SELECT 1 FROM service_bookings
-                WHERE id = ?
-                  AND status = ?
-                  AND cancelled_at_ms = ?
-              )`,
+              AND ${stillHeld}`,
         )
         .bind(
           now.getTime(),
@@ -726,8 +785,7 @@ export class ServiceBookingService {
           booking.bookingDate,
           booking.bookingTime,
           booking.id,
-          SERVICE_BOOKING_STATUS.CANCELLED,
-          now.getTime(),
+          booking.status,
         ),
     ];
 
@@ -744,25 +802,32 @@ export class ServiceBookingService {
                       THEN coalesce(used_count, 0) - 1 ELSE 0 END,
                     updated_at_ms = ?
               WHERE id = ?
-                AND EXISTS (
-                  SELECT 1 FROM service_bookings
-                  WHERE id = ?
-                    AND status = ?
-                    AND cancelled_at_ms = ?
-                )`,
+                AND ${stillHeld}`,
           )
-          .bind(
-            now.getTime(),
-            booking.couponId,
-            booking.id,
-            SERVICE_BOOKING_STATUS.CANCELLED,
-            now.getTime(),
-          ),
+          .bind(now.getTime(), booking.couponId, booking.id, booking.status),
       );
     }
 
-    const [updateResult] = await this.d1.batch(batch);
-    if (getMutationChanges(updateResult) === 0) {
+    batch.push(
+      this.d1
+        .prepare(
+          `UPDATE service_bookings
+              SET status = ?,
+                  cancelled_at_ms = ?,
+                  updated_at_ms = ?
+            WHERE id = ? AND status = ?`,
+        )
+        .bind(
+          SERVICE_BOOKING_STATUS.CANCELLED,
+          now.getTime(),
+          now.getTime(),
+          booking.id,
+          booking.status,
+        ),
+    );
+
+    const results = await this.d1.batch(batch);
+    if (getMutationChanges(results[results.length - 1]) === 0) {
       throw conflict("Booking cannot be cancelled", "BOOKING_NOT_CANCELLABLE");
     }
 
@@ -1092,6 +1157,8 @@ export class ServiceBookingService {
       amountPaidCents: number;
       paymentRef: string | null;
     },
+    /** Confirmation is refused once the spend behind it has been refunded. */
+    refundKey?: string,
   ): Promise<ServiceBookingRow> {
     const now = new Date();
     const paymentStatus =
@@ -1109,7 +1176,14 @@ export class ServiceBookingService {
                   payment_ref = ?,
                   confirmed_at_ms = ?,
                   updated_at_ms = ?
-            WHERE id = ? AND status = ?`,
+            WHERE id = ? AND status = ?${
+              booking.couponId ? ` AND EXISTS (${CLAIMABLE_VOUCHER_SQL})` : ""
+            }${
+              refundKey
+                ? ` AND NOT EXISTS (SELECT 1 FROM credit_ledger_entries
+                       WHERE idempotency_key = ?)`
+                : ""
+            }`,
         )
         .bind(
           SERVICE_BOOKING_STATUS.CONFIRMED,
@@ -1121,42 +1195,79 @@ export class ServiceBookingService {
           now.getTime(),
           booking.id,
           SERVICE_BOOKING_STATUS.PENDING,
+          ...(booking.couponId ? [booking.couponId] : []),
+          ...(refundKey ? [refundKey] : []),
         ),
     ];
     if (booking.couponId) {
+      // changes() is the booking update just above: the use is counted only by
+      // the request that actually confirmed. Its limit was checked there.
       batch.push(
         this.d1
           .prepare(
             `UPDATE coupons
                 SET used_count = coalesce(used_count, 0) + 1,
                     updated_at_ms = ?
-              WHERE id = ?
-                AND (usage_limit IS NULL OR coalesce(used_count, 0) < usage_limit)
-                AND EXISTS (
-                  SELECT 1 FROM service_bookings
-                  WHERE id = ?
-                    AND status = ?
-                    AND confirmed_at_ms = ?
-                )`,
+              WHERE id = ? AND changes() > 0`,
           )
-          .bind(
-            now.getTime(),
-            booking.couponId,
-            booking.id,
-            SERVICE_BOOKING_STATUS.CONFIRMED,
-            now.getTime(),
-          ),
+          .bind(now.getTime(), booking.couponId),
       );
     }
 
     const [updateResult] = await this.d1.batch(batch);
     if (getMutationChanges(updateResult) === 0) {
+      if (booking.couponId) {
+        const current = await this.requireBooking(booking.id);
+        if (current.status === SERVICE_BOOKING_STATUS.PENDING) {
+          throw voucherUnavailable();
+        }
+      }
       throw conflict("Booking is not awaiting payment", "BOOKING_NOT_PAYABLE");
     }
 
     const row = await this.requireBooking(booking.id);
     await this.dispatchNotification("confirmed", row);
     return row;
+  }
+
+  private async assertVoucherClaimable(couponId: number): Promise<void> {
+    const now = new Date();
+    const claimable = await this.db
+      .select({ id: coupons.id })
+      .from(coupons)
+      .where(
+        and(
+          eq(coupons.id, couponId),
+          isNull(coupons.deletedAt),
+          eq(coupons.isActive, true),
+          lte(coupons.validFrom, now),
+          gte(coupons.validTo, now),
+          or(
+            isNull(coupons.usageLimit),
+            lt(sql`coalesce(${coupons.usedCount}, 0)`, coupons.usageLimit),
+          ),
+        ),
+      )
+      .get();
+    if (!claimable) throw voucherUnavailable();
+  }
+
+  private async assertNotPastDate(
+    restaurantId: string,
+    bookingDate: string,
+  ): Promise<void> {
+    const offsetMinutes = await new BusinessTimezoneResolver(
+      this.db,
+    ).offsetMinutes(restaurantId);
+    const today = new Date(Date.now() + offsetMinutes * 60_000)
+      .toISOString()
+      .slice(0, 10);
+    if (bookingDate < today) {
+      throw badRequest(
+        "The booking date is in the past",
+        "BOOKING_DATE_IN_PAST",
+      );
+    }
   }
 
   private async dispatchNotification(
@@ -1326,6 +1437,13 @@ type ServiceAvailableHours = {
   end?: string;
   days?: number[];
 } | null;
+
+function voucherUnavailable() {
+  return conflict(
+    "This booking's voucher can no longer be used; cancel and book again",
+    "VOUCHER_NOT_APPLICABLE",
+  );
+}
 
 function assertWithinServiceHours(
   availableHours: ServiceAvailableHours,

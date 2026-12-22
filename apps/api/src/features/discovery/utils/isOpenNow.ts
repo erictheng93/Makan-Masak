@@ -26,6 +26,7 @@ export function localClock(timezone: string | null | undefined, now: Date) {
   );
   return {
     day: weekdays[local.getUTCDay()],
+    previousDay: weekdays[(local.getUTCDay() + 6) % 7],
     time: local.toISOString().slice(11, 16),
   };
 }
@@ -50,6 +51,10 @@ export function getOpeningHoursStatus(
  * Asia/Taipei and no caller ever passed anything, so a Jakarta stall trading
  * until 22:00 read as closed from 21:00 local onwards (#329). It is resolved
  * using the same fixed offsets as the reporting queries.
+ *
+ * `close <= open` runs past midnight (17:00-01:00), so yesterday's window can
+ * still be open now; equal times therefore mean open round the clock.
+ * `openForDiscovery` in DiscoveryService is the SQL form of this rule.
  */
 export function isOpenNow(
   businessHours: BusinessHours | null | undefined,
@@ -57,19 +62,32 @@ export function isOpenNow(
   now?: Date,
 ): boolean {
   if (!businessHours) return false;
-  const { day: dayKey, time: currentHHmm } = localClock(
-    timezone,
-    now ?? new Date(),
+  const {
+    day,
+    previousDay,
+    time: currentHHmm,
+  } = localClock(timezone, now ?? new Date());
+  const today = openDay(businessHours, day);
+  const yesterday = openDay(businessHours, previousDay);
+
+  return (
+    (!!today &&
+      currentHHmm >= today.open &&
+      (today.close <= today.open || currentHHmm < today.close)) ||
+    (!!yesterday &&
+      yesterday.close <= yesterday.open &&
+      currentHHmm < yesterday.close)
   );
-  const todayHours = businessHours[dayKey];
+}
 
+function openDay(businessHours: BusinessHours, day: string) {
+  const hours = businessHours[day];
   if (
-    !todayHours ||
-    ("isOpen" in todayHours && !todayHours.isOpen) ||
-    ("closed" in todayHours && todayHours.closed)
+    !hours ||
+    ("isOpen" in hours && !hours.isOpen) ||
+    ("closed" in hours && hours.closed)
   ) {
-    return false;
+    return null;
   }
-
-  return currentHHmm >= todayHours.open && currentHHmm < todayHours.close;
+  return hours;
 }
