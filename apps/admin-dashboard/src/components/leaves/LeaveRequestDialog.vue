@@ -249,6 +249,7 @@
 </template>
 
 <script setup lang="ts">
+import { toLocalDateStr } from "@/utils/dateUtils";
 import { ref, computed, watch } from "vue";
 import { useI18n } from "@/i18n";
 import type { LeaveType } from "@makanmasak/shared-types";
@@ -317,7 +318,7 @@ const calculatedDays = ref(0);
 
 // 最小日期（今天）
 const minDate = computed(() => {
-  return new Date().toISOString().split("T")[0];
+  return toLocalDateStr(new Date());
 });
 
 // 選中的請假類型

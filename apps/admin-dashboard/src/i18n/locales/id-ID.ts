@@ -2455,6 +2455,10 @@ const idID: Messages = {
     missingToken: "Token atur ulang tidak ditemukan",
   },
   platformOnboarding: {
+    pagination: {
+      previous: "Sebelumnya",
+      next: "Berikutnya",
+    },
     approve: {
       title: "Setujui pengajuan ini?",
       description:
@@ -2931,6 +2935,11 @@ const idID: Messages = {
         title: "Pesanan {orderNumber} terlambat",
         description:
           "Pesanan {orderNumber} belum selesai selama {minutesLate} menit dan masih berstatus {status}.",
+      },
+      market_double_collection: {
+        title: "Pesanan {orderNumber} mungkin dibayar dua kali",
+        description:
+          "Checkout pasar untuk pesanan {orderNumber} ditagih dua kali ({heldPayment} dan {extraReference}). Periksa kedua pembayaran sebelum mengembalikan salah satunya.",
       },
       payment_failed: {
         title: "Pembayaran pesanan {orderNumber} gagal",

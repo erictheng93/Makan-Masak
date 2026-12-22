@@ -855,6 +855,7 @@
 </template>
 
 <script setup lang="ts">
+import { toLocalDateStr } from "@/utils/dateUtils";
 import { computed, onUnmounted, onMounted, reactive, ref } from "vue";
 import {
   ArrowPathIcon,
@@ -1216,20 +1217,24 @@ function buildListParams(): MemberListParams {
   };
 }
 
+// A slow older search must not overwrite a newer one.
+let latestLoad = 0;
 async function load(): Promise<void> {
   const id = restaurantId.value;
   if (!id) return;
+  const request = ++latestLoad;
   loading.value = true;
   try {
     const [list, memberStats] = await Promise.all([
       membersService.list(id, buildListParams()),
       membersService.stats(id),
     ]);
+    if (request !== latestLoad) return;
     members.value = list.data;
     pagination.value = list.pagination;
     stats.value = memberStats;
   } finally {
-    loading.value = false;
+    if (request === latestLoad) loading.value = false;
   }
 }
 
@@ -1257,7 +1262,7 @@ async function exportCsv(): Promise<void> {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `members-${new Date().toISOString().slice(0, 10)}.csv`;
+    anchor.download = `members-${toLocalDateStr(new Date())}.csv`;
     anchor.click();
     URL.revokeObjectURL(url);
   } catch {

@@ -1,3 +1,5 @@
+import { toLocalDateStr } from "@/utils/dateUtils";
+
 /**
  * Monitoring Dashboard - Export & Report Types
  * 監控儀表板 - 導出與報告類型定義
@@ -198,7 +200,7 @@ export function generateExportFilename(
   timestamp?: Date,
 ): string {
   const date = timestamp || new Date();
-  const dateStr = date.toISOString().split("T")[0];
+  const dateStr = toLocalDateStr(date);
   const timeStr = date.toTimeString().split(" ")[0].replace(/:/g, "-");
   // Map format to correct file extension
   const extensionMap: Record<ExportFormat, string> = {

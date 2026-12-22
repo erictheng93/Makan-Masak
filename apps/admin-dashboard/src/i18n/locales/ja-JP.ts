@@ -2334,6 +2334,10 @@ const jaJP: Messages = {
     missingToken: "リセットトークンがありません",
   },
   platformOnboarding: {
+    pagination: {
+      previous: "前へ",
+      next: "次へ",
+    },
     approve: {
       title: "この申請を承認しますか？",
       description:
@@ -2812,6 +2816,11 @@ const jaJP: Messages = {
         title: "注文 {orderNumber} が遅延しています",
         description:
           "注文 {orderNumber} は {minutesLate} 分間未完了で、状態は {status} のままです。",
+      },
+      market_double_collection: {
+        title: "注文 {orderNumber} は二重に支払われた可能性があります",
+        description:
+          "注文 {orderNumber} を含むマーケット会計で二重に入金されました（{heldPayment} と {extraReference}）。返金の前に両方の支払いを確認してください。",
       },
       payment_failed: {
         title: "注文 {orderNumber} の支払いが失敗しました",

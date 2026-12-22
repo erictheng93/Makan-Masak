@@ -56,6 +56,7 @@
 </template>
 
 <script setup lang="ts">
+import { toLocalDateStr } from "@/utils/dateUtils";
 import { computed } from "vue";
 import type { LeaveRequest } from "@/services/leavesService";
 
@@ -93,7 +94,7 @@ const days = computed(() => {
   return Array.from({ length: 7 }, (_, i) => {
     const d = new Date(center);
     d.setDate(center.getDate() - 3 + i);
-    const dateStr = d.toISOString().split("T")[0];
+    const dateStr = toLocalDateStr(d);
 
     const hasColleagueLeave = colleagueLeaves.some((r) => {
       const start = new Date(r.startDate + "T00:00:00");
@@ -130,8 +131,8 @@ const staffingWarning = computed(() => {
   for (const day of days.value) {
     const d = new Date(day.dateStr + "T00:00:00");
     if (d >= start && d <= end) {
-      const count = props.scheduleCount[day.dateStr] ?? 0;
-      if (count < props.staffingThreshold) {
+      const count = props.scheduleCount[day.dateStr];
+      if (count !== undefined && count < props.staffingThreshold) {
         return `請假期間 ${day.dateStr.slice(5)} 排班人數 ${count}人，低於門檻 ${props.staffingThreshold}人`;
       }
     }

@@ -4,6 +4,8 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import LeavesTab from "./LeavesTab.vue";
 import LeaveRequestDialog from "@/components/leaves/LeaveRequestDialog.vue";
+import LeaveApprovalQueue from "@/components/leaves/LeaveApprovalQueue.vue";
+import { schedulingService } from "@/services/schedulingService";
 import type { LeaveRequestFormData } from "@/components/leaves/LeaveRequestDialog.vue";
 import {
   leavesService,
@@ -32,6 +34,10 @@ vi.mock("@/composables/useEmployeeList", () => ({
 
 vi.mock("@/services/api", () => ({
   api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
+}));
+
+vi.mock("@/services/schedulingService", () => ({
+  schedulingService: { getSchedules: vi.fn() },
 }));
 
 vi.mock("@/services/leavesService", () => ({
@@ -277,5 +283,56 @@ describe("LeavesTab request payload", () => {
     // Not "" -- the endpoint validates with z.url() and would 400 on it.
     const payload = vi.mocked(leavesService.createRequest).mock.calls[0][1];
     expect(payload.attachmentUrl).toBeUndefined();
+  });
+});
+
+describe("LeavesTab approval queue", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const request = (id: number, status: string) => ({
+    id,
+    status,
+    employeeId: "user-a",
+    leaveTypeId: 1,
+    startDate: "2026-10-01",
+    endDate: "2026-10-01",
+    totalDays: 1,
+  });
+
+  it("queues pending requests from every page and passes the roster counts", async () => {
+    vi.mocked(leavesService.getLeaveTypes).mockResolvedValue([]);
+    vi.mocked(leavesService.getRestaurantBalances).mockResolvedValue([]);
+    vi.mocked(leavesService.getRequests).mockImplementation(
+      async (_id, params) => {
+        if (params?.status !== "pending") return [];
+        const ids =
+          params.page === 1
+            ? Array.from({ length: 100 }, (_, i) => i + 1)
+            : [101];
+        return ids.map((id) => request(id, "pending")) as never;
+      },
+    );
+    vi.mocked(schedulingService.getSchedules).mockResolvedValue({
+      data: [
+        { workDate: "2026-10-01", employeeId: "user-b", status: "scheduled" },
+        { workDate: "2026-10-01", employeeId: "user-b", status: "confirmed" },
+        { workDate: "2026-10-01", employeeId: "user-c", status: "cancelled" },
+      ],
+    } as never);
+
+    const wrapper = mount(LeavesTab, {
+      global: { stubs: { LeaveApprovalQueue: true } },
+    });
+    await flushPromises();
+
+    const queue = wrapper.findComponent(LeaveApprovalQueue);
+    expect(queue.props("requests")).toHaveLength(101);
+    expect(queue.props("scheduleCount")).toEqual({ "2026-10-01": 1 });
+    expect(schedulingService.getSchedules).toHaveBeenCalledWith(
+      expect.objectContaining({
+        startDate: "2026-09-28",
+        endDate: "2026-10-04",
+      }),
+    );
   });
 });

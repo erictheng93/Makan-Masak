@@ -951,6 +951,7 @@
 </template>
 
 <script setup lang="ts">
+import { toLocalDateStr } from "@/utils/dateUtils";
 import { ref, computed, onBeforeUnmount, onMounted } from "vue";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
 import {
@@ -1439,7 +1440,7 @@ const exportGroupOrderReport = async () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `group-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `group-orders-${toLocalDateStr(new Date())}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     toast.success(t("groupOrders.exportReport"));

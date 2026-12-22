@@ -244,6 +244,7 @@
 </template>
 
 <script setup lang="ts">
+import { toLocalDateStr } from "@/utils/dateUtils";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import type { RestaurantServiceItem } from "@makanmasak/shared-types";
 import { restaurantServiceItemsService } from "@/services/restaurantServiceItemsService";
@@ -263,7 +264,7 @@ const isSaving = ref(false);
 const errorMessage = ref("");
 const successMessage = ref("");
 
-const today = new Date().toISOString().slice(0, 10);
+const today = toLocalDateStr(new Date());
 
 const form = reactive({
   serviceItemId: 0,

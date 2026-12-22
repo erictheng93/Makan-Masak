@@ -422,6 +422,7 @@
 </template>
 
 <script setup lang="ts">
+import { toLocalDateStr } from "@/utils/dateUtils";
 import { ref, computed, watch } from "vue";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
@@ -656,7 +657,7 @@ const batchExport = () => {
   );
   exportToCSV(
     selectedSchedules,
-    `${t("scheduling.exportFilename")}_${t("scheduling.exportSelected")}_${new Date().toISOString().split("T")[0]}.csv`,
+    `${t("scheduling.exportFilename")}_${t("scheduling.exportSelected")}_${toLocalDateStr(new Date())}.csv`,
   );
   showBatchMenu.value = false;
 };
@@ -665,7 +666,7 @@ const batchExport = () => {
 const handleExport = () => {
   exportToCSV(
     filteredSchedules.value,
-    `${t("scheduling.exportFilename")}_${new Date().toISOString().split("T")[0]}.csv`,
+    `${t("scheduling.exportFilename")}_${toLocalDateStr(new Date())}.csv`,
   );
 };
 

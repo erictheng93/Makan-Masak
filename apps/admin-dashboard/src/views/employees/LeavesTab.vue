@@ -73,6 +73,7 @@
         :requests="pendingRequests"
         :balances="balances"
         :team-leaves="allRequests"
+        :schedule-count="scheduleCount"
         :staffing-threshold="STAFFING_THRESHOLD"
         @approve="handleApprove"
         @reject="handleReject"
@@ -256,6 +257,9 @@
 </template>
 
 <script setup lang="ts">
+import { schedulingService } from "@/services/schedulingService";
+import { toLocalDateStr } from "@/utils/dateUtils";
+import { fetchAllPages } from "@/utils/fetchAllPages";
 import { ref, computed, onMounted } from "vue";
 import { Plus } from "lucide-vue-next";
 import { useAuthStore } from "@/stores/auth";
@@ -300,6 +304,8 @@ const showRequestDialog = ref(false);
 const leaveTypes = ref<LeaveType[]>([]);
 const balances = ref<LeaveBalance[]>([]);
 const allRequests = ref<LeaveRequest[]>([]);
+// Rostered people per day; a day with no roster has no entry.
+const scheduleCount = ref<Record<string, number>>({});
 
 // The dialog always files for the signed-in user, so it must only ever see
 // that user's balances -- `balances` holds the whole restaurant's.
@@ -397,13 +403,22 @@ const loadData = async () => {
   error.value = null;
 
   try {
-    const [types, reqs, allBalances] = await Promise.all([
+    const [types, recent, pending, allBalances] = await Promise.all([
       leavesService.getLeaveTypes(restaurantId),
       leavesService.getRequests(restaurantId),
+      // The list is newest-first and paged, so an old pending request would
+      // drop off the first page and could never be approved.
+      fetchAllPages((page, limit) =>
+        leavesService.getRequests(restaurantId, {
+          status: "pending",
+          page,
+          limit,
+        }),
+      ),
       leavesService.getRestaurantBalances(String(restaurantId)),
     ]);
     leaveTypes.value = types;
-    allRequests.value = reqs;
+    mergeRequests([...recent, ...pending]);
     balances.value = allBalances;
   } catch (e) {
     error.value = resolveUserFacingError(e, t, {
@@ -413,7 +428,62 @@ const loadData = async () => {
   } finally {
     isLoading.value = false;
   }
+  await loadConflictContext(String(restaurantId));
 };
+
+function mergeRequests(requests: LeaveRequest[]) {
+  allRequests.value = [...new Map(requests.map((r) => [r.id, r])).values()];
+}
+
+function shiftDay(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00`);
+  d.setDate(d.getDate() + days);
+  return toLocalDateStr(d);
+}
+
+/** Who is rostered and who is already off around the pending requests. */
+async function loadConflictContext(restaurantId: string) {
+  scheduleCount.value = {};
+  const pending = pendingRequests.value;
+  if (pending.length === 0) return;
+  // The card's timeline shows 3 days either side of the first day.
+  const startDate = shiftDay(pending.map((r) => r.startDate).sort()[0], -3);
+  const endDate = pending
+    .flatMap((r) => [r.endDate, shiftDay(r.startDate, 3)])
+    .sort()
+    .reverse()[0];
+
+  try {
+    const [schedules, approved] = await Promise.all([
+      fetchAllPages((page, limit) =>
+        schedulingService
+          .getSchedules({ restaurantId, startDate, endDate, page, limit })
+          .then((response) => response.data),
+      ),
+      fetchAllPages((page, limit) =>
+        leavesService.getRequests(restaurantId, {
+          status: "approved",
+          startDate,
+          endDate,
+          page,
+          limit,
+        }),
+      ),
+    ]);
+    const people: Record<string, Set<string>> = {};
+    for (const s of schedules) {
+      if (s.status === "cancelled" || s.status === "no_show") continue;
+      (people[s.workDate] ??= new Set()).add(String(s.employeeId));
+    }
+    scheduleCount.value = Object.fromEntries(
+      Object.entries(people).map(([day, ids]) => [day, ids.size]),
+    );
+    mergeRequests([...allRequests.value, ...approved]);
+  } catch (e) {
+    // The queue stays usable without the staffing hints.
+    console.error("Failed to load roster for leave conflicts:", e);
+  }
+}
 
 const handleApprove = async (requestId: number) => {
   try {

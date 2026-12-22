@@ -91,6 +91,8 @@ class LeavesService {
       status?: string;
       startDate?: string;
       endDate?: string;
+      page?: number;
+      limit?: number;
     },
   ): Promise<LeaveRequest[]> {
     const response = await this.api.get<LeaveRequest[]>(
@@ -98,6 +100,18 @@ class LeavesService {
       params,
     );
     return response.data.data ?? [];
+  }
+
+  /** How many requests have this status, across every page. */
+  async getRequestCount(
+    restaurantId: string,
+    status: LeaveRequest["status"],
+  ): Promise<number> {
+    const response = await this.api.get<LeaveRequest[]>(
+      `/leaves/${restaurantId}/requests`,
+      { status, limit: 1 },
+    );
+    return response.data.pagination?.total ?? response.data.data?.length ?? 0;
   }
 
   /**

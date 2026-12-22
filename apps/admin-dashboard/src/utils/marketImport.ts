@@ -1,3 +1,4 @@
+import { FORMULA_ESCAPE, unescapeCsvValue } from "@/utils/csv";
 import Papa from "papaparse";
 import type { CreateMarketInput } from "@/services/marketsService";
 
@@ -73,6 +74,7 @@ export function buildMarketImportRetryText(
     markets.map((market) => marketToCsvRow(market)),
     {
       columns: [...csvFields],
+      escapeFormulae: FORMULA_ESCAPE,
     },
   );
 }
@@ -152,7 +154,7 @@ function parseCsvImport(text: string): MarketImportParseResult {
     header: true,
     skipEmptyLines: "greedy",
     transformHeader: (header) => header.trim(),
-    transform: (value) => value.trim(),
+    transform: (value) => unescapeCsvValue(value.trim()),
   });
   const errors = parsed.errors.map(
     (error) =>

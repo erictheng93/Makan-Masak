@@ -256,6 +256,7 @@
 </template>
 
 <script setup lang="ts">
+import { fetchAllPages } from "@/utils/fetchAllPages";
 import { ref, computed, onMounted, watch } from "vue";
 import { ChevronLeft, ChevronRight, Settings } from "lucide-vue-next";
 import { useI18n } from "@/i18n";
@@ -378,21 +379,31 @@ async function loadAll() {
 
     const [templates, sched, leaves] = await Promise.all([
       schedulingService.getShiftTemplates(restaurantId.value),
-      schedulingService.getSchedules({
-        restaurantId: restaurantId.value,
-        startDate: startDateStr,
-        endDate: endDateStr,
-      }),
-      leavesService.getRequests(restaurantId.value, {
-        status: "approved",
-        startDate: startDateStr,
-        endDate: endDateStr,
-      }),
+      fetchAllPages((page, limit) =>
+        schedulingService
+          .getSchedules({
+            restaurantId: restaurantId.value!,
+            startDate: startDateStr,
+            endDate: endDateStr,
+            page,
+            limit,
+          })
+          .then((response) => response.data),
+      ),
+      fetchAllPages((page, limit) =>
+        leavesService.getRequests(restaurantId.value!, {
+          status: "approved",
+          startDate: startDateStr,
+          endDate: endDateStr,
+          page,
+          limit,
+        }),
+      ),
     ]);
 
     shiftTemplates.value = templates;
-    schedules.value = sched?.data ?? (Array.isArray(sched) ? sched : []);
-    leaveRequests.value = leaves ?? [];
+    schedules.value = sched;
+    leaveRequests.value = leaves;
   } catch (e: unknown) {
     loadError.value = resolveUserFacingError(e, t, {
       fallbackKey: "employees.scheduling.loadFailed",

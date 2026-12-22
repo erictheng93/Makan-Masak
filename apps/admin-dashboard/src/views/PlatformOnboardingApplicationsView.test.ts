@@ -154,9 +154,29 @@ describe("PlatformOnboardingApplicationsView", () => {
 
     expect(onboardingApplicationsService.list).toHaveBeenCalledWith({
       status: "submitted",
+      page: 1,
       limit: 50,
     });
     expect(wrapper.text()).toContain("Laksa Shop");
+  });
+
+  it("pages to applications beyond the first 50", async () => {
+    vi.mocked(onboardingApplicationsService.list).mockResolvedValue({
+      applications: [buildApplication()],
+      total: 51,
+      page: 1,
+      limit: 50,
+    });
+    const wrapper = mount(PlatformOnboardingApplicationsView);
+    await flushPromises();
+
+    await wrapper.get('[data-testid="onboarding-next-page"]').trigger("click");
+    await flushPromises();
+
+    expect(onboardingApplicationsService.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 2 }),
+    );
+    wrapper.unmount();
   });
 
   it("shows a chronological application audit trail with actor and reason", async () => {

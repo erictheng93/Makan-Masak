@@ -181,6 +181,21 @@ describe("MyLeavesView (admin dashboard)", () => {
     expect(wrapper.findAll('[data-testid="my-leave-request"]')).toHaveLength(1);
   });
 
+  it("shows requests beyond the first page", async () => {
+    getRequests.mockImplementation(
+      async (_id: string, params: { page: number }) =>
+        Array.from({ length: params.page === 1 ? 100 : 1 }, (_, i) =>
+          buildRequest({ id: params.page * 1000 + i }),
+        ),
+    );
+    const wrapper = mountView();
+    await flushPromises();
+
+    expect(wrapper.findAll('[data-testid="my-leave-request"]')).toHaveLength(
+      101,
+    );
+  });
+
   it("cancels with a reason, which the endpoint requires", async () => {
     const wrapper = mountView();
     await flushPromises();

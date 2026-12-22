@@ -808,3 +808,25 @@ describe("MembersView", () => {
     });
   });
 });
+
+describe("MembersView search ordering", () => {
+  it("ignores an older response that arrives late", async () => {
+    let resolveOld!: (value: unknown) => void;
+    list
+      .mockReset()
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (resolveOld = resolve)),
+      )
+      .mockResolvedValue(listResponse([member({ displayName: "Newer" })]));
+    stats.mockResolvedValue({});
+    const wrapper = await mountView();
+
+    await wrapper.get("select").trigger("change");
+    await flushPromises();
+    resolveOld(listResponse([member({ displayName: "Older" })]));
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Newer");
+    expect(wrapper.text()).not.toContain("Older");
+  });
+});

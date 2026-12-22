@@ -230,6 +230,7 @@
 </template>
 
 <script setup lang="ts">
+import { toLocalDateStr } from "@/utils/dateUtils";
 import { onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
 import { useI18n } from "@/i18n";
@@ -244,7 +245,7 @@ import {
 const authStore = useAuthStore();
 const { t } = useI18n();
 const { formatPrice } = useCurrency();
-const today = new Date().toISOString().slice(0, 10);
+const today = toLocalDateStr(new Date());
 
 const bookings = ref<ServiceBooking[]>([]);
 const isLoading = ref(false);

@@ -291,6 +291,8 @@
               </h2>
               <div class="flex space-x-2">
                 <button
+                  v-if="canExportTransactions"
+                  data-testid="pos-export-transactions"
                   class="px-3 py-1 bg-gray-100 text-gray-600 rounded text-sm hover:bg-gray-200 transition-colors"
                   @click="exportTransactions"
                 >
@@ -1101,6 +1103,7 @@
 </template>
 
 <script setup lang="ts">
+import { toLocalDateStr } from "@/utils/dateUtils";
 import { useFeatureAvailability } from "@/composables/useFeatureAvailability";
 import { loadShiftReport } from "@/services/shiftReport";
 import {
@@ -1157,6 +1160,10 @@ const hasPromotions = computed(
     moduleAccess.isLoaded && moduleAccess.effectiveModules?.coupons === true,
 );
 const canManageRegisters = computed(() =>
+  [0, 1].includes(authStore.user?.role ?? -1),
+);
+// GET /pos/reports/export is admin and owner only.
+const canExportTransactions = computed(() =>
   [0, 1].includes(authStore.user?.role ?? -1),
 );
 const canManagePromotions = computed(
@@ -1819,26 +1826,28 @@ const refreshTransactions = async () => {
 
 const exportTransactions = async () => {
   try {
-    const today = new Date().toISOString().split("T")[0];
-    const response = await api.get("/pos/reports/export", {
+    const today = toLocalDateStr(new Date());
+    const response = await api.get<string>("/pos/reports/export", {
       type: "daily",
       format: "csv",
       startDate: today,
+      restaurantId: authStore.restaurantId ?? undefined,
     });
-    // If the response is a blob/csv, trigger download
-    if (response.data) {
-      const blob = new Blob([JSON.stringify(response.data)], {
-        type: "text/csv",
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `transactions-${today}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
+    // The body is the CSV text itself, not the JSON envelope. The BOM makes
+    // Excel read the Chinese headers as UTF-8.
+    const csv = response.data as unknown as string;
+    const blob = new Blob([`\uFEFF${csv}`], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `transactions-${today}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   } catch (error) {
     console.error("Failed to export transactions:", error);
+    toast.error(operationFailed());
   }
 };
 

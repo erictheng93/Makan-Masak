@@ -60,3 +60,11 @@ describe("market area readiness export", () => {
     );
   });
 });
+
+describe("market area readiness formula escaping", () => {
+  it("neutralizes a formula in a tenant-controlled name", () => {
+    expect(buildMarketAreaReadinessCsv([area({ district: "=1+1" })])).toContain(
+      '"\'=1+1"',
+    );
+  });
+});

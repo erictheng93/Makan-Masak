@@ -2275,6 +2275,10 @@ const zhCN: Messages = {
     missingToken: "缺少重设 Token",
   },
   platformOnboarding: {
+    pagination: {
+      previous: "上一页",
+      next: "下一页",
+    },
     approve: {
       title: "批准此申请？",
       description:
@@ -2743,6 +2747,11 @@ const zhCN: Messages = {
         title: "订单 {orderNumber} 已超时",
         description:
           "订单 {orderNumber} 已经 {minutesLate} 分钟未完成，当前状态为 {status}。",
+      },
+      market_double_collection: {
+        title: "订单 {orderNumber} 可能被重复收款",
+        description:
+          "订单 {orderNumber} 所属的市集结账收了两次款（{heldPayment} 与 {extraReference}），请先核对两笔付款再退款。",
       },
       payment_failed: {
         title: "订单 {orderNumber} 支付失败",

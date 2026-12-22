@@ -1,3 +1,5 @@
+import { toLocalDateStr } from "@/utils/dateUtils";
+import { fetchAllPages } from "@/utils/fetchAllPages";
 import { ref, computed } from "vue";
 import { api } from "@/services/api";
 import { schedulingService } from "@/services/schedulingService";
@@ -181,8 +183,7 @@ export function useEmployeeList() {
     if (!restaurantId) return;
     schedulesLoading.value = true;
     try {
-      const now = new Date();
-      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      const today = toLocalDateStr(new Date());
       const collected: EmployeeSchedule[] = [];
       // One restaurant-day fits in a page or two. The loop exists so a large
       // roster is counted rather than silently truncated at the API's 100-row
@@ -216,16 +217,18 @@ export function useEmployeeList() {
     if (!restaurantId) return;
     leaveLoading.value = true;
     try {
-      const today = new Date().toISOString().split("T")[0];
-      const response = await api.get(`/leaves/${restaurantId}/requests`, {
-        status: "approved",
-        startDate: today,
-        endDate: today,
+      const today = toLocalDateStr(new Date());
+      const requests = await fetchAllPages(async (page, limit) => {
+        const response = await api.get(`/leaves/${restaurantId}/requests`, {
+          status: "approved",
+          startDate: today,
+          endDate: today,
+          page,
+          limit,
+        });
+        const data = response.data?.data || response.data || [];
+        return Array.isArray(data) ? (data as TodayLeaveRequest[]) : [];
       });
-      const data = response.data?.data || response.data || [];
-      const requests: TodayLeaveRequest[] = Array.isArray(data)
-        ? (data as TodayLeaveRequest[])
-        : [];
       todayLeaveRequests.value = requests.map((request) => ({
         employeeId: request.employeeId,
         leaveTypeName:

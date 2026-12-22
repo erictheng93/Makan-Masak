@@ -1,3 +1,4 @@
+import { unescapeCsvValue } from "@/utils/csv";
 import Papa from "papaparse";
 import type { ImportMarketVendorInput } from "@/services/marketsService";
 
@@ -150,7 +151,7 @@ function parseCsvImport(
     header: true,
     skipEmptyLines: "greedy",
     transformHeader: (header) => header.trim(),
-    transform: (value) => value.trim(),
+    transform: (value) => unescapeCsvValue(value.trim()),
   });
   const errors = parsed.errors.map(
     (error) =>

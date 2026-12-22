@@ -418,10 +418,10 @@ async function loadPendingLeaveCount() {
   try {
     const restaurantId = authStore.restaurantId;
     if (restaurantId) {
-      const pending = await leavesService.getRequests(String(restaurantId), {
-        status: "pending",
-      });
-      pendingLeaveCount.value = Array.isArray(pending) ? pending.length : 0;
+      pendingLeaveCount.value = await leavesService.getRequestCount(
+        String(restaurantId),
+        "pending",
+      );
     }
   } catch {
     // silently ignore errors fetching leave count

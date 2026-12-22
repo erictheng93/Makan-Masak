@@ -377,6 +377,65 @@ describe("POSManagementView", () => {
     wrapper.unmount();
   });
 
+  it("downloads the export as the CSV text itself, with a BOM", async () => {
+    const defaultGet = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (url: string, ...rest) =>
+      url === "/pos/reports/export"
+        ? ({ data: "日期,總訂單\n2026-06-01,3" } as never)
+        : defaultGet(url, ...rest),
+    );
+    const createObjectURL = vi.fn((_blob: Blob) => "blob:x");
+    URL.createObjectURL = createObjectURL;
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const wrapper = mount(POSManagementView);
+    await flushPromises();
+
+    await wrapper
+      .get('[data-testid="pos-export-transactions"]')
+      .trigger("click");
+    await flushPromises();
+
+    expect(createObjectURL).toHaveBeenCalledOnce();
+    const bytes = await new Promise<ArrayBuffer>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as ArrayBuffer);
+      reader.readAsArrayBuffer(createObjectURL.mock.calls[0][0]);
+    });
+    expect([...new Uint8Array(bytes).slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    expect(new TextDecoder().decode(bytes)).toBe("日期,總訂單\n2026-06-01,3");
+    wrapper.unmount();
+  });
+
+  it("tells the user when the export fails", async () => {
+    const defaultGet = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (url: string, ...rest) => {
+      if (url === "/pos/reports/export") throw new Error("boom");
+      return defaultGet(url, ...rest);
+    });
+    const wrapper = mount(POSManagementView);
+    await flushPromises();
+
+    await wrapper
+      .get('[data-testid="pos-export-transactions"]')
+      .trigger("click");
+    await flushPromises();
+
+    expect(toast.error).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
+
+  it("hides the export from a cashier, whom the API refuses", async () => {
+    access.role = 4;
+    const wrapper = mount(POSManagementView);
+    await flushPromises();
+
+    expect(
+      wrapper.find('[data-testid="pos-export-transactions"]').exists(),
+    ).toBe(false);
+    wrapper.unmount();
+  });
+
   it("offers Add Register to the owner", async () => {
     const wrapper = mount(POSManagementView);
     await flushPromises();

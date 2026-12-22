@@ -1,3 +1,5 @@
+import { fetchAllPages } from "@/utils/fetchAllPages";
+import { toLocalDateStr } from "@/utils/dateUtils";
 import type { UserId } from "@/types/api-user";
 import { ref, watch } from "vue";
 import { api, unwrapApiList, unwrapApiPayload } from "@/services/api";
@@ -53,8 +55,8 @@ export function useEmployeeData(employeeId: () => UserId | undefined) {
       const result = await schedulingService.getSchedules({
         restaurantId,
         employeeId: id,
-        startDate: startDate.toISOString().split("T")[0],
-        endDate: endDate.toISOString().split("T")[0],
+        startDate: toLocalDateStr(startDate),
+        endDate: toLocalDateStr(endDate),
         limit: 50,
       });
       schedules.value = unwrapApiList<EmployeeSchedule>(result);
@@ -75,17 +77,21 @@ export function useEmployeeData(employeeId: () => UserId | undefined) {
           employeeId: id,
           year: new Date().getFullYear(),
         }),
-        api.get(`/leaves/${restaurantId}/requests`, {
-          employeeId: id,
-          limit: 20,
+        fetchAllPages(async (page, limit) => {
+          const response = await api.get(`/leaves/${restaurantId}/requests`, {
+            employeeId: id,
+            page,
+            limit,
+          });
+          const data = response.data?.data || response.data || [];
+          return Array.isArray(data) ? (data as LeaveRequest[]) : [];
         }),
       ]);
 
       const balancesData = balancesRes.data?.data || balancesRes.data || [];
       leaveBalances.value = Array.isArray(balancesData) ? balancesData : [];
 
-      const requestsData = requestsRes.data?.data || requestsRes.data || [];
-      leaveRequests.value = Array.isArray(requestsData) ? requestsData : [];
+      leaveRequests.value = requestsRes;
     } catch (e) {
       console.error("Failed to fetch leave data:", e);
     } finally {

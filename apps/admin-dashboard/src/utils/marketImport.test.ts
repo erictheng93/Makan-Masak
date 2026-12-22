@@ -231,3 +231,24 @@ describe("market import parsing", () => {
     expect(parseMarketImport("json", retryText).errors).toEqual([]);
   });
 });
+
+describe("market retry CSV formula escaping", () => {
+  it("neutralizes formulas and still round-trips", () => {
+    const market = {
+      slug: "evil",
+      name: '=HYPERLINK("http://x")',
+      type: "night_market" as const,
+      city: "台中市",
+      district: "西屯區",
+      address: "+cmd",
+      latitude: -33.8,
+      longitude: -70.6,
+    };
+    const text = buildMarketImportRetryText("csv", [market]);
+
+    expect(text).toContain("\"'=HYPERLINK");
+    expect(text).toContain('"\'+cmd"');
+    expect(text).toContain(",-33.8,-70.6,");
+    expect(parseMarketImport("csv", text).markets).toEqual([market]);
+  });
+});
