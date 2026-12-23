@@ -481,7 +481,7 @@ const zhTWCore = {
       view: "查看",
       update: "更新",
       cancel: "取消",
-      refund: "退款",
+      refund: "記錄退款",
     },
     confirms: {
       cancelOrder: "確定要取消訂單 {number} 嗎？",
@@ -491,8 +491,9 @@ const zhTWCore = {
         "取消訂單 {number}？系統只會記錄退款 {amount}，不會自動把錢退給顧客。刷卡的部分請到刷卡機操作退刷，現金的部分請從錢櫃取出交還。",
       cancelOrderTitle: "取消訂單",
       cancelOrderConfirm: "確定取消訂單",
-      refundOrder: "確定要退款訂單 {number} 嗎？此操作無法復原。",
-      refundOrderConfirm: "確定退款",
+      refundOrder:
+        "記錄訂單 {number} 的退款？系統只會記錄退款，不會自動把錢退給顧客。刷卡的部分請到刷卡機操作退刷，現金的部分請從錢櫃取出交還。此操作無法復原。",
+      refundOrderConfirm: "確定記錄退款",
     },
     defaultCustomer: "匿名客戶",
     updateFailed: "訂單狀態更新失敗",
@@ -1250,6 +1251,8 @@ const zhTWCore = {
     cancelSuccess: "取消候位成功",
     seatedError: "標記入座失敗",
     expirePrompt: "確定要標記為過號嗎？",
+    paidPreOrderWarning:
+      "這位顧客預點的餐已付款。那筆訂單不會跟著取消，錢也不會退，請到訂單管理處理。",
     expireError: "標記過號失敗",
     cancelPrompt: "確定要取消此候位嗎？",
     cancelError: "取消候位失敗",
@@ -3304,6 +3307,7 @@ const zhTWCore = {
       days: "天",
       pending: "待審核",
       unknownType: "未知假別",
+      notSet: "未設定額度",
     },
     list: {
       noRequests: "暫無請假記錄",
@@ -3379,7 +3383,7 @@ const zhTWCore = {
     shiftReport: "班次報告",
     shiftInfo: "班次資訊",
     refund: "退款",
-    refundProcess: "退款處理",
+    refundProcess: "記錄退款",
     refundTitle: "退款處理",
     refundAmount: "退款金額",
     refundReason: "退款原因",
@@ -3392,7 +3396,9 @@ const zhTWCore = {
       serviceIssue: "服務問題",
       other: "其他原因",
     },
-    confirmRefund: "確認退款",
+    confirmRefund: "確認記錄退款",
+    refundRecordOnly:
+      "系統只會記錄退款，不會自動把錢退給顧客。刷卡的部分請到刷卡機操作退刷，現金的部分請從錢櫃取出交還。",
     cancel: "取消",
     noOrders: "目前沒有待處理訂單",
     noOrdersHint: "新訂單會自動出現在此頁面",

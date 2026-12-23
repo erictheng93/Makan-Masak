@@ -69,6 +69,9 @@ export const waitingListIdId = {
       confirmArrival: "Konfirmasi kedatangan",
       preOrder: "Pesan lebih dulu",
       cancel: "Batalkan tiket",
+      cancelAnyway: "Tetap batalkan",
+      paidPreOrderNotice:
+        "Pesanan awalmu sudah dibayar. Membatalkan tiket tidak membatalkan makanan dan uang tidak otomatis dikembalikan. Hubungi staf.",
       rejoin: "Ambil nomor baru",
       backHome: "Kembali ke beranda",
     },

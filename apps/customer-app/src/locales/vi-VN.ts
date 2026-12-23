@@ -73,6 +73,9 @@ export const waitingListViVn = {
       confirmArrival: "Xác nhận đã đến",
       preOrder: "Đặt món trước",
       cancel: "Hủy vé",
+      cancelAnyway: "Vẫn hủy vé",
+      paidPreOrderNotice:
+        "Món đặt trước của bạn đã được thanh toán. Hủy vé không hủy món và không tự động hoàn tiền. Vui lòng liên hệ nhân viên.",
       rejoin: "Lấy số mới",
       backHome: "Về trang chủ",
     },

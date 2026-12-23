@@ -478,7 +478,7 @@ const zhCN: Messages = {
       view: "查看",
       update: "更新",
       cancel: "取消",
-      refund: "退款",
+      refund: "记录退款",
     },
     confirms: {
       cancelOrder: "确定要取消订单 {number} 吗？",
@@ -488,8 +488,9 @@ const zhCN: Messages = {
         "取消订单 {number}？系统只会记录退款 {amount}，不会自动把钱退给顾客。刷卡的部分请在刷卡机上操作退款，现金的部分请从钱箱取出交还。",
       cancelOrderTitle: "取消订单",
       cancelOrderConfirm: "确定取消订单",
-      refundOrder: "确定要退款订单 {number} 吗？此操作无法撤销。",
-      refundOrderConfirm: "确定退款",
+      refundOrder:
+        "记录订单 {number} 的退款？系统只会记录退款，不会自动把钱退给顾客。刷卡的部分请在刷卡机上操作退款，现金的部分请从钱箱取出交还。此操作无法撤销。",
+      refundOrderConfirm: "确定记录退款",
     },
     defaultCustomer: "匿名客户",
     updateFailed: "订单状态更新失败",
@@ -1101,6 +1102,8 @@ const zhCN: Messages = {
     cancelSuccess: "取消候位成功",
     seatedError: "标记入座失败",
     expirePrompt: "确定要标记为过号吗？",
+    paidPreOrderWarning:
+      "这位顾客预点的餐已付款。那笔订单不会跟着取消，钱也不会退，请到订单管理处理。",
     expireError: "标记过号失败",
     cancelPrompt: "确定要取消此候位吗？",
     cancelError: "取消候位失败",
@@ -3096,6 +3099,7 @@ const zhCN: Messages = {
       days: "天",
       pending: "待审核",
       unknownType: "未知假别",
+      notSet: "未设置额度",
     },
     list: {
       noRequests: "暂无请假记录",
@@ -3265,7 +3269,9 @@ const zhCN: Messages = {
       customerChange: "顾客改变主意",
       serviceIssue: "服务问题",
     },
-    confirmRefund: "确认退款",
+    confirmRefund: "确认记录退款",
+    refundRecordOnly:
+      "系统只会记录退款，不会自动把钱退给顾客。刷卡的部分请在刷卡机上操作退款，现金的部分请从钱箱取出交还。",
     cancel: "取消",
     noOrders: "目前没有待处理订单",
     noOrdersHint: "新订单会自动出现在此页面",
@@ -3345,7 +3351,7 @@ const zhCN: Messages = {
     printReport: "列印报告",
     received: "已收",
     refundCount: "退款笔数",
-    refundProcess: "退款处理",
+    refundProcess: "记录退款",
     refundType: "退款类型",
     refundTypes: {
       full: "全额退款",

@@ -189,6 +189,8 @@ export interface WaitingListEntry {
   expiredAt?: number;
   timeoutAt?: number;
   updatedAt: number;
+  /** A paid pre-order hangs on this ticket; cancelling the ticket keeps it. */
+  hasPaidPreOrder?: boolean;
 }
 
 /**

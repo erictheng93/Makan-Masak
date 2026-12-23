@@ -237,7 +237,7 @@ export async function refundPaymentTransaction(
 
 export type CancellationRefundActor =
   | Pick<AuthUser, "id" | "role" | "restaurantId">
-  /** The delivery platform cancelled and refunds its own customer. */
+  /** The delivery platform cancelled; no member of staff did. */
   | "platform";
 
 /**
@@ -254,7 +254,6 @@ export async function prepareCancellationRefund(
     .select({
       id: orders.id,
       restaurantId: orders.restaurantId,
-      orderSource: orders.orderSource,
       totalAmountCents: orders.totalAmountCents,
       refundAmountCents: orders.refundAmountCents,
       paymentMethod: orders.paymentMethod,
@@ -304,11 +303,6 @@ export async function prepareCancellationRefund(
   const refundAmountCents = Math.max(0, collectedCents - refundedCents);
   const now = Date.now();
   const refundId = `ref_${transactionId}_${now}`;
-  // A delivery platform returns its customers' money itself, whoever cancels,
-  // so nothing leaves this till.
-  const paidBackByPlatform =
-    actor === "platform" ||
-    !["direct", "market_checkout"].includes(row.orderSource ?? "direct");
 
   return {
     guard: and(
@@ -332,7 +326,9 @@ export async function prepareCancellationRefund(
         reason: input.reason,
         now,
       }),
-      ...(paidBackByPlatform || !metadata.pos?.shiftId
+      // Whoever cancels, and whatever a delivery platform refunds on its own:
+      // money taken at this till has to come back out of it.
+      ...(!metadata.pos?.shiftId
         ? []
         : await prepareDrawerRefundWrites(db, {
             shiftId: metadata.pos.shiftId,
@@ -340,7 +336,7 @@ export async function prepareCancellationRefund(
             transactionId,
             refundId,
             refundAmountCents,
-            recordedBy: actor.id,
+            recordedBy: actor === "platform" ? null : actor.id,
             now,
           })),
     ],
@@ -360,7 +356,8 @@ async function prepareDrawerRefundWrites(
     transactionId: string;
     refundId: string;
     refundAmountCents: number;
-    recordedBy: string;
+    /** Null when no member of staff cancelled: the shift's operator is used. */
+    recordedBy: string | null;
     now: number;
   },
 ): Promise<BatchItem<"sqlite">[]> {
@@ -429,7 +426,10 @@ async function prepareDrawerRefundWrites(
             denominationBreakdown: sql<string>`'{}'`.as(
               "denomination_breakdown",
             ),
-            recordedBy: sql<string>`${input.recordedBy}`.as("recorded_by"),
+            recordedBy:
+              sql<string>`${input.recordedBy ?? cashShifts.operatorId}`.as(
+                "recorded_by",
+              ),
             approvedBy: sql<null>`NULL`.as("approved_by"),
             approvalStatus: sql<string>`'approved'`.as("approval_status"),
             receiptNumber: sql<null>`NULL`.as("receipt_number"),
