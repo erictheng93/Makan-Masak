@@ -122,6 +122,17 @@ describe("admin dashboard router", () => {
     ]);
   });
 
+  it("restricts the audit log to admin and owner, and requires a shop", () => {
+    const resolved = router.resolve("/dashboard/audit-log");
+
+    expect(resolved.name).toBe("AuditLog");
+    expect(resolved.matched.at(-1)?.meta.roles).toEqual([
+      UserRole.ADMIN,
+      UserRole.OWNER,
+    ]);
+    expect(adminRestaurantOptionalRoutes).not.toContain("AuditLog");
+  });
+
   it("restricts marketing broadcasts to admin and owner, and requires a shop", () => {
     const resolved = router.resolve("/dashboard/broadcasts");
 

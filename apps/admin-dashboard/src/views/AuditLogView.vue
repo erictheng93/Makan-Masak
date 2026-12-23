@@ -1,0 +1,421 @@
+<template>
+  <div class="ui-page min-h-screen bg-ios-bg p-4 md:p-6">
+    <div class="mx-auto max-w-4xl">
+      <header class="mb-5">
+        <h1 class="ui-page-heading text-[22px] font-bold text-ios-text">
+          {{ t("auditLog.title") }}
+        </h1>
+        <p class="mt-1 text-[13px] text-ios-secondary">
+          {{ t("auditLog.description") }}
+        </p>
+      </header>
+
+      <div
+        v-if="!restaurantId"
+        data-testid="audit-no-restaurant"
+        class="ui-panel rounded-3xl bg-white p-10 text-center text-[15px] font-semibold text-ios-text shadow-ios-sm"
+      >
+        {{ t("auditLog.noRestaurant") }}
+      </div>
+
+      <template v-else>
+        <section class="ui-panel rounded-2xl bg-white p-4 shadow-ios-sm">
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              v-for="option in CATEGORIES"
+              :key="option.labelKey"
+              type="button"
+              :data-testid="`audit-filter-${option.value ?? 'all'}`"
+              :aria-pressed="category === option.value"
+              class="min-h-11 rounded-full px-4 py-2 text-[13px] font-semibold transition-colors duration-200"
+              :class="
+                category === option.value
+                  ? 'bg-primary-700 text-white'
+                  : 'bg-ios-bg text-ios-text'
+              "
+              @click="selectCategory(option.value)"
+            >
+              {{ t(option.labelKey) }}
+            </button>
+          </div>
+          <div class="mt-3 flex flex-wrap items-end gap-3">
+            <label class="text-[12px] font-medium text-ios-secondary">
+              {{ t("auditLog.from") }}
+              <input
+                v-model="fromDate"
+                type="date"
+                data-testid="audit-filter-from"
+                class="mt-1 block min-h-11 rounded-xl bg-ios-bg px-3 py-2 text-[13px] text-ios-text"
+                @change="load(1)"
+              />
+            </label>
+            <label class="text-[12px] font-medium text-ios-secondary">
+              {{ t("auditLog.to") }}
+              <input
+                v-model="toDate"
+                type="date"
+                data-testid="audit-filter-to"
+                class="mt-1 block min-h-11 rounded-xl bg-ios-bg px-3 py-2 text-[13px] text-ios-text"
+                @change="load(1)"
+              />
+            </label>
+            <button
+              v-if="hasFilters"
+              type="button"
+              data-testid="audit-filter-reset"
+              class="min-h-11 rounded-full bg-ios-bg px-4 py-2 text-[13px] font-semibold text-ios-text"
+              @click="resetFilters"
+            >
+              {{ t("common.reset") }}
+            </button>
+          </div>
+        </section>
+
+        <div
+          v-if="isLoading"
+          role="status"
+          class="ui-panel mt-4 rounded-2xl bg-white p-8 text-center text-[14px] text-ios-secondary shadow-ios-sm"
+        >
+          {{ t("common.loading") }}
+        </div>
+
+        <div
+          v-else-if="errorMessage"
+          role="alert"
+          data-testid="audit-error"
+          class="ui-panel mt-4 rounded-2xl bg-white p-8 text-center text-[14px] text-ios-text shadow-ios-sm"
+        >
+          <p>{{ errorMessage }}</p>
+          <button
+            type="button"
+            data-testid="audit-retry"
+            class="mt-4 min-h-11 rounded-full bg-ios-bg px-4 py-2 text-[13px] font-semibold text-ios-text"
+            @click="load(page)"
+          >
+            {{ t("common.refresh") }}
+          </button>
+        </div>
+
+        <div
+          v-else-if="logs.length === 0"
+          data-testid="audit-empty"
+          class="ui-panel mt-4 rounded-3xl bg-white p-10 text-center shadow-ios-sm"
+        >
+          <p class="text-[15px] font-semibold text-ios-text">
+            {{ hasFilters ? t("auditLog.filteredEmpty") : t("auditLog.empty") }}
+          </p>
+          <p v-if="!hasFilters" class="mt-2 text-[13px] text-ios-secondary">
+            {{ t("auditLog.emptyHint") }}
+          </p>
+        </div>
+
+        <ul v-else class="mt-4 space-y-3">
+          <li
+            v-for="entry in entries"
+            :key="entry.id"
+            data-testid="audit-entry"
+            class="ui-panel rounded-2xl bg-white p-4 shadow-ios-sm"
+          >
+            <p class="break-words text-[15px] font-semibold text-ios-text">
+              {{ entry.headline }}
+            </p>
+            <p class="mt-0.5 text-[12px] text-ios-secondary">
+              {{ entry.actor }} · {{ formatDateTime(entry.createdAt) }}
+            </p>
+            <dl v-if="entry.lines.length > 0" class="mt-3 space-y-1.5">
+              <div
+                v-for="line in entry.lines"
+                :key="line.field"
+                data-testid="audit-change"
+                class="flex flex-wrap gap-x-3 text-[13px]"
+              >
+                <dt class="text-ios-secondary">{{ line.label }}</dt>
+                <dd class="min-w-0 break-words text-ios-text">
+                  {{ line.text }}
+                </dd>
+              </div>
+            </dl>
+            <p
+              v-if="entry.reason"
+              class="mt-2 break-words text-[13px] text-ios-secondary"
+            >
+              {{ t("auditLog.reason", { reason: entry.reason }) }}
+            </p>
+          </li>
+        </ul>
+
+        <nav
+          v-if="!isLoading && !errorMessage && (page > 1 || hasMore)"
+          class="ui-panel ui-toolbar mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 shadow-ios-sm"
+        >
+          <p class="text-[12px] text-ios-secondary">
+            {{ t("auditLog.page", { page }) }}
+          </p>
+          <div class="flex gap-2">
+            <button
+              type="button"
+              data-testid="audit-prev"
+              :disabled="page <= 1"
+              class="min-h-11 rounded-full bg-ios-bg px-4 py-2 text-[13px] font-semibold text-ios-text disabled:opacity-40"
+              @click="load(page - 1)"
+            >
+              {{ t("common.previousPage") }}
+            </button>
+            <button
+              type="button"
+              data-testid="audit-next"
+              :disabled="!hasMore"
+              class="min-h-11 rounded-full bg-ios-bg px-4 py-2 text-[13px] font-semibold text-ios-text disabled:opacity-40"
+              @click="load(page + 1)"
+            >
+              {{ t("common.nextPage") }}
+            </button>
+          </div>
+        </nav>
+      </template>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from "vue";
+import { useI18n } from "@/i18n";
+import { useCurrency } from "@/composables/useCurrency";
+import { useDateFormatter } from "@/composables/useDateFormatter";
+import { useAuthStore } from "@/stores/auth";
+import {
+  auditLogService,
+  type AuditCategory,
+  type AuditLog,
+} from "@/services/auditLogService";
+import {
+  auditChangeLines,
+  type AuditChangeLine,
+} from "@/utils/auditLogChanges";
+import { extractApiErrorCode } from "@/utils/errorHandler";
+
+const CATEGORIES: { value: AuditCategory | null; labelKey: string }[] = [
+  { value: null, labelKey: "auditLog.categories.all" },
+  { value: "orders", labelKey: "auditLog.categories.orders" },
+  { value: "menu", labelKey: "auditLog.categories.menu" },
+  { value: "shop", labelKey: "auditLog.categories.shop" },
+  { value: "staff", labelKey: "auditLog.categories.staff" },
+  { value: "members", labelKey: "auditLog.categories.members" },
+];
+
+const RESOURCE_KEYS: Record<string, string> = {
+  orders: "auditLog.resources.order",
+  menu_items: "auditLog.resources.menuItem",
+  menu_item: "auditLog.resources.menuItem",
+  categories: "auditLog.resources.category",
+  option_groups: "auditLog.resources.optionGroup",
+  option_choices: "auditLog.resources.optionChoice",
+  restaurants: "auditLog.resources.restaurant",
+  restaurant_service_items: "auditLog.resources.serviceItem",
+  users: "auditLog.resources.staff",
+  restaurant_customers: "auditLog.resources.member",
+};
+
+const ORDER_EVENT_KEYS: Record<string, string> = {
+  ORDER_CREATED: "auditLog.events.created",
+  ORDER_ITEMS_ADDED: "auditLog.events.itemsAdded",
+  ORDER_ITEM_REMOVED: "auditLog.events.itemRemoved",
+  ORDER_ITEM_QUANTITY_CHANGED: "auditLog.events.itemQuantity",
+  ORDER_DISCOUNT_APPLIED: "auditLog.events.discount",
+  ORDER_STATUS_CHANGED: "auditLog.events.status",
+  ORDER_CANCELLED: "auditLog.events.cancelled",
+  ORDER_DELETED: "auditLog.events.deleted",
+};
+
+const ACTION_KEYS: Record<string, string> = {
+  menu_create: "auditLog.events.created",
+  menu_delete: "auditLog.events.deleted",
+  user_role_change: "auditLog.events.roleChanged",
+  customer_pii_reveal: "auditLog.events.piiRevealed",
+  customer_data_export: "auditLog.events.membersExported",
+};
+
+const ROLE_KEYS: Record<number, string> = {
+  0: "header.roles.admin",
+  1: "header.roles.owner",
+  2: "header.roles.chef",
+  3: "header.roles.service",
+  4: "header.roles.cashier",
+};
+
+const { t } = useI18n();
+const { formatCents } = useCurrency();
+const { formatDateTime, startOfDay, endOfDay } = useDateFormatter();
+const authStore = useAuthStore();
+const restaurantId = computed(() => authStore.restaurantId);
+
+const logs = ref<AuditLog[]>([]);
+const page = ref(1);
+const hasMore = ref(false);
+const category = ref<AuditCategory | null>(null);
+const fromDate = ref("");
+const toDate = ref("");
+const isLoading = ref(false);
+const errorMessage = ref("");
+
+const hasFilters = computed(
+  () => category.value !== null || fromDate.value !== "" || toDate.value !== "",
+);
+
+/** `t` answers a missing key with the key itself. */
+function tOr(key: string, fallback: string): string {
+  const text = t(key);
+  return text === key ? fallback : text;
+}
+
+function eventKey(log: AuditLog): string {
+  const metadata = log.changes?.metadata;
+  if (log.resource === "orders") {
+    return (
+      ORDER_EVENT_KEYS[String(metadata?.event)] ?? "auditLog.events.updated"
+    );
+  }
+  if (log.action === "member_block_status_change") {
+    return metadata?.to
+      ? "auditLog.events.blocked"
+      : "auditLog.events.unblocked";
+  }
+  // Service items share restaurant_update; which side exists tells them apart.
+  if (log.changes?.after && !log.changes.before) {
+    return "auditLog.events.created";
+  }
+  if (log.changes?.before && !log.changes.after) {
+    return "auditLog.events.deleted";
+  }
+  return ACTION_KEYS[log.action] ?? "auditLog.events.updated";
+}
+
+function headline(log: AuditLog): string {
+  const key = RESOURCE_KEYS[log.resource];
+  const resource = key ? t(key) : log.resource;
+  const metadataName = log.changes?.metadata?.name;
+  const name =
+    log.resourceLabel ??
+    (typeof metadataName === "string" && log.resource !== "restaurants"
+      ? metadataName
+      : null);
+  return t(eventKey(log), {
+    target: name ? t("auditLog.named", { resource, name }) : resource,
+  });
+}
+
+function actorLabel(actor: AuditLog["actor"]): string {
+  if (!actor) return t("auditLog.system");
+  if (actor.role === 0) return t("auditLog.platformAdmin");
+  const role = ROLE_KEYS[actor.role] ? t(ROLE_KEYS[actor.role]) : "";
+  return [actor.name, role].filter(Boolean).join(" · ");
+}
+
+/** null when the value has no short, readable form. */
+function formatValue(field: string, value: unknown): string | null {
+  if (value === null || value === undefined || value === "") return "—";
+  if (typeof value === "boolean") {
+    return value ? t("common.yes") : t("common.no");
+  }
+  if (typeof value === "object" || field.endsWith("Url")) return null;
+  // Ids: the old category may be gone, so there is no name to show for it.
+  if (field === "categoryId" || field === "shopQrCode") return null;
+  if (field.endsWith("Cents")) return formatCents(Number(value));
+  if (field === "role") return t(ROLE_KEYS[Number(value)] ?? String(value));
+  if (field === "status") {
+    return tOr(`dashboard.recentOrdersPanel.status.${value}`, String(value));
+  }
+  return String(value);
+}
+
+function lineText(line: AuditChangeLine): string {
+  const sides = (["before", "after"] as const)
+    .filter((side) => side in line)
+    .map((side) => formatValue(line.field, line[side]));
+  return sides.includes(null) ? t("auditLog.edited") : sides.join(" → ");
+}
+
+const entries = computed(() =>
+  logs.value.map((log) => {
+    const metadata = log.changes?.metadata;
+    const itemName = metadata?.menuItemName;
+    const reason =
+      metadata?.reason ?? metadata?.notes ?? metadata?.blockedReason;
+    return {
+      id: log.id,
+      createdAt: log.createdAt,
+      headline: headline(log),
+      actor: actorLabel(log.actor),
+      reason: typeof reason === "string" ? reason : "",
+      lines: auditChangeLines(log).map((line) => ({
+        field: line.field,
+        label:
+          line.field === "quantity" && typeof itemName === "string"
+            ? itemName
+            : tOr(`auditLog.fields.${line.field}`, line.field),
+        text: lineText(line),
+      })),
+    };
+  }),
+);
+
+/** The picked day in the viewer's own timezone, not UTC midnight. */
+function dayEdge(value: string, edge: (date: Date) => Date) {
+  const [year, month, day] = value.split("-").map(Number);
+  if (!year || !month || !day) return undefined;
+  return edge(new Date(year, month - 1, day)).getTime();
+}
+
+let latestRequest = 0;
+
+async function load(nextPage: number): Promise<void> {
+  const id = restaurantId.value;
+  // A slow answer to an earlier filter must not replace a newer one.
+  const request = ++latestRequest;
+  if (!id) return;
+
+  page.value = nextPage;
+  isLoading.value = true;
+  errorMessage.value = "";
+  try {
+    const result = await auditLogService.list(id, {
+      page: nextPage,
+      category: category.value ?? undefined,
+      from: dayEdge(fromDate.value, startOfDay),
+      to: dayEdge(toDate.value, endOfDay),
+    });
+    if (request !== latestRequest) return;
+    logs.value = result.logs;
+    hasMore.value = result.hasMore;
+  } catch (cause) {
+    if (request !== latestRequest) return;
+    errorMessage.value =
+      extractApiErrorCode(cause) === "FORBIDDEN"
+        ? t("auditLog.forbidden")
+        : t("auditLog.loadFailed");
+  } finally {
+    if (request === latestRequest) isLoading.value = false;
+  }
+}
+
+function selectCategory(value: AuditCategory | null): void {
+  category.value = value;
+  void load(1);
+}
+
+function resetFilters(): void {
+  category.value = null;
+  fromDate.value = "";
+  toDate.value = "";
+  void load(1);
+}
+
+watch(
+  restaurantId,
+  () => {
+    logs.value = [];
+    void load(1);
+  },
+  { immediate: true },
+);
+</script>

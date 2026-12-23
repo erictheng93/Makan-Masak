@@ -6,6 +6,7 @@ import {
   optionChoices,
   restaurants,
   shopSubscriptions,
+  users,
 } from "@makanmasak/database";
 import { asc, eq } from "drizzle-orm";
 import {
@@ -83,6 +84,7 @@ describe("audit trail for orders, menu and restaurant settings (real D1)", () =>
   it("keeps the old price, and only the columns that changed", async () => {
     const updatedAt = new Date();
     const item = await seed.menuItem(restaurantId, {
+      name: "Laksa",
       priceCents: 12000,
       updatedAt,
     });
@@ -102,6 +104,7 @@ describe("audit trail for orders, menu and restaurant settings (real D1)", () =>
         changes: {
           before: { priceCents: 12000 },
           after: { priceCents: 15000 },
+          metadata: { name: "Laksa" },
         },
       }),
     ]);
@@ -122,7 +125,12 @@ describe("audit trail for orders, menu and restaurant settings (real D1)", () =>
     expect(response.status).toBe(200);
 
     const rows = await trail("menu_items");
-    expect(rows.map((row) => [row.resourceId, row.changes])).toEqual([
+    expect(
+      rows.map(({ resourceId, changes }) => [
+        resourceId,
+        { before: changes?.before, after: changes?.after },
+      ]),
+    ).toEqual([
       [
         String(first.id),
         { before: { priceCents: 10000 }, after: { priceCents: 11000 } },
@@ -217,7 +225,11 @@ describe("audit trail for orders, menu and restaurant settings (real D1)", () =>
     expect(await trail("categories")).toEqual([
       expect.objectContaining({
         action: "menu_update",
-        changes: { before: { name: category.name }, after: { name: "Soups" } },
+        changes: {
+          before: { name: category.name },
+          after: { name: "Soups" },
+          metadata: { name: "Soups" },
+        },
       }),
     ]);
 
@@ -245,6 +257,7 @@ describe("audit trail for orders, menu and restaurant settings (real D1)", () =>
             },
           },
           after: { phone: "0911222333", settings: stored.settings },
+          metadata: { name: "Audit Cafe" },
         },
       }),
     ]);
@@ -268,6 +281,19 @@ describe("audit trail for orders, menu and restaurant settings (real D1)", () =>
         faqs: [{ question: "Parking?", answer: "Yes" }],
       },
     });
+  });
+
+  it("accepts no audit rows from a client", async () => {
+    const cashier = await seed.user({ role: 4, restaurantId });
+    token = await testApp.authHelper.staffToken(cashier.id, 4, restaurantId);
+
+    const response = await send("POST", "/audit/actions", {
+      action_type: "menu_update",
+      target_id: "1",
+    });
+
+    expect(response.status).toBe(404);
+    expect(await db().select().from(auditLogs)).toEqual([]);
   });
 
   it("records who moved an order between which statuses", async () => {
@@ -305,5 +331,128 @@ describe("audit trail for orders, menu and restaurant settings (real D1)", () =>
         after: { status: "preparing" },
       },
     ]);
+  });
+
+  describe("the shop's own view", () => {
+    type View = {
+      logs: Array<{
+        resource: string;
+        resourceLabel: string | null;
+        actor: { name: string | null; role: number } | null;
+        changes: Record<string, unknown>;
+      }>;
+      hasMore: boolean;
+    };
+    const view = async (query = "") => {
+      const response = await send(
+        "GET",
+        `/audit-logs/restaurants/${restaurantId}${query}`,
+      );
+      expect(response.status).toBe(200);
+      return ((await response.json()) as { data: View }).data;
+    };
+
+    it("names the order, the staff member and the actor, newest first", async () => {
+      const order = await seed.order(restaurantId, {
+        status: "pending",
+        orderNumber: "A-0007",
+      });
+      await send("PUT", `/orders/${order.id}/status`, { status: "confirmed" });
+      const admin = await seed.user({ role: 0 });
+      await db()
+        .insert(auditLogs)
+        .values({
+          userId: admin.id,
+          restaurantId,
+          action: "user_role_change",
+          resource: "users",
+          resourceId: ownerId,
+          description: "role",
+          changes: { before: { role: 2 }, after: { role: 1 } },
+          createdAt: new Date(Date.now() + 1000),
+        });
+      const [owner] = await db()
+        .select()
+        .from(users)
+        .where(eq(users.id, ownerId));
+      const ownerName = owner.fullName ?? owner.username;
+
+      const { logs } = await view();
+      expect(logs).toEqual([
+        expect.objectContaining({
+          resource: "users",
+          resourceLabel: ownerName,
+          // Platform staff are not named to a shop.
+          actor: { name: null, role: 0 },
+        }),
+        expect.objectContaining({
+          resource: "orders",
+          resourceLabel: "A-0007",
+          actor: { name: ownerName, role: 1 },
+        }),
+      ]);
+      expect(JSON.stringify(logs)).not.toContain(admin.id);
+    });
+
+    it("keeps out other shops, platform records and self-reported rows", async () => {
+      const other = await seed.restaurant();
+      const row = {
+        userId: ownerId,
+        restaurantId,
+        action: "menu_update",
+        resource: "menu_items",
+        resourceId: "1",
+        description: "x",
+      };
+      await db()
+        .insert(auditLogs)
+        .values([
+          { ...row, changes: { metadata: { name: "kept" } } },
+          { ...row, restaurantId: other.id },
+          { ...row, resource: "shop_subscriptions" },
+          { ...row, changes: { metadata: { offline: true } } },
+        ]);
+
+      const { logs } = await view();
+      expect(logs.map((log) => log.changes)).toEqual([
+        { metadata: { name: "kept" } },
+      ]);
+      const foreign = await send("GET", `/audit-logs/restaurants/${other.id}`);
+      expect(foreign.status).toBe(403);
+    });
+
+    it("filters by category and day, and pages", async () => {
+      const at = (day: number) => new Date(Date.UTC(2026, 0, day));
+      const row = {
+        restaurantId,
+        action: "menu_update",
+        resourceId: "1",
+        description: "x",
+      };
+      await db()
+        .insert(auditLogs)
+        .values([
+          { ...row, resource: "categories", createdAt: at(1) },
+          { ...row, resource: "menu_items", createdAt: at(2) },
+          { ...row, resource: "restaurants", createdAt: at(3) },
+        ]);
+      const names = async (query: string) => {
+        const { logs, hasMore } = await view(query);
+        return [logs.map((log) => log.resource), hasMore];
+      };
+
+      expect(await names("?category=menu")).toEqual([
+        ["menu_items", "categories"],
+        false,
+      ]);
+      expect(
+        await names(`?from=${at(2).getTime()}&to=${at(2).getTime()}`),
+      ).toEqual([["menu_items"], false]);
+      expect(await names("?limit=2")).toEqual([
+        ["restaurants", "menu_items"],
+        true,
+      ]);
+      expect(await names("?limit=2&page=2")).toEqual([["categories"], false]);
+    });
   });
 });

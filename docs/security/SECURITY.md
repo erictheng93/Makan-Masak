@@ -82,11 +82,10 @@
 Per root `CLAUDE.md`: Cloudflare WAF + Zero Trust, rate limiting (per-IP and
 per-user, described above), complete audit trail, and role-based access
 control (RBAC) across the 6-role system (Admin/Owner/Chef/Service/Cashier/
-Customer). Audit logging currently has dedicated tables per domain (e.g.
-`payment_audit_log` in `packages/database/src/schema/payment-audit-log.ts`)
-rather than a single unified `audit_logs` table — check
-`apps/api/src/features/audit/` for the audit feature module before assuming
-a specific table name.
+Customer). Payments have their own `payment_audit_log`; everything else that is
+audited goes to `audit_logs`, written only by the server code that makes the
+change. No endpoint accepts audit rows from a client. Coverage and gaps are in
+`docs/flows/16-platform-monitoring-and-audit.md` §4.
 
 ## 🛡️ Security Configuration
 

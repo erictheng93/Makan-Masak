@@ -193,6 +193,7 @@ import {
   Star,
   Megaphone,
   Layers,
+  History,
 } from "lucide-vue-next";
 
 interface Props {
@@ -576,6 +577,14 @@ const navigationItems = computed(() => {
       icon: Wallet,
       visible: authStore.hasPermission([UserRole.ADMIN, UserRole.OWNER]),
       section: "platform",
+    },
+    {
+      name: "audit-log",
+      path: "/dashboard/audit-log",
+      label: t("nav.auditLog"),
+      icon: History,
+      visible: authStore.hasPermission([UserRole.ADMIN, UserRole.OWNER]),
+      section: "restaurant",
     },
     {
       name: "settings",

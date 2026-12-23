@@ -39,7 +39,7 @@ Authorization: Bearer <your_jwt_token>
 > 自動生成，請勿手動編輯。執行 `node scripts/check-docs-drift.cjs --write` 重新生成。
 > Source of truth: `apps/api/src/app-factory.ts` 的 `apiV1.route(...)` 掛載點。
 
-共 **61** 個掛載點（全部相對於 `/api/v1`）。
+共 **60** 個掛載點（全部相對於 `/api/v1`）。
 
 | Prefix | Router | 說明 |
 | ------ | ------ | ---- |
@@ -99,7 +99,6 @@ Authorization: Bearer <your_jwt_token>
 | `/me` | `meFeature.routes` |  |
 | `/notifications` | `notificationsRoutes` |  |
 | `/push` | `pushRoutes` |  |
-| `/audit` | `auditRoutes` |  |
 | `/admin` | `adminSettingsRoutes` |  |
 | `/admin/markets` | `marketsFeature.adminRoutes` |  |
 | `/admin/customers` | `membersFeature.adminRoutes` |  |
@@ -1074,17 +1073,12 @@ Availability, create, recurring and waitlist answer 403 `MODULE_NOT_ENABLED` whe
 | ------ | ---- | ----------- | ---- |
 | POST | `/manager/actions` | 執行具委派授權與稽核軌跡的管理動作 | Admin/Owner |
 
-### Manager Audit Logs (`/audit-logs`) — 1 route
+### Manager Audit Logs (`/audit-logs`) — 2 routes
 
 | Method | Path | Description | Auth |
 | ------ | ---- | ----------- | ---- |
 | GET | `/audit-logs` | 稽核日誌唯讀查詢（含篩選） | Admin |
-
-### Audit (`/audit`) — 1 route
-
-| Method | Path | Description | Auth |
-| ------ | ---- | ----------- | ---- |
-| POST | `/audit/actions` | 同步離線稽核動作至資料庫 | Protected |
+| GET | `/audit-logs/restaurants/:restaurantId` | 單店操作紀錄（類別、日期篩選） | Admin/Owner |
 
 ### Admin Settings (`/admin`) — 3 routes
 

@@ -92,7 +92,6 @@ import realtimeRoutes from "./features/realtime/routes";
 import notificationsRoutes from "./features/notifications/routes";
 import pushRoutes from "./features/push/routes";
 import adminSettingsRoutes from "./features/admin-settings/routes";
-import auditRoutes from "./features/audit/routes";
 // Verification system (password reset, email/phone verification)
 // import verificationRoutes from './routes/verification' // Replaced with modular Verification feature
 import verificationFeature from "./features/verification";
@@ -455,7 +454,6 @@ export function createApp(
         realtime: "/api/v1/realtime",
         notifications: "/api/v1/notifications",
         push: "/api/v1/push",
-        audit: "/api/v1/audit",
         partnerships: "/api/v1/partnerships",
         guestOrders: "/api/v1/guest-orders",
         marketCheckouts: "/api/v1/market-checkouts",
@@ -759,8 +757,8 @@ export function createApp(
   apiV1.route("/pos", posFeature.routes);
   apiV1.route("/payments", paymentsFeature.routes);
   // Manager feature mounts on two independent paths — /manager hosts the
-  // delegation-aware action endpoint and /audit-logs is the admin-only read
-  // path for audit rows produced by that action.
+  // delegation-aware action endpoint and /audit-logs is the read path. Audit
+  // rows are written by the code that makes the change; no route accepts them.
   apiV1.route("/manager", managerFeature.actionsRoutes);
   apiV1.route("/audit-logs", managerFeature.auditLogsRoutes);
   apiV1.route("/print", printRoutes);
@@ -794,7 +792,6 @@ export function createApp(
   apiV1.route("/me", meFeature.routes);
   apiV1.route("/notifications", notificationsRoutes);
   apiV1.route("/push", pushRoutes);
-  apiV1.route("/audit", auditRoutes);
 
   // Admin-only routes — auth + role=0 enforced inside the feature module itself
   apiV1.use("/admin/*", authMiddleware);

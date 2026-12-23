@@ -1,7 +1,7 @@
 import type { BatchItem } from "drizzle-orm/batch";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
-import { auditLogs, AUDIT_ACTIONS } from "../schema/audit-logs";
 import { eq } from "drizzle-orm";
+import { auditLogs, AUDIT_ACTIONS } from "../schema/audit-logs";
 import { orders, ORDER_STATUS } from "../schema";
 
 export type AuditEntry = typeof auditLogs.$inferInsert;
@@ -56,7 +56,9 @@ export function buildRowAuditEntries(
       changes = previous ? { before: previous } : { after: next };
     }
 
+    // An update carries only changed columns, so the name goes along separately.
     const name = (next ?? previous)?.name;
+    if (name) changes.metadata = { name };
     entries.push({
       ...base,
       resourceId: String(id),
