@@ -389,6 +389,7 @@ describe("MarketCheckoutChildOrderSettlement", () => {
       const env = createEnv();
       await settleMarketCheckoutChildOrdersPaid(env, paidInput());
       await settleMarketCheckoutChildOrdersRefunded(env, {
+        refundedTotalCents: TOTAL,
         checkoutId: CHECKOUT_ID,
         status: "refunded",
       });
@@ -466,6 +467,7 @@ describe("MarketCheckoutChildOrderSettlement", () => {
       await settleMarketCheckoutChildOrdersPaid(env, paidInput());
 
       const result = await settleMarketCheckoutChildOrdersRefunded(env, {
+        refundedTotalCents: TOTAL,
         checkoutId: CHECKOUT_ID,
         status: "refunded",
         nowMs: 1_800_000_100_000,
@@ -488,29 +490,32 @@ describe("MarketCheckoutChildOrderSettlement", () => {
       ]);
     });
 
-    it("records a partial refund without attributing an amount to one vendor", async () => {
+    it("spreads a partial refund by share, once per refunded amount", async () => {
       await seedCheckout();
       const env = createEnv();
       await settleMarketCheckoutChildOrdersPaid(env, paidInput());
+      const partial = (refundedTotalCents: number) =>
+        settleMarketCheckoutChildOrdersRefunded(env, {
+          checkoutId: CHECKOUT_ID,
+          status: "partial_refunded",
+          refundedTotalCents,
+        });
+      const refunded = async () =>
+        (await orderRows()).map((row) => row.refundAmountCents);
 
-      const result = await settleMarketCheckoutChildOrdersRefunded(env, {
-        checkoutId: CHECKOUT_ID,
-        status: "partial_refunded",
-      });
-
-      expect(result).toEqual({ settled: 2 });
-      // An aggregate refund cannot be attributed to one vendor, so no amount
-      // is invented: the column keeps whatever it had.
+      // The same event delivered twice at once.
+      await Promise.all([partial(10_000), partial(10_000)]);
+      // NT$100 over 179 : 52, in whole dollars.
+      expect(await refunded()).toEqual([7_700, 2_300]);
       expect(await orderRows()).toEqual([
-        expect.objectContaining({
-          paymentStatus: "partial_refunded",
-          refundAmountCents: null,
-        }),
-        expect.objectContaining({
-          paymentStatus: "partial_refunded",
-          refundAmountCents: null,
-        }),
+        expect.objectContaining({ paymentStatus: "partial_refunded" }),
+        expect.objectContaining({ paymentStatus: "partial_refunded" }),
       ]);
+
+      // A later event carries the running total, not the increment.
+      await partial(15_000);
+      const after = await refunded();
+      expect(after.reduce((sum, cents) => sum! + cents!, 0)).toBe(15_000);
     });
 
     it("is idempotent: a second refund finds no paid row left to touch", async () => {
@@ -518,11 +523,13 @@ describe("MarketCheckoutChildOrderSettlement", () => {
       const env = createEnv();
       await settleMarketCheckoutChildOrdersPaid(env, paidInput());
       await settleMarketCheckoutChildOrdersRefunded(env, {
+        refundedTotalCents: TOTAL,
         checkoutId: CHECKOUT_ID,
         status: "refunded",
       });
 
       const result = await settleMarketCheckoutChildOrdersRefunded(env, {
+        refundedTotalCents: TOTAL,
         checkoutId: CHECKOUT_ID,
         status: "refunded",
       });
@@ -535,7 +542,11 @@ describe("MarketCheckoutChildOrderSettlement", () => {
 
       const result = await settleMarketCheckoutChildOrdersRefunded(
         createEnv(),
-        { checkoutId: CHECKOUT_ID, status: "refunded" },
+        {
+          refundedTotalCents: TOTAL,
+          checkoutId: CHECKOUT_ID,
+          status: "refunded",
+        },
       );
 
       expect(result).toEqual({ settled: 0 });
@@ -548,7 +559,11 @@ describe("MarketCheckoutChildOrderSettlement", () => {
     it("does nothing for a checkout with no child orders", async () => {
       const result = await settleMarketCheckoutChildOrdersRefunded(
         createEnv(),
-        { checkoutId: "unknown-checkout", status: "refunded" },
+        {
+          refundedTotalCents: TOTAL,
+          checkoutId: "unknown-checkout",
+          status: "refunded",
+        },
       );
 
       expect(result).toEqual({

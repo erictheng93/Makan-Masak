@@ -317,6 +317,7 @@ export class MarketCheckoutPaymentReconciliationService {
       await settleMarketCheckoutChildOrdersRefunded(this.env, {
         checkoutId: row.checkout_id,
         status,
+        refundedTotalCents: refundedAmountCents,
         nowMs: now,
       });
     }

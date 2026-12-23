@@ -63,7 +63,7 @@ import {
 import {
   assertMarketCheckoutNotRefunded,
   SETTLED_PAYMENT_STATUSES,
-  assertNoCancelledMarketCheckoutOrders,
+  assertMarketCheckoutOrdersPayable,
   isMarketCheckoutSettled,
   isStallPaymentProvider,
   marketCheckoutSessionUnsettled,
@@ -92,6 +92,8 @@ import {
 import {
   MARKET_CHECKOUT_ORDER_PAYMENT_METHOD,
   settleMarketCheckoutChildOrdersPaid,
+  marketCheckoutChildPaymentId,
+  readMarketCheckoutChildRefunds,
   settleMarketCheckoutChildOrdersRefunded,
 } from "../services/MarketCheckoutChildOrderSettlement";
 import { fromCents } from "../../../shared/utils/money";
@@ -1086,7 +1088,7 @@ app.post("/:id/pay", optionalCanonicalCustomerAuthMiddleware, async (c) => {
     });
   }
 
-  await assertNoCancelledMarketCheckoutOrders(
+  await assertMarketCheckoutOrdersPayable(
     c.env,
     session.childOrders.map((child) => child.orderId),
   );
@@ -1635,7 +1637,7 @@ app.post("/:id/refund", authMiddleware, requireRole([0]), async (c) => {
     const refundableChildPayments = session.payment.childPayments.filter(
       (payment) => payment.status === "paid",
     );
-    const allocations =
+    const paidAllocations =
       refundableChildPayments.length > 0
         ? refundableChildPayments.map((payment) => ({
             restaurantId: payment.restaurantId,
@@ -1651,6 +1653,23 @@ app.post("/:id/refund", authMiddleware, requireRole([0]), async (c) => {
             orderNumber: child.orderNumber,
             amountCents: orderChildTotalCents(child),
           }));
+    // A vendor may already have given some of it back at its counter.
+    const childRefunds = await readMarketCheckoutChildRefunds(
+      c.env,
+      paidAllocations.map((allocation) =>
+        marketCheckoutChildPaymentId(checkoutId, allocation.orderId),
+      ),
+    );
+    const allocations = paidAllocations
+      .map((allocation) => ({
+        ...allocation,
+        amountCents:
+          allocation.amountCents -
+          (childRefunds.get(
+            marketCheckoutChildPaymentId(checkoutId, allocation.orderId),
+          )?.refundedCents ?? 0),
+      }))
+      .filter((allocation) => allocation.amountCents > 0);
     const amountCents = allocations.reduce(
       (sum, allocation) => sum + allocation.amountCents,
       0,
@@ -1751,7 +1770,9 @@ app.post("/:id/refund", authMiddleware, requireRole([0]), async (c) => {
     const refundStatus =
       refundedAmountCents === amountCents ? "refunded" : "partial_refunded";
     const refundedAmount = refundedAmountCents / 100;
-    const refundedOrderIds = new Set(allocations.map((item) => item.orderId));
+    const refundedOrderIds = new Set(
+      paidAllocations.map((item) => item.orderId),
+    );
     const childPayments = session.payment.childPayments.map((payment) =>
       refundCompleted &&
       refundStatus === "refunded" &&
@@ -1813,6 +1834,7 @@ app.post("/:id/refund", authMiddleware, requireRole([0]), async (c) => {
       await settleMarketCheckoutChildOrdersRefunded(c.env, {
         checkoutId,
         status: refundStatus,
+        refundedTotalCents: paymentBase.refundedAmountCents ?? 0,
       });
       await markMarketCheckoutVoucherRefunded(c.env, session, [
         ...refundedOrderIds,
@@ -1858,15 +1880,32 @@ app.post("/:id/refund", authMiddleware, requireRole([0]), async (c) => {
         "restaurantId" | "restaurantName" | "orderNumber"
       >
   > = [];
+  // Refund what is left of each share. One already returned in full, by its
+  // vendor or by an earlier run of this loop that stopped halfway, only needs
+  // recording on the checkout.
+  const childRefunds = await readMarketCheckoutChildRefunds(
+    c.env,
+    refundablePayments.map((payment) => payment.paymentId!),
+  );
+  const refundedPaymentIds = new Set<string>();
   for (const payment of refundablePayments) {
+    const earlier = childRefunds.get(payment.paymentId!);
+    if (earlier?.status === "refunded") {
+      refundedPaymentIds.add(payment.paymentId!);
+      continue;
+    }
     const refund = await refundPaymentTransaction(
       c.env,
       {
         transactionId: payment.paymentId!,
+        amount: earlier?.refundedCents
+          ? fromCents(payment.amountCents - earlier.refundedCents)
+          : undefined,
         reason: parsed.data.reason,
       },
       { user: c.get("user") },
     );
+    refundedPaymentIds.add(refund.transactionId);
     refunds.push({
       ...refund,
       restaurantId: payment.restaurantId,
@@ -1875,9 +1914,6 @@ app.post("/:id/refund", authMiddleware, requireRole([0]), async (c) => {
     });
   }
 
-  const refundedPaymentIds = new Set(
-    refunds.map((refund) => refund.transactionId),
-  );
   const childPayments = session.payment.childPayments.map((payment) =>
     payment.paymentId && refundedPaymentIds.has(payment.paymentId)
       ? {
@@ -1951,7 +1987,7 @@ app.post("/:id/refund", authMiddleware, requireRole([0]), async (c) => {
   await markMarketCheckoutVoucherRefunded(
     c.env,
     session,
-    refunds.map((refund) => refund.orderId),
+    refundablePayments.map((payment) => payment.orderId),
   );
 
   return c.json({

@@ -36,7 +36,17 @@
  * `completed`.
  */
 import { drizzle } from "drizzle-orm/d1";
-import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
+import {
+  and,
+  eq,
+  exists,
+  inArray,
+  ne,
+  not,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import {
   marketCheckoutChildOrders,
@@ -44,7 +54,16 @@ import {
   orders,
   paymentTransactions,
 } from "@makanmasak/database";
+import {
+  allocateCents,
+  isCurrencyAlignedCents,
+  normalizeCurrencyCode,
+} from "@makanmasak/utils";
 import type { Env } from "../../../types/env";
+import {
+  orderAlreadyPaid,
+  recordMarketCheckoutDoubleCollection,
+} from "./MarketCheckoutPaymentGuards";
 
 /** Statuses a settlement must never overwrite on `orders.payment_status`. */
 const REFUNDED_ORDER_PAYMENT_STATUSES = ["refunded", "partial_refunded"];
@@ -198,12 +217,46 @@ export async function settleMarketCheckoutChildOrdersPaid(
               sql`COALESCE(${orders.paymentStatus}, '')`,
               REFUNDED_ORDER_PAYMENT_STATUSES,
             ),
+            // Nor may it replace a payment the vendor took at its counter.
+            or(
+              eq(orders.paymentTransactionId, transactionId),
+              not(sql`COALESCE(${orderAlreadyPaid}, 0)`),
+            ),
           ),
         ),
     );
   }
 
   await db.batch(statements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
+
+  for (const { orderId, amountCents } of allocations) {
+    const transactionId = marketCheckoutChildPaymentId(
+      input.checkoutId,
+      orderId,
+    );
+    const paidElsewhere = await db
+      .select({ transactionId: orders.paymentTransactionId })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.id, orderId),
+          orderAlreadyPaid,
+          ne(sql`COALESCE(${orders.paymentTransactionId}, '')`, transactionId),
+        ),
+      )
+      .get();
+    if (paidElsewhere) {
+      await recordMarketCheckoutDoubleCollection(env, {
+        checkoutId: input.checkoutId,
+        orderId,
+        heldPayment: paidElsewhere.transactionId ?? orderId,
+        extraProvider: input.gateway,
+        extraReference: transactionId,
+        amountCents,
+        currency: input.currency,
+      });
+    }
+  }
   return { settled: allocations.length };
 }
 
@@ -211,8 +264,13 @@ export interface SettleMarketCheckoutChildOrdersRefundedInput {
   checkoutId: string;
   /** `refunded` when the whole charge came back, `partial_refunded` otherwise. */
   status: "refunded" | "partial_refunded";
+  /** Everything the provider has returned for this checkout so far. */
+  refundedTotalCents: number;
   nowMs?: number;
 }
+
+const MARKET_REFUNDED_PATH = "$.marketRefundedCents";
+const marketRefundedCents = sql<number>`COALESCE(json_extract(${paymentTransactions.metadata}, ${MARKET_REFUNDED_PATH}), 0)`;
 
 /**
  * Carry a market checkout refund down to the child orders this module settled.
@@ -220,10 +278,12 @@ export interface SettleMarketCheckoutChildOrdersRefundedInput {
  * Scoped to the `payment_transactions` rows written by
  * `settleMarketCheckoutChildOrdersPaid` and still `paid`, which makes it both
  * idempotent and inapplicable to a POS-paid checkout (whose child rows the POS
- * refund path owns). A market refund is aggregate, so a partial one cannot be
- * attributed to one vendor: every still-paid child reads `partial_refunded`,
- * the canonical status for "some of this order's money came back", and only a
- * full refund records an exact `refund_amount_cents`.
+ * refund path owns). A market refund is aggregate, so a partial one is spread
+ * over the children in proportion to what each can still give back. Leaving it
+ * unrecorded would let every vendor refund its full share a second time.
+ *
+ * `refundedTotalCents` is cumulative and each child remembers how much of it
+ * it already took, so a redelivery adds nothing.
  */
 export async function settleMarketCheckoutChildOrdersRefunded(
   env: Env,
@@ -244,55 +304,144 @@ export async function settleMarketCheckoutChildOrdersRefunded(
   const transactionIds = children.map((child) =>
     marketCheckoutChildPaymentId(input.checkoutId, child.orderId),
   );
-  const settledRows = await db
-    .select({
-      transactionId: paymentTransactions.transactionId,
-      orderId: paymentTransactions.orderId,
-      amountCents: paymentTransactions.amountCents,
-    })
-    .from(paymentTransactions)
-    .where(
-      and(
-        inArray(paymentTransactions.transactionId, transactionIds),
-        // A partially refunded share can still be refunded in full.
-        inArray(paymentTransactions.status, ["paid", "partial_refunded"]),
-      ),
-    )
-    .all();
-  if (settledRows.length === 0) {
-    return { settled: 0 };
-  }
+  const timestamp = sql`${input.nowMs ?? Date.now()}`;
 
-  const nowMs = input.nowMs ?? Date.now();
-  const timestamp = sql`${nowMs}`;
-  const statements: Array<BatchItem<"sqlite">> = [];
-
-  for (const row of settledRows) {
-    statements.push(
-      db
-        .update(paymentTransactions)
-        .set({ status: input.status, updatedAt: timestamp })
-        .where(eq(paymentTransactions.transactionId, row.transactionId)),
-      db
-        .update(orders)
-        .set({
-          paymentStatus: input.status,
-          ...(input.status === "refunded"
-            ? { refundAmountCents: row.amountCents }
-            : {}),
-          updatedAt: timestamp,
-        })
-        .where(
-          and(
-            eq(orders.id, row.orderId),
-            eq(orders.paymentTransactionId, row.transactionId),
-          ),
-        ),
+  // Another delivery may write between the read and the batch; its rows then
+  // no longer match and the shares are worked out again from what it left.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const rows = await db
+      .select({
+        transactionId: paymentTransactions.transactionId,
+        orderId: paymentTransactions.orderId,
+        amountCents: paymentTransactions.amountCents,
+        currency: paymentTransactions.currency,
+        status: paymentTransactions.status,
+        marketRefundedCents,
+        refundAmountCents: orders.refundAmountCents,
+      })
+      .from(paymentTransactions)
+      .leftJoin(
+        orders,
+        eq(orders.paymentTransactionId, paymentTransactions.transactionId),
+      )
+      .where(inArray(paymentTransactions.transactionId, transactionIds))
+      .all();
+    const open = rows.filter(
+      // A partially refunded share can still be refunded in full.
+      (row) => row.status === "paid" || row.status === "partial_refunded",
     );
-  }
+    if (open.length === 0) return { settled: 0 };
 
-  await db.batch(statements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
-  return { settled: settledRows.length };
+    const remaining = open.map((row) =>
+      Math.max(0, row.amountCents - (row.refundAmountCents ?? 0)),
+    );
+    const recorded = rows.reduce(
+      (sum, row) => sum + row.marketRefundedCents,
+      0,
+    );
+    const shares =
+      input.status === "refunded"
+        ? remaining
+        : spreadRefund(
+            input.refundedTotalCents - recorded,
+            remaining,
+            open[0].currency,
+          );
+
+    const statements = open.flatMap((row, index) => {
+      const unchanged = and(
+        eq(paymentTransactions.transactionId, row.transactionId),
+        eq(paymentTransactions.status, row.status),
+        sql`${marketRefundedCents} = ${row.marketRefundedCents}`,
+      );
+      return [
+        db
+          .update(orders)
+          .set({
+            paymentStatus: input.status,
+            refundAmountCents:
+              input.status === "refunded"
+                ? row.amountCents
+                : sql`MIN(${row.amountCents}, COALESCE(${orders.refundAmountCents}, 0) + ${shares[index]})`,
+            updatedAt: timestamp,
+          })
+          .where(
+            and(
+              eq(orders.id, row.orderId),
+              eq(orders.paymentTransactionId, row.transactionId),
+              exists(
+                db
+                  .select({ id: paymentTransactions.transactionId })
+                  .from(paymentTransactions)
+                  .where(unchanged),
+              ),
+            ),
+          )
+          .returning({ id: orders.id }),
+        db
+          .update(paymentTransactions)
+          .set({
+            status: input.status,
+            metadata: sql`json_set(COALESCE(${paymentTransactions.metadata}, '{}'), ${MARKET_REFUNDED_PATH}, ${row.marketRefundedCents + shares[index]})`,
+            updatedAt: timestamp,
+          })
+          .where(unchanged)
+          .returning({ id: paymentTransactions.transactionId }),
+      ];
+    });
+    const results = await db.batch(
+      statements as [
+        (typeof statements)[number],
+        ...(typeof statements)[number][],
+      ],
+    );
+    if (open.every((_, index) => results[index * 2 + 1].length > 0)) {
+      return { settled: open.length };
+    }
+  }
+  throw new Error(
+    `Market checkout ${input.checkoutId} refund kept changing while it was being recorded`,
+  );
+}
+
+/** Split a refund by what each share has left, never past it. */
+function spreadRefund(
+  refundCents: number,
+  remaining: number[],
+  currency: string | null,
+): number[] {
+  const total = Math.min(
+    Math.max(0, refundCents),
+    remaining.reduce((sum, cents) => sum + cents, 0),
+  );
+  const code = normalizeCurrencyCode(currency);
+  // MYR steps by one cent: the fallback for an unknown currency or an amount
+  // that is off its step, which must still be recorded in full.
+  const step = code && isCurrencyAlignedCents(total, code) ? code : "MYR";
+  return allocateCents(total, remaining, step);
+}
+
+/** What each child's own refunds (POS, /payments/refund) already gave back. */
+export async function readMarketCheckoutChildRefunds(
+  env: Env,
+  paymentIds: string[],
+): Promise<Map<string, { status: string | null; refundedCents: number }>> {
+  if (paymentIds.length === 0) return new Map();
+  const rows = await drizzle(env.DB)
+    .select({
+      paymentId: orders.paymentTransactionId,
+      status: orders.paymentStatus,
+      refundedCents: orders.refundAmountCents,
+    })
+    .from(orders)
+    .where(inArray(orders.paymentTransactionId, paymentIds))
+    .all();
+  return new Map(
+    rows.map((row) => [
+      String(row.paymentId),
+      { status: row.status, refundedCents: row.refundedCents ?? 0 },
+    ]),
+  );
 }
 
 /**

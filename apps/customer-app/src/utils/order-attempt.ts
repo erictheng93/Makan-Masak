@@ -132,6 +132,12 @@ export async function submitOrderAttempt(options: {
       order,
       // Cancelled since it was placed: not an order the diner still has.
       cancelled: !!response.replayed && order.status === "cancelled",
+      // Served or settled: asking for the same dishes now is another round.
+      finished:
+        !!response.replayed &&
+        ["cancelled", "delivered", "paid", "refunded"].includes(
+          order.status ?? "",
+        ),
     };
   };
 
@@ -171,8 +177,8 @@ export async function submitOrderAttempt(options: {
     });
 
     try {
-      const { order, cancelled } = await post(current);
-      return cancelled ? submit() : { order };
+      const { order, finished } = await post(current);
+      return finished ? submit() : { order };
     } catch (error) {
       const code = errorCode(error);
       if (code === "CLIENT_MUTATION_PAYLOAD_MISMATCH") {
