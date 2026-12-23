@@ -141,6 +141,27 @@ describe("Locale Consistency", () => {
     expect(offenders, offenders.join("\n")).toEqual([]);
   });
 
+  // `@` starts a linked message in vue-i18n, so "your@email.com" does not
+  // compile and `t()` throws. That took down /register and /forgot-password.
+  // Write a literal `@` as `{'@'}`.
+  it("compiles every message in every locale", async () => {
+    const offenders: string[] = [];
+
+    for (const { code } of SUPPORTED_LANGUAGES) {
+      await switchLanguage(code as SupportedLanguage);
+      for (const key of flattenKeys(localeMessages(code))) {
+        try {
+          testI18n.t(key);
+        } catch {
+          offenders.push(`${code}: ${key}`);
+        }
+      }
+    }
+
+    expect(offenders).toEqual([]);
+    expect(testI18n.t("auth.emailPlaceholderForgot")).toBe("your@email.com");
+  });
+
   it("renders the add-to-cart total instead of a bare currency symbol", () => {
     SUPPORTED_LANGUAGES.forEach(({ code }) => {
       switchLanguage(code as SupportedLanguage);
