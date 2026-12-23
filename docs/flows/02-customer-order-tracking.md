@@ -98,7 +98,7 @@ pending ──→ confirmed ──→ preparing ──→ ready ──→ delive
 | 訪客 realtime token 過期 | `onAuthFailure` 清快取；顧客頁退化成手動 refetch | — | 🟡 P2 |
 | 訂單取消時歸還庫存 | 先以 CAS 改成 `cancelled`，沒改到就整批回滾，避免重複歸還 | — | 🔴 P0 |
 | 顧客取消已付款訂單 | 409，請店員處理 | `ORDER_PAID_CANCEL_REQUIRES_STAFF` | 🔴 P0（已防） |
-| 店員（0／1／4）取消已付款訂單 | 同一批寫入全額退還尚未退的金額；其他角色 403 | `INSUFFICIENT_ROLE` | 🔴 P0（已防） |
+| 店主／平台管理員（1／0）取消已付款訂單 | 同一批記錄尚未退的金額為已退款（只記帳，錢由店員退回）；其他角色 403 | `INSUFFICIENT_ROLE` | 🔴 P0（已防） |
 | 取消市集結帳付款的訂單 | 409，須先由平台退還市集結帳 | `MARKET_PAID_ORDER_REFUND_FIRST` | 🔴 P0（已防） |
 | 取消途中有付款或退款落地 | 409，什麼都不寫；重新載入後再取消 | `ORDER_VERSION_CONFLICT` | 🔴 P0（已防） |
 

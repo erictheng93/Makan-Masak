@@ -1515,7 +1515,7 @@
             </li>
             <li>
               Ang pagkansela ng order (DELETE /api/v1/orders/:id) ay para lang sa role 0／1, at may opsyonal na reason (kapag lumampas sa 500
-              karakter, puputulin ito, hindi tatanggihan); hindi makakakansela ang cashier na role 4.
+              karakter, puputulin ito, hindi tatanggihan); hindi makakakansela ang cashier na role 4. Kapag kinansela ang bayad nang order, itinatala lang ng system ang refund at hindi nito awtomatikong ibinabalik ang pera: kunin ang cash sa cash drawer at ibigay sa customer, at i-refund nang hiwalay sa card terminal ang bayad sa card. Ang order na binayaran sa market checkout ay makakansela lang matapos ang market refund. Ang service booking na binayaran gamit ang stored credits ay awtomatikong ibinabalik sa orihinal na card.
             </li>
             <li>
               Ang kitchen ticket (receipts table na receiptType=kitchen, para sa papel na order ng Print Agent) ay nagagawa kapag naging confirmed ang status; kapag nabigo ang paggawa, log lang ang itatala (walang rollback ng order, walang alert, walang awtomatikong muling paggawa), kaya posibleng walang kitchen ticket ang order na confirmed na. Ang kitchen display ay naglilista ng order ayon sa status ng order at hindi bumabasa ng ticket, kaya hindi apektado ang screen ng chef; ang apektado lang ay ang mga restaurant na gumagamit ng papel na ticket, na kailangang kumpirmahin sa detalye ng order. Kilalang kakulangan: ang pagkumpirma ng wait list pre-order (confirmWaitingListPreOrders) ay direktang nagba-batch update sa confirmed at hindi gumagawa ng kitchen ticket.

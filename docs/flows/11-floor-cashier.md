@@ -61,12 +61,14 @@ POS 收款與班次的記帳規則如下：`totalSales` 累加全部付款方式
 | 1 | 建立退款 | `POST /api/v1/pos/refunds/create`（必帶收銀機／班次標頭） |
 | 2 | 審核 | 收銀員（role 4）建立後維持 `processing`；Admin/Owner 用 `POST /pos/refunds/:refundId/approve` 結清，或 `/reject` ／ `/cancel` |
 | — | 針對金流交易的退款 | `POST /api/v1/payments/refund`（role 0/1/4） |
-| — | 取消已付款的訂單 | `DELETE /api/v1/orders/:id` 或狀態改 `cancelled`；自動退還尚未退的金額 |
+| — | 取消已付款的訂單 | `DELETE /api/v1/orders/:id` 或狀態改 `cancelled`；限 role 0/1；自動記錄尚未退的金額為已退款 |
 
 Admin/Owner 自己建立的 POS 退款會同步結清；收銀員不能自行完成退款。核准端點沿用
 既有的 Admin/Owner 權限，並以同一個 finalizer 寫入 `orders.refund_amount_cents`、
 `orders.payment_status`、班次退款統計，以及（若為 active 班次的現金退款）錢櫃流動。
 目前沒有可靠的退款金額門檻設定可套用，因此不另行發明門檻或 schema。
+
+**系統只記帳，不會動到顧客的錢**：現金由店員從錢櫃交還，刷卡須在刷卡機上另外退刷。
 
 取消已付款的訂單會在同一批寫入 `refund_transactions`、付款稽核與班次退款統計；收現的部分
 另寫負數的 `cash_movements(type=refund)`。只有原收款班次仍是 active 才動班次與錢櫃，已結班的

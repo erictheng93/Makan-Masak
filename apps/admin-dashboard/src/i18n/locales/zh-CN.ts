@@ -482,8 +482,10 @@ const zhCN: Messages = {
     },
     confirms: {
       cancelOrder: "确定要取消订单 {number} 吗？",
+      cancelPaidOrderCash:
+        "取消订单 {number}？系统只会记录退款，不会自动把钱退给顾客。请从钱箱取出 {amount} 交还顾客。",
       cancelPaidOrder:
-        "确定要取消订单 {number} 吗？请将已付款的 {amount} 退还给顾客，系统会记录这笔退款。",
+        "取消订单 {number}？系统只会记录退款 {amount}，不会自动把钱退给顾客。刷卡的部分请在刷卡机上操作退款，现金的部分请从钱箱取出交还。",
       cancelOrderTitle: "取消订单",
       cancelOrderConfirm: "确定取消订单",
       refundOrder: "确定要退款订单 {number} 吗？此操作无法撤销。",

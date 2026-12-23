@@ -327,15 +327,24 @@ describe("OrdersView", () => {
   );
 
   it.each([
-    ["pending", undefined, "orders.confirms.cancelOrder"],
-    ["completed", undefined, "orders.confirms.cancelPaidOrder $120"],
-    ["partial_refunded", 50, "orders.confirms.cancelPaidOrder $70"],
+    ["pending", "cash", undefined, "orders.confirms.cancelOrder"],
+    [
+      "completed",
+      "cash",
+      undefined,
+      "orders.confirms.cancelPaidOrderCash $120",
+    ],
+    ["completed", "card", undefined, "orders.confirms.cancelPaidOrder $120"],
+    // A split payment reaches the client without a method.
+    ["completed", undefined, undefined, "orders.confirms.cancelPaidOrder $120"],
+    ["partial_refunded", "cash", 50, "orders.confirms.cancelPaidOrderCash $70"],
   ] as const)(
-    "says what cancelling an order with payment %s refunds",
-    async (paymentStatus, refundAmount, message) => {
+    "says how to return the money for payment %s by %s",
+    async (paymentStatus, paymentMethod, refundAmount, message) => {
       const order = makeOrder({
         totalAmount: 120,
         paymentStatus,
+        paymentMethod,
         refundAmount,
       });
       orderStore.orders = [order];

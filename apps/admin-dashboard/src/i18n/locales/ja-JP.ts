@@ -491,8 +491,10 @@ const jaJP: Messages = {
     },
     confirms: {
       cancelOrder: "注文 {number} をキャンセルしてもよろしいですか？",
+      cancelPaidOrderCash:
+        "注文 {number} をキャンセルしますか？システムは返金を記録するだけで、お客様への返金は自動では行われません。レジから {amount} を取り出してお客様にお渡しください。",
       cancelPaidOrder:
-        "注文 {number} をキャンセルしますか？お支払い済みの {amount} をお客様に返金してください。返金は記録されます。",
+        "注文 {number} をキャンセルしますか？システムは {amount} の返金を記録するだけで、お客様への返金は自動では行われません。カード払いの分は決済端末で返金し、現金の分はレジから取り出してお渡しください。",
       cancelOrderTitle: "注文をキャンセル",
       cancelOrderConfirm: "キャンセルする",
       refundOrder: "注文 {number} を返金しますか？この操作は取り消せません。",

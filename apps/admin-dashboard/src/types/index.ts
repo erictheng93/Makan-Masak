@@ -1,6 +1,10 @@
 // Re-export canonical OrderStatus from shared-types (string union, not enum).
 // Use string literals directly: "pending", "confirmed", etc. — not OrderStatus.PENDING.
-import type { OrderPaymentStatus, OrderStatus } from "@makanmasak/shared-types";
+import type {
+  OrderPaymentMethod,
+  OrderPaymentStatus,
+  OrderStatus,
+} from "@makanmasak/shared-types";
 import type { UserId } from "./api-user";
 export type { UserId } from "./api-user";
 export type { OrderStatus } from "@makanmasak/shared-types";
@@ -147,6 +151,8 @@ export interface Order {
     | "grabfood";
   paymentTransactionId?: string;
   paymentStatus?: OrderPaymentStatus;
+  /** Absent when split, or when the API has no name for the method. */
+  paymentMethod?: OrderPaymentMethod;
   subtotal?: number;
   totalAmount: number;
   /** Already returned to the customer; absent when nothing was. */

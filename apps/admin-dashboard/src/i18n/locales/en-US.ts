@@ -495,8 +495,10 @@ const enUS: Messages = {
     },
     confirms: {
       cancelOrder: "Are you sure you want to cancel order {number}?",
+      cancelPaidOrderCash:
+        "Cancel order {number}? The system only records the refund. It does not return the money. Take {amount} from the cash drawer and give it to the customer.",
       cancelPaidOrder:
-        "Cancel order {number}? Return the {amount} already paid to the customer. The refund will be recorded.",
+        "Cancel order {number}? The system only records the {amount} refund. It does not return the money. Refund any card payment on the card terminal, and return any cash from the drawer.",
       cancelOrderTitle: "Cancel order",
       cancelOrderConfirm: "Yes, cancel order",
       refundOrder: "Refund order {number}? This cannot be undone.",

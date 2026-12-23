@@ -495,8 +495,10 @@ const idID: Messages = {
     },
     confirms: {
       cancelOrder: "Apakah Anda yakin ingin membatalkan pesanan {number}?",
+      cancelPaidOrderCash:
+        "Batalkan pesanan {number}? Sistem hanya mencatat pengembalian dana dan tidak otomatis mengembalikan uang. Ambil {amount} dari laci kas dan serahkan kepada pelanggan.",
       cancelPaidOrder:
-        "Batalkan pesanan {number}? Kembalikan {amount} yang sudah dibayar kepada pelanggan. Pengembalian dana ini akan dicatat.",
+        "Batalkan pesanan {number}? Sistem hanya mencatat pengembalian dana {amount} dan tidak otomatis mengembalikan uang. Untuk pembayaran kartu, lakukan refund di mesin kartu; untuk tunai, ambil dari laci kas dan serahkan kepada pelanggan.",
       cancelOrderTitle: "Batalkan pesanan",
       cancelOrderConfirm: "Ya, batalkan pesanan",
       refundOrder:

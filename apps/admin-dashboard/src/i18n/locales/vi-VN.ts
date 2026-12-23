@@ -490,8 +490,10 @@ const viVN: Messages = {
     },
     confirms: {
       cancelOrder: "Bạn có chắc muốn hủy đơn hàng {number} không?",
+      cancelPaidOrderCash:
+        "Hủy đơn hàng {number}? Hệ thống chỉ ghi nhận việc hoàn tiền, không tự động trả tiền cho khách. Hãy lấy {amount} từ ngăn kéo tiền và trả cho khách.",
       cancelPaidOrder:
-        "Hủy đơn hàng {number}? Hãy hoàn lại {amount} đã thanh toán cho khách. Hệ thống sẽ ghi nhận khoản hoàn tiền này.",
+        "Hủy đơn hàng {number}? Hệ thống chỉ ghi nhận khoản hoàn {amount}, không tự động trả tiền cho khách. Phần trả bằng thẻ phải hoàn trên máy quẹt thẻ, phần tiền mặt lấy từ ngăn kéo tiền để trả khách.",
       cancelOrderTitle: "Huỷ đơn hàng",
       cancelOrderConfirm: "Xác nhận huỷ đơn",
       refundOrder: "Hoàn tiền đơn {number}? Thao tác này không thể hoàn tác.",

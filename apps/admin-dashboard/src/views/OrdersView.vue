@@ -992,7 +992,7 @@ const updateOrderStatus = async (order: Order) => {
 };
 
 const cancelOrder = async (order: Order) => {
-  // Cancelling a paid order refunds whatever has not been returned yet.
+  // Cancelling a paid order only records the refund: staff return the money.
   const isPaid =
     order.paymentStatus === "completed" ||
     order.paymentStatus === "partial_refunded";
@@ -1004,10 +1004,15 @@ const cancelOrder = async (order: Order) => {
     // which 取消 aborted the dialog and which cancelled the order.
     title: t("orders.confirms.cancelOrderTitle"),
     message: isPaid
-      ? t("orders.confirms.cancelPaidOrder", {
-          number: getOrderNumber(order),
-          amount: formatPrice(order.totalAmount - (order.refundAmount ?? 0)),
-        })
+      ? t(
+          order.paymentMethod === "cash"
+            ? "orders.confirms.cancelPaidOrderCash"
+            : "orders.confirms.cancelPaidOrder",
+          {
+            number: getOrderNumber(order),
+            amount: formatPrice(order.totalAmount - (order.refundAmount ?? 0)),
+          },
+        )
       : t("orders.confirms.cancelOrder", { number: getOrderNumber(order) }),
     confirmLabel: t("orders.confirms.cancelOrderConfirm"),
   });

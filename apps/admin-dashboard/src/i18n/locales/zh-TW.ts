@@ -485,8 +485,10 @@ const zhTWCore = {
     },
     confirms: {
       cancelOrder: "確定要取消訂單 {number} 嗎？",
+      cancelPaidOrderCash:
+        "取消訂單 {number}？系統只會記錄退款，不會自動把錢退給顧客。請從錢櫃取出 {amount} 交還顧客。",
       cancelPaidOrder:
-        "確定要取消訂單 {number} 嗎？請將已付款的 {amount} 退還給顧客，系統會記錄這筆退款。",
+        "取消訂單 {number}？系統只會記錄退款 {amount}，不會自動把錢退給顧客。刷卡的部分請到刷卡機操作退刷，現金的部分請從錢櫃取出交還。",
       cancelOrderTitle: "取消訂單",
       cancelOrderConfirm: "確定取消訂單",
       refundOrder: "確定要退款訂單 {number} 嗎？此操作無法復原。",
