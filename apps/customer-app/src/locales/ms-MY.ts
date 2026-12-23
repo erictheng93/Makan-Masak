@@ -79,7 +79,7 @@ export const waitingListMsMy = {
     errors: {
       invalidPhone: "Masukkan nombor mudah alih Taiwan bermula dengan 09.",
       rateLimited:
-        "Terlalu banyak permintaan senarai menunggu daripada nombor atau sambungan ini. Cuba lagi nanti, atau minta staf daftarkan anda.",
+        "Terlalu banyak permintaan senarai menunggu daripada sambungan ini. Cuba lagi nanti, atau minta staf daftarkan anda.",
       joinFailed: "Tidak dapat menyertai giliran. Sila cuba lagi.",
       lookupFailed: "Tiada tiket aktif dijumpai untuk nombor telefon ini.",
       ticketLoadFailed: "Tidak dapat memuat tiket ini.",

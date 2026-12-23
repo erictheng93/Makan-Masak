@@ -85,9 +85,18 @@ vi.mock("../../../middleware/auth", () => ({
   ),
 }));
 
+// The real gate prefers the caller's own restaurant when it sees a user.
+const gate = vi.hoisted(() => ({ users: [] as unknown[] }));
 vi.mock("../../../middleware/moduleGate", () => ({
   moduleGate: vi.fn(
-    () => async (_c: unknown, next: () => Promise<void>) => next(),
+    () =>
+      async (
+        c: { get: (key: string) => unknown },
+        next: () => Promise<void>,
+      ) => {
+        gate.users.push(c.get("user"));
+        await next();
+      },
   ),
 }));
 
@@ -192,6 +201,7 @@ const entry = {
 
 beforeEach(() => {
   counters.store = createCounterStore();
+  gate.users = [];
   vi.clearAllMocks();
   auth.user = {
     id: "user-7",
@@ -268,13 +278,16 @@ describe("waiting list routes", () => {
     });
 
     expect(response.status).toBe(201);
-    expect(serviceFns.joinWaitingList).toHaveBeenCalledWith({
-      restaurantId: "rest-1",
-      customerName: "Amy",
-      customerPhone: "0912345678",
-      partySize: 2,
-      customerId: "customer-1",
-    });
+    expect(serviceFns.joinWaitingList).toHaveBeenCalledWith(
+      {
+        restaurantId: "rest-1",
+        customerName: "Amy",
+        customerPhone: "0912345678",
+        partySize: 2,
+        customerId: "customer-1",
+      },
+      { maySendSms: expect.any(Function) },
+    );
 
     const invalid = await request("/", "POST", {
       restaurantId: "rest-1",
@@ -556,23 +569,63 @@ describe("waiting list join limits", () => {
   const ip = { "CF-Connecting-IP": "203.0.113.10" };
   const phone = (i: number) => `09${String(i).padStart(8, "0")}`;
 
-  it("lets one number join 5 times a day across restaurants, however it is typed", async () => {
+  /** Asks what the service asks just before it texts the joiner. */
+  const askToText = () =>
+    Promise.all(
+      serviceFns.joinWaitingList.mock.calls.map(([, options]) =>
+        options.maySendSms(),
+      ),
+    );
+
+  it("texts one number 5 times a day across restaurants but never refuses the join", async () => {
     const responses = await Promise.all(
       Array.from({ length: 8 }, (_, i) =>
         join(i % 2 ? "0912-345-678" : "0912345678", {}, `rest-${i}`),
       ),
     );
 
-    expect(responses.map((r) => r.status).sort()).toEqual([
-      201, 201, 201, 201, 201, 429, 429, 429,
-    ]);
+    expect(responses.every((r) => r.status === 201)).toBe(true);
+    expect((await askToText()).filter(Boolean)).toHaveLength(5);
+  });
+
+  it("stops texting for a restaurant after 500 a day", async () => {
+    await join("0912345678");
+    const [, options] = serviceFns.joinWaitingList.mock.calls[0];
+    const store = counters.store as D1EphemeralStore;
+    const day = Math.floor(Date.now() / 86_400_000);
+    await store.put(`waiting_sms_shop:rest-1:${day}`, "499", {
+      expirationTtl: 60,
+    });
+
+    expect(await options.maySendSms()).toBe(true);
+    expect(await options.maySendSms()).toBe(false);
+  });
+
+  it("counts an IPv6 /64 as one address", async () => {
+    const responses = await Promise.all(
+      Array.from({ length: 25 }, (_, i) =>
+        join(phone(i), {
+          "CF-Connecting-IP": i % 2 ? `2001:DB8::${i}` : `2001:db8:0:0:${i}::1`,
+        }),
+      ),
+    );
+    expect(responses.filter((r) => r.status === 201)).toHaveLength(20);
     const refused = responses.find((r) => r.status === 429)!;
     expect(Number(refused.headers.get("Retry-After"))).toBeGreaterThan(0);
     expect(await refused.json()).toMatchObject({
       success: false,
       error: { code: "WAITING_LIST_RATE_LIMITED" },
     });
-    expect(serviceFns.joinWaitingList).toHaveBeenCalledTimes(5);
+
+    const elsewhere = await join(phone(99), {
+      "CF-Connecting-IP": "2001:db8:0:1::1",
+    });
+    expect(elsewhere.status).toBe(201);
+  });
+
+  it("gates on the shop being joined, not the staff caller's own", async () => {
+    await join("0912345678", { "x-test-staff": "1" }, "rest-2");
+    expect(gate.users).toEqual([undefined]);
   });
 
   it("lets one address join 20 times an hour", async () => {

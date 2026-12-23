@@ -1201,8 +1201,6 @@ const enUS: Messages = {
     subtitle: "Manage restaurant waiting queue",
     addCustomer: "Add to Queue",
     addSuccess: "Added to waiting list successfully",
-    addRateLimited:
-      "This phone number has reached today's waiting list limit. Check the number or try again tomorrow.",
     addError: "Failed to add to waiting list",
     loadError: "Failed to load waiting list",
     callCustomer: "Call Customer",

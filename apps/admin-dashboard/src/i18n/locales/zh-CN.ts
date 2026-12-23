@@ -1078,8 +1078,6 @@ const zhCN: Messages = {
     subtitle: "管理餐厅候位队列",
     addCustomer: "新增候位",
     addSuccess: "加入候位成功",
-    addRateLimited:
-      "此手机号今天加入排队的次数已达上限，请确认号码或明天再试。",
     addError: "加入候位失败",
     loadError: "加载候位列表失败",
     callCustomer: "叫号",

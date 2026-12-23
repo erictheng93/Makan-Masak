@@ -69,23 +69,79 @@ async function waitUntilBackgroundTasks(
 
 /**
  * Every join can send a billable SMS to whatever number the caller typed. The
- * IP budget is generous because a shop's Wi-Fi puts many diners behind one
- * address; the phone budget is tight but allows join, cancel and rejoin.
+ * join itself is limited per address, generously because a shop's Wi-Fi puts
+ * many diners behind one. The SMS budgets only suppress the message: refusing
+ * the join would let anyone lock a stranger's number out of every queue.
  */
 const JOIN_IP_BUDGET = { limit: 20, windowSeconds: 60 * 60 };
-const JOIN_PHONE_BUDGET = { limit: 5, windowSeconds: 24 * 60 * 60 };
+const SMS_PHONE_BUDGET = { limit: 5, windowSeconds: 24 * 60 * 60 };
+const SMS_RESTAURANT_BUDGET = { limit: 500, windowSeconds: 24 * 60 * 60 };
 
-async function enforceJoinLimits(
+/** Seconds until the budget renews when it is spent, otherwise null. */
+async function spendBudget(
+  env: Env,
+  key: string,
+  budget: { limit: number; windowSeconds: number },
+): Promise<number | null> {
+  const now = Date.now();
+  const windowMs = budget.windowSeconds * 1000;
+  const count = await ephemeralStore(env).increment(
+    `${key}:${Math.floor(now / windowMs)}`,
+    { limit: budget.limit, expirationTtl: budget.windowSeconds },
+  );
+  return count === null
+    ? Math.ceil((windowMs - (now % windowMs)) / 1000)
+    : null;
+}
+
+/** One IPv6 subscriber holds a whole /64, so count that rather than an address. */
+function addressKey(ip: string): string {
+  if (!ip.includes(":")) return ip;
+  const [head, tail] = ip.split("::");
+  const groups = head ? head.split(":") : [];
+  if (tail !== undefined) {
+    const after = tail ? tail.split(":").length : 0;
+    while (groups.length + after < 8) groups.push("0");
+  }
+  return groups
+    .slice(0, 4)
+    .map((group) => group.toLowerCase().replace(/^0+(?=.)/, ""))
+    .join(":");
+}
+
+async function enforceJoinLimit(
   c: Context<{ Bindings: Env; Variables: { user: AuthUser } }>,
-  body: JoinWaitingListRequest,
+  restaurantId: string,
 ): Promise<void> {
   // Staff add walk-ins through this route from one address.
   const user = c.get("user");
   const isStaff =
     !!user &&
     [0, 1, 3, 4].includes(user.role) &&
-    (user.role === 0 || String(user.restaurantId) === body.restaurantId);
+    (user.role === 0 || String(user.restaurantId) === restaurantId);
   const ip = c.req.header("CF-Connecting-IP");
+  if (!ip || isStaff) return;
+
+  const retryAfter = await spendBudget(
+    c.env,
+    `waiting_join_ip:${addressKey(ip)}`,
+    JOIN_IP_BUDGET,
+  );
+  if (retryAfter !== null) {
+    c.header("Retry-After", String(retryAfter));
+    throw new ApiError(
+      "WAITING_LIST_RATE_LIMITED",
+      "Too many waiting list requests. Please try again later.",
+      429,
+      { retryAfter },
+    );
+  }
+}
+
+async function mayTextJoiner(
+  env: Env,
+  body: JoinWaitingListRequest,
+): Promise<boolean> {
   // The phone budget spans restaurants. Hashed: keys must not hold numbers.
   const digest = await crypto.subtle.digest(
     "SHA-256",
@@ -94,31 +150,19 @@ async function enforceJoinLimits(
   const phoneHash = Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("");
-
-  const store = ephemeralStore(c.env);
-  const now = Date.now();
-  // IP first, so a caller over that budget cannot use up a number's budget.
-  for (const budget of [
-    ip && !isStaff ? { ...JOIN_IP_BUDGET, key: `ip:${ip}` } : null,
-    { ...JOIN_PHONE_BUDGET, key: `phone:${phoneHash}` },
-  ]) {
-    if (!budget) continue;
-    const windowMs = budget.windowSeconds * 1000;
-    const count = await store.increment(
-      `waiting_join_${budget.key}:${Math.floor(now / windowMs)}`,
-      { limit: budget.limit, expirationTtl: budget.windowSeconds },
-    );
-    if (count === null) {
-      const retryAfter = Math.ceil((windowMs - (now % windowMs)) / 1000);
-      c.header("Retry-After", String(retryAfter));
-      throw new ApiError(
-        "WAITING_LIST_RATE_LIMITED",
-        "Too many waiting list requests. Please try again later.",
-        429,
-        { retryAfter },
-      );
-    }
-  }
+  // Phone first, so a spent number does not use up the restaurant's budget.
+  return (
+    (await spendBudget(
+      env,
+      `waiting_sms_phone:${phoneHash}`,
+      SMS_PHONE_BUDGET,
+    )) === null &&
+    (await spendBudget(
+      env,
+      `waiting_sms_shop:${body.restaurantId}`,
+      SMS_RESTAURANT_BUDGET,
+    )) === null
+  );
 }
 
 /**
@@ -131,8 +175,9 @@ async function enforceJoinLimits(
 app.post(
   "/",
   optionalCanonicalCustomerAuthMiddleware,
-  optionalAuth,
   moduleGate("reservations", resolveRestaurantIdFromJsonBody),
+  // After the gate, which would otherwise check a staff caller's own shop.
+  optionalAuth,
   async (c) => {
     const body = await c.req.json<JoinWaitingListRequest>();
     const customer = c.get("customer");
@@ -149,11 +194,11 @@ app.post(
     }
 
     requireWaitingRestaurantScope(c.env, body.restaurantId);
-    await enforceJoinLimits(c, body);
-    const entry = await service.joinWaitingList({
-      ...body,
-      customerId: customer?.id,
-    });
+    await enforceJoinLimit(c, body.restaurantId);
+    const entry = await service.joinWaitingList(
+      { ...body, customerId: customer?.id },
+      { maySendSms: () => mayTextJoiner(c.env, body) },
+    );
     if (entry.alreadyJoined) await requireWaitingTicketAccess(c, entry);
     await waitUntilBackgroundTasks(c, service);
 

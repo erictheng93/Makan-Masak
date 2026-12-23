@@ -1211,8 +1211,6 @@ const idID: Messages = {
     subtitle: "Kelola antrian tunggu restoran",
     addCustomer: "Tambah ke Daftar Tunggu",
     addSuccess: "Berhasil ditambahkan ke daftar tunggu",
-    addRateLimited:
-      "Nomor ini sudah mencapai batas antrean hari ini. Periksa nomornya atau coba lagi besok.",
     addError: "Gagal menambahkan ke daftar tunggu",
     loadError: "Gagal memuat daftar tunggu",
     callCustomer: "Panggil Pelanggan",

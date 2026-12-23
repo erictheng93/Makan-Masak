@@ -1094,8 +1094,6 @@ const viVN: Messages = {
     subtitle: "Quản lý hàng đợi nhà hàng",
     addCustomer: "Thêm vào hàng chờ",
     addSuccess: "Thêm vào hàng chờ thành công",
-    addRateLimited:
-      "Số điện thoại này đã đạt giới hạn đăng ký chờ hôm nay. Hãy kiểm tra số hoặc thử lại vào ngày mai.",
     addError: "Thêm vào hàng chờ thất bại",
     loadError: "Tải danh sách chờ thất bại",
     callCustomer: "Gọi khách",

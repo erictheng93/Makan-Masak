@@ -75,7 +75,7 @@ export const waitingListIdId = {
     errors: {
       invalidPhone: "Masukkan nomor ponsel Taiwan yang diawali 09.",
       rateLimited:
-        "Terlalu banyak permintaan antrean dari nomor atau koneksi ini. Coba lagi nanti, atau minta staf mendaftarkanmu.",
+        "Terlalu banyak permintaan antrean dari koneksi ini. Coba lagi nanti, atau minta staf mendaftarkanmu.",
       joinFailed: "Tidak dapat bergabung dalam antrian. Coba lagi.",
       lookupFailed: "Tidak ada tiket aktif untuk nomor telepon ini.",
       ticketLoadFailed: "Tidak dapat memuat tiket ini.",

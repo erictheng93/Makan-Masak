@@ -1227,8 +1227,6 @@ const zhTWCore = {
     subtitle: "管理餐廳候位隊列",
     addCustomer: "新增候位",
     addSuccess: "加入候位成功",
-    addRateLimited:
-      "此手機號碼今天加入候位的次數已達上限，請確認號碼或明天再試。",
     addError: "加入候位失敗",
     loadError: "載入候位列表失敗",
     callCustomer: "叫號",

@@ -1096,8 +1096,6 @@ const jaJP: Messages = {
     subtitle: "レストランの待機列を管理",
     addCustomer: "待機リストに追加",
     addSuccess: "待機リストに追加されました",
-    addRateLimited:
-      "この電話番号は本日の順番待ち登録の上限に達しました。番号を確認するか、明日もう一度お試しください。",
     addError: "待機リストへの追加に失敗しました",
     loadError: "待機リストの読み込みに失敗しました",
     callCustomer: "顧客を呼び出す",

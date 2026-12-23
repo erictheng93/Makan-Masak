@@ -73,8 +73,7 @@ export const waitingListZhCn = {
     },
     errors: {
       invalidPhone: "请输入 09 开头的台湾手机号。",
-      rateLimited:
-        "此手机号或网络加入排队的次数过多，请稍后再试，或直接向店员登记。",
+      rateLimited: "此网络加入排队的次数过多，请稍后再试，或直接向店员登记。",
       joinFailed: "暂时无法加入排队，请稍后重试。",
       lookupFailed: "未找到该手机号的有效排队。",
       ticketLoadFailed: "无法载入排队号码。",
