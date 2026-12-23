@@ -509,12 +509,6 @@ export class PlanChangeService {
       return { sub, deferred: "open_cash_shift" };
     }
 
-    // Snapshot the cycle that is ending on the tier it was used on, before
-    // its dates are replaced (closeDueCycles would otherwise never see it).
-    await new BillingCycleService(this.env).closeDueCycles(
-      now,
-      sub.restaurantId,
-    );
     const updated = await this.switchTier(sub, toTier, effectiveAt, now, true);
     if (!updated) {
       return { sub: await this.load(sub.restaurantId), deferred: null };
@@ -536,6 +530,12 @@ export class PlanChangeService {
     now: number,
     guardPending: boolean,
   ): Promise<Subscription | undefined> {
+    // Snapshot a cycle that has ended on the tier it was used on, before its
+    // dates are replaced (closeDueCycles would otherwise never see it).
+    await new BillingCycleService(this.env).closeDueCycles(
+      now,
+      sub.restaurantId,
+    );
     const [updated] = await this.db
       .update(shopSubscriptions)
       .set({

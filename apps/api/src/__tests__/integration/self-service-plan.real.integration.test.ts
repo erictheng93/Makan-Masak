@@ -497,6 +497,58 @@ describe("scheduled downgrades", () => {
   });
 });
 
+describe("immediate changes after the cycle ended but before the closer ran", () => {
+  it.each(["requestChange", "adminChange"] as const)(
+    "%s closes the ended cycle on the old tier first",
+    async (method) => {
+      const now = Date.now();
+      const end = now - 2 * 60 * 60 * 1000;
+      const start = end - DEFAULT_BILLING_CYCLE_MS;
+      const { restaurantId, ownerId } = await shop({
+        tier: "basic",
+        cycle: [start, end],
+      });
+
+      if (method === "adminChange") {
+        await service().adminChange(
+          restaurantId,
+          "pro",
+          ownerId,
+          undefined,
+          now,
+        );
+      } else {
+        await service().requestChange(restaurantId, "pro", ownerId, now);
+      }
+
+      const sub = await subOf(restaurantId);
+      expect(sub.planTier).toBe("pro");
+      expect(sub.billingCycleStartAt!.getTime()).toBe(now);
+      const snapshots = await db()
+        .select()
+        .from(cycleSnapshots)
+        .where(eq(cycleSnapshots.restaurantId, restaurantId));
+      expect(snapshots).toEqual([
+        expect.objectContaining({
+          planTier: "basic",
+          cycleStartAt: new Date(start),
+          cycleEndAt: new Date(end),
+        }),
+      ]);
+      const closes = await db()
+        .select()
+        .from(paymentAuditLog)
+        .where(
+          and(
+            eq(paymentAuditLog.restaurantId, restaurantId),
+            eq(paymentAuditLog.eventType, "cycle_close"),
+          ),
+        );
+      expect(closes).toHaveLength(1);
+    },
+  );
+});
+
 describe("applying due downgrades", () => {
   it("cron: snapshots the ending cycle on the old tier, switches, and is idempotent", async () => {
     const end = Date.now() - 2 * 60 * 60 * 1000;
