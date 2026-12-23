@@ -2,8 +2,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   auditLogs,
   categories,
+  menuItemOptionChoiceOverrides,
+  menuItemOptionGroups,
   menuItems,
   optionChoices,
+  optionGroups,
+  orderItems,
   restaurants,
   shopSubscriptions,
   users,
@@ -59,6 +63,7 @@ describe("audit trail for orders, menu and restaurant settings (real D1)", () =>
           origin: "https://test",
           "content-type": "application/json",
           "x-csrf-token": csrf,
+          "idempotency-key": crypto.randomUUID(),
           cookie: `csrf_token=${csrf}`,
           authorization: `Bearer ${token}`,
         },
@@ -215,6 +220,102 @@ describe("audit trail for orders, menu and restaurant settings (real D1)", () =>
     });
   });
 
+  describe("option deletions that reach into menu items", () => {
+    const legacyOptions = { sizes: [{ id: "l", name: "L", price: 20 }] };
+    let itemId: number;
+
+    beforeEach(async () => {
+      const item = await seed.menuItem(restaurantId, {
+        name: "Laksa",
+        options: legacyOptions as never,
+      });
+      itemId = item.id;
+      await db().insert(optionGroups).values({
+        id: "group-size",
+        restaurantId,
+        publicId: "size",
+        kind: "size",
+        name: "Size",
+        type: "single",
+      });
+      await db().insert(optionChoices).values({
+        id: "choice-large",
+        groupId: "group-size",
+        publicId: "large",
+        name: "Large",
+        priceAdjustmentCents: 2000,
+      });
+      await db()
+        .insert(menuItemOptionGroups)
+        .values({ menuItemId: itemId, groupId: "group-size" });
+    });
+
+    it("keeps the legacy options cleared by deleting an item's last group", async () => {
+      const response = await send("DELETE", "/menu/option-groups/group-size");
+      expect(response.status).toBe(200);
+
+      expect(await trail("option_groups")).toHaveLength(1);
+      expect(await trail("menu_items")).toEqual([
+        expect.objectContaining({
+          userId: ownerId,
+          action: "menu_update",
+          resourceId: String(itemId),
+          changes: {
+            before: { options: legacyOptions },
+            after: { options: null },
+            metadata: { name: "Laksa" },
+          },
+        }),
+      ]);
+    });
+
+    it("records no item change while another group remains", async () => {
+      await db().insert(optionGroups).values({
+        id: "group-ice",
+        restaurantId,
+        publicId: "ice",
+        kind: "choice",
+        name: "Ice",
+        type: "single",
+      });
+      await db()
+        .insert(menuItemOptionGroups)
+        .values({ menuItemId: itemId, groupId: "group-ice" });
+
+      const response = await send("DELETE", "/menu/option-groups/group-size");
+      expect(response.status).toBe(200);
+      expect(await trail("menu_items")).toEqual([]);
+    });
+
+    it("keeps the per-item overrides removed along with a choice", async () => {
+      await db().insert(menuItemOptionChoiceOverrides).values({
+        menuItemId: itemId,
+        choiceId: "choice-large",
+        isHidden: true,
+        priceAdjustmentCents: 3500,
+      });
+
+      const response = await send(
+        "DELETE",
+        "/menu/option-choices/choice-large",
+      );
+      expect(response.status).toBe(200);
+      expect(await db().select().from(menuItemOptionChoiceOverrides)).toEqual(
+        [],
+      );
+
+      const rows = await trail("option_choices");
+      expect(rows).toHaveLength(1);
+      expect(rows[0].changes?.before).toMatchObject({
+        name: "Large",
+        priceAdjustmentCents: 2000,
+        itemOverrides: [
+          { menuItemId: itemId, isHidden: true, priceAdjustmentCents: 3500 },
+        ],
+      });
+    });
+  });
+
   it("records a category rename and a restaurant settings change", async () => {
     await seed.menuItem(restaurantId);
     const [category] = await db().select().from(categories);
@@ -332,6 +433,104 @@ describe("audit trail for orders, menu and restaurant settings (real D1)", () =>
       },
     ]);
   });
+
+  it("records the status change of an order closed by a payment", async () => {
+    const order = await seed.order(restaurantId, {
+      status: "delivered",
+      subtotalCents: 10000,
+      totalAmountCents: 10000,
+    });
+
+    const response = await send("POST", "/payments", {
+      orderId: order.id,
+      paymentMode: "full",
+      amount: 100,
+      expectedTotal: 100,
+      method: "cash",
+      closeOrder: true,
+    });
+    expect(response.status).toBe(200);
+
+    expect(await trail("orders")).toEqual([
+      expect.objectContaining({
+        userId: ownerId,
+        resourceId: order.id,
+        changes: {
+          before: { status: "delivered" },
+          after: { status: "paid" },
+          metadata: { event: "ORDER_STATUS_CHANGED", role: "owner" },
+        },
+      }),
+    ]);
+  });
+
+  it.each([
+    { role: 1 as const, name: "owner" },
+    { role: 4 as const, name: "cashier" },
+  ])(
+    "records the actor's own role on a status change: $name",
+    async (actor) => {
+      const user = await seed.user({ role: actor.role, restaurantId });
+      token = await testApp.authHelper.staffToken(
+        user.id,
+        actor.role,
+        restaurantId,
+      );
+      const order = await seed.order(restaurantId, { status: "pending" });
+
+      const response = await send("PUT", `/orders/${order.id}/status`, {
+        status: "confirmed",
+      });
+      expect(response.status).toBe(200);
+      const [row] = await trail("orders");
+      expect(row.changes?.metadata?.role).toBe(actor.name);
+    },
+  );
+
+  // Service crew may work the kitchen board although they may not set these
+  // order statuses directly, so the role must be recorded, not enforced.
+  it.each([
+    { role: 2 as const, name: "chef" },
+    { role: 3 as const, name: "service" },
+  ])(
+    "records the actor's role when a kitchen item moves: $name",
+    async (actor) => {
+      const user = await seed.user({ role: actor.role, restaurantId });
+      token = await testApp.authHelper.staffToken(
+        user.id,
+        actor.role,
+        restaurantId,
+      );
+      const item = await seed.menuItem(restaurantId);
+      const order = await seed.order(restaurantId, { status: "confirmed" });
+      const [line] = await db()
+        .insert(orderItems)
+        .values({
+          orderId: order.id,
+          menuItemId: item.id,
+          quantity: 1,
+          unitPriceCents: 10000,
+          totalPriceCents: 10000,
+          status: "pending",
+        })
+        .returning();
+
+      const response = await send(
+        "PUT",
+        `/kitchen/${restaurantId}/orders/${order.id}/items/${line.id}`,
+        { status: "preparing" },
+      );
+      expect(response.status).toBe(200);
+      const [row] = await trail("orders");
+      expect(row).toMatchObject({
+        userId: user.id,
+        changes: {
+          after: { status: "preparing" },
+          metadata: { role: actor.name },
+        },
+      });
+    },
+  );
 
   describe("the shop's own view", () => {
     type View = {

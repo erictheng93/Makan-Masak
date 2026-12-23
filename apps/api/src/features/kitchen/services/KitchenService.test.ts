@@ -484,6 +484,7 @@ describe("KitchenService", () => {
       501,
       { status: "ready" },
       "user-22",
+      { userRole: 3 },
     );
 
     expect(serviceMocks.updateOrderStatus).toHaveBeenCalledWith(
@@ -491,7 +492,7 @@ describe("KitchenService", () => {
       { status: "ready" },
       "user-22",
       undefined,
-      undefined,
+      { userId: "user-22", userRole: 3, userRestaurantId: "restaurant-1" },
       prefetchedOrder,
     );
     expect(result.orderStatus).toBe("ready");

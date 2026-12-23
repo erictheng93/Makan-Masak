@@ -42,6 +42,7 @@ import { ephemeralStore } from "../../../shared/utils/ephemeral-store";
 import { ORDER_STATUS_TRANSITIONS, ROLE_STATUS_PERMISSIONS } from "../types";
 import {
   clearGuestActiveOrderLock,
+  actorRoleName,
   finalizeOrderStatusSideEffects,
 } from "./order-finalization";
 import type {
@@ -824,7 +825,9 @@ export class OrdersService implements IOrdersService {
         previousStatus: order.status,
         newStatus: statusData.status,
         updatedBy: userId,
-        updatedByRole: userId ? "admin" : "system",
+        updatedByRole: userId
+          ? actorRoleName(caller?.userRole ?? userRole)
+          : "system",
         notes: statusData.notes,
         estimatedReadyTime: statusData.estimatedReadyTime,
       });
@@ -1555,7 +1558,7 @@ export class OrdersService implements IOrdersService {
         previousStatus,
         newStatus,
         updatedBy,
-        updatedByRole: updatedBy ? "admin" : "system",
+        updatedByRole: updatedBy ? actorRoleName(undefined) : "system",
         notes,
         estimatedReadyTime,
       });

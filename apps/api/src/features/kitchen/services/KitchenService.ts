@@ -21,6 +21,7 @@ import type {
   OrderItemStatusUpdate,
 } from "../types";
 import { OrdersService } from "../../orders/services/OrdersService";
+import type { CallerContext } from "../../orders/types";
 import { conflict, forbidden } from "../../../shared/utils/api-error";
 import {
   and,
@@ -220,6 +221,8 @@ export class KitchenService implements IKitchenService {
     options: {
       /** Hand best-effort realtime work to waitUntil so the response need not wait on it. */
       defer?: (work: Promise<unknown>) => void;
+      /** Recorded on the parent order's status change. */
+      userRole?: number;
     } = {},
   ): Promise<{
     orderId: string;
@@ -263,6 +266,13 @@ export class KitchenService implements IKitchenService {
       const orderStatus = await this.syncOrderStatusAfterItemUpdate(
         orderId,
         userId,
+        options.userRole === undefined
+          ? undefined
+          : {
+              userId,
+              userRole: options.userRole,
+              userRestaurantId: restaurantId,
+            },
       );
 
       // A same-status replay has already emitted this event when it first
@@ -410,6 +420,7 @@ export class KitchenService implements IKitchenService {
   private async syncOrderStatusAfterItemUpdate(
     orderId: string,
     userId: string,
+    caller?: CallerContext,
   ): Promise<string> {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const order = await this.ordersService.getOrder(orderId);
@@ -438,8 +449,10 @@ export class KitchenService implements IKitchenService {
           orderId,
           { status: nextStatus },
           userId,
+          // Not the caller's role: this argument enforces the direct status
+          // permissions, which service crew working the board do not have.
           undefined,
-          undefined,
+          caller,
           order,
         );
         if (!updatedOrder) {

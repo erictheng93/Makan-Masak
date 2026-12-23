@@ -2314,6 +2314,7 @@ const idID: Messages = {
       messagingChannels: "Saluran kontak",
       faqs: "Tanya jawab",
       optionGroups: "Grup opsi",
+      options: "Opsi kustomisasi",
       autoAcceptOrders: "Terima pesanan otomatis",
       enableDineIn: "Makan di tempat",
       enableTakeaway: "Bawa pulang",

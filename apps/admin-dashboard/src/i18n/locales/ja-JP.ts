@@ -2194,6 +2194,7 @@ const jaJP: Messages = {
       messagingChannels: "連絡方法",
       faqs: "よくある質問",
       optionGroups: "オプショングループ",
+      options: "カスタマイズオプション",
       autoAcceptOrders: "自動受付",
       enableDineIn: "店内飲食",
       enableTakeaway: "テイクアウト",

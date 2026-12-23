@@ -91,9 +91,12 @@ DB 查詢 100ms／500ms、錯誤率 5%／10%、快取命中率 60%／30%。
 | 員工角色、方案、地區政策 | `user_role_change`、`plan_change`、`system_config` | 有 |
 | 會員個資揭露、名單匯出、封鎖標記，QR code，永久刪除餐廳 | 各自的 action | 沒有或只有 metadata |
 
+訂單狀態紀錄的 `metadata.role` 是操作者的實際角色（`admin`、`owner`、`chef`、`service`、`cashier`）；系統自動變更為 `system`，金流商回呼為 `provider`。PR #535 上線後、此修正部署前的紀錄，除付款結單外一律寫成 `admin`，請以 `user_id` 為準。
+
 菜單與餐廳的紀錄由 `apps/api/src/shared/utils/audited-change.ts` 比對變更前後的資料列產生：
 
 - 只存**有變動的欄位**；新增與硬刪除存整列。內容沒變就不寫。批次操作每個品項一筆。
+- 刪除選項時，一併被刪掉的各品項覆寫值存在該筆的 `before.itemOverrides`。刪除品項的最後一個選項群組會清空舊版 `options`，另記一筆該品項的 `menu_update`。
 - 值是資料庫欄位，**金額是分**（`priceCents: 15000` 是 NT$150）。
 - 變更後的讀取在回應送出後才做，同一毫秒級區間內的其他寫入可能被記到同一位操作者名下。
 - 寫入失敗只記 error log，不影響原本的操作。

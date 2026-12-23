@@ -2294,6 +2294,7 @@ const enUS: Messages = {
       messagingChannels: "Contact channels",
       faqs: "FAQs",
       optionGroups: "Option groups",
+      options: "Customization options",
       autoAcceptOrders: "Auto-accept orders",
       enableDineIn: "Dine-in",
       enableTakeaway: "Takeaway",

@@ -10,6 +10,7 @@ import type {
   OrderStatusUpdateEvent,
 } from "@makanmasak/shared-types";
 import { RealtimeEventType as EventType } from "@makanmasak/shared-types";
+import { USER_ROLES } from "../../../shared/constants";
 import {
   ephemeralStore,
   type EphemeralStore,
@@ -45,6 +46,20 @@ const GUEST_ACTIVE_RELEASE_STATUSES = new Set<OrderStatus>([
   "cancelled",
   "refunded",
 ]);
+
+const ROLE_NAMES: Record<number, string> = {
+  [USER_ROLES.ADMIN]: "admin",
+  [USER_ROLES.OWNER]: "owner",
+  [USER_ROLES.CHEF]: "chef",
+  [USER_ROLES.SERVICE]: "service",
+  [USER_ROLES.CASHIER]: "cashier",
+  [USER_ROLES.CUSTOMER]: "customer",
+};
+
+/** The actor's role as status events and audit rows spell it. */
+export function actorRoleName(role: number | undefined): string {
+  return (role !== undefined && ROLE_NAMES[role]) || "unknown";
+}
 
 export async function clearGuestActiveOrderLock(
   store: Pick<EphemeralStore, "get" | "delete">,
