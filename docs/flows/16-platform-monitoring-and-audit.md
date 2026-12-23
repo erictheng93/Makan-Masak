@@ -114,7 +114,12 @@ DB 查詢 100ms／500ms、錯誤率 5%／10%、快取命中率 60%／30%。
 
 不能直接還原：沒有讀取 `audit_logs` 並寫回的程式。它能回答「改之前是多少」，再由人改回去。
 現有的還原是其他機制：員工封存可復原（`POST /users/:id/restore`）、優惠券啟停可復原，
-整庫則用 D1 Time Travel（見 §5 與 runbook）。菜單品項、桌位是軟刪除，資料還在，但沒有復原入口。
+整庫則用 D1 Time Travel（見 §5 與 runbook）。
+
+已刪除的菜單品項和桌位可在後台「已刪除」視窗復原（role 0、1，各列最近 100 筆）：
+
+- `POST /menu/items/:id/restore`：品項維持停售，由店主確認後再上架；原分類若已刪除會一併復原。顧客的收藏不會回來。寫入 `menu_restore` 稽核。
+- `POST /tables/:id/restore`：原 QR code 立刻恢復有效（貼紙若曾外流，需備妥並啟用新碼才會讓舊貼紙失效），一起刪除的座位一併復原。桌號已被別桌使用時回 409 `TABLE_NUMBER_TAKEN`。桌位操作仍沒有稽核。
 
 永久刪除餐廳會一併刪掉該店的 `audit_logs`，只留下一筆 `restaurant_delete`。表上沒有禁止修改或刪除的 trigger，
 也沒有保留期限。

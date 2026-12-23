@@ -406,6 +406,18 @@ export class MenuService implements IMenuService {
     }
   }
 
+  listDeletedMenuItems(restaurantId: string) {
+    return this.dbService.listDeletedMenuItems(restaurantId);
+  }
+
+  getDeletedMenuItem(id: number) {
+    return this.dbService.getDeletedMenuItem(id);
+  }
+
+  restoreMenuItem(id: number): Promise<boolean> {
+    return this.dbService.restoreMenuItem(id);
+  }
+
   async createCategory(data: CreateCategoryData): Promise<Category> {
     try {
       this.logger.info("Creating category", { data });

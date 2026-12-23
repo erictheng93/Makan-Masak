@@ -19,6 +19,7 @@ import {
   notFound,
   forbidden,
   badRequest,
+  conflict,
 } from "../../../shared/utils/api-error";
 
 import { TablesService } from "../services/TablesService";
@@ -169,6 +170,38 @@ app.get(
     return c.json({
       success: true,
       data: stats,
+    });
+  },
+);
+
+/**
+ * Soft-deleted tables that can be restored
+ * GET /tables/deleted
+ */
+app.get(
+  "/deleted",
+  authMiddleware,
+  moduleGate("table_management"),
+  requireRole([USER_ROLES.ADMIN, USER_ROLES.OWNER]),
+  validateQuery(tableSchemas.stats),
+  async (c) => {
+    const { restaurantId } = c.get("validatedQuery") as TableStatsInput;
+    const currentUser = c.get("user");
+    const tablesService = new TablesService(c.env);
+
+    if (
+      !tablesService.validateRestaurantAccess(
+        restaurantId,
+        String(currentUser.restaurantId ?? ""),
+        currentUser.role === USER_ROLES.ADMIN,
+      )
+    ) {
+      throw forbidden("Access denied");
+    }
+
+    return c.json({
+      success: true,
+      data: await tablesService.listDeletedTables(restaurantId),
     });
   },
 );
@@ -348,6 +381,46 @@ app.delete(
       success: true,
       message: "Table deleted successfully",
     });
+  },
+);
+
+/**
+ * Undo a table delete
+ * POST /tables/:id/restore
+ */
+app.post(
+  "/:id/restore",
+  authMiddleware,
+  moduleGate("table_management"),
+  requireRole([USER_ROLES.ADMIN, USER_ROLES.OWNER]),
+  validateParams(tableSchemas.idParam),
+  async (c) => {
+    const { id } = c.get("validatedParams") as IdParamInput;
+    const currentUser = c.get("user");
+    const tablesService = new TablesService(c.env);
+
+    const table = await tablesService.getDeletedTable(id);
+    if (!table) {
+      throw notFound("Deleted table not found");
+    }
+    if (
+      !tablesService.validateRestaurantAccess(
+        table.restaurantId,
+        String(currentUser.restaurantId ?? ""),
+        currentUser.role === USER_ROLES.ADMIN,
+      )
+    ) {
+      throw forbidden("Access denied");
+    }
+
+    if (!(await tablesService.restoreTable(id))) {
+      throw conflict(
+        "Another table already uses this number",
+        "TABLE_NUMBER_TAKEN",
+      );
+    }
+
+    return c.json({ success: true, message: "Table restored successfully" });
   },
 );
 

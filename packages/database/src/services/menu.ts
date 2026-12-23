@@ -8,6 +8,7 @@ import {
   gt,
   sql,
   isNull,
+  isNotNull,
   inArray,
 } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
@@ -340,7 +341,7 @@ const publicCategoryConditions = [
  * The owner has to be able to see what they hid, otherwise setting
  * isVisible:false on a category made it — and every item in it — vanish from
  * their own dashboard with no way back (#83). Soft-deleted rows stay excluded:
- * "deleted" is not a state the menu editor is meant to resurrect.
+ * they come back only through restoreMenuItem.
  */
 const adminCategoryConditions = [notDeletedCategory];
 
@@ -975,10 +976,9 @@ export class MenuService extends BaseService {
    *
    * Idempotent: deleting an already-deleted row keeps the original timestamp.
    *
-   * Diners' saved-dish favorites go in the same batch: there is no restore
-   * path, so a favorite of a deleted dish could only ever render as a nameless
-   * row. Making the item unavailable does not touch them — that is a temporary
-   * state the dish comes back from.
+   * Diners' saved-dish favorites go in the same batch: a favorite of a deleted
+   * dish could only ever render as a nameless row. restoreMenuItem does not
+   * bring them back. Making the item unavailable does not touch them.
    */
   async softDeleteMenuItem(id: number): Promise<boolean> {
     try {
@@ -1017,6 +1017,84 @@ export class MenuService extends BaseService {
       return true;
     } catch (error) {
       this.handleError(error, "softDeleteMenuItem");
+    }
+  }
+
+  /** The restaurant's soft-deleted items, most recently deleted first. */
+  async listDeletedMenuItems(restaurantId: string) {
+    // shortcut: newest 100 only, page it if a shop ever needs older ones.
+    return this.db
+      .select({
+        id: menuItems.id,
+        name: menuItems.name,
+        priceCents: menuItems.priceCents,
+        categoryName: categories.name,
+        deletedAt: menuItems.deletedAt,
+      })
+      .from(menuItems)
+      .leftJoin(categories, eq(categories.id, menuItems.categoryId))
+      .where(
+        and(
+          eq(menuItems.restaurantId, restaurantId),
+          isNotNull(menuItems.deletedAt),
+        ),
+      )
+      .orderBy(desc(menuItems.deletedAt), desc(menuItems.id))
+      .limit(100);
+  }
+
+  async getDeletedMenuItem(id: number) {
+    return this.db
+      .select({
+        id: menuItems.id,
+        restaurantId: menuItems.restaurantId,
+        categoryId: menuItems.categoryId,
+      })
+      .from(menuItems)
+      .where(and(eq(menuItems.id, id), isNotNull(menuItems.deletedAt)))
+      .get();
+  }
+
+  /**
+   * Undo softDeleteMenuItem. The item stays unavailable, so its price can be
+   * checked before diners see it. A category deleted since comes back with it:
+   * no menu read shows an item whose category is deleted.
+   *
+   * Returns false when the item was not deleted.
+   */
+  async restoreMenuItem(id: number): Promise<boolean> {
+    try {
+      const updatedAt = new Date();
+      const [, [item]] = await this.db.batch([
+        this.db
+          .update(categories)
+          .set({ deletedAt: null, isActive: true, updatedAt })
+          .where(
+            and(
+              isNotNull(categories.deletedAt),
+              inArray(
+                categories.id,
+                this.db
+                  .select({ id: menuItems.categoryId })
+                  .from(menuItems)
+                  .where(
+                    and(eq(menuItems.id, id), isNotNull(menuItems.deletedAt)),
+                  ),
+              ),
+            ),
+          ),
+        this.db
+          .update(menuItems)
+          .set({ deletedAt: null, updatedAt })
+          .where(and(eq(menuItems.id, id), isNotNull(menuItems.deletedAt)))
+          .returning({ restaurantId: menuItems.restaurantId }),
+      ]);
+      if (!item) return false;
+
+      await this.invalidateRestaurantMenuCache(item.restaurantId);
+      return true;
+    } catch (error) {
+      this.handleError(error, "restoreMenuItem");
     }
   }
 
