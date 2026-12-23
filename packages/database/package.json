@@ -29,7 +29,7 @@
   },
   "dependencies": {
     "@makanmasak/utils": "workspace:*",
-    "bcryptjs": "^2.4.3",
+    "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
     "jsonwebtoken": "^9.0.2",
     "uuid": "^14.0.3",
@@ -37,7 +37,6 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261006.1",
-    "@types/bcryptjs": "^2.4.6",
     "@types/jsonwebtoken": "^9.0.5",
     "@types/node": "^25.0.5",
     "@typescript/native": "npm:typescript@^7.0.2",

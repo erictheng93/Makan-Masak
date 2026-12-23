@@ -231,6 +231,23 @@ describe("LocalPrintService network boundary", () => {
     expect(shutdown).toHaveBeenCalledOnce();
   });
 
+  it("fails startup when only the HTTP port is taken", async () => {
+    const [port, wsPort, otherWsPort] = await reservePorts(3);
+    service = new LocalPrintService(createConfig({ port, wsPort }));
+    await service.start();
+
+    const second = new LocalPrintService(
+      createConfig({ port, wsPort: otherWsPort }),
+    );
+    try {
+      await expect(second.start()).rejects.toMatchObject({
+        code: "EADDRINUSE",
+      });
+    } finally {
+      await second.stop();
+    }
+  });
+
   it("binds HTTP and WebSocket listeners to loopback", async () => {
     const [port, wsPort] = await reservePorts(2);
     service = new LocalPrintService(createConfig({ port, wsPort }));
@@ -343,6 +360,17 @@ describe("LocalPrintService HTTP API contract", () => {
         }),
       }),
     );
+  });
+
+  it("treats a request without a JSON body as an empty one", async () => {
+    const port = await startService();
+
+    const response = await apiFetch(port, "/devices", {
+      method: "POST",
+      headers: { "content-type": "text/plain" },
+    });
+
+    expect(response.status).toBe(400);
   });
 
   it("returns 400 VALIDATION_ERROR for a mismatched restaurant ID", async () => {

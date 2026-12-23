@@ -302,6 +302,11 @@ export class LocalPrintService {
       }),
     );
     this.expressApp.use(express.json({ limit: "10mb" }));
+    // Express 5 leaves req.body undefined when a request carries no JSON.
+    this.expressApp.use((req, _res, next) => {
+      req.body ??= {};
+      next();
+    });
     this.expressApp.use(this.authenticateRequest.bind(this));
 
     // API 路由
@@ -838,9 +843,8 @@ export class LocalPrintService {
       const server = this.expressApp.listen(
         this.config.port,
         LOOPBACK_HOST,
-        () => {
-          resolve();
-        },
+        // Express 5 also calls this back for listen errors such as EADDRINUSE.
+        (error?: Error) => (error ? reject(error) : resolve()),
       );
 
       this.httpServer = server;
