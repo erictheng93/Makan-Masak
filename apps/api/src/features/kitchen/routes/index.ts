@@ -129,7 +129,7 @@ async function updateLegacyItemStatus<E extends { Bindings: Env }>(
       notes: extractLegacyNotes(payload),
     },
     user.id,
-    { defer: deferAfterResponse(c) },
+    { defer: deferAfterResponse(c), userRole: user.role },
   );
 
   return c.json(
@@ -444,7 +444,7 @@ app.put(
       itemId,
       statusUpdate,
       user.id,
-      { defer: deferAfterResponse(c) },
+      { defer: deferAfterResponse(c), userRole: user.role },
     );
 
     return c.json(

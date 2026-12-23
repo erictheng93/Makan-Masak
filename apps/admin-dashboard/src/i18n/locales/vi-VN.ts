@@ -2192,6 +2192,7 @@ const viVN: Messages = {
       messagingChannels: "Kênh liên hệ",
       faqs: "Câu hỏi thường gặp",
       optionGroups: "Nhóm tùy chọn",
+      options: "Tùy chọn tùy chỉnh",
       autoAcceptOrders: "Tự động nhận đơn",
       enableDineIn: "Ăn tại chỗ",
       enableTakeaway: "Mang đi",

@@ -413,7 +413,7 @@ describe("kitchen routes", () => {
       9,
       { status: "ready", notes: "plate now" },
       "user-22",
-      { defer: undefined },
+      { defer: undefined, userRole: 2 },
     );
     expect(mocks.resolveOrderIdentity).toHaveBeenCalledWith(
       expect.objectContaining({ binding: "db" }),
@@ -446,7 +446,7 @@ describe("kitchen routes", () => {
       9,
       { status: "ready", notes: "" },
       "user-22",
-      { defer: undefined },
+      { defer: undefined, userRole: 2 },
     );
   });
 
@@ -499,7 +499,7 @@ describe("kitchen routes", () => {
       9,
       { status: "preparing", notes: "fire" },
       "user-22",
-      { defer: undefined },
+      { defer: undefined, userRole: 2 },
     );
     expect(mocks.updateOrderItemStatus).toHaveBeenNthCalledWith(
       2,
@@ -508,7 +508,7 @@ describe("kitchen routes", () => {
       9,
       { status: "ready", notes: "window" },
       "user-22",
-      { defer: undefined },
+      { defer: undefined, userRole: 2 },
     );
     expect(console.warn).toHaveBeenCalledWith(
       "[deprecated-route] kitchen legacy item status hit",

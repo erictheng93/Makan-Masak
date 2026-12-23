@@ -4,6 +4,8 @@
  */
 
 import { Hono, type Context } from "hono";
+import { asc, eq, inArray } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
 import {
   authMiddleware,
   requireRole,
@@ -29,6 +31,8 @@ import {
   AUDIT_ACTIONS,
   backfillMenuItemOptions,
   categories as categoriesTable,
+  menuItemOptionChoiceOverrides,
+  menuItemOptionGroups,
   menuItems as menuItemsTable,
   optionChoices as optionChoicesTable,
   optionGroups as optionGroupsTable,
@@ -539,15 +543,47 @@ app.delete(
     }
     assertUserCanAccessRestaurantResource(user, existingGroup.restaurantId);
 
-    const deleted = await auditedRowChange(
+    // Losing its last group also clears an item's legacy options. The links
+    // survive the soft delete, so both reads find the same items.
+    const readLinkedItems = () => {
+      const db = drizzle(c.env.DB);
+      return db
+        .select({
+          id: menuItemsTable.id,
+          name: menuItemsTable.name,
+          options: menuItemsTable.options,
+        })
+        .from(menuItemsTable)
+        .where(
+          inArray(
+            menuItemsTable.id,
+            db
+              .select({ id: menuItemOptionGroups.menuItemId })
+              .from(menuItemOptionGroups)
+              .where(eq(menuItemOptionGroups.groupId, groupId)),
+          ),
+        );
+    };
+    const deleted = await auditedChange(
       c,
       {
-        action: AUDIT_ACTIONS.MENU_DELETE,
-        table: optionGroupsTable,
+        action: AUDIT_ACTIONS.MENU_UPDATE,
+        resource: "menu_items",
         restaurantId: existingGroup.restaurantId,
-        ids: [groupId],
+        before: readLinkedItems,
+        after: readLinkedItems,
       },
-      () => service.deleteOptionGroup(groupId),
+      () =>
+        auditedRowChange(
+          c,
+          {
+            action: AUDIT_ACTIONS.MENU_DELETE,
+            table: optionGroupsTable,
+            restaurantId: existingGroup.restaurantId,
+            ids: [groupId],
+          },
+          () => service.deleteOptionGroup(groupId),
+        ),
     );
     if (!deleted) {
       throw notFound("Option group not found");
@@ -686,13 +722,36 @@ app.delete(
       String(existingChoice.restaurantId),
     );
 
-    const deleted = await auditedRowChange(
+    // The foreign key cascade takes the per-item overrides with the choice, so
+    // they are recorded as part of the row that is going away.
+    const readChoice = async () => {
+      const db = drizzle(c.env.DB);
+      const [choices, itemOverrides] = await db.batch([
+        db
+          .select()
+          .from(optionChoicesTable)
+          .where(eq(optionChoicesTable.id, choiceId)),
+        db
+          .select({
+            menuItemId: menuItemOptionChoiceOverrides.menuItemId,
+            isHidden: menuItemOptionChoiceOverrides.isHidden,
+            priceAdjustmentCents:
+              menuItemOptionChoiceOverrides.priceAdjustmentCents,
+          })
+          .from(menuItemOptionChoiceOverrides)
+          .where(eq(menuItemOptionChoiceOverrides.choiceId, choiceId))
+          .orderBy(asc(menuItemOptionChoiceOverrides.menuItemId)),
+      ]);
+      return choices.map((choice) => ({ ...choice, itemOverrides }));
+    };
+    const deleted = await auditedChange(
       c,
       {
         action: AUDIT_ACTIONS.MENU_DELETE,
-        table: optionChoicesTable,
+        resource: "option_choices",
         restaurantId: String(existingChoice.restaurantId),
-        ids: [choiceId],
+        before: readChoice,
+        after: readChoice,
       },
       () => service.deleteOptionChoice(choiceId),
     );

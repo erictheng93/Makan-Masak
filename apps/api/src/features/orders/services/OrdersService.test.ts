@@ -1132,7 +1132,7 @@ describe("OrdersService workflows", () => {
           previousStatus: "confirmed",
           status: "preparing",
           message: "started",
-          updatedBy: { userId: "20", userName: "System", role: "admin" },
+          updatedBy: { userId: "20", userName: "System", role: "chef" },
         }),
       }),
     );
@@ -1144,7 +1144,7 @@ describe("OrdersService workflows", () => {
         from: "confirmed",
         to: "preparing",
         userId: "20",
-        metadata: { role: "admin", notes: "started" },
+        metadata: { role: "chef", notes: "started" },
       },
     ]);
   });

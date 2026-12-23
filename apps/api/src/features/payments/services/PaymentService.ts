@@ -18,7 +18,10 @@ import {
   PAYMENT_AUDIT_EVENT_TYPES,
   PaymentAuditService,
 } from "../../billing/services/PaymentAuditService";
-import { finalizeOrderStatusSideEffects } from "../../orders/services/order-finalization";
+import {
+  actorRoleName,
+  finalizeOrderStatusSideEffects,
+} from "../../orders/services/order-finalization";
 import {
   OWNER_ALERTED_PAYMENT_FAILURE_CODES,
   raisePaymentFailedAlert,
@@ -499,7 +502,7 @@ export class PaymentService {
             options.actor.kind === "staff" ? options.actor.user.id : undefined,
           updatedByRole:
             options.actor.kind === "staff"
-              ? roleName(options.actor.user.role)
+              ? actorRoleName(options.actor.user.role)
               : "provider",
         });
       } catch (error) {
@@ -1014,17 +1017,4 @@ function isAlreadyFinalized(
       paymentStatus ?? "",
     )
   );
-}
-
-function roleName(role: number | undefined): string {
-  switch (role) {
-    case 0:
-      return "admin";
-    case 1:
-      return "owner";
-    case 4:
-      return "cashier";
-    default:
-      return "system";
-  }
 }

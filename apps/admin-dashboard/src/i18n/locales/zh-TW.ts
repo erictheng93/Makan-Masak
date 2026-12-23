@@ -2330,6 +2330,7 @@ const zhTWCore = {
       messagingChannels: "聯絡管道",
       faqs: "常見問題",
       optionGroups: "選項群組",
+      options: "客製化選項",
       autoAcceptOrders: "自動接單",
       enableDineIn: "內用",
       enableTakeaway: "外帶",

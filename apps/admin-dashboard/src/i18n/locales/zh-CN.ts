@@ -2148,6 +2148,7 @@ const zhCN: Messages = {
       messagingChannels: "联系渠道",
       faqs: "常见问题",
       optionGroups: "选项组",
+      options: "定制选项",
       autoAcceptOrders: "自动接单",
       enableDineIn: "堂食",
       enableTakeaway: "外带",
