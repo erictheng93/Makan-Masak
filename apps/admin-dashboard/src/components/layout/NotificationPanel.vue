@@ -92,7 +92,7 @@
         >
           <div class="flex items-start space-x-3">
             <!-- 通知圖標 -->
-            <div class="flex-shrink-0 mt-0.5">
+            <div class="shrink-0 mt-0.5">
               <div
                 :class="[
                   'w-8 h-8 rounded-full flex items-center justify-center',

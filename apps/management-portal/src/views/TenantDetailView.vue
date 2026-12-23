@@ -222,7 +222,7 @@ const tabs = computed(() => [
         >
           <div class="flex items-center">
             <div
-              class="flex-shrink-0 h-16 w-16 rounded-full bg-primary-100 flex items-center justify-center"
+              class="shrink-0 h-16 w-16 rounded-full bg-primary-100 flex items-center justify-center"
             >
               <span class="text-2xl font-bold text-primary-700">
                 {{ tenant.businessName.charAt(0) }}

@@ -577,6 +577,8 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+@reference "../assets/css/main.css";
+
 .loading-spinner {
   @apply border-[3px] border-ios-bg border-t-ios-blue;
   border-radius: 50%;

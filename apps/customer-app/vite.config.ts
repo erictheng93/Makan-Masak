@@ -1,11 +1,13 @@
 import { defineConfig } from "vite";
 import type { PluginOption } from "vite";
 import vue from "@vitejs/plugin-vue";
+import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { fileURLToPath, URL } from "node:url";
 import { visualizer } from "rollup-plugin-visualizer";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { tailwindUnlayer } from "../../tailwind-unlayer";
 
 // Scripts pulled in by importScripts() are fetched through the HTTP cache
 // (updateViaCache defaults to "imports"), and makanmasak.com's zone serves
@@ -21,7 +23,9 @@ const versionedPublicScript = (name: string) =>
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  css: { postcss: { plugins: [tailwindUnlayer] } },
   plugins: [
+    tailwindcss(),
     vue(),
     // Bundle analyzer for production builds
     ...(process.env.ANALYZE === "true"

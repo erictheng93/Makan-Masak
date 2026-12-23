@@ -117,7 +117,7 @@
 
           <!-- Drag handle (visible on hover) -->
           <div
-            class="drag-handle w-4 flex-shrink-0 cursor-grab opacity-0 group-hover:opacity-100 transition-opacity text-ios-tertiary"
+            class="drag-handle w-4 shrink-0 cursor-grab opacity-0 group-hover:opacity-100 transition-opacity text-ios-tertiary"
           >
             <svg viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4">
               <circle cx="9" cy="6" r="1.5" />

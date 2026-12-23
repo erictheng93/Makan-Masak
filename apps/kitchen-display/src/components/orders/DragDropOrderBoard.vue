@@ -66,7 +66,7 @@
         :class="[
           'order-list flex-1 space-y-4 min-h-24 p-1 rounded-xl transition-colors overflow-y-auto',
           {
-            'ring-2 ring-ios-orange ring-opacity-40 bg-[rgba(255,149,0,0.04)]':
+            'ring-2 ring-ios-orange/40 bg-[rgba(255,149,0,0.04)]':
               dragOverColumn === 'pending',
           },
         ]"
@@ -123,7 +123,7 @@
         :class="[
           'order-list flex-1 space-y-4 min-h-24 p-1 rounded-xl transition-colors overflow-y-auto',
           {
-            'ring-2 ring-ios-blue ring-opacity-40 bg-[rgba(0,122,255,0.04)]':
+            'ring-2 ring-ios-blue/40 bg-[rgba(0,122,255,0.04)]':
               dragOverColumn === 'preparing',
           },
         ]"
@@ -180,7 +180,7 @@
         :class="[
           'order-list flex-1 space-y-4 min-h-24 p-1 rounded-xl transition-colors overflow-y-auto',
           {
-            'ring-2 ring-ios-green ring-opacity-40 bg-[rgba(52,199,89,0.04)]':
+            'ring-2 ring-ios-green/40 bg-[rgba(52,199,89,0.04)]':
               dragOverColumn === 'ready',
           },
         ]"

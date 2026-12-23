@@ -6,7 +6,7 @@
       class="flex items-start gap-3 p-4 rounded-lg border"
       :class="alertStyles[alert.severity]"
     >
-      <div class="flex-shrink-0 mt-0.5">
+      <div class="shrink-0 mt-0.5">
         <ExclamationTriangleIcon
           v-if="alert.severity === 'critical'"
           class="h-5 w-5 text-red-600"

@@ -1,7 +1,7 @@
 <template>
   <div class="relative flex items-start space-x-3" :data-status="status">
     <!-- 時間線圓點 -->
-    <div class="flex-shrink-0 relative">
+    <div class="shrink-0 relative">
       <div
         :class="[
           'w-8 h-8 rounded-full flex items-center justify-center',

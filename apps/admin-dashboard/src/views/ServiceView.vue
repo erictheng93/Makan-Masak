@@ -270,7 +270,7 @@
                   >
                     <div class="flex items-start">
                       <ExclamationCircleIcon
-                        class="w-4 h-4 text-yellow-700 mr-2 mt-0.5 flex-shrink-0"
+                        class="w-4 h-4 text-yellow-700 mr-2 mt-0.5 shrink-0"
                       />
                       <p class="text-sm text-yellow-800">
                         {{ order.deliveryNotes }}

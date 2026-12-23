@@ -3,13 +3,11 @@
        camera, so the manual-entry link is never pushed below the fold. -->
   <div class="customer-shell scan-screen relative overflow-hidden bg-black">
     <!-- 頂部導航 -->
-    <div
-      class="absolute inset-x-0 top-0 z-10 bg-black bg-opacity-50 backdrop-blur-sm"
-    >
+    <div class="absolute inset-x-0 top-0 z-10 bg-black/50 backdrop-blur-sm">
       <div class="max-w-md mx-auto px-4 py-4">
         <div class="flex items-center justify-between">
           <button
-            class="w-11 h-11 bg-black bg-opacity-30 rounded-full flex items-center justify-center text-white hover:bg-opacity-50 transition-colors"
+            class="w-11 h-11 bg-black/30 rounded-full flex items-center justify-center text-white hover:bg-black/50 transition-colors"
             :aria-label="t('common.back')"
             @click="router.back()"
           >
@@ -32,7 +30,7 @@
           </h1>
           <button
             v-if="flashSupported"
-            class="w-11 h-11 bg-black bg-opacity-30 rounded-full flex items-center justify-center text-white hover:bg-opacity-50 transition-colors"
+            class="w-11 h-11 bg-black/30 rounded-full flex items-center justify-center text-white hover:bg-black/50 transition-colors"
             :aria-label="t('customerNavigation.flashlight')"
             :aria-pressed="flashOn"
             @click="toggleFlash"
@@ -83,13 +81,13 @@
       <!-- 掃描框覆蓋層 -->
       <div class="absolute inset-0 flex items-center justify-center">
         <!-- 遮罩層 -->
-        <div class="absolute inset-0 bg-black bg-opacity-50">
+        <div class="absolute inset-0 bg-black/50">
           <!-- 透明掃描區域 -->
           <div
             class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2"
           >
             <div
-              class="w-[min(16rem,45vh)] h-[min(16rem,45vh)] border-2 border-white border-opacity-50 relative"
+              class="w-[min(16rem,45vh)] h-[min(16rem,45vh)] border-2 border-white/50 relative"
             >
               <!-- 四個角落的掃描框 -->
               <div
@@ -117,19 +115,19 @@
 
       <!-- 底部說明文字 -->
       <div
-        class="absolute bottom-0 left-0 right-0 z-10 bg-black bg-opacity-50 backdrop-blur-sm"
+        class="absolute bottom-0 left-0 right-0 z-10 bg-black/50 backdrop-blur-sm"
       >
         <div class="max-w-md mx-auto px-4 py-8 landscape:py-3 text-center">
           <p class="text-white text-lg font-medium mb-2 landscape:mb-0">
             {{ scanStatus }}
           </p>
-          <p class="text-white text-opacity-75 text-sm">
+          <p class="text-white/75 text-sm">
             {{ t("qrScanView.instruction") }}
           </p>
 
           <!-- 手動輸入選項 -->
           <button
-            class="mt-6 landscape:mt-2 text-white text-opacity-75 underline hover:text-opacity-100 transition-opacity"
+            class="mt-6 landscape:mt-2 text-white/75 underline hover:text-white transition-opacity"
             @click="showManualInput = true"
           >
             {{ t("qrScanView.manualInputLink") }}
@@ -145,7 +143,7 @@
     >
       <div class="flex items-start space-x-3">
         <svg
-          class="w-6 h-6 flex-shrink-0 mt-0.5"
+          class="w-6 h-6 shrink-0 mt-0.5"
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
@@ -188,7 +186,7 @@
     <!-- 載入指示器 -->
     <div
       v-if="isLoading"
-      class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-30"
+      class="fixed inset-0 bg-black/75 flex items-center justify-center z-30"
     >
       <div class="text-center text-white">
         <div

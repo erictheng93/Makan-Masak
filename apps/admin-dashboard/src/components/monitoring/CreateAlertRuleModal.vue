@@ -231,9 +231,7 @@ watch(
             class="bg-white rounded-2xl shadow-xl max-w-2xl w-full mx-4 max-h-[80vh] flex flex-col"
           >
             <!-- Header -->
-            <div
-              class="flex items-center justify-between px-6 py-5 flex-shrink-0"
-            >
+            <div class="flex items-center justify-between px-6 py-5 shrink-0">
               <div class="flex items-center gap-3">
                 <div
                   class="w-10 h-10 rounded-xl bg-ios-blue/10 flex items-center justify-center"
@@ -446,7 +444,7 @@ watch(
                   role="switch"
                   :aria-checked="form.configEnabled"
                   :class="[
-                    'relative inline-flex h-7 w-12 flex-shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out',
+                    'relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out',
                     form.configEnabled ? 'bg-ios-green' : 'bg-gray-200',
                   ]"
                   @click="form.configEnabled = !form.configEnabled"
@@ -454,9 +452,7 @@ watch(
                   <span
                     :class="[
                       'pointer-events-none inline-flex h-6 w-6 transform items-center justify-center rounded-full bg-white shadow ring-0 transition-transform duration-200 ease-in-out mt-0.5',
-                      form.configEnabled
-                        ? 'translate-x-5.5 ml-0.5'
-                        : 'translate-x-0.5',
+                      form.configEnabled ? 'ml-0.5' : 'translate-x-0.5',
                     ]"
                   >
                     <CheckIcon
@@ -469,9 +465,7 @@ watch(
             </div>
 
             <!-- Footer -->
-            <div
-              class="flex items-center justify-end gap-3 px-6 py-4 flex-shrink-0"
-            >
+            <div class="flex items-center justify-end gap-3 px-6 py-4 shrink-0">
               <button
                 :disabled="submitting"
                 class="rounded-full bg-gray-100 hover:bg-gray-200 text-ios-text px-6 py-2.5 text-sm font-medium transition-colors duration-200 disabled:opacity-50"

@@ -85,7 +85,7 @@
               type="text"
               data-testid="admin-orders-search"
               :placeholder="t('orders.searchPlaceholder')"
-              class="ui-panel w-full pl-10 pr-4 py-2 bg-white border-0 rounded-xl shadow-ios-sm focus:ring-2 focus:ring-ios-blue focus:ring-opacity-30 transition-colors"
+              class="ui-panel w-full pl-10 pr-4 py-2 bg-white border-0 rounded-xl shadow-ios-sm focus:ring-2 focus:ring-ios-blue/30 transition-colors"
             />
           </div>
 
@@ -97,7 +97,7 @@
                 id="ordersview-statusFilter"
                 v-model="statusFilter"
                 data-testid="admin-orders-status-filter"
-                class="ui-panel flex-1 min-w-[120px] px-3 py-2 bg-white border-0 rounded-xl shadow-ios-sm text-sm focus:ring-2 focus:ring-ios-blue focus:ring-opacity-30 transition-colors"
+                class="ui-panel flex-1 min-w-[120px] px-3 py-2 bg-white border-0 rounded-xl shadow-ios-sm text-sm focus:ring-2 focus:ring-ios-blue/30 transition-colors"
               >
                 <option value="">{{ t("orders.filter.allStatus") }}</option>
                 <option value="pending">
@@ -129,7 +129,7 @@
                 id="ordersview-typeFilter"
                 v-model="typeFilter"
                 data-testid="admin-orders-type-filter"
-                class="ui-panel flex-1 min-w-[120px] px-3 py-2 bg-white border-0 rounded-xl shadow-ios-sm text-sm focus:ring-2 focus:ring-ios-blue focus:ring-opacity-30 transition-colors"
+                class="ui-panel flex-1 min-w-[120px] px-3 py-2 bg-white border-0 rounded-xl shadow-ios-sm text-sm focus:ring-2 focus:ring-ios-blue/30 transition-colors"
               >
                 <option value="">{{ t("orders.filter.allTypes") }}</option>
                 <option value="dine_in">{{ t("orders.type.dineIn") }}</option>
@@ -148,7 +148,7 @@
                 id="ordersview-sourceFilter"
                 v-model="sourceFilter"
                 data-testid="admin-orders-source-filter"
-                class="ui-panel flex-1 min-w-[120px] px-3 py-2 bg-white border-0 rounded-xl shadow-ios-sm text-sm focus:ring-2 focus:ring-ios-blue focus:ring-opacity-30 transition-colors"
+                class="ui-panel flex-1 min-w-[120px] px-3 py-2 bg-white border-0 rounded-xl shadow-ios-sm text-sm focus:ring-2 focus:ring-ios-blue/30 transition-colors"
               >
                 <option value="">{{ t("orders.filter.allSources") }}</option>
                 <option value="direct">{{ t("orders.source.direct") }}</option>

@@ -3,7 +3,7 @@
     <!-- Header -->
     <div class="kitchen-page-heading ui-page-heading px-4 pt-6 pb-4">
       <button
-        class="w-11 h-11 rounded-full bg-white shadow-card-sm flex items-center justify-center flex-shrink-0"
+        class="w-11 h-11 rounded-full bg-white shadow-card-sm flex items-center justify-center shrink-0"
         :aria-label="t('common.back')"
         @click="$router.back()"
       >
@@ -80,14 +80,14 @@
             <span
               v-if="pendingScheduleIds.has(shift.id)"
               data-status="swap-pending"
-              class="rounded-full bg-ios-orange-soft px-3 py-1 text-xs font-semibold text-ios-orange-deep flex-shrink-0"
+              class="rounded-full bg-ios-orange-soft px-3 py-1 text-xs font-semibold text-ios-orange-deep shrink-0"
             >
               {{ t("myShifts.alreadyRequested") }}
             </span>
             <button
               v-else
               data-testid="request-swap-button"
-              class="rounded-full bg-blue-700 px-4 py-2 text-sm font-semibold text-white flex-shrink-0 active:scale-95 transition-all duration-200"
+              class="rounded-full bg-blue-700 px-4 py-2 text-sm font-semibold text-white shrink-0 active:scale-95 transition-all duration-200"
               @click="openForm(shift)"
             >
               {{ t("myShifts.requestSwap") }}

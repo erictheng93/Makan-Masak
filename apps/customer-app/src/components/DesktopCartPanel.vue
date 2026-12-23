@@ -5,7 +5,7 @@
     the panel itself and leave the sticky child no room to stick. top-36 keeps
     it clear of the menu header (back button + category chips, ~128px).
   -->
-  <aside class="w-[300px] flex-shrink-0 self-stretch">
+  <aside class="w-[300px] shrink-0 self-stretch">
     <div class="sticky top-36">
       <div class="bg-white rounded-2xl shadow-card p-5">
         <!-- Header -->

@@ -1,10 +1,14 @@
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
+import tailwindcss from "@tailwindcss/vite";
 import { resolve } from "path";
 import { visualizer } from "rollup-plugin-visualizer";
+import { tailwindUnlayer } from "../../tailwind-unlayer";
 
 export default defineConfig({
+  css: { postcss: { plugins: [tailwindUnlayer] } },
   plugins: [
+    tailwindcss(),
     vue(),
     // Bundle analyzer for production builds
     process.env.ANALYZE === "true" &&

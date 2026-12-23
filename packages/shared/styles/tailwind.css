@@ -1,0 +1,143 @@
+/*
+ * Tailwind 4 set up to render what the apps were designed against (Tailwind 3).
+ * Import it before the app's own rules; `@tailwind utilities` follows them.
+ * tailwind-unlayer.ts at the repo root removes the cascade layers.
+ */
+@import "tailwindcss/theme.css";
+@import "tailwindcss/preflight.css";
+
+/* `default` lets an app's tailwind.config.js set its own font. */
+@theme default {
+  --font-sans:
+    ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
+    "Segoe UI Symbol", "Noto Color Emoji";
+}
+
+/* Inlined so px-4 is a plain length, which the build can lower to
+   padding-left/right. Safari 14.0 has no padding-inline. */
+@theme inline {
+  --spacing: 0.25rem;
+}
+
+/* v4 renamed these steps (shadow-sm is now what `shadow` was, and so on).
+   Keep the v3 meaning so the class names in the apps do not change size. */
+@theme {
+  --radius-sm: 0.125rem;
+  --blur-sm: 4px;
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --default-ring-width: 3px;
+  --default-ring-color: rgb(0 122 255 / 0.5);
+
+  /* v4 made these ratios, which children with their own font size inherit
+     differently from a fixed length. */
+  --text-xs--line-height: 1rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl--line-height: 2.5rem;
+
+  /* v3 read shadow-ios-card as the shadow and as the colour ios-card, so it has
+     always drawn a white shadow. Delete this line to get the 6% black shadow
+     design-tokens.js asks for. */
+  --shadow-ios-card: 0 4px 16px #ffffff;
+
+  /* v4 moved the stock grays to OKLCH, one or two steps off these. */
+  --color-gray-50: #f9fafb;
+  --color-gray-100: #f3f4f6;
+  --color-gray-200: #e5e7eb;
+  --color-gray-300: #d1d5db;
+  --color-gray-400: #9ca3af;
+  --color-gray-500: #6b7280;
+  --color-gray-600: #4b5563;
+  --color-gray-700: #374151;
+  --color-gray-800: #1f2937;
+  --color-gray-900: #111827;
+  --color-gray-950: #030712;
+}
+
+/* v4 limits hover: to devices that report hover support. */
+@custom-variant hover (&:hover);
+
+/* v4 dropped the transparent outline that forced-colors mode makes visible. */
+@utility outline-none {
+  @media (forced-colors: active) {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+}
+
+/* v4 puts the gap after every child but the last, with no specificity, so a
+   child's own margin replaces it. v3 put it before every child but the first
+   and won. The :where() rule cancels v4's margin without touching a child that
+   sets one itself. */
+@utility space-y-* {
+  :where(& > :not(:last-child)):not(z) {
+    margin-bottom: 0;
+  }
+
+  & > :not([hidden]) ~ :not([hidden]) {
+    margin-top: --spacing(--value(number));
+  }
+}
+
+@utility space-x-* {
+  :where(& > :not(:last-child)):not(z) {
+    margin-right: 0;
+  }
+
+  & > :not([hidden]) ~ :not([hidden]) {
+    margin-left: --spacing(--value(number));
+  }
+}
+
+/* Preflight defaults that changed in v4. */
+*,
+::after,
+::before,
+::backdrop,
+::file-selector-button {
+  border-color: theme("colors.gray.200");
+}
+
+body {
+  line-height: inherit;
+}
+
+input,
+select,
+textarea {
+  background-color: revert;
+  opacity: revert;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: theme("colors.gray.400");
+}
+
+button,
+[role="button"] {
+  cursor: pointer;
+}
+
+:disabled {
+  cursor: default;
+}
+
+dialog {
+  margin: auto;
+}
+
+th,
+td,
+option {
+  padding: revert;
+}
+
+[type="search"] {
+  appearance: textfield;
+  outline-offset: -2px;
+}

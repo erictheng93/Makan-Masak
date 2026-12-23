@@ -53,7 +53,7 @@
             restaurant.name
           }}</span>
           <span
-            class="ml-2 flex-shrink-0 text-xs px-1.5 py-0.5 rounded-full"
+            class="ml-2 shrink-0 text-xs px-1.5 py-0.5 rounded-full"
             :class="
               restaurant.isActive !== false
                 ? 'bg-green-100 text-green-700'

@@ -31,7 +31,7 @@
       <!-- 鍵盤快捷鍵幫助（可選顯示） -->
       <div
         v-if="showKeyboardHelp"
-        class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4"
+        class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
         @click="showKeyboardHelp = false"
       >
         <div class="bg-white rounded-xl p-6 max-w-md w-full">

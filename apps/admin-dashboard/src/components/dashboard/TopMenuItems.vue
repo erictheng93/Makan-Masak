@@ -34,9 +34,9 @@
         @click="$emit('itemClick', item)"
       >
         <div class="flex items-center space-x-3">
-          <div class="flex-shrink-0 relative">
+          <div class="shrink-0 relative">
             <div
-              class="w-12 h-12 rounded-lg bg-gradient-to-br shadow-sm flex items-center justify-center"
+              class="w-12 h-12 rounded-lg bg-linear-to-br/srgb shadow-sm flex items-center justify-center"
               :class="getRankColor(index)"
             >
               <span class="text-white font-bold text-sm">#{{ index + 1 }}</span>
@@ -67,7 +67,7 @@
           </div>
         </div>
 
-        <div class="flex-shrink-0 text-right">
+        <div class="shrink-0 text-right">
           <div class="flex items-center space-x-2">
             <div class="text-right">
               <p class="text-sm font-semibold text-gray-900">

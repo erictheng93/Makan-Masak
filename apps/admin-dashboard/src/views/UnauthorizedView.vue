@@ -41,7 +41,7 @@
         <!-- 錯誤詳情 -->
         <div class="bg-red-50 border border-red-200 rounded-md p-4">
           <div class="flex">
-            <div class="flex-shrink-0">
+            <div class="shrink-0">
               <ExclamationTriangleIcon class="h-5 w-5 text-red-700" />
             </div>
             <div class="ml-3">
@@ -84,7 +84,7 @@
         <!-- 可用功能提示 -->
         <div class="bg-blue-50 border border-blue-200 rounded-md p-4">
           <div class="flex">
-            <div class="flex-shrink-0">
+            <div class="shrink-0">
               <InformationCircleIcon class="h-5 w-5 text-blue-700" />
             </div>
             <div class="ml-3">

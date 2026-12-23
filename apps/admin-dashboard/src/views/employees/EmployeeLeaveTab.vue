@@ -106,7 +106,7 @@
         >
           <!-- Type Indicator -->
           <div
-            class="w-1 h-12 rounded-full flex-shrink-0"
+            class="w-1 h-12 rounded-full shrink-0"
             :style="{ backgroundColor: request.leaveType?.color || '#007AFF' }"
           />
 
@@ -140,7 +140,7 @@
 
           <!-- Status -->
           <span
-            class="px-2.5 py-1 rounded-full text-xs font-medium flex-shrink-0"
+            class="px-2.5 py-1 rounded-full text-xs font-medium shrink-0"
             :class="requestStatusClass(request.status)"
             :data-status="request.status"
           >

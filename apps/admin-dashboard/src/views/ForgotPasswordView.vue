@@ -29,7 +29,7 @@
         <div class="bg-green-50 border border-green-200 rounded-lg p-6">
           <div class="flex items-start">
             <div
-              class="flex-shrink-0 w-10 h-10 bg-green-100 rounded-full flex items-center justify-center"
+              class="shrink-0 w-10 h-10 bg-green-100 rounded-full flex items-center justify-center"
             >
               <CheckCircle class="w-6 h-6 text-green-700" />
             </div>
@@ -66,7 +66,7 @@
           <!-- Instructions -->
           <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
             <div class="flex items-start">
-              <Info class="w-5 h-5 text-blue-700 mt-0.5 mr-3 flex-shrink-0" />
+              <Info class="w-5 h-5 text-blue-700 mt-0.5 mr-3 shrink-0" />
               <div>
                 <p class="text-sm text-blue-800">
                   {{ t("auth.forgotPasswordInstruction") }}

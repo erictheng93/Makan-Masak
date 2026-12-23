@@ -73,7 +73,7 @@
           <div class="flex items-center gap-1.5">
             <div
               :class="[
-                'w-2 h-2 rounded-full flex-shrink-0',
+                'w-2 h-2 rounded-full shrink-0',
                 networkStatus === 'online' ? 'bg-ios-green' : 'bg-ios-red',
               ]"
             />
@@ -87,7 +87,7 @@
           <div class="flex items-center gap-1.5">
             <div
               :class="[
-                'w-2 h-2 rounded-full flex-shrink-0',
+                'w-2 h-2 rounded-full shrink-0',
                 storageAvailable ? 'bg-ios-green' : 'bg-ios-red',
               ]"
             />
@@ -101,7 +101,7 @@
           <div class="flex items-center gap-1.5">
             <div
               :class="[
-                'w-2 h-2 rounded-full flex-shrink-0',
+                'w-2 h-2 rounded-full shrink-0',
                 memoryStatus === 'normal' ? 'bg-ios-green' : 'bg-ios-orange',
               ]"
             />
@@ -113,7 +113,7 @@
             }}
           </div>
           <div class="flex items-center gap-1.5">
-            <div class="w-2 h-2 rounded-full flex-shrink-0 bg-ios-blue" />
+            <div class="w-2 h-2 rounded-full shrink-0 bg-ios-blue" />
             {{ t("errorBoundary.version") }} {{ appVersion }}
           </div>
         </div>

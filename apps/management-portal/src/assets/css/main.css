@@ -1,8 +1,6 @@
 @import "../../../../../packages/shared/styles/app-ui.css";
-
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "../../../../../packages/shared/styles/tailwind.css";
+@config "../../../tailwind.config.js";
 
 /* 自定義樣式 */
 @layer base {
@@ -15,162 +13,158 @@
   }
 }
 
-@layer components {
-  /* 卡片樣式 */
-  .card {
-    @apply bg-white rounded-2xl shadow-card p-6;
-  }
+/* 卡片樣式 */
+.card {
+  @apply bg-white rounded-2xl shadow-card p-6;
+}
 
-  .card-header {
-    @apply text-lg font-semibold text-gray-900 mb-4;
-  }
+.card-header {
+  @apply text-lg font-semibold text-gray-900 mb-4;
+}
 
-  /* 按鈕樣式 */
-  .btn {
-    @apply inline-flex items-center justify-center px-4 py-2 text-sm font-medium rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2;
-  }
+/* 按鈕樣式 */
+.btn {
+  @apply inline-flex items-center justify-center px-4 py-2 text-sm font-medium rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2;
+}
 
-  .btn-primary {
-    @apply bg-primary-700 text-white hover:bg-primary-800 focus:ring-primary-500;
-  }
+.btn-primary {
+  @apply bg-primary-700 text-white hover:bg-primary-800 focus:ring-primary-500;
+}
 
-  .btn-secondary {
-    @apply bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 focus:ring-primary-500;
-  }
+.btn-secondary {
+  @apply bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 focus:ring-primary-500;
+}
 
-  .btn-danger {
-    @apply bg-red-600 text-white hover:bg-red-700 focus:ring-red-500;
-  }
+.btn-danger {
+  @apply bg-red-600 text-white hover:bg-red-700 focus:ring-red-500;
+}
 
-  .btn-sm {
-    @apply px-3 py-1.5 text-xs;
-  }
+.btn-sm {
+  @apply px-3 py-1.5 text-xs;
+}
 
-  .btn-lg {
-    @apply px-6 py-3 text-base;
-  }
+.btn-lg {
+  @apply px-6 py-3 text-base;
+}
 
-  /* 輸入框樣式 */
-  .input {
-    @apply block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm;
-  }
+/* 輸入框樣式 */
+.input {
+  @apply block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm;
+}
 
-  .input-error {
-    @apply border-red-300 focus:border-red-500 focus:ring-red-500;
-  }
+.input-error {
+  @apply border-red-300 focus:border-red-500 focus:ring-red-500;
+}
 
-  /* 標籤樣式 */
-  .label {
-    @apply block text-sm font-medium text-gray-700 mb-1;
-  }
+/* 標籤樣式 */
+.label {
+  @apply block text-sm font-medium text-gray-700 mb-1;
+}
 
-  /* 狀態標籤 */
-  .badge {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
-  }
+/* 狀態標籤 */
+.badge {
+  @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+}
 
-  .badge-success {
-    @apply bg-green-100 text-green-800;
-  }
+.badge-success {
+  @apply bg-green-100 text-green-800;
+}
 
-  .badge-warning {
-    @apply bg-yellow-100 text-yellow-800;
-  }
+.badge-warning {
+  @apply bg-yellow-100 text-yellow-800;
+}
 
-  .badge-danger {
-    @apply bg-red-100 text-red-800;
-  }
+.badge-danger {
+  @apply bg-red-100 text-red-800;
+}
 
-  .badge-info {
-    @apply bg-blue-100 text-blue-800;
-  }
+.badge-info {
+  @apply bg-blue-100 text-blue-800;
+}
 
-  .badge-gray {
-    @apply bg-gray-100 text-gray-800;
-  }
+.badge-gray {
+  @apply bg-gray-100 text-gray-800;
+}
 
-  /* 表格樣式 */
-  .table {
-    @apply min-w-full divide-y divide-gray-200;
-  }
+/* 表格樣式 */
+.table {
+  @apply min-w-full divide-y divide-gray-200;
+}
 
-  .table th {
-    @apply px-6 py-4 text-left text-sm font-semibold text-gray-700 bg-gray-50;
-  }
+.table th {
+  @apply px-6 py-4 text-left text-sm font-semibold text-gray-700 bg-gray-50;
+}
 
-  .table td {
-    @apply px-6 py-4 whitespace-nowrap text-sm text-gray-900;
-  }
+.table td {
+  @apply px-6 py-4 whitespace-nowrap text-sm text-gray-900;
+}
 
-  .table tbody tr {
-    @apply hover:bg-gray-50 transition-colors;
+.table tbody tr {
+  @apply hover:bg-gray-50 transition-colors;
+}
+
+.portal-page {
+  @apply min-w-0 space-y-7;
+}
+.portal-heading {
+  @apply flex flex-wrap items-start justify-between gap-4;
+}
+.portal-page h1 {
+  @apply text-3xl font-bold tracking-tight;
+}
+.portal-page .card {
+  @apply rounded-3xl;
+}
+.portal-page dl > div {
+  @apply flex-wrap gap-2;
+}
+.portal-page dd {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.portal-page .table th {
+  @apply text-gray-700;
+}
+.portal-page .table td {
+  @apply align-top;
+}
+.portal-page input:not([type="checkbox"]):not([type="radio"]),
+.portal-page select,
+.portal-page textarea {
+  min-width: 0;
+}
+.portal-page label:has(input[type="checkbox"]),
+.portal-page label:has(input[type="radio"]) {
+  min-height: 44px;
+}
+
+@tailwind utilities source(none);
+
+/* 動畫 */
+.animate-fade-in {
+  animation: fadeIn 0.3s ease-in-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
-@layer utilities {
-  /* 動畫 */
-  .animate-fade-in {
-    animation: fadeIn 0.3s ease-in-out;
-  }
-
-  @keyframes fadeIn {
-    from {
-      opacity: 0;
-      transform: translateY(-10px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  /* 載入指示器 */
-  .loading-spinner {
-    @apply animate-spin h-5 w-5 text-primary-600;
-  }
+/* 載入指示器 */
+.loading-spinner {
+  @apply animate-spin h-5 w-5 text-primary-600;
 }
 
 :root {
   --ui-accent: theme("colors.primary.700");
   --ui-accent-soft: theme("colors.primary.50");
   --ui-accent-hover: theme("colors.primary.800");
-}
-
-@layer components {
-  .portal-page {
-    @apply min-w-0 space-y-7;
-  }
-  .portal-heading {
-    @apply flex flex-wrap items-start justify-between gap-4;
-  }
-  .portal-page h1 {
-    @apply text-3xl font-bold tracking-tight;
-  }
-  .portal-page .card {
-    @apply rounded-3xl;
-  }
-  .portal-page dl > div {
-    @apply flex-wrap gap-2;
-  }
-  .portal-page dd {
-    overflow-wrap: anywhere;
-    min-width: 0;
-  }
-  .portal-page .table th {
-    @apply text-gray-700;
-  }
-  .portal-page .table td {
-    @apply align-top;
-  }
-  .portal-page input:not([type="checkbox"]):not([type="radio"]),
-  .portal-page select,
-  .portal-page textarea {
-    min-width: 0;
-  }
-  .portal-page label:has(input[type="checkbox"]),
-  .portal-page label:has(input[type="radio"]) {
-    min-height: 44px;
-  }
 }
 
 .portal-page .ui-stat > .flex {

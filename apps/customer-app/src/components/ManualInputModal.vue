@@ -89,7 +89,7 @@
                 >
                   <div
                     v-if="restaurant.imageUrl"
-                    class="w-8 h-8 rounded-lg overflow-hidden flex-shrink-0"
+                    class="w-8 h-8 rounded-lg overflow-hidden shrink-0"
                   >
                     <img
                       :src="restaurant.imageUrl"
@@ -99,7 +99,7 @@
                   </div>
                   <div
                     v-else
-                    class="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center flex-shrink-0"
+                    class="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center shrink-0"
                   >
                     <span class="text-sm">🍽️</span>
                   </div>
@@ -154,7 +154,7 @@
             >
               <div
                 v-if="selectedRestaurant.imageUrl"
-                class="w-10 h-10 rounded-lg overflow-hidden flex-shrink-0"
+                class="w-10 h-10 rounded-lg overflow-hidden shrink-0"
               >
                 <img
                   :src="selectedRestaurant.imageUrl"
@@ -164,7 +164,7 @@
               </div>
               <div
                 v-else
-                class="w-10 h-10 rounded-xl bg-ios-blue/10 flex items-center justify-center flex-shrink-0"
+                class="w-10 h-10 rounded-xl bg-ios-blue/10 flex items-center justify-center shrink-0"
               >
                 <span class="text-lg">🍽️</span>
               </div>
@@ -204,7 +204,7 @@
             <div class="bg-blue-50 p-3 rounded-lg">
               <div class="flex items-start">
                 <svg
-                  class="w-5 h-5 text-blue-400 mt-0.5 mr-2 flex-shrink-0"
+                  class="w-5 h-5 text-blue-400 mt-0.5 mr-2 shrink-0"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"

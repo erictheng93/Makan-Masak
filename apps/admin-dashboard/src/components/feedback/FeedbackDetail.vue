@@ -133,7 +133,7 @@
             </div>
           </div>
 
-          <div class="flex items-center gap-2 flex-shrink-0">
+          <div class="flex items-center gap-2 shrink-0">
             <!-- Edit / Delete feedback buttons -->
             <template v-if="canEditFeedback">
               <button
@@ -186,7 +186,7 @@
           <p class="text-sm text-ios-red font-medium">
             {{ t("feedback.deleteConfirm") }}
           </p>
-          <div class="flex gap-2 flex-shrink-0">
+          <div class="flex gap-2 shrink-0">
             <button
               class="px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-ios-text/85 hover:bg-gray-200 transition-all"
               @click="isDeletingFeedback = false"
@@ -259,7 +259,7 @@
         >
           <div class="flex items-start gap-3">
             <div
-              class="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold"
+              class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-xs font-bold"
               :class="
                 response.isInternal
                   ? 'bg-amber-100 text-amber-700'

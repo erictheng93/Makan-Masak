@@ -22,7 +22,7 @@
       <Transition name="fade">
         <div
           v-if="state.isLoading && showLoadingOverlay"
-          class="absolute inset-0 bg-white bg-opacity-75 flex items-center justify-center z-10 rounded-lg"
+          class="absolute inset-0 bg-white/75 flex items-center justify-center z-10 rounded-lg"
         >
           <div class="text-center">
             <div

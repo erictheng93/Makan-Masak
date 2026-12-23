@@ -2,7 +2,7 @@
   <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
     <!-- Pending -->
     <div
-      class="bg-gradient-to-br from-ios-orange-soft to-orange-200 rounded-2xl p-3 text-center shadow-card-sm"
+      class="bg-linear-to-br/srgb from-ios-orange-soft to-orange-200 rounded-2xl p-3 text-center shadow-card-sm"
     >
       <div class="text-kitchen-stats text-ios-orange-deep">
         {{ stats.pendingCount }}
@@ -14,7 +14,7 @@
 
     <!-- Preparing -->
     <div
-      class="bg-gradient-to-br from-ios-blue-soft to-blue-200 rounded-2xl p-3 text-center shadow-card-sm"
+      class="bg-linear-to-br/srgb from-ios-blue-soft to-blue-200 rounded-2xl p-3 text-center shadow-card-sm"
     >
       <div class="text-kitchen-stats text-ios-blue-deep">
         {{ stats.preparingCount }}
@@ -26,7 +26,7 @@
 
     <!-- Ready -->
     <div
-      class="bg-gradient-to-br from-ios-green-soft to-green-200 rounded-2xl p-3 text-center shadow-card-sm"
+      class="bg-linear-to-br/srgb from-ios-green-soft to-green-200 rounded-2xl p-3 text-center shadow-card-sm"
     >
       <div class="text-kitchen-stats text-ios-green-deep">
         {{ stats.readyCount }}
@@ -38,7 +38,7 @@
 
     <!-- Urgent -->
     <div
-      class="bg-gradient-to-br from-ios-red-soft to-red-200 rounded-2xl p-3 text-center shadow-card-sm"
+      class="bg-linear-to-br/srgb from-ios-red-soft to-red-200 rounded-2xl p-3 text-center shadow-card-sm"
     >
       <div class="text-kitchen-stats text-ios-red-deep">
         {{ stats.urgentOrders }}

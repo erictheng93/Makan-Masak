@@ -114,7 +114,7 @@
             <div
               class="flex items-center gap-3 p-3 bg-gray-50 rounded-lg border border-gray-200"
             >
-              <ClockIcon class="h-5 w-5 text-gray-500 flex-shrink-0" />
+              <ClockIcon class="h-5 w-5 text-gray-500 shrink-0" />
               <div class="flex flex-col min-w-0">
                 <span
                   class="text-xs font-semibold text-gray-500 uppercase tracking-wide"
@@ -128,7 +128,7 @@
             <div
               class="flex items-center gap-3 p-3 bg-gray-50 rounded-lg border border-gray-200"
             >
-              <ClockIcon class="h-5 w-5 text-gray-500 flex-shrink-0" />
+              <ClockIcon class="h-5 w-5 text-gray-500 shrink-0" />
               <div class="flex flex-col min-w-0">
                 <span
                   class="text-xs font-semibold text-gray-500 uppercase tracking-wide"
@@ -168,9 +168,7 @@
             v-if="template.description"
             class="flex gap-3 p-3 bg-gray-50 rounded-lg border border-gray-200"
           >
-            <DocumentTextIcon
-              class="h-4 w-4 text-gray-500 flex-shrink-0 mt-0.5"
-            />
+            <DocumentTextIcon class="h-4 w-4 text-gray-500 shrink-0 mt-0.5" />
             <p class="flex-1 text-sm text-gray-700 leading-relaxed">
               {{ template.description }}
             </p>

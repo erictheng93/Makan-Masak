@@ -179,7 +179,7 @@
             :key="`${item.date}-${item.currency}`"
             class="ui-toolbar flex items-center justify-between text-sm"
           >
-            <span class="text-gray-600 w-24 flex-shrink-0">
+            <span class="text-gray-600 w-24 shrink-0">
               {{ formatDate(item.date) }} · {{ item.currency }}
             </span>
             <div class="flex-1 mx-3">
@@ -254,7 +254,7 @@
             >
               <div class="flex items-center">
                 <div
-                  class="flex-shrink-0 w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center"
+                  class="shrink-0 w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center"
                 >
                   <span class="text-blue-800 font-semibold text-sm">{{
                     index + 1

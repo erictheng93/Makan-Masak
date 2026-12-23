@@ -144,7 +144,7 @@
           <!-- Swap Flow -->
           <div class="p-5 bg-blue-50 rounded-xl border-2 border-blue-200">
             <div
-              class="grid grid-cols-1 lg:grid-cols-[1fr,auto,1fr] gap-4 items-center"
+              class="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] gap-4 items-center"
             >
               <!-- Original Shift -->
               <div

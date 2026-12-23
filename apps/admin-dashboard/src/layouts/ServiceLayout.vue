@@ -6,7 +6,7 @@
         <div class="flex justify-between h-16">
           <!-- 左側 Logo 和標題 -->
           <div class="flex items-center">
-            <div class="flex-shrink-0 flex items-center">
+            <div class="shrink-0 flex items-center">
               <ListBulletIcon class="h-8 w-8 text-blue-600 mr-3" />
               <h1 class="text-xl font-bold text-gray-900">MakanMasak</h1>
               <span
@@ -99,10 +99,7 @@
 
     <!-- 通知面板 -->
     <div v-if="showNotifications" class="fixed inset-0 z-50 overflow-hidden">
-      <div
-        class="absolute inset-0 bg-black bg-opacity-25"
-        @click="closeNotifications"
-      />
+      <div class="absolute inset-0 bg-black/25" @click="closeNotifications" />
       <div class="absolute right-0 top-0 h-full w-96 bg-white shadow-xl">
         <div
           class="flex items-center justify-between p-4 border-b border-gray-200"
@@ -136,7 +133,7 @@
               @click="handleNotificationClick(notification)"
             >
               <div class="flex items-start">
-                <div class="flex-shrink-0">
+                <div class="shrink-0">
                   <component
                     :is="getNotificationIcon(notification.type)"
                     :class="getNotificationIconClass(notification.type)"
@@ -182,9 +179,7 @@
       class="fixed bottom-4 right-4 z-40 max-w-sm bg-red-100 border border-red-400 rounded-lg shadow-lg p-4"
     >
       <div class="flex items-start">
-        <ExclamationTriangleIcon
-          class="h-6 w-6 text-red-600 mr-3 flex-shrink-0"
-        />
+        <ExclamationTriangleIcon class="h-6 w-6 text-red-600 mr-3 shrink-0" />
         <div class="flex-1">
           <h4 class="text-sm font-semibold text-red-800">
             {{ t("serviceLayout.urgentOrderAlert") }}

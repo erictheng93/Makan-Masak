@@ -6,7 +6,7 @@
       <!-- App Icon & Title -->
       <div class="flex flex-col items-center mb-8">
         <div
-          class="w-20 h-20 rounded-[22px] bg-gradient-to-br from-ios-blue to-ios-green shadow-[0_8px_30px_rgba(0,122,255,0.08)] flex items-center justify-center mb-4"
+          class="w-20 h-20 rounded-[22px] bg-linear-to-br/srgb from-ios-blue to-ios-green shadow-[0_8px_30px_rgba(0,122,255,0.08)] flex items-center justify-center mb-4"
         >
           <ChefHat class="w-10 h-10 text-white" />
         </div>
@@ -43,7 +43,7 @@
               <div
                 class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none"
               >
-                <User class="w-4.5 h-4.5 text-ios-tertiary" />
+                <User class="text-ios-tertiary" />
               </div>
               <input
                 id="username"
@@ -70,7 +70,7 @@
               <div
                 class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none"
               >
-                <Lock class="w-4.5 h-4.5 text-ios-tertiary" />
+                <Lock class="text-ios-tertiary" />
               </div>
               <input
                 id="password"
@@ -93,11 +93,11 @@
               >
                 <Eye
                   v-if="showPassword"
-                  class="w-4.5 h-4.5 text-ios-tertiary hover:text-ios-secondary transition-colors"
+                  class="text-ios-tertiary hover:text-ios-secondary transition-colors"
                 />
                 <EyeOff
                   v-else
-                  class="w-4.5 h-4.5 text-ios-tertiary hover:text-ios-secondary transition-colors"
+                  class="text-ios-tertiary hover:text-ios-secondary transition-colors"
                 />
               </button>
             </div>
@@ -108,7 +108,7 @@
             v-if="errorMessage"
             class="flex items-center gap-2 bg-ios-red/10 rounded-xl px-4 py-3"
           >
-            <AlertTriangle class="w-4 h-4 text-ios-red flex-shrink-0" />
+            <AlertTriangle class="w-4 h-4 text-ios-red shrink-0" />
             <span class="text-ios-red text-sm">{{ errorMessage }}</span>
           </div>
 
@@ -120,7 +120,7 @@
           >
             <div
               v-if="isLoading"
-              class="w-4.5 h-4.5 border-2 border-white border-t-transparent rounded-full animate-spin"
+              class="border-2 border-white border-t-transparent rounded-full animate-spin"
             />
             <span>{{
               isLoading ? t("login.loggingIn") : t("login.loginButton")

@@ -319,7 +319,7 @@
             >
               <div class="ui-toolbar flex items-center justify-between">
                 <div class="flex items-center">
-                  <div class="flex-shrink-0">
+                  <div class="shrink-0">
                     <div
                       :class="[
                         'w-10 h-10 rounded-full flex items-center justify-center',

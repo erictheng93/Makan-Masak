@@ -232,7 +232,7 @@ const requestDismiss = () => {
     >
       <!-- 背景遮罩 -->
       <div
-        class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity"
+        class="fixed inset-0 bg-gray-500/75 transition-opacity"
         @click="requestDismiss"
       />
 

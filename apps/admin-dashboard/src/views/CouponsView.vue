@@ -558,7 +558,7 @@
       </template>
       <template #fallback>
         <div
-          class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
+          class="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
         >
           <div class="bg-white rounded-lg p-8 max-w-md w-full animate-pulse">
             <div class="h-6 bg-gray-200 rounded w-3/4 mb-4"></div>
@@ -581,7 +581,7 @@
       </template>
       <template #fallback>
         <div
-          class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
+          class="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
         >
           <div class="bg-white rounded-lg p-8 max-w-2xl w-full animate-pulse">
             <div class="h-6 bg-gray-200 rounded w-1/2 mb-4"></div>
@@ -602,7 +602,7 @@
       </template>
       <template #fallback>
         <div
-          class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
+          class="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
         >
           <div class="bg-white rounded-lg p-8 max-w-2xl w-full animate-pulse">
             <div class="h-6 bg-gray-200 rounded w-1/2 mb-4"></div>

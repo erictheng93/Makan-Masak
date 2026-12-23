@@ -4,7 +4,7 @@
     <div class="kitchen-page-heading ui-page-heading px-4 pt-6 pb-4">
       <button
         :aria-label="t('common.back')"
-        class="w-11 h-11 rounded-full bg-white shadow-card-sm flex items-center justify-center flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+        class="w-11 h-11 rounded-full bg-white shadow-card-sm flex items-center justify-center shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
         @click="$router.back()"
       >
         <ArrowLeft class="w-5 h-5 text-ios-text" />
@@ -65,7 +65,7 @@
             :aria-label="t('settings.showCustomerName')"
             role="switch"
             :aria-checked="settings.showCustomerNames"
-            class="kitchen-switch w-[44px] h-11 rounded-full relative cursor-pointer transition-colors duration-200 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+            class="kitchen-switch w-[44px] h-11 rounded-full relative cursor-pointer transition-colors duration-200 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
             :class="settings.showCustomerNames ? 'bg-green-700' : 'bg-ios-bg'"
             @click="toggleCustomerNames"
           >
@@ -89,7 +89,7 @@
             :aria-label="t('settings.showEstimatedTime')"
             role="switch"
             :aria-checked="settings.showEstimatedTime"
-            class="kitchen-switch w-[44px] h-11 rounded-full relative cursor-pointer transition-colors duration-200 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+            class="kitchen-switch w-[44px] h-11 rounded-full relative cursor-pointer transition-colors duration-200 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
             :class="settings.showEstimatedTime ? 'bg-green-700' : 'bg-ios-bg'"
             @click="toggleEstimatedTime"
           >
@@ -123,7 +123,7 @@
             :aria-label="t('settings.audioNotifications')"
             role="switch"
             :aria-checked="settings.audioEnabled"
-            class="kitchen-switch w-[44px] h-11 rounded-full relative cursor-pointer transition-colors duration-200 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+            class="kitchen-switch w-[44px] h-11 rounded-full relative cursor-pointer transition-colors duration-200 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
             :class="settings.audioEnabled ? 'bg-green-700' : 'bg-ios-bg'"
             @click="toggleAudio"
           >

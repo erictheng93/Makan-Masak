@@ -139,7 +139,7 @@
           class="flex items-center gap-3 p-3 bg-ios-bg rounded-xl"
         >
           <div
-            class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+            class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
             :class="item.bgClass"
           >
             <component
@@ -153,7 +153,7 @@
             <p class="text-xs text-ios-text/70">{{ item.subtitle }}</p>
           </div>
           <span
-            class="px-2 py-0.5 rounded-full text-[10px] font-medium flex-shrink-0"
+            class="px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0"
             :class="item.badgeClass"
           >
             {{ item.badge }}

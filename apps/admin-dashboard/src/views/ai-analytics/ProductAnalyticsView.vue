@@ -295,7 +295,7 @@ const getTrendColor = (trend: number) => {
       >
         <div class="flex items-start space-x-3">
           <ExclamationTriangleIcon
-            class="w-6 h-6 text-red-700 flex-shrink-0 mt-0.5"
+            class="w-6 h-6 text-red-700 shrink-0 mt-0.5"
           />
           <div class="flex-1">
             <h3 class="text-red-900 font-semibold mb-1">

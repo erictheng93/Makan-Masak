@@ -85,7 +85,7 @@
             </p>
           </div>
           <span
-            class="ml-3 flex-shrink-0 text-xs px-2 py-1 rounded-full font-medium"
+            class="ml-3 shrink-0 text-xs px-2 py-1 rounded-full font-medium"
             :class="
               restaurant.isActive !== false
                 ? 'bg-green-100 text-green-700'

@@ -1,8 +1,6 @@
 @import "../../../../../packages/shared/styles/app-ui.css";
-
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "../../../../../packages/shared/styles/tailwind.css";
+@config "../../../tailwind.config.js";
 
 @layer base {
   html {
@@ -13,83 +11,81 @@
   }
 }
 
-@layer components {
-  .btn {
-    @apply inline-flex items-center justify-center px-4 py-2 text-sm font-medium rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2;
-  }
-  .btn-primary {
-    @apply bg-primary-700 text-white hover:bg-primary-800 focus:ring-primary-500;
-  }
-  .btn-secondary {
-    @apply bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 focus:ring-primary-500;
-  }
-  .btn-lg {
-    @apply px-6 py-3 text-base;
-  }
-  .input {
-    @apply block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500;
-  }
-  .input-error {
-    @apply border-red-300 focus:border-red-500 focus:ring-red-500;
-  }
-  .label {
-    @apply block text-sm font-medium text-gray-700 mb-1;
-  }
-  .card {
-    @apply bg-white rounded-2xl shadow-card p-6;
-  }
+.btn {
+  @apply inline-flex items-center justify-center px-4 py-2 text-sm font-medium rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2;
 }
+.btn-primary {
+  @apply bg-primary-700 text-white hover:bg-primary-800 focus:ring-primary-500;
+}
+.btn-secondary {
+  @apply bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 focus:ring-primary-500;
+}
+.btn-lg {
+  @apply px-6 py-3 text-base;
+}
+.input {
+  @apply block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500;
+}
+.input-error {
+  @apply border-red-300 focus:border-red-500 focus:ring-red-500;
+}
+.label {
+  @apply block text-sm font-medium text-gray-700 mb-1;
+}
+.card {
+  @apply bg-white rounded-2xl shadow-card p-6;
+}
+
+.onboarding-page {
+  @apply min-w-0;
+}
+.onboarding-page .card {
+  @apply rounded-3xl p-6 sm:p-8;
+}
+.onboarding-page h1 {
+  text-wrap: balance;
+}
+.onboarding-page dl > div {
+  @apply grid gap-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)];
+}
+.onboarding-page dd {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.onboarding-progress {
+  @apply mb-8 grid grid-cols-2 gap-3;
+}
+.onboarding-progress li {
+  @apply flex items-center gap-3 rounded-2xl px-4 py-3 text-sm text-gray-600;
+}
+.onboarding-progress li[aria-current="step"] {
+  @apply bg-primary-50 font-semibold text-primary-800;
+}
+.onboarding-progress span {
+  @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-current;
+}
+.onboarding-form {
+  @apply grid gap-6 sm:grid-cols-2;
+}
+.onboarding-form > .location-fields,
+.onboarding-form > .form-actions,
+.onboarding-form > .address-field,
+.onboarding-form > .country-fields,
+.onboarding-form > .district-fields,
+.onboarding-form > .stall-field {
+  grid-column: 1 / -1;
+}
+.onboarding-form .location-fields {
+  @apply rounded-2xl bg-gray-50 p-5;
+}
+.onboarding-form .form-actions {
+  @apply flex-wrap gap-3 border-t border-gray-200 pt-6;
+}
+
+@tailwind utilities source(none);
 
 :root {
   --ui-accent: theme("colors.primary.700");
   --ui-accent-soft: theme("colors.primary.50");
   --ui-accent-hover: theme("colors.primary.800");
-}
-
-@layer components {
-  .onboarding-page {
-    @apply min-w-0;
-  }
-  .onboarding-page .card {
-    @apply rounded-3xl p-6 sm:p-8;
-  }
-  .onboarding-page h1 {
-    text-wrap: balance;
-  }
-  .onboarding-page dl > div {
-    @apply grid gap-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)];
-  }
-  .onboarding-page dd {
-    overflow-wrap: anywhere;
-    min-width: 0;
-  }
-  .onboarding-progress {
-    @apply mb-8 grid grid-cols-2 gap-3;
-  }
-  .onboarding-progress li {
-    @apply flex items-center gap-3 rounded-2xl px-4 py-3 text-sm text-gray-600;
-  }
-  .onboarding-progress li[aria-current="step"] {
-    @apply bg-primary-50 font-semibold text-primary-800;
-  }
-  .onboarding-progress span {
-    @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-current;
-  }
-  .onboarding-form {
-    @apply grid gap-6 sm:grid-cols-2;
-  }
-  .onboarding-form > .location-fields,
-  .onboarding-form > .form-actions,
-  .onboarding-form > .address-field,
-  .onboarding-form > .country-fields,
-  .onboarding-form > .district-fields,
-  .onboarding-form > .stall-field {
-    grid-column: 1 / -1;
-  }
-  .onboarding-form .location-fields {
-    @apply rounded-2xl bg-gray-50 p-5;
-  }
-  .onboarding-form .form-actions {
-    @apply flex-wrap gap-3 border-t border-gray-200 pt-6;
-  }
 }

@@ -1381,7 +1381,7 @@
           <!-- QR Code 顯示 -->
           <div class="flex flex-col md:flex-row gap-6">
             <!-- QR Code 圖片 -->
-            <div class="flex-shrink-0">
+            <div class="shrink-0">
               <div
                 class="w-64 h-64 bg-white border-2 border-gray-200 rounded-lg p-4 flex items-center justify-center"
               >
@@ -1459,7 +1459,7 @@
               <div class="bg-blue-50 border border-blue-200 rounded-lg p-3">
                 <div class="flex items-start space-x-2">
                   <svg
-                    class="w-5 h-5 text-blue-700 mt-0.5 flex-shrink-0"
+                    class="w-5 h-5 text-blue-700 mt-0.5 shrink-0"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -1581,7 +1581,7 @@
               <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
                 <div class="flex items-start space-x-2">
                   <svg
-                    class="w-5 h-5 text-yellow-700 mt-0.5 flex-shrink-0"
+                    class="w-5 h-5 text-yellow-700 mt-0.5 shrink-0"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"

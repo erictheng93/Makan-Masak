@@ -77,7 +77,7 @@
               <div class="ui-toolbar flex items-center justify-between">
                 <div class="flex items-center">
                   <!-- 號碼 -->
-                  <div class="flex-shrink-0">
+                  <div class="shrink-0">
                     <div
                       :class="[
                         'w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg',
@@ -369,7 +369,7 @@
 
             <!-- 自動分配控制 -->
             <div
-              class="mt-6 p-4 bg-gradient-to-r from-blue-50 to-teal-50 rounded-lg"
+              class="mt-6 p-4 bg-linear-to-r/srgb from-blue-50 to-teal-50 rounded-lg"
             >
               <div class="ui-toolbar flex items-center justify-between mb-3">
                 <h4 class="font-medium text-gray-900">
@@ -503,7 +503,7 @@
                 <input
                   v-model="newQueueItem.isVIP"
                   type="checkbox"
-                  class="rounded border-gray-300 text-yellow-700 shadow-sm focus:border-yellow-300 focus:ring focus:ring-yellow-200 focus:ring-opacity-50"
+                  class="rounded border-gray-300 text-yellow-700 shadow-sm focus:border-yellow-300 focus:ring focus:ring-yellow-200/50"
                 />
                 <span class="ml-2 text-sm text-gray-700">{{
                   t("queue.vipCustomer")

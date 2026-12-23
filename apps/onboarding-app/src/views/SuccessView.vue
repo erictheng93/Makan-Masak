@@ -152,7 +152,7 @@ const handleStartNew = () => {
         <ol class="list-decimal pl-5 space-y-5">
           <li class="pl-2">
             <div class="flex items-start gap-3">
-              <div class="flex-shrink-0 p-2 bg-primary-100 rounded-lg">
+              <div class="shrink-0 p-2 bg-primary-100 rounded-lg">
                 <ClockIcon class="h-5 w-5 text-primary-500" />
               </div>
               <div class="min-w-0">
@@ -167,7 +167,7 @@ const handleStartNew = () => {
           </li>
           <li class="pl-2">
             <div class="flex items-start gap-3">
-              <div class="flex-shrink-0 p-2 bg-primary-100 rounded-lg">
+              <div class="shrink-0 p-2 bg-primary-100 rounded-lg">
                 <EnvelopeIcon class="h-5 w-5 text-primary-500" />
               </div>
               <div class="min-w-0">

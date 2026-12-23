@@ -445,7 +445,7 @@ onUnmounted(() => {
             <button
               data-testid="group-rename-button"
               type="button"
-              class="flex-shrink-0 rounded-full bg-ios-blue/10 px-4 py-2 text-sm font-semibold text-ios-blue transition-all duration-200 active:scale-[0.98]"
+              class="shrink-0 rounded-full bg-ios-blue/10 px-4 py-2 text-sm font-semibold text-ios-blue transition-all duration-200 active:scale-[0.98]"
               @click="startRename"
             >
               {{ t("group.rename") }}
@@ -481,7 +481,7 @@ onUnmounted(() => {
                   v-if="!member.isHost && confirmingRemoveId !== member.id"
                   :data-testid="`remove-member-${member.id}`"
                   type="button"
-                  class="flex-shrink-0 rounded-full bg-ios-red/10 px-3 py-1.5 text-xs font-semibold text-ios-red transition-all duration-200 active:scale-[0.98]"
+                  class="shrink-0 rounded-full bg-ios-red/10 px-3 py-1.5 text-xs font-semibold text-ios-red transition-all duration-200 active:scale-[0.98]"
                   @click="confirmingRemoveId = member.id"
                 >
                   {{ t("group.removeMember") }}
@@ -624,7 +624,7 @@ onUnmounted(() => {
             :aria-checked="group.autoSubmitOnExpiry.value ? 'true' : 'false'"
             :aria-label="t('group.autoSubmitTitle')"
             :disabled="isSavingAutoSubmit"
-            class="relative mt-1 min-h-11 w-[60px] flex-shrink-0 rounded-full transition-all duration-300 ease-out disabled:opacity-60"
+            class="relative mt-1 min-h-11 w-[60px] shrink-0 rounded-full transition-all duration-300 ease-out disabled:opacity-60"
             :class="
               group.autoSubmitOnExpiry.value ? 'bg-ios-green' : 'bg-ios-gray-4'
             "

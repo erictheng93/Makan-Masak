@@ -6,7 +6,7 @@
   >
     <div class="flex space-x-4">
       <!-- 商品圖片 -->
-      <div class="flex-shrink-0">
+      <div class="shrink-0">
         <div class="w-16 h-16 rounded-lg overflow-hidden bg-gray-100">
           <img
             v-if="item.menuItem.imageUrl"

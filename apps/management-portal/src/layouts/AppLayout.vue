@@ -59,7 +59,7 @@ const isCurrentRoute = (href: string) => {
       class="fixed inset-0 z-40 lg:hidden"
       @click="sidebarOpen = false"
     >
-      <div class="fixed inset-0 bg-gray-600 bg-opacity-75" />
+      <div class="fixed inset-0 bg-gray-600/75" />
       <div class="fixed inset-y-0 left-0 flex w-64 flex-col bg-white">
         <div
           class="flex h-16 items-center justify-between px-4 border-b border-gray-200"
@@ -94,7 +94,7 @@ const isCurrentRoute = (href: string) => {
                 isCurrentRoute(item.href)
                   ? 'text-primary-700'
                   : 'text-gray-400 group-hover:text-gray-500',
-                'mr-3 h-5 w-5 flex-shrink-0',
+                'mr-3 h-5 w-5 shrink-0',
               ]"
             />
             {{ item.name }}
@@ -108,7 +108,7 @@ const isCurrentRoute = (href: string) => {
             @click="logout"
           >
             <ArrowLeftOnRectangleIcon
-              class="mr-3 h-5 w-5 flex-shrink-0 text-gray-400 group-hover:text-gray-500"
+              class="mr-3 h-5 w-5 shrink-0 text-gray-400 group-hover:text-gray-500"
             />
             登出
           </button>
@@ -118,7 +118,7 @@ const isCurrentRoute = (href: string) => {
 
     <!-- Desktop sidebar -->
     <div class="hidden lg:fixed lg:inset-y-0 lg:flex lg:w-64 lg:flex-col">
-      <div class="flex flex-col flex-grow bg-white border-r border-gray-200">
+      <div class="flex flex-col grow bg-white border-r border-gray-200">
         <!-- Logo -->
         <div class="flex h-16 items-center px-6 border-b border-gray-200">
           <span class="text-xl font-bold text-primary-700">MakanMasak</span>
@@ -147,7 +147,7 @@ const isCurrentRoute = (href: string) => {
                 isCurrentRoute(item.href)
                   ? 'text-primary-700'
                   : 'text-gray-400 group-hover:text-gray-500',
-                'mr-3 h-5 w-5 flex-shrink-0',
+                'mr-3 h-5 w-5 shrink-0',
               ]"
             />
             {{ item.name }}
@@ -161,7 +161,7 @@ const isCurrentRoute = (href: string) => {
             @click="logout"
           >
             <ArrowLeftOnRectangleIcon
-              class="mr-3 h-5 w-5 flex-shrink-0 text-gray-400 group-hover:text-gray-500"
+              class="mr-3 h-5 w-5 shrink-0 text-gray-400 group-hover:text-gray-500"
             />
             登出
           </button>

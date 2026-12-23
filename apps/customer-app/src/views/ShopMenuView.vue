@@ -115,7 +115,7 @@
               v-for="category in visibleCategories"
               :key="category.id"
               :class="[
-                'flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium transition-colors',
+                'shrink-0 px-4 py-2 rounded-full text-sm font-medium transition-colors',
                 activeCategoryId === category.id
                   ? 'bg-ios-blue text-white shadow-card-sm'
                   : 'bg-gray-100 text-ios-secondary active:bg-gray-200',
@@ -464,7 +464,7 @@
                 :item="item"
                 :is-featured="true"
                 :anchor-id="null"
-                class="animate-slide-up w-[80%] max-w-[300px] md:w-[42%] md:max-w-none snap-start flex-shrink-0 lg:w-auto"
+                class="animate-slide-up w-[80%] max-w-[300px] md:w-[42%] md:max-w-none snap-start shrink-0 lg:w-auto"
                 :style="{
                   animationDelay: `${index * 50}ms`,
                   animationFillMode: 'both',
@@ -648,7 +648,7 @@
       >
         <div class="flex items-center space-x-3">
           <div
-            class="w-8 h-8 bg-white bg-opacity-20 rounded-full flex items-center justify-center"
+            class="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center"
           >
             <span class="text-sm font-bold">{{ shopCartStore.itemCount }}</span>
           </div>

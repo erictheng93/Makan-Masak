@@ -27,12 +27,12 @@
           @click.stop
         >
           <!-- Drag Handle -->
-          <div class="flex justify-center pt-3 pb-1 flex-shrink-0">
+          <div class="flex justify-center pt-3 pb-1 shrink-0">
             <div class="w-10 h-1 rounded-full bg-gray-300" />
           </div>
 
           <!-- Header -->
-          <div class="px-5 pt-3 pb-4 flex-shrink-0">
+          <div class="px-5 pt-3 pb-4 shrink-0">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-3 flex-wrap">
@@ -61,7 +61,7 @@
               </div>
               <button
                 :aria-label="t('common.close')"
-                class="w-11 h-11 rounded-full bg-ios-bg flex items-center justify-center flex-shrink-0 ml-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                class="w-11 h-11 rounded-full bg-ios-bg flex items-center justify-center shrink-0 ml-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
                 @click="$emit('close')"
               >
                 <XIcon class="w-5 h-5 text-ios-secondary" />
@@ -123,7 +123,7 @@
                   </div>
 
                   <!-- Quantity + Item Actions -->
-                  <div class="flex items-center gap-2 flex-shrink-0">
+                  <div class="flex items-center gap-2 shrink-0">
                     <span class="text-base font-semibold text-ios-text">
                       x{{ item.quantity }}
                     </span>
@@ -151,9 +151,7 @@
               v-if="order.notes"
               class="bg-ios-orange-soft rounded-xl p-3 flex items-start gap-2"
             >
-              <ZapIcon
-                class="w-4 h-4 text-ios-orange-deep flex-shrink-0 mt-0.5"
-              />
+              <ZapIcon class="w-4 h-4 text-ios-orange-deep shrink-0 mt-0.5" />
               <p class="text-ios-orange-deep text-sm font-medium">
                 {{ order.notes }}
               </p>
@@ -161,7 +159,7 @@
           </div>
 
           <!-- Action Button -->
-          <div class="px-5 pb-8 pt-3 flex-shrink-0">
+          <div class="px-5 pb-8 pt-3 shrink-0">
             <button
               v-if="hasUncompletedItems"
               class="w-full rounded-full py-4 font-bold text-white bg-blue-700 text-base"

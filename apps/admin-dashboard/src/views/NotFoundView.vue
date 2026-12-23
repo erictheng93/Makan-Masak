@@ -84,7 +84,7 @@
         <!-- 搜索功能 -->
         <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
           <div class="flex items-start">
-            <div class="flex-shrink-0">
+            <div class="shrink-0">
               <InformationCircleIcon class="h-5 w-5 text-blue-700" />
             </div>
             <div class="ml-3">

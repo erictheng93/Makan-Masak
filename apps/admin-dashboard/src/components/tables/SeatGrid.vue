@@ -56,7 +56,7 @@
         <!-- 不可用狀態 -->
         <div
           v-if="!seat.isActive"
-          class="absolute inset-0 bg-gray-100 bg-opacity-75 rounded-lg flex items-center justify-center"
+          class="absolute inset-0 bg-gray-100/75 rounded-lg flex items-center justify-center"
         >
           <XMarkIcon class="h-8 w-8 text-gray-400" />
         </div>

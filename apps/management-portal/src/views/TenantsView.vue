@@ -207,7 +207,7 @@ const getStatusClass = (status: TenantStatus) => {
               <td>
                 <div class="flex items-center">
                   <div
-                    class="flex-shrink-0 h-10 w-10 rounded-full bg-primary-100 flex items-center justify-center"
+                    class="shrink-0 h-10 w-10 rounded-full bg-primary-100 flex items-center justify-center"
                   >
                     <span class="text-primary-700 font-medium">
                       {{ tenant.businessName.charAt(0) }}

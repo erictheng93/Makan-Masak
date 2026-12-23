@@ -77,7 +77,7 @@
               <div
                 class="flex flex-col items-start gap-6 sm:flex-row sm:items-center sm:gap-0"
               >
-                <div class="flex-shrink-0">
+                <div class="shrink-0">
                   <div
                     :class="[
                       'w-20 h-20 rounded-full flex items-center justify-center',
@@ -208,7 +208,7 @@
             >
               <div class="p-5">
                 <div class="flex items-center">
-                  <div class="flex-shrink-0">
+                  <div class="shrink-0">
                     <div
                       :class="[
                         'w-12 h-12 rounded-lg flex items-center justify-center',
@@ -724,7 +724,7 @@
                     class="bg-blue-50 border-l-4 border-blue-400 p-4 rounded"
                   >
                     <div class="flex">
-                      <div class="flex-shrink-0">
+                      <div class="shrink-0">
                         <InformationCircleIcon class="h-5 w-5 text-blue-700" />
                       </div>
                       <div class="ml-3">

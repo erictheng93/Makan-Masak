@@ -186,7 +186,7 @@
               <span>{{ formatDate(item.createdAt) }}</span>
             </div>
           </div>
-          <ChevronRight class="w-4 h-4 text-ios-tertiary flex-shrink-0 mt-1" />
+          <ChevronRight class="w-4 h-4 text-ios-tertiary shrink-0 mt-1" />
         </div>
       </div>
     </div>

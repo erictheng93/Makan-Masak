@@ -30,6 +30,7 @@
     // every reachable file be listed -- without this the import fails with
     // TS6307. No other composite project includes its config files.
     "../../vitest.shared.ts",
+    "../../tailwind-unlayer.ts",
     "../../packages/shared-types/src/**/*",
     "../../packages/utils/src/**/*",
     "../../packages/shared/src/i18n/src/**/*",

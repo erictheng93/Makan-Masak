@@ -64,7 +64,7 @@
           class="flex items-center gap-4 p-4 bg-ios-bg rounded-xl"
         >
           <!-- Date -->
-          <div class="flex flex-col items-center w-14 flex-shrink-0">
+          <div class="flex flex-col items-center w-14 shrink-0">
             <span class="text-xs text-ios-text/70">{{
               getWeekday(schedule.workDate)
             }}</span>
@@ -107,7 +107,7 @@
 
           <!-- Status -->
           <span
-            class="px-2.5 py-1 rounded-full text-xs font-medium flex-shrink-0"
+            class="px-2.5 py-1 rounded-full text-xs font-medium shrink-0"
             :class="scheduleStatusClass(schedule.status)"
             :data-status="schedule.status"
           >

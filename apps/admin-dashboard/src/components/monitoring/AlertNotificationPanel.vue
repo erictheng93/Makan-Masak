@@ -94,10 +94,7 @@
           <div class="flex items-start">
             <!-- Severity Icon -->
             <div
-              :class="[
-                'flex-shrink-0 mt-0.5',
-                getSeverityTextClass(alert.severity),
-              ]"
+              :class="['shrink-0 mt-0.5', getSeverityTextClass(alert.severity)]"
             >
               <component
                 :is="getSeverityIcon(alert.severity)"
@@ -142,7 +139,7 @@
                 <!-- Acknowledged Badge -->
                 <CheckCircleIcon
                   v-if="alert.acknowledged"
-                  class="w-5 h-5 text-green-500 ml-2 flex-shrink-0"
+                  class="w-5 h-5 text-green-500 ml-2 shrink-0"
                   :title="t('monitoring.alertPanel.acknowledged')"
                 />
               </div>

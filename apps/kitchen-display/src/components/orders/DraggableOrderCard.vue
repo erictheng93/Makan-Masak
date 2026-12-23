@@ -3,7 +3,7 @@
     :class="[
       'draggable-order-card relative transition-all duration-200 cursor-grab active:cursor-grabbing',
       { 'opacity-50 scale-95': isDragging },
-      { 'ring-2 ring-ios-blue ring-opacity-50 rounded-2xl': isSelected },
+      { 'ring-2 ring-ios-blue/50 rounded-2xl': isSelected },
     ]"
     :data-order-id="order.id"
     :data-status="statusType"

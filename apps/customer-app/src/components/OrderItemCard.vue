@@ -1,7 +1,7 @@
 <template>
   <div class="flex items-start space-x-3 py-3">
     <!-- 商品圖片 -->
-    <div class="flex-shrink-0">
+    <div class="shrink-0">
       <div class="w-12 h-12 rounded-xl overflow-hidden bg-gray-100">
         <img
           v-if="item.menuItem?.imageUrl"

@@ -100,7 +100,7 @@
       </button>
 
       <!-- Divider -->
-      <div class="w-px bg-ios-separator self-stretch mx-0.5 flex-shrink-0" />
+      <div class="w-px bg-ios-separator self-stretch mx-0.5 shrink-0" />
 
       <!-- Quick filter pills -->
       <button

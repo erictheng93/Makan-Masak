@@ -47,7 +47,7 @@
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 mb-8">
       <div class="ui-panel bg-white rounded-lg shadow p-3 sm:p-6">
         <div class="flex items-center gap-3">
-          <div class="p-2 sm:p-3 rounded-full bg-green-100 flex-shrink-0">
+          <div class="p-2 sm:p-3 rounded-full bg-green-100 shrink-0">
             <UserGroupIcon class="h-5 w-5 sm:h-6 sm:w-6 text-green-700" />
           </div>
           <div class="min-w-0">
@@ -63,7 +63,7 @@
 
       <div class="ui-panel bg-white rounded-lg shadow p-3 sm:p-6">
         <div class="flex items-center gap-3">
-          <div class="p-2 sm:p-3 rounded-full bg-blue-100 flex-shrink-0">
+          <div class="p-2 sm:p-3 rounded-full bg-blue-100 shrink-0">
             <CurrencyDollarIcon class="h-5 w-5 sm:h-6 sm:w-6 text-blue-700" />
           </div>
           <div class="min-w-0">
@@ -79,7 +79,7 @@
 
       <div class="ui-panel bg-white rounded-lg shadow p-3 sm:p-6">
         <div class="flex items-center gap-3">
-          <div class="p-2 sm:p-3 rounded-full bg-yellow-100 flex-shrink-0">
+          <div class="p-2 sm:p-3 rounded-full bg-yellow-100 shrink-0">
             <UsersIcon class="h-5 w-5 sm:h-6 sm:w-6 text-yellow-700" />
           </div>
           <div class="min-w-0">
@@ -146,7 +146,7 @@
                 </select>
 
                 <button
-                  class="p-2 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                  class="p-2 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
                   :aria-label="t('common.refresh')"
                   @click="refreshGroupOrders()"
                 >
@@ -167,9 +167,9 @@
                 <div class="flex-1">
                   <!-- 訂單基本信息 -->
                   <div class="flex items-center mb-3">
-                    <div class="flex-shrink-0">
+                    <div class="shrink-0">
                       <div
-                        class="w-12 h-12 bg-gradient-to-r from-blue-500 to-teal-600 rounded-lg flex items-center justify-center"
+                        class="w-12 h-12 bg-linear-to-r/srgb from-blue-500 to-teal-600 rounded-lg flex items-center justify-center"
                       >
                         <UserGroupIcon class="w-6 h-6 text-white" />
                       </div>
@@ -1477,6 +1477,8 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+@reference "../assets/css/main.css";
+
 .group-orders-view {
   padding: 1.5rem;
   min-height: 100vh;

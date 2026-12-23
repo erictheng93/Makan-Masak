@@ -158,7 +158,7 @@ function handleClose() {
   <Teleport to="body">
     <div
       v-if="show"
-      class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
+      class="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
       @click.self="handleClose"
     >
       <div
@@ -206,7 +206,7 @@ function handleClose() {
                 <div class="flex items-start gap-3">
                   <component
                     :is="formatIcons[template.format]"
-                    class="w-5 h-5 text-gray-600 flex-shrink-0 mt-0.5"
+                    class="w-5 h-5 text-gray-600 shrink-0 mt-0.5"
                   />
                   <div class="flex-1 min-w-0">
                     <p class="font-medium text-gray-900">{{ template.name }}</p>

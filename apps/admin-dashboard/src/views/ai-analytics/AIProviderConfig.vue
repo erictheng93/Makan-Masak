@@ -231,7 +231,7 @@ const handleSaveConfig = async () => {
                 onProviderChange();
               "
             >
-              <div class="flex-shrink-0 text-2xl mr-3">{{ provider.icon }}</div>
+              <div class="shrink-0 text-2xl mr-3">{{ provider.icon }}</div>
               <div class="flex-1 text-left">
                 <div class="font-semibold text-gray-900">
                   {{ provider.label }}

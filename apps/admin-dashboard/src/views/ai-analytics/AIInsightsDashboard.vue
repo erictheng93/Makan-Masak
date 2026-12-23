@@ -275,7 +275,7 @@ const formatPercent = (value: number) => {
         >
           <div class="flex items-start space-x-3">
             <SparklesIcon
-              class="w-6 h-6 text-teal-700 flex-shrink-0 mt-0.5"
+              class="w-6 h-6 text-teal-700 shrink-0 mt-0.5"
               aria-hidden="true"
             />
             <div class="flex-1">
@@ -301,7 +301,7 @@ const formatPercent = (value: number) => {
         >
           <div class="flex items-start space-x-3">
             <ExclamationTriangleIcon
-              class="w-6 h-6 text-red-700 flex-shrink-0 mt-0.5"
+              class="w-6 h-6 text-red-700 shrink-0 mt-0.5"
             />
             <div class="flex-1">
               <h3 class="text-red-900 font-semibold mb-1">
@@ -579,7 +579,7 @@ const formatPercent = (value: number) => {
                       class="flex items-start space-x-2 text-sm text-gray-700"
                     >
                       <CheckCircleIcon
-                        class="w-5 h-5 text-green-700 flex-shrink-0 mt-0.5"
+                        class="w-5 h-5 text-green-700 shrink-0 mt-0.5"
                       />
                       <span>{{ action }}</span>
                     </li>
@@ -725,6 +725,8 @@ const formatPercent = (value: number) => {
 </template>
 
 <style scoped>
+@reference "../../assets/css/main.css";
+
 @keyframes shimmer {
   0% {
     background-position: -1000px 0;

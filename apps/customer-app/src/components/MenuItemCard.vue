@@ -200,7 +200,7 @@
       <div class="p-4">
         <div class="flex space-x-4">
           <!-- 菜品圖片 -->
-          <div class="flex-shrink-0">
+          <div class="shrink-0">
             <div
               class="w-20 h-20 rounded-xl overflow-hidden bg-gray-100 cursor-pointer transition-transform hover:scale-105"
               @click="$emit('view-details', item)"

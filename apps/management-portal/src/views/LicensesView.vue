@@ -296,7 +296,7 @@ const getTierClass = (tier: LicenseTier) => {
         class="fixed inset-0 z-50 overflow-y-auto"
         @close="closeGenerateModal"
       >
-        <div class="fixed inset-0 bg-gray-500 bg-opacity-75" />
+        <div class="fixed inset-0 bg-gray-500/75" />
         <div class="flex min-h-full items-center justify-center p-4">
           <DialogPanel
             as="form"

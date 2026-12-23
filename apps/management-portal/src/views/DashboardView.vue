@@ -195,7 +195,7 @@ const recentIssues = computed(() => {
             :key="tenant.id"
             class="flex items-center p-3 bg-yellow-50 rounded-lg"
           >
-            <ClockIcon class="h-5 w-5 text-yellow-500 flex-shrink-0" />
+            <ClockIcon class="h-5 w-5 text-yellow-500 shrink-0" />
             <div class="ml-3 flex-1">
               <p class="text-sm font-medium text-gray-900">
                 {{ tenant.businessName }}
@@ -224,11 +224,11 @@ const recentIssues = computed(() => {
           >
             <XCircleIcon
               v-if="issue.status === 'down'"
-              class="h-5 w-5 text-red-500 flex-shrink-0"
+              class="h-5 w-5 text-red-500 shrink-0"
             />
             <ExclamationTriangleIcon
               v-else
-              class="h-5 w-5 text-yellow-500 flex-shrink-0"
+              class="h-5 w-5 text-yellow-500 shrink-0"
             />
             <div class="ml-3 flex-1">
               <p class="text-sm font-medium text-gray-900">

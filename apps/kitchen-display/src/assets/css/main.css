@@ -1,8 +1,6 @@
 @import "../../../../../packages/shared/styles/app-ui.css";
-
-@import "tailwindcss/base";
-@import "tailwindcss/components";
-@import "tailwindcss/utilities";
+@import "../../../../../packages/shared/styles/tailwind.css";
+@config "../../../tailwind.config.js";
 
 /* 廚房顯示專用樣式 */
 @layer base {
@@ -35,140 +33,212 @@
   }
 }
 
-@layer components {
-  /* 廚房專用按鈕樣式 */
-  .btn-kitchen {
-    @apply px-6 py-3 rounded-xl font-semibold transition-all duration-200 focus:outline-none focus:ring-4;
-    min-height: 56px; /* 廚房戴手套操作 */
-  }
+/* 廚房專用按鈕樣式 */
+.btn-kitchen,
+.btn-kitchen-primary,
+.btn-kitchen-success,
+.btn-kitchen-urgent,
+.btn-kitchen-secondary {
+  @apply px-6 py-3 rounded-xl font-semibold transition-all duration-200 focus:outline-none focus:ring-4;
+  min-height: 56px; /* 廚房戴手套操作 */
+}
 
-  .btn-kitchen-primary {
-    @apply btn-kitchen bg-blue-700 text-white hover:opacity-90 focus:ring-blue-200;
-  }
+.btn-kitchen-primary {
+  @apply bg-blue-700 text-white hover:opacity-90 focus:ring-blue-200;
+}
 
-  .btn-kitchen-success {
-    @apply btn-kitchen bg-green-700 text-white hover:opacity-90 focus:ring-green-200;
-  }
+.btn-kitchen-success {
+  @apply bg-green-700 text-white hover:opacity-90 focus:ring-green-200;
+}
 
-  .btn-kitchen-urgent {
-    @apply btn-kitchen bg-red-700 text-white hover:opacity-90 focus:ring-red-200;
-  }
+.btn-kitchen-urgent {
+  @apply bg-red-700 text-white hover:opacity-90 focus:ring-red-200;
+}
 
-  .btn-kitchen-secondary {
-    @apply btn-kitchen bg-gray-200 text-gray-800 hover:bg-gray-300 focus:ring-gray-200;
-  }
+.btn-kitchen-secondary {
+  @apply bg-gray-200 text-gray-800 hover:bg-gray-300 focus:ring-gray-200;
+}
 
-  /* 訂單卡片樣式 */
-  .order-card {
-    @apply bg-ios-card rounded-2xl shadow-card hover:shadow-card-lg transition-all duration-200;
-  }
+/* 訂單卡片樣式 */
+.order-card,
+.order-card-pending,
+.order-card-preparing,
+.order-card-ready,
+.order-card-urgent {
+  @apply bg-ios-card rounded-2xl shadow-card hover:shadow-card-lg transition-all duration-200;
+}
 
-  .order-card-pending {
-    @apply order-card border-l-4 border-l-yellow-400;
-  }
+.order-card-pending {
+  @apply border-l-4 border-l-yellow-400;
+}
 
-  .order-card-preparing {
-    @apply order-card border-l-4 border-l-ios-blue;
-  }
+.order-card-preparing {
+  @apply border-l-4 border-l-ios-blue;
+}
 
-  .order-card-ready {
-    @apply order-card border-l-4 border-l-ios-green;
-  }
+.order-card-ready {
+  @apply border-l-4 border-l-ios-green;
+}
 
-  .order-card-urgent {
-    @apply order-card border-l-4 border-l-ios-red animate-urgent-pulse;
-  }
+.order-card-urgent {
+  @apply border-l-4 border-l-ios-red animate-urgent-pulse;
+}
 
-  /* 狀態標籤 */
-  .status-badge {
-    @apply inline-flex items-center px-3 py-1 rounded-full text-sm font-medium;
-  }
+/* 狀態標籤 */
+.status-badge,
+.status-pending,
+.status-preparing,
+.status-ready,
+.status-urgent {
+  @apply inline-flex items-center px-3 py-1 rounded-full text-sm font-medium;
+}
 
-  .status-pending {
-    @apply status-badge bg-yellow-100 text-yellow-800;
-  }
+.status-pending {
+  @apply bg-yellow-100 text-yellow-800;
+}
 
-  .status-preparing {
-    @apply status-badge bg-blue-100 text-blue-800;
-  }
+.status-preparing {
+  @apply bg-blue-100 text-blue-800;
+}
 
-  .status-ready {
-    @apply status-badge bg-green-100 text-green-800;
-  }
+.status-ready {
+  @apply bg-green-100 text-green-800;
+}
 
-  .status-urgent {
-    @apply status-badge bg-red-100 text-red-800;
-  }
+.status-urgent {
+  @apply bg-red-100 text-red-800;
+}
 
-  /* 時間顯示 */
-  .time-display {
-    @apply font-mono text-lg font-bold;
-  }
+/* 時間顯示 */
+.time-display,
+.time-normal,
+.time-warning,
+.time-critical {
+  @apply font-mono text-lg font-bold;
+}
 
-  .time-normal {
-    @apply time-display text-ios-secondary;
-  }
+.time-normal {
+  @apply text-ios-secondary;
+}
 
-  .time-warning {
-    @apply time-display text-ios-orange;
-  }
+.time-warning {
+  @apply text-ios-orange;
+}
 
-  .time-critical {
-    @apply time-display text-ios-red animate-urgent-pulse;
+.time-critical {
+  @apply text-ios-red animate-urgent-pulse;
+}
+
+.kitchen-page {
+  @apply min-w-0;
+}
+.kitchen-page-heading {
+  @apply flex flex-wrap items-center gap-3;
+}
+.kitchen-ticket {
+  @apply rounded-3xl;
+  min-width: 0;
+}
+.kitchen-ticket button {
+  min-width: 56px;
+  min-height: 56px;
+}
+.kitchen-ticket .ticket-item-name {
+  @apply text-lg font-semibold leading-snug;
+  overflow-wrap: anywhere;
+}
+.kitchen-ticket .ticket-number {
+  @apply text-2xl;
+  overflow-wrap: anywhere;
+}
+.kitchen-ticket .ticket-content {
+  @apply p-5;
+}
+.kitchen-ticket .ticket-item-row {
+  @apply flex flex-wrap items-start gap-y-3;
+}
+.kitchen-ticket .ticket-item-controls {
+  @apply ml-auto;
+}
+.kitchen-ticket span,
+.kitchen-ticket p {
+  overflow-wrap: anywhere;
+}
+.kitchen-switch {
+  background-color: transparent !important;
+  height: 44px;
+}
+.kitchen-switch::before {
+  content: "";
+  @apply absolute inset-x-0 top-[9px] h-[26px] rounded-full bg-gray-300;
+}
+.kitchen-switch[aria-checked="true"]::before {
+  @apply bg-green-700;
+}
+.kitchen-switch > span {
+  left: 0;
+  top: 11px;
+}
+
+@tailwind utilities source(none);
+
+/* 大屏幕專用工具類 */
+.text-kitchen-display {
+  @apply text-xl md:text-2xl lg:text-3xl;
+}
+
+.text-kitchen-title {
+  @apply text-2xl md:text-3xl lg:text-4xl;
+}
+
+.grid-kitchen {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+}
+
+@media (min-width: 1920px) {
+  .grid-kitchen {
+    grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+    gap: 2rem;
   }
 }
 
-@layer utilities {
-  /* 大屏幕專用工具類 */
-  .text-kitchen-display {
-    @apply text-xl md:text-2xl lg:text-3xl;
+/* 觸控優化 */
+.touch-target {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* 無選擇樣式（避免意外選中） */
+.no-select {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+}
+
+/* 全屏模式優化 */
+.fullscreen-optimized {
+  @apply h-screen overflow-hidden;
+}
+
+/* 高對比度模式 */
+@media (prefers-contrast: high) {
+  .order-card,
+  .order-card-pending,
+  .order-card-preparing,
+  .order-card-ready,
+  .order-card-urgent {
+    @apply border-2 border-ios-text;
   }
 
-  .text-kitchen-title {
-    @apply text-2xl md:text-3xl lg:text-4xl;
-  }
-
-  .grid-kitchen {
-    display: grid;
-    gap: 1.5rem;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  }
-
-  @media (min-width: 1920px) {
-    .grid-kitchen {
-      grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
-      gap: 2rem;
-    }
-  }
-
-  /* 觸控優化 */
-  .touch-target {
-    min-height: 44px;
-    min-width: 44px;
-  }
-
-  /* 無選擇樣式（避免意外選中） */
-  .no-select {
-    -webkit-user-select: none;
-    -moz-user-select: none;
-    -ms-user-select: none;
-    user-select: none;
-  }
-
-  /* 全屏模式優化 */
-  .fullscreen-optimized {
-    @apply h-screen overflow-hidden;
-  }
-
-  /* 高對比度模式 */
-  @media (prefers-contrast: high) {
-    .order-card {
-      @apply border-2 border-ios-text;
-    }
-
-    .btn-kitchen {
-      @apply border-2 border-current;
-    }
+  .btn-kitchen,
+  .btn-kitchen-primary,
+  .btn-kitchen-success,
+  .btn-kitchen-urgent,
+  .btn-kitchen-secondary {
+    @apply border-2 border-current;
   }
 }
 
@@ -192,20 +262,23 @@
 }
 
 /* 連接狀態指示器 */
-.connection-indicator {
+.connection-indicator,
+.connection-connected,
+.connection-disconnected,
+.connection-connecting {
   @apply fixed top-4 right-4 z-50 px-3 py-2 rounded-lg text-sm font-medium;
 }
 
 .connection-connected {
-  @apply connection-indicator bg-green-100 text-green-800 border border-green-200;
+  @apply bg-green-100 text-green-800 border border-green-200;
 }
 
 .connection-disconnected {
-  @apply connection-indicator bg-red-100 text-red-800 border border-red-200 animate-pulse;
+  @apply bg-red-100 text-red-800 border border-red-200 animate-pulse;
 }
 
 .connection-connecting {
-  @apply connection-indicator bg-yellow-100 text-yellow-800 border border-yellow-200;
+  @apply bg-yellow-100 text-yellow-800 border border-yellow-200;
 }
 
 /* 音效控制按鈕 */
@@ -224,72 +297,25 @@
   --ui-accent-hover: theme("colors.blue.800");
 }
 
-@layer components {
-  .kitchen-page {
-    @apply min-w-0;
-  }
-  .kitchen-page-heading {
-    @apply flex flex-wrap items-center gap-3;
-  }
-  .kitchen-ticket {
-    @apply rounded-3xl;
-    min-width: 0;
-  }
-  .kitchen-ticket button {
-    min-width: 56px;
-    min-height: 56px;
-  }
-  .kitchen-ticket .ticket-item-name {
-    @apply text-lg font-semibold leading-snug;
-    overflow-wrap: anywhere;
-  }
-  .kitchen-ticket .ticket-number {
-    @apply text-2xl;
-    overflow-wrap: anywhere;
-  }
-  .kitchen-ticket .ticket-content {
-    @apply p-5;
-  }
-  .kitchen-ticket .ticket-item-row {
-    @apply flex flex-wrap items-start gap-y-3;
-  }
-  .kitchen-ticket .ticket-item-controls {
-    @apply ml-auto;
-  }
-  .kitchen-ticket span,
-  .kitchen-ticket p {
-    overflow-wrap: anywhere;
-  }
-  .kitchen-switch {
-    background-color: transparent !important;
-    height: 44px;
-  }
-  .kitchen-switch::before {
-    content: "";
-    @apply absolute inset-x-0 top-[9px] h-[26px] rounded-full bg-gray-300;
-  }
-  .kitchen-switch[aria-checked="true"]::before {
-    @apply bg-green-700;
-  }
-  .kitchen-switch > span {
-    left: 0;
-    top: 11px;
-  }
-}
-
 .kitchen-page .history-stats {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+:root .time-normal,
+:root .keyboard-hint {
+  color: var(--ui-muted);
+}
 .text-ios-blue {
   color: theme("colors.blue.700");
 }
 .text-ios-green {
   color: theme("colors.green.700");
 }
-.text-ios-orange {
+.text-ios-orange,
+.time-warning {
   color: theme("colors.orange.700");
 }
-.text-ios-red {
+.text-ios-red,
+.time-critical {
   color: theme("colors.red.700");
 }

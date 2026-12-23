@@ -90,6 +90,8 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+@reference "../assets/css/main.css";
+
 .pos-container {
   padding: 1.5rem;
   min-height: 100vh;

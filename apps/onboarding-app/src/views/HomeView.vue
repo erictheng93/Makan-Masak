@@ -97,7 +97,7 @@ const features = computed(() => [
           <span class="text-primary-700">{{ t("home.hero.titleLine2") }}</span>
         </h1>
         <p
-          class="mt-5 max-w-xl text-base leading-relaxed text-gray-500 sm:text-lg"
+          class="mt-5 max-w-xl text-base leading-relaxed text-gray-500 sm:text-lg sm:leading-7"
         >
           {{ t("home.hero.subtitle") }}
         </p>
@@ -184,7 +184,7 @@ const features = computed(() => [
           {{ t("home.tour.title") }}
         </h2>
         <p
-          class="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-gray-500 sm:text-base"
+          class="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-gray-500 sm:text-base sm:leading-6"
         >
           {{ t("home.tour.subtitle") }}
         </p>
@@ -213,7 +213,7 @@ const features = computed(() => [
               {{ step.title }}
             </h3>
             <p
-              class="mt-2 max-w-md text-sm leading-relaxed text-gray-500 sm:text-base"
+              class="mt-2 max-w-md text-sm leading-relaxed text-gray-500 sm:text-base sm:leading-6"
             >
               {{ step.description }}
             </p>

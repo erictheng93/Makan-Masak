@@ -36,7 +36,7 @@
         @click="$emit('orderClick', order)"
       >
         <div class="flex items-center space-x-3">
-          <div class="flex-shrink-0">
+          <div class="shrink-0">
             <div
               class="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-bold"
               :class="getStatusColor(order.status).bg"
@@ -78,7 +78,7 @@
           </div>
         </div>
 
-        <div class="flex-shrink-0 text-right">
+        <div class="shrink-0 text-right">
           <p class="text-sm font-semibold text-gray-900">
             {{ formatPrice(order.total) }}
           </p>

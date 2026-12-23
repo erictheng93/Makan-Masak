@@ -1,6 +1,6 @@
 <template>
   <aside
-    class="bg-white shrink-0 border-r border-ios-separator transition-[width,transform] duration-300"
+    class="bg-white shrink-0 border-r border-ios-separator transition-[width,translate] duration-300"
     :class="[
       isCollapsed ? 'w-16' : 'w-64',
       isMobile ? 'fixed inset-y-0 left-0 z-40' : '',
@@ -44,7 +44,7 @@
             aria-disabled="true"
             class="flex items-center min-h-11 px-3 py-2.5 rounded-xl text-sm font-medium text-ios-text/70 cursor-not-allowed select-none"
           >
-            <component :is="item.icon" class="w-5 h-5 flex-shrink-0" />
+            <component :is="item.icon" class="w-5 h-5 shrink-0" />
             <span v-if="!isCollapsed" class="ml-3">{{ item.label }}</span>
             <span v-if="!isCollapsed" class="ml-auto text-xs">{{
               t("nav.featureUnavailable")
@@ -65,7 +65,7 @@
               @mouseenter="prefetchRoute(router, item.path)"
               @focus="prefetchRoute(router, item.path)"
             >
-              <component :is="item.icon" class="w-5 h-5 flex-shrink-0" />
+              <component :is="item.icon" class="w-5 h-5 shrink-0" />
               <span v-if="!isCollapsed" class="ml-3">{{ item.label }}</span>
             </component>
             <template #fallback><span /></template>
@@ -86,7 +86,7 @@
             @mouseenter="prefetchRoute(router, item.path)"
             @focus="prefetchRoute(router, item.path)"
           >
-            <component :is="item.icon" class="w-5 h-5 flex-shrink-0" />
+            <component :is="item.icon" class="w-5 h-5 shrink-0" />
             <span v-if="!isCollapsed" class="ml-3">{{ item.label }}</span>
             <span
               v-if="

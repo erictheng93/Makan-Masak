@@ -38,7 +38,7 @@
       <span>{{ connectionStatusText }}</span>
       <button
         v-if="!isConnected && canReconnect"
-        class="text-xs bg-white bg-opacity-20 px-2 py-1 rounded hover:bg-opacity-30"
+        class="text-xs bg-white/20 px-2 py-1 rounded hover:bg-white/30"
         @click="handleReconnect"
       >
         {{ t("errorDisplay.reconnect") }}

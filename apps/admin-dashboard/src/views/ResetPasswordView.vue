@@ -50,7 +50,7 @@
         <div class="bg-red-50 border border-red-200 rounded-lg p-6">
           <div class="flex items-start">
             <div
-              class="flex-shrink-0 w-10 h-10 bg-red-100 rounded-full flex items-center justify-center"
+              class="shrink-0 w-10 h-10 bg-red-100 rounded-full flex items-center justify-center"
             >
               <AlertCircle class="w-6 h-6 text-red-700" />
             </div>
@@ -97,7 +97,7 @@
         <div class="bg-green-50 border border-green-200 rounded-lg p-6">
           <div class="flex items-start">
             <div
-              class="flex-shrink-0 w-10 h-10 bg-green-100 rounded-full flex items-center justify-center"
+              class="shrink-0 w-10 h-10 bg-green-100 rounded-full flex items-center justify-center"
             >
               <CheckCircle class="w-6 h-6 text-green-700" />
             </div>
@@ -135,7 +135,7 @@
         >
           <div class="flex items-center">
             <div
-              class="flex-shrink-0 w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center"
+              class="shrink-0 w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center"
             >
               <User class="w-5 h-5 text-gray-600" />
             </div>
