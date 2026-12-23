@@ -1506,6 +1506,58 @@ describe("Onboarding public API workflow — real integration", () => {
     },
   );
 
+  it("terminates only the deleted restaurant's tenant through the internal API", async () => {
+    const db = createManagementDb();
+    const env = createEnv(db);
+    const call = (
+      restaurantId: string,
+      method: "POST" | "DELETE",
+      internalToken = "internal-token",
+    ) =>
+      app.fetch(
+        new Request(
+          `https://management.test/api/v1/internal/platform-restaurants/${restaurantId}/tenant`,
+          {
+            method,
+            headers: {
+              "Content-Type": "application/json",
+              "X-Internal-API-Token": internalToken,
+            },
+            body:
+              method === "POST"
+                ? JSON.stringify({
+                    businessName: "Leaving Shop",
+                    contactEmail: "owner@example.test",
+                    planId: "trial",
+                  })
+                : undefined,
+          },
+        ),
+        env,
+      );
+    const statusOf = (restaurantId: string) =>
+      db
+        .raw()
+        .prepare("SELECT status FROM tenants WHERE platform_restaurant_id = ?")
+        .get(restaurantId);
+    await call("leaving", "POST");
+    await call("staying", "POST");
+
+    expect((await call("leaving", "DELETE", "wrong-token")).status).toBe(401);
+    expect(statusOf("leaving")).toEqual({ status: "active" });
+
+    const response = await call("leaving", "DELETE");
+    expect(response.status).toBe(200);
+    expect(await readData(response)).toEqual({ terminated: true });
+    expect(statusOf("leaving")).toEqual({ status: "terminated" });
+    expect(statusOf("staying")).toEqual({ status: "active" });
+
+    // A shop from before tenants were provisioned has nothing to terminate.
+    const unknown = await call("never-provisioned", "DELETE");
+    expect(unknown.status).toBe(200);
+    expect(await readData(unknown)).toEqual({ terminated: false });
+  });
+
   it("provisions and links tenants for platform restaurants through the internal API", async () => {
     const db = createManagementDb();
     const env = createEnv(db);
