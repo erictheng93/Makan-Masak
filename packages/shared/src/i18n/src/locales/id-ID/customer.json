@@ -852,7 +852,8 @@
     "removeMemberFailed": "Tidak dapat mengeluarkan anggota ini.",
     "removedTitle": "Anda dikeluarkan dari pesanan grup ini",
     "removedDesc": "Host mengeluarkan Anda, dan hidangan Anda ikut dihapus. Untuk bergabung lagi, pindai ulang kode QR undangan.",
-    "removedMenuHint": "Hidangan yang Anda tambahkan sekarang masuk ke keranjang Anda sendiri, bukan grup."
+    "removedMenuHint": "Hidangan yang Anda tambahkan sekarang masuk ke keranjang Anda sendiri, bukan grup.",
+    "cartFull": "Keranjang grup sudah penuh (maksimal 100 baris). Hapus beberapa pesanan dulu."
   },
   "messages": {
     "networkError": "Koneksi jaringan gagal, periksa koneksi Anda",
@@ -1010,6 +1011,23 @@
       "consultation": "Konsultasi",
       "rental": "Penyewaan",
       "activity": "Aktivitas"
+    },
+    "errors": {
+      "BOOKING_DATE_IN_PAST": "Tanggal itu sudah lewat. Pilih tanggal lain.",
+      "VOUCHER_NOT_APPLICABLE": "Voucher itu tidak berlaku untuk layanan ini.",
+      "voucherUnavailable": "Voucher pada reservasi ini sudah tidak bisa dipakai. Batalkan lalu pesan ulang.",
+      "SERVICE_SLOT_FULL": "Slot waktu itu sudah penuh. Pilih waktu lain.",
+      "SERVICE_TIME_UNAVAILABLE": "Waktu itu tidak tersedia. Pilih waktu lain.",
+      "SERVICE_DAY_UNAVAILABLE": "Layanan ini tidak tersedia pada hari itu. Pilih tanggal lain.",
+      "SERVICE_BOOKING_CONTACT_MISMATCH": "Data kontak tidak cocok dengan reservasi ini. Periksa nomor telepon atau email.",
+      "BOOKING_NOT_CANCELLABLE": "Reservasi ini tidak bisa dibatalkan lagi di sini. Hubungi toko.",
+      "BOOKING_NOT_PAYABLE": "Reservasi ini tidak sedang menunggu pembayaran.",
+      "INSUFFICIENT_BALANCE": "Saldo kredit tidak cukup.",
+      "CREDIT_PIN_REQUIRED": "Masukkan PIN untuk pembayaran ini.",
+      "CREDIT_PIN_INVALID": "PIN salah.",
+      "CREDIT_CARD_NOT_FOUND": "Kartu kredit toko tidak ditemukan. Periksa ID kartu.",
+      "CREDIT_CARD_LOCKED": "Kartu ini terkunci. Hubungi toko.",
+      "CREDIT_CARD_INACTIVE": "Kartu ini tidak aktif. Hubungi toko."
     }
   },
   "markets": {
@@ -1314,8 +1332,17 @@
         "VOUCHER_EXHAUSTED": "Voucher itu sudah habis.",
         "VOUCHER_MIN_ORDER_NOT_MET": "Pesanan ini belum mencapai belanja minimum voucher.",
         "MARKET_CHECKOUT_ALREADY_PAID": "Pesanan ini sudah dibayar, jadi voucher tidak bisa diubah.",
-        "default": "Tidak dapat menerapkan voucher. Silakan coba lagi."
-      }
+        "default": "Tidak dapat menerapkan voucher. Silakan coba lagi.",
+        "VOUCHER_ALREADY_APPLIED": "Voucher sudah dipakai. Hapus dulu sebelum memakai yang lain.",
+        "VOUCHER_USER_LIMIT_REACHED": "Kamu sudah mencapai batas pemakaian voucher ini.",
+        "VOUCHER_REQUIRES_IDENTITY": "Masuk dulu untuk memakai voucher ini."
+      },
+      "payError": {
+        "MARKET_CHECKOUT_REFUNDED": "Pesanan ini sudah dikembalikan dananya dan tidak bisa dibayar lagi. Silakan pesan ulang.",
+        "MARKET_CHECKOUT_ORDER_CANCELLED": "Salah satu pesanan lapak dibatalkan, jadi pembayaran gabungan tidak bisa dilanjutkan. Silakan tanyakan ke lapak.",
+        "MARKET_CHECKOUT_ALREADY_PAID": "Pesanan ini sudah dibayar. Muat ulang halaman untuk melihat statusnya."
+      },
+      "vendorActiveOrder": "Kamu masih punya pesanan berjalan di salah satu lapak. Selesaikan dulu sebelum memesan lagi."
     }
   },
   "review": {

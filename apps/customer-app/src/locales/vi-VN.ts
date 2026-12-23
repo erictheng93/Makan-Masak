@@ -78,6 +78,8 @@ export const waitingListViVn = {
     },
     errors: {
       invalidPhone: "Nhập số di động Đài Loan bắt đầu bằng 09.",
+      rateLimited:
+        "Số điện thoại hoặc mạng này đã đăng ký chờ quá nhiều lần. Hãy thử lại sau hoặc nhờ nhân viên ghi tên.",
       joinFailed: "Không thể vào hàng chờ. Vui lòng thử lại.",
       lookupFailed: "Không tìm thấy vé hợp lệ cho số điện thoại này.",
       ticketLoadFailed: "Không thể tải vé này.",

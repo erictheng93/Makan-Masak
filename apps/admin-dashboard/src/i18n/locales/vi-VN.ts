@@ -1094,6 +1094,8 @@ const viVN: Messages = {
     subtitle: "Quản lý hàng đợi nhà hàng",
     addCustomer: "Thêm vào hàng chờ",
     addSuccess: "Thêm vào hàng chờ thành công",
+    addRateLimited:
+      "Số điện thoại này đã đạt giới hạn đăng ký chờ hôm nay. Hãy kiểm tra số hoặc thử lại vào ngày mai.",
     addError: "Thêm vào hàng chờ thất bại",
     loadError: "Tải danh sách chờ thất bại",
     callCustomer: "Gọi khách",
@@ -3907,6 +3909,15 @@ const viVN: Messages = {
     marketCheckoutPayment: "Thanh toán checkout chợ",
     marketCheckoutId: "ID checkout chợ",
     marketCheckoutIdPlaceholder: "Nhập ID checkout chợ",
+    marketCheckoutErrors: {
+      MARKET_CHECKOUT_NOT_PAYABLE:
+        "Đơn chợ này không thể thu tiền tại quầy ở trạng thái thanh toán hiện tại.",
+      MARKET_CHECKOUT_REFUNDED: "Đơn chợ này đã hoàn tiền. Không thu tiền lại.",
+      MARKET_CHECKOUT_ORDER_CANCELLED:
+        "Một đơn của quầy đã bị hủy nên không thể thu số tiền gộp.",
+      MARKET_CHECKOUT_ALREADY_PAID:
+        "Đơn chợ này đã thanh toán. Không thu tiền lần nữa.",
+    },
     marketCheckoutPaymentHint:
       "Sử dụng quầy thu ngân đã chọn và ca đang hoạt động để thanh toán checkout chợ tại chỗ.",
     confirmMarketCheckoutPayment: "Xác nhận thanh toán checkout chợ",

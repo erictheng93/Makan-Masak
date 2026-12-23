@@ -1227,6 +1227,8 @@ const zhTWCore = {
     subtitle: "管理餐廳候位隊列",
     addCustomer: "新增候位",
     addSuccess: "加入候位成功",
+    addRateLimited:
+      "此手機號碼今天加入候位的次數已達上限，請確認號碼或明天再試。",
     addError: "加入候位失敗",
     loadError: "載入候位列表失敗",
     callCustomer: "叫號",
@@ -3916,6 +3918,13 @@ const zhTWCore = {
     marketCheckoutPayment: "市場結帳收款",
     marketCheckoutId: "市場結帳 ID",
     marketCheckoutIdPlaceholder: "輸入市場結帳 ID",
+    marketCheckoutErrors: {
+      MARKET_CHECKOUT_NOT_PAYABLE: "此市場訂單目前的付款狀態無法在攤位收款。",
+      MARKET_CHECKOUT_REFUNDED: "此市場訂單已退款，請勿再次收款。",
+      MARKET_CHECKOUT_ORDER_CANCELLED:
+        "其中有攤位訂單已取消，無法收取合併款項。",
+      MARKET_CHECKOUT_ALREADY_PAID: "此市場訂單已付款，請勿重複收款。",
+    },
     marketCheckoutPaymentHint:
       "使用目前選取的收銀櫃與開啟中的班次完成現場市場結帳收款。",
     confirmMarketCheckoutPayment: "確認市場結帳收款",

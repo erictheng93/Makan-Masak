@@ -247,4 +247,17 @@ describe("JoinWaitingListView", () => {
       "/r/restaurant-1/wait-list/ticket-1",
     );
   });
+
+  it("says so when joining is rate limited", async () => {
+    vi.mocked(waitingListApi.join).mockRejectedValueOnce({
+      code: "WAITING_LIST_RATE_LIMITED",
+      status: 429,
+    });
+
+    const wrapper = await joinQueue();
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("waitingList.errors.rateLimited");
+    expect(routerMocks.push).not.toHaveBeenCalled();
+  });
 });

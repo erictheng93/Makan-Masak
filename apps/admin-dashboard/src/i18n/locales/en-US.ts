@@ -1201,6 +1201,8 @@ const enUS: Messages = {
     subtitle: "Manage restaurant waiting queue",
     addCustomer: "Add to Queue",
     addSuccess: "Added to waiting list successfully",
+    addRateLimited:
+      "This phone number has reached today's waiting list limit. Check the number or try again tomorrow.",
     addError: "Failed to add to waiting list",
     loadError: "Failed to load waiting list",
     callCustomer: "Call Customer",
@@ -3901,6 +3903,16 @@ const enUS: Messages = {
     marketCheckoutPayment: "Market Checkout Payment",
     marketCheckoutId: "Market Checkout ID",
     marketCheckoutIdPlaceholder: "Enter market checkout ID",
+    marketCheckoutErrors: {
+      MARKET_CHECKOUT_NOT_PAYABLE:
+        "This market checkout cannot be paid at the stall in its current payment state.",
+      MARKET_CHECKOUT_REFUNDED:
+        "This market checkout was refunded. Do not collect payment again.",
+      MARKET_CHECKOUT_ORDER_CANCELLED:
+        "One of the stall orders was cancelled, so the combined amount cannot be collected.",
+      MARKET_CHECKOUT_ALREADY_PAID:
+        "This market checkout is already paid. Do not collect payment again.",
+    },
     marketCheckoutPaymentHint:
       "Uses the selected register and active shift for onsite market checkout payment.",
     confirmMarketCheckoutPayment: "Confirm Market Checkout Payment",

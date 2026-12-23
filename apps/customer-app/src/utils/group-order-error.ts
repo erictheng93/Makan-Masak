@@ -72,7 +72,11 @@ export function getGroupOrderErrorI18nKey(
   fallbackKey: string,
 ): string {
   const code = getGroupOrderErrorCode(error);
-  return code ? GROUP_ORDER_ERROR_KEYS[code] : fallbackKey;
+  if (code) return GROUP_ORDER_ERROR_KEYS[code];
+
+  // API failures the diner can act on arrive with their own envelope code.
+  const apiCode = (error as { code?: unknown } | null | undefined)?.code;
+  return apiCode === "GROUP_CART_FULL" ? "group.cartFull" : fallbackKey;
 }
 
 /**

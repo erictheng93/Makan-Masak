@@ -1670,7 +1670,17 @@ const marketPaymentAction = useAsyncAction(
       paymentMethod: "cash",
     };
   },
-  { fallbackError: operationFailed() },
+  {
+    fallbackError: operationFailed(),
+    codeMessages: Object.fromEntries(
+      [
+        "MARKET_CHECKOUT_NOT_PAYABLE",
+        "MARKET_CHECKOUT_REFUNDED",
+        "MARKET_CHECKOUT_ORDER_CANCELLED",
+        "MARKET_CHECKOUT_ALREADY_PAID",
+      ].map((code) => [code, () => t(`pos.marketCheckoutErrors.${code}`)]),
+    ),
+  },
 );
 const processMarketCheckoutPayment = () =>
   canProcessMarketCheckoutPayment.value

@@ -1096,6 +1096,8 @@ const jaJP: Messages = {
     subtitle: "レストランの待機列を管理",
     addCustomer: "待機リストに追加",
     addSuccess: "待機リストに追加されました",
+    addRateLimited:
+      "この電話番号は本日の順番待ち登録の上限に達しました。番号を確認するか、明日もう一度お試しください。",
     addError: "待機リストへの追加に失敗しました",
     loadError: "待機リストの読み込みに失敗しました",
     callCustomer: "顧客を呼び出す",
@@ -3913,6 +3915,16 @@ const jaJP: Messages = {
     marketCheckoutPayment: "市場会計支払い",
     marketCheckoutId: "市場会計 ID",
     marketCheckoutIdPlaceholder: "市場会計 ID を入力",
+    marketCheckoutErrors: {
+      MARKET_CHECKOUT_NOT_PAYABLE:
+        "このマーケット注文は現在の支払い状態では店頭で会計できません。",
+      MARKET_CHECKOUT_REFUNDED:
+        "このマーケット注文は返金済みです。再度会計しないでください。",
+      MARKET_CHECKOUT_ORDER_CANCELLED:
+        "店舗の注文の一つがキャンセルされたため、合算金額は会計できません。",
+      MARKET_CHECKOUT_ALREADY_PAID:
+        "このマーケット注文は支払い済みです。二重に会計しないでください。",
+    },
     marketCheckoutPaymentHint:
       "選択中のレジと有効なシフトを使用して、現地の市場会計支払いを処理します。",
     confirmMarketCheckoutPayment: "市場会計支払いを確認",

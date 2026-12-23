@@ -1078,6 +1078,8 @@ const zhCN: Messages = {
     subtitle: "管理餐厅候位队列",
     addCustomer: "新增候位",
     addSuccess: "加入候位成功",
+    addRateLimited:
+      "此手机号今天加入排队的次数已达上限，请确认号码或明天再试。",
     addError: "加入候位失败",
     loadError: "加载候位列表失败",
     callCustomer: "叫号",
@@ -3800,6 +3802,13 @@ const zhCN: Messages = {
     marketCheckoutPayment: "市场结账收款",
     marketCheckoutId: "市场结账 ID",
     marketCheckoutIdPlaceholder: "输入市场结账 ID",
+    marketCheckoutErrors: {
+      MARKET_CHECKOUT_NOT_PAYABLE: "此市场订单当前的付款状态无法在摊位收款。",
+      MARKET_CHECKOUT_REFUNDED: "此市场订单已退款，请勿再次收款。",
+      MARKET_CHECKOUT_ORDER_CANCELLED:
+        "其中有摊位订单已取消，无法收取合并款项。",
+      MARKET_CHECKOUT_ALREADY_PAID: "此市场订单已付款，请勿重复收款。",
+    },
     marketCheckoutPaymentHint:
       "使用当前选取的收银柜与开启中的班次完成现场市场结账收款。",
     confirmMarketCheckoutPayment: "确认市场结账收款",

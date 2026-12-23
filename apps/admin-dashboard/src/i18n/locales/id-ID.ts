@@ -1211,6 +1211,8 @@ const idID: Messages = {
     subtitle: "Kelola antrian tunggu restoran",
     addCustomer: "Tambah ke Daftar Tunggu",
     addSuccess: "Berhasil ditambahkan ke daftar tunggu",
+    addRateLimited:
+      "Nomor ini sudah mencapai batas antrean hari ini. Periksa nomornya atau coba lagi besok.",
     addError: "Gagal menambahkan ke daftar tunggu",
     loadError: "Gagal memuat daftar tunggu",
     callCustomer: "Panggil Pelanggan",
@@ -3929,6 +3931,16 @@ const idID: Messages = {
     marketCheckoutPayment: "Pembayaran Checkout Pasar",
     marketCheckoutId: "ID Checkout Pasar",
     marketCheckoutIdPlaceholder: "Masukkan ID checkout pasar",
+    marketCheckoutErrors: {
+      MARKET_CHECKOUT_NOT_PAYABLE:
+        "Checkout pasar ini tidak bisa dibayar di lapak pada status pembayaran saat ini.",
+      MARKET_CHECKOUT_REFUNDED:
+        "Checkout pasar ini sudah dikembalikan dananya. Jangan tagih lagi.",
+      MARKET_CHECKOUT_ORDER_CANCELLED:
+        "Salah satu pesanan lapak dibatalkan, jadi total gabungan tidak bisa ditagih.",
+      MARKET_CHECKOUT_ALREADY_PAID:
+        "Checkout pasar ini sudah dibayar. Jangan tagih lagi.",
+    },
     marketCheckoutPaymentHint:
       "Menggunakan kasir yang dipilih dan shift aktif untuk pembayaran checkout pasar di tempat.",
     confirmMarketCheckoutPayment: "Konfirmasi Pembayaran Checkout Pasar",

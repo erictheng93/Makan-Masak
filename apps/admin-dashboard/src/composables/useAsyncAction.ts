@@ -52,6 +52,8 @@ export interface AsyncActionOptions<R> {
   onFieldErrors?: (errors: Record<string, string>) => void;
   /** Toast text when the server sent no message. Defaults to errors.saveFailed. */
   fallbackError?: string;
+  /** Translated text per `error.code`; wins over the server's message. */
+  codeMessages?: Record<string, () => string>;
 }
 
 /**
@@ -99,7 +101,10 @@ export function useAsyncAction<A extends unknown[], R>(
         options.onFieldErrors(failure.fieldErrors);
       } else {
         toast.error(
-          failure.message ?? options.fallbackError ?? t("errors.saveFailed"),
+          options.codeMessages?.[failure.code ?? ""]?.() ??
+            failure.message ??
+            options.fallbackError ??
+            t("errors.saveFailed"),
         );
       }
       return undefined;

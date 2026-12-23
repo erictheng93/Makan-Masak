@@ -970,8 +970,12 @@ async function addToQueue() {
   } catch (error: unknown) {
     console.error("Add to queue error:", error);
     toast.error(
-      resolveUserFacingError(error, t, { fallbackKey: "waitingList.addError" })
-        .message,
+      resolveUserFacingError(error, t, {
+        codeKeys: {
+          WAITING_LIST_RATE_LIMITED: "waitingList.addRateLimited",
+        },
+        fallbackKey: "waitingList.addError",
+      }).message,
     );
   } finally {
     submitting.value = false;

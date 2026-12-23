@@ -73,6 +73,8 @@ export const waitingListZhTw = {
     },
     errors: {
       invalidPhone: "請輸入 09 開頭的台灣手機號碼。",
+      rateLimited:
+        "此手機或網路加入候位的次數過多，請稍後再試，或直接向店員登記。",
       joinFailed: "目前無法加入候位，請稍後再試。",
       lookupFailed: "查無此手機號碼的有效候位。",
       ticketLoadFailed: "無法載入候位號碼。",
