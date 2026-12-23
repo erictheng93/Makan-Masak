@@ -79,6 +79,9 @@ const PERFORMANCE_THRESHOLDS = {
   DATABASE_QUERY_TIME_CRITICAL: 500, // ms
   ERROR_RATE_WARNING: 0.05, // 5%
   ERROR_RATE_CRITICAL: 0.1, // 10%
+  // Below this many 5xx in the window the rate says nothing: one failure in a
+  // quiet hour would otherwise turn the health endpoint into a 503.
+  ERROR_RATE_MIN_ERRORS: 5,
   CACHE_HIT_RATE_WARNING: 0.6, // 60%
   CACHE_HIT_RATE_CRITICAL: 0.3, // 30%
   MEMORY_USAGE_WARNING: 0.8, // 80%
@@ -400,21 +403,22 @@ export class MonitoringService {
       // perfect health no matter what state D1 or KV were actually in, so this
       // endpoint could not report an outage. Latency was reported as 0 for the
       // same reason.
-      const [[databaseProbe, cacheProbe], apiMetrics] = await Promise.all([
+      const [[databaseProbe, cacheProbe], metrics] = await Promise.all([
         // Shared for HEALTH_PROBE_TTL_MS across every caller in this isolate,
         // so the probe cost stops scaling with the number of viewers.
         this.probeDependencies(),
         // Real request metrics, aggregated from Analytics Engine. Cached for a
         // minute, so this does not query on every health check.
-        this.getMetrics().then((m) => m.apiMetrics),
+        this.getMetrics(),
       ]);
+      const { apiMetrics } = metrics;
 
       const apiHealth: ComponentHealth = {
-        status: this.getApiHealthStatus(),
+        status: this.getApiHealthStatus(metrics),
         latency: apiMetrics.averageResponseTime,
         errorRate: apiMetrics.errorRate,
         lastCheck: now,
-        issues: this.getApiIssues(),
+        issues: this.getApiIssues(metrics),
       };
 
       // Probe and counters answer different questions, so both are kept: the
@@ -546,9 +550,11 @@ export class MonitoringService {
           p95ResponseTime: aggregate.p95ResponseTime,
           p99ResponseTime: aggregate.p99ResponseTime,
           slowRequestCount: aggregate.slowRequestCount,
+          // Server errors only. 4xx is what a scanner or a signed-out visitor
+          // gets; it is still reported, through errorMetrics.totalErrors.
           errorRate:
             aggregate.totalRequests > 0
-              ? aggregate.errorCount / aggregate.totalRequests
+              ? aggregate.criticalErrorCount / aggregate.totalRequests
               : 0,
           requestsPerSecond:
             aggregate.totalRequests / (METRICS_WINDOW_HOURS * 3600),
@@ -879,24 +885,30 @@ export class MonitoringService {
     return sorted[index] || 0;
   }
 
-  private getApiHealthStatus(): ComponentHealth["status"] {
+  private exceedsErrorRate(
+    metrics: SystemMetrics,
+    threshold: "ERROR_RATE_WARNING" | "ERROR_RATE_CRITICAL",
+  ): boolean {
+    return (
+      metrics.errorMetrics.criticalErrors >=
+        PERFORMANCE_THRESHOLDS.ERROR_RATE_MIN_ERRORS &&
+      metrics.apiMetrics.errorRate > PERFORMANCE_THRESHOLDS[threshold]
+    );
+  }
+
+  private getApiHealthStatus(
+    metrics: SystemMetrics,
+  ): ComponentHealth["status"] {
     // 「critical」只給真正的失敗（高錯誤率），「critical → 503」由中間件
     // 映射出 503 Service Unavailable。回應慢但仍能服務不該回 503，
     // dev cold start / DTS rebuild / vite warmup 都會輕易跨過 1s 門檻，
     // 過去這會讓前端在 owner-overview mount 時跳「系統錯誤: 服務器錯誤」
     // toast 雖然 API 完全正常。slow latency 最多上升到 warning。
-    if (
-      this.metrics.apiMetrics.errorRate >
-      PERFORMANCE_THRESHOLDS.ERROR_RATE_CRITICAL
-    )
+    if (this.exceedsErrorRate(metrics, "ERROR_RATE_CRITICAL"))
       return "critical";
+    if (this.exceedsErrorRate(metrics, "ERROR_RATE_WARNING")) return "warning";
     if (
-      this.metrics.apiMetrics.errorRate >
-      PERFORMANCE_THRESHOLDS.ERROR_RATE_WARNING
-    )
-      return "warning";
-    if (
-      this.metrics.apiMetrics.averageResponseTime >
+      metrics.apiMetrics.averageResponseTime >
       PERFORMANCE_THRESHOLDS.API_RESPONSE_TIME_WARNING
     )
       return "warning";
@@ -937,22 +949,19 @@ export class MonitoringService {
     return "healthy";
   }
 
-  private getApiIssues(): string[] {
+  private getApiIssues(metrics: SystemMetrics): string[] {
     const issues: string[] = [];
-    if (
-      this.metrics.apiMetrics.errorRate >
-      PERFORMANCE_THRESHOLDS.ERROR_RATE_WARNING
-    ) {
+    if (this.exceedsErrorRate(metrics, "ERROR_RATE_WARNING")) {
       issues.push(
-        `High error rate: ${(this.metrics.apiMetrics.errorRate * 100).toFixed(2)}%`,
+        `High error rate: ${(metrics.apiMetrics.errorRate * 100).toFixed(2)}%`,
       );
     }
     if (
-      this.metrics.apiMetrics.averageResponseTime >
+      metrics.apiMetrics.averageResponseTime >
       PERFORMANCE_THRESHOLDS.API_RESPONSE_TIME_WARNING
     ) {
       issues.push(
-        `Slow response time: ${this.metrics.apiMetrics.averageResponseTime.toFixed(2)}ms`,
+        `Slow response time: ${metrics.apiMetrics.averageResponseTime.toFixed(2)}ms`,
       );
     }
     return issues;

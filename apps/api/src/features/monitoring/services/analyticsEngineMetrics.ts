@@ -46,6 +46,10 @@ export function buildApiRequestQuery(config: AnalyticsEngineQueryConfig) {
   const windowHours = config.windowHours ?? 1;
   const slowMs = config.slowRequestThresholdMs ?? 1000;
 
+  // The health endpoint is left out because it answers 503 while the system is
+  // critical: counting its own responses would let polling hold the error rate
+  // up after the fault was gone.
+  //
   // Two things here came out of production 422s rather than the docs:
   //
   //   - The dataset name contains hyphens so it must be quoted, and with
@@ -65,6 +69,7 @@ export function buildApiRequestQuery(config: AnalyticsEngineQueryConfig) {
       SUM(IF(blob10 LIKE '5%', _sample_interval, 0)) AS criticalErrorCount
     FROM "${config.dataset}"
     WHERE blob1 = 'api_request'
+      AND blob8 != '/api/v1/monitoring/health'
       AND timestamp > NOW() - INTERVAL '${windowHours}' HOUR
     FORMAT JSON
   `.trim();

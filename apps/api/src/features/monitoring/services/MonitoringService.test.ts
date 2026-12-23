@@ -501,21 +501,75 @@ describe("MonitoringService", () => {
     expect(status.components.database.status).toBe("critical");
   });
 
-  it("surfaces critical API issues from recorded traffic", async () => {
-    const { kv } = createKV();
-    const service = new MonitoringService(kv, { DB: healthyDb() });
+  function aggregateService(
+    row: Record<string, string>,
+    kv = createKV().kv,
+  ): MonitoringService {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ data: [row] })),
+    );
+    return new MonitoringService(kv, {
+      DB: healthyDb(),
+      QR_SIGNING_KEY: VALID_QR_SIGNING_KEY,
+      CLOUDFLARE_ACCOUNT_ID: "acct",
+      CLOUDFLARE_API_TOKEN: "token",
+      ANALYTICS_DATASET: "ds",
+    });
+  }
 
-    await service.recordApiRequest(600, 200, "/slow");
-    await service.recordError("rate", "Elevated rate", "warning");
-    type MetricsState = Awaited<ReturnType<MonitoringService["getMetrics"]>>;
-    (
-      service as unknown as { metrics: MetricsState }
-    ).metrics.apiMetrics.errorRate = 0.2;
+  // The status used to read per-isolate counters while the payload showed the
+  // aggregate, so production reported errorRate 0.39 next to "healthy".
+  it("derives API status from the aggregate it reports", async () => {
+    const degraded = await aggregateService({
+      totalRequests: "100",
+      errorCount: "50",
+      criticalErrorCount: "20",
+      averageResponseTime: "600",
+    }).getHealthStatus();
 
-    const degraded = await service.getHealthStatus();
+    expect(degraded.overall).toBe("critical");
     expect(degraded.components.api).toMatchObject({
       status: "critical",
+      errorRate: 0.2,
       issues: ["High error rate: 20.00%", "Slow response time: 600.00ms"],
+    });
+  });
+
+  it("warns between the warning and critical error rates", async () => {
+    const status = await aggregateService({
+      totalRequests: "100",
+      errorCount: "7",
+      criticalErrorCount: "7",
+    }).getHealthStatus();
+
+    expect(status.components.api.status).toBe("warning");
+  });
+
+  // A scanner collecting 401s and 404s is not an outage.
+  it("does not count client errors as API failures", async () => {
+    const status = await aggregateService({
+      totalRequests: "100",
+      errorCount: "92",
+      criticalErrorCount: "0",
+    }).getHealthStatus();
+
+    expect(status.overall).toBe("healthy");
+    expect(status.components.api).toMatchObject({ errorRate: 0, issues: [] });
+  });
+
+  // One 5xx in a quiet hour is a large percentage and no evidence of an outage.
+  it("ignores the rate until there are enough server errors", async () => {
+    const status = await aggregateService({
+      totalRequests: "10",
+      errorCount: "4",
+      criticalErrorCount: "4",
+    }).getHealthStatus();
+
+    expect(status.components.api).toMatchObject({
+      status: "healthy",
+      errorRate: 0.4,
+      issues: [],
     });
   });
 
