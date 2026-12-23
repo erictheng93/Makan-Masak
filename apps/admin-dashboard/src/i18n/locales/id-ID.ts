@@ -491,7 +491,7 @@ const idID: Messages = {
       view: "Lihat",
       update: "Perbarui",
       cancel: "Batalkan",
-      refund: "Pengembalian dana",
+      refund: "Catat refund",
     },
     confirms: {
       cancelOrder: "Apakah Anda yakin ingin membatalkan pesanan {number}?",
@@ -502,8 +502,8 @@ const idID: Messages = {
       cancelOrderTitle: "Batalkan pesanan",
       cancelOrderConfirm: "Ya, batalkan pesanan",
       refundOrder:
-        "Refund pesanan {number}? Tindakan ini tidak dapat dibatalkan.",
-      refundOrderConfirm: "Ya, refund",
+        "Catat refund untuk pesanan {number}? Sistem hanya mencatat pengembalian dana dan tidak otomatis mengembalikan uang. Untuk pembayaran kartu, lakukan refund di mesin kartu; untuk tunai, ambil dari laci kas dan serahkan kepada pelanggan. Tindakan ini tidak dapat dibatalkan.",
+      refundOrderConfirm: "Ya, catat refund",
     },
     defaultCustomer: "Pelanggan Anonim",
     updateFailed: "Gagal memperbarui status pesanan",
@@ -1234,6 +1234,8 @@ const idID: Messages = {
     cancelSuccess: "Berhasil dibatalkan",
     seatedError: "Gagal menandai sudah duduk",
     expirePrompt: "Apakah Anda yakin ingin menandai sebagai kadaluarsa?",
+    paidPreOrderWarning:
+      "Pelanggan ini sudah membayar pesanan awalnya. Pesanan itu tidak ikut dibatalkan dan uangnya tidak dikembalikan. Tangani di Manajemen Pesanan.",
     expireError: "Gagal menandai sebagai kadaluarsa",
     cancelPrompt: "Apakah Anda yakin ingin membatalkan entri ini?",
     cancelError: "Gagal membatalkan",
@@ -3287,6 +3289,7 @@ const idID: Messages = {
       days: "hari",
       pending: "Menunggu",
       unknownType: "Jenis Tidak Diketahui",
+      notSet: "Kuota belum diatur",
     },
     list: {
       noRequests: "Tidak ada pengajuan cuti",
@@ -3359,7 +3362,9 @@ const idID: Messages = {
       customerChange: "Pelanggan Berubah Pikiran",
       serviceIssue: "Masalah Layanan",
     },
-    confirmRefund: "Konfirmasi Pengembalian",
+    confirmRefund: "Konfirmasi dan catat refund",
+    refundRecordOnly:
+      "Sistem hanya mencatat pengembalian dana dan tidak otomatis mengembalikan uang. Untuk pembayaran kartu, lakukan refund di mesin kartu; untuk tunai, ambil dari laci kas dan serahkan kepada pelanggan.",
     cancel: "Batal",
     noOrders: "Tidak ada pesanan menunggu",
     noOrdersHint: "Pesanan baru akan muncul di sini secara otomatis",
@@ -3446,7 +3451,7 @@ const idID: Messages = {
     refundMethod: "Metode Pengembalian Dana",
     refundCount: "Pengembalian dana",
     orderTime: "Waktu Pemesanan",
-    refundProcess: "Pengembalian dana",
+    refundProcess: "Catat refund",
     refundType: "Jenis Pengembalian Dana",
     printReport: "Cetak Laporan",
     refundTypes: {

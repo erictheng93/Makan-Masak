@@ -74,6 +74,9 @@ export const waitingListEn = {
       confirmArrival: "Confirm arrival",
       preOrder: "Order ahead",
       cancel: "Cancel ticket",
+      cancelAnyway: "Cancel anyway",
+      paidPreOrderNotice:
+        "You have already paid for your pre-order. Cancelling the ticket does not cancel the food or refund you. Please ask the staff.",
       rejoin: "Take a new number",
       backHome: "Back to home",
     },

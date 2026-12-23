@@ -486,7 +486,7 @@ const viVN: Messages = {
       view: "Xem",
       update: "Cập nhật",
       cancel: "Hủy",
-      refund: "Hoàn tiền",
+      refund: "Ghi nhận hoàn tiền",
     },
     confirms: {
       cancelOrder: "Bạn có chắc muốn hủy đơn hàng {number} không?",
@@ -496,8 +496,9 @@ const viVN: Messages = {
         "Hủy đơn hàng {number}? Hệ thống chỉ ghi nhận khoản hoàn {amount}, không tự động trả tiền cho khách. Phần trả bằng thẻ phải hoàn trên máy quẹt thẻ, phần tiền mặt lấy từ ngăn kéo tiền để trả khách.",
       cancelOrderTitle: "Huỷ đơn hàng",
       cancelOrderConfirm: "Xác nhận huỷ đơn",
-      refundOrder: "Hoàn tiền đơn {number}? Thao tác này không thể hoàn tác.",
-      refundOrderConfirm: "Xác nhận hoàn tiền",
+      refundOrder:
+        "Ghi nhận hoàn tiền cho đơn {number}? Hệ thống chỉ ghi nhận khoản hoàn, không tự động trả tiền cho khách. Phần trả bằng thẻ phải hoàn trên máy quẹt thẻ, phần tiền mặt lấy từ ngăn kéo tiền để trả khách. Thao tác này không thể hoàn tác.",
+      refundOrderConfirm: "Ghi nhận hoàn tiền",
     },
     defaultCustomer: "Khách ẩn danh",
     updateFailed: "Cập nhật trạng thái đơn hàng thất bại",
@@ -1117,6 +1118,8 @@ const viVN: Messages = {
     cancelSuccess: "Hủy thành công",
     seatedError: "Đánh dấu đã ngồi thất bại",
     expirePrompt: "Bạn có chắc muốn đánh dấu là hết hạn?",
+    paidPreOrderWarning:
+      "Khách này đã trả tiền cho món đặt trước. Đơn đó không bị hủy theo và tiền không được hoàn. Hãy xử lý trong Quản lý đơn hàng.",
     expireError: "Đánh dấu hết hạn thất bại",
     cancelPrompt: "Bạn có chắc muốn hủy mục này?",
     cancelError: "Hủy thất bại",
@@ -3166,6 +3169,7 @@ const viVN: Messages = {
       days: "ngày",
       pending: "Đang chờ",
       unknownType: "Loại không xác định",
+      notSet: "Chưa đặt hạn mức",
     },
     list: {
       noRequests: "Không có yêu cầu nghỉ phép",
@@ -3338,7 +3342,9 @@ const viVN: Messages = {
       customerChange: "Khách hàng đã thay đổi ý định",
       serviceIssue: "Sự cố dịch vụ",
     },
-    confirmRefund: "Xác nhận hoàn tiền",
+    confirmRefund: "Xác nhận ghi nhận hoàn tiền",
+    refundRecordOnly:
+      "Hệ thống chỉ ghi nhận khoản hoàn, không tự động trả tiền cho khách. Phần trả bằng thẻ phải hoàn trên máy quẹt thẻ, phần tiền mặt lấy từ ngăn kéo tiền để trả khách.",
     cancel: "Hủy",
     noOrders: "Không có đơn hàng chờ",
     noOrdersHint: "Đơn hàng mới sẽ tự động hiển thị ở đây",
@@ -3424,7 +3430,7 @@ const viVN: Messages = {
     received: "Đã nhận",
     refundCount: "Hoàn tiền",
     pleaseSelectOrder: "Vui lòng chọn đơn hàng để xử lý",
-    refundProcess: "Đền bù",
+    refundProcess: "Ghi nhận hoàn tiền",
     refundType: "Loại hoàn tiền",
     enterOrderNumber: "Nhập số đơn hàng",
     itemCount: "{count} mục",

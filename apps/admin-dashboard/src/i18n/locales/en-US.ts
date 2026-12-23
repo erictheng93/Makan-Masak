@@ -491,7 +491,7 @@ const enUS: Messages = {
       view: "View",
       update: "Update",
       cancel: "Cancel",
-      refund: "Refund",
+      refund: "Record refund",
     },
     confirms: {
       cancelOrder: "Are you sure you want to cancel order {number}?",
@@ -501,8 +501,9 @@ const enUS: Messages = {
         "Cancel order {number}? The system only records the {amount} refund. It does not return the money. Refund any card payment on the card terminal, and return any cash from the drawer.",
       cancelOrderTitle: "Cancel order",
       cancelOrderConfirm: "Yes, cancel order",
-      refundOrder: "Refund order {number}? This cannot be undone.",
-      refundOrderConfirm: "Yes, refund",
+      refundOrder:
+        "Record a refund for order {number}? The system only records the refund. It does not return the money. Refund any card payment on the card terminal, and return any cash from the drawer. This cannot be undone.",
+      refundOrderConfirm: "Yes, record refund",
     },
     defaultCustomer: "Anonymous",
     updateFailed: "Failed to update order status",
@@ -1224,6 +1225,8 @@ const enUS: Messages = {
     cancelSuccess: "Cancelled successfully",
     seatedError: "Failed to mark as seated",
     expirePrompt: "Are you sure you want to mark as expired?",
+    paidPreOrderWarning:
+      "This customer has already paid for a pre-order. That order will not be cancelled and the money will not be refunded. Handle it in Order Management.",
     expireError: "Failed to mark as expired",
     cancelPrompt: "Are you sure you want to cancel this entry?",
     cancelError: "Failed to cancel",
@@ -3268,6 +3271,7 @@ const enUS: Messages = {
       days: "days",
       pending: "Pending",
       unknownType: "Unknown Type",
+      notSet: "No quota set",
     },
     list: {
       noRequests: "No leave requests",
@@ -3336,7 +3340,7 @@ const enUS: Messages = {
     shiftReport: "Shift Report",
     shiftInfo: "Shift Info",
     refund: "Refund",
-    refundProcess: "Refund",
+    refundProcess: "Record refund",
     refundTitle: "Process Refund",
     refundAmount: "Refund Amount",
     refundReason: "Refund Reason",
@@ -3349,7 +3353,9 @@ const enUS: Messages = {
       serviceIssue: "Service Issue",
       other: "Other Reason",
     },
-    confirmRefund: "Confirm Refund",
+    confirmRefund: "Confirm and record refund",
+    refundRecordOnly:
+      "The system only records the refund. It does not return the money. Refund any card payment on the card terminal, and return any cash from the drawer.",
     cancel: "Cancel",
     noOrders: "No pending orders",
     noOrdersHint: "New orders will appear here automatically",

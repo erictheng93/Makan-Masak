@@ -487,7 +487,7 @@ const jaJP: Messages = {
       view: "表示",
       update: "更新",
       cancel: "キャンセル",
-      refund: "返金",
+      refund: "返金を記録",
     },
     confirms: {
       cancelOrder: "注文 {number} をキャンセルしてもよろしいですか？",
@@ -497,8 +497,9 @@ const jaJP: Messages = {
         "注文 {number} をキャンセルしますか？システムは {amount} の返金を記録するだけで、お客様への返金は自動では行われません。カード払いの分は決済端末で返金し、現金の分はレジから取り出してお渡しください。",
       cancelOrderTitle: "注文をキャンセル",
       cancelOrderConfirm: "キャンセルする",
-      refundOrder: "注文 {number} を返金しますか？この操作は取り消せません。",
-      refundOrderConfirm: "返金する",
+      refundOrder:
+        "注文 {number} の返金を記録しますか？システムは返金を記録するだけで、お客様への返金は自動では行われません。カード払いの分は決済端末で返金し、現金の分はレジから取り出してお渡しください。この操作は取り消せません。",
+      refundOrderConfirm: "返金を記録する",
     },
     defaultCustomer: "匿名のお客様",
     updateFailed: "注文ステータスの更新に失敗しました",
@@ -1119,6 +1120,8 @@ const jaJP: Messages = {
     cancelSuccess: "キャンセルしました",
     seatedError: "着席マークに失敗しました",
     expirePrompt: "期限切れとしてマークしてもよろしいですか？",
+    paidPreOrderWarning:
+      "このお客様の事前注文は支払い済みです。その注文はキャンセルされず、返金もされません。注文管理で対応してください。",
     expireError: "期限切れマークに失敗しました",
     cancelPrompt: "このエントリをキャンセルしてもよろしいですか？",
     cancelError: "キャンセルに失敗しました",
@@ -3169,6 +3172,7 @@ const jaJP: Messages = {
       days: "日",
       pending: "申請中",
       unknownType: "不明な種別",
+      notSet: "日数未設定",
     },
     list: {
       noRequests: "休暇申請がありません",
@@ -3345,7 +3349,9 @@ const jaJP: Messages = {
       serviceIssue: "サービスの問題",
       customerChange: "顧客の考えが変わった",
     },
-    confirmRefund: "返金を確認",
+    confirmRefund: "返金の記録を確定",
+    refundRecordOnly:
+      "システムは返金を記録するだけで、お客様への返金は自動では行われません。カード払いの分は決済端末で返金し、現金の分はレジから取り出してお渡しください。",
     cancel: "キャンセル",
     noOrders: "未処理の注文はありません",
     noOrdersHint: "新しい注文は自動的にここに表示されます",
@@ -3427,7 +3433,7 @@ const jaJP: Messages = {
     itemCount: "{count} 個のアイテム",
     received: "受け取った",
     refundCount: "払い戻し",
-    refundProcess: "返金",
+    refundProcess: "返金を記録",
     pleaseSelectOrder: "処理する注文を選択してください",
     refundMethod: "返金方法",
     refundTypes: {
