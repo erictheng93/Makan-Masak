@@ -1313,4 +1313,27 @@ describe("MarketCheckoutTrackingView", () => {
     );
     consoleError.mockRestore();
   });
+
+  it("says why a refunded checkout cannot be paid", async () => {
+    getMarketCheckout.mockResolvedValueOnce({
+      id: "checkout-1",
+      market: { id: "market-1", slug: "fengjia", name: "逢甲夜市" },
+      status: "submitted",
+      childOrders: [],
+      subtotal: 160,
+      createdAt: "2026-06-01T10:00:00.000Z",
+    });
+    payMarketCheckout.mockRejectedValueOnce({
+      code: "MARKET_CHECKOUT_REFUNDED",
+    });
+
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.get('[data-testid="market-checkout-pay"]').trigger("click");
+    await flushPromises();
+
+    expect(
+      wrapper.get('[data-testid="market-checkout-payment-error"]').text(),
+    ).toBe("markets.checkout.payError.MARKET_CHECKOUT_REFUNDED");
+  });
 });

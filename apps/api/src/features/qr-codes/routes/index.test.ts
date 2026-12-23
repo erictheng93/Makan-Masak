@@ -137,12 +137,10 @@ function request(
   options: {
     headers?: Record<string, string>;
     rateLimitStore?: {
-      get: (key: string, type?: string) => Promise<unknown>;
-      put: (
+      hit: (
         key: string,
-        value: string,
-        options?: { expirationTtl?: number },
-      ) => Promise<void>;
+        options: { limit: number; expirationTtl: number },
+      ) => Promise<{ count: number | null; expiresAt: number }>;
     };
   } = {},
 ) {
@@ -619,15 +617,17 @@ describe("QR code routes", () => {
   });
 
   it("rate limits public signed QR verification before repeated DB lookups", async () => {
-    const entries = new Map<string, string>();
+    const entries = new Map<string, number>();
     const rateLimitStore = {
-      async get(key: string, type?: string) {
-        const value = entries.get(key);
-        if (value === undefined) return null;
-        return type === "json" ? JSON.parse(value) : value;
-      },
-      async put(key: string, value: string) {
-        entries.set(key, value);
+      async hit(
+        key: string,
+        options: { limit: number; expirationTtl: number },
+      ) {
+        const expiresAt = Date.now() + options.expirationTtl * 1000;
+        const count = entries.get(key) ?? 0;
+        if (count >= options.limit) return { count: null, expiresAt };
+        entries.set(key, count + 1);
+        return { count: count + 1, expiresAt };
       },
     };
     signedQrServiceFns.verifyTableFromQrCode.mockResolvedValue({

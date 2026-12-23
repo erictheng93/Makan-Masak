@@ -77,9 +77,13 @@ describe("ServiceBookingView cancellation", () => {
     [
       409,
       "BOOKING_PAID_CANCEL_REQUIRES_STAFF",
-      "serviceBooking.cancelPaidRequiresStaff",
+      "serviceBooking.errors.BOOKING_PAID_CANCEL_REQUIRES_STAFF",
     ],
-    [502, "BOOKING_REFUND_FAILED", "serviceBooking.cancelRefundFailed"],
+    [
+      502,
+      "BOOKING_REFUND_FAILED",
+      "serviceBooking.errors.BOOKING_REFUND_FAILED",
+    ],
   ])("explains a %s %s refusal", async (status, code, message) => {
     vi.mocked(serviceBookingsApi.cancelByCode).mockRejectedValueOnce(
       Object.assign(new Error("server prose"), { status, code }),

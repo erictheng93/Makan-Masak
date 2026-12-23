@@ -497,6 +497,8 @@ const zhTWCore = {
     defaultCustomer: "匿名客戶",
     updateFailed: "訂單狀態更新失敗",
     refundFailed: "退款失敗",
+    refundMarketUnassigned:
+      "這筆市集結帳有一筆退款尚未指定由哪一攤負擔，請先聯絡平台管理員處理，再辦理退款。",
   },
 
   // 桌台管理
@@ -3944,6 +3946,15 @@ const zhTWCore = {
     marketCheckoutPayment: "市場結帳收款",
     marketCheckoutId: "市場結帳 ID",
     marketCheckoutIdPlaceholder: "輸入市場結帳 ID",
+    marketCheckoutErrors: {
+      MARKET_CHECKOUT_NOT_PAYABLE: "此市場訂單目前的付款狀態無法在攤位收款。",
+      MARKET_CHECKOUT_REFUNDED: "此市場訂單已退款，請勿再次收款。",
+      MARKET_CHECKOUT_ORDER_CANCELLED:
+        "其中有攤位訂單已取消，無法收取合併款項。",
+      MARKET_CHECKOUT_ORDER_ALREADY_PAID:
+        "其中有攤位訂單已在該攤位付款，其餘訂單請分攤位各自收款。",
+      MARKET_CHECKOUT_ALREADY_PAID: "此市場訂單已付款，請勿重複收款。",
+    },
     marketCheckoutPaymentHint:
       "使用目前選取的收銀櫃與開啟中的班次完成現場市場結帳收款。",
     confirmMarketCheckoutPayment: "確認市場結帳收款",

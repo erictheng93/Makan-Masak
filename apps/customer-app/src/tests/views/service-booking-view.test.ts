@@ -705,4 +705,25 @@ describe("ServiceBookingView", () => {
     expect(card.text()).toContain("serviceBooking.bookingStatus.cancelled");
     expect(card.text()).not.toContain("Please pay the staff at the venue");
   });
+
+  it("says why a booking was refused", async () => {
+    vi.mocked(serviceBookingsApi.createBooking).mockRejectedValueOnce({
+      code: "BOOKING_DATE_IN_PAST",
+    });
+    const wrapper = mountView();
+    await flushPromises();
+
+    await wrapper.get('[data-testid="service-booking-name"]').setValue("A");
+    await wrapper
+      .get('[data-testid="service-booking-phone"]')
+      .setValue("0911222333");
+    await wrapper
+      .get('[data-testid="service-booking-create"]')
+      .trigger("submit");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain(
+      "serviceBooking.errors.BOOKING_DATE_IN_PAST",
+    );
+  });
 });

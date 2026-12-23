@@ -508,6 +508,8 @@ const idID: Messages = {
     defaultCustomer: "Pelanggan Anonim",
     updateFailed: "Gagal memperbarui status pesanan",
     refundFailed: "Pengembalian dana gagal",
+    refundMarketUnassigned:
+      "Checkout pasar ini punya pengembalian dana yang belum ditetapkan ke lapak mana pun. Minta admin platform menetapkannya sebelum mengembalikan dana.",
   },
   tables: {
     title: "Manajemen Meja",
@@ -3958,6 +3960,18 @@ const idID: Messages = {
     marketCheckoutPayment: "Pembayaran Checkout Pasar",
     marketCheckoutId: "ID Checkout Pasar",
     marketCheckoutIdPlaceholder: "Masukkan ID checkout pasar",
+    marketCheckoutErrors: {
+      MARKET_CHECKOUT_NOT_PAYABLE:
+        "Checkout pasar ini tidak bisa dibayar di lapak pada status pembayaran saat ini.",
+      MARKET_CHECKOUT_REFUNDED:
+        "Checkout pasar ini sudah dikembalikan dananya. Jangan tagih lagi.",
+      MARKET_CHECKOUT_ORDER_CANCELLED:
+        "Salah satu pesanan lapak dibatalkan, jadi total gabungan tidak bisa ditagih.",
+      MARKET_CHECKOUT_ORDER_ALREADY_PAID:
+        "Salah satu pesanan lapak sudah dibayar di kasirnya sendiri. Tagih pesanan lain per lapak.",
+      MARKET_CHECKOUT_ALREADY_PAID:
+        "Checkout pasar ini sudah dibayar. Jangan tagih lagi.",
+    },
     marketCheckoutPaymentHint:
       "Menggunakan kasir yang dipilih dan shift aktif untuk pembayaran checkout pasar di tempat.",
     confirmMarketCheckoutPayment: "Konfirmasi Pembayaran Checkout Pasar",

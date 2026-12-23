@@ -307,7 +307,14 @@ const handleJoin = async () => {
       moduleUnavailable.value = true;
       return;
     }
-    formMessage.value = t("waitingList.errors.joinFailed");
+    const code = (error as { code?: unknown })?.code;
+    formMessage.value = t(
+      code === "WAITING_LIST_RATE_LIMITED"
+        ? "waitingList.errors.rateLimited"
+        : code === "DEMO_RESTAURANT"
+          ? "demoShop.noticeTitle"
+          : "waitingList.errors.joinFailed",
+    );
   } finally {
     isSubmitting.value = false;
   }

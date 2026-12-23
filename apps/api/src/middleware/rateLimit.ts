@@ -63,10 +63,14 @@ export function rateLimitMiddleware(options: Partial<RateLimitOptions> = {}) {
 
       // D1 ephemeral store, not KV: the KV free tier allows 1,000 writes/day
       const store = ephemeralStore(c.env);
-      const currentCount = await store.get(rateLimitKey);
-      const count = currentCount ? parseInt(currentCount) : 0;
+      // Count and check in one statement before running the request, so
+      // parallel requests cannot all pass on the same read.
+      const newCount = await store.increment(rateLimitKey, {
+        limit: opts.maxRequests,
+        expirationTtl: Math.ceil(opts.windowMs / 1000),
+      });
 
-      if (count >= opts.maxRequests) {
+      if (newCount === null) {
         return c.json(
           {
             success: false,
@@ -93,19 +97,14 @@ export function rateLimitMiddleware(options: Partial<RateLimitOptions> = {}) {
       // Execute request
       await next();
 
-      // Only increment if we should count this request
+      // Give the reserved attempt back if this outcome does not count
       const shouldCount =
         (!opts.skipSuccessfulRequests || c.res.status >= 400) &&
         (!opts.skipFailedRequests || c.res.status < 400);
 
-      if (shouldCount) {
-        // Increment counter
-        const newCount = count + 1;
-        const ttl = Math.ceil(opts.windowMs / 1000);
-        await store.put(rateLimitKey, newCount.toString(), {
-          expirationTtl: ttl,
-        });
-
+      if (!shouldCount) {
+        await store.release(rateLimitKey);
+      } else {
         // Add rate limit headers
         c.res.headers.set("X-RateLimit-Limit", opts.maxRequests.toString());
         c.res.headers.set(

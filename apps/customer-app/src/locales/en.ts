@@ -79,6 +79,8 @@ export const waitingListEn = {
     },
     errors: {
       invalidPhone: "Enter a Taiwan mobile number starting with 09.",
+      rateLimited:
+        "Too many waiting list requests from this connection. Try again later, or ask the staff to add you.",
       joinFailed: "Unable to join the queue. Please try again.",
       lookupFailed: "No active ticket found for this phone number.",
       ticketLoadFailed: "Unable to load this ticket.",

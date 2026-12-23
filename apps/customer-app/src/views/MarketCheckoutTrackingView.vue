@@ -576,7 +576,10 @@ async function payCheckout() {
       onlinePaymentUnavailable.value = true;
       return;
     }
-    paymentError.value = t("markets.checkout.payFailed");
+    const key = `markets.checkout.payError.${(payError as { code?: unknown })?.code}`;
+    paymentError.value = t(
+      hasTranslation(key) ? key : "markets.checkout.payFailed",
+    );
   } finally {
     isPaying.value = false;
   }
@@ -618,7 +621,10 @@ async function removeVoucher() {
     voucherSuccess.value = t("markets.checkout.voucherRemoveSuccess");
   } catch (error) {
     console.error("Failed to remove market checkout voucher:", error);
-    voucherError.value = t("markets.checkout.voucherRemoveFailed");
+    voucherError.value =
+      (error as { code?: unknown })?.code === "MARKET_CHECKOUT_ALREADY_PAID"
+        ? voucherErrorMessage(error)
+        : t("markets.checkout.voucherRemoveFailed");
   } finally {
     isVoucherRemoving.value = false;
   }

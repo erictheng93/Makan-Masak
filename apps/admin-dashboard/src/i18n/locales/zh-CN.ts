@@ -494,6 +494,8 @@ const zhCN: Messages = {
     defaultCustomer: "匿名客户",
     updateFailed: "订单状态更新失败",
     refundFailed: "退款失败",
+    refundMarketUnassigned:
+      "这笔市场结账有一笔退款尚未指定由哪个摊位负担，请先联系平台管理员处理，再办理退款。",
   },
   scheduling: {
     title: "员工排班",
@@ -3828,6 +3830,15 @@ const zhCN: Messages = {
     marketCheckoutPayment: "市场结账收款",
     marketCheckoutId: "市场结账 ID",
     marketCheckoutIdPlaceholder: "输入市场结账 ID",
+    marketCheckoutErrors: {
+      MARKET_CHECKOUT_NOT_PAYABLE: "此市场订单当前的付款状态无法在摊位收款。",
+      MARKET_CHECKOUT_REFUNDED: "此市场订单已退款，请勿再次收款。",
+      MARKET_CHECKOUT_ORDER_CANCELLED:
+        "其中有摊位订单已取消，无法收取合并款项。",
+      MARKET_CHECKOUT_ORDER_ALREADY_PAID:
+        "其中有摊位订单已在该摊位付款，其余订单请分别向各摊位收款。",
+      MARKET_CHECKOUT_ALREADY_PAID: "此市场订单已付款，请勿重复收款。",
+    },
     marketCheckoutPaymentHint:
       "使用当前选取的收银柜与开启中的班次完成现场市场结账收款。",
     confirmMarketCheckoutPayment: "确认市场结账收款",

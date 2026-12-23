@@ -852,7 +852,8 @@
     "removeMemberFailed": "Tidak dapat mengeluarkan ahli ini.",
     "removedTitle": "Anda telah dikeluarkan daripada pesanan kumpulan ini",
     "removedDesc": "Hos telah mengeluarkan anda, dan hidangan anda turut dibuang. Untuk menyertai semula, imbas kod QR jemputan sekali lagi.",
-    "removedMenuHint": "Hidangan yang anda tambah sekarang masuk ke troli anda sendiri, bukan troli kumpulan."
+    "removedMenuHint": "Hidangan yang anda tambah sekarang masuk ke troli anda sendiri, bukan troli kumpulan.",
+    "cartFull": "Troli kumpulan sudah penuh (maksimum 100 baris). Buang beberapa item dahulu."
   },
   "messages": {
     "networkError": "Sambungan rangkaian gagal, sila semak sambungan anda",
@@ -989,8 +990,6 @@
     "lookupFailed": "Tidak dapat mencari tempahan ini.",
     "cancelSuccess": "Tempahan dibatalkan.",
     "cancelFailed": "Tidak dapat membatalkan tempahan ini.",
-    "cancelPaidRequiresStaff": "Tempahan ini dibayar secara tunai. Sila minta kedai membatalkannya dan memulangkan wang anda.",
-    "cancelRefundFailed": "Tempahan anda telah dibatalkan, tetapi bayaran balik gagal. Sila batalkan sekali lagi untuk mencuba semula.",
     "paymentStatus": {
       "not_required": "Tiada bayaran diperlukan",
       "unpaid": "Belum dibayar",
@@ -1012,6 +1011,25 @@
       "consultation": "Perundingan",
       "rental": "Sewaan",
       "activity": "Aktiviti"
+    },
+    "errors": {
+      "BOOKING_DATE_IN_PAST": "Tarikh itu sudah berlalu. Sila pilih tarikh lain.",
+      "VOUCHER_NOT_APPLICABLE": "Baucar itu tidak boleh digunakan untuk perkhidmatan ini.",
+      "voucherUnavailable": "Baucar pada tempahan ini tidak boleh digunakan lagi. Batalkan dan tempah semula.",
+      "SERVICE_SLOT_FULL": "Slot masa itu sudah penuh. Sila pilih masa lain.",
+      "SERVICE_TIME_UNAVAILABLE": "Masa itu tidak tersedia. Sila pilih masa lain.",
+      "SERVICE_DAY_UNAVAILABLE": "Perkhidmatan ini tidak ditawarkan pada hari itu. Sila pilih tarikh lain.",
+      "SERVICE_BOOKING_CONTACT_MISMATCH": "Maklumat hubungan tidak sepadan dengan tempahan ini. Semak telefon atau e-mel.",
+      "BOOKING_PAID_CANCEL_REQUIRES_STAFF": "Tempahan ini dibayar secara tunai. Sila minta kedai membatalkannya dan memulangkan wang anda.",
+      "BOOKING_REFUND_FAILED": "Tempahan anda telah dibatalkan, tetapi bayaran balik gagal. Sila batalkan sekali lagi untuk mencuba semula.",
+      "BOOKING_NOT_CANCELLABLE": "Tempahan ini tidak boleh dibatalkan di sini. Sila hubungi kedai.",
+      "BOOKING_NOT_PAYABLE": "Tempahan ini tidak menunggu bayaran.",
+      "INSUFFICIENT_BALANCE": "Baki kredit tidak mencukupi.",
+      "CREDIT_PIN_REQUIRED": "Masukkan PIN untuk bayaran ini.",
+      "CREDIT_PIN_INVALID": "PIN tidak betul.",
+      "CREDIT_CARD_NOT_FOUND": "Kad kredit tidak dijumpai. Semak ID kad.",
+      "CREDIT_CARD_LOCKED": "Kad ini dikunci. Sila hubungi kedai.",
+      "CREDIT_CARD_INACTIVE": "Kad ini tidak aktif. Sila hubungi kedai."
     }
   },
   "markets": {
@@ -1316,8 +1334,18 @@
         "VOUCHER_EXHAUSTED": "Baucar itu telah habis digunakan.",
         "VOUCHER_MIN_ORDER_NOT_MET": "Pesanan ini belum mencapai perbelanjaan minimum baucar.",
         "MARKET_CHECKOUT_ALREADY_PAID": "Pesanan ini sudah dibayar, jadi baucar tidak boleh diubah.",
-        "default": "Tidak dapat menggunakan baucar. Sila cuba lagi."
-      }
+        "default": "Tidak dapat menggunakan baucar. Sila cuba lagi.",
+        "VOUCHER_ALREADY_APPLIED": "Baucar sudah digunakan. Buang dahulu sebelum guna yang lain.",
+        "VOUCHER_USER_LIMIT_REACHED": "Anda telah mencapai had penggunaan baucar ini.",
+        "VOUCHER_REQUIRES_IDENTITY": "Log masuk untuk menggunakan baucar ini."
+      },
+      "payError": {
+        "MARKET_CHECKOUT_REFUNDED": "Pesanan ini telah dibayar balik dan tidak boleh dibayar lagi. Sila buat pesanan baharu.",
+        "MARKET_CHECKOUT_ORDER_CANCELLED": "Salah satu pesanan gerai telah dibatalkan, jadi bayaran gabungan tidak boleh diteruskan. Sila semak dengan gerai.",
+        "MARKET_CHECKOUT_ORDER_ALREADY_PAID": "Salah satu pesanan gerai telah dibayar, jadi bayaran gabungan tidak boleh diteruskan. Sila bayar pesanan lain di gerai masing-masing.",
+        "MARKET_CHECKOUT_ALREADY_PAID": "Pesanan ini sudah dibayar. Muat semula halaman untuk melihat status."
+      },
+      "vendorActiveOrder": "Anda masih ada pesanan yang sedang diproses di salah satu gerai. Selesaikan dahulu sebelum memesan lagi."
     }
   },
   "review": {

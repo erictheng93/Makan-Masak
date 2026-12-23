@@ -502,6 +502,8 @@ const viVN: Messages = {
     defaultCustomer: "Khách ẩn danh",
     updateFailed: "Cập nhật trạng thái đơn hàng thất bại",
     refundFailed: "Hoàn tiền thất bại",
+    refundMarketUnassigned:
+      "Đơn chợ này có khoản hoàn tiền chưa được chỉ định cho quầy nào. Hãy nhờ quản trị viên nền tảng chỉ định trước khi hoàn tiền.",
   },
   scheduling: {
     title: "Lịch Làm Việc Nhân Viên",
@@ -3936,6 +3938,17 @@ const viVN: Messages = {
     marketCheckoutPayment: "Thanh toán checkout chợ",
     marketCheckoutId: "ID checkout chợ",
     marketCheckoutIdPlaceholder: "Nhập ID checkout chợ",
+    marketCheckoutErrors: {
+      MARKET_CHECKOUT_NOT_PAYABLE:
+        "Đơn chợ này không thể thu tiền tại quầy ở trạng thái thanh toán hiện tại.",
+      MARKET_CHECKOUT_REFUNDED: "Đơn chợ này đã hoàn tiền. Không thu tiền lại.",
+      MARKET_CHECKOUT_ORDER_CANCELLED:
+        "Một đơn của quầy đã bị hủy nên không thể thu số tiền gộp.",
+      MARKET_CHECKOUT_ORDER_ALREADY_PAID:
+        "Một đơn của quầy đã được thanh toán tại quầy đó. Hãy thu tiền các đơn còn lại theo từng quầy.",
+      MARKET_CHECKOUT_ALREADY_PAID:
+        "Đơn chợ này đã thanh toán. Không thu tiền lần nữa.",
+    },
     marketCheckoutPaymentHint:
       "Sử dụng quầy thu ngân đã chọn và ca đang hoạt động để thanh toán checkout chợ tại chỗ.",
     confirmMarketCheckoutPayment: "Xác nhận thanh toán checkout chợ",
