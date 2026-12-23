@@ -3,6 +3,16 @@
  * All HTTP routes for employee leave/time-off management
  */
 
+import {
+  AUDIT_ACTIONS,
+  employeeLeaveBalances,
+  leaveTypes,
+} from "@makanmasak/database";
+import {
+  auditedEvent,
+  auditedRowChange,
+} from "../../../shared/utils/audited-change";
+import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import {
   authMiddleware,
@@ -118,11 +128,20 @@ app.post(
     const user = c.get("user");
     const service = new LeaveService(c.env.DB, c.env);
 
-    const type = await service.createLeaveType({
-      ...data,
-      restaurantId,
-      createdBy: user.id,
-    });
+    const type = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RECORD_CREATE,
+        table: leaveTypes,
+        createdIds: (created) => [created.id],
+      },
+      () =>
+        service.createLeaveType({
+          ...data,
+          restaurantId,
+          createdBy: user.id,
+        }),
+    );
 
     return c.json(
       createSuccessResponse(type, "Leave type created successfully"),
@@ -153,13 +172,18 @@ app.put(
       throw notFound("Leave type not found");
     }
 
-    const type = await service.updateLeaveType(
-      id,
-      {
-        ...data,
-        updatedBy: user.id,
-      },
-      scope,
+    const type = await auditedRowChange(
+      c,
+      { action: AUDIT_ACTIONS.RECORD_UPDATE, table: leaveTypes, ids: [id] },
+      () =>
+        service.updateLeaveType(
+          id,
+          {
+            ...data,
+            updatedBy: user.id,
+          },
+          scope,
+        ),
     );
 
     return c.json(
@@ -181,7 +205,11 @@ app.delete(
     const service = new LeaveService(c.env.DB, c.env);
 
     // Tenant-scoped delete: cross-tenant and system-wide types read as missing.
-    const deleted = await service.deleteLeaveType(id, callerRestaurantId(user));
+    const deleted = await auditedRowChange(
+      c,
+      { action: AUDIT_ACTIONS.RECORD_DELETE, table: leaveTypes, ids: [id] },
+      () => service.deleteLeaveType(id, callerRestaurantId(user)),
+    );
 
     if (!deleted) {
       throw notFound("Leave type not found or cannot be deleted");
@@ -240,11 +268,24 @@ app.post(
 
     // adjustedBy always comes from the session; the service verifies the
     // target employee belongs to the caller's restaurant when scoped.
-    const balance = await service.adjustLeaveBalance({
-      ...data,
-      adjustedBy: String(user.id),
-      restaurantId: callerRestaurantId(user),
-    });
+    const balance = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RECORD_UPDATE,
+        table: employeeLeaveBalances,
+        where: and(
+          eq(employeeLeaveBalances.employeeId, data.employeeId),
+          eq(employeeLeaveBalances.leaveTypeId, data.leaveTypeId),
+          eq(employeeLeaveBalances.year, data.year),
+        ),
+      },
+      () =>
+        service.adjustLeaveBalance({
+          ...data,
+          adjustedBy: String(user.id),
+          restaurantId: callerRestaurantId(user),
+        }),
+    );
 
     return c.json(
       createSuccessResponse(balance, "Leave balance adjusted successfully"),
@@ -291,6 +332,12 @@ app.post(
 
     const count = await service.accrueLeaveBalances(restaurantId, year);
 
+    await auditedEvent(c, {
+      action: AUDIT_ACTIONS.RECORD_UPDATE,
+      resource: "employee_leave_balances",
+      restaurantId,
+      metadata: { event: "BALANCES_ACCRUED", count, name: String(year) },
+    });
     return c.json(
       createSuccessResponse(
         { count },

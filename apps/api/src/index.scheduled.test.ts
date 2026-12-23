@@ -12,6 +12,7 @@ vi.mock("./app-factory", () => ({ createApp: () => ({ fetch: vi.fn() }) }));
 vi.mock("./scheduled/cleanup-tokens", () => ({
   cleanupExpiredTokens: vi.fn(),
   cleanupOldLogs: vi.fn(),
+  cleanupOldLoginAudits: vi.fn(),
   cleanupExpiredIdempotencyKeys: vi.fn(),
   cleanupExpiredEphemeralKeys: vi.fn(),
 }));

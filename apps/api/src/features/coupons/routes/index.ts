@@ -1,3 +1,8 @@
+import { AUDIT_ACTIONS, coupons } from "@makanmasak/database";
+import {
+  auditedEvent,
+  auditedRowChange,
+} from "../../../shared/utils/audited-change";
 import {
   resolveCouponCustomerIdentity,
   resolveGuestCouponIdentity,
@@ -213,7 +218,15 @@ routes.post(
     // 設置創建者
     data.createdBy = user.id;
 
-    const coupon = await couponsService.createCouponWithValidation(data);
+    const coupon = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RECORD_CREATE,
+        table: coupons,
+        createdIds: (created) => [created.id],
+      },
+      () => couponsService.createCouponWithValidation(data),
+    );
     recordCouponScope(c, coupon?.restaurantId);
 
     return c.json(
@@ -360,7 +373,11 @@ routes.put(
       throw forbidden("Access denied");
     }
 
-    const updatedCoupon = await couponsService.updateCoupon(id, data);
+    const updatedCoupon = await auditedRowChange(
+      c,
+      { action: AUDIT_ACTIONS.RECORD_UPDATE, table: coupons, ids: [id] },
+      () => couponsService.updateCoupon(id, data),
+    );
     recordCouponScope(c, existingCoupon.restaurantId);
 
     // The existence check above and this UPDATE are two statements: a coupon
@@ -407,7 +424,11 @@ routes.post(
       throw forbidden("Access denied");
     }
 
-    const deactivatedCoupon = await couponsService.deactivateCoupon(id);
+    const deactivatedCoupon = await auditedRowChange(
+      c,
+      { action: AUDIT_ACTIONS.RECORD_UPDATE, table: coupons, ids: [id] },
+      () => couponsService.deactivateCoupon(id),
+    );
     recordCouponScope(c, existingCoupon.restaurantId);
 
     if (!deactivatedCoupon) {
@@ -443,7 +464,11 @@ routes.delete(
       throw notFound("Coupon not found");
     }
 
-    await couponsService.deleteCoupon(id);
+    await auditedRowChange(
+      c,
+      { action: AUDIT_ACTIONS.RECORD_DELETE, table: coupons, ids: [id] },
+      () => couponsService.deleteCoupon(id),
+    );
     recordCouponScope(c, existingCoupon.restaurantId);
 
     return c.json({
@@ -528,16 +553,40 @@ routes.post(
 
     switch (action) {
       case "activate":
-        result = await couponsService.bulkActivateCoupons(couponIds);
+        result = await auditedRowChange(
+          c,
+          {
+            action: AUDIT_ACTIONS.RECORD_UPDATE,
+            table: coupons,
+            ids: couponIds,
+          },
+          () => couponsService.bulkActivateCoupons(couponIds),
+        );
         break;
       case "deactivate":
-        result = await couponsService.bulkDeactivateCoupons(couponIds);
+        result = await auditedRowChange(
+          c,
+          {
+            action: AUDIT_ACTIONS.RECORD_UPDATE,
+            table: coupons,
+            ids: couponIds,
+          },
+          () => couponsService.bulkDeactivateCoupons(couponIds),
+        );
         break;
       case "delete":
         if (user.role !== 0) {
           throw forbidden("Only administrators can delete coupons");
         }
-        result = await couponsService.bulkDeleteCoupons(couponIds);
+        result = await auditedRowChange(
+          c,
+          {
+            action: AUDIT_ACTIONS.RECORD_DELETE,
+            table: coupons,
+            ids: couponIds,
+          },
+          () => couponsService.bulkDeleteCoupons(couponIds),
+        );
         break;
       default:
         throw badRequest("Invalid action");
@@ -673,6 +722,18 @@ routes.post(
       expiresAt: body.expiresAt ? new Date(body.expiresAt) : null,
       notes: body.notes ?? null,
       createdBy: String(user.id),
+    });
+
+    await auditedEvent(c, {
+      action: AUDIT_ACTIONS.RECORD_UPDATE,
+      resource: "coupons",
+      restaurantId: coupon.restaurantId ?? null,
+      resourceId: String(id),
+      metadata: {
+        event: "COUPON_DISTRIBUTED",
+        name: coupon.name,
+        targetType: body.targetType,
+      },
     });
 
     return c.json({ success: true, data: result }, 201);

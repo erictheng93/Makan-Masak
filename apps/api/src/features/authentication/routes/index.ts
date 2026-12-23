@@ -8,7 +8,12 @@
 import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { Context, Next } from "hono";
+import { AUDIT_ACTIONS, users } from "@makanmasak/database";
 import type { Env } from "../../../shared/types";
+import {
+  auditedEvent,
+  auditedRowChange,
+} from "../../../shared/utils/audited-change";
 import { HTTP_STATUS } from "../../../shared/constants";
 import type { UserRole } from "../../../shared/constants";
 import {
@@ -342,7 +347,15 @@ export function createAuthRoutes(
 
       // Initialize auth service
       const authService = AuthService(c.env);
-      const result = await authService.register(registerData, currentUser.id);
+      const result = await auditedRowChange(
+        c,
+        {
+          action: AUDIT_ACTIONS.USER_CREATE,
+          table: users,
+          createdIds: (created) => (created.user ? [created.user.id] : []),
+        },
+        () => authService.register(registerData, currentUser.id),
+      );
 
       if (!result.success) {
         // Same reasoning as the login mapping above: both the status and the
@@ -443,6 +456,16 @@ export function createAuthRoutes(
     clearStaffRefreshCookie(c);
 
     if (success) {
+      const { deviceInfo } = extractRequestInfo(c);
+      await auditedEvent(c, {
+        action: AUDIT_ACTIONS.LOGOUT,
+        resource: "logins",
+        restaurantId:
+          user.restaurantId == null ? null : String(user.restaurantId),
+        resourceId: String(user.id),
+        ipAddress: deviceInfo.ipAddress,
+        userAgent: deviceInfo.userAgent,
+      });
       return c.json(
         {
           success: true,
@@ -522,9 +545,10 @@ export function createAuthRoutes(
       }
 
       const authService = AuthService(c.env);
-      const updatedUser = await authService.updateUserProfile(
-        userId,
-        updateData,
+      const updatedUser = await auditedRowChange(
+        c,
+        { action: AUDIT_ACTIONS.USER_UPDATE, table: users, ids: [userId] },
+        () => authService.updateUserProfile(userId, updateData),
       );
 
       if (!updatedUser) {
@@ -551,10 +575,10 @@ export function createAuthRoutes(
       const { currentPassword, newPassword } = c.get("validatedBody");
 
       const authService = AuthService(c.env);
-      const result = await authService.changePassword(
-        user.id,
-        currentPassword,
-        newPassword,
+      const result = await auditedRowChange(
+        c,
+        { action: AUDIT_ACTIONS.PASSWORD_CHANGE, table: users, ids: [user.id] },
+        () => authService.changePassword(user.id, currentPassword, newPassword),
       );
 
       if (!result.success) {

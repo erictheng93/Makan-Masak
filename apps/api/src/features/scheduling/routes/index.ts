@@ -3,6 +3,15 @@
  * All HTTP routes for employee work scheduling management
  */
 
+import {
+  AUDIT_ACTIONS,
+  employeeSchedules,
+  shiftTemplates,
+} from "@makanmasak/database";
+import {
+  auditedEvent,
+  auditedRowChange,
+} from "../../../shared/utils/audited-change";
 import { Hono } from "hono";
 import {
   authMiddleware,
@@ -140,11 +149,20 @@ app.post(
     const user = c.get("user");
     const service = createService(c.env);
 
-    const template = await service.createShiftTemplate({
-      ...data,
-      restaurantId,
-      createdBy: userIdString(user),
-    });
+    const template = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RECORD_CREATE,
+        table: shiftTemplates,
+        createdIds: (created) => [created.id],
+      },
+      () =>
+        service.createShiftTemplate({
+          ...data,
+          restaurantId,
+          createdBy: userIdString(user),
+        }),
+    );
 
     return c.json(
       createSuccessResponse(template, "Shift template created successfully"),
@@ -172,13 +190,18 @@ app.put(
       throw notFound("Shift template not found");
     }
 
-    const template = await service.updateShiftTemplate(
-      id,
-      {
-        ...data,
-        updatedBy: userIdString(user),
-      },
-      restaurantId,
+    const template = await auditedRowChange(
+      c,
+      { action: AUDIT_ACTIONS.RECORD_UPDATE, table: shiftTemplates, ids: [id] },
+      () =>
+        service.updateShiftTemplate(
+          id,
+          {
+            ...data,
+            updatedBy: userIdString(user),
+          },
+          restaurantId,
+        ),
     );
 
     return c.json(
@@ -199,9 +222,10 @@ app.delete(
     const user = c.get("user");
     const service = createService(c.env);
 
-    const deleted = await service.deleteShiftTemplate(
-      id,
-      callerRestaurantId(user),
+    const deleted = await auditedRowChange(
+      c,
+      { action: AUDIT_ACTIONS.RECORD_DELETE, table: shiftTemplates, ids: [id] },
+      () => service.deleteShiftTemplate(id, callerRestaurantId(user)),
     );
 
     if (!deleted) {
@@ -301,11 +325,20 @@ app.post(
     const user = c.get("user");
     const service = createService(c.env);
 
-    const schedule = await service.createSchedule({
-      ...data,
-      restaurantId,
-      createdBy: userIdString(user),
-    });
+    const schedule = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RECORD_CREATE,
+        table: employeeSchedules,
+        createdIds: (created) => [created.id],
+      },
+      () =>
+        service.createSchedule({
+          ...data,
+          restaurantId,
+          createdBy: userIdString(user),
+        }),
+    );
 
     return c.json(
       createSuccessResponse(schedule, "Schedule created successfully"),
@@ -334,6 +367,12 @@ app.post(
       createdBy: userIdString(user),
     });
 
+    await auditedEvent(c, {
+      action: AUDIT_ACTIONS.RECORD_CREATE,
+      resource: "employee_schedules",
+      restaurantId,
+      metadata: { event: "BATCH_CREATED", count },
+    });
     return c.json(
       createSuccessResponse(
         { count },
@@ -383,13 +422,22 @@ app.put(
       }
     }
 
-    const schedule = await service.updateSchedule(
-      id,
+    const schedule = await auditedRowChange(
+      c,
       {
-        ...data,
-        updatedBy: userIdString(user),
+        action: AUDIT_ACTIONS.RECORD_UPDATE,
+        table: employeeSchedules,
+        ids: [id],
       },
-      restaurantId,
+      () =>
+        service.updateSchedule(
+          id,
+          {
+            ...data,
+            updatedBy: userIdString(user),
+          },
+          restaurantId,
+        ),
     );
 
     return c.json(
@@ -410,7 +458,15 @@ app.delete(
     const user = c.get("user");
     const service = createService(c.env);
 
-    const deleted = await service.deleteSchedule(id, callerRestaurantId(user));
+    const deleted = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RECORD_DELETE,
+        table: employeeSchedules,
+        ids: [id],
+      },
+      () => service.deleteSchedule(id, callerRestaurantId(user)),
+    );
 
     if (!deleted) {
       throw notFound("Schedule not found");
@@ -674,15 +730,24 @@ app.post(
       throw notFound("Schedule not found");
     }
 
-    const schedule = await service.clockIn(
+    const schedule = await auditedRowChange(
+      c,
       {
-        scheduleId: id,
-        employeeId: existingSchedule.employeeId,
-        clockInTime: new Date(),
-        notes,
-        restaurantId,
+        action: AUDIT_ACTIONS.RECORD_UPDATE,
+        table: employeeSchedules,
+        ids: [id],
       },
-      true, // isAdmin
+      () =>
+        service.clockIn(
+          {
+            scheduleId: id,
+            employeeId: existingSchedule.employeeId,
+            clockInTime: new Date(),
+            notes,
+            restaurantId,
+          },
+          true, // isAdmin
+        ),
     );
 
     return c.json(
@@ -711,15 +776,24 @@ app.post(
       throw notFound("Schedule not found");
     }
 
-    const schedule = await service.clockOut(
+    const schedule = await auditedRowChange(
+      c,
       {
-        scheduleId: id,
-        employeeId: existingSchedule.employeeId,
-        clockOutTime: new Date(),
-        notes,
-        restaurantId,
+        action: AUDIT_ACTIONS.RECORD_UPDATE,
+        table: employeeSchedules,
+        ids: [id],
       },
-      true, // isAdmin
+      () =>
+        service.clockOut(
+          {
+            scheduleId: id,
+            employeeId: existingSchedule.employeeId,
+            clockOutTime: new Date(),
+            notes,
+            restaurantId,
+          },
+          true, // isAdmin
+        ),
     );
 
     return c.json(

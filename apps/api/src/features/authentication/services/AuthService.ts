@@ -3,6 +3,7 @@
  * Business logic for authentication feature
  */
 
+import { AUDIT_ACTIONS, recordAudit } from "@makanmasak/database";
 import type { Env } from "../../../shared/types";
 import { getDatabaseConnection } from "../../../core/database";
 import { KVCacheService } from "../../../core/cache";
@@ -208,6 +209,7 @@ export class AuthService implements IAuthService {
               location: data.location,
               severity: "LOW",
             }),
+            this.auditLogin(result.user.id, true, data.deviceInfo),
             this.clearFailedLoginAttempts(
               result.user.username,
               data.deviceInfo?.ipAddress,
@@ -244,6 +246,15 @@ export class AuthService implements IAuthService {
               location: data.location,
               severity: "MEDIUM",
             }),
+            // Only a wrong password on a real account: an unknown username has
+            // no shop to report to, and may be a password typed in that field.
+            dbResult.failedAccountId
+              ? this.auditLogin(
+                  dbResult.failedAccountId,
+                  false,
+                  data.deviceInfo,
+                )
+              : undefined,
           ]),
         );
 
@@ -270,6 +281,36 @@ export class AuthService implements IAuthService {
     } finally {
       const duration = this.performance.endTimer(timer);
       this.performance.recordMetric("auth.login.duration", duration, "ms");
+    }
+  }
+
+  /** One `audit_logs` row per attempt; the weekly cron drops it at 90 days. */
+  private async auditLogin(
+    userId: string,
+    success: boolean,
+    deviceInfo?: DeviceInfo,
+  ): Promise<void> {
+    try {
+      const [account] = await this.db
+        .select({ restaurantId: users.restaurantId })
+        .from(users)
+        .where(eq(users.id, userId));
+      await recordAudit(this.db, [
+        {
+          // Nobody proved who they are when the password was wrong.
+          userId: success ? userId : null,
+          restaurantId: account?.restaurantId ?? null,
+          action: success ? AUDIT_ACTIONS.LOGIN : AUDIT_ACTIONS.LOGIN_FAILED,
+          resource: "logins",
+          resourceId: userId,
+          description: success ? "Signed in" : "Wrong password",
+          ipAddress: deviceInfo?.ipAddress,
+          userAgent: deviceInfo?.userAgent,
+          success,
+        },
+      ]);
+    } catch (error) {
+      this.logger.error("Failed to audit login", error as Error, { userId });
     }
   }
 
@@ -328,6 +369,7 @@ export class AuthService implements IAuthService {
             metadata: { method: "oauth", provider },
             severity: "LOW",
           }),
+          this.auditLogin(result.user.id, true, ctx.deviceInfo),
         ]),
       );
     } else {

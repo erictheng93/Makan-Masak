@@ -2,6 +2,8 @@
  * 收銀機路由
  */
 
+import { AUDIT_ACTIONS, cashRegisters } from "@makanmasak/database";
+import { auditedRowChange } from "../../../shared/utils/audited-change";
 import { Hono } from "hono";
 import {
   authMiddleware,
@@ -78,7 +80,15 @@ app.post(
     }
 
     const registerService = new RegisterService(c.env.DB);
-    const result = await registerService.createRegister(data, user.id);
+    const result = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RECORD_CREATE,
+        table: cashRegisters,
+        createdIds: (created) => (created.data ? [created.data.id] : []),
+      },
+      () => registerService.createRegister(data, user.id),
+    );
 
     if (!result.success) {
       throw badRequest(result.error || "創建收銀機失敗");
@@ -183,7 +193,15 @@ app.put(
     await requireRegisterOwnership(c, registerId);
 
     const registerService = new RegisterService(c.env.DB);
-    const result = await registerService.updateRegister(registerId, data);
+    const result = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RECORD_UPDATE,
+        table: cashRegisters,
+        ids: [registerId],
+      },
+      () => registerService.updateRegister(registerId, data),
+    );
 
     if (!result.success) {
       throw badRequest(result.error || "更新收銀機失敗");
@@ -210,7 +228,15 @@ app.post(
     await requireRegisterOwnership(c, registerId);
 
     const registerService = new RegisterService(c.env.DB);
-    const result = await registerService.toggleRegisterStatus(registerId, true);
+    const result = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RECORD_UPDATE,
+        table: cashRegisters,
+        ids: [registerId],
+      },
+      () => registerService.toggleRegisterStatus(registerId, true),
+    );
 
     if (!result.success) {
       throw badRequest(result.error || "啟用收銀機失敗");
@@ -237,9 +263,14 @@ app.post(
     await requireRegisterOwnership(c, registerId);
 
     const registerService = new RegisterService(c.env.DB);
-    const result = await registerService.toggleRegisterStatus(
-      registerId,
-      false,
+    const result = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RECORD_UPDATE,
+        table: cashRegisters,
+        ids: [registerId],
+      },
+      () => registerService.toggleRegisterStatus(registerId, false),
     );
 
     if (!result.success) {
@@ -267,7 +298,15 @@ app.delete(
     await requireRegisterOwnership(c, registerId);
 
     const registerService = new RegisterService(c.env.DB);
-    const result = await registerService.deleteRegister(registerId);
+    const result = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RECORD_DELETE,
+        table: cashRegisters,
+        ids: [registerId],
+      },
+      () => registerService.deleteRegister(registerId),
+    );
 
     if (!result.success) {
       throw badRequest(result.error || "刪除收銀機失敗");

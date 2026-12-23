@@ -3,6 +3,11 @@
  * API routes for reservation management system
  */
 
+import { AUDIT_ACTIONS, reservationSlots } from "@makanmasak/database";
+import {
+  auditedEvent,
+  auditedRowChange,
+} from "../../../shared/utils/audited-change";
 import { Hono } from "hono";
 import { z } from "zod";
 import { normalizeE164Phone } from "@makanmasak/utils";
@@ -614,7 +619,15 @@ app.post("/slots", requireRole([0, 1]), async (c) => {
     throw forbidden("無權限建立時段");
   }
 
-  const slot = await service.createSlot(body);
+  const slot = await auditedRowChange(
+    c,
+    {
+      action: AUDIT_ACTIONS.RECORD_CREATE,
+      table: reservationSlots,
+      createdIds: (created) => [created.id],
+    },
+    () => service.createSlot(body),
+  );
 
   return c.json({
     success: true,
@@ -638,6 +651,12 @@ app.post("/slots/batch", requireRole([0, 1]), async (c) => {
   }
 
   const count = await service.batchCreateSlots(body);
+  await auditedEvent(c, {
+    action: AUDIT_ACTIONS.RECORD_CREATE,
+    resource: "reservation_slots",
+    restaurantId: body.restaurantId,
+    metadata: { event: "BATCH_CREATED", count },
+  });
 
   return c.json({
     success: true,
