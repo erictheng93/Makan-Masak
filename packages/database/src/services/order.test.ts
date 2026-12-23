@@ -7,7 +7,8 @@ import {
   it,
   vi,
 } from "vitest";
-import { eq, getTableColumns, sql } from "drizzle-orm";
+import { eq, getTableColumns, sql, type SQL } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 import type { D1Database } from "@cloudflare/workers-types";
 import {
   auditLogs,
@@ -3371,7 +3372,7 @@ describe("OrderService getOrderStatistics status buckets", () => {
   });
 });
 
-describe("OrderService diner cancellation of a paid order", () => {
+describe("OrderService cancellation of a paid order", () => {
   let testDb: TestDatabase;
 
   beforeAll(async () => {
@@ -3413,25 +3414,108 @@ describe("OrderService diner cancellation of a paid order", () => {
   // The refusal lives in the guarded UPDATE, so a payment landing after
   // cancelOrder's own read is refused the same way.
   it.each(["completed", "partial_refunded", "paid"])(
-    "refuses with refusePaid when the payment is %s",
+    "refuses without a refund when the payment is %s",
     async (paymentStatus) => {
       const order = await orderWithPayment(paymentStatus);
 
-      await expect(
-        service().cancelOrder(order.id, "diner", undefined, {
-          refusePaid: true,
-        }),
-      ).rejects.toThrow("Paid order cannot be cancelled");
+      await expect(service().cancelOrder(order.id, "diner")).rejects.toThrow(
+        "Paid order cannot be cancelled",
+      );
       expect(await statusOf(order.id)).toBe("pending");
     },
   );
 
-  it("still lets staff cancel a paid order", async () => {
+  const refundOf = (guard: SQL, writes: BatchItem<"sqlite">[] = []) => ({
+    guard,
+    set: {
+      paymentStatus: "refunded" as const,
+      refundAmountCents: 1200,
+      paymentTransactionId: "txn-1",
+    },
+    writes,
+  });
+
+  it("cancels a paid order together with its refund", async () => {
     const order = await orderWithPayment("completed");
 
-    await service().cancelOrder(order.id, "staff");
+    await service().cancelOrder(
+      order.id,
+      "staff",
+      undefined,
+      refundOf(sql`${orders.paymentStatus} = 'completed'`, [
+        testDb.drizzle
+          .update(orders)
+          .set({ notes: "refund write ran" })
+          .where(eq(orders.id, order.id)),
+      ]),
+    );
 
-    expect(await statusOf(order.id)).toBe("cancelled");
+    const [row] = await testDb.drizzle
+      .select()
+      .from(orders)
+      .where(eq(orders.id, order.id));
+    expect(row).toMatchObject({
+      status: "cancelled",
+      paymentStatus: "refunded",
+      refundAmountCents: 1200,
+      paymentTransactionId: "txn-1",
+      notes: "refund write ran",
+    });
+  });
+
+  it("shows staff the money held, legacy `paid` rows included", async () => {
+    const legacy = await orderWithPayment("paid");
+    await testDb.drizzle
+      .update(orders)
+      .set({ refundAmountCents: 100 })
+      .where(eq(orders.id, legacy.id));
+
+    await expect(service().getOrder(legacy.id)).resolves.toMatchObject({
+      paymentStatus: "completed",
+      refundAmount: 1,
+    });
+  });
+
+  it("cancels nothing when the refund no longer matches the money held", async () => {
+    const order = await orderWithPayment("partial_refunded");
+
+    await expect(
+      service().cancelOrder(
+        order.id,
+        "staff",
+        undefined,
+        refundOf(sql`${orders.paymentStatus} = 'completed'`),
+      ),
+    ).rejects.toThrow("Order version conflict");
+    expect(await statusOf(order.id)).toBe("pending");
+  });
+
+  it("counts neither unpaid nor cancelled orders as revenue", async () => {
+    const partlyRefunded = await orderWithPayment("partial_refunded");
+    await orderWithPayment("pending");
+    const cancelled = await orderWithPayment("completed");
+    await testDb.drizzle
+      .update(orders)
+      .set({ refundAmountCents: 100 })
+      .where(eq(orders.id, partlyRefunded.id));
+    await service().cancelOrder(
+      cancelled.id,
+      "staff",
+      undefined,
+      refundOf(sql`1 = 1`),
+    );
+
+    const expected = {
+      totalOrders: 3,
+      totalRevenue: partlyRefunded.totalAmount - 1,
+      avgOrderValue: partlyRefunded.totalAmount - 1,
+    };
+    await expect(
+      service().getOrderStatistics(restaurantId),
+    ).resolves.toMatchObject(expected);
+    await expect(
+      service().getDailyOrderStats(restaurantId),
+    ).resolves.toMatchObject(expected);
   });
 });
 

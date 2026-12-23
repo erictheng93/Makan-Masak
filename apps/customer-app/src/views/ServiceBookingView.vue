@@ -520,7 +520,8 @@
             <button
               v-if="
                 verifiedBooking.status === 'pending' ||
-                verifiedBooking.status === 'confirmed'
+                verifiedBooking.status === 'confirmed' ||
+                refundPending(verifiedBooking)
               "
               type="button"
               data-testid="service-booking-cancel"
@@ -793,6 +794,15 @@ async function verifyBooking() {
     console.error("Verify service booking failed:", error);
     errorMessage.value = t("serviceBooking.lookupFailed");
   }
+}
+
+/** Cancelled, but returning the credits failed: cancelling again retries it. */
+function refundPending(booking: ServiceBooking): boolean {
+  return (
+    booking.status === "cancelled" &&
+    booking.paymentMethod === "credits" &&
+    ["paid", "deposit_paid"].includes(booking.paymentStatus)
+  );
 }
 
 async function cancelVerifiedBooking() {

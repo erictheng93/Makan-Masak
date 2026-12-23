@@ -485,6 +485,10 @@ const zhTWCore = {
     },
     confirms: {
       cancelOrder: "確定要取消訂單 {number} 嗎？",
+      cancelPaidOrderCash:
+        "取消訂單 {number}？系統只會記錄退款，不會自動把錢退給顧客。請從錢櫃取出 {amount} 交還顧客。",
+      cancelPaidOrder:
+        "取消訂單 {number}？系統只會記錄退款 {amount}，不會自動把錢退給顧客。刷卡的部分請到刷卡機操作退刷，現金的部分請從錢櫃取出交還。",
       cancelOrderTitle: "取消訂單",
       cancelOrderConfirm: "確定取消訂單",
       refundOrder: "確定要退款訂單 {number} 嗎？此操作無法復原。",
@@ -2981,6 +2985,8 @@ const zhTWCore = {
       no_show: "未到",
     },
     actions: {
+      cancelAndRefund: "取消並退款",
+      retryRefund: "重試退款",
       confirmCash: "現金確認",
       complete: "完成",
       noShow: "未到",
@@ -3003,6 +3009,9 @@ const zhTWCore = {
       completeSuccess: "預約已完成。",
       noShowSuccess: "預約已標記未到。",
       cancelSuccess: "預約已取消。",
+      cancelRefundConfirm:
+        "此預約已付款 {amount}，取消後將會退款。儲值會退回顧客的卡；現金請自行交還給顧客。",
+      cancelRefundFailed: "預約已取消，但儲值尚未退回。請點選「重試退款」。",
     },
   },
 
@@ -5628,6 +5637,8 @@ const zhTWCore = {
     fetchFailed: "獲取訂單失敗",
     updateStatusFailed: "更新訂單狀態失敗",
     cancelFailed: "取消訂單失敗",
+    marketPaidRefundFirst:
+      "此訂單透過市集結帳付款。請先請平台退還市集結帳的款項，再取消訂單。",
   },
 
   // 儀表板 Store

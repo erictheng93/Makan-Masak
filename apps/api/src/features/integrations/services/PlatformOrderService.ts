@@ -365,6 +365,10 @@ export class PlatformOrderService {
       await ordersService.cancelOrder(
         mappedOrder.orderId,
         cancellation.reason ?? `Cancelled on ${platform}`,
+        undefined,
+        undefined,
+        undefined,
+        { byPlatform: true },
       );
     } catch (error) {
       // A duplicate callback, or a cancellation after completion, is a normal

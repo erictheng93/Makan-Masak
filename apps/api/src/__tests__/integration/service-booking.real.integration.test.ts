@@ -775,6 +775,152 @@ describe("ServiceBookingService — payment & lifecycle", () => {
     expect(await usedCount(couponId)).toBe(0);
   });
 
+  async function creditBooking(paid = true) {
+    const serviceId = await seedService({
+      priceCents: 15000,
+      paymentRequirement: "prepay",
+    });
+    const publicId = await issueCard(100000);
+    const booking = await service().createBooking({
+      restaurantId: RESTAURANT_ID,
+      serviceItemId: serviceId,
+      customerName: "Guest",
+      customerPhone: "0911222333",
+      bookingDate: "2037-06-05",
+      bookingTime: "14:00",
+    });
+    const pay = () =>
+      service().payWithCredits({
+        bookingId: booking.id,
+        creditCardPublicId: publicId,
+      });
+    if (paid) await pay();
+    const balance = async () =>
+      (await new CreditService(env()).getBalance(publicId)).balanceCents;
+    const row = async () =>
+      (
+        await testDb.drizzle
+          .select()
+          .from(serviceBookings)
+          .where(eq(serviceBookings.id, booking.id))
+      )[0]!;
+    return { booking, pay, balance, row };
+  }
+
+  it.each(["staff", "confirmation code"])(
+    "returns the credits when a paid booking is cancelled by %s",
+    async (by) => {
+      const { booking, balance } = await creditBooking();
+      expect(await balance()).toBe(85000);
+
+      const cancelled =
+        by === "staff"
+          ? await service().cancelBooking(booking.id)
+          : await service().cancelByConfirmationCode(booking.confirmationCode, {
+              customerPhone: "0911222333",
+            });
+
+      expect(cancelled).toMatchObject({
+        status: "cancelled",
+        paymentStatus: "refunded",
+        amountPaidCents: 15000,
+      });
+      expect(await balance()).toBe(100000);
+      await expect(service().cancelBooking(booking.id)).rejects.toMatchObject({
+        code: "BOOKING_NOT_CANCELLABLE",
+      });
+      expect(await balance()).toBe(100000);
+    },
+  );
+
+  it("returns the credits once under two concurrent cancels", async () => {
+    const { booking, balance, row } = await creditBooking();
+
+    await Promise.allSettled([
+      service().cancelBooking(booking.id),
+      service().cancelBooking(booking.id),
+    ]);
+
+    expect(await balance()).toBe(100000);
+    expect(await row()).toMatchObject({
+      status: "cancelled",
+      paymentStatus: "refunded",
+    });
+  });
+
+  it("reports a failed credit refund and retries it on the next cancel", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { booking, balance, row } = await creditBooking();
+    vi.spyOn(
+      CreditService.prototype,
+      "refundByOriginalSpend",
+    ).mockRejectedValueOnce(new Error("ledger down"));
+
+    await expect(service().cancelBooking(booking.id)).rejects.toMatchObject({
+      code: "BOOKING_REFUND_FAILED",
+      status: 502,
+    });
+    expect(await row()).toMatchObject({
+      status: "cancelled",
+      paymentStatus: "paid",
+    });
+    expect(await balance()).toBe(85000);
+
+    await expect(service().cancelBooking(booking.id)).resolves.toMatchObject({
+      status: "cancelled",
+      paymentStatus: "refunded",
+    });
+    expect(await balance()).toBe(100000);
+  });
+
+  it("returns a spend that lost to the cancel once cancelled again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { booking, pay, balance } = await creditBooking(false);
+    const spend = CreditService.prototype.spend;
+    vi.spyOn(CreditService.prototype, "spend").mockImplementationOnce(
+      async function (this: CreditService, input) {
+        await service().cancelBooking(booking.id);
+        return spend.call(this, input);
+      },
+    );
+    vi.spyOn(
+      CreditService.prototype,
+      "refundByOriginalSpend",
+    ).mockRejectedValueOnce(new Error("ledger down"));
+
+    await expect(pay()).rejects.toMatchObject({
+      code: "BOOKING_REFUND_FAILED",
+    });
+    expect(await balance()).toBe(85000);
+
+    await service().cancelBooking(booking.id);
+    expect(await balance()).toBe(100000);
+  });
+
+  it("lets only staff cancel a booking paid in cash, and records the refund", async () => {
+    const { booking, row } = await creditBooking(false);
+    await service().confirmCash(booking.id);
+
+    await expect(
+      service().cancelByConfirmationCode(booking.confirmationCode, {
+        customerPhone: "0911222333",
+      }),
+    ).rejects.toMatchObject({
+      code: "BOOKING_PAID_CANCEL_REQUIRES_STAFF",
+      status: 409,
+    });
+    expect(await row()).toMatchObject({
+      status: "confirmed",
+      paymentStatus: "paid",
+    });
+
+    await expect(service().cancelBooking(booking.id)).resolves.toMatchObject({
+      status: "cancelled",
+      paymentStatus: "refunded",
+      amountPaidCents: 15000,
+    });
+  });
+
   it("only releases capacity and voucher usage once when the same booking is cancelled concurrently", async () => {
     vi.spyOn(
       ServiceBookingNotificationService.prototype,

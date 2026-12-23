@@ -265,6 +265,9 @@ export const useOrderStore = defineStore("order", () => {
     } catch (err: unknown) {
       console.error("Failed to cancel order:", err);
       error.value = resolveUserFacingError(err, t, {
+        codeKeys: {
+          MARKET_PAID_ORDER_REFUND_FIRST: "orderStore.marketPaidRefundFirst",
+        },
         fallbackKey: "orderStore.cancelFailed",
       }).message;
       return false;

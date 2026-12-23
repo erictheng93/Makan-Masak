@@ -5,10 +5,15 @@ import type { Env } from "../../../types/env";
 import type { AuthUser } from "../../../middleware/auth";
 import { ApiError } from "../../../shared/utils/api-error";
 import {
+  cashMovements,
+  cashShifts,
+  HELD_PAYMENT_STATUSES,
+  type OrderCancellationRefund,
   orders,
   orderStatusAuditEntry,
   paymentTransactions,
   recordAudit,
+  refunds,
   refundTransactions,
   restaurants,
 } from "@makanmasak/database";
@@ -21,7 +26,7 @@ import {
   isCentAlignedAmount,
   toRequiredCents,
 } from "../../../shared/utils/money";
-import { isCurrencyAlignedCents } from "@makanmasak/utils";
+import { generateUUID, isCurrencyAlignedCents } from "@makanmasak/utils";
 import {
   MARKET_REFUND_UNASSIGNED_MESSAGE,
   marketRefundHeldCents,
@@ -181,50 +186,20 @@ export async function refundPaymentTransaction(
       ),
     );
 
-  const paymentAudit = new PaymentAuditService(env.DB);
   try {
     await db.batch([
       guardedOrderUpdate,
       // Must stay immediately after the guarded update (see changes()).
       prepareAbortIfNoChange(db, row.restaurantId),
-      preparePaymentLedgerForRefund(db, {
-        transactionId: input.transactionId,
-        orderId: row.id,
-        restaurantId: row.restaurantId,
-        amountCents: collectedCents,
-        paymentMethod: row.paymentMethod ?? "unknown",
-        status: toLedgerPaymentStatus(row.paymentStatus),
-        now,
-      }),
-      db
-        .update(paymentTransactions)
-        .set({ status: paymentStatus, updatedAt: timestamp })
-        .where(eq(paymentTransactions.transactionId, input.transactionId)),
-      db.insert(refundTransactions).values({
+      ...prepareRefundLedgerWrites(env, db, {
         refundId,
-        paymentTransactionId: input.transactionId,
-        orderId: row.id,
-        restaurantId: row.restaurantId,
-        amountCents: refundAmountCents,
-        reason: input.reason ?? null,
-        status: "completed",
-        createdAt: timestamp,
-        updatedAt: timestamp,
-        completedAt: timestamp,
-      }),
-      paymentAudit.buildAppendQuery(db, {
-        restaurantId: row.restaurantId,
-        paymentTransactionId: input.transactionId,
-        eventType: PAYMENT_AUDIT_EVENT_TYPES.REFUND,
-        provider: row.paymentMethod ?? "internal",
-        amount: refundAmountCents,
-        rawPayload: {
-          refundId,
-          orderId: row.id,
-          reason: input.reason ?? null,
-          paymentStatus,
-        },
-        occurredAtMs: now,
+        transactionId: input.transactionId,
+        order: row,
+        collectedCents,
+        refundAmountCents,
+        paymentStatus,
+        reason: input.reason,
+        now,
       }),
     ] as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
   } catch (error) {
@@ -259,6 +234,284 @@ export async function refundPaymentTransaction(
   };
 }
 
+export type CancellationRefundActor =
+  | Pick<AuthUser, "id" | "role" | "restaurantId">
+  /** The delivery platform cancelled and refunds its own customer. */
+  | "platform";
+
+/**
+ * The refund that has to commit together with cancelling a paid order: hand it
+ * to `OrderService.cancelOrder`, which runs it in the cancellation's own batch.
+ * Undefined when the order holds no money.
+ */
+export async function prepareCancellationRefund(
+  env: Env,
+  input: { orderId: string; reason: string; actor?: CancellationRefundActor },
+): Promise<OrderCancellationRefund | undefined> {
+  const db = drizzle(env.DB);
+  const [row] = await db
+    .select({
+      id: orders.id,
+      restaurantId: orders.restaurantId,
+      orderSource: orders.orderSource,
+      totalAmountCents: orders.totalAmountCents,
+      refundAmountCents: orders.refundAmountCents,
+      paymentMethod: orders.paymentMethod,
+      paymentStatus: orders.paymentStatus,
+      paymentTransactionId: orders.paymentTransactionId,
+    })
+    .from(orders)
+    .where(eq(orders.id, input.orderId))
+    .limit(1);
+  if (!row || !HELD_PAYMENT_STATUSES.includes(row.paymentStatus ?? "")) {
+    return undefined;
+  }
+
+  const actor = input.actor;
+  if (actor !== "platform") {
+    assertAuthenticatedRefundUser(actor);
+    assertRefundAccess(actor, row.restaurantId);
+  }
+
+  // Orders marked paid before the payment ledger existed carry no transaction.
+  const transactionId = row.paymentTransactionId ?? `legacy_${row.id}`;
+  const [payment] = await db
+    .select({
+      amountCents: paymentTransactions.amountCents,
+      metadata: paymentTransactions.metadata,
+    })
+    .from(paymentTransactions)
+    .where(eq(paymentTransactions.transactionId, transactionId))
+    .limit(1);
+  const metadata = (payment?.metadata ?? {}) as {
+    marketCheckoutId?: string;
+    pos?: { shiftId?: string };
+  };
+
+  // One market payment covers several vendors, so this order's share can only
+  // be returned by refunding the checkout.
+  if (metadata.marketCheckoutId || transactionId.startsWith("mkt_")) {
+    throw new ApiError(
+      "MARKET_PAID_ORDER_REFUND_FIRST",
+      "This order was paid through a market checkout. Refund the market checkout before cancelling it.",
+      409,
+    );
+  }
+
+  const collectedCents = payment?.amountCents ?? row.totalAmountCents ?? 0;
+  const refundedCents = row.refundAmountCents ?? 0;
+  const refundAmountCents = Math.max(0, collectedCents - refundedCents);
+  const now = Date.now();
+  const refundId = `ref_${transactionId}_${now}`;
+  // A delivery platform returns its customers' money itself, whoever cancels,
+  // so nothing leaves this till.
+  const paidBackByPlatform =
+    actor === "platform" ||
+    !["direct", "market_checkout"].includes(row.orderSource ?? "direct");
+
+  return {
+    guard: and(
+      eq(sql`COALESCE(${orders.paymentStatus}, '')`, row.paymentStatus),
+      sql`${orders.paymentTransactionId} IS ${row.paymentTransactionId}`,
+      sql`COALESCE(${orders.refundAmountCents}, 0) = ${refundedCents}`,
+    )!,
+    set: {
+      paymentStatus: "refunded",
+      refundAmountCents: refundedCents + refundAmountCents,
+      paymentTransactionId: transactionId,
+    },
+    writes: [
+      ...prepareRefundLedgerWrites(env, db, {
+        refundId,
+        transactionId,
+        order: row,
+        collectedCents,
+        refundAmountCents,
+        paymentStatus: "refunded",
+        reason: input.reason,
+        now,
+      }),
+      ...(paidBackByPlatform || !metadata.pos?.shiftId
+        ? []
+        : await prepareDrawerRefundWrites(db, {
+            shiftId: metadata.pos.shiftId,
+            orderId: row.id,
+            transactionId,
+            refundId,
+            refundAmountCents,
+            recordedBy: actor.id,
+            now,
+          })),
+    ],
+  };
+}
+
+/**
+ * Reverse the till entries PaymentService posted for this payment. Both writes
+ * require the shift to be active at commit: a closed shift is reconciled and
+ * must not change.
+ */
+async function prepareDrawerRefundWrites(
+  db: ReturnType<typeof drizzle>,
+  input: {
+    shiftId: string;
+    orderId: string;
+    transactionId: string;
+    refundId: string;
+    refundAmountCents: number;
+    recordedBy: string;
+    now: number;
+  },
+): Promise<BatchItem<"sqlite">[]> {
+  const [[sale], [returned]] = await Promise.all([
+    db
+      .select({ amountCents: cashMovements.amountCents })
+      .from(cashMovements)
+      .where(
+        and(
+          eq(cashMovements.shiftId, input.shiftId),
+          eq(cashMovements.type, "sale"),
+          sql`json_extract(${cashMovements.metadata}, '$.paymentId') = ${input.transactionId}`,
+        ),
+      )
+      .limit(1),
+    // Cash a POS refund already took out of the drawer for this order.
+    db
+      .select({
+        cashCents: sql<number>`COALESCE(SUM(${refunds.refundAmountCents}), 0)`,
+      })
+      .from(refunds)
+      .where(
+        and(
+          eq(refunds.originalOrderId, input.orderId),
+          eq(refunds.refundMethod, "cash"),
+          eq(refunds.status, "completed"),
+        ),
+      ),
+  ]);
+  // Only the cash part of a split payment went into the drawer.
+  const cashCents = Math.min(
+    input.refundAmountCents,
+    Math.max(0, (sale?.amountCents ?? 0) - (returned?.cashCents ?? 0)),
+  );
+  const activeShift = and(
+    eq(cashShifts.id, input.shiftId),
+    eq(cashShifts.status, "active"),
+  );
+
+  const writes: BatchItem<"sqlite">[] = [
+    db
+      .update(cashShifts)
+      .set({
+        totalRefundsCents: sql`COALESCE(${cashShifts.totalRefundsCents}, 0) + ${input.refundAmountCents}`,
+      })
+      .where(activeShift),
+  ];
+  if (cashCents > 0) {
+    writes.push(
+      db.insert(cashMovements).select(
+        db
+          .select({
+            id: sql<string>`${generateUUID()}`.as("id"),
+            shiftId: cashShifts.id,
+            registerId: cashShifts.registerId,
+            type: sql<string>`'refund'`.as("type"),
+            // Negative: money leaving the drawer.
+            amountCents: sql<number>`${-cashCents}`.as("amount_cents"),
+            description:
+              sql<string>`${`Order cancelled - ${input.refundId}`}`.as(
+                "description",
+              ),
+            referenceId: sql<null>`NULL`.as("reference_id"),
+            referenceType: sql<string>`'refund'`.as("reference_type"),
+            paymentMethod: sql<string>`'cash'`.as("payment_method"),
+            denominationBreakdown: sql<string>`'{}'`.as(
+              "denomination_breakdown",
+            ),
+            recordedBy: sql<string>`${input.recordedBy}`.as("recorded_by"),
+            approvedBy: sql<null>`NULL`.as("approved_by"),
+            approvalStatus: sql<string>`'approved'`.as("approval_status"),
+            receiptNumber: sql<null>`NULL`.as("receipt_number"),
+            metadata: sql<string>`${JSON.stringify({
+              orderId: input.orderId,
+              paymentId: input.transactionId,
+              refundId: input.refundId,
+            })}`.as("metadata"),
+            createdAt: sql<Date>`${input.now}`.as("created_at_ms"),
+          })
+          .from(cashShifts)
+          .where(activeShift),
+      ),
+    );
+  }
+  return writes;
+}
+
+/** The payment-side record of one refund, for use inside a guarded batch. */
+function prepareRefundLedgerWrites(
+  env: Env,
+  db: ReturnType<typeof drizzle>,
+  data: {
+    refundId: string;
+    transactionId: string;
+    order: {
+      id: string;
+      restaurantId: string;
+      paymentMethod: string | null;
+      paymentStatus: string | null;
+    };
+    collectedCents: number;
+    refundAmountCents: number;
+    paymentStatus: "refunded" | "partial_refunded";
+    reason?: string;
+    now: number;
+  },
+): BatchItem<"sqlite">[] {
+  const { order, now } = data;
+  const timestamp = new Date(now);
+  return [
+    preparePaymentLedgerForRefund(db, {
+      transactionId: data.transactionId,
+      orderId: order.id,
+      restaurantId: order.restaurantId,
+      amountCents: data.collectedCents,
+      paymentMethod: order.paymentMethod ?? "unknown",
+      status: toLedgerPaymentStatus(order.paymentStatus),
+      now,
+    }),
+    db
+      .update(paymentTransactions)
+      .set({ status: data.paymentStatus, updatedAt: timestamp })
+      .where(eq(paymentTransactions.transactionId, data.transactionId)),
+    db.insert(refundTransactions).values({
+      refundId: data.refundId,
+      paymentTransactionId: data.transactionId,
+      orderId: order.id,
+      restaurantId: order.restaurantId,
+      amountCents: data.refundAmountCents,
+      reason: data.reason ?? null,
+      status: "completed",
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      completedAt: timestamp,
+    }),
+    new PaymentAuditService(env.DB).buildAppendQuery(db, {
+      restaurantId: order.restaurantId,
+      paymentTransactionId: data.transactionId,
+      eventType: PAYMENT_AUDIT_EVENT_TYPES.REFUND,
+      provider: order.paymentMethod ?? "internal",
+      amount: data.refundAmountCents,
+      rawPayload: {
+        refundId: data.refundId,
+        orderId: order.id,
+        reason: data.reason ?? null,
+        paymentStatus: data.paymentStatus,
+      },
+      occurredAtMs: now,
+    }),
+  ];
+}
+
 /**
  * Batch sentinel: `changes()` observes only the statement right before this
  * one. If that matched no row, writing NULL into a primary key makes D1 roll
@@ -285,15 +538,18 @@ export function isNoChangeAbort(error: unknown): boolean {
   return false;
 }
 
-function assertAuthenticatedRefundUser(
-  user: AuthUser | undefined,
-): asserts user is AuthUser {
+function assertAuthenticatedRefundUser<T>(
+  user: T | undefined,
+): asserts user is T {
   if (!user) {
     throw new ApiError("UNAUTHENTICATED", "Authentication required", 403);
   }
 }
 
-function assertRefundAccess(user: AuthUser, restaurantId: string) {
+function assertRefundAccess(
+  user: Pick<AuthUser, "role" | "restaurantId">,
+  restaurantId: string,
+) {
   if (![0, 1, 4].includes(user.role)) {
     throw new ApiError("INSUFFICIENT_ROLE", "Insufficient permissions", 403);
   }
