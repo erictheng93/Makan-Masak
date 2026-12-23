@@ -22,6 +22,27 @@ function assetNotFoundResponse() {
   });
 }
 
+// A Pages deployment knows only its own files, but two builds are in use at
+// once: while a deploy spreads across the edge, and for as long as a tab opened
+// before it stays open. pages-deploy.cjs copies every build's assets to R2.
+async function retainedAssetResponse(request, env) {
+  try {
+    const key = new URL(request.url).pathname.slice(1);
+    const object = await env.RETAINED_ASSETS.get(key);
+    if (!object) return null;
+
+    const headers = new Headers({
+      "Cache-Control": IMMUTABLE_ASSET_CACHE_CONTROL,
+      "X-Content-Type-Options": "nosniff",
+    });
+    object.writeHttpMetadata(headers);
+    return new Response(object.body, { headers });
+  } catch (error) {
+    console.error("Retained asset lookup failed:", error);
+    return null;
+  }
+}
+
 export async function onRequest({ request, env }) {
   const response = await env.ASSETS.fetch(request);
 
@@ -29,7 +50,9 @@ export async function onRequest({ request, env }) {
   // Pages answers 200 with index.html, which caches as a success and pins the
   // wrong body to a hashed URL until it expires (#69).
   if (response.status === 404 || isHtmlResponse(response)) {
-    return assetNotFoundResponse();
+    return (
+      (await retainedAssetResponse(request, env)) ?? assetNotFoundResponse()
+    );
   }
 
   const headers = new Headers(response.headers);
