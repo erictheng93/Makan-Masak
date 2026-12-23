@@ -376,106 +376,20 @@ export function createApp(
     c.redirect("/api/v1/monitoring/health"),
   );
 
-  // API 資訊端點
-  app.get("/info", (c) => {
-    // Get deployment mode information
-    const deploymentMode = c.env.DEPLOYMENT_MODE || "saas";
-    const deploymentInfo =
-      deploymentMode === "independent"
-        ? {
-            mode: deploymentMode,
-            tenantId: c.env.TENANT_ID,
-            tenantName: c.env.TENANT_NAME,
-            platformVersion: c.env.PLATFORM_VERSION || "1.0.0",
-          }
-        : {
-            mode: deploymentMode,
-            platformVersion: c.env.PLATFORM_VERSION || "1.0.0",
-          };
-
-    return c.json({
+  // API 資訊端點 — public, and it has to be: the customer app reads
+  // disabledFeatures before anyone signs in. So it carries only what the apps
+  // and the deploy probes use. No route list, env var names or tenant identity;
+  // those were a ready-made target list for scanners.
+  app.get("/info", (c) =>
+    c.json({
       name: "MakanMasak API",
       version: c.env.API_VERSION || "v1",
-      description: "RESTful API for MakanMasak restaurant management system",
       environment: c.env.NODE_ENV || "development",
-      deployment: deploymentInfo,
-      // Which built-but-unlaunched features are currently switched off. Served
-      // here so "is this live?" is one public request instead of counting rows
-      // in the production database. See shared/feature-adoption.ts.
       disabledFeatures: disabledFeatures(
         c.env as unknown as Record<string, unknown>,
       ),
-      features: [
-        "Restaurant management",
-        "Menu management",
-        "Order processing",
-        "Real-time updates",
-        "Multi-language support",
-        "Role-based access control",
-        "Coupon and discount management",
-        "Comprehensive caching system",
-        "Cache monitoring and management",
-        "AI-powered business analytics",
-        "Employee leave management",
-        "Employee scheduling and shift management",
-        "Table reservation management",
-        "Waiting list and queue management",
-        "Merchant partnership and institutional discount management",
-      ],
-      endpoints: {
-        auth: "/api/v1/auth",
-        restaurants: "/api/v1/restaurants",
-        menu: "/api/v1/menu",
-        orders: "/api/v1/orders",
-        groupOrders: "/api/v1/orders/group",
-        pos: "/api/v1/pos",
-        queue: "/api/v1/queue",
-        payments: "/api/v1/payments",
-        // print: '/api/v1/print', // Disabled - incomplete feature
-        tables: "/api/v1/tables",
-        seats: "/api/v1/seats",
-        users: "/api/v1/users",
-        customers: "/api/v1/customers",
-        analytics: "/api/v1/analytics",
-        aiAnalytics: "/api/v1/ai-analytics",
-        kitchen: "/api/v1/kitchen",
-        sse: "/api/v1/sse",
-        system: "/api/v1/system",
-        qr: "/api/v1/qr",
-        cache: "/api/v1/cache",
-        monitoring: "/api/v1/monitoring",
-        backup: "/api/v1/backup",
-        coupons: "/api/v1/coupons",
-        leaves: "/api/v1/leaves",
-        scheduling: "/api/v1/scheduling",
-        reservations: "/api/v1/reservations",
-        serviceBookings: "/api/v1/service-bookings",
-        waitingList: "/api/v1/waiting-list",
-        realtime: "/api/v1/realtime",
-        notifications: "/api/v1/notifications",
-        push: "/api/v1/push",
-        partnerships: "/api/v1/partnerships",
-        guestOrders: "/api/v1/guest-orders",
-        marketCheckouts: "/api/v1/market-checkouts",
-        credits: "/api/v1/credits",
-        integrations: "/api/v1/integrations",
-        shopPayments: "/api/v1/shop-payments",
-        ingredients: "/api/v1/ingredients",
-        discovery: "/api/v1/discovery",
-        markets: "/api/v1/markets",
-        feedback: "/api/v1/feedback",
-        reviews: "/api/v1/reviews",
-        pnl: "/api/v1/pnl",
-        billing: "/api/v1/billing",
-        manager: "/api/v1/manager",
-        auditLogs: "/api/v1/audit-logs",
-        customer: "/api/v1/customer",
-        me: "/api/v1/me",
-        health: "/health",
-        docs: "/docs",
-      },
-    });
-  });
+    }),
+  );
 
   // 路由註冊
   const apiV1 = new Hono<{ Bindings: Env }>();

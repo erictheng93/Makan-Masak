@@ -25,8 +25,6 @@ export type UnlaunchedFeature = (typeof UNLAUNCHED_FEATURES)[number];
 
 interface DisabledFeatureEntry {
   feature: string;
-  flag: string;
-  prefix: string;
 }
 
 // A production build starts with every unlaunched feature hidden and lets /info

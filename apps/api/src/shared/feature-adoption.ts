@@ -102,15 +102,14 @@ export function isFeatureEnabled(
   return feature.enabledByDefault;
 }
 
-/** The features currently switched off, for /info. */
+/**
+ * The features currently switched off, for /info. Names only: that endpoint is
+ * public, and the gate answers 404 so the route does not reveal itself.
+ */
 export function disabledFeatures(
   env: Record<string, unknown> | undefined,
-): Array<{ feature: UnlaunchedFeatureKey; flag: string; prefix: string }> {
+): Array<{ feature: UnlaunchedFeatureKey }> {
   return (Object.keys(UNLAUNCHED_FEATURES) as UnlaunchedFeatureKey[])
     .filter((key) => !isFeatureEnabled(env, key))
-    .map((key) => ({
-      feature: key,
-      flag: UNLAUNCHED_FEATURES[key].flag,
-      prefix: UNLAUNCHED_FEATURES[key].prefix,
-    }));
+    .map((feature) => ({ feature }));
 }

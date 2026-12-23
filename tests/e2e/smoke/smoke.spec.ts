@@ -5,7 +5,7 @@
  * production) and exits fast. Three layers, gated by environment variables:
  *
  *   Layer 1 (always runs)
- *     - GET /info returns 200 with deployment metadata
+ *     - GET /info returns 200 with the API identity
  *     - GET / returns HTML (customer app)
  *     - GET /api/v1/<bogus> returns 404 (router still mounted correctly)
  *
@@ -101,17 +101,16 @@ function getSmokeAuthLoginData(): Promise<SmokeLoginData> {
 // ─── Layer 1: unauthenticated liveness ──────────────────────────────────────
 
 test.describe("Smoke: Layer 1 (unauthenticated liveness)", () => {
-  test("GET /info returns 200 with deployment metadata", async () => {
+  test("GET /info returns 200 with the API identity", async () => {
     const res = await fetch(`${API_URL}/info`);
     expect(res.status, `${API_URL}/info status`).toBe(200);
     const body = await res.json();
-    // /info shape is defined in apps/api/src/app-factory.ts:344 — must include
-    // a deployment mode marker so a stale build / wrong env can't pass.
+    // /info shape is defined in apps/api/src/app-factory.ts — must name the API
+    // and its environment so another service on this port can't pass.
     expect(body).toEqual(
       expect.objectContaining({
-        deployment: expect.objectContaining({
-          mode: expect.any(String),
-        }),
+        name: "MakanMasak API",
+        environment: expect.any(String),
       }),
     );
   });

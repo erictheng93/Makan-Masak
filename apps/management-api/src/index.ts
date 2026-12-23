@@ -211,34 +211,14 @@ app.get("/health", (c) => {
   });
 });
 
-// API info (public)
-app.get("/info", (c) => {
-  return c.json({
+// API info (public): identity only, no route or feature list for scanners.
+app.get("/info", (c) =>
+  c.json({
     name: "MakanMasak Management API",
     version: c.env.API_VERSION || "v1",
-    description: "Central management platform for MakanMasak hybrid deployment",
     environment: c.env.NODE_ENV || "development",
-    features: [
-      "Tenant management",
-      "Resource provisioning",
-      "License management",
-      "Health monitoring",
-      "Deployment automation",
-      "Batch version updates",
-      "Alert system",
-      "Self-service onboarding",
-    ],
-    endpoints: {
-      tenants: "/api/v1/tenants",
-      deployments: "/api/v1/deployments",
-      licenses: "/api/v1/licenses",
-      health: "/api/v1/health",
-      monitoring: "/api/v1/monitoring",
-      updates: "/api/v1/updates",
-      onboarding: "/api/v1/onboarding",
-    },
-  });
-});
+  }),
+);
 
 // Root redirect
 app.get("/", (c) => c.redirect("/info"));
