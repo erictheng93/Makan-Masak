@@ -2202,6 +2202,24 @@ const idID: Messages = {
     },
   },
 
+  deletedItems: {
+    open: "Dihapus",
+    menuTitle: "Item menu yang dihapus",
+    menuHint:
+      "Item yang dipulihkan tetap tidak tersedia sampai Anda memeriksa harganya dan mengaktifkannya. Jika kategorinya juga dihapus, kategori ikut dipulihkan.",
+    tablesTitle: "Meja yang dihapus",
+    tablesHint:
+      "Kode QR meja yang sudah dicetak langsung berlaku lagi setelah meja dipulihkan. Jika stikernya pernah hilang atau tersebar, pilih “Siapkan” lalu “Aktifkan” kode QR baru untuk meja itu; stiker lama tidak akan berlaku lagi.",
+    capacity: "{count} kursi",
+    deletedOn: "Dihapus {date}",
+    restore: "Pulihkan",
+    restored: "{name} dipulihkan",
+    empty: "Tidak ada yang bisa dipulihkan",
+    loadFailed: "Tidak dapat memuat item yang dihapus. Tutup lalu coba lagi.",
+    restoreFailed: "Gagal memulihkan. Silakan coba lagi.",
+    numberTaken:
+      "Tidak dapat memulihkan {name}: nomor ini sudah dipakai meja lain. Ubah nomor meja tersebut terlebih dahulu.",
+  },
   auditLog: {
     title: "Riwayat aktivitas",
     description: "Siapa mengubah apa dan kapan.",
@@ -2232,6 +2250,7 @@ const idID: Messages = {
       created: "Menambahkan {target}",
       updated: "Mengubah {target}",
       deleted: "Menghapus {target}",
+      restored: "Memulihkan {target}",
       itemsAdded: "Menambah item ke {target}",
       itemRemoved: "Menghapus item dari {target}",
       itemQuantity: "Mengubah jumlah pada {target}",

@@ -72,6 +72,8 @@ import { TenantMemberDirectoryService } from "./TenantMemberDirectoryService";
 // stock deducted with no way back (#282). A comment saying "keep these in
 // step" is not a mechanism — this is.
 const cancellableOrderStatuses = CANCELLABLE_ORDER_STATUSES;
+// A diner may back out only until the kitchen starts.
+const dinerCancellableOrderStatuses = ["pending", "confirmed"];
 const preOrderStatuses = ["waiting", "called", "confirmed"];
 
 // `status` is a workflow state, not proof that no money has moved. The POS
@@ -2273,16 +2275,22 @@ export class OrderService extends BaseService {
     id: string,
     reason?: string,
     expectedVersion?: number,
-    /** `refusePaid`: a diner's own cancel, which must not strand their money. */
+    /**
+     * `refusePaid`: a diner's own cancel. It must not strand their money, and
+     * it ends when the kitchen starts.
+     */
     options: { refusePaid?: boolean } = {},
   ): Promise<Order> {
+    const allowedStatuses = options.refusePaid
+      ? dinerCancellableOrderStatuses
+      : cancellableOrderStatuses;
     try {
       const order = await this.getOrder(id);
       if (!order) {
         throw new Error("Order not found");
       }
 
-      if (!cancellableOrderStatuses.includes(order.status)) {
+      if (!allowedStatuses.includes(order.status)) {
         throw new Error("Order cannot be cancelled");
       }
 
@@ -2340,7 +2348,7 @@ export class OrderService extends BaseService {
             and(
               eq(orders.id, id),
               eq(orders.version, observedVersion),
-              inArray(orders.status, [...cancellableOrderStatuses]),
+              inArray(orders.status, [...allowedStatuses]),
               expectedVersion == null
                 ? undefined
                 : eq(orders.version, expectedVersion),
@@ -2390,7 +2398,7 @@ export class OrderService extends BaseService {
             if (
               expectedVersion != null &&
               current &&
-              cancellableOrderStatuses.includes(current.status) &&
+              allowedStatuses.includes(current.status) &&
               current.version !== expectedVersion
             ) {
               throw new Error("Order version conflict");
@@ -2411,7 +2419,7 @@ export class OrderService extends BaseService {
           const current = await this.getOrder(id);
           if (
             current &&
-            cancellableOrderStatuses.includes(current.status) &&
+            allowedStatuses.includes(current.status) &&
             current.version !== expectedVersion
           ) {
             throw new Error("Order version conflict");

@@ -46,6 +46,7 @@
 | 動作 | 端點 | 角色 |
 | --- | --- | --- |
 | 市集整筆退款 | `POST /api/v1/market-checkouts/:id/refund` | **僅 role 0** |
+| 指定部分退款由哪一攤負擔 | `POST /api/v1/market-checkouts/:id/refund-assignments` | **僅 role 0** |
 | 單店訂單退款 | `POST /api/v1/payments/refund` | 0/1/4 |
 | POS 退款 | `POST /api/v1/pos/refunds/create` + 審核 | 0/1/4 |
 
@@ -55,6 +56,17 @@
 2. 有付款紀錄
 3. `provider_split` 模式還需要有 `providerTransactionId`
 4. 付款狀態必須是 `paid` 或 `partial_paid`
+
+### 金流只退回一部分時，由誰負擔
+
+金流商只回報退了多少錢，不會說明是哪一攤。系統不按比例分攤：
+
+- **能確定才記到攤位**：整筆都退了，或只剩一攤的款項還沒退完。
+- **不能確定就先保留**：金額標為「退款待指定攤位」，各攤的訂單、應收金額和報表都不變，會計匯出另列一筆沒有攤位的退款。
+- **保留期間各攤不能退款**（`MARKET_CHECKOUT_REFUND_UNASSIGNED`），因為錢可能已經退給顧客了。
+- **平台管理員在市集結帳明細指定負擔的攤位**，金額必須剛好分完，之後不能修改。如果攤位已自行登記過同一筆退款，勾選「已登記過」就不會重複計算。
+
+拆帳與會計匯出直接讀各攤的 `payment_transactions`，不用付款當下的快照。
 
 ## 5. Edge cases 與失敗模式
 
@@ -94,5 +106,5 @@
 
 - **`child_transactions` 模式沒有對帳工具**。目前只有 provider split 有。
 - **市集 checkout 的真相分散在 KV 與 D1 兩處**，退款與查詢都要先試 KV 再退回 D1。
-- **退款沒有分攤位的部分退款**。市集退款是整筆處理。
+- **平台不能主動發起部分退款**。`/refund` 是整筆處理；部分退款要在金流商後台操作，回報後再指定攤位。
 - 匯出端點沒有非同步作業機制，大量資料會直接打在請求上。

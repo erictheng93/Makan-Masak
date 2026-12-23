@@ -58,6 +58,7 @@ describe("submitOrderAttempt", () => {
     return {
       placed,
       cancelAll: () => (status = "cancelled"),
+      finishAll: (as: string) => (status = as),
       /** The request arrives and the answer is lost. */
       landThenTimeOut: () =>
         send.mockImplementationOnce(async (path, body) => {
@@ -214,6 +215,38 @@ describe("submitOrderAttempt", () => {
       expect(api.placed).toEqual([one, body]);
     },
   );
+
+  it.each(["delivered", "paid"])(
+    "orders another round of the same dishes once the first is %s",
+    async (finished) => {
+      const api = server();
+      api.answer();
+      api.landThenTimeOut();
+      await expect(submit(one)).rejects.toThrow();
+      api.finishAll(finished);
+
+      await expect(submit(one)).resolves.toMatchObject({
+        order: { id: "order-2" },
+      });
+
+      expect(api.placed).toEqual([one, one]);
+    },
+  );
+
+  it("still takes a served order's dishes off a changed cart", async () => {
+    const api = server();
+    api.answer();
+    api.landThenTimeOut();
+    await expect(submit(one)).rejects.toThrow();
+    api.finishAll("delivered");
+
+    await expect(submit(two)).resolves.toMatchObject({
+      order: { id: "order-1" },
+      earlierItems: one.items,
+    });
+
+    expect(api.placed).toEqual([one]);
+  });
 });
 
 describe("quantitiesAfterOrder", () => {

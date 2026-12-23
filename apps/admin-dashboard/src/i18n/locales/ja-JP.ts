@@ -2081,6 +2081,25 @@ const jaJP: Messages = {
     },
   },
 
+  deletedItems: {
+    open: "削除済み",
+    menuTitle: "削除したメニュー項目",
+    menuHint:
+      "復元後は販売停止のままです。価格を確認してから販売を再開してください。カテゴリーも削除されている場合は一緒に復元されます。",
+    tablesTitle: "削除したテーブル",
+    tablesHint:
+      "復元すると、印刷済みの QR コードがすぐに再び有効になります。ステッカーを紛失した場合や外部に流出した場合は、復元後にそのテーブルで新しい QR コードを「準備」して「有効化」してください。古いステッカーは使えなくなります。",
+    capacity: "{count}名席",
+    deletedOn: "{date} に削除",
+    restore: "復元",
+    restored: "「{name}」を復元しました",
+    empty: "復元できる項目はありません",
+    loadFailed:
+      "削除済みの項目を読み込めませんでした。閉じてからもう一度お試しください。",
+    restoreFailed: "復元できませんでした。もう一度お試しください。",
+    numberTaken:
+      "「{name}」を復元できません。同じ番号のテーブルがあります。先にそのテーブルの番号を変更してください。",
+  },
   auditLog: {
     title: "操作履歴",
     description: "誰がいつ何を変更したかを確認できます。",
@@ -2111,6 +2130,7 @@ const jaJP: Messages = {
       created: "{target}を追加",
       updated: "{target}を変更",
       deleted: "{target}を削除",
+      restored: "{target}を復元",
       itemsAdded: "{target}に商品を追加",
       itemRemoved: "{target}から商品を削除",
       itemQuantity: "{target}の数量を変更",

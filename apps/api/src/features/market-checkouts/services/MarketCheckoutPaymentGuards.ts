@@ -105,6 +105,8 @@ export async function recordMarketCheckoutDoubleCollection(
   env: Env,
   input: {
     checkoutId: string;
+    /** Set when only this vendor's order was paid twice. */
+    orderId?: string;
     /** The payment the books hold. */
     heldPayment: string;
     /** The extra collection that was not applied. */
@@ -133,7 +135,14 @@ export async function recordMarketCheckoutDoubleCollection(
       orderNumber: marketCheckoutChildOrders.orderNumber,
     })
     .from(marketCheckoutChildOrders)
-    .where(eq(marketCheckoutChildOrders.checkoutId, input.checkoutId))
+    .where(
+      and(
+        eq(marketCheckoutChildOrders.checkoutId, input.checkoutId),
+        input.orderId
+          ? eq(marketCheckoutChildOrders.orderId, input.orderId)
+          : undefined,
+      ),
+    )
     .all();
   for (const vendor of vendors) {
     await raiseDoubleCollectionAlert(env, { ...input, ...vendor });
@@ -181,23 +190,47 @@ export function assertMarketCheckoutNotRefunded(
   }
 }
 
-/** The stored checkout snapshot does not know a vendor cancelled an order. */
-export async function assertNoCancelledMarketCheckoutOrders(
+/** This order's money was collected, whatever happened to it since. */
+export const orderAlreadyPaid = inArray(orders.paymentStatus, [
+  "completed",
+  ...SETTLED_PAYMENT_STATUSES,
+]);
+
+/**
+ * The stored checkout snapshot does not know that a vendor cancelled an order,
+ * or took payment for it at its own counter.
+ */
+export async function assertMarketCheckoutOrdersPayable(
   env: Env,
   orderIds: string[],
 ) {
-  const cancelled = await drizzle(env.DB)
-    .select({ orderNumber: orders.orderNumber })
+  const blocked = await drizzle(env.DB)
+    .select({ orderNumber: orders.orderNumber, status: orders.status })
     .from(orders)
-    .where(and(inArray(orders.id, orderIds), eq(orders.status, "cancelled")))
+    .where(
+      and(
+        inArray(orders.id, orderIds),
+        or(eq(orders.status, "cancelled"), orderAlreadyPaid),
+      ),
+    )
     .all();
-  if (cancelled.length === 0) return;
+  if (blocked.length === 0) return;
 
-  const orderNumbers = cancelled.map((order) => order.orderNumber);
-  throw new ApiError(
-    "MARKET_CHECKOUT_ORDER_CANCELLED",
-    `Cannot pay: cancelled order(s) ${orderNumbers.join(", ")}`,
-    409,
-    { orderNumbers },
+  const cancelled = blocked.filter((order) => order.status === "cancelled");
+  const orderNumbers = (cancelled.length > 0 ? cancelled : blocked).map(
+    (order) => order.orderNumber,
   );
+  throw cancelled.length > 0
+    ? new ApiError(
+        "MARKET_CHECKOUT_ORDER_CANCELLED",
+        `Cannot pay: cancelled order(s) ${orderNumbers.join(", ")}`,
+        409,
+        { orderNumbers },
+      )
+    : new ApiError(
+        "MARKET_CHECKOUT_ORDER_ALREADY_PAID",
+        `Cannot pay: order(s) ${orderNumbers.join(", ")} already paid; pay the others at their own stall`,
+        409,
+        { orderNumbers },
+      );
 }

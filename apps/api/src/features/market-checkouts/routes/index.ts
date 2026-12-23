@@ -63,7 +63,7 @@ import {
 import {
   assertMarketCheckoutNotRefunded,
   SETTLED_PAYMENT_STATUSES,
-  assertNoCancelledMarketCheckoutOrders,
+  assertMarketCheckoutOrdersPayable,
   isMarketCheckoutSettled,
   isStallPaymentProvider,
   marketCheckoutSessionUnsettled,
@@ -91,7 +91,14 @@ import {
 } from "../services/MarketCheckoutVoucherService";
 import {
   MARKET_CHECKOUT_ORDER_PAYMENT_METHOD,
+  assignMarketCheckoutRefund,
+  childOwnRefundCents,
+  childRemainingCents,
+  readMarketCheckoutChildShares,
   settleMarketCheckoutChildOrdersPaid,
+  marketCheckoutChildPaymentId,
+  type MarketCheckoutChildShare,
+  readMarketCheckoutChildRefunds,
   settleMarketCheckoutChildOrdersRefunded,
 } from "../services/MarketCheckoutChildOrderSettlement";
 import { fromCents } from "../../../shared/utils/money";
@@ -373,7 +380,8 @@ interface MarketCheckoutOperationAlert {
     | "provider_status_mismatch"
     | "provider_refund_pending"
     | "provider_refund_failed"
-    | "provider_amount_mismatch";
+    | "provider_amount_mismatch"
+    | "refund_unassigned";
   label: string;
   severity: "warning" | "critical";
 }
@@ -455,7 +463,15 @@ interface MarketCheckoutPaymentSummary {
     errorMessage?: string;
     /** Stable code for a failed child payment; safe to branch on. */
     errorCode?: string;
+    /** Refunded through the checkout and borne by this vendor. */
+    refundedAmountCents?: number;
+    /** Most of the unassigned refund this vendor can take. */
+    refundableAmountCents?: number;
+    /** What the vendor recorded itself; may be the same money. */
+    ownRefundCents?: number;
   }>;
+  /** Refunded by the provider, vendor not known yet. No vendor is charged. */
+  unassignedRefundCents?: number;
   parentPayment?: MarketCheckoutParentPaymentSummary;
   settlement?: MarketCheckoutSettlementSummary;
 }
@@ -1086,7 +1102,7 @@ app.post("/:id/pay", optionalCanonicalCustomerAuthMiddleware, async (c) => {
     });
   }
 
-  await assertNoCancelledMarketCheckoutOrders(
+  await assertMarketCheckoutOrdersPayable(
     c.env,
     session.childOrders.map((child) => child.orderId),
   );
@@ -1635,7 +1651,7 @@ app.post("/:id/refund", authMiddleware, requireRole([0]), async (c) => {
     const refundableChildPayments = session.payment.childPayments.filter(
       (payment) => payment.status === "paid",
     );
-    const allocations =
+    const paidAllocations =
       refundableChildPayments.length > 0
         ? refundableChildPayments.map((payment) => ({
             restaurantId: payment.restaurantId,
@@ -1651,6 +1667,23 @@ app.post("/:id/refund", authMiddleware, requireRole([0]), async (c) => {
             orderNumber: child.orderNumber,
             amountCents: orderChildTotalCents(child),
           }));
+    // A vendor may already have given some of it back at its counter.
+    const childRefunds = await readMarketCheckoutChildRefunds(
+      c.env,
+      paidAllocations.map((allocation) =>
+        marketCheckoutChildPaymentId(checkoutId, allocation.orderId),
+      ),
+    );
+    const allocations = paidAllocations
+      .map((allocation) => ({
+        ...allocation,
+        amountCents:
+          allocation.amountCents -
+          (childRefunds.get(
+            marketCheckoutChildPaymentId(checkoutId, allocation.orderId),
+          )?.refundedCents ?? 0),
+      }))
+      .filter((allocation) => allocation.amountCents > 0);
     const amountCents = allocations.reduce(
       (sum, allocation) => sum + allocation.amountCents,
       0,
@@ -1751,7 +1784,9 @@ app.post("/:id/refund", authMiddleware, requireRole([0]), async (c) => {
     const refundStatus =
       refundedAmountCents === amountCents ? "refunded" : "partial_refunded";
     const refundedAmount = refundedAmountCents / 100;
-    const refundedOrderIds = new Set(allocations.map((item) => item.orderId));
+    const refundedOrderIds = new Set(
+      paidAllocations.map((item) => item.orderId),
+    );
     const childPayments = session.payment.childPayments.map((payment) =>
       refundCompleted &&
       refundStatus === "refunded" &&
@@ -1813,6 +1848,7 @@ app.post("/:id/refund", authMiddleware, requireRole([0]), async (c) => {
       await settleMarketCheckoutChildOrdersRefunded(c.env, {
         checkoutId,
         status: refundStatus,
+        refundedTotalCents: paymentBase.refundedAmountCents ?? 0,
       });
       await markMarketCheckoutVoucherRefunded(c.env, session, [
         ...refundedOrderIds,
@@ -1858,15 +1894,32 @@ app.post("/:id/refund", authMiddleware, requireRole([0]), async (c) => {
         "restaurantId" | "restaurantName" | "orderNumber"
       >
   > = [];
+  // Refund what is left of each share. One already returned in full, by its
+  // vendor or by an earlier run of this loop that stopped halfway, only needs
+  // recording on the checkout.
+  const childRefunds = await readMarketCheckoutChildRefunds(
+    c.env,
+    refundablePayments.map((payment) => payment.paymentId!),
+  );
+  const refundedPaymentIds = new Set<string>();
   for (const payment of refundablePayments) {
+    const earlier = childRefunds.get(payment.paymentId!);
+    if (earlier?.status === "refunded") {
+      refundedPaymentIds.add(payment.paymentId!);
+      continue;
+    }
     const refund = await refundPaymentTransaction(
       c.env,
       {
         transactionId: payment.paymentId!,
+        amount: earlier?.refundedCents
+          ? fromCents(payment.amountCents - earlier.refundedCents)
+          : undefined,
         reason: parsed.data.reason,
       },
       { user: c.get("user") },
     );
+    refundedPaymentIds.add(refund.transactionId);
     refunds.push({
       ...refund,
       restaurantId: payment.restaurantId,
@@ -1875,9 +1928,6 @@ app.post("/:id/refund", authMiddleware, requireRole([0]), async (c) => {
     });
   }
 
-  const refundedPaymentIds = new Set(
-    refunds.map((refund) => refund.transactionId),
-  );
   const childPayments = session.payment.childPayments.map((payment) =>
     payment.paymentId && refundedPaymentIds.has(payment.paymentId)
       ? {
@@ -1951,7 +2001,7 @@ app.post("/:id/refund", authMiddleware, requireRole([0]), async (c) => {
   await markMarketCheckoutVoucherRefunded(
     c.env,
     session,
-    refunds.map((refund) => refund.orderId),
+    refundablePayments.map((payment) => payment.orderId),
   );
 
   return c.json({
@@ -1963,6 +2013,53 @@ app.post("/:id/refund", authMiddleware, requireRole([0]), async (c) => {
     },
   });
 });
+
+const assignRefundSchema = z.object({
+  assignments: z
+    .array(
+      z.object({
+        orderId: z.string().min(1),
+        amountCents: z.number().int().positive(),
+        alreadyRecorded: z.boolean().optional(),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
+
+app.post(
+  "/:id/refund-assignments",
+  authMiddleware,
+  requireRole([0]),
+  async (c) => {
+    const checkoutId = c.req.param("id") ?? "";
+    const parsed = assignRefundSchema.safeParse(
+      await c.req.json().catch(() => null),
+    );
+    if (!parsed.success) {
+      throw badRequest(
+        "Validation failed",
+        "VALIDATION_ERROR",
+        parsed.error.flatten().fieldErrors,
+      );
+    }
+    await assignMarketCheckoutRefund(c.env, {
+      checkoutId,
+      assignments: parsed.data.assignments,
+      userId: String(c.get("user").id),
+    });
+    const session = await readPersistedMarketCheckoutSession(c.env, checkoutId);
+    if (!session) throw notFound("Market checkout not found");
+    return c.json({
+      success: true,
+      data: {
+        checkout: toPublicMarketCheckout(
+          await hydrateMarketCheckoutSession(session, c.env),
+        ),
+      },
+    });
+  },
+);
 
 app.get("/admin/summary", authMiddleware, requireRole([0]), async (c) => {
   const marketSlug = c.req.query("marketSlug");
@@ -2392,7 +2489,94 @@ async function hydrateMarketCheckoutSession(
     childOrders,
   };
 
-  return hydrateMarketCheckoutParentPayment(hydratedSession, env);
+  const [settled] = await applyMarketCheckoutChildShares(env, [
+    await hydrateMarketCheckoutParentPayment(hydratedSession, env),
+  ]);
+  return settled!;
+}
+
+/**
+ * Replace the payment snapshot's per-vendor figures with what the vendors'
+ * payment rows hold. The snapshot is taken when the customer pays; webhooks
+ * and refund assignments that come later only reach the rows.
+ */
+async function applyMarketCheckoutChildShares(
+  env: Env,
+  sessions: MarketCheckoutSession[],
+): Promise<MarketCheckoutSession[]> {
+  const sharesByCheckout = await readMarketCheckoutChildShares(
+    env,
+    sessions
+      .filter(
+        (session) =>
+          session.payment?.parentPayment?.splitMode === "provider_split",
+      )
+      .map((session) => session.id),
+  );
+  return sessions.map((session) => {
+    const shares = sharesByCheckout.get(session.id);
+    const currency = normalizeCurrencyCode(
+      shares?.[0]?.currency ?? session.payment?.currency,
+    );
+    if (!shares || !session.payment || !currency) return session;
+    const payment: MarketCheckoutPaymentSummary = {
+      ...session.payment,
+      unassignedRefundCents: shares[0]!.heldCents,
+      childPayments: shares.map((share) =>
+        toMarketCheckoutChildPayment(
+          share,
+          session.payment!.childPayments.find(
+            (item) => item.orderId === share.orderId,
+          ),
+        ),
+      ),
+    };
+    return {
+      ...session,
+      payment: {
+        ...payment,
+        settlement: buildMarketCheckoutSettlement(session, payment, currency),
+      },
+    };
+  });
+}
+
+function toMarketCheckoutChildPayment(
+  share: MarketCheckoutChildShare,
+  existing: MarketCheckoutPaymentSummary["childPayments"][number] | undefined,
+): MarketCheckoutPaymentSummary["childPayments"][number] {
+  return {
+    ...existing,
+    restaurantId: share.restaurantId,
+    restaurantName: share.restaurantName,
+    orderId: share.orderId,
+    orderNumber: share.orderNumber,
+    paymentId: existing?.paymentId ?? share.transactionId,
+    // Money the vendor handed back itself does not change what it is owed.
+    status:
+      share.marketRefundedCents >= share.amountCents ? "refunded" : "paid",
+    amount: fromCents(share.amountCents),
+    amountCents: share.amountCents,
+    refundedAmountCents: share.marketRefundedCents,
+    refundableAmountCents: childRemainingCents(share),
+    ownRefundCents: childOwnRefundCents(share),
+  };
+}
+
+/** The checkouts among these whose refund no vendor has been assigned. */
+async function readUnassignedRefunds(
+  env: Env,
+  rows: Array<{ id: string; paymentStatus: string }>,
+): Promise<Map<string, number>> {
+  const shares = await readMarketCheckoutChildShares(
+    env,
+    rows
+      .filter((row) => row.paymentStatus === "partial_refunded")
+      .map((row) => row.id),
+  );
+  return new Map(
+    [...shares].map(([id, [share]]) => [id, share?.heldCents ?? 0]),
+  );
 }
 
 async function hydrateMarketCheckoutParentPayment(
@@ -2725,12 +2909,15 @@ function buildMarketCheckoutSettlement(
       childPayment?.status === "paid" || childPayment?.status === "refunded";
     const grossAmountCents = isSettled ? childPayment.amountCents : 0;
     const refundedAmountCents =
-      childPayment?.status === "refunded" ? childPayment.amountCents : 0;
+      childPayment?.refundedAmountCents ??
+      (childPayment?.status === "refunded" ? childPayment.amountCents : 0);
     const settlementBaseCents =
       childPayment?.status === "paid"
         ? Math.max(
             0,
-            originalAmountCents - voucherDiscounts.vendorDiscountCents,
+            originalAmountCents -
+              voucherDiscounts.vendorDiscountCents -
+              refundedAmountCents,
           )
         : 0;
     const platformFeeCents = roundToCurrencyCents(
@@ -3528,6 +3715,7 @@ async function readPersistedMarketCheckoutIndex(
     .orderBy(desc(marketCheckoutSessions.createdAt))
     .limit(MARKET_CHECKOUT_INDEX_LIMIT)
     .all();
+  const unassigned = await readUnassignedRefunds(env, rows);
 
   return rows.map((row) => ({
     id: row.id,
@@ -3544,9 +3732,12 @@ async function readPersistedMarketCheckoutIndex(
     currency: paymentCurrencyOf(row.paymentSummary),
     childOrderCount: row.childOrderCount,
     operationAlerts: buildMarketCheckoutOperationAlerts(
-      (row.paymentSummary ?? undefined) as
-        | MarketCheckoutPaymentSummary
-        | undefined,
+      row.paymentSummary
+        ? {
+            ...(row.paymentSummary as unknown as MarketCheckoutPaymentSummary),
+            unassignedRefundCents: unassigned.get(row.id),
+          }
+        : undefined,
     ),
     createdAt: toIsoString(row.createdAt),
     updatedAt: toIsoString(row.updatedAt),
@@ -3563,6 +3754,7 @@ async function readPersistedMarketCheckoutSummaryItems(
     .orderBy(desc(marketCheckoutSessions.createdAt))
     .limit(MARKET_CHECKOUT_INDEX_LIMIT)
     .all();
+  const unassigned = await readUnassignedRefunds(env, rows);
 
   return rows.map((row) => ({
     id: row.id,
@@ -3582,9 +3774,12 @@ async function readPersistedMarketCheckoutSummaryItems(
       | MarketCheckoutPaymentSummary
       | undefined,
     operationAlerts: buildMarketCheckoutOperationAlerts(
-      (row.paymentSummary ?? undefined) as
-        | MarketCheckoutPaymentSummary
-        | undefined,
+      row.paymentSummary
+        ? {
+            ...(row.paymentSummary as unknown as MarketCheckoutPaymentSummary),
+            unassignedRefundCents: unassigned.get(row.id),
+          }
+        : undefined,
     ),
     createdAt: toIsoString(row.createdAt),
     updatedAt: toIsoString(row.updatedAt),
@@ -3624,35 +3819,38 @@ async function readPersistedMarketCheckoutOpsSessions(
     childrenByCheckout.set(child.checkoutId, existing);
   }
 
-  return rows.map((row) => ({
-    id: row.id,
-    market: {
-      id: row.marketId,
-      slug: row.marketSlug,
-      name: row.marketName,
-      platformFeeRateBps: row.platformFeeRateBps,
-    },
-    status: row.status as MarketCheckoutSession["status"],
-    customerId: row.customerId ?? undefined,
-    phoneLastDigits: row.phoneLastDigits ?? undefined,
-    childOrders: (childrenByCheckout.get(row.id) ?? []).map((child) => ({
-      restaurantId: child.restaurantId,
-      restaurantName: child.restaurantName,
-      orderId: child.orderId,
-      orderNumber: child.orderNumber,
-      totalAmount: fromCents(child.totalAmountCents),
-      totalAmountCents: child.totalAmountCents,
-      tokenExpiresAt: toIsoString(child.tokenExpiresAt),
-    })),
-    payment: (row.paymentSummary ?? undefined) as
-      | MarketCheckoutPaymentSummary
-      | undefined,
-    appliedVoucher: (row.appliedVoucher ?? undefined) as
-      | AppliedMarketCheckoutVoucher
-      | undefined,
-    subtotal: row.subtotalCents,
-    createdAt: toIsoString(row.createdAt),
-  }));
+  const sessions = rows.map(
+    (row): MarketCheckoutSession => ({
+      id: row.id,
+      market: {
+        id: row.marketId,
+        slug: row.marketSlug,
+        name: row.marketName,
+        platformFeeRateBps: row.platformFeeRateBps,
+      },
+      status: row.status as MarketCheckoutSession["status"],
+      customerId: row.customerId ?? undefined,
+      phoneLastDigits: row.phoneLastDigits ?? undefined,
+      childOrders: (childrenByCheckout.get(row.id) ?? []).map((child) => ({
+        restaurantId: child.restaurantId,
+        restaurantName: child.restaurantName,
+        orderId: child.orderId,
+        orderNumber: child.orderNumber,
+        totalAmount: fromCents(child.totalAmountCents),
+        totalAmountCents: child.totalAmountCents,
+        tokenExpiresAt: toIsoString(child.tokenExpiresAt),
+      })),
+      payment: (row.paymentSummary ?? undefined) as
+        | MarketCheckoutPaymentSummary
+        | undefined,
+      appliedVoucher: (row.appliedVoucher ?? undefined) as
+        | AppliedMarketCheckoutVoucher
+        | undefined,
+      subtotal: row.subtotalCents,
+      createdAt: toIsoString(row.createdAt),
+    }),
+  );
+  return applyMarketCheckoutChildShares(env, sessions);
 }
 
 function buildMarketCheckoutAdminSummary(items: MarketCheckoutSummaryItem[]) {
@@ -4095,6 +4293,41 @@ function buildMarketCheckoutAccountingCsv(sessions: MarketCheckoutSession[]) {
         ]);
       }
     }
+
+    // Money that left the platform with no vendor charged for it yet.
+    const unassigned = payment.unassignedRefundCents ?? 0;
+    if (unassigned > 0) {
+      const base = [
+        payment.paidAt ?? session.createdAt,
+        session.id,
+        session.market.slug,
+        session.market.name,
+        "",
+        "",
+        "",
+        "",
+        payment.parentPayment?.provider ?? payment.method,
+        payment.parentPayment?.splitMode ?? "",
+        payment.parentPayment?.providerTransactionId ?? "",
+        payment.parentPayment?.lastWebhook?.status ?? "",
+        payment.parentPayment?.lastWebhook?.receivedAt ?? "",
+        payment.parentPayment?.lastReconciliation?.status ?? "",
+        payment.parentPayment?.lastReconciliation?.receivedAt ?? "",
+      ];
+      const [code, name] =
+        payment.parentPayment?.provider === "credit_balance"
+          ? ["2100", "credits_liability"]
+          : ["1100", "payment_clearing"];
+      const source = [
+        unassigned,
+        payment.currency,
+        "market_checkout_refund",
+        payment.parentPayment?.paymentId ?? session.id,
+        "refund not yet assigned to a vendor",
+      ];
+      rows.push([...base, "1300", "refund_clearing", "debit", ...source]);
+      rows.push([...base, code, name, "credit", ...source]);
+    }
   }
 
   return toCsv([headers, ...rows]);
@@ -4255,6 +4488,13 @@ function buildMarketCheckoutOperationAlerts(
   }
 
   const alerts: MarketCheckoutOperationAlert[] = [];
+  if ((payment?.unassignedRefundCents ?? 0) > 0) {
+    alerts.push({
+      type: "refund_unassigned",
+      label: "退款待指定攤位",
+      severity: "critical",
+    });
+  }
   if (parentPayment.status === "pending") {
     const updatedAtMs = Date.parse(parentPayment.updatedAt);
     if (Number.isFinite(updatedAtMs) && nowMs - updatedAtMs > 30 * 60 * 1000) {
