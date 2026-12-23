@@ -2186,6 +2186,24 @@ const enUS: Messages = {
     },
   },
 
+  deletedItems: {
+    open: "Deleted",
+    menuTitle: "Deleted menu items",
+    menuHint:
+      "Restored items stay unavailable until you check the price and turn them on. If the category was deleted too, it comes back with the item.",
+    tablesTitle: "Deleted tables",
+    tablesHint:
+      "QR codes already printed for a table start working again as soon as it is restored. If a sticker was lost or shared, use Prepare and then Activate on the table to replace its code; the old sticker then stops working.",
+    capacity: "Seats {count}",
+    deletedOn: "Deleted {date}",
+    restore: "Restore",
+    restored: "Restored {name}",
+    empty: "Nothing to restore",
+    loadFailed: "Could not load deleted items. Close this and try again.",
+    restoreFailed: "Could not restore. Please try again.",
+    numberTaken:
+      "Could not restore {name}: another table now uses this number. Change that table's number first.",
+  },
   auditLog: {
     title: "Activity log",
     description: "Who changed what, and when.",
@@ -2216,6 +2234,7 @@ const enUS: Messages = {
       created: "Added {target}",
       updated: "Edited {target}",
       deleted: "Deleted {target}",
+      restored: "Restored {target}",
       itemsAdded: "Added items to {target}",
       itemRemoved: "Removed an item from {target}",
       itemQuantity: "Changed a quantity on {target}",

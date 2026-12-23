@@ -6,14 +6,18 @@ import {
   count,
   desc,
   eq,
+  exists,
   gte,
   inArray,
+  isNotNull,
   isNull,
   like,
   lte,
+  notExists,
   or,
   sql,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import { orders, restaurants, seats, tables } from "../schema";
 import { moneyAmountExpression } from "../utils/money-sql";
 import { resolveAppBaseUrl } from "./app-base-url";
@@ -504,6 +508,98 @@ export class TableService extends BaseService {
     } catch (error) {
       console.error("Delete table error:", error);
       return false;
+    }
+  }
+
+  /** The restaurant's soft-deleted tables, most recently deleted first. */
+  async listDeletedTables(restaurantId: string) {
+    // shortcut: newest 100 only, page it if a shop ever needs older ones.
+    return this.db
+      .select({
+        id: tables.id,
+        number: tables.number,
+        name: tables.name,
+        capacity: tables.capacity,
+        deletedAt: tables.deletedAt,
+      })
+      .from(tables)
+      .where(
+        and(eq(tables.restaurantId, restaurantId), isNotNull(tables.deletedAt)),
+      )
+      .orderBy(desc(tables.deletedAt), desc(tables.id))
+      .limit(100);
+  }
+
+  async getDeletedTable(id: number) {
+    return this.db
+      .select({
+        id: tables.id,
+        restaurantId: tables.restaurantId,
+        number: tables.number,
+        deletedAt: tables.deletedAt,
+      })
+      .from(tables)
+      .where(and(eq(tables.id, id), isNotNull(tables.deletedAt)))
+      .get();
+  }
+
+  /**
+   * Undo deleteTable. The QR code was never changed, so printed stickers work
+   * again. Seats come back only if they went with the table (deleteTable stamps
+   * both with one time); a seat removed earlier stays removed.
+   *
+   * Returns false when the table was not deleted, or when another table has
+   * taken its number.
+   */
+  async restoreTable(id: number): Promise<boolean> {
+    try {
+      const deleted = await this.getDeletedTable(id);
+      if (!deleted?.deletedAt) return false;
+
+      const updatedAt = new Date();
+      const live = alias(tables, "live");
+      const [restored] = await this.db.batch([
+        this.db
+          .update(tables)
+          .set({ deletedAt: null, isActive: true, updatedAt })
+          .where(
+            and(
+              eq(tables.id, id),
+              eq(tables.deletedAt, deleted.deletedAt),
+              notExists(
+                this.db
+                  .select({ id: live.id })
+                  .from(live)
+                  .where(
+                    and(
+                      eq(live.restaurantId, deleted.restaurantId),
+                      eq(live.number, deleted.number),
+                      isNull(live.deletedAt),
+                    ),
+                  ),
+              ),
+            ),
+          )
+          .returning({ id: tables.id }),
+        this.db
+          .update(seats)
+          .set({ deletedAt: null, isActive: true, updatedAt })
+          .where(
+            and(
+              eq(seats.tableId, id),
+              eq(seats.deletedAt, deleted.deletedAt),
+              exists(
+                this.db
+                  .select({ id: tables.id })
+                  .from(tables)
+                  .where(and(eq(tables.id, id), isNull(tables.deletedAt))),
+              ),
+            ),
+          ),
+      ]);
+      return restored.length > 0;
+    } catch (error) {
+      this.handleError(error, "restoreTable");
     }
   }
 

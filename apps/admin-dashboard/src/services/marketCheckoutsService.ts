@@ -72,7 +72,8 @@ export interface MarketCheckoutOperationAlert {
     | "provider_status_mismatch"
     | "provider_refund_pending"
     | "provider_refund_failed"
-    | "provider_amount_mismatch";
+    | "provider_amount_mismatch"
+    | "refund_unassigned";
   label: string;
   severity: "warning" | "critical";
 }
@@ -120,7 +121,15 @@ export interface MarketCheckoutDetail extends MarketCheckoutListItem {
       amount: number;
       amountCents: number;
       errorMessage?: string;
+      /** Refunded through the checkout and borne by this vendor. */
+      refundedAmountCents?: number;
+      /** Most of the unassigned refund this vendor can take. */
+      refundableAmountCents?: number;
+      /** What the vendor recorded itself; may be the same money. */
+      ownRefundCents?: number;
     }>;
+    /** Refunded by the provider, but no vendor has been charged for it yet. */
+    unassignedRefundCents?: number;
     parentPayment?: {
       paymentId: string;
       status: MarketCheckoutPaymentStatus;
@@ -419,6 +428,22 @@ export const marketCheckoutsService = {
       },
     );
     return response.data;
+  },
+
+  async assignRefund(
+    id: string,
+    assignments: Array<{
+      orderId: string;
+      amountCents: number;
+      alreadyRecorded?: boolean;
+    }>,
+  ): Promise<MarketCheckoutDetail> {
+    const response = await api.post<{ checkout: MarketCheckoutDetail }>(
+      `/market-checkouts/${id}/refund-assignments`,
+      { assignments },
+    );
+    return unwrapApiPayload<{ checkout: MarketCheckoutDetail }>(response.data)
+      .checkout;
   },
 
   async refund(id: string, reason?: string): Promise<MarketCheckoutDetail> {

@@ -898,6 +898,193 @@ describe("market checkout child order settlement - real integration", () => {
     });
   }, 60000);
 
+  /** A refund the vendor gives at its own counter. */
+  async function vendorRefund(
+    adminToken: string,
+    transactionId: string,
+    amount: number,
+  ) {
+    return testApp.app.fetch(
+      new Request("https://test/api/v1/payments/refund", {
+        method: "POST",
+        headers: {
+          ...CSRF_HEADERS,
+          authorization: `Bearer ${adminToken}`,
+          "content-type": "application/json",
+          "idempotency-key": crypto.randomUUID(),
+        },
+        body: JSON.stringify({ transactionId, amount, reason: "test" }),
+      }),
+    );
+  }
+
+  it("holds a partial market refund until an admin names the vendor", async () => {
+    const checkout = await createCheckout();
+    expect((await pay(checkout)).status).toBe(202);
+    await stripeWebhook(paymentIntentSucceeded(checkout, "evt_paid_1"));
+    await stripeWebhook(
+      webhookEvent(checkout, "evt_partial", "partial_refunded", {
+        refunded_amount_cents: 2000,
+      }),
+    );
+    const token = await testApp.authHelper.adminToken();
+    const api = async (path: string, body?: unknown) => {
+      const response = await testApp.app.fetch(
+        new Request(`https://test/api/v1/market-checkouts${path}`, {
+          method: body ? "POST" : "GET",
+          headers: {
+            ...CSRF_HEADERS,
+            authorization: `Bearer ${token}`,
+            "content-type": "application/json",
+          },
+          body: body ? JSON.stringify(body) : undefined,
+        }),
+      );
+      return { status: response.status, text: await response.text() };
+    };
+    const vendorNet = async () => {
+      const { data } = JSON.parse((await api("/admin/vendors")).text);
+      return new Map<string, number>(
+        data.vendors.map(
+          (vendor: { restaurantId: string; vendorNetAmountCents: number }) => [
+            vendor.restaurantId,
+            vendor.vendorNetAmountCents,
+          ],
+        ),
+      );
+    };
+
+    // Nobody is charged, nobody can refund, and the platform sees it waiting.
+    const [bearer, other] = await childPaymentRows(checkout.checkoutId);
+    for (const child of await childOrderRows(checkout.orderIds)) {
+      expect(child.paymentStatus).toBe("completed");
+      expect(child.refundAmountCents ?? 0).toBe(0);
+    }
+    for (const row of [bearer!, other!]) {
+      expect((await vendorRefund(token, row.transactionId, 10)).status).toBe(
+        409,
+      );
+    }
+    expect(
+      JSON.parse((await api("/admin?operationAlert=refund_unassigned")).text)
+        .data.checkouts,
+    ).toHaveLength(1);
+    expect((await api("/admin/accounting/export")).text).toContain(
+      "refund not yet assigned to a vendor",
+    );
+    const before = await vendorNet();
+    expect(before.get(bearer!.restaurantId)).toBeGreaterThan(0);
+
+    const assigned = await api(`/${checkout.checkoutId}/refund-assignments`, {
+      assignments: [{ orderId: bearer!.orderId, amountCents: 2000 }],
+    });
+    expect(assigned.status).toBe(200);
+    expect(JSON.parse(assigned.text).data.checkout.payment).toMatchObject({
+      unassignedRefundCents: 0,
+    });
+
+    const after = await vendorNet();
+    expect(after.get(other!.restaurantId)).toBe(
+      before.get(other!.restaurantId),
+    );
+    expect(after.get(bearer!.restaurantId)).toBeLessThan(
+      before.get(bearer!.restaurantId)!,
+    );
+    const children = await childOrderRows(checkout.orderIds);
+    expect(children.find((child) => child.id === other!.orderId)).toMatchObject(
+      { paymentStatus: "completed" },
+    );
+    // Refunds work again, up to what each vendor really has left.
+    expect(
+      (
+        await vendorRefund(
+          token,
+          bearer!.transactionId,
+          bearer!.amountCents / 100,
+        )
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await vendorRefund(
+          token,
+          other!.transactionId,
+          other!.amountCents / 100,
+        )
+      ).status,
+    ).toBe(200);
+  }, 60000);
+
+  it("asks the provider only for what a vendor has not already refunded", async () => {
+    const checkout = await createCheckout();
+    expect((await pay(checkout)).status).toBe(202);
+    await stripeWebhook(paymentIntentSucceeded(checkout, "evt_paid_1"));
+    const token = await testApp.authHelper.adminToken();
+    const [first] = await childPaymentRows(checkout.checkoutId);
+    expect((await vendorRefund(token, first!.transactionId, 20)).status).toBe(
+      200,
+    );
+
+    expect((await refund(checkout)).status).toBe(200);
+
+    expect(adapter.requests.at(-1)!.body).toMatchObject({
+      amountCents: TOTAL_CENTS - 2000,
+    });
+    for (const child of await childOrderRows(checkout.orderIds)) {
+      expect(child.paymentStatus).toBe("refunded");
+    }
+  }, 60000);
+
+  /** One vendor takes payment for its own order at its counter. */
+  const payAtCounter = (orderId: string) =>
+    testApp.testDb.drizzle
+      .update(orders)
+      .set({
+        paymentStatus: "completed",
+        paymentMethod: "cash",
+        paymentTransactionId: `pay_counter_${orderId}`,
+      })
+      .where(eq(orders.id, orderId))
+      .run();
+
+  it("refuses to charge a checkout with an order paid at its own counter", async () => {
+    const checkout = await createCheckout();
+    await payAtCounter(checkout.orderIds[0]!);
+
+    const response = await pay(checkout);
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      error: { code: "MARKET_CHECKOUT_ORDER_ALREADY_PAID" },
+    });
+    expect(adapter.requests).toHaveLength(0);
+  }, 60000);
+
+  it("keeps a counter payment made while the online charge was open, and alerts that vendor", async () => {
+    const checkout = await createCheckout();
+    expect((await pay(checkout)).status).toBe(202);
+    const orderId = checkout.orderIds[0]!;
+    await payAtCounter(orderId);
+
+    await stripeWebhook(paymentIntentSucceeded(checkout, "evt_paid_1"));
+
+    const children = await childOrderRows(checkout.orderIds);
+    expect(children.map((child) => child.paymentStatus)).toEqual([
+      "completed",
+      "completed",
+    ]);
+    expect(
+      children.find((child) => child.id === orderId)!.paymentTransactionId,
+    ).toBe(`pay_counter_${orderId}`);
+    const alerts = await testApp.testDb.drizzle
+      .select()
+      .from(restaurantAlerts)
+      .all();
+    expect(alerts).toEqual([
+      expect.objectContaining({ alertType: "market_double_collection" }),
+    ]);
+  }, 60000);
+
   it("does not let a status lookup move a paid payment back", async () => {
     const checkout = await createCheckout();
     expect((await pay(checkout)).status).toBe(202);

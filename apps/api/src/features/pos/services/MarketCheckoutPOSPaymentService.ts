@@ -1,5 +1,5 @@
 import { drizzle } from "drizzle-orm/d1";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, notExists, or, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import {
   cashMovements,
@@ -20,8 +20,9 @@ import {
 } from "../../../shared/utils/api-error";
 import {
   assertMarketCheckoutNotRefunded,
-  assertNoCancelledMarketCheckoutOrders,
+  assertMarketCheckoutOrdersPayable,
   marketCheckoutSessionUnsettled,
+  orderAlreadyPaid,
   readPersistedMarketCheckoutPaymentStatuses,
 } from "../../market-checkouts/services/MarketCheckoutPaymentGuards";
 import {
@@ -139,7 +140,7 @@ export class MarketCheckoutPOSPaymentService {
       throw badRequest("Active POS shift not found for register");
     }
     this.assertCanUseRegister(input, shift, children);
-    await assertNoCancelledMarketCheckoutOrders(
+    await assertMarketCheckoutOrdersPayable(
       this.env,
       children.map((child) => child.order_id),
     );
@@ -298,7 +299,7 @@ export class MarketCheckoutPOSPaymentService {
           "MARKET_CHECKOUT_ALREADY_PAID",
         );
       }
-      await assertNoCancelledMarketCheckoutOrders(
+      await assertMarketCheckoutOrdersPayable(
         this.env,
         children.map((child) => child.order_id),
       );
@@ -511,7 +512,18 @@ export class MarketCheckoutPOSPaymentService {
             ...CLAIMABLE_PAYMENT_STATUSES,
           ]),
           marketCheckoutSessionUnsettled(this.env, checkoutId),
-          sql`NOT EXISTS (SELECT 1 FROM ${orders} WHERE ${inArray(orders.id, orderIds)} AND ${orders.status} = 'cancelled')`,
+          // A vendor may have cancelled or taken payment since the check above.
+          notExists(
+            this.db
+              .select({ id: orders.id })
+              .from(orders)
+              .where(
+                and(
+                  inArray(orders.id, orderIds),
+                  or(eq(orders.status, "cancelled"), orderAlreadyPaid),
+                ),
+              ),
+          ),
         )} THEN 'paid' END`,
         paymentSummary: payment,
         ...(appliedVoucher

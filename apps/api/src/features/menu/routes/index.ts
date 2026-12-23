@@ -984,6 +984,65 @@ app.delete(
   },
 );
 
+// GET /:restaurantId/items/deleted - Soft-deleted items that can be restored
+app.get(
+  "/:restaurantId/items/deleted",
+  authMiddleware,
+  moduleGate("menu_management"),
+  requireRole([USER_ROLES.ADMIN, USER_ROLES.OWNER]),
+  requireRestaurantAccess("restaurantId"),
+  validateParams(menuSchemas.restaurantIdParam),
+  async (c) => {
+    const { restaurantId } = c.get("validatedParams");
+    const items = await menuService(c).listDeletedMenuItems(restaurantId);
+    return c.json(createSuccessResponse(items), HTTP_STATUS.OK);
+  },
+);
+
+// POST /items/:id/restore - Undo a menu item delete; the item stays unavailable
+app.post(
+  "/items/:id/restore",
+  authMiddleware,
+  moduleGate("menu_management"),
+  requireRole([USER_ROLES.ADMIN, USER_ROLES.OWNER]),
+  validateParams(menuSchemas.menuItemIdParam),
+  async (c) => {
+    const { id } = c.get("validatedParams");
+    const service = menuService(c);
+
+    const item = await service.getDeletedMenuItem(id);
+    if (!item) {
+      throw notFound("Deleted menu item not found");
+    }
+    assertUserCanAccessRestaurantResource(c.get("user"), item.restaurantId);
+
+    const audit = {
+      action: AUDIT_ACTIONS.MENU_RESTORE,
+      restaurantId: item.restaurantId,
+    };
+    // The category is audited too: it may come back with the item.
+    const restored = await auditedRowChange(
+      c,
+      { ...audit, table: categoriesTable, ids: [item.categoryId] },
+      () =>
+        auditedRowChange(
+          c,
+          { ...audit, table: menuItemsTable, ids: [id] },
+          () => service.restoreMenuItem(id),
+        ),
+    );
+    if (!restored) {
+      throw notFound("Deleted menu item not found");
+    }
+    syncMenuItems(c, [id]);
+
+    return c.json(
+      createSuccessResponse(null, "Menu item restored successfully"),
+      HTTP_STATUS.OK,
+    );
+  },
+);
+
 // PATCH /:restaurantId/items/availability - Batch update menu item availability
 app.patch(
   "/:restaurantId/items/availability",

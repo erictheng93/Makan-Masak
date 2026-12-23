@@ -26,6 +26,7 @@ vi.mock("@/services/marketCheckoutsService", () => ({
     exportVendorsCsv: vi.fn(),
     exportAccountingCsv: vi.fn(),
     refund: vi.fn(),
+    assignRefund: vi.fn(),
   },
 }));
 
@@ -901,5 +902,49 @@ describe("PlatformMarketCheckoutsView", () => {
       "checkout-1",
       "admin_market_checkout_refund",
     );
+  });
+
+  it("sends an unassigned refund only to the vendor the admin names", async () => {
+    const detail = await marketCheckoutsService.get("checkout-1");
+    const [first] = detail.payment!.childPayments;
+    const waiting = {
+      ...detail,
+      payment: {
+        ...detail.payment!,
+        unassignedRefundCents: 5000,
+        childPayments: [
+          { ...first!, refundableAmountCents: 16000, ownRefundCents: 0 },
+          {
+            ...first!,
+            orderId: 1002,
+            restaurantName: "甜點攤",
+            refundableAmountCents: 8000,
+            ownRefundCents: 0,
+          },
+        ],
+      },
+    };
+    vi.mocked(marketCheckoutsService.get).mockResolvedValue(waiting);
+    vi.mocked(marketCheckoutsService.assignRefund).mockResolvedValue({
+      ...waiting,
+      payment: { ...waiting.payment, unassignedRefundCents: 0 },
+    });
+    const wrapper = await mountView();
+    await openCheckoutDetail(wrapper);
+
+    const form = wrapper.get('[data-testid="assign-refund"]');
+    const submit = form.get('button[type="submit"]');
+    expect(form.text()).toContain("NT$50");
+    await form.get("#assign-1002").setValue(20);
+    expect(submit.attributes("disabled")).toBeDefined();
+    await form.get("#assign-1002").setValue(50);
+    await form.trigger("submit");
+    await flushPromises();
+
+    expect(marketCheckoutsService.assignRefund).toHaveBeenCalledWith(
+      "checkout-1",
+      [{ orderId: "1002", amountCents: 5000, alreadyRecorded: false }],
+    );
+    expect(wrapper.find('[data-testid="assign-refund"]').exists()).toBe(false);
   });
 });

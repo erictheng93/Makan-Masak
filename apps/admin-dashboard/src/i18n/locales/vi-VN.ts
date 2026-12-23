@@ -2084,6 +2084,24 @@ const viVN: Messages = {
     },
   },
 
+  deletedItems: {
+    open: "Đã xóa",
+    menuTitle: "Món đã xóa",
+    menuHint:
+      "Món được khôi phục vẫn ở trạng thái ngừng bán cho đến khi bạn kiểm tra giá và mở bán lại. Nếu danh mục cũng đã bị xóa, danh mục sẽ được khôi phục cùng món.",
+    tablesTitle: "Bàn đã xóa",
+    tablesHint:
+      "Mã QR đã in của bàn sẽ có hiệu lực lại ngay khi khôi phục. Nếu nhãn dán từng bị mất hoặc lộ ra ngoài, hãy chọn “Chuẩn bị” rồi “Kích hoạt” mã QR mới cho bàn; nhãn cũ sẽ hết hiệu lực.",
+    capacity: "{count} chỗ",
+    deletedOn: "Đã xóa ngày {date}",
+    restore: "Khôi phục",
+    restored: "Đã khôi phục {name}",
+    empty: "Không có mục nào để khôi phục",
+    loadFailed: "Không thể tải các mục đã xóa. Hãy đóng và thử lại.",
+    restoreFailed: "Không thể khôi phục. Vui lòng thử lại.",
+    numberTaken:
+      "Không thể khôi phục {name}: số bàn này đang được bàn khác sử dụng. Hãy đổi số của bàn đó trước.",
+  },
   auditLog: {
     title: "Nhật ký hoạt động",
     description: "Ai đã thay đổi gì và khi nào.",
@@ -2114,6 +2132,7 @@ const viVN: Messages = {
       created: "Đã thêm {target}",
       updated: "Đã sửa {target}",
       deleted: "Đã xóa {target}",
+      restored: "Đã khôi phục {target}",
       itemsAdded: "Đã thêm món vào {target}",
       itemRemoved: "Đã bỏ món khỏi {target}",
       itemQuantity: "Đã đổi số lượng trong {target}",

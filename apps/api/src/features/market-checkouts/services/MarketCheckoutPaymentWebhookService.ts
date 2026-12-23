@@ -402,6 +402,7 @@ export class MarketCheckoutPaymentWebhookService {
       await settleMarketCheckoutChildOrdersRefunded(this.env, {
         checkoutId: row.checkout_id,
         status,
+        refundedTotalCents: amounts.refundedAmountCents,
         nowMs: now,
       });
     }

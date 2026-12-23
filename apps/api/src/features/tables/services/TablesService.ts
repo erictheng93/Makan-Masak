@@ -198,6 +198,18 @@ export class TablesService {
     }
   }
 
+  listDeletedTables(restaurantId: string) {
+    return this.tableService.listDeletedTables(restaurantId);
+  }
+
+  getDeletedTable(id: number) {
+    return this.tableService.getDeletedTable(id);
+  }
+
+  restoreTable(id: number): Promise<boolean> {
+    return this.tableService.restoreTable(id);
+  }
+
   /**
    * Occupy a table with an order
    */
