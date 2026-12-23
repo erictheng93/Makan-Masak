@@ -15,14 +15,25 @@ vi.mock("../../../shared/utils/ephemeral-store", () => ({
  * fixed window and interpolates the previous one, so a map is enough to make
  * the sliding window behave exactly as it does in production.
  */
+function countUp(
+  store: Map<string, string>,
+  key: string,
+  limit: number,
+): number | null {
+  const count = Number(store.get(key) ?? "0");
+  if (count >= limit) return null;
+  store.set(key, String(count + 1));
+  return count + 1;
+}
+
 function createRateLimitKV() {
   const store = new Map<string, string>();
   return {
     store,
     get: vi.fn(async (key: string) => store.get(key) ?? null),
-    put: vi.fn(async (key: string, value: string) => {
-      store.set(key, value);
-    }),
+    increment: vi.fn(async (key: string, options: { limit: number }) =>
+      countUp(store, key, options.limit),
+    ),
     delete: vi.fn(async (key: string) => {
       store.delete(key);
     }),
@@ -154,7 +165,7 @@ describe("enforceGuestOrderThrottle", () => {
 
     const keys = [
       ...rateLimitKV!.get.mock.calls.map((call) => call[0]),
-      ...rateLimitKV!.put.mock.calls.map((call) => call[0]),
+      ...rateLimitKV!.increment.mock.calls.map((call) => call[0]),
     ];
     expect(keys.length).toBeGreaterThan(0);
     for (const key of keys) {

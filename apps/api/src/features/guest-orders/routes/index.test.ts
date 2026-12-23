@@ -193,6 +193,12 @@ function createEnv(
       put: vi.fn(async (key: string, value: string) => {
         ephemeral.set(key, value);
       }),
+      increment: vi.fn(async (key: string, options: { limit: number }) => {
+        const count = Number(ephemeral.get(key) ?? "0");
+        if (count >= options.limit) return null;
+        ephemeral.set(key, String(count + 1));
+        return count + 1;
+      }),
       delete: vi.fn(async (key: string, expectedValue?: string) => {
         if (expectedValue === undefined || ephemeral.get(key) === expectedValue)
           ephemeral.delete(key);

@@ -8,7 +8,7 @@ import { Context, Next } from "hono";
 import type { Env } from "../types/env";
 import {
   ephemeralStore,
-  type EphemeralStore,
+  type D1EphemeralStore,
 } from "../shared/utils/ephemeral-store";
 
 export interface RateLimitConfig {
@@ -36,77 +36,42 @@ export interface RateLimitResult {
   retryAfter?: number;
 }
 
-/**
- * Cloudflare KV rejects any write with expirationTtl below 60 seconds.
- *
- * The counter's own `resetTime` is what bounds the logical window, so holding a
- * key slightly longer than that window is harmless — `checkLimit` starts a new
- * window whenever `resetTime` has passed. Clamping here only affects garbage
- * collection, never the limit itself.
- */
-const KV_MIN_EXPIRATION_TTL = 60;
-
-function kvExpirationTtl(seconds: number): number {
-  return Math.max(KV_MIN_EXPIRATION_TTL, Math.ceil(seconds));
-}
+type CounterStore = Pick<D1EphemeralStore, "hit" | "delete">;
 
 /**
- * Rate limiter using Cloudflare KV
+ * Fixed-window rate limiter; the window starts at the first counted request.
  */
 export class RateLimiter {
   constructor(
-    private kv: EphemeralStore,
+    private kv: CounterStore,
     private config: RateLimitConfig,
   ) {}
 
   async checkLimit(key: string): Promise<RateLimitResult> {
-    const now = Date.now();
     const kvKey = `${this.config.keyPrefix || "ratelimit"}:${key}`;
 
-    // Get current request count
-    const data = (await this.kv.get(kvKey, "json")) as {
-      count: number;
-      resetTime: number;
-    } | null;
+    // Count and check in one statement, so parallel requests cannot all pass
+    // on the same read.
+    const { count, expiresAt } = await this.kv.hit(kvKey, {
+      limit: this.config.maxRequests,
+      expirationTtl: this.config.windowMs / 1000,
+    });
 
-    // If no data or window expired, start new window
-    if (!data || data.resetTime < now) {
-      const resetTime = now + this.config.windowMs;
-      await this.kv.put(kvKey, JSON.stringify({ count: 1, resetTime }), {
-        expirationTtl: kvExpirationTtl(this.config.windowMs / 1000),
-      });
-
-      return {
-        allowed: true,
-        limit: this.config.maxRequests,
-        remaining: this.config.maxRequests - 1,
-        resetTime,
-      };
-    }
-
-    // Check if limit exceeded
-    if (data.count >= this.config.maxRequests) {
+    if (count === null) {
       return {
         allowed: false,
         limit: this.config.maxRequests,
         remaining: 0,
-        resetTime: data.resetTime,
-        retryAfter: Math.ceil((data.resetTime - now) / 1000),
+        resetTime: expiresAt,
+        retryAfter: Math.ceil((expiresAt - Date.now()) / 1000),
       };
     }
-
-    // Increment count
-    await this.kv.put(
-      kvKey,
-      JSON.stringify({ count: data.count + 1, resetTime: data.resetTime }),
-      { expirationTtl: kvExpirationTtl((data.resetTime - now) / 1000) },
-    );
 
     return {
       allowed: true,
       limit: this.config.maxRequests,
-      remaining: this.config.maxRequests - data.count - 1,
-      resetTime: data.resetTime,
+      remaining: this.config.maxRequests - count,
+      resetTime: expiresAt,
     };
   }
 
@@ -130,7 +95,7 @@ export class RateLimiter {
  */
 async function enforceRateLimit(
   c: Context<{ Bindings: Env }>,
-  kv: EphemeralStore,
+  kv: CounterStore,
   config: RateLimitConfig,
   key: string,
 ): Promise<Response | null> {

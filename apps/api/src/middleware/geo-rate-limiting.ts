@@ -1,5 +1,6 @@
 import {
   ephemeralStore,
+  type D1EphemeralStore,
   type EphemeralStore,
 } from "../shared/utils/ephemeral-store";
 import { Context, Next } from "hono";
@@ -237,7 +238,7 @@ const TRUSTED_ASNS = new Set([
 export class GeoIntelligentRateLimiter {
   constructor(
     // D1 ephemeral store (KV free-tier writes are too scarce for counters).
-    private rateLimitKV: EphemeralStore,
+    private rateLimitKV: EphemeralStore & Pick<D1EphemeralStore, "increment">,
     private analyticsEngine: AnalyticsEngine | undefined,
     private context: Pick<ExecutionContext, "waitUntil">,
     private env: Env,
@@ -393,8 +394,8 @@ export class GeoIntelligentRateLimiter {
     //
     // Instead keep one counter per window and interpolate against the previous
     // window, weighted by how far into the current window we are. Same smoothing
-    // the per-second keys bought us, at 2 reads + 1 write regardless of window
-    // size.
+    // the per-second keys bought us, at 1 read + 1 conditional write regardless
+    // of window size.
     const windowMs = rateLimit.windowSeconds * 1000;
     const windowIndex = Math.floor(now / windowMs);
     const elapsedFraction = (now % windowMs) / windowMs;
@@ -402,27 +403,37 @@ export class GeoIntelligentRateLimiter {
     const previousKey = `rl:${identifier}:${windowIndex - 1}`;
 
     try {
-      const [currentCount, previousCount] = await Promise.all([
-        this.rateLimitKV.get(currentKey).then((val) => parseInt(val || "0")),
-        this.rateLimitKV.get(previousKey).then((val) => parseInt(val || "0")),
-      ]);
-
       // The previous window only counts for the portion still inside the
-      // trailing window edge.
-      const totalRequests = Math.round(
-        previousCount * (1 - elapsedFraction) + currentCount,
+      // trailing window edge. Nothing writes to it any more, so a plain read is
+      // safe.
+      const previousCount = parseInt(
+        (await this.rateLimitKV.get(previousKey)) || "0",
       );
+      const carried = previousCount * (1 - elapsedFraction);
       const burstLimit = Math.ceil(
         rateLimit.requests * rateLimit.burstMultiplier,
       );
+      // The request passes while round(carried + current) < burstLimit. Solved
+      // for the current window's counter, so the check and the increment are
+      // one statement and parallel requests cannot all pass on the same read.
+      // TTL spans two windows so the previous-window interpolation above still
+      // has a value to read from.
+      const currentLimit = Math.ceil(burstLimit - 0.5 - carried);
+      const newCount =
+        currentLimit > 0
+          ? await this.rateLimitKV.increment(currentKey, {
+              limit: currentLimit,
+              expirationTtl: rateLimit.windowSeconds * 2 + 10,
+            })
+          : null;
 
       // Check if over limit
-      if (totalRequests >= burstLimit) {
+      if (newCount === null) {
         // Record rate limit violation
         this.recordRateLimitViolation(
           request,
           identifier,
-          totalRequests,
+          burstLimit,
           burstLimit,
         );
 
@@ -435,15 +446,7 @@ export class GeoIntelligentRateLimiter {
         };
       }
 
-      // Increment the current window. We already read currentCount above, so
-      // there is no need to re-read it here (the old code did a second blocking
-      // get inside the put's argument list).
-      //
-      // TTL spans two windows so the previous-window interpolation above still
-      // has a value to read from.
-      await this.rateLimitKV.put(currentKey, (currentCount + 1).toString(), {
-        expirationTtl: rateLimit.windowSeconds * 2 + 10,
-      });
+      const totalRequests = Math.round(carried + newCount - 1);
 
       const remaining = Math.max(0, rateLimit.requests - (totalRequests + 1));
 
@@ -995,11 +998,11 @@ export function geoIntelligentRateLimitMiddleware(
     // what latency, is #341.
     //
     // Moving a path onto the KV branch to buy enforcement costs more than it
-    // looks: `isBlocked` reads once, then `applyRateLimit` reads both window
-    // counters and writes one back -- three reads and a write per request, not
-    // one read. Against the production latencies measured on 2026-09-05 from
-    // APAC (KV read ~210ms, KV write ~420ms) that is roughly 840ms added to a
-    // request, against a P99 target of 300ms. To genuinely tighten one path,
+    // looks: `isBlocked` reads once, then `applyRateLimit` reads the previous
+    // window counter and increments the current one -- three sequential round
+    // trips per request (two reads and a write), not one read. At the ~95ms per
+    // D1 statement measured on 2026-09-05 from APAC that is roughly 300ms added
+    // to a request, against a P99 target of 300ms. To genuinely tighten one path,
     // provision a second `[[ratelimits]]` binding at the lower limit and
     // select it here: edge-local, no KV round trip.
     const rateLimit = rateLimiter.calculateDynamicRateLimit(

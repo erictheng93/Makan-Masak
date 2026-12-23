@@ -28,11 +28,23 @@ type RateLimitKvGet = (
   options?: KVNamespaceGetOptions<undefined>,
 ) => Promise<string | null>;
 
+function countUp(
+  store: Map<string, string>,
+  key: string,
+  limit: number,
+): number | null {
+  const count = Number(store.get(key) ?? "0");
+  if (count >= limit) return null;
+  store.set(key, String(count + 1));
+  return count + 1;
+}
+
 function createRateLimitKv() {
   const get = vi.fn<RateLimitKvGet>(async () => null);
   const namespace = {
     get,
     put: vi.fn(async () => undefined),
+    increment: vi.fn(async () => 1),
     delete: vi.fn(async () => undefined),
     list: vi.fn(async () => ({ keys: [], list_complete: true, cursor: "" })),
     getWithMetadata: vi.fn(async () => ({ value: null, metadata: null })),
@@ -60,6 +72,10 @@ class MemoryKV {
   put = vi.fn(async (key: string, value: string) => {
     this.store.set(key, value);
   });
+
+  increment = vi.fn(async (key: string, options: { limit: number }) =>
+    countUp(this.store, key, options.limit),
+  );
 
   delete = vi.fn(async (key: string) => {
     this.store.delete(key);
@@ -165,7 +181,9 @@ function post(
 describe("GeoIntelligentRateLimiter", () => {
   it("classifies staff registration as authenticated management writes", () => {
     const limiter = new GeoIntelligentRateLimiter(
-      new MemoryKV() as unknown as KVNamespace,
+      new MemoryKV() as unknown as ConstructorParameters<
+        typeof GeoIntelligentRateLimiter
+      >[0],
       undefined,
       { waitUntil: vi.fn() },
       createMemoryEnv(),
@@ -191,7 +209,9 @@ describe("GeoIntelligentRateLimiter", () => {
 
   it("keeps anonymous registration on the stricter auth tier", () => {
     const limiter = new GeoIntelligentRateLimiter(
-      new MemoryKV() as unknown as KVNamespace,
+      new MemoryKV() as unknown as ConstructorParameters<
+        typeof GeoIntelligentRateLimiter
+      >[0],
       undefined,
       { waitUntil: vi.fn() },
       createMemoryEnv(),
@@ -238,7 +258,9 @@ describe("geoIntelligentRateLimitMiddleware", () => {
       key: "ip:203.0.113.10:/api/v1/menu",
     });
     expect(env.RATE_LIMIT_KV.get).not.toHaveBeenCalled();
-    expect(env.RATE_LIMIT_KV.put).not.toHaveBeenCalled();
+    expect(
+      (env.RATE_LIMIT_KV as unknown as MemoryKV).increment,
+    ).not.toHaveBeenCalled();
   });
 
   it("falls back to KV rate limiting when no native binding is configured", async () => {
@@ -256,7 +278,9 @@ describe("geoIntelligentRateLimitMiddleware", () => {
 
     expect(response.status).toBe(200);
     expect(env.RATE_LIMIT_KV.get).toHaveBeenCalled();
-    expect(env.RATE_LIMIT_KV.put).toHaveBeenCalled();
+    expect(
+      (env.RATE_LIMIT_KV as unknown as MemoryKV).increment,
+    ).toHaveBeenCalled();
   });
 
   it("keeps sensitive auth paths on the KV limiter", async () => {
@@ -278,7 +302,9 @@ describe("geoIntelligentRateLimitMiddleware", () => {
     expect(response.status).toBe(200);
     expect(nativeLimiter.limit).not.toHaveBeenCalled();
     expect(env.RATE_LIMIT_KV.get).toHaveBeenCalled();
-    expect(env.RATE_LIMIT_KV.put).toHaveBeenCalled();
+    expect(
+      (env.RATE_LIMIT_KV as unknown as MemoryKV).increment,
+    ).toHaveBeenCalled();
   });
 
   // Regression: the sliding window used to keep one KV key per second and read
@@ -300,11 +326,21 @@ describe("geoIntelligentRateLimitMiddleware", () => {
     const counterReads = rateLimitKv.get.mock.calls
       .map(([key]) => key)
       .filter((key) => key.startsWith("rl:"));
+    const increment = (
+      rateLimitKv.namespace as unknown as {
+        increment: ReturnType<typeof vi.fn<(key: string) => Promise<number>>>;
+      }
+    ).increment;
 
-    expect(counterReads).toHaveLength(2);
-    // The two reads are the current and previous fixed buckets of one
-    // identifier, not two arbitrary per-second keys.
-    const [current, previous] = counterReads.map((key) => {
+    // One read (previous bucket) and one increment (current bucket).
+    expect(counterReads).toHaveLength(1);
+    expect(increment).toHaveBeenCalledOnce();
+    // They are the current and previous fixed buckets of one identifier, not
+    // two arbitrary per-second keys.
+    const [current, previous] = [
+      increment.mock.calls[0][0],
+      counterReads[0],
+    ].map((key) => {
       const index = key.lastIndexOf(":");
       return {
         prefix: key.slice(0, index),
