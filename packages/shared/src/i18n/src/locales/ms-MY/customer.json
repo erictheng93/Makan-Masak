@@ -410,7 +410,7 @@
     "invalidEmail": "Sila masukkan alamat e-mel yang sah",
     "invalidPhone": "Sila masukkan nombor telefon yang sah",
     "forgotPasswordTitle": "Lupa Kata Laluan",
-    "emailPlaceholderForgot": "your@email.com",
+    "emailPlaceholderForgot": "your{'@'}email.com",
     "backToLogin": "Kembali ke Log Masuk",
     "newPassword": "Kata Laluan Baharu",
     "goToLogin": "Pergi ke Log Masuk",

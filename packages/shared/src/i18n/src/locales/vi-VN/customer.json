@@ -410,7 +410,7 @@
     "invalidEmail": "Vui lòng nhập địa chỉ email hợp lệ",
     "invalidPhone": "Vui lòng nhập số điện thoại hợp lệ",
     "forgotPasswordTitle": "Quên mật khẩu",
-    "emailPlaceholderForgot": "your@email.com",
+    "emailPlaceholderForgot": "your{'@'}email.com",
     "backToLogin": "Quay lại đăng nhập",
     "newPassword": "Mật khẩu mới",
     "goToLogin": "Đi đến đăng nhập",

@@ -138,7 +138,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useI18n } from "@/i18n";
 import { X, Plus } from "lucide-vue-next";
 import type { ShiftTemplate, EmployeeSchedule } from "@/types/scheduling";
 import type { UserId } from "@/types/api-user";
