@@ -30,6 +30,7 @@ import {
   prepareAbortIfNoChange,
 } from "../../payments/services/refundPayment";
 import {
+  MARKET_REFUND_UNASSIGNED_CODE,
   MARKET_REFUND_UNASSIGNED_MESSAGE,
   marketRefundHeldCents,
   orderHasNoHeldMarketRefund,
@@ -121,7 +122,12 @@ export class RefundService {
     processedBy: string,
     shiftId?: string,
     options: ProcessPosRefundOptions = {},
-  ): Promise<{ success: boolean; data?: RefundResult; error?: string }> {
+  ): Promise<{
+    success: boolean;
+    data?: RefundResult;
+    error?: string;
+    code?: string;
+  }> {
     try {
       const validatedData = processRefundSchema.parse(data);
 
@@ -136,6 +142,7 @@ export class RefundService {
         return {
           success: false,
           error: "原訂單不存在",
+          code: "ORDER_NOT_FOUND",
         };
       }
 
@@ -143,6 +150,7 @@ export class RefundService {
         return {
           success: false,
           error: "訂單已全額退款",
+          code: "ORDER_ALREADY_REFUNDED",
         };
       }
 
@@ -154,6 +162,7 @@ export class RefundService {
         return {
           success: false,
           error: "訂單尚未付款，無法退款",
+          code: "PAYMENT_NOT_REFUNDABLE",
         };
       }
 
@@ -163,13 +172,18 @@ export class RefundService {
       const { collectedCents, heldCents } =
         await this.collectedPayment(originalOrder);
       if (heldCents > 0) {
-        return { success: false, error: MARKET_REFUND_UNASSIGNED_MESSAGE };
+        return {
+          success: false,
+          error: MARKET_REFUND_UNASSIGNED_MESSAGE,
+          code: MARKET_REFUND_UNASSIGNED_CODE,
+        };
       }
       const refundAmountCents = toRequiredCents(validatedData.refundAmount);
       if (refundAmountCents > collectedCents) {
         return {
           success: false,
           error: "退款金額不能超過原訂單金額",
+          code: "REFUND_AMOUNT_EXCEEDS_PAYMENT",
         };
       }
 
@@ -191,7 +205,11 @@ export class RefundService {
         (originalOrder.refundAmountCents ?? 0) -
         toRequiredCents(pendingRefunds?.totalRefunded || 0);
       if (refundAmountCents > remainingCents) {
-        return { success: false, error: EXCEEDS_REFUNDABLE };
+        return {
+          success: false,
+          error: EXCEEDS_REFUNDABLE,
+          code: "REFUND_AMOUNT_EXCEEDS_PAYMENT",
+        };
       }
 
       // Refunding exactly what is left stays possible even when it is off-step.
@@ -204,6 +222,7 @@ export class RefundService {
           return {
             success: false,
             error: `退款金額不符合 ${currency} 的最小單位`,
+            code: "CURRENCY_PRECISION",
           };
         }
       }
@@ -327,7 +346,11 @@ export class RefundService {
         }
       } catch (error) {
         if (isNoChangeAbort(error)) {
-          return { success: false, error: EXCEEDS_REFUNDABLE };
+          return {
+            success: false,
+            error: EXCEEDS_REFUNDABLE,
+            code: "REFUND_AMOUNT_EXCEEDS_PAYMENT",
+          };
         }
         if (!options.requireApproval) {
           await this.alertRefundCompletionFailure(refundId, error);
@@ -565,7 +588,7 @@ export class RefundService {
   async approveRefund(
     refundId: string,
     approvedBy: string,
-  ): Promise<{ success: boolean; error?: string }> {
+  ): Promise<{ success: boolean; error?: string; code?: string }> {
     try {
       // New POS refunds settle synchronously. This endpoint remains the
       // Admin/Owner-only finaliser for a cashier's `processing` refund (and
@@ -741,7 +764,7 @@ export class RefundService {
   private async completeRefund(
     refundId: string,
     approvedBy: string,
-  ): Promise<{ success: boolean; error?: string }> {
+  ): Promise<{ success: boolean; error?: string; code?: string }> {
     const refund = await this.findRefund(refundId);
     if (!refund) {
       return { success: false, error: "退款記錄不存在" };
@@ -764,7 +787,11 @@ export class RefundService {
       const refundAmountCents = refund.refundAmountCents ?? 0;
       const { collectedCents, heldCents } = await this.collectedPayment(order);
       if (heldCents > 0) {
-        return { success: false, error: MARKET_REFUND_UNASSIGNED_MESSAGE };
+        return {
+          success: false,
+          error: MARKET_REFUND_UNASSIGNED_MESSAGE,
+          code: MARKET_REFUND_UNASSIGNED_CODE,
+        };
       }
       const completedAt = new Date();
       const statements: BatchItem<"sqlite">[] = [

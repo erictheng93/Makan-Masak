@@ -234,47 +234,53 @@ describe("CashierView", () => {
     }
   });
 
-  it("submits a string order number for a refund and displays a failure", async () => {
-    // The shape axios rejects with: its own message is the HTTP status line,
-    // and the reason the cashier needs is the API error underneath it.
-    vi.mocked(api.post).mockRejectedValueOnce(
-      Object.assign(new Error("Request failed with status code 400"), {
-        response: {
-          status: 400,
-          data: {
-            success: false,
-            error: { code: "BAD_REQUEST", message: "退款金額超過可退款額度" },
+  it.each([
+    ["BAD_REQUEST", "退款金額超過可退款額度"],
+    // Known code: a translated sentence, not the server's Chinese one.
+    ["MARKET_CHECKOUT_REFUND_UNASSIGNED", "orders.refundMarketUnassigned"],
+    ["ORDER_NOT_FOUND", "cashier.refundErrors.ORDER_NOT_FOUND"],
+  ])(
+    "submits a string order number for a refund and displays a failure: %s",
+    async (code, shown) => {
+      // The shape axios rejects with: its own message is the HTTP status line,
+      // and the reason the cashier needs is the API error underneath it.
+      vi.mocked(api.post).mockRejectedValueOnce(
+        Object.assign(new Error("Request failed with status code 400"), {
+          response: {
+            status: 400,
+            data: {
+              success: false,
+              error: { code, message: "退款金額超過可退款額度" },
+            },
           },
-        },
-      }),
-    );
-    const wrapper = mount(CashierView);
-    await flushPromises();
+        }),
+      );
+      const wrapper = mount(CashierView);
+      await flushPromises();
 
-    await wrapper.get('[data-testid="cashier-open-refund"]').trigger("click");
-    await wrapper
-      .get('[data-testid="cashier-refund-order-number"]')
-      .setValue("019FA136-CFE3-709F-A2AB-F8A3EBCD31A1-MSBYTLO8-DCV5");
-    await wrapper.get('[data-testid="cashier-refund-amount"]').setValue("10");
-    await wrapper
-      .get('[data-testid="cashier-refund-reason"]')
-      .setValue("wrong_order");
-    await wrapper
-      .get('[data-testid="cashier-confirm-refund"]')
-      .trigger("click");
-    await flushPromises();
+      await wrapper.get('[data-testid="cashier-open-refund"]').trigger("click");
+      await wrapper
+        .get('[data-testid="cashier-refund-order-number"]')
+        .setValue("019FA136-CFE3-709F-A2AB-F8A3EBCD31A1-MSBYTLO8-DCV5");
+      await wrapper.get('[data-testid="cashier-refund-amount"]').setValue("10");
+      await wrapper
+        .get('[data-testid="cashier-refund-reason"]')
+        .setValue("wrong_order");
+      await wrapper
+        .get('[data-testid="cashier-confirm-refund"]')
+        .trigger("click");
+      await flushPromises();
 
-    expect(api.post).toHaveBeenCalledWith(
-      "/pos/refunds/create",
-      expect.objectContaining({
-        originalOrderId: "019FA136-CFE3-709F-A2AB-F8A3EBCD31A1-MSBYTLO8-DCV5",
-      }),
-      expect.any(Object),
-    );
-    expect(wrapper.get('[data-testid="refund-error"]').text()).toBe(
-      "退款金額超過可退款額度",
-    );
-  });
+      expect(api.post).toHaveBeenCalledWith(
+        "/pos/refunds/create",
+        expect.objectContaining({
+          originalOrderId: "019FA136-CFE3-709F-A2AB-F8A3EBCD31A1-MSBYTLO8-DCV5",
+        }),
+        expect.any(Object),
+      );
+      expect(wrapper.get('[data-testid="refund-error"]').text()).toBe(shown);
+    },
+  );
 
   // Checkout used to be `PUT /orders/:id/status {status:"paid"}` plus an
   // optional `POST /pos/quick-payment`. The first writes only `status` and

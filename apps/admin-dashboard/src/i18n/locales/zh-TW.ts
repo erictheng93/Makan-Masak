@@ -3359,6 +3359,15 @@ const zhTWCore = {
     cashInsufficient: "收到的現金不足，還差 {amount}",
     cashNotEntered: "請輸入收到的現金金額",
     shiftRequired: "請先到「收銀機管理」開班，才能收款。",
+    refundErrors: {
+      ORDER_NOT_FOUND: "找不到這筆訂單，請確認訂單編號。",
+      ORDER_ALREADY_REFUNDED: "這筆訂單已全額退款。",
+      PAYMENT_NOT_REFUNDABLE: "這筆訂單尚未付款，無法退款。",
+      REFUND_AMOUNT_EXCEEDS_PAYMENT:
+        "退款金額超過可退款的餘額（含等待審核的退款）。",
+      CURRENCY_PRECISION: "退款金額不符合此幣別的最小單位，請調整金額。",
+      SHIFT_REQUIRED: "請先到「收銀機管理」開班，才能退款。",
+    },
     refundPendingApproval: "退款已送交管理者審核，尚未完成。",
     endShift: "結束班次",
     alerts: {

@@ -548,7 +548,11 @@ describe("MarketCheckoutChildOrderSettlement", () => {
           "register-1",
           "user-1",
         ),
-      ).toEqual({ success: false, error: MARKET_REFUND_UNASSIGNED_MESSAGE });
+      ).toEqual({
+        success: false,
+        error: MARKET_REFUND_UNASSIGNED_MESSAGE,
+        code: "MARKET_CHECKOUT_REFUND_UNASSIGNED",
+      });
 
       await expect(
         assign(env, [{ orderId: ORDER_A, amountCents: 9_000 }]),

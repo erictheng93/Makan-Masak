@@ -961,6 +961,7 @@
 
 <script setup lang="ts">
 import { toLocalDateStr } from "@/utils/dateUtils";
+import { extractApiErrorCode } from "@/utils/errorHandler";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import {
   marketCheckoutsService,
@@ -1276,8 +1277,13 @@ async function assignRefund() {
     refundAlreadyRecorded.value = {};
     await loadCheckouts();
   } catch (assignError) {
-    error.value =
-      assignError instanceof Error ? assignError.message : "指定負擔攤位失敗";
+    // Either way the amounts on screen are out of date.
+    error.value = [
+      "MARKET_CHECKOUT_REFUND_CHANGED",
+      "MARKET_CHECKOUT_NO_UNASSIGNED_REFUND",
+    ].includes(extractApiErrorCode(assignError) ?? "")
+      ? "退款金額已變動或已由他人指定，請重新開啟這筆結帳再試一次"
+      : "指定負擔攤位失敗，請稍後再試";
   } finally {
     isAssigningRefund.value = false;
   }

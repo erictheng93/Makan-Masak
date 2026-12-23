@@ -3218,6 +3218,15 @@ const zhCN: Messages = {
     cashInsufficient: "收到的现金不足，还差 {amount}",
     cashNotEntered: "请输入收到的现金金额",
     shiftRequired: "请先到“收银机管理”开班，才能收款。",
+    refundErrors: {
+      ORDER_NOT_FOUND: "找不到这笔订单，请确认订单编号。",
+      ORDER_ALREADY_REFUNDED: "这笔订单已全额退款。",
+      PAYMENT_NOT_REFUNDABLE: "这笔订单尚未付款，无法退款。",
+      REFUND_AMOUNT_EXCEEDS_PAYMENT:
+        "退款金额超过可退款的余额（含等待审核的退款）。",
+      CURRENCY_PRECISION: "退款金额不符合此币种的最小单位，请调整金额。",
+      SHIFT_REQUIRED: "请先到“收银机管理”开班，才能退款。",
+    },
     refundPendingApproval: "退款已提交管理者审核，尚未完成。",
     cashierName: "收银员",
     confirmPayment: "确认付款",

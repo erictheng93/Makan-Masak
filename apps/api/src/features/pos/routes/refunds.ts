@@ -89,13 +89,13 @@ app.post(
     const shiftId = c.req.header("X-Shift-Id");
 
     if (!registerId) {
-      throw badRequest("需要指定收銀機ID");
+      throw badRequest("需要指定收銀機ID", "SHIFT_REQUIRED");
     }
     if (!shiftId) {
       // A POS refund can physically remove cash from the drawer.  Without a
       // shift there is no ledger to reconcile it against, so reject it rather
       // than creating an unassigned refund record.
-      throw badRequest("需要指定班次ID");
+      throw badRequest("需要指定班次ID", "SHIFT_REQUIRED");
     }
     if (!posLedgerIdSchema.safeParse(registerId).success) {
       throw badRequest("收銀機ID格式錯誤");
@@ -136,7 +136,7 @@ app.post(
     );
 
     if (!result.success) {
-      throw badRequest(result.error || "處理退款失敗");
+      throw badRequest(result.error || "處理退款失敗", result.code);
     }
 
     return c.json({
@@ -257,7 +257,7 @@ app.post(
     const result = await refundService.approveRefund(refundId, user.id);
 
     if (!result.success) {
-      throw badRequest(result.error || "審核退款失敗");
+      throw badRequest(result.error || "審核退款失敗", result.code);
     }
 
     return c.json({

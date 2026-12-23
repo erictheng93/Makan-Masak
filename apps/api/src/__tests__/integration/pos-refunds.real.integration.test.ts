@@ -139,6 +139,7 @@ describe("POS and payment refunds — real D1", () => {
     await expect(posRefund(shop, 1)).resolves.toMatchObject({
       success: false,
       error: "訂單已全額退款",
+      code: "ORDER_ALREADY_REFUNDED",
     });
     expect(await state(shop)).toMatchObject({
       refunded: 12000,

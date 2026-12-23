@@ -28,6 +28,7 @@ import {
 } from "../../../shared/utils/money";
 import { generateUUID, isCurrencyAlignedCents } from "@makanmasak/utils";
 import {
+  MARKET_REFUND_UNASSIGNED_CODE,
   MARKET_REFUND_UNASSIGNED_MESSAGE,
   marketRefundHeldCents,
   orderHasNoHeldMarketRefund,
@@ -109,7 +110,7 @@ export async function refundPaymentTransaction(
     .limit(1);
   if ((paymentRow?.heldCents ?? 0) > 0) {
     throw new ApiError(
-      "MARKET_CHECKOUT_REFUND_UNASSIGNED",
+      MARKET_REFUND_UNASSIGNED_CODE,
       MARKET_REFUND_UNASSIGNED_MESSAGE,
       409,
     );

@@ -3313,6 +3313,19 @@ const idID: Messages = {
     cashInsufficient: "Uang tunai yang diterima kurang {amount}",
     cashNotEntered: "Masukkan jumlah uang tunai yang diterima",
     shiftRequired: "Buka shift di Manajemen Kasir sebelum menerima pembayaran.",
+    refundErrors: {
+      ORDER_NOT_FOUND: "Pesanan tidak ditemukan. Periksa nomor pesanan.",
+      ORDER_ALREADY_REFUNDED:
+        "Pesanan ini sudah dikembalikan dananya sepenuhnya.",
+      PAYMENT_NOT_REFUNDABLE:
+        "Pesanan ini belum dibayar, jadi dananya tidak bisa dikembalikan.",
+      REFUND_AMOUNT_EXCEEDS_PAYMENT:
+        "Jumlah melebihi sisa dana yang bisa dikembalikan, termasuk yang menunggu persetujuan.",
+      CURRENCY_PRECISION:
+        "Jumlah tidak sesuai dengan satuan terkecil mata uang ini. Silakan sesuaikan.",
+      SHIFT_REQUIRED:
+        "Buka shift di Manajemen Kasir sebelum mengembalikan dana.",
+    },
     refundPendingApproval:
       "Pengembalian dana dikirim ke manajer untuk disetujui. Belum selesai.",
     allOrdersCompleted: "Semua pesanan telah selesai",
