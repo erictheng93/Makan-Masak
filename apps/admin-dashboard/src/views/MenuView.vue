@@ -104,6 +104,16 @@
                 }}
               </button>
 
+              <button
+                type="button"
+                data-testid="admin-menu-deleted"
+                class="flex items-center gap-1.5 rounded-full bg-ios-bg px-4 py-[9px] text-[13px] font-semibold text-ios-text hover:bg-ios-separator"
+                @click="showDeletedItems = true"
+              >
+                <TrashIcon class="h-4 w-4" />
+                {{ t("deletedItems.open") }}
+              </button>
+
               <!-- Add item button -->
               <button
                 data-testid="admin-menu-add-item"
@@ -473,6 +483,17 @@
       :saving="isSavingCategory"
       @save="handleSaveCategory"
       @cancel="cancelCategoryEdit"
+    />
+
+    <DeletedItemsModal
+      v-if="showDeletedItems"
+      :title="t('deletedItems.menuTitle')"
+      :hint="t('deletedItems.menuHint')"
+      :list-url="`/menu/${restaurantId}/items/deleted`"
+      item-url="/menu/items"
+      :describe="describeDeletedItem"
+      @restored="fetchMenu"
+      @close="showDeletedItems = false"
     />
 
     <!-- Delete confirm modal -->
@@ -1570,6 +1591,7 @@ import type {
   CategoryData,
   MenuItemData,
 } from "@/composables/useMenuManagement";
+import DeletedItemsModal from "@/components/common/DeletedItemsModal.vue";
 import CategoryPanel from "@/components/menu/CategoryPanel.vue";
 import CategoryEditForm from "@/components/menu/CategoryEditForm.vue";
 import MenuItemCard from "@/components/menu/MenuItemCard.vue";
@@ -1588,6 +1610,7 @@ import {
   CakeIcon,
   ExclamationTriangleIcon,
   TableCellsIcon,
+  TrashIcon,
 } from "@heroicons/vue/24/outline";
 import {
   buildMenuItemImportTemplate,
@@ -1661,6 +1684,7 @@ const statusFilter = ref<"all" | "available" | "unavailable">("all");
 const showCategoryEditForm = ref(false);
 const editingCategory = ref<CategoryData | null>(null);
 const showMenuItemModal = ref(false);
+const showDeletedItems = ref(false);
 const editingMenuItem = ref<MenuItemData | null>(null);
 const previousImageId = ref<string | null>(null);
 const menuGridRef = ref<VirtualMenuGridInstance | null>(null);
@@ -2790,6 +2814,19 @@ const publishImageAssistedMenu = async (payload: {
     isPublishingImageMenu.value = false;
   }
 };
+
+const describeDeletedItem = (item: {
+  id: number;
+  deletedAt: string;
+  name: string;
+  priceCents: number;
+  categoryName: string | null;
+}) => ({
+  name: item.name,
+  detail: [item.categoryName, formatPrice(item.priceCents / 100)]
+    .filter(Boolean)
+    .join(" · "),
+});
 
 const handleDeleteMenuItem = (item: MenuItemData) => {
   openDeleteConfirm(

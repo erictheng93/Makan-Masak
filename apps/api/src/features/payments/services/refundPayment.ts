@@ -22,6 +22,11 @@ import {
   toRequiredCents,
 } from "../../../shared/utils/money";
 import { isCurrencyAlignedCents } from "@makanmasak/utils";
+import {
+  MARKET_REFUND_UNASSIGNED_MESSAGE,
+  marketRefundHeldCents,
+  orderHasNoHeldMarketRefund,
+} from "../../market-checkouts/services/MarketCheckoutRefundHold";
 import { resolveRestaurantCurrency } from "../../../shared/utils/restaurant-currency";
 
 export interface RefundPaymentInput {
@@ -90,10 +95,20 @@ export async function refundPaymentTransaction(
   // legacy backfill path below) fall back to the order total, where the two
   // figures are the same by construction.
   const [paymentRow] = await db
-    .select({ amountCents: paymentTransactions.amountCents })
+    .select({
+      amountCents: paymentTransactions.amountCents,
+      heldCents: marketRefundHeldCents,
+    })
     .from(paymentTransactions)
     .where(eq(paymentTransactions.transactionId, input.transactionId))
     .limit(1);
+  if ((paymentRow?.heldCents ?? 0) > 0) {
+    throw new ApiError(
+      "MARKET_CHECKOUT_REFUND_UNASSIGNED",
+      MARKET_REFUND_UNASSIGNED_MESSAGE,
+      409,
+    );
+  }
 
   const collectedCents = paymentRow?.amountCents ?? row.totalAmountCents ?? 0;
   const currentRefundTotalCents = row.refundAmountCents ?? 0;
@@ -162,6 +177,7 @@ export async function refundPaymentTransaction(
         // running total in SQL is what makes two concurrent refunds safe;
         // only the bound itself moved (#405).
         sql`${currentRefundCentsSql} + ${refundAmountCents} <= ${collectedCents}`,
+        orderHasNoHeldMarketRefund,
       ),
     );
 

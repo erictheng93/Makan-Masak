@@ -230,6 +230,7 @@ const ORDER_EVENT_KEYS: Record<string, string> = {
 const ACTION_KEYS: Record<string, string> = {
   menu_create: "auditLog.events.created",
   menu_delete: "auditLog.events.deleted",
+  menu_restore: "auditLog.events.restored",
   user_role_change: "auditLog.events.roleChanged",
   customer_pii_reveal: "auditLog.events.piiRevealed",
   customer_data_export: "auditLog.events.membersExported",

@@ -2219,6 +2219,24 @@ const zhTWCore = {
   },
 
   // 操作紀錄
+  deletedItems: {
+    open: "已刪除",
+    menuTitle: "已刪除的菜單品項",
+    menuHint:
+      "復原後會先維持停售，確認價格後再開放供應。原本的分類若已刪除，也會一併復原。",
+    tablesTitle: "已刪除的桌台",
+    tablesHint:
+      "復原後，之前印出的 QR code 會立刻重新生效，不必重印。如果貼紙曾遺失或外流，復原後請為這張桌台「備妥」並「啟用」新的 QR code，舊貼紙就會失效。",
+    capacity: "{count} 人座",
+    deletedOn: "{date} 刪除",
+    restore: "復原",
+    restored: "已復原「{name}」",
+    empty: "沒有可復原的項目",
+    loadFailed: "無法載入已刪除的項目，請關閉後再試一次。",
+    restoreFailed: "復原失敗，請再試一次。",
+    numberTaken:
+      "無法復原「{name}」：桌號已被其他桌台使用，請先修改那張桌台的桌號。",
+  },
   auditLog: {
     title: "操作紀錄",
     description: "誰在什麼時候改了什麼。",
@@ -2248,6 +2266,7 @@ const zhTWCore = {
       created: "新增{target}",
       updated: "修改{target}",
       deleted: "刪除{target}",
+      restored: "復原{target}",
       itemsAdded: "{target}加點",
       itemRemoved: "{target}移除餐點",
       itemQuantity: "{target}修改數量",

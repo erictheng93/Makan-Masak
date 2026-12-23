@@ -42,6 +42,14 @@
         {{ t("tables.qrModal.printAll") }}
       </button>
       <button
+        class="flex items-center px-5 py-2.5 rounded-full text-[13px] font-semibold bg-ios-text/10 text-ios-text hover:bg-ios-text/20 transition-colors"
+        data-testid="open-deleted-tables"
+        @click="showDeletedTables = true"
+      >
+        <Trash2 class="w-4 h-4 mr-1.5" />
+        {{ t("deletedItems.open") }}
+      </button>
+      <button
         class="flex items-center px-5 py-2.5 rounded-full text-[13px] font-semibold bg-primary-700 text-white hover:bg-primary-800 transition-colors shadow-sm"
         data-testid="open-create-table"
         @click="showTableModal = true"
@@ -50,6 +58,17 @@
         {{ t("tables.addTable") }}
       </button>
     </div>
+
+    <DeletedItemsModal
+      v-if="showDeletedTables"
+      :title="t('deletedItems.tablesTitle')"
+      :hint="t('deletedItems.tablesHint')"
+      :list-url="`/tables/deleted?restaurantId=${authStore.restaurantId}`"
+      item-url="/tables"
+      :describe="describeDeletedTable"
+      @restored="fetchTables"
+      @close="showDeletedTables = false"
+    />
 
     <!-- Filters -->
     <div class="card p-6">
@@ -607,6 +626,7 @@ import {
   ArrowLeftRight,
   Sparkles,
 } from "lucide-vue-next";
+import DeletedItemsModal from "@/components/common/DeletedItemsModal.vue";
 import QRModeSelector from "@/components/tables/QRModeSelector.vue";
 import QRCodeRenderer from "@/components/tables/QRCodeRenderer.vue";
 import {
@@ -628,6 +648,7 @@ const searchQuery = ref("");
 const statusFilter = ref("");
 const capacityFilter = ref("");
 const showTableModal = ref(false);
+const showDeletedTables = ref(false);
 const showQRModal = ref(false);
 
 type TableStatus = "available" | "occupied" | "maintenance";
@@ -1045,6 +1066,17 @@ const editTable = (table: TableViewModel) => {
 
 const canDeleteTable = (table: TableViewModel) =>
   table.status !== "occupied" && !table.currentOrderId;
+
+const describeDeletedTable = (table: {
+  id: number;
+  deletedAt: string;
+  number: string;
+  name: string | null;
+  capacity: number;
+}) => ({
+  name: [table.number, table.name].filter(Boolean).join(" · "),
+  detail: t("deletedItems.capacity", { count: table.capacity }),
+});
 
 const deleteTable = async (table: TableViewModel) => {
   if (!canDeleteTable(table)) {

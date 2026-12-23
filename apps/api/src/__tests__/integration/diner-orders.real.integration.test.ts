@@ -212,6 +212,30 @@ describe("Diner orders (real D1)", () => {
       expect(cancelled.order).not.toHaveProperty("internalNotes");
     });
 
+    it("cannot cancel it once the kitchen has started", async () => {
+      const shop = await seedShop();
+      const session = await login("+886911000019");
+      const order = await seed.order(shop.restaurantId, {
+        customerId: session.customer.id,
+      });
+      await testApp.testDb.drizzle
+        .update(orders)
+        .set({ status: "preparing" })
+        .where(eq(orders.id, String(order.id)));
+
+      const res = await post(
+        `/customers/me/orders/${order.id}/cancel`,
+        {},
+        { authorization: `Bearer ${session.accessToken}` },
+      );
+
+      expect(res.status).toBe(409);
+      expect((await readEnvelope(res)).error?.code).toBe(
+        "ORDER_NOT_CANCELLABLE",
+      );
+      expect((await orderRow(String(order.id))).status).toBe("preparing");
+    });
+
     it("answers 404 for someone else's order, on every route", async () => {
       const shop = await seedShop();
       const owner = await login("+886911000013");

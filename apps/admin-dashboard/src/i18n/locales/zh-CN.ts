@@ -2037,6 +2037,24 @@ const zhCN: Messages = {
     },
   },
 
+  deletedItems: {
+    open: "已删除",
+    menuTitle: "已删除的菜单品项",
+    menuHint:
+      "恢复后会先保持停售，确认价格后再开放供应。原来的分类若已删除，也会一并恢复。",
+    tablesTitle: "已删除的桌台",
+    tablesHint:
+      "恢复后，之前印出的二维码会立刻重新生效，不必重印。如果贴纸曾遗失或外流，恢复后请为这张桌台“备妥”并“启用”新的二维码，旧贴纸就会失效。",
+    capacity: "{count} 人座",
+    deletedOn: "{date} 删除",
+    restore: "恢复",
+    restored: "已恢复“{name}”",
+    empty: "没有可恢复的项目",
+    loadFailed: "无法加载已删除的项目，请关闭后重试。",
+    restoreFailed: "恢复失败，请重试。",
+    numberTaken:
+      "无法恢复“{name}”：桌号已被其他桌台使用，请先修改那张桌台的桌号。",
+  },
   auditLog: {
     title: "操作记录",
     description: "谁在什么时候改了什么。",
@@ -2066,6 +2084,7 @@ const zhCN: Messages = {
       created: "新增{target}",
       updated: "修改{target}",
       deleted: "删除{target}",
+      restored: "恢复{target}",
       itemsAdded: "{target}加点",
       itemRemoved: "{target}移除餐点",
       itemQuantity: "{target}修改数量",

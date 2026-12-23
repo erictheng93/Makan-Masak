@@ -29,6 +29,11 @@ import {
   isNoChangeAbort,
   prepareAbortIfNoChange,
 } from "../../payments/services/refundPayment";
+import {
+  MARKET_REFUND_UNASSIGNED_MESSAGE,
+  marketRefundHeldCents,
+  orderHasNoHeldMarketRefund,
+} from "../../market-checkouts/services/MarketCheckoutRefundHold";
 
 // K6 release gate: refunds issued while a shift is already closed must not
 // mutate the closed ledger totals or post a live cash movement. Instead the
@@ -155,7 +160,11 @@ export class RefundService {
       // 上限是「實際收到的錢」（MYR 現金進位後可能比訂單金額多 2 sen, #405），
       // 扣掉已退的（含 /payments/refund）與仍待審核的 POS 退款。
       const originalAmountCents = originalOrder.totalAmountCents ?? 0;
-      const collectedCents = await this.collectedCents(originalOrder);
+      const { collectedCents, heldCents } =
+        await this.collectedPayment(originalOrder);
+      if (heldCents > 0) {
+        return { success: false, error: MARKET_REFUND_UNASSIGNED_MESSAGE };
+      }
       const refundAmountCents = toRequiredCents(validatedData.refundAmount);
       if (refundAmountCents > collectedCents) {
         return {
@@ -244,6 +253,7 @@ export class RefundService {
         eq(orders.id, validatedData.originalOrderId),
         inArray(orders.paymentStatus, [...REFUNDABLE_PAYMENT_STATUSES]),
         sql`COALESCE(${orders.refundAmountCents}, 0) + (SELECT COALESCE(SUM(${refunds.refundAmountCents}), 0) FROM ${refunds} WHERE ${refunds.originalOrderId} = ${validatedData.originalOrderId} AND ${refunds.status} = 'processing') + ${refundAmountCents} <= ${collectedCents}`,
+        orderHasNoHeldMarketRefund,
       );
       const abortIfRefused = prepareAbortIfNoChange(
         this.db,
@@ -637,22 +647,33 @@ export class RefundService {
     });
   }
 
-  /** What the order's payment actually took, else the order total. */
-  private async collectedCents(order: {
+  /**
+   * What the order's payment actually took, else the order total, and any
+   * market refund still waiting for a vendor to be named.
+   */
+  private async collectedPayment(order: {
     paymentTransactionId: string | null;
     totalAmountCents: number | null;
-  }): Promise<number> {
+  }): Promise<{ collectedCents: number; heldCents: number }> {
     if (order.paymentTransactionId) {
       const [payment] = await this.db
-        .select({ amountCents: paymentTransactions.amountCents })
+        .select({
+          amountCents: paymentTransactions.amountCents,
+          heldCents: marketRefundHeldCents,
+        })
         .from(paymentTransactions)
         .where(
           eq(paymentTransactions.transactionId, order.paymentTransactionId),
         )
         .limit(1);
-      if (payment?.amountCents != null) return payment.amountCents;
+      if (payment?.amountCents != null) {
+        return {
+          collectedCents: payment.amountCents,
+          heldCents: payment.heldCents ?? 0,
+        };
+      }
     }
-    return order.totalAmountCents ?? 0;
+    return { collectedCents: order.totalAmountCents ?? 0, heldCents: 0 };
   }
 
   private buildOrderRefundUpdate(
@@ -741,7 +762,10 @@ export class RefundService {
 
       const metadata = parseRefundMetadata(refund.metadata);
       const refundAmountCents = refund.refundAmountCents ?? 0;
-      const collectedCents = await this.collectedCents(order);
+      const { collectedCents, heldCents } = await this.collectedPayment(order);
+      if (heldCents > 0) {
+        return { success: false, error: MARKET_REFUND_UNASSIGNED_MESSAGE };
+      }
       const completedAt = new Date();
       const statements: BatchItem<"sqlite">[] = [
         this.buildOrderRefundUpdate(
@@ -753,6 +777,7 @@ export class RefundService {
             inArray(orders.paymentStatus, [...REFUNDABLE_PAYMENT_STATUSES]),
             sql`EXISTS (SELECT 1 FROM ${refunds} WHERE ${refunds.id} = ${refundId} AND ${refunds.status} = 'processing')`,
             sql`COALESCE(${orders.refundAmountCents}, 0) + ${refundAmountCents} <= ${collectedCents}`,
+            orderHasNoHeldMarketRefund,
           ),
         ),
         prepareAbortIfNoChange(
