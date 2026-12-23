@@ -29,6 +29,30 @@ function request(
   );
 }
 
+describe("GET /info", () => {
+  // Public, so the exact shape is the point: no route list, env var names or
+  // tenant identity for an anonymous caller to start from.
+  it("returns only what the apps and deploy probes read", async () => {
+    const response = await request("/info", {
+      DEPLOYMENT_MODE: "independent",
+      TENANT_ID: "tenant-1",
+      TENANT_NAME: "Tenant",
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      name: "MakanMasak API",
+      version: "v1",
+      environment: "test",
+      disabledFeatures: [
+        { feature: "storedValueCredits" },
+        { feature: "tenantBackups" },
+        { feature: "customerWebPush" },
+      ],
+    });
+  });
+});
+
 describe("unlaunched feature gates", () => {
   // These requests are rejected on purpose; the error handler and CORS/CSRF
   // middleware log each rejection, which is not what these tests check.

@@ -104,21 +104,9 @@ describe("isFeatureEnabled", () => {
 describe("disabledFeatures", () => {
   it("reports only what is actually switched off", () => {
     expect(disabledFeatures({})).toEqual([
-      {
-        feature: "storedValueCredits",
-        flag: "STORED_VALUE_CREDITS_ENABLED",
-        prefix: "/credits",
-      },
-      {
-        feature: "tenantBackups",
-        flag: "TENANT_BACKUPS_ENABLED",
-        prefix: "/backup",
-      },
-      {
-        feature: "customerWebPush",
-        flag: "CUSTOMER_WEB_PUSH_ENABLED",
-        prefix: "/customer/push-subscriptions",
-      },
+      { feature: "storedValueCredits" },
+      { feature: "tenantBackups" },
+      { feature: "customerWebPush" },
     ]);
   });
 
@@ -130,17 +118,9 @@ describe("disabledFeatures", () => {
 
     // tenantBackups and customerWebPush stay in the list: both default off.
     expect(reported).toEqual([
-      {
-        feature: "tenantBackups",
-        flag: "TENANT_BACKUPS_ENABLED",
-        prefix: "/backup",
-      },
-      { feature: "webPush", flag: "WEB_PUSH_ENABLED", prefix: "/push" },
-      {
-        feature: "customerWebPush",
-        flag: "CUSTOMER_WEB_PUSH_ENABLED",
-        prefix: "/customer/push-subscriptions",
-      },
+      { feature: "tenantBackups" },
+      { feature: "webPush" },
+      { feature: "customerWebPush" },
     ]);
   });
 });

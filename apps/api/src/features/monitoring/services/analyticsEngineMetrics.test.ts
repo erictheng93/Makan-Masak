@@ -48,6 +48,14 @@ describe("buildApiRequestQuery", () => {
     expect(sql).not.toMatch(/toUInt\d*(OrZero)?\(/i);
   });
 
+  // The endpoint answers 503 while critical. Counting those would keep a polled
+  // system critical long after the fault itself was gone.
+  it("leaves the health endpoint's own responses out", () => {
+    expect(buildApiRequestQuery(config)).toContain(
+      "blob8 != '/api/v1/monitoring/health'",
+    );
+  });
+
   it("honours the window and slow-request threshold", () => {
     const sql = buildApiRequestQuery({
       ...config,

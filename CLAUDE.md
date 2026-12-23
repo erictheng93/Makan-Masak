@@ -1003,7 +1003,7 @@ secrets `SMOKE_ADMIN_USERNAME` and `SMOKE_ADMIN_PASSWORD` (administrator tier).
 
   | Endpoint | Checks dependencies? | Use for |
   | --- | --- | --- |
-  | `GET /info` | **No** — returns static metadata (version, deployment mode, endpoint list) | "Is the Worker running?" Smoke tests, LB liveness. Cheapest, no bindings touched |
+  | `GET /info` | **No** — returns static metadata (version, environment, names of switched-off features). Public because the customer app reads it before sign-in, so never add routes, env var names or tenant data | "Is the Worker running?" Smoke tests, LB liveness. Cheapest, no bindings touched |
   | `GET /api/v1/monitoring/health` | **Yes** — D1 `SELECT 1` + a KV read, plus API latency/error rate from Analytics Engine | "Are the dependencies healthy?" Dashboards, alerting, frequent polling |
   | `GET /api/v1/system/health` | **Yes** — same D1 probe, plus the same read-only KV probe | Either is fine to poll. This one additionally reports `servedByPrimary`/`servedByRegion` for the D1 read |
   | `GET /api/v1/system/health?deep=1` | **Yes** — D1, plus a KV put + get + background delete, plus an uptime-evidence write | Proving the KV **write** path. **Requires a bearer token** — the public exemption is path-matched and deliberately does not cover this |
