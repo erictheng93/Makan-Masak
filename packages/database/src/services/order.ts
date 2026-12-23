@@ -12,6 +12,7 @@ import {
   isNull,
   like,
   or,
+  type SQL,
 } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { BaseService } from "./base";
@@ -57,6 +58,10 @@ import {
 import { amountFromCents, fromCents, toRequiredCents } from "../utils/money";
 import { chunkForD1 } from "../utils/d1-chunk";
 import {
+  netOrderRevenueCents,
+  revenueReportableOrder,
+} from "../utils/order-analytics";
+import {
   recoverChargeRate,
   displayRestaurantCurrency,
   requireRestaurantCurrency,
@@ -89,9 +94,30 @@ const FINALIZED_PAYMENT_STATUSES: readonly string[] = [
   "partial_refunded",
 ] as const;
 
-// Money the restaurant is still holding. A diner cannot cancel these: nothing
-// would send it back. A fully `refunded` order is deliberately not listed.
-const HELD_PAYMENT_STATUSES = ["paid", "completed", "partial_refunded"];
+/**
+ * Money the restaurant is still holding. `cancelOrder` refuses these unless
+ * the caller hands it the refund to commit alongside. A fully `refunded` order
+ * is deliberately not listed.
+ */
+export const HELD_PAYMENT_STATUSES: readonly string[] = [
+  "paid",
+  "completed",
+  "partial_refunded",
+];
+
+/** A refund that commits in the same batch as the cancellation, or not at all. */
+export interface OrderCancellationRefund {
+  /** True only while the money held is still exactly what `writes` returns. */
+  guard: SQL;
+  /** Payment columns the cancelled order ends with. */
+  set: {
+    paymentStatus: "refunded";
+    refundAmountCents: number;
+    paymentTransactionId: string;
+  };
+  /** Ledger writes, run after the cancellation has won. */
+  writes: BatchItem<"sqlite">[];
+}
 
 function assertOrderTotalIsMutable(order: {
   paymentStatus?: string | null;
@@ -572,6 +598,9 @@ function toOrderStatus(value: string): OrderStatus {
 }
 
 function toOrderPaymentStatus(value: string | null): OrderPaymentStatus {
+  // Legacy spelling of `completed`; reading it as unpaid would hide the money
+  // a cancellation is about to refund.
+  if (value === "paid") return "completed";
   return value !== null &&
     (ORDER_PAYMENT_STATUSES as readonly string[]).includes(value)
     ? (value as OrderPaymentStatus)
@@ -2275,13 +2304,12 @@ export class OrderService extends BaseService {
     id: string,
     reason?: string,
     expectedVersion?: number,
-    /**
-     * `refusePaid`: a diner's own cancel. It must not strand their money, and
-     * it ends when the kitchen starts.
-     */
-    options: { refusePaid?: boolean } = {},
+    /** Required to cancel an order whose payment is still held. */
+    refund?: OrderCancellationRefund,
+    /** A diner's own cancel ends when the kitchen starts. */
+    byDiner = false,
   ): Promise<Order> {
-    const allowedStatuses = options.refusePaid
+    const allowedStatuses = byDiner
       ? dinerCancellableOrderStatuses
       : cancellableOrderStatuses;
     try {
@@ -2343,6 +2371,7 @@ export class OrderService extends BaseService {
             cancelledAt: now,
             updatedAt: now,
             version: sql`${orders.version} + 1`,
+            ...refund?.set,
           })
           .where(
             and(
@@ -2352,10 +2381,11 @@ export class OrderService extends BaseService {
               expectedVersion == null
                 ? undefined
                 : eq(orders.version, expectedVersion),
-              // Checked here as well: a payment can land after the read above.
-              options.refusePaid
-                ? sql`COALESCE(${orders.paymentStatus}, 'pending') NOT IN ${HELD_PAYMENT_STATUSES}`
-                : undefined,
+              // Payments and refunds do not move `version`, so either can land
+              // after the read above and has to be caught here.
+              refund
+                ? refund.guard
+                : sql`COALESCE(${orders.paymentStatus}, 'pending') NOT IN ${[...HELD_PAYMENT_STATUSES]}`,
             ),
           )
           .returning({ id: orders.id }),
@@ -2379,6 +2409,7 @@ export class OrderService extends BaseService {
           ).buildCancelledUsageWrites(id)),
         );
       }
+      if (refund) writeStatements.push(...refund.writes);
 
       let batchResults: unknown[];
       try {
@@ -2390,16 +2421,16 @@ export class OrderService extends BaseService {
           error instanceof Error &&
           /NOT NULL constraint failed: restaurants\.id/i.test(error.message)
         ) {
-          if (expectedVersion != null || options.refusePaid) {
-            if (options.refusePaid && (await this.hasHeldPayment(id))) {
+          const current = await this.getOrder(id);
+          if (current && allowedStatuses.includes(current.status)) {
+            if (!refund && (await this.hasHeldPayment(id))) {
               throw new Error("Paid order cannot be cancelled");
             }
-            const current = await this.getOrder(id);
+            // Still cancellable, so a refund's guard failed: the money held
+            // changed after the caller read it.
             if (
-              expectedVersion != null &&
-              current &&
-              allowedStatuses.includes(current.status) &&
-              current.version !== expectedVersion
+              refund ||
+              (expectedVersion != null && current.version !== expectedVersion)
             ) {
               throw new Error("Order version conflict");
             }
@@ -2447,7 +2478,7 @@ export class OrderService extends BaseService {
       .where(
         and(
           eq(orders.id, id),
-          inArray(orders.paymentStatus, HELD_PAYMENT_STATUSES),
+          inArray(orders.paymentStatus, [...HELD_PAYMENT_STATUSES]),
         ),
       )
       .limit(1);
@@ -2483,8 +2514,8 @@ export class OrderService extends BaseService {
       const stats = await this.db
         .select({
           totalOrders: count(),
-          totalRevenue: sql<number>`COALESCE(SUM(COALESCE(${orders.totalAmountCents}, 0)) / 100.0, 0)`,
-          avgOrderValue: sql<number>`COALESCE(AVG(COALESCE(${orders.totalAmountCents}, 0)) / 100.0, 0)`,
+          totalRevenue: sql<number>`COALESCE(SUM(${netOrderRevenueCents()}) / 100.0, 0)`,
+          avgOrderValue: sql<number>`COALESCE(AVG(CASE WHEN ${revenueReportableOrder()} THEN ${netOrderRevenueCents()} END) / 100.0, 0)`,
           pendingOrders: sql<number>`SUM(CASE WHEN ${orders.status} = 'pending' THEN 1 ELSE 0 END)`,
           preparingOrders: sql<number>`SUM(CASE WHEN ${orders.status} IN ('confirmed', 'preparing', 'ready') THEN 1 ELSE 0 END)`,
           completedOrders: sql<number>`SUM(CASE WHEN ${orders.status} IN ('delivered', 'paid') THEN 1 ELSE 0 END)`,
@@ -2520,8 +2551,8 @@ export class OrderService extends BaseService {
       const stats = await this.db
         .select({
           totalOrders: count(),
-          totalRevenue: sql<number>`SUM(COALESCE(${orders.totalAmountCents}, 0)) / 100.0`,
-          avgOrderValue: sql<number>`AVG(COALESCE(${orders.totalAmountCents}, 0)) / 100.0`,
+          totalRevenue: sql<number>`COALESCE(SUM(${netOrderRevenueCents()}) / 100.0, 0)`,
+          avgOrderValue: sql<number>`COALESCE(AVG(CASE WHEN ${revenueReportableOrder()} THEN ${netOrderRevenueCents()} END) / 100.0, 0)`,
           pendingOrders: sql<number>`SUM(CASE WHEN ${orders.status} = 'pending' THEN 1 ELSE 0 END)`,
           confirmedOrders: sql<number>`SUM(CASE WHEN ${orders.status} = 'confirmed' THEN 1 ELSE 0 END)`,
           completedOrders: sql<number>`SUM(CASE WHEN ${orders.status} IN ('delivered', 'paid') THEN 1 ELSE 0 END)`,
@@ -2825,6 +2856,9 @@ export class OrderService extends BaseService {
           discountAmount: fromCents(discountAmountCents),
         })) ?? undefined,
       totalAmount: amountFromCents(order.totalAmountCents) ?? 0,
+      ...(order.refundAmountCents
+        ? { refundAmount: fromCents(order.refundAmountCents) }
+        : {}),
       customerInfo: order.customerInfo ?? undefined,
       estimatedPrepTime: order.estimatedPrepTime ?? undefined,
       actualPrepTime: order.actualPrepTime ?? undefined,

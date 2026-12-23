@@ -56,6 +56,8 @@ export const SERVICE_BOOKING_PAYMENT_STATUS = {
   UNPAID: "unpaid",
   DEPOSIT_PAID: "deposit_paid",
   PAID: "paid",
+  /** `amount_paid_cents` keeps what was collected and has been returned. */
+  REFUNDED: "refunded",
 } as const;
 export type ServiceBookingPaymentStatus =
   (typeof SERVICE_BOOKING_PAYMENT_STATUS)[keyof typeof SERVICE_BOOKING_PAYMENT_STATUS];

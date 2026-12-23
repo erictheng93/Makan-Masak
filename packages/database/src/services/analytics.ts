@@ -31,6 +31,7 @@ import { displayRestaurantCurrencySql } from "../utils/market-currency";
 import { roundToCurrencyCents, type CurrencyCode } from "@makanmasak/utils";
 import {
   FULFILLED_ORDER_STATUSES,
+  netOrderRevenueCents,
   revenueRecognisedOrder,
   revenueReportableOrder,
 } from "../utils/order-analytics";
@@ -75,21 +76,9 @@ function recognisedRevenueCents(centsColumn: SQLWrapper): SQL<number> {
   END`;
 }
 
-/** Net amount for an order-level revenue report, including partial refunds. */
-function recognisedOrderRevenueCents(): SQL<number> {
-  return sql<number>`CASE
-    WHEN ${revenueReportableOrder()}
-    THEN CASE
-      WHEN COALESCE(${orders.refundAmountCents}, 0) >= ${orders.totalAmountCents} THEN 0
-      ELSE ${orders.totalAmountCents} - COALESCE(${orders.refundAmountCents}, 0)
-    END
-    ELSE 0
-  END`;
-}
-
 /** Aggregates the stored integer-cent revenue without converting to major units. */
 function sumOrderRevenueCents(): SQL<number> {
-  return sql<number>`coalesce(sum(${recognisedOrderRevenueCents()}), 0)`;
+  return sql<number>`coalesce(sum(${netOrderRevenueCents()}), 0)`;
 }
 
 type RevenueDataRow = {
@@ -309,7 +298,7 @@ export class AnalyticsService extends BaseService {
           currency,
           revenueCents: sumOrderRevenueCents(),
           orderCount: count(orders.id),
-          averageOrderValueCents: sql<number>`coalesce(avg(${recognisedOrderRevenueCents()}), 0)`,
+          averageOrderValueCents: sql<number>`coalesce(avg(${netOrderRevenueCents()}), 0)`,
         })
         .from(orders)
         .innerJoin(restaurants, eq(restaurants.id, orders.restaurantId))
@@ -394,7 +383,7 @@ export class AnalyticsService extends BaseService {
         .select({
           currency,
           totalRevenueCents: sumOrderRevenueCents(),
-          averageOrderValueCents: sql<number>`coalesce(avg(${recognisedOrderRevenueCents()}), 0)`,
+          averageOrderValueCents: sql<number>`coalesce(avg(${netOrderRevenueCents()}), 0)`,
         })
         .from(orders)
         .innerJoin(restaurants, eq(restaurants.id, orders.restaurantId))
@@ -535,7 +524,7 @@ export class AnalyticsService extends BaseService {
       .select({
         currency,
         totalCents: sumOrderRevenueCents(),
-        averageOrderValueCents: sql<number>`coalesce(avg(${recognisedOrderRevenueCents()}), 0)`,
+        averageOrderValueCents: sql<number>`coalesce(avg(${netOrderRevenueCents()}), 0)`,
       })
       .from(orders)
       .innerJoin(restaurants, eq(restaurants.id, orders.restaurantId))
@@ -1119,7 +1108,7 @@ export class AnalyticsService extends BaseService {
       // 今日營收和訂單數
       const todayStatsQuery = this.db
         .select({
-          revenue: sumMoneyAmount(recognisedOrderRevenueCents()),
+          revenue: sumMoneyAmount(netOrderRevenueCents()),
           orderCount: count(),
         })
         .from(orders)
@@ -1134,7 +1123,7 @@ export class AnalyticsService extends BaseService {
 
       const todayRevenueQuery = this.db
         .select({
-          revenue: sumMoneyAmount(recognisedOrderRevenueCents()),
+          revenue: sumMoneyAmount(netOrderRevenueCents()),
         })
         .from(orders)
         .where(
@@ -1149,7 +1138,7 @@ export class AnalyticsService extends BaseService {
       // 本月營收和訂單數
       const monthStatsQuery = this.db
         .select({
-          revenue: sumMoneyAmount(recognisedOrderRevenueCents()),
+          revenue: sumMoneyAmount(netOrderRevenueCents()),
           orderCount: count(),
         })
         .from(orders)
@@ -1164,7 +1153,7 @@ export class AnalyticsService extends BaseService {
 
       const monthRevenueQuery = this.db
         .select({
-          revenue: sumMoneyAmount(recognisedOrderRevenueCents()),
+          revenue: sumMoneyAmount(netOrderRevenueCents()),
         })
         .from(orders)
         .where(
@@ -1179,7 +1168,7 @@ export class AnalyticsService extends BaseService {
       // 上月資料（用於計算成長率）
       const lastMonthStatsQuery = this.db
         .select({
-          revenue: sumMoneyAmount(recognisedOrderRevenueCents()),
+          revenue: sumMoneyAmount(netOrderRevenueCents()),
           orderCount: count(),
         })
         .from(orders)
@@ -1194,7 +1183,7 @@ export class AnalyticsService extends BaseService {
 
       const lastMonthRevenueQuery = this.db
         .select({
-          revenue: sumMoneyAmount(recognisedOrderRevenueCents()),
+          revenue: sumMoneyAmount(netOrderRevenueCents()),
         })
         .from(orders)
         .where(

@@ -410,7 +410,7 @@
     "invalidEmail": "Please enter a valid email address",
     "invalidPhone": "Please enter a valid phone number",
     "forgotPasswordTitle": "Forgot Password",
-    "emailPlaceholderForgot": "your@email.com",
+    "emailPlaceholderForgot": "your{'@'}email.com",
     "backToLogin": "Back to Login",
     "newPassword": "New Password",
     "goToLogin": "Go to Login",
@@ -852,7 +852,8 @@
     "removeMemberFailed": "Could not remove this member.",
     "removedTitle": "You were removed from this group order",
     "removedDesc": "The host removed you from this group order, and your dishes were removed with you. To join again, scan the invite QR code again.",
-    "removedMenuHint": "Anything you add now goes to your own cart, not the group's."
+    "removedMenuHint": "Anything you add now goes to your own cart, not the group's.",
+    "cartFull": "The group cart is full (100 items at most). Remove something before adding more."
   },
   "messages": {
     "networkError": "Network connection failed, please check your connection",
@@ -1010,6 +1011,25 @@
       "consultation": "Consultation",
       "rental": "Rental",
       "activity": "Activity"
+    },
+    "errors": {
+      "BOOKING_DATE_IN_PAST": "That date has passed. Please choose another date.",
+      "VOUCHER_NOT_APPLICABLE": "That voucher does not apply to this service.",
+      "voucherUnavailable": "The voucher on this booking can no longer be used. Cancel and book again.",
+      "SERVICE_SLOT_FULL": "That time slot is full. Please choose another.",
+      "SERVICE_TIME_UNAVAILABLE": "That time is not available. Please choose another.",
+      "SERVICE_DAY_UNAVAILABLE": "This service is not offered on that day. Please choose another date.",
+      "SERVICE_BOOKING_CONTACT_MISMATCH": "The contact details do not match this booking. Check the phone or email.",
+      "BOOKING_PAID_CANCEL_REQUIRES_STAFF": "This booking was paid in cash. Please ask the shop to cancel it and refund you.",
+      "BOOKING_REFUND_FAILED": "Your booking is cancelled, but the refund did not go through. Please cancel again to retry it.",
+      "BOOKING_NOT_CANCELLABLE": "This booking can no longer be cancelled here. Please contact the shop.",
+      "BOOKING_NOT_PAYABLE": "This booking is not awaiting payment.",
+      "INSUFFICIENT_BALANCE": "Not enough credit balance.",
+      "CREDIT_PIN_REQUIRED": "Enter your PIN for this payment.",
+      "CREDIT_PIN_INVALID": "Incorrect PIN.",
+      "CREDIT_CARD_NOT_FOUND": "Credit card not found. Check the card ID.",
+      "CREDIT_CARD_LOCKED": "This card is locked. Please contact the shop.",
+      "CREDIT_CARD_INACTIVE": "This card is not active. Please contact the shop."
     }
   },
   "markets": {
@@ -1314,8 +1334,18 @@
         "VOUCHER_EXHAUSTED": "That voucher has been used up.",
         "VOUCHER_MIN_ORDER_NOT_MET": "This order is below the voucher's minimum spend.",
         "MARKET_CHECKOUT_ALREADY_PAID": "This order is already paid, so the voucher cannot change.",
-        "default": "Unable to apply the voucher. Please try again."
-      }
+        "default": "Unable to apply the voucher. Please try again.",
+        "VOUCHER_ALREADY_APPLIED": "A voucher is already applied. Remove it before using another.",
+        "VOUCHER_USER_LIMIT_REACHED": "You have already used this voucher as many times as allowed.",
+        "VOUCHER_REQUIRES_IDENTITY": "Sign in to use this voucher."
+      },
+      "payError": {
+        "MARKET_CHECKOUT_REFUNDED": "This order was refunded and cannot be paid again. Please place a new order.",
+        "MARKET_CHECKOUT_ORDER_CANCELLED": "One of the stall orders was cancelled, so the combined payment cannot go ahead. Please check with the stall.",
+        "MARKET_CHECKOUT_ORDER_ALREADY_PAID": "One of the stall orders is already paid, so the combined payment cannot go ahead. Please pay the others at their own stalls.",
+        "MARKET_CHECKOUT_ALREADY_PAID": "This order is already paid. Refresh the page to see its status."
+      },
+      "vendorActiveOrder": "You already have an order in progress at one of these stalls. Finish it before ordering again."
     }
   },
   "review": {

@@ -20,7 +20,7 @@ export interface EphemeralStore {
 /** Drizzle's D1 and better-sqlite3 drivers both satisfy this. */
 type EphemeralDb = Pick<
   ReturnType<typeof drizzle>,
-  "select" | "insert" | "delete"
+  "select" | "insert" | "update" | "delete"
 >;
 
 /**
@@ -88,6 +88,57 @@ export class D1EphemeralStore implements EphemeralStore {
       })
       .returning({ value: ephemeralKv.value });
     return row ? Number(row.value) : null;
+  }
+
+  /**
+   * `increment` for a window that is fixed when the first attempt is counted:
+   * later attempts do not move the expiry, and the caller learns when it is.
+   * One statement when allowed; a refusal reads the expiry afterwards.
+   */
+  async hit(
+    key: string,
+    options: { limit: number; expirationTtl: number },
+  ): Promise<{ count: number | null; expiresAt: number }> {
+    const now = this.now();
+    const expiresAt = new Date(now + options.expirationTtl * 1000);
+    const expired = lte(ephemeralKv.expiresAt, new Date(now));
+    const count = sql`CAST(${ephemeralKv.value} AS INTEGER)`;
+    const [row] = await this.db
+      .insert(ephemeralKv)
+      .values({ key, value: "1", expiresAt })
+      .onConflictDoUpdate({
+        target: ephemeralKv.key,
+        set: {
+          value: sql`CASE WHEN ${expired} THEN '1' ELSE CAST(${count} + 1 AS TEXT) END`,
+          expiresAt: sql`CASE WHEN ${expired} THEN ${expiresAt.getTime()} ELSE ${ephemeralKv.expiresAt} END`,
+        },
+        setWhere: or(expired, sql`${count} < ${options.limit}`),
+      })
+      .returning({
+        value: ephemeralKv.value,
+        expiresAt: ephemeralKv.expiresAt,
+      });
+    if (row) {
+      return { count: Number(row.value), expiresAt: row.expiresAt.getTime() };
+    }
+    const [current] = await this.db
+      .select({ expiresAt: ephemeralKv.expiresAt })
+      .from(ephemeralKv)
+      .where(eq(ephemeralKv.key, key))
+      .limit(1);
+    return {
+      count: null,
+      expiresAt: current?.expiresAt.getTime() ?? expiresAt.getTime(),
+    };
+  }
+
+  /** Give back one counted attempt, in one statement. */
+  async release(key: string): Promise<void> {
+    const count = sql`CAST(${ephemeralKv.value} AS INTEGER)`;
+    await this.db
+      .update(ephemeralKv)
+      .set({ value: sql`CAST(${count} - 1 AS TEXT)` })
+      .where(and(eq(ephemeralKv.key, key), sql`${count} > 0`));
   }
 
   async delete(key: string, expectedValue?: string): Promise<void> {

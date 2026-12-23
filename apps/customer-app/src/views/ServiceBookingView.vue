@@ -520,7 +520,8 @@
             <button
               v-if="
                 verifiedBooking.status === 'pending' ||
-                verifiedBooking.status === 'confirmed'
+                verifiedBooking.status === 'confirmed' ||
+                refundPending(verifiedBooking)
               "
               type="button"
               data-testid="service-booking-cancel"
@@ -700,6 +701,11 @@ async function loadAvailability() {
   }
 }
 
+function bookingErrorMessage(error: unknown, fallbackKey: string): string {
+  const key = `serviceBooking.errors.${(error as { code?: unknown })?.code}`;
+  return t(hasTranslation(key) ? key : fallbackKey);
+}
+
 async function createBooking() {
   if (!serviceItem.value || !selectedTime.value) return;
   isCreating.value = true;
@@ -735,7 +741,10 @@ async function createBooking() {
       return;
     }
     console.error("Create service booking failed:", error);
-    errorMessage.value = t("serviceBooking.createFailed");
+    errorMessage.value = bookingErrorMessage(
+      error,
+      "serviceBooking.createFailed",
+    );
   } finally {
     isCreating.value = false;
   }
@@ -762,7 +771,11 @@ async function payBooking() {
     successMessage.value = t("serviceBooking.paySuccess");
   } catch (error) {
     console.error("Pay service booking failed:", error);
-    errorMessage.value = t("serviceBooking.payFailed");
+    // At payment the voucher was accepted earlier and has stopped being usable.
+    errorMessage.value =
+      (error as { code?: unknown })?.code === "VOUCHER_NOT_APPLICABLE"
+        ? t("serviceBooking.errors.voucherUnavailable")
+        : bookingErrorMessage(error, "serviceBooking.payFailed");
   } finally {
     isPaying.value = false;
   }
@@ -781,6 +794,15 @@ async function verifyBooking() {
     console.error("Verify service booking failed:", error);
     errorMessage.value = t("serviceBooking.lookupFailed");
   }
+}
+
+/** Cancelled, but returning the credits failed: cancelling again retries it. */
+function refundPending(booking: ServiceBooking): boolean {
+  return (
+    booking.status === "cancelled" &&
+    booking.paymentMethod === "credits" &&
+    ["paid", "deposit_paid"].includes(booking.paymentStatus)
+  );
 }
 
 async function cancelVerifiedBooking() {
@@ -805,7 +827,10 @@ async function cancelVerifiedBooking() {
       ?.focus();
   } catch (error) {
     console.error("Cancel service booking failed:", error);
-    errorMessage.value = t("serviceBooking.cancelFailed");
+    errorMessage.value = bookingErrorMessage(
+      error,
+      "serviceBooking.cancelFailed",
+    );
   }
 }
 

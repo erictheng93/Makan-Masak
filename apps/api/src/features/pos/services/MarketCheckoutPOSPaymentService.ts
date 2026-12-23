@@ -1,5 +1,5 @@
 import { drizzle } from "drizzle-orm/d1";
-import { and, eq, inArray, notExists, sql } from "drizzle-orm";
+import { and, eq, inArray, notExists, or, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import {
   cashMovements,
@@ -237,6 +237,7 @@ export class MarketCheckoutPOSPaymentService {
       await this.db.batch([
         this.claimSession(
           input.checkoutId,
+          children.map((child) => child.order_id),
           payment,
           combineAppliedMarketCheckoutVouchers(reservedVouchers),
           nowMs,
@@ -493,10 +494,12 @@ export class MarketCheckoutPOSPaymentService {
 
   /**
    * Marks the session paid, or aborts the whole batch: when it is no longer
-   * claimable the CASE yields NULL and the NOT NULL column rejects it.
+   * claimable, or a vendor has cancelled an order since it was read, the CASE
+   * yields NULL and the NOT NULL column rejects it.
    */
   private claimSession(
     checkoutId: string,
+    orderIds: string[],
     payment: Record<string, unknown>,
     appliedVoucher: object | undefined,
     nowMs: number,
@@ -509,19 +512,15 @@ export class MarketCheckoutPOSPaymentService {
             ...CLAIMABLE_PAYMENT_STATUSES,
           ]),
           marketCheckoutSessionUnsettled(this.env, checkoutId),
-          // A vendor may have taken payment since the check above.
+          // A vendor may have cancelled or taken payment since the check above.
           notExists(
             this.db
               .select({ id: orders.id })
               .from(orders)
-              .innerJoin(
-                marketCheckoutChildOrders,
-                eq(marketCheckoutChildOrders.orderId, orders.id),
-              )
               .where(
                 and(
-                  eq(marketCheckoutChildOrders.checkoutId, checkoutId),
-                  orderAlreadyPaid,
+                  inArray(orders.id, orderIds),
+                  or(eq(orders.status, "cancelled"), orderAlreadyPaid),
                 ),
               ),
           ),

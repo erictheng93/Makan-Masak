@@ -86,6 +86,8 @@ export interface Order extends Omit<BaseEntity, "id"> {
   appliedCoupons?: AppliedCoupon[];
   couponCode?: string;
   totalAmount: number; // in cents
+  /** Already returned to the customer, in major units. Absent when nothing was. */
+  refundAmount?: number;
   /**
    * The restaurant's currency, present when the order was read together with
    * its restaurant (order history, order detail). Lists that span restaurants

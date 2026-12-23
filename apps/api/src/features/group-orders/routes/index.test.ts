@@ -178,6 +178,12 @@ function createRateLimitEnv() {
     // Guest tokens and the per-route rate-limit counters share this store.
     EPHEMERAL: {
       get: vi.fn(async (key: string) => kv.get(key) ?? null),
+      increment: vi.fn(async (key: string, options: { limit: number }) => {
+        const count = Number(kv.get(key) ?? "0");
+        if (count >= options.limit) return null;
+        kv.set(key, String(count + 1));
+        return count + 1;
+      }),
       put: vi.fn(
         async (
           key: string,

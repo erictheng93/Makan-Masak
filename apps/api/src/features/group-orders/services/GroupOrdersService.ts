@@ -130,6 +130,18 @@ function cartItemTotalAmount(item: {
 // group still accepts changes.
 const STAGED_CART_ITEM_STATUS = "staging";
 
+const GROUP_CART_LINE_LIMIT = 100;
+
+// Evaluated inside the publishing UPDATE, so parallel adds cannot exceed it.
+function groupCartHasRoom(groupOrderId: string) {
+  return sql`(
+    SELECT COUNT(*)
+    FROM ${groupCartItems}
+    WHERE ${groupCartItems.groupOrderId} = ${groupOrderId}
+      AND ${groupCartItems.status} = 'active'
+  ) < ${GROUP_CART_LINE_LIMIT}`;
+}
+
 function groupOrderIsActive(groupOrderId: string) {
   return sql`(
     SELECT ${groupOrders.status}
@@ -1210,7 +1222,11 @@ export class GroupOrdersService implements IGroupOrderService {
         .update(groupCartItems)
         .set({ status: "active", updatedAt: now })
         .where(
-          and(eq(groupCartItems.id, itemId), groupOrderIsActive(groupOrderId)),
+          and(
+            eq(groupCartItems.id, itemId),
+            groupOrderIsActive(groupOrderId),
+            groupCartHasRoom(groupOrderId),
+          ),
         )
         .returning({ id: groupCartItems.id });
 
@@ -1218,6 +1234,17 @@ export class GroupOrdersService implements IGroupOrderService {
         await this.db
           .delete(groupCartItems)
           .where(eq(groupCartItems.id, itemId));
+        const [group] = await this.db
+          .select({ status: groupOrders.status })
+          .from(groupOrders)
+          .where(eq(groupOrders.id, groupOrderId));
+        if (group?.status === "active") {
+          throw new ApiError(
+            "GROUP_CART_FULL",
+            `A group cart holds at most ${GROUP_CART_LINE_LIMIT} lines`,
+            409,
+          );
+        }
         return { success: false, error: "Group order is no longer active" };
       }
 
@@ -1292,6 +1319,7 @@ export class GroupOrdersService implements IGroupOrderService {
         restaurantId,
       };
     } catch (error) {
+      if (error instanceof ApiError) throw error;
       this.errorTracker.logError("addCartItem", error as Error, {
         groupOrderId,
         itemData,

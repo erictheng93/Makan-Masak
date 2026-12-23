@@ -495,6 +495,10 @@ const idID: Messages = {
     },
     confirms: {
       cancelOrder: "Apakah Anda yakin ingin membatalkan pesanan {number}?",
+      cancelPaidOrderCash:
+        "Batalkan pesanan {number}? Sistem hanya mencatat pengembalian dana dan tidak otomatis mengembalikan uang. Ambil {amount} dari laci kas dan serahkan kepada pelanggan.",
+      cancelPaidOrder:
+        "Batalkan pesanan {number}? Sistem hanya mencatat pengembalian dana {amount} dan tidak otomatis mengembalikan uang. Untuk pembayaran kartu, lakukan refund di mesin kartu; untuk tunai, ambil dari laci kas dan serahkan kepada pelanggan.",
       cancelOrderTitle: "Batalkan pesanan",
       cancelOrderConfirm: "Ya, batalkan pesanan",
       refundOrder:
@@ -504,6 +508,8 @@ const idID: Messages = {
     defaultCustomer: "Pelanggan Anonim",
     updateFailed: "Gagal memperbarui status pesanan",
     refundFailed: "Pengembalian dana gagal",
+    refundMarketUnassigned:
+      "Checkout pasar ini punya pengembalian dana yang belum ditetapkan ke lapak mana pun. Minta admin platform menetapkannya sebelum mengembalikan dana.",
   },
   tables: {
     title: "Manajemen Meja",
@@ -2966,6 +2972,8 @@ const idID: Messages = {
       no_show: "Tidak hadir",
     },
     actions: {
+      cancelAndRefund: "Batalkan dan kembalikan dana",
+      retryRefund: "Coba lagi pengembalian dana",
       confirmCash: "Konfirmasi Tunai",
       complete: "Selesai",
       noShow: "Tidak hadir",
@@ -2988,6 +2996,10 @@ const idID: Messages = {
       completeSuccess: "Reservasi selesai.",
       noShowSuccess: "Reservasi ditandai tidak hadir.",
       cancelSuccess: "Reservasi dibatalkan.",
+      cancelRefundConfirm:
+        "{amount} telah dibayar untuk reservasi ini dan akan dikembalikan. Kredit kembali ke kartu pelanggan; uang tunai harus Anda serahkan sendiri kepada pelanggan.",
+      cancelRefundFailed:
+        'Reservasi sudah dibatalkan, tetapi kredit belum dikembalikan. Gunakan "Coba lagi pengembalian dana" untuk mengulang.',
     },
   },
   owner: {
@@ -3948,6 +3960,18 @@ const idID: Messages = {
     marketCheckoutPayment: "Pembayaran Checkout Pasar",
     marketCheckoutId: "ID Checkout Pasar",
     marketCheckoutIdPlaceholder: "Masukkan ID checkout pasar",
+    marketCheckoutErrors: {
+      MARKET_CHECKOUT_NOT_PAYABLE:
+        "Checkout pasar ini tidak bisa dibayar di lapak pada status pembayaran saat ini.",
+      MARKET_CHECKOUT_REFUNDED:
+        "Checkout pasar ini sudah dikembalikan dananya. Jangan tagih lagi.",
+      MARKET_CHECKOUT_ORDER_CANCELLED:
+        "Salah satu pesanan lapak dibatalkan, jadi total gabungan tidak bisa ditagih.",
+      MARKET_CHECKOUT_ORDER_ALREADY_PAID:
+        "Salah satu pesanan lapak sudah dibayar di kasirnya sendiri. Tagih pesanan lain per lapak.",
+      MARKET_CHECKOUT_ALREADY_PAID:
+        "Checkout pasar ini sudah dibayar. Jangan tagih lagi.",
+    },
     marketCheckoutPaymentHint:
       "Menggunakan kasir yang dipilih dan shift aktif untuk pembayaran checkout pasar di tempat.",
     confirmMarketCheckoutPayment: "Konfirmasi Pembayaran Checkout Pasar",
@@ -5577,6 +5601,8 @@ const idID: Messages = {
     fetchFailed: "Gagal mengambil pesanan",
     updateStatusFailed: "Gagal memperbarui status pesanan",
     cancelFailed: "Gagal membatalkan pesanan",
+    marketPaidRefundFirst:
+      "Pesanan ini dibayar melalui checkout pasar. Minta platform mengembalikan dana checkout pasar terlebih dahulu, lalu batalkan pesanan.",
   },
   dashboardStore: {
     restaurantIdMissing: "ID Restoran tidak ditemukan",

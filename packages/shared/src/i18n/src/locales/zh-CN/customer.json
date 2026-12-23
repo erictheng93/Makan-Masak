@@ -410,7 +410,7 @@
     "invalidEmail": "请输入有效的Email格式",
     "invalidPhone": "请输入有效的手机号码",
     "forgotPasswordTitle": "忘记密码",
-    "emailPlaceholderForgot": "your@email.com",
+    "emailPlaceholderForgot": "your{'@'}email.com",
     "backToLogin": "返回登录",
     "newPassword": "新密码",
     "goToLogin": "前往登录",
@@ -852,7 +852,8 @@
     "removeMemberFailed": "无法移除这位成员。",
     "removedTitle": "你已被移出这个组团",
     "removedDesc": "发起人把你移出了这个组团，你点的菜也一并删除了。如需加入，请再扫一次邀请二维码。",
-    "removedMenuHint": "现在加入的菜会放进你自己的购物车，不会算进组团。"
+    "removedMenuHint": "现在加入的菜会放进你自己的购物车，不会算进组团。",
+    "cartFull": "拼单购物车已满（最多 100 项），请先移除部分餐点。"
   },
   "messages": {
     "networkError": "网络连接失败，请检查您的网络连接",
@@ -1010,6 +1011,25 @@
       "consultation": "咨询",
       "rental": "租借",
       "activity": "活动"
+    },
+    "errors": {
+      "BOOKING_DATE_IN_PAST": "不能预约过去的日期，请重新选择日期。",
+      "VOUCHER_NOT_APPLICABLE": "这张券不适用于此服务。",
+      "voucherUnavailable": "此预约使用的券已无法使用，请取消后重新预约。",
+      "SERVICE_SLOT_FULL": "此时段已约满，请选择其他时段。",
+      "SERVICE_TIME_UNAVAILABLE": "此时间无法预约，请选择其他时段。",
+      "SERVICE_DAY_UNAVAILABLE": "这一天不提供此服务，请选择其他日期。",
+      "SERVICE_BOOKING_CONTACT_MISMATCH": "联系方式与预约记录不符，请确认电话或 Email。",
+      "BOOKING_PAID_CANCEL_REQUIRES_STAFF": "此预约以现金付款，请联系店家取消并退款。",
+      "BOOKING_REFUND_FAILED": "预约已取消，但退款未完成。请再按一次取消以重试退款。",
+      "BOOKING_NOT_CANCELLABLE": "此预约目前无法取消，请直接联系店家。",
+      "BOOKING_NOT_PAYABLE": "此预约目前无需付款或无法付款。",
+      "INSUFFICIENT_BALANCE": "代币余额不足。",
+      "CREDIT_PIN_REQUIRED": "此笔付款需要输入 PIN 码。",
+      "CREDIT_PIN_INVALID": "PIN 码错误。",
+      "CREDIT_CARD_NOT_FOUND": "找不到这张代币卡，请确认卡号。",
+      "CREDIT_CARD_LOCKED": "此代币卡已锁定，请联系店家。",
+      "CREDIT_CARD_INACTIVE": "此代币卡已停用，请联系店家。"
     }
   },
   "markets": {
@@ -1314,8 +1334,18 @@
         "VOUCHER_EXHAUSTED": "这张券已用完。",
         "VOUCHER_MIN_ORDER_NOT_MET": "尚未达到这张券的最低消费。",
         "MARKET_CHECKOUT_ALREADY_PAID": "此订单已付款，无法变更券。",
-        "default": "应用券失败，请稍后再试。"
-      }
+        "default": "应用券失败，请稍后再试。",
+        "VOUCHER_ALREADY_APPLIED": "此订单已使用券，请先移除再换一张。",
+        "VOUCHER_USER_LIMIT_REACHED": "这张券你已达可使用次数。",
+        "VOUCHER_REQUIRES_IDENTITY": "请先登录再使用这张券。"
+      },
+      "payError": {
+        "MARKET_CHECKOUT_REFUNDED": "此订单已退款，无法再次付款。如需购买请重新下单。",
+        "MARKET_CHECKOUT_ORDER_CANCELLED": "其中有摊位订单已取消，无法联合付款，请向摊位确认。",
+        "MARKET_CHECKOUT_ORDER_ALREADY_PAID": "其中有摊位订单已付款，无法联合付款，其余订单请到各摊位付款。",
+        "MARKET_CHECKOUT_ALREADY_PAID": "此订单已付款，请刷新页面查看最新状态。"
+      },
+      "vendorActiveOrder": "此摊位已有一笔进行中的订单，请完成后再下单。"
     }
   },
   "review": {

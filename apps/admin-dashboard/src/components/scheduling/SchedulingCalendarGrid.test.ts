@@ -1,18 +1,13 @@
 // @vitest-environment jsdom
 
 import { mount } from "@vue/test-utils";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import SchedulingCalendarGrid from "./SchedulingCalendarGrid.vue";
 import type { EmployeeSchedule, ShiftTemplate } from "@/types/scheduling";
 
-// Identity `t`, matching the other component tests here. It means the assertion
-// below sees the key rather than "已離職" — enough to prove the suffix is
-// appended and to which name, which is what this component decides. Whether the
-// key resolves in all six locales is the i18n coverage check's job, not this
-// test's.
-vi.mock("vue-i18n", () => ({
-  useI18n: () => ({ t: (key: string) => key }),
-}));
+// `@/i18n` is deliberately not mocked. This component once imported `useI18n`
+// from vue-i18n, which the admin app never installs, so the scheduling page
+// crashed in production while a mock of that module kept these tests green.
 
 const shiftTemplate = {
   id: 1,
@@ -71,7 +66,7 @@ describe("SchedulingCalendarGrid departed employees (#337)", () => {
       }),
     ]);
 
-    expect(wrapper.text()).toContain("Chen Departing（users.roster.archived）");
+    expect(wrapper.text()).toContain("Chen Departing（已離職）");
   });
 
   it("leaves a current employee's name alone", () => {
@@ -82,7 +77,7 @@ describe("SchedulingCalendarGrid departed employees (#337)", () => {
     ]);
 
     expect(wrapper.text()).toContain("Lin Staying");
-    expect(wrapper.text()).not.toContain("users.roster.archived");
+    expect(wrapper.text()).not.toContain("已離職");
   });
 
   it("falls back to the flat employeeName the list endpoint also sends", () => {
@@ -94,6 +89,6 @@ describe("SchedulingCalendarGrid departed employees (#337)", () => {
     ]);
 
     expect(wrapper.text()).toContain("Wong Legacy");
-    expect(wrapper.text()).not.toContain("users.roster.archived");
+    expect(wrapper.text()).not.toContain("已離職");
   });
 });

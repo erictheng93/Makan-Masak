@@ -1,4 +1,4 @@
-import { and, inArray, notInArray, type SQL } from "drizzle-orm";
+import { and, inArray, notInArray, sql, type SQL } from "drizzle-orm";
 import { orders } from "../schema";
 
 /** Order workflow states that prove the kitchen/service fulfilled the order. */
@@ -48,4 +48,16 @@ export function revenueReportableOrder(): SQL {
     inArray(orders.paymentStatus, REVENUE_REPORTABLE_PAYMENT_STATUSES),
     notInArray(orders.status, ["cancelled", "refunded"]),
   )!;
+}
+
+/** Net amount for an order-level revenue report, including partial refunds. */
+export function netOrderRevenueCents(): SQL<number> {
+  return sql<number>`CASE
+    WHEN ${revenueReportableOrder()}
+    THEN CASE
+      WHEN COALESCE(${orders.refundAmountCents}, 0) >= ${orders.totalAmountCents} THEN 0
+      ELSE ${orders.totalAmountCents} - COALESCE(${orders.refundAmountCents}, 0)
+    END
+    ELSE 0
+  END`;
 }

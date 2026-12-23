@@ -495,6 +495,10 @@ const enUS: Messages = {
     },
     confirms: {
       cancelOrder: "Are you sure you want to cancel order {number}?",
+      cancelPaidOrderCash:
+        "Cancel order {number}? The system only records the refund. It does not return the money. Take {amount} from the cash drawer and give it to the customer.",
+      cancelPaidOrder:
+        "Cancel order {number}? The system only records the {amount} refund. It does not return the money. Refund any card payment on the card terminal, and return any cash from the drawer.",
       cancelOrderTitle: "Cancel order",
       cancelOrderConfirm: "Yes, cancel order",
       refundOrder: "Refund order {number}? This cannot be undone.",
@@ -503,6 +507,8 @@ const enUS: Messages = {
     defaultCustomer: "Anonymous",
     updateFailed: "Failed to update order status",
     refundFailed: "Refund failed",
+    refundMarketUnassigned:
+      "This market checkout has a refund that no stall has been assigned to yet. Ask the platform admin to assign it before refunding.",
   },
   tables: {
     title: "Table Management",
@@ -2947,6 +2953,8 @@ const enUS: Messages = {
       no_show: "No-show",
     },
     actions: {
+      cancelAndRefund: "Cancel and refund",
+      retryRefund: "Retry refund",
       confirmCash: "Confirm Cash",
       complete: "Complete",
       noShow: "No-show",
@@ -2969,6 +2977,10 @@ const enUS: Messages = {
       completeSuccess: "Booking completed.",
       noShowSuccess: "Booking marked as no-show.",
       cancelSuccess: "Booking cancelled.",
+      cancelRefundConfirm:
+        "{amount} was paid for this booking and will be refunded. Credits return to the customer's card; hand cash back to the customer yourself.",
+      cancelRefundFailed:
+        'The booking is cancelled, but the credits were not returned. Use "Retry refund" to try again.',
     },
   },
   owner: {
@@ -3920,6 +3932,18 @@ const enUS: Messages = {
     marketCheckoutPayment: "Market Checkout Payment",
     marketCheckoutId: "Market Checkout ID",
     marketCheckoutIdPlaceholder: "Enter market checkout ID",
+    marketCheckoutErrors: {
+      MARKET_CHECKOUT_NOT_PAYABLE:
+        "This market checkout cannot be paid at the stall in its current payment state.",
+      MARKET_CHECKOUT_REFUNDED:
+        "This market checkout was refunded. Do not collect payment again.",
+      MARKET_CHECKOUT_ORDER_CANCELLED:
+        "One of the stall orders was cancelled, so the combined amount cannot be collected.",
+      MARKET_CHECKOUT_ORDER_ALREADY_PAID:
+        "One of the stall orders was already paid at its own counter. Collect the others stall by stall.",
+      MARKET_CHECKOUT_ALREADY_PAID:
+        "This market checkout is already paid. Do not collect payment again.",
+    },
     marketCheckoutPaymentHint:
       "Uses the selected register and active shift for onsite market checkout payment.",
     confirmMarketCheckoutPayment: "Confirm Market Checkout Payment",
@@ -5548,6 +5572,8 @@ const enUS: Messages = {
     fetchFailed: "Failed to fetch orders",
     updateStatusFailed: "Failed to update order status",
     cancelFailed: "Failed to cancel order",
+    marketPaidRefundFirst:
+      "This order was paid through a market checkout. Ask the platform to refund the market checkout first, then cancel it.",
   },
   dashboardStore: {
     restaurantIdMissing: "Restaurant ID not found",

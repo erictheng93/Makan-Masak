@@ -171,6 +171,7 @@ export class WaitingListService extends BaseService {
       | "waiting_list_called"
       | "waiting_list_expired",
     data: Record<string, string>,
+    maySend?: () => Promise<boolean>,
   ): Promise<void> {
     try {
       const { createSmsProvider } = await import("./sms");
@@ -180,6 +181,7 @@ export class WaitingListService extends BaseService {
       const { notificationTemplates } = await import("./NotificationService");
       const template = notificationTemplates[category];
       if (!template?.body) return;
+      if (maySend && !(await maySend())) return;
 
       let body = template.body;
       for (const [key, value] of Object.entries(data)) {
@@ -281,6 +283,8 @@ export class WaitingListService extends BaseService {
    */
   async joinWaitingList(
     data: JoinWaitingListRequest,
+    /** Asked only when a confirmation is about to be sent; false skips it. */
+    options: { maySendSms?: () => Promise<boolean> } = {},
   ): Promise<WaitingListResponse> {
     try {
       const now = Date.now();
@@ -388,6 +392,7 @@ export class WaitingListService extends BaseService {
               entry.estimatedWaitMinutes || DEFAULT_WAIT_MINUTES,
             ),
           },
+          options.maySendSms,
         ),
       );
 

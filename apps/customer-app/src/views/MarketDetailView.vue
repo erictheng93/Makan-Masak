@@ -1178,7 +1178,13 @@ async function submitMarketCheckout() {
       toast.error(t("markets.detail.vendorNotOpenToday"));
       return;
     }
-    toast.error(t("markets.detail.checkoutFailed"));
+    toast.error(
+      t(
+        code === "MARKET_VENDOR_ACTIVE_ORDER_EXISTS"
+          ? "markets.checkout.vendorActiveOrder"
+          : "markets.detail.checkoutFailed",
+      ),
+    );
   } finally {
     isSubmittingMarketCheckout.value = false;
   }

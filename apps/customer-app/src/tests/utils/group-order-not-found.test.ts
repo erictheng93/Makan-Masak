@@ -1,5 +1,8 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { isGroupOrderNotFound } from "@/utils/group-order-error";
+import {
+  getGroupOrderErrorI18nKey,
+  isGroupOrderNotFound,
+} from "@/utils/group-order-error";
 
 // `@/services/api` validates its config the moment it is imported, so the real
 // exception class only becomes reachable once the env it wants is present.
@@ -61,5 +64,15 @@ describe("group order not-found detection", () => {
     expect(
       isGroupOrderNotFound(new Error("Request failed with status 404")),
     ).toBe(false);
+  });
+});
+
+describe("group order API failure copy", () => {
+  it("says the cart is full when the API refuses another line", () => {
+    const error = new ApiException("GROUP_CART_FULL", "x", undefined, 409);
+
+    expect(getGroupOrderErrorI18nKey(error, "group.addItemFailed")).toBe(
+      "group.cartFull",
+    );
   });
 });

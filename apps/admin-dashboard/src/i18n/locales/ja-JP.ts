@@ -491,6 +491,10 @@ const jaJP: Messages = {
     },
     confirms: {
       cancelOrder: "注文 {number} をキャンセルしてもよろしいですか？",
+      cancelPaidOrderCash:
+        "注文 {number} をキャンセルしますか？システムは返金を記録するだけで、お客様への返金は自動では行われません。レジから {amount} を取り出してお客様にお渡しください。",
+      cancelPaidOrder:
+        "注文 {number} をキャンセルしますか？システムは {amount} の返金を記録するだけで、お客様への返金は自動では行われません。カード払いの分は決済端末で返金し、現金の分はレジから取り出してお渡しください。",
       cancelOrderTitle: "注文をキャンセル",
       cancelOrderConfirm: "キャンセルする",
       refundOrder: "注文 {number} を返金しますか？この操作は取り消せません。",
@@ -499,6 +503,8 @@ const jaJP: Messages = {
     defaultCustomer: "匿名のお客様",
     updateFailed: "注文ステータスの更新に失敗しました",
     refundFailed: "返金に失敗しました",
+    refundMarketUnassigned:
+      "このマーケット会計には、負担する屋台が未指定の返金があります。先にプラットフォーム管理者へ指定を依頼してください。",
   },
   scheduling: {
     title: "従業員シフト",
@@ -2848,6 +2854,8 @@ const jaJP: Messages = {
       no_show: "無断キャンセル",
     },
     actions: {
+      cancelAndRefund: "キャンセルして返金",
+      retryRefund: "返金を再試行",
       confirmCash: "現金確認",
       complete: "完了",
       noShow: "無断キャンセル",
@@ -2870,6 +2878,10 @@ const jaJP: Messages = {
       completeSuccess: "予約が完了しました。",
       noShowSuccess: "予約を無断キャンセルとして記録しました。",
       cancelSuccess: "予約を取消しました。",
+      cancelRefundConfirm:
+        "この予約には {amount} が支払われており、返金されます。クレジットはお客様のカードに戻ります。現金はお客様に直接お返しください。",
+      cancelRefundFailed:
+        "予約はキャンセルされましたが、クレジットは返金されていません。「返金を再試行」を押してください。",
     },
   },
   owner: {
@@ -3933,6 +3945,18 @@ const jaJP: Messages = {
     marketCheckoutPayment: "市場会計支払い",
     marketCheckoutId: "市場会計 ID",
     marketCheckoutIdPlaceholder: "市場会計 ID を入力",
+    marketCheckoutErrors: {
+      MARKET_CHECKOUT_NOT_PAYABLE:
+        "このマーケット注文は現在の支払い状態では店頭で会計できません。",
+      MARKET_CHECKOUT_REFUNDED:
+        "このマーケット注文は返金済みです。再度会計しないでください。",
+      MARKET_CHECKOUT_ORDER_CANCELLED:
+        "店舗の注文の一つがキャンセルされたため、合算金額は会計できません。",
+      MARKET_CHECKOUT_ORDER_ALREADY_PAID:
+        "屋台の注文の一つは、その店のレジで支払い済みです。残りは屋台ごとに会計してください。",
+      MARKET_CHECKOUT_ALREADY_PAID:
+        "このマーケット注文は支払い済みです。二重に会計しないでください。",
+    },
     marketCheckoutPaymentHint:
       "選択中のレジと有効なシフトを使用して、現地の市場会計支払いを処理します。",
     confirmMarketCheckoutPayment: "市場会計支払いを確認",
@@ -5549,6 +5573,8 @@ const jaJP: Messages = {
     fetchFailed: "注文の取得に失敗しました",
     updateStatusFailed: "注文ステータスの更新に失敗しました",
     cancelFailed: "注文のキャンセルに失敗しました",
+    marketPaidRefundFirst:
+      "この注文はマーケットの一括会計で支払われています。先にプラットフォームへマーケット会計の返金を依頼してから、キャンセルしてください。",
   },
   dashboardStore: {
     restaurantIdMissing: "レストランIDが見つかりません",

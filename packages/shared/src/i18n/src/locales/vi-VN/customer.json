@@ -410,7 +410,7 @@
     "invalidEmail": "Vui lòng nhập địa chỉ email hợp lệ",
     "invalidPhone": "Vui lòng nhập số điện thoại hợp lệ",
     "forgotPasswordTitle": "Quên mật khẩu",
-    "emailPlaceholderForgot": "your@email.com",
+    "emailPlaceholderForgot": "your{'@'}email.com",
     "backToLogin": "Quay lại đăng nhập",
     "newPassword": "Mật khẩu mới",
     "goToLogin": "Đi đến đăng nhập",
@@ -852,7 +852,8 @@
     "removeMemberFailed": "Không thể xóa thành viên này.",
     "removedTitle": "Bạn đã bị xóa khỏi đơn nhóm này",
     "removedDesc": "Chủ nhóm đã xóa bạn khỏi đơn nhóm, các món bạn gọi cũng bị xóa. Muốn tham gia lại, hãy quét lại mã QR mời.",
-    "removedMenuHint": "Món bạn thêm từ giờ sẽ vào giỏ hàng của riêng bạn, không vào đơn nhóm."
+    "removedMenuHint": "Món bạn thêm từ giờ sẽ vào giỏ hàng của riêng bạn, không vào đơn nhóm.",
+    "cartFull": "Giỏ hàng nhóm đã đầy (tối đa 100 dòng). Hãy bỏ bớt món trước khi thêm."
   },
   "messages": {
     "networkError": "Kết nối mạng thất bại, vui lòng kiểm tra kết nối của bạn",
@@ -1010,6 +1011,25 @@
       "consultation": "Tư vấn",
       "rental": "Cho thuê",
       "activity": "Hoạt động"
+    },
+    "errors": {
+      "BOOKING_DATE_IN_PAST": "Ngày này đã qua. Vui lòng chọn ngày khác.",
+      "VOUCHER_NOT_APPLICABLE": "Voucher đó không áp dụng cho dịch vụ này.",
+      "voucherUnavailable": "Voucher của lịch hẹn này không còn dùng được. Hãy hủy và đặt lại.",
+      "SERVICE_SLOT_FULL": "Khung giờ này đã kín. Vui lòng chọn giờ khác.",
+      "SERVICE_TIME_UNAVAILABLE": "Giờ này không đặt được. Vui lòng chọn giờ khác.",
+      "SERVICE_DAY_UNAVAILABLE": "Dịch vụ không phục vụ ngày này. Vui lòng chọn ngày khác.",
+      "SERVICE_BOOKING_CONTACT_MISMATCH": "Thông tin liên hệ không khớp với lịch hẹn. Hãy kiểm tra số điện thoại hoặc email.",
+      "BOOKING_PAID_CANCEL_REQUIRES_STAFF": "Đặt chỗ này đã thanh toán bằng tiền mặt. Vui lòng nhờ cửa hàng hủy và hoàn tiền cho bạn.",
+      "BOOKING_REFUND_FAILED": "Đặt chỗ đã được huỷ nhưng hoàn tiền chưa thành công. Vui lòng huỷ lại để thử hoàn tiền lần nữa.",
+      "BOOKING_NOT_CANCELLABLE": "Không thể hủy lịch hẹn này tại đây. Vui lòng liên hệ cửa hàng.",
+      "BOOKING_NOT_PAYABLE": "Lịch hẹn này không ở trạng thái chờ thanh toán.",
+      "INSUFFICIENT_BALANCE": "Số dư không đủ.",
+      "CREDIT_PIN_REQUIRED": "Vui lòng nhập mã PIN cho giao dịch này.",
+      "CREDIT_PIN_INVALID": "Mã PIN không đúng.",
+      "CREDIT_CARD_NOT_FOUND": "Không tìm thấy thẻ. Hãy kiểm tra mã thẻ.",
+      "CREDIT_CARD_LOCKED": "Thẻ này đã bị khóa. Vui lòng liên hệ cửa hàng.",
+      "CREDIT_CARD_INACTIVE": "Thẻ này không còn hoạt động. Vui lòng liên hệ cửa hàng."
     }
   },
   "markets": {
@@ -1314,8 +1334,18 @@
         "VOUCHER_EXHAUSTED": "Voucher đó đã dùng hết.",
         "VOUCHER_MIN_ORDER_NOT_MET": "Đơn này chưa đạt mức chi tối thiểu của voucher.",
         "MARKET_CHECKOUT_ALREADY_PAID": "Đơn này đã thanh toán nên không đổi được voucher.",
-        "default": "Không thể áp dụng voucher. Vui lòng thử lại."
-      }
+        "default": "Không thể áp dụng voucher. Vui lòng thử lại.",
+        "VOUCHER_ALREADY_APPLIED": "Đơn đã có voucher. Hãy gỡ trước khi dùng voucher khác.",
+        "VOUCHER_USER_LIMIT_REACHED": "Bạn đã dùng hết số lượt cho voucher này.",
+        "VOUCHER_REQUIRES_IDENTITY": "Vui lòng đăng nhập để dùng voucher này."
+      },
+      "payError": {
+        "MARKET_CHECKOUT_REFUNDED": "Đơn này đã hoàn tiền nên không thể thanh toán lại. Vui lòng đặt đơn mới.",
+        "MARKET_CHECKOUT_ORDER_CANCELLED": "Một đơn của quầy đã bị hủy nên không thể thanh toán gộp. Vui lòng hỏi lại quầy.",
+        "MARKET_CHECKOUT_ORDER_ALREADY_PAID": "Một đơn của quầy đã được thanh toán nên không thể thanh toán gộp. Vui lòng trả các đơn còn lại tại từng quầy.",
+        "MARKET_CHECKOUT_ALREADY_PAID": "Đơn này đã được thanh toán. Hãy tải lại trang để xem trạng thái."
+      },
+      "vendorActiveOrder": "Bạn đang có một đơn chưa xong tại một trong các quầy. Hãy hoàn tất trước khi đặt tiếp."
     }
   },
   "review": {

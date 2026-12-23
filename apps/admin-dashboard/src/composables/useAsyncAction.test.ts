@@ -116,4 +116,20 @@ describe("useAsyncAction + global error handler", () => {
     expect(markErrorHandled).toHaveBeenCalledWith(error);
     expect(toast.error).toHaveBeenCalledOnce();
   });
+
+  it("prefers the translated text for a known error code", async () => {
+    const { run } = useAsyncAction(
+      async () => {
+        throw apiError(409, {
+          code: "MARKET_CHECKOUT_NOT_PAYABLE",
+          message: "server prose",
+        });
+      },
+      { codeMessages: { MARKET_CHECKOUT_NOT_PAYABLE: () => "translated" } },
+    );
+
+    await run();
+
+    expect(toast.error).toHaveBeenCalledWith("translated");
+  });
 });

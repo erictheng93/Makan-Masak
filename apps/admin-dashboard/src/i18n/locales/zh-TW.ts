@@ -485,6 +485,10 @@ const zhTWCore = {
     },
     confirms: {
       cancelOrder: "確定要取消訂單 {number} 嗎？",
+      cancelPaidOrderCash:
+        "取消訂單 {number}？系統只會記錄退款，不會自動把錢退給顧客。請從錢櫃取出 {amount} 交還顧客。",
+      cancelPaidOrder:
+        "取消訂單 {number}？系統只會記錄退款 {amount}，不會自動把錢退給顧客。刷卡的部分請到刷卡機操作退刷，現金的部分請從錢櫃取出交還。",
       cancelOrderTitle: "取消訂單",
       cancelOrderConfirm: "確定取消訂單",
       refundOrder: "確定要退款訂單 {number} 嗎？此操作無法復原。",
@@ -493,6 +497,8 @@ const zhTWCore = {
     defaultCustomer: "匿名客戶",
     updateFailed: "訂單狀態更新失敗",
     refundFailed: "退款失敗",
+    refundMarketUnassigned:
+      "這筆市集結帳有一筆退款尚未指定由哪一攤負擔，請先聯絡平台管理員處理，再辦理退款。",
   },
 
   // 桌台管理
@@ -2979,6 +2985,8 @@ const zhTWCore = {
       no_show: "未到",
     },
     actions: {
+      cancelAndRefund: "取消並退款",
+      retryRefund: "重試退款",
       confirmCash: "現金確認",
       complete: "完成",
       noShow: "未到",
@@ -3001,6 +3009,9 @@ const zhTWCore = {
       completeSuccess: "預約已完成。",
       noShowSuccess: "預約已標記未到。",
       cancelSuccess: "預約已取消。",
+      cancelRefundConfirm:
+        "此預約已付款 {amount}，取消後將會退款。儲值會退回顧客的卡；現金請自行交還給顧客。",
+      cancelRefundFailed: "預約已取消，但儲值尚未退回。請點選「重試退款」。",
     },
   },
 
@@ -3935,6 +3946,15 @@ const zhTWCore = {
     marketCheckoutPayment: "市場結帳收款",
     marketCheckoutId: "市場結帳 ID",
     marketCheckoutIdPlaceholder: "輸入市場結帳 ID",
+    marketCheckoutErrors: {
+      MARKET_CHECKOUT_NOT_PAYABLE: "此市場訂單目前的付款狀態無法在攤位收款。",
+      MARKET_CHECKOUT_REFUNDED: "此市場訂單已退款，請勿再次收款。",
+      MARKET_CHECKOUT_ORDER_CANCELLED:
+        "其中有攤位訂單已取消，無法收取合併款項。",
+      MARKET_CHECKOUT_ORDER_ALREADY_PAID:
+        "其中有攤位訂單已在該攤位付款，其餘訂單請分攤位各自收款。",
+      MARKET_CHECKOUT_ALREADY_PAID: "此市場訂單已付款，請勿重複收款。",
+    },
     marketCheckoutPaymentHint:
       "使用目前選取的收銀櫃與開啟中的班次完成現場市場結帳收款。",
     confirmMarketCheckoutPayment: "確認市場結帳收款",
@@ -5522,6 +5542,8 @@ const zhTWCore = {
     fetchFailed: "獲取訂單失敗",
     updateStatusFailed: "更新訂單狀態失敗",
     cancelFailed: "取消訂單失敗",
+    marketPaidRefundFirst:
+      "此訂單透過市集結帳付款。請先請平台退還市集結帳的款項，再取消訂單。",
   },
 
   // 儀表板 Store

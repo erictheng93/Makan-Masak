@@ -1,0 +1,493 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import {
+  menuItems,
+  orderItems,
+  OrderService,
+  orders,
+  paymentTransactions,
+} from "@makanmasak/database";
+import {
+  createRealIntegrationTestApp,
+  type RealIntegrationTestApp,
+} from "./helpers/real-test-app";
+import { buildSeedHelpers } from "./helpers/seed-helper";
+import { OrdersService } from "../../features/orders/services/OrdersService";
+import { ReportService } from "../../features/pos/services/ReportService";
+import { RefundService } from "../../features/pos/services/RefundService";
+import { PaymentService } from "../../features/payments/services/PaymentService";
+import {
+  prepareCancellationRefund,
+  refundPaymentTransaction,
+} from "../../features/payments/services/refundPayment";
+
+const REGISTER_ID = "018f0000-0000-7000-8000-0000000000a1";
+const SHIFT_ID = "018f0000-0000-7000-8000-0000000000b1";
+
+/**
+ * Cancelling a paid order must return its money. The cancellation, the stock,
+ * the payment ledger and the drawer share one D1 batch, which only a real
+ * database can show committing or rolling back.
+ */
+describe("cancelling a paid order - real D1", () => {
+  let testApp: RealIntegrationTestApp;
+  let seed: ReturnType<typeof buildSeedHelpers>;
+
+  beforeAll(async () => {
+    testApp = await createRealIntegrationTestApp();
+    seed = buildSeedHelpers(testApp.testDb);
+  }, 60_000);
+
+  afterAll(async () => {
+    await testApp?.dispose();
+  });
+
+  beforeEach(async () => {
+    await testApp.testDb.truncateAll();
+  });
+
+  async function run(sql: string, ...values: unknown[]) {
+    await testApp.env.DB.prepare(sql)
+      .bind(...values)
+      .run();
+  }
+
+  /** A NT$120 order for two of a dish with 8 left, optionally paid at a till. */
+  async function setup(options: { paid?: boolean } = {}) {
+    const restaurant = await seed.restaurant();
+    const restaurantId = String(restaurant.id);
+    const owner = await seed.user({ role: 1, restaurantId });
+    const item = await seed.menuItem(restaurantId, { inventoryCount: 8 });
+    const order = await seed.order(restaurantId, { status: "confirmed" });
+    const orderId = String(order.id);
+    await testApp.testDb.drizzle.insert(orderItems).values({
+      orderId,
+      menuItemId: item.id,
+      quantity: 2,
+      unitPriceCents: 6000,
+      totalPriceCents: 12000,
+      itemName: "Dish",
+    } as never);
+    const now = Date.now();
+    await run(
+      `INSERT INTO cash_registers (id, name, restaurant_id, created_at_ms, updated_at_ms)
+       VALUES (?, 'Front', ?, ?, ?)`,
+      REGISTER_ID,
+      restaurantId,
+      now,
+      now,
+    );
+    await run(
+      `INSERT INTO cash_shifts (id, register_id, operator_id, started_at_ms, status)
+       VALUES (?, ?, ?, ?, 'active')`,
+      SHIFT_ID,
+      REGISTER_ID,
+      owner.id,
+      now - 60_000,
+    );
+    const shop = { restaurantId, ownerId: owner.id, orderId, itemId: item.id };
+    if (options.paid !== false) await pay(shop);
+    return shop;
+  }
+  type Shop = {
+    restaurantId: string;
+    ownerId: string;
+    orderId: string;
+    itemId: number;
+  };
+
+  const staff = (shop: Shop, role = 1) => ({
+    id: shop.ownerId,
+    username: "staff",
+    role,
+    restaurantId: shop.restaurantId,
+  });
+
+  async function pay(shop: Shop, how: object = { paymentMode: "full" }) {
+    await new PaymentService(testApp.env).processPayment(
+      {
+        orderId: shop.orderId,
+        ...how,
+        amount: 120,
+        expectedTotal: 120,
+        method: "cash",
+        closeOrder: false,
+      } as never,
+      {
+        actor: { kind: "staff", user: staff(shop) },
+        pos: {
+          registerId: REGISTER_ID,
+          shiftId: SHIFT_ID,
+          operatorId: shop.ownerId,
+        },
+      },
+    );
+  }
+
+  function cancel(shop: Shop, role = 1, env = testApp.env) {
+    return new OrdersService(env).cancelOrder(
+      shop.orderId,
+      "Sold out",
+      shop.ownerId,
+      {
+        userId: shop.ownerId,
+        userRole: role,
+        userRestaurantId: shop.restaurantId,
+      },
+    );
+  }
+
+  async function refund(shop: Shop, amount: number) {
+    const [order] = await testApp.testDb.drizzle
+      .select({ transactionId: orders.paymentTransactionId })
+      .from(orders)
+      .where(eq(orders.id, shop.orderId));
+    return refundPaymentTransaction(
+      testApp.env,
+      { transactionId: order!.transactionId!, amount },
+      { user: staff(shop) },
+    );
+  }
+
+  function state(shop: Shop) {
+    return testApp.env.DB.prepare(
+      `SELECT o.status, o.payment_status AS paymentStatus,
+              o.refund_amount_cents AS refunded,
+              (SELECT inventory_count FROM menu_items WHERE id = ?) AS stock,
+              (SELECT group_concat(status) FROM payment_transactions) AS payments,
+              (SELECT COUNT(*) FROM refund_transactions) AS refundRows,
+              (SELECT SUM(amount_cents) FROM refund_transactions) AS refundRowCents,
+              (SELECT SUM(amount_cents) FROM cash_movements) AS drawerCents,
+              (SELECT total_refunds_cents FROM cash_shifts) AS shiftRefunds
+         FROM orders o WHERE o.id = ?`,
+    )
+      .bind(shop.itemId, shop.orderId)
+      .first();
+  }
+
+  const REFUNDED = {
+    status: "cancelled",
+    paymentStatus: "refunded",
+    refunded: 12000,
+    stock: 10,
+    payments: "refunded",
+    refundRows: 1,
+    refundRowCents: 12000,
+    drawerCents: 0,
+    shiftRefunds: 12000,
+  };
+  const PAID = {
+    status: "confirmed",
+    paymentStatus: "completed",
+    refunded: null,
+    stock: 8,
+    payments: "paid",
+    refundRows: 0,
+    refundRowCents: null,
+    drawerCents: 12000,
+    shiftRefunds: null,
+  };
+
+  it("returns the money, the stock and the drawer cash together", async () => {
+    const shop = await setup();
+    expect(await state(shop)).toEqual(PAID);
+
+    await expect(cancel(shop)).resolves.toMatchObject({ status: "cancelled" });
+
+    expect(await state(shop)).toEqual(REFUNDED);
+    const audit = await testApp.env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM payment_audit_log WHERE event_type = 'refund'`,
+    ).first();
+    expect(audit).toEqual({ n: 1 });
+  });
+
+  it("refunds once under two concurrent cancels", async () => {
+    const shop = await setup();
+    const results = await Promise.allSettled([cancel(shop), cancel(shop)]);
+
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(await state(shop)).toEqual(REFUNDED);
+  });
+
+  it("refunds only what an earlier partial refund left", async () => {
+    const shop = await setup();
+    await refund(shop, 50);
+    await cancel(shop);
+
+    const { results } = await testApp.env.DB.prepare(
+      `SELECT amount_cents AS amount FROM refund_transactions ORDER BY id`,
+    ).all();
+    expect(results).toEqual([{ amount: 5000 }, { amount: 7000 }]);
+    expect(await state(shop)).toMatchObject({
+      status: "cancelled",
+      paymentStatus: "refunded",
+      refunded: 12000,
+      drawerCents: 5000,
+      shiftRefunds: 7000,
+    });
+  });
+
+  it.each([
+    [
+      "a further partial refund",
+      (shop: Shop) => refund(shop, 50),
+      { paymentStatus: "partial_refunded", refunded: 7000 },
+    ],
+    [
+      "a refund recorded by status only",
+      (shop: Shop) =>
+        run(
+          "UPDATE orders SET payment_status = 'refunded' WHERE id = ?",
+          shop.orderId,
+        ),
+      { paymentStatus: "refunded", refunded: 2000 },
+    ],
+  ])(
+    "cancels nothing when %s lands after the amount was read",
+    async (_name, intrude, expected) => {
+      const shop = await setup();
+      await refund(shop, 20);
+      const prepared = await prepareCancellationRefund(testApp.env, {
+        orderId: shop.orderId,
+        reason: "Sold out",
+        actor: staff(shop),
+      });
+      await intrude(shop);
+
+      await expect(
+        new OrderService(testApp.env.DB, testApp.env as never).cancelOrder(
+          shop.orderId,
+          "Sold out",
+          undefined,
+          prepared,
+        ),
+      ).rejects.toThrow("Order version conflict");
+      expect(await state(shop)).toMatchObject({
+        status: "confirmed",
+        stock: 8,
+        ...expected,
+      });
+    },
+  );
+
+  it("refuses to cancel as unpaid once a payment has landed", async () => {
+    const shop = await setup({ paid: false });
+    let paid = false;
+    // The payment commits after the cancel read the order, before it writes.
+    const DB = new Proxy(testApp.env.DB, {
+      get(db, key) {
+        if (key === "batch") {
+          return async (statements: D1PreparedStatement[]) => {
+            if (!paid) {
+              paid = true;
+              await pay(shop);
+            }
+            return db.batch(statements);
+          };
+        }
+        const value = Reflect.get(db, key, db);
+        return typeof value === "function" ? value.bind(db) : value;
+      },
+    });
+
+    await expect(cancel(shop, 1, { ...testApp.env, DB })).rejects.toMatchObject(
+      { code: "ORDER_VERSION_CONFLICT", status: 409 },
+    );
+    expect(paid).toBe(true);
+    expect(await state(shop)).toEqual(PAID);
+
+    await cancel(shop);
+    expect(await state(shop)).toEqual(REFUNDED);
+  });
+
+  it("never returns more than was paid when a cancel races a refund", async () => {
+    const shop = await setup();
+    await Promise.allSettled([cancel(shop), refund(shop, 50)]);
+
+    const after = await state(shop);
+    expect(after!.refundRowCents).toBe(after!.refunded);
+    expect(after).toMatchObject(
+      after!.status === "cancelled"
+        ? { refunded: 12000, stock: 10 }
+        : { refunded: 5000, stock: 8 },
+    );
+  });
+
+  it.each(["refund_transactions", "payment_audit_log", "cash_movements"])(
+    "rolls everything back when the write to %s fails",
+    async (table) => {
+      const shop = await setup();
+      await run(
+        `CREATE TRIGGER fail_cancel BEFORE INSERT ON ${table}
+         BEGIN SELECT RAISE(ABORT, 'injected'); END`,
+      );
+      try {
+        await expect(cancel(shop)).rejects.toThrow();
+      } finally {
+        await run("DROP TRIGGER fail_cancel");
+      }
+      expect(await state(shop)).toEqual(PAID);
+
+      await cancel(shop);
+      expect(await state(shop)).toEqual(REFUNDED);
+    },
+  );
+
+  it("takes out of the drawer only the cash still in it", async () => {
+    const shop = await setup({ paid: false });
+    await pay(shop, {
+      paymentMode: "partial",
+      payments: [
+        { method: "cash", amount: 60 },
+        { method: "card", amount: 60 },
+      ],
+    });
+    // A till refund already handed back NT$50 of the NT$60 in cash.
+    await expect(
+      new RefundService(testApp.env.DB).processRefund(
+        {
+          originalOrderId: shop.orderId,
+          refundType: "partial",
+          refundAmount: 50,
+          refundMethod: "cash",
+          reasonCode: "customer_request",
+        },
+        REGISTER_ID,
+        shop.ownerId,
+        SHIFT_ID,
+      ),
+    ).resolves.toMatchObject({ success: true });
+
+    await cancel(shop);
+
+    expect(await state(shop)).toMatchObject({
+      paymentStatus: "refunded",
+      refunded: 12000,
+      refundRowCents: 7000,
+      drawerCents: 0,
+      shiftRefunds: 12000,
+    });
+  });
+
+  it("nets a refund out of the POS reports once", async () => {
+    const shop = await setup();
+    const report = new ReportService(testApp.env.DB);
+    const expectNetSales = async (netSales: number) => {
+      const shift = await report.generateShiftReport(SHIFT_ID);
+      const daily = await report.getDailyReport(shop.restaurantId);
+      expect(shift.data).toMatchObject({
+        reportData: { summary: { netSales } },
+      });
+      expect(daily.data).toMatchObject({ summary: { netSales } });
+    };
+    await expectNetSales(120);
+
+    await refund(shop, 50);
+    await expectNetSales(70);
+
+    await cancel(shop);
+    await expectNetSales(0);
+  });
+
+  it("leaves a closed shift's ledger alone", async () => {
+    const shop = await setup();
+    await run("UPDATE cash_shifts SET status = 'closed'");
+    await cancel(shop);
+
+    expect(await state(shop)).toEqual({
+      ...REFUNDED,
+      drawerCents: 12000,
+      shiftRefunds: null,
+    });
+  });
+
+  it.each([2, 3])("refuses role %i with 403", async (role) => {
+    const shop = await setup();
+    await expect(cancel(shop, role)).rejects.toMatchObject({
+      code: "INSUFFICIENT_ROLE",
+      status: 403,
+    });
+    expect(await state(shop)).toEqual(PAID);
+  });
+
+  it("refunds an order marked paid before the payment ledger existed", async () => {
+    const shop = await setup({ paid: false });
+    await testApp.testDb.drizzle
+      .update(orders)
+      .set({ paymentStatus: "paid" })
+      .where(eq(orders.id, shop.orderId));
+
+    await cancel(shop);
+
+    expect(await state(shop)).toEqual({
+      ...REFUNDED,
+      drawerCents: null,
+      shiftRefunds: null,
+    });
+  });
+
+  it("cancels an unpaid order without recording a refund", async () => {
+    const shop = await setup({ paid: false });
+    await cancel(shop);
+
+    expect(await state(shop)).toMatchObject({
+      status: "cancelled",
+      paymentStatus: "pending",
+      stock: 10,
+      refundRows: 0,
+    });
+  });
+
+  it("records a platform's own refund without touching the till", async () => {
+    const shop = await setup();
+    await new OrdersService(testApp.env).cancelOrder(
+      shop.orderId,
+      "Cancelled on uber_eats",
+      undefined,
+      undefined,
+      undefined,
+      { byPlatform: true },
+    );
+
+    expect(await state(shop)).toEqual({
+      ...REFUNDED,
+      drawerCents: 12000,
+      shiftRefunds: null,
+    });
+  });
+
+  it.each([
+    ["online", { source: "market_checkout", marketCheckoutId: "checkout-1" }],
+    [
+      "stall",
+      { source: "pos_market_checkout", marketCheckoutId: "checkout-1" },
+    ],
+  ])(
+    "refuses an order paid through a market checkout (%s)",
+    async (_name, metadata) => {
+      const shop = await setup();
+      await testApp.testDb.drizzle
+        .update(paymentTransactions)
+        .set({ metadata });
+
+      await expect(cancel(shop)).rejects.toMatchObject({
+        code: "MARKET_PAID_ORDER_REFUND_FIRST",
+        status: 409,
+      });
+      expect(await state(shop)).toEqual(PAID);
+    },
+  );
+
+  it("restores the stock of the cancelled order only", async () => {
+    const shop = await setup();
+    await cancel(shop);
+    await expect(cancel(shop)).rejects.toMatchObject({
+      code: "ORDER_NOT_CANCELLABLE",
+    });
+    const [item] = await testApp.testDb.drizzle
+      .select({ stock: menuItems.inventoryCount })
+      .from(menuItems)
+      .where(eq(menuItems.id, shop.itemId));
+    expect(item).toEqual({ stock: 10 });
+  });
+});

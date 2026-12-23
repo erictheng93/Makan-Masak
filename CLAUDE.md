@@ -477,6 +477,12 @@ set that split it (the `_@types+node@NN` segment is usually the culprit).
 `pnpm check:single-test-runner` is that same check as a gate — it runs in
 `verify:push` and in CI, and prints which packages landed on which instance.
 
+**Keep `esbuild` on one version too.** The `esbuild` entry in `overrides` does
+this. Vite 8 takes esbuild as an optional peer, so from Vite 8 on a second
+esbuild version splits vite, and vitest with it, exactly as above. Vite 7 has
+it as a plain dependency and does not split. When a wrangler bump wants a newer
+esbuild, move the override rather than dropping it.
+
 **`supports-color` is a fourth pin, and it is not an override.** `debug`
 declares `supports-color` as an optional peer, so pnpm 12 bubbles that peer up
 to every importer that reaches `debug` — which here is nearly all of them, via
