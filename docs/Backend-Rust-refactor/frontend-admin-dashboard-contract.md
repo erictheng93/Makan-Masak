@@ -172,7 +172,7 @@ The admin-dashboard no longer calls any of these: the store and the backup views
 
 `/monitoring/health`, `/monitoring/overview`, `/monitoring/metrics` (GET with query params, DELETE to reset), `/monitoring/alerts/rules` (CRUD-ish, paginated), `/monitoring/alerts/defaults`, `/monitoring/alerts/test`, `/monitoring/errors` (POST record error), `/monitoring/reports/performance`, **`/monitoring/alerts/recent?since=`** — this last one is polled every 15s by `monitoringWebSocket.ts` (see §4).
 
-### 2.18 System / error reporting (`utils/errorHandler.ts`, `composables/error-reporting.ts`, `composables/usePerformanceMonitor.ts`)
+### 2.18 System / error reporting (`utils/errorHandler.ts`, `composables/error-reporting.ts`)
 
 `POST /system/error-report` (bare `fetch()`, not the axios client — manually attaches `Authorization`/`X-CSRF-Token` from cookie, batches up to 50 queued errors with exponential-backoff retry up to 3x, `errorHandler.ts:102-181`), `POST /system/performance` (`apiClient.post`, `usePerformanceMonitor.ts:24`).
 
@@ -191,8 +191,7 @@ These domains call `api`/`apiClient` directly from `.vue` files rather than thro
 - **Integrations** (`components/settings/IntegrationsSettings.vue`): `/integrations/:restaurantId/uber_eats/connect` (post), `/integrations/:restaurantId/uber_eats` (put/delete), `/integrations/:restaurantId/uber_eats/menu-sync` (post).
 - **Group orders** (`services/groupOrdersService.ts`): `/orders/group*` — full CRUD + cart + split-bill + share-code + QR + stats + CSV export (`/orders/group/export`, blob).
 - **Push notifications** (`utils/push-notifications.ts`): `POST /push/subscribe` (body includes `user_type: "admin"`, `role`, optional `restaurant_id`, `device_info`), `PUT /admin/notification-settings`.
-- **Owner dashboard** (`services/ownerService.ts`): `/analytics/owner-dashboard`, `/analytics/financial-report`, `/analytics/realtime-dashboard` (also used by `statisticsService.ts`), `/alerts/:id/{resolve,escalate}`.
-- **Statistics** (`services/statisticsService.ts`): `/analytics/realtime-dashboard`, `/analytics/detailed-performance` — both polled on a client-managed interval (`startAutoRefresh`, default 30s), not pushed.
+- **Owner dashboard** (`services/ownerService.ts`): `/analytics/owner-dashboard`, `/analytics/financial-report`, `/analytics/realtime-dashboard`, `/alerts/:id/{resolve,escalate}`.
 - **Dashboard analytics** (`stores/dashboard.ts`): `/analytics/dashboard`, `/analytics/revenue`, `/analytics/products` — client defensively reads several alternate field names per data point (`point.label ?? point.date ?? point.week ?? point.month ?? point.year`, `point.revenue`, `point.orderCount ?? point.orders`) — **again evidence of a shape that has drifted over time**; a Rust rewrite should emit one canonical field name per value and this fallback chain becomes dead code, but must not remove any of the aliases without also updating the client.
 
 ---
@@ -237,7 +236,9 @@ There are **three independent realtime/near-realtime mechanisms** in this app, n
 
 Despite the name and the exported singleton `monitoringWebSocket`, this is **pure HTTP polling**, not a WebSocket — file header comment: "Alert notifications via periodic polling (replaces broken WebSocket)". `connect()` starts a 15s `setInterval` hitting `GET /monitoring/alerts/recent?since=<lastPollTimestamp>`; there is no `WebSocket`/`EventSource` object anywhere in this file. Any consumer expecting a live push channel here is actually getting up-to-15s-stale polled data.
 
-### 4.4 Server-Sent Events (`composables/useStatisticsSSE.ts`)
+### 4.4 Server-Sent Events (`composables/useStatisticsSSE.ts`, removed)
+
+The composable was never reachable and has been deleted. The description below records what it did.
 
 Real `EventSource` connection to `GET /analytics/sse` (confirmed to exist server-side at `apps/api/src/features/analytics/routes/index.ts:580`) on the **main API base** (via `apiUrl("/analytics/sse", VITE_API_BASE_URL)`), not the realtime worker. Named SSE event types listened for: `order_created`, `order_updated`, `order_completed`, `order_cancelled`, `statistics_update`, `heartbeat`, plus a generic unnamed `onmessage`. Client tracks `lastEventId` and resends it as a `?lastEventId=` query param on reconnect (standard SSE resume pattern — requires server support for `Last-Event-ID`-style replay via query param, not the `Last-Event-ID` header, since `EventSource` cannot set custom headers). 60s no-message timeout triggers a manual reconnect with exponential-ish backoff (`retryDelay * 1.5^attempt`, max 5 attempts).
 

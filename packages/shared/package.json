@@ -7,7 +7,7 @@
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
-    "lint": "eslint composables/**/*.ts directives/**/*.ts plugins/**/*.ts services/**/*.ts stores/**/*.ts types/**/*.ts utils/**/*.ts --no-warn-ignored"
+    "lint": "eslint composables/**/*.ts stores/**/*.ts types/**/*.ts utils/**/*.ts --no-warn-ignored"
   },
   "exports": {
     "./components/*": "./components/*",

@@ -3,56 +3,20 @@
   "generatedBy": "node scripts/check-ui-reachability.cjs --update-baseline",
   "apps": {
     "apps/admin-dashboard": {
-      "unreachableViews": ["apps/admin-dashboard/src/views/UsersView.vue"],
-      "unreachableComponents": [
-        "apps/admin-dashboard/src/components/PerformanceDashboard.vue",
-        "apps/admin-dashboard/src/components/PerformanceTrendChart.vue",
-        "apps/admin-dashboard/src/components/RoleBasedNavigation.vue",
-        "apps/admin-dashboard/src/components/StatCard.vue",
-        "apps/admin-dashboard/src/components/StatisticsDashboard.vue",
-        "apps/admin-dashboard/src/components/common/SkeletonLoader.vue",
-        "apps/admin-dashboard/src/components/monitoring/AdvancedFilterPanel.vue",
-        "apps/admin-dashboard/src/components/monitoring/DashboardLayoutEditor.vue",
-        "apps/admin-dashboard/src/components/monitoring/RealtimeMonitorPanel.vue",
-        "apps/admin-dashboard/src/components/payment/BankTransferInfo.vue",
-        "apps/admin-dashboard/src/components/payment/OrderSummary.vue",
-        "apps/admin-dashboard/src/components/payment/PaymentForm.vue",
-        "apps/admin-dashboard/src/components/payment/PaymentMethodSelector.vue",
-        "apps/admin-dashboard/src/components/payment/PaymentProcessing.vue",
-        "apps/admin-dashboard/src/components/payment/PaymentSteps.vue",
-        "apps/admin-dashboard/src/components/payment/StripeCardElement.vue",
-        "apps/admin-dashboard/src/components/ui/LoadingSpinner.vue"
-      ],
-      "unreachableOther": [
-        "apps/admin-dashboard/src/layouts/CashierLayout.vue"
-      ],
+      "unreachableViews": [],
+      "unreachableComponents": [],
+      "unreachableOther": [],
       "needsReview": []
     },
     "apps/customer-app": {
       "unreachableViews": [],
-      "unreachableComponents": [
-        "apps/customer-app/src/components/LazyImage.vue"
-      ],
+      "unreachableComponents": [],
       "unreachableOther": [],
       "needsReview": []
     },
     "apps/kitchen-display": {
       "unreachableViews": [],
-      "unreachableComponents": [
-        "apps/kitchen-display/src/components/KeyboardShortcutFeedback.vue",
-        "apps/kitchen-display/src/components/VirtualOrderGrid.vue",
-        "apps/kitchen-display/src/components/audio/AudioSettings.vue",
-        "apps/kitchen-display/src/components/audio/InteractiveAudioPanel.vue",
-        "apps/kitchen-display/src/components/error/ErrorReportsDashboard.vue",
-        "apps/kitchen-display/src/components/health/SystemHealthDashboard.vue",
-        "apps/kitchen-display/src/components/optimization/BundleAnalyzerPanel.vue",
-        "apps/kitchen-display/src/components/orders/BatchOperations.vue",
-        "apps/kitchen-display/src/components/orders/PriorityTimingManager.vue",
-        "apps/kitchen-display/src/components/performance/PerformanceDashboard.vue",
-        "apps/kitchen-display/src/components/shortcuts/EnhancedShortcutsPanel.vue",
-        "apps/kitchen-display/src/components/shortcuts/KeyboardShortcutsHelp.vue",
-        "apps/kitchen-display/src/components/statistics/InteractiveStatsPanel.vue"
-      ],
+      "unreachableComponents": [],
       "unreachableOther": [],
       "needsReview": []
     },

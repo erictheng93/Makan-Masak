@@ -396,7 +396,6 @@ export interface IOrdersService {
       caller?: CallerContext;
     },
   ): Promise<Order>;
-  deleteOrder(id: string, userId?: string): Promise<boolean>;
 
   // Status Management
   updateOrderStatus(

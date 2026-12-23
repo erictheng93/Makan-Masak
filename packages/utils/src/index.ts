@@ -16,14 +16,6 @@ export {
   type RequestDeduplicationOptions,
 } from "./request-deduplication";
 
-// Axios deduplication interceptor
-export {
-  installAxiosDeduplication,
-  skipDedup,
-  withDedupTTL,
-  combineConfigs,
-} from "./axios-deduplication-interceptor";
-
 // Error tracking
 export {
   ErrorTracker,

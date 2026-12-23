@@ -1,5 +1,7 @@
 # Bundle Size Optimization Guide
 
+> **Note:** `useDynamicComponents.ts` (customer app) was never used and has since been deleted.
+
 ## Overview
 
 This guide documents the bundle size optimization strategies implemented in MakanMakan to improve initial load performance and reduce bandwidth usage.

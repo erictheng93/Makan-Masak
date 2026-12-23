@@ -1,5 +1,10 @@
 # Request Deduplication Guide
 
+> **Removed:** the Axios interceptor (`installAxiosDeduplication`, `skipDedup`,
+> `withDedupTTL`, `combineConfigs`) and the customer-app
+> `useRequestDeduplication` composable were never used and have been deleted.
+> `RequestDeduplicator` remains. Ignore the sections below that describe them.
+
 ## Overview
 
 Request deduplication prevents duplicate API requests by caching in-flight requests and sharing the same promise across multiple callers. This significantly improves performance and reduces server load.

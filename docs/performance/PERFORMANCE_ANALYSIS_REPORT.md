@@ -1,5 +1,7 @@
 # MakanMakan Performance Analysis & Optimization Report
 
+> **Note:** kitchen-display `VirtualOrderGrid.vue` was never used and has since been deleted.
+
 **Analysis Date**: 2025-10-01
 **Architecture**: Cloudflare Workers + Vue.js 3 Serverless
 **Status**: Production-Ready System

@@ -1,5 +1,8 @@
 # 監控儀表板進階功能整合指南
 
+> **已移除：** `AdvancedFilterPanel.vue` 與 `DashboardLayoutEditor.vue` 因從未
+> 接上已刪除，本文中與這兩個元件有關的步驟不再適用。
+
 > ⚠️ **準確性提醒（2026-07-05）**：下方元件/服務/型別檔案本身確實存在，但
 > 「步驟 1-4」描述的整合工作**從未實際套用**到
 > `apps/admin-dashboard/src/views/MonitoringView.vue` —— 該檔案目前只 import

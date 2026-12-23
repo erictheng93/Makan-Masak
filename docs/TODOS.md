@@ -997,6 +997,11 @@ is not one here — every one is a root with no importer at all, so there is no
 edge shape to have missed — but re-check that app first if the tool ever
 disagrees with reality.
 
+**Update:** the owner approved deleting the admin-dashboard, kitchen-display and
+customer-app components still listed in the baseline, with the services and
+composables only they used. The baseline is now empty; the lists above are the
+history.
+
 **Do not bulk-delete on the count.** #344 needed a product decision, not a
 `rm`; the payment cluster is almost certainly a deferred feature; and the
 scheduling-analytics and backup views may be worth routing rather than

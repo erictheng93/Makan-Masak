@@ -1,6 +1,5 @@
 import {
   eq,
-  ne,
   and,
   asc,
   desc,
@@ -2581,47 +2580,6 @@ export class OrderService extends BaseService {
       );
     } catch (error) {
       this.handleError(error, "getDailyOrderStats");
-    }
-  }
-
-  // 更新訂單項目狀態 — Drizzle-based CAS: matches row only when the
-  // current status differs from the target, preventing two chefs from
-  // completing the same item in parallel (H2 release gate).
-  async updateOrderItemStatus(
-    itemId: number,
-    status: string,
-    notes?: string,
-  ): Promise<void> {
-    try {
-      const now = new Date();
-      const updateData: Partial<typeof orderItems.$inferInsert> = {
-        status,
-        updatedAt: now,
-      };
-      if (notes) {
-        updateData.kitchenNotes = notes;
-      }
-      if (status === "ready" || status === "completed") {
-        updateData.preparedAt = now;
-      }
-      if (status === "served") {
-        updateData.servedAt = now;
-      }
-      if (status === "cancelled") {
-        updateData.cancelledAt = now;
-      }
-
-      const updated = await this.db
-        .update(orderItems)
-        .set(updateData)
-        .where(and(eq(orderItems.id, itemId), ne(orderItems.status, status)))
-        .returning({ id: orderItems.id });
-
-      if (updated.length === 0) {
-        throw new Error("Order item status conflict");
-      }
-    } catch (error) {
-      this.handleError(error, "updateOrderItemStatus");
     }
   }
 

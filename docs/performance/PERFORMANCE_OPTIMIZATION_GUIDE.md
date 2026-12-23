@@ -1,5 +1,7 @@
 # Performance Optimization Implementation Guide
 
+> **Note:** kitchen-display `VirtualOrderGrid.vue` was never used and has since been deleted.
+
 **Quick Start Guide for MakanMakan Performance Improvements**
 
 This guide provides step-by-step instructions to implement the performance optimizations identified in the analysis. Each optimization is designed to be implemented independently without breaking existing functionality.

@@ -10,12 +10,9 @@
     "components/**/*.ts",
     "components/**/*.vue",
     "composables/**/*.ts",
-    "directives/**/*.ts",
-    "plugins/**/*.ts",
-    "services/**/*.ts",
     "stores/**/*.ts",
     "types/**/*.ts",
     "utils/**/*.ts"
   ],
-  "exclude": ["node_modules", "dist", "examples", "src/i18n", "**/*.test.ts"]
+  "exclude": ["node_modules", "dist", "src/i18n", "**/*.test.ts"]
 }
