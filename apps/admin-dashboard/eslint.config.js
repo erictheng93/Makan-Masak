@@ -22,6 +22,14 @@ export default [
     ],
   },
 
+  // eslint 10 looks up a config per file, so one run can load several of them
+  // and typescript-eslint can no longer infer which root applies.
+  {
+    languageOptions: {
+      parserOptions: { tsconfigRootDir: import.meta.dirname },
+    },
+  },
+
   // Base JavaScript config
   js.configs.recommended,
 
@@ -54,6 +62,9 @@ export default [
       },
     },
     rules: {
+      // New in eslint 10's recommended set. Attaching the cause changes what
+      // the API logs, so it needs its own review.
+      "preserve-caught-error": "off",
       "no-console": process.env.NODE_ENV === "production" ? "warn" : "off",
       "no-debugger": process.env.NODE_ENV === "production" ? "warn" : "off",
       // Standard Vue/TypeScript rules

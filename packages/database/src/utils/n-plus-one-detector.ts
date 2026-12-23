@@ -122,7 +122,7 @@ export class N1Detector {
   ): N1DetectionResult {
     const queryCount = queries.length;
     let severity: "low" | "medium" | "high" | "critical";
-    let suggestion = "";
+    let suggestion: string;
 
     if (queryCount >= this.threshold.critical) {
       severity = "critical";

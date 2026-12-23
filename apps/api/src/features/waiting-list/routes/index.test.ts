@@ -403,7 +403,7 @@ describe("waiting list routes", () => {
     });
 
     // An owner cannot widen the list to another shop through the query.
-    response = await request("/?restaurantId=rest-2");
+    await request("/?restaurantId=rest-2");
     expect(serviceFns.listWaitingList).toHaveBeenLastCalledWith(
       expect.objectContaining({ restaurantId: "rest-1" }),
     );
@@ -528,7 +528,7 @@ describe("waiting list routes", () => {
     expect(serviceFns.batchCallNext).toHaveBeenCalledWith("rest-1", 2);
 
     // An owner's body restaurantId is ignored in favour of their own shop.
-    response = await request("/batch-call", "POST", {
+    await request("/batch-call", "POST", {
       restaurantId: "rest-2",
       count: 1,
     });

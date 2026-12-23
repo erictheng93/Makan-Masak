@@ -46,7 +46,7 @@ export function useDateFormatter() {
     const month = String(dateObj.getMonth() + 1).padStart(2, "0");
     const day = String(dateObj.getDate()).padStart(2, "0");
 
-    let formatted = "";
+    let formatted: string;
 
     switch (locale.value) {
       case "zh-TW":
