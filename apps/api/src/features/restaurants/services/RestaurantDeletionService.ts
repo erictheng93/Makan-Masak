@@ -19,6 +19,7 @@ import {
   type RestaurantDeletionCount,
 } from "@makanmasak/database";
 import { ConsoleLogger } from "../../../core/monitoring";
+import { ManagementTenantClient } from "../../../services/managementTenantClient";
 import type { Env } from "../../../shared/types";
 import {
   badRequest,
@@ -54,6 +55,8 @@ export interface RestaurantDeletionResult {
   totalRows: number;
   imagesRemoved: number;
   cacheKeysRemoved: number;
+  /** False when there was no tenant, or the control plane could not be told. */
+  tenantTerminated: boolean;
 }
 
 export class RestaurantDeletionService {
@@ -142,18 +145,21 @@ export class RestaurantDeletionService {
 
     // The restaurant is gone from here on. What follows is tidying, and a
     // failure in it must not be reported as a failed delete.
-    const [imagesRemoved, cacheKeysRemoved] = await Promise.all([
-      this.removeImages(imageRows.map((row) => row.id)),
-      this.removeCacheKeys([restaurantId, ...staff.map((row) => row.id)]),
-      this.removeEphemeralState(restaurantId),
-      this.recordDeletion(restaurant, actor, tables, totalRows),
-    ]);
+    const [imagesRemoved, cacheKeysRemoved, tenantTerminated] =
+      await Promise.all([
+        this.removeImages(imageRows.map((row) => row.id)),
+        this.removeCacheKeys([restaurantId, ...staff.map((row) => row.id)]),
+        this.terminateTenant(restaurantId),
+        this.removeEphemeralState(restaurantId),
+        this.recordDeletion(restaurant, actor, tables, totalRows),
+      ]);
 
     this.logger.info("Restaurant deleted", {
       restaurantId,
       totalRows,
       imagesRemoved,
       cacheKeysRemoved,
+      tenantTerminated,
     });
     return {
       restaurant: { id: restaurant.id, name: restaurant.name },
@@ -161,7 +167,25 @@ export class RestaurantDeletionService {
       totalRows,
       imagesRemoved,
       cacheKeysRemoved,
+      tenantTerminated,
     };
+  }
+
+  /** The control plane has its own database, so the batch cannot cover it. */
+  private async terminateTenant(restaurantId: string): Promise<boolean> {
+    try {
+      const { terminated } = await new ManagementTenantClient(
+        this.env,
+      ).terminateRestaurantTenant(restaurantId);
+      return terminated;
+    } catch (error) {
+      this.logger.error(
+        "Restaurant deleted but its tenant could not be terminated",
+        error as Error,
+        { restaurantId },
+      );
+      return false;
+    }
   }
 
   /** Image objects are stored as `{imageId}/{variant}`. */
