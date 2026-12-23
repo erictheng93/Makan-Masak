@@ -3,7 +3,7 @@
  * API routes for waiting list/queue management system
  */
 
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import {
   authMiddleware,
   optionalAuth,
@@ -32,7 +32,9 @@ import {
   forbidden,
   badRequest,
   conflict,
+  ApiError,
 } from "../../../shared/utils/api-error";
+import { ephemeralStore } from "../../../shared/utils/ephemeral-store";
 import { strictRateLimit } from "../../../middleware/rateLimit";
 
 const app = new Hono<{ Bindings: Env; Variables: { user: AuthUser } }>();
@@ -66,6 +68,60 @@ async function waitUntilBackgroundTasks(
 }
 
 /**
+ * Every join can send a billable SMS to whatever number the caller typed. The
+ * IP budget is generous because a shop's Wi-Fi puts many diners behind one
+ * address; the phone budget is tight but allows join, cancel and rejoin.
+ */
+const JOIN_IP_BUDGET = { limit: 20, windowSeconds: 60 * 60 };
+const JOIN_PHONE_BUDGET = { limit: 5, windowSeconds: 24 * 60 * 60 };
+
+async function enforceJoinLimits(
+  c: Context<{ Bindings: Env; Variables: { user: AuthUser } }>,
+  body: JoinWaitingListRequest,
+): Promise<void> {
+  // Staff add walk-ins through this route from one address.
+  const user = c.get("user");
+  const isStaff =
+    !!user &&
+    [0, 1, 3, 4].includes(user.role) &&
+    (user.role === 0 || String(user.restaurantId) === body.restaurantId);
+  const ip = c.req.header("CF-Connecting-IP");
+  // The phone budget spans restaurants. Hashed: keys must not hold numbers.
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(String(body.customerPhone).replace(/[-\s]/g, "")),
+  );
+  const phoneHash = Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+
+  const store = ephemeralStore(c.env);
+  const now = Date.now();
+  // IP first, so a caller over that budget cannot use up a number's budget.
+  for (const budget of [
+    ip && !isStaff ? { ...JOIN_IP_BUDGET, key: `ip:${ip}` } : null,
+    { ...JOIN_PHONE_BUDGET, key: `phone:${phoneHash}` },
+  ]) {
+    if (!budget) continue;
+    const windowMs = budget.windowSeconds * 1000;
+    const count = await store.increment(
+      `waiting_join_${budget.key}:${Math.floor(now / windowMs)}`,
+      { limit: budget.limit, expirationTtl: budget.windowSeconds },
+    );
+    if (count === null) {
+      const retryAfter = Math.ceil((windowMs - (now % windowMs)) / 1000);
+      c.header("Retry-After", String(retryAfter));
+      throw new ApiError(
+        "WAITING_LIST_RATE_LIMITED",
+        "Too many waiting list requests. Please try again later.",
+        429,
+        { retryAfter },
+      );
+    }
+  }
+}
+
+/**
  * POST /waiting-list
  * 加入候位列表
  */
@@ -75,6 +131,7 @@ async function waitUntilBackgroundTasks(
 app.post(
   "/",
   optionalCanonicalCustomerAuthMiddleware,
+  optionalAuth,
   moduleGate("reservations", resolveRestaurantIdFromJsonBody),
   async (c) => {
     const body = await c.req.json<JoinWaitingListRequest>();
@@ -92,6 +149,7 @@ app.post(
     }
 
     requireWaitingRestaurantScope(c.env, body.restaurantId);
+    await enforceJoinLimits(c, body);
     const entry = await service.joinWaitingList({
       ...body,
       customerId: customer?.id,

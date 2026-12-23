@@ -1,4 +1,9 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import Database from "better-sqlite3";
+import { drizzle } from "drizzle-orm/better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { D1EphemeralStore } from "../../../shared/utils/ephemeral-store";
 import type { AuthUser } from "../../../middleware/auth";
 
 const auth = vi.hoisted(() => {
@@ -16,12 +21,42 @@ const auth = vi.hoisted(() => {
   };
 });
 
+// The join limits count in a real store, rebuilt for each test.
+const counters = vi.hoisted(() => ({ store: undefined as unknown }));
+vi.mock("../../../shared/utils/ephemeral-store", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../../../shared/utils/ephemeral-store")
+  >()),
+  ephemeralStore: () => counters.store,
+}));
+
+function createCounterStore() {
+  const sqlite = new Database(":memory:");
+  for (const statement of readFileSync(
+    fileURLToPath(
+      new URL(
+        "../../../../../../packages/database/migrations_fresh/0043_ephemeral_kv.sql",
+        import.meta.url,
+      ).href,
+    ),
+    "utf8",
+  ).split("--> statement-breakpoint")) {
+    sqlite.exec(statement);
+  }
+  return new D1EphemeralStore(
+    drizzle(sqlite) as unknown as ConstructorParameters<
+      typeof D1EphemeralStore
+    >[0],
+  );
+}
+
 vi.mock("../../../middleware/auth", () => ({
   optionalCanonicalCustomerAuthMiddleware: vi.fn(async (c, next) => {
     if (auth.customer) c.set("customer", auth.customer);
     await next();
   }),
-  optionalAuth: vi.fn(async (_c, next) => {
+  optionalAuth: vi.fn(async (c, next) => {
+    if (c.req.header("x-test-staff")) c.set("user", auth.user);
     await next();
   }),
   authMiddleware: vi.fn(async (c, next) => {
@@ -79,7 +114,9 @@ const serviceFns = vi.hoisted(() => ({
   drainBackgroundTasks: vi.fn(),
 }));
 
-vi.mock("@makanmasak/database", () => ({
+vi.mock("@makanmasak/database", async (importOriginal) => ({
+  ephemeralKv: (await importOriginal<typeof import("@makanmasak/database")>())
+    .ephemeralKv,
   WaitingListService: class {
     joinWaitingList = serviceFns.joinWaitingList;
     findActiveTicketByPhone = serviceFns.findActiveTicketByPhone;
@@ -113,7 +150,13 @@ routes.onError((err, c) => {
   return c.json({ success: false, error: { message: String(err) } }, 500);
 });
 
-function request(path: string, method = "GET", body?: unknown, token?: string) {
+function request(
+  path: string,
+  method = "GET",
+  body?: unknown,
+  token?: string,
+  extraHeaders: Record<string, string> = {},
+) {
   return routes.request(
     path,
     {
@@ -122,6 +165,7 @@ function request(path: string, method = "GET", body?: unknown, token?: string) {
       headers: {
         "Content-Type": "application/json",
         ...(token ? { "X-Waiting-Ticket-Token": token } : {}),
+        ...extraHeaders,
       },
     },
     {
@@ -147,6 +191,7 @@ const entry = {
 };
 
 beforeEach(() => {
+  counters.store = createCounterStore();
   vi.clearAllMocks();
   auth.user = {
     id: "user-7",
@@ -487,5 +532,70 @@ describe("waiting list routes", () => {
 
     response = await request("/batch-call", "POST", {});
     expect(response.status).toBe(400);
+  });
+});
+
+describe("waiting list join limits", () => {
+  const join = (
+    phone: string,
+    headers: Record<string, string> = {},
+    restaurantId = "rest-1",
+  ) =>
+    request(
+      "/",
+      "POST",
+      {
+        restaurantId,
+        customerName: "A",
+        customerPhone: phone,
+        partySize: 2,
+      },
+      undefined,
+      headers,
+    );
+  const ip = { "CF-Connecting-IP": "203.0.113.10" };
+  const phone = (i: number) => `09${String(i).padStart(8, "0")}`;
+
+  it("lets one number join 5 times a day across restaurants, however it is typed", async () => {
+    const responses = await Promise.all(
+      Array.from({ length: 8 }, (_, i) =>
+        join(i % 2 ? "0912-345-678" : "0912345678", {}, `rest-${i}`),
+      ),
+    );
+
+    expect(responses.map((r) => r.status).sort()).toEqual([
+      201, 201, 201, 201, 201, 429, 429, 429,
+    ]);
+    const refused = responses.find((r) => r.status === 429)!;
+    expect(Number(refused.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect(await refused.json()).toMatchObject({
+      success: false,
+      error: { code: "WAITING_LIST_RATE_LIMITED" },
+    });
+    expect(serviceFns.joinWaitingList).toHaveBeenCalledTimes(5);
+  });
+
+  it("lets one address join 20 times an hour", async () => {
+    const responses = await Promise.all(
+      Array.from({ length: 25 }, (_, i) => join(phone(i), ip)),
+    );
+
+    expect(responses.filter((r) => r.status === 201)).toHaveLength(20);
+    expect(serviceFns.joinWaitingList).toHaveBeenCalledTimes(20);
+  });
+
+  it("does not hold that restaurant's staff to the address limit", async () => {
+    for (let i = 0; i < 25; i++) {
+      const response = await join(phone(i), { ...ip, "x-test-staff": "1" });
+      expect(response.status).toBe(201);
+    }
+
+    // Another shop's staff account is an ordinary caller here.
+    const other = await Promise.all(
+      Array.from({ length: 25 }, (_, i) =>
+        join(phone(100 + i), { ...ip, "x-test-staff": "1" }, "rest-2"),
+      ),
+    );
+    expect(other.filter((r) => r.status === 201)).toHaveLength(20);
   });
 });
