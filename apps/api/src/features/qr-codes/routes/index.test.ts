@@ -137,7 +137,6 @@ function request(
   options: {
     headers?: Record<string, string>;
     rateLimitStore?: {
-      get: (key: string, type?: string) => Promise<unknown>;
       hit: (
         key: string,
         options: { limit: number; expirationTtl: number },
