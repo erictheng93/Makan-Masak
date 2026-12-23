@@ -1340,6 +1340,7 @@
       "payError": {
         "MARKET_CHECKOUT_REFUNDED": "Pesanan ini sudah dikembalikan dananya dan tidak bisa dibayar lagi. Silakan pesan ulang.",
         "MARKET_CHECKOUT_ORDER_CANCELLED": "Salah satu pesanan lapak dibatalkan, jadi pembayaran gabungan tidak bisa dilanjutkan. Silakan tanyakan ke lapak.",
+        "MARKET_CHECKOUT_ORDER_ALREADY_PAID": "Salah satu pesanan lapak sudah dibayar, jadi pembayaran gabungan tidak bisa dilanjutkan. Silakan bayar pesanan lain di lapaknya masing-masing.",
         "MARKET_CHECKOUT_ALREADY_PAID": "Pesanan ini sudah dibayar. Muat ulang halaman untuk melihat statusnya."
       },
       "vendorActiveOrder": "Kamu masih punya pesanan berjalan di salah satu lapak. Selesaikan dulu sebelum memesan lagi."

@@ -503,6 +503,8 @@ const enUS: Messages = {
     defaultCustomer: "Anonymous",
     updateFailed: "Failed to update order status",
     refundFailed: "Refund failed",
+    refundMarketUnassigned:
+      "This market checkout has a refund that no stall has been assigned to yet. Ask the platform admin to assign it before refunding.",
   },
   tables: {
     title: "Table Management",
@@ -3927,6 +3929,8 @@ const enUS: Messages = {
         "This market checkout was refunded. Do not collect payment again.",
       MARKET_CHECKOUT_ORDER_CANCELLED:
         "One of the stall orders was cancelled, so the combined amount cannot be collected.",
+      MARKET_CHECKOUT_ORDER_ALREADY_PAID:
+        "One of the stall orders was already paid at its own counter. Collect the others stall by stall.",
       MARKET_CHECKOUT_ALREADY_PAID:
         "This market checkout is already paid. Do not collect payment again.",
     },

@@ -952,6 +952,9 @@ const refundOrder = async (order: Order) => {
     // to a translated sentence instead.
     toast.error(
       resolveUserFacingError(error, t, {
+        codeKeys: {
+          MARKET_CHECKOUT_REFUND_UNASSIGNED: "orders.refundMarketUnassigned",
+        },
         fallbackKey: "orders.refundFailed",
       }).message,
     );

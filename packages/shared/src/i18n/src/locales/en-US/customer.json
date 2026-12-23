@@ -1340,6 +1340,7 @@
       "payError": {
         "MARKET_CHECKOUT_REFUNDED": "This order was refunded and cannot be paid again. Please place a new order.",
         "MARKET_CHECKOUT_ORDER_CANCELLED": "One of the stall orders was cancelled, so the combined payment cannot go ahead. Please check with the stall.",
+        "MARKET_CHECKOUT_ORDER_ALREADY_PAID": "One of the stall orders is already paid, so the combined payment cannot go ahead. Please pay the others at their own stalls.",
         "MARKET_CHECKOUT_ALREADY_PAID": "This order is already paid. Refresh the page to see its status."
       },
       "vendorActiveOrder": "You already have an order in progress at one of these stalls. Finish it before ordering again."

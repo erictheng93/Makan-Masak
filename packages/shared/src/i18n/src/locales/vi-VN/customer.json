@@ -1340,6 +1340,7 @@
       "payError": {
         "MARKET_CHECKOUT_REFUNDED": "Đơn này đã hoàn tiền nên không thể thanh toán lại. Vui lòng đặt đơn mới.",
         "MARKET_CHECKOUT_ORDER_CANCELLED": "Một đơn của quầy đã bị hủy nên không thể thanh toán gộp. Vui lòng hỏi lại quầy.",
+        "MARKET_CHECKOUT_ORDER_ALREADY_PAID": "Một đơn của quầy đã được thanh toán nên không thể thanh toán gộp. Vui lòng trả các đơn còn lại tại từng quầy.",
         "MARKET_CHECKOUT_ALREADY_PAID": "Đơn này đã được thanh toán. Hãy tải lại trang để xem trạng thái."
       },
       "vendorActiveOrder": "Bạn đang có một đơn chưa xong tại một trong các quầy. Hãy hoàn tất trước khi đặt tiếp."

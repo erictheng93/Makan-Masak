@@ -1340,6 +1340,7 @@
       "payError": {
         "MARKET_CHECKOUT_REFUNDED": "此订单已退款，无法再次付款。如需购买请重新下单。",
         "MARKET_CHECKOUT_ORDER_CANCELLED": "其中有摊位订单已取消，无法联合付款，请向摊位确认。",
+        "MARKET_CHECKOUT_ORDER_ALREADY_PAID": "其中有摊位订单已付款，无法联合付款，其余订单请到各摊位付款。",
         "MARKET_CHECKOUT_ALREADY_PAID": "此订单已付款，请刷新页面查看最新状态。"
       },
       "vendorActiveOrder": "此摊位已有一笔进行中的订单，请完成后再下单。"

@@ -499,6 +499,8 @@ const jaJP: Messages = {
     defaultCustomer: "匿名のお客様",
     updateFailed: "注文ステータスの更新に失敗しました",
     refundFailed: "返金に失敗しました",
+    refundMarketUnassigned:
+      "このマーケット会計には、負担する屋台が未指定の返金があります。先にプラットフォーム管理者へ指定を依頼してください。",
   },
   scheduling: {
     title: "従業員シフト",
@@ -3940,6 +3942,8 @@ const jaJP: Messages = {
         "このマーケット注文は返金済みです。再度会計しないでください。",
       MARKET_CHECKOUT_ORDER_CANCELLED:
         "店舗の注文の一つがキャンセルされたため、合算金額は会計できません。",
+      MARKET_CHECKOUT_ORDER_ALREADY_PAID:
+        "屋台の注文の一つは、その店のレジで支払い済みです。残りは屋台ごとに会計してください。",
       MARKET_CHECKOUT_ALREADY_PAID:
         "このマーケット注文は支払い済みです。二重に会計しないでください。",
     },

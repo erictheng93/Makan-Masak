@@ -1677,6 +1677,7 @@ const marketPaymentAction = useAsyncAction(
         "MARKET_CHECKOUT_NOT_PAYABLE",
         "MARKET_CHECKOUT_REFUNDED",
         "MARKET_CHECKOUT_ORDER_CANCELLED",
+        "MARKET_CHECKOUT_ORDER_ALREADY_PAID",
         "MARKET_CHECKOUT_ALREADY_PAID",
       ].map((code) => [code, () => t(`pos.marketCheckoutErrors.${code}`)]),
     ),
