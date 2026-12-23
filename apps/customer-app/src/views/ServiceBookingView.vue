@@ -520,7 +520,8 @@
             <button
               v-if="
                 verifiedBooking.status === 'pending' ||
-                verifiedBooking.status === 'confirmed'
+                verifiedBooking.status === 'confirmed' ||
+                refundPending(verifiedBooking)
               "
               type="button"
               data-testid="service-booking-cancel"
@@ -554,6 +555,7 @@ import { menuApi } from "@/services/menuApi";
 import { useI18n } from "@/composables/useI18n";
 import { useCurrency } from "@/composables/useCurrency";
 import { useAppStore } from "@/stores/app";
+import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import {
   serviceBookingsApi,
   type ServiceBooking,
@@ -783,6 +785,15 @@ async function verifyBooking() {
   }
 }
 
+/** Cancelled, but returning the credits failed: cancelling again retries it. */
+function refundPending(booking: ServiceBooking): boolean {
+  return (
+    booking.status === "cancelled" &&
+    booking.paymentMethod === "credits" &&
+    ["paid", "deposit_paid"].includes(booking.paymentStatus)
+  );
+}
+
 async function cancelVerifiedBooking() {
   if (!verifyCode.value.trim()) return;
   errorMessage.value = "";
@@ -805,7 +816,14 @@ async function cancelVerifiedBooking() {
       ?.focus();
   } catch (error) {
     console.error("Cancel service booking failed:", error);
-    errorMessage.value = t("serviceBooking.cancelFailed");
+    errorMessage.value = resolveUserFacingError(error, t, {
+      codeKeys: {
+        BOOKING_PAID_CANCEL_REQUIRES_STAFF:
+          "serviceBooking.cancelPaidRequiresStaff",
+        BOOKING_REFUND_FAILED: "serviceBooking.cancelRefundFailed",
+      },
+      fallbackKey: "serviceBooking.cancelFailed",
+    }).message;
   }
 }
 

@@ -1520,7 +1520,7 @@
             </li>
             <li>
               Hủy đơn hàng (DELETE /api/v1/orders/:id) chỉ dành cho role 0／1, có thể kèm reason tùy chọn (vượt quá 500
-              ký tự sẽ bị cắt bớt, không bị từ chối); thu ngân role 4 không thể hủy.
+              ký tự sẽ bị cắt bớt, không bị từ chối); thu ngân role 4 không thể hủy. Khi hủy đơn hàng đã thanh toán, hệ thống chỉ ghi nhận việc hoàn tiền, không tự động trả tiền cho khách: tiền mặt phải lấy từ ngăn kéo tiền để trả lại, còn thanh toán thẻ phải hoàn riêng trên máy quẹt thẻ. Đơn thanh toán qua thanh toán chung của chợ chỉ hủy được sau khi đã hoàn tiền phía chợ. Lịch hẹn dịch vụ trả bằng số dư trả trước sẽ tự động được hoàn về thẻ gốc.
             </li>
             <li>
               Phiếu bếp (bảng receipts với receiptType=kitchen, để Print Agent in phiếu giấy) được tạo khi trạng thái chuyển sang confirmed, tạo thất bại chỉ ghi log (không rollback đơn hàng, không cảnh báo, không tự động tạo bù), nên đơn đã confirmed có thể không có phiếu bếp. Màn hình bếp liệt kê đơn theo trạng thái đơn hàng, không đọc phiếu, nên màn hình đầu bếp không bị ảnh hưởng; chỉ các nhà hàng in phiếu giấy bị ảnh hưởng, cần vào chi tiết đơn hàng để đối chiếu. Khoảng trống đã biết: xác nhận đơn gọi trước trong hàng chờ (confirmWaitingListPreOrders) chuyển hàng loạt thẳng sang confirmed, không tạo phiếu bếp.

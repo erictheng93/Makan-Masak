@@ -1696,7 +1696,7 @@
             <li>
               Cancelling an order (DELETE /api/v1/orders/:id) is limited to role
               0 / 1 and may carry an optional reason (over 500 characters is
-              truncated, not rejected); a Cashier (role 4) cannot cancel.
+              truncated, not rejected); a Cashier (role 4) cannot cancel. Cancelling a paid order only records the refund; it does not return the money. Give cash back from the drawer, and refund card payments separately on the card terminal. An order paid through a market checkout can be cancelled only after the market refund. A service booking paid with stored credits is returned to the original card automatically.
             </li>
             <li>
               The kitchen ticket (the receipts table with receiptType=kitchen,

@@ -34,6 +34,10 @@ import type {
 } from "@makanmasak/shared-types";
 import { RestaurantOrderPushService } from "../../push/services/RestaurantOrderPushService";
 import { ReceiptService } from "../../pos/services/ReceiptService";
+import {
+  prepareCancellationRefund,
+  type CancellationRefundActor,
+} from "../../payments/services/refundPayment";
 import { ephemeralStore } from "../../../shared/utils/ephemeral-store";
 import { ORDER_STATUS_TRANSITIONS, ROLE_STATUS_PERMISSIONS } from "../types";
 import {
@@ -70,6 +74,18 @@ interface KVLike {
     options?: { expirationTtl?: number },
   ): Promise<unknown>;
   delete(key: string): Promise<unknown>;
+}
+
+function toRefundActor(
+  caller?: CallerContext,
+): CancellationRefundActor | undefined {
+  return (
+    caller && {
+      id: caller.userId,
+      role: caller.userRole,
+      restaurantId: caller.userRestaurantId,
+    }
+  );
 }
 
 /**
@@ -737,7 +753,7 @@ export class OrdersService implements IOrdersService {
       }
 
       // Use base service cancel method
-      await this.baseOrderService.cancelOrder(id, "Order deleted");
+      await this.cancelAndRefund(id, "Order deleted");
 
       // Log activity
       await this.logOrderActivity(
@@ -829,11 +845,17 @@ export class OrdersService implements IOrdersService {
       // Update using base service
       let updatedOrder;
       try {
-        updatedOrder = await this.baseOrderService.updateOrderStatus(id, {
-          status: statusData.status,
-          notes: statusData.notes,
-          expectedVersion: order.version,
-        });
+        updatedOrder =
+          statusData.status === "cancelled"
+            ? await this.cancelAndRefund(id, statusData.notes, {
+                expectedVersion: order.version,
+                actor: toRefundActor(caller),
+              })
+            : await this.baseOrderService.updateOrderStatus(id, {
+                status: statusData.status,
+                notes: statusData.notes,
+                expectedVersion: order.version,
+              });
       } catch (error) {
         if (
           error instanceof Error &&
@@ -884,8 +906,12 @@ export class OrdersService implements IOrdersService {
     caller?: CallerContext,
     /** Pre-fetched order to avoid redundant DB lookups */
     prefetchedOrder?: Order,
-    /** Set on a diner's own cancel; staff may still cancel a paid order. */
-    options: { refusePaid?: boolean } = {},
+    options: {
+      /** A diner's own cancel: a paid order is refused, not refunded. */
+      refusePaid?: boolean;
+      /** The delivery platform cancelled and refunds the customer itself. */
+      byPlatform?: boolean;
+    } = {},
   ): Promise<Order | null> {
     try {
       // Also the audit row's "before", which is why it is read without a caller.
@@ -898,14 +924,10 @@ export class OrdersService implements IOrdersService {
         }
       }
 
-      const cancelledOrder = options.refusePaid
-        ? await this.baseOrderService.cancelOrder(
-            id,
-            reason,
-            undefined,
-            options,
-          )
-        : await this.baseOrderService.cancelOrder(id, reason);
+      const cancelledOrder = await this.cancelAndRefund(id, reason, {
+        refusePaid: options.refusePaid,
+        actor: options.byPlatform ? "platform" : toRefundActor(caller),
+      });
 
       if (cancelledOrder) {
         await Promise.all([
@@ -935,27 +957,68 @@ export class OrdersService implements IOrdersService {
 
       return cancelledOrder;
     } catch (error) {
-      if (
-        error instanceof Error &&
-        error.message === "Order cannot be cancelled"
-      ) {
-        throw conflict("Order cannot be cancelled", "ORDER_NOT_CANCELLABLE");
-      }
-      if (
-        error instanceof Error &&
-        error.message === "Paid order cannot be cancelled"
-      ) {
-        throw conflict(
-          "This order has already been paid. Please ask a member of staff to cancel it.",
-          "ORDER_PAID_CANCEL_REQUIRES_STAFF",
-        );
-      }
+      // Refusals are answers, not faults.
+      if (error instanceof ApiError) throw error;
 
       this.logger.error(
         "Failed to cancel order",
         error instanceof Error ? error : undefined,
         { orderId: id },
       );
+      throw error;
+    }
+  }
+
+  /**
+   * Every cancellation goes through here: money the restaurant holds is
+   * returned in the same batch, or the order is not cancelled.
+   */
+  private async cancelAndRefund(
+    id: string,
+    reason: string | undefined,
+    options: {
+      refusePaid?: boolean;
+      expectedVersion?: number;
+      actor?: CancellationRefundActor;
+    } = {},
+  ): Promise<Order> {
+    const refund = options.refusePaid
+      ? undefined
+      : await prepareCancellationRefund(this.env, {
+          orderId: id,
+          reason: reason ?? "Order cancelled",
+          actor: options.actor,
+        });
+    try {
+      return await this.baseOrderService.cancelOrder(
+        id,
+        reason,
+        options.expectedVersion,
+        refund,
+        options.refusePaid,
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "Order cannot be cancelled") {
+        throw conflict("Order cannot be cancelled", "ORDER_NOT_CANCELLABLE");
+      }
+      if (message === "Paid order cannot be cancelled" && options.refusePaid) {
+        throw conflict(
+          "This order has already been paid. Please ask a member of staff to cancel it.",
+          "ORDER_PAID_CANCEL_REQUIRES_STAFF",
+        );
+      }
+      // For staff, "paid" means the payment landed after the refund was
+      // prepared: reloading shows it, and cancelling again refunds it.
+      if (
+        message === "Paid order cannot be cancelled" ||
+        message === "Order version conflict"
+      ) {
+        throw conflict(
+          "Order was updated by another actor. Reload before retrying.",
+          "ORDER_VERSION_CONFLICT",
+        );
+      }
       throw error;
     }
   }

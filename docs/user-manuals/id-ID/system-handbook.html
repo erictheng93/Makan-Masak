@@ -1518,7 +1518,7 @@
             </li>
             <li>
               Pembatalan pesanan (DELETE /api/v1/orders/:id) hanya untuk role 0／1, dapat membawa reason opsional (lebih dari 500
-              karakter akan dipotong, bukan ditolak); kasir role 4 tidak dapat membatalkan.
+              karakter akan dipotong, bukan ditolak); kasir role 4 tidak dapat membatalkan. Saat pesanan yang sudah dibayar dibatalkan, sistem hanya mencatat pengembalian dana dan tidak otomatis mengembalikan uang: uang tunai harus diambil dari laci kas dan diserahkan kepada pelanggan, sedangkan pembayaran kartu harus di-refund terpisah di mesin kartu. Pesanan yang dibayar lewat checkout pasar baru dapat dibatalkan setelah pengembalian dana pasar selesai. Reservasi layanan yang dibayar dengan saldo tersimpan otomatis dikembalikan ke kartu asal.
             </li>
             <li>
               Tiket dapur (tabel receipts dengan receiptType=kitchen, agar Print Agent mencetak tiket kertas) dibuat saat status menjadi confirmed; kegagalan pembuatan hanya dicatat di log (pesanan tidak di-rollback, tanpa alert, tanpa pembuatan ulang otomatis), sehingga pesanan yang sudah confirmed mungkin tidak memiliki tiket dapur. Kitchen Display menampilkan daftar berdasarkan status pesanan dan tidak membaca tiket, jadi layar koki tidak terpengaruh; yang terpengaruh hanya restoran yang memakai tiket kertas, dan perlu memeriksa di detail pesanan. Celah yang diketahui: konfirmasi pesanan awal dari daftar tunggu (confirmWaitingListPreOrders) langsung mengubah banyak pesanan sekaligus menjadi confirmed, tanpa membuat tiket dapur.

@@ -654,6 +654,10 @@ describe("PlatformOrderService", () => {
     expect(mocks.ordersService.cancelOrder).toHaveBeenCalledWith(
       "order-101",
       "customer_cancelled",
+      undefined,
+      undefined,
+      undefined,
+      { byPlatform: true },
     );
     expect(mocks.adapter.cancelOrder).not.toHaveBeenCalled();
     expect(mutations.updated).toEqual([

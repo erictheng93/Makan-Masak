@@ -495,6 +495,10 @@ const idID: Messages = {
     },
     confirms: {
       cancelOrder: "Apakah Anda yakin ingin membatalkan pesanan {number}?",
+      cancelPaidOrderCash:
+        "Batalkan pesanan {number}? Sistem hanya mencatat pengembalian dana dan tidak otomatis mengembalikan uang. Ambil {amount} dari laci kas dan serahkan kepada pelanggan.",
+      cancelPaidOrder:
+        "Batalkan pesanan {number}? Sistem hanya mencatat pengembalian dana {amount} dan tidak otomatis mengembalikan uang. Untuk pembayaran kartu, lakukan refund di mesin kartu; untuk tunai, ambil dari laci kas dan serahkan kepada pelanggan.",
       cancelOrderTitle: "Batalkan pesanan",
       cancelOrderConfirm: "Ya, batalkan pesanan",
       refundOrder:
@@ -2966,6 +2970,8 @@ const idID: Messages = {
       no_show: "Tidak hadir",
     },
     actions: {
+      cancelAndRefund: "Batalkan dan kembalikan dana",
+      retryRefund: "Coba lagi pengembalian dana",
       confirmCash: "Konfirmasi Tunai",
       complete: "Selesai",
       noShow: "Tidak hadir",
@@ -2988,6 +2994,10 @@ const idID: Messages = {
       completeSuccess: "Reservasi selesai.",
       noShowSuccess: "Reservasi ditandai tidak hadir.",
       cancelSuccess: "Reservasi dibatalkan.",
+      cancelRefundConfirm:
+        "{amount} telah dibayar untuk reservasi ini dan akan dikembalikan. Kredit kembali ke kartu pelanggan; uang tunai harus Anda serahkan sendiri kepada pelanggan.",
+      cancelRefundFailed:
+        'Reservasi sudah dibatalkan, tetapi kredit belum dikembalikan. Gunakan "Coba lagi pengembalian dana" untuk mengulang.',
     },
   },
   owner: {
@@ -5669,6 +5679,8 @@ const idID: Messages = {
     fetchFailed: "Gagal mengambil pesanan",
     updateStatusFailed: "Gagal memperbarui status pesanan",
     cancelFailed: "Gagal membatalkan pesanan",
+    marketPaidRefundFirst:
+      "Pesanan ini dibayar melalui checkout pasar. Minta platform mengembalikan dana checkout pasar terlebih dahulu, lalu batalkan pesanan.",
   },
   dashboardStore: {
     restaurantIdMissing: "ID Restoran tidak ditemukan",

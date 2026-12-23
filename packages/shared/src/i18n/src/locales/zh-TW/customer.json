@@ -989,6 +989,8 @@
     "lookupFailed": "查詢預約失敗。",
     "cancelSuccess": "預約已取消。",
     "cancelFailed": "取消預約失敗。",
+    "cancelPaidRequiresStaff": "此預約以現金付款，請洽店家取消並退款。",
+    "cancelRefundFailed": "預約已取消，但退款未完成。請再按一次取消以重試退款。",
     "paymentStatus": {
       "not_required": "無須付款",
       "unpaid": "未付款",

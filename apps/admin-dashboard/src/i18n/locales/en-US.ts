@@ -495,6 +495,10 @@ const enUS: Messages = {
     },
     confirms: {
       cancelOrder: "Are you sure you want to cancel order {number}?",
+      cancelPaidOrderCash:
+        "Cancel order {number}? The system only records the refund. It does not return the money. Take {amount} from the cash drawer and give it to the customer.",
+      cancelPaidOrder:
+        "Cancel order {number}? The system only records the {amount} refund. It does not return the money. Refund any card payment on the card terminal, and return any cash from the drawer.",
       cancelOrderTitle: "Cancel order",
       cancelOrderConfirm: "Yes, cancel order",
       refundOrder: "Refund order {number}? This cannot be undone.",
@@ -2947,6 +2951,8 @@ const enUS: Messages = {
       no_show: "No-show",
     },
     actions: {
+      cancelAndRefund: "Cancel and refund",
+      retryRefund: "Retry refund",
       confirmCash: "Confirm Cash",
       complete: "Complete",
       noShow: "No-show",
@@ -2969,6 +2975,10 @@ const enUS: Messages = {
       completeSuccess: "Booking completed.",
       noShowSuccess: "Booking marked as no-show.",
       cancelSuccess: "Booking cancelled.",
+      cancelRefundConfirm:
+        "{amount} was paid for this booking and will be refunded. Credits return to the customer's card; hand cash back to the customer yourself.",
+      cancelRefundFailed:
+        'The booking is cancelled, but the credits were not returned. Use "Retry refund" to try again.',
     },
   },
   owner: {
@@ -5640,6 +5650,8 @@ const enUS: Messages = {
     fetchFailed: "Failed to fetch orders",
     updateStatusFailed: "Failed to update order status",
     cancelFailed: "Failed to cancel order",
+    marketPaidRefundFirst:
+      "This order was paid through a market checkout. Ask the platform to refund the market checkout first, then cancel it.",
   },
   dashboardStore: {
     restaurantIdMissing: "Restaurant ID not found",

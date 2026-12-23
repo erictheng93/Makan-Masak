@@ -989,6 +989,8 @@
     "lookupFailed": "Tidak dapat mencari tempahan ini.",
     "cancelSuccess": "Tempahan dibatalkan.",
     "cancelFailed": "Tidak dapat membatalkan tempahan ini.",
+    "cancelPaidRequiresStaff": "Tempahan ini dibayar secara tunai. Sila minta kedai membatalkannya dan memulangkan wang anda.",
+    "cancelRefundFailed": "Tempahan anda telah dibatalkan, tetapi bayaran balik gagal. Sila batalkan sekali lagi untuk mencuba semula.",
     "paymentStatus": {
       "not_required": "Tiada bayaran diperlukan",
       "unpaid": "Belum dibayar",
