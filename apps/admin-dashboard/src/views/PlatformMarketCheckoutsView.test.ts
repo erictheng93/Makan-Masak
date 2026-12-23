@@ -938,6 +938,22 @@ describe("PlatformMarketCheckoutsView", () => {
     await form.get("#assign-1002").setValue(20);
     expect(submit.attributes("disabled")).toBeDefined();
     await form.get("#assign-1002").setValue(50);
+    vi.mocked(marketCheckoutsService.assignRefund).mockRejectedValueOnce(
+      Object.assign(new Error("Request failed with status code 409"), {
+        response: {
+          status: 409,
+          data: {
+            success: false,
+            error: { code: "MARKET_CHECKOUT_REFUND_CHANGED", message: "x" },
+          },
+        },
+      }),
+    );
+    await form.trigger("submit");
+    await flushPromises();
+    expect(wrapper.text()).toContain("退款金額已變動或已由他人指定");
+    expect(wrapper.text()).not.toContain("status code");
+
     await form.trigger("submit");
     await flushPromises();
 

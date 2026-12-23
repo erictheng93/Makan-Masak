@@ -421,7 +421,7 @@ describe("POS refund routes", () => {
     let body = await json(response);
 
     expect(response.status).toBe(400);
-    expect(body.error?.code).toBe("BAD_REQUEST");
+    expect(body.error?.code).toBe("SHIFT_REQUIRED");
     expect(mocks.refundService.processRefund).not.toHaveBeenCalled();
 
     // A refund can move cash out of the drawer, so it needs a shift ledger.
@@ -436,13 +436,14 @@ describe("POS refund routes", () => {
     body = await json(response);
 
     expect(response.status).toBe(400);
-    expect(body.error?.code).toBe("BAD_REQUEST");
+    expect(body.error?.code).toBe("SHIFT_REQUIRED");
     expect(mocks.tenantAccess.requireRegisterAndShift).not.toHaveBeenCalled();
     expect(mocks.refundService.processRefund).not.toHaveBeenCalled();
 
     mocks.refundService.processRefund.mockResolvedValueOnce({
       success: false,
       error: "refund exceeds remaining order balance",
+      code: "MARKET_CHECKOUT_REFUND_UNASSIGNED",
     });
     response = await request("/create", {
       method: "POST",
@@ -457,6 +458,7 @@ describe("POS refund routes", () => {
 
     expect(response.status).toBe(400);
     expect(body.error?.message).toBe("refund exceeds remaining order balance");
+    expect(body.error?.code).toBe("MARKET_CHECKOUT_REFUND_UNASSIGNED");
   });
 
   it("lists refunds with coerced filters and pagination", async () => {

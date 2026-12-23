@@ -1766,6 +1766,15 @@ const closeRefundDialog = () => {
   showRefundDialog.value = false;
 };
 
+const REFUND_ERROR_CODES = [
+  "ORDER_NOT_FOUND",
+  "ORDER_ALREADY_REFUNDED",
+  "PAYMENT_NOT_REFUNDABLE",
+  "REFUND_AMOUNT_EXCEEDS_PAYMENT",
+  "CURRENCY_PRECISION",
+  "SHIFT_REQUIRED",
+];
+
 const refundAction = useAsyncAction(async () => {
   isProcessing.value = true;
   try {
@@ -1807,8 +1816,12 @@ const refundAction = useAsyncAction(async () => {
   } catch (error) {
     console.error("Refund processing error:", error);
     // axios's own message is only the HTTP status line; the reason is below.
-    refundError.value =
-      apiErrorMessage(error) ?? t("cashier.alerts.refundFailed");
+    const code = extractApiErrorCode(error) ?? "";
+    refundError.value = REFUND_ERROR_CODES.includes(code)
+      ? t(`cashier.refundErrors.${code}`)
+      : code === "MARKET_CHECKOUT_REFUND_UNASSIGNED"
+        ? t("orders.refundMarketUnassigned")
+        : (apiErrorMessage(error) ?? t("cashier.alerts.refundFailed"));
   } finally {
     isProcessing.value = false;
   }

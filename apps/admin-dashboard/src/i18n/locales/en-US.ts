@@ -3316,6 +3316,17 @@ const enUS: Messages = {
     cashInsufficient: "Cash received is short by {amount}",
     cashNotEntered: "Enter the cash received",
     shiftRequired: "Open a shift in Register Management before taking payment.",
+    refundErrors: {
+      ORDER_NOT_FOUND: "Order not found. Check the order number.",
+      ORDER_ALREADY_REFUNDED: "This order has already been fully refunded.",
+      PAYMENT_NOT_REFUNDABLE:
+        "This order has not been paid, so it cannot be refunded.",
+      REFUND_AMOUNT_EXCEEDS_PAYMENT:
+        "The amount is more than what is left to refund, including refunds waiting for approval.",
+      CURRENCY_PRECISION:
+        "The amount does not match the smallest unit of this currency. Please adjust it.",
+      SHIFT_REQUIRED: "Open a shift in Register Management before refunding.",
+    },
     refundPendingApproval:
       "Refund sent to a manager for approval. It is not complete yet.",
     endShift: "End Shift",

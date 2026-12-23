@@ -568,7 +568,11 @@ describe("RefundService", () => {
     mockSelectResults({ orders: [[]] });
     await expect(
       createService().processRefund(refundRequest(), "register-1", "user-7"),
-    ).resolves.toEqual({ success: false, error: "原訂單不存在" });
+    ).resolves.toEqual({
+      success: false,
+      error: "原訂單不存在",
+      code: "ORDER_NOT_FOUND",
+    });
 
     mockSelectResults({ orders: [[paidOrder]] });
     await expect(
@@ -580,6 +584,7 @@ describe("RefundService", () => {
     ).resolves.toEqual({
       success: false,
       error: "退款金額不能超過原訂單金額",
+      code: "REFUND_AMOUNT_EXCEEDS_PAYMENT",
     });
 
     // NT$90 already refunded + NT$25 now > NT$100 order.
@@ -589,7 +594,11 @@ describe("RefundService", () => {
     });
     await expect(
       createService().processRefund(refundRequest(), "register-1", "user-7"),
-    ).resolves.toEqual({ success: false, error: "退款金額超過可退款額度" });
+    ).resolves.toEqual({
+      success: false,
+      error: "退款金額超過可退款額度",
+      code: "REFUND_AMOUNT_EXCEEDS_PAYMENT",
+    });
 
     mockSelectResults({ orders: [[paidOrder]] });
     // Schema failures come back as the field message, not Zod's JSON dump,
@@ -639,6 +648,7 @@ describe("RefundService", () => {
       ).resolves.toMatchObject({
         success: false,
         error: "訂單尚未付款，無法退款",
+        code: "PAYMENT_NOT_REFUNDABLE",
       });
       expect(mutations.inserted).toHaveLength(0);
     },

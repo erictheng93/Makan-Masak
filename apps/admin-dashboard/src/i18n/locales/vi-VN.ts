@@ -3316,6 +3316,19 @@ const viVN: Messages = {
     cashNotEntered: "Nhập số tiền mặt đã nhận",
     shiftRequired:
       "Hãy mở ca trong Quản lý máy tính tiền trước khi nhận thanh toán.",
+    refundErrors: {
+      ORDER_NOT_FOUND:
+        "Không tìm thấy đơn hàng. Vui lòng kiểm tra số đơn hàng.",
+      ORDER_ALREADY_REFUNDED: "Đơn hàng này đã được hoàn tiền toàn bộ.",
+      PAYMENT_NOT_REFUNDABLE:
+        "Đơn hàng này chưa thanh toán nên không thể hoàn tiền.",
+      REFUND_AMOUNT_EXCEEDS_PAYMENT:
+        "Số tiền vượt quá phần còn có thể hoàn, tính cả các yêu cầu đang chờ duyệt.",
+      CURRENCY_PRECISION:
+        "Số tiền không đúng đơn vị nhỏ nhất của loại tiền này. Vui lòng điều chỉnh.",
+      SHIFT_REQUIRED:
+        "Hãy mở ca trong Quản lý máy tính tiền trước khi hoàn tiền.",
+    },
     refundPendingApproval:
       "Yêu cầu hoàn tiền đã gửi quản lý duyệt, chưa hoàn tất.",
     printReport: "In báo cáo",

@@ -7,6 +7,8 @@ export const MARKET_REFUND_HELD_PATH = "$.marketRefundHeldCents";
 /** Copied onto every child payment of the checkout while it is open. */
 export const marketRefundHeldCents = sql<number>`COALESCE(json_extract(${paymentTransactions.metadata}, ${MARKET_REFUND_HELD_PATH}), 0)`;
 
+export const MARKET_REFUND_UNASSIGNED_CODE =
+  "MARKET_CHECKOUT_REFUND_UNASSIGNED";
 export const MARKET_REFUND_UNASSIGNED_MESSAGE =
   "這筆市集結帳有一筆退款尚未指定由哪一攤負擔，請先聯絡平台管理員處理，再辦理退款";
 

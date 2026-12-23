@@ -3313,6 +3313,16 @@ const jaJP: Messages = {
     cashNotEntered: "受け取った現金の金額を入力してください",
     shiftRequired:
       "支払いを受け付ける前に、レジ管理でシフトを開始してください。",
+    refundErrors: {
+      ORDER_NOT_FOUND: "注文が見つかりません。注文番号を確認してください。",
+      ORDER_ALREADY_REFUNDED: "この注文はすでに全額返金されています。",
+      PAYMENT_NOT_REFUNDABLE: "この注文は未払いのため、返金できません。",
+      REFUND_AMOUNT_EXCEEDS_PAYMENT:
+        "返金額が返金可能な残額を超えています（承認待ちの返金を含む）。",
+      CURRENCY_PRECISION:
+        "返金額がこの通貨の最小単位に合っていません。金額を調整してください。",
+      SHIFT_REQUIRED: "返金する前に、レジ管理でシフトを開始してください。",
+    },
     refundPendingApproval: "返金は管理者の承認待ちです。まだ完了していません。",
     paymentFailed: "支払いに失敗しました",
     amountMismatch:
