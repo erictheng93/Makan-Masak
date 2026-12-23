@@ -1469,21 +1469,6 @@ export class AnalyticsService extends BaseService {
     );
   }
 
-  /**
-   * Legacy consumers of the richer report objects still use major-unit scalar
-   * fields. They are valid only for a restaurant-scoped query; fail rather
-   * than silently reintroducing a cross-currency cents sum.
-   */
-  private singleCurrencyMajor(entries: MoneyByCurrency): number {
-    if (entries.length === 0) return 0;
-    if (entries.length !== 1) {
-      throw new Error(
-        "A scalar money value cannot represent multiple currencies",
-      );
-    }
-    return entries[0].amountCents / 100;
-  }
-
   // 輔助函數：添加對比資料
   private async addComparisonData(
     revenueData: RevenueDataRow[],
@@ -1983,81 +1968,6 @@ export class AnalyticsService extends BaseService {
       };
     } catch (error) {
       this.handleError(error, "getDetailedPerformanceAnalytics");
-    }
-  }
-
-  // 取得店主儀表板資料 (Referenced in API routes)
-  async getOwnerDashboard(
-    restaurantId: string,
-    filters: AnalyticsFilters,
-  ): Promise<{
-    financialSummary: {
-      monthRevenue: number;
-      todayRevenue: number;
-      revenueGrowth: number;
-      averageOrderValue: number;
-    };
-    operationalMetrics: {
-      totalOrders: number;
-      tableUtilization: number;
-      occupiedTables: number;
-      availableTables: number;
-    };
-    staffPerformance: {
-      averageServiceTime: number;
-      staffEfficiency: number;
-    };
-    customerInsights: {
-      totalCustomers: number;
-      newCustomers: number;
-      returningCustomers: number;
-      customerLifetimeValue: number;
-    };
-    businessTrends: RevenueData[];
-  }> {
-    try {
-      const scope = { ...filters, restaurantId };
-      const [dashboardData, revenueData, customerAnalytics, tableAnalytics] =
-        await Promise.all([
-          this.getDashboardData(restaurantId),
-          this.getRevenueAnalytics(scope),
-          this.getCustomerAnalytics(scope),
-          this.getTableAnalytics(scope),
-        ]);
-      return {
-        financialSummary: {
-          monthRevenue: dashboardData.summary.monthRevenue,
-          todayRevenue: dashboardData.summary.todayRevenue,
-          revenueGrowth: dashboardData.summary.growthRates.revenueGrowth,
-          averageOrderValue: this.singleCurrencyMajor(
-            revenueData[0]?.averageOrderValue ?? [],
-          ),
-        },
-        operationalMetrics: {
-          totalOrders: dashboardData.summary.monthOrders,
-          tableUtilization: tableAnalytics.averageTurnoverTime,
-          occupiedTables: dashboardData.tableStatus.occupied,
-          availableTables: dashboardData.tableStatus.available,
-        },
-        staffPerformance: {
-          // Staff-level tracking is not present in the current schema.
-          averageServiceTime: 0,
-          staffEfficiency: 0,
-        },
-        customerInsights: {
-          totalCustomers: customerAnalytics.totalCustomers,
-          newCustomers: customerAnalytics.newCustomers,
-          returningCustomers: customerAnalytics.returningCustomers,
-          // This method always receives a concrete restaurant id, so the
-          // legacy scalar owner dashboard remains sound.
-          customerLifetimeValue: this.singleCurrencyMajor(
-            customerAnalytics.customerLifetimeValue,
-          ),
-        },
-        businessTrends: revenueData.slice(-30), // Last 30 data points
-      };
-    } catch (error) {
-      this.handleError(error, "getOwnerDashboard");
     }
   }
 

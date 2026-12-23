@@ -15,7 +15,6 @@ const auditValues = vi.hoisted(() => vi.fn());
 const auditInsert = vi.hoisted(() => vi.fn(() => ({ values: auditValues })));
 const recordAudit = vi.hoisted(() => vi.fn());
 const cancelBaseOrder = vi.hoisted(() => vi.fn());
-const updateBaseOrderItemStatus = vi.hoisted(() => vi.fn());
 const getDailyOrderStats = vi.hoisted(() => vi.fn());
 const getBaseOrderStatistics = vi.hoisted(() => vi.fn());
 const validateBaseCoupon = vi.hoisted(() => vi.fn());
@@ -73,7 +72,6 @@ vi.mock("@makanmasak/database", () => ({
       addItemsToOrder: addBaseOrderItems,
       changeOrderItemQuantity: changeBaseOrderItemQuantity,
       cancelOrder: cancelBaseOrder,
-      updateOrderItemStatus: updateBaseOrderItemStatus,
       getDailyOrderStats,
       getOrderStatistics: getBaseOrderStatistics,
     };
@@ -171,7 +169,6 @@ describe("OrdersService realtime broadcasts", () => {
     auditValues.mockReset();
     auditInsert.mockClear();
     cancelBaseOrder.mockReset();
-    updateBaseOrderItemStatus.mockReset();
     getDailyOrderStats.mockReset();
     getBaseOrderStatistics.mockReset();
     validateBaseCoupon.mockReset();
@@ -643,7 +640,6 @@ describe("OrdersService workflows", () => {
     auditValues.mockReset();
     auditInsert.mockClear();
     cancelBaseOrder.mockReset();
-    updateBaseOrderItemStatus.mockReset();
     getDailyOrderStats.mockReset();
     getBaseOrderStatistics.mockReset();
     validateBaseCoupon.mockReset();
@@ -1244,44 +1240,6 @@ describe("OrdersService workflows", () => {
       ),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(updateBaseOrderStatus).not.toHaveBeenCalled();
-  });
-
-  it("handles update, delete, and item-status service branches", async () => {
-    const env = createEnv();
-    const service = new OrdersService(env as never);
-
-    getBaseOrder.mockResolvedValueOnce(null);
-    await expect(service.deleteOrder("404", "10")).resolves.toBe(false);
-
-    getBaseOrder.mockResolvedValueOnce(createOrder({ status: "confirmed" }));
-    await expectSilencedRejection(() => service.deleteOrder("42", "10"), {
-      code: "ORDER_NOT_DELETABLE",
-    });
-
-    getBaseOrder.mockResolvedValueOnce(createOrder({ status: "pending" }));
-    cancelBaseOrder.mockResolvedValueOnce(createOrder({ status: "cancelled" }));
-    await expect(service.deleteOrder("42", "10")).resolves.toBe(true);
-    expect(cancelBaseOrder).toHaveBeenCalledWith("42", "Order deleted");
-
-    updateBaseOrderItemStatus.mockRejectedValueOnce(
-      new Error("Order item status conflict: stale version"),
-    );
-    await expect(service.updateItemStatus(501, "ready")).rejects.toMatchObject({
-      code: "ORDER_ITEM_STATUS_CONFLICT",
-    });
-  });
-
-  it("passes an item status change to the base service", async () => {
-    const service = new OrdersService(createEnv() as never);
-    updateBaseOrderItemStatus.mockResolvedValueOnce(undefined);
-
-    await service.updateItemStatus(501, "ready");
-
-    expect(updateBaseOrderItemStatus).toHaveBeenCalledWith(
-      501,
-      "ready",
-      undefined,
-    );
   });
 
   it("covers status history and search fallback paths", async () => {
@@ -2450,15 +2408,6 @@ describe("OrdersService workflows", () => {
         ],
       }),
     ).toEqual(["Pearls x3"]);
-  });
-
-  it("rethrows non-conflict item status errors", async () => {
-    const service = new OrdersService(createEnv() as never);
-    updateBaseOrderItemStatus.mockRejectedValueOnce(new Error("db down"));
-
-    await expect(service.updateItemStatus(501, "ready")).rejects.toThrow(
-      "db down",
-    );
   });
 });
 

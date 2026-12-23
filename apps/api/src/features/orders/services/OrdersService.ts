@@ -760,28 +760,6 @@ export class OrdersService implements IOrdersService {
     }
   }
 
-  // Order Item Status
-  async updateItemStatus(
-    itemId: number,
-    status: string,
-    notes?: string,
-  ): Promise<void> {
-    try {
-      await this.baseOrderService.updateOrderItemStatus(itemId, status, notes);
-    } catch (error) {
-      if (
-        error instanceof Error &&
-        error.message.includes("Order item status conflict")
-      ) {
-        throw conflict(
-          "Order item was already updated. Reload before retrying.",
-          "ORDER_ITEM_STATUS_CONFLICT",
-        );
-      }
-      throw error;
-    }
-  }
-
   // Status Management
   async updateOrderStatus(
     id: string,
