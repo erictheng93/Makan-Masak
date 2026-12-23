@@ -1,5 +1,6 @@
 import { Context, Next } from "hono";
 import type { Env } from "../types/env";
+import { handlerParam } from "../shared/utils/handler-param";
 
 /**
  * Advanced Multi-Layer Edge Caching System
@@ -113,11 +114,11 @@ function isCacheableApiResponse(data: unknown): data is CacheableApiResponse {
 export function getRestaurantIdForCacheScope(
   c: Context<{ Bindings: Env }>,
 ): string | undefined {
-  const restaurantId = c.req.param("restaurantId");
+  const restaurantId = handlerParam(c, "restaurantId");
   if (restaurantId) return restaurantId;
 
   const pathSegments = c.req.path.split("/").filter(Boolean);
-  const id = c.req.param("id");
+  const id = handlerParam(c, "id");
   if (
     id &&
     pathSegments[0] === "api" &&

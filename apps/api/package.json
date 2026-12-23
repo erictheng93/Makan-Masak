@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "@hono/swagger-ui": "^0.6.4",
-    "@hono/zod-openapi": "^1.6.4",
+    "@hono/zod-openapi": "^1.6.5",
     "@hono/zod-validator": "^0.9.2",
     "@makanmasak/ai-analytics": "workspace:*",
     "@makanmasak/database": "workspace:*",
@@ -28,7 +28,7 @@
     "@makanmasak/utils": "workspace:*",
     "bcryptjs": "^2.4.3",
     "fflate": "^0.8.4",
-    "hono": "^4.13.28",
+    "hono": "^5.0.5",
     "jsonwebtoken": "^9.0.2",
     "qrcode": "^1.5.4",
     "zod": "^4.6.7"

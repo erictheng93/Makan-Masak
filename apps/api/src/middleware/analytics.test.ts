@@ -79,6 +79,28 @@ describe("AdvancedAnalyticsService", () => {
   });
 });
 
+it("indexes an anonymous request under the restaurant its route names", async () => {
+  const writeDataPoint = vi.fn();
+  const pending: Promise<unknown>[] = [];
+  const app = new Hono<{ Bindings: Env }>();
+  app.use("*", advancedAnalyticsMiddleware());
+  app.get("/api/v1/menu/:restaurantId", (c) => c.json({ success: true }));
+  await app.request(
+    "/api/v1/menu/42",
+    {},
+    { ANALYTICS: { writeDataPoint } } as unknown as Env,
+    {
+      waitUntil: (p: Promise<unknown>) => pending.push(p),
+    } as unknown as ExecutionContext,
+  );
+  await Promise.all(pending);
+
+  expect(writeDataPoint).toHaveBeenCalledOnce();
+  expect(writeDataPoint).toHaveBeenCalledWith(
+    expect.objectContaining({ indexes: ["42"] }),
+  );
+});
+
 describe("placement request analytics (#369)", () => {
   async function recordRequest(
     cf?: Record<string, unknown>,

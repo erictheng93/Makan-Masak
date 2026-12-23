@@ -1,5 +1,6 @@
 import { Context, Next } from "hono";
 import type { Env } from "../types/env";
+import { handlerParam } from "../shared/utils/handler-param";
 
 // Custom AnalyticsEngine interface since it's not exported by @cloudflare/workers-types
 interface AnalyticsEngine {
@@ -393,7 +394,7 @@ export function advancedAnalyticsMiddleware() {
     const statusCode = c.res.status;
     const user = c.get("user");
     const restaurantId =
-      user?.restaurantId || parseInt(c.req.param("restaurantId") || "0");
+      user?.restaurantId || parseInt(handlerParam(c, "restaurantId") || "0");
 
     // Record comprehensive analytics
     analytics.recordEvent({

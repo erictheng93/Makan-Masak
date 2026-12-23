@@ -10,7 +10,7 @@ function boundedInteger(
 }
 
 export function pagination(
-  query: Record<string, string>,
+  query: Record<string, string | undefined>,
   defaultLimit: number,
 ) {
   const limit = boundedInteger(query.limit, defaultLimit, 100);

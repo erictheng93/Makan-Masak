@@ -317,7 +317,7 @@ router.post("/:tenantId/renew", async (c) => {
   const tenantId = c.req.param("tenantId");
 
   try {
-    const body = await c.req.json();
+    const body = await c.req.json<{ validityMonths?: unknown } | null>();
     const parsed = validityMonthsSchema.safeParse(body?.validityMonths);
     if (!parsed.success)
       throw badRequest("Invalid validity months", "VALIDATION_ERROR");
@@ -399,7 +399,7 @@ router.post("/:tenantId/upgrade", async (c) => {
   const tenantId = c.req.param("tenantId");
 
   try {
-    const body = await c.req.json();
+    const body = await c.req.json<{ tier?: unknown }>();
     const newTier = body.tier as LicenseTier;
 
     if (!["standard", "professional", "enterprise"].includes(newTier)) {

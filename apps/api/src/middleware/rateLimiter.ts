@@ -233,7 +233,11 @@ export function userRateLimitMiddleware(config: RateLimitConfig) {
     // Get user ID from request body or JWT
     const userId =
       (c.get as (key: string) => unknown)("userId") ||
-      (await c.req.json().catch(() => ({})))?.userId;
+      (
+        await c.req
+          .json<{ userId?: unknown }>()
+          .catch(() => ({ userId: undefined }))
+      )?.userId;
 
     if (!userId) {
       return next(); // Skip if no user ID

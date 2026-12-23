@@ -24,6 +24,8 @@ import {
   type CreateReservationRequest,
   type UpdateReservationRequest,
   type ReservationFilters,
+  type CreateSlotRequest,
+  type BatchCreateSlotsRequest,
 } from "@makanmasak/shared-types";
 import {
   notFound,
@@ -605,7 +607,7 @@ app.get("/stats/:restaurantId", requireRole([0, 1]), async (c) => {
  * 建立時段
  */
 app.post("/slots", requireRole([0, 1]), async (c) => {
-  const body = await c.req.json();
+  const body = await c.req.json<CreateSlotRequest>();
   const service = new ReservationService(c.env.DB, c.env);
 
   // 權限檢查
@@ -628,7 +630,7 @@ app.post("/slots", requireRole([0, 1]), async (c) => {
  * 批次建立時段
  */
 app.post("/slots/batch", requireRole([0, 1]), async (c) => {
-  const body = await c.req.json();
+  const body = await c.req.json<BatchCreateSlotsRequest>();
   const service = new ReservationService(c.env.DB, c.env);
 
   // 權限檢查
