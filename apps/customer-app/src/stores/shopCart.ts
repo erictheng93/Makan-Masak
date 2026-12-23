@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { z } from "zod";
+import { SelectedCustomizationsSchema } from "./customizations-schema";
 import type {
   MenuItem,
   SelectedCustomizations,
@@ -15,27 +16,6 @@ const MenuItemSchema = z
     price: z.number().min(0),
   })
   .loose();
-
-const CustomizationOptionSchema = z.object({
-  id: z.number().int().positive(),
-  name: z.string().min(1).max(100),
-  priceAdjustment: z.number().optional(),
-});
-
-const AddOnSchema = z.object({
-  id: z.number().int().positive(),
-  name: z.string().min(1).max(100),
-  unitPrice: z.number().min(0),
-  quantity: z.number().int().min(1).optional(),
-});
-
-const SelectedCustomizationsSchema = z
-  .object({
-    size: CustomizationOptionSchema.optional(),
-    options: z.array(CustomizationOptionSchema).optional(),
-    addOns: z.array(AddOnSchema).optional(),
-  })
-  .optional();
 
 const CartItemSchema = z
   .object({

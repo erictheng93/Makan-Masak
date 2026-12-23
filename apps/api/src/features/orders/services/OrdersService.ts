@@ -287,6 +287,7 @@ export class OrdersService implements IOrdersService {
         couponUserId: data.customerId ? undefined : userId,
         couponGuestIdentity: data.couponGuestIdentity,
         guestAccess: data.guestAccess,
+        replayRecord: data.replayRecord,
         clientMutationId: data.clientMutationId,
         orderSource: data.orderSource,
         deliveryInfo: data.deliveryInfo,
@@ -426,6 +427,14 @@ export class OrdersService implements IOrdersService {
       );
       throw error;
     }
+  }
+
+  /** The order only if it belongs to this customer; the query filters on both. */
+  async getOrderForCustomer(
+    id: string,
+    customerId: string,
+  ): Promise<Order | null> {
+    return this.baseOrderService.getOrder(id, { customerId });
   }
 
   async claimDelivery(
@@ -875,6 +884,8 @@ export class OrdersService implements IOrdersService {
     caller?: CallerContext,
     /** Pre-fetched order to avoid redundant DB lookups */
     prefetchedOrder?: Order,
+    /** Set on a diner's own cancel; staff may still cancel a paid order. */
+    options: { refusePaid?: boolean } = {},
   ): Promise<Order | null> {
     try {
       // Also the audit row's "before", which is why it is read without a caller.
@@ -887,10 +898,14 @@ export class OrdersService implements IOrdersService {
         }
       }
 
-      const cancelledOrder = await this.baseOrderService.cancelOrder(
-        id,
-        reason,
-      );
+      const cancelledOrder = options.refusePaid
+        ? await this.baseOrderService.cancelOrder(
+            id,
+            reason,
+            undefined,
+            options,
+          )
+        : await this.baseOrderService.cancelOrder(id, reason);
 
       if (cancelledOrder) {
         await Promise.all([
@@ -925,6 +940,15 @@ export class OrdersService implements IOrdersService {
         error.message === "Order cannot be cancelled"
       ) {
         throw conflict("Order cannot be cancelled", "ORDER_NOT_CANCELLABLE");
+      }
+      if (
+        error instanceof Error &&
+        error.message === "Paid order cannot be cancelled"
+      ) {
+        throw conflict(
+          "This order has already been paid. Please ask a member of staff to cancel it.",
+          "ORDER_PAID_CANCEL_REQUIRES_STAFF",
+        );
       }
 
       this.logger.error(

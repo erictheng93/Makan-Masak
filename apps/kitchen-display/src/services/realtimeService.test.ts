@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const post = vi.hoisted(() => vi.fn());
+const getToken = vi.hoisted(() => vi.fn());
 
 vi.mock("@/services/authApi", () => ({
   apiClient: {
-    tokens: { getToken: () => "session-token" },
+    tokens: { getToken },
     instance: { post },
   },
 }));
@@ -45,6 +46,7 @@ describe("KitchenRealtimeService reconnect", () => {
     MockWebSocket.instances = [];
     vi.stubGlobal("WebSocket", MockWebSocket);
     post.mockReset();
+    getToken.mockReturnValue("session-token");
     post.mockResolvedValue({
       data: { data: { token: "ws-token", wsUrl: "ws://localhost/kitchen/r1" } },
     });
@@ -82,35 +84,76 @@ describe("KitchenRealtimeService reconnect", () => {
     service.disconnect();
   });
 
-  it("does not restore the retry budget for connections that drop at once", async () => {
+  it("keeps retrying with a capped delay", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout");
     const service = new KitchenRealtimeService();
 
     await service.connect("r1");
-    for (let round = 0; round < 6; round++) {
-      const ws = MockWebSocket.instances.at(-1)!;
-      ws.open();
-      ws.drop();
+    for (let round = 0; round < 8; round++) {
+      MockWebSocket.instances.at(-1)!.drop();
       await vi.runOnlyPendingTimersAsync();
     }
 
-    // Initial connect plus the five allowed retries, then it gives up.
-    expect(post).toHaveBeenCalledTimes(6);
+    expect(post).toHaveBeenCalledTimes(9);
+    expect(setTimeoutSpy.mock.calls.map(([, ms]) => ms).slice(-3)).toEqual([
+      15_000, 15_000, 15_000,
+    ]);
+    service.disconnect();
+  });
+
+  it.each(["online", "visibilitychange"])(
+    "reconnects at once on %s, but not after disconnect",
+    async (name) => {
+      const target = name === "online" ? window : document;
+      const service = new KitchenRealtimeService();
+      await service.connect("r1");
+      MockWebSocket.instances[0].drop();
+
+      target.dispatchEvent(new Event(name));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(MockWebSocket.instances).toHaveLength(2);
+
+      service.disconnect();
+      target.dispatchEvent(new Event(name));
+      await vi.runOnlyPendingTimersAsync();
+      expect(MockWebSocket.instances).toHaveLength(2);
+    },
+  );
+
+  it.each([
+    ["a 403", () => post.mockRejectedValue({ response: { status: 403 } })],
+    ["a signed-out session", () => getToken.mockReturnValue(null)],
+  ])("stops retrying after %s", async (_name, reject) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    reject();
+    const service = new KitchenRealtimeService();
+
+    await service.connect("r1");
+    const attempts = post.mock.calls.length;
+    window.dispatchEvent(new Event("online"));
+    await vi.advanceTimersByTimeAsync(120_000);
+
+    expect(post).toHaveBeenCalledTimes(attempts);
     expect(service.status.value).toBe("error");
   });
 
-  it("restores the retry budget once a connection has stayed up", async () => {
+  it("starts the backoff over once a connection has stayed up", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout");
     const service = new KitchenRealtimeService();
 
     await service.connect("r1");
-    for (let round = 0; round < 7; round++) {
+    for (let round = 0; round < 3; round++) {
       const ws = MockWebSocket.instances.at(-1)!;
       ws.open();
       vi.advanceTimersByTime(30_000);
+      setTimeoutSpy.mockClear();
       ws.drop();
+      expect(setTimeoutSpy.mock.calls.at(-1)?.[1]).toBe(1_500);
       await vi.runOnlyPendingTimersAsync();
     }
-
-    expect(post).toHaveBeenCalledTimes(8);
+    service.disconnect();
   });
 
   it("backs off exponentially with jitter", async () => {
@@ -127,6 +170,7 @@ describe("KitchenRealtimeService reconnect", () => {
     // random() = 0 is the low edge of the jitter: half of each 3s/6s/12s step.
     const delays = setTimeoutSpy.mock.calls.map(([, ms]) => ms);
     expect(delays).toEqual([1_500, 3_000, 6_000]);
+    service.disconnect();
   });
 
   it("closes a socket that stops answering heartbeats", async () => {

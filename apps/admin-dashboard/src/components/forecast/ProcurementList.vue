@@ -66,6 +66,7 @@
 </template>
 
 <script setup lang="ts">
+import { toLocalDateStr } from "@/utils/dateUtils";
 import { computed } from "vue";
 import { useI18n } from "@/i18n";
 import { useCurrency } from "@/composables/useCurrency";
@@ -161,7 +162,7 @@ function exportCSV() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `procurement-${new Date().toISOString().split("T")[0]}.csv`;
+  a.download = `procurement-${toLocalDateStr(new Date())}.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }

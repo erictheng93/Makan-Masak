@@ -4,12 +4,14 @@ import {
   PAYMENT_AUDIT_EVENT_TYPES,
   createDatabase,
   marketCheckoutChildOrders,
+  marketCheckoutPayments,
   marketCheckoutSessions,
   menuItems,
   markets,
   restaurantMarketMemberships,
   restaurants,
   businessTimezoneOffsetMinutes,
+  chunkForD1,
   DEFAULT_MARKET_BUSINESS_DAY_CUTOFF_MINUTES,
   isMarketVendorOpenToday,
 } from "@makanmasak/database";
@@ -58,6 +60,16 @@ import {
   type MarketCheckoutProviderSplitRefundResult,
   type MarketCheckoutSplitMode,
 } from "../services/MarketCheckoutPaymentProvider";
+import {
+  assertMarketCheckoutNotRefunded,
+  SETTLED_PAYMENT_STATUSES,
+  assertNoCancelledMarketCheckoutOrders,
+  isMarketCheckoutSettled,
+  isStallPaymentProvider,
+  marketCheckoutSessionUnsettled,
+  readPersistedMarketCheckoutPaymentStatuses,
+  recordMarketCheckoutDoubleCollection,
+} from "../services/MarketCheckoutPaymentGuards";
 import { PaymentAuditService } from "../../billing/services/PaymentAuditService";
 import {
   providerAmountToCents,
@@ -1000,7 +1012,7 @@ app.delete(
 app.post("/:id/pay", optionalCanonicalCustomerAuthMiddleware, async (c) => {
   const checkoutId = c.req.param("id") ?? "";
   const stored = await c.env.CACHE_KV.get(`market_checkout:${checkoutId}`);
-  const session = stored
+  let session = stored
     ? (JSON.parse(stored) as MarketCheckoutSession)
     : await readPersistedMarketCheckoutSession(c.env, checkoutId);
 
@@ -1037,6 +1049,33 @@ app.post("/:id/pay", optionalCanonicalCustomerAuthMiddleware, async (c) => {
     );
   }
 
+  // The KV session can be stale: a refund or a payment that D1 already holds
+  // must not be charged over.
+  const persistedStatuses = await readPersistedMarketCheckoutPaymentStatuses(
+    c.env,
+    checkoutId,
+  );
+  assertMarketCheckoutNotRefunded([
+    session.payment?.status,
+    ...persistedStatuses,
+  ]);
+  if (
+    session.payment?.status !== "paid" &&
+    persistedStatuses.includes("paid")
+  ) {
+    const persisted = await readPersistedMarketCheckoutSession(
+      c.env,
+      checkoutId,
+    );
+    if (persisted?.payment?.status !== "paid") {
+      throw conflict(
+        "This checkout has already been paid",
+        "MARKET_CHECKOUT_ALREADY_PAID",
+      );
+    }
+    session = persisted;
+  }
+
   if (session.payment?.status === "paid") {
     return c.json({
       success: true,
@@ -1046,6 +1085,11 @@ app.post("/:id/pay", optionalCanonicalCustomerAuthMiddleware, async (c) => {
       },
     });
   }
+
+  await assertNoCancelledMarketCheckoutOrders(
+    c.env,
+    session.childOrders.map((child) => child.orderId),
+  );
 
   // The vendors' restaurants decide the currency — re-resolved here rather
   // than trusted from creation, since a vendor's setting can change between
@@ -1145,10 +1189,13 @@ app.post("/:id/pay", optionalCanonicalCustomerAuthMiddleware, async (c) => {
       requestIdempotencyKey: requestIdempotencyKey ?? undefined,
     });
   } catch (error) {
-    const releasedVoucher = await releaseAppliedVoucherReservations(
-      c.env,
-      appliedVoucher,
-    );
+    // If the stall or a webhook settled it meanwhile, the voucher slot is
+    // theirs now.
+    const releasedVoucher = isMarketCheckoutSettled(
+      await readPersistedMarketCheckoutPaymentStatuses(c.env, checkoutId),
+    )
+      ? appliedVoucher
+      : await releaseAppliedVoucherReservations(c.env, appliedVoucher);
     // Three cases, and the difference that matters is whether the customer
     // can get anywhere by trying again.
     //
@@ -1199,19 +1246,29 @@ app.post("/:id/pay", optionalCanonicalCustomerAuthMiddleware, async (c) => {
       payment: failedPayment,
     };
 
-    await c.env.CACHE_KV.put(
-      `market_checkout:${checkoutId}`,
-      JSON.stringify(failedSession),
-      {
-        expirationTtl: 4 * 60 * 60,
-      },
+    const recorded = await updatePersistedMarketCheckoutPayment(
+      c.env,
+      failedSession,
+      { keepSettled: true },
     );
-    await updatePersistedMarketCheckoutPayment(c.env, failedSession);
-    await upsertMarketCheckoutIndex(c.env.CACHE_KV, failedSession);
+    if (recorded) {
+      await c.env.CACHE_KV.put(
+        `market_checkout:${checkoutId}`,
+        JSON.stringify(failedSession),
+        { expirationTtl: 4 * 60 * 60 },
+      );
+      await upsertMarketCheckoutIndex(c.env.CACHE_KV, failedSession);
+    }
 
     // Recorded above; now say why. `app.onError` formats it into the unified
     // error envelope with the code and a sanitized message.
     if (isUnpayable) throw namedRefusal;
+    if (!recorded) {
+      return c.json({
+        success: true,
+        data: await readSettledMarketCheckout(c.env, checkoutId),
+      });
+    }
 
     return c.json(
       {
@@ -1284,6 +1341,27 @@ app.post("/:id/pay", optionalCanonicalCustomerAuthMiddleware, async (c) => {
     payment,
   };
 
+  // The stall or a webhook may have settled the checkout while the provider
+  // call was in flight; their record stands.
+  const recorded = await updatePersistedMarketCheckoutPayment(
+    c.env,
+    updatedSession,
+    { keepSettled: true },
+  );
+  if (!recorded) {
+    if (paidAmountCents > 0) {
+      await reportExtraMarketCheckoutCollection(c.env, checkoutId, {
+        provider: providerResult.provider,
+        providerTransactionId: providerResult.providerTransactionId,
+        amountCents: paidAmountCents,
+        currency,
+      });
+    }
+    return c.json({
+      success: true,
+      data: await readSettledMarketCheckout(c.env, checkoutId),
+    });
+  }
   await c.env.CACHE_KV.put(
     `market_checkout:${checkoutId}`,
     JSON.stringify(updatedSession),
@@ -1291,7 +1369,6 @@ app.post("/:id/pay", optionalCanonicalCustomerAuthMiddleware, async (c) => {
       expirationTtl: 4 * 60 * 60,
     },
   );
-  await updatePersistedMarketCheckoutPayment(c.env, updatedSession);
   await upsertMarketCheckoutIndex(c.env.CACHE_KV, updatedSession);
 
   // A provider that settles in-band (credits, a shop wallet, a gateway that
@@ -2191,7 +2268,7 @@ app.get("/:id", optionalCanonicalCustomerAuthMiddleware, async (c) => {
     return c.json({
       success: true,
       data: {
-        checkout,
+        checkout: await withDisplayCurrency(c.env, checkout),
       },
     });
   }
@@ -2210,12 +2287,28 @@ app.get("/:id", optionalCanonicalCustomerAuthMiddleware, async (c) => {
   return c.json({
     success: true,
     data: {
-      checkout,
+      checkout: await withDisplayCurrency(c.env, checkout),
     },
   });
 });
 
 export default app;
+
+/** Names the currency the amounts are in, before any payment records one. */
+async function withDisplayCurrency(
+  env: Env,
+  checkout: PublicMarketCheckoutSession,
+) {
+  return {
+    ...checkout,
+    currency:
+      checkout.payment?.currency ??
+      (await resolveDisplaySharedRestaurantCurrency(
+        env.DB,
+        checkout.childOrders.map((child) => child.restaurantId),
+      )),
+  };
+}
 
 async function isMarketCheckoutOwner(
   c: Context<{ Bindings: Env }>,
@@ -2974,7 +3067,7 @@ async function persistMarketCheckoutSession(
   const db = createDatabase(env.DB);
   const createdAt = new Date(session.createdAt);
 
-  await db.insert(marketCheckoutSessions).values({
+  const sessionInsert = db.insert(marketCheckoutSessions).values({
     id: session.id,
     marketId: session.market.id,
     marketSlug: session.market.slug,
@@ -2994,20 +3087,24 @@ async function persistMarketCheckoutSession(
     updatedAt: createdAt,
   });
 
-  if (session.childOrders.length === 0) return;
-
-  await db.insert(marketCheckoutChildOrders).values(
-    session.childOrders.map((child) => ({
-      checkoutId: session.id,
-      restaurantId: child.restaurantId,
-      restaurantName: child.restaurantName,
-      orderId: child.orderId,
-      orderNumber: child.orderNumber,
-      totalAmountCents: orderChildTotalCents(child),
-      tokenExpiresAt: new Date(child.tokenExpiresAt),
-      createdAt,
-    })),
-  );
+  // 20 vendors at 9 columns each is past D1's bound-parameter limit, so the
+  // child rows go in chunks, in one batch with their session.
+  const childRows = session.childOrders.map((child) => ({
+    checkoutId: session.id,
+    restaurantId: child.restaurantId,
+    restaurantName: child.restaurantName,
+    orderId: child.orderId,
+    orderNumber: child.orderNumber,
+    totalAmountCents: orderChildTotalCents(child),
+    tokenExpiresAt: new Date(child.tokenExpiresAt),
+    createdAt,
+  }));
+  await db.batch([
+    sessionInsert,
+    ...chunkForD1(childRows, marketCheckoutChildOrders).map((chunk) =>
+      db.insert(marketCheckoutChildOrders).values(chunk),
+    ),
+  ]);
 }
 
 async function updatePersistedMarketCheckoutVoucher(
@@ -3024,14 +3121,19 @@ async function updatePersistedMarketCheckoutVoucher(
     .where(eq(marketCheckoutSessions.id, session.id));
 }
 
+/**
+ * `keepSettled` is for the pay path: it must not overwrite a checkout that D1
+ * already holds as paid or refunded. Returns false when it wrote nothing.
+ */
 async function updatePersistedMarketCheckoutPayment(
   env: Env,
   session: MarketCheckoutSession,
-) {
-  if (!session.payment) return;
+  options: { keepSettled?: boolean } = {},
+): Promise<boolean> {
+  if (!session.payment) return true;
 
   const db = createDatabase(env.DB);
-  await db
+  const updated = await db
     .update(marketCheckoutSessions)
     .set({
       paymentStatus: session.payment.status,
@@ -3039,17 +3141,92 @@ async function updatePersistedMarketCheckoutPayment(
       appliedVoucher: serializeAppliedVoucher(session.appliedVoucher),
       updatedAt: new Date(),
     })
-    .where(eq(marketCheckoutSessions.id, session.id));
+    .where(
+      and(
+        eq(marketCheckoutSessions.id, session.id),
+        options.keepSettled
+          ? marketCheckoutSessionUnsettled(env, session.id)
+          : undefined,
+      ),
+    );
+  if (options.keepSettled && updated?.meta?.changes === 0) return false;
 
-  await upsertMarketCheckoutParentPayment(env, session);
+  return upsertMarketCheckoutParentPayment(env, session, options);
+}
+
+/** The answer for a pay request that lost to another settlement. */
+async function readSettledMarketCheckout(env: Env, checkoutId: string) {
+  assertMarketCheckoutNotRefunded(
+    await readPersistedMarketCheckoutPaymentStatuses(env, checkoutId),
+  );
+  const session = await readPersistedMarketCheckoutSession(env, checkoutId);
+  if (session?.payment?.status !== "paid") {
+    throw conflict(
+      "This checkout has already been paid",
+      "MARKET_CHECKOUT_ALREADY_PAID",
+    );
+  }
+  return {
+    checkout: toPublicMarketCheckout(session),
+    payment: session.payment,
+  };
+}
+
+/**
+ * The pay path collected money it could not record. The same provider
+ * transaction as the stored one is that collection seen twice, not two.
+ */
+async function reportExtraMarketCheckoutCollection(
+  env: Env,
+  checkoutId: string,
+  extra: {
+    provider: string;
+    providerTransactionId?: string;
+    amountCents: number;
+    currency: string;
+  },
+) {
+  try {
+    const held = await createDatabase(env.DB)
+      .select({
+        paymentId: marketCheckoutPayments.paymentId,
+        provider: marketCheckoutPayments.provider,
+        providerTransactionId: marketCheckoutPayments.providerTransactionId,
+      })
+      .from(marketCheckoutPayments)
+      .where(eq(marketCheckoutPayments.checkoutId, checkoutId))
+      .get();
+    if (!held) return;
+    const sameCollection =
+      !isStallPaymentProvider(held.provider) &&
+      held.provider === extra.provider &&
+      (held.providerTransactionId ?? undefined) === extra.providerTransactionId;
+    if (sameCollection) return;
+
+    await recordMarketCheckoutDoubleCollection(env, {
+      checkoutId,
+      heldPayment: held.paymentId,
+      extraProvider: extra.provider,
+      extraReference: extra.providerTransactionId ?? `${checkoutId}:online`,
+      amountCents: extra.amountCents,
+      currency: extra.currency,
+    });
+  } catch (error) {
+    console.error("marketCheckout.doubleCollection.recordFailed", {
+      checkoutId,
+      ...extra,
+      error,
+    });
+  }
 }
 
 async function upsertMarketCheckoutParentPayment(
   env: Env,
   session: MarketCheckoutSession,
-) {
+  options: { keepSettled?: boolean },
+): Promise<boolean> {
   const parentPayment = session.payment?.parentPayment;
-  if (!session.payment || !parentPayment) return;
+  if (!session.payment || !parentPayment) return true;
 
   const updatedAt = parseTimestampMs(parentPayment.updatedAt) ?? Date.now();
   const createdAt =
@@ -3070,7 +3247,10 @@ async function upsertMarketCheckoutParentPayment(
       ? (parseTimestampMs(session.payment.failedAt) ?? updatedAt)
       : null;
 
-  await env.DB.prepare(
+  const keepSettled = options.keepSettled
+    ? `WHERE market_checkout_payments.status NOT IN (${SETTLED_PAYMENT_STATUSES.map((status) => `'${status}'`).join(", ")})`
+    : "";
+  const upserted = await env.DB.prepare(
     `INSERT INTO market_checkout_payments (
         payment_id, checkout_id, market_id, provider, split_mode,
         idempotency_key, status, amount_cents, paid_amount_cents,
@@ -3096,7 +3276,8 @@ async function upsertMarketCheckoutParentPayment(
         updated_at_ms = excluded.updated_at_ms,
         completed_at_ms = COALESCE(excluded.completed_at_ms, market_checkout_payments.completed_at_ms),
         refunded_at_ms = COALESCE(excluded.refunded_at_ms, market_checkout_payments.refunded_at_ms),
-        failed_at_ms = COALESCE(excluded.failed_at_ms, market_checkout_payments.failed_at_ms)`,
+        failed_at_ms = COALESCE(excluded.failed_at_ms, market_checkout_payments.failed_at_ms)
+      ${keepSettled}`,
   )
     .bind(
       parentPayment.paymentId,
@@ -3129,6 +3310,7 @@ async function upsertMarketCheckoutParentPayment(
       failedAt,
     )
     .run();
+  return !(options.keepSettled && upserted.meta?.changes === 0);
 }
 
 function parseTimestampMs(value: string | undefined): number | null {
@@ -3423,11 +3605,18 @@ async function readPersistedMarketCheckoutOpsSessions(
   if (rows.length === 0) return [];
 
   const checkoutIds = rows.map((row) => row.id);
-  const children = await db
-    .select()
-    .from(marketCheckoutChildOrders)
-    .where(inArray(marketCheckoutChildOrders.checkoutId, checkoutIds))
-    .all();
+  // Up to MARKET_CHECKOUT_INDEX_LIMIT ids: more than one statement can bind.
+  const children = (
+    await Promise.all(
+      chunkForD1(checkoutIds, 1).map((ids) =>
+        db
+          .select()
+          .from(marketCheckoutChildOrders)
+          .where(inArray(marketCheckoutChildOrders.checkoutId, ids))
+          .all(),
+      ),
+    )
+  ).flat();
   const childrenByCheckout = new Map<string, typeof children>();
   for (const child of children) {
     const existing = childrenByCheckout.get(child.checkoutId) ?? [];

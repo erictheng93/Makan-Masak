@@ -11,6 +11,7 @@ import { authMiddleware, requireRole } from "../../../middleware/auth";
 import { SystemService } from "../services/SystemService";
 import {
   errorReportSchema,
+  MAX_ERRORS_PER_REPORT,
   errorStatsQuerySchema,
   cleanupQuerySchema,
 } from "../schemas/validation";
@@ -183,9 +184,11 @@ routes.post(
     const rawErrors = Array.isArray(payload.errors)
       ? payload.errors
       : [payload];
-    const errors = rawErrors.map((error) =>
-      normalizeClientError(error, userAgent),
-    );
+    // Keep the newest and drop the rest rather than reject: the kitchen tracker
+    // re-queues a failed batch, so a 400 here would be retried forever.
+    const errors = rawErrors
+      .slice(-MAX_ERRORS_PER_REPORT)
+      .map((error) => normalizeClientError(error, userAgent));
 
     const systemService: ISystemService = new SystemService(
       c.env.DB,

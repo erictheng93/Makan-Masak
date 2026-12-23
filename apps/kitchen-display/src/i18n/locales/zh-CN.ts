@@ -477,8 +477,7 @@ const zhCN: Messages = {
   },
   kanban: {
     orderCompleted: "订单制作完成！",
-    orderMovedToPending: "订单已移回待处理",
-    orderMovedToPreparing: "订单已移回制作中",
+    moveNotAllowed: "订单只能按顺序移到下一个状态",
     orderStarted: "订单已开始制作！",
     pendingColumn: "待处理",
     pendingEmpty: "目前没有待处理的订单",
@@ -548,6 +547,8 @@ const zhCN: Messages = {
     unknown: "发生未知错误，请稍后重试",
   },
   offlineStatus: {
+    actionsDiscarded:
+      "有 {count} 项离线操作因订单已变更或取消而丢弃，请确认看板",
     conflictResolved: "已使用「{strategy}」解决所有冲突",
     keepLocal: "保持本机版本",
     offlineDataCleared: "离线数据已清除",

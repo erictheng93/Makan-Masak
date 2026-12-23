@@ -22,6 +22,11 @@ import {
   settleMarketCheckoutChildOrdersPaid,
   settleMarketCheckoutChildOrdersRefunded,
 } from "./MarketCheckoutChildOrderSettlement";
+import {
+  forwardPaymentTransition,
+  isStallPaymentProvider,
+  recordMarketCheckoutDoubleCollection,
+} from "./MarketCheckoutPaymentGuards";
 import { normalizeCurrencyCode } from "@makanmasak/utils";
 import { resolveDisplaySharedRestaurantCurrency } from "../../../shared/utils/restaurant-currency";
 
@@ -162,7 +167,8 @@ export class MarketCheckoutPaymentWebhookService {
     }
 
     const identifiers = identifiersFrom(payload, headers, linePayTransactionId);
-    const audit = await new PaymentAuditService(this.env.DB).append({
+    const audits = new PaymentAuditService(this.env.DB);
+    const audit = await audits.append({
       paymentTransactionId: identifiers.paymentId,
       eventType: PAYMENT_AUDIT_EVENT_TYPES.WEBHOOK_RECEIVED,
       provider,
@@ -170,7 +176,15 @@ export class MarketCheckoutPaymentWebhookService {
       providerEventType: eventType,
       rawPayload: payload,
     });
-    if (!audit.inserted) {
+    // The received row is written before the effects, so it cannot say they
+    // happened: a 404, a throw or a killed Worker would swallow the provider's
+    // retry. Only the processed marker, written after the effects, does.
+    // Without it the delivery runs again; every write below is idempotent.
+    const processedEventId = eventId ? `${eventId}:market-processed` : null;
+    if (
+      !audit.inserted &&
+      (!processedEventId || (await audits.hasEvent(provider, processedEventId)))
+    ) {
       return {
         provider,
         eventId,
@@ -180,6 +194,17 @@ export class MarketCheckoutPaymentWebhookService {
       };
     }
 
+    const markProcessed = async () => {
+      if (!processedEventId) return;
+      await audits.append({
+        paymentTransactionId: identifiers.paymentId,
+        eventType: PAYMENT_AUDIT_EVENT_TYPES.WEBHOOK_RECEIVED,
+        provider,
+        providerEventId: processedEventId,
+        providerEventType: eventType,
+      });
+    };
+
     const row = await this.findPayment(identifiers);
     if (!row) {
       throw new ApiError(
@@ -188,6 +213,37 @@ export class MarketCheckoutPaymentWebhookService {
         404,
       );
     }
+
+    // The stall already collected this checkout, so an online event must not
+    // touch it; an online success on top is money taken twice.
+    const leaveStallPayment = async () => {
+      if (status === "paid") {
+        await recordMarketCheckoutDoubleCollection(this.env, {
+          checkoutId: row.checkout_id,
+          heldPayment: row.payment_id,
+          extraProvider: provider,
+          extraReference:
+            identifiers.providerTransactionId ??
+            row.provider_transaction_id ??
+            eventId ??
+            row.payment_id,
+          amountCents:
+            reportedMoney(provider, payload, "paid").cents ?? row.amount_cents,
+          currency: row.currency,
+        });
+      }
+      await markProcessed();
+      return {
+        provider,
+        eventId,
+        eventType,
+        duplicate: false,
+        reconciled: false,
+        checkoutId: row.checkout_id,
+        paymentId: row.payment_id,
+      };
+    };
+    if (isStallPaymentProvider(row.provider)) return leaveStallPayment();
 
     const now = Date.now();
     const settlement = settleWebhookMoney(provider, payload, row, status);
@@ -202,6 +258,7 @@ export class MarketCheckoutPaymentWebhookService {
         settlement,
         now,
       });
+      await markProcessed();
       return {
         provider,
         eventId,
@@ -230,7 +287,7 @@ export class MarketCheckoutPaymentWebhookService {
     });
 
     const nowDate = new Date(now);
-    await this.db
+    const applied = await this.db
       .update(marketCheckoutPayments)
       .set({
         status,
@@ -263,8 +320,39 @@ export class MarketCheckoutPaymentWebhookService {
             ? sql`COALESCE(${marketCheckoutPayments.failedAt}, ${now})`
             : sql`${marketCheckoutPayments.failedAt}`,
       })
-      .where(eq(marketCheckoutPayments.paymentId, row.payment_id))
+      .where(
+        forwardPaymentTransition(
+          row.payment_id,
+          status,
+          amounts.refundedAmountCents,
+        ),
+      )
       .run();
+    if ((applied.meta?.changes ?? 0) === 0) {
+      // The stall may have claimed the checkout since the row was read.
+      const current = await this.findPayment(identifiers);
+      if (current && isStallPaymentProvider(current.provider)) {
+        return leaveStallPayment();
+      }
+      // Late or out-of-order: the payment is already past this status.
+      console.warn("marketCheckout.webhook.staleTransition", {
+        checkoutId: row.checkout_id,
+        paymentId: row.payment_id,
+        currentStatus: row.status,
+        eventStatus: status,
+        eventId,
+      });
+      await markProcessed();
+      return {
+        provider,
+        eventId,
+        eventType,
+        duplicate: false,
+        reconciled: false,
+        checkoutId: row.checkout_id,
+        paymentId: row.payment_id,
+      };
+    }
 
     const paymentSummary = updatePaymentSummary(row, {
       status,
@@ -317,6 +405,7 @@ export class MarketCheckoutPaymentWebhookService {
         nowMs: now,
       });
     }
+    await markProcessed();
 
     return {
       provider,

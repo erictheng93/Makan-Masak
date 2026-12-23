@@ -235,6 +235,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -246,7 +247,7 @@ describe("ServiceBookingService — create", () => {
       serviceItemId: serviceId,
       customerName: "Guest",
       customerPhone: "0911222333",
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
     });
 
@@ -269,7 +270,7 @@ describe("ServiceBookingService — create", () => {
         serviceItemId: serviceId,
         customerName: "Guest",
         customerPhone: "0911222333",
-        bookingDate: "2026-06-05",
+        bookingDate: "2037-06-05",
         bookingTime: "14:00",
       }),
     ).rejects.toMatchObject({ code: "SERVICE_NOT_BOOKABLE" });
@@ -279,14 +280,14 @@ describe("ServiceBookingService — create", () => {
     const serviceId = await seedService({
       availableHours: { start: "10:00", end: "18:00", days: [1, 2, 3, 4, 5] },
     });
-    // 2026-06-07 is a Sunday (day 0) — outside Mon–Fri.
+    // 2037-06-07 is a Sunday (day 0) — outside Mon–Fri.
     await expect(
       service().createBooking({
         restaurantId: RESTAURANT_ID,
         serviceItemId: serviceId,
         customerName: "Guest",
         customerPhone: "0911222333",
-        bookingDate: "2026-06-07",
+        bookingDate: "2037-06-07",
         bookingTime: "14:00",
       }),
     ).rejects.toMatchObject({ code: "SERVICE_DAY_UNAVAILABLE" });
@@ -302,7 +303,7 @@ describe("ServiceBookingService — create", () => {
         serviceItemId: serviceId,
         customerName: "Guest",
         customerPhone: "0911222333",
-        bookingDate: "2026-06-05",
+        bookingDate: "2037-06-05",
         bookingTime: "09:00",
       }),
     ).rejects.toMatchObject({ code: "SERVICE_TIME_UNAVAILABLE" });
@@ -316,7 +317,7 @@ describe("ServiceBookingService — create", () => {
       serviceItemId: serviceId,
       customerName: "Guest",
       customerPhone: "0911222333",
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
       voucherCode: "SVC10",
     });
@@ -326,13 +327,148 @@ describe("ServiceBookingService — create", () => {
   });
 });
 
+describe("ServiceBookingService — past dates", () => {
+  it("refuses a date already over in the restaurant's timezone", async () => {
+    const serviceId = await seedService({});
+    // 2037-06-04 16:30Z is already 2037-06-05 in Taipei.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2037-06-04T16:30:00.000Z"));
+    const book = (bookingDate: string) =>
+      service().createBooking({
+        restaurantId: RESTAURANT_ID,
+        serviceItemId: serviceId,
+        customerName: "Guest",
+        customerPhone: "0911222333",
+        bookingDate,
+        bookingTime: "14:00",
+      });
+
+    await expect(book("2037-06-04")).rejects.toMatchObject({
+      code: "BOOKING_DATE_IN_PAST",
+    });
+    await expect(book("2037-06-05")).resolves.toMatchObject({
+      bookingDate: "2037-06-05",
+    });
+  });
+});
+
+describe("ServiceBookingService — single-use voucher", () => {
+  async function twoBookingsOneUse() {
+    const serviceId = await seedService({
+      priceCents: 15000,
+      paymentRequirement: "prepay",
+    });
+    const couponId = await seedPlatformCoupon("ONCE", 10);
+    await testDb.drizzle
+      .update(coupons)
+      .set({ usageLimit: 1 })
+      .where(eq(coupons.id, couponId));
+    const book = () =>
+      service().createBooking({
+        restaurantId: RESTAURANT_ID,
+        serviceItemId: serviceId,
+        customerName: "Guest",
+        customerPhone: "0911222333",
+        bookingDate: "2037-06-05",
+        bookingTime: "14:00",
+        voucherCode: "ONCE",
+      });
+    const first = await book();
+    const second = await book();
+    const card = await new CreditService(env()).issueCard({
+      currency: "TWD",
+      initialBalanceCents: 100000,
+    });
+    return { couponId, first, second, publicId: card.publicId };
+  }
+
+  const balance = async (publicId: string) =>
+    (await new CreditService(env()).getBalance(publicId)).balanceCents;
+
+  it("confirms only one booking and spends nothing on the other", async () => {
+    const { couponId, first, second, publicId } = await twoBookingsOneUse();
+    await service().confirmCash(first.id);
+
+    await expect(service().confirmCash(second.id)).rejects.toMatchObject({
+      status: 409,
+      code: "VOUCHER_NOT_APPLICABLE",
+    });
+    const spend = vi.spyOn(CreditService.prototype, "spend");
+    await expect(
+      service().payWithCredits({
+        bookingId: second.id,
+        creditCardPublicId: publicId,
+      }),
+    ).rejects.toMatchObject({ code: "VOUCHER_NOT_APPLICABLE" });
+
+    expect(spend).not.toHaveBeenCalled();
+    expect(await usedCount(couponId)).toBe(1);
+    expect(await service().getById(second.id)).toMatchObject({
+      status: "pending",
+    });
+  });
+
+  it("refunds a spend that lost the voucher, and charges again on retry", async () => {
+    const { couponId, second, publicId } = await twoBookingsOneUse();
+    const setUsed = (usedCount: number) =>
+      testDb.drizzle
+        .update(coupons)
+        .set({ usedCount })
+        .where(eq(coupons.id, couponId));
+    const spend = CreditService.prototype.spend;
+    // Someone else takes the last use between the spend and the confirmation.
+    vi.spyOn(CreditService.prototype, "spend").mockImplementationOnce(
+      async function (this: CreditService, input) {
+        const result = await spend.call(this, input);
+        await setUsed(1);
+        return result;
+      },
+    );
+    const pay = () =>
+      service().payWithCredits({
+        bookingId: second.id,
+        creditCardPublicId: publicId,
+      });
+
+    await expect(pay()).rejects.toMatchObject({
+      code: "VOUCHER_NOT_APPLICABLE",
+    });
+    expect(await balance(publicId)).toBe(100000);
+
+    // The voucher frees up: the retry must debit, not replay the refunded spend.
+    await setUsed(0);
+    await expect(pay()).resolves.toMatchObject({ status: "confirmed" });
+    expect(await balance(publicId)).toBe(100000 - 13500);
+  });
+
+  it("refunds a spend whose booking was cancelled before confirmation", async () => {
+    const { second, publicId } = await twoBookingsOneUse();
+    const spend = CreditService.prototype.spend;
+    vi.spyOn(CreditService.prototype, "spend").mockImplementationOnce(
+      async function (this: CreditService, input) {
+        const result = await spend.call(this, input);
+        await service().cancelBooking(second.id);
+        return result;
+      },
+    );
+
+    await expect(
+      service().payWithCredits({
+        bookingId: second.id,
+        creditCardPublicId: publicId,
+      }),
+    ).rejects.toMatchObject({ code: "BOOKING_NOT_PAYABLE" });
+    expect(await balance(publicId)).toBe(100000);
+  });
+});
+
 describe("ServiceBookingService — capacity", () => {
   it("creates operator-managed slots that drive availability and blocking", async () => {
     const serviceId = await seedService({});
     const slot = await service().createSlot({
       restaurantId: RESTAURANT_ID,
       serviceItemId: serviceId,
-      date: "2026-06-05",
+      date: "2037-06-05",
       timeSlot: "14:00",
       maxCapacity: 2,
     });
@@ -340,7 +476,7 @@ describe("ServiceBookingService — capacity", () => {
     expect(slot).toMatchObject({
       restaurantId: RESTAURANT_ID,
       serviceItemId: serviceId,
-      date: "2026-06-05",
+      date: "2037-06-05",
       timeSlot: "14:00",
       maxCapacity: 2,
       currentBookings: 0,
@@ -349,7 +485,7 @@ describe("ServiceBookingService — capacity", () => {
     expect(
       await service().getAvailability({
         serviceItemId: serviceId,
-        date: "2026-06-05",
+        date: "2037-06-05",
       }),
     ).toEqual([
       {
@@ -364,13 +500,13 @@ describe("ServiceBookingService — capacity", () => {
       serviceItemId: serviceId,
       customerName: "First",
       customerPhone: "0911000001",
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
     });
     expect(
       await service().getAvailability({
         serviceItemId: serviceId,
-        date: "2026-06-05",
+        date: "2037-06-05",
       }),
     ).toEqual([
       {
@@ -383,14 +519,14 @@ describe("ServiceBookingService — capacity", () => {
     await service().blockSlot({
       restaurantId: RESTAURANT_ID,
       serviceItemId: serviceId,
-      date: "2026-06-05",
+      date: "2037-06-05",
       timeSlot: "14:00",
       blockReason: "Private event",
     });
     expect(
       await service().getAvailability({
         serviceItemId: serviceId,
-        date: "2026-06-05",
+        date: "2037-06-05",
       }),
     ).toEqual([
       {
@@ -406,7 +542,7 @@ describe("ServiceBookingService — capacity", () => {
         serviceItemId: serviceId,
         customerName: "Second",
         customerPhone: "0911000002",
-        bookingDate: "2026-06-05",
+        bookingDate: "2037-06-05",
         bookingTime: "14:00",
       }),
     ).rejects.toMatchObject({ code: "SERVICE_SLOT_FULL" });
@@ -417,7 +553,7 @@ describe("ServiceBookingService — capacity", () => {
     const slot = await service().createSlot({
       restaurantId: RESTAURANT_ID,
       serviceItemId: serviceId,
-      date: "2026-06-05",
+      date: "2037-06-05",
       timeSlot: "14:00",
       maxCapacity: 2,
     });
@@ -426,7 +562,7 @@ describe("ServiceBookingService — capacity", () => {
       serviceItemId: serviceId,
       customerName: "Holder",
       customerPhone: "0911000001",
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
     });
 
@@ -445,14 +581,14 @@ describe("ServiceBookingService — capacity", () => {
 
   it("reserves slot capacity and rejects an overbooked slot", async () => {
     const serviceId = await seedService({});
-    await seedSlot(serviceId, "2026-06-05", "14:00", 1);
+    await seedSlot(serviceId, "2037-06-05", "14:00", 1);
 
     await service().createBooking({
       restaurantId: RESTAURANT_ID,
       serviceItemId: serviceId,
       customerName: "First",
       customerPhone: "0911000001",
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
     });
     expect(await slotBookings(serviceId)).toBe(1);
@@ -463,7 +599,7 @@ describe("ServiceBookingService — capacity", () => {
         serviceItemId: serviceId,
         customerName: "Second",
         customerPhone: "0911000002",
-        bookingDate: "2026-06-05",
+        bookingDate: "2037-06-05",
         bookingTime: "14:00",
       }),
     ).rejects.toMatchObject({ code: "SERVICE_SLOT_FULL" });
@@ -495,7 +631,7 @@ describe("ServiceBookingService — payment & lifecycle", () => {
       serviceItemId: serviceId,
       customerName: "Guest",
       customerPhone: "0911222333",
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
       voucherCode: "SVC10",
     });
@@ -534,7 +670,7 @@ describe("ServiceBookingService — payment & lifecycle", () => {
       serviceItemId: serviceId,
       customerName: "Guest",
       customerPhone: "0911222333",
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
     });
 
@@ -579,7 +715,7 @@ describe("ServiceBookingService — payment & lifecycle", () => {
       serviceItemId: serviceId,
       customerName: "Guest",
       customerPhone: "0911222333",
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
     });
 
@@ -614,7 +750,7 @@ describe("ServiceBookingService — payment & lifecycle", () => {
       paymentRequirement: "prepay",
     });
     const couponId = await seedPlatformCoupon("SVC10", 10);
-    await seedSlot(serviceId, "2026-06-05", "14:00", 2);
+    await seedSlot(serviceId, "2037-06-05", "14:00", 2);
     const publicId = await issueCard(100000);
 
     const booking = await service().createBooking({
@@ -622,7 +758,7 @@ describe("ServiceBookingService — payment & lifecycle", () => {
       serviceItemId: serviceId,
       customerName: "Guest",
       customerPhone: "0911222333",
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
       voucherCode: "SVC10",
     });
@@ -649,7 +785,7 @@ describe("ServiceBookingService — payment & lifecycle", () => {
       paymentRequirement: "prepay",
     });
     const couponId = await seedPlatformCoupon("SVC20", 20);
-    await seedSlot(serviceId, "2026-06-05", "14:00", 2);
+    await seedSlot(serviceId, "2037-06-05", "14:00", 2);
     const firstPublicId = await issueCard(100000);
     const secondPublicId = await issueCard(100000);
 
@@ -658,7 +794,7 @@ describe("ServiceBookingService — payment & lifecycle", () => {
       serviceItemId: serviceId,
       customerName: "First Guest",
       customerPhone: "0911222333",
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
       voucherCode: "SVC20",
     });
@@ -667,7 +803,7 @@ describe("ServiceBookingService — payment & lifecycle", () => {
       serviceItemId: serviceId,
       customerName: "Second Guest",
       customerPhone: "0911222444",
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
       voucherCode: "SVC20",
     });
@@ -682,6 +818,8 @@ describe("ServiceBookingService — payment & lifecycle", () => {
     expect(await slotBookings(serviceId)).toBe(2);
     expect(await usedCount(couponId)).toBe(2);
 
+    // Both cancels get the same millisecond, so no timestamp can tell them apart.
+    vi.useFakeTimers({ toFake: ["Date"] });
     const results = await Promise.allSettled([
       service().cancelBooking(firstBooking.id),
       service().cancelBooking(firstBooking.id),
@@ -706,6 +844,32 @@ describe("ServiceBookingService — payment & lifecycle", () => {
     ).toHaveBeenCalledWith(expect.objectContaining({ type: "cancelled" }));
   });
 
+  it("counts the voucher once when one booking is confirmed twice at once", async () => {
+    const serviceId = await seedService({ priceCents: 15000 });
+    const couponId = await seedPlatformCoupon("SVC30", 10);
+    const booking = await service().createBooking({
+      restaurantId: RESTAURANT_ID,
+      serviceItemId: serviceId,
+      customerName: "Guest",
+      customerPhone: "0911222333",
+      bookingDate: "2037-06-05",
+      bookingTime: "14:00",
+      voucherCode: "SVC30",
+    });
+
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const results = await Promise.allSettled([
+      service().confirmCash(booking.id),
+      service().confirmCash(booking.id),
+    ]);
+
+    expect(results.map((result) => result.status).sort()).toEqual([
+      "fulfilled",
+      "rejected",
+    ]);
+    expect(await usedCount(couponId)).toBe(1);
+  });
+
   it("completes a confirmed booking", async () => {
     const serviceId = await seedService({ priceCents: 0 });
     const booking = await service().createBooking({
@@ -713,7 +877,7 @@ describe("ServiceBookingService — payment & lifecycle", () => {
       serviceItemId: serviceId,
       customerName: "Guest",
       customerPhone: "0911222333",
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
     });
     // price 0 -> nothing to charge; confirm as cash (pay at venue path).
@@ -729,7 +893,7 @@ describe("ServiceBookingService — payment & lifecycle", () => {
       serviceItemId: serviceId,
       customerName: "Guest",
       customerPhone: "0911222333",
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
     });
 
@@ -748,13 +912,13 @@ describe("ServiceBookingService — payment & lifecycle", () => {
 describe("ServiceBookingService — production booking extensions", () => {
   it("adds a waitlist entry without consuming full slot capacity", async () => {
     const serviceId = await seedService({});
-    await seedSlot(serviceId, "2026-06-05", "14:00", 1);
+    await seedSlot(serviceId, "2037-06-05", "14:00", 1);
     await service().createBooking({
       restaurantId: RESTAURANT_ID,
       serviceItemId: serviceId,
       customerName: "First",
       customerPhone: "0911000001",
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
     });
 
@@ -763,7 +927,7 @@ describe("ServiceBookingService — production booking extensions", () => {
       serviceItemId: serviceId,
       customerName: "Second",
       customerPhone: "0911000002",
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
       partySize: 2,
       notes: "Can arrive early",
@@ -774,7 +938,7 @@ describe("ServiceBookingService — production booking extensions", () => {
       serviceItemId: serviceId,
       status: "waiting",
       customerName: "Second",
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
       partySize: 2,
       notes: "Can arrive early",
@@ -789,7 +953,7 @@ describe("ServiceBookingService — production booking extensions", () => {
       serviceItemId: serviceId,
       customerName: "Waitlist Guest",
       customerPhone: "0911222333",
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
     };
 
@@ -826,16 +990,16 @@ describe("ServiceBookingService — production booking extensions", () => {
       serviceItemId: serviceId,
       customerName: "Guest",
       customerPhone: "0911222333",
-      startDate: "2026-06-05",
+      startDate: "2037-06-05",
       bookingTime: "14:00",
       count: 3,
       intervalWeeks: 1,
     });
 
     expect(bookings.map((booking) => booking.bookingDate)).toEqual([
-      "2026-06-05",
-      "2026-06-12",
-      "2026-06-19",
+      "2037-06-05",
+      "2037-06-12",
+      "2037-06-19",
     ]);
     expect(
       new Set(bookings.map((booking) => booking.recurrenceGroupId)).size,
@@ -850,14 +1014,14 @@ describe("ServiceBookingService — production booking extensions", () => {
 
   it("rolls back previously created recurring bookings and slot claims when a later occurrence fails", async () => {
     const serviceId = await seedService({});
-    await seedSlot(serviceId, "2026-06-05", "14:00", 1);
-    await seedSlot(serviceId, "2026-06-12", "14:00", 1);
+    await seedSlot(serviceId, "2037-06-05", "14:00", 1);
+    await seedSlot(serviceId, "2037-06-12", "14:00", 1);
     await service().createBooking({
       restaurantId: RESTAURANT_ID,
       serviceItemId: serviceId,
       customerName: "Existing Guest",
       customerPhone: "0911000999",
-      bookingDate: "2026-06-12",
+      bookingDate: "2037-06-12",
       bookingTime: "14:00",
     });
 
@@ -867,7 +1031,7 @@ describe("ServiceBookingService — production booking extensions", () => {
         serviceItemId: serviceId,
         customerName: "Recurring Guest",
         customerPhone: "0911222333",
-        startDate: "2026-06-05",
+        startDate: "2037-06-05",
         bookingTime: "14:00",
         count: 2,
         intervalWeeks: 1,
@@ -886,8 +1050,8 @@ describe("ServiceBookingService — production booking extensions", () => {
       .all();
     expect(slots).toEqual(
       expect.arrayContaining([
-        { date: "2026-06-05", currentBookings: 0 },
-        { date: "2026-06-12", currentBookings: 1 },
+        { date: "2037-06-05", currentBookings: 0 },
+        { date: "2037-06-12", currentBookings: 1 },
       ]),
     );
   });
@@ -902,7 +1066,7 @@ describe("ServiceBookingService — production booking extensions", () => {
         serviceItemId: serviceId,
         customerName: "Recurring Guest",
         customerPhone: "0911222333",
-        startDate: "2026-06-05",
+        startDate: "2037-06-05",
         bookingTime: "14:00",
         count: 2,
         intervalWeeks: 1,
@@ -922,7 +1086,7 @@ describe("ServiceBookingService — production booking extensions", () => {
         serviceItemId: serviceId,
         customerName: "Recurring Guest",
         customerPhone: "0911222333",
-        startDate: "2026-06-05",
+        startDate: "2037-06-05",
         bookingTime: "14:00",
         count: 13,
         intervalWeeks: 1,
@@ -937,7 +1101,7 @@ describe("ServiceBookingService — production booking extensions", () => {
       serviceItemId: serviceId,
       customerName: "Guest",
       customerPhone: "0911222333",
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
       reminderOptIn: true,
       reminderMinutesBefore: 60,
@@ -945,7 +1109,7 @@ describe("ServiceBookingService — production booking extensions", () => {
     await service().confirmCash(booking.id);
 
     const due = await service().listDueReminders({
-      before: new Date("2026-06-05T05:00:00Z"),
+      before: new Date("2037-06-05T05:00:00Z"),
       restaurantId: RESTAURANT_ID,
     });
     expect(due).toHaveLength(1);
@@ -959,7 +1123,7 @@ describe("ServiceBookingService — production booking extensions", () => {
     expect(sent.reminderSentAt).toBeInstanceOf(Date);
     await expect(
       service().listDueReminders({
-        before: new Date("2026-06-05T05:00:00Z"),
+        before: new Date("2037-06-05T05:00:00Z"),
         restaurantId: RESTAURANT_ID,
       }),
     ).resolves.toEqual([]);
@@ -972,7 +1136,7 @@ describe("ServiceBookingService — production booking extensions", () => {
       serviceItemId: serviceId,
       customerName: "Guest",
       customerPhone: "0911222333",
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
       specialRequests: "Window seat",
     });
@@ -983,8 +1147,8 @@ describe("ServiceBookingService — production booking extensions", () => {
     expect(ics).toContain("BEGIN:VEVENT");
     expect(ics).toContain(`UID:${booking.calendarUid}`);
     expect(ics).toContain("SUMMARY:Lantern Painting");
-    expect(ics).toContain("DTSTART:20260605T060000Z");
-    expect(ics).toContain("DTEND:20260605T073000Z");
+    expect(ics).toContain("DTSTART:20370605T060000Z");
+    expect(ics).toContain("DTEND:20370605T073000Z");
     expect(ics).toContain(`Confirmation: ${booking.confirmationCode}`);
     expect(ics).toContain("END:VCALENDAR");
   });
@@ -999,7 +1163,7 @@ describe("ServiceBookingService — confirmation contact proof", () => {
       customerName: "Guest",
       customerPhone: "0911222333",
       customerEmail: "Guest@Example.test",
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
     });
 
@@ -1043,7 +1207,7 @@ describe("ServiceBookingService — confirmation contact proof", () => {
       customerName: "Guest",
       customerPhone: "0911222333",
       customerEmail: "guest@example.test",
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
     });
 
@@ -1073,7 +1237,7 @@ describe("ServiceBookingService — employee assignment availability", () => {
     const employeeId = await seedEmployee();
     await seedEmployeeAvailability({
       employeeId,
-      dayOfWeek: 5, // 2026-06-05 is Friday
+      dayOfWeek: 5, // 2037-06-05 is Friday
       startTime: "13:00",
       endTime: "15:00",
       preferenceType: "preferred",
@@ -1084,7 +1248,7 @@ describe("ServiceBookingService — employee assignment availability", () => {
       serviceItemId: serviceId,
       customerName: "Guest",
       customerPhone: "0911222333",
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
       employeeId,
     });
@@ -1108,7 +1272,7 @@ describe("ServiceBookingService — employee assignment availability", () => {
       serviceItemId: serviceId,
       customerName: "Guest",
       customerPhone: "0911222333",
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
       employeeId,
     });
@@ -1119,7 +1283,7 @@ describe("ServiceBookingService — employee assignment availability", () => {
         serviceItemId: serviceId,
         customerName: "Other Guest",
         customerPhone: "0944555666",
-        bookingDate: "2026-06-05",
+        bookingDate: "2037-06-05",
         bookingTime: "14:30",
         employeeId,
       }),
@@ -1133,7 +1297,7 @@ describe("ServiceBookingService — employee assignment availability", () => {
     await insertAssignedServiceBooking({
       serviceItemId: serviceId,
       employeeId,
-      bookingDate: "2026-06-05",
+      bookingDate: "2037-06-05",
       bookingTime: "14:00",
       durationMinutes: 60,
       status: SERVICE_BOOKING_STATUS.PENDING,
@@ -1144,7 +1308,7 @@ describe("ServiceBookingService — employee assignment availability", () => {
       await insertAssignedServiceBooking({
         serviceItemId: serviceId,
         employeeId,
-        bookingDate: "2026-06-05",
+        bookingDate: "2037-06-05",
         bookingTime: "14:30",
         durationMinutes: 60,
         status: SERVICE_BOOKING_STATUS.CONFIRMED,
@@ -1160,7 +1324,7 @@ describe("ServiceBookingService — employee assignment availability", () => {
       insertAssignedServiceBooking({
         serviceItemId: serviceId,
         employeeId,
-        bookingDate: "2026-06-05",
+        bookingDate: "2037-06-05",
         bookingTime: "15:00",
         durationMinutes: 60,
         status: SERVICE_BOOKING_STATUS.PENDING,
@@ -1178,7 +1342,7 @@ describe("ServiceBookingService — employee assignment availability", () => {
         serviceItemId: serviceId,
         customerName: "Guest",
         customerPhone: "0911222333",
-        bookingDate: "2026-06-05",
+        bookingDate: "2037-06-05",
         bookingTime: "14:00",
         employeeId,
       }),
@@ -1202,8 +1366,8 @@ describe("ServiceBookingService — employee assignment availability", () => {
       dayOfWeek: null,
       startTime: null,
       endTime: null,
-      startDate: "2026-06-05",
-      endDate: "2026-06-05",
+      startDate: "2037-06-05",
+      endDate: "2037-06-05",
       preferenceType: "unavailable",
       priority: 10,
     });
@@ -1214,7 +1378,7 @@ describe("ServiceBookingService — employee assignment availability", () => {
         serviceItemId: serviceId,
         customerName: "Guest",
         customerPhone: "0911222333",
-        bookingDate: "2026-06-05",
+        bookingDate: "2037-06-05",
         bookingTime: "14:00",
         employeeId,
       }),

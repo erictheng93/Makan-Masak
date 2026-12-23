@@ -15,7 +15,18 @@ vi.mock("../../../middleware/auth", () => ({
     c.set("user", authState.user);
     await next();
   }),
-  optionalAuth: vi.fn(async (_c, next) => next()),
+  optionalAuth: vi.fn(async (c, next) => {
+    if (c.req.header("Authorization")) c.set("user", authState.user);
+    await next();
+  }),
+  optionalCanonicalCustomerAuthMiddleware: vi.fn(async (_c, next) => next()),
+  requireRole: (roles: number[]) =>
+    vi.fn(async (c, next) => {
+      if (!roles.includes(c.get("user").role)) {
+        return c.json({ success: false }, 403);
+      }
+      await next();
+    }),
 }));
 
 const serviceFns = vi.hoisted(() => ({
@@ -41,6 +52,7 @@ vi.mock("../services/UnifiedQueueService", () => ({
 }));
 
 import routes from "./index";
+import { issueWaitingTicketToken } from "../../../shared/services/waiting-ticket-access";
 import { ApiError } from "../../../shared/utils/api-error";
 
 routes.onError((err, c) => {
@@ -54,18 +66,27 @@ routes.onError((err, c) => {
   return c.json({ success: false, error: { message: String(err) } }, 500);
 });
 
-function request(path: string, method = "GET", body?: unknown) {
+function request(
+  path: string,
+  method = "GET",
+  body?: unknown,
+  headers: Record<string, string> = {},
+) {
   return routes.request(
     path,
     {
       method,
       body: body === undefined ? undefined : JSON.stringify(body),
-      headers:
-        body === undefined ? undefined : { "Content-Type": "application/json" },
+      headers: {
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...headers,
+      },
     },
-    { DB: {} } as never,
+    { DB: {}, JWT_SECRET: "test-secret" } as never,
   );
 }
+
+const staffAuth = { Authorization: "Bearer staff" };
 
 const queueEntry = {
   id: "queue-1",
@@ -157,6 +178,7 @@ describe("queue routes", () => {
       data: joinResult,
     });
 
+    authState.user = { id: "user-1", username: "admin", role: 0 };
     response = await request("/join", "POST", {
       restaurant_id: "rest-2",
       customer_name: "Ben",
@@ -370,9 +392,7 @@ describe("queue routes", () => {
     response = await request("/queue-1/seat", "POST");
     expect(response.status).toBe(400);
 
-    response = await request("/queue-1/cancel", "POST", {
-      customerPhone: "0912345678",
-    });
+    response = await request("/queue-1/cancel", "POST", {}, staffAuth);
 
     expect(response.status).toBe(200);
     expect(serviceFns.cancelQueue).toHaveBeenCalledWith("queue-1");
@@ -384,13 +404,36 @@ describe("queue routes", () => {
       success: false,
       error: "already seated",
     });
-    response = await request("/queue-1/cancel", "POST", {
-      customerPhone: "0912345678",
-    });
+    response = await request("/queue-1/cancel", "POST", {}, staffAuth);
     expect(response.status).toBe(400);
   });
 
-  it("rejects cross-tenant seating and cancel requests without phone proof", async () => {
+  it("accepts the guest ticket token for cancellation", async () => {
+    const token = issueWaitingTicketToken(
+      { JWT_SECRET: "test-secret" } as never,
+      queueEntry as never,
+    );
+
+    const response = await request("/queue-1/cancel", "POST", undefined, {
+      "X-Waiting-Ticket-Token": token,
+    });
+
+    expect(response.status).toBe(200);
+    expect(serviceFns.cancelQueue).toHaveBeenCalledWith("queue-1");
+  });
+
+  it("refuses to add to another restaurant's queue", async () => {
+    const response = await request("/join", "POST", {
+      restaurantId: "rest-2",
+      customerName: "Amy",
+      customerPhone: "0912345678",
+    });
+
+    expect(response.status).toBe(403);
+    expect(serviceFns.joinQueue).not.toHaveBeenCalled();
+  });
+
+  it("rejects cross-tenant seating and phone-only cancellation", async () => {
     serviceFns.getQueueEntry.mockResolvedValueOnce({
       success: true,
       data: { ...queueEntry, restaurantId: "other" },
@@ -400,12 +443,9 @@ describe("queue routes", () => {
     expect(response.status).toBe(403);
     expect(serviceFns.seatCustomer).not.toHaveBeenCalled();
 
-    response = await request("/queue-1/cancel", "POST");
-    expect(response.status).toBe(400);
-    expect(serviceFns.cancelQueue).not.toHaveBeenCalled();
-
+    // Knowing the phone number is not proof of ownership.
     response = await request("/queue-1/cancel", "POST", {
-      customerPhone: "0999999999",
+      customerPhone: "0912345678",
     });
     expect(response.status).toBe(403);
     expect(serviceFns.cancelQueue).not.toHaveBeenCalled();

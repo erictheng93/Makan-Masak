@@ -115,6 +115,47 @@ describe("AnalyticsService revenue analytics", () => {
     ]);
   });
 
+  it("keeps the most recent buckets, in ascending order, when limited", async () => {
+    for (let day = 0; day < 40; day += 1) {
+      await testDb.drizzle
+        .insert(orders)
+        .values(
+          order(
+            `day-${day}`,
+            `DAY-${day}`,
+            new Date(Date.UTC(2026, 0, 1 + day, 4)).toISOString(),
+            10000,
+          ),
+        );
+    }
+    const service = new AnalyticsService(testDb.bindings.DB, {} as never);
+    const query = { restaurantId: "analytics-restaurant" };
+
+    const recent = await service.getRevenueAnalytics(query);
+    expect(recent).toHaveLength(30);
+    expect(recent[0]?.date).toBe("2026-01-11");
+    expect(recent.at(-1)?.date).toBe("2026-02-09");
+
+    // An explicit range is not cut at the 30-bucket default.
+    const ranged = await service.getRevenueAnalytics({
+      ...query,
+      dateFrom: "2026-01-01T00:00:00.000Z",
+      dateTo: "2026-02-10T00:00:00.000Z",
+      includeComparison: true,
+    });
+    expect(ranged).toHaveLength(40);
+
+    // With one bound only, comparison looks up more buckets than D1 has
+    // bound parameters for when the history is long enough.
+    const openEnded = await service.getRevenueAnalytics({
+      ...query,
+      dateFrom: "2026-01-01T00:00:00.000Z",
+      limit: 100,
+      includeComparison: true,
+    });
+    expect(openEnded.at(-1)?.comparison?.previousRevenue).toEqual(money(10000));
+  });
+
   it("caps a platform query at `limit` date buckets, not `limit` currency rows", async () => {
     // Unscoped, the SQL limit is widened to three rows per date. With a single
     // currency that headroom must not leak out as extra dates (#407).
@@ -137,8 +178,8 @@ describe("AnalyticsService revenue analytics", () => {
     });
 
     expect(result.map((bucket) => bucket.date)).toEqual([
-      "2026-01-08",
       "2026-01-09",
+      "2026-01-10",
     ]);
   });
 
@@ -520,6 +561,41 @@ describe("AnalyticsService order analytics", () => {
 
     expect(result.totalRevenue).toEqual(money(30000));
     expect(result.totalOrders).toBe(1);
+  });
+
+  it("counts a customer as new only when their first order is in the window", async () => {
+    const [regular, first] = await testDb.drizzle
+      .insert(customers)
+      .values([
+        { displayName: "Regular", status: "active" },
+        { displayName: "First timer", status: "active" },
+      ])
+      .returning({ id: customers.id });
+    await testDb.drizzle.insert(orders).values([
+      order("old", "N-001", "2026-01-01T12:00:00.000Z", 10000, {
+        customerId: regular!.id,
+      }),
+      order("again", "N-002", "2026-01-08T12:00:00.000Z", 10000, {
+        customerId: regular!.id,
+      }),
+      order("first-1", "N-003", "2026-01-08T13:00:00.000Z", 10000, {
+        customerId: first!.id,
+      }),
+      order("first-2", "N-004", "2026-01-09T13:00:00.000Z", 10000, {
+        customerId: first!.id,
+      }),
+    ]);
+
+    const result = await new AnalyticsService(
+      testDb.bindings.DB,
+      {} as never,
+    ).getCustomerAnalytics(window);
+
+    expect(result).toMatchObject({
+      totalCustomers: 2,
+      newCustomers: 1,
+      returningCustomers: 1,
+    });
   });
 
   it("returns separate currency buckets for an unscoped performance query", async () => {

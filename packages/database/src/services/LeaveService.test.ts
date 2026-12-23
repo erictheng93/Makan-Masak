@@ -28,7 +28,8 @@ import {
 import { LeaveService } from "./LeaveService";
 
 const restaurantId = "leave-race-restaurant";
-const year = new Date().getFullYear();
+// Balance rows follow the leave's start date, so this matches the seeded requests.
+const year = 2026;
 
 describe("LeaveService balance concurrency", () => {
   let testDb: TestDatabase;
@@ -201,6 +202,7 @@ describe("LeaveService balance concurrency", () => {
       await seedLeaveFixtures(testDb, {
         pendingDays: 0,
         usedDays: 4,
+        year: 2099,
       });
     // 日期必須在未來，否則會被「已開始的核准假不得取消」規則擋下來，
     // 這個案例要測的是併發退還的累加，不是取消窗口。
@@ -233,6 +235,78 @@ describe("LeaveService balance concurrency", () => {
     expect(balance.pendingDays).toBe(0);
     expect(balance.usedDays).toBe(0);
   });
+});
+
+describe("LeaveService balance year across new year", () => {
+  let testDb: TestDatabase;
+
+  beforeAll(async () => {
+    testDb = await createTestDatabase();
+  }, REAL_D1_SETUP_TIMEOUT_MS);
+
+  afterAll(async () => {
+    await testDb?.dispose();
+  });
+
+  beforeEach(async () => {
+    await testDb.truncateAll();
+    vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+    // Every call below happens in 2027; the leave starts in 2026.
+    vi.setSystemTime(new Date("2027-01-05T03:00:00.000Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each(["approve", "reject", "cancel", "create"] as const)(
+    "moves the start year's row on %s",
+    async (action) => {
+      const service = new LeaveService(testDb.bindings.DB, {
+        JWT_SECRET: "test",
+      });
+      const { employeeId, approverId, leaveTypeId, balanceId } =
+        await seedLeaveFixtures(testDb, {
+          pendingDays: action === "create" ? 0 : 4,
+          usedDays: 0,
+        });
+      const dates = { startDate: "2026-12-30", endDate: "2027-01-02" };
+
+      if (action === "create") {
+        await service.createLeaveRequest({
+          restaurantId,
+          employeeId,
+          leaveTypeId,
+          ...dates,
+          startPeriod: "full",
+          endPeriod: "full",
+          totalDays: 4,
+          reason: "vacation",
+        });
+      } else {
+        const requestId = await seedLeaveRequest(testDb, {
+          employeeId,
+          leaveTypeId,
+          totalDays: 4,
+          ...dates,
+        });
+        if (action === "approve") {
+          await service.approveLeaveRequest(requestId, approverId);
+        } else if (action === "reject") {
+          await service.rejectLeaveRequest(requestId, approverId, "no");
+        } else {
+          await service.cancelLeaveRequest(requestId, employeeId, "no");
+        }
+      }
+
+      const [balance] = await testDb.drizzle
+        .select()
+        .from(employeeLeaveBalances)
+        .where(eq(employeeLeaveBalances.id, balanceId));
+      expect(balance.pendingDays).toBe(action === "create" ? 4 : 0);
+      expect(balance.usedDays).toBe(action === "approve" ? 4 : 0);
+    },
+  );
 });
 
 describe("LeaveService approved-leave cancellation window", () => {
@@ -704,7 +778,7 @@ describe("LeaveService tenant scoping", () => {
 
 async function seedLeaveFixtures(
   testDb: TestDatabase,
-  balance: { pendingDays: number; usedDays: number },
+  balance: { pendingDays: number; usedDays: number; year?: number },
 ) {
   const now = new Date("2026-06-07T12:00:00.000Z");
   await testDb.drizzle.insert(restaurants).values({
@@ -773,7 +847,7 @@ async function seedLeaveFixtures(
       employeeId: employee.id,
       leaveTypeId: leaveType.id,
       restaurantId,
-      year,
+      year: balance.year ?? year,
       totalDays: 10,
       pendingDays: balance.pendingDays,
       usedDays: balance.usedDays,

@@ -405,9 +405,11 @@
 </template>
 
 <script setup lang="ts">
+import { toCsv } from "@/utils/csv";
+import { toLocalDateStr } from "@/utils/dateUtils";
 import { ref, computed, onMounted, watch } from "vue";
 import { useI18n } from "@/i18n";
-import { formatCurrency } from "@makanmasak/utils";
+import { formatCurrency, getCurrencyConfig } from "@makanmasak/utils";
 import type { CurrencyCode } from "@makanmasak/shared-types";
 import {
   analyticsDateRange,
@@ -779,6 +781,18 @@ async function fetchAllData() {
   }
 }
 
+/**
+ * CSV cell: a plain number, so a spreadsheet can sum it. A day mixing
+ * currencies names each one.
+ */
+function plainMoneyByCurrency(amounts: MoneyByCurrency): string | number {
+  const plain = ({ currency, amountCents }: MoneyByCurrency[number]) =>
+    (amountCents / 100).toFixed(getCurrencyConfig(currency)?.decimals ?? 2);
+  if (amounts.length === 0) return "";
+  if (amounts.length === 1) return Number(plain(amounts[0]));
+  return amounts.map((a) => `${a.currency} ${plain(a)}`).join("; ");
+}
+
 // Export report as CSV (generated client-side from displayed data)
 function exportReport() {
   isExporting.value = true;
@@ -800,11 +814,11 @@ function generateLocalCSV() {
   const rows = dailyData.value.map((d) => [
     d.date,
     d.orders.toString(),
-    formatMoneyByCurrency(d.revenue),
-    formatMoneyByCurrency(d.averageOrder),
+    plainMoneyByCurrency(d.revenue),
+    plainMoneyByCurrency(d.averageOrder),
   ]);
 
-  const csvContent = [headers, ...rows].map((row) => row.join(",")).join("\n");
+  const csvContent = toCsv([headers, ...rows]);
   const BOM = "\uFEFF";
   const blob = new Blob([BOM + csvContent], {
     type: "text/csv;charset=utf-8;",
@@ -812,7 +826,7 @@ function generateLocalCSV() {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `analytics_${selectedPeriod.value}_${new Date().toISOString().slice(0, 10)}.csv`;
+  link.download = `analytics_${selectedPeriod.value}_${toLocalDateStr(new Date())}.csv`;
   link.click();
   URL.revokeObjectURL(url);
 }

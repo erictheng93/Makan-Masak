@@ -94,6 +94,11 @@ vi.mock("../../../shared/utils/meter", () => ({
   meterEmit: gateMocks.meterEmit,
 }));
 
+// No earlier submission is on record for any idempotency key here.
+vi.mock("../../../shared/utils/ephemeral-store", () => ({
+  ephemeralStore: () => ({ get: vi.fn(async () => null) }),
+}));
+
 vi.mock("../services/OrdersService", () => ({
   OrdersService: function OrdersService() {
     return serviceMocks;

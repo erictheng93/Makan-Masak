@@ -5,6 +5,7 @@ import {
   menuItemIngredients,
   ingredientDefinitions,
   menuItems,
+  chunkForD1,
 } from "@makanmasak/database";
 import { badRequest, notFound } from "../../../shared/utils/api-error";
 import type { RecipeEntryResponse } from "../types";
@@ -104,19 +105,25 @@ export class RecipeService {
     // that restaurant's forecast and purchasing through explodeForecast.
     const ingredientIds = [...new Set(entries.map((e) => e.ingredientId))];
     if (ingredientIds.length > 0) {
-      const owned = await this.db
-        .select({
-          id: ingredientDefinitions.id,
-          name: ingredientDefinitions.name,
-          unit: ingredientDefinitions.unit,
-        })
-        .from(ingredientDefinitions)
-        .where(
-          and(
-            inArray(ingredientDefinitions.id, ingredientIds),
-            eq(ingredientDefinitions.restaurantId, restaurantId),
+      const owned = (
+        await Promise.all(
+          chunkForD1(ingredientIds, 1, 1).map((ids) =>
+            this.db
+              .select({
+                id: ingredientDefinitions.id,
+                name: ingredientDefinitions.name,
+                unit: ingredientDefinitions.unit,
+              })
+              .from(ingredientDefinitions)
+              .where(
+                and(
+                  inArray(ingredientDefinitions.id, ids),
+                  eq(ingredientDefinitions.restaurantId, restaurantId),
+                ),
+              ),
           ),
-        );
+        )
+      ).flat();
 
       if (owned.length !== ingredientIds.length) {
         throw badRequest(
@@ -156,19 +163,20 @@ export class RecipeService {
         ) as BatchItem<"sqlite">,
     ];
 
-    if (entries.length > 0) {
+    const rows = entries.map((entry) => ({
+      menuItemId,
+      ingredientId: entry.ingredientId,
+      quantityPerServing: entry.quantityPerServing,
+      unit: entry.unit,
+      isOptional: entry.isOptional ?? false,
+      createdAt: now,
+      updatedAt: now,
+    }));
+    for (const chunk of chunkForD1(rows, menuItemIngredients)) {
       writes.push(
-        this.db.insert(menuItemIngredients).values(
-          entries.map((entry) => ({
-            menuItemId,
-            ingredientId: entry.ingredientId,
-            quantityPerServing: entry.quantityPerServing,
-            unit: entry.unit,
-            isOptional: entry.isOptional ?? false,
-            createdAt: now,
-            updatedAt: now,
-          })),
-        ) as BatchItem<"sqlite">,
+        this.db
+          .insert(menuItemIngredients)
+          .values(chunk) as BatchItem<"sqlite">,
       );
     }
 

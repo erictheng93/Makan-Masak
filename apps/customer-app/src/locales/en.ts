@@ -1,6 +1,13 @@
 import common from "@makanmasak/i18n/locales/en-US/common.json";
 import customer from "@makanmasak/i18n/locales/en-US/customer.json";
 export const waitingListEn = {
+  orderAttempt: {
+    earlierPlaced: "Your earlier order went through.",
+    earlierPlacedCartKept:
+      "Your earlier order went through. The dishes you added since are still in your cart; please order them separately.",
+    cancelPaidRequiresStaff:
+      "This order is already paid. Please ask staff to cancel it.",
+  },
   pwa: {
     installTitle: "Install MakanMasak",
     installDescription:

@@ -77,12 +77,6 @@ export default defineConfig({
           ) {
             return "ui";
           }
-          if (
-            id.includes("node_modules/chart.js") ||
-            id.includes("node_modules/vue-chartjs")
-          ) {
-            return "charts";
-          }
           if (id.includes("node_modules/")) {
             return "vendor";
           }
@@ -91,13 +85,6 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-    include: [
-      "vue",
-      "vue-router",
-      "pinia",
-      "@vueuse/core",
-      "axios",
-      "date-fns",
-    ],
+    include: ["vue", "vue-router", "pinia", "axios"],
   },
 });

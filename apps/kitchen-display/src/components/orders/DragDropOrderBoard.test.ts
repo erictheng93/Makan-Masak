@@ -6,6 +6,7 @@ import DragDropOrderBoard from "./DragDropOrderBoard.vue";
 import type { KitchenOrder } from "@/types";
 
 type SortableHandlers = {
+  onChoose?: (event: { item: HTMLElement }) => void;
   onStart?: (event: { item: HTMLElement }) => void;
   onEnd?: (event: {
     item: HTMLElement;
@@ -20,6 +21,7 @@ const toast = {
   success: vi.fn(),
   info: vi.fn(),
   error: vi.fn(),
+  warning: vi.fn(),
 };
 
 vi.mock("@vueuse/integrations/useSortable", () => ({
@@ -225,5 +227,33 @@ describe("DragDropOrderBoard", () => {
     expect(
       wrapper.get('[data-testid="draggable-1001"]').attributes("data-dragging"),
     ).toBe("false");
+  });
+
+  it.each([
+    ["preparing", "pending"],
+    ["ready", "preparing"],
+    ["pending", "ready"],
+  ])("puts the card back on a %s to %s drag", async (source, target) => {
+    const wrapper = mountBoard();
+    await nextTick();
+
+    const dragged = document.createElement("article");
+    dragged.dataset.orderId = "1002";
+    const sibling = document.createElement("article");
+    const from = document.createElement("section");
+    from.dataset.status = source;
+    const to = document.createElement("section");
+    to.dataset.status = target;
+    from.append(dragged, sibling);
+
+    sortableHandlers[0].onChoose?.({ item: dragged });
+    to.append(dragged);
+    sortableHandlers[0].onEnd?.({ item: dragged, from, to });
+
+    expect(Array.from(from.children)).toEqual([dragged, sibling]);
+    expect(toast.warning).toHaveBeenCalledOnce();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(wrapper.emitted("order-status-changed")).toBeUndefined();
+    toast.warning.mockClear();
   });
 });

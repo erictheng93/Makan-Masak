@@ -16,6 +16,8 @@ local_protocol = "http"
 crons = ["0 1 * * *"]
 
 [vars]
+# Lets the local dashboards (ports 3000-3011) through CORS; production sets its own.
+NODE_ENV = "development"
 IMAGE_API_BASE_URL = "http://localhost:8790"
 MAX_IMAGE_SIZE_MB = "10"
 MAX_UPLOAD_REQUEST_SIZE_MB = "12"

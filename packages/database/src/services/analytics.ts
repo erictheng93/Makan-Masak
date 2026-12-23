@@ -3,6 +3,7 @@ import {
   asc,
   avg,
   count,
+  countDistinct,
   desc,
   eq,
   gte,
@@ -45,6 +46,26 @@ import {
   PLATFORM_BUSINESS_TIMEZONE_OFFSET_MINUTES,
 } from "../utils/business-timezone";
 import { BaseService } from "./base";
+
+/**
+ * Buckets returned when the caller gives no `limit`: a short recent history
+ * without a range, or enough for a year of daily buckets with one.
+ */
+function defaultBucketLimit(filters: AnalyticsFilters): number {
+  return filters.dateFrom || filters.dateTo ? 400 : 30;
+}
+
+/**
+ * Sargable lower bound for the dashboard's business-day/month filters, which
+ * compare an expression and cannot use an index. `days` must stay a superset of
+ * the exact filter beside it. Read from SQLite's clock, like those filters.
+ */
+function createdWithinDays(days: number): SQL {
+  return gte(
+    orders.createdAt,
+    sql`(unixepoch('now') - ${days * 86_400}) * 1000`,
+  );
+}
 
 function recognisedRevenueCents(centsColumn: SQLWrapper): SQL<number> {
   return sql<number>`CASE
@@ -253,7 +274,7 @@ export class AnalyticsService extends BaseService {
         dateTo,
         groupBy = "day",
         includeComparison = false,
-        limit = 30,
+        limit = defaultBucketLimit(filters),
       } = filters;
 
       // 建構日期條件
@@ -294,18 +315,23 @@ export class AnalyticsService extends BaseService {
         .innerJoin(restaurants, eq(restaurants.id, orders.restaurantId))
         .where(conditions.length > 0 ? and(...conditions) : undefined)
         .groupBy(sql`${dateGroupSql}`, currency)
-        .orderBy(sql`${dateGroupSql}`, currency)
+        // Newest first, so the limit drops the oldest buckets, never the
+        // most recent ones.
+        .orderBy(desc(sql`${dateGroupSql}`), currency)
         .limit(queryLimit);
       // The widened SQL limit counts (date, currency) rows; the caller's limit
-      // counts dates. Rows arrive date-ordered and a date has at most three, so
+      // counts dates. Rows arrive date-ordered (newest first) and a date has at most three, so
       // the first `limit` dates are always complete — drop whatever follows,
       // which may be a date cut off part-way through its currencies.
       const keptDates = new Set<string>();
-      const revenueData = revenueRows.filter((row) => {
-        if (!keptDates.has(row.date) && keptDates.size >= limit) return false;
-        keptDates.add(row.date);
-        return true;
-      });
+      const revenueData = revenueRows
+        .filter((row) => {
+          if (!keptDates.has(row.date) && keptDates.size >= limit) return false;
+          keptDates.add(row.date);
+          return true;
+        })
+        // Stable sort: currencies keep their order within a date.
+        .sort((a, b) => a.date.localeCompare(b.date));
 
       // 如果需要對比資料
       if (includeComparison) {
@@ -821,15 +847,38 @@ export class AnalyticsService extends BaseService {
           currency,
         );
 
+      // Returning = ordered in the window and also before it. Without a
+      // start date nothing is "before", so every customer is new.
+      const returningQuery = this.db
+        .select({ total: countDistinct(orders.customerId) })
+        .from(orders)
+        .where(
+          and(
+            restaurantId ? eq(orders.restaurantId, restaurantId) : undefined,
+            dateFrom ? lt(orders.createdAt, new Date(dateFrom)) : sql`0`,
+            inArray(
+              orders.customerId,
+              this.db
+                .select({ customerId: orders.customerId })
+                .from(orders)
+                .where(and(...conditions)),
+            ),
+          ),
+        );
+
       const [
         [{ totalCustomers, averageOrdersPerCustomer }],
         customerLifetimeValue,
         topCustomers,
-      ] = await this.db.batch([customerStatsQuery, lifetimeQuery, topQuery]);
-      // The existing "new" metric measures the first order *within* the
-      // filtered window, so each grouped customer qualifies exactly once.
-      const newCustomers = totalCustomers;
-      const returningCustomers = totalCustomers - newCustomers;
+        [{ total: returningCustomers }],
+      ] = await this.db.batch([
+        customerStatsQuery,
+        lifetimeQuery,
+        topQuery,
+        returningQuery,
+      ]);
+      // New = their first ever order falls inside the window.
+      const newCustomers = totalCustomers - returningCustomers;
       const topCustomersById = new Map<
         string,
         {
@@ -1077,6 +1126,7 @@ export class AnalyticsService extends BaseService {
         .where(
           and(
             eq(orders.restaurantId, restaurantId),
+            createdWithinDays(3),
             eq(orderBusinessDate, businessDateNow(offsetMinutes)),
             ne(orders.status, "cancelled"),
           ),
@@ -1090,6 +1140,7 @@ export class AnalyticsService extends BaseService {
         .where(
           and(
             eq(orders.restaurantId, restaurantId),
+            createdWithinDays(3),
             eq(orderBusinessDate, businessDateNow(offsetMinutes)),
             revenueReportableOrder(),
           ),
@@ -1105,6 +1156,7 @@ export class AnalyticsService extends BaseService {
         .where(
           and(
             eq(orders.restaurantId, restaurantId),
+            createdWithinDays(33),
             eq(orderBusinessMonth, currentBusinessMonth),
             ne(orders.status, "cancelled"),
           ),
@@ -1118,6 +1170,7 @@ export class AnalyticsService extends BaseService {
         .where(
           and(
             eq(orders.restaurantId, restaurantId),
+            createdWithinDays(33),
             eq(orderBusinessMonth, currentBusinessMonth),
             revenueReportableOrder(),
           ),
@@ -1133,6 +1186,7 @@ export class AnalyticsService extends BaseService {
         .where(
           and(
             eq(orders.restaurantId, restaurantId),
+            createdWithinDays(65),
             eq(orderBusinessMonth, previousBusinessMonth),
             ne(orders.status, "cancelled"),
           ),
@@ -1146,6 +1200,7 @@ export class AnalyticsService extends BaseService {
         .where(
           and(
             eq(orders.restaurantId, restaurantId),
+            createdWithinDays(65),
             eq(orderBusinessMonth, previousBusinessMonth),
             revenueReportableOrder(),
           ),
@@ -1184,6 +1239,7 @@ export class AnalyticsService extends BaseService {
         .where(
           and(
             eq(orders.restaurantId, restaurantId),
+            createdWithinDays(33),
             eq(orderBusinessMonth, currentBusinessMonth),
             ne(orders.status, "cancelled"),
           ),
@@ -1558,7 +1614,7 @@ export class AnalyticsService extends BaseService {
       dateFrom,
       dateTo,
       groupBy = "day",
-      limit = 30,
+      limit = defaultBucketLimit(filters),
     } = filters;
     const queryLimit = restaurantId ? limit : limit * 3;
     const conditions = [];
@@ -1590,7 +1646,7 @@ export class AnalyticsService extends BaseService {
           .innerJoin(restaurants, eq(restaurants.id, orders.restaurantId))
           .where(and(...conditions))
           .groupBy(sql`${shiftedDateGroupSql}`, currency)
-          .orderBy(sql`${shiftedDateGroupSql}`, currency)
+          .orderBy(desc(sql`${shiftedDateGroupSql}`), currency)
           .limit(queryLimit);
 
         return this.moneyByDate(comparisonData);
@@ -1604,7 +1660,11 @@ export class AnalyticsService extends BaseService {
     const priorBuckets = revenueData.map((item) =>
       this.getPreviousBucketDate(item.date, groupBy),
     );
-    conditions.push(inArray(sql<string>`${dateGroupSql}`, priorBuckets));
+    // One bound JSON value: D1 allows 100 parameters and there can be more
+    // buckets than that.
+    conditions.push(
+      sql`${dateGroupSql} IN (SELECT value FROM json_each(${JSON.stringify(priorBuckets)}))`,
+    );
 
     const currency = displayRestaurantCurrencySql(restaurants.settings);
     const comparisonData = await this.db
@@ -1617,7 +1677,7 @@ export class AnalyticsService extends BaseService {
       .innerJoin(restaurants, eq(restaurants.id, orders.restaurantId))
       .where(and(...conditions))
       .groupBy(sql`${dateGroupSql}`, currency)
-      .orderBy(sql`${dateGroupSql}`, currency)
+      .orderBy(desc(sql`${dateGroupSql}`), currency)
       .limit(queryLimit);
 
     const priorRevenueByDate = this.moneyByDate(comparisonData);
@@ -1994,7 +2054,7 @@ export class AnalyticsService extends BaseService {
             customerAnalytics.customerLifetimeValue,
           ),
         },
-        businessTrends: revenueData.slice(0, 30), // Last 30 data points
+        businessTrends: revenueData.slice(-30), // Last 30 data points
       };
     } catch (error) {
       this.handleError(error, "getOwnerDashboard");

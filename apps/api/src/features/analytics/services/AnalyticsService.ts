@@ -524,7 +524,8 @@ export class AnalyticsService implements IAnalyticsService {
         dateFrom: request.dateFrom,
         dateTo: request.dateTo,
         groupBy: request.groupBy,
-        limit: request.limit,
+        // Revenue picks its own default from the range; lists keep 30.
+        limit: request.limit ?? (request.type === "revenue" ? undefined : 30),
       };
       const data = await this.getExportData(request, filters);
       const generatedAt = new Date(timestamp).toISOString();

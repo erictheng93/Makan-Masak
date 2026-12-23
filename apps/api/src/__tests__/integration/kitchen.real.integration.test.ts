@@ -175,5 +175,21 @@ describe("KitchenService real D1 integration", () => {
     expect(readyOrder.status).toBe("ready");
     expect(readyOrder.preparingAt).toBeInstanceOf(Date);
     expect(readyOrder.readyAt).toBeInstanceOf(Date);
+
+    // A late replay of "start" must not pull the dish back.
+    await expect(
+      kitchenService.updateOrderItemStatus(
+        restaurantId,
+        order.id,
+        orderItem.id,
+        { status: "preparing" },
+        "kitchen-real-chef",
+      ),
+    ).rejects.toMatchObject({ code: "ORDER_ITEM_STATUS_CONFLICT" });
+    const [unmovedItem] = await testDb.drizzle
+      .select()
+      .from(orderItems)
+      .where(eq(orderItems.id, orderItem.id));
+    expect(unmovedItem.status).toBe("ready");
   });
 });

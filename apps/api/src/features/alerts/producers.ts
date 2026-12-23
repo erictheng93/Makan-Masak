@@ -85,6 +85,30 @@ async function raise(
   }
 }
 
+export async function raiseDoubleCollectionAlert(
+  env: Env,
+  input: {
+    restaurantId: string;
+    checkoutId: string;
+    orderNumber: string;
+    heldPayment: string;
+    extraReference: string;
+    amountCents: number;
+    currency: string | null;
+  },
+): Promise<void> {
+  const { restaurantId, ...details } = input;
+  await raise(env, {
+    restaurantId,
+    alertType: "market_double_collection",
+    severity: RESTAURANT_ALERT_SEVERITY.CRITICAL,
+    title: "A market order may have been paid twice",
+    description: `Order ${input.orderNumber} belongs to a market checkout that was collected twice (${input.heldPayment} and ${input.extraReference}). Check before refunding.`,
+    details,
+    dedupeKey: `market_double_collection:${input.checkoutId}`,
+  });
+}
+
 export interface LowStockAlertInput {
   restaurantId: string;
   ingredientId: number;

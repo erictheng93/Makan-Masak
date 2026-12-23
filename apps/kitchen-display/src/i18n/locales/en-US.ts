@@ -328,8 +328,7 @@ const enUS: Messages = {
     readyEmptyHint: "Drag preparing orders here to mark as complete",
     orderStarted: "Order started!",
     orderCompleted: "Order completed!",
-    orderMovedToPreparing: "Order moved back to Preparing",
-    orderMovedToPending: "Order moved back to Pending",
+    moveNotAllowed: "Orders can only move forward one step",
     statusUpdateFailed: "Status update failed: ",
   },
 
@@ -406,6 +405,8 @@ const enUS: Messages = {
   },
 
   offlineStatus: {
+    actionsDiscarded:
+      "{count} offline action(s) were discarded because the order changed or was cancelled. Please check the board.",
     offlineMessage: "Offline Mode — Data may not be up to date",
     syncComplete: "Data sync complete",
     syncFailed: "Sync failed: ",

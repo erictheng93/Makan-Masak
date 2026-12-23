@@ -89,6 +89,15 @@ const staffReservationSchema = publicReservationSchema.extend({
   customerId: z.string().trim().min(1).max(128).optional(),
 });
 
+const updateReservationSchema = publicReservationSchema
+  .omit({ restaurantId: true })
+  .partial()
+  .extend({
+    tableId: z.number().int().positive().optional(),
+    notes: z.string().trim().max(1000).optional(),
+  })
+  .strict();
+
 const publicReservationCancelSchema = z
   .object({
     confirmationCode: z.string().trim().min(1).max(128),
@@ -395,34 +404,39 @@ app.get("/:id", requireRole([0, 1, 3, 4]), async (c) => {
  * PUT /reservations/:id
  * 更新訂位資訊
  */
-app.put("/:id", requireRole([0, 1, 4]), async (c) => {
-  const id = c.req.param("id");
-  if (!id) throw badRequest("Missing id parameter", "MISSING_PARAM");
-  const body = await c.req.json<UpdateReservationRequest>();
-  const service = new ReservationService(c.env.DB, c.env);
+app.put(
+  "/:id",
+  requireRole([0, 1, 4]),
+  validateBody(updateReservationSchema),
+  async (c) => {
+    const id = c.req.param("id");
+    if (!id) throw badRequest("Missing id parameter", "MISSING_PARAM");
+    const body = c.get("validatedBody") as UpdateReservationRequest;
+    const service = new ReservationService(c.env.DB, c.env);
 
-  // 權限檢查
-  const existing = await service.getReservationById(id);
-  if (!existing) {
-    throw notFound("找不到此訂位");
-  }
+    // 權限檢查
+    const existing = await service.getReservationById(id);
+    if (!existing) {
+      throw notFound("找不到此訂位");
+    }
 
-  const user = c.get("user");
-  if (
-    user.role !== 0 &&
-    existing.restaurantId !== user.restaurantId!.toString()
-  ) {
-    throw forbidden("無權限修改此訂位");
-  }
+    const user = c.get("user");
+    if (
+      user.role !== 0 &&
+      existing.restaurantId !== user.restaurantId!.toString()
+    ) {
+      throw forbidden("無權限修改此訂位");
+    }
 
-  const updated = await service.updateReservation(id, body);
+    const updated = await service.updateReservation(id, body);
 
-  return c.json({
-    success: true,
-    data: updated,
-    message: "訂位已更新",
-  });
-});
+    return c.json({
+      success: true,
+      data: updated,
+      message: "訂位已更新",
+    });
+  },
+);
 
 /**
  * POST /reservations/:id/cancel

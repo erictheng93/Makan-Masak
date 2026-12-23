@@ -3109,6 +3109,37 @@ describe("Discovery API — real integration", () => {
     expect(data.results[0].restaurantId).not.toBe(String(closedRestaurant.id));
   });
 
+  it("counts an overnight window as open after midnight", async () => {
+    // Tuesday 00:30 in Taipei: only Monday's 17:00-01:00 is still running.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-08-10T16:30:00.000Z"));
+    try {
+      const overnight = await seed.restaurant({
+        name: "Overnight Scope Late Vendor",
+        businessHours: { monday: { open: "17:00", close: "01:00" } },
+      });
+      await seed.restaurant({
+        name: "Overnight Scope Evening Vendor",
+        businessHours: { monday: { open: "17:00", close: "23:00" } },
+      });
+
+      const res = await testApp.app.fetch(
+        new Request(
+          "https://test/api/v1/discovery/restaurants?q=Overnight+Scope&openNow=true",
+        ),
+      );
+
+      const data = ((await res.json()) as ApiTestResponse).data;
+      expect(data.total).toBe(1);
+      expect(data.results[0]).toMatchObject({
+        restaurantId: String(overnight.id),
+        isOpen: true,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("sorts market restaurant browse results by distance", async () => {
     const market = await seedMarket(testApp, {
       slug: "distance-restaurant-market",

@@ -455,7 +455,6 @@
 </template>
 
 <script setup lang="ts">
-import { storeGuestOrderToken } from "@/utils/guest-order-tokens";
 import { ref, computed } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "vue-toastification";
@@ -467,15 +466,10 @@ import { useCurrency } from "@/composables/useCurrency";
 import { getLocalizedMenuName } from "@/utils/localized-menu-content";
 import { WAITING_LIST_LAST_TICKET_KEY } from "@/composables/useWaitingTicket";
 import { getOrderSubmitErrorI18nKey } from "@/utils/order-submit-error";
-
-interface SubmittedOrder {
-  id: string | number;
-}
-
-interface GuestOrderResponse {
-  guestToken?: string;
-  order: SubmittedOrder;
-}
+import {
+  quantitiesAfterOrder,
+  submitOrderAttempt,
+} from "@/utils/order-attempt";
 
 const props = defineProps<{
   show: boolean;
@@ -519,18 +513,6 @@ const isSubmitting = ref(false);
 const showDemoNotice = ref(false);
 const ONBOARDING_URL =
   import.meta.env.VITE_ONBOARDING_URL ?? "https://onboarding.makanmasak.com";
-
-/**
- * Idempotency key for the cart currently being submitted, minted once per cart
- * and reused by every retry of it. `orders` carries a unique index on
- * (restaurant_id, client_mutation_id), so a second attempt at the same cart
- * comes back as CLIENT_MUTATION_DUPLICATE / 409 instead of a second order.
- *
- * Shared by both branches below on purpose: signing in between two attempts
- * moves the same cart from /guest-orders to /orders, and both write that same
- * column. Cleared on success so the next cart gets a fresh key.
- */
-const pendingOrderMutationId = ref<string | null>(null);
 
 const deliveryAddress = ref("");
 const deliveryPhone = ref("");
@@ -614,11 +596,6 @@ const handleCheckout = async () => {
   try {
     isSubmitting.value = true;
 
-    // Minted once per cart, not per tap — see pendingOrderMutationId.
-    if (!pendingOrderMutationId.value) {
-      pendingOrderMutationId.value = crypto.randomUUID();
-    }
-
     // 準備訂單資料
     const waitingListCustomerPhone = getWaitingListCustomerPhone();
     if (props.waitingTicketId && !waitingListCustomerPhone) {
@@ -646,7 +623,6 @@ const handleCheckout = async () => {
         orderType: "shop",
       },
       totalAmount: shopCartStore.totalWithDelivery,
-      clientMutationId: pendingOrderMutationId.value,
       deliveryInfo: {
         // The store and the route query spell it "dine-in"; both order schemas
         // on the server accept only "dine_in", so the hyphenated value made
@@ -669,50 +645,48 @@ const handleCheckout = async () => {
 
     // Use guest endpoint if no customer auth token
     const hasCustomerToken = hasCustomerAccessToken();
-    let orderResult: SubmittedOrder;
+    const guestOrderData = {
+      restaurantId: props.restaurantId,
+      guestName: "Guest",
+      orderType: "shop" as const,
+      ...(props.shopQrCode ? { shopQrCode: props.shopQrCode } : {}),
+      waitingListId: props.waitingTicketId,
+      customerPhone: waitingListCustomerPhone,
+      items: shopCartStore.items.map((item) => ({
+        menuItemId: item.menuItem.id,
+        quantity: item.quantity,
+        customizations: item.customizations,
+        notes: item.notes,
+      })),
+      notes: orderData.deliveryInfo?.instructions,
+      deliveryInfo: orderData.deliveryInfo,
+    };
 
-    if (hasCustomerToken) {
-      orderResult = await apiClient.post<SubmittedOrder>("/orders", orderData);
-    } else {
-      // Guest ordering — use /guest-orders endpoint (no auth required)
-      const guestOrderData = {
-        restaurantId: props.restaurantId,
-        guestName: "Guest",
-        orderType: "shop" as const,
-        ...(props.shopQrCode ? { shopQrCode: props.shopQrCode } : {}),
-        waitingListId: props.waitingTicketId,
-        customerPhone: waitingListCustomerPhone,
-        items: shopCartStore.items.map((item) => ({
-          menuItemId: item.menuItem.id,
-          quantity: item.quantity,
-          customizations: item.customizations,
-          notes: item.notes,
-        })),
-        notes: orderData.deliveryInfo?.instructions,
-        deliveryInfo: orderData.deliveryInfo,
-        clientMutationId: pendingOrderMutationId.value,
-      };
-      const guestResult = await apiClient.post<GuestOrderResponse>(
-        "/guest-orders",
-        guestOrderData,
+    // The key and body are kept until the outcome is known (utils/order-attempt).
+    const { order, earlierItems } = await submitOrderAttempt({
+      scope: `shop:${props.restaurantId}`,
+      path: hasCustomerToken ? "/orders" : "/guest-orders",
+      body: hasCustomerToken ? orderData : guestOrderData,
+      send: (path, body) => apiClient.post(path, body),
+    });
+    const orderId = order.id;
+
+    if (earlierItems) {
+      quantitiesAfterOrder(shopCartStore.items, earlierItems).forEach((line) =>
+        shopCartStore.updateQuantity(line.id, line.quantity),
       );
-      // Store guest token for order tracking
-      if (guestResult.guestToken) {
-        storeGuestOrderToken(guestResult.order.id, guestResult.guestToken);
-      }
-      orderResult = guestResult.order;
     }
-    // apiClient unwraps response.data.data, so orderResult IS the order object
-    const orderId = orderResult.id;
-
-    // This cart is committed; the next one must not be deduplicated against it.
-    pendingOrderMutationId.value = null;
 
     // 清空購物車
-    shopCartStore.clearCart();
+    if (!earlierItems || shopCartStore.isEmpty) shopCartStore.clearCart();
 
     // 顯示成功訊息
-    toast.success(t("toast.orderSent"));
+    if (!earlierItems) toast.success(t("toast.orderSent"));
+    else if (shopCartStore.isEmpty) {
+      toast.info(t("orderAttempt.earlierPlaced"));
+    } else {
+      toast.info(t("orderAttempt.earlierPlacedCartKept"));
+    }
 
     // 關閉彈窗
     emit("close");

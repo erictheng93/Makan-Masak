@@ -424,7 +424,12 @@ const props = defineProps<{
 }>();
 
 const router = useRouter();
-const { formatPrice } = useCurrency();
+// The checkout's own currency. Only GET sends it at the top level, so it is
+// kept here: voucher responses replace `checkout` without it.
+const checkoutCurrency = ref<string>();
+const { formatPrice } = useCurrency(
+  () => checkout.value?.payment?.currency ?? checkoutCurrency.value,
+);
 const { t, tWithParams, currentLanguage, hasTranslation } = useI18n();
 const { isDisabled } = useFeatureAvailability();
 const marketCheckoutsDisabled = computed(() => isDisabled("marketCheckouts"));
@@ -534,6 +539,7 @@ async function loadCheckout() {
   error.value = null;
   try {
     checkout.value = await orderApi.getMarketCheckout(props.checkoutId);
+    checkoutCurrency.value = checkout.value.currency;
     recordRecentMarketCheckout(checkout.value);
   } catch (loadError) {
     console.error("Failed to load market checkout:", loadError);

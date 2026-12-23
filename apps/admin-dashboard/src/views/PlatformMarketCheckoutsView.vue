@@ -897,6 +897,7 @@
 </template>
 
 <script setup lang="ts">
+import { toLocalDateStr } from "@/utils/dateUtils";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import {
   marketCheckoutsService,
@@ -1221,7 +1222,7 @@ async function exportCheckouts() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `market-checkouts-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `market-checkouts-${toLocalDateStr(new Date())}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -1244,7 +1245,7 @@ async function exportVendorSettlements() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `market-checkout-vendors-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `market-checkout-vendors-${toLocalDateStr(new Date())}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -1267,7 +1268,7 @@ async function exportAccountingLedger() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `market-checkout-accounting-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `market-checkout-accounting-${toLocalDateStr(new Date())}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();

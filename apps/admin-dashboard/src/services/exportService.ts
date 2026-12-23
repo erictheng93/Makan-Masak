@@ -3,6 +3,7 @@
  * 監控儀表板導出服務 - 支持 CSV、Excel 和 PDF 格式
  */
 
+import { toLocalDateStr } from "@/utils/dateUtils";
 import type jsPDF from "jspdf";
 
 import type {
@@ -507,7 +508,7 @@ export class ExportService {
    * 生成文件名
    */
   private generateFilename(options: ExportOptions): string {
-    const date = new Date().toISOString().split("T")[0];
+    const date = toLocalDateStr(new Date());
     const time = new Date().toTimeString().split(" ")[0].replace(/:/g, "-");
     const extension = options.format === "excel" ? "xlsx" : options.format;
 

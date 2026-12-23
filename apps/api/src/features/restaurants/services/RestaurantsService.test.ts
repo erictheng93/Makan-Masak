@@ -38,6 +38,7 @@ const mocks = vi.hoisted(() => {
     insert: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
+    batch: vi.fn(async (statements: unknown[]) => Promise.all(statements)),
   };
   const managementApi = {
     fetch: vi.fn(),

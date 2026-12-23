@@ -323,8 +323,7 @@ const zhTW = {
     readyEmptyHint: "拖拽製作中訂單到此處標記完成",
     orderStarted: "訂單已開始製作！",
     orderCompleted: "訂單製作完成！",
-    orderMovedToPreparing: "訂單已移回製作中",
-    orderMovedToPending: "訂單已移回待處理",
+    moveNotAllowed: "訂單只能依序往下一個狀態移動",
     statusUpdateFailed: "狀態更新失敗：",
   },
 
@@ -400,6 +399,8 @@ const zhTW = {
   },
 
   offlineStatus: {
+    actionsDiscarded:
+      "有 {count} 筆離線操作因訂單已變更或取消而捨棄，請確認看板",
     offlineMessage: "離線模式 — 資料可能不是最新",
     syncComplete: "數據同步完成",
     syncFailed: "同步失敗：",

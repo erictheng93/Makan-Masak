@@ -13,6 +13,7 @@ import {
   sql,
 } from "drizzle-orm";
 import type { DiscountType, DistributionType, TargetType } from "../schema";
+import { chunkForD1 } from "../utils/d1-chunk";
 import {
   couponDistributions,
   coupons,
@@ -180,11 +181,11 @@ export interface DistributeCouponInput {
 }
 
 /**
- * Batch size for the `IN (...)` lists an audience is fed through. An audience is
- * unbounded in principle and the API accepts up to 5000 explicit ids, both of
- * which run into D1's bound-parameter limit.
+ * Recipients written by one atomic `db.batch`. Covers the API's 5000 explicit
+ * ids; a larger derived audience spans several batches, each of which leaves an
+ * accurate distribution record, so re-running only issues to who is missing.
  */
-const AUDIENCE_ID_CHUNK = 100;
+const DISTRIBUTION_BATCH_RECIPIENTS = 5000;
 
 export interface DistributeCouponResult {
   distributionId: number;
@@ -712,12 +713,18 @@ export class CouponService extends BaseService {
 
       // 查詢商品的分類資訊
       const menuItemIds = context.menuItems.map((item) => item.menuItemId);
-      const itemCategories = await this.db.query.menuItems.findMany({
-        where: inArray(menuItemsTable.id, menuItemIds),
-        with: {
-          category: true,
-        },
-      });
+      const itemCategories = (
+        await Promise.all(
+          chunkForD1([...new Set(menuItemIds)], 1).map((ids) =>
+            this.db.query.menuItems.findMany({
+              where: inArray(menuItemsTable.id, ids),
+              with: {
+                category: true,
+              },
+            }),
+          ),
+        )
+      ).flat();
 
       const hasApplicableCategory = itemCategories.some(
         (item) =>
@@ -1382,8 +1389,8 @@ export class CouponService extends BaseService {
   ): Promise<string[]> {
     const allowed = new Set<string>();
 
-    for (let i = 0; i < requested.length; i += AUDIENCE_ID_CHUNK) {
-      const slice = requested.slice(i, i + AUDIENCE_ID_CHUNK);
+    // Reserved: the other bound values in either WHERE clause.
+    for (const slice of chunkForD1(requested, 1, 1)) {
       const rows =
         restaurantId === null
           ? await this.db
@@ -1519,12 +1526,10 @@ export class CouponService extends BaseService {
       input.targetCriteria ?? {},
     );
 
-    // Chunked because both of these run through D1's bound-parameter limit,
-    // and an audience is unbounded in principle.
-    const CHUNK = AUDIENCE_ID_CHUNK;
+    // Chunked because an audience is unbounded and D1 caps bound parameters.
     const alreadyHolding = new Set<string>();
-    for (let i = 0; i < audience.length; i += CHUNK) {
-      const slice = audience.slice(i, i + CHUNK);
+    // Reserved: the coupon id and the two states.
+    for (const slice of chunkForD1(audience, 1, 3)) {
       const held = await this.db
         .select({ ownerCustomerId: userCoupons.ownerCustomerId })
         .from(userCoupons)
@@ -1541,44 +1546,70 @@ export class CouponService extends BaseService {
     const recipients = audience.filter((id) => !alreadyHolding.has(id));
     const now = new Date();
 
-    const [distribution] = await this.db
-      .insert(couponDistributions)
-      .values({
-        couponId: input.couponId,
-        distributionType: input.distributionType,
-        targetType,
-        targetCriteria: input.targetCriteria ?? null,
-        totalDistributed: recipients.length,
-        totalUsed: 0,
-        distributedAt: now,
-        expiresAt: input.expiresAt ?? null,
-        createdAt: now,
-        createdBy: input.createdBy ?? null,
-        notes: input.notes ?? null,
-      })
-      .returning({ id: couponDistributions.id });
+    const issueTo = (customerIds: string[]) =>
+      chunkForD1(
+        customerIds.map((customerId) => ({
+          couponId: input.couponId,
+          ownerCustomerId: customerId,
+          state: "issued" as const,
+          expiresAtMs: input.expiresAt ?? null,
+          createdAt: now,
+          updatedAt: now,
+        })),
+        userCoupons,
+      ).map((rows) =>
+        this.db
+          .insert(userCoupons)
+          .values(rows)
+          // A parallel batch may have issued to the same customer between the
+          // read above and this write; the partial unique index catches it and
+          // the row is simply not duplicated.
+          .onConflictDoNothing(),
+      );
 
-    for (let i = 0; i < recipients.length; i += CHUNK) {
-      await this.db
-        .insert(userCoupons)
-        .values(
-          recipients.slice(i, i + CHUNK).map((customerId) => ({
-            couponId: input.couponId,
-            ownerCustomerId: customerId,
-            state: "issued" as const,
-            expiresAtMs: input.expiresAt ?? null,
-            createdAt: now,
-            updatedAt: now,
-          })),
-        )
-        // A parallel batch may have issued to the same customer between the
-        // read above and this write; the partial unique index catches it and
-        // the row is simply not duplicated.
-        .onConflictDoNothing();
+    const firstRecipients = recipients.slice(0, DISTRIBUTION_BATCH_RECIPIENTS);
+    // The record and its instances commit together, so a failure cannot leave
+    // a distribution claiming coupons nobody received.
+    const [inserted] = await this.db.batch([
+      this.db
+        .insert(couponDistributions)
+        .values({
+          couponId: input.couponId,
+          distributionType: input.distributionType,
+          targetType,
+          targetCriteria: input.targetCriteria ?? null,
+          totalDistributed: firstRecipients.length,
+          totalUsed: 0,
+          distributedAt: now,
+          expiresAt: input.expiresAt ?? null,
+          createdAt: now,
+          createdBy: input.createdBy ?? null,
+          notes: input.notes ?? null,
+        })
+        .returning({ id: couponDistributions.id }),
+      ...issueTo(firstRecipients),
+    ]);
+    const distributionId = inserted[0]!.id;
+
+    for (
+      let i = DISTRIBUTION_BATCH_RECIPIENTS;
+      i < recipients.length;
+      i += DISTRIBUTION_BATCH_RECIPIENTS
+    ) {
+      const slice = recipients.slice(i, i + DISTRIBUTION_BATCH_RECIPIENTS);
+      await this.db.batch([
+        this.db
+          .update(couponDistributions)
+          .set({
+            totalDistributed: sql`${couponDistributions.totalDistributed} + ${slice.length}`,
+          })
+          .where(eq(couponDistributions.id, distributionId)),
+        ...issueTo(slice),
+      ]);
     }
 
     return {
-      distributionId: distribution!.id,
+      distributionId,
       targeted: audience.length,
       issued: recipients.length,
       skipped: audience.length - recipients.length,

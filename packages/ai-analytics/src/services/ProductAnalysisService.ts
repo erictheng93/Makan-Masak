@@ -11,10 +11,13 @@
 
 import {
   and,
-  between,
+  BusinessTimezoneResolver,
   categories,
+  dateFromUnixMs,
   eq,
   FULFILLED_ORDER_STATUSES,
+  getBusinessDate,
+  gte,
   inArray,
   menuItems,
   orderItems,
@@ -36,6 +39,7 @@ interface RawProductMetrics {
   unit_price: number;
   unit_cost: number | null;
   total_orders: number;
+  total_quantity: number;
   total_revenue: number;
   first_item_count: number;
   view_count: number;
@@ -60,8 +64,99 @@ type ProductAnalysisRow = RawProductMetrics & {
   categories: ProductCategory[];
 };
 
+const RANGE_DAYS: Record<string, number> = {
+  "7d": 7,
+  "14d": 14,
+  "30d": 30,
+  "90d": 90,
+  "180d": 180,
+  "1y": 365,
+};
+
+export interface AnalysisWindow {
+  offsetMinutes: number;
+  /** Half-open: `start` <= createdAt < `end`, cut at the shop's midnight. */
+  start: Date;
+  end: Date;
+}
+
+export function analysisWindow(
+  timeRange: TimeRangeParams,
+  offsetMinutes: number,
+): AnalysisWindow {
+  let startDate: string;
+  let endDate: string;
+  if (
+    timeRange.range === "custom" &&
+    timeRange.startDate &&
+    timeRange.endDate
+  ) {
+    startDate = timeRange.startDate.slice(0, 10);
+    endDate = timeRange.endDate.slice(0, 10);
+  } else {
+    const days = RANGE_DAYS[timeRange.range] || 30;
+    endDate = getBusinessDate(offsetMinutes);
+    startDate = getBusinessDate(
+      offsetMinutes,
+      new Date(Date.now() - days * 86_400_000),
+    );
+  }
+
+  const offsetMs = offsetMinutes * 60_000;
+  return {
+    offsetMinutes,
+    start: new Date(Date.parse(startDate) - offsetMs),
+    end: new Date(Date.parse(endDate) + 86_400_000 - offsetMs),
+  };
+}
+
+export function selectTrafficDrivers(
+  products: ProductAnalysis[],
+  limit: number,
+): ProductAnalysis[] {
+  return products
+    .filter((p) => p.categories.includes("traffic-driver"))
+    .sort((a, b) => b.firstItemInOrderCount - a.firstItemInOrderCount)
+    .slice(0, limit);
+}
+
+export function selectBestsellers(
+  products: ProductAnalysis[],
+  limit: number,
+): ProductAnalysis[] {
+  return [...products]
+    .sort((a, b) => a.salesRank - b.salesRank)
+    .slice(0, limit);
+}
+
+export function selectProfitLeaders(
+  products: ProductAnalysis[],
+  limit: number,
+): ProductAnalysis[] {
+  return products
+    .filter((p) => p.totalProfit !== undefined && p.totalProfit > 0)
+    .sort((a, b) => (b.totalProfit || 0) - (a.totalProfit || 0))
+    .slice(0, limit);
+}
+
+export function selectUnderperformers(
+  products: ProductAnalysis[],
+  limit: number,
+): ProductAnalysis[] {
+  return products
+    .filter((p) => p.categories.includes("underperformer"))
+    .sort((a, b) => a.trendScore - b.trendScore) // Most negative trend first
+    .slice(0, limit);
+}
+
+const lineNotCancelled = () => sql`${orderItems.status} != 'cancelled'`;
+
 export class ProductAnalysisService {
-  constructor(private db: DrizzleDb) {}
+  private readonly businessTimezone;
+
+  constructor(private db: DrizzleDb) {
+    this.businessTimezone = new BusinessTimezoneResolver(db);
+  }
 
   /**
    * Analyze all products for a restaurant within a time range
@@ -70,38 +165,29 @@ export class ProductAnalysisService {
     restaurantId: string,
     timeRange: TimeRangeParams,
   ): Promise<ProductAnalysis[]> {
-    const { startDate, endDate } = this.getDateRange(timeRange);
+    const window = analysisWindow(
+      timeRange,
+      await this.businessTimezone.offsetMinutes(restaurantId),
+    );
 
     // 1. Fetch raw metrics
-    const rawMetrics = await this.fetchRawMetrics(
-      restaurantId,
-      startDate,
-      endDate,
-    );
+    const rawMetrics = await this.fetchRawMetrics(restaurantId, window);
 
     if (rawMetrics.length === 0) {
       return [];
     }
 
     // 2. Calculate derived metrics
-    const productsWithMetrics = await Promise.all(
-      rawMetrics.map(async (raw) => {
-        const dailyData = await this.fetchDailyData(
-          raw.menu_item_id,
-          startDate,
-          endDate,
-        );
-        const trendScore = this.calculateTrendScore(dailyData);
-        const growthRate = this.calculateGrowthRate(dailyData);
-
-        return {
-          ...raw,
-          dailyData,
-          trendScore,
-          growthRate,
-        };
-      }),
-    );
+    const dailyByItem = await this.fetchDailyData(restaurantId, window);
+    const productsWithMetrics = rawMetrics.map((raw) => {
+      const dailyData = dailyByItem.get(raw.menu_item_id) ?? [];
+      return {
+        ...raw,
+        dailyData,
+        trendScore: this.calculateTrendScore(dailyData),
+        growthRate: this.calculateGrowthRate(dailyData),
+      };
+    });
 
     // 3. Calculate rankings
     const withRankings = this.calculateRankings(productsWithMetrics);
@@ -109,7 +195,7 @@ export class ProductAnalysisService {
     // 4. Categorize products
     const categorized = withRankings.map((product) => ({
       ...product,
-      categories: this.categorizeProduct(product),
+      categories: this.categorizeProduct(product, withRankings.length),
     }));
 
     // 5. Convert to ProductAnalysis format
@@ -124,12 +210,10 @@ export class ProductAnalysisService {
     timeRange: TimeRangeParams,
     limit: number = 10,
   ): Promise<ProductAnalysis[]> {
-    const allProducts = await this.analyzeProducts(restaurantId, timeRange);
-
-    return allProducts
-      .filter((p) => p.categories.includes("traffic-driver"))
-      .sort((a, b) => b.firstItemInOrderCount - a.firstItemInOrderCount)
-      .slice(0, limit);
+    return selectTrafficDrivers(
+      await this.analyzeProducts(restaurantId, timeRange),
+      limit,
+    );
   }
 
   /**
@@ -140,11 +224,10 @@ export class ProductAnalysisService {
     timeRange: TimeRangeParams,
     limit: number = 10,
   ): Promise<ProductAnalysis[]> {
-    const allProducts = await this.analyzeProducts(restaurantId, timeRange);
-
-    return allProducts
-      .sort((a, b) => b.totalOrders - a.totalOrders)
-      .slice(0, limit);
+    return selectBestsellers(
+      await this.analyzeProducts(restaurantId, timeRange),
+      limit,
+    );
   }
 
   /**
@@ -155,12 +238,10 @@ export class ProductAnalysisService {
     timeRange: TimeRangeParams,
     limit: number = 10,
   ): Promise<ProductAnalysis[]> {
-    const allProducts = await this.analyzeProducts(restaurantId, timeRange);
-
-    return allProducts
-      .filter((p) => p.totalProfit !== undefined && p.totalProfit > 0)
-      .sort((a, b) => (b.totalProfit || 0) - (a.totalProfit || 0))
-      .slice(0, limit);
+    return selectProfitLeaders(
+      await this.analyzeProducts(restaurantId, timeRange),
+      limit,
+    );
   }
 
   /**
@@ -171,64 +252,15 @@ export class ProductAnalysisService {
     timeRange: TimeRangeParams,
     limit: number = 10,
   ): Promise<ProductAnalysis[]> {
-    const allProducts = await this.analyzeProducts(restaurantId, timeRange);
-
-    return allProducts
-      .filter((p) => p.categories.includes("underperformer"))
-      .sort((a, b) => a.trendScore - b.trendScore) // Most negative trend first
-      .slice(0, limit);
+    return selectUnderperformers(
+      await this.analyzeProducts(restaurantId, timeRange),
+      limit,
+    );
   }
 
   // ============================================
   // Private Helper Methods
   // ============================================
-
-  private getDateRange(timeRange: TimeRangeParams): {
-    startDate: string;
-    endDate: string;
-  } {
-    const now = new Date();
-    let startDate: Date;
-
-    if (
-      timeRange.range === "custom" &&
-      timeRange.startDate &&
-      timeRange.endDate
-    ) {
-      return {
-        startDate: timeRange.startDate,
-        endDate: timeRange.endDate,
-      };
-    }
-
-    switch (timeRange.range) {
-      case "7d":
-        startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-        break;
-      case "14d":
-        startDate = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
-        break;
-      case "30d":
-        startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-        break;
-      case "90d":
-        startDate = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
-        break;
-      case "180d":
-        startDate = new Date(now.getTime() - 180 * 24 * 60 * 60 * 1000);
-        break;
-      case "1y":
-        startDate = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
-        break;
-      default:
-        startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-    }
-
-    return {
-      startDate: startDate.toISOString().split("T")[0],
-      endDate: now.toISOString().split("T")[0],
-    };
-  }
 
   /**
    * Layer 2 query: Drizzle sql template with schema column references.
@@ -236,12 +268,8 @@ export class ProductAnalysisService {
    */
   private async fetchRawMetrics(
     restaurantId: string,
-    startDate: string,
-    endDate: string,
+    { start, end }: AnalysisWindow,
   ): Promise<RawProductMetrics[]> {
-    const startMs = new Date(startDate).getTime();
-    const endMs = new Date(endDate + "T23:59:59.999Z").getTime();
-
     const result = await this.db
       .select({
         menu_item_id: menuItems.id,
@@ -253,6 +281,10 @@ export class ProductAnalysisService {
           ELSE ${menuItems.costPriceCents} / 100.0
         END`,
         total_orders: sql<number>`COALESCE(COUNT(DISTINCT ${orders.id}), 0)`,
+        total_quantity: sql<number>`COALESCE(SUM(CASE
+          WHEN ${orders.id} IS NOT NULL THEN ${orderItems.quantity}
+          ELSE 0
+        END), 0)`,
         total_revenue: sql<number>`COALESCE(SUM(CASE
           WHEN ${inArray(
             orders.paymentStatus,
@@ -261,18 +293,31 @@ export class ProductAnalysisService {
           THEN ${orderItems.totalPriceCents}
           ELSE 0
         END), 0) / 100.0`,
-        first_item_count: sql<number>`0`,
+        // Orders whose first line (lowest id, cancelled ones aside) is this item.
+        first_item_count: sql<number>`COUNT(DISTINCT CASE
+          WHEN ${orderItems.id} = (
+            SELECT MIN(first_line.${sql.identifier(orderItems.id.name)})
+            FROM ${orderItems} AS first_line
+            WHERE first_line.${sql.identifier(orderItems.orderId.name)} = ${orders.id}
+              AND first_line.${sql.identifier(orderItems.status.name)} != 'cancelled'
+          )
+          THEN ${orders.id}
+        END)`,
         view_count: sql<number>`COALESCE(${menuItems.viewCount}, 0)`,
         cart_addition_count: sql<number>`0`,
       })
       .from(menuItems)
-      .leftJoin(orderItems, eq(menuItems.id, orderItems.menuItemId))
+      .leftJoin(
+        orderItems,
+        and(eq(menuItems.id, orderItems.menuItemId), lineNotCancelled()),
+      )
       .leftJoin(
         orders,
         and(
           eq(orderItems.orderId, orders.id),
           eq(orders.restaurantId, restaurantId),
-          between(orders.createdAt, new Date(startMs), new Date(endMs)),
+          gte(orders.createdAt, start),
+          sql`${orders.createdAt} < ${end.getTime()}`,
           inArray(orders.status, FULFILLED_ORDER_STATUSES),
         ),
       )
@@ -290,19 +335,19 @@ export class ProductAnalysisService {
   }
 
   /**
-   * Layer 2 query: Daily order/revenue data for trend analysis.
+   * Layer 2 query: Daily order/revenue data for trend analysis, for every item
+   * at once.
    */
   private async fetchDailyData(
-    menuItemId: number,
-    startDate: string,
-    endDate: string,
-  ): Promise<DailyMetric[]> {
-    const startMs = new Date(startDate).getTime();
-    const endMs = new Date(endDate + "T23:59:59.999Z").getTime();
+    restaurantId: string,
+    { start, end, offsetMinutes }: AnalysisWindow,
+  ): Promise<Map<number, DailyMetric[]>> {
+    const date = dateFromUnixMs(orders.createdAt, offsetMinutes);
 
-    const result = await this.db
+    const rows = await this.db
       .select({
-        date: sql<string>`DATE(${orders.createdAt} / 1000, 'unixepoch')`,
+        menuItemId: orderItems.menuItemId,
+        date,
         orders: sql<number>`COUNT(*)`,
         revenue: sql<number>`COALESCE(SUM(CASE
           WHEN ${inArray(
@@ -317,15 +362,23 @@ export class ProductAnalysisService {
       .innerJoin(orderItems, eq(orders.id, orderItems.orderId))
       .where(
         and(
-          eq(orderItems.menuItemId, menuItemId),
-          between(orders.createdAt, new Date(startMs), new Date(endMs)),
+          eq(orders.restaurantId, restaurantId),
+          gte(orders.createdAt, start),
+          sql`${orders.createdAt} < ${end.getTime()}`,
           inArray(orders.status, FULFILLED_ORDER_STATUSES),
+          lineNotCancelled(),
         ),
       )
-      .groupBy(sql`DATE(${orders.createdAt} / 1000, 'unixepoch')`)
-      .orderBy(sql`DATE(${orders.createdAt} / 1000, 'unixepoch') ASC`);
+      .groupBy(orderItems.menuItemId, date)
+      .orderBy(date);
 
-    return result;
+    const byItem = new Map<number, DailyMetric[]>();
+    for (const { menuItemId, ...metric } of rows) {
+      const metrics = byItem.get(menuItemId) ?? [];
+      metrics.push(metric);
+      byItem.set(menuItemId, metrics);
+    }
+    return byItem;
   }
 
   private calculateTrendScore(dailyData: DailyMetric[]): number {
@@ -370,7 +423,7 @@ export class ProductAnalysisService {
   private calculateRankings<
     T extends {
       menu_item_id: number;
-      total_orders: number;
+      total_quantity: number;
       total_revenue: number;
       unit_cost: number | null;
       unit_price: number;
@@ -378,9 +431,9 @@ export class ProductAnalysisService {
   >(
     products: T[],
   ): (T & { salesRank: number; revenueRank: number; profitRank?: number })[] {
-    // Sort by orders
+    // Sort by units sold
     const byOrders = [...products].sort(
-      (a, b) => b.total_orders - a.total_orders,
+      (a, b) => b.total_quantity - a.total_quantity,
     );
     const orderRankMap = new Map(
       byOrders.map((p, i) => [p.menu_item_id, i + 1]),
@@ -399,7 +452,7 @@ export class ProductAnalysisService {
     const byProfit = productsWithCost
       .map((p) => ({
         ...p,
-        totalProfit: (p.unit_price - (p.unit_cost || 0)) * p.total_orders,
+        totalProfit: (p.unit_price - (p.unit_cost || 0)) * p.total_quantity,
       }))
       .sort((a, b) => b.totalProfit - a.totalProfit);
     const profitRankMap = new Map(
@@ -414,16 +467,20 @@ export class ProductAnalysisService {
     }));
   }
 
-  private categorizeProduct(product: {
-    total_orders: number;
-    first_item_count: number;
-    cart_addition_count: number;
-    view_count: number;
-    trendScore: number;
-    salesRank: number;
-    unit_cost: number | null;
-    unit_price: number;
-  }): ProductCategory[] {
+  private categorizeProduct(
+    product: {
+      total_orders: number;
+      total_quantity: number;
+      first_item_count: number;
+      cart_addition_count: number;
+      view_count: number;
+      trendScore: number;
+      salesRank: number;
+      unit_cost: number | null;
+      unit_price: number;
+    },
+    totalProducts: number,
+  ): ProductCategory[] {
     const categories: ProductCategory[] = [];
 
     // Traffic driver: High first-item count and good conversion
@@ -434,7 +491,10 @@ export class ProductAnalysisService {
     }
 
     // Bestseller: Top 20% in sales rank
-    if (product.salesRank <= Math.ceil(product.salesRank * 0.2)) {
+    if (
+      product.total_quantity > 0 &&
+      product.salesRank <= Math.ceil(totalProducts * 0.2)
+    ) {
       categories.push("bestseller");
     }
 
@@ -468,7 +528,7 @@ export class ProductAnalysisService {
 
     const totalProfit =
       product.unit_cost !== null
-        ? (product.unit_price - product.unit_cost) * product.total_orders
+        ? (product.unit_price - product.unit_cost) * product.total_quantity
         : undefined;
 
     const conversionRate =

@@ -7,7 +7,13 @@
  */
 
 import { Hono } from "hono";
-import { authMiddleware, optionalAuth } from "../../../middleware/auth";
+import {
+  authMiddleware,
+  optionalAuth,
+  optionalCanonicalCustomerAuthMiddleware,
+  requireRole,
+} from "../../../middleware/auth";
+import { requireWaitingTicketAccess } from "../../../shared/services/waiting-ticket-access";
 import { UnifiedQueueService } from "../services/UnifiedQueueService";
 import { createSuccessResponse } from "../../../shared/utils/response";
 import type { Env } from "../../../types/env";
@@ -37,9 +43,10 @@ function canAccessRestaurant(
 
 /**
  * POST /api/v1/queue/join
- * Public — customer joins the queue.
+ * Protected — staff adds a walk-in. Diners join through /waiting-list: a public
+ * join would hand the existing ticket to anyone who posts its phone number.
  */
-app.post("/join", optionalAuth, async (c) => {
+app.post("/join", authMiddleware, requireRole([0, 1, 3, 4]), async (c) => {
   const requestData = (await c.req.json()) as JoinPayload;
   const queueService = new UnifiedQueueService(c.env);
 
@@ -60,6 +67,10 @@ app.post("/join", optionalAuth, async (c) => {
     throw badRequest(
       "restaurantId, customerName, and customerPhone are required",
     );
+  }
+
+  if (!canAccessRestaurant(c.get("user"), joinRequest.restaurantId)) {
+    throw forbidden("Access denied");
   }
 
   const result = await queueService.joinQueue(joinRequest);
@@ -93,35 +104,40 @@ app.get("/:restaurantId/status", async (c) => {
  * GET /api/v1/queue/:restaurantId/current
  * Protected — current waiting list (staff dashboard).
  */
-app.get("/:restaurantId/current", authMiddleware, async (c) => {
-  const restaurantId = c.req.param("restaurantId");
-  if (!restaurantId) throw badRequest("Invalid restaurant ID");
-  const user = c.get("user");
+app.get(
+  "/:restaurantId/current",
+  authMiddleware,
+  requireRole([0, 1, 3, 4]),
+  async (c) => {
+    const restaurantId = c.req.param("restaurantId");
+    if (!restaurantId) throw badRequest("Invalid restaurant ID");
+    const user = c.get("user");
 
-  if (!canAccessRestaurant(user, restaurantId)) {
-    throw forbidden("Access denied");
-  }
+    if (!canAccessRestaurant(user, restaurantId)) {
+      throw forbidden("Access denied");
+    }
 
-  const limitRaw = c.req.query("limit");
-  const limit = limitRaw ? Number.parseInt(limitRaw, 10) : undefined;
+    const limitRaw = c.req.query("limit");
+    const limit = limitRaw ? Number.parseInt(limitRaw, 10) : undefined;
 
-  const queueService = new UnifiedQueueService(c.env);
-  const result = await queueService.getCurrentQueue(
-    restaurantId,
-    Number.isFinite(limit) ? (limit as number) : undefined,
-  );
+    const queueService = new UnifiedQueueService(c.env);
+    const result = await queueService.getCurrentQueue(
+      restaurantId,
+      Number.isFinite(limit) ? (limit as number) : undefined,
+    );
 
-  if (!result.success) {
-    throw badRequest(result.error || "Failed to load queue");
-  }
+    if (!result.success) {
+      throw badRequest(result.error || "Failed to load queue");
+    }
 
-  return c.json(
-    createSuccessResponse({
-      queue: result.data ?? [],
-      total: result.data?.length ?? 0,
-    }),
-  );
-});
+    return c.json(
+      createSuccessResponse({
+        queue: result.data ?? [],
+        total: result.data?.length ?? 0,
+      }),
+    );
+  },
+);
 
 /**
  * GET /api/v1/queue/:queueId/position
@@ -157,98 +173,104 @@ app.get("/:queueId/position", async (c) => {
  * POST /api/v1/queue/:restaurantId/call-next
  * Protected — staff calls next customer (auto or specific).
  */
-app.post("/:restaurantId/call-next", authMiddleware, async (c) => {
-  const restaurantId = c.req.param("restaurantId");
-  if (!restaurantId)
-    throw badRequest("Missing restaurantId parameter", "MISSING_PARAM");
-  const user = c.get("user");
+app.post(
+  "/:restaurantId/call-next",
+  authMiddleware,
+  requireRole([0, 1, 3, 4]),
+  async (c) => {
+    const restaurantId = c.req.param("restaurantId");
+    if (!restaurantId)
+      throw badRequest("Missing restaurantId parameter", "MISSING_PARAM");
+    const user = c.get("user");
 
-  if (!canAccessRestaurant(user, restaurantId)) {
-    throw forbidden("Access denied");
-  }
+    if (!canAccessRestaurant(user, restaurantId)) {
+      throw forbidden("Access denied");
+    }
 
-  const requestData = (await c.req.json().catch(() => ({}))) as {
-    tableId?: number;
-    specificQueueId?: string;
-  };
+    const requestData = (await c.req.json().catch(() => ({}))) as {
+      tableId?: number;
+      specificQueueId?: string;
+    };
 
-  const queueService = new UnifiedQueueService(c.env);
-  const result = await queueService.callNext(restaurantId, {
-    restaurantId,
-    tableId: requestData.tableId,
-    specificQueueId: requestData.specificQueueId,
-  });
+    const queueService = new UnifiedQueueService(c.env);
+    const result = await queueService.callNext(restaurantId, {
+      restaurantId,
+      tableId: requestData.tableId,
+      specificQueueId: requestData.specificQueueId,
+    });
 
-  if (!result.success || !result.data) {
-    throw badRequest(result.error || "Failed to call next customer");
-  }
+    if (!result.success || !result.data) {
+      throw badRequest(result.error || "Failed to call next customer");
+    }
 
-  return c.json(createSuccessResponse(result.data));
-});
+    return c.json(createSuccessResponse(result.data));
+  },
+);
 
 /**
  * POST /api/v1/queue/:queueId/seat
  * Protected — staff marks a called customer as seated.
  */
-app.post("/:queueId/seat", authMiddleware, async (c) => {
-  const queueId = c.req.param("queueId");
-  if (!queueId) throw badRequest("Invalid queue ID");
+app.post(
+  "/:queueId/seat",
+  authMiddleware,
+  requireRole([0, 1, 3, 4]),
+  async (c) => {
+    const queueId = c.req.param("queueId");
+    if (!queueId) throw badRequest("Invalid queue ID");
 
-  const queueService = new UnifiedQueueService(c.env);
-  const entry = await queueService.getQueueEntry(queueId);
-  if (!entry.success || !entry.data) {
-    throw badRequest(entry.error || "Queue entry not found");
-  }
+    const queueService = new UnifiedQueueService(c.env);
+    const entry = await queueService.getQueueEntry(queueId);
+    if (!entry.success || !entry.data) {
+      throw badRequest(entry.error || "Queue entry not found");
+    }
 
-  const user = c.get("user");
-  if (!canAccessRestaurant(user, String(entry.data.restaurantId))) {
-    throw forbidden("Access denied");
-  }
+    const user = c.get("user");
+    if (!canAccessRestaurant(user, String(entry.data.restaurantId))) {
+      throw forbidden("Access denied");
+    }
 
-  const result = await queueService.seatCustomer(queueId);
+    const result = await queueService.seatCustomer(queueId);
 
-  if (!result.success) {
-    throw badRequest(result.error || "Failed to seat customer");
-  }
+    if (!result.success) {
+      throw badRequest(result.error || "Failed to seat customer");
+    }
 
-  return c.json(
-    createSuccessResponse({ message: "Customer seated successfully" }),
-  );
-});
+    return c.json(
+      createSuccessResponse({ message: "Customer seated successfully" }),
+    );
+  },
+);
 
 /**
  * POST /api/v1/queue/:queueId/cancel
- * Public — customer cancels their own entry with phone verification.
+ * Cancel with the guest ticket token, verified ownership, or scoped staff auth.
+ * The phone number alone is not proof.
  */
-app.post("/:queueId/cancel", async (c) => {
-  const queueId = c.req.param("queueId");
-  if (!queueId) throw badRequest("Invalid queue ID");
-  const body = (await c.req.json().catch(() => ({}))) as {
-    customerPhone?: string;
-    customer_phone?: string;
-  };
-  const customerPhone = body.customerPhone ?? body.customer_phone;
-  if (!customerPhone) {
-    throw badRequest("customerPhone is required");
-  }
+app.post(
+  "/:queueId/cancel",
+  optionalCanonicalCustomerAuthMiddleware,
+  optionalAuth,
+  async (c) => {
+    const queueId = c.req.param("queueId");
+    if (!queueId) throw badRequest("Invalid queue ID");
 
-  const queueService = new UnifiedQueueService(c.env);
-  const entry = await queueService.getQueueEntry(queueId);
-  if (!entry.success || !entry.data) {
-    throw badRequest(entry.error || "Queue entry not found");
-  }
-  if (entry.data.customerPhone !== customerPhone) {
-    throw forbidden("Phone number does not match queue entry");
-  }
+    const queueService = new UnifiedQueueService(c.env);
+    const entry = await queueService.getQueueEntry(queueId);
+    if (!entry.success || !entry.data) {
+      throw badRequest(entry.error || "Queue entry not found");
+    }
+    await requireWaitingTicketAccess(c, entry.data);
 
-  const result = await queueService.cancelQueue(queueId);
+    const result = await queueService.cancelQueue(queueId);
 
-  if (!result.success) {
-    throw badRequest(result.error || "Failed to cancel queue");
-  }
+    if (!result.success) {
+      throw badRequest(result.error || "Failed to cancel queue");
+    }
 
-  return c.json(createSuccessResponse({ message: "Queue entry cancelled" }));
-});
+    return c.json(createSuccessResponse({ message: "Queue entry cancelled" }));
+  },
+);
 
 /**
  * GET /api/v1/queue/health

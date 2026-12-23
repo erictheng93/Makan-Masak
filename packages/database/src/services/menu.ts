@@ -30,6 +30,7 @@ import type {
   MenuItemOptions,
 } from "@makanmasak/shared-types";
 import { amountFromCents, toCents, toRequiredCents } from "../utils/money";
+import { chunkForD1 } from "../utils/d1-chunk";
 import {
   assertCurrencyAlignedCents,
   isAlignedInEveryCurrency,
@@ -1935,18 +1936,24 @@ export class MenuService extends BaseService {
     if (ids.length === 0) return new Set();
 
     try {
-      const rows = await this.db
-        .select({ id: menuItems.id })
-        .from(menuItems)
-        .where(
-          and(
-            eq(menuItems.restaurantId, restaurantId),
-            inArray(menuItems.id, ids),
-            // Deleted items are not batch-updatable — a bulk price or
-            // availability write must not touch them (#80).
-            notDeletedItem,
+      const rows = (
+        await Promise.all(
+          chunkForD1(ids, 1, 1).map((slice) =>
+            this.db
+              .select({ id: menuItems.id })
+              .from(menuItems)
+              .where(
+                and(
+                  eq(menuItems.restaurantId, restaurantId),
+                  inArray(menuItems.id, slice),
+                  // Deleted items are not batch-updatable — a bulk price or
+                  // availability write must not touch them (#80).
+                  notDeletedItem,
+                ),
+              ),
           ),
-        );
+        )
+      ).flat();
 
       return new Set(rows.map((row) => row.id));
     } catch (error) {
@@ -1969,20 +1976,26 @@ export class MenuService extends BaseService {
     if (ids.length === 0) return new Map();
 
     try {
-      const rows = await this.db
-        .select({
-          id: menuItems.id,
-          priceCents: menuItems.priceCents,
-          originalPriceCents: menuItems.originalPriceCents,
-        })
-        .from(menuItems)
-        .where(
-          and(
-            eq(menuItems.restaurantId, restaurantId),
-            inArray(menuItems.id, ids),
-            notDeletedItem,
+      const rows = (
+        await Promise.all(
+          chunkForD1(ids, 1, 1).map((slice) =>
+            this.db
+              .select({
+                id: menuItems.id,
+                priceCents: menuItems.priceCents,
+                originalPriceCents: menuItems.originalPriceCents,
+              })
+              .from(menuItems)
+              .where(
+                and(
+                  eq(menuItems.restaurantId, restaurantId),
+                  inArray(menuItems.id, slice),
+                  notDeletedItem,
+                ),
+              ),
           ),
-        );
+        )
+      ).flat();
 
       return new Map(
         rows.map((row) => [
@@ -2012,16 +2025,22 @@ export class MenuService extends BaseService {
     if (ids.length === 0) return new Set();
 
     try {
-      const rows = await this.db
-        .select({ id: categories.id })
-        .from(categories)
-        .where(
-          and(
-            eq(categories.restaurantId, restaurantId),
-            inArray(categories.id, ids),
-            notDeletedCategory,
+      const rows = (
+        await Promise.all(
+          chunkForD1(ids, 1, 1).map((slice) =>
+            this.db
+              .select({ id: categories.id })
+              .from(categories)
+              .where(
+                and(
+                  eq(categories.restaurantId, restaurantId),
+                  inArray(categories.id, slice),
+                  notDeletedCategory,
+                ),
+              ),
           ),
-        );
+        )
+      ).flat();
 
       return new Set(rows.map((row) => row.id));
     } catch (error) {

@@ -187,6 +187,13 @@ function createKv(initial: Record<string, string> = {}) {
     put: vi.fn(async (key: string, value: string) => {
       values.set(key, value);
     }),
+    // Synchronous read-and-write, like the single statement it stands in for.
+    increment: vi.fn(async (key: string, { limit }: { limit: number }) => {
+      const count = Number(values.get(key) ?? "0");
+      if (count >= limit) return null;
+      values.set(key, String(count + 1));
+      return count + 1;
+    }),
     delete: vi.fn(async (key: string) => {
       values.delete(key);
     }),
@@ -368,14 +375,49 @@ describe("customer identity routes", () => {
     });
     expect(body.data.devOtp).toMatch(/^\d{6}$/);
     expect(bcryptMocks.hash).toHaveBeenCalledWith(body.data.devOtp, 10);
-    expect(rateLimitKv.put).toHaveBeenCalledWith(
+    expect(rateLimitKv.increment).toHaveBeenCalledWith(
       "customer_otp_phone:+886912345678",
-      "1",
-      { expirationTtl: 60 * 60 },
+      { limit: 3, expirationTtl: 60 * 60 },
     );
     expect(db.state.statements.at(-1)?.sql).toContain(
       "INSERT INTO customer_phone_verification_tokens",
     );
+  });
+
+  it("sends no more OTPs than the phone quota under parallel requests", async () => {
+    const rateLimitKv = createKv();
+
+    const responses = await Promise.all(
+      Array.from(
+        { length: 8 },
+        () =>
+          request(
+            "/auth/request-otp",
+            "POST",
+            { phone: "+886912345678" },
+            { DB: createDb(), EPHEMERAL: rateLimitKv },
+          ).response,
+      ),
+    );
+
+    expect(responses.filter((r) => r.status === 200)).toHaveLength(3);
+    expect(rateLimitKv.values.get("customer_otp_phone:+886912345678")).toBe(
+      "3",
+    );
+  });
+
+  it("spends neither OTP budget once one of them is used up", async () => {
+    const spent = createKv({ "customer_otp_ip:203.0.113.10": "10" });
+
+    const response = await request(
+      "/auth/request-otp",
+      "POST",
+      { phone: "+886912345678" },
+      { DB: createDb(), EPHEMERAL: spent },
+    ).response;
+
+    expect(response.status).toBe(400);
+    expect(spent.increment).not.toHaveBeenCalled();
   });
 
   it("skips SMS delivery outside production when no vendor is configured", async () => {

@@ -25,6 +25,18 @@ describe("analytics validation schemas", () => {
     ).toBe(true);
   });
 
+  it("leaves the revenue limit to the service and keeps report ranges", () => {
+    expect(revenueQuerySchema.parse({}).limit).toBeUndefined();
+    expect(exportQuerySchema.parse({}).limit).toBeUndefined();
+
+    const range = {
+      dateFrom: "2026-01-01T00:00:00.000Z",
+      dateTo: "2026-02-01T00:00:00.000Z",
+      groupBy: "week",
+    };
+    expect(financialReportQuerySchema.parse(range)).toMatchObject(range);
+  });
+
   it("validates export and financial report query enums", () => {
     expect(
       exportQuerySchema.parse({ type: "revenue", format: "csv" }),

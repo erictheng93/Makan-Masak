@@ -185,6 +185,7 @@
 </template>
 
 <script setup lang="ts">
+import { toLocalDateStr } from "@/utils/dateUtils";
 import { ref, reactive, computed, onMounted, watch } from "vue";
 import { useI18n } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
@@ -389,7 +390,7 @@ const initializeForm = () => {
   } else {
     // Default to today for new schedules
     const today = new Date();
-    formData.workDate = today.toISOString().split("T")[0];
+    formData.workDate = toLocalDateStr(today);
   }
 };
 

@@ -23,6 +23,11 @@ import {
   settleMarketCheckoutChildOrdersPaid,
   settleMarketCheckoutChildOrdersRefunded,
 } from "./MarketCheckoutChildOrderSettlement";
+import {
+  forwardPaymentTransition,
+  isStallPaymentProvider,
+  recordMarketCheckoutDoubleCollection,
+} from "./MarketCheckoutPaymentGuards";
 
 const MARKET_CHECKOUT_INDEX_KEY = "market_checkout:index";
 
@@ -204,7 +209,7 @@ export class MarketCheckoutPaymentReconciliationService {
     });
 
     const nowDate = new Date(now);
-    await this.db
+    const applied = await this.db
       .update(marketCheckoutPayments)
       .set({
         status,
@@ -237,8 +242,38 @@ export class MarketCheckoutPaymentReconciliationService {
             ? sql`COALESCE(${marketCheckoutPayments.failedAt}, ${now})`
             : sql`${marketCheckoutPayments.failedAt}`,
       })
-      .where(eq(marketCheckoutPayments.paymentId, row.payment_id))
+      .where(
+        forwardPaymentTransition(row.payment_id, status, refundedAmountCents),
+      )
       .run();
+    if ((applied.meta?.changes ?? 0) === 0) {
+      // The lookup answered about a state the payment has already left.
+      const current = await this.findPayment(checkoutId);
+      if (
+        status === "paid" &&
+        current &&
+        isStallPaymentProvider(current.provider)
+      ) {
+        await recordMarketCheckoutDoubleCollection(this.env, {
+          checkoutId: row.checkout_id,
+          heldPayment: row.payment_id,
+          extraProvider: row.provider,
+          extraReference: providerTransactionId ?? row.payment_id,
+          amountCents: paidAmountCents,
+          currency: row.currency,
+        });
+      }
+      return {
+        provider: row.provider,
+        checkoutId: row.checkout_id,
+        paymentId: row.payment_id,
+        status: (current?.status ??
+          row.status) as MarketCheckoutReconciliationStatus,
+        providerTransactionId: providerTransactionId ?? undefined,
+        eventId: providerStatus.eventId,
+        eventType,
+      };
+    }
 
     const paymentSummary = updatePaymentSummary(row, {
       status,

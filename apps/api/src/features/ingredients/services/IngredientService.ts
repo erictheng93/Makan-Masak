@@ -13,6 +13,7 @@ import {
 import {
   ingredientDefinitions,
   ingredientStockMovements,
+  chunkForD1,
 } from "@makanmasak/database";
 import type {
   IngredientDefinitionResponse,
@@ -232,21 +233,26 @@ export class IngredientService {
     ingredients: CreateIngredientRequest[],
   ): Promise<{ imported: number }> {
     const now = new Date();
-    await this.db.insert(ingredientDefinitions).values(
-      ingredients.map((data) => ({
-        restaurantId,
-        name: data.name,
-        unit: data.unit,
-        category: data.category ?? null,
-        costPerUnitCents: toCents(data.costPerUnit),
-        supplier: data.supplier ?? null,
-        minStockLevel: data.minStockLevel ?? null,
-        currentStock: data.currentStock ?? null,
-        isActive: true,
-        createdAt: now,
-        updatedAt: now,
-      })),
+    const rows = ingredients.map((data) => ({
+      restaurantId,
+      name: data.name,
+      unit: data.unit,
+      category: data.category ?? null,
+      costPerUnitCents: toCents(data.costPerUnit),
+      supplier: data.supplier ?? null,
+      minStockLevel: data.minStockLevel ?? null,
+      currentStock: data.currentStock ?? null,
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+    }));
+
+    // One batch, so a partial import cannot be left behind.
+    const [first, ...rest] = chunkForD1(rows, ingredientDefinitions).map(
+      (chunk) => this.db.insert(ingredientDefinitions).values(chunk),
     );
+    if (first) await this.db.batch([first, ...rest]);
+
     return { imported: ingredients.length };
   }
 

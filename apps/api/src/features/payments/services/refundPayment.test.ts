@@ -99,6 +99,10 @@ function createD1(
       return statement;
     }),
     batch: vi.fn(async (batchStatements: PreparedStatement[]) => {
+      // What D1 does when the changes() sentinel finds no updated order.
+      if (updateChanges === 0) {
+        throw new Error("NOT NULL constraint failed: restaurants.id");
+      }
       committed.push(...batchStatements);
       return batchStatements.map(() => ({
         meta: { changes: 1 },
@@ -340,9 +344,7 @@ describe("refundPaymentTransaction", () => {
     ).rejects.toThrow("injected batch failure");
 
     expect(db.batch).toHaveBeenCalledOnce();
-    expect(committed.map((statement) => statement.sql.toLowerCase())).toEqual([
-      expect.stringContaining('update "orders"'),
-    ]);
+    expect(committed).toEqual([]);
   });
 
   it("marks full refunds from cent totals and blocks over-refunds", async () => {
@@ -535,7 +537,7 @@ describe("refundPaymentTransaction", () => {
       code: "REFUND_AMOUNT_EXCEEDS_PAYMENT",
       status: 409,
     });
-    expect(setup.db.batch).not.toHaveBeenCalled();
+    expect(setup.committed).toEqual([]);
   });
 });
 

@@ -7,9 +7,7 @@ import {
   restaurants,
 } from "@makanmasak/database";
 import {
-  createMutationFixtureDb,
   createSelectFixtureDb,
-  type MutationFixtures,
   type SelectFixtures,
 } from "@makanmasak/database/testing";
 import { RefundService } from "./RefundService";
@@ -28,6 +26,11 @@ const uuidMocks = vi.hoisted(() => ({ generateUUID: vi.fn() }));
 vi.mock("@makanmasak/utils", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   generateUUID: uuidMocks.generateUUID,
+}));
+
+// Reads restaurants.settings; the real-D1 suite covers it.
+vi.mock("../../../shared/utils/restaurant-currency", () => ({
+  resolveRestaurantCurrency: vi.fn(async () => "TWD"),
 }));
 
 vi.mock("drizzle-orm/d1", () => ({
@@ -64,64 +67,51 @@ function mockSelectResults(fixtures: SelectFixtures<FixtureName>) {
 }
 
 /**
- * Inserts here are not a fixture queue: `processRefund` builds statements and
- * hands them to `db.batch()`, so a row counts as written only once the batch
- * runs. That recorder stays local. Updates are the positional part — every one
- * of them targets `refunds` — so they are declared per table and operation,
- * and an Error in the queue makes that write reject.
+ * Records write payloads. A statement counts as written once it is awaited or
+ * its batch runs. The SQL guards are covered by the real-D1 suite
+ * (pos-refunds.real.integration.test.ts).
  */
 function mockMutations(
-  options: {
-    failSecondInsert?: boolean;
-    fixtures?: MutationFixtures<FixtureName>;
-  } = {},
+  options: { failBatch?: boolean; orderStatusAfter?: string } = {},
 ) {
   const inserted: unknown[] = [];
-  const insertStatements: Array<{ payload: unknown }> = [];
-  const mutationDb = createMutationFixtureDb(fixtureTables, {
-    // Successful order/shift reconciliation is the default completion path;
-    // individual tests override it when they exercise a write failure.
-    orders: { update: [[{ status: "paid", restaurantId: "restaurant-1" }]] },
-    cashShifts: { update: [{ changes: 1 }] },
-    ...options.fixtures,
-  });
+  const updated: unknown[] = [];
 
-  mocks.db.insert.mockImplementation(() => {
+  const statement = (sink: unknown[]) => {
+    let payload: unknown;
     const builder = {
-      payload: undefined as unknown,
-      values: vi.fn((payload: unknown) => {
-        builder.payload = payload;
+      values: vi.fn((value: unknown) => {
+        payload = value;
         return builder;
       }),
-      then: (
-        resolve: (value: unknown) => void,
-        reject?: (reason: unknown) => void,
-      ) => {
-        if (options.failSecondInsert && insertStatements.length === 1) {
-          return Promise.reject(new Error("injected insert failure")).then(
-            resolve,
-            reject,
-          );
-        }
-        insertStatements.push(builder);
-        inserted.push(builder.payload);
-        return Promise.resolve(undefined).then(resolve, reject);
+      set: vi.fn((value: unknown) => {
+        payload = value;
+        return builder;
+      }),
+      where: vi.fn(() => builder),
+      returning: vi.fn(() => builder),
+      commit: () => sink.push(payload),
+      then: (resolve: (value: unknown) => void) => {
+        builder.commit();
+        resolve(undefined);
       },
     };
     return builder;
-  });
-  mocks.db.update.mockImplementation(mutationDb.update);
+  };
 
-  mocks.db.batch = vi.fn(async (statements: Array<{ payload: unknown }>) => {
-    if (options.failSecondInsert && statements.length > 1) {
-      throw new Error("injected insert failure");
-    }
-    insertStatements.push(...statements);
-    inserted.push(...statements.map((statement) => statement.payload));
-    return statements.map(() => undefined);
+  mocks.db.insert.mockImplementation(() => statement(inserted));
+  mocks.db.update.mockImplementation(() => statement(updated));
+  mocks.db.batch = vi.fn(async (statements: Array<{ commit: () => void }>) => {
+    if (options.failBatch) throw new Error("injected insert failure");
+    statements.forEach((s) => s.commit());
+    return statements.map(() =>
+      options.orderStatusAfter
+        ? [{ status: options.orderStatusAfter }]
+        : undefined,
+    );
   });
 
-  return { inserted, updated: mutationDb.updated };
+  return { inserted, updated };
 }
 
 function createService(
@@ -188,10 +178,7 @@ describe("RefundService", () => {
     const randomSpy = vi.spyOn(Math, "random").mockImplementation(() => {
       throw new Error("Math.random should not be used for refund numbers");
     });
-    const mutations = mockMutations({
-      // completeRefund settles the terminal state before processRefund returns.
-      fixtures: { refunds: { update: [{ changes: 1 }] } },
-    });
+    const mutations = mockMutations();
     mockSelectResults({
       orders: [
         [
@@ -262,21 +249,17 @@ describe("RefundService", () => {
     uuidMocks.generateUUID
       .mockReturnValueOnce("refund-1")
       .mockReturnValueOnce("movement-1");
-    const mutations = mockMutations({
-      fixtures: { refunds: { update: [{ changes: 1 }] } },
-    });
+    const mutations = mockMutations();
     const pendingMetadata = JSON.stringify({ approvalRequired: true });
     mockSelectResults({
-      orders: [
-        [
-          {
-            id: 101,
-            totalAmount: 100,
-            totalAmountCents: 10000,
-            paymentStatus: "completed",
-          },
-        ],
-      ],
+      orders: Array.from({ length: 2 }, () => [
+        {
+          id: 101,
+          totalAmount: 100,
+          totalAmountCents: 10000,
+          paymentStatus: "completed",
+        },
+      ]),
       refunds: [
         [{ totalRefunded: 0 }],
         [refundRow({ metadata: pendingMetadata, refundMethod: "cash" })],
@@ -306,7 +289,9 @@ describe("RefundService", () => {
       status: "processing",
       metadata: pendingMetadata,
     });
-    expect(mutations.updated).toEqual([]);
+    expect(mutations.updated).not.toContainEqual(
+      expect.objectContaining({ refundAmountCents: expect.anything() }),
+    );
 
     await expect(
       createService().approveRefund("refund-1", "owner-1"),
@@ -332,17 +317,19 @@ describe("RefundService", () => {
   });
 
   it("audits the status change when an approved refund closes the order", async () => {
-    const mutations = mockMutations({
-      fixtures: {
-        refunds: { update: [{ changes: 1 }] },
-        orders: {
-          update: [[{ status: "refunded", restaurantId: "restaurant-1" }]],
-        },
-      },
-    });
+    const mutations = mockMutations({ orderStatusAfter: "refunded" });
     mockSelectResults({
       refunds: [[refundRow()]],
-      orders: [[{ status: "paid" }]],
+      orders: [
+        [
+          {
+            id: "101",
+            restaurantId: "restaurant-1",
+            status: "paid",
+            totalAmountCents: 2500,
+          },
+        ],
+      ],
     });
 
     await expect(
@@ -366,10 +353,7 @@ describe("RefundService", () => {
 
   it("records post-close refunds without mutating the live cash ledger", async () => {
     vi.useFakeTimers();
-    const mutations = mockMutations({
-      // completeRefund settles the terminal state before processRefund returns.
-      fixtures: { refunds: { update: [{ changes: 1 }] } },
-    });
+    const mutations = mockMutations();
     mockSelectResults({
       orders: [
         [
@@ -420,7 +404,7 @@ describe("RefundService", () => {
     const consoleError = vi
       .spyOn(console, "error")
       .mockImplementation(() => undefined);
-    const mutations = mockMutations({ failSecondInsert: true });
+    const mutations = mockMutations({ failBatch: true });
     mockSelectResults({
       orders: [
         [
@@ -456,77 +440,46 @@ describe("RefundService", () => {
     expect(mutations.inserted).toEqual([]);
   });
 
-  it("alerts when synchronous refund completion cannot mark the refund failed", async () => {
+  it("alerts and reports failure when the synchronous batch fails", async () => {
     const alertSink = vi.fn();
-    const mutations = mockMutations({
-      // Both the completion write and the fallback "mark failed" write fail.
-      fixtures: {
-        refunds: {
-          update: [
-            new Error("completion write failed"),
-            new Error("failed-state write failed"),
-          ],
-        },
-      },
-    });
+    const mutations = mockMutations({ failBatch: true });
     mockSelectResults({
       orders: [
-        [
-          {
-            id: 101,
-            totalAmount: 100,
-            totalAmountCents: 10000,
-            paymentStatus: "completed",
-          },
-        ],
+        [{ id: 101, totalAmountCents: 10000, paymentStatus: "completed" }],
       ],
-      refunds: [[{ totalRefunded: 0 }], [refundRow()]],
+      refunds: [[{ totalRefunded: 0 }]],
     });
     const consoleError = vi
       .spyOn(console, "error")
       .mockImplementation(() => undefined);
 
     try {
-      // Completion now runs synchronously (awaited) inside processRefund, so
-      // both the completed and failed writes have already been attempted by the
-      // time the promise resolves — no timer advance required.
-      const result = await createService({ alertSink }).processRefund(
-        refundRequest({ refundMethod: "card" }),
-        "register-1",
-        "user-7",
-      );
-
-      expect(result).toMatchObject({
-        success: true,
-        data: { refundId: "refund-1" },
-      });
-
-      expect(mutations.updated).toEqual([
-        expect.objectContaining({ status: "completed" }),
-        expect.objectContaining({ status: "failed" }),
-      ]);
-      const insertedRefund = mutations.inserted[0] as { id: string };
-      expect(alertSink).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: "Refund completion failed",
-          severity: "critical",
-          metadata: expect.objectContaining({
-            refundId: insertedRefund.id,
-            completionError: "completion write failed",
-            markFailedError: "failed-state write failed",
-          }),
-        }),
-      );
+      await expect(
+        createService({ alertSink }).processRefund(
+          refundRequest({ refundMethod: "card" }),
+          "register-1",
+          "user-7",
+        ),
+      ).resolves.toEqual({ success: false, error: "injected insert failure" });
     } finally {
       consoleError.mockRestore();
     }
+
+    expect(mutations.inserted).toEqual([]);
+    expect(alertSink).toHaveBeenCalledOnce();
+    expect(alertSink).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Refund completion failed",
+        severity: "error",
+        metadata: expect.objectContaining({
+          completionError: "injected insert failure",
+        }),
+      }),
+    );
   });
 
   it("marks the refund completed synchronously before returning", async () => {
-    const mutations = mockMutations({
-      // completeRefund settles the terminal state before processRefund returns.
-      fixtures: { refunds: { update: [{ changes: 1 }] } },
-    });
+    const mutations = mockMutations();
     mockSelectResults({
       orders: [
         [
@@ -550,16 +503,13 @@ describe("RefundService", () => {
     expect(result).toMatchObject({ success: true });
     // The terminal "completed" write happened during the awaited call — the
     // row does not linger in "processing".
-    expect(mutations.updated[0]).toEqual(
+    expect(mutations.inserted[0]).toEqual(
       expect.objectContaining({ status: "completed" }),
     );
   });
 
   it("allows cent-exact cumulative refunds that reach the order total", async () => {
-    const mutations = mockMutations({
-      // completeRefund settles the terminal state before processRefund returns.
-      fixtures: { refunds: { update: [{ changes: 1 }] } },
-    });
+    const mutations = mockMutations();
     mockSelectResults({
       orders: [
         [
@@ -704,9 +654,7 @@ describe("RefundService", () => {
       uuidMocks.generateUUID
         .mockReturnValueOnce("refund-1")
         .mockReturnValueOnce("movement-1");
-      const mutations = mockMutations({
-        fixtures: { refunds: { update: [{ changes: 1 }] } },
-      });
+      const mutations = mockMutations();
       mockSelectResults({
         orders: [
           [
@@ -737,13 +685,8 @@ describe("RefundService", () => {
     },
   );
 
-  // completeRefund only touches order and shift totals when it is the writer
-  // that moved the refund out of processing; a replayed approval must not
-  // add the refund amount a second time.
-  it("does not re-apply order or shift totals when an approval is replayed", async () => {
-    const mutations = mockMutations({
-      fixtures: { refunds: { update: [{ changes: 0 }] } },
-    });
+  it("does not write anything when an approval is replayed", async () => {
+    const mutations = mockMutations();
     mockSelectResults({
       refunds: [[refundRow({ status: "completed" })]],
     });
@@ -752,9 +695,7 @@ describe("RefundService", () => {
       createService().approveRefund("refund-1", "owner-1"),
     ).resolves.toEqual({ success: true });
 
-    expect(mutations.updated).toEqual([
-      expect.objectContaining({ status: "completed", approvedBy: "owner-1" }),
-    ]);
+    expect(mutations.updated).toEqual([]);
     expect(mutations.inserted).toEqual([]);
   });
 
@@ -802,13 +743,13 @@ describe("RefundService", () => {
   });
 
   it("returns refund details, missing refunds, and status transition updates", async () => {
-    const mutations = mockMutations({
-      // cancelRefund, approveRefund, rejectRefund.
-      fixtures: {
-        refunds: { update: [{ changes: 1 }, { changes: 1 }, { changes: 1 }] },
-      },
+    const mutations = mockMutations();
+    mockSelectResults({
+      orders: [
+        [{ id: 101, totalAmountCents: 10000, paymentStatus: "completed" }],
+      ],
+      refunds: [[refundRow()], [], [refundRow()]],
     });
-    mockSelectResults({ refunds: [[refundRow()], [], [refundRow()]] });
 
     await expect(
       createService().getRefundDetail("refund-1"),

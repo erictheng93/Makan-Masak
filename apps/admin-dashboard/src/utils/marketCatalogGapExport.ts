@@ -1,3 +1,5 @@
+import { FORMULA_ESCAPE } from "@/utils/csv";
+import { toLocalDateStr } from "@/utils/dateUtils";
 import Papa from "papaparse";
 import type {
   MarketCatalogGapVendor,
@@ -56,37 +58,40 @@ type MarketVendorImportWorklistRow = Record<
 >;
 
 export function buildMarketCatalogGapCsv(markets: MarketListItem[]) {
-  return Papa.unparse({
-    fields: [...csvFields],
-    data: markets.flatMap((market) => [
-      ...marketLevelGapRows(market),
-      ...gapRowsForMarket(
-        market,
-        "products",
-        market.catalogCoverage?.missingProductVendors ?? [],
-      ),
-      ...gapRowsForMarket(
-        market,
-        "services",
-        market.catalogCoverage?.missingServiceVendors ?? [],
-      ),
-      ...gapRowsForMarket(
-        market,
-        "stallNumbers",
-        market.catalogCoverage?.missingStallNumberVendors ?? [],
-      ),
-      ...gapRowsForMarket(
-        market,
-        "mapPositions",
-        market.catalogCoverage?.missingMapPositionVendors ?? [],
-      ),
-      ...gapRowsForMarket(
-        market,
-        "searchEntrypoints",
-        market.catalogCoverage?.missingSearchEntrypointVendors ?? [],
-      ),
-    ]),
-  }).replace(/\r?\n$/, "");
+  return Papa.unparse(
+    {
+      fields: [...csvFields],
+      data: markets.flatMap((market) => [
+        ...marketLevelGapRows(market),
+        ...gapRowsForMarket(
+          market,
+          "products",
+          market.catalogCoverage?.missingProductVendors ?? [],
+        ),
+        ...gapRowsForMarket(
+          market,
+          "services",
+          market.catalogCoverage?.missingServiceVendors ?? [],
+        ),
+        ...gapRowsForMarket(
+          market,
+          "stallNumbers",
+          market.catalogCoverage?.missingStallNumberVendors ?? [],
+        ),
+        ...gapRowsForMarket(
+          market,
+          "mapPositions",
+          market.catalogCoverage?.missingMapPositionVendors ?? [],
+        ),
+        ...gapRowsForMarket(
+          market,
+          "searchEntrypoints",
+          market.catalogCoverage?.missingSearchEntrypointVendors ?? [],
+        ),
+      ]),
+    },
+    { escapeFormulae: FORMULA_ESCAPE },
+  ).replace(/\r?\n$/, "");
 }
 
 export function countMarketCatalogGapRows(markets: MarketListItem[]) {
@@ -104,10 +109,13 @@ export function countMarketCatalogGapRows(markets: MarketListItem[]) {
 }
 
 export function buildMarketVendorImportWorklistCsv(markets: MarketListItem[]) {
-  return Papa.unparse({
-    fields: [...vendorImportWorklistFields],
-    data: markets.flatMap(vendorImportWorklistRows),
-  }).replace(/\r?\n$/, "");
+  return Papa.unparse(
+    {
+      fields: [...vendorImportWorklistFields],
+      data: markets.flatMap(vendorImportWorklistRows),
+    },
+    { escapeFormulae: FORMULA_ESCAPE },
+  ).replace(/\r?\n$/, "");
 }
 
 export function countMarketVendorImportWorklistRows(markets: MarketListItem[]) {
@@ -118,11 +126,11 @@ export function countMarketVendorImportWorklistRows(markets: MarketListItem[]) {
 }
 
 export function marketCatalogGapCsvFilename(date = new Date()) {
-  return `market-catalog-gaps-${date.toISOString().slice(0, 10)}.csv`;
+  return `market-catalog-gaps-${toLocalDateStr(date)}.csv`;
 }
 
 export function marketVendorImportWorklistCsvFilename(date = new Date()) {
-  return `market-vendor-import-worklist-${date.toISOString().slice(0, 10)}.csv`;
+  return `market-vendor-import-worklist-${toLocalDateStr(date)}.csv`;
 }
 
 function marketLevelGapRows(market: MarketListItem): MarketCatalogGapCsvRow[] {

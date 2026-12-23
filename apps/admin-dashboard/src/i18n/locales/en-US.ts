@@ -2549,6 +2549,10 @@ const enUS: Messages = {
     missingToken: "Missing reset token",
   },
   platformOnboarding: {
+    pagination: {
+      previous: "Previous",
+      next: "Next",
+    },
     approve: {
       title: "Approve this application?",
       description:
@@ -3029,6 +3033,11 @@ const enUS: Messages = {
         title: "Order {orderNumber} is overdue",
         description:
           "Order {orderNumber} has been unfinished for {minutesLate} minutes and is still {status}.",
+      },
+      market_double_collection: {
+        title: "Order {orderNumber} may have been paid twice",
+        description:
+          "The market checkout for order {orderNumber} was collected twice ({heldPayment} and {extraReference}). Check both payments before refunding one.",
       },
       payment_failed: {
         title: "Payment failed for order {orderNumber}",

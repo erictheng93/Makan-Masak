@@ -66,7 +66,8 @@ export class BillingWebhookService {
     const eventType = eventTypeFrom(payload);
     const restaurantId = restaurantIdFrom(payload);
 
-    const audit = await new PaymentAuditService(this.env.DB).append({
+    const audits = new PaymentAuditService(this.env.DB);
+    const audit = await audits.append({
       restaurantId,
       eventType: PAYMENT_AUDIT_EVENT_TYPES.WEBHOOK_RECEIVED,
       provider,
@@ -75,7 +76,14 @@ export class BillingWebhookService {
       rawPayload: payload,
     });
 
-    if (!audit.inserted) {
+    // The received row is written before the effects, so it cannot say they
+    // happened: a throw or a killed Worker would swallow the provider's retry.
+    // Only the processed marker, written with or after the effects, does.
+    const processedEventId = eventId ? `${eventId}:billing-processed` : null;
+    if (
+      !audit.inserted &&
+      (!processedEventId || (await audits.hasEvent(provider, processedEventId)))
+    ) {
       return {
         provider,
         eventId,
@@ -85,7 +93,20 @@ export class BillingWebhookService {
       };
     }
 
-    const reconciled = await this.reconcile(provider, eventType, payload);
+    const reconciled = await this.reconcile(
+      provider,
+      eventType,
+      payload,
+      processedEventId,
+    );
+    if (!reconciled && processedEventId) {
+      await audits.append({
+        eventType: PAYMENT_AUDIT_EVENT_TYPES.WEBHOOK_RECEIVED,
+        provider,
+        providerEventId: processedEventId,
+        providerEventType: eventType,
+      });
+    }
     return { provider, eventId, eventType, duplicate: false, reconciled };
   }
 
@@ -93,6 +114,7 @@ export class BillingWebhookService {
     provider: string,
     eventType: string,
     payload: WebhookPayload,
+    processedEventId: string | null,
   ) {
     const restaurantId = restaurantIdFrom(payload);
     if (!restaurantId) return false;
@@ -106,16 +128,19 @@ export class BillingWebhookService {
                   updated_at_ms = ?
             WHERE restaurant_id = ?`,
         ).bind(now, restaurantId),
+        // Same batch as the effect, so the marker and the activation commit
+        // together; OR IGNORE keeps a concurrent delivery from adding a second.
         this.env.DB.prepare(
-          `INSERT INTO payment_audit_log (
-              id, restaurant_id, event_type, provider, provider_event_type,
-              raw_payload, occurred_at_ms
-            ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT OR IGNORE INTO payment_audit_log (
+              id, restaurant_id, event_type, provider, provider_event_id,
+              provider_event_type, raw_payload, occurred_at_ms
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         ).bind(
           generateUUID(),
           restaurantId,
           PAYMENT_AUDIT_EVENT_TYPES.SUCCESS,
           provider,
+          processedEventId,
           eventType,
           JSON.stringify({ source: "webhook_reconcile" }),
           now,
@@ -129,15 +154,6 @@ export class BillingWebhookService {
 
     if (eventType === "invoice.payment_failed") {
       const now = Date.now();
-      await new PaymentAuditService(this.env.DB).append({
-        restaurantId,
-        eventType: PAYMENT_AUDIT_EVENT_TYPES.GRACE_PERIOD_START,
-        provider,
-        providerEventType: eventType,
-        rawPayload: { source: "webhook_reconcile" },
-        occurredAtMs: now,
-      });
-
       await new BillingNotificationService(this.env).send({
         restaurantId,
         kind: BILLING_NOTIFICATION_KINDS.PAYMENT_FAILED,
@@ -145,6 +161,18 @@ export class BillingWebhookService {
         channel: NOTIFICATION_CHANNELS.SLACK,
         text: `Billing payment failed for restaurant ${restaurantId}`,
         payload: { provider, eventType },
+      });
+
+      // After the notification (which dedups itself), as this row is also the
+      // processed marker.
+      await new PaymentAuditService(this.env.DB).append({
+        restaurantId,
+        eventType: PAYMENT_AUDIT_EVENT_TYPES.GRACE_PERIOD_START,
+        provider,
+        providerEventId: processedEventId,
+        providerEventType: eventType,
+        rawPayload: { source: "webhook_reconcile" },
+        occurredAtMs: now,
       });
       return true;
     }

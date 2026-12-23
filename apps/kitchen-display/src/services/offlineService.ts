@@ -1,5 +1,7 @@
 import { ref, computed } from "vue";
+import { useToast } from "vue-toastification";
 import { apiClient } from "./authApi";
+import { t } from "@/i18n";
 import type { KitchenOrder } from "@/types";
 import { describeErrorForLog, isRecord } from "@/utils/unknown";
 import { sameOrderId } from "@/utils/orderId";
@@ -14,6 +16,8 @@ interface OfflineActionPayload {
 
 interface OfflineSyncResponse {
   success: boolean;
+  /** Retrying can never succeed, so the action must leave the queue. */
+  permanent?: boolean;
   error?: string;
   conflict?: {
     type?: unknown;
@@ -385,13 +389,18 @@ class OfflineService {
     const actionsToSync = [...this.pendingActions.value].filter(
       (a) => !a.synced,
     );
+    let discarded = 0;
 
     try {
       for (const action of actionsToSync) {
-        await this.syncSingleAction(action);
+        const outcome = await this.syncSingleAction(action);
+        // A transient failure stops the run: later actions may depend on this
+        // one, so they wait for the next attempt in their original order.
+        if (outcome === "retry") break;
+        if (outcome === "discarded") discarded++;
       }
 
-      // Remove successfully synced actions
+      // Remove synced and discarded actions
       this.pendingActions.value = this.pendingActions.value.filter(
         (a) => !a.synced,
       );
@@ -402,67 +411,103 @@ class OfflineService {
       this.syncInProgress.value = false;
       this.saveOfflineData();
     }
+
+    if (discarded > 0) {
+      useToast().warning(
+        t("offlineStatus.actionsDiscarded", { count: discarded }),
+        { timeout: 10_000 },
+      );
+    }
   }
 
-  private async syncSingleAction(action: OfflineAction): Promise<void> {
-    try {
-      const response = await this.sendActionToServer(action);
+  private async syncSingleAction(
+    action: OfflineAction,
+  ): Promise<"done" | "discarded" | "retry"> {
+    const response = await this.sendActionToServer(action);
 
-      if (response.success) {
-        action.synced = true;
-        action.error = undefined;
-      } else if (response.conflict) {
-        // Handle conflict
-        this.handleSyncConflict(action, response.conflict);
-      } else {
-        throw new Error(response.error || "Sync failed");
-      }
-    } catch (error: unknown) {
+    if (response.success) {
+      action.synced = true;
+      action.error = undefined;
+      return "done";
+    }
+
+    action.error = response.error || "Sync failed";
+
+    if (response.conflict) {
+      this.handleSyncConflict(action, response.conflict);
+    } else if (!response.permanent) {
       action.retryCount++;
-      action.error = describeErrorForLog(error, "Sync failed");
-
       if (action.retryCount >= this.MAX_RETRY_ATTEMPTS) {
         console.error(
-          `Action ${action.id} failed after ${this.MAX_RETRY_ATTEMPTS} attempts:`,
-          error,
+          `Action ${action.id} failed ${action.retryCount} times: ${action.error}`,
         );
-        // Move to failed actions or handle differently
       }
-
-      throw error;
+      return "retry";
     }
+
+    console.error(`Discarding offline action ${action.id}: ${action.error}`);
+    action.synced = true;
+    return "discarded";
   }
 
   private async sendActionToServer(
     action: OfflineAction,
   ): Promise<OfflineSyncResponse> {
-    const endpoint = this.getActionEndpoint(action);
-    const payload = this.formatActionPayload(action);
-    const method = this.getActionMethod(action);
+    let endpoint: string;
+    try {
+      endpoint = this.getActionEndpoint(action);
+    } catch (error: unknown) {
+      return {
+        success: false,
+        permanent: true,
+        error: describeErrorForLog(error, "Offline action is not replayable"),
+      };
+    }
 
     try {
-      const response = await apiClient[method](endpoint, payload, {
-        validateStatus: () => true,
-      });
-
-      return isRecord(response.data)
-        ? {
-            success: response.data.success !== false,
-            error:
-              typeof response.data.error === "string"
-                ? response.data.error
-                : undefined,
-            conflict: isRecord(response.data.conflict)
-              ? response.data.conflict
-              : undefined,
-          }
-        : { success: true };
+      const response = await apiClient[this.getActionMethod(action)](
+        endpoint,
+        this.formatActionPayload(action),
+      );
+      return this.readSyncResponse(response.status, response.data);
     } catch (error: unknown) {
+      const response = isRecord(error) ? error.response : undefined;
+      if (isRecord(response)) {
+        return this.readSyncResponse(Number(response.status), response.data);
+      }
       return {
         success: false,
         error: describeErrorForLog(error, "Offline action replay failed"),
       };
     }
+  }
+
+  private readSyncResponse(status: number, body: unknown): OfflineSyncResponse {
+    const data = isRecord(body) ? body : {};
+    // Anything but a 2xx with `success: true` (a gateway or captive-portal HTML
+    // page included) means the server never accepted the action.
+    if (status >= 200 && status < 300 && data.success === true) {
+      return { success: true };
+    }
+
+    const failure = isRecord(data.error) ? data.error : {};
+    const code = typeof failure.code === "string" ? failure.code : "";
+    const message =
+      typeof data.error === "string" ? data.error : failure.message;
+
+    return {
+      success: false,
+      // Expired session or CSRF token, timeouts and rate limits heal, and a
+      // parent-order version race reconciles when the item is replayed.
+      permanent:
+        status >= 400 &&
+        status < 500 &&
+        ![401, 408, 425, 429].includes(status) &&
+        !code.startsWith("CSRF_") &&
+        code !== "ORDER_VERSION_CONFLICT",
+      error: typeof message === "string" ? message : `HTTP ${status}`,
+      conflict: isRecord(data.conflict) ? data.conflict : undefined,
+    };
   }
 
   private getActionEndpoint(action: OfflineAction): string {

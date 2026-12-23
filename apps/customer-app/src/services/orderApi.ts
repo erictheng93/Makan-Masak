@@ -216,6 +216,8 @@ export interface MarketCheckoutResponse {
       name: string;
     };
     status: "submitted";
+    /** The vendors' shared currency; sent by GET /market-checkouts/:id. */
+    currency?: "TWD" | "MYR" | "VND";
     childOrders: Array<{
       restaurantId: string;
       restaurantName: string;
@@ -494,8 +496,21 @@ export const orderApi = {
    * 獲取訂單詳情
    */
   async getOrder(orderId: string): Promise<Order> {
-    const response = await apiClient.get<Order>(`/orders/${orderId}`);
-    return response;
+    // /orders/:id is staff-only; a diner reads their own order here.
+    const response = await apiClient.get<GuestOrderEnvelope>(
+      `/customers/me/orders/${orderId}`,
+    );
+    return response.order;
+  },
+
+  /** Realtime credential for one of the signed-in diner's own orders. */
+  async getCustomerRealtimeToken(
+    orderId: string,
+  ): Promise<GuestRealtimeTokenResponse> {
+    return apiClient.post<GuestRealtimeTokenResponse>(
+      "/realtime/auth/customer-token",
+      { orderId },
+    );
   },
 
   /**
@@ -546,11 +561,11 @@ export const orderApi = {
     return "order" in response ? response.order : response;
   },
 
-  async cancelOrder(orderId: string, reason?: string): Promise<Order> {
-    const response = await apiClient.post<Order>(`/orders/${orderId}/cancel`, {
-      reason,
-    });
-    return response;
+  async cancelOrder(orderId: string): Promise<Order> {
+    const response = await apiClient.post<GuestOrderEnvelope>(
+      `/customers/me/orders/${orderId}/cancel`,
+    );
+    return response.order;
   },
 
   /**

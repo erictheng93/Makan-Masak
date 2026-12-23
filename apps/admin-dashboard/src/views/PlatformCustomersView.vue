@@ -636,14 +636,18 @@ function buildListParams(): PlatformCustomerListParams {
   };
 }
 
+// A slow older search must not overwrite a newer one.
+let latestLoad = 0;
 async function load(): Promise<void> {
+  const request = ++latestLoad;
   loading.value = true;
   try {
     const result = await platformCustomersService.list(buildListParams());
+    if (request !== latestLoad) return;
     customers.value = result.data;
     pagination.value = result.pagination;
   } finally {
-    loading.value = false;
+    if (request === latestLoad) loading.value = false;
   }
 }
 

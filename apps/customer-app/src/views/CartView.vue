@@ -639,6 +639,17 @@ import menuApi from "@/services/menuApi";
 import { useCurrency } from "@/composables/useCurrency";
 import { getOrderSubmitErrorI18nKey } from "@/utils/order-submit-error";
 import {
+  quantitiesAfterOrder,
+  submitOrderAttempt,
+  type OrderPath,
+} from "@/utils/order-attempt";
+import {
+  DEFAULT_CURRENCY,
+  floorToCurrencyCents,
+  normalizeCurrencyCode,
+  roundToCurrencyCents,
+} from "@makanmasak/utils";
+import {
   isModuleNotEnabled,
   moduleUnavailableI18nKey,
 } from "@/utils/module-unavailable";
@@ -766,51 +777,42 @@ const getOrderSubmitErrorMessage = (error: unknown) => {
   return t(getOrderSubmitErrorI18nKey(error));
 };
 
-/**
- * Idempotency key for the cart currently being submitted. Generated once and
- * reused for every retry of the *same* cart, which is the whole point: a
- * customer whose connection dropped mid-submit is told "please try again", and
- * the second tap has to be recognisable as the same order rather than a new
- * one. Cleared on success so the next cart gets a fresh key.
- *
- * Deliberately shared by both submit branches. Signing in is one of the things
- * a customer may well do between two attempts at the same cart, and the key
- * has to survive that: `/orders` and `/guest-orders` write the same column
- * under the same unique index, so the same key still deduplicates across the
- * switch. A per-branch ref would mint a second key and book a second order.
- */
-const pendingOrderMutationId = ref<string | null>(null);
-
-// 提交訂單 Mutation (authenticated)
-const { mutate: createOrder } = useMutation({
-  mutationFn: (orderData: CreateOrderRequest) =>
-    orderApi.createOrder(orderData),
-  onSuccess: (order) => {
-    toast.success(t("toast.orderSubmitSuccess"));
-    pendingOrderMutationId.value = null;
-    cartStore.clearCart();
+// 提交訂單。冪等鍵與原始內容存在 localStorage（utils/order-attempt），
+// 重新整理或逾時後重送仍是同一筆訂單。登入走 /orders，訪客走 /guest-orders。
+const { mutate: submitCart } = useMutation({
+  mutationFn: ({
+    path,
+    body,
+  }: {
+    path: OrderPath;
+    body: CreateOrderRequest | CreateGuestOrderRequest;
+  }) =>
+    submitOrderAttempt({
+      scope: `${props.restaurantId}:${props.tableId}:${seatId.value ?? ""}`,
+      path,
+      body,
+      send: (target, payload) =>
+        target === "/orders"
+          ? orderApi.createOrder(payload)
+          : orderApi.createGuestOrder(payload),
+    }),
+  onSuccess: ({ order, earlierItems }) => {
+    const rest = earlierItems
+      ? quantitiesAfterOrder(cartStore.items, earlierItems)
+      : [];
+    rest.forEach((line) => cartStore.updateQuantity(line.id, line.quantity));
+    if (!earlierItems) {
+      cartStore.clearCart();
+      toast.success(t("toast.orderSubmitSuccess"));
+    } else if (cartStore.isEmpty) {
+      cartStore.clearCart();
+      toast.info(t("orderAttempt.earlierPlaced"));
+    } else {
+      toast.info(t("orderAttempt.earlierPlacedCartKept"));
+    }
     isSubmitting.value = false;
     router.push(
       `/restaurant/${props.restaurantId}/table/${props.tableId}/order/${order.id}`,
-    );
-  },
-  onError: (error: unknown) => {
-    toast.error(getOrderSubmitErrorMessage(error));
-    isSubmitting.value = false;
-  },
-});
-
-// 訪客訂單 Mutation (dine-in without login)
-const { mutate: createGuestOrder } = useMutation({
-  mutationFn: (orderData: CreateGuestOrderRequest) =>
-    orderApi.createGuestOrder(orderData),
-  onSuccess: (response) => {
-    toast.success(t("toast.orderSubmitSuccess"));
-    pendingOrderMutationId.value = null;
-    cartStore.clearCart();
-    isSubmitting.value = false;
-    router.push(
-      `/restaurant/${props.restaurantId}/table/${props.tableId}/order/${response.order.id}`,
     );
   },
   onError: (error: unknown) => {
@@ -840,22 +842,44 @@ const taxRate = computed(() => {
   return Number.isFinite(rate) ? rate : 0;
 });
 
-// 對齊後端 calculateOrderTotal: subtotal * rate，不 round，折扣在最後扣除
-const serviceCharge = computed(() => {
-  return cartStore.subtotal * serviceChargeRate.value;
-});
+// 對齊後端 computeOrderTotals: 稅與服務費逐項依幣別精度 round，折扣 floor，
+// 總額最後再 round。
+const orderCurrency = computed(
+  () =>
+    normalizeCurrencyCode(
+      (restaurant.value?.settings as { currency?: unknown } | undefined)
+        ?.currency,
+    ) ?? DEFAULT_CURRENCY,
+);
+const subtotalCents = computed(() => Math.round(cartStore.subtotal * 100));
+const chargeCents = (rate: number) =>
+  roundToCurrencyCents(subtotalCents.value * rate, orderCurrency.value);
 
-const tax = computed(() => {
-  return cartStore.subtotal * taxRate.value;
-});
+const serviceCharge = computed(
+  () => chargeCents(serviceChargeRate.value) / 100,
+);
+
+const tax = computed(() => chargeCents(taxRate.value) / 100);
 
 const discount = computed(() => {
-  return couponDiscountAmount.value;
+  return (
+    floorToCurrencyCents(
+      Math.round(couponDiscountAmount.value * 100),
+      orderCurrency.value,
+    ) / 100
+  );
 });
 
-const totalAmount = computed(() => {
-  return cartStore.subtotal + serviceCharge.value + tax.value - discount.value;
-});
+const totalAmount = computed(
+  () =>
+    roundToCurrencyCents(
+      subtotalCents.value +
+        Math.round(serviceCharge.value * 100) +
+        Math.round(tax.value * 100) -
+        Math.round(discount.value * 100),
+      orderCurrency.value,
+    ) / 100,
+);
 
 // 最低消費驗證
 const orderAmountAfterDiscount = computed(() => {
@@ -1124,11 +1148,6 @@ const submitOrder = async () => {
     isSubmitting.value = true;
     showConfirmation.value = false;
 
-    // Minted once per cart, not per tap -- see pendingOrderMutationId.
-    if (!pendingOrderMutationId.value) {
-      pendingOrderMutationId.value = crypto.randomUUID();
-    }
-
     const isAuthenticated = hasCustomerAccessToken();
     const isDineIn = !!props.tableId;
     // The signed QR SignedOrderEntryView stored when the diner scanned in.
@@ -1166,10 +1185,9 @@ const submitOrder = async () => {
         couponCodes: selectedCodes.value.length
           ? [...selectedCodes.value]
           : undefined,
-        clientMutationId: pendingOrderMutationId.value ?? undefined,
       };
 
-      createGuestOrder(guestOrderData);
+      submitCart({ path: "/guest-orders", body: guestOrderData });
     } else {
       // 已登入用戶 — 使用一般 orders API
       const orderData: CreateOrderRequest = {
@@ -1189,10 +1207,9 @@ const submitOrder = async () => {
         couponCodes: selectedCodes.value.length
           ? [...selectedCodes.value]
           : undefined,
-        clientMutationId: pendingOrderMutationId.value ?? undefined,
       };
 
-      createOrder(orderData);
+      submitCart({ path: "/orders", body: orderData });
     }
   } catch (error) {
     console.error("submitOrder failed:", error);

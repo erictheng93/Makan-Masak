@@ -18,6 +18,9 @@ const createGuestOrder = vi.hoisted(() => vi.fn());
 const initializeCart = vi.hoisted(() => vi.fn());
 const toastError = vi.hoisted(() => vi.fn());
 const validateCoupon = vi.hoisted(() => vi.fn());
+const settings = vi.hoisted(() => ({
+  current: {} as Record<string, unknown>,
+}));
 
 vi.mock("vue-router", () => ({
   useRoute: () => ({ query: routeQuery.current }),
@@ -92,7 +95,7 @@ vi.mock("@/services/menuApi", () => ({
 
 vi.mock("@tanstack/vue-query", () => ({
   useQuery: () => ({
-    data: ref({ name: "Demo Restaurant", settings: {} }),
+    data: ref({ name: "Demo Restaurant", settings: settings.current }),
   }),
   // Calls onSuccess as well as onError. It used to call only onError, which
   // meant every success-path effect -- clearing the cart, resetting the
@@ -132,6 +135,9 @@ describe("CartView seat orders", () => {
     // is row 6. The header must show "02".
     routeQuery.current = { seatId: "6", seatNumber: "02" };
     sessionStorage.clear();
+    // The unfinished order attempt is persisted there.
+    localStorage.clear();
+    settings.current = {};
     clearCustomerAccessToken();
     createOrder.mockResolvedValue({ id: 123 });
     createGuestOrder.mockResolvedValue({ order: { id: 123 } });
@@ -239,6 +245,23 @@ describe("CartView seat orders", () => {
     expect(createGuestOrder).not.toHaveBeenCalled();
     expect(createOrder).not.toHaveBeenCalled();
     wrapper.unmount();
+  });
+
+  it("rounds tax and service charge per line, as the server does", () => {
+    // NT$100 at 2.5% and 12.5%: NT$3 and NT$13, so NT$116 rather than NT$115.
+    settings.current = {
+      currency: "TWD",
+      taxRate: 0.025,
+      serviceChargeRate: 0.125,
+    };
+    const wrapper = mount(CartView, {
+      props: { restaurantId: "restaurant-1", tableId: 4 },
+      global: { stubs: { RouterLink: true } },
+    });
+
+    expect(wrapper.text()).toContain("$3");
+    expect(wrapper.text()).toContain("$13");
+    expect(wrapper.text()).toContain("$116");
   });
 
   it("carries a mutation id, and reuses it when the guest retries the same cart", async () => {

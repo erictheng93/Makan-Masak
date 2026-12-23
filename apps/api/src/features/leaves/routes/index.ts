@@ -412,7 +412,7 @@ app.post(
     const balance = await service.getLeaveBalance(
       employeeId,
       data.leaveTypeId,
-      new Date().getFullYear(),
+      Number(data.startDate.slice(0, 4)),
       restaurantId,
     );
 

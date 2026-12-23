@@ -239,6 +239,7 @@
                 v-for="item in order.items"
                 :key="item.id"
                 :item="item"
+                :currency="order.currency"
               />
             </div>
           </div>
@@ -355,7 +356,7 @@
 
     <!-- 即時連接狀態指示器 -->
     <div
-      v-if="shouldUseGuestRealtime && connectionStatus !== 'connected'"
+      v-if="shouldUseRealtime && connectionStatus !== 'connected'"
       class="fixed top-20 left-4 right-4 max-w-md mx-auto z-50"
     >
       <div
@@ -409,7 +410,8 @@ const props = defineProps<{
 const router = useRouter();
 const toast = useToast();
 const { t, tWithParams } = useI18n();
-const { formatPrice } = useCurrency();
+// The order's own currency, not the last visited shop's.
+const { formatPrice } = useCurrency(() => order.value?.currency);
 const queryClient = useQueryClient();
 
 const showCancelConfirmation = ref(false);
@@ -421,14 +423,14 @@ const menuReturnRoute = computed(() =>
 
 const guestRealtimeCacheKey = `makanmakan_guest_realtime_token:${props.restaurantId}:${props.isShopOrder ? "shop" : props.tableId}:${props.orderId}`;
 const guestQrCacheKey = `makanmakan_table_qr:${props.restaurantId}:${props.tableId}`;
-const shouldUseGuestRealtime = computed(() => {
-  const hasCustomerToken = hasCustomerAccessToken();
-  const hasGuestToken = !!getGuestOrderToken(props.orderId);
-  return (
-    !!getGuestOrderToken(props.orderId, false) ||
-    (!hasCustomerToken && hasGuestToken)
-  );
-});
+// This order's own guest token always wins; the legacy "latest" one only
+// counts when there is no customer session to read the order with.
+const usesGuestAccess = () =>
+  !!getGuestOrderToken(props.orderId, false) ||
+  (!hasCustomerAccessToken() && !!getGuestOrderToken(props.orderId));
+const shouldUseRealtime = computed(
+  () => usesGuestAccess() || hasCustomerAccessToken(),
+);
 
 const readGuestRealtimeCache = () => {
   const raw = localStorage.getItem(guestRealtimeCacheKey);
@@ -457,7 +459,14 @@ const clearGuestRealtimeCache = () => {
   localStorage.removeItem(guestRealtimeCacheKey);
 };
 
-const getGuestRealtimeUrl = async () => {
+const getRealtimeUrl = async () => {
+  // Minted fresh on every (re)connect and never cached: it belongs to whoever
+  // is signed in right now.
+  if (!usesGuestAccess()) {
+    return (await orderApi.getCustomerRealtimeToken(String(props.orderId)))
+      .wsUrl;
+  }
+
   const cached = readGuestRealtimeCache();
   if (cached?.wsUrl) {
     return cached.wsUrl;
@@ -571,7 +580,7 @@ const handleWebSocketMessage = (message: RealtimeEvent) => {
 };
 
 const { connectionStatus, connect, disconnect } = useWebSocket({
-  getUrl: getGuestRealtimeUrl,
+  getUrl: getRealtimeUrl,
   onMessage: handleWebSocketMessage,
   onAuthFailure: clearGuestRealtimeCache,
 });
@@ -592,37 +601,21 @@ const {
   refetch,
 } = useQuery({
   queryKey: ["order", props.orderId],
-  queryFn: () => {
-    const hasCustomerToken = hasCustomerAccessToken();
-    const hasGuestToken = !!getGuestOrderToken(props.orderId);
-
-    if (
-      getGuestOrderToken(props.orderId, false) ||
-      (!hasCustomerToken && hasGuestToken)
-    ) {
-      return orderApi.getGuestOrder(props.orderId);
-    }
-    return orderApi.getOrder(props.orderId);
-  },
+  queryFn: () =>
+    usesGuestAccess()
+      ? orderApi.getGuestOrder(props.orderId)
+      : orderApi.getOrder(props.orderId),
   refetchInterval: false,
   refetchOnWindowFocus: true,
 });
 
 const { mutate: cancelOrder, isPending: isCancelling } = useMutation({
-  // Same split as the order query below: a guest order is read, and must be
-  // cancelled, through /guest-orders. The staff route answered guests with 403.
-  mutationFn: () => {
-    const hasCustomerToken = hasCustomerAccessToken();
-    const hasGuestToken = !!getGuestOrderToken(props.orderId);
-
-    if (
-      getGuestOrderToken(props.orderId, false) ||
-      (!hasCustomerToken && hasGuestToken)
-    ) {
-      return orderApi.cancelGuestOrder(props.orderId);
-    }
-    return orderApi.cancelOrder(props.orderId);
-  },
+  // Same split as the order query above: a guest order is read, and must be
+  // cancelled, through /guest-orders; a member's through /customers/me.
+  mutationFn: () =>
+    usesGuestAccess()
+      ? orderApi.cancelGuestOrder(props.orderId)
+      : orderApi.cancelOrder(props.orderId),
   onSuccess: () => {
     // Mark it cancelled before the refetch lands, so the realtime echo of this
     // same cancellation is not announced a second time.
@@ -640,7 +633,11 @@ const { mutate: cancelOrder, isPending: isCancelling } = useMutation({
     console.error("取消訂單失敗:", error);
     toast.error(
       resolveUserFacingError(error, t, {
-        codeKeys: { ORDER_NOT_CANCELLABLE: "toast.orderNotCancellable" },
+        codeKeys: {
+          ORDER_NOT_CANCELLABLE: "toast.orderNotCancellable",
+          ORDER_PAID_CANCEL_REQUIRES_STAFF:
+            "orderAttempt.cancelPaidRequiresStaff",
+        },
       }).message,
     );
   },
@@ -829,7 +826,7 @@ const handleCancelOrder = () => {
 };
 
 onMounted(() => {
-  if (shouldUseGuestRealtime.value) {
+  if (shouldUseRealtime.value) {
     void connect();
   }
 });

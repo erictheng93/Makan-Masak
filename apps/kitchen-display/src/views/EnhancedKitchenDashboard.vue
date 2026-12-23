@@ -256,6 +256,13 @@ const realtimeConnectionStatus = computed<RealtimeDisplayStatus>(() => {
 
 const isRealtimeConnected = computed(() => kitchenRealtime.isConnected.value);
 
+watch(
+  () => ordersStore.missedOrders,
+  (missed) => {
+    if (missed) void audioNotifications.announceMissedOrders(missed.ids);
+  },
+);
+
 // Events sent while the socket was down are gone, so catch up the moment it
 // comes back instead of waiting for the next auto-refresh (or forever, when
 // auto-refresh is off). The first connect is skipped: onMounted just fetched.

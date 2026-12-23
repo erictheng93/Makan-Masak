@@ -481,8 +481,7 @@ const viVN: Messages = {
   },
   kanban: {
     orderCompleted: "Đơn hàng đã hoàn tất!",
-    orderMovedToPending: "Lệnh được chuyển trở lại Đang chờ xử lý",
-    orderMovedToPreparing: "Đơn hàng được chuyển về Chuẩn bị",
+    moveNotAllowed: "Đơn hàng chỉ có thể chuyển tiếp từng bước",
     orderStarted: "Trật tự bắt đầu!",
     pendingColumn: "Đang chờ xử lý",
     pendingEmpty: "Không có lệnh chờ xử lý",
@@ -558,6 +557,8 @@ const viVN: Messages = {
     unknown: "Đã xảy ra lỗi không xác định. Vui lòng thử lại sau.",
   },
   offlineStatus: {
+    actionsDiscarded:
+      "Đã bỏ {count} thao tác ngoại tuyến vì đơn hàng đã thay đổi hoặc bị hủy. Vui lòng kiểm tra bảng.",
     conflictResolved:
       'Tất cả các xung đột được giải quyết bằng cách sử dụng "{strategy}"',
     keepLocal: "Giữ phiên bản địa phương",

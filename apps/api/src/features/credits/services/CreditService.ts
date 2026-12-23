@@ -1,5 +1,18 @@
 import { drizzle } from "drizzle-orm/d1";
-import { and, asc, desc, eq, gt, gte, isNotNull, lt, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  gte,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  or,
+  sql,
+} from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import {
   creditAccounts,
@@ -667,29 +680,41 @@ export class CreditService {
       throw unauthorized("PIN required for this amount", "CREDIT_PIN_REQUIRED");
     }
 
+    // Reserve the attempt before comparing, in one statement: parallel guesses
+    // would otherwise all pass the same stale count and lock check.
+    const [reserved] = await this.db
+      .update(creditCards)
+      .set({
+        pinRetryCount: sql`${creditCards.pinRetryCount} + 1`,
+        lockedUntilMs: sql`CASE WHEN ${creditCards.pinRetryCount} + 1 >= ${MAX_PIN_RETRIES} THEN ${now + PIN_LOCK_MS} ELSE ${creditCards.lockedUntilMs} END`,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(creditCards.id, card.id),
+          or(
+            isNull(creditCards.lockedUntilMs),
+            lte(creditCards.lockedUntilMs, new Date(now)),
+          ),
+        ),
+      )
+      .returning({ id: creditCards.id });
+    if (!reserved) {
+      throw forbidden(
+        "Credit card is temporarily locked",
+        "CREDIT_CARD_LOCKED",
+      );
+    }
+
     const valid = await bcrypt.compare(pin, card.secretHash);
     if (!valid) {
-      const nextCount = (card.pinRetryCount ?? 0) + 1;
-      const lock = nextCount >= MAX_PIN_RETRIES;
-      await this.db
-        .update(creditCards)
-        .set({
-          pinRetryCount: nextCount,
-          lockedUntilMs: lock
-            ? new Date(now + PIN_LOCK_MS)
-            : card.lockedUntilMs,
-          updatedAt: new Date(),
-        })
-        .where(eq(creditCards.id, card.id));
       throw unauthorized("Invalid PIN", "CREDIT_PIN_INVALID");
     }
 
-    if ((card.pinRetryCount ?? 0) > 0 || card.lockedUntilMs) {
-      await this.db
-        .update(creditCards)
-        .set({ pinRetryCount: 0, lockedUntilMs: null, updatedAt: new Date() })
-        .where(eq(creditCards.id, card.id));
-    }
+    await this.db
+      .update(creditCards)
+      .set({ pinRetryCount: 0, lockedUntilMs: null, updatedAt: new Date() })
+      .where(eq(creditCards.id, card.id));
   }
 
   /** Same key + same operation replays; same key + different operation is a client bug or attack. */

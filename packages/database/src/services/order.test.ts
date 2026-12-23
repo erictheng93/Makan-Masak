@@ -3370,3 +3370,214 @@ describe("OrderService getOrderStatistics status buckets", () => {
     );
   });
 });
+
+describe("OrderService diner cancellation of a paid order", () => {
+  let testDb: TestDatabase;
+
+  beforeAll(async () => {
+    testDb = await createTestDatabase();
+  }, REAL_D1_SETUP_TIMEOUT_MS);
+
+  afterAll(async () => {
+    await testDb?.dispose();
+  });
+
+  beforeEach(async () => {
+    await testDb.truncateAll();
+    await seedMenuItem(testDb);
+  });
+
+  const service = () =>
+    new OrderService(testDb.bindings.DB, { JWT_SECRET: "test" });
+
+  async function orderWithPayment(paymentStatus: string) {
+    const order = await service().createOrder({
+      restaurantId,
+      items: [{ menuItemId, quantity: 1 }],
+    });
+    await testDb.drizzle
+      .update(orders)
+      .set({ paymentStatus })
+      .where(eq(orders.id, order.id));
+    return order;
+  }
+
+  const statusOf = async (id: string) =>
+    (
+      await testDb.drizzle
+        .select({ status: orders.status })
+        .from(orders)
+        .where(eq(orders.id, id))
+    )[0].status;
+
+  // The refusal lives in the guarded UPDATE, so a payment landing after
+  // cancelOrder's own read is refused the same way.
+  it.each(["completed", "partial_refunded", "paid"])(
+    "refuses with refusePaid when the payment is %s",
+    async (paymentStatus) => {
+      const order = await orderWithPayment(paymentStatus);
+
+      await expect(
+        service().cancelOrder(order.id, "diner", undefined, {
+          refusePaid: true,
+        }),
+      ).rejects.toThrow("Paid order cannot be cancelled");
+      expect(await statusOf(order.id)).toBe("pending");
+    },
+  );
+
+  it("still lets staff cancel a paid order", async () => {
+    const order = await orderWithPayment("completed");
+
+    await service().cancelOrder(order.id, "staff");
+
+    expect(await statusOf(order.id)).toBe("cancelled");
+  });
+});
+
+describe("OrderService table release on status change", () => {
+  let testDb: TestDatabase;
+  let tableId: number;
+
+  beforeAll(async () => {
+    testDb = await createTestDatabase();
+  }, REAL_D1_SETUP_TIMEOUT_MS);
+
+  afterAll(async () => {
+    await testDb?.dispose();
+  });
+
+  beforeEach(async () => {
+    await testDb.truncateAll();
+    await seedMenuItem(testDb);
+    const [table] = await testDb.drizzle
+      .insert(tables)
+      .values({ restaurantId, number: "R1", qrCode: "R1" })
+      .returning({ id: tables.id });
+    tableId = table.id;
+  });
+
+  const service = () =>
+    new OrderService(testDb.bindings.DB, { JWT_SECRET: "test" });
+
+  const createAtTable = () =>
+    service().createOrder({
+      restaurantId,
+      tableId,
+      items: [{ menuItemId, quantity: 1 }],
+    });
+
+  const occupy = (orderId: string) =>
+    testDb.drizzle
+      .update(tables)
+      .set({ isOccupied: true, currentOrderId: orderId })
+      .where(eq(tables.id, tableId));
+
+  const markPaid = (orderId: string) =>
+    testDb.drizzle
+      .update(orders)
+      .set({ paymentStatus: "completed" })
+      .where(eq(orders.id, orderId));
+
+  const tableState = async () =>
+    (
+      await testDb.drizzle
+        .select({
+          isOccupied: tables.isOccupied,
+          currentOrderId: tables.currentOrderId,
+        })
+        .from(tables)
+        .where(eq(tables.id, tableId))
+    )[0];
+
+  it("keeps the table when an unpaid order is delivered", async () => {
+    const order = await createAtTable();
+    await occupy(order.id);
+
+    await service().updateOrderStatus(order.id, { status: "delivered" });
+
+    expect(await tableState()).toEqual({
+      isOccupied: true,
+      currentOrderId: order.id,
+    });
+  });
+
+  it("frees the table when a paid order is delivered", async () => {
+    const order = await createAtTable();
+    await occupy(order.id);
+    await markPaid(order.id);
+
+    await service().updateOrderStatus(order.id, { status: "delivered" });
+
+    expect(await tableState()).toEqual({
+      isOccupied: false,
+      currentOrderId: null,
+    });
+  });
+
+  it.each(["delivered", "paid"])(
+    "hands the table to another open order when one is %s",
+    async (status) => {
+      const first = await createAtTable();
+      const second = await createAtTable();
+      await occupy(first.id);
+      await markPaid(first.id);
+
+      await service().updateOrderStatus(first.id, { status });
+
+      expect(await tableState()).toEqual({
+        isOccupied: true,
+        currentOrderId: second.id,
+      });
+    },
+  );
+});
+
+// D1 binds at most 100 parameters per statement. More distinct dishes than
+// that reaches every `IN (...)` read as well as the multi-row insert.
+describe("OrderService orders beyond D1's parameter limit", () => {
+  let testDb: TestDatabase;
+
+  beforeAll(async () => {
+    testDb = await createTestDatabase();
+  }, REAL_D1_SETUP_TIMEOUT_MS);
+
+  afterAll(async () => {
+    await testDb?.dispose();
+  });
+
+  beforeEach(async () => {
+    await testDb.truncateAll();
+    await seedMenuItem(testDb);
+  });
+
+  it("creates and cancels an order of 110 distinct dishes", async () => {
+    const [dish] = await testDb.drizzle
+      .select()
+      .from(menuItems)
+      .where(eq(menuItems.id, menuItemId));
+    const ids = Array.from({ length: 110 }, (_, index) => 1000 + index);
+    for (const id of ids) {
+      await testDb.drizzle
+        .insert(menuItems)
+        .values({ ...dish, id, inventoryCount: 5 });
+    }
+    const service = new OrderService(testDb.bindings.DB, {
+      JWT_SECRET: "test",
+    });
+
+    const order = await service.createOrder({
+      restaurantId,
+      items: ids.map((id) => ({ menuItemId: id, quantity: 1 })),
+    });
+    expect(order.items).toHaveLength(110);
+
+    const cancelled = await service.cancelOrder(order.id, "test");
+    expect(cancelled.status).toBe("cancelled");
+    const stock = await testDb.drizzle
+      .select({ count: menuItems.inventoryCount })
+      .from(menuItems)
+      .where(eq(menuItems.id, ids[109]));
+    expect(stock[0].count).toBe(5);
+  }, 60_000);
+});

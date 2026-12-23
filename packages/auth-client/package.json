@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@makanmasak/utils": "workspace:*",
-    "axios": "^1.17.0"
+    "axios": "^1.22.0"
   },
   "devDependencies": {
     "@typescript/native": "npm:typescript@^7.0.2",

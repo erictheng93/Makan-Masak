@@ -480,8 +480,7 @@ const msMY: Messages = {
   },
   kanban: {
     orderCompleted: "Pesanan selesai!",
-    orderMovedToPending: "Pesanan dialihkan kembali ke Belum Selesai",
-    orderMovedToPreparing: "Pesanan dialihkan kembali ke Menyediakan",
+    moveNotAllowed: "Pesanan hanya boleh bergerak selangkah ke hadapan",
     orderStarted: "Pesanan bermula!",
     pendingColumn: "Belum selesai",
     pendingEmpty: "Tiada pesanan yang belum selesai",
@@ -557,6 +556,8 @@ const msMY: Messages = {
     unknown: "Ralat tidak dijangka berlaku. Sila cuba lagi kemudian.",
   },
   offlineStatus: {
+    actionsDiscarded:
+      "{count} tindakan luar talian dibuang kerana pesanan telah diubah atau dibatalkan. Sila semak papan.",
     conflictResolved: 'Semua konflik diselesaikan menggunakan "{strategy}"',
     keepLocal: "Kekalkan Versi Tempatan",
     offlineDataCleared: "Data luar talian dikosongkan",

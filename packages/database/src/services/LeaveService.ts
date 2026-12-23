@@ -237,6 +237,15 @@ export interface LeaveBalanceAdjustment {
 // Leave Service
 // ========================================
 
+/**
+ * The balance row a leave draws from: the year it starts in, also when it runs
+ * past new year. Never "this year" — a December request approved in January must
+ * move the row it reserved.
+ */
+export function leaveBalanceYear(startDate: string): number {
+  return Number(startDate.slice(0, 4));
+}
+
 export class LeaveService extends BaseService {
   private readonly businessTimezone = new BusinessTimezoneResolver(this.db);
 
@@ -887,7 +896,7 @@ export class LeaveService extends BaseService {
       );
 
       // Pre-fetch balance for the pending days update
-      const year = new Date().getFullYear();
+      const year = leaveBalanceYear(data.startDate);
       const balance = await this.getLeaveBalance(
         data.employeeId,
         data.leaveTypeId,
@@ -1015,7 +1024,7 @@ export class LeaveService extends BaseService {
       // Check if this is the final approval level
       if (nextLevel >= type.requiredApprovalLevels) {
         // Pre-fetch balances for the transaction
-        const year = new Date().getFullYear();
+        const year = leaveBalanceYear(request.startDate);
         const pendingBalance = await this.getLeaveBalance(
           request.employeeId,
           request.leaveTypeId,
@@ -1220,7 +1229,7 @@ export class LeaveService extends BaseService {
       );
 
       // Pre-fetch balance for the pending days update
-      const year = new Date().getFullYear();
+      const year = leaveBalanceYear(request.startDate);
       const balance = await this.getLeaveBalance(
         request.employeeId,
         request.leaveTypeId,
@@ -1371,7 +1380,7 @@ export class LeaveService extends BaseService {
       }
 
       // Pre-fetch balance for the conditional balance update
-      const year = new Date().getFullYear();
+      const year = leaveBalanceYear(request.startDate);
       const balance = await this.getLeaveBalance(
         request.employeeId,
         request.leaveTypeId,

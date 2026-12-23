@@ -19,6 +19,7 @@ import {
   isValidLoginSlug,
   normalizeLoginSlug,
   RESERVED_LOGIN_SLUGS,
+  chunkForD1,
 } from "@makanmasak/database";
 import { KVCacheService, type CacheService } from "../../../core/cache";
 import { ConsoleLogger } from "../../../core/monitoring";
@@ -590,32 +591,31 @@ export class RestaurantsService {
     if (!existing) return null;
 
     const now = new Date();
-    await this.db
-      .update(restaurants)
-      .set({
-        messagingChannels: removeEmptyChannels(input.messagingChannels),
-        updatedAt: now,
-      })
-      .where(eq(restaurants.id, id));
+    const faqRows = input.faqs.map((faq, index) => ({
+      restaurantId: id,
+      question: faq.question,
+      answer: faq.answer,
+      keywords: faq.keywords ?? [],
+      displayOrder: faq.displayOrder ?? index,
+      isActive: faq.isActive ?? true,
+      createdAt: now,
+      updatedAt: now,
+    }));
 
-    await this.db
-      .delete(restaurantFaqs)
-      .where(eq(restaurantFaqs.restaurantId, id));
-
-    if (input.faqs.length > 0) {
-      await this.db.insert(restaurantFaqs).values(
-        input.faqs.map((faq, index) => ({
-          restaurantId: id,
-          question: faq.question,
-          answer: faq.answer,
-          keywords: faq.keywords ?? [],
-          displayOrder: faq.displayOrder ?? index,
-          isActive: faq.isActive ?? true,
-          createdAt: now,
+    // One batch: the old FAQs must survive a failed insert.
+    await this.db.batch([
+      this.db
+        .update(restaurants)
+        .set({
+          messagingChannels: removeEmptyChannels(input.messagingChannels),
           updatedAt: now,
-        })),
-      );
-    }
+        })
+        .where(eq(restaurants.id, id)),
+      this.db.delete(restaurantFaqs).where(eq(restaurantFaqs.restaurantId, id)),
+      ...chunkForD1(faqRows, restaurantFaqs).map((rows) =>
+        this.db.insert(restaurantFaqs).values(rows),
+      ),
+    ]);
 
     await this.cache.delete(`restaurant:${id}`);
     await this.cache.delete(`restaurant:${id}:contact-profile`);

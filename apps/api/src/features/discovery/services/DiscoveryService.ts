@@ -70,11 +70,18 @@ function openForDiscovery(now: Date) {
   return sql`(${hours} IS NULL OR NOT EXISTS (SELECT 1 FROM json_each(${hours})) OR EXISTS (
    SELECT 1 FROM json_each(${JSON.stringify(clocks)}) clock, json_each(${hours}) day
    WHERE json_extract(clock.value,'$.zone') = CASE WHEN ${inArray(restaurants.timezone, SUPPORTED_BUSINESS_TIMEZONES)} THEN ${restaurants.timezone} ELSE ${DEFAULT_BUSINESS_TIMEZONE} END
-     AND day.key=json_extract(clock.value,'$.day') AND day.type='object'
+     AND day.type='object'
      AND coalesce(json_extract(day.value,'$.isOpen'),1)=1
      AND coalesce(json_extract(day.value,'$.closed'),0)=0
-     AND json_extract(clock.value,'$.time') >= json_extract(day.value,'$.open')
-     AND json_extract(clock.value,'$.time') < json_extract(day.value,'$.close')
+     AND (
+       (day.key=json_extract(clock.value,'$.day')
+         AND json_extract(clock.value,'$.time') >= json_extract(day.value,'$.open')
+         AND (json_extract(day.value,'$.close') <= json_extract(day.value,'$.open')
+           OR json_extract(clock.value,'$.time') < json_extract(day.value,'$.close')))
+       OR (day.key=json_extract(clock.value,'$.previousDay')
+         AND json_extract(day.value,'$.close') <= json_extract(day.value,'$.open')
+         AND json_extract(clock.value,'$.time') < json_extract(day.value,'$.close'))
+     )
  ))`;
 }
 

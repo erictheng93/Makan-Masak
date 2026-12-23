@@ -537,7 +537,10 @@ const router = useRouter();
 const toast = useToast();
 const store = useMarketsStore();
 const marketCartStore = useMarketCartStore();
-const { formatPrice } = useCurrency();
+// The basket's own currency: every vendor in one checkout must share it.
+const { formatPrice } = useCurrency(
+  () => marketCart.value?.vendors[0]?.currency,
+);
 const { t, tWithParams, currentLanguage } = useI18n();
 const { isDisabled } = useFeatureAvailability();
 const marketCheckoutsDisabled = computed(() => isDisabled("marketCheckouts"));

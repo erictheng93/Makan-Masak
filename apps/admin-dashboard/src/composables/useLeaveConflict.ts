@@ -1,3 +1,4 @@
+import { toLocalDateStr } from "@/utils/dateUtils";
 import { computed, type Ref } from "vue";
 import type { LeaveRequest } from "@/services/leavesService";
 
@@ -13,9 +14,10 @@ export function useLeaveConflict(
     const end = new Date(request.value.endDate + "T00:00:00");
     const cur = new Date(start);
     while (cur <= end) {
-      const dateStr = cur.toISOString().split("T")[0];
-      const count = scheduleCount.value[dateStr] ?? 0;
-      if (count < staffingThreshold.value) return true;
+      const dateStr = toLocalDateStr(cur);
+      // No entry means no roster for that day yet, not a day with nobody.
+      const count = scheduleCount.value[dateStr];
+      if (count !== undefined && count < staffingThreshold.value) return true;
       cur.setDate(cur.getDate() + 1);
     }
     return false;

@@ -177,3 +177,11 @@ describe("market catalog gap export", () => {
     );
   });
 });
+
+describe("market catalog export formula escaping", () => {
+  it("neutralizes formulas in both exports", () => {
+    const markets = [market({ name: "=1+1", vendorCount: 0 })];
+    expect(buildMarketCatalogGapCsv(markets)).toContain('"\'=1+1"');
+    expect(buildMarketVendorImportWorklistCsv(markets)).toContain('"\'=1+1"');
+  });
+});

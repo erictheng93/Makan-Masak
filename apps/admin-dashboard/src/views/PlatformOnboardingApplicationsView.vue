@@ -24,7 +24,7 @@
           v-model="statusFilter"
           data-testid="onboarding-status-filter"
           class="rounded-full bg-gray-100 px-4 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-primary-500/20"
-          @change="loadApplications"
+          @change="changeFilter"
         >
           <option value="">{{ t("platformOnboarding.filter.all") }}</option>
           <option value="submitted">
@@ -524,6 +524,31 @@
           </tbody>
         </table>
       </div>
+      <div
+        v-if="pageCount > 1"
+        data-testid="onboarding-pagination"
+        class="flex items-center justify-end gap-2 p-4"
+      >
+        <button
+          type="button"
+          data-testid="onboarding-previous-page"
+          class="rounded-full bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 disabled:opacity-40"
+          :disabled="page === 1 || isLoading"
+          @click="changePage(page - 1)"
+        >
+          {{ t("platformOnboarding.pagination.previous") }}
+        </button>
+        <span class="text-sm text-gray-500">{{ page }} / {{ pageCount }}</span>
+        <button
+          type="button"
+          data-testid="onboarding-next-page"
+          class="rounded-full bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 disabled:opacity-40"
+          :disabled="page >= pageCount || isLoading"
+          @click="changePage(page + 1)"
+        >
+          {{ t("platformOnboarding.pagination.next") }}
+        </button>
+      </div>
     </div>
 
     <div
@@ -881,6 +906,9 @@ type CopyableField = "username" | "link";
 const statusFilter = ref<"" | OnboardingApplicationStatus>("submitted");
 const applications = ref<OnboardingApplication[]>([]);
 const total = ref(0);
+const PAGE_SIZE = 50;
+const page = ref(1);
+const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE));
 const isLoading = ref(false);
 const actionId = ref("");
 const error = ref("");
@@ -957,9 +985,15 @@ async function loadApplications() {
   try {
     const result = await onboardingApplicationsService.list({
       status: statusFilter.value || undefined,
-      limit: 50,
+      page: page.value,
+      limit: PAGE_SIZE,
     });
     if (load !== latestLoad) return;
+    // The last row of a later page was just handled: step back.
+    if (!result.applications.length && page.value > 1) {
+      page.value -= 1;
+      return loadApplications();
+    }
     applications.value = result.applications;
     total.value = result.total;
   } catch (loadError) {
@@ -969,6 +1003,15 @@ async function loadApplications() {
   } finally {
     if (load === latestLoad) isLoading.value = false;
   }
+}
+
+function changePage(next: number) {
+  page.value = next;
+  void loadApplications();
+}
+
+function changeFilter() {
+  changePage(1);
 }
 
 function notifyApplicationsChanged() {

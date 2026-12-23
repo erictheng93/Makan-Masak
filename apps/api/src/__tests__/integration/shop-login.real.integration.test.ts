@@ -21,6 +21,7 @@ import {
   type RealIntegrationTestApp,
 } from "./helpers/real-test-app";
 import { buildSeedHelpers } from "./helpers/seed-helper";
+import { ephemeralStore } from "../../shared/utils/ephemeral-store";
 import { readData, readEnvelope } from "../helpers/read-json";
 
 const PASSWORD = "Test@12345";
@@ -159,10 +160,9 @@ describe("Shop login — real integration", () => {
   });
 
   describe("failed-login lockout is per account", () => {
-    const counter = async (userId: string) =>
-      Number(
-        (await testApp.env.CACHE_KV.get(`failed-login-user:${userId}`)) ?? 0,
-      );
+    const stored = async (key: string) =>
+      Number((await ephemeralStore(testApp.env).get(key)) ?? 0);
+    const counter = (userId: string) => stored(`failed-login-user:${userId}`);
     const idOf = async (restaurantId: string, username: string) =>
       (
         await testApp.env.DB.prepare(
@@ -213,6 +213,21 @@ describe("Shop login — real integration", () => {
       expect((await login({ username: "solo" })).status).toBe(200);
       // success clears the counter (bookkeeping runs after the response)
       await vi.waitFor(async () => expect(await counter(solo)).toBe(0));
+    });
+
+    it("compares only five of many parallel wrong passwords", async () => {
+      const responses = await Promise.all(
+        Array.from({ length: 12 }, () =>
+          login({ username: "chef", shop: "shop-a", password: "Wrong@1" }),
+        ),
+      );
+      const codes = await Promise.all(
+        responses.map(async (r) => (await readEnvelope(r)).error?.code),
+      );
+
+      expect(codes.filter((c) => c === "INVALID_CREDENTIALS")).toHaveLength(5);
+      expect(codes.filter((c) => c === "ACCOUNT_LOCKED")).toHaveLength(7);
+      expect(await counter(await idOf(shopA, "chef"))).toBe(5);
     });
 
     it("never counts SHOP_REQUIRED or an unknown shop against any account", async () => {

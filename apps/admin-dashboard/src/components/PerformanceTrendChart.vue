@@ -119,6 +119,7 @@
 </template>
 
 <script setup lang="ts">
+import { toLocalDateStr } from "@/utils/dateUtils";
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
 import { useI18n } from "@/i18n";
 import { useCurrency } from "@/composables/useCurrency";
@@ -409,7 +410,7 @@ const exportChart = () => {
 
   const url = chartInstance.value.toBase64Image();
   const link = document.createElement("a");
-  link.download = `performance-trend-${selectedMetric.value}-${new Date().toISOString().split("T")[0]}.png`;
+  link.download = `performance-trend-${selectedMetric.value}-${toLocalDateStr(new Date())}.png`;
   link.href = url;
   link.click();
 };

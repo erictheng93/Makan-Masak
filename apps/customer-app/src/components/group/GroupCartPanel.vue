@@ -27,6 +27,8 @@ interface Props {
   myTax: number;
   myShare: number;
   feeMode: GroupOrderFeeMode;
+  /** The group's restaurant currency. */
+  currency?: string;
   isHost: boolean;
   orderStatus: GroupOrder["status"];
   /** Empty while the table is still ordering. */
@@ -77,7 +79,7 @@ const memberById = computed(() => {
   return map;
 });
 
-const { formatAmount: formatPrice } = useCurrency();
+const { formatAmount: formatPrice } = useCurrency(() => props.currency);
 
 // Methods
 function canModifyItem(item: GroupCartItem): boolean {

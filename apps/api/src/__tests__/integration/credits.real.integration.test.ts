@@ -911,3 +911,61 @@ describe("CreditService — ledger integrity", () => {
     });
   });
 });
+
+describe("CreditService — PIN guessing", () => {
+  async function issueWithPin() {
+    const env = { CREDIT_PIN_THRESHOLD_CENTS_TWD: "1000" } as Partial<Env>;
+    const service = makeService(env);
+    const card = await service.issueCard({
+      currency: "TWD",
+      initialBalanceCents: 50000,
+      pin: "123456",
+    });
+    const spend = (pin: string, key: string) =>
+      service.spend({
+        publicId: card.publicId,
+        amountCents: 2000,
+        currency: "TWD",
+        idempotencyKey: key,
+        sourceType: "checkout",
+        pin,
+      });
+    const row = async () =>
+      (await testDb.drizzle.select().from(creditCards).all())[0];
+    return { spend, row };
+  }
+
+  it("lets only five of many parallel guesses reach the PIN check", async () => {
+    const { spend, row } = await issueWithPin();
+
+    const results = await Promise.allSettled(
+      Array.from({ length: 12 }, (_, i) => spend("000000", `guess-${i}`)),
+    );
+    const codes = results.map((r) =>
+      r.status === "rejected" ? (r.reason as { code: string }).code : "OK",
+    );
+
+    expect(codes.filter((c) => c === "CREDIT_PIN_INVALID")).toHaveLength(5);
+    expect(codes.filter((c) => c === "CREDIT_CARD_LOCKED")).toHaveLength(7);
+    expect((await row()).pinRetryCount).toBe(5);
+    await expect(spend("123456", "after-lock")).rejects.toMatchObject({
+      code: "CREDIT_CARD_LOCKED",
+    });
+  });
+
+  it("resets the counter on a correct PIN, including the fifth attempt", async () => {
+    const { spend, row } = await issueWithPin();
+    for (let i = 0; i < 4; i += 1) {
+      await expect(spend("000000", `wrong-${i}`)).rejects.toMatchObject({
+        code: "CREDIT_PIN_INVALID",
+      });
+    }
+
+    await spend("123456", "right");
+
+    expect(await row()).toMatchObject({
+      pinRetryCount: 0,
+      lockedUntilMs: null,
+    });
+  });
+});

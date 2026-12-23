@@ -3,6 +3,7 @@ import type { Env } from "../../../types/env";
 import { BillingWebhookService } from "./BillingWebhookService";
 
 const auditAppend = vi.hoisted(() => vi.fn());
+const auditHasEvent = vi.hoisted(() => vi.fn());
 const notificationSend = vi.hoisted(() => vi.fn());
 
 vi.mock("@makanmasak/utils", () => ({
@@ -13,6 +14,7 @@ vi.mock("./PaymentAuditService", () => ({
   PaymentAuditService: vi.fn().mockImplementation(function () {
     return {
       append: auditAppend,
+      hasEvent: auditHasEvent,
     };
   }),
 }));
@@ -172,6 +174,8 @@ describe("BillingWebhookService", () => {
     vi.useRealTimers();
     auditAppend.mockReset();
     auditAppend.mockResolvedValue({ inserted: true });
+    auditHasEvent.mockReset();
+    auditHasEvent.mockResolvedValue(true);
     notificationSend.mockReset();
     notificationSend.mockResolvedValue({
       duplicate: false,
@@ -333,12 +337,15 @@ describe("BillingWebhookService", () => {
     expect(db.prepared).toHaveLength(2);
     expect(db.prepared[0].sql).toContain("UPDATE shop_subscriptions");
     expect(db.prepared[0].values).toEqual([1710000000000, "restaurant-paid"]);
-    expect(db.prepared[1].sql).toContain("INSERT INTO payment_audit_log");
+    expect(db.prepared[1].sql).toContain(
+      "INSERT OR IGNORE INTO payment_audit_log",
+    );
     expect(db.prepared[1].values).toEqual([
       "uuid-webhook-reconcile",
       "restaurant-paid",
       "success",
       "stripe",
+      "evt-paid:billing-processed",
       "invoice.paid",
       JSON.stringify({ source: "webhook_reconcile" }),
       1710000000000,
@@ -535,5 +542,30 @@ describe("BillingWebhookService", () => {
         }),
       ),
     ).rejects.toThrow("Invalid LINE Pay webhook signature");
+  });
+
+  it("applies a redelivery whose first attempt never finished", async () => {
+    auditAppend.mockResolvedValue({ inserted: false });
+    auditHasEvent.mockResolvedValue(false);
+    const { env, db } = createEnv();
+    const body = raw({
+      id: "evt_retry",
+      type: "invoice.paid",
+      data: { object: { metadata: { restaurantId: "restaurant-1" } } },
+    });
+
+    const result = await new BillingWebhookService(env).handle(
+      "stripe",
+      body,
+      await stripeHeaders(body),
+    );
+
+    expect(result).toMatchObject({ duplicate: false, reconciled: true });
+    expect(auditHasEvent).toHaveBeenCalledWith(
+      "stripe",
+      "evt_retry:billing-processed",
+    );
+    expect(db.batch).toHaveBeenCalledOnce();
+    expect(db.prepared[1]!.values).toContain("evt_retry:billing-processed");
   });
 });

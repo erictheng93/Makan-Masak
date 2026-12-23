@@ -282,6 +282,11 @@ const preparingColumn = ref<HTMLElement>();
 const readyColumn = ref<HTMLElement>();
 const draggedOrderId = ref<string | number | null>(null);
 const dragOverColumn = ref<string | null>(null);
+let nextSiblingBeforeDrag: SortableEvent["item"]["nextSibling"] = null;
+const NEXT_STATUS: Partial<Record<BoardOrderStatus, BoardOrderStatus>> = {
+  pending: "preparing",
+  preparing: "ready",
+};
 
 // Drag and Drop Setup
 const setupSortable = () => {
@@ -303,6 +308,11 @@ const setupSortable = () => {
       chosenClass: "sortable-chosen",
       forceFallback: true,
       fallbackClass: "sortable-fallback",
+
+      // Fires before Sortable touches the DOM, so a rejected move can go back.
+      onChoose: (evt: SortableEvent) => {
+        nextSiblingBeforeDrag = evt.item.nextSibling;
+      },
 
       onStart: (evt: SortableEvent) => {
         const orderId = resolveDraggedOrderId(evt.item.dataset.orderId);
@@ -326,7 +336,18 @@ const setupSortable = () => {
           | "ready";
 
         if (newStatus !== oldStatus && orderId) {
-          handleStatusChange(orderId, newStatus, oldStatus);
+          if (NEXT_STATUS[oldStatus] === newStatus) {
+            handleStatusChange(orderId, newStatus, oldStatus);
+          } else {
+            // Items never move backwards or skip a step, so put the card back.
+            evt.from.insertBefore(
+              evt.item,
+              nextSiblingBeforeDrag?.parentNode === evt.from
+                ? nextSiblingBeforeDrag
+                : null,
+            );
+            toast.warning(t("kanban.moveNotAllowed"));
+          }
         }
       },
 
@@ -354,10 +375,6 @@ const handleStatusChange = async (
     } else if (oldStatus === "preparing" && newStatus === "ready") {
       emit("batch-complete-order", orderId);
       toast.success(t("kanban.orderCompleted"));
-    } else if (oldStatus === "ready" && newStatus === "preparing") {
-      toast.info(t("kanban.orderMovedToPreparing"));
-    } else if (oldStatus === "preparing" && newStatus === "pending") {
-      toast.info(t("kanban.orderMovedToPending"));
     }
   } catch (error: unknown) {
     console.error("Status change failed:", error);

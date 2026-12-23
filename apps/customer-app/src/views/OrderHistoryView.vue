@@ -366,14 +366,15 @@ const cancelOrder = async (orderId: string) => {
   if (!confirmed) return;
 
   try {
-    await customerOrderApi.cancelOrder(
-      orderId,
-      t("orderHistory.customerCancelled"),
-    );
+    await customerOrderApi.cancelOrder(orderId);
     await loadOrders();
   } catch (error) {
     console.error("Failed to cancel order:", error);
-    toast.error(t("toast.cancelOrderFailed"));
+    toast.error(
+      (error as { code?: unknown }).code === "ORDER_PAID_CANCEL_REQUIRES_STAFF"
+        ? t("orderAttempt.cancelPaidRequiresStaff")
+        : t("toast.cancelOrderFailed"),
+    );
   }
 };
 

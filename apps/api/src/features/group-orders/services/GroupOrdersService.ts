@@ -29,6 +29,7 @@ import {
   groupMembers,
   groupCartItems,
   splitBills,
+  chunkForD1,
   groupActivityLogs,
   orders,
   restaurants,
@@ -316,24 +317,38 @@ export class GroupOrdersService implements IGroupOrderService {
 
       // Batch-fetch relation data (4 queries total, never N+1).
       const orderIds = rows.map((r) => r.id);
+      // Up to 100 ids plus the cart status is over D1's parameter limit.
+      const idChunks = chunkForD1(orderIds, 1, 1);
       const [allMembers, allCartItems, allSplitBills] = await Promise.all([
-        this.db
-          .select()
-          .from(groupMembers)
-          .where(inArray(groupMembers.groupOrderId, orderIds)),
-        this.db
-          .select()
-          .from(groupCartItems)
-          .where(
-            and(
-              inArray(groupCartItems.groupOrderId, orderIds),
-              eq(groupCartItems.status, "active"),
-            ),
+        Promise.all(
+          idChunks.map((ids) =>
+            this.db
+              .select()
+              .from(groupMembers)
+              .where(inArray(groupMembers.groupOrderId, ids)),
           ),
-        this.db
-          .select()
-          .from(splitBills)
-          .where(inArray(splitBills.groupOrderId, orderIds)),
+        ).then((pages) => pages.flat()),
+        Promise.all(
+          idChunks.map((ids) =>
+            this.db
+              .select()
+              .from(groupCartItems)
+              .where(
+                and(
+                  inArray(groupCartItems.groupOrderId, ids),
+                  eq(groupCartItems.status, "active"),
+                ),
+              ),
+          ),
+        ).then((pages) => pages.flat()),
+        Promise.all(
+          idChunks.map((ids) =>
+            this.db
+              .select()
+              .from(splitBills)
+              .where(inArray(splitBills.groupOrderId, ids)),
+          ),
+        ).then((pages) => pages.flat()),
       ]);
 
       // Group by order ID before returning the response.

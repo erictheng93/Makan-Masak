@@ -43,6 +43,10 @@ function createEnv(options: {
     prepare: vi.fn((sql: string) => ({
       bind: vi.fn((...params: unknown[]) => ({
         raw: vi.fn(async () => {
+          // The "already processed" marker of a duplicate delivery.
+          if (sql.includes('from "payment_audit_log"')) {
+            return options.auditInserted === false ? [["audit-1"]] : [];
+          }
           if (!sql.includes("market_checkout_payments")) return [];
           return options.paymentRow == null
             ? []

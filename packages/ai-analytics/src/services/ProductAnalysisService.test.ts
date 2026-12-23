@@ -10,6 +10,7 @@ function createQuery(result: unknown) {
     where: vi.fn(() => builder),
     groupBy: vi.fn(() => builder),
     orderBy: vi.fn(() => builder),
+    limit: vi.fn(() => builder),
     then: (
       resolve: (value: unknown) => void,
       reject?: (reason: unknown) => void,
@@ -50,6 +51,7 @@ describe("ProductAnalysisService money reads", () => {
   it("builds product metric queries from authoritative cents columns", async () => {
     const selectedFields: Array<Record<string, unknown>> = [];
     const results = [
+      [{ timezone: "Asia/Taipei" }],
       [
         {
           menu_item_id: 1,
@@ -58,13 +60,14 @@ describe("ProductAnalysisService money reads", () => {
           unit_price: 10,
           unit_cost: 4,
           total_orders: 2,
+          total_quantity: 2,
           total_revenue: 20,
           first_item_count: 0,
           view_count: 0,
           cart_addition_count: 0,
         },
       ],
-      [{ date: "2026-06-01", orders: 2, revenue: 20 }],
+      [{ menuItemId: 1, date: "2026-06-01", orders: 2, revenue: 20 }],
     ];
     const db = {
       select: vi.fn((fields: Record<string, unknown>) => {
@@ -74,12 +77,15 @@ describe("ProductAnalysisService money reads", () => {
     };
     const service = new ProductAnalysisService(db);
 
-    await service.analyzeProducts("restaurant-1", {
+    const [product] = await service.analyzeProducts("restaurant-1", {
       range: "custom",
       startDate: "2026-06-01",
       endDate: "2026-06-02",
     });
 
+    expect(product.dailyData).toHaveLength(1);
+    // The first select reads the shop's timezone.
+    selectedFields.shift();
     expect(collectSqlColumns(selectedFields[0].unit_price)).toContain(
       "price_cents",
     );

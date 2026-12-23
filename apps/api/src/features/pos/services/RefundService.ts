@@ -11,19 +11,24 @@ import {
   orders,
   cashMovements,
   cashShifts,
+  paymentTransactions,
   BusinessTimezoneResolver,
   amountFromCents,
   businessNumber,
   dateFromUnixMs,
   orderStatusAuditEntry,
-  readOrderStatusForAudit,
   recordAudit,
   sumMoneyAmount,
 } from "@makanmasak/database";
 import type { Refund, ProcessRefundRequest } from "../types";
 import { processRefundSchema } from "../schemas";
 import { toRequiredCents } from "../../../shared/utils/money";
-import { generateUUID } from "@makanmasak/utils";
+import { generateUUID, isCurrencyAlignedCents } from "@makanmasak/utils";
+import { resolveRestaurantCurrency } from "../../../shared/utils/restaurant-currency";
+import {
+  isNoChangeAbort,
+  prepareAbortIfNoChange,
+} from "../../payments/services/refundPayment";
 
 // K6 release gate: refunds issued while a shift is already closed must not
 // mutate the closed ledger totals or post a live cash movement. Instead the
@@ -74,8 +79,8 @@ export interface RefundServiceOptions {
  *
  * - "completed"：PaymentService 收款成功寫入的 canonical OrderPaymentStatus。
  * - "paid"：#311 修正前寫進去的舊值，正式環境仍有存量資料。
- * - "refunded" / "partial_refunded"：退款流程自己寫回的狀態。已退過的訂單仍可
- *   再退（部分退款會連續發生），超額由下方的可退款額度守門擋掉。
+ * - "partial_refunded"：退款流程自己寫回的狀態。部分退款會連續發生，超額由
+ *   可退款額度守門擋掉。已全額退款（"refunded"）一律拒絕。
  *
  * 其餘一律拒絕——"pending"、"failed"、NULL，以及任何漂進這個欄位的未知字串。
  * 與 PaymentService 的 isAlreadyFinalized 用同一組值；那邊拿來擋重複收款，
@@ -84,16 +89,19 @@ export interface RefundServiceOptions {
 const REFUNDABLE_PAYMENT_STATUSES: readonly string[] = [
   "completed",
   "paid",
-  "refunded",
   "partial_refunded",
 ];
 
+const EXCEEDS_REFUNDABLE = "退款金額超過可退款額度";
+
 export class RefundService {
   private db;
+  private readonly d1: D1Database;
   private businessTimezone;
   private readonly alertSink?: RefundServiceOptions["alertSink"];
 
   constructor(d1: D1Database, options: RefundServiceOptions = {}) {
+    this.d1 = d1;
     this.db = drizzle(d1);
     this.businessTimezone = new BusinessTimezoneResolver(this.db);
     this.alertSink = options.alertSink;
@@ -126,6 +134,13 @@ export class RefundService {
         };
       }
 
+      if (originalOrder.paymentStatus === "refunded") {
+        return {
+          success: false,
+          error: "訂單已全額退款",
+        };
+      }
+
       // 檢查訂單是否已收款。未付款的訂單退款等於憑空付錢出去：現金退款還會
       // 直接從錢櫃扣出一筆 cash_movement。
       if (
@@ -137,18 +152,20 @@ export class RefundService {
         };
       }
 
-      // 檢查退款金額是否合理
-      const orderTotalAmountCents = originalOrder.totalAmountCents ?? 0;
+      // 上限是「實際收到的錢」（MYR 現金進位後可能比訂單金額多 2 sen, #405），
+      // 扣掉已退的（含 /payments/refund）與仍待審核的 POS 退款。
+      const originalAmountCents = originalOrder.totalAmountCents ?? 0;
+      const collectedCents = await this.collectedCents(originalOrder);
       const refundAmountCents = toRequiredCents(validatedData.refundAmount);
-      if (refundAmountCents > orderTotalAmountCents) {
+      if (refundAmountCents > collectedCents) {
         return {
           success: false,
           error: "退款金額不能超過原訂單金額",
         };
       }
 
-      // 檢查是否已有退款記錄
-      const [existingRefund] = await this.db
+      // Completed POS refunds are already in orders.refund_amount_cents.
+      const [pendingRefunds] = await this.db
         .select({
           totalRefunded: sumMoneyAmount(refunds.refundAmountCents),
         })
@@ -156,18 +173,30 @@ export class RefundService {
         .where(
           and(
             eq(refunds.originalOrderId, validatedData.originalOrderId),
-            inArray(refunds.status, ["completed", "processing"]),
+            eq(refunds.status, "processing"),
           ),
         );
 
-      const totalRefundedCents = toRequiredCents(
-        existingRefund?.totalRefunded || 0,
-      );
-      if (totalRefundedCents + refundAmountCents > orderTotalAmountCents) {
-        return {
-          success: false,
-          error: "退款金額超過可退款額度",
-        };
+      const remainingCents =
+        collectedCents -
+        (originalOrder.refundAmountCents ?? 0) -
+        toRequiredCents(pendingRefunds?.totalRefunded || 0);
+      if (refundAmountCents > remainingCents) {
+        return { success: false, error: EXCEEDS_REFUNDABLE };
+      }
+
+      // Refunding exactly what is left stays possible even when it is off-step.
+      if (refundAmountCents !== remainingCents) {
+        const currency = await resolveRestaurantCurrency(
+          this.d1,
+          originalOrder.restaurantId,
+        );
+        if (!isCurrencyAlignedCents(refundAmountCents, currency)) {
+          return {
+            success: false,
+            error: `退款金額不符合 ${currency} 的最小單位`,
+          };
+        }
       }
 
       // K6: detect post-close adjustment by looking up the referenced shift.
@@ -187,77 +216,113 @@ export class RefundService {
       const refundNumber = businessNumber("RF");
 
       const processedAt = new Date();
-      const writeStatements: BatchItem<"sqlite">[] = [
-        this.db.insert(refunds).values({
-          id: refundId,
-          originalOrderId: validatedData.originalOrderId,
-          registerId,
-          shiftId: shiftId || null,
-          refundNumber,
-          refundType: validatedData.refundType,
-          originalAmountCents: orderTotalAmountCents,
-          refundAmountCents,
-          refundMethod: validatedData.refundMethod,
-          reasonCode: validatedData.reasonCode,
-          reasonDescription: validatedData.reasonDescription || null,
-          itemsRefunded: JSON.stringify(validatedData.itemsRefunded || []),
-          processedBy,
-          customerSignature: validatedData.customerSignature || null,
-          status: "processing",
-          metadata: JSON.stringify({
-            ...(isPostClose ? { postCloseAdjustment: true } : {}),
-            ...(options.requireApproval ? { approvalRequired: true } : {}),
-          }),
-          processedAt,
+      const refundRow = {
+        id: refundId,
+        originalOrderId: validatedData.originalOrderId,
+        registerId,
+        shiftId: shiftId || null,
+        refundNumber,
+        refundType: validatedData.refundType,
+        originalAmountCents,
+        refundAmountCents,
+        refundMethod: validatedData.refundMethod,
+        reasonCode: validatedData.reasonCode,
+        reasonDescription: validatedData.reasonDescription || null,
+        itemsRefunded: JSON.stringify(validatedData.itemsRefunded || []),
+        processedBy,
+        customerSignature: validatedData.customerSignature || null,
+        metadata: JSON.stringify({
+          ...(isPostClose ? { postCloseAdjustment: true } : {}),
+          ...(options.requireApproval ? { approvalRequired: true } : {}),
         }),
-      ];
+        processedAt,
+      };
 
-      // 記錄現金流動（如果是現金退款）— closed shifts must not mutate the live
-      // ledger. The refund row itself serves as the adjustment record.
-      if (
-        !isPostClose &&
-        !options.requireApproval &&
-        shiftId &&
-        validatedData.refundMethod === "cash"
-      ) {
-        writeStatements.push(
-          this.buildCashMovementInsert(shiftId, registerId, {
-            type: "refund",
-            amountCents: -refundAmountCents, // 負數表示流出
-            description: `退款 - ${refundNumber}`,
-            recordedBy: processedBy,
-            referenceId: undefined,
-            referenceType: "refund",
+      // The reads above only produce friendly errors. This condition, inside
+      // the batch, is what holds under concurrent refunds.
+      const withinCeiling = and(
+        eq(orders.id, validatedData.originalOrderId),
+        inArray(orders.paymentStatus, [...REFUNDABLE_PAYMENT_STATUSES]),
+        sql`COALESCE(${orders.refundAmountCents}, 0) + (SELECT COALESCE(SUM(${refunds.refundAmountCents}), 0) FROM ${refunds} WHERE ${refunds.originalOrderId} = ${validatedData.originalOrderId} AND ${refunds.status} = 'processing') + ${refundAmountCents} <= ${collectedCents}`,
+      );
+      const abortIfRefused = prepareAbortIfNoChange(
+        this.db,
+        originalOrder.restaurantId,
+      ) as BatchItem<"sqlite">;
+
+      let writeStatements: BatchItem<"sqlite">[];
+      if (options.requireApproval) {
+        // A cashier's refund stays `processing` until an Admin/Owner approves
+        // it; it moves neither cash nor order balances. The order update is a
+        // no-op that only asserts the ceiling.
+        writeStatements = [
+          this.db
+            .update(orders)
+            .set({ updatedAt: sql`${orders.updatedAt}` })
+            .where(withinCeiling),
+          abortIfRefused,
+          this.db
+            .insert(refunds)
+            .values({ ...refundRow, status: "processing" }),
+        ];
+      } else {
+        // Owner/Admin refunds settle here: the refund row, order totals, shift
+        // total and drawer movement commit together or not at all.
+        writeStatements = [
+          this.buildOrderRefundUpdate(
+            refundAmountCents,
+            collectedCents,
+            processedAt,
+            withinCeiling,
+          ),
+          abortIfRefused,
+          this.db.insert(refunds).values({
+            ...refundRow,
+            status: "completed",
+            completedAt: processedAt,
           }),
-        );
+        ];
+        // Closed shifts must not mutate the reconciled ledger; the refund row
+        // itself serves as the adjustment record.
+        if (shiftId && !isPostClose) {
+          if (validatedData.refundMethod === "cash") {
+            writeStatements.push(
+              this.buildCashMovementInsert(shiftId, registerId, {
+                type: "refund",
+                amountCents: -refundAmountCents, // 負數表示流出
+                description: `退款 - ${refundNumber}`,
+                recordedBy: processedBy,
+                referenceId: undefined,
+                referenceType: "refund",
+              }),
+            );
+          }
+          writeStatements.push(
+            this.buildShiftRefundUpdate(shiftId, refundAmountCents),
+          );
+        }
       }
 
-      await this.db.batch(
-        writeStatements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]],
-      );
-
-      // Owner/Admin refunds complete synchronously.  A cashier's refund is
-      // deliberately left processing until the existing Admin/Owner approval
-      // endpoint calls the same finaliser; it must not move either cash or
-      // order balances before that approval.
-      //
-      // The previous implementation
-      // scheduled this via setTimeout to mimic an asynchronous PSP callback,
-      // but on Cloudflare Workers a timer scheduled after the response is sent
-      // is not guaranteed to run (and there is no real external callback here),
-      // so refunds got stuck in "processing". There is no genuine async work to
-      // defer, so we settle the terminal state before returning.
-      if (!options.requireApproval) {
-        await this.completeRefund(refundId, {
-          originalOrderId: validatedData.originalOrderId,
-          refundAmountCents,
-          shiftId: shiftId ?? null,
-          registerId,
-          refundMethod: validatedData.refundMethod,
-          mutateShift: !isPostClose,
-          recordCashMovement: false,
-          processedBy,
-        });
+      try {
+        const [updated] = await this.db.batch(
+          writeStatements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]],
+        );
+        if (!options.requireApproval) {
+          await this.auditOrderRefund(
+            originalOrder,
+            updated,
+            refundId,
+            processedBy,
+          );
+        }
+      } catch (error) {
+        if (isNoChangeAbort(error)) {
+          return { success: false, error: EXCEEDS_REFUNDABLE };
+        }
+        if (!options.requireApproval) {
+          await this.alertRefundCompletionFailure(refundId, error);
+        }
+        throw error;
       }
 
       const [refund] = await this.db
@@ -494,12 +559,8 @@ export class RefundService {
     try {
       // New POS refunds settle synchronously. This endpoint remains the
       // Admin/Owner-only finaliser for a cashier's `processing` refund (and
-      // recovery path for legacy processing rows). It deliberately uses the
-      // same finaliser so it cannot mark a refund complete while leaving
-      // orders.refund_amount_cents stale.
-      await this.completeRefund(refundId, undefined, approvedBy);
-
-      return { success: true };
+      // recovery path for legacy processing rows).
+      return await this.completeRefund(refundId, approvedBy);
     } catch (error) {
       console.error("審核退款失敗:", error);
       return {
@@ -576,184 +637,198 @@ export class RefundService {
     });
   }
 
+  /** What the order's payment actually took, else the order total. */
+  private async collectedCents(order: {
+    paymentTransactionId: string | null;
+    totalAmountCents: number | null;
+  }): Promise<number> {
+    if (order.paymentTransactionId) {
+      const [payment] = await this.db
+        .select({ amountCents: paymentTransactions.amountCents })
+        .from(paymentTransactions)
+        .where(
+          eq(paymentTransactions.transactionId, order.paymentTransactionId),
+        )
+        .limit(1);
+      if (payment?.amountCents != null) return payment.amountCents;
+    }
+    return order.totalAmountCents ?? 0;
+  }
+
+  private buildOrderRefundUpdate(
+    refundAmountCents: number,
+    collectedCents: number,
+    now: Date,
+    where: SQL | undefined,
+  ): BatchItem<"sqlite"> {
+    const nextRefundTotalCents = sql<number>`COALESCE(${orders.refundAmountCents}, 0) + ${refundAmountCents}`;
+    const isFullyRefunded = sql<boolean>`${nextRefundTotalCents} >= ${collectedCents}`;
+
+    return this.db
+      .update(orders)
+      .set({
+        refundAmountCents: nextRefundTotalCents,
+        paymentStatus: sql`CASE WHEN ${isFullyRefunded} THEN 'refunded' ELSE 'partial_refunded' END`,
+        status: sql`CASE WHEN ${isFullyRefunded} THEN 'refunded' ELSE ${orders.status} END`,
+        updatedAt: now,
+      })
+      .where(where)
+      .returning({ status: orders.status });
+  }
+
+  /** `updated` is what `buildOrderRefundUpdate` returned from the batch. */
+  private async auditOrderRefund(
+    order: { id: string; restaurantId: string; status: string },
+    updated: unknown,
+    refundId: string,
+    userId: string,
+  ): Promise<void> {
+    const status = (updated as Array<{ status: string }> | undefined)?.[0]
+      ?.status;
+    if (!status || status === order.status) return;
+    await recordAudit(this.db, [
+      orderStatusAuditEntry({
+        orderId: order.id,
+        restaurantId: order.restaurantId,
+        from: order.status,
+        to: status,
+        userId,
+        metadata: { refundId },
+      }),
+    ]);
+  }
+
+  private buildShiftRefundUpdate(
+    shiftId: string,
+    refundAmountCents: number,
+  ): BatchItem<"sqlite"> {
+    // A refund against a closed shift is an adjustment note only. It must
+    // never rewrite the already-reconciled closed ledger.
+    return this.db
+      .update(cashShifts)
+      .set({
+        totalRefundsCents: sql`COALESCE(${cashShifts.totalRefundsCents}, 0) + ${refundAmountCents}`,
+      })
+      .where(and(eq(cashShifts.id, shiftId), eq(cashShifts.status, "active")));
+  }
+
   /**
-   * Settle the refund's terminal state. Runs synchronously (awaited by the
-   * caller) rather than on a fire-and-forget timer. Any write failure is
-   * handled here — the refund is best-effort marked "failed" and an alert is
-   * raised — so a completion failure never rejects the caller.
+   * Finalise a `processing` refund. The status transition and all its effects
+   * are one batch: on failure nothing changes and the row stays `processing`,
+   * so it can be approved again or rejected. A replay changes nothing.
    */
   private async completeRefund(
     refundId: string,
-    knownRefund?: {
-      originalOrderId: string;
-      refundAmountCents: number;
-      shiftId: string | null;
-      registerId: string;
-      refundMethod: string;
-      metadata?: unknown;
-      mutateShift: boolean;
-      recordCashMovement: boolean;
-      processedBy: string;
-    },
-    approvedBy?: string,
-  ): Promise<void> {
-    try {
-      const refund =
-        knownRefund ??
-        (
-          await this.db
-            .select({
-              originalOrderId: refunds.originalOrderId,
-              refundAmountCents: refunds.refundAmountCents,
-              shiftId: refunds.shiftId,
-              registerId: refunds.registerId,
-              refundMethod: refunds.refundMethod,
-              metadata: refunds.metadata,
-              processedBy: refunds.processedBy,
-            })
-            .from(refunds)
-            .where(eq(refunds.id, refundId))
-            .limit(1)
-        )[0];
+    approvedBy: string,
+  ): Promise<{ success: boolean; error?: string }> {
+    const refund = await this.findRefund(refundId);
+    if (!refund) {
+      return { success: false, error: "退款記錄不存在" };
+    }
+    if (refund.status !== "processing") {
+      return replayResult(refund.status);
+    }
 
-      if (!refund) {
-        throw new Error("退款記錄不存在");
+    try {
+      const [order] = await this.db
+        .select()
+        .from(orders)
+        .where(eq(orders.id, refund.originalOrderId))
+        .limit(1);
+      if (!order) {
+        return { success: false, error: "原訂單不存在" };
       }
 
       const metadata = parseRefundMetadata(refund.metadata);
-      const recordCashMovement =
-        knownRefund?.recordCashMovement ??
-        (approvedBy === undefined ? false : metadata.approvalRequired === true);
-      const completedAt = new Date();
-      const transition = await this.db
-        .update(refunds)
-        .set({
-          status: "completed",
-          completedAt,
-          ...(approvedBy ? { approvedBy } : {}),
-        })
-        .where(and(eq(refunds.id, refundId), eq(refunds.status, "processing")))
-        .run();
-
-      // The transition guard makes duplicate approval/retry safe: only the
-      // writer that changed processing -> completed may change order and shift
-      // aggregates. A no-op is a legitimate replay, not another refund.
-      if (mutationChanges(transition) === 0) {
-        return;
-      }
-
       const refundAmountCents = refund.refundAmountCents ?? 0;
-      const nextRefundTotalCents = sql<number>`COALESCE(${orders.refundAmountCents}, 0) + ${refundAmountCents}`;
-      const isFullyRefunded = sql<boolean>`${nextRefundTotalCents} >= COALESCE(${orders.totalAmountCents}, 0)`;
-
-      const previousStatus = await readOrderStatusForAudit(
-        this.db,
-        refund.originalOrderId,
-      );
-      const [updatedOrder] = await this.db
-        .update(orders)
-        .set({
-          refundAmountCents: nextRefundTotalCents,
-          paymentStatus: sql`CASE WHEN ${isFullyRefunded} THEN 'refunded' ELSE 'partial_refunded' END`,
-          status: sql`CASE WHEN ${isFullyRefunded} THEN 'refunded' ELSE ${orders.status} END`,
-          updatedAt: completedAt,
-        })
-        .where(eq(orders.id, refund.originalOrderId))
-        .returning({
-          status: orders.status,
-          restaurantId: orders.restaurantId,
-        });
-      if (
-        previousStatus &&
-        updatedOrder &&
-        previousStatus !== updatedOrder.status
-      ) {
-        await recordAudit(this.db, [
-          orderStatusAuditEntry({
-            orderId: refund.originalOrderId,
-            restaurantId: updatedOrder.restaurantId,
-            from: previousStatus,
-            to: updatedOrder.status,
-            userId: approvedBy ?? refund.processedBy,
-            metadata: { refundId },
-          }),
-        ]);
-      }
-
-      if (refund.shiftId && (knownRefund?.mutateShift ?? true)) {
-        await this.db
-          .update(cashShifts)
-          .set({
-            totalRefundsCents: sql`COALESCE(${cashShifts.totalRefundsCents}, 0) + ${refundAmountCents}`,
-          })
-          // A refund against a closed shift is an adjustment note only. It
-          // must never rewrite the already-reconciled closed ledger.
-          .where(
-            and(
-              eq(cashShifts.id, refund.shiftId),
-              eq(cashShifts.status, "active"),
-            ),
-          );
-      }
-
-      // A cashier has not handed out cash while the record is awaiting
-      // approval.  When an Admin/Owner approves that exact new-style record,
-      // post the matching drawer movement once.  Legacy processing rows do
-      // not carry `approvalRequired`, so this cannot duplicate their old
-      // movement records.
-      if (
-        recordCashMovement &&
-        refund.shiftId &&
-        refund.refundMethod === "cash" &&
-        metadata.postCloseAdjustment !== true
-      ) {
-        const [shift] = await this.db
-          .select({ status: cashShifts.status })
-          .from(cashShifts)
-          .where(eq(cashShifts.id, refund.shiftId))
-          .limit(1);
-        if (shift?.status === "active") {
-          await this.buildCashMovementInsert(
-            refund.shiftId,
-            refund.registerId,
-            {
-              type: "refund",
-              amountCents: -refundAmountCents,
-              description: `退款 - 待審核 ${refundId}`,
-              recordedBy: approvedBy ?? "system",
-              referenceId: undefined,
-              referenceType: "refund",
-            },
-          );
-        }
-      }
-    } catch (error) {
-      console.error("更新退款狀態失敗:", error);
-      let markFailedError: unknown;
-      try {
-        await this.db
+      const collectedCents = await this.collectedCents(order);
+      const completedAt = new Date();
+      const statements: BatchItem<"sqlite">[] = [
+        this.buildOrderRefundUpdate(
+          refundAmountCents,
+          collectedCents,
+          completedAt,
+          and(
+            eq(orders.id, refund.originalOrderId),
+            inArray(orders.paymentStatus, [...REFUNDABLE_PAYMENT_STATUSES]),
+            sql`EXISTS (SELECT 1 FROM ${refunds} WHERE ${refunds.id} = ${refundId} AND ${refunds.status} = 'processing')`,
+            sql`COALESCE(${orders.refundAmountCents}, 0) + ${refundAmountCents} <= ${collectedCents}`,
+          ),
+        ),
+        prepareAbortIfNoChange(
+          this.db,
+          order.restaurantId,
+        ) as BatchItem<"sqlite">,
+        this.db
           .update(refunds)
-          .set({ status: "failed" })
+          .set({ status: "completed", completedAt, approvedBy })
           .where(
             and(eq(refunds.id, refundId), eq(refunds.status, "processing")),
-          );
-        await this.alertRefundCompletionFailure(refundId, error);
-      } catch (updateError) {
-        markFailedError = updateError;
-        await this.alertRefundCompletionFailure(
-          refundId,
-          error,
-          markFailedError,
+          ),
+      ];
+
+      if (refund.shiftId) {
+        statements.push(
+          this.buildShiftRefundUpdate(refund.shiftId, refundAmountCents),
         );
-        console.error("更新失敗狀態失敗:", updateError);
+        // A cashier has not handed out cash while the record awaits approval,
+        // so the drawer movement is posted now. Legacy processing rows do not
+        // carry `approvalRequired` and already have theirs.
+        if (
+          metadata.approvalRequired === true &&
+          metadata.postCloseAdjustment !== true &&
+          refund.refundMethod === "cash"
+        ) {
+          const [shift] = await this.db
+            .select({ status: cashShifts.status })
+            .from(cashShifts)
+            .where(eq(cashShifts.id, refund.shiftId))
+            .limit(1);
+          if (shift?.status === "active") {
+            statements.push(
+              this.buildCashMovementInsert(refund.shiftId, refund.registerId, {
+                type: "refund",
+                amountCents: -refundAmountCents,
+                description: `退款 - 待審核 ${refundId}`,
+                recordedBy: approvedBy,
+                referenceId: undefined,
+                referenceType: "refund",
+              }),
+            );
+          }
+        }
       }
+
+      const [updated] = await this.db.batch(
+        statements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]],
+      );
+      await this.auditOrderRefund(order, updated, refundId, approvedBy);
+      return { success: true };
+    } catch (error) {
+      if (isNoChangeAbort(error)) {
+        // Either a concurrent approval won, or the ceiling is used up.
+        const current = await this.findRefund(refundId);
+        return current && current.status !== "processing"
+          ? replayResult(current.status)
+          : { success: false, error: EXCEEDS_REFUNDABLE };
+      }
+      await this.alertRefundCompletionFailure(refundId, error);
+      throw error;
     }
+  }
+
+  private async findRefund(refundId: string) {
+    const [refund] = await this.db
+      .select()
+      .from(refunds)
+      .where(eq(refunds.id, refundId))
+      .limit(1);
+    return refund;
   }
 
   private async alertRefundCompletionFailure(
     refundId: string,
     completionError: unknown,
-    markFailedError?: unknown,
   ): Promise<void> {
     if (!this.alertSink) {
       return;
@@ -762,22 +837,23 @@ export class RefundService {
     try {
       await this.alertSink({
         title: "Refund completion failed",
-        message: markFailedError
-          ? "Refund completion failed and the refund could not be marked failed."
-          : "Refund completion failed and the refund was marked failed.",
-        severity: markFailedError ? "critical" : "error",
+        message: "Refund completion failed; no ledger changes were committed.",
+        severity: "error",
         metadata: {
           refundId,
           completionError: errorMessage(completionError),
-          ...(markFailedError
-            ? { markFailedError: errorMessage(markFailedError) }
-            : {}),
         },
       });
     } catch (alertError) {
       console.error("Refund failure alert failed:", alertError);
     }
   }
+}
+
+function replayResult(status: string): { success: boolean; error?: string } {
+  return status === "completed"
+    ? { success: true }
+    : { success: false, error: "退款記錄不是待審核狀態" };
 }
 
 function errorMessage(error: unknown): string {
@@ -794,9 +870,4 @@ function parseRefundMetadata(value: unknown): Record<string, unknown> {
   } catch {
     return {};
   }
-}
-
-function mutationChanges(result: unknown): number {
-  const meta = (result as { meta?: { changes?: unknown } } | null)?.meta;
-  return typeof meta?.changes === "number" ? meta.changes : 0;
 }

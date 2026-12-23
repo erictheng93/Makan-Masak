@@ -17,13 +17,16 @@ import type {
   UpdateReservationRequest,
 } from "@makanmasak/shared-types";
 import { z } from "zod";
-import { badRequest, normalizeE164Phone } from "@makanmasak/utils";
+import { badRequest, conflict, normalizeE164Phone } from "@makanmasak/utils";
 import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
+import { alias } from "drizzle-orm/sqlite-core";
 import { orders } from "../schema/orders";
 import type { NewReservation } from "../schema/reservations";
 import { reservations, reservationSlots } from "../schema/reservations";
 import { restaurants } from "../schema/restaurants";
 import { tables } from "../schema/tables";
+import { BusinessTimezoneResolver } from "../utils/business-timezone";
 import { BaseService, type CloudflareEnv } from "./base";
 import {
   ReservationNotificationService,
@@ -98,9 +101,43 @@ const timeToMinutes = (time?: string): number | null => {
   return Number(match[1]) * 60 + Number(match[2]);
 };
 
+/** UTC instant of a wall-clock date and time at the restaurant. */
+const localToMs = (date: string, time: string, offsetMinutes: number) =>
+  Date.parse(`${date}T${time}:00Z`) - offsetMinutes * 60_000;
+
+// Statuses whose booking still holds its table and slot capacity.
+const ACTIVE_STATUSES = ["pending", "confirmed", "arrived", "seated"];
+
+const otherReservation = alias(reservations, "other");
+
+/** True when no other active booking overlaps this window on `tableId`. */
+const tableIsFree = (
+  restaurantId: string,
+  tableId: SQL | number,
+  date: string,
+  time: string,
+  durationMinutes: number,
+  excludeId?: string,
+): SQL => {
+  const start = timeToMinutes(time)!;
+  const otherStart = sql`(CAST(substr(${otherReservation.reservationTime}, 1, 2) AS INTEGER) * 60
+    + CAST(substr(${otherReservation.reservationTime}, 4, 2) AS INTEGER))`;
+  return sql`NOT EXISTS (
+    SELECT 1 FROM ${reservations} AS "other"
+    WHERE ${otherReservation.restaurantId} = ${restaurantId}
+      AND ${otherReservation.tableId} = ${tableId}
+      AND ${otherReservation.reservationDate} = ${date}
+      AND ${otherReservation.status} IN ('pending', 'confirmed', 'arrived', 'seated')
+      AND ${otherStart} < ${start + durationMinutes}
+      AND ${otherStart} + ${otherReservation.durationMinutes} > ${start}
+      ${excludeId ? sql`AND ${otherReservation.id} != ${excludeId}` : sql``}
+  )`;
+};
+
 type ReservationTableAssignmentRequest = TableAssignmentRequest & {
   reservationDate?: string;
   durationMinutes?: number;
+  excludeReservationId?: string;
 };
 
 export type ReservationServiceOptions = CloudflareEnv & {
@@ -113,6 +150,7 @@ export type ReservationServiceOptions = CloudflareEnv & {
  */
 export class ReservationService extends BaseService {
   private reservationNotifier: ReservationNotifier;
+  private readonly businessTimezone = new BusinessTimezoneResolver(this.db);
 
   constructor(d1: D1Database, options: ReservationServiceOptions) {
     super(d1, options);
@@ -139,7 +177,10 @@ export class ReservationService extends BaseService {
       };
 
       // 1. 驗證輸入
-      this.validateReservationData(data);
+      this.validateReservationData(
+        data,
+        await this.businessTimezone.offsetMinutes(data.restaurantId),
+      );
 
       // 2. 檢查時段容量（僅為了給出具體的失敗原因；真正的保證在步驟 4 的原子扣位）
       const slotAvailable = await this.checkSlotAvailability(
@@ -154,7 +195,7 @@ export class ReservationService extends BaseService {
       }
 
       // 3. 智能桌位分配
-      const tableAssignment = await this.assignTable({
+      const candidates = await this.rankTables({
         restaurantId: data.restaurantId,
         partySize: data.partySize,
         reservationDate: data.reservationDate,
@@ -164,7 +205,7 @@ export class ReservationService extends BaseService {
         specialRequests: data.specialRequests,
       });
 
-      if (!tableAssignment) {
+      if (candidates.length === 0) {
         throw new Error("無法分配合適的桌位");
       }
 
@@ -197,7 +238,6 @@ export class ReservationService extends BaseService {
         reservationTime: data.reservationTime,
         durationMinutes:
           data.durationMinutes ?? DEFAULT_RESERVATION_DURATION_MINUTES,
-        tableId: tableAssignment.tableId,
         specialRequests: data.specialRequests,
         status: "pending" as ReservationStatus,
         confirmationCode,
@@ -206,21 +246,39 @@ export class ReservationService extends BaseService {
       };
 
       try {
-        // 7. 寫入資料庫
-        await this.db.run(sql`
-          INSERT INTO reservations (
-            id, restaurant_id, customer_id, customer_name, customer_phone, customer_email,
-            party_size, reservation_date, reservation_time, duration_minutes,
-            table_id, special_requests, status, confirmation_code, created_at, updated_at
-          ) VALUES (
-            ${reservation.id}, ${reservation.restaurantId}, ${reservation.customerId ?? null},
-            ${reservation.customerName}, ${reservation.customerPhone}, ${reservation.customerEmail ?? null},
-            ${reservation.partySize}, ${reservation.reservationDate}, ${reservation.reservationTime},
-            ${reservation.durationMinutes}, ${reservation.tableId}, ${reservation.specialRequests ?? null},
-            ${reservation.status}, ${reservation.confirmationCode}, ${reservation.createdAt},
-            ${reservation.updatedAt}
-          )
-        `);
+        // 7. 寫入資料庫。桌位衝突檢查與插入是同一個敘述：併發訂位搶到同一張
+        //    桌時，只有一筆插得進去，輸家改試下一張。
+        let inserted = false;
+        for (const { tableId } of candidates) {
+          const result = await this.db.run(sql`
+            INSERT INTO reservations (
+              id, restaurant_id, customer_id, customer_name, customer_phone, customer_email,
+              party_size, reservation_date, reservation_time, duration_minutes,
+              table_id, special_requests, status, confirmation_code, created_at, updated_at
+            )
+            SELECT
+              ${reservation.id}, ${reservation.restaurantId}, ${reservation.customerId ?? null},
+              ${reservation.customerName}, ${reservation.customerPhone}, ${reservation.customerEmail ?? null},
+              ${reservation.partySize}, ${reservation.reservationDate}, ${reservation.reservationTime},
+              ${reservation.durationMinutes}, ${tableId}, ${reservation.specialRequests ?? null},
+              ${reservation.status}, ${reservation.confirmationCode}, ${reservation.createdAt},
+              ${reservation.updatedAt}
+            WHERE ${tableIsFree(
+              data.restaurantId,
+              tableId,
+              data.reservationDate,
+              data.reservationTime,
+              reservation.durationMinutes!,
+            )}
+          `);
+          if (getMutationChanges(result) > 0) {
+            inserted = true;
+            break;
+          }
+        }
+        if (!inserted) {
+          throw new Error("無法分配合適的桌位");
+        }
       } catch (error) {
         // 容量已經扣掉了，插入失敗就得還回去，否則這個時段會永久少一個位子。
         await this.releaseSlotCapacity(
@@ -232,18 +290,10 @@ export class ReservationService extends BaseService {
         throw error;
       }
 
-      // 8. 更新桌位狀態
-      await this.updateTableStatus(
-        tableAssignment.tableId,
-        data.restaurantId,
-        "reserved",
-        reservation.id,
-      );
-
-      // 9. 自動確認訂位
+      // 8. 自動確認訂位
       await this.confirmReservation(reservation.id as string);
 
-      // 10. 返回完整資料
+      // 9. 返回完整資料
       return this.getReservationById(
         reservation.id as string,
       ) as Promise<ReservationResponse>;
@@ -459,15 +509,185 @@ export class ReservationService extends BaseService {
         updateSet.specialRequests = data.specialRequests;
       if (data.notes !== undefined) updateSet.notes = data.notes;
 
-      await this.db
-        .update(reservations)
-        .set(updateSet)
-        .where(eq(reservations.id, id));
+      await this.writeReservationUpdate(existing, data, updateSet);
 
       return this.getReservationById(id) as Promise<ReservationResponse>;
     } catch (error) {
       console.error("Error updating reservation:", error);
       throw error;
+    }
+  }
+
+  /**
+   * Apply an update and move the slot claims with it, all or nothing. In the
+   * batch each statement runs only when the one before it changed a row.
+   */
+  private async writeReservationUpdate(
+    existing: ReservationResponse,
+    data: UpdateReservationRequest,
+    updateSet: Partial<NewReservation>,
+  ): Promise<void> {
+    const { id, restaurantId } = existing;
+    const date = data.reservationDate || existing.reservationDate;
+    const time = data.reservationTime || existing.reservationTime;
+    const partySize = data.partySize || existing.partySize;
+    const duration = data.durationMinutes || existing.durationMinutes;
+    const moved =
+      date !== existing.reservationDate || time !== existing.reservationTime;
+    const resized = partySize !== existing.partySize;
+    const rescheduled =
+      moved || resized || duration !== existing.durationMinutes;
+    const retabled =
+      data.tableId !== undefined && data.tableId !== existing.tableId;
+
+    const active = ACTIVE_STATUSES.includes(existing.status);
+    if (rescheduled && !active) {
+      throw conflict("訂位已結束，無法變更時間或人數");
+    }
+    if (!active || (!rescheduled && !retabled)) {
+      await this.db
+        .update(reservations)
+        .set(updateSet)
+        .where(eq(reservations.id, id));
+      return;
+    }
+
+    if (
+      moved &&
+      localToMs(
+        date,
+        time,
+        await this.businessTimezone.offsetMinutes(restaurantId),
+      ) < Date.now()
+    ) {
+      throw badRequest("無法訂位過去的時間");
+    }
+
+    let tableId = data.tableId ?? existing.tableId;
+    const free = (candidate: number) =>
+      tableIsFree(restaurantId, candidate, date, time, duration, id);
+    // Keep the current table while it still fits; otherwise pick another.
+    if (rescheduled && data.tableId === undefined && tableId !== undefined) {
+      const kept = await this.db.get(sql`
+        SELECT ${tables.id} as id FROM ${tables}
+        WHERE ${tables.id} = ${tableId}
+          AND ${tables.capacity} >= ${partySize}
+          AND ${free(tableId)}
+      `);
+      if (!kept) {
+        const [next] = await this.rankTables({
+          restaurantId,
+          partySize,
+          reservationDate: date,
+          reservationTime: time,
+          durationMinutes: duration,
+          specialRequests: existing.specialRequests,
+          excludeReservationId: id,
+        });
+        if (!next) throw conflict("無法分配合適的桌位");
+        tableId = next.tableId;
+        updateSet.tableId = tableId;
+      }
+    }
+
+    const unchanged = and(
+      eq(reservations.id, id),
+      eq(reservations.status, existing.status),
+      eq(reservations.reservationDate, existing.reservationDate),
+      eq(reservations.reservationTime, existing.reservationTime),
+      eq(reservations.partySize, existing.partySize),
+      tableId === undefined ? undefined : free(tableId),
+    )!;
+    const slots = reservationSlots;
+    const slotWhere = (slotDate: string, slotTime: string) =>
+      and(
+        eq(slots.restaurantId, restaurantId),
+        eq(slots.date, slotDate),
+        eq(slots.timeSlot, slotTime),
+      );
+    const stillUnchanged = sql`EXISTS (SELECT 1 FROM ${reservations} WHERE ${unchanged})`;
+    const now = Date.now();
+    const writes: BatchItem<"sqlite">[] = [];
+
+    const delta = partySize - existing.partySize;
+    // A booking without a slot row (nothing was ever claimed) has none to move.
+    const resizesInPlace =
+      !moved &&
+      resized &&
+      (
+        await this.db
+          .select({ id: slots.id })
+          .from(slots)
+          .where(slotWhere(date, time))
+          .limit(1)
+      ).length > 0;
+    if (moved) {
+      writes.push(
+        this.db
+          .update(slots)
+          .set({
+            currentReservations: sql`${slots.currentReservations} + 1`,
+            currentCapacity: sql`${slots.currentCapacity} + ${partySize}`,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              slotWhere(date, time),
+              eq(slots.isAvailable, 1),
+              sql`${slots.currentCapacity} + ${partySize} <= ${slots.maxCapacity}`,
+              sql`${slots.currentReservations} < ${slots.maxTables}`,
+              stillUnchanged,
+            ),
+          ),
+      );
+    } else if (resizesInPlace) {
+      writes.push(
+        this.db
+          .update(slots)
+          .set({
+            currentCapacity: sql`MAX(0, ${slots.currentCapacity} + ${delta})`,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              slotWhere(date, time),
+              sql`(${delta} <= 0 OR ${slots.currentCapacity} + ${delta} <= ${slots.maxCapacity})`,
+              stillUnchanged,
+            ),
+          ),
+      );
+    }
+
+    const claims = writes.length;
+    writes.push(
+      this.db
+        .update(reservations)
+        .set(updateSet)
+        .where(claims ? and(unchanged, sql`changes() = 1`) : unchanged),
+    );
+    if (moved) {
+      writes.push(
+        this.db
+          .update(slots)
+          .set({
+            currentReservations: sql`MAX(0, ${slots.currentReservations} - 1)`,
+            currentCapacity: sql`MAX(0, ${slots.currentCapacity} - ${existing.partySize})`,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              slotWhere(existing.reservationDate, existing.reservationTime),
+              sql`changes() = 1`,
+            ),
+          ),
+      );
+    }
+
+    const results = await this.db.batch(
+      writes as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]],
+    );
+    if (getMutationChanges(results[claims]) !== 1) {
+      throw conflict("該時段或桌位不可用");
     }
   }
 
@@ -604,11 +824,10 @@ export class ReservationService extends BaseService {
 
       // 更新桌位狀態為 occupied
       if (reservation.tableId) {
-        await this.updateTableStatus(
+        await this.occupyTable(
           reservation.tableId,
           reservation.restaurantId,
-          "occupied",
-          id,
+          new Date(now),
         );
       }
 
@@ -650,11 +869,11 @@ export class ReservationService extends BaseService {
       }
 
       // 釋放桌位
-      if (reservation.tableId) {
-        await this.updateTableStatus(
+      if (reservation.tableId && reservation.seatedAt) {
+        await this.releaseSeatedTable(
           reservation.tableId,
           reservation.restaurantId,
-          "cleaning",
+          new Date(reservation.seatedAt),
         );
       }
 
@@ -701,15 +920,6 @@ export class ReservationService extends BaseService {
         reservation.reservationTime,
         reservation.partySize,
       );
-
-      // 釋放桌位
-      if (reservation.tableId) {
-        await this.updateTableStatus(
-          reservation.tableId,
-          reservation.restaurantId,
-          "available",
-        );
-      }
 
       const updated = await this.getReservationById(id);
       if (updated) {
@@ -763,15 +973,6 @@ export class ReservationService extends BaseService {
         reservation.reservationTime,
         reservation.partySize,
       );
-
-      // 釋放桌位
-      if (reservation.tableId) {
-        await this.updateTableStatus(
-          reservation.tableId,
-          reservation.restaurantId,
-          "available",
-        );
-      }
 
       const updated = await this.getReservationById(id);
       if (updated) {
@@ -894,8 +1095,13 @@ export class ReservationService extends BaseService {
       }>;
 
       const availability: TimeSlotAvailability[] = [];
+      const offsetMinutes =
+        await this.businessTimezone.offsetMinutes(restaurantId);
+      const now = Date.now();
 
       for (const slot of slots) {
+        if (localToMs(date, slot.time_slot, offsetMinutes) < now) continue;
+
         const remainingCapacity = slot.max_capacity - slot.current_capacity;
         const remainingTables = slot.max_tables - slot.current_reservations;
         const canAccommodate =
@@ -936,6 +1142,14 @@ export class ReservationService extends BaseService {
   async assignTable(
     request: ReservationTableAssignmentRequest,
   ): Promise<TableAssignmentResult | null> {
+    const [best] = await this.rankTables(request);
+    return best ?? null;
+  }
+
+  /** Tables that can take the booking, best first. */
+  private async rankTables(
+    request: ReservationTableAssignmentRequest,
+  ): Promise<TableAssignmentResult[]> {
     try {
       const {
         restaurantId,
@@ -945,9 +1159,20 @@ export class ReservationService extends BaseService {
         durationMinutes = DEFAULT_RESERVATION_DURATION_MINUTES,
         specialRequests,
       } = request;
-      const requestedStart = timeToMinutes(reservationTime);
-      const requestedEnd =
-        requestedStart === null ? null : requestedStart + durationMinutes;
+      const window =
+        reservationDate && timeToMinutes(reservationTime) !== null
+          ? { date: reservationDate, time: reservationTime! }
+          : null;
+      // Who is sitting there now only matters for a window that starts before
+      // they can be expected to leave; a later booking ignores it.
+      const needsFreeNow =
+        !window ||
+        localToMs(
+          window.date,
+          window.time,
+          await this.businessTimezone.offsetMinutes(restaurantId),
+        ) <
+          Date.now() + DEFAULT_TABLE_OCCUPANCY_MS;
 
       // 1. 查詢可用桌位
       const availableTables = (await this.db.all(sql`
@@ -971,29 +1196,18 @@ export class ReservationService extends BaseService {
         WHERE ${tables.restaurantId} = ${restaurantId}
           AND ${tables.isActive} = 1
           AND ${tables.isReservable} = 1
-          AND ${tables.isOccupied} = 0
+          ${needsFreeNow ? sql`AND ${tables.isOccupied} = 0` : sql``}
           AND ${tables.capacity} >= ${partySize}
           ${
-            reservationDate && requestedStart !== null && requestedEnd !== null
-              ? sql`
-                AND NOT EXISTS (
-                  SELECT 1
-                  FROM ${reservations}
-                  WHERE ${reservations.restaurantId} = ${restaurantId}
-                    AND ${reservations.tableId} = ${tables.id}
-                    AND ${reservations.reservationDate} = ${reservationDate}
-                    AND ${reservations.status} IN ('pending', 'confirmed', 'arrived', 'seated')
-                    AND (
-                      CAST(substr(${reservations.reservationTime}, 1, 2) AS INTEGER) * 60
-                      + CAST(substr(${reservations.reservationTime}, 4, 2) AS INTEGER)
-                    ) < ${requestedEnd}
-                    AND (
-                      CAST(substr(${reservations.reservationTime}, 1, 2) AS INTEGER) * 60
-                      + CAST(substr(${reservations.reservationTime}, 4, 2) AS INTEGER)
-                      + ${reservations.durationMinutes}
-                    ) > ${requestedStart}
-                )
-              `
+            window
+              ? sql`AND ${tableIsFree(
+                  restaurantId,
+                  sql`${tables.id}`,
+                  window.date,
+                  window.time,
+                  durationMinutes,
+                  request.excludeReservationId,
+                )}`
               : sql``
           }
       `)) as Array<{
@@ -1003,10 +1217,6 @@ export class ReservationService extends BaseService {
         features?: string;
         turnover_count?: number;
       }>;
-
-      if (availableTables.length === 0) {
-        return null;
-      }
 
       // 2. 計算每個桌位的評分
       const scoredTables = availableTables.map((table) => {
@@ -1049,19 +1259,15 @@ export class ReservationService extends BaseService {
         };
       });
 
-      // 3. 排序並選擇最佳桌位
+      // 3. 依分數排序
       scoredTables.sort((a, b) => b.score - a.score);
-      const best = scoredTables[0];
 
-      return {
-        tableId:
-          typeof best.table.id === "string"
-            ? parseInt(best.table.id)
-            : best.table.id,
-        tableNumber: best.table.number,
-        confidence: best.score / 100,
-        reason: best.reason,
-      };
+      return scoredTables.map(({ table, score, reason }) => ({
+        tableId: typeof table.id === "string" ? parseInt(table.id) : table.id,
+        tableNumber: table.number,
+        confidence: score / 100,
+        reason,
+      }));
     } catch (error) {
       console.error("Error assigning table:", error);
       throw error;
@@ -1151,7 +1357,10 @@ export class ReservationService extends BaseService {
   /**
    * 驗證訂位資料
    */
-  private validateReservationData(data: CreateReservationRequest): void {
+  private validateReservationData(
+    data: CreateReservationRequest,
+    offsetMinutes: number,
+  ): void {
     if (!data.customerName || data.customerName.trim().length === 0) {
       throw new Error("顧客姓名為必填");
     }
@@ -1175,10 +1384,10 @@ export class ReservationService extends BaseService {
     }
 
     // 檢查是否訂位過去的時間
-    const reservationDateTime = new Date(
-      `${data.reservationDate}T${data.reservationTime}:00`,
-    );
-    if (reservationDateTime.getTime() < Date.now()) {
+    if (
+      localToMs(data.reservationDate, data.reservationTime, offsetMinutes) <
+      Date.now()
+    ) {
       throw new Error("無法訂位過去的時間");
     }
   }
@@ -1339,53 +1548,51 @@ export class ReservationService extends BaseService {
     }
   }
 
-  /**
-   * 更新桌位狀態
-   */
-  private async updateTableStatus(
+  private async occupyTable(
     tableId: number,
     restaurantId: string,
-    status: string,
-    reservationId?: string,
+    occupiedAt: Date,
   ): Promise<void> {
-    const now = new Date();
-    const tableWhere = and(
-      eq(tables.id, tableId),
-      eq(tables.restaurantId, restaurantId),
-    );
+    await this.db
+      .update(tables)
+      .set({
+        isOccupied: true,
+        occupiedAt,
+        estimatedFreeAt: new Date(
+          occupiedAt.getTime() + DEFAULT_TABLE_OCCUPANCY_MS,
+        ),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(eq(tables.id, tableId), eq(tables.restaurantId, restaurantId)),
+      );
+  }
 
-    if (status === "reserved") {
-      void reservationId;
-      await this.db
-        .update(tables)
-        .set({
-          isOccupied: false,
-          updatedAt: now,
-        })
-        .where(tableWhere);
-    } else if (status === "occupied") {
-      await this.db
-        .update(tables)
-        .set({
-          isOccupied: true,
-          occupiedAt: now,
-          estimatedFreeAt: new Date(now.getTime() + DEFAULT_TABLE_OCCUPANCY_MS),
-          updatedAt: now,
-        })
-        .where(tableWhere);
-    } else if (status === "available") {
-      await this.db
-        .update(tables)
-        .set({
-          isOccupied: false,
-          occupiedAt: null,
-          estimatedFreeAt: null,
-          updatedAt: now,
-        })
-        .where(tableWhere);
-    } else {
-      await this.db.update(tables).set({ updatedAt: now }).where(tableWhere);
-    }
+  /**
+   * Free the table only while it still holds this reservation's seating: the
+   * occupancy stamp is the one markSeated wrote and no order has taken it over.
+   */
+  private async releaseSeatedTable(
+    tableId: number,
+    restaurantId: string,
+    seatedAt: Date,
+  ): Promise<void> {
+    await this.db
+      .update(tables)
+      .set({
+        isOccupied: false,
+        occupiedAt: null,
+        estimatedFreeAt: null,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(tables.id, tableId),
+          eq(tables.restaurantId, restaurantId),
+          eq(tables.occupiedAt, seatedAt),
+          isNull(tables.currentOrderId),
+        ),
+      );
   }
 
   /**

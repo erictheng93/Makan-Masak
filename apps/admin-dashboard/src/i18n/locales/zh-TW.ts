@@ -2584,6 +2584,10 @@ const zhTWCore = {
 
   // 儀表板
   platformOnboarding: {
+    pagination: {
+      previous: "上一頁",
+      next: "下一頁",
+    },
     approve: {
       title: "核准此申請？",
       description:
@@ -3063,6 +3067,11 @@ const zhTWCore = {
         title: "訂單 {orderNumber} 已逾時",
         description:
           "訂單 {orderNumber} 已經 {minutesLate} 分鐘未完成，目前狀態為 {status}。",
+      },
+      market_double_collection: {
+        title: "訂單 {orderNumber} 可能重複收款",
+        description:
+          "訂單 {orderNumber} 所屬的市集結帳收了兩次款（{heldPayment} 與 {extraReference}），請先核對兩筆付款再退款。",
       },
       payment_failed: {
         title: "訂單 {orderNumber} 付款失敗",

@@ -481,8 +481,7 @@ const idID: Messages = {
   },
   kanban: {
     orderCompleted: "Pesanan selesai!",
-    orderMovedToPending: "Pesanan dipindahkan kembali ke Tertunda",
-    orderMovedToPreparing: "Pesanan dipindahkan kembali ke Mempersiapkan",
+    moveNotAllowed: "Pesanan hanya bisa maju satu langkah",
     orderStarted: "Pesanan dimulai!",
     pendingColumn: "Tertunda",
     pendingEmpty: "Tidak ada pesanan yang tertunda",
@@ -557,6 +556,8 @@ const idID: Messages = {
     unknown: "Terjadi kesalahan tak terduga. Silakan coba lagi nanti.",
   },
   offlineStatus: {
+    actionsDiscarded:
+      "{count} tindakan offline dibuang karena pesanan telah berubah atau dibatalkan. Periksa papan.",
     conflictResolved: 'Semua konflik diselesaikan menggunakan "{strategy}"',
     keepLocal: "Pertahankan Versi Lokal",
     offlineDataCleared: "Data offline dihapus",

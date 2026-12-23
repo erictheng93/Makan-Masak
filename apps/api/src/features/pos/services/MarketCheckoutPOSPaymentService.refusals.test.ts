@@ -25,6 +25,7 @@ function buildSession(overrides: Row = {}): Row {
     platform_fee_rate_bps: 0,
     payment_status: "pending",
     payment_summary: null,
+    applied_voucher: null,
     subtotal_cents: 20000,
     child_order_count: 2,
     created_at_ms: Date.parse("2026-06-01T10:00:00.000Z"),

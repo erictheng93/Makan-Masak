@@ -271,6 +271,7 @@
  * /dashboard/leaves/:id route that never existed. Neither is reproduced here:
  * a request row already carries everything that detail page would have shown.
  */
+import { fetchAllPages } from "@/utils/fetchAllPages";
 import { computed, onMounted, ref } from "vue";
 import { useToast } from "vue-toastification";
 import {
@@ -357,9 +358,13 @@ async function loadAll() {
     // whole restaurant's requests.
     const [types, requests, ownBalances] = await Promise.all([
       leavesService.getLeaveTypes(restaurantId.value),
-      leavesService.getRequests(restaurantId.value, {
-        employeeId: employeeId.value,
-      }),
+      fetchAllPages((page, limit) =>
+        leavesService.getRequests(restaurantId.value!, {
+          employeeId: employeeId.value,
+          page,
+          limit,
+        }),
+      ),
       leavesService.getBalances({
         employeeId: employeeId.value,
         year: new Date().getFullYear(),

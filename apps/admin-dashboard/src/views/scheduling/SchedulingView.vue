@@ -300,6 +300,7 @@
 </template>
 
 <script setup lang="ts">
+import { fetchAllPages } from "@/utils/fetchAllPages";
 import { ref, computed, onMounted, type Component } from "vue";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
@@ -441,14 +442,17 @@ const fetchSchedules = async () => {
     const endDate = new Date();
     endDate.setDate(endDate.getDate() + 30);
 
-    const response = await schedulingService.getSchedules({
-      restaurantId: restaurantId.value,
-      startDate: formatDate(today),
-      endDate: formatDate(endDate),
-      limit: 100,
-    });
-
-    schedules.value = unwrapApiList<EmployeeSchedule>(response);
+    schedules.value = await fetchAllPages(async (page, limit) =>
+      unwrapApiList<EmployeeSchedule>(
+        await schedulingService.getSchedules({
+          restaurantId: restaurantId.value,
+          startDate: formatDate(today),
+          endDate: formatDate(endDate),
+          page,
+          limit,
+        }),
+      ),
+    );
   } catch (err) {
     console.error("Failed to fetch schedules:", err);
     error.value =

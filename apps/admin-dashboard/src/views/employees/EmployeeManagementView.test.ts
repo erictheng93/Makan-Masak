@@ -48,12 +48,8 @@ vi.mock("@/composables/useEmployeeList", () => ({
 vi.mock("@/services/leavesService", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("@/services/leavesService")>();
-  return { ...actual, leavesService: { getRequests: vi.fn() } };
+  return { ...actual, leavesService: { getRequestCount: vi.fn() } };
 });
-
-function pending(count: number) {
-  return Array.from({ length: count }, (_, id) => ({ id, status: "pending" }));
-}
 
 describe("EmployeeManagementView pending-leave badge", () => {
   beforeEach(() => {
@@ -66,7 +62,7 @@ describe("EmployeeManagementView pending-leave badge", () => {
   });
 
   it("recounts after an approval and on its poll, until the page is left", async () => {
-    vi.mocked(leavesService.getRequests).mockResolvedValue(pending(2) as never);
+    vi.mocked(leavesService.getRequestCount).mockResolvedValue(42);
     const wrapper = mount(EmployeeManagementView, {
       global: {
         stubs: {
@@ -78,23 +74,24 @@ describe("EmployeeManagementView pending-leave badge", () => {
     });
     await flushPromises();
     const badge = () => wrapper.find('[data-testid="tab-badge-leaves"]');
-    expect(badge().text()).toBe("2");
+    expect(badge().text()).toBe("42");
 
-    vi.mocked(leavesService.getRequests).mockResolvedValue(pending(1) as never);
+    vi.mocked(leavesService.getRequestCount).mockResolvedValue(1);
     notifyLeaveRequestsChanged();
     await flushPromises();
-    expect(leavesService.getRequests).toHaveBeenCalledTimes(2);
-    expect(leavesService.getRequests).toHaveBeenLastCalledWith("restaurant-1", {
-      status: "pending",
-    });
+    expect(leavesService.getRequestCount).toHaveBeenCalledTimes(2);
+    expect(leavesService.getRequestCount).toHaveBeenLastCalledWith(
+      "restaurant-1",
+      "pending",
+    );
     expect(badge().text()).toBe("1");
 
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(leavesService.getRequests).toHaveBeenCalledTimes(3);
+    expect(leavesService.getRequestCount).toHaveBeenCalledTimes(3);
 
     wrapper.unmount();
     notifyLeaveRequestsChanged();
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(leavesService.getRequests).toHaveBeenCalledTimes(3);
+    expect(leavesService.getRequestCount).toHaveBeenCalledTimes(3);
   });
 });

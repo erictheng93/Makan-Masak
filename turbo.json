@@ -59,11 +59,18 @@
     },
     "test:real-integration": {
       "dependsOn": ["^build"],
+      // The frontend and management-api suites import the real API source and
+      // the shared D1 adapter by relative path, with no package dependency, so
+      // `^build` cannot see those changes.
       "inputs": [
-        "src/**",
-        "migrations_fresh/**",
-        "vitest.real-integration.config.ts",
-        "package.json"
+        "$TURBO_DEFAULT$",
+        "!**/*.md",
+        "!docs/**",
+        "$TURBO_ROOT$/apps/api/src/**",
+        "$TURBO_ROOT$/apps/management-api/src/**",
+        "$TURBO_ROOT$/apps/management-api/migrations/**",
+        "$TURBO_ROOT$/packages/database/migrations_fresh/**",
+        "$TURBO_ROOT$/tests/helpers/**"
       ],
       "cache": true,
       "outputs": []

@@ -23,6 +23,11 @@ const mocks = vi.hoisted(() => {
     delete: vi.fn(),
     clear: vi.fn(),
   };
+  const counters = {
+    get: vi.fn(),
+    increment: vi.fn(),
+    delete: vi.fn(),
+  };
   const logger = {
     debug: vi.fn(),
     info: vi.fn(),
@@ -39,7 +44,15 @@ const mocks = vi.hoisted(() => {
     update: vi.fn(),
   };
 
-  return { dbAuthService, verificationService, cache, logger, performance, db };
+  return {
+    dbAuthService,
+    verificationService,
+    cache,
+    counters,
+    logger,
+    performance,
+    db,
+  };
 });
 
 vi.mock("../../../core/database", () => ({
@@ -50,6 +63,10 @@ vi.mock("../../../core/cache", () => ({
   KVCacheService: vi.fn(function KVCacheService() {
     return mocks.cache;
   }),
+}));
+
+vi.mock("../../../shared/utils/ephemeral-store", () => ({
+  ephemeralStore: () => mocks.counters,
 }));
 
 vi.mock("../../../core/monitoring", () => ({
@@ -153,11 +170,19 @@ describe("AuthService per-account login lockout", () => {
     mocks.cache.get.mockReset();
     mocks.cache.set.mockReset();
     mocks.cache.delete.mockReset();
-    mocks.cache.get.mockImplementation(async (k: string) => kv.get(k) ?? null);
-    mocks.cache.set.mockImplementation(async (k: string, v: number) => {
-      kv.set(k, v);
-    });
-    mocks.cache.delete.mockImplementation(async (k: string) => {
+    mocks.counters.get.mockImplementation(
+      async (k: string) => kv.get(k)?.toString() ?? null,
+    );
+    // Synchronous read-and-write, like the single statement it stands in for.
+    mocks.counters.increment.mockImplementation(
+      async (k: string, { limit }: { limit: number }) => {
+        const count = kv.get(k) ?? 0;
+        if (count >= limit) return null;
+        kv.set(k, count + 1);
+        return count + 1;
+      },
+    );
+    mocks.counters.delete.mockImplementation(async (k: string) => {
       kv.delete(k);
     });
     mocks.dbAuthService.login.mockImplementation(
@@ -255,6 +280,43 @@ describe("AuthService per-account login lockout", () => {
     expect(kv.get("failed-login-user:chef-b")).toBe(1);
   });
 
+  it("compares only five of many parallel wrong passwords", async () => {
+    const results = await Promise.all(
+      Array.from({ length: 12 }, () => login("shop-a", "wrong")),
+    );
+
+    expect(
+      results.filter((r) => r.reason === "invalid_credentials"),
+    ).toHaveLength(5);
+    expect(results.filter((r) => r.reason === "rate_limited")).toHaveLength(7);
+    expect(kv.get("failed-login-user:chef-a")).toBe(5);
+  });
+
+  it("limits parallel guesses spread across accounts to the IP budget", async () => {
+    kv.set("failed-login-ip:198.51.100.1", 8);
+
+    const results = await Promise.all(
+      ["shop-a", "shop-a", "shop-b", "shop-b"].map((shop) =>
+        login(shop, "wrong"),
+      ),
+    );
+
+    expect(
+      results.filter((r) => r.reason === "invalid_credentials"),
+    ).toHaveLength(2);
+  });
+
+  it("does not spend the shared-IP budget on successful or locked logins", async () => {
+    for (let i = 0; i < 12; i++) {
+      expect((await login("shop-a", "right-a")).success).toBe(true);
+    }
+    expect(kv.has("failed-login-ip:198.51.100.1")).toBe(false);
+
+    for (let i = 0; i < 12; i++) await login("shop-a", "wrong");
+    expect(kv.get("failed-login-ip:198.51.100.1")).toBe(5);
+    expect((await login("shop-b", "right-b")).success).toBe(true);
+  });
+
   it("never counts SHOP_REQUIRED or unknown-shop attempts against an account", async () => {
     for (let i = 0; i < 8; i++) {
       expect(await login(undefined, "x", "198.51.100.1")).toMatchObject({
@@ -284,6 +346,11 @@ describe("AuthService", () => {
     mocks.cache.set.mockReset();
     mocks.cache.delete.mockReset();
     mocks.cache.clear.mockReset();
+    mocks.counters.get.mockReset();
+    mocks.counters.get.mockResolvedValue(null);
+    mocks.counters.increment.mockReset();
+    mocks.counters.increment.mockResolvedValue(1);
+    mocks.counters.delete.mockReset();
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-06-07T00:00:00.000Z"));
   });
@@ -346,7 +413,9 @@ describe("AuthService", () => {
         ([key]) => !String(key).includes("access-token"),
       ),
     ).toBe(true);
-    expect(mocks.cache.delete).toHaveBeenCalledWith("failed-login-user:user-7");
+    expect(mocks.counters.delete).toHaveBeenCalledWith(
+      "failed-login-user:user-7",
+    );
   });
 
   it("transforms successful login results and records session/security cache entries", async () => {
@@ -412,11 +481,13 @@ describe("AuthService", () => {
     );
     // Exact keys, so these must be point deletes. clear() treats its argument
     // as a prefix and runs a paginated kv.list() to find what to remove.
-    expect(mocks.cache.delete).toHaveBeenCalledWith("failed-login-user:user-7");
-    expect(mocks.cache.delete).toHaveBeenCalledWith(
+    expect(mocks.counters.delete).toHaveBeenCalledWith(
+      "failed-login-user:user-7",
+    );
+    expect(mocks.counters.delete).toHaveBeenCalledWith(
       "failed-login::owner:203.0.113.10",
     );
-    expect(mocks.cache.delete).toHaveBeenCalledWith(
+    expect(mocks.counters.delete).toHaveBeenCalledWith(
       "failed-login-ip:203.0.113.10",
     );
     expect(mocks.cache.clear).not.toHaveBeenCalled();
@@ -427,16 +498,9 @@ describe("AuthService", () => {
   });
 
   it("tracks failed login attempts without throwing", async () => {
-    mocks.cache.get
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce(2)
-      .mockResolvedValueOnce(6)
-      .mockResolvedValueOnce(4);
     mocks.dbAuthService.login.mockResolvedValue({
       success: false,
       error: "Invalid credentials",
-      failedAccountId: "user-7",
     });
 
     await expect(
@@ -452,21 +516,11 @@ describe("AuthService", () => {
       error: "Invalid credentials",
     });
 
-    expect(mocks.cache.set).toHaveBeenCalledWith(
-      "failed-login::owner:203.0.113.10",
-      3,
-      expect.any(Number),
-    );
-    expect(mocks.cache.set).toHaveBeenCalledWith(
-      "failed-login-ip:203.0.113.10",
-      7,
-      expect.any(Number),
-    );
-    expect(mocks.cache.set).toHaveBeenCalledWith(
-      "failed-login-user:user-7",
-      5,
-      expect.any(Number),
-    );
+    // No account was resolved, so only the two IP keys are counted.
+    expect(mocks.counters.increment.mock.calls).toEqual([
+      ["failed-login::owner:203.0.113.10", { limit: 10, expirationTtl: 900 }],
+      ["failed-login-ip:203.0.113.10", { limit: 10, expirationTtl: 900 }],
+    ]);
     expect(mocks.cache.set).toHaveBeenCalledWith(
       expect.stringMatching(/^security-event:v2:\d+:/),
       expect.objectContaining({
@@ -483,10 +537,7 @@ describe("AuthService", () => {
   });
 
   it("blocks login before password verification when the IP is rate limited", async () => {
-    mocks.cache.get
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce(10)
-      .mockResolvedValueOnce(null);
+    mocks.counters.get.mockResolvedValueOnce(null).mockResolvedValueOnce("10");
 
     await expect(
       createService().login({
@@ -513,8 +564,8 @@ describe("AuthService", () => {
   });
 
   it("blocks a locked account after the shop-scoped lookup, before password verification", async () => {
-    mocks.cache.get.mockImplementation(async (key: string) =>
-      key === "failed-login-user:user-7" ? 5 : null,
+    mocks.counters.get.mockImplementation(async (key: string) =>
+      key === "failed-login-user:user-7" ? "5" : null,
     );
     mocks.dbAuthService.login.mockImplementation(
       async (data: { isAccountLocked?: (id: string) => Promise<boolean> }) =>
@@ -536,20 +587,13 @@ describe("AuthService", () => {
       error: "Account locked after repeated failures. Please try again later.",
     });
 
-    expect(mocks.cache.get).toHaveBeenCalledWith("failed-login-user:user-7");
+    expect(mocks.counters.get).toHaveBeenCalledWith("failed-login-user:user-7");
     // A locked attempt is refused without counting.
-    expect(mocks.cache.set).not.toHaveBeenCalledWith(
-      "failed-login-user:user-7",
-      expect.anything(),
-      expect.anything(),
-    );
+    expect(mocks.counters.increment).not.toHaveBeenCalled();
   });
 
   it("blocks one IP across different usernames before password verification", async () => {
-    mocks.cache.get
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce(10)
-      .mockResolvedValueOnce(null);
+    mocks.counters.get.mockResolvedValueOnce(null).mockResolvedValueOnce("10");
 
     await expect(
       createService().login({
@@ -563,7 +607,7 @@ describe("AuthService", () => {
     });
 
     expect(mocks.dbAuthService.login).not.toHaveBeenCalled();
-    expect(mocks.cache.get).toHaveBeenNthCalledWith(
+    expect(mocks.counters.get).toHaveBeenNthCalledWith(
       2,
       "failed-login-ip:203.0.113.10",
     );
@@ -885,7 +929,8 @@ describe("AuthService", () => {
     mockSelectGet({ passwordChangedAt: new Date("2026-01-01T00:00:00.000Z") });
     const service = createService();
 
-    mocks.cache.get.mockResolvedValueOnce(5).mockResolvedValueOnce({
+    mocks.counters.get.mockResolvedValueOnce("5");
+    mocks.cache.get.mockResolvedValueOnce({
       type: "LOGIN",
       timestamp: "2026-01-01T00:00:00Z",
     });

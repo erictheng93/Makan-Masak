@@ -43,6 +43,13 @@ import { quotaGate } from "../../../middleware/quotaGate";
 import { meterEmit } from "../../../shared/utils/meter";
 import type { CallerContext } from "../types";
 import { ROLE_STATUS_PERMISSIONS } from "../types";
+import {
+  findReplayedOrder,
+  orderReplayContext,
+  orderReplayRecord,
+} from "../services/order-replay";
+import { toDinerOrder } from "../services/diner-order";
+import type { Order } from "@makanmasak/shared-types";
 
 const ORDER_TIMESTAMP_FIELDS = [
   "createdAt",
@@ -360,6 +367,22 @@ app.post(
       throw forbidden("Access denied to this restaurant");
     }
 
+    // Before the checks below: the order this repeats may itself have used up
+    // the stock or the coupon.
+    const replay = await orderReplayContext(
+      data,
+      customer ? `customer:${customer.id}` : `user:${user.id}`,
+    );
+    const replayBody = (order: Order) => ({
+      success: true,
+      data: {
+        ...serializeOrderForWire(customer ? toDinerOrder(order) : order),
+        replayed: true,
+      },
+    });
+    const replayed = await findReplayedOrder(c.env, ordersService, replay);
+    if (replayed) return c.json(replayBody(replayed.order), 200);
+
     // Shop-channel orders only. The schema infers "table"/"seat" when the client
     // omits `orderType`, but an explicit "shop" with a tableId still reaches
     // here — those belong to the dine-in channel, which shop mode does not
@@ -431,12 +454,18 @@ app.post(
           ? await resolveCouponCustomerIdentity(customer.id)
           : undefined,
       clientMutationId: data.clientMutationId,
+      replayRecord: replay ? orderReplayRecord(replay) : undefined,
     };
 
     let order;
     try {
       order = await ordersService.createOrder(createOrderData, user.id);
     } catch (error) {
+      // A first attempt still in flight can commit between the lookup above
+      // and this insert.
+      const committed = await findReplayedOrder(c.env, ordersService, replay);
+      if (committed) return c.json(replayBody(committed.order), 200);
+
       // The unique index did its job: this cart was already committed under the
       // same key. Say so with a 409 the client can act on — the customer app
       // maps this code to "your order is already in" — instead of letting a

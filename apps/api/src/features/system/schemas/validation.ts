@@ -6,6 +6,12 @@
 import { z } from "zod";
 
 // Error report validation schema
+/**
+ * Errors accepted per report call. The admin dashboard queues at most 50; this
+ * leaves headroom without letting one request write without bound.
+ */
+export const MAX_ERRORS_PER_REPORT = 100;
+
 export const errorReportSchema = z.lazy(() =>
   z.object({
     errors: z
@@ -31,7 +37,8 @@ export const errorReportSchema = z.lazy(() =>
           restaurantId: z.union([z.number(), z.string()]).optional(),
         }),
       )
-      .min(1, "At least one error is required"),
+      .min(1, "At least one error is required")
+      .max(MAX_ERRORS_PER_REPORT),
   }),
 );
 

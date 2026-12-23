@@ -642,6 +642,7 @@
 </template>
 
 <script setup lang="ts">
+import { toLocalDateStr } from "@/utils/dateUtils";
 import { onMounted, onUnmounted, computed } from "vue";
 import { useI18n } from "@/i18n";
 import { useDateFormatter } from "@/composables/useDateFormatter";
@@ -720,10 +721,7 @@ const handleExport = () => {
   const link = document.createElement("a");
   const url = URL.createObjectURL(blob);
   link.setAttribute("href", url);
-  link.setAttribute(
-    "download",
-    `statistics_${new Date().toISOString().split("T")[0]}.csv`,
-  );
+  link.setAttribute("download", `statistics_${toLocalDateStr(new Date())}.csv`);
   link.style.visibility = "hidden";
   document.body.appendChild(link);
   link.click();

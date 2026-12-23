@@ -1040,7 +1040,13 @@ export class LocalPrintService {
 
     const request = payload.data.request;
     request.data.order.createdAt = new Date(request.data.order.createdAt);
-    const result = await this.printAgentService.createPrintJob(request);
+    // The cloud key already decided whose job this is. RESTAURANT_ID only
+    // guards the local HTTP API; left at its example value it used to reject
+    // every claimed job until the cloud gave up on the receipt.
+    const result = await this.printAgentService.createPrintJob({
+      ...request,
+      restaurantId: this.config.restaurantId,
+    });
     const acknowledgement =
       result.success && result.jobId
         ? await this.waitForPrintCompletion(result.jobId)

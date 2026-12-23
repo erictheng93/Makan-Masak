@@ -97,6 +97,7 @@
 </template>
 
 <script setup lang="ts">
+import { toLocalDateStr } from "@/utils/dateUtils";
 import { ref, onMounted } from "vue";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
@@ -175,7 +176,7 @@ const fetchAnalyticsData = async () => {
     if (!restaurantId) return;
 
     // Fetch daily stats for today
-    const today = new Date().toISOString().split("T")[0];
+    const today = toLocalDateStr(new Date());
     const dailyStats = await schedulingService.getDailyStats(
       restaurantId,
       today,
@@ -186,7 +187,7 @@ const fetchAnalyticsData = async () => {
     const dayOfWeek = now.getDay();
     const monday = new Date(now);
     monday.setDate(monday.getDate() - ((dayOfWeek + 6) % 7));
-    const weekStart = monday.toISOString().split("T")[0];
+    const weekStart = toLocalDateStr(monday);
     const weeklyStats = await schedulingService.getWeeklySummary(
       restaurantId,
       weekStart,
@@ -310,7 +311,7 @@ const exportReport = () => {
 
   const link = document.createElement("a");
   link.href = url;
-  link.download = `scheduling-analytics-${new Date().toISOString().split("T")[0]}.json`;
+  link.download = `scheduling-analytics-${toLocalDateStr(new Date())}.json`;
   link.click();
 
   URL.revokeObjectURL(url);

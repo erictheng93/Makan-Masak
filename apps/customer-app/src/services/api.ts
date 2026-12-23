@@ -12,6 +12,7 @@ import {
   clearCustomerAccessToken,
   getCustomerAccessToken,
   hasCustomerAccessToken,
+  setCustomerAccessToken,
 } from "./customerAccessToken";
 
 declare module "axios" {
@@ -25,6 +26,8 @@ declare module "axios" {
      * such.
      */
     credentialCheck?: boolean;
+    /** Set on the one replay that follows a successful token refresh. */
+    sessionRetried?: boolean;
   }
 }
 
@@ -80,6 +83,7 @@ class ApiClient {
   private instance: AxiosInstance;
   private requestInterceptorId?: number;
   private responseInterceptorId?: number;
+  private sessionRefresh: Promise<boolean> | null = null;
 
   constructor() {
     this.instance = axios.create({
@@ -217,7 +221,17 @@ class ApiClient {
           // An order-scoped guest session expiring says nothing about the
           // independently authenticated customer who is viewing that order.
           if (!error.config?.url?.startsWith("/guest-orders/")) {
-            await this.handleAuthError();
+            const config = error.config;
+            if (
+              this.canRefreshSession(config) &&
+              (await this.refreshSession())
+            ) {
+              config.sessionRetried = true;
+              return this.instance.request(config);
+            }
+            // A refresh that could not be answered leaves the token in place:
+            // dropping it would silently turn the next order into a guest one.
+            if (!this.canRefreshSession(config)) await this.handleAuthError();
           }
           throw new ApiException(
             "UNAUTHORIZED" as ApiErrorCodeValue,
@@ -284,6 +298,45 @@ class ApiClient {
       code: "INTERNAL_SERVER_ERROR" as ApiErrorCodeValue,
       message: this.getErrorMessage(status),
     };
+  }
+
+  private canRefreshSession(
+    config: AxiosRequestConfig | undefined,
+  ): config is AxiosRequestConfig {
+    return (
+      !!config &&
+      !config.sessionRetried &&
+      !config.url?.startsWith("/customer/auth/") &&
+      getCustomerAccessToken() !== null
+    );
+  }
+
+  /**
+   * One refresh for every request that 401s at once. Resolves true when a new
+   * access token is in place; a rejected refresh ends the session here.
+   */
+  private refreshSession(): Promise<boolean> {
+    this.sessionRefresh ??= this.instance
+      .post<ApiResponse<{ accessToken?: string }>>(
+        "/customer/auth/refresh",
+        {},
+        { withCredentials: true },
+      )
+      .then(async (response) => {
+        const accessToken = response.data.data?.accessToken;
+        if (accessToken) setCustomerAccessToken(accessToken);
+        else await this.handleAuthError();
+        return !!accessToken;
+      })
+      .catch(async (error: unknown) => {
+        const status = (error as { status?: number }).status;
+        if (status === 401 || status === 403) await this.handleAuthError();
+        return false;
+      })
+      .finally(() => {
+        this.sessionRefresh = null;
+      });
+    return this.sessionRefresh;
   }
 
   private async handleAuthError() {

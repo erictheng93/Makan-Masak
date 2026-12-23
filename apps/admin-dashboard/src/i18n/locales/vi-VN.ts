@@ -2450,6 +2450,10 @@ const viVN: Messages = {
     missingToken: "Thiếu token đặt lại",
   },
   platformOnboarding: {
+    pagination: {
+      previous: "Trang trước",
+      next: "Trang sau",
+    },
     approve: {
       title: "Duyệt đơn đăng ký này?",
       description:
@@ -2927,6 +2931,11 @@ const viVN: Messages = {
         title: "Đơn hàng {orderNumber} đã quá hạn",
         description:
           "Đơn hàng {orderNumber} chưa hoàn tất trong {minutesLate} phút và vẫn ở trạng thái {status}.",
+      },
+      market_double_collection: {
+        title: "Đơn hàng {orderNumber} có thể đã được thanh toán hai lần",
+        description:
+          "Phiên thanh toán chợ của đơn hàng {orderNumber} đã thu tiền hai lần ({heldPayment} và {extraReference}). Hãy kiểm tra cả hai khoản trước khi hoàn tiền.",
       },
       payment_failed: {
         title: "Thanh toán đơn hàng {orderNumber} thất bại",

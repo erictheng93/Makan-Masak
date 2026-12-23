@@ -6,6 +6,7 @@ import {
 const ORDER_SUBMIT_ERROR_KEYS: Record<string, string> = {
   ACTIVE_GUEST_ORDER_EXISTS: "toast.orderSubmitActiveGuestOrder",
   CLIENT_MUTATION_DUPLICATE: "toast.orderSubmitDuplicate",
+  CLIENT_MUTATION_PAYLOAD_MISMATCH: "toast.orderSubmitDuplicate",
   MENU_ITEM_NOT_AVAILABLE: "toast.orderSubmitMenuItemUnavailable",
   MENU_ITEM_UNAVAILABLE: "toast.orderSubmitMenuItemUnavailable",
   INSUFFICIENT_INVENTORY: "toast.orderSubmitInsufficientInventory",

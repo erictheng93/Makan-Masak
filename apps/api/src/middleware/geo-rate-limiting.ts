@@ -86,8 +86,6 @@ const SENSITIVE_KV_RATE_LIMIT_PATHS = [
   // Staff OAuth start/callback/complete: substring match covers every
   // :provider path, so each gets the durable KV counter like /auth/login.
   "/api/v1/auth/oauth",
-  "/api/v1/customers/otp",
-  "/api/v1/customer/otp",
   "/api/v1/realtime/auth/guest-token",
   // Credential-in-body endpoint like guest-token: worth the durable KV counter
   // so group order IDs cannot be probed from a rotating pool of isolates.

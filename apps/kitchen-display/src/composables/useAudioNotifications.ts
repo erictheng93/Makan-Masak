@@ -150,10 +150,29 @@ export function useAudioNotifications() {
     recentlyConfirmed.set(String(orderId), now);
   };
 
+  // Orders a catch-up fetch already chimed for: their late event stays quiet.
+  const announcedByFetch = new Map<string, number>();
+
+  const announceMissedOrders = async (orderIds: string[]) => {
+    const now = Date.now();
+    orderIds.forEach((id) => announcedByFetch.set(id, now));
+    await playNewOrderSound();
+  };
+
   // SSE Event Handlers
   const handleSSEEvent = async (event: KitchenSSEEvent) => {
     const rawEventData = event.payload ?? event.data;
     const eventData = isRecord(rawEventData) ? rawEventData : {};
+    const fetchedAt = announcedByFetch.get(
+      String(eventData.orderId ?? event.orderId),
+    );
+    if (
+      eventData.status === "confirmed" &&
+      fetchedAt !== undefined &&
+      Date.now() - fetchedAt <= CONFIRM_ANNOUNCE_WINDOW_MS
+    ) {
+      return;
+    }
 
     switch (event.type) {
       case "NEW_ORDER":
@@ -373,6 +392,7 @@ export function useAudioNotifications() {
 
     // Event Handlers
     handleSSEEvent,
+    announceMissedOrders,
     handleOrderStartCooking,
     handleOrderMarkReady,
     handleOrderComplete,

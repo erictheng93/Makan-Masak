@@ -1,6 +1,6 @@
 // apps/api/src/features/forecast/services/ForecastService.ts
 import { drizzle } from "drizzle-orm/d1";
-import { eq, and, sql, inArray, isNull } from "drizzle-orm";
+import { eq, and, sql, inArray, isNull, gte, lt } from "drizzle-orm";
 import {
   forecastCache,
   menuItems,
@@ -33,6 +33,23 @@ interface CachedItemData {
   menuItemName?: string;
   trendPercent?: number;
   historicalAvg?: number;
+}
+
+function addDays(date: string, days: number): string {
+  return new Date(Date.parse(date) + days * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+/**
+ * Sargable `created_at` range that contains every instant of the business dates
+ * `from`..`to` in any supported offset; the exact date filter stays beside it.
+ */
+function createdAround(from: string, to: string) {
+  return and(
+    gte(orders.createdAt, new Date(addDays(from, -1))),
+    lt(orders.createdAt, new Date(addDays(to, 2))),
+  );
 }
 
 export class ForecastService implements IForecastService {
@@ -309,6 +326,7 @@ export class ForecastService implements IForecastService {
             "paid",
           ]),
           sql`${orderItems.status} != 'cancelled'`,
+          createdAround(startDate, endDate),
           sql`${actualOrderDate} >= ${startDate}`,
           sql`${actualOrderDate} <= ${endDate}`,
         ),
@@ -564,6 +582,7 @@ export class ForecastService implements IForecastService {
           ]),
           sql`${orderItems.status} != 'cancelled'`,
           sql`CAST(${strftimeFromUnixMs("%w", orders.createdAt, offsetMinutes)} AS INTEGER) = ${weekday}`,
+          createdAround(addDays(targetDate, -HISTORICAL_WEEKS * 7), targetDate),
           sql`${orderDate} >= DATE(${targetDate}, '-' || ${HISTORICAL_WEEKS * 7} || ' days')`,
           sql`${orderDate} < ${targetDate}`,
         ),
@@ -571,12 +590,34 @@ export class ForecastService implements IForecastService {
       .groupBy(orderItems.menuItemId, orderDate)
       .orderBy(sql`${orderDate} DESC`);
 
-    const grouped: Record<string, { name: string; weeklySales: number[] }> = {};
+    // Same-weekday slots, newest first. A week that has not finished yet (the
+    // target is more than a week ahead) says nothing about demand.
+    const today = getBusinessDate(offsetMinutes);
+    const slots = Array.from({ length: HISTORICAL_WEEKS }, (_, i) =>
+      addDays(targetDate, -7 * (i + 1)),
+    ).filter((date) => date < today);
+
+    const sales = new Map<number, Map<string, number>>();
+    const names = new Map<number, string>();
     for (const row of result) {
-      if (!grouped[row.menuItemId]) {
-        grouped[row.menuItemId] = { name: row.itemName, weeklySales: [] };
-      }
-      grouped[row.menuItemId].weeklySales.push(row.quantitySum);
+      names.set(row.menuItemId, row.itemName);
+      const byDate = sales.get(row.menuItemId) ?? new Map<string, number>();
+      byDate.set(row.orderDate, row.quantitySum);
+      sales.set(row.menuItemId, byDate);
+    }
+
+    const grouped: Record<string, { name: string; weeklySales: number[] }> = {};
+    for (const [menuItemId, byDate] of sales) {
+      // Weeks without a sale after the first one are real zeroes; weeks before
+      // it are unknown (the item may not have been on the menu).
+      const weeks = Math.max(
+        0,
+        ...slots.map((date, i) => (byDate.has(date) ? i + 1 : 0)),
+      );
+      grouped[menuItemId] = {
+        name: names.get(menuItemId)!,
+        weeklySales: slots.slice(0, weeks).map((date) => byDate.get(date) ?? 0),
+      };
     }
 
     return grouped;
@@ -619,7 +660,11 @@ export class ForecastService implements IForecastService {
       weeklySales.length;
     const stdDev = Math.sqrt(variance);
     const cv = historicalAvg > 0 ? stdDev / historicalAvg : 1;
-    const confidence = Math.max(0, Math.min(1, 1 - cv));
+    // A short history cannot be certain: one week of sales has no variance.
+    const confidence = Math.max(
+      0,
+      Math.min(1 - cv, weeklySales.length / HISTORICAL_WEEKS),
+    );
 
     return {
       menuItemId,

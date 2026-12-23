@@ -54,6 +54,7 @@
 </template>
 
 <script setup lang="ts">
+import { toLocalDateStr } from "@/utils/dateUtils";
 import { ref, computed, onMounted } from "vue";
 import { useI18n } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
@@ -150,13 +151,13 @@ const fetchData = async () => {
 
   try {
     const now = new Date();
-    const endDate = now.toISOString().split("T")[0];
-    const startDate = new Date(
-      now.getTime() -
-        (selectedPeriod.value === "month" ? 30 : 7) * 24 * 60 * 60 * 1000,
-    )
-      .toISOString()
-      .split("T")[0];
+    const endDate = toLocalDateStr(now);
+    const startDate = toLocalDateStr(
+      new Date(
+        now.getTime() -
+          (selectedPeriod.value === "month" ? 30 : 7) * 24 * 60 * 60 * 1000,
+      ),
+    );
 
     const report = await schedulingService.getAttendanceReport(
       restaurantId,

@@ -94,10 +94,10 @@
     "file": "apps/kitchen-display/src/services/offlineService.ts",
     "helper": "describeErrorForLog",
     "occurrence": 1,
-    "code": "action.error = describeErrorForLog(error, \"Sync failed\");",
+    "code": "error: describeErrorForLog(error, \"Offline action is not replayable\"),",
     "category": "queued-action-record",
     "plan": "retain",
-    "rationale": "Recorded on the queued action for retry bookkeeping. No template renders OfflineAction.error, and for retries before the last one this is the only place the reason survives."
+    "rationale": "Marks a queued action that can never be replayed as a permanent failure. The sync loop records it on the action for diagnosis; no template renders OfflineAction.error."
   },
   {
     "app": "kitchen-display",

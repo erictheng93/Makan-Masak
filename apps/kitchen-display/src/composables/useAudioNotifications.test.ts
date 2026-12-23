@@ -340,3 +340,36 @@ describe("useAudioNotifications", () => {
     wrapper.unmount();
   });
 });
+
+describe("useAudioNotifications catch-up chime", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+  });
+
+  it("chimes once for missed orders and stays quiet on their late events", async () => {
+    let notifications: ReturnType<typeof useAudioNotifications> | undefined;
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          notifications = useAudioNotifications();
+          return () => null;
+        },
+      }),
+    );
+
+    await notifications!.announceMissedOrders(["a", "b"]);
+    await notifications!.handleSSEEvent(
+      kitchenEvent("ORDER_STATUS_UPDATE", {
+        orderId: "a",
+        status: "confirmed",
+      }),
+    );
+    await notifications!.handleSSEEvent(
+      kitchenEvent("NEW_ORDER", { orderId: "b", status: "confirmed" }),
+    );
+
+    expect(audioService.playNewOrder).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
+});

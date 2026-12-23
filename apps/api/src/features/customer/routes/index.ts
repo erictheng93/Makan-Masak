@@ -1394,24 +1394,40 @@ async function enforceOtpRateLimit(
   phone: string,
   ip: string | undefined,
 ): Promise<void> {
-  const phoneKey = `customer_otp_phone:${phone}`;
-  const ipKey = `customer_otp_ip:${ip ?? "unknown"}`;
-  const store = ephemeralStore(env);
-  const phoneCount = Number((await store.get(phoneKey)) ?? "0");
-  const ipCount = Number((await store.get(ipKey)) ?? "0");
-
-  if (phoneCount >= 3 || ipCount >= 10) {
+  const allowed = await consumeRateLimit(
+    env,
+    { key: `customer_otp_ip:${ip ?? "unknown"}`, limit: 10 },
+    { key: `customer_otp_phone:${phone}`, limit: 3 },
+    60 * 60,
+  );
+  if (!allowed) {
     throw badRequest("Too many OTP requests", "OTP_RATE_LIMITED");
   }
+}
 
-  await Promise.all([
-    store.put(phoneKey, String(phoneCount + 1), {
-      expirationTtl: 60 * 60,
-    }),
-    store.put(ipKey, String(ipCount + 1), {
-      expirationTtl: 60 * 60,
-    }),
-  ]);
+type RateBudget = { key: string; limit: number };
+
+/** Spend one attempt from both the IP and the identifier budget, or refuse. */
+async function consumeRateLimit(
+  env: Env,
+  ip: RateBudget,
+  identifier: RateBudget,
+  expirationTtl: number,
+): Promise<boolean> {
+  const store = ephemeralStore(env);
+  const budgets = [ip, identifier];
+  // Read first so a request already over one limit spends neither budget.
+  const counts = await Promise.all(budgets.map(({ key }) => store.get(key)));
+  if (budgets.some(({ limit }, i) => Number(counts[i] ?? "0") >= limit)) {
+    return false;
+  }
+  // The increments enforce the limits under parallel requests. IP goes first,
+  // so an IP over budget cannot use up other people's identifier budgets.
+  for (const { key, limit } of budgets) {
+    const count = await store.increment(key, { limit, expirationTtl });
+    if (count === null) return false;
+  }
+  return true;
 }
 
 async function readOptionalJson(
@@ -1494,27 +1510,21 @@ async function enforcePasswordRateLimit<E extends { Bindings: Env }>(
   purpose: string,
   identifier: string,
 ): Promise<void> {
-  const identifierKey = `customer_password_${purpose}_identifier:${identifier}`;
-  const ipKey = `customer_password_${purpose}_ip:${clientIp(c)}`;
-  const store = ephemeralStore(c.env);
-  const identifierCount = Number((await store.get(identifierKey)) ?? "0");
-  const ipCount = Number((await store.get(ipKey)) ?? "0");
-
-  if (
-    identifierCount >= PASSWORD_RATE_LIMIT_IDENTIFIER_MAX ||
-    ipCount >= PASSWORD_RATE_LIMIT_IP_MAX
-  ) {
+  const allowed = await consumeRateLimit(
+    c.env,
+    {
+      key: `customer_password_${purpose}_ip:${clientIp(c)}`,
+      limit: PASSWORD_RATE_LIMIT_IP_MAX,
+    },
+    {
+      key: `customer_password_${purpose}_identifier:${identifier}`,
+      limit: PASSWORD_RATE_LIMIT_IDENTIFIER_MAX,
+    },
+    PASSWORD_RATE_LIMIT_TTL_SECONDS,
+  );
+  if (!allowed) {
     throw badRequest("Too many requests", "PASSWORD_RATE_LIMITED");
   }
-
-  await Promise.all([
-    store.put(identifierKey, String(identifierCount + 1), {
-      expirationTtl: PASSWORD_RATE_LIMIT_TTL_SECONDS,
-    }),
-    store.put(ipKey, String(ipCount + 1), {
-      expirationTtl: PASSWORD_RATE_LIMIT_TTL_SECONDS,
-    }),
-  ]);
 }
 
 async function loadPasswordIdentity(

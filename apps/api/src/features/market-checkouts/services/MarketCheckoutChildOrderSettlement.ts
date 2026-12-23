@@ -254,7 +254,8 @@ export async function settleMarketCheckoutChildOrdersRefunded(
     .where(
       and(
         inArray(paymentTransactions.transactionId, transactionIds),
-        eq(paymentTransactions.status, "paid"),
+        // A partially refunded share can still be refunded in full.
+        inArray(paymentTransactions.status, ["paid", "partial_refunded"]),
       ),
     )
     .all();

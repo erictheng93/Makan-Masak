@@ -672,7 +672,7 @@ describe("authentication routes", () => {
     expect(response.status).toBe(401);
   });
 
-  it("gets and updates profiles only for self or admins", async () => {
+  it("lets admins view profiles but only the owner update one", async () => {
     currentUser.value = { id: "user-7", username: "owner", role: 1 };
 
     let response = await request("/profile/user-7").res;
@@ -689,15 +689,21 @@ describe("authentication routes", () => {
     expect(response.status).toBe(404);
 
     response = await request("/profile/user-8", "PUT", {
+      email: "takeover@example.test",
+    }).res;
+    expect(response.status).toBe(403);
+    expect(service.updateUserProfile).not.toHaveBeenCalled();
+
+    response = await request("/profile/user-1", "PUT", {
       fullName: "Updated User",
     }).res;
     expect(response.status).toBe(200);
-    expect(service.updateUserProfile).toHaveBeenCalledWith("user-8", {
+    expect(service.updateUserProfile).toHaveBeenCalledWith("user-1", {
       fullName: "Updated User",
     });
 
     service.updateUserProfile.mockResolvedValueOnce(null);
-    response = await request("/profile/user-8", "PUT", {
+    response = await request("/profile/user-1", "PUT", {
       fullName: "Updated User",
     }).res;
     expect(response.status).toBe(400);

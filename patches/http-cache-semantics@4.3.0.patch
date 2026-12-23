@@ -1,8 +1,8 @@
 diff --git a/index.js b/index.js
-index f01e9a16b..22d492f2a 100644
+index 56c2602..f20653d 100644
 --- a/index.js
 +++ b/index.js
-@@ -395,7 +395,7 @@ module.exports = class CachePolicy {
+@@ -396,7 +396,7 @@ module.exports = class CachePolicy {
          this._assertRequestHasHeaders(req);
  
          // In all circumstances, a cache MUST NOT ignore the must-revalidate directive
@@ -11,7 +11,7 @@ index f01e9a16b..22d492f2a 100644
              return this._evaluateRequestMissResult(req);
          }
  
-@@ -587,6 +587,20 @@ module.exports = class CachePolicy {
+@@ -610,6 +610,20 @@ module.exports = class CachePolicy {
          return toNumberOrZero(this._resHeaders.age);
      }
  
@@ -32,7 +32,7 @@ index f01e9a16b..22d492f2a 100644
      /**
       * Possibly outdated value of applicable max-age (or heuristic equivalent) in seconds.
       * This counts since response's `Date`.
-@@ -597,29 +611,11 @@ module.exports = class CachePolicy {
+@@ -620,29 +634,11 @@ module.exports = class CachePolicy {
       * @returns {number} The max-age value in seconds.
       */
      maxAge() {
@@ -63,7 +63,7 @@ index f01e9a16b..22d492f2a 100644
              // if a response includes the s-maxage directive, a shared cache recipient MUST ignore the Expires field.
              if (this._rescc['s-maxage']) {
                  return toNumberOrZero(this._rescc['s-maxage']);
-@@ -683,7 +679,9 @@ module.exports = class CachePolicy {
+@@ -706,7 +702,9 @@ module.exports = class CachePolicy {
       * @returns {boolean} `true` if `stale-if-error` condition allows use of a stale response.
       */
      _useStaleIfError() {
@@ -74,7 +74,7 @@ index f01e9a16b..22d492f2a 100644
      }
  
      /** See `evaluateRequest()` for a more complete solution
-@@ -691,7 +689,9 @@ module.exports = class CachePolicy {
+@@ -714,7 +712,9 @@ module.exports = class CachePolicy {
       */
      useStaleWhileRevalidate() {
          const swr = toNumberOrZero(this._rescc['stale-while-revalidate']);
