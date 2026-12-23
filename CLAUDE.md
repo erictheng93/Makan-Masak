@@ -202,7 +202,7 @@ them has a snapshot.
   surfaces as `ERR_PNPM_UNSUPPORTED_ENGINE` from `pnpm verify:push` before a
   single check runs. After a dependency bump, recompute the floor from every
   `engines` range in `pnpm-lock.yaml` rather than trusting this number.
-- pnpm 12 (required — repo pins `pnpm@12.3.4` via `packageManager`; engines floor is `>=8.0.0`, enforced by `engineStrict` in `pnpm-workspace.yaml`)
+- pnpm 12 (required — repo pins `pnpm@12.30.1` via `packageManager`; engines floor is `>=8.0.0`, enforced by `engineStrict` in `pnpm-workspace.yaml`)
 
   **Every pnpm setting lives in `pnpm-workspace.yaml`.** pnpm 11 stopped reading
   `package.json#pnpm` and restricted `.npmrc` to auth and registry settings, and
