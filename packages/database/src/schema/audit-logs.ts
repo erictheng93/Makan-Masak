@@ -23,6 +23,7 @@ export const AUDIT_ACTIONS = {
   MENU_CREATE: "menu_create",
   MENU_UPDATE: "menu_update",
   MENU_DELETE: "menu_delete",
+  MENU_RESTORE: "menu_restore",
   MENU_VIEW: "menu_view",
 
   // 餐廳資料與設定：resource 為 restaurants 或 restaurant_service_items。
