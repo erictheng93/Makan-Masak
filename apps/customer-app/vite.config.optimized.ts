@@ -152,18 +152,26 @@ export default defineConfig({
     // Optimize chunk size
     chunkSizeWarningLimit: 500, // Warn if chunk > 500KB
 
-    rollupOptions: {
+    rolldownOptions: {
       output: {
         // Optimized manual chunks strategy
-        manualChunks: {
-          // Core framework (98KB - acceptable)
-          "vue-vendor": ["vue", "vue-router", "pinia"],
+        codeSplitting: {
+          groups: [
+            // Core framework (98KB - acceptable)
+            {
+              name: "vue-vendor",
+              test: /node_modules\/(vue|vue-router|pinia)\//,
+            },
 
-          // UI libraries (minimal size)
-          "ui-vendor": ["@headlessui/vue", "@heroicons/vue"],
+            // UI libraries (minimal size)
+            {
+              name: "ui-vendor",
+              test: /node_modules\/@(headlessui|heroicons)\/vue\//,
+            },
 
-          // Utilities (42KB - acceptable)
-          "utils-vendor": ["axios"],
+            // Utilities (42KB - acceptable)
+            { name: "utils-vendor", test: /node_modules\/axios\// },
+          ],
         },
 
         // Optimize chunk naming for better caching
@@ -178,7 +186,6 @@ export default defineConfig({
 
       // Tree shaking and optimization
       treeshake: {
-        preset: "recommended",
         moduleSideEffects: false,
       },
     },

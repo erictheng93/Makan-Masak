@@ -47,13 +47,13 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         // App shell only: root files (index.html, icons, push/cleanup scripts)
-        // plus the entry and the vendor chunks index.html modulepreloads.
+        // plus the entry and the shared chunks index.html modulepreloads.
         // Route chunks and lazy libraries (maplibre, zxing, pmtiles...) are
-        // cached on first use by the /assets/ rule below. A new eager vendor
+        // cached on first use by the /assets/ rule below. A new eager
         // chunk must be added here, otherwise it is only runtime-cached.
         globPatterns: [
           "*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff2}",
-          "assets/{index,vendor,vue-core,vue-router,vue-i18n,intlify,pinia,tanstack-query,heroicons,zod,axios}-*.{js,css}",
+          "assets/{index,rolldown-runtime,helpers,src,api,i18n,vendor,vue-core,vue-router,vue-i18n,intlify,pinia,tanstack-query,heroicons,zod,axios}-*.{js,css}",
         ],
         runtimeCaching: [
           // Hashed, immutable build output. Only 200s are stored: the Pages
@@ -174,91 +174,112 @@ export default defineConfig({
     __INTLIFY_DROP_MESSAGE_COMPILER__: false,
   },
   build: {
-    target: "esnext",
+    // Browser floor from docs/requirements.md 5.5. "esnext" lets the bundler emit
+    // static class blocks and `@media (width >= 768px)`, which Safari before
+    // 16.4 cannot parse.
+    target: ["chrome90", "edge90", "firefox88", "safari14"],
     outDir: "dist",
     sourcemap: process.env.NODE_ENV !== "production", // SECURITY FIX: Disable sourcemaps in production
-    rollupOptions: {
+    rolldownOptions: {
+      treeshake: {
+        // console.error/console.warn survive production builds on purpose.
+        // Dropping every console call is what let #60 present as a blank page
+        // with a clean console for four days: router.onError's only diagnostic
+        // was minified away.
+        manualPureFunctions:
+          process.env.NODE_ENV === "production"
+            ? ["console.log", "console.info", "console.debug"]
+            : [],
+      },
       output: {
-        manualChunks: (id) => {
-          // Core vendor chunks
-          if (
-            id.includes("node_modules/vue/") ||
-            id.includes("node_modules/@vue/")
-          ) {
-            return "vue-core";
-          }
-          if (id.includes("node_modules/vue-router/")) {
-            return "vue-router";
-          }
-          if (id.includes("node_modules/pinia/")) {
-            return "pinia";
-          }
+        comments: { legal: false },
+        codeSplitting: {
+          groups: [
+            // Higher priority, or the first group that imports one of these
+            // absorbs it and every page then loads that library eagerly.
+            {
+              name: "helpers",
+              test: /@oxc-project[\\/+]runtime|vite[\\/]preload-helper/,
+              priority: 1,
+            },
+            {
+              name: "vue-core",
+              test: /node_modules[\\/](@?vue)[\\/]/,
+              priority: 1,
+            },
+            {
+              name: (id) => {
+                if (id.includes("node_modules/vue-router/")) {
+                  return "vue-router";
+                }
+                if (id.includes("node_modules/pinia/")) {
+                  return "pinia";
+                }
 
-          // UI libraries - split into separate chunks
-          if (id.includes("node_modules/@headlessui/vue")) {
-            return "headlessui";
-          }
-          if (id.includes("node_modules/@heroicons/vue")) {
-            return "heroicons";
-          }
+                // UI libraries - split into separate chunks
+                if (id.includes("node_modules/@headlessui/vue")) {
+                  return "headlessui";
+                }
+                if (id.includes("node_modules/@heroicons/vue")) {
+                  return "heroicons";
+                }
 
-          // Utils - keep commonly used together
-          if (id.includes("node_modules/axios/")) {
-            return "axios";
-          }
+                // Utils - keep commonly used together
+                if (id.includes("node_modules/axios/")) {
+                  return "axios";
+                }
 
-          // QR code libraries - lazy load these large libraries
-          if (id.includes("node_modules/@zxing/library")) {
-            return "zxing-qr";
-          }
+                // QR code libraries - lazy load these large libraries
+                if (id.includes("node_modules/@zxing/library")) {
+                  return "zxing-qr";
+                }
 
-          // PWA-specific chunks
-          if (id.includes("node_modules/workbox-")) {
-            return "workbox";
-          }
-          if (id.includes("node_modules/idb")) {
-            return "idb";
-          }
+                // PWA-specific chunks
+                if (id.includes("node_modules/workbox-")) {
+                  return "workbox";
+                }
+                if (id.includes("node_modules/idb")) {
+                  return "idb";
+                }
 
-          // VueUse composables
-          if (id.includes("node_modules/@vueuse/core")) {
-            return "vueuse";
-          }
+                // VueUse composables
+                if (id.includes("node_modules/@vueuse/core")) {
+                  return "vueuse";
+                }
 
-          // TanStack Query
-          if (id.includes("node_modules/@tanstack/vue-query")) {
-            return "tanstack-query";
-          }
+                // TanStack Query
+                if (id.includes("node_modules/@tanstack/vue-query")) {
+                  return "tanstack-query";
+                }
 
-          // Other node_modules
-          if (id.includes("node_modules/")) {
-            if (id.includes("node_modules/maplibre-gl/")) {
-              return "maplibre";
-            }
-            if (id.includes("node_modules/pmtiles/")) {
-              return "pmtiles";
-            }
-            if (id.includes("node_modules/vue-i18n/")) {
-              return "vue-i18n";
-            }
-            if (id.includes("node_modules/@intlify/")) {
-              return "intlify";
-            }
-            if (id.includes("node_modules/@vueuse/")) {
-              return "vueuse";
-            }
-            if (id.includes("node_modules/zod/")) {
-              return "zod";
-            }
-            return "vendor";
-          }
+                // Other node_modules
+                if (id.includes("node_modules/")) {
+                  if (id.includes("node_modules/maplibre-gl/")) {
+                    return "maplibre";
+                  }
+                  if (id.includes("node_modules/pmtiles/")) {
+                    return "pmtiles";
+                  }
+                  if (id.includes("node_modules/vue-i18n/")) {
+                    return "vue-i18n";
+                  }
+                  if (id.includes("node_modules/@intlify/")) {
+                    return "intlify";
+                  }
+                  if (id.includes("node_modules/@vueuse/")) {
+                    return "vueuse";
+                  }
+                  if (id.includes("node_modules/zod/")) {
+                    return "zod";
+                  }
+                  return "vendor";
+                }
+              },
+            },
+          ],
         },
       },
     },
-    // Terser becomes pathologically slow when the CSP-safe Vue I18n JIT
-    // compiler is retained. esbuild preserves the existing production stripping
-    // behavior without making the build impractical.
-    minify: "esbuild",
     cssMinify: true,
     // MapLibre is isolated behind MarketLocationMap's async component. The
     // higher limit keeps the production build warning focused on unexpected
@@ -306,19 +327,8 @@ export default defineConfig({
     ],
     exclude: ["@zxing/library"],
   },
-  css: {
-    devSourcemap: process.env.NODE_ENV !== "production", // SECURITY FIX: Disable CSS sourcemaps in production
-  },
-  esbuild: {
-    // console.error/console.warn survive production builds on purpose. Dropping
-    // every console call is what let #60 present as a blank page with a clean
-    // console for four days: router.onError's only diagnostic was minified away.
-    drop: process.env.NODE_ENV === "production" ? ["debugger"] : [],
-    pure:
-      process.env.NODE_ENV === "production"
-        ? ["console.log", "console.info", "console.debug"]
-        : [],
-    legalComments: "none",
+  dev: {
+    sourcemap: { js: true, css: process.env.NODE_ENV !== "production" }, // SECURITY FIX: Disable CSS sourcemaps in production
   },
   // 環境變量配置
   envPrefix: "VITE_",

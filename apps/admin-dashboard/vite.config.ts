@@ -95,95 +95,107 @@ export default defineConfig({
       },
     },
   },
-  esbuild:
-    process.env.NODE_ENV === "production"
-      ? {
-          drop: ["debugger"],
-          pure: ["console.log", "console.debug", "console.info"],
-        }
-      : {},
   build: {
-    target: "esnext",
+    // Browser floor from docs/requirements.md 5.5. "esnext" lets the bundler emit
+    // static class blocks and `@media (width >= 768px)`, which Safari before
+    // 16.4 cannot parse.
+    target: ["chrome90", "edge90", "firefox88", "safari14"],
     outDir: "dist",
     sourcemap: process.env.NODE_ENV !== "production", // SECURITY FIX: Disable sourcemaps in production
-    minify: "esbuild",
     cssMinify: true,
     chunkSizeWarningLimit: 500,
     reportCompressedSize: true,
-    rollupOptions: {
+    rolldownOptions: {
+      treeshake: {
+        manualPureFunctions:
+          process.env.NODE_ENV === "production"
+            ? ["console.log", "console.debug", "console.info"]
+            : [],
+      },
       output: {
-        manualChunks: (id) => {
-          // Vue core ecosystem
-          if (
-            id.includes("node_modules/vue/") ||
-            id.includes("node_modules/@vue/")
-          ) {
-            return "vue-core";
-          }
-          if (id.includes("node_modules/vue-router/")) {
-            return "vue-router";
-          }
-          if (id.includes("node_modules/pinia/")) {
-            return "pinia";
-          }
+        codeSplitting: {
+          groups: [
+            // Higher priority, or the first group that imports one of these
+            // absorbs it and every page then loads that library eagerly.
+            {
+              name: "helpers",
+              test: /@oxc-project[\\/+]runtime|vite[\\/]preload-helper/,
+              priority: 1,
+            },
+            {
+              name: "vue-core",
+              test: /node_modules[\\/](@?vue)[\\/]/,
+              priority: 1,
+            },
+            {
+              name: (id) => {
+                if (id.includes("node_modules/vue-router/")) {
+                  return "vue-router";
+                }
+                if (id.includes("node_modules/pinia/")) {
+                  return "pinia";
+                }
 
-          // UI libraries - split into separate chunks
-          if (id.includes("node_modules/@headlessui/vue")) {
-            return "headlessui";
-          }
-          if (id.includes("node_modules/@heroicons/vue")) {
-            return "heroicons";
-          }
-          if (id.includes("node_modules/lucide-vue-next")) {
-            return "lucide";
-          }
-          if (id.includes("node_modules/vue-toastification")) {
-            return "toastification";
-          }
+                // UI libraries - split into separate chunks
+                if (id.includes("node_modules/@headlessui/vue")) {
+                  return "headlessui";
+                }
+                if (id.includes("node_modules/@heroicons/vue")) {
+                  return "heroicons";
+                }
+                if (id.includes("node_modules/lucide-vue-next")) {
+                  return "lucide";
+                }
+                if (id.includes("node_modules/vue-toastification")) {
+                  return "toastification";
+                }
 
-          // Heavy charting libraries - lazy load
-          if (id.includes("node_modules/chart.js")) {
-            return "chartjs";
-          }
-          if (id.includes("node_modules/vue-chartjs")) {
-            return "vue-chartjs";
-          }
+                // Heavy charting libraries - lazy load
+                if (id.includes("node_modules/chart.js")) {
+                  return "chartjs";
+                }
+                if (id.includes("node_modules/vue-chartjs")) {
+                  return "vue-chartjs";
+                }
 
-          // i18n
-          if (id.includes("node_modules/vue-i18n")) {
-            return "i18n";
-          }
-          if (id.includes("node_modules/@intlify")) {
-            return "intlify";
-          }
+                // i18n
+                if (id.includes("node_modules/vue-i18n")) {
+                  return "i18n";
+                }
+                if (id.includes("node_modules/@intlify")) {
+                  return "intlify";
+                }
 
-          // Utils
-          if (id.includes("node_modules/axios")) {
-            return "axios";
-          }
-          if (id.includes("node_modules/zod")) {
-            return "zod";
-          }
-          if (id.includes("node_modules/date-fns")) {
-            return "date-fns";
-          }
-          if (id.includes("node_modules/xlsx")) {
-            return "xlsx";
-          }
-          if (id.includes("node_modules/jspdf")) {
-            return "jspdf";
-          }
-          if (id.includes("node_modules/qrcode")) {
-            return "qrcode";
-          }
-          if (id.includes("node_modules/papaparse")) {
-            return "papaparse";
-          }
+                // Utils
+                if (id.includes("node_modules/axios")) {
+                  return "axios";
+                }
+                if (id.includes("node_modules/zod")) {
+                  return "zod";
+                }
+                if (id.includes("node_modules/date-fns")) {
+                  return "date-fns";
+                }
+                if (id.includes("node_modules/xlsx")) {
+                  return "xlsx";
+                }
+                if (id.includes("node_modules/jspdf")) {
+                  return "jspdf";
+                }
+                if (id.includes("node_modules/qrcode")) {
+                  return "qrcode";
+                }
+                if (id.includes("node_modules/papaparse")) {
+                  return "papaparse";
+                }
 
-          // Other node_modules
-          if (id.includes("node_modules/")) {
-            return "vendor";
-          }
+                // Other node_modules
+                if (id.includes("node_modules/")) {
+                  return "vendor";
+                }
+              },
+            },
+          ],
         },
       },
     },
@@ -192,7 +204,7 @@ export default defineConfig({
     include: ["vue", "vue-router", "pinia", "axios", "date-fns"],
     exclude: ["chart.js", "vue-chartjs"],
   },
-  css: {
-    devSourcemap: process.env.NODE_ENV !== "production",
+  dev: {
+    sourcemap: { js: true, css: process.env.NODE_ENV !== "production" },
   },
 });

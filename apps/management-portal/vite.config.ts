@@ -51,35 +51,43 @@ export default defineConfig({
     },
   },
   build: {
-    target: "esnext",
+    // Browser floor from docs/requirements.md 5.5. "esnext" lets the bundler emit
+    // static class blocks and `@media (width >= 768px)`, which Safari before
+    // 16.4 cannot parse.
+    target: ["chrome90", "edge90", "firefox88", "safari14"],
     outDir: "dist",
     sourcemap: process.env.NODE_ENV !== "production",
-    minify: "esbuild",
     cssMinify: true,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: (id) => {
-          if (
-            id.includes("node_modules/vue/") ||
-            id.includes("node_modules/@vue/")
-          ) {
-            return "vue-core";
-          }
-          if (id.includes("node_modules/vue-router/")) {
-            return "vue-router";
-          }
-          if (id.includes("node_modules/pinia/")) {
-            return "pinia";
-          }
-          if (
-            id.includes("node_modules/@headlessui/vue") ||
-            id.includes("node_modules/@heroicons/vue")
-          ) {
-            return "ui";
-          }
-          if (id.includes("node_modules/")) {
-            return "vendor";
-          }
+        codeSplitting: {
+          groups: [
+            // Higher priority, or the first group that imports Vue absorbs it.
+            {
+              name: "vue-core",
+              test: /node_modules[\\/](@?vue)[\\/]/,
+              priority: 1,
+            },
+            {
+              name: (id) => {
+                if (id.includes("node_modules/vue-router/")) {
+                  return "vue-router";
+                }
+                if (id.includes("node_modules/pinia/")) {
+                  return "pinia";
+                }
+                if (
+                  id.includes("node_modules/@headlessui/vue") ||
+                  id.includes("node_modules/@heroicons/vue")
+                ) {
+                  return "ui";
+                }
+                if (id.includes("node_modules/")) {
+                  return "vendor";
+                }
+              },
+            },
+          ],
         },
       },
     },

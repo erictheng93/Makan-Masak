@@ -57,11 +57,16 @@ describe("customer-app production config", () => {
 
   it("keeps console.error in production so fatal errors stay visible", async () => {
     const { default: viteConfig } = await import("../../vite.config");
-    const drop = (viteConfig as UserConfig).esbuild
-      ? ((viteConfig as UserConfig).esbuild as { drop?: string[] }).drop
-      : undefined;
+    const { treeshake, output } = (viteConfig as UserConfig).build!
+      .rolldownOptions as {
+      treeshake: { manualPureFunctions: string[] };
+      output: { minify?: unknown };
+    };
 
-    expect(drop ?? []).not.toContain("console");
+    // The default minifier options keep console; only this list removes calls.
+    expect(output.minify).toBeUndefined();
+    expect(treeshake.manualPureFunctions).not.toContain("console.error");
+    expect(treeshake.manualPureFunctions).not.toContain("console.warn");
   });
 
   it("guards the development OTP echo behind Vite dev mode", () => {
