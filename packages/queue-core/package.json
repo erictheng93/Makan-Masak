@@ -24,9 +24,9 @@
   "license": "MIT",
   "devDependencies": {
     "@typescript/native": "npm:typescript@^7.0.2",
-    "@vitest/coverage-v8": "^4.1.9",
+    "@vitest/coverage-v8": "^5.1.2",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "vitest": "^4.1.0"
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@makanmasak/shared-types": "workspace:*",

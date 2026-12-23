@@ -32,8 +32,8 @@
   "devDependencies": {
     "@types/node": "^25.0.5",
     "@vitejs/plugin-vue": "^6.1.2",
-    "@vitest/coverage-v8": "^4.1.9",
-    "@vitest/ui": "^4.1.9",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@vitest/ui": "^5.1.2",
     "@vue/test-utils": "^2.4.0",
     "autoprefixer": "^10.4.0",
     "jsdom": "^27.4.0",
@@ -41,7 +41,7 @@
     "tailwindcss": "^3.4.0",
     "typescript": "^6.0.3",
     "vite": "^8.4.5",
-    "vitest": "^4.1.0",
+    "vitest": "^5.1.2",
     "vue-tsc": "^3.0.6",
     "wrangler": "^4.175.0"
   }

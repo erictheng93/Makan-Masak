@@ -141,6 +141,10 @@ async function withSilencedRouteError<T>(
   }
 }
 
+// Routes build their middleware at import; mocks are cleared before each test.
+const rateLimitSetup = [...rateLimitMiddleware.mock.calls];
+const idempotencySetup = [...idempotencyMiddleware.mock.calls];
+
 describe("reservations routes", () => {
   beforeEach(() => {
     currentUser.value = {
@@ -284,43 +288,49 @@ describe("reservations routes", () => {
 
     expect(rejected.status).toBe(400);
     expect(createReservation).not.toHaveBeenCalled();
-    expect(rateLimitMiddleware).toHaveBeenCalledWith(
+    expect(rateLimitSetup).toContainEqual([
       expect.objectContaining({
         keyPrefix: "public_reservation_create",
         maxRequests: 5,
         windowMs: 15 * 60 * 1000,
       }),
-    );
-    expect(rateLimitMiddleware).toHaveBeenCalledWith(
+    ]);
+    expect(rateLimitSetup).toContainEqual([
       expect.objectContaining({
         keyPrefix: "public_reservation_lookup",
         maxRequests: 20,
         windowMs: 15 * 60 * 1000,
       }),
-    );
-    expect(rateLimitMiddleware).toHaveBeenCalledWith(
+    ]);
+    expect(rateLimitSetup).toContainEqual([
       expect.objectContaining({
         keyPrefix: "public_reservation_availability",
         maxRequests: 30,
         windowMs: 60 * 1000,
       }),
-    );
-    expect(rateLimitMiddleware).toHaveBeenCalledWith(
+    ]);
+    expect(rateLimitSetup).toContainEqual([
       expect.objectContaining({
         keyPrefix: "public_reservation_cancel",
         maxRequests: 10,
         windowMs: 15 * 60 * 1000,
       }),
-    );
-    expect(idempotencyMiddleware).toHaveBeenCalledWith({
-      scope: "public-reservation-create",
-    });
-    expect(idempotencyMiddleware).toHaveBeenCalledWith({
-      scope: "public-reservation-cancel",
-    });
-    expect(idempotencyMiddleware).toHaveBeenCalledWith({
-      scope: "staff-reservation-create",
-    });
+    ]);
+    expect(idempotencySetup).toContainEqual([
+      {
+        scope: "public-reservation-create",
+      },
+    ]);
+    expect(idempotencySetup).toContainEqual([
+      {
+        scope: "public-reservation-cancel",
+      },
+    ]);
+    expect(idempotencySetup).toContainEqual([
+      {
+        scope: "staff-reservation-create",
+      },
+    ]);
   });
 
   it("creates staff reservations only in the caller's restaurant", async () => {
