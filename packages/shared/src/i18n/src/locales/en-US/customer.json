@@ -410,7 +410,7 @@
     "invalidEmail": "Please enter a valid email address",
     "invalidPhone": "Please enter a valid phone number",
     "forgotPasswordTitle": "Forgot Password",
-    "emailPlaceholderForgot": "your@email.com",
+    "emailPlaceholderForgot": "your{'@'}email.com",
     "backToLogin": "Back to Login",
     "newPassword": "New Password",
     "goToLogin": "Go to Login",

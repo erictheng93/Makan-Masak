@@ -410,7 +410,7 @@
     "invalidEmail": "請輸入有效的Email格式",
     "invalidPhone": "請輸入有效的手機號碼",
     "forgotPasswordTitle": "忘記密碼",
-    "emailPlaceholderForgot": "your@email.com",
+    "emailPlaceholderForgot": "your{'@'}email.com",
     "backToLogin": "返回登入",
     "newPassword": "新密碼",
     "goToLogin": "前往登入",

@@ -410,7 +410,7 @@
     "invalidEmail": "请输入有效的Email格式",
     "invalidPhone": "请输入有效的手机号码",
     "forgotPasswordTitle": "忘记密码",
-    "emailPlaceholderForgot": "your@email.com",
+    "emailPlaceholderForgot": "your{'@'}email.com",
     "backToLogin": "返回登录",
     "newPassword": "新密码",
     "goToLogin": "前往登录",
