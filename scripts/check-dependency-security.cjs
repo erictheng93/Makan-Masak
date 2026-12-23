@@ -35,6 +35,7 @@ function checkExceptionScope(yaml, installedRoots) {
     artillery: "2.0.34",
     braces: "3.0.3",
     deepmerge: "4.3.1",
+    domutils: "4.1.2",
     "http-cache-semantics": "4.3.0",
     "sprintf-js": "1.0.3",
     "csv-parse": "7.0.3",
@@ -55,6 +56,7 @@ function checkExceptionScope(yaml, installedRoots) {
     "artillery",
     "braces",
     "deepmerge",
+    "domutils",
     "http-cache-semantics",
     "sprintf-js",
   ]) {
@@ -428,6 +430,19 @@ function checkDeepmerge(merge) {
   );
 }
 
+// cheerio-select and css-select target domutils 3 and call re-exports that 4.x
+// dropped; without the patch every selector throws.
+function checkCheerio(cheerio) {
+  const $ = cheerio.load(
+    '<ul><li class="a">1</li><li class="b">2<b>z</b></li><li>3</li></ul>',
+  );
+  assert.equal($("ul > li:not(.a)").first().text(), "2z");
+  assert.equal($("li:has(b)").prev().text(), "1");
+  $("li.a").remove();
+  assert.equal($("ul").html(), '<li class="b">2<b>z</b></li><li>3</li>');
+  console.log("PASS: cheerio selectors work on patched domutils");
+}
+
 async function main() {
   const artilleryManifest = require.resolve("artillery/package.json");
   const artilleryRequire = createRequire(artilleryManifest);
@@ -448,10 +463,12 @@ async function main() {
       ),
     ).resolve("@rollup/plugin-node-resolve"),
   );
+  const cheerioRequire = createRequire(artilleryRequire.resolve("cheerio"));
   const roots = {
     artillery: path.dirname(artilleryManifest),
     braces: packageRoot(chokidarRequire.resolve("braces")),
     deepmerge: packageRoot(nodeResolveRequire.resolve("deepmerge")),
+    domutils: packageRoot(cheerioRequire.resolve("domutils")),
     "http-cache-semantics": packageRoot(
       cacheableRequire.resolve("http-cache-semantics"),
     ),
@@ -462,6 +479,7 @@ async function main() {
   checkExceptionScope(artilleryRequire("js-yaml"), roots);
   checkHttpCache(cacheableRequire("http-cache-semantics"));
   await checkArtilleryCsv(path.dirname(artilleryManifest));
+  checkCheerio(artilleryRequire("cheerio"));
   checkBraces(chokidarRequire("braces"));
   console.log("PASS: braces strings, AST depth and normal glob patterns");
   checkSprintf(argparseRequire("sprintf-js"));
@@ -484,6 +502,7 @@ module.exports = {
   checkHttpCache,
   checkArtilleryCsv,
   checkBraces,
+  checkCheerio,
   checkSprintf,
   checkDeepmerge,
 };
