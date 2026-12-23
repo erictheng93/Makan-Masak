@@ -9,6 +9,12 @@ VITE_API_BASE_URL = "http://localhost:8787/api/v1"
 VITE_REALTIME_WS_URL = "ws://localhost:8787"
 VITE_NODE_ENV = "development"
 
+# Assets of earlier builds, filled by scripts/pages-deploy.cjs (see
+# functions/assets). Bindings are not inherited, so production repeats it.
+[[r2_buckets]]
+binding = "RETAINED_ASSETS"
+bucket_name = "makanmasak-pages-assets-prod"
+
 [env.production]
 name = "makanmasak-kitchen"
 
@@ -16,3 +22,7 @@ name = "makanmasak-kitchen"
 VITE_API_BASE_URL = "https://api.makanmasak.com/api/v1"
 VITE_REALTIME_WS_URL = "wss://realtime.makanmasak.com"
 VITE_NODE_ENV = "production"
+
+[[env.production.r2_buckets]]
+binding = "RETAINED_ASSETS"
+bucket_name = "makanmasak-pages-assets-prod"

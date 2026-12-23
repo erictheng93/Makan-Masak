@@ -72,3 +72,14 @@ Use small named predicates, Web Platform APIs, and no runtime dependencies.
 ## Open Questions
 
 None. A future Pages-to-Workers migration is intentionally outside this fix.
+
+## Follow-up: assets of other builds (2026-12-23)
+
+For about two minutes after a deploy, production answered 404 for assets of the
+new build, and afterwards for assets of the previous one. Both are version skew:
+a deployment serves only the files in its own manifest. For the customer,
+admin and kitchen apps the guard now looks a missing asset up in R2
+(`RETAINED_ASSETS`) before answering 404, and `scripts/pages-deploy.cjs` copies
+each build's assets there before deploying it. An R2 failure still answers the
+uncacheable 404. Objects expire after 30 days, so a tab can miss a file when
+the release before the current one is older than that.

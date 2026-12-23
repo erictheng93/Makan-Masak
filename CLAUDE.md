@@ -991,6 +991,14 @@ the upload. `pnpm deploy:status` (read-only, needs `wrangler login`) prints each
 service's deployed commit and how many commits touching its inputs `origin/main`
 is ahead; deploys made before this show as `unknown`.
 
+For customer-app, admin-dashboard and kitchen-display the Pages script first
+copies `dist/assets` to the R2 bucket `makanmasak-pages-assets-prod` (objects
+expire after 30 days), and `functions/assets/[[path]].js` falls back to it. A
+Pages deployment only knows its own files, so without the copy a chunk 404s
+while a deploy spreads across the edge, and in every tab opened before it.
+Deploy these apps only through the script; a bare `wrangler pages deploy` skips
+the copy.
+
 After deploying api, realtime, customer-app, admin-dashboard or kitchen-display
 the script reminds you to run `pnpm smoke:order-flow`. The manual-only workflow
 `.github/workflows/smoke-order-flow.yml` runs it in CI and needs the repository
