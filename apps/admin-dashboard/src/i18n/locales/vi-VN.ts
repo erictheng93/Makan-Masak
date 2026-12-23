@@ -491,7 +491,7 @@ const viVN: Messages = {
     confirms: {
       cancelOrder: "Bạn có chắc muốn hủy đơn hàng {number} không?",
       cancelPaidOrder:
-        "Bạn có chắc muốn hủy đơn hàng {number} không? Số tiền {amount} đã thanh toán sẽ được hoàn lại.",
+        "Hủy đơn hàng {number}? Hãy hoàn lại {amount} đã thanh toán cho khách. Hệ thống sẽ ghi nhận khoản hoàn tiền này.",
       cancelOrderTitle: "Huỷ đơn hàng",
       cancelOrderConfirm: "Xác nhận huỷ đơn",
       refundOrder: "Hoàn tiền đơn {number}? Thao tác này không thể hoàn tác.",

@@ -486,7 +486,7 @@ const zhTWCore = {
     confirms: {
       cancelOrder: "確定要取消訂單 {number} 嗎？",
       cancelPaidOrder:
-        "確定要取消訂單 {number} 嗎？已付款的 {amount} 將會退款。",
+        "確定要取消訂單 {number} 嗎？請將已付款的 {amount} 退還給顧客，系統會記錄這筆退款。",
       cancelOrderTitle: "取消訂單",
       cancelOrderConfirm: "確定取消訂單",
       refundOrder: "確定要退款訂單 {number} 嗎？此操作無法復原。",

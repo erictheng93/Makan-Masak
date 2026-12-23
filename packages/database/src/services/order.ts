@@ -78,6 +78,8 @@ import { TenantMemberDirectoryService } from "./TenantMemberDirectoryService";
 // stock deducted with no way back (#282). A comment saying "keep these in
 // step" is not a mechanism — this is.
 const cancellableOrderStatuses = CANCELLABLE_ORDER_STATUSES;
+// A diner may back out only until the kitchen starts.
+const dinerCancellableOrderStatuses = ["pending", "confirmed"];
 const preOrderStatuses = ["waiting", "called", "confirmed"];
 
 // `status` is a workflow state, not proof that no money has moved. The POS
@@ -2305,14 +2307,19 @@ export class OrderService extends BaseService {
     expectedVersion?: number,
     /** Required to cancel an order whose payment is still held. */
     refund?: OrderCancellationRefund,
+    /** A diner's own cancel ends when the kitchen starts. */
+    byDiner = false,
   ): Promise<Order> {
+    const allowedStatuses = byDiner
+      ? dinerCancellableOrderStatuses
+      : cancellableOrderStatuses;
     try {
       const order = await this.getOrder(id);
       if (!order) {
         throw new Error("Order not found");
       }
 
-      if (!cancellableOrderStatuses.includes(order.status)) {
+      if (!allowedStatuses.includes(order.status)) {
         throw new Error("Order cannot be cancelled");
       }
 
@@ -2371,7 +2378,7 @@ export class OrderService extends BaseService {
             and(
               eq(orders.id, id),
               eq(orders.version, observedVersion),
-              inArray(orders.status, [...cancellableOrderStatuses]),
+              inArray(orders.status, [...allowedStatuses]),
               expectedVersion == null
                 ? undefined
                 : eq(orders.version, expectedVersion),
@@ -2416,7 +2423,7 @@ export class OrderService extends BaseService {
           /NOT NULL constraint failed: restaurants\.id/i.test(error.message)
         ) {
           const current = await this.getOrder(id);
-          if (current && cancellableOrderStatuses.includes(current.status)) {
+          if (current && allowedStatuses.includes(current.status)) {
             if (!refund && (await this.hasHeldPayment(id))) {
               throw new Error("Paid order cannot be cancelled");
             }
@@ -2444,7 +2451,7 @@ export class OrderService extends BaseService {
           const current = await this.getOrder(id);
           if (
             current &&
-            cancellableOrderStatuses.includes(current.status) &&
+            allowedStatuses.includes(current.status) &&
             current.version !== expectedVersion
           ) {
             throw new Error("Order version conflict");

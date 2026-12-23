@@ -496,7 +496,7 @@ const idID: Messages = {
     confirms: {
       cancelOrder: "Apakah Anda yakin ingin membatalkan pesanan {number}?",
       cancelPaidOrder:
-        "Apakah Anda yakin ingin membatalkan pesanan {number}? Pembayaran sebesar {amount} akan dikembalikan.",
+        "Batalkan pesanan {number}? Kembalikan {amount} yang sudah dibayar kepada pelanggan. Pengembalian dana ini akan dicatat.",
       cancelOrderTitle: "Batalkan pesanan",
       cancelOrderConfirm: "Ya, batalkan pesanan",
       refundOrder:

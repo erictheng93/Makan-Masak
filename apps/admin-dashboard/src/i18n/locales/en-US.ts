@@ -496,7 +496,7 @@ const enUS: Messages = {
     confirms: {
       cancelOrder: "Are you sure you want to cancel order {number}?",
       cancelPaidOrder:
-        "Are you sure you want to cancel order {number}? The {amount} already paid will be refunded.",
+        "Cancel order {number}? Return the {amount} already paid to the customer. The refund will be recorded.",
       cancelOrderTitle: "Cancel order",
       cancelOrderConfirm: "Yes, cancel order",
       refundOrder: "Refund order {number}? This cannot be undone.",

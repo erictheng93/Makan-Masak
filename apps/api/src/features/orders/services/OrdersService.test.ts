@@ -1206,6 +1206,7 @@ describe("OrdersService workflows", () => {
       "Customer requested cancellation",
       undefined,
       undefined,
+      undefined,
     );
     expect(releaseCouponUsageForCancelledOrder).toHaveBeenCalledWith("42");
     expect(env.EPHEMERAL.get).toHaveBeenCalledWith("guest_active_lookup:42");
@@ -1265,8 +1266,8 @@ describe("OrdersService workflows", () => {
       }),
     );
     expect(cancelBaseOrder.mock.calls).toEqual([
-      ["42", "Sold out", undefined, refund],
-      ["42", undefined, 7, refund],
+      ["42", "Sold out", undefined, refund, undefined],
+      ["42", undefined, 7, refund, undefined],
     ]);
     expect(updateBaseOrderStatus).not.toHaveBeenCalled();
   });
@@ -1286,6 +1287,13 @@ describe("OrdersService workflows", () => {
       status: 409,
     });
     expect(prepareCancellationRefund).not.toHaveBeenCalled();
+    expect(cancelBaseOrder).toHaveBeenCalledWith(
+      "42",
+      "diner",
+      undefined,
+      undefined,
+      true,
+    );
   });
 
   it.each(["Paid order cannot be cancelled", "Order version conflict"])(
@@ -1345,6 +1353,7 @@ describe("OrdersService workflows", () => {
     expect(cancelBaseOrder).toHaveBeenCalledWith(
       "42",
       "Order deleted",
+      undefined,
       undefined,
       undefined,
     );
@@ -1603,6 +1612,7 @@ describe("OrdersService workflows", () => {
     expect(cancelBaseOrder).toHaveBeenCalledWith(
       "owner-order",
       "Bulk cancellation",
+      undefined,
       undefined,
       undefined,
     );

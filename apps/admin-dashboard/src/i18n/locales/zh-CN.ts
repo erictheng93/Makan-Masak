@@ -483,7 +483,7 @@ const zhCN: Messages = {
     confirms: {
       cancelOrder: "确定要取消订单 {number} 吗？",
       cancelPaidOrder:
-        "确定要取消订单 {number} 吗？已付款的 {amount} 将会退款。",
+        "确定要取消订单 {number} 吗？请将已付款的 {amount} 退还给顾客，系统会记录这笔退款。",
       cancelOrderTitle: "取消订单",
       cancelOrderConfirm: "确定取消订单",
       refundOrder: "确定要退款订单 {number} 吗？此操作无法撤销。",

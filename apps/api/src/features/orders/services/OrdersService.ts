@@ -995,6 +995,7 @@ export class OrdersService implements IOrdersService {
         reason,
         options.expectedVersion,
         refund,
+        options.refusePaid,
       );
     } catch (error) {
       const message = error instanceof Error ? error.message : "";

@@ -492,7 +492,7 @@ const jaJP: Messages = {
     confirms: {
       cancelOrder: "注文 {number} をキャンセルしてもよろしいですか？",
       cancelPaidOrder:
-        "注文 {number} をキャンセルしてもよろしいですか？お支払い済みの {amount} は返金されます。",
+        "注文 {number} をキャンセルしますか？お支払い済みの {amount} をお客様に返金してください。返金は記録されます。",
       cancelOrderTitle: "注文をキャンセル",
       cancelOrderConfirm: "キャンセルする",
       refundOrder: "注文 {number} を返金しますか？この操作は取り消せません。",
