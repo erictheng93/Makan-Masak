@@ -1618,6 +1618,85 @@ describe("Market checkouts API - real integration", () => {
         status: "pending",
       });
     });
+
+    it("refuses a checkout with an order already paid at its own counter", async () => {
+      const pos = await setupPosCheckout();
+      const [child] = await testApp.testDb.drizzle
+        .select()
+        .from(marketCheckoutChildOrders)
+        .where(eq(marketCheckoutChildOrders.checkoutId, pos.checkoutId))
+        .all();
+      await testApp.testDb.drizzle
+        .update(orders)
+        .set({ paymentStatus: "completed", paymentTransactionId: "counter-1" })
+        .where(eq(orders.id, child!.orderId))
+        .run();
+
+      const response = await pos.posPay();
+
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({
+        error: {
+          code: "MARKET_CHECKOUT_ORDER_ALREADY_PAID",
+          details: { orderNumbers: [child!.orderNumber] },
+        },
+      });
+      expect(await ledger(pos.checkoutId, pos.shiftId)).toMatchObject({
+        sales: 0,
+        movements: [],
+        status: "pending",
+      });
+    });
+
+    it("refunds the rest when one stall was already partly, or fully, refunded", async () => {
+      const pos = await setupPosCheckout();
+      expect((await pos.posPay()).status).toBe(200);
+      const adminToken = await testApp.authHelper.adminToken();
+      const post = (path: string, body: unknown) =>
+        testApp.app.fetch(
+          new Request(`https://test/api/v1${path}`, {
+            method: "POST",
+            headers: {
+              ...CSRF_HEADERS,
+              "content-type": "application/json",
+              "idempotency-key": crypto.randomUUID(),
+              authorization: `Bearer ${adminToken}`,
+            },
+            body: JSON.stringify(body),
+          }),
+        );
+      const [partly, fully] = await testApp.testDb.drizzle
+        .select()
+        .from(paymentTransactions)
+        .all();
+      for (const [row, amount] of [
+        [partly!, 30],
+        [fully!, fully!.amountCents / 100],
+      ] as const) {
+        const response = await post("/payments/refund", {
+          transactionId: row.transactionId,
+          amount,
+        });
+        expect(response.status).toBe(200);
+      }
+
+      const response = await post(
+        `/market-checkouts/${pos.checkoutId}/refund`,
+        {},
+      );
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        data: {
+          payment: { status: "refunded", refundedAmountCents: 20000 },
+          refunds: [{ amount: partly!.amountCents / 100 - 30 }],
+        },
+      });
+      const refunded = await testApp.testDb.drizzle.select().from(orders).all();
+      expect(
+        refunded.map((order) => [order.paymentStatus, order.refundAmountCents]),
+      ).toEqual(refunded.map((order) => ["refunded", order.totalAmountCents]));
+    });
   });
 
   describe("currency authority", () => {
