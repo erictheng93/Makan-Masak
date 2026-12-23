@@ -41,7 +41,7 @@ describe("handoff import (#429)", () => {
         (row) =>
           !(
             row[0] === "admin-dashboard" &&
-            row[1] === "statisticsDashboard.minutes"
+            row[1] === "accountManagement.accountInfo"
           ),
       );
       const csvPath = path.join(directory, "handoff.csv");
@@ -62,7 +62,7 @@ describe("handoff import (#429)", () => {
       );
       expect(result.status).toBe(1);
       expect(result.stderr).toContain(
-        "admin-dashboard/statisticsDashboard.minutes is missing from the handoff CSV",
+        "admin-dashboard/accountManagement.accountInfo is missing from the handoff CSV",
       );
       expect(result.stderr).toContain(
         "Handoff CSV has missing approved translations",

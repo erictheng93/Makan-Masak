@@ -271,6 +271,10 @@ no_show}`.
 | POST | `/users/favorites/sync` | `pwa-performance-optimizer.ts:573` | — |
 | POST | `/users/settings/sync` | `pwa-performance-optimizer.ts:574` | — |
 
+**Removed since this pass:** `background-sync-optimized.ts` and
+`utils/performance-monitor.ts` were never imported and have been deleted, so
+ignore the rows and import chain below that name them.
+
 **Caveat**: this whole cluster (§2.12) exists inside a PWA
 background-sync/IndexedDB subsystem (`pwa-performance-optimizer.ts` →
 imports `background-sync-optimized.ts` + `performance-monitor.ts` +

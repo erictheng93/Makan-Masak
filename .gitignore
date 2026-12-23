@@ -238,8 +238,7 @@ tmpclaude-*
 tests/e2e/.tmp/
 .claude/scheduled_tasks.lock
 
-# Database dumps from `pnpm db:backup` (plaintext rows, never commit).
-# scripts/backup-database.ts refuses to run if this entry goes missing.
+# Local database dumps (plaintext rows, never commit).
 backups/
 
 # Forensic dumps taken during an incident (see docs/runbooks/backup-restore-runbook.md)

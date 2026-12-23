@@ -250,7 +250,7 @@ describe.skipIf(bashCommand === null)("CI change classifier", () => {
   });
 
   it("runs tooling checks without guard tests for other scripts", () => {
-    expect(classify(["scripts/setup-secrets.ts"])).toEqual({
+    expect(classify(["scripts/audit-qr-format.ts"])).toEqual({
       ...none,
       tooling: true,
     });

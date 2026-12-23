@@ -41,26 +41,6 @@
   },
   {
     "app": "kitchen-display",
-    "file": "apps/kitchen-display/src/composables/useKeyboardShortcuts.ts",
-    "helper": "describeErrorForLog",
-    "occurrence": 1,
-    "code": "toast.error(`快捷鍵執行失敗: ${describeErrorForLog(error)}`);",
-    "category": "local-error",
-    "plan": "retain",
-    "rationale": "Reports a shortcut handler throwing -- a browser-side error with no HTTP response to classify, and the composable has no translator, so the resolver would answer \"unknown error\" and lose the only useful part."
-  },
-  {
-    "app": "kitchen-display",
-    "file": "apps/kitchen-display/src/composables/useKeyboardShortcuts.ts",
-    "helper": "describeErrorForLog",
-    "occurrence": 2,
-    "code": "toast.error(\"導入失敗: \" + describeErrorForLog(error));",
-    "category": "local-error",
-    "plan": "retain",
-    "rationale": "Reports a shortcuts JSON import failing. The parser's own message names what is wrong with the file the user just picked; there is no response to classify."
-  },
-  {
-    "app": "kitchen-display",
     "file": "apps/kitchen-display/src/services/authApi.ts",
     "helper": "describeErrorForLog",
     "occurrence": 1,
