@@ -18,7 +18,7 @@
   "dependencies": {
     "@makanmasak/shared-types": "workspace:*",
     "@makanmasak/utils": "workspace:*",
-    "hono": "^4.13.27",
+    "hono": "^4.13.28",
     "jsonwebtoken": "^9.0.2",
     "zod": "^4.6.7"
   },

@@ -75,7 +75,7 @@ overrides:
   "flatted": "^3.4.2"
   "follow-redirects": "^1.16.2"
   "form-data": "^4.0.6"
-  "hono": "^4.13.27"
+  "hono": "^4.13.28"
   "http-cache-semantics": "4.3.0"
   "joi": "^17.13.9"
   "js-yaml@^3": "^3.15.2"
