@@ -739,43 +739,6 @@ export class OrdersService implements IOrdersService {
     }
   }
 
-  async deleteOrder(id: string, userId?: string): Promise<boolean> {
-    try {
-      const order = await this.getOrder(id);
-      if (!order) return false;
-
-      // Only allow deletion of pending orders
-      if (String(order.status) !== "pending") {
-        throw conflict(
-          "Only pending orders can be deleted",
-          "ORDER_NOT_DELETABLE",
-        );
-      }
-
-      // Use base service cancel method
-      await this.cancelAndRefund(id, "Order deleted");
-
-      // Log activity
-      await this.logOrderActivity(
-        id,
-        "ORDER_DELETED",
-        userId,
-        undefined,
-        order.restaurantId,
-        { before: { status: order.status }, after: { status: "cancelled" } },
-      );
-
-      return true;
-    } catch (error) {
-      this.logger.error(
-        "Failed to delete order",
-        error instanceof Error ? error : undefined,
-        { orderId: id },
-      );
-      throw error;
-    }
-  }
-
   // Status Management
   async updateOrderStatus(
     id: string,
