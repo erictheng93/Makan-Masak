@@ -34,7 +34,7 @@
               {{ t("common.loading") }}
             </p>
             <p
-              v-else-if="loadFailed"
+              v-else-if="loadError"
               role="alert"
               data-testid="deleted-items-error"
               class="py-10 text-center text-[14px] text-ios-red-deep"
@@ -127,7 +127,7 @@ const { formatDate } = useDateFormatter();
 
 const rows = ref([]) as Ref<T[]>;
 const isLoading = ref(true);
-const loadFailed = ref(false);
+const loadError = ref(false);
 const restoringId = ref<number | null>(null);
 
 onMounted(async () => {
@@ -136,7 +136,7 @@ onMounted(async () => {
     rows.value = response.data?.data ?? [];
   } catch (error) {
     console.error("Failed to load deleted items:", error);
-    loadFailed.value = true;
+    loadError.value = true;
   } finally {
     isLoading.value = false;
   }
