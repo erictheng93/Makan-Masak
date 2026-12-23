@@ -1,4 +1,6 @@
 /** POS promotions are the same electronic coupons used by customer checkout. */
+import { AUDIT_ACTIONS, coupons } from "@makanmasak/database";
+import { auditedRowChange } from "../../../shared/utils/audited-change";
 import { Hono } from "hono";
 import {
   authMiddleware,
@@ -98,13 +100,22 @@ app.post(
     if (input.discountType === "percentage" && input.discountValue > 100)
       throw badRequest("百分比折扣不能超過 100%");
     const service = new CouponsService(c.env.DB, c.env);
-    const coupon = await service.createCouponWithValidation({
-      ...input,
-      restaurantId: restaurantScope(c.get("user"), input.restaurantId),
-      createdBy: c.get("user").id,
-      validFrom: new Date(input.validFrom),
-      validTo: new Date(input.validTo),
-    });
+    const coupon = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RECORD_CREATE,
+        table: coupons,
+        createdIds: (created) => [created.id],
+      },
+      () =>
+        service.createCouponWithValidation({
+          ...input,
+          restaurantId: restaurantScope(c.get("user"), input.restaurantId),
+          createdBy: c.get("user").id,
+          validFrom: new Date(input.validFrom),
+          validTo: new Date(input.validTo),
+        }),
+    );
     return c.json(
       { success: true, data: service.formatCouponMoneyFields(coupon) },
       201,
@@ -127,7 +138,11 @@ app.put(
       (data.validFrom ?? current.validFrom) >= (data.validTo ?? current.validTo)
     )
       throw badRequest("有效期結束時間必須晚於開始時間");
-    const coupon = await service.updateCoupon(id, data);
+    const coupon = await auditedRowChange(
+      c,
+      { action: AUDIT_ACTIONS.RECORD_UPDATE, table: coupons, ids: [id] },
+      () => service.updateCoupon(id, data),
+    );
     if (!coupon) throw notFound("促銷不存在");
     return c.json({
       success: true,
@@ -144,7 +159,11 @@ app.delete(
     const service = new CouponsService(c.env.DB, c.env);
     const { id } = c.get("validatedParams");
     await ownedCoupon(service, c.get("user"), id);
-    await service.deleteCoupon(id);
+    await auditedRowChange(
+      c,
+      { action: AUDIT_ACTIONS.RECORD_DELETE, table: coupons, ids: [id] },
+      () => service.deleteCoupon(id),
+    );
     return c.json({ success: true });
   },
 );

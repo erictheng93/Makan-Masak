@@ -14,7 +14,25 @@ const INTERNAL_FIELDS = new Set([
   "imageVariants",
   "deletedAt",
   "shopQrVersion",
+  "qrCodeVersion",
+  "pendingQrCodeVersion",
+  "tableId",
+  "employeeId",
 ]);
+
+/** What the API stores in place of a secret, a wage or contact details. */
+export const AUDIT_HIDDEN = "***";
+
+const isKeyField = (field: string) =>
+  field.endsWith("Cents") ||
+  [
+    "discountPercentageBps",
+    "merchantId",
+    "role",
+    "startTime",
+    "endTime",
+    "timeSlot",
+  ].includes(field);
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -51,10 +69,13 @@ export function auditChangeLines(log: AuditLog): AuditChangeLine[] {
   const row = before ?? after;
   if (row) {
     return Object.keys(row)
-      .filter((field) => field.endsWith("Cents") && row[field] !== null)
+      .filter((field) => isKeyField(field) && row[field] !== null)
       .map((field) => ({ field, [side]: row[field] }));
   }
 
+  if (typeof metadata?.count === "number") {
+    return [{ field: "count", after: metadata.count }];
+  }
   if (log.resource !== "orders" || !metadata) return [];
   const lines: AuditChangeLine[] = [];
   if (metadata.quantityBefore !== undefined) {

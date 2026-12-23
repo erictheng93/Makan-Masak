@@ -1,6 +1,15 @@
 import { api, unwrapApiPayload } from "@/services/api";
 
-export type AuditCategory = "orders" | "menu" | "shop" | "staff" | "members";
+export type AuditCategory =
+  | "orders"
+  | "menu"
+  | "shop"
+  | "tables"
+  | "coupons"
+  | "staff"
+  | "payments"
+  | "members"
+  | "logins";
 
 export interface AuditChanges {
   before?: Record<string, unknown>;

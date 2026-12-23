@@ -48,10 +48,28 @@ export const SHOP_AUDIT_CATEGORIES = {
     "categories",
     "option_groups",
     "option_choices",
+    "menu_item_recipes",
   ],
-  shop: ["restaurants", "restaurant_service_items"],
-  staff: ["users"],
+  shop: [
+    "restaurants",
+    "restaurant_service_items",
+    "platform_integrations",
+    "cash_registers",
+    "reservation_slots",
+    "service_booking_slots",
+  ],
+  tables: ["tables", "seats"],
+  coupons: ["coupons"],
+  staff: [
+    "users",
+    "shift_templates",
+    "employee_schedules",
+    "leave_types",
+    "employee_leave_balances",
+  ],
+  payments: ["shop_payment_credentials"],
   members: ["restaurant_customers"],
+  logins: ["logins"],
 } as const;
 
 type ShopAuditCategory = keyof typeof SHOP_AUDIT_CATEGORIES;

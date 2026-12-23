@@ -110,5 +110,5 @@
 
 - **沒有漏打卡的偵測或補正機制**。只有主管手動 `admin-clock-out`。
 - **衝突偵測只在寫入排班時做**。事後才核准的假不會回頭標出既有排班衝突。
-- **請假餘額調整只留「最後一次」的痕跡**。`adjustedBy` / `adjustmentReason` 是餘額列上的欄位，會被下一次調整覆蓋，沒有逐筆調整歷史。
+- **請假餘額調整只留「最後一次」的痕跡**。`adjustedBy` / `adjustmentReason` 是餘額列上的欄位，會被下一次調整覆蓋；逐筆歷史在 `audit_logs`（`resource = 'employee_leave_balances'`，2026-12 起）。
 - 排班沒有跨店支援：一個員工只屬於一個 `restaurantId`。
