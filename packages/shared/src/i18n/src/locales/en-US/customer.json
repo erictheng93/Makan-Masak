@@ -989,6 +989,8 @@
     "lookupFailed": "Unable to look up this booking.",
     "cancelSuccess": "Booking cancelled.",
     "cancelFailed": "Unable to cancel this booking.",
+    "cancelPaidRequiresStaff": "This booking was paid in cash. Please ask the shop to cancel it and refund you.",
+    "cancelRefundFailed": "Your booking is cancelled, but the refund did not go through. Please cancel again to retry it.",
     "paymentStatus": {
       "not_required": "No payment required",
       "unpaid": "Unpaid",

@@ -96,14 +96,18 @@ pending ──→ confirmed ──→ preparing ──→ ready ──→ delive
 | Durable Object 廣播失敗 | 記 error log，**不 rollback 狀態** | — | 🟠 P1 |
 | KV 清除活躍鎖失敗 | 吞掉例外，狀態轉移照樣成功 | — | 🟡 P2 |
 | 訪客 realtime token 過期 | `onAuthFailure` 清快取；顧客頁退化成手動 refetch | — | 🟡 P2 |
-| 訂單取消時歸還庫存 | 用 `EXISTS(... status IN 可取消狀態)` 條件，避免重複歸還 | — | 🔴 P0 |
+| 訂單取消時歸還庫存 | 先以 CAS 改成 `cancelled`，沒改到就整批回滾，避免重複歸還 | — | 🔴 P0 |
+| 顧客取消已付款訂單 | 409，請店員處理 | `ORDER_PAID_CANCEL_REQUIRES_STAFF` | 🔴 P0（已防） |
+| 店員（0／1／4）取消已付款訂單 | 同一批寫入全額退還尚未退的金額；其他角色 403 | `INSUFFICIENT_ROLE` | 🔴 P0（已防） |
+| 取消市集結帳付款的訂單 | 409，須先由平台退還市集結帳 | `MARKET_PAID_ORDER_REFUND_FIRST` | 🔴 P0（已防） |
+| 取消途中有付款或退款落地 | 409，什麼都不寫；重新載入後再取消 | `ORDER_VERSION_CONFLICT` | 🔴 P0（已防） |
 
 ## 7. 併發與競態
 
 - **樂觀鎖**：`orders.version` 每次 +1，`updateOrderStatus` 帶 `expectedVersion`。它保護的是「兩個人同時推」，
   不保護「同一人連按兩次同一個狀態」——後者會被狀態機擋下（同狀態不在轉移表裡）。
-- **取消與歸還庫存**：整批 `db.batch`，且每一句歸還都帶 `EXISTS` 子查詢確認訂單當下仍在可取消狀態，
-  所以重送取消不會把庫存加兩次。
+- **取消、歸還庫存與退款**：同一個 `db.batch`。第一句 CAS 確認狀態、版本與付款金額都還是讀到的樣子，
+  沒改到任何列就整批回滾，所以重送取消不會把庫存加兩次，也不會退兩次款或取消了卻沒退款。
 - **廣播沒有順序保證**。四端各自收到事件，先後可能不同；UI 應以事件內的 `status` 為準，不要用「收到順序」推演。
 
 ## 8. 對應程式碼與測試

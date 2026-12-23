@@ -26,11 +26,16 @@ const broadcastOrderStatusUpdate = vi.hoisted(() => vi.fn());
 const broadcastOrderCancelled = vi.hoisted(() => vi.fn());
 const generateEventId = vi.hoisted(() => vi.fn());
 const createKitchenTicket = vi.hoisted(() => vi.fn());
+const prepareCancellationRefund = vi.hoisted(() => vi.fn());
 
 // Guest tokens and locks live in the D1 ephemeral store; tests hand it a fake
 // through a test-only env field so it stays distinct from CACHE_KV.
 vi.mock("../../../shared/utils/ephemeral-store", () => ({
   ephemeralStore: (env: { EPHEMERAL: unknown }) => env.EPHEMERAL,
+}));
+
+vi.mock("../../payments/services/refundPayment", () => ({
+  prepareCancellationRefund,
 }));
 
 vi.mock("../../pos/services/ReceiptService", () => ({
@@ -171,6 +176,7 @@ describe("OrdersService realtime broadcasts", () => {
     auditValues.mockReset();
     auditInsert.mockClear();
     cancelBaseOrder.mockReset();
+    prepareCancellationRefund.mockReset();
     updateBaseOrderItemStatus.mockReset();
     getDailyOrderStats.mockReset();
     getBaseOrderStatistics.mockReset();
@@ -643,6 +649,7 @@ describe("OrdersService workflows", () => {
     auditValues.mockReset();
     auditInsert.mockClear();
     cancelBaseOrder.mockReset();
+    prepareCancellationRefund.mockReset();
     updateBaseOrderItemStatus.mockReset();
     getDailyOrderStats.mockReset();
     getBaseOrderStatistics.mockReset();
@@ -1197,6 +1204,8 @@ describe("OrdersService workflows", () => {
     expect(cancelBaseOrder).toHaveBeenCalledWith(
       "42",
       "Customer requested cancellation",
+      undefined,
+      undefined,
     );
     expect(releaseCouponUsageForCancelledOrder).toHaveBeenCalledWith("42");
     expect(env.EPHEMERAL.get).toHaveBeenCalledWith("guest_active_lookup:42");
@@ -1218,6 +1227,78 @@ describe("OrdersService workflows", () => {
       status: 409,
     });
   });
+
+  const owner = {
+    userId: "20",
+    userRole: 1,
+    userRestaurantId: "restaurant-1",
+  };
+
+  it("commits the refund of a paid order with its cancellation", async () => {
+    const service = new OrdersService(createEnv() as never);
+    const refund = { writes: [] };
+    prepareCancellationRefund.mockResolvedValue(refund);
+    cancelBaseOrder.mockResolvedValue(createOrder({ status: "cancelled" }));
+
+    await service.cancelOrder(
+      "42",
+      "Sold out",
+      "20",
+      owner,
+      createOrder({ status: "confirmed" }) as never,
+    );
+    await service.updateOrderStatus(
+      "42",
+      { status: "cancelled" },
+      "20",
+      1,
+      owner,
+      createOrder({ status: "confirmed", version: 7 }) as never,
+    );
+
+    expect(prepareCancellationRefund).toHaveBeenCalledTimes(2);
+    expect(prepareCancellationRefund).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        orderId: "42",
+        actor: { id: "20", role: 1, restaurantId: "restaurant-1" },
+      }),
+    );
+    expect(cancelBaseOrder.mock.calls).toEqual([
+      ["42", "Sold out", undefined, refund],
+      ["42", undefined, 7, refund],
+    ]);
+    expect(updateBaseOrderStatus).not.toHaveBeenCalled();
+  });
+
+  it("never prepares a refund for a diner's own cancel", async () => {
+    const service = new OrdersService(createEnv() as never);
+    cancelBaseOrder.mockRejectedValue(
+      new Error("Paid order cannot be cancelled"),
+    );
+
+    await expect(
+      service.cancelOrder("42", "diner", undefined, undefined, undefined, {
+        refusePaid: true,
+      }),
+    ).rejects.toMatchObject({
+      code: "ORDER_PAID_CANCEL_REQUIRES_STAFF",
+      status: 409,
+    });
+    expect(prepareCancellationRefund).not.toHaveBeenCalled();
+  });
+
+  it.each(["Paid order cannot be cancelled", "Order version conflict"])(
+    "asks staff to reload when the payment moved underneath: %s",
+    async (message) => {
+      const service = new OrdersService(createEnv() as never);
+      cancelBaseOrder.mockRejectedValue(new Error(message));
+
+      await expect(
+        service.cancelOrder("42", "staff", "20", owner),
+      ).rejects.toMatchObject({ code: "ORDER_VERSION_CONFLICT", status: 409 });
+    },
+  );
 
   it("rejects invalid status transitions and unauthorized role changes", async () => {
     const service = new OrdersService(createEnv() as never);
@@ -1261,7 +1342,12 @@ describe("OrdersService workflows", () => {
     getBaseOrder.mockResolvedValueOnce(createOrder({ status: "pending" }));
     cancelBaseOrder.mockResolvedValueOnce(createOrder({ status: "cancelled" }));
     await expect(service.deleteOrder("42", "10")).resolves.toBe(true);
-    expect(cancelBaseOrder).toHaveBeenCalledWith("42", "Order deleted");
+    expect(cancelBaseOrder).toHaveBeenCalledWith(
+      "42",
+      "Order deleted",
+      undefined,
+      undefined,
+    );
 
     updateBaseOrderItemStatus.mockRejectedValueOnce(
       new Error("Order item status conflict: stale version"),
@@ -1517,6 +1603,8 @@ describe("OrdersService workflows", () => {
     expect(cancelBaseOrder).toHaveBeenCalledWith(
       "owner-order",
       "Bulk cancellation",
+      undefined,
+      undefined,
     );
   });
 

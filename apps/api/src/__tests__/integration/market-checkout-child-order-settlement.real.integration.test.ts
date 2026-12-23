@@ -34,6 +34,7 @@ import {
 } from "./helpers/real-test-app";
 import { buildSeedHelpers, type SeedHelpers } from "./helpers/seed-helper";
 import { readData } from "../helpers/read-json";
+import { MarketCheckoutPOSPaymentService } from "../../features/pos/services/MarketCheckoutPOSPaymentService";
 import type { PublicMarketCheckoutSession } from "../../features/market-checkouts/routes";
 
 const ADAPTER = "https://fake-adapter.test";
@@ -707,6 +708,60 @@ describe("market checkout child order settlement - real integration", () => {
       },
     });
     expect(adapter.requests).toHaveLength(0);
+  }, 60000);
+
+  it("collects nothing at the stall when a vendor cancels mid-payment", async () => {
+    const checkout = await createCheckout();
+    const vendorId = checkout.vendorId;
+    const operator = await seed.user({ role: 0 });
+    const now = Date.now();
+    await testApp.env.DB.batch([
+      testApp.env.DB.prepare(
+        `INSERT INTO cash_registers (id, name, restaurant_id, created_at_ms, updated_at_ms)
+         VALUES ('reg-1', 'Stall', ?, ?, ?)`,
+      ).bind(vendorId, now, now),
+      testApp.env.DB.prepare(
+        `INSERT INTO cash_shifts (id, register_id, operator_id, started_at_ms, status)
+         VALUES ('shift-1', 'reg-1', ?, ?, 'active')`,
+      ).bind(operator.id, now),
+    ]);
+    let cancelled = false;
+    // The cancellation commits after the payment's checks, before its batch.
+    const DB = new Proxy(testApp.env.DB, {
+      get(db, key) {
+        if (key === "batch") {
+          return async (statements: D1PreparedStatement[]) => {
+            cancelled = true;
+            await testApp.testDb.drizzle
+              .update(orders)
+              .set({ status: "cancelled" })
+              .where(eq(orders.id, checkout.orderIds[0]!));
+            return db.batch(statements);
+          };
+        }
+        const value = Reflect.get(db, key, db);
+        return typeof value === "function" ? value.bind(db) : value;
+      },
+    });
+
+    await expect(
+      new MarketCheckoutPOSPaymentService({ ...testApp.env, DB }).process({
+        checkoutId: checkout.checkoutId,
+        registerId: "reg-1",
+        operatorId: operator.id,
+        operatorRole: 0,
+        paymentMethod: "cash",
+      } as never),
+    ).rejects.toMatchObject({ code: "MARKET_CHECKOUT_ORDER_CANCELLED" });
+
+    expect(cancelled).toBe(true);
+    expect(
+      await testApp.testDb.drizzle.select().from(paymentTransactions).all(),
+    ).toHaveLength(0);
+    expect(await childOrderRows(checkout.orderIds)).toEqual([
+      expect.objectContaining({ paymentStatus: "pending" }),
+      expect.objectContaining({ paymentStatus: "pending" }),
+    ]);
   }, 60000);
 
   /** What the POS claim leaves behind, written as if it won a race. */

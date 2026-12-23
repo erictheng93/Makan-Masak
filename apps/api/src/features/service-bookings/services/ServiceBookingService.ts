@@ -34,6 +34,7 @@ import {
 import { CouponService } from "@makanmasak/database";
 import type { Env } from "../../../types/env";
 import {
+  ApiError,
   badRequest,
   conflict,
   forbidden,
@@ -47,8 +48,25 @@ import { generateUUID } from "@makanmasak/utils";
 
 type ServiceBookingRow = typeof serviceBookings.$inferSelect;
 type ServiceBookingSlotRow = typeof serviceBookingSlots.$inferSelect;
+type CreditLedgerRow = Pick<
+  typeof creditLedgerEntries.$inferSelect,
+  "id" | "entryType" | "amountCents" | "currency" | "idempotencyKey"
+>;
 type ServiceBookingWaitlistRow = typeof serviceBookingWaitlist.$inferSelect;
 type EmployeeAvailabilityRow = typeof employeeAvailability.$inferSelect;
+
+const SPEND_KEY_PREFIX = "service-booking:";
+const REFUND_KEY_PREFIX = "service-booking-refund:";
+
+/** Each spend has exactly one refund key, so refunding it again is a replay. */
+const refundKeyFor = (spendKey: string) =>
+  spendKey.replace(SPEND_KEY_PREFIX, REFUND_KEY_PREFIX);
+
+/** The restaurant still has the customer's money for this booking. */
+const holdsPayment = (booking: ServiceBookingRow) =>
+  booking.amountPaidCents > 0 &&
+  (booking.paymentStatus === SERVICE_BOOKING_PAYMENT_STATUS.PAID ||
+    booking.paymentStatus === SERVICE_BOOKING_PAYMENT_STATUS.DEPOSIT_PAID);
 
 /**
  * The voucher half of CouponService.claimUsageSlot's guard, applied where the
@@ -648,25 +666,13 @@ export class ServiceBookingService {
       this.d1,
       booking.restaurantId,
     );
-    const ledger = await this.db
-      .select({
-        entryType: creditLedgerEntries.entryType,
-        idempotencyKey: creditLedgerEntries.idempotencyKey,
-      })
-      .from(creditLedgerEntries)
-      .where(
-        and(
-          eq(creditLedgerEntries.sourceType, "service_booking"),
-          eq(creditLedgerEntries.sourceId, booking.id),
-        ),
-      )
-      .all();
+    const ledger = await this.creditLedger(booking.id);
     // A refunded spend must never be replayed as payment, so every refund
     // moves this booking on to a fresh pair of keys.
     const refunds = ledger.filter((entry) => entry.entryType === "refund");
     const suffix = refunds.length === 0 ? "" : `:${refunds.length}`;
-    const spendKey = `service-booking:${booking.id}${suffix}`;
-    const refundKey = `service-booking-refund:${booking.id}${suffix}`;
+    const spendKey = `${SPEND_KEY_PREFIX}${booking.id}${suffix}`;
+    const refundKey = refundKeyFor(spendKey);
 
     // Refuse before any credits move when the voucher cannot be claimed. An
     // earlier unconfirmed spend goes on, so the failure below refunds it.
@@ -709,11 +715,13 @@ export class ServiceBookingService {
           });
         }
       } catch (refundError) {
-        // Retrying the payment replays the spend and reaches this again.
+        // Retrying the payment replays the spend and reaches this again; once
+        // the booking is cancelled, cancelling again returns it instead.
         console.error("serviceBooking.credits.refund.failed", {
           bookingId: booking.id,
           refundError,
         });
+        throw creditRefundFailed();
       }
       throw error;
     }
@@ -740,6 +748,17 @@ export class ServiceBookingService {
   ): Promise<ServiceBookingRow> {
     const booking = await this.getByConfirmationCode(code, contactProof);
     if (!booking) throw notFound("Booking not found", "BOOKING_NOT_FOUND");
+    // Only staff can hand cash back.
+    if (
+      booking.status === SERVICE_BOOKING_STATUS.CONFIRMED &&
+      booking.paymentMethod === SERVICE_BOOKING_PAYMENT_METHOD.CASH &&
+      holdsPayment(booking)
+    ) {
+      throw conflict(
+        "This booking was paid in cash. Please ask the shop to cancel it and refund you.",
+        "BOOKING_PAID_CANCEL_REQUIRES_STAFF",
+      );
+    }
     return this.cancelBookingRow(booking);
   }
 
@@ -749,9 +768,22 @@ export class ServiceBookingService {
     return this.cancelBookingRow(booking);
   }
 
+  /**
+   * Cancel, then return any credits. The refund is a separate transaction, so
+   * a cancelled booking that still holds credits is one whose refund failed:
+   * cancelling it again retries the refund.
+   */
   private async cancelBookingRow(
     booking: ServiceBookingRow,
   ): Promise<ServiceBookingRow> {
+    if (
+      booking.status === SERVICE_BOOKING_STATUS.CANCELLED &&
+      ((booking.paymentMethod === SERVICE_BOOKING_PAYMENT_METHOD.CREDITS &&
+        holdsPayment(booking)) ||
+        unreturnedSpends(await this.creditLedger(booking.id)).length > 0)
+    ) {
+      return this.refundCancelledCredits(booking);
+    }
     if (
       booking.status === SERVICE_BOOKING_STATUS.CANCELLED ||
       booking.status === SERVICE_BOOKING_STATUS.COMPLETED ||
@@ -813,12 +845,19 @@ export class ServiceBookingService {
         .prepare(
           `UPDATE service_bookings
               SET status = ?,
+                  payment_status = ?,
                   cancelled_at_ms = ?,
                   updated_at_ms = ?
             WHERE id = ? AND status = ?`,
         )
         .bind(
           SERVICE_BOOKING_STATUS.CANCELLED,
+          // Staff hand cash back as they cancel. Credits are only marked
+          // refunded once they are back on the card.
+          holdsPayment(booking) &&
+            booking.paymentMethod === SERVICE_BOOKING_PAYMENT_METHOD.CASH
+            ? SERVICE_BOOKING_PAYMENT_STATUS.REFUNDED
+            : booking.paymentStatus,
           now.getTime(),
           now.getTime(),
           booking.id,
@@ -833,7 +872,77 @@ export class ServiceBookingService {
 
     const row = await this.requireBooking(booking.id);
     await this.dispatchNotification("cancelled", row);
-    return row;
+    return this.refundCancelledCredits(row);
+  }
+
+  /**
+   * Put every credit spend of a cancelled booking back on the card it came
+   * from. This goes by the ledger rather than the booking's payment columns so
+   * that a spend whose confirmation lost to the cancellation is returned too.
+   */
+  private async refundCancelledCredits(
+    booking: ServiceBookingRow,
+  ): Promise<ServiceBookingRow> {
+    try {
+      const ledger = await this.creditLedger(booking.id);
+      const paidWithCredits =
+        booking.paymentMethod === SERVICE_BOOKING_PAYMENT_METHOD.CREDITS &&
+        holdsPayment(booking);
+      if (
+        paidWithCredits &&
+        !ledger.some((entry) => entry.id === booking.paymentRef)
+      ) {
+        throw new Error("The credit spend behind this booking is missing");
+      }
+
+      const credits = new CreditService(this.env);
+      for (const spend of unreturnedSpends(ledger)) {
+        await credits.refundByOriginalSpend({
+          spendIdempotencyKey: spend.idempotencyKey,
+          refundIdempotencyKey: refundKeyFor(spend.idempotencyKey),
+          amountCents: -spend.amountCents,
+          currency: spend.currency,
+          sourceType: "service_booking",
+          sourceId: booking.id,
+        });
+      }
+      if (!paidWithCredits) return booking;
+
+      const [row] = await this.db
+        .update(serviceBookings)
+        .set({
+          paymentStatus: SERVICE_BOOKING_PAYMENT_STATUS.REFUNDED,
+          updatedAt: new Date(),
+        })
+        .where(eq(serviceBookings.id, booking.id))
+        .returning();
+      return row;
+    } catch (error) {
+      console.error("serviceBooking.credits.refund.failed", {
+        bookingId: booking.id,
+        refundError: error,
+      });
+      throw creditRefundFailed();
+    }
+  }
+
+  private async creditLedger(bookingId: string): Promise<CreditLedgerRow[]> {
+    return this.db
+      .select({
+        id: creditLedgerEntries.id,
+        entryType: creditLedgerEntries.entryType,
+        amountCents: creditLedgerEntries.amountCents,
+        currency: creditLedgerEntries.currency,
+        idempotencyKey: creditLedgerEntries.idempotencyKey,
+      })
+      .from(creditLedgerEntries)
+      .where(
+        and(
+          eq(creditLedgerEntries.sourceType, "service_booking"),
+          eq(creditLedgerEntries.sourceId, bookingId),
+        ),
+      )
+      .all();
   }
 
   /** Staff transition a confirmed booking to completed or no_show. */
@@ -1437,6 +1546,23 @@ type ServiceAvailableHours = {
   end?: string;
   days?: number[];
 } | null;
+
+function unreturnedSpends(ledger: CreditLedgerRow[]): CreditLedgerRow[] {
+  const keys = new Set(ledger.map((entry) => entry.idempotencyKey));
+  return ledger.filter(
+    (entry) =>
+      entry.entryType === "spend" &&
+      !keys.has(refundKeyFor(entry.idempotencyKey)),
+  );
+}
+
+function creditRefundFailed() {
+  return new ApiError(
+    "BOOKING_REFUND_FAILED",
+    "The credits could not be returned to the card. Cancel the booking again to retry the refund.",
+    502,
+  );
+}
 
 function voucherUnavailable() {
   return conflict(

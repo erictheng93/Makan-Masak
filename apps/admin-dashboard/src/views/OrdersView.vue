@@ -992,6 +992,10 @@ const updateOrderStatus = async (order: Order) => {
 };
 
 const cancelOrder = async (order: Order) => {
+  // Cancelling a paid order refunds whatever has not been returned yet.
+  const isPaid =
+    order.paymentStatus === "completed" ||
+    order.paymentStatus === "partial_refunded";
   const confirmed = await confirmModal({
     type: "danger",
     // The dismiss button is labelled 取消 by the modal itself, so titling the
@@ -999,13 +1003,18 @@ const cancelOrder = async (order: Order) => {
     // three identical labels on screen -- nothing but colour told the owner
     // which 取消 aborted the dialog and which cancelled the order.
     title: t("orders.confirms.cancelOrderTitle"),
-    message: t("orders.confirms.cancelOrder", {
-      number: getOrderNumber(order),
-    }),
+    message: isPaid
+      ? t("orders.confirms.cancelPaidOrder", {
+          number: getOrderNumber(order),
+          amount: formatPrice(order.totalAmount - (order.refundAmount ?? 0)),
+        })
+      : t("orders.confirms.cancelOrder", { number: getOrderNumber(order) }),
     confirmLabel: t("orders.confirms.cancelOrderConfirm"),
   });
   if (!confirmed) return;
-  await orderStore.cancelOrder(order.id);
+  if (!(await orderStore.cancelOrder(order.id))) {
+    toast.error(orderStore.error || t("orderStore.cancelFailed"));
+  }
   await refreshOrders();
 };
 

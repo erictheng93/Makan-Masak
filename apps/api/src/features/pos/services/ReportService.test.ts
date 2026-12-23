@@ -172,6 +172,7 @@ describe("ReportService", () => {
           {
             totalOrders: 6,
             totalSales: 425,
+            netSales: 400,
             avgOrderValue: 70.83,
             cashOrders: 3,
             cardOrders: 2,
@@ -384,6 +385,7 @@ describe("ReportService", () => {
           {
             totalOrders: 8,
             totalSales: 1000,
+            netSales: 900,
             totalTax: 50,
             totalDiscounts: 20,
             avgOrderValue: 125,

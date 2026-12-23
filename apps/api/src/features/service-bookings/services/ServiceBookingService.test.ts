@@ -1641,6 +1641,7 @@ describe("ServiceBookingService orchestration helpers", () => {
       couponId: 99,
       customerPhone: "+886900000000",
       customerEmail: null,
+      paymentStatus: "unpaid",
     };
     const cancelled = { ...booking, status: SERVICE_BOOKING_STATUS.CANCELLED };
     const { d1, calls } = createD1Mock([
@@ -1649,7 +1650,10 @@ describe("ServiceBookingService orchestration helpers", () => {
       { changes: 1 },
     ]);
     const { db } = createDbMock({
-      selectFixtures: { serviceBookings: [[booking], [cancelled]] },
+      selectFixtures: {
+        serviceBookings: [[booking], [cancelled]],
+        creditLedgerEntries: [[]],
+      },
     });
     const service = createService({ d1: d1 as never, db });
 
@@ -1682,6 +1686,7 @@ describe("ServiceBookingService orchestration helpers", () => {
     expect(calls[2]).toMatchObject({
       params: [
         SERVICE_BOOKING_STATUS.CANCELLED,
+        "unpaid",
         Date.parse("2026-06-07T00:00:00.000Z"),
         Date.parse("2026-06-07T00:00:00.000Z"),
         "booking-1",
@@ -1733,6 +1738,7 @@ describe("ServiceBookingService orchestration helpers", () => {
           [booking],
           [{ ...booking, status: SERVICE_BOOKING_STATUS.CANCELLED }],
         ],
+        creditLedgerEntries: [[]],
       },
     });
     const service = createService({ d1: d1 as never, db });

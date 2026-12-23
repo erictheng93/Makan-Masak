@@ -482,6 +482,8 @@ const zhCN: Messages = {
     },
     confirms: {
       cancelOrder: "确定要取消订单 {number} 吗？",
+      cancelPaidOrder:
+        "确定要取消订单 {number} 吗？已付款的 {amount} 将会退款。",
       cancelOrderTitle: "取消订单",
       cancelOrderConfirm: "确定取消订单",
       refundOrder: "确定要退款订单 {number} 吗？此操作无法撤销。",
@@ -2758,6 +2760,8 @@ const zhCN: Messages = {
       no_show: "未到",
     },
     actions: {
+      cancelAndRefund: "取消并退款",
+      retryRefund: "重试退款",
       confirmCash: "现金确认",
       complete: "完成",
       noShow: "未到",
@@ -2780,6 +2784,9 @@ const zhCN: Messages = {
       completeSuccess: "预约已完成。",
       noShowSuccess: "预约已标记未到。",
       cancelSuccess: "预约已取消。",
+      cancelRefundConfirm:
+        "此预约已付款 {amount}，取消后将会退款。储值会退回顾客的卡；现金请自行交还给顾客。",
+      cancelRefundFailed: "预约已取消，但储值尚未退回。请点击“重试退款”。",
     },
   },
   owner: {
@@ -5459,6 +5466,8 @@ const zhCN: Messages = {
     fetchFailed: "获取订单失败",
     updateStatusFailed: "更新订单状态失败",
     cancelFailed: "取消订单失败",
+    marketPaidRefundFirst:
+      "此订单通过市集结账付款。请先请平台退还市集结账的款项，再取消订单。",
   },
   dashboardStore: {
     restaurantIdMissing: "餐厅 ID 不存在",

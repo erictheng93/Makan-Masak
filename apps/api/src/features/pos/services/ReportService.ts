@@ -21,7 +21,9 @@ import {
   avgAbsMoneyAmount,
   avgMoneyAmount,
   dateFromUnixMs,
+  netOrderRevenueCents,
   revenueRecognisedOrder,
+  revenueReportableOrder,
   strftimeFromUnixMs,
   sumMoneyAmount,
 } from "@makanmasak/database";
@@ -102,6 +104,9 @@ export class ReportService {
         .select({
           totalOrders: sql<number>`COUNT(*)`,
           totalSales: sumMoneyAmount(orders.totalAmountCents),
+          // 已全額退款的單不在 totalSales 裡，再減 totalRefunds 會扣兩次，
+          // 所以淨額逐單計算。
+          netSales: sumMoneyAmount(netOrderRevenueCents()),
           avgOrderValue: avgMoneyAmount(orders.totalAmountCents),
           cashOrders: sql<number>`COUNT(CASE WHEN ${orders.paymentMethod} = 'cash' THEN 1 END)`,
           cardOrders: sql<number>`COUNT(CASE WHEN ${orders.paymentMethod} = 'card' THEN 1 END)`,
@@ -118,8 +123,8 @@ export class ReportService {
             gte(orders.createdAt, startedAt),
             lte(orders.createdAt, endedAt),
             // 班次營收同樣只算收到錢的單，否則交班對帳會把沒結帳、
-            // 已取消的單當成應收現金 (#354)。
-            revenueRecognisedOrder(),
+            // 已取消的單當成應收現金 (#354)。部分退款的單仍有收入。
+            revenueReportableOrder(),
           ),
         );
 
@@ -177,7 +182,7 @@ export class ReportService {
           endAmount,
           totalSales: orderStats?.totalSales || 0,
           totalRefunds,
-          netSales: (orderStats?.totalSales || 0) - totalRefunds,
+          netSales: orderStats?.netSales || 0,
           expectedAmount,
           // 進位損益自成一行，金額與筆數都留著，對帳時看得出它從哪來 (#405)。
           cashRoundingAdjustment,
@@ -420,6 +425,7 @@ export class ReportService {
         .select({
           totalOrders: sql<number>`COUNT(*)`,
           totalSales: sumMoneyAmount(orders.totalAmountCents),
+          netSales: sumMoneyAmount(netOrderRevenueCents()),
           totalTax: sumMoneyAmount(orders.taxAmountCents),
           totalDiscounts: sumMoneyAmount(orders.discountAmountCents),
           avgOrderValue: avgMoneyAmount(orders.totalAmountCents),
@@ -434,7 +440,7 @@ export class ReportService {
             sql`${dateFromUnixMs(orders.createdAt, offsetMinutes)} = ${date}`,
             // 收銀台的「今日業績」讀這裡。只算真的收到錢的單 (#354)：
             // 已出餐未結帳、已取消的單都不是業績。
-            revenueRecognisedOrder(),
+            revenueReportableOrder(),
           ),
         );
 
@@ -486,9 +492,7 @@ export class ReportService {
           totalRefunds: refundStats?.totalRefunds || 0,
           totalRefundAmount: refundStats?.totalRefundAmount || 0,
           avgOrderValue: orderStats?.avgOrderValue || 0,
-          netSales:
-            (orderStats?.totalSales || 0) -
-            (refundStats?.totalRefundAmount || 0),
+          netSales: orderStats?.netSales || 0,
         },
         paymentBreakdown: {
           cashOrders: orderStats?.cashOrders || 0,

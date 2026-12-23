@@ -989,6 +989,8 @@
     "lookupFailed": "Không thể tra cứu đặt chỗ này.",
     "cancelSuccess": "Đã huỷ đặt chỗ.",
     "cancelFailed": "Không thể huỷ đặt chỗ này.",
+    "cancelPaidRequiresStaff": "Đặt chỗ này đã thanh toán bằng tiền mặt. Vui lòng nhờ cửa hàng hủy và hoàn tiền cho bạn.",
+    "cancelRefundFailed": "Đặt chỗ đã được huỷ nhưng hoàn tiền chưa thành công. Vui lòng huỷ lại để thử hoàn tiền lần nữa.",
     "paymentStatus": {
       "not_required": "Không cần thanh toán",
       "unpaid": "Chưa thanh toán",

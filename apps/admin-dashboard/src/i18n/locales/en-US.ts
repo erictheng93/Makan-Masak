@@ -495,6 +495,8 @@ const enUS: Messages = {
     },
     confirms: {
       cancelOrder: "Are you sure you want to cancel order {number}?",
+      cancelPaidOrder:
+        "Are you sure you want to cancel order {number}? The {amount} already paid will be refunded.",
       cancelOrderTitle: "Cancel order",
       cancelOrderConfirm: "Yes, cancel order",
       refundOrder: "Refund order {number}? This cannot be undone.",
@@ -2928,6 +2930,8 @@ const enUS: Messages = {
       no_show: "No-show",
     },
     actions: {
+      cancelAndRefund: "Cancel and refund",
+      retryRefund: "Retry refund",
       confirmCash: "Confirm Cash",
       complete: "Complete",
       noShow: "No-show",
@@ -2950,6 +2954,10 @@ const enUS: Messages = {
       completeSuccess: "Booking completed.",
       noShowSuccess: "Booking marked as no-show.",
       cancelSuccess: "Booking cancelled.",
+      cancelRefundConfirm:
+        "{amount} was paid for this booking and will be refunded. Credits return to the customer's card; hand cash back to the customer yourself.",
+      cancelRefundFailed:
+        'The booking is cancelled, but the credits were not returned. Use "Retry refund" to try again.',
     },
   },
   owner: {
@@ -5621,6 +5629,8 @@ const enUS: Messages = {
     fetchFailed: "Failed to fetch orders",
     updateStatusFailed: "Failed to update order status",
     cancelFailed: "Failed to cancel order",
+    marketPaidRefundFirst:
+      "This order was paid through a market checkout. Ask the platform to refund the market checkout first, then cancel it.",
   },
   dashboardStore: {
     restaurantIdMissing: "Restaurant ID not found",

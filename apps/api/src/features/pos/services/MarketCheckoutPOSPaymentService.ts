@@ -236,6 +236,7 @@ export class MarketCheckoutPOSPaymentService {
       await this.db.batch([
         this.claimSession(
           input.checkoutId,
+          children.map((child) => child.order_id),
           payment,
           combineAppliedMarketCheckoutVouchers(reservedVouchers),
           nowMs,
@@ -297,6 +298,10 @@ export class MarketCheckoutPOSPaymentService {
           "MARKET_CHECKOUT_ALREADY_PAID",
         );
       }
+      await assertNoCancelledMarketCheckoutOrders(
+        this.env,
+        children.map((child) => child.order_id),
+      );
       throw error;
     }
 
@@ -488,10 +493,12 @@ export class MarketCheckoutPOSPaymentService {
 
   /**
    * Marks the session paid, or aborts the whole batch: when it is no longer
-   * claimable the CASE yields NULL and the NOT NULL column rejects it.
+   * claimable, or a vendor has cancelled an order since it was read, the CASE
+   * yields NULL and the NOT NULL column rejects it.
    */
   private claimSession(
     checkoutId: string,
+    orderIds: string[],
     payment: Record<string, unknown>,
     appliedVoucher: object | undefined,
     nowMs: number,
@@ -504,6 +511,7 @@ export class MarketCheckoutPOSPaymentService {
             ...CLAIMABLE_PAYMENT_STATUSES,
           ]),
           marketCheckoutSessionUnsettled(this.env, checkoutId),
+          sql`NOT EXISTS (SELECT 1 FROM ${orders} WHERE ${inArray(orders.id, orderIds)} AND ${orders.status} = 'cancelled')`,
         )} THEN 'paid' END`,
         paymentSummary: payment,
         ...(appliedVoucher

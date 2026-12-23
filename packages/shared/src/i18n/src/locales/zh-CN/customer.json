@@ -989,6 +989,8 @@
     "lookupFailed": "查询预约失败。",
     "cancelSuccess": "预约已取消。",
     "cancelFailed": "取消预约失败。",
+    "cancelPaidRequiresStaff": "此预约以现金付款，请联系店家取消并退款。",
+    "cancelRefundFailed": "预约已取消，但退款未完成。请再按一次取消以重试退款。",
     "paymentStatus": {
       "not_required": "无需付款",
       "unpaid": "未付款",

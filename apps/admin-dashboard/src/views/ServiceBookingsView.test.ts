@@ -28,6 +28,11 @@ const i18nMock = vi.hoisted(() => {
   };
 });
 
+const confirmModal = vi.hoisted(() => vi.fn());
+vi.mock("@/composables/useConfirmModal", () => ({
+  useConfirmModal: () => ({ confirm: confirmModal }),
+}));
+
 vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({
     restaurantId: "restaurant-1",
@@ -259,5 +264,64 @@ describe("ServiceBookingsView", () => {
       .trigger("click");
     await flushPromises();
     expect(serviceBookingsService.cancel).toHaveBeenCalledWith("booking-1");
+  });
+
+  const paidBooking = {
+    ...pendingBooking,
+    id: "booking-paid",
+    status: "confirmed" as const,
+    paymentStatus: "paid" as const,
+    paymentMethod: "credits" as const,
+    amountPaidCents: 12000,
+  };
+  const cancelButton = '[data-testid="booking-cancel-booking-paid"]';
+
+  it("asks before cancelling a paid booking, and keeps it when declined", async () => {
+    vi.mocked(serviceBookingsService.listBookings).mockResolvedValue([
+      paidBooking,
+    ] as never);
+    confirmModal.mockResolvedValueOnce(false);
+    const wrapper = mount(ServiceBookingsView);
+    await flushPromises();
+
+    await wrapper.get(cancelButton).trigger("click");
+    await flushPromises();
+
+    expect(confirmModal).toHaveBeenCalledOnce();
+    expect(i18nMock.t).toHaveBeenCalledWith(
+      "serviceBookings.messages.cancelRefundConfirm",
+      { amount: expect.stringContaining("120") },
+    );
+    expect(serviceBookingsService.cancel).not.toHaveBeenCalled();
+  });
+
+  it("offers to retry a refund that failed after the cancellation", async () => {
+    vi.mocked(serviceBookingsService.listBookings)
+      .mockResolvedValueOnce([paidBooking] as never)
+      .mockResolvedValue([{ ...paidBooking, status: "cancelled" }] as never);
+    confirmModal.mockResolvedValue(true);
+    vi.mocked(serviceBookingsService.cancel).mockRejectedValueOnce({
+      response: {
+        status: 502,
+        data: { error: { code: "BOOKING_REFUND_FAILED" } },
+      },
+    });
+    const wrapper = mount(ServiceBookingsView);
+    await flushPromises();
+
+    await wrapper.get(cancelButton).trigger("click");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain(
+      "serviceBookings.messages.cancelRefundFailed",
+    );
+    expect(wrapper.get(cancelButton).text()).toBe(
+      "serviceBookings.actions.retryRefund",
+    );
+
+    await wrapper.get(cancelButton).trigger("click");
+    await flushPromises();
+    expect(serviceBookingsService.cancel).toHaveBeenCalledTimes(2);
+    expect(confirmModal).toHaveBeenCalledOnce();
   });
 });

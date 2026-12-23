@@ -70,6 +70,7 @@ waiting ──→ called ──→ confirmed ──→ seated
 | 5 | 發確認碼與行事曆 UID | `generateConfirmationCode` | 顧客憑碼查詢：`GET /verify/:code`，可下載 `.ics` |
 | 6 | 付款 | `POST /:id/pay`（代幣）或 `POST /:id/confirm-cash`（現金） | → `confirmed` |
 | 7 | 完成／未到 | `POST /:id/complete`、`POST /:id/no-show` | 終態 |
+| — | 取消 | `POST /verify/:code/cancel`（顧客）或 `DELETE /:id`（role 0/1/4） | → `cancelled`；已付款者退款並標成 `refunded` |
 
 另有 `POST /recurring`（週期預約）、`POST /waitlist`（額滿候補）、`GET /reminders/due` + `POST /:id/reminder-sent`（提醒排程）。
 
@@ -89,6 +90,8 @@ waiting ──→ called ──→ confirmed ──→ seated
 | 預約服務：建立中途失敗 | `releaseSlotCapacity` 補償；補償失敗只記 log | — | 🟠 P1 |
 | 預約服務：服務已停用或軟刪 | 404 `SERVICE_NOT_FOUND` | `SERVICE_NOT_FOUND` | 🟡 P2 |
 | 預約服務：不接受預約的品項 | 400 `SERVICE_NOT_BOOKABLE` | `SERVICE_NOT_BOOKABLE` | ⚪ P3 |
+| 預約服務：代幣退款失敗 | 預約已取消但付款仍是 `paid`，回 502；再取消一次即重試，同一筆只退一次 | `BOOKING_REFUND_FAILED` | 🔴 P0（已防） |
+| 預約服務：顧客自行取消現金付款的預約 | 409，請店家取消並退現金 | `BOOKING_PAID_CANCEL_REQUIRES_STAFF` | 🟠 P1（已防） |
 | 拿到 ticket id 想代為取消／確認 | 403「電話號碼不符」（直接字串比對，不做正規化） | — | 🟠 P1（已防） |
 | 候位查詢端點被掃 | `GET /history` 掛 `strictRateLimit`；`/lookup`、`GET /:id` 沒有 | — | 🟠 P1 |
 

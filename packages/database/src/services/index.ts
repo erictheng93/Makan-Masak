@@ -16,7 +16,12 @@ export {
   backfillMenuItemOptions,
   loadAssembledMenuItemOptions,
 } from "./menu-options";
-export { OrderService, INVALID_CUSTOMIZATION_PREFIX } from "./order";
+export {
+  HELD_PAYMENT_STATUSES,
+  OrderService,
+  INVALID_CUSTOMIZATION_PREFIX,
+  type OrderCancellationRefund,
+} from "./order";
 export { IngredientConsumptionService } from "./ingredient-consumption";
 export { AuthService } from "./auth";
 export { UserService } from "./user";

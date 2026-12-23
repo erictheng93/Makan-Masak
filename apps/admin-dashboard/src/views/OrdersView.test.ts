@@ -26,7 +26,8 @@ const authStore = vi.hoisted(() => ({
 // returning only `t` makes that read throw.
 vi.mock("@/i18n", () => ({
   useI18n: () => ({
-    t: (key: string) => key,
+    t: (key: string, params?: { amount?: string }) =>
+      params?.amount ? `${key} ${params.amount}` : key,
     locale: ref("zh-TW"),
   }),
 }));
@@ -35,8 +36,9 @@ vi.mock("vue-router", () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
 
+const toastError = vi.hoisted(() => vi.fn());
 vi.mock("vue-toastification", () => ({
-  useToast: () => ({ error: vi.fn() }),
+  useToast: () => ({ error: toastError }),
 }));
 
 vi.mock("@/composables/useCurrency", () => ({
@@ -45,10 +47,9 @@ vi.mock("@/composables/useCurrency", () => ({
   }),
 }));
 
+const confirmModal = vi.hoisted(() => vi.fn());
 vi.mock("@/composables/useConfirmModal", () => ({
-  useConfirmModal: () => ({
-    confirm: vi.fn().mockResolvedValue(true),
-  }),
+  useConfirmModal: () => ({ confirm: confirmModal }),
 }));
 
 vi.mock("@/stores/order", () => ({
@@ -85,6 +86,7 @@ const makeOrder = (overrides: Partial<Order> = {}): Order => ({
 describe("OrdersView", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    confirmModal.mockResolvedValue(true);
     orderStore.orders = [];
     orderStore.error = null;
     orderStore.pagination = { page: 1, limit: 20, total: 0, totalPages: 1 };
@@ -323,6 +325,49 @@ describe("OrdersView", () => {
       ).toBe(true);
     },
   );
+
+  it.each([
+    ["pending", undefined, "orders.confirms.cancelOrder"],
+    ["completed", undefined, "orders.confirms.cancelPaidOrder $120"],
+    ["partial_refunded", 50, "orders.confirms.cancelPaidOrder $70"],
+  ] as const)(
+    "says what cancelling an order with payment %s refunds",
+    async (paymentStatus, refundAmount, message) => {
+      const order = makeOrder({
+        totalAmount: 120,
+        paymentStatus,
+        refundAmount,
+      });
+      orderStore.orders = [order];
+      const wrapper = mount(OrdersView);
+
+      await wrapper
+        .get(`[data-testid="admin-order-cancel-${order.id}"]`)
+        .trigger("click");
+      await flushPromises();
+
+      expect(confirmModal).toHaveBeenCalledWith(
+        expect.objectContaining({ message }),
+      );
+      expect(orderStore.cancelOrder).toHaveBeenCalledWith(order.id);
+      expect(toastError).not.toHaveBeenCalled();
+    },
+  );
+
+  it("shows why a cancellation was refused", async () => {
+    const order = makeOrder({ paymentStatus: "completed" });
+    orderStore.orders = [order];
+    orderStore.error = "refund the market checkout first";
+    orderStore.cancelOrder.mockResolvedValueOnce(false);
+    const wrapper = mount(OrdersView);
+
+    await wrapper
+      .get(`[data-testid="admin-order-cancel-${order.id}"]`)
+      .trigger("click");
+    await flushPromises();
+
+    expect(toastError).toHaveBeenCalledWith("refund the market checkout first");
+  });
 
   it("does not offer cancellation to a role the server would 403", () => {
     // ROLE_STATUS_PERMISSIONS grants "cancelled" to admin and owner only, but

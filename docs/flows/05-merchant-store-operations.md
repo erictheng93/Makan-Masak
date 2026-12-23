@@ -34,7 +34,7 @@
 | --- | --- | --- |
 | 列表與篩選 | `GET /api/v1/orders` | 依角色套用可見範圍 |
 | 確認訂單 | `PUT /orders/:id/status` → `confirmed` | 店主只能推 `confirmed` 與 `cancelled` |
-| 取消訂單 | `PUT /orders/:id/status` → `cancelled` 或 `DELETE /orders/:id` | 取消會歸還庫存 |
+| 取消訂單 | `PUT /orders/:id/status` → `cancelled` 或 `DELETE /orders/:id` | 取消會歸還庫存；已付款的訂單同時退款（見 [11](./11-floor-cashier.md)） |
 | 批次處理 | `POST /orders/bulk` | 限 role 0/1；回傳逐筆 `results` 與 `errors` |
 | 匯出 | `POST /orders/export` | |
 | 收據 | `GET /orders/:id/receipt` | 計 `print.jobs` 配額 |

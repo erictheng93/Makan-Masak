@@ -297,6 +297,17 @@ describe("admin order store — the server's prose never reaches the banner", ()
     expect(store.error).not.toContain(SERVER_PROSE);
   });
 
+  it("tells staff to refund the market checkout before cancelling", async () => {
+    vi.mocked(api.delete).mockRejectedValue(
+      rejectWith(409, "MARKET_PAID_ORDER_REFUND_FIRST"),
+    );
+    const store = useOrderStore();
+
+    await expect(store.cancelOrder("order-1")).resolves.toBe(false);
+
+    expect(store.error).toBe("orderStore.marketPaidRefundFirst");
+  });
+
   it("keeps the server's sentence out of every failure path", async () => {
     vi.mocked(api.get).mockResolvedValue(
       axiosResponse({

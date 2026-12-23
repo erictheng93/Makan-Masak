@@ -49,6 +49,8 @@
 | 單店訂單退款 | `POST /api/v1/payments/refund` | 0/1/4 |
 | POS 退款 | `POST /api/v1/pos/refunds/create` + 審核 | 0/1/4 |
 
+用市集結帳付款的訂單不能直接取消（409 `MARKET_PAID_ORDER_REFUND_FIRST`），要先做市集整筆退款。
+
 市集退款的前置檢查：
 
 1. checkout 存在（先讀 KV，再讀 D1 持久化那份）

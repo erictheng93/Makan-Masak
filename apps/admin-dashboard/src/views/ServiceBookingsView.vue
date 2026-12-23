@@ -209,15 +209,20 @@
                   <button
                     v-if="
                       booking.status === 'pending' ||
-                      booking.status === 'confirmed'
+                      booking.status === 'confirmed' ||
+                      needsRefundRetry(booking)
                     "
                     type="button"
                     :data-testid="`booking-cancel-${booking.id}`"
                     class="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
                     :disabled="isSaving"
-                    @click="runAction(() => cancelBooking(booking.id))"
+                    @click="cancelBooking(booking)"
                   >
-                    {{ t("common.cancel") }}
+                    {{
+                      needsRefundRetry(booking)
+                        ? t("serviceBookings.actions.retryRefund")
+                        : t("common.cancel")
+                    }}
                   </button>
                 </div>
               </td>
@@ -232,6 +237,8 @@
 <script setup lang="ts">
 import { toLocalDateStr } from "@/utils/dateUtils";
 import { onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import { useConfirmModal } from "@/composables/useConfirmModal";
+import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
 import { useI18n } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
@@ -245,6 +252,7 @@ import {
 const authStore = useAuthStore();
 const { t } = useI18n();
 const { formatPrice } = useCurrency();
+const { confirm } = useConfirmModal();
 const today = toLocalDateStr(new Date());
 
 const bookings = ref<ServiceBooking[]>([]);
@@ -321,7 +329,14 @@ async function runAction(action: () => Promise<string>) {
     await loadBookings();
   } catch (error) {
     console.error("Service booking action failed:", error);
-    errorMessage.value = t("serviceBookings.messages.updateFailed");
+    errorMessage.value = resolveUserFacingError(error, t, {
+      codeKeys: {
+        BOOKING_REFUND_FAILED: "serviceBookings.messages.cancelRefundFailed",
+      },
+      fallbackKey: "serviceBookings.messages.updateFailed",
+    }).message;
+    // A failed refund still cancelled the booking.
+    await loadBookings({ background: true });
   } finally {
     isSaving.value = false;
   }
@@ -342,9 +357,42 @@ async function markNoShow(id: string): Promise<string> {
   return t("serviceBookings.messages.noShowSuccess");
 }
 
-async function cancelBooking(id: string): Promise<string> {
-  await serviceBookingsService.cancel(id);
-  return t("serviceBookings.messages.cancelSuccess");
+function holdsPayment(booking: ServiceBooking): boolean {
+  return (
+    booking.amountPaidCents > 0 &&
+    (booking.paymentStatus === "paid" ||
+      booking.paymentStatus === "deposit_paid")
+  );
+}
+
+/** Cancelled, but returning the credits failed: cancelling again retries it. */
+function needsRefundRetry(booking: ServiceBooking): boolean {
+  return (
+    booking.status === "cancelled" &&
+    booking.paymentMethod === "credits" &&
+    holdsPayment(booking)
+  );
+}
+
+async function cancelBooking(booking: ServiceBooking) {
+  if (
+    holdsPayment(booking) &&
+    !needsRefundRetry(booking) &&
+    !(await confirm({
+      type: "danger",
+      title: t("serviceBookings.actions.cancelAndRefund"),
+      message: t("serviceBookings.messages.cancelRefundConfirm", {
+        amount: formatCents(booking.amountPaidCents),
+      }),
+      confirmLabel: t("serviceBookings.actions.cancelAndRefund"),
+    }))
+  ) {
+    return;
+  }
+  await runAction(async () => {
+    await serviceBookingsService.cancel(booking.id);
+    return t("serviceBookings.messages.cancelSuccess");
+  });
 }
 
 function formatCents(cents: number): string {

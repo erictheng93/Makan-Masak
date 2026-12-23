@@ -490,6 +490,8 @@ const viVN: Messages = {
     },
     confirms: {
       cancelOrder: "Bạn có chắc muốn hủy đơn hàng {number} không?",
+      cancelPaidOrder:
+        "Bạn có chắc muốn hủy đơn hàng {number} không? Số tiền {amount} đã thanh toán sẽ được hoàn lại.",
       cancelOrderTitle: "Huỷ đơn hàng",
       cancelOrderConfirm: "Xác nhận huỷ đơn",
       refundOrder: "Hoàn tiền đơn {number}? Thao tác này không thể hoàn tác.",
@@ -2826,6 +2828,8 @@ const viVN: Messages = {
       no_show: "Vắng mặt",
     },
     actions: {
+      cancelAndRefund: "Hủy và hoàn tiền",
+      retryRefund: "Thử hoàn tiền lại",
       confirmCash: "Xác nhận tiền mặt",
       complete: "Hoàn tất",
       noShow: "Vắng mặt",
@@ -2848,6 +2852,10 @@ const viVN: Messages = {
       completeSuccess: "Đặt dịch vụ đã hoàn tất.",
       noShowSuccess: "Đặt dịch vụ đã được đánh dấu vắng mặt.",
       cancelSuccess: "Đặt dịch vụ đã hủy.",
+      cancelRefundConfirm:
+        "Đặt chỗ này đã thanh toán {amount} và sẽ được hoàn lại. Tín dụng trả về thẻ của khách; tiền mặt bạn cần tự trả lại cho khách.",
+      cancelRefundFailed:
+        'Đặt chỗ đã hủy nhưng tín dụng chưa được hoàn lại. Nhấn "Thử hoàn tiền lại" để thử lại.',
     },
   },
   owner: {
@@ -5620,6 +5628,8 @@ const viVN: Messages = {
     fetchFailed: "Tải đơn hàng thất bại",
     updateStatusFailed: "Cập nhật trạng thái đơn hàng thất bại",
     cancelFailed: "Hủy đơn hàng thất bại",
+    marketPaidRefundFirst:
+      "Đơn hàng này được thanh toán qua thanh toán chung của chợ. Hãy yêu cầu nền tảng hoàn tiền thanh toán chung trước, rồi hủy đơn.",
   },
   dashboardStore: {
     restaurantIdMissing: "Không tìm thấy mã nhà hàng",
