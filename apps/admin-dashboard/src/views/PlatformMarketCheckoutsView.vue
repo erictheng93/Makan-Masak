@@ -100,6 +100,7 @@
             <option value="provider_refund_pending">退款處理中</option>
             <option value="provider_refund_failed">退款失敗</option>
             <option value="provider_amount_mismatch">金額不符待審</option>
+            <option value="refund_unassigned">退款待指定攤位</option>
           </select></label
         >
         <input
@@ -495,6 +496,68 @@
           </button>
         </div>
       </div>
+
+      <form
+        v-if="unassignedRefundCents > 0"
+        data-testid="assign-refund"
+        class="mt-4 rounded-2xl bg-orange-50 p-4"
+        @submit.prevent="assignRefund"
+      >
+        <h3 class="text-sm font-semibold text-gray-900">
+          退款 {{ formatCheckoutCents(unassignedRefundCents) }} 待指定負擔攤位
+        </h3>
+        <p class="mt-1 text-sm text-gray-700">
+          金流商沒有說明這筆退款屬於哪一攤，所以目前沒有扣任何攤位的錢。指定前，這筆結帳的各攤都不能再退款。送出後無法修改。
+        </p>
+        <div
+          v-for="payment in selectedCheckout.payment?.childPayments"
+          :key="payment.orderId"
+          class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-700"
+        >
+          <label
+            :for="`assign-${payment.orderId}`"
+            class="min-w-44 font-semibold text-gray-900"
+          >
+            {{ payment.restaurantName }} · {{ payment.orderNumber }}
+          </label>
+          <input
+            :id="`assign-${payment.orderId}`"
+            v-model.number="refundShares[String(payment.orderId)]"
+            type="number"
+            min="0"
+            :max="assignLimitCents(payment) / 100"
+            step="any"
+            placeholder="0"
+            class="w-28 rounded-lg bg-white px-3 py-2"
+          />
+          <span class="text-xs text-gray-500">
+            最多 {{ formatCheckoutCents(assignLimitCents(payment)) }}
+          </span>
+          <label
+            v-if="(payment.ownRefundCents ?? 0) > 0"
+            class="flex items-center gap-2 text-xs"
+          >
+            <input
+              v-model="refundAlreadyRecorded[String(payment.orderId)]"
+              type="checkbox"
+            />
+            攤位已自行登記過這筆退款（已登記
+            {{ formatCheckoutCents(payment.ownRefundCents ?? 0) }}）
+          </label>
+        </div>
+        <div class="mt-3 flex flex-wrap items-center gap-3">
+          <button
+            type="submit"
+            class="rounded-full bg-ios-blue px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            :disabled="isAssigningRefund || remainingToAssignCents !== 0"
+          >
+            {{ isAssigningRefund ? "送出中..." : "確認負擔攤位" }}
+          </button>
+          <span class="text-sm text-gray-700" aria-live="polite">
+            尚未分配 {{ formatCheckoutCents(remainingToAssignCents) }}
+          </span>
+        </div>
+      </form>
 
       <div
         v-if="selectedCheckout.payment?.parentPayment"
@@ -898,7 +961,7 @@
 
 <script setup lang="ts">
 import { toLocalDateStr } from "@/utils/dateUtils";
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import {
   marketCheckoutsService,
   type MarketCheckoutDetail,
@@ -1149,10 +1212,76 @@ async function loadCheckouts({ background = false } = {}) {
 const checkoutsPoller = createVisibilityAwarePoller({
   intervalMs: 60_000,
   onTick: () => {
-    if (isLoading.value || isRefunding.value || isReconciling.value) return;
+    if (
+      isLoading.value ||
+      isRefunding.value ||
+      isReconciling.value ||
+      isAssigningRefund.value
+    )
+      return;
     return loadCheckouts({ background: true });
   },
 });
+
+const isAssigningRefund = ref(false);
+const refundShares = ref<Record<string, number | "">>({});
+const refundAlreadyRecorded = ref<Record<string, boolean>>({});
+const unassignedRefundCents = computed(
+  () => selectedCheckout.value?.payment?.unassignedRefundCents ?? 0,
+);
+const refundAssignments = computed(() =>
+  Object.entries(refundShares.value)
+    .map(([orderId, amount]) => ({
+      orderId,
+      amountCents: Math.round(Number(amount || 0) * 100),
+      alreadyRecorded: refundAlreadyRecorded.value[orderId] === true,
+    }))
+    .filter((item) => item.amountCents > 0),
+);
+const remainingToAssignCents = computed(
+  () =>
+    unassignedRefundCents.value -
+    refundAssignments.value.reduce((sum, item) => sum + item.amountCents, 0),
+);
+
+function assignLimitCents(
+  payment: NonNullable<
+    MarketCheckoutDetail["payment"]
+  >["childPayments"][number],
+) {
+  return refundAlreadyRecorded.value[String(payment.orderId)]
+    ? (payment.ownRefundCents ?? 0)
+    : (payment.refundableAmountCents ?? 0);
+}
+
+watch(
+  () => selectedCheckout.value?.id,
+  () => {
+    refundShares.value = {};
+    refundAlreadyRecorded.value = {};
+  },
+);
+
+async function assignRefund() {
+  if (!selectedCheckout.value || remainingToAssignCents.value !== 0) return;
+
+  isAssigningRefund.value = true;
+  error.value = null;
+  try {
+    selectedCheckout.value = await marketCheckoutsService.assignRefund(
+      selectedCheckout.value.id,
+      refundAssignments.value,
+    );
+    refundShares.value = {};
+    refundAlreadyRecorded.value = {};
+    await loadCheckouts();
+  } catch (assignError) {
+    error.value =
+      assignError instanceof Error ? assignError.message : "指定負擔攤位失敗";
+  } finally {
+    isAssigningRefund.value = false;
+  }
+}
 
 async function openCheckout(id: string) {
   selectedCheckout.value = await marketCheckoutsService.get(id);

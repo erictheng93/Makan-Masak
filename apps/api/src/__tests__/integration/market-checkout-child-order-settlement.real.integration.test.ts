@@ -863,34 +863,101 @@ describe("market checkout child order settlement - real integration", () => {
     );
   }
 
-  it("does not let vendors give back what a partial market refund returned", async () => {
+  it("holds a partial market refund until an admin names the vendor", async () => {
     const checkout = await createCheckout();
     expect((await pay(checkout)).status).toBe(202);
     await stripeWebhook(paymentIntentSucceeded(checkout, "evt_paid_1"));
     await stripeWebhook(
       webhookEvent(checkout, "evt_partial", "partial_refunded", {
-        refunded_amount_cents: 10000,
+        refunded_amount_cents: 2000,
       }),
     );
-
     const token = await testApp.authHelper.adminToken();
-    const children = await childOrderRows(checkout.orderIds);
-    expect(
-      children.reduce((sum, child) => sum + (child.refundAmountCents ?? 0), 0),
-    ).toBe(10000);
-    for (const row of await childPaymentRows(checkout.checkoutId)) {
-      const full = await vendorRefund(
-        token,
-        row.transactionId,
-        row.amountCents / 100,
+    const api = async (path: string, body?: unknown) => {
+      const response = await testApp.app.fetch(
+        new Request(`https://test/api/v1/market-checkouts${path}`, {
+          method: body ? "POST" : "GET",
+          headers: {
+            ...CSRF_HEADERS,
+            authorization: `Bearer ${token}`,
+            "content-type": "application/json",
+          },
+          body: body ? JSON.stringify(body) : undefined,
+        }),
       );
-      expect(full.status).toBe(409);
-      const child = children.find((order) => order.id === row.orderId)!;
-      const rest = (row.amountCents - child.refundAmountCents!) / 100;
-      expect((await vendorRefund(token, row.transactionId, rest)).status).toBe(
-        200,
+      return { status: response.status, text: await response.text() };
+    };
+    const vendorNet = async () => {
+      const { data } = JSON.parse((await api("/admin/vendors")).text);
+      return new Map<string, number>(
+        data.vendors.map(
+          (vendor: { restaurantId: string; vendorNetAmountCents: number }) => [
+            vendor.restaurantId,
+            vendor.vendorNetAmountCents,
+          ],
+        ),
+      );
+    };
+
+    // Nobody is charged, nobody can refund, and the platform sees it waiting.
+    const [bearer, other] = await childPaymentRows(checkout.checkoutId);
+    for (const child of await childOrderRows(checkout.orderIds)) {
+      expect(child.paymentStatus).toBe("completed");
+      expect(child.refundAmountCents ?? 0).toBe(0);
+    }
+    for (const row of [bearer!, other!]) {
+      expect((await vendorRefund(token, row.transactionId, 10)).status).toBe(
+        409,
       );
     }
+    expect(
+      JSON.parse((await api("/admin?operationAlert=refund_unassigned")).text)
+        .data.checkouts,
+    ).toHaveLength(1);
+    expect((await api("/admin/accounting/export")).text).toContain(
+      "refund not yet assigned to a vendor",
+    );
+    const before = await vendorNet();
+    expect(before.get(bearer!.restaurantId)).toBeGreaterThan(0);
+
+    const assigned = await api(`/${checkout.checkoutId}/refund-assignments`, {
+      assignments: [{ orderId: bearer!.orderId, amountCents: 2000 }],
+    });
+    expect(assigned.status).toBe(200);
+    expect(JSON.parse(assigned.text).data.checkout.payment).toMatchObject({
+      unassignedRefundCents: 0,
+    });
+
+    const after = await vendorNet();
+    expect(after.get(other!.restaurantId)).toBe(
+      before.get(other!.restaurantId),
+    );
+    expect(after.get(bearer!.restaurantId)).toBeLessThan(
+      before.get(bearer!.restaurantId)!,
+    );
+    const children = await childOrderRows(checkout.orderIds);
+    expect(children.find((child) => child.id === other!.orderId)).toMatchObject(
+      { paymentStatus: "completed" },
+    );
+    // Refunds work again, up to what each vendor really has left.
+    expect(
+      (
+        await vendorRefund(
+          token,
+          bearer!.transactionId,
+          bearer!.amountCents / 100,
+        )
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await vendorRefund(
+          token,
+          other!.transactionId,
+          other!.amountCents / 100,
+        )
+      ).status,
+    ).toBe(200);
   }, 60000);
 
   it("asks the provider only for what a vendor has not already refunded", async () => {
