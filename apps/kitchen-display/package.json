@@ -24,14 +24,15 @@
     "@makanmasak/i18n": "workspace:*",
     "@makanmasak/shared": "workspace:*",
     "@tanstack/vue-query": "^5.102.8",
-    "@vueuse/core": "^10.7.0",
+    "@vue/devtools-api": "^8.2.1",
+    "@vueuse/core": "^15.1.0",
     "@vueuse/integrations": "^10.7.0",
     "howler": "^2.2.4",
     "lucide-vue-next": "^0.344.0",
-    "pinia": "^2.1.0",
+    "pinia": "^4.1.1",
     "sortablejs": "^1.15.7",
     "vue": "^3.5.48",
-    "vue-router": "^4.2.0",
+    "vue-router": "^5.7.6",
     "vue-toastification": "^2.0.0-rc.5"
   },
   "devDependencies": {

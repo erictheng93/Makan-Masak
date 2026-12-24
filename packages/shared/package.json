@@ -20,7 +20,7 @@
     "./utils/*": "./utils/*"
   },
   "peerDependencies": {
-    "pinia": ">=2 <4",
+    "pinia": ">=2 <5",
     "vue": "^3.0.0"
   },
   "devDependencies": {
