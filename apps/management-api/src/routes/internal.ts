@@ -92,6 +92,17 @@ router.post("/platform-restaurants/:restaurantId/tenant", async (c) => {
   }
 });
 
+/** Called after a restaurant is permanently deleted from the platform. */
+router.delete("/platform-restaurants/:restaurantId/tenant", async (c) => {
+  const service = new TenantService(c.env);
+  const tenant = await service.getTenantByPlatformRestaurantId(
+    c.req.param("restaurantId"),
+  );
+  // No tenant is not an error: older shops were never given one.
+  const terminated = tenant ? await service.deleteTenant(tenant.id) : false;
+  return c.json({ success: true, data: { terminated } });
+});
+
 router.patch("/platform-restaurants/:restaurantId/owner", async (c) => {
   try {
     const body = await c.req.json();

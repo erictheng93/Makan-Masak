@@ -66,6 +66,17 @@ beforeAll(async () => {
   warmup.unmount();
 }, 30_000);
 
+describe("LeaveRequestDialog without a quota", () => {
+  it("says no quota is set and still accepts the request", async () => {
+    const wrapper = mountDialog(false);
+    await wrapper.setProps({ balances: [] });
+    await fillRequiredFields(wrapper);
+
+    expect(wrapper.get("select").text()).toContain("leaves.balance.notSet");
+    expect(submitButton(wrapper).attributes("disabled")).toBeUndefined();
+  });
+});
+
 describe("LeaveRequestDialog documentation requirement (#343)", () => {
   beforeEach(() => vi.clearAllMocks());
 

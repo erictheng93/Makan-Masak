@@ -100,6 +100,15 @@
           </div>
 
           <p
+            v-if="showPaidPreOrderNotice"
+            data-testid="paid-preorder-notice"
+            role="status"
+            class="rounded-2xl bg-ios-orange-soft p-4 text-sm text-ios-orange-deep"
+          >
+            {{ t("waitingList.ticket.paidPreOrderNotice") }}
+          </p>
+
+          <p
             v-if="actionMessage"
             data-testid="action-message"
             class="text-sm text-ios-red"
@@ -167,6 +176,7 @@
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { XCircleIcon } from "@heroicons/vue/24/outline";
+import { useConfirmModal } from "@/composables/useConfirmModal";
 import { useI18n } from "@/composables/useI18n";
 import {
   isTerminalWaitingStatus,
@@ -183,6 +193,7 @@ const props = defineProps<{
 
 const router = useRouter();
 const { t, tWithParams } = useI18n();
+const { confirm: confirmModal } = useConfirmModal();
 const { ticket, isLoading, error, isTerminal, refetch } = useWaitingTicket(
   props.ticketId,
 );
@@ -222,8 +233,28 @@ const canPreOrder = computed(
   () => !!ticket.value && !isTerminalWaitingStatus(ticket.value.status),
 );
 
+// The ticket ended but the paid pre-order did not.
+const showPaidPreOrderNotice = computed(
+  () =>
+    !!ticket.value?.hasPaidPreOrder &&
+    isTerminal.value &&
+    ticket.value.status !== WaitingStatus.SEATED,
+);
+
 const handleCancel = async () => {
   if (!ticket.value) {
+    return;
+  }
+
+  if (
+    ticket.value.hasPaidPreOrder &&
+    !(await confirmModal({
+      type: "warning",
+      title: t("waitingList.ticket.cancel"),
+      message: t("waitingList.ticket.paidPreOrderNotice"),
+      confirmLabel: t("waitingList.ticket.cancelAnyway"),
+    }))
+  ) {
     return;
   }
 

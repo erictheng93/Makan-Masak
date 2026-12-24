@@ -68,6 +68,9 @@ export const waitingListZhCn = {
       confirmArrival: "确认到店",
       preOrder: "先点餐",
       cancel: "取消排队",
+      cancelAnyway: "仍要取消排队",
+      paidPreOrderNotice:
+        "您预点的餐已付款。取消排队不会取消餐点，也不会自动退款，请联系店员处理。",
       rejoin: "重新取号",
       backHome: "返回首页",
     },

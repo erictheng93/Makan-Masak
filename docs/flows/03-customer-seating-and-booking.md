@@ -47,6 +47,9 @@ waiting ──→ called ──→ confirmed ──→ seated
 等 `markSeated` 時才由 `confirmWaitingListPreOrders` 一次確認並廣播。細節見
 [01-customer-ordering.md](./01-customer-ordering.md) §4。
 
+取消候位或標記過號會連帶取消**未付款**的預點餐。已付款的那筆會保留，因為退款只能由店家處理：
+候位票的 `hasPaidPreOrder` 為 true 時，顧客端與後台在取消前都會提醒，顧客端取消後也會繼續顯示。
+
 ## 3. 訂位流程
 
 | # | 動作 | 端點 | 狀態 |

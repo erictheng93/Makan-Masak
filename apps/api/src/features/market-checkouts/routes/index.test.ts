@@ -423,10 +423,12 @@ function createEnv(dbFirstRows: unknown[] = []) {
   function readPreparedFirstRow(sql: string, values: unknown[]) {
     const normalizedSql = sql.toLowerCase();
     // Refunds read the collected payment separately from the order. Do not
-    // consume an order fixture for this one-column payment projection.
+    // consume an order fixture for this projection; rows map by position.
     if (normalizedSql.includes('from "payment_transactions"')) {
-      if (values.includes("pay-1001")) return { amountCents: 12000 };
-      if (values.includes("pay-1002")) return { amountCents: 8000 };
+      if (values.includes("pay-1001"))
+        return { amountCents: 12000, heldCents: 0, metadata: null };
+      if (values.includes("pay-1002"))
+        return { amountCents: 8000, heldCents: 0, metadata: null };
       return null;
     }
     if (normalizedSql.includes('"orders"') && values.includes("pay-1001")) {

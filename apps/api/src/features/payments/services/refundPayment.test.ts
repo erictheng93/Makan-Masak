@@ -48,6 +48,9 @@ interface RefundPaymentRow {
   amountCents: number;
 }
 
+/** In the order refundPayment.ts selects them: rows map by position. */
+const paymentRowDefaults = { amountCents: 0, heldCents: 0, metadata: null };
+
 function createD1(
   orderRow: RefundOrderRow | null,
   updateChanges = 1,
@@ -64,7 +67,7 @@ function createD1(
       normalized.startsWith("select") &&
       normalized.includes("payment_transactions")
     ) {
-      return paymentRow as Record<string, unknown> | null;
+      return paymentRow && { ...paymentRowDefaults, ...paymentRow };
     }
     return orderRow as Record<string, unknown> | null;
   };
@@ -161,10 +164,10 @@ function statementContaining(statements: PreparedStatement[], text: string) {
   );
 }
 
-const cashierUser = {
+const ownerUser = {
   id: "user-4",
-  username: "cashier",
-  role: 4,
+  username: "owner",
+  role: 1,
   restaurantId: "restaurant-1",
 };
 
@@ -185,7 +188,7 @@ describe("refundPaymentTransaction", () => {
       refundPaymentTransaction(
         env(setup.db),
         { transactionId: "missing" },
-        { user: cashierUser },
+        { user: ownerUser },
       ),
     ).rejects.toMatchObject({
       code: "TRANSACTION_NOT_FOUND",
@@ -199,7 +202,7 @@ describe("refundPaymentTransaction", () => {
       refundPaymentTransaction(
         env(setup.db),
         { transactionId: "pending" },
-        { user: cashierUser },
+        { user: ownerUser },
       ),
     ).rejects.toMatchObject({
       code: "PAYMENT_NOT_REFUNDABLE",
@@ -237,7 +240,7 @@ describe("refundPaymentTransaction", () => {
           amount: 30,
           reason: "customer changed mind",
         },
-        { user: cashierUser },
+        { user: ownerUser },
       ),
     ).resolves.toEqual({
       refundId: "ref_txn-1_1780833600000",
@@ -339,7 +342,7 @@ describe("refundPaymentTransaction", () => {
           amount: 30,
           reason: "customer changed mind",
         },
-        { user: cashierUser },
+        { user: ownerUser },
       ),
     ).rejects.toThrow("injected batch failure");
 
@@ -364,7 +367,7 @@ describe("refundPaymentTransaction", () => {
           transactionId: "txn-2",
           amount: 30,
         },
-        { user: cashierUser },
+        { user: ownerUser },
       ),
     ).resolves.toMatchObject({
       refundId: "ref_txn-2_1780833600000",
@@ -413,7 +416,7 @@ describe("refundPaymentTransaction", () => {
           ).db,
         ),
         { transactionId: "txn-3", amount: 21 },
-        { user: cashierUser },
+        { user: ownerUser },
       ),
     ).rejects.toMatchObject({
       code: "REFUND_AMOUNT_EXCEEDS_PAYMENT",
@@ -428,7 +431,7 @@ describe("refundPaymentTransaction", () => {
       refundPaymentTransaction(
         env(setup.db),
         { transactionId: "txn-fractional", amount: 19.995 },
-        { user: cashierUser },
+        { user: ownerUser },
       ),
     ).rejects.toMatchObject({
       code: "INVALID_REFUND_AMOUNT",
@@ -444,7 +447,7 @@ describe("refundPaymentTransaction", () => {
       refundPaymentTransaction(
         env(setup.db),
         { transactionId: "txn-cents", amount: 19.5 },
-        { user: cashierUser },
+        { user: ownerUser },
       ),
     ).rejects.toMatchObject({
       code: "INVALID_REFUND_AMOUNT",
@@ -466,7 +469,7 @@ describe("refundPaymentTransaction", () => {
       refundPaymentTransaction(
         env(setup.db),
         { transactionId: "txn-myr", amount: 19.5 },
-        { user: cashierUser },
+        { user: ownerUser },
       ),
     ).resolves.toMatchObject({ amount: 19.5 });
   });
@@ -480,7 +483,7 @@ describe("refundPaymentTransaction", () => {
       refundPaymentTransaction(
         env(setup.db),
         { transactionId: "txn-odd", amount: 120.5 },
-        { user: cashierUser },
+        { user: ownerUser },
       ),
     ).resolves.toMatchObject({ amount: 120.5, paymentStatus: "refunded" });
     expect(resolveRestaurantCurrency).not.toHaveBeenCalled();
@@ -512,8 +515,8 @@ describe("refundPaymentTransaction", () => {
         {
           user: {
             id: "user-2",
-            username: "cashier",
-            role: 4,
+            username: "owner",
+            role: 1,
             restaurantId: "restaurant-2",
           },
         },
@@ -531,7 +534,7 @@ describe("refundPaymentTransaction", () => {
           transactionId: "txn-race",
           amount: 30,
         },
-        { user: cashierUser },
+        { user: ownerUser },
       ),
     ).rejects.toMatchObject({
       code: "REFUND_AMOUNT_EXCEEDS_PAYMENT",
@@ -572,7 +575,7 @@ describe("refundPaymentTransaction: MYR cash rounding (#405)", () => {
       refundPaymentTransaction(
         env(db),
         { transactionId: "txn-rounded" },
-        { user: cashierUser },
+        { user: ownerUser },
       ),
     ).resolves.toMatchObject({ amount: 10.35, paymentStatus: "refunded" });
 
@@ -594,7 +597,7 @@ describe("refundPaymentTransaction: MYR cash rounding (#405)", () => {
       refundPaymentTransaction(
         env(db),
         { transactionId: "txn-rounded", amount: 10.35 },
-        { user: cashierUser },
+        { user: ownerUser },
       ),
     ).resolves.toMatchObject({ amount: 10.35 });
   });
@@ -611,7 +614,7 @@ describe("refundPaymentTransaction: MYR cash rounding (#405)", () => {
       refundPaymentTransaction(
         env(db),
         { transactionId: "txn-rounded", amount: 10.4 },
-        { user: cashierUser },
+        { user: ownerUser },
       ),
     ).rejects.toMatchObject({
       code: "REFUND_AMOUNT_EXCEEDS_PAYMENT",
@@ -628,7 +631,7 @@ describe("refundPaymentTransaction: MYR cash rounding (#405)", () => {
       refundPaymentTransaction(
         env(db),
         { transactionId: "txn-legacy" },
-        { user: cashierUser },
+        { user: ownerUser },
       ),
     ).resolves.toMatchObject({ amount: 120, paymentStatus: "refunded" });
   });

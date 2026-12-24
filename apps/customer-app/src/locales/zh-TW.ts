@@ -68,6 +68,9 @@ export const waitingListZhTw = {
       confirmArrival: "確認已抵達",
       preOrder: "先點餐",
       cancel: "取消候位",
+      cancelAnyway: "仍要取消候位",
+      paidPreOrderNotice:
+        "您預點的餐已付款。取消候位不會取消餐點，也不會自動退款，請洽店員處理。",
       rejoin: "重新取號",
       backHome: "回首頁",
     },

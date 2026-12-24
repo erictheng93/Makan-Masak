@@ -1,5 +1,5 @@
 import { drizzle } from "drizzle-orm/d1";
-import { eq, and, desc, gte, inArray, lte, sql } from "drizzle-orm";
+import { eq, and, desc, gte, inArray, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { auditLogs, orders, users } from "@makanmasak/database";
 import type { Env } from "../../../types/env";
@@ -136,7 +136,10 @@ export class AuditLogService {
   ): Promise<{ logs: ShopAuditLogEntry[]; page: number; hasMore: boolean }> {
     const resources = query.category
       ? SHOP_AUDIT_CATEGORIES[query.category]
-      : Object.values(SHOP_AUDIT_CATEGORIES).flat();
+      : // Sign-ins would bury the changes; they are listed only when asked for.
+        Object.entries(SHOP_AUDIT_CATEGORIES)
+          .filter(([category]) => category !== "logins")
+          .flatMap(([, names]) => [...names]);
     const targetUsers = alias(users, "target_users");
 
     const rows = await this.db
@@ -167,9 +170,22 @@ export class AuditLogService {
       )
       .leftJoin(
         targetUsers,
-        and(
-          eq(auditLogs.resource, "users"),
-          eq(targetUsers.id, auditLogs.resourceId),
+        or(
+          and(
+            inArray(auditLogs.resource, ["users", "logins"]),
+            eq(targetUsers.id, auditLogs.resourceId),
+          ),
+          // Rosters and leave balances belong to an employee.
+          and(
+            inArray(auditLogs.resource, [
+              "employee_schedules",
+              "employee_leave_balances",
+            ]),
+            eq(
+              targetUsers.id,
+              sql`json_extract(${auditLogs.changes}, '$.metadata.employeeId')`,
+            ),
+          ),
         ),
       )
       .where(

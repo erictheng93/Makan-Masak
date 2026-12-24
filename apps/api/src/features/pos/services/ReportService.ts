@@ -14,6 +14,7 @@ import {
   paymentTransactions,
   marketCheckoutPayments,
   refunds,
+  refundTransactions,
   orderItems,
   menuItems,
   shiftReports,
@@ -28,12 +29,13 @@ import {
   sumMoneyAmount,
 } from "@makanmasak/database";
 import { generateUUID } from "@makanmasak/utils";
+import { ShiftService } from "./ShiftService";
 
 export class ReportService {
   private db;
   private businessTimezone;
 
-  constructor(d1: D1Database) {
+  constructor(private readonly d1: D1Database) {
     this.db = drizzle(d1);
     this.businessTimezone = new BusinessTimezoneResolver(this.db);
   }
@@ -91,7 +93,13 @@ export class ReportService {
       const endedAt = shift.endedAt || new Date();
       const startAmount = amountFromCents(shift.startAmountCents) ?? 0;
       const endAmount = amountFromCents(shift.endAmountCents) ?? 0;
-      const expectedAmount = amountFromCents(shift.expectedAmountCents) ?? 0;
+      // 結班時才會把應有現金寫回班次列，在那之前欄位裡只有開班金額。
+      const expectedAmount =
+        amountFromCents(
+          shift.status === "closed"
+            ? shift.expectedAmountCents
+            : await new ShiftService(this.d1).getExpectedCashCents(shift),
+        ) ?? 0;
       const actualAmount = amountFromCents(shift.actualAmountCents) ?? 0;
       const differenceAmount =
         amountFromCents(shift.differenceAmountCents) ?? 0;
@@ -305,6 +313,38 @@ export class ReportService {
   }
 
   /**
+   * 訂單頁退款與取消已付款訂單寫的是 refund_transactions，收銀台退款寫的是
+   * refunds，同一筆退款只會在其中一張表，所以日報要兩邊相加。
+   */
+  private async getPaymentRefundStats(
+    date: string,
+    offset: number,
+    scope: SQL,
+  ) {
+    const [stats] = await this.db
+      .select({
+        totalRefunds: sql<number>`COUNT(*)`,
+        totalRefundCents: sql<number>`COALESCE(SUM(${refundTransactions.amountCents}), 0)`,
+      })
+      .from(refundTransactions)
+      .innerJoin(
+        paymentTransactions,
+        eq(
+          refundTransactions.paymentTransactionId,
+          paymentTransactions.transactionId,
+        ),
+      )
+      .where(
+        and(
+          scope,
+          eq(refundTransactions.status, "completed"),
+          sql`${dateFromUnixMs(refundTransactions.completedAt, offset)} = ${date}`,
+        ),
+      );
+    return stats;
+  }
+
+  /**
    * 獲取日營業報表
    */
   async getDailyReport(
@@ -388,7 +428,7 @@ export class ReportService {
         const [refundStats] = await this.db
           .select({
             totalRefunds: sql<number>`COUNT(*)`,
-            totalRefundAmount: sumMoneyAmount(refunds.refundAmountCents),
+            totalRefundCents: sql<number>`COALESCE(SUM(${refunds.refundAmountCents}), 0)`,
           })
           .from(refunds)
           .where(
@@ -398,6 +438,12 @@ export class ReportService {
               sql`${dateFromUnixMs(refunds.processedAt, offsetMinutes)} = ${date}`,
             ),
           );
+        // 市集子付款把收銀機記在 metadata 最外層，一般收款記在 pos 底下。
+        const paymentRefunds = await this.getPaymentRefundStats(
+          date,
+          offsetMinutes,
+          sql`COALESCE(json_extract(${paymentTransactions.metadata}, '$.pos.registerId'), json_extract(${paymentTransactions.metadata}, '$.registerId')) = ${registerId}`,
+        );
         const totalSales =
           amountFromCents(
             (sales?.totalSalesCents ?? 0) + (marketSales?.totalSalesCents ?? 0),
@@ -413,8 +459,14 @@ export class ReportService {
               totalSales,
               totalOrders,
               avgOrderValue: totalOrders ? totalSales / totalOrders : 0,
-              totalRefunds: refundStats?.totalRefunds ?? 0,
-              totalRefundAmount: refundStats?.totalRefundAmount ?? 0,
+              totalRefunds:
+                (refundStats?.totalRefunds ?? 0) +
+                (paymentRefunds?.totalRefunds ?? 0),
+              totalRefundAmount:
+                amountFromCents(
+                  (refundStats?.totalRefundCents ?? 0) +
+                    (paymentRefunds?.totalRefundCents ?? 0),
+                ) ?? 0,
             },
           },
         };
@@ -448,7 +500,7 @@ export class ReportService {
       const [refundStats] = await this.db
         .select({
           totalRefunds: sql<number>`COUNT(*)`,
-          totalRefundAmount: sumMoneyAmount(refunds.refundAmountCents),
+          totalRefundCents: sql<number>`COALESCE(SUM(${refunds.refundAmountCents}), 0)`,
         })
         .from(refunds)
         .innerJoin(cashRegisters, eq(refunds.registerId, cashRegisters.id))
@@ -459,6 +511,11 @@ export class ReportService {
             eq(refunds.status, "completed"),
           ),
         );
+      const paymentRefunds = await this.getPaymentRefundStats(
+        date,
+        offsetMinutes,
+        eq(refundTransactions.restaurantId, restaurantId),
+      );
 
       // 獲取熱門商品
       const topItems = await this.db
@@ -489,8 +546,14 @@ export class ReportService {
           totalSales: orderStats?.totalSales || 0,
           totalTax: orderStats?.totalTax || 0,
           totalDiscounts: orderStats?.totalDiscounts || 0,
-          totalRefunds: refundStats?.totalRefunds || 0,
-          totalRefundAmount: refundStats?.totalRefundAmount || 0,
+          totalRefunds:
+            (refundStats?.totalRefunds ?? 0) +
+            (paymentRefunds?.totalRefunds ?? 0),
+          totalRefundAmount:
+            amountFromCents(
+              (refundStats?.totalRefundCents ?? 0) +
+                (paymentRefunds?.totalRefundCents ?? 0),
+            ) ?? 0,
           avgOrderValue: orderStats?.avgOrderValue || 0,
           netSales: orderStats?.netSales || 0,
         },

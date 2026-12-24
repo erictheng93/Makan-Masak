@@ -226,7 +226,7 @@
               <button
                 v-if="entry.status === 'called'"
                 class="btn-sm bg-red-600 text-white hover:bg-red-700 flex-1"
-                @click="markExpired(entry.id)"
+                @click="markExpired(entry)"
               >
                 <XCircle class="w-4 h-4 mr-1" />
                 {{ t("waitingList.expire") }}
@@ -381,7 +381,7 @@
                   class="text-red-700 hover:text-red-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
                   :title="t('waitingList.expire')"
                   :aria-label="t('waitingList.expire')"
-                  @click="markExpired(entry.id)"
+                  @click="markExpired(entry)"
                 >
                   <XCircle class="w-5 h-5" />
                 </button>
@@ -1074,20 +1074,26 @@ async function markSeated(id: string) {
   }
 }
 
+// Neither action touches a paid pre-order, so staff have to know it is there.
+const withPaidPreOrderWarning = (entry: WaitingListEntry, message: string) =>
+  entry.hasPaidPreOrder
+    ? `${message} ${t("waitingList.paidPreOrderWarning")}`
+    : message;
+
 /**
  * Mark expired
  */
-async function markExpired(id: string) {
+async function markExpired(entry: WaitingListEntry) {
   const confirmed = await confirmModal({
     type: "danger",
     title: t("waitingList.expireTitle"),
-    message: t("waitingList.expirePrompt"),
+    message: withPaidPreOrderWarning(entry, t("waitingList.expirePrompt")),
     confirmLabel: t("waitingList.expireAction"),
   });
   if (!confirmed) return;
 
   try {
-    await WaitingListService.expireWaiting(id);
+    await WaitingListService.expireWaiting(entry.id);
     toast.success(t("waitingList.expireSuccess"));
     await loadWaitingList();
     await loadQueueStatus();
@@ -1108,7 +1114,7 @@ async function cancelEntry(entry: WaitingListEntry) {
   const confirmed = await confirmModal({
     type: "danger",
     title: t("waitingList.cancelTitle"),
-    message: t("waitingList.cancelPrompt"),
+    message: withPaidPreOrderWarning(entry, t("waitingList.cancelPrompt")),
     confirmLabel: t("waitingList.cancelAction"),
   });
   if (!confirmed) return;
