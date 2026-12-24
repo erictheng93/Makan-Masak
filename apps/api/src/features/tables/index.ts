@@ -4,6 +4,7 @@
  */
 
 import { Hono } from "hono";
+import { routePath } from "hono/route";
 import type { Env, FeatureModule } from "../../shared/types";
 import { ConsoleLogger } from "../../core/monitoring";
 
@@ -37,7 +38,7 @@ class TablesModule implements FeatureModule {
         method: c.req.method,
         path: c.req.path,
         url: c.req.url,
-        routePath: c.req.routePath,
+        routePath: routePath(c),
       });
       const start = Date.now();
       await next();
@@ -45,7 +46,7 @@ class TablesModule implements FeatureModule {
       this.logger.debug(`${c.req.method} ${c.req.path} - ${duration}ms`);
       console.log(`[TablesModule] Middleware complete:`, {
         status: c.res.status,
-        hasMatchedRoute: !!c.req.routePath,
+        hasMatchedRoute: !!routePath(c),
       });
     });
 

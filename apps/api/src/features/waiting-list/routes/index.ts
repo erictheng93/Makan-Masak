@@ -593,11 +593,15 @@ app.get("/stats/:restaurantId", requireRole([0, 1]), async (c) => {
  * 批次叫號（自動叫下一組）
  */
 app.post("/batch-call", requireRole([0, 1, 3, 4]), async (c) => {
-  const { restaurantId, count = 1 } = await c.req.json();
+  const { restaurantId, count = 1 } = await c.req.json<{
+    restaurantId?: string;
+    count?: number;
+  }>();
   const user = c.get("user");
 
   // 權限檢查
-  const targetRestaurantId = user.role === 0 ? restaurantId : user.restaurantId;
+  const targetRestaurantId =
+    user.role === 0 ? restaurantId : user.restaurantId?.toString();
   if (!targetRestaurantId) {
     throw badRequest("需要指定餐廳ID");
   }

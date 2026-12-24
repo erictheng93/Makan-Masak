@@ -220,7 +220,12 @@ router.get("/tenants/:tenantId", async (c) => {
  */
 router.post("/report", async (c) => {
   try {
-    const body = await c.req.json();
+    const body = await c.req.json<{
+      tenantId?: string;
+      status?: string;
+      responseTimeMs?: number;
+      details?: unknown;
+    }>();
     const { tenantId, status, responseTimeMs, details } = body;
 
     if (!tenantId || !status) {

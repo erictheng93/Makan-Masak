@@ -197,7 +197,9 @@ router.post("/:tenantId/rollback", async (c) => {
   const tenantId = c.req.param("tenantId");
 
   try {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await c.req
+      .json<{ targetVersion?: string }>()
+      .catch((): { targetVersion?: string } => ({}));
     const targetVersion = body.targetVersion;
 
     const result = await provisioningService.rollbackDeployment(
@@ -237,7 +239,10 @@ router.post("/batch", async (c) => {
   const provisioningService = new ProvisioningService(c.env);
 
   try {
-    const body = await c.req.json();
+    const body = await c.req.json<{
+      tenantIds?: string[];
+      targetVersion?: string;
+    }>();
     const { tenantIds, targetVersion } = body;
 
     if (!Array.isArray(tenantIds) || tenantIds.length === 0) {
