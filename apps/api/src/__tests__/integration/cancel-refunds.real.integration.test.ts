@@ -261,10 +261,10 @@ describe("cancelling a paid order - real D1", () => {
     expect(await figures()).toEqual([0, 120, 120]);
   });
 
-  it("sends a cashier's till refund to the approval flow", async () => {
+  it("refuses a cashier, whose refunds need an owner's approval", async () => {
     const shop = await setup();
     await expect(refund(shop, 120, 4)).rejects.toMatchObject({
-      code: "REFUND_APPROVAL_REQUIRED",
+      code: "INSUFFICIENT_ROLE",
       status: 403,
     });
     expect(await state(shop)).toEqual(PAID);

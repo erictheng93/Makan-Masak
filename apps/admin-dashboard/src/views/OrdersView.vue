@@ -908,11 +908,11 @@ const goToPage = async (page: number) => {
 
 const refreshOrders = () => Promise.all([goToPage(1), refreshOrderStats()]);
 
-// POST /payments/refund is requireRole([0, 1, 4]), but /dashboard/orders is
+// POST /payments/refund is requireRole([0, 1]), but /dashboard/orders is
 // also routed for role 3 (送菜員). Without the role check the button rendered
 // for them and every click was a guaranteed 403 -- the same defect class this
 // screen was just fixed for on the 更新 button.
-const REFUND_ROLES = [0, 1, 4];
+const REFUND_ROLES = [0, 1];
 
 const canRefund = (order: Order) => {
   const role = authStore.user?.role;

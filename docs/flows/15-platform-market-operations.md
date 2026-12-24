@@ -47,7 +47,7 @@
 | --- | --- | --- |
 | 市集整筆退款 | `POST /api/v1/market-checkouts/:id/refund` | **僅 role 0** |
 | 指定部分退款由哪一攤負擔 | `POST /api/v1/market-checkouts/:id/refund-assignments` | **僅 role 0** |
-| 單店訂單退款 | `POST /api/v1/payments/refund` | 0/1/4 |
+| 單店訂單退款 | `POST /api/v1/payments/refund` | 0/1 |
 | POS 退款 | `POST /api/v1/pos/refunds/create` + 審核 | 0/1/4 |
 
 用市集結帳付款的訂單不能直接取消（409 `MARKET_PAID_ORDER_REFUND_FIRST`），要先做市集整筆退款。

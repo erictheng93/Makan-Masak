@@ -185,6 +185,8 @@ function withoutReservedMetadata(metadata: unknown) {
     registerId: _registerId,
     shiftId: _shiftId,
     marketCheckoutId: _marketCheckoutId,
+    marketRefundHeldCents: _marketRefundHeldCents,
+    marketRefundedCents: _marketRefundedCents,
     ...rest
   } = metadata as Record<string, unknown>;
   return rest;
@@ -368,7 +370,7 @@ app.get("/status/:transactionId", async (c) => {
 
 app.post(
   "/refund",
-  requireRole([0, 1, 4]),
+  requireRole([0, 1]),
   validateBody(refundSchema),
   async (c) => {
     const input = c.get("validatedBody");

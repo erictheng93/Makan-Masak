@@ -164,15 +164,6 @@ export async function refundPaymentTransaction(
   // Money taken at a till comes back out of the drawer, as it does when a paid
   // order is cancelled.
   const { pos } = (paymentRow?.metadata ?? {}) as PaymentMetadata;
-  // A cashier's till refund waits for an owner (RefundService). Settling it
-  // here would let them balance the drawer for cash they kept.
-  if (pos?.shiftId && options.user.role === 4) {
-    throw new ApiError(
-      "REFUND_APPROVAL_REQUIRED",
-      "Refund this payment from the cashier screen, where it waits for approval",
-      403,
-    );
-  }
   const drawerWrites = pos?.shiftId
     ? await prepareDrawerRefundWrites(db, {
         shiftId: pos.shiftId,
@@ -657,7 +648,10 @@ function assertRefundAccess(
   user: Pick<AuthUser, "role" | "restaurantId">,
   restaurantId: string,
 ) {
-  if (![0, 1, 4].includes(user.role)) {
+  // Not cashiers: theirs is the till refund, which waits for an owner's
+  // approval (RefundService). Settling one here would let them balance the
+  // drawer for cash they kept.
+  if (![0, 1].includes(user.role)) {
     throw new ApiError("INSUFFICIENT_ROLE", "Insufficient permissions", 403);
   }
 
