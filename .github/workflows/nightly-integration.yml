@@ -36,8 +36,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
-    # Same pinned image as test.yml's browser jobs: browsers and system deps
-    # are preinstalled and match the @playwright/test version in package.json.
+    # Browsers and system deps are preinstalled in this image and match the
+    # @playwright/test version in package.json.
     # Upgrading Playwright means bumping both, in the same PR.
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-noble
@@ -54,6 +54,13 @@ jobs:
         # nothing and the shim then dies. See the e2e-tests job in test.yml.
         # No version input: the action reads `packageManager`.
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: 🔧 設置 Node.js
+        # The Playwright image bundles its own, older Node. Keep in step with
+        # NODE_VERSION in test.yml.
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
 
       - name: 📥 安裝依賴
         run: pnpm install --frozen-lockfile
