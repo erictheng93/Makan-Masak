@@ -43,6 +43,7 @@ jobs:
       guard_tests: ${{ steps.filter.outputs.guard_tests }}
       full_lint: ${{ steps.filter.outputs.full_lint }}
       full: ${{ steps.filter.outputs.full }}
+      verified: ${{ steps.verified.outputs.verified }}
       turbo_base: ${{ steps.filter.outputs.turbo_base }}
       turbo_head: ${{ steps.filter.outputs.turbo_head }}
       unit_timings: ${{ steps.timings.outputs.history }}
@@ -116,6 +117,20 @@ jobs:
             echo "- full lint: $full_lint"
             echo "- full: $full"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # A merged PR that was up to date with main has the exact tree its own run
+      # already passed. The suites then skip; lint still runs because it saves
+      # the Turbo cache that PRs restore. Such a commit gets no Codecov upload
+      # and no new unit timings: the next push that does run supplies both.
+      - name: ♻️ 這份內容是否已在 PR 通過
+        id: verified
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          verified="$(bash scripts/ci-tree-verified.sh "${{ github.event.before }}" "${{ github.sha }}")"
+          echo "verified=$verified" >> "$GITHUB_OUTPUT"
+          echo "- already verified on its PR: $verified" >> "$GITHUB_STEP_SUMMARY"
 
       # Leave the four unit shards and their coverage gate on the critical
       # path alone. During bursts, let the shorter other-apps suite use
@@ -337,7 +352,7 @@ jobs:
     name: 🧪 單元測試 (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.app == 'true' && needs.changes.outputs.verified != 'true'
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -394,7 +409,7 @@ jobs:
     name: 🧪 單元測試
     runs-on: ubuntu-latest
     needs: [changes, unit-test-shards]
-    if: needs.changes.outputs.app == 'true' && !cancelled()
+    if: needs.changes.outputs.app == 'true' && needs.changes.outputs.verified != 'true' && !cancelled()
     timeout-minutes: 10
 
     steps:
@@ -502,7 +517,7 @@ jobs:
     name: 🗄️ Real Integration 測試 (${{ matrix.shard == 4 && 'other apps' || format('api {0}/3', matrix.shard) }})
     runs-on: ubuntu-latest
     needs: changes
-    if: needs.changes.outputs.integration == 'true' || needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.verified != 'true' && (needs.changes.outputs.integration == 'true' || needs.changes.outputs.full == 'true')
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -565,7 +580,7 @@ jobs:
     runs-on: ubuntu-24.04
     needs: changes
     if: >-
-      needs.changes.outputs.frontend == 'true' || needs.changes.outputs.integration == 'true' || needs.changes.outputs.full == 'true'
+      needs.changes.outputs.verified != 'true' && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.integration == 'true' || needs.changes.outputs.full == 'true')
 
     timeout-minutes: 25
 
@@ -741,7 +756,7 @@ jobs:
     runs-on: ubuntu-24.04
     needs: changes
     if: >-
-      needs.changes.outputs.frontend == 'true' || needs.changes.outputs.integration == 'true' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.full == 'true'
+      needs.changes.outputs.verified != 'true' && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.integration == 'true' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.full == 'true')
 
     timeout-minutes: 25
 
@@ -874,7 +889,7 @@ jobs:
     name: 🎭 E2E 測試
     runs-on: ubuntu-24.04
     needs: changes
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.full == 'true'))
+    if: needs.changes.outputs.verified != 'true' && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.full == 'true')
     timeout-minutes: 35
 
     steps:
@@ -951,7 +966,7 @@ jobs:
           fi
 
       - name: 🧪 執行 E2E 測試
-        # Pushes run a small preview smoke because the full Chromium E2E suite
+        # PRs and pushes run a small preview smoke because the full Chromium E2E suite
         # is currently too large and flaky for fast-feedback CI.
         # Manual dispatch keeps the full suite available for investigation.
         #
