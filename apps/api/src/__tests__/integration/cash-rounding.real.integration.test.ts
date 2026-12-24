@@ -299,7 +299,7 @@ describe("MYR cash rounding — real D1", () => {
   describe("cash shift reconciliation", () => {
     it("reports the rounding gain on its own line and no drawer discrepancy", async () => {
       // Three MYR cash orders rounding +2 / -1 / +1 sen: the drawer ends up
-      // 2 sen above what the order totals say, and that 2 sen has a name.
+      // 2 sen above the order totals, and cash sales already include it.
       const shop = await shopIn("MYR");
 
       const registerRes = await call(
@@ -338,53 +338,49 @@ describe("MYR cash rounding — real D1", () => {
           expectedTotal: totalCents / 100,
           method: "cash",
           closeOrder: true,
+          registerId: register.id,
+          shiftId: shift.id,
         });
         expect(res.status).toBe(200);
       }
 
-      // Count the drawer: the RM100 float plus the 2 sen rounding gain.
+      const readSummary = async () => {
+        const res = await call(
+          `/pos/shifts/${shift.id}/report`,
+          shop.ownerToken,
+        );
+        expect(res.status).toBe(200);
+        return (
+          await readData<{
+            reportData: {
+              summary: {
+                cashRoundingAdjustment: number;
+                roundedCashPayments: number;
+                expectedCashAmount: number;
+                difference: number;
+              };
+            };
+          }>(res)
+        ).reportData.summary;
+      };
+      // RM100 float + 10.35 + 10.30 + 10.35, open or closed.
+      const expected = {
+        cashRoundingAdjustment: 0.02,
+        roundedCashPayments: 3,
+        expectedCashAmount: 131,
+        difference: 0,
+      };
+      expect(await readSummary()).toMatchObject(expected);
+
       const endRes = await call(
         `/pos/shifts/${shift.id}/end`,
         shop.ownerToken,
         "POST",
-        { actualAmount: 100.02 },
+        { actualAmount: 131 },
       );
       expect(endRes.status).toBe(200);
 
-      const reportRes = await call(
-        `/pos/shifts/${shift.id}/report`,
-        shop.ownerToken,
-      );
-      expect(reportRes.status).toBe(200);
-
-      const report = await readData<{
-        reportData: {
-          summary: {
-            expectedAmount: number;
-            cashRoundingAdjustment: number;
-            roundedCashPayments: number;
-            expectedCashAmount: number;
-            difference: number;
-            recordedDifference: number;
-          };
-        };
-      }>(reportRes);
-
-      expect(report.reportData.summary.cashRoundingAdjustment).toBeCloseTo(
-        0.02,
-        2,
-      );
-      expect(report.reportData.summary.roundedCashPayments).toBe(3);
-      // The drawer holds the RM100 float plus the 2 sen the rounding gained,
-      // so counting RM100.02 is a balanced till — not a 2 sen overage.
-      expect(report.reportData.summary.expectedCashAmount).toBeCloseTo(
-        report.reportData.summary.expectedAmount + 0.02,
-        2,
-      );
-      expect(report.reportData.summary.difference).toBeCloseTo(0, 2);
-      // The shift row's own difference still carries the unexplained-looking
-      // 2 sen, so the report can be reconciled against the database.
-      expect(report.reportData.summary.recordedDifference).toBeCloseTo(0.02, 2);
+      expect(await readSummary()).toMatchObject(expected);
     });
 
     it("reports no rounding for a TWD shift", async () => {

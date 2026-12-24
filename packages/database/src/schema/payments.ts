@@ -7,6 +7,7 @@ import {
 } from "drizzle-orm/sqlite-core";
 import { relations, sql } from "drizzle-orm";
 import { orders } from "./orders";
+import { cashRegisters } from "./pos";
 import { restaurants } from "./restaurants";
 
 export const PAYMENT_TRANSACTION_STATUS = {
@@ -119,6 +120,10 @@ export const refundTransactions = sqliteTable(
       .$type<RefundTransactionStatus>()
       .notNull()
       .default(REFUND_TRANSACTION_STATUS.PENDING),
+    /** Register the refund was booked to; null when no open shift took it. */
+    registerId: text("register_id").references(() => cashRegisters.id, {
+      onDelete: "set null",
+    }),
     providerRefundId: text("provider_refund_id"),
     errorCode: text("error_code"),
     errorMessage: text("error_message"),

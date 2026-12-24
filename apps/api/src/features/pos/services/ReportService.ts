@@ -138,8 +138,8 @@ export class ReportService {
 
       // 現金進位損益 (#405)。馬幣現金付款實收金額會進位到 5 sen，所以抽屜裡的
       // 現金本來就跟訂單總額差最多 2 sen 一筆。那筆差額有出處，不是短溢，
-      // 所以這裡單獨加總 rounding_adjustment_cents 成一行，再把它算進應有現金；
-      // 否則整天累積下來會被讀成收銀員弄丟了錢 (#405)。
+      // 所以這裡單獨加總 rounding_adjustment_cents 成一行，供對帳參考。
+      // 班次的現金銷售記的就是進位後的實收金額，應有現金已經含這筆，不能再加。
       // 台幣與越南盾、以及所有電子支付的調整值恆為 0，這行就是 0。
       const [roundingStats] = await this.db
         .select({
@@ -165,13 +165,6 @@ export class ReportService {
 
       const cashRoundingAdjustment =
         amountFromCents(roundingStats?.adjustmentCents ?? 0) ?? 0;
-      // 應有現金 = 訂單總額推出的預期金額 + 進位損益。
-      const expectedCashAmount = expectedAmount + cashRoundingAdjustment;
-      // 班次未結班時沒有實點金額可比，沿用班次列上的既有差額，不要拿 0 去減。
-      const cashDifference =
-        shift.actualAmountCents == null
-          ? differenceAmount
-          : actualAmount - expectedCashAmount;
 
       // 生成報表數據
       const reportData = {
@@ -195,10 +188,9 @@ export class ReportService {
           // 進位損益自成一行，金額與筆數都留著，對帳時看得出它從哪來 (#405)。
           cashRoundingAdjustment,
           roundedCashPayments: roundingStats?.roundedPayments ?? 0,
-          expectedCashAmount,
+          expectedCashAmount: expectedAmount,
           actualAmount,
-          // 扣掉進位損益之後才是真正的短溢；班次列上那個沒扣的值另外留著。
-          difference: cashDifference,
+          difference: differenceAmount,
           recordedDifference: differenceAmount,
         },
         breakdown: {
@@ -438,11 +430,12 @@ export class ReportService {
               sql`${dateFromUnixMs(refunds.processedAt, offsetMinutes)} = ${date}`,
             ),
           );
+        // 退款算在實際出錢的收銀機；沒有記錄時才退回原收款的收銀機。
         // 市集子付款把收銀機記在 metadata 最外層，一般收款記在 pos 底下。
         const paymentRefunds = await this.getPaymentRefundStats(
           date,
           offsetMinutes,
-          sql`COALESCE(json_extract(${paymentTransactions.metadata}, '$.pos.registerId'), json_extract(${paymentTransactions.metadata}, '$.registerId')) = ${registerId}`,
+          sql`COALESCE(${refundTransactions.registerId}, json_extract(${paymentTransactions.metadata}, '$.pos.registerId'), json_extract(${paymentTransactions.metadata}, '$.registerId')) = ${registerId}`,
         );
         const totalSales =
           amountFromCents(

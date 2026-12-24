@@ -366,6 +366,24 @@ describe("cancelling a paid order - real D1", () => {
         [SHIFT_ID, null, null],
         [OTHER, 12000, -12000],
       ]);
+      // The daily report agrees: the register that paid it out, not the one
+      // that took the payment.
+      const refundedAt = async (registerId: string) =>
+        (
+          await new ReportService(testApp.env.DB).getDailyReport(
+            shop.restaurantId,
+            undefined,
+            registerId,
+          )
+        ).data!.summary;
+      expect(await refundedAt(OTHER_REGISTER)).toMatchObject({
+        totalRefunds: 1,
+        totalRefundAmount: 120,
+      });
+      expect(await refundedAt(REGISTER_ID)).toMatchObject({
+        totalRefunds: 0,
+        totalRefundAmount: 0,
+      });
     });
 
     it("does not guess between two other drawers, or use another shop's", async () => {
@@ -412,6 +430,13 @@ describe("cancelling a paid order - real D1", () => {
       drawerCents: 12000,
       shiftRefunds: null,
     });
+    // No drawer paid it out, so the till report keeps it on the paying register.
+    const till = await new ReportService(testApp.env.DB).getDailyReport(
+      shop.restaurantId,
+      undefined,
+      REGISTER_ID,
+    );
+    expect(till.data).toMatchObject({ summary: { totalRefundAmount: 120 } });
   });
 
   it.each([

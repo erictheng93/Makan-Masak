@@ -409,8 +409,9 @@ async function findRefundShift(
 }
 
 /**
- * Reverse the till entries PaymentService posted for this payment. Both writes
- * require the shift to still be active at commit.
+ * Reverse the till entries PaymentService posted for this payment and record
+ * the register on the refund. Every write requires the shift to still be
+ * active at commit. Must run after the refund_transactions insert.
  */
 async function prepareDrawerRefundWrites(
   db: ReturnType<typeof drizzle>,
@@ -501,6 +502,15 @@ async function prepareDrawerRefundWrites(
         totalRefundsCents: sql`COALESCE(${cashShifts.totalRefundsCents}, 0) + ${input.refundAmountCents}`,
       })
       .where(activeShift),
+    db
+      .update(refundTransactions)
+      .set({
+        registerId: sql`(${db
+          .select({ registerId: cashShifts.registerId })
+          .from(cashShifts)
+          .where(activeShift)})`,
+      })
+      .where(eq(refundTransactions.refundId, input.refundId)),
   ];
   if (cashCents > 0) {
     writes.push(
