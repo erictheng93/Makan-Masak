@@ -60,7 +60,7 @@ POS 收款與班次的記帳規則如下：`totalSales` 累加全部付款方式
 | --- | --- | --- |
 | 1 | 建立退款 | `POST /api/v1/pos/refunds/create`（必帶收銀機／班次標頭） |
 | 2 | 審核 | 收銀員（role 4）建立後維持 `processing`；Admin/Owner 用 `POST /pos/refunds/:refundId/approve` 結清，或 `/reject` ／ `/cancel` |
-| — | 針對金流交易的退款 | `POST /api/v1/payments/refund`（role 0/1/4） |
+| — | 針對金流交易的退款 | `POST /api/v1/payments/refund`（role 0/1/4；收銀台收的款項，role 4 會得到 403 `REFUND_APPROVAL_REQUIRED`，須改走收銀台退款並等核准） |
 | — | 取消已付款的訂單 | `DELETE /api/v1/orders/:id` 或狀態改 `cancelled`；限 role 0/1；自動記錄尚未退的金額為已退款 |
 
 Admin/Owner 自己建立的 POS 退款會同步結清；收銀員不能自行完成退款。核准端點沿用

@@ -164,6 +164,15 @@ export async function refundPaymentTransaction(
   // Money taken at a till comes back out of the drawer, as it does when a paid
   // order is cancelled.
   const { pos } = (paymentRow?.metadata ?? {}) as PaymentMetadata;
+  // A cashier's till refund waits for an owner (RefundService). Settling it
+  // here would let them balance the drawer for cash they kept.
+  if (pos?.shiftId && options.user.role === 4) {
+    throw new ApiError(
+      "REFUND_APPROVAL_REQUIRED",
+      "Refund this payment from the cashier screen, where it waits for approval",
+      403,
+    );
+  }
   const drawerWrites = pos?.shiftId
     ? await prepareDrawerRefundWrites(db, {
         shiftId: pos.shiftId,
@@ -201,6 +210,11 @@ export async function refundPaymentTransaction(
         // cash payment is up to 2 sen above the order total. Bounding the
         // running total in SQL is what makes two concurrent refunds safe;
         // only the bound itself moved (#405).
+        // The drawer's cash part was worked out from the total read above, so
+        // that total must not have moved.
+        drawerWrites.length > 0
+          ? sql`${currentRefundCentsSql} = ${currentRefundTotalCents}`
+          : undefined,
         sql`${currentRefundCentsSql} + ${refundAmountCents} <= ${collectedCents}`,
         orderHasNoHeldMarketRefund,
       ),

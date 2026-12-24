@@ -174,6 +174,22 @@ type PaymentContext = Context<{
   Variables: { validatedBody: PaymentRouteInput; user: AuthUser };
 }>;
 
+/**
+ * Refunds and register reports trust these keys to say which till or market
+ * checkout took the money, so only the server may write them.
+ */
+function withoutReservedMetadata(metadata: unknown) {
+  if (!metadata) return metadata;
+  const {
+    pos: _pos,
+    registerId: _registerId,
+    shiftId: _shiftId,
+    marketCheckoutId: _marketCheckoutId,
+    ...rest
+  } = metadata as Record<string, unknown>;
+  return rest;
+}
+
 async function handlePayment(c: PaymentContext) {
   const input = c.get("validatedBody") as PaymentRouteInput;
   const resolvedOrder = await resolvePaymentOrder(c.env.DB, input);
@@ -216,7 +232,7 @@ async function handlePayment(c: PaymentContext) {
       currency: input.currency,
       idempotencyKey: c.req.header("Idempotency-Key") ?? undefined,
       customerInfo: input.customerInfo,
-      metadata: input.metadata,
+      metadata: withoutReservedMetadata(input.metadata),
       ...(pos ? { pos } : {}),
     },
   );

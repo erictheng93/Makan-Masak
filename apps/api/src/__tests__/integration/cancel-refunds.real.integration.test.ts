@@ -137,7 +137,7 @@ describe("cancelling a paid order - real D1", () => {
     );
   }
 
-  async function refund(shop: Shop, amount: number) {
+  async function refund(shop: Shop, amount: number, role = 1) {
     const [order] = await testApp.testDb.drizzle
       .select({ transactionId: orders.paymentTransactionId })
       .from(orders)
@@ -145,7 +145,7 @@ describe("cancelling a paid order - real D1", () => {
     return refundPaymentTransaction(
       testApp.env,
       { transactionId: order!.transactionId!, amount },
-      { user: staff(shop) },
+      { user: staff(shop, role) },
     );
   }
 
@@ -259,6 +259,30 @@ describe("cancelling a paid order - real D1", () => {
 
     await cancel(shop);
     expect(await figures()).toEqual([0, 120, 120]);
+  });
+
+  it("sends a cashier's till refund to the approval flow", async () => {
+    const shop = await setup();
+    await expect(refund(shop, 120, 4)).rejects.toMatchObject({
+      code: "REFUND_APPROVAL_REQUIRED",
+      status: 403,
+    });
+    expect(await state(shop)).toEqual(PAID);
+  });
+
+  it("never takes more cash out than a split payment put in", async () => {
+    const shop = await setup({ paid: false });
+    await pay(shop, {
+      paymentMode: "partial",
+      payments: [
+        { method: "cash", amount: 60 },
+        { method: "card", amount: 60 },
+      ],
+    });
+    await Promise.allSettled([refund(shop, 50), refund(shop, 50)]);
+    const after = await state(shop);
+    expect(after!.refundRowCents).toBe(after!.refunded);
+    expect(after!.drawerCents).toBeGreaterThanOrEqual(0);
   });
 
   it("returns only the cash part of a split payment, once", async () => {

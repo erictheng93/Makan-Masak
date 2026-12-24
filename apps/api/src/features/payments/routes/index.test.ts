@@ -445,7 +445,14 @@ describe("payments routes", () => {
         country: "MY",
         currency: "MYR",
         customerInfo: { email: "guest@example.test" },
-        metadata: { terminal: "front" },
+        // Only the server may say which till or checkout took the money.
+        metadata: {
+          terminal: "front",
+          pos: { shiftId: "forged" },
+          registerId: "forged",
+          shiftId: "forged",
+          marketCheckoutId: "forged",
+        },
       },
       db,
     );
