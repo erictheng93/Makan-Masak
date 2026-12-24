@@ -210,6 +210,10 @@
     {
       "fresh": "0052_drop_redundant_coupon_usage_index.sql",
       "reason": "Platform-only drop of idx_coupon_usage_coupon_id, which is shadowed by idx_coupon_usage_unique (coupon_id, order_id)."
+    },
+    {
+      "fresh": "0053_refund_transactions_register.sql",
+      "reason": "refund_transactions and cash_registers are platform-API tables; the management-api database has neither."
     }
   ],
   "legacyOnly": [

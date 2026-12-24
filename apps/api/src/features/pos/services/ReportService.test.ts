@@ -244,9 +244,9 @@ describe("ReportService", () => {
     vi.useRealTimers();
   });
 
-  it("nets cash rounding out of the drawer difference and reports it on its own line", async () => {
-    // 馬幣現金班次 (#405)：三筆單分別進位 +2 / -1 / +1 sen，抽屜因此多 2 sen。
-    // 那 2 sen 有出處，所以要單獨列出來，短溢要是 0 而不是 +0.02。
+  it("reports cash rounding on its own line without adding it to the expected cash again", async () => {
+    // 馬幣現金班次 (#405)：三筆單分別進位 +2 / -1 / +1 sen。現金銷售記的是
+    // 進位後的實收金額，所以班次列上的應有現金已經含這 2 sen。
     uuidMocks.generateUUID.mockReturnValue("report-myr");
     mockInsert();
     mockSelectResults({
@@ -254,9 +254,9 @@ describe("ReportService", () => {
         [
           {
             shift: shiftRow({
-              expectedAmountCents: 45000,
+              expectedAmountCents: 45002,
               actualAmountCents: 45002,
-              differenceAmountCents: 2,
+              differenceAmountCents: 0,
             }),
             restaurantId: "restaurant-1",
           },
@@ -274,14 +274,13 @@ describe("ReportService", () => {
     expect(result.data).toMatchObject({
       reportData: {
         summary: {
-          expectedAmount: 450,
+          expectedAmount: 450.02,
           cashRoundingAdjustment: 0.02,
           roundedCashPayments: 3,
           expectedCashAmount: 450.02,
           actualAmount: 450.02,
           difference: 0,
-          // 班次列上那個沒扣進位的差額仍然留著，對得回資料庫。
-          recordedDifference: 0.02,
+          recordedDifference: 0,
         },
       },
     });
@@ -323,6 +322,7 @@ describe("ReportService", () => {
           // 100 float + 200 cash sales - 40 refunds + 10 cash in, not the
           // 450 stored on the row.
           expectedAmount: 270,
+          expectedCashAmount: 270,
           cashRoundingAdjustment: 0.02,
           difference: 0,
           recordedDifference: 0,
