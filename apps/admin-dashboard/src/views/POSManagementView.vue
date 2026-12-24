@@ -12,7 +12,15 @@
         <dt>{{ t("cashier.totalOrders") }}</dt>
         <dd>{{ report.orderStats.totalOrders }}</dd>
         <dt>{{ t("cashier.total") }}</dt>
-        <dd>{{ formatPrice(report.summary.totalSales) }}</dd>
+        <dd>
+          {{
+            formatPrice(
+              report.breakdown.cashSales +
+                report.breakdown.cardSales +
+                report.breakdown.digitalSales,
+            )
+          }}
+        </dd>
         <dt>{{ t("cashier.refundAmount") }}</dt>
         <dd>{{ formatPrice(report.summary.totalRefunds) }}</dd>
         <dt>{{ t("cashier.systemAmount") }}</dt>
