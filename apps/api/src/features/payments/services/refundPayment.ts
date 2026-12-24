@@ -1,11 +1,12 @@
 import { drizzle } from "drizzle-orm/d1";
-import { and, eq, notInArray, sql } from "drizzle-orm";
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { Env } from "../../../types/env";
 import type { AuthUser } from "../../../middleware/auth";
 import { ApiError } from "../../../shared/utils/api-error";
 import {
   cashMovements,
+  cashRegisters,
   cashShifts,
   HELD_PAYMENT_STATUSES,
   type OrderCancellationRefund,
@@ -160,12 +161,13 @@ export async function refundPaymentTransaction(
   const now = Date.now();
   const timestamp = new Date(now);
 
-  // Money taken at a till comes back out of that till, as it does when a paid
+  // Money taken at a till comes back out of the drawer, as it does when a paid
   // order is cancelled.
   const { pos } = (paymentRow?.metadata ?? {}) as PaymentMetadata;
   const drawerWrites = pos?.shiftId
     ? await prepareDrawerRefundWrites(db, {
         shiftId: pos.shiftId,
+        restaurantId: row.restaurantId,
         orderId: row.id,
         transactionId: input.transactionId,
         refundId,
@@ -352,6 +354,7 @@ export async function prepareCancellationRefund(
         ? []
         : await prepareDrawerRefundWrites(db, {
             shiftId: metadata.pos.shiftId,
+            restaurantId: row.restaurantId,
             orderId: row.id,
             transactionId,
             refundId,
@@ -365,14 +368,51 @@ export async function prepareCancellationRefund(
 }
 
 /**
+ * The open shift whose drawer the money leaves. A closed shift is reconciled
+ * and must not change, but staff refunding yesterday's order still hand over
+ * cash from a drawer that is open now, and unrecorded it reads as a shortage.
+ * Undefined when several drawers are open and none is on the paying register:
+ * nothing here says which one was used.
+ */
+async function findRefundShift(
+  db: ReturnType<typeof drizzle>,
+  input: { shiftId: string; restaurantId: string; recordedBy: string | null },
+): Promise<string | undefined> {
+  const open = await db
+    .select({ id: cashShifts.id, registerId: cashShifts.registerId })
+    .from(cashShifts)
+    .innerJoin(cashRegisters, eq(cashShifts.registerId, cashRegisters.id))
+    .where(
+      and(
+        eq(cashRegisters.restaurantId, input.restaurantId),
+        eq(cashShifts.status, "active"),
+      ),
+    );
+  if (open.some((shift) => shift.id === input.shiftId)) return input.shiftId;
+  // A platform cancelled on its own: no one here is handing over cash now.
+  if (input.recordedBy === null || open.length === 0) return undefined;
+
+  const [paidIn] = await db
+    .select({ registerId: cashShifts.registerId })
+    .from(cashShifts)
+    .where(eq(cashShifts.id, input.shiftId))
+    .limit(1);
+  return (
+    open.find((shift) => shift.registerId === paidIn?.registerId) ??
+    (open.length === 1 ? open[0] : undefined)
+  )?.id;
+}
+
+/**
  * Reverse the till entries PaymentService posted for this payment. Both writes
- * require the shift to be active at commit: a closed shift is reconciled and
- * must not change.
+ * require the shift to still be active at commit.
  */
 async function prepareDrawerRefundWrites(
   db: ReturnType<typeof drizzle>,
   input: {
+    /** The shift that took the payment. */
     shiftId: string;
+    restaurantId: string;
     orderId: string;
     transactionId: string;
     refundId: string;
@@ -383,6 +423,9 @@ async function prepareDrawerRefundWrites(
     now: number;
   },
 ): Promise<BatchItem<"sqlite">[]> {
+  const refundShiftId = await findRefundShift(db, input);
+  if (!refundShiftId) return [];
+
   const [[sale], [returned], [reversed]] = await Promise.all([
     db
       .select({ amountCents: cashMovements.amountCents })
@@ -416,7 +459,14 @@ async function prepareDrawerRefundWrites(
       .from(cashMovements)
       .where(
         and(
-          eq(cashMovements.shiftId, input.shiftId),
+          // Any shift: an earlier part may have been refunded on another day.
+          inArray(
+            cashMovements.registerId,
+            db
+              .select({ id: cashRegisters.id })
+              .from(cashRegisters)
+              .where(eq(cashRegisters.restaurantId, input.restaurantId)),
+          ),
           eq(cashMovements.type, "refund"),
           sql`json_extract(${cashMovements.metadata}, '$.paymentId') = ${input.transactionId}`,
         ),
@@ -435,7 +485,7 @@ async function prepareDrawerRefundWrites(
     ),
   );
   const activeShift = and(
-    eq(cashShifts.id, input.shiftId),
+    eq(cashShifts.id, refundShiftId),
     eq(cashShifts.status, "active"),
   );
 
