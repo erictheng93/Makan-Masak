@@ -25,7 +25,7 @@ const { parse, stringify } = createRequire(
   require.resolve("vitest/package.json"),
 )("flatted");
 
-// The blob layout is a Vitest internal, not a public contract (4.1.x:
+// The blob layout is a Vitest internal, not a public contract (4.1.x and 5.1.x:
 // [version, files, errors, coverage, ...]). If an upgrade moves it, this
 // script must fail loudly: pruning nothing would drop merged coverage ~3.4
 // points under the whole-suite floor and read as "someone deleted tests".

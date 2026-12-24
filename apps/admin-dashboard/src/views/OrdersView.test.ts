@@ -265,7 +265,12 @@ describe("OrdersView", () => {
     }
   });
 
-  it("offers a refund action for a paid order with a payment transaction", () => {
+  // A cashier's refund needs an owner's approval, so it starts at the till.
+  it.each([
+    [1, true],
+    [4, false],
+  ])("offers role %i a refund on a paid order: %s", (role, offered) => {
+    authStore.user.role = role;
     const order = makeOrder({
       status: "paid",
       paymentTransactionId: "txn-1",
@@ -275,7 +280,7 @@ describe("OrdersView", () => {
 
     expect(
       wrapper.find(`[data-testid="admin-order-refund-${order.id}"]`).exists(),
-    ).toBe(true);
+    ).toBe(offered);
   });
 
   it("uses the shared role permissions when rendering status actions", () => {
