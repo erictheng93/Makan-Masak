@@ -41,3 +41,4 @@ scripts/api-rollback.cjs                             tests/unit/api-rollback-gua
 scripts/pages-rollback-check.cjs                    tests/unit/api-rollback-guard.test.ts
 scripts/check-accessible-names.cjs                   tests/unit/check-accessible-names.test.ts
 scripts/check-silent-catches.cjs                    tests/unit/check-silent-catches.test.ts
+scripts/ci-tree-verified.sh                          tests/unit/ci-tree-verified.test.ts

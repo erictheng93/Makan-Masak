@@ -1,3 +1,5 @@
+import { AUDIT_ACTIONS, restaurants } from "@makanmasak/database";
+import { auditedRowChange } from "../../../shared/utils/audited-change";
 import { Hono } from "hono";
 import { authMiddleware, requireRole } from "../../../middleware/auth";
 import { moduleGate } from "../../../middleware/moduleGate";
@@ -114,7 +116,16 @@ app.put(
     assertRestaurantScope(c.env, c.get("user"), restaurantId);
     const body = c.get("validatedBody") as RatesInput;
 
-    const data = await new PnlService(c.env.DB).setRates(restaurantId, body);
+    const data = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RESTAURANT_UPDATE,
+        table: restaurants,
+        restaurantId: restaurantId,
+        ids: [restaurantId],
+      },
+      () => new PnlService(c.env.DB).setRates(restaurantId, body),
+    );
     // GET /restaurants/:id serves settings from two caches: RestaurantsService's
     // KV row and the edge response cache. Drop both, as restaurant writes do.
     if (c.env.CACHE_KV) {

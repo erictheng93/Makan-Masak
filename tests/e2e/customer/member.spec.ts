@@ -239,7 +239,12 @@ test.describe("會員入口 (real API)", () => {
       const validations: string[] = [];
       page.on("response", (response) => {
         if (response.url().endsWith("/api/v1/coupons/validate")) {
-          void response.text().then((text) => validations.push(text));
+          // Diagnostic only: a response still loading when the page closes must
+          // not fail the test.
+          void response.text().then(
+            (text) => validations.push(text),
+            () => undefined,
+          );
         }
       });
       await page.getByTestId("coupon-code").fill(code);

@@ -664,6 +664,12 @@
           </div>
 
           <div class="space-y-4">
+            <p
+              data-testid="refund-record-only"
+              class="rounded-lg bg-ios-orange-soft px-4 py-3 text-sm text-ios-orange-deep"
+            >
+              {{ t("cashier.refundRecordOnly") }}
+            </p>
             <div
               v-if="refundError"
               data-testid="refund-error"
@@ -1694,7 +1700,12 @@ const openShiftReport = async () => {
       cashTotal: report.breakdown.cashSales,
       cardTotal: report.breakdown.cardSales,
       digitalTotal: report.breakdown.digitalSales,
-      totalRevenue: report.summary.totalSales,
+      // What was collected, so it adds up with the three lines above it;
+      // totalSales leaves out orders refunded in full.
+      totalRevenue:
+        report.breakdown.cashSales +
+        report.breakdown.cardSales +
+        report.breakdown.digitalSales,
       totalOrders: report.orderStats.totalOrders,
       avgOrderValue: report.orderStats.avgOrderValue,
       refundAmount: report.summary.totalRefunds,

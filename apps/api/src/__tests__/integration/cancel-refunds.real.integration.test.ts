@@ -137,7 +137,7 @@ describe("cancelling a paid order - real D1", () => {
     );
   }
 
-  async function refund(shop: Shop, amount: number) {
+  async function refund(shop: Shop, amount: number, role = 1) {
     const [order] = await testApp.testDb.drizzle
       .select({ transactionId: orders.paymentTransactionId })
       .from(orders)
@@ -145,7 +145,7 @@ describe("cancelling a paid order - real D1", () => {
     return refundPaymentTransaction(
       testApp.env,
       { transactionId: order!.transactionId!, amount },
-      { user: staff(shop) },
+      { user: staff(shop, role) },
     );
   }
 
@@ -222,8 +222,195 @@ describe("cancelling a paid order - real D1", () => {
       status: "cancelled",
       paymentStatus: "refunded",
       refunded: 12000,
-      drawerCents: 5000,
-      shiftRefunds: 7000,
+      drawerCents: 0,
+      shiftRefunds: 12000,
+    });
+  });
+
+  it("takes an orders-page refund out of the drawer and into both reports", async () => {
+    const shop = await setup();
+    const report = new ReportService(testApp.env.DB);
+    const figures = async () => {
+      const shift = await report.generateShiftReport(SHIFT_ID);
+      const till = await report.getDailyReport(
+        shop.restaurantId,
+        undefined,
+        REGISTER_ID,
+      );
+      const daily = await report.getDailyReport(shop.restaurantId);
+      const pick = (r: typeof till) =>
+        (r.data!.summary as { totalRefundAmount: number }).totalRefundAmount;
+      return [
+        (shift.data!.reportData as { summary: { expectedCashAmount: number } })
+          .summary.expectedCashAmount,
+        pick(till),
+        pick(daily),
+      ];
+    };
+    // The shift is still open: the live drawer, not the opening float.
+    expect(await figures()).toEqual([120, 0, 0]);
+
+    await refund(shop, 50);
+    expect(await state(shop)).toMatchObject({
+      drawerCents: 7000,
+      shiftRefunds: 5000,
+    });
+    expect(await figures()).toEqual([70, 50, 50]);
+
+    await cancel(shop);
+    expect(await figures()).toEqual([0, 120, 120]);
+  });
+
+  it("refuses a cashier, whose refunds need an owner's approval", async () => {
+    const shop = await setup();
+    await expect(refund(shop, 120, 4)).rejects.toMatchObject({
+      code: "INSUFFICIENT_ROLE",
+      status: 403,
+    });
+    expect(await state(shop)).toEqual(PAID);
+  });
+
+  it("never takes more cash out than a split payment put in", async () => {
+    const shop = await setup({ paid: false });
+    await pay(shop, {
+      paymentMode: "partial",
+      payments: [
+        { method: "cash", amount: 60 },
+        { method: "card", amount: 60 },
+      ],
+    });
+    await Promise.allSettled([refund(shop, 50), refund(shop, 50)]);
+    const after = await state(shop);
+    expect(after!.refundRowCents).toBe(after!.refunded);
+    expect(after!.drawerCents).toBeGreaterThanOrEqual(0);
+  });
+
+  it("returns only the cash part of a split payment, once", async () => {
+    const shop = await setup({ paid: false });
+    await pay(shop, {
+      paymentMode: "partial",
+      payments: [
+        { method: "cash", amount: 60 },
+        { method: "card", amount: 60 },
+      ],
+    });
+    await refund(shop, 50);
+    expect(await state(shop)).toMatchObject({ drawerCents: 1000 });
+    await cancel(shop);
+    expect(await state(shop)).toMatchObject({
+      refunded: 12000,
+      drawerCents: 0,
+      shiftRefunds: 12000,
+    });
+  });
+
+  describe("when the shift that took the cash is closed", () => {
+    const NEXT = "018f0000-0000-7000-8000-0000000000b2";
+    const OTHER = "018f0000-0000-7000-8000-0000000000b3";
+    const OTHER_REGISTER = "018f0000-0000-7000-8000-0000000000a2";
+
+    async function openShift(id: string, registerId: string, shop: Shop) {
+      await run(
+        `INSERT OR IGNORE INTO cash_registers (id, name, restaurant_id, created_at_ms, updated_at_ms)
+         VALUES (?, 'Side', ?, 1, 1)`,
+        registerId,
+        shop.restaurantId,
+      );
+      await run(
+        `INSERT INTO cash_shifts (id, register_id, operator_id, started_at_ms, status)
+         VALUES (?, ?, ?, ?, 'active')`,
+        id,
+        registerId,
+        shop.ownerId,
+        Date.now(),
+      );
+    }
+    async function refundsByShift() {
+      const { results } = await testApp.env.DB.prepare(
+        `SELECT s.id, s.total_refunds_cents AS total,
+                (SELECT SUM(amount_cents) FROM cash_movements m
+                  WHERE m.shift_id = s.id AND m.type = 'refund') AS cash
+           FROM cash_shifts s ORDER BY s.id`,
+      ).all();
+      return results.map((r) => [r.id, r.total, r.cash]);
+    }
+
+    it("uses the open shift on the same register, across several days", async () => {
+      const shop = await setup();
+      await refund(shop, 20);
+      await run("UPDATE cash_shifts SET status = 'closed'");
+      await openShift(NEXT, REGISTER_ID, shop);
+      await openShift(OTHER, OTHER_REGISTER, shop);
+      await refund(shop, 30);
+      await cancel(shop);
+
+      expect(await refundsByShift()).toEqual([
+        [SHIFT_ID, 2000, -2000],
+        [NEXT, 10000, -10000],
+        [OTHER, null, null],
+      ]);
+      const report = await new ReportService(
+        testApp.env.DB,
+      ).generateShiftReport(NEXT);
+      expect(report.data).toMatchObject({
+        reportData: { summary: { expectedCashAmount: -100 } },
+      });
+    });
+
+    it("uses the shop's only open drawer", async () => {
+      const shop = await setup();
+      await run("UPDATE cash_shifts SET status = 'closed'");
+      await openShift(OTHER, OTHER_REGISTER, shop);
+      await cancel(shop);
+      expect(await refundsByShift()).toEqual([
+        [SHIFT_ID, null, null],
+        [OTHER, 12000, -12000],
+      ]);
+    });
+
+    it("does not guess between two other drawers, or use another shop's", async () => {
+      const shop = await setup();
+      await run("UPDATE cash_shifts SET status = 'closed'");
+      const other = await seed.restaurant();
+      const stranger = { ...shop, restaurantId: String(other.id) };
+      await openShift(OTHER, OTHER_REGISTER, stranger);
+      await refund(shop, 20);
+      expect((await refundsByShift())[1]).toEqual([OTHER, null, null]);
+
+      const THIRD = "018f0000-0000-7000-8000-0000000000a3";
+      const FOURTH = "018f0000-0000-7000-8000-0000000000a4";
+      await openShift("018f0000-0000-7000-8000-0000000000b4", THIRD, shop);
+      await openShift("018f0000-0000-7000-8000-0000000000b5", FOURTH, shop);
+      await cancel(shop);
+      expect(
+        (await refundsByShift()).every(([, total]) => total === null),
+      ).toBe(true);
+    });
+
+    it("leaves today's drawer alone when a platform cancels", async () => {
+      const shop = await setup();
+      await run("UPDATE cash_shifts SET status = 'closed'");
+      await openShift(NEXT, REGISTER_ID, shop);
+      await new OrdersService(testApp.env).cancelOrder(
+        shop.orderId,
+        "Cancelled on uber_eats",
+        undefined,
+        undefined,
+        undefined,
+        { byPlatform: true },
+      );
+      expect((await refundsByShift())[1]).toEqual([NEXT, null, null]);
+    });
+  });
+
+  it("does not touch a closed shift when refunding from the orders page", async () => {
+    const shop = await setup();
+    await run("UPDATE cash_shifts SET status = 'closed'");
+    await refund(shop, 120);
+    expect(await state(shop)).toMatchObject({
+      paymentStatus: "refunded",
+      drawerCents: 12000,
+      shiftRefunds: null,
     });
   });
 
@@ -438,7 +625,7 @@ describe("cancelling a paid order - real D1", () => {
     });
   });
 
-  it("records a platform's own refund without touching the till", async () => {
+  it("takes cash collected here back out of the drawer when a platform cancels", async () => {
     const shop = await setup();
     await new OrdersService(testApp.env).cancelOrder(
       shop.orderId,
@@ -449,9 +636,38 @@ describe("cancelling a paid order - real D1", () => {
       { byPlatform: true },
     );
 
-    expect(await state(shop)).toEqual({
-      ...REFUNDED,
-      drawerCents: 12000,
+    expect(await state(shop)).toEqual(REFUNDED);
+    // Nobody at the restaurant cancelled, so the shift's operator is recorded.
+    expect(
+      await testApp.env.DB.prepare(
+        "SELECT recorded_by AS recordedBy FROM cash_movements WHERE type = 'refund'",
+      ).first(),
+    ).toEqual({ recordedBy: shop.ownerId });
+  });
+
+  it("takes the cash back out when staff cancel a platform order", async () => {
+    const shop = await setup();
+    await testApp.testDb.drizzle
+      .update(orders)
+      .set({ orderSource: "uber_eats" })
+      .where(eq(orders.id, shop.orderId));
+    await cancel(shop);
+
+    expect(await state(shop)).toEqual(REFUNDED);
+  });
+
+  it("leaves the drawer alone when a platform order was never paid here", async () => {
+    const shop = await setup({ paid: false });
+    await testApp.testDb.drizzle
+      .update(orders)
+      .set({ orderSource: "uber_eats" })
+      .where(eq(orders.id, shop.orderId));
+    await cancel(shop);
+
+    expect(await state(shop)).toMatchObject({
+      status: "cancelled",
+      refundRows: 0,
+      drawerCents: null,
       shiftRefunds: null,
     });
   });

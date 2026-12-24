@@ -331,7 +331,9 @@ every PR to `main` and on every push to `main`:
 
 - **Pushing a branch for a PR:** `pnpm verify` is enough. CI on the PR is the
   gate, and nothing merges or deploys until it is green. CI does not run on
-  branch pushes without a PR.
+  branch pushes without a PR. When the PR was up to date with `main` and
+  green, the merge push has the identical tree, so its run skips the test
+  suites and only lints (`scripts/ci-tree-verified.sh`).
 - **Pushing straight to `main`:** `pnpm verify:push` first. There CI only
   reports after the commit is already on `main`, and the Pages deploys are
   pinned to the production branch.

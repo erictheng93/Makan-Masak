@@ -43,7 +43,15 @@ vi.mock("../../../middleware/moduleGate", () => ({
   ),
 }));
 
+// What gets recorded is covered against real D1 in
+// __tests__/integration/audit-coverage.real.integration.test.ts.
+vi.mock("../../../shared/utils/audited-change", () => ({
+  auditedEvent: vi.fn(),
+  auditedRowChange: (_c: unknown, _spec: unknown, run: () => unknown) => run(),
+}));
 vi.mock("@makanmasak/database", () => ({
+  AUDIT_ACTIONS: {},
+  tables: {},
   USER_ROLES: {
     ADMIN: 0,
     OWNER: 1,

@@ -57,10 +57,20 @@ export class ManagementTenantClient {
     );
   }
 
+  /** `terminated` is false when the restaurant never had a tenant. */
+  async terminateRestaurantTenant(restaurantId: string) {
+    return this.request<{ terminated: boolean }>(
+      `/api/v1/internal/platform-restaurants/${encodeURIComponent(
+        restaurantId,
+      )}/tenant`,
+      "DELETE",
+    );
+  }
+
   private async request<T>(
     path: string,
-    method: "POST" | "PATCH",
-    body: Record<string, unknown>,
+    method: "POST" | "PATCH" | "DELETE",
+    body?: Record<string, unknown>,
   ): Promise<T> {
     if (!this.env.MANAGEMENT_API) {
       throw new Error("MANAGEMENT_API service binding is not configured");
@@ -76,7 +86,7 @@ export class ManagementTenantClient {
           "Content-Type": "application/json",
           "X-Internal-API-Token": this.env.INTERNAL_API_TOKEN,
         },
-        body: JSON.stringify(body),
+        body: body && JSON.stringify(body),
       }),
     );
     const payload = (await response

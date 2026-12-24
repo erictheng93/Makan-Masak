@@ -5,6 +5,7 @@
  * Mount at: /api/v1/admin/subscriptions
  */
 
+import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { zValidator } from "@hono/zod-validator";
@@ -17,6 +18,8 @@ import { assertPlanTierAllowed } from "../../../shared/policy/regionPolicyGuards
 import { PlanChangeService } from "../../billing/services/PlanChangeService";
 import { UsageService } from "../../billing/services/UsageService";
 import { SubscriptionService } from "../services/SubscriptionService";
+import { auditedRowChange } from "../../../shared/utils/audited-change";
+import { AUDIT_ACTIONS, shopSubscriptions } from "@makanmasak/database";
 import {
   createSubscriptionSchema,
   updateModulesSchema,
@@ -67,6 +70,23 @@ function requirePathParam(c: Context, name: string): string {
     ]);
   }
   return value;
+}
+
+/** Record a platform change to one shop's subscription. */
+function auditedSubscriptionChange<T>(
+  c: Context,
+  restaurantId: string,
+  mutate: () => Promise<T>,
+): Promise<T> {
+  return auditedRowChange(
+    c,
+    {
+      action: AUDIT_ACTIONS.SUBSCRIPTION_UPDATE,
+      table: shopSubscriptions,
+      where: eq(shopSubscriptions.restaurantId, restaurantId),
+    },
+    mutate,
+  );
 }
 
 // All subscription management routes require admin access
@@ -178,16 +198,18 @@ router.post(
     });
     const service = new SubscriptionService(c.env.DB);
 
-    const sub = await service.create({
-      ...body,
-      trialEndsAt: body.trialEndsAt ? new Date(body.trialEndsAt) : undefined,
-      billingCycleStartAt: body.billingCycleStartAt
-        ? new Date(body.billingCycleStartAt)
-        : undefined,
-      billingCycleEndAt: body.billingCycleEndAt
-        ? new Date(body.billingCycleEndAt)
-        : undefined,
-    });
+    const sub = await auditedSubscriptionChange(c, body.restaurantId, () =>
+      service.create({
+        ...body,
+        trialEndsAt: body.trialEndsAt ? new Date(body.trialEndsAt) : undefined,
+        billingCycleStartAt: body.billingCycleStartAt
+          ? new Date(body.billingCycleStartAt)
+          : undefined,
+        billingCycleEndAt: body.billingCycleEndAt
+          ? new Date(body.billingCycleEndAt)
+          : undefined,
+      }),
+    );
 
     return c.json({ success: true, data: sub }, 201);
   },
@@ -202,9 +224,11 @@ router.patch(
     const body = c.req.valid("json");
     const service = new SubscriptionService(c.env.DB);
 
-    const updated = await service.updateModules(restaurantId, {
-      overrides: body.overrides,
-    });
+    const updated = await auditedSubscriptionChange(c, restaurantId, () =>
+      service.updateModules(restaurantId, {
+        overrides: body.overrides,
+      }),
+    );
 
     // Invalidate KV cache so the change takes effect within seconds
     await invalidateSubscriptionCache(c, restaurantId);
@@ -253,7 +277,9 @@ router.patch(
     const { isActive } = c.req.valid("json");
     const service = new SubscriptionService(c.env.DB);
 
-    const updated = await service.setActive(restaurantId, isActive);
+    const updated = await auditedSubscriptionChange(c, restaurantId, () =>
+      service.setActive(restaurantId, isActive),
+    );
     await invalidateSubscriptionCache(c, restaurantId);
 
     return c.json({

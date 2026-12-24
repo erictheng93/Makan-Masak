@@ -42,7 +42,7 @@ import {
 import { CustomerWebPushService } from "./CustomerWebPushService";
 import { RealtimeBroadcastService } from "./RealtimeBroadcastService";
 import { BaseService, type CloudflareEnv } from "./base";
-import { OrderService } from "./order";
+import { HELD_PAYMENT_STATUSES, OrderService } from "./order";
 import { DEFAULT_TABLE_OCCUPANCY_MS } from "./table-state";
 import { assertWaitingTransition } from "./ticket-primitives";
 
@@ -89,6 +89,24 @@ interface WaitingListDbRow {
   updated_at: number;
   table?: string | null;
   table_json?: string | null;
+  has_paid_pre_order?: number | null;
+}
+
+/**
+ * Cancelling or expiring a ticket leaves a paid pre-order untouched: the money
+ * needs a refund, which only staff can give.
+ */
+function hasPaidPreOrderSql(ticketId: SQL): SQL {
+  const held = sql.join(
+    HELD_PAYMENT_STATUSES.map((status) => sql`${status}`),
+    sql`, `,
+  );
+  return sql`EXISTS (
+    SELECT 1 FROM orders o
+    WHERE o.waiting_list_id = ${ticketId}
+      AND o.payment_status IN (${held})
+      AND o.status NOT IN ('cancelled', 'refunded')
+  )`;
 }
 
 interface AvailableTableRow {
@@ -447,7 +465,8 @@ export class WaitingListService extends BaseService {
             'id', t.id,
             'number', t.number,
             'capacity', t.capacity
-          ) as table_json
+          ) as table_json,
+          ${hasPaidPreOrderSql(sql`w.id`)} as has_paid_pre_order
         FROM waiting_list w
         LEFT JOIN tables t ON w.table_id = t.id
         WHERE w.restaurant_id = ${restaurantId}
@@ -482,7 +501,8 @@ export class WaitingListService extends BaseService {
             'id', t.id,
             'number', t.number,
             'capacity', t.capacity
-          ) as table_json
+          ) as table_json,
+          ${hasPaidPreOrderSql(sql`w.id`)} as has_paid_pre_order
         FROM waiting_list w
         LEFT JOIN tables t ON w.table_id = t.id
         WHERE w.restaurant_id = ${restaurantId}
@@ -520,7 +540,8 @@ export class WaitingListService extends BaseService {
             'id', t.id,
             'number', t.number,
             'capacity', t.capacity
-          ) as table_json
+          ) as table_json,
+          ${hasPaidPreOrderSql(sql`w.id`)} as has_paid_pre_order
         FROM waiting_list w
         LEFT JOIN tables t ON w.table_id = t.id
         WHERE w.id = ${id}
@@ -604,7 +625,8 @@ export class WaitingListService extends BaseService {
             'id', ${restaurantTables.id},
             'number', ${restaurantTables.number},
             'capacity', ${restaurantTables.capacity}
-          ) as "table"
+          ) as "table",
+          ${hasPaidPreOrderSql(sql`${waitingList.id}`)} as has_paid_pre_order
         FROM ${waitingList}
         LEFT JOIN ${restaurantTables}
           ON ${waitingList.tableId} = ${restaurantTables.id}
@@ -1466,6 +1488,7 @@ export class WaitingListService extends BaseService {
       updatedAt: data.updated_at,
       partiesAhead,
       table: data.table_json ? JSON.parse(data.table_json) : undefined,
+      hasPaidPreOrder: Boolean(data.has_paid_pre_order),
     };
   }
 }
