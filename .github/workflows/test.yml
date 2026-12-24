@@ -383,7 +383,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unit-blob-${{ matrix.shard }}
-          path: .vitest-reports/
+          path: .vitest/blob/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
@@ -419,7 +419,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: unit-blob-*
-          path: .vitest-reports
+          path: .vitest/blob
           merge-multiple: true
 
       - name: 🧪 合併報告與覆蓋率門檻
@@ -434,14 +434,14 @@ jobs:
           set -euo pipefail
           # A shard that died before writing its blob would merge into a
           # smaller, green suite. Refuse anything but all four.
-          count="$(find .vitest-reports -maxdepth 1 -name 'blob-*.json' | wc -l)"
+          count="$(find .vitest/blob -maxdepth 1 -name 'blob-*.json' | wc -l)"
           if [ "$count" -ne 4 ]; then
             echo "::error::expected 4 shard blob reports, found $count"
             exit 1
           fi
           # Without this the merged total reads ~3.4 points low on the same
           # commit: see the script header for why shard placeholders distort it.
-          node scripts/prune-coverage-shard-placeholders.cjs .vitest-reports "$RUNNER_TEMP/unit-times.json"
+          node scripts/prune-coverage-shard-placeholders.cjs .vitest/blob "$RUNNER_TEMP/unit-times.json"
           mkdir -p test-results
           pnpm exec vitest run --merge-reports --coverage --reporter=default --reporter=json --outputFile.json=./test-results/unit-tests.json
 

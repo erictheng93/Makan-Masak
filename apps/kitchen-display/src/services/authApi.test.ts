@@ -23,6 +23,9 @@ vi.mock("@makanmasak/auth-client", () => ({
   })),
 }));
 
+// The client is created at import; mocks are cleared before each test.
+const clientSetup = [...vi.mocked(createAuthenticatedApiClient).mock.calls];
+
 describe("kitchen auth API config", () => {
   beforeEach(() => {
     mockApi.get.mockReset();
@@ -52,14 +55,14 @@ describe("kitchen auth API config", () => {
   });
 
   it("creates the shared API client with kitchen production-safe config", () => {
-    expect(createAuthenticatedApiClient).toHaveBeenCalledWith(
+    expect(clientSetup).toContainEqual([
       expect.objectContaining({
         baseURL: "/api/v1",
         storageKeyPrefix: "kitchen",
         csrf: true,
         onAuthFailure: handleKitchenAuthFailure,
       }),
-    );
+    ]);
   });
 
   it("does not redirect from the login page when authentication fails", () => {
