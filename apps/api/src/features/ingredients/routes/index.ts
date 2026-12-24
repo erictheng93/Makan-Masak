@@ -1,3 +1,12 @@
+import {
+  AUDIT_ACTIONS,
+  ingredientDefinitions,
+  menuItemIngredients,
+  menuItems,
+} from "@makanmasak/database";
+import { auditedChange } from "../../../shared/utils/audited-change";
+import { and, eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import {
   authMiddleware,
@@ -29,6 +38,40 @@ import type { AuthUser } from "../../../middleware/auth";
 import type { Env } from "../../../shared/types";
 
 const routes = new Hono<{ Bindings: Env }>();
+
+/** A dish's recipe as one row: saving replaces every ingredient row. */
+async function readRecipeForAudit(
+  env: Env,
+  restaurantId: string,
+  menuItemId: number,
+) {
+  const db = drizzle(env.DB);
+  const [item] = await db
+    .select({ id: menuItems.id, name: menuItems.name })
+    .from(menuItems)
+    .where(
+      and(
+        eq(menuItems.id, menuItemId),
+        eq(menuItems.restaurantId, restaurantId),
+      ),
+    );
+  if (!item) return [];
+  const recipe = await db
+    .select({
+      name: ingredientDefinitions.name,
+      quantity: menuItemIngredients.quantityPerServing,
+      unit: menuItemIngredients.unit,
+      isOptional: menuItemIngredients.isOptional,
+    })
+    .from(menuItemIngredients)
+    .innerJoin(
+      ingredientDefinitions,
+      eq(ingredientDefinitions.id, menuItemIngredients.ingredientId),
+    )
+    .where(eq(menuItemIngredients.menuItemId, menuItemId))
+    .orderBy(menuItemIngredients.ingredientId);
+  return [{ ...item, recipe }];
+}
 
 // GET /api/v1/ingredients/:restaurantId
 routes.get(
@@ -313,7 +356,18 @@ routes.put(
     const { ingredients } = c.get("validatedBody");
     const service = new RecipeService(c.env.DB);
 
-    await service.setRecipe(restaurantId, menuItemId, ingredients);
+    const read = () => readRecipeForAudit(c.env, restaurantId, menuItemId);
+    await auditedChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RECORD_UPDATE,
+        resource: "menu_item_recipes",
+        restaurantId,
+        before: read,
+        after: read,
+      },
+      () => service.setRecipe(restaurantId, menuItemId, ingredients),
+    );
 
     return c.json({ success: true, data: { updated: true } });
   },

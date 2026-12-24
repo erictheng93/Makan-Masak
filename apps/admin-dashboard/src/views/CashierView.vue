@@ -664,6 +664,12 @@
           </div>
 
           <div class="space-y-4">
+            <p
+              data-testid="refund-record-only"
+              class="rounded-lg bg-ios-orange-soft px-4 py-3 text-sm text-ios-orange-deep"
+            >
+              {{ t("cashier.refundRecordOnly") }}
+            </p>
             <div
               v-if="refundError"
               data-testid="refund-error"

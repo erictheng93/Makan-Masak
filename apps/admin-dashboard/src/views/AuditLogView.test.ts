@@ -180,4 +180,52 @@ describe("AuditLogView", () => {
     );
     expect(list).not.toHaveBeenCalled();
   });
+
+  it("says a wage or key changed without a value, and names the target", async () => {
+    answer([
+      log({
+        action: "user_update",
+        resource: "users",
+        resourceLabel: "小美",
+        changes: {
+          before: { hourlyRateCents: "***", isActive: true },
+          after: { hourlyRateCents: "***", isActive: false },
+        },
+      }),
+      log({
+        id: 2,
+        action: "record_update",
+        resource: "shop_payment_credentials",
+        changes: {
+          before: { secret: "***" },
+          after: { secret: "***" },
+          metadata: { name: "grabpay" },
+        },
+      }),
+    ]);
+    const wrapper = await mountView();
+
+    expect(wrapper.text()).toContain("小美");
+    expect(wrapper.text()).toContain("GrabPay");
+    expect(wrapper.text()).toContain("時薪");
+    expect(wrapper.text()).toContain("金鑰");
+    expect(wrapper.text()).not.toMatch(/\*\*\*|NaN|auditLog\./);
+  });
+
+  it("does not credit a failed sign-in to anyone", async () => {
+    answer([
+      log({
+        action: "login_failed",
+        resource: "logins",
+        resourceLabel: "小美",
+        changes: null,
+        actor: null,
+      }),
+    ]);
+    const wrapper = await mountView();
+
+    expect(wrapper.text()).toContain("小美");
+    expect(wrapper.text()).toContain("身分未驗證");
+    expect(wrapper.text()).not.toContain("auditLog.");
+  });
 });

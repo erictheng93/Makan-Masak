@@ -8,6 +8,7 @@ export type AuditEntry = typeof auditLogs.$inferInsert;
 export type AuditRow = Record<string, unknown> & {
   id: string | number;
   name?: string | null;
+  restaurantId?: string | null;
 };
 
 /** Columns that move without anyone editing the row. */
@@ -18,12 +19,182 @@ const UNTRACKED_COLUMNS = new Set([
   "rating",
   "reviewCount",
   "totalOrders",
+  "usedCount",
+  "reservedCount",
+  "currentReservations",
+  "currentCapacity",
+  "currentBookings",
+  "createdBy",
+  "updatedBy",
 ]);
+
+/** Stands in for a value that must not be copied into the audit log. */
+export const AUDIT_HIDDEN = "***";
+
+const hidden = () => AUDIT_HIDDEN;
+const lastFour = (value: unknown) => {
+  const text = String(value);
+  return text.length > 4 ? `${AUDIT_HIDDEN}${text.slice(-4)}` : AUDIT_HIDDEN;
+};
+
+/**
+ * Tables holding secrets or personal data record only the columns listed here:
+ * `true` keeps the value, a function replaces it. A column added later stays
+ * out until someone lists it. Other tables are recorded in full.
+ */
+const AUDITED_COLUMNS: Record<
+  string,
+  Record<string, true | ((value: unknown) => string)>
+> = {
+  users: {
+    username: true,
+    fullName: true,
+    role: true,
+    adminTier: true,
+    isActive: true,
+    isVerified: true,
+    deletedAt: true,
+    email: hidden,
+    phone: hidden,
+    address: hidden,
+    dateOfBirth: hidden,
+    profileImageUrl: hidden,
+    hourlyRateCents: hidden,
+    passwordHash: hidden,
+  },
+  shop_payment_credentials: {
+    provider: true,
+    status: true,
+    environment: true,
+    displayName: true,
+    merchantId: lastFour,
+    secretPayloadEncrypted: hidden,
+    config: hidden,
+  },
+  platform_integrations: {
+    platform: true,
+    enabled: true,
+    storeId: true,
+    credentials: hidden,
+    // Can hold the webhook secret.
+    config: hidden,
+  },
+  tables: {
+    number: true,
+    name: true,
+    capacity: true,
+    location: true,
+    floor: true,
+    section: true,
+    qrMode: true,
+    qrCode: hidden,
+    qrCodeVersion: true,
+    pendingQrCodeVersion: true,
+    seatCount: true,
+    isActive: true,
+    isReservable: true,
+    features: true,
+    maintenanceNotes: true,
+    deletedAt: true,
+  },
+  seats: {
+    tableId: true,
+    seatNumber: true,
+    seatName: true,
+    position: true,
+    qrCode: hidden,
+    qrCodeVersion: true,
+    pendingQrCodeVersion: true,
+    isActive: true,
+    deletedAt: true,
+  },
+  cash_registers: {
+    name: true,
+    location: true,
+    isActive: true,
+    hardwareConfig: hidden,
+    peripherals: hidden,
+    settings: hidden,
+  },
+  shift_templates: {
+    name: true,
+    description: true,
+    shiftType: true,
+    startTime: true,
+    endTime: true,
+    breakDurationMinutes: true,
+    applicableDays: true,
+    minEmployees: true,
+    maxEmployees: true,
+    hourlyRateCents: hidden,
+    isActive: true,
+    deletedAt: true,
+  },
+  employee_schedules: {
+    employeeId: true,
+    workDate: true,
+    startTime: true,
+    endTime: true,
+    breakDurationMinutes: true,
+    clockInTime: true,
+    clockOutTime: true,
+    status: true,
+    hourlyRateCents: hidden,
+    notes: hidden,
+    managerNotes: hidden,
+    deletedAt: true,
+  },
+};
+
+/** Rename columns whose stored form is not what the reader should see. */
+const RECORDED_AS: Record<string, string> = {
+  passwordHash: "password",
+  secretPayloadEncrypted: "secret",
+  credentials: "secret",
+};
+
+/** What a reader knows a row by; the first one set wins. */
+const LABEL_COLUMNS = [
+  "number",
+  "name",
+  "provider",
+  "platform",
+  "seatNumber",
+  "workDate",
+  "date",
+];
+
+function recordedColumns(
+  resource: string,
+  row: AuditRow,
+  keys: string[],
+  whole = false,
+): Record<string, unknown> {
+  const allowed = Object.hasOwn(AUDITED_COLUMNS, resource)
+    ? AUDITED_COLUMNS[resource]
+    : null;
+  return Object.fromEntries(
+    keys.flatMap((key) => {
+      const value = row[key] ?? null;
+      if (!allowed) return [[key, value]];
+      const rule = Object.hasOwn(allowed, key) ? allowed[key] : undefined;
+      // "Changed" says nothing about a row that was just created or removed.
+      if (!rule || (whole && rule === hidden)) return [];
+      return [
+        [
+          RECORDED_AS[key] ?? key,
+          rule === true || value === null ? value : rule(value),
+        ],
+      ];
+    }),
+  );
+}
 
 /**
  * One entry per row that differs between two reads of the same rows. A row
  * present in both carries only its changed columns; one that was created or
- * hard-deleted carries the whole row on the side where it exists.
+ * hard-deleted carries the whole row on the side where it exists. Without
+ * `base.restaurantId` an entry belongs to the row's own restaurant.
  *
  * Values are the stored columns: money is in cents, not major units.
  */
@@ -48,19 +219,28 @@ export function buildRowAuditEntries(
           JSON.stringify(previous[key] ?? null) !==
             JSON.stringify(next[key] ?? null),
       );
-      if (keys.length === 0) continue;
-      const pick = (row: AuditRow) =>
-        Object.fromEntries(keys.map((key) => [key, row[key] ?? null]));
-      changes = { before: pick(previous), after: pick(next) };
+      const after = recordedColumns(base.resource, next, keys);
+      if (Object.keys(after).length === 0) continue;
+      changes = {
+        before: recordedColumns(base.resource, previous, keys),
+        after,
+      };
     } else {
-      changes = previous ? { before: previous } : { after: next };
+      const row = (previous ?? next)!;
+      const whole = recordedColumns(base.resource, row, Object.keys(row), true);
+      changes = previous ? { before: whole } : { after: whole };
     }
 
     // An update carries only changed columns, so the name goes along separately.
-    const name = (next ?? previous)?.name;
+    const row = (next ?? previous)!;
+    const name = LABEL_COLUMNS.map((column) => row[column]).find(Boolean);
     if (name) changes.metadata = { name };
+    if (row.employeeId) {
+      changes.metadata = { ...changes.metadata, employeeId: row.employeeId };
+    }
     entries.push({
       ...base,
+      restaurantId: base.restaurantId ?? row.restaurantId ?? null,
       resourceId: String(id),
       description: `${base.action} on ${base.resource}#${id}${name ? ` "${name}"` : ""}`,
       changes,

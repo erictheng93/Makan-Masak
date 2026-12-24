@@ -43,8 +43,7 @@
                 :key="type.id"
                 :value="type.id"
               >
-                {{ type.name }} ({{ t("leaves.balance.remaining") }}:
-                {{ getTypeBalance(type.id) }} {{ t("leaves.balance.days") }})
+                {{ type.name }} ({{ getTypeBalance(type.id) }})
               </option>
             </select>
             <span v-if="errors.leaveTypeId" class="error-message">
@@ -354,7 +353,10 @@ const isFormValid = computed(() => {
 // 獲取某個請假類型的剩餘天數
 const getTypeBalance = (typeId: number): string => {
   const balance = props.balances.find((b) => b.leaveTypeId === typeId);
-  return balance ? balance.remainingDays.toString() : "0";
+  // No quota is not a quota of zero: the request goes through for approval.
+  return balance
+    ? `${t("leaves.balance.remaining")}: ${balance.remainingDays} ${t("leaves.balance.days")}`
+    : t("leaves.balance.notSet");
 };
 
 // 計算請假天數

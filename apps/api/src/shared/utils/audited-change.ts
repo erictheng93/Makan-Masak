@@ -1,12 +1,14 @@
 import type { Context } from "hono";
 import { getTableName, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
+import type { SQL } from "drizzle-orm";
 import type { AnySQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 import {
   buildRowAuditEntries,
   recordAudit,
   type AuditAction,
   type AuditRow,
+  type AuditEntry,
 } from "@makanmasak/database";
 import { deferAfterResponse } from "./defer-after-response";
 
@@ -28,7 +30,8 @@ export async function auditedChange<T>(
   spec: {
     action: AuditAction;
     resource: string;
-    restaurantId: string;
+    /** Omit to use each row's own `restaurantId`. */
+    restaurantId?: string;
     before?: () => Promise<AuditRow[]>;
     after: (result: T) => Promise<AuditRow[]>;
   },
@@ -75,26 +78,36 @@ type RowId = string | number;
 
 /**
  * `auditedChange` for rows of one table, recorded under the table's name.
- * Pass `ids` for an update or delete, `createdIds` for a create.
+ * Pass `ids` for an update or delete, `createdIds` for a create, and `where`
+ * when the ids are not known up front; it must match only the affected rows.
  */
 export function auditedRowChange<T>(
   c: Context,
   spec: {
     action: AuditAction;
     table: SQLiteTable & { id: AnySQLiteColumn };
-    restaurantId: string;
-  } & ({ ids: RowId[] } | { createdIds: (result: T) => RowId[] }),
+    restaurantId?: string;
+  } & (
+    | { ids: RowId[] }
+    | { createdIds: (result: T) => RowId[] }
+    | { where: SQL | undefined }
+  ),
   mutate: () => Promise<T>,
 ): Promise<T> {
   const { action, table, restaurantId } = spec;
   // json_each binds the whole list as one parameter (D1 caps them at 100).
-  const read = async (ids: RowId[]) =>
-    (await drizzle(c.env.DB)
-      .select()
-      .from(table)
-      .where(
-        sql`${table.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
-      )) as AuditRow[];
+  const byIds = (ids: RowId[]) =>
+    sql`${table.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
+  const read = async (where: SQL | undefined) =>
+    // An unfiltered read would record the whole table.
+    where
+      ? ((await drizzle(c.env.DB)
+          .select()
+          .from(table)
+          .where(where)) as AuditRow[])
+      : [];
+  const known =
+    "where" in spec ? spec.where : "ids" in spec ? byIds(spec.ids) : undefined;
 
   return auditedChange(
     c,
@@ -102,10 +115,39 @@ export function auditedRowChange<T>(
       action,
       resource: getTableName(table),
       restaurantId,
-      ...("ids" in spec
-        ? { before: () => read(spec.ids), after: () => read(spec.ids) }
-        : { after: (result: T) => read(spec.createdIds(result)) }),
+      ...("createdIds" in spec
+        ? { after: (result: T) => read(byIds(spec.createdIds(result))) }
+        : { before: () => read(known), after: () => read(known) }),
     },
     mutate,
   );
+}
+
+/** Record something that has no row to compare, such as a batch or a logout. */
+export async function auditedEvent(
+  c: Context,
+  event: {
+    action: AuditAction;
+    resource: string;
+    restaurantId: string | null;
+    resourceId?: string;
+    metadata?: Record<string, unknown>;
+    ipAddress?: string;
+    userAgent?: string;
+  },
+): Promise<void> {
+  const { metadata, ...columns } = event;
+  const entry: AuditEntry = {
+    ...columns,
+    userId: c.get("user")?.id ?? null,
+    description: `${event.action} on ${event.resource}`,
+    changes: metadata ? { metadata } : null,
+    success: true,
+  };
+  const work = Promise.resolve()
+    .then(() => recordAudit(drizzle(c.env.DB), [entry]))
+    .catch((error) => console.error("Failed to record audit event", error));
+  const defer = deferAfterResponse(c);
+  if (defer) defer(work);
+  else await work;
 }

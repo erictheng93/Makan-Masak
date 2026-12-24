@@ -189,6 +189,7 @@ import {
   type AuditLog,
 } from "@/services/auditLogService";
 import {
+  AUDIT_HIDDEN,
   auditChangeLines,
   type AuditChangeLine,
 } from "@/utils/auditLogChanges";
@@ -199,8 +200,12 @@ const CATEGORIES: { value: AuditCategory | null; labelKey: string }[] = [
   { value: "orders", labelKey: "auditLog.categories.orders" },
   { value: "menu", labelKey: "auditLog.categories.menu" },
   { value: "shop", labelKey: "auditLog.categories.shop" },
+  { value: "tables", labelKey: "auditLog.categories.tables" },
+  { value: "coupons", labelKey: "auditLog.categories.coupons" },
   { value: "staff", labelKey: "auditLog.categories.staff" },
+  { value: "payments", labelKey: "auditLog.categories.payments" },
   { value: "members", labelKey: "auditLog.categories.members" },
+  { value: "logins", labelKey: "auditLog.categories.logins" },
 ];
 
 const RESOURCE_KEYS: Record<string, string> = {
@@ -214,6 +219,20 @@ const RESOURCE_KEYS: Record<string, string> = {
   restaurant_service_items: "auditLog.resources.serviceItem",
   users: "auditLog.resources.staff",
   restaurant_customers: "auditLog.resources.member",
+  logins: "auditLog.resources.staff",
+  menu_item_recipes: "auditLog.resources.recipe",
+  shop_payment_credentials: "auditLog.resources.paymentAccount",
+  platform_integrations: "auditLog.resources.deliveryPlatform",
+  cash_registers: "auditLog.resources.register",
+  tables: "auditLog.resources.table",
+  seats: "auditLog.resources.seat",
+  coupons: "auditLog.resources.coupon",
+  shift_templates: "auditLog.resources.shiftTemplate",
+  employee_schedules: "auditLog.resources.schedule",
+  leave_types: "auditLog.resources.leaveType",
+  employee_leave_balances: "auditLog.resources.leaveBalance",
+  reservation_slots: "auditLog.resources.reservationSlot",
+  service_booking_slots: "auditLog.resources.serviceSlot",
 };
 
 const ORDER_EVENT_KEYS: Record<string, string> = {
@@ -227,7 +246,21 @@ const ORDER_EVENT_KEYS: Record<string, string> = {
   ORDER_DELETED: "auditLog.events.deleted",
 };
 
+const EVENT_KEYS: Record<string, string> = {
+  BATCH_CREATED: "auditLog.events.batchCreated",
+  BALANCES_ACCRUED: "auditLog.events.accrued",
+  COUPON_DISTRIBUTED: "auditLog.events.distributed",
+};
+
 const ACTION_KEYS: Record<string, string> = {
+  login: "auditLog.events.login",
+  login_failed: "auditLog.events.loginFailed",
+  logout: "auditLog.events.logout",
+  password_change: "auditLog.events.passwordChanged",
+  user_archive: "auditLog.events.archived",
+  user_restore: "auditLog.events.restored",
+  record_delete: "auditLog.events.deleted",
+  record_restore: "auditLog.events.restored",
   menu_create: "auditLog.events.created",
   menu_delete: "auditLog.events.deleted",
   menu_restore: "auditLog.events.restored",
@@ -281,6 +314,8 @@ function eventKey(log: AuditLog): string {
       ? "auditLog.events.blocked"
       : "auditLog.events.unblocked";
   }
+  const event = EVENT_KEYS[String(metadata?.event)];
+  if (event) return event;
   // Service items share restaurant_update; which side exists tells them apart.
   if (log.changes?.after && !log.changes.before) {
     return "auditLog.events.created";
@@ -291,21 +326,34 @@ function eventKey(log: AuditLog): string {
   return ACTION_KEYS[log.action] ?? "auditLog.events.updated";
 }
 
+const PROVIDER_NAMES: Record<string, string> = {
+  tng: "Touch 'n Go eWallet",
+  grabpay: "GrabPay",
+  uber_eats: "Uber Eats",
+  foodpanda: "Foodpanda",
+};
+const providerName = (name: string) => PROVIDER_NAMES[name] ?? name;
+
 function headline(log: AuditLog): string {
   const key = RESOURCE_KEYS[log.resource];
   const resource = key ? t(key) : log.resource;
   const metadataName = log.changes?.metadata?.name;
+  const ownName =
+    typeof metadataName === "string" && log.resource !== "restaurants"
+      ? providerName(metadataName)
+      : null;
+  // A roster entry is known by its employee and its day.
   const name =
-    log.resourceLabel ??
-    (typeof metadataName === "string" && log.resource !== "restaurants"
-      ? metadataName
-      : null);
+    log.resource === "employee_schedules"
+      ? [log.resourceLabel, ownName].filter(Boolean).join(" ")
+      : (log.resourceLabel ?? ownName);
   return t(eventKey(log), {
     target: name ? t("auditLog.named", { resource, name }) : resource,
   });
 }
 
-function actorLabel(actor: AuditLog["actor"]): string {
+function actorLabel({ action, actor }: AuditLog): string {
+  if (action === "login_failed") return t("auditLog.unverified");
   if (!actor) return t("auditLog.system");
   if (actor.role === 0) return t("auditLog.platformAdmin");
   const role = ROLE_KEYS[actor.role] ? t(ROLE_KEYS[actor.role]) : "";
@@ -318,13 +366,25 @@ function formatValue(field: string, value: unknown): string | null {
   if (typeof value === "boolean") {
     return value ? t("common.yes") : t("common.no");
   }
+  if (value === AUDIT_HIDDEN) return null;
   if (typeof value === "object" || field.endsWith("Url")) return null;
+  if (field === "discountPercentageBps") return `${Number(value) / 100}%`;
+  // Slot tables keep this flag as 0 or 1.
+  if (field === "isAvailable" && typeof value === "number") {
+    return value ? t("common.yes") : t("common.no");
+  }
+  if (typeof value === "string" && /^\d{4}-\d\d-\d\dT/.test(value)) {
+    return formatDateTime(value);
+  }
   // Ids: the old category may be gone, so there is no name to show for it.
   if (field === "categoryId" || field === "shopQrCode") return null;
   if (field.endsWith("Cents")) return formatCents(Number(value));
   if (field === "role") return t(ROLE_KEYS[Number(value)] ?? String(value));
-  if (field === "status") {
-    return tOr(`dashboard.recentOrdersPanel.status.${value}`, String(value));
+  if (field === "status" || field === "environment") {
+    return tOr(
+      `auditLog.values.${value}`,
+      tOr(`dashboard.recentOrdersPanel.status.${value}`, String(value)),
+    );
   }
   return String(value);
 }
@@ -346,14 +406,14 @@ const entries = computed(() =>
       id: log.id,
       createdAt: log.createdAt,
       headline: headline(log),
-      actor: actorLabel(log.actor),
+      actor: actorLabel(log),
       reason: typeof reason === "string" ? reason : "",
       lines: auditChangeLines(log).map((line) => ({
         field: line.field,
         label:
           line.field === "quantity" && typeof itemName === "string"
             ? itemName
-            : tOr(`auditLog.fields.${line.field}`, line.field),
+            : tOr(`auditLog.fields.${line.field}`, t("auditLog.fields.other")),
         text: lineText(line),
       })),
     };

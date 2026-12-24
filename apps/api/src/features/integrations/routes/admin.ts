@@ -1,3 +1,5 @@
+import { AUDIT_ACTIONS, platformIntegrations } from "@makanmasak/database";
+import { auditedRowChange } from "../../../shared/utils/audited-change";
 import { Hono, type MiddlewareHandler } from "hono";
 import { z } from "zod";
 import { drizzle } from "drizzle-orm/d1";
@@ -33,6 +35,12 @@ type IntegrationAdminEnv = {
 };
 
 const adminRoutes = new Hono<IntegrationAdminEnv>();
+
+const integrationRow = (restaurantId: string, platform: PlatformType) =>
+  and(
+    eq(platformIntegrations.restaurantId, restaurantId),
+    eq(platformIntegrations.platform, platform),
+  );
 
 function assertRestaurantScope(
   user: IntegrationAdminUser,
@@ -152,7 +160,15 @@ adminRoutes.post(
     }
 
     const service = new PlatformIntegrationService(c.env);
-    const integration = await service.connect(restaurantId, platform, body);
+    const integration = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RECORD_UPDATE,
+        table: platformIntegrations,
+        where: integrationRow(restaurantId, platform),
+      },
+      () => service.connect(restaurantId, platform, body),
+    );
 
     return c.json({ data: integration }, 201);
   },
@@ -173,7 +189,15 @@ adminRoutes.put("/:restaurantId/:platform", integrationGate, async (c) => {
   }
 
   const service = new PlatformIntegrationService(c.env);
-  const integration = await service.updateConfig(restaurantId, platform, body);
+  const integration = await auditedRowChange(
+    c,
+    {
+      action: AUDIT_ACTIONS.RECORD_UPDATE,
+      table: platformIntegrations,
+      where: integrationRow(restaurantId, platform),
+    },
+    () => service.updateConfig(restaurantId, platform, body),
+  );
 
   return c.json({ data: integration });
 });
@@ -184,7 +208,15 @@ adminRoutes.delete("/:restaurantId/:platform", async (c) => {
   const platform = c.req.param("platform") as PlatformType;
 
   const service = new PlatformIntegrationService(c.env);
-  await service.disconnect(restaurantId, platform);
+  await auditedRowChange(
+    c,
+    {
+      action: AUDIT_ACTIONS.RECORD_UPDATE,
+      table: platformIntegrations,
+      where: integrationRow(restaurantId, platform),
+    },
+    () => service.disconnect(restaurantId, platform),
+  );
 
   return c.json({ success: true });
 });

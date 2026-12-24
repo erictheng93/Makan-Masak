@@ -11,10 +11,14 @@
  * Secrets are write-only. The request body may carry them; no response shape
  * in this file can. See `ShopPaymentCredentialService.toView`.
  */
+import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
+import type { Context } from "hono";
 import { z } from "zod";
 import { validateBody } from "../../../middleware/validation";
+import { AUDIT_ACTIONS, shopPaymentCredentials } from "@makanmasak/database";
 import type { Env } from "../../../types/env";
+import { auditedRowChange } from "../../../shared/utils/audited-change";
 import { authMiddleware, requireRole } from "../../../shared/middleware";
 import {
   badRequest,
@@ -63,6 +67,27 @@ function requireProvider(value: string): ShopPaymentProvider {
 
 function actorId(user: ShopPaymentsUser): string | null {
   return user.id == null ? null : String(user.id);
+}
+
+/** Record who changed a connection. `audit-trail.ts` keeps the secret out. */
+function auditedCredentialChange<T>(
+  c: Context,
+  restaurantId: string,
+  provider: ShopPaymentProvider,
+  mutate: () => Promise<T>,
+): Promise<T> {
+  return auditedRowChange(
+    c,
+    {
+      action: AUDIT_ACTIONS.RECORD_UPDATE,
+      table: shopPaymentCredentials,
+      where: and(
+        eq(shopPaymentCredentials.restaurantId, restaurantId),
+        eq(shopPaymentCredentials.provider, provider),
+      ),
+    },
+    mutate,
+  );
 }
 
 // Platform admin (0) and shop owner (1) only. Staff roles never see a
@@ -145,17 +170,23 @@ routes.post(
     const provider = requireProvider(c.req.param("provider"));
     const body = c.get("validatedBody") as ConnectBody;
     const service = new ShopPaymentCredentialService(c.env);
-    const credential = await service.connect(
+    const credential = await auditedCredentialChange(
+      c,
       c.req.param("restaurantId"),
       provider,
-      {
-        merchantId: body.merchantId,
-        displayName: body.displayName ?? null,
-        environment: body.environment,
-        secret: body.secret,
-        config: body.config,
-      },
-      actorId(c.get("user")),
+      () =>
+        service.connect(
+          c.req.param("restaurantId"),
+          provider,
+          {
+            merchantId: body.merchantId,
+            displayName: body.displayName ?? null,
+            environment: body.environment,
+            secret: body.secret,
+            config: body.config,
+          },
+          actorId(c.get("user")),
+        ),
     );
     return c.json({ success: true, data: credential }, 201);
   },
@@ -172,22 +203,30 @@ routes.put(
       throw badRequest("No changes were provided", "NO_CHANGES");
     }
     const service = new ShopPaymentCredentialService(c.env);
-    const credential = await service.update(
+    const credential = await auditedCredentialChange(
+      c,
       c.req.param("restaurantId"),
       provider,
-      {
-        ...(body.merchantId !== undefined && { merchantId: body.merchantId }),
-        ...(body.displayName !== undefined && {
-          displayName: body.displayName ?? null,
-        }),
-        ...(body.environment !== undefined && {
-          environment: body.environment,
-        }),
-        ...(body.secret !== undefined && { secret: body.secret }),
-        ...(body.config !== undefined && { config: body.config }),
-        ...(body.status !== undefined && { status: body.status }),
-      },
-      actorId(c.get("user")),
+      () =>
+        service.update(
+          c.req.param("restaurantId"),
+          provider,
+          {
+            ...(body.merchantId !== undefined && {
+              merchantId: body.merchantId,
+            }),
+            ...(body.displayName !== undefined && {
+              displayName: body.displayName ?? null,
+            }),
+            ...(body.environment !== undefined && {
+              environment: body.environment,
+            }),
+            ...(body.secret !== undefined && { secret: body.secret }),
+            ...(body.config !== undefined && { config: body.config }),
+            ...(body.status !== undefined && { status: body.status }),
+          },
+          actorId(c.get("user")),
+        ),
     );
     return c.json({ success: true, data: credential });
   },
@@ -197,7 +236,10 @@ routes.put(
 routes.delete("/:restaurantId/:provider", async (c) => {
   const provider = requireProvider(c.req.param("provider"));
   const service = new ShopPaymentCredentialService(c.env);
-  await service.disconnect(c.req.param("restaurantId"), provider);
+  const restaurantId = c.req.param("restaurantId");
+  await auditedCredentialChange(c, restaurantId, provider, () =>
+    service.disconnect(restaurantId, provider),
+  );
   return c.json({ success: true, data: { provider, status: "disconnected" } });
 });
 
