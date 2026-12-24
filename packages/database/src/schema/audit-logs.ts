@@ -12,6 +12,22 @@ export const AUDIT_ACTIONS = {
   PASSWORD_CHANGE: "password_change",
   USER_ROLE_CHANGE: "user_role_change",
 
+  // 員工資料：resource 為 users。密碼重設另記 password_change
+  USER_CREATE: "user_create",
+  USER_UPDATE: "user_update",
+  USER_ARCHIVE: "user_archive",
+  USER_RESTORE: "user_restore",
+
+  // 登入紀錄：resource 為 logins，resourceId 為帳號 id，保留 90 天。
+  // 失敗只記查得到的帳號；登入成功與登出沿用上面的 login / logout
+  LOGIN_FAILED: "login_failed",
+
+  // 其他設定（桌位、優惠券、收款帳號、收銀機、排班…）：由 resource 區分
+  RECORD_CREATE: "record_create",
+  RECORD_UPDATE: "record_update",
+  RECORD_DELETE: "record_delete",
+  RECORD_RESTORE: "record_restore",
+
   // 訂單相關
   ORDER_CREATE: "order_create",
   ORDER_UPDATE: "order_update",
@@ -47,6 +63,8 @@ export const AUDIT_ACTIONS = {
   // 方案自助變更（請求、取消、套用）：resource 為 shop_subscriptions，
   // 細節在 changes.metadata.event；金額相關稽核另寫 payment_audit_log。
   PLAN_CHANGE: "plan_change",
+  // 平台開通方案、開關模組、停用或恢復整家店：resource 為 shop_subscriptions
+  SUBSCRIPTION_UPDATE: "subscription_update",
 
   // 系統相關
   SYSTEM_CONFIG: "system_config",

@@ -4,6 +4,7 @@
  */
 
 import { eq, and, gte, lte, between, sql, desc, asc, or } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { D1Database } from "@cloudflare/workers-types";
 import { BaseService, type CloudflareEnv } from "./base";
@@ -244,6 +245,23 @@ export interface LeaveBalanceAdjustment {
  */
 export function leaveBalanceYear(startDate: string): number {
   return Number(startDate.slice(0, 4));
+}
+
+/**
+ * Leave can be requested before a quota exists, so a new balance row starts
+ * from the days already taken or waiting rather than from zero.
+ */
+function requestedDaysSql(
+  employeeId: SQL,
+  leaveTypeId: SQL,
+  year: number,
+  status: "approved" | "pending",
+): SQL<number> {
+  return sql<number>`COALESCE((
+    SELECT SUM(r.total_days) FROM leave_requests r
+    WHERE r.employee_id = ${employeeId} AND r.leave_type_id = ${leaveTypeId}
+      AND r.status = ${status} AND substr(r.start_date, 1, 4) = ${String(year)}
+  ), 0)`;
 }
 
 export class LeaveService extends BaseService {
@@ -637,8 +655,18 @@ export class LeaveService extends BaseService {
               restaurantId,
               year: adjustment.year,
               totalDays: adjustment.adjustment,
-              usedDays: 0,
-              pendingDays: 0,
+              usedDays: requestedDaysSql(
+                sql`${adjustment.employeeId}`,
+                sql`${adjustment.leaveTypeId}`,
+                adjustment.year,
+                "approved",
+              ),
+              pendingDays: requestedDaysSql(
+                sql`${adjustment.employeeId}`,
+                sql`${adjustment.leaveTypeId}`,
+                adjustment.year,
+                "pending",
+              ),
               carryoverFromPrevious: 0,
               carryoverToNext: 0,
               manualAdjustment: adjustment.adjustment,
@@ -696,8 +724,11 @@ export class LeaveService extends BaseService {
       const now = Date.now();
       const result = await this.db.run(sql`
         INSERT INTO employee_leave_balances
-          (employee_id, leave_type_id, restaurant_id, year, total_days, created_at_ms, updated_at_ms)
-        SELECT u.id, t.id, u.restaurant_id, ${year}, t.accrual_amount, ${now}, ${now}
+          (employee_id, leave_type_id, restaurant_id, year, total_days, used_days, pending_days, created_at_ms, updated_at_ms)
+        SELECT u.id, t.id, u.restaurant_id, ${year}, t.accrual_amount,
+          ${requestedDaysSql(sql`u.id`, sql`t.id`, year, "approved")},
+          ${requestedDaysSql(sql`u.id`, sql`t.id`, year, "pending")},
+          ${now}, ${now}
         FROM users u CROSS JOIN leave_types t
         WHERE u.restaurant_id = ${restaurantId} AND u.is_active = 1 AND u.deleted_at_ms IS NULL
           AND (t.restaurant_id = u.restaurant_id OR t.restaurant_id IS NULL)

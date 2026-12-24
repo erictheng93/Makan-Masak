@@ -7,7 +7,8 @@ import {
   validateQuery,
   validateParams,
 } from "../../../middleware/validation";
-import { USER_ROLES } from "@makanmasak/database";
+import { AUDIT_ACTIONS, USER_ROLES, users } from "@makanmasak/database";
+import { auditedRowChange } from "../../../shared/utils/audited-change";
 import type { Env } from "../../../types/env";
 import { UsersService } from "../services/UsersService";
 import {
@@ -276,7 +277,11 @@ app.patch(
     const { adminTier } = c.get("validatedBody") as AdminTierInput;
     const usersService = new UsersService(c.env);
 
-    const user = await usersService.setAdminTier(c.get("user"), id, adminTier);
+    const user = await auditedRowChange(
+      c,
+      { action: AUDIT_ACTIONS.USER_UPDATE, table: users, ids: [id] },
+      () => usersService.setAdminTier(c.get("user"), id, adminTier),
+    );
 
     return c.json({ success: true, data: user });
   },
@@ -353,9 +358,18 @@ app.post(
     const currentUser = c.get("user");
     const usersService = new UsersService(c.env);
 
-    const user = await usersService.createUser(
-      currentUser,
-      toCreateUserData(data as CreateUserInput),
+    const user = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.USER_CREATE,
+        table: users,
+        createdIds: (created) => [created.id],
+      },
+      () =>
+        usersService.createUser(
+          currentUser,
+          toCreateUserData(data as CreateUserInput),
+        ),
     );
 
     return c.json({ success: true, data: user }, 201);
@@ -376,7 +390,11 @@ app.put(
     const currentUser = c.get("user");
     const usersService = new UsersService(c.env);
 
-    const user = await usersService.updateUser(currentUser, id, data);
+    const user = await auditedRowChange(
+      c,
+      { action: AUDIT_ACTIONS.USER_UPDATE, table: users, ids: [id] },
+      () => usersService.updateUser(currentUser, id, data),
+    );
 
     return c.json({ success: true, data: user });
   },
@@ -398,11 +416,16 @@ app.post(
     const currentUser = c.get("user");
     const usersService = new UsersService(c.env);
 
-    await usersService.changePassword(
-      currentUser,
-      id,
-      currentPassword,
-      newPassword,
+    await auditedRowChange(
+      c,
+      { action: AUDIT_ACTIONS.PASSWORD_CHANGE, table: users, ids: [id] },
+      () =>
+        usersService.changePassword(
+          currentUser,
+          id,
+          currentPassword,
+          newPassword,
+        ),
     );
 
     return c.json({ success: true, message: "Password updated successfully" });
@@ -424,10 +447,10 @@ app.patch(
     const currentUser = c.get("user");
     const usersService = new UsersService(c.env);
 
-    const message = await usersService.updateUserStatus(
-      currentUser,
-      id,
-      isActive,
+    const message = await auditedRowChange(
+      c,
+      { action: AUDIT_ACTIONS.USER_UPDATE, table: users, ids: [id] },
+      () => usersService.updateUserStatus(currentUser, id, isActive),
     );
 
     return c.json({ success: true, message });
@@ -451,7 +474,11 @@ app.delete(
     const currentUser = c.get("user");
     const usersService = new UsersService(c.env);
 
-    const message = await usersService.archiveUser(currentUser, id);
+    const message = await auditedRowChange(
+      c,
+      { action: AUDIT_ACTIONS.USER_ARCHIVE, table: users, ids: [id] },
+      () => usersService.archiveUser(currentUser, id),
+    );
 
     return c.json({ success: true, message });
   },
@@ -472,7 +499,11 @@ app.post(
     const currentUser = c.get("user");
     const usersService = new UsersService(c.env);
 
-    const message = await usersService.restoreUser(currentUser, id);
+    const message = await auditedRowChange(
+      c,
+      { action: AUDIT_ACTIONS.USER_RESTORE, table: users, ids: [id] },
+      () => usersService.restoreUser(currentUser, id),
+    );
 
     return c.json({ success: true, message });
   },
@@ -491,7 +522,11 @@ app.patch(
     const currentUser = c.get("user");
     const usersService = new UsersService(c.env);
 
-    await usersService.verifyUser(currentUser, id);
+    await auditedRowChange(
+      c,
+      { action: AUDIT_ACTIONS.USER_UPDATE, table: users, ids: [id] },
+      () => usersService.verifyUser(currentUser, id),
+    );
 
     return c.json({ success: true, message: "User verified successfully" });
   },
@@ -512,7 +547,11 @@ app.post(
     const currentUser = c.get("user");
     const usersService = new UsersService(c.env);
 
-    await usersService.resetPassword(currentUser, id, newPassword);
+    await auditedRowChange(
+      c,
+      { action: AUDIT_ACTIONS.PASSWORD_CHANGE, table: users, ids: [id] },
+      () => usersService.resetPassword(currentUser, id, newPassword),
+    );
 
     return c.json({ success: true, message: "Password reset successfully" });
   },

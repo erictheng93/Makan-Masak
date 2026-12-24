@@ -69,6 +69,9 @@
 餘額是三個數字算出來的：`remaining = totalDays - usedDays - pendingDays`，
 所以**送出申請就會先吃掉 `pendingDays`**，不是核准才扣。
 
+**沒有設定額度不等於額度為零**：員工仍可送出申請，由店主審核把關，申請與審核畫面會標示「未設定額度」。
+之後才建立額度時（年度累計或手動調整），該年度已核准與待審核的天數會一併計入，不會多給。
+
 審核權限由 `assertApprovalAuthority` 把關：審核者必須是 active 的 role 0 或 1，
 而且 role 1 的 `restaurantId` 必須等於該申請的餐廳。
 
@@ -110,5 +113,5 @@
 
 - **沒有漏打卡的偵測或補正機制**。只有主管手動 `admin-clock-out`。
 - **衝突偵測只在寫入排班時做**。事後才核准的假不會回頭標出既有排班衝突。
-- **請假餘額調整只留「最後一次」的痕跡**。`adjustedBy` / `adjustmentReason` 是餘額列上的欄位，會被下一次調整覆蓋，沒有逐筆調整歷史。
+- **請假餘額調整只留「最後一次」的痕跡**。`adjustedBy` / `adjustmentReason` 是餘額列上的欄位，會被下一次調整覆蓋；逐筆歷史在 `audit_logs`（`resource = 'employee_leave_balances'`，2026-12 起）。
 - 排班沒有跨店支援：一個員工只屬於一個 `restaurantId`。

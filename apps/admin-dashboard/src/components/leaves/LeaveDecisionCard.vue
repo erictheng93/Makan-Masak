@@ -44,6 +44,13 @@
             </span>
             （申請{{ request.totalDays }}天）
           </div>
+          <div
+            v-else
+            data-testid="leave-quota-not-set"
+            class="mt-1 text-xs text-ios-orange-deep"
+          >
+            {{ t("leaves.balance.notSet") }}
+          </div>
 
           <!-- Conflict warning (collapsed) -->
           <div

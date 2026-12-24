@@ -4,6 +4,7 @@
  * Cloudflare Workers Cron Trigger
  */
 
+import { AUDIT_ACTIONS, auditLogs } from "@makanmasak/database";
 import { ephemeralStore } from "../shared/utils/ephemeral-store";
 import { drizzle } from "drizzle-orm/d1";
 import { and, inArray, lt } from "drizzle-orm";
@@ -155,4 +156,23 @@ export async function cleanupOldLogs(env: Env): Promise<void> {
  */
 export async function cleanupExpiredEphemeralKeys(env: Env): Promise<void> {
   await ephemeralStore(env).deleteExpired();
+}
+
+/** Sign-in records carry IP addresses, so they are kept for 90 days only. */
+export async function cleanupOldLoginAudits(env: Env): Promise<void> {
+  await drizzle(env.DB)
+    .delete(auditLogs)
+    .where(
+      and(
+        inArray(auditLogs.action, [
+          AUDIT_ACTIONS.LOGIN,
+          AUDIT_ACTIONS.LOGIN_FAILED,
+          AUDIT_ACTIONS.LOGOUT,
+        ]),
+        lt(
+          auditLogs.createdAt,
+          new Date(Date.now() - 90 * 24 * 60 * 60 * 1000),
+        ),
+      ),
+    );
 }

@@ -105,7 +105,16 @@ const serviceFns = vi.hoisted(() => ({
   getEmployeeNames: vi.fn(),
 }));
 
+// What gets recorded is covered against real D1 in
+// __tests__/integration/audit-coverage.real.integration.test.ts.
+vi.mock("../../../shared/utils/audited-change", () => ({
+  auditedEvent: vi.fn(),
+  auditedRowChange: (_c: unknown, _spec: unknown, run: () => unknown) => run(),
+}));
 vi.mock("@makanmasak/database", () => ({
+  AUDIT_ACTIONS: {},
+  employeeSchedules: {},
+  shiftTemplates: {},
   SchedulingService: class {
     getShiftTemplates = serviceFns.getShiftTemplates;
     getShiftTemplate = serviceFns.getShiftTemplate;

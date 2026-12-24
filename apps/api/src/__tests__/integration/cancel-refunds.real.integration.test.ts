@@ -438,7 +438,7 @@ describe("cancelling a paid order - real D1", () => {
     });
   });
 
-  it("records a platform's own refund without touching the till", async () => {
+  it("takes cash collected here back out of the drawer when a platform cancels", async () => {
     const shop = await setup();
     await new OrdersService(testApp.env).cancelOrder(
       shop.orderId,
@@ -449,9 +449,38 @@ describe("cancelling a paid order - real D1", () => {
       { byPlatform: true },
     );
 
-    expect(await state(shop)).toEqual({
-      ...REFUNDED,
-      drawerCents: 12000,
+    expect(await state(shop)).toEqual(REFUNDED);
+    // Nobody at the restaurant cancelled, so the shift's operator is recorded.
+    expect(
+      await testApp.env.DB.prepare(
+        "SELECT recorded_by AS recordedBy FROM cash_movements WHERE type = 'refund'",
+      ).first(),
+    ).toEqual({ recordedBy: shop.ownerId });
+  });
+
+  it("takes the cash back out when staff cancel a platform order", async () => {
+    const shop = await setup();
+    await testApp.testDb.drizzle
+      .update(orders)
+      .set({ orderSource: "uber_eats" })
+      .where(eq(orders.id, shop.orderId));
+    await cancel(shop);
+
+    expect(await state(shop)).toEqual(REFUNDED);
+  });
+
+  it("leaves the drawer alone when a platform order was never paid here", async () => {
+    const shop = await setup({ paid: false });
+    await testApp.testDb.drizzle
+      .update(orders)
+      .set({ orderSource: "uber_eats" })
+      .where(eq(orders.id, shop.orderId));
+    await cancel(shop);
+
+    expect(await state(shop)).toMatchObject({
+      status: "cancelled",
+      refundRows: 0,
+      drawerCents: null,
       shiftRefunds: null,
     });
   });
