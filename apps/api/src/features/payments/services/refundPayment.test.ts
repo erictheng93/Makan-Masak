@@ -48,6 +48,9 @@ interface RefundPaymentRow {
   amountCents: number;
 }
 
+/** In the order refundPayment.ts selects them: rows map by position. */
+const paymentRowDefaults = { amountCents: 0, heldCents: 0, metadata: null };
+
 function createD1(
   orderRow: RefundOrderRow | null,
   updateChanges = 1,
@@ -64,7 +67,7 @@ function createD1(
       normalized.startsWith("select") &&
       normalized.includes("payment_transactions")
     ) {
-      return paymentRow as Record<string, unknown> | null;
+      return paymentRow && { ...paymentRowDefaults, ...paymentRow };
     }
     return orderRow as Record<string, unknown> | null;
   };

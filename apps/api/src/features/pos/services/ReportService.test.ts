@@ -9,6 +9,7 @@ import {
   marketCheckoutPayments,
   receipts,
   refunds,
+  refundTransactions,
   restaurants,
 } from "@makanmasak/database";
 import {
@@ -45,6 +46,7 @@ const fixtureTables = {
   marketCheckoutPayments,
   receipts,
   refunds,
+  refundTransactions,
   restaurants,
 };
 type SelectFixtureName = keyof typeof fixtureTables;
@@ -132,6 +134,7 @@ describe("ReportService", () => {
       cashShifts: [[]],
       orders: [[]],
       refunds: [[]],
+      refundTransactions: [[]],
       orderItems: [[]],
     });
     try {
@@ -302,7 +305,10 @@ describe("ReportService", () => {
           },
         ],
       ],
-      cashMovements: [[]],
+      cashMovements: [
+        [],
+        [{ cashRefundsCents: 4000, manualMovementCents: 1000 }],
+      ],
       receipts: [[{ totalReceipts: 0, printedReceipts: 0 }]],
       orders: [[{ totalOrders: 0, totalSales: 0, avgOrderValue: 0 }]],
       paymentTransactions: [[{ adjustmentCents: 2, roundedPayments: 1 }]],
@@ -314,6 +320,9 @@ describe("ReportService", () => {
     expect(result.data).toMatchObject({
       reportData: {
         summary: {
+          // 100 float + 200 cash sales - 40 refunds + 10 cash in, not the
+          // 450 stored on the row.
+          expectedAmount: 270,
           cashRoundingAdjustment: 0.02,
           difference: 0,
           recordedDifference: 0,
@@ -337,7 +346,8 @@ describe("ReportService", () => {
       cashShifts: [[{ cash_shifts: shiftRow({ totalSalesCents: 999900 }) }]],
       paymentTransactions: [[{ totalSalesCents: 51000, totalOrders: 2 }]],
       marketCheckoutPayments: [[{ totalSalesCents: 9000, totalOrders: 1 }]],
-      refunds: [[{ totalRefunds: 1, totalRefundAmount: 20 }]],
+      refunds: [[{ totalRefunds: 1, totalRefundCents: 1500 }]],
+      refundTransactions: [[{ totalRefunds: 1, totalRefundCents: 500 }]],
     });
     const result = await createService().getDailyReport(
       "restaurant-1",
@@ -363,6 +373,7 @@ describe("ReportService", () => {
       paymentTransactions: [[{ totalSalesCents: 10, totalOrders: 1 }]],
       marketCheckoutPayments: [[{ totalSalesCents: 20, totalOrders: 1 }]],
       refunds: [[]],
+      refundTransactions: [[]],
     });
     const result = await createService().getDailyReport(
       "restaurant-1",
@@ -395,7 +406,8 @@ describe("ReportService", () => {
           },
         ],
       ],
-      refunds: [[{ totalRefunds: 2, totalRefundAmount: 100 }]],
+      refunds: [[{ totalRefunds: 1, totalRefundCents: 4000 }]],
+      refundTransactions: [[{ totalRefunds: 1, totalRefundCents: 6000 }]],
       orderItems: [[{ name: "Laksa", totalQuantity: 5, totalRevenue: 600 }]],
     });
 

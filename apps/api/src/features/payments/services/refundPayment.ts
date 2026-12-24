@@ -104,6 +104,7 @@ export async function refundPaymentTransaction(
     .select({
       amountCents: paymentTransactions.amountCents,
       heldCents: marketRefundHeldCents,
+      metadata: paymentTransactions.metadata,
     })
     .from(paymentTransactions)
     .where(eq(paymentTransactions.transactionId, input.transactionId))
@@ -159,6 +160,22 @@ export async function refundPaymentTransaction(
   const now = Date.now();
   const timestamp = new Date(now);
 
+  // Money taken at a till comes back out of that till, as it does when a paid
+  // order is cancelled.
+  const { pos } = (paymentRow?.metadata ?? {}) as PaymentMetadata;
+  const drawerWrites = pos?.shiftId
+    ? await prepareDrawerRefundWrites(db, {
+        shiftId: pos.shiftId,
+        orderId: row.id,
+        transactionId: input.transactionId,
+        refundId,
+        refundAmountCents,
+        description: "Order refund",
+        recordedBy: options.user.id,
+        now,
+      })
+    : [];
+
   const currentRefundCentsSql = sql<number>`COALESCE(${orders.refundAmountCents}, 0)`;
   const guardedOrderUpdate = db
     .update(orders)
@@ -202,6 +219,7 @@ export async function refundPaymentTransaction(
         reason: input.reason,
         now,
       }),
+      ...drawerWrites,
     ] as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
   } catch (error) {
     if (!isNoChangeAbort(error)) throw error;
@@ -233,6 +251,11 @@ export async function refundPaymentTransaction(
     status: "completed",
     paymentStatus,
   };
+}
+
+interface PaymentMetadata {
+  marketCheckoutId?: string;
+  pos?: { shiftId?: string };
 }
 
 export type CancellationRefundActor =
@@ -283,10 +306,7 @@ export async function prepareCancellationRefund(
     .from(paymentTransactions)
     .where(eq(paymentTransactions.transactionId, transactionId))
     .limit(1);
-  const metadata = (payment?.metadata ?? {}) as {
-    marketCheckoutId?: string;
-    pos?: { shiftId?: string };
-  };
+  const metadata = (payment?.metadata ?? {}) as PaymentMetadata;
 
   // One market payment covers several vendors, so this order's share can only
   // be returned by refunding the checkout.
@@ -336,6 +356,7 @@ export async function prepareCancellationRefund(
             transactionId,
             refundId,
             refundAmountCents,
+            description: "Order cancelled",
             recordedBy: actor === "platform" ? null : actor.id,
             now,
           })),
@@ -356,12 +377,13 @@ async function prepareDrawerRefundWrites(
     transactionId: string;
     refundId: string;
     refundAmountCents: number;
+    description: string;
     /** Null when no member of staff cancelled: the shift's operator is used. */
     recordedBy: string | null;
     now: number;
   },
 ): Promise<BatchItem<"sqlite">[]> {
-  const [[sale], [returned]] = await Promise.all([
+  const [[sale], [returned], [reversed]] = await Promise.all([
     db
       .select({ amountCents: cashMovements.amountCents })
       .from(cashMovements)
@@ -386,11 +408,31 @@ async function prepareDrawerRefundWrites(
           eq(refunds.status, "completed"),
         ),
       ),
+    // Cash an earlier refund through this function took out (negative rows).
+    db
+      .select({
+        cashCents: sql<number>`COALESCE(SUM(-${cashMovements.amountCents}), 0)`,
+      })
+      .from(cashMovements)
+      .where(
+        and(
+          eq(cashMovements.shiftId, input.shiftId),
+          eq(cashMovements.type, "refund"),
+          sql`json_extract(${cashMovements.metadata}, '$.paymentId') = ${input.transactionId}`,
+        ),
+      ),
   ]);
   // Only the cash part of a split payment went into the drawer.
+  // ponytail: a partial refund of a split payment is taken as cash first; ask
+  // staff for the method if shops need to return the card part first.
   const cashCents = Math.min(
     input.refundAmountCents,
-    Math.max(0, (sale?.amountCents ?? 0) - (returned?.cashCents ?? 0)),
+    Math.max(
+      0,
+      (sale?.amountCents ?? 0) -
+        (returned?.cashCents ?? 0) -
+        (reversed?.cashCents ?? 0),
+    ),
   );
   const activeShift = and(
     eq(cashShifts.id, input.shiftId),
@@ -417,7 +459,7 @@ async function prepareDrawerRefundWrites(
             // Negative: money leaving the drawer.
             amountCents: sql<number>`${-cashCents}`.as("amount_cents"),
             description:
-              sql<string>`${`Order cancelled - ${input.refundId}`}`.as(
+              sql<string>`${`${input.description} - ${input.refundId}`}`.as(
                 "description",
               ),
             referenceId: sql<null>`NULL`.as("reference_id"),

@@ -222,8 +222,72 @@ describe("cancelling a paid order - real D1", () => {
       status: "cancelled",
       paymentStatus: "refunded",
       refunded: 12000,
-      drawerCents: 5000,
-      shiftRefunds: 7000,
+      drawerCents: 0,
+      shiftRefunds: 12000,
+    });
+  });
+
+  it("takes an orders-page refund out of the drawer and into both reports", async () => {
+    const shop = await setup();
+    const report = new ReportService(testApp.env.DB);
+    const figures = async () => {
+      const shift = await report.generateShiftReport(SHIFT_ID);
+      const till = await report.getDailyReport(
+        shop.restaurantId,
+        undefined,
+        REGISTER_ID,
+      );
+      const daily = await report.getDailyReport(shop.restaurantId);
+      const pick = (r: typeof till) =>
+        (r.data!.summary as { totalRefundAmount: number }).totalRefundAmount;
+      return [
+        (shift.data!.reportData as { summary: { expectedCashAmount: number } })
+          .summary.expectedCashAmount,
+        pick(till),
+        pick(daily),
+      ];
+    };
+    // The shift is still open: the live drawer, not the opening float.
+    expect(await figures()).toEqual([120, 0, 0]);
+
+    await refund(shop, 50);
+    expect(await state(shop)).toMatchObject({
+      drawerCents: 7000,
+      shiftRefunds: 5000,
+    });
+    expect(await figures()).toEqual([70, 50, 50]);
+
+    await cancel(shop);
+    expect(await figures()).toEqual([0, 120, 120]);
+  });
+
+  it("returns only the cash part of a split payment, once", async () => {
+    const shop = await setup({ paid: false });
+    await pay(shop, {
+      paymentMode: "partial",
+      payments: [
+        { method: "cash", amount: 60 },
+        { method: "card", amount: 60 },
+      ],
+    });
+    await refund(shop, 50);
+    expect(await state(shop)).toMatchObject({ drawerCents: 1000 });
+    await cancel(shop);
+    expect(await state(shop)).toMatchObject({
+      refunded: 12000,
+      drawerCents: 0,
+      shiftRefunds: 12000,
+    });
+  });
+
+  it("does not touch a closed shift when refunding from the orders page", async () => {
+    const shop = await setup();
+    await run("UPDATE cash_shifts SET status = 'closed'");
+    await refund(shop, 120);
+    expect(await state(shop)).toMatchObject({
+      paymentStatus: "refunded",
+      drawerCents: 12000,
+      shiftRefunds: null,
     });
   });
 
