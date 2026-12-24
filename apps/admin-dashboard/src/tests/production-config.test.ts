@@ -47,9 +47,15 @@ describe("admin-dashboard production config", () => {
 
   it("keeps console.error in production so fatal errors stay visible", async () => {
     const { default: viteConfig } = await import("../../vite.config");
-    const compress = (viteConfig as UserConfig).build?.terserOptions
-      ?.compress as { drop_console?: boolean } | undefined;
+    const { treeshake, output } = (viteConfig as UserConfig).build!
+      .rolldownOptions as {
+      treeshake: { manualPureFunctions: string[] };
+      output: { minify?: unknown };
+    };
 
-    expect(compress?.drop_console ?? false).toBe(false);
+    // The default minifier options keep console; only this list removes calls.
+    expect(output.minify).toBeUndefined();
+    expect(treeshake.manualPureFunctions).not.toContain("console.error");
+    expect(treeshake.manualPureFunctions).not.toContain("console.warn");
   });
 });

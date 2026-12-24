@@ -66,23 +66,25 @@ export default defineConfig({
       },
     },
   },
-  esbuild:
-    process.env.NODE_ENV === "production"
-      ? { drop: ["debugger", "console"] }
-      : {},
   build: {
-    target: "esnext",
+    // Browser floor from docs/requirements.md 5.5. "esnext" lets the bundler emit
+    // static class blocks and `@media (width >= 768px)`, which Safari before
+    // 16.4 cannot parse.
+    target: ["chrome90", "edge90", "firefox88", "safari14"],
     outDir: "dist",
     sourcemap: process.env.NODE_ENV !== "production", // SECURITY FIX: Disable sourcemaps in production
     chunkSizeWarningLimit: 1000,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
+        minify: {
+          compress: { dropConsole: process.env.NODE_ENV === "production" },
+        },
         // NOTE: Custom manualChunks was removed because its substring matching
         // (`id.includes("vue")`) was too loose — it pulled @vueuse, vue-router,
         // and vue-toastification's transitive deps into the "vue-core" chunk,
         // creating a `vue-core -> notifications -> vue-core` circular chunk
         // that blew up at runtime with "Cannot access 'k' before initialization".
-        // Rollup's default chunk splitting handles this correctly.
+        // The bundler's default chunk splitting handles this correctly.
         chunkFileNames: () => {
           return `assets/[name]-[hash].js`;
         },
@@ -99,10 +101,6 @@ export default defineConfig({
           return `assets/[name]-[hash][extname]`;
         },
       },
-      treeshake: {
-        preset: "recommended",
-      },
     },
-    minify: "esbuild",
   },
 });

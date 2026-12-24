@@ -45,7 +45,10 @@ export default defineConfig({
     },
   },
   build: {
-    target: "esnext",
+    // Browser floor from docs/requirements.md 5.5. "esnext" lets the bundler emit
+    // static class blocks and `@media (width >= 768px)`, which Safari before
+    // 16.4 cannot parse.
+    target: ["chrome90", "edge90", "firefox88", "safari14"],
     outDir: "dist",
     sourcemap: process.env.NODE_ENV !== "production",
   },
