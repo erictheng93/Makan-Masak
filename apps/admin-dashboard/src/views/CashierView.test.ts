@@ -107,7 +107,8 @@ describe("CashierView", () => {
               reportData: {
                 shift: { id: "shift-1" },
                 summary: {
-                  totalSales: 432,
+                  // Leaves out a fully refunded order; the dialog must not.
+                  totalSales: 332,
                   totalRefunds: 25,
                   expectedCashAmount: 245,
                 },

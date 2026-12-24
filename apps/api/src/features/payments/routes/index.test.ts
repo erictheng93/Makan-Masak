@@ -445,7 +445,16 @@ describe("payments routes", () => {
         country: "MY",
         currency: "MYR",
         customerInfo: { email: "guest@example.test" },
-        metadata: { terminal: "front" },
+        // Only the server may say which till or checkout took the money.
+        metadata: {
+          terminal: "front",
+          pos: { shiftId: "forged" },
+          registerId: "forged",
+          shiftId: "forged",
+          marketCheckoutId: "forged",
+          marketRefundHeldCents: 1,
+          marketRefundedCents: 1,
+        },
       },
       db,
     );
@@ -711,6 +720,7 @@ describe("payments routes", () => {
   });
 
   it("refunds transactions with validated input", async () => {
+    authState.user = { ...authState.user!, username: "owner", role: 1 };
     const response = await postJson("/refund", {
       transactionId: "pay-1",
       amount: 25,
@@ -742,11 +752,12 @@ describe("payments routes", () => {
     });
   });
 
-  it("rejects refund requests from staff roles without refund authority", async () => {
+  // Cashiers refund at the till, where an owner approves it.
+  it.each([2, 4])("refuses a direct refund from role %i", async (role) => {
     authState.user = {
       id: "018f0000-0000-7000-8000-000000000008",
-      username: "chef",
-      role: 2,
+      username: "staff",
+      role,
       restaurantId: "restaurant-1",
     };
 
