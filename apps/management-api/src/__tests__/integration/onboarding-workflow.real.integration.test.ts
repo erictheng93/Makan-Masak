@@ -2285,6 +2285,12 @@ describe("Operator-created applications — real integration", () => {
             `CREATE TABLE ${table} (restaurant_id TEXT NOT NULL REFERENCES restaurants(id))`,
           );
       }
+      // Every sign-in is audited, against both the shop and the account.
+      platformDb
+        .raw()
+        .exec(
+          "CREATE TABLE audit_logs (user_id TEXT REFERENCES users(id), restaurant_id TEXT REFERENCES restaurants(id))",
+        );
       return platformDb;
     }
 
@@ -2317,6 +2323,7 @@ describe("Operator-created applications — real integration", () => {
     }
 
     const platformTables = [
+      "audit_logs",
       "usage_meter_buckets",
       "usage_events",
       "usage_meters",
@@ -2358,6 +2365,14 @@ describe("Operator-created applications — real integration", () => {
           .prepare(`INSERT INTO ${table} (restaurant_id) VALUES (?)`)
           .run(restaurantId);
       }
+      platformDb
+        .raw()
+        .prepare(
+          `INSERT INTO audit_logs (user_id, restaurant_id)
+           SELECT id, restaurant_id FROM users WHERE restaurant_id = ?`,
+        )
+        .run(restaurantId);
+      expect(count(platformDb, "audit_logs")).toBe(1);
 
       const response = await purge(env, created.application.id);
 
