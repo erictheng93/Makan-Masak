@@ -136,7 +136,7 @@ export class ShiftService {
     }
   }
 
-  private async getExpectedCashCents(
+  async getExpectedCashCents(
     shift: typeof cashShifts.$inferSelect,
   ): Promise<number> {
     // The drawer does not receive card or wallet sales. Its expected count

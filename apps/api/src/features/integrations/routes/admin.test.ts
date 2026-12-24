@@ -112,7 +112,15 @@ vi.mock("drizzle-orm", () => ({
   eq: vi.fn((column: unknown, value: unknown) => ({ op: "eq", column, value })),
 }));
 
+// What gets recorded is covered against real D1 in
+// __tests__/integration/audit-coverage.real.integration.test.ts.
+vi.mock("../../../shared/utils/audited-change", () => ({
+  auditedEvent: vi.fn(),
+  auditedRowChange: (_c: unknown, _spec: unknown, run: () => unknown) => run(),
+}));
 vi.mock("@makanmasak/database", () => ({
+  AUDIT_ACTIONS: {},
+  platformIntegrations: {},
   platformWebhookLogs: {
     createdAt: "created_at",
     platform: "platform",

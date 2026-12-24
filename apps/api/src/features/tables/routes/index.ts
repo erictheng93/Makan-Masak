@@ -4,6 +4,8 @@
  * HTTP route definitions for table management
  */
 
+import { AUDIT_ACTIONS, tables } from "@makanmasak/database";
+import { auditedRowChange } from "../../../shared/utils/audited-change";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { authMiddleware, requireRole } from "../../../middleware/auth";
@@ -268,7 +270,15 @@ const createTableHandler = async (c: TablesContext) => {
     throw forbidden("Can only create tables for your own restaurant");
   }
 
-  const newTable = await tablesService.createTable(data);
+  const newTable = await auditedRowChange(
+    c,
+    {
+      action: AUDIT_ACTIONS.RECORD_CREATE,
+      table: tables,
+      createdIds: (created) => [created.id],
+    },
+    () => tablesService.createTable(data),
+  );
 
   return c.json(
     {
@@ -326,7 +336,11 @@ app.put(
       throw forbidden("Access denied");
     }
 
-    const updatedTable = await tablesService.updateTable(id, data);
+    const updatedTable = await auditedRowChange(
+      c,
+      { action: AUDIT_ACTIONS.RECORD_UPDATE, table: tables, ids: [id] },
+      () => tablesService.updateTable(id, data),
+    );
 
     return c.json({
       success: true,
@@ -371,7 +385,11 @@ app.delete(
       throw badRequest("Occupied tables cannot be deleted");
     }
 
-    const success = await tablesService.deleteTable(id);
+    const success = await auditedRowChange(
+      c,
+      { action: AUDIT_ACTIONS.RECORD_DELETE, table: tables, ids: [id] },
+      () => tablesService.deleteTable(id),
+    );
 
     if (!success) {
       throw badRequest("Failed to delete table");
@@ -413,7 +431,13 @@ app.post(
       throw forbidden("Access denied");
     }
 
-    if (!(await tablesService.restoreTable(id))) {
+    if (
+      !(await auditedRowChange(
+        c,
+        { action: AUDIT_ACTIONS.RECORD_RESTORE, table: tables, ids: [id] },
+        () => tablesService.restoreTable(id),
+      ))
+    ) {
       throw conflict(
         "Another table already uses this number",
         "TABLE_NUMBER_TAKEN",
@@ -629,7 +653,11 @@ app.post(
       throw forbidden("Access denied");
     }
 
-    const result = await tablesService.regenerateQRCode(id, customData);
+    const result = await auditedRowChange(
+      c,
+      { action: AUDIT_ACTIONS.RECORD_UPDATE, table: tables, ids: [id] },
+      () => tablesService.regenerateQRCode(id, customData),
+    );
 
     if (!result.success) {
       throw badRequest(result.error || "Failed to regenerate QR code");
@@ -679,10 +707,22 @@ async function runTableQrRotation(
 
   const result =
     operation === "prepare"
-      ? await tablesService.prepareQRCodeRotation(id)
+      ? await auditedRowChange(
+          c,
+          { action: AUDIT_ACTIONS.RECORD_UPDATE, table: tables, ids: [id] },
+          () => tablesService.prepareQRCodeRotation(id),
+        )
       : operation === "activate"
-        ? await tablesService.activateQRCodeRotation(id)
-        : await tablesService.discardQRCodeRotation(id);
+        ? await auditedRowChange(
+            c,
+            { action: AUDIT_ACTIONS.RECORD_UPDATE, table: tables, ids: [id] },
+            () => tablesService.activateQRCodeRotation(id),
+          )
+        : await auditedRowChange(
+            c,
+            { action: AUDIT_ACTIONS.RECORD_UPDATE, table: tables, ids: [id] },
+            () => tablesService.discardQRCodeRotation(id),
+          );
 
   if (!result.success) {
     throw badRequest(result.error || `Failed to ${operation} QR rotation`);
@@ -764,10 +804,10 @@ app.post(
       throw forbidden("Access denied");
     }
 
-    const result = await tablesService.generateBulkQRCodes(
-      restaurantId,
-      tableIds,
-      options,
+    const result = await auditedRowChange(
+      c,
+      { action: AUDIT_ACTIONS.RECORD_UPDATE, table: tables, ids: tableIds },
+      () => tablesService.generateBulkQRCodes(restaurantId, tableIds, options),
     );
 
     if (!result.success) {

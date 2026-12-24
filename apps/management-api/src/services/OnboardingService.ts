@@ -15,6 +15,7 @@ import { TenantService } from "./TenantService";
 import { randomBase36, randomBase36Upper } from "../utils/random";
 import { createSubdomainBase } from "../utils/subdomain";
 import {
+  auditLogs,
   DEFAULT_BILLING_CYCLE_MS,
   errorReports,
   marketJoinRequests,
@@ -1189,6 +1190,15 @@ export class OnboardingService {
           platformDb
             .delete(errorReports)
             .where(eq(errorReports.restaurantId, restaurantId)),
+          // Every sign-in is audited, with FKs to both the shop and the user.
+          platformDb
+            .delete(auditLogs)
+            .where(
+              or(
+                eq(auditLogs.restaurantId, restaurantId),
+                inArray(auditLogs.userId, restaurantUsers),
+              ),
+            ),
           platformDb.delete(users).where(eq(users.restaurantId, restaurantId)),
           platformDb
             .delete(restaurants)

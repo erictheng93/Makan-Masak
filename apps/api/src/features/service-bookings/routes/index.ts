@@ -6,6 +6,12 @@
  * See docs/superpowers/specs/2026-06-03-service-reservation-system.md.
  */
 
+import { AUDIT_ACTIONS, serviceBookingSlots } from "@makanmasak/database";
+import {
+  auditedEvent,
+  auditedRowChange,
+} from "../../../shared/utils/audited-change";
+import { and } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { drizzle } from "drizzle-orm/d1";
@@ -495,7 +501,15 @@ app.post("/slots", requireRole([0, 1]), async (c) => {
   }
 
   assertRestaurantScope(c.get("user"), parsed.data.restaurantId);
-  const slot = await new ServiceBookingService(c.env).createSlot(parsed.data);
+  const slot = await auditedRowChange(
+    c,
+    {
+      action: AUDIT_ACTIONS.RECORD_CREATE,
+      table: serviceBookingSlots,
+      createdIds: (created) => [created.id],
+    },
+    () => new ServiceBookingService(c.env).createSlot(parsed.data),
+  );
   return c.json({ success: true, data: { slot } }, 201);
 });
 
@@ -513,6 +527,12 @@ app.post("/slots/batch", requireRole([0, 1]), async (c) => {
   const result = await new ServiceBookingService(c.env).batchCreateSlots(
     parsed.data,
   );
+  await auditedEvent(c, {
+    action: AUDIT_ACTIONS.RECORD_CREATE,
+    resource: "service_booking_slots",
+    restaurantId: parsed.data.restaurantId,
+    metadata: { event: "BATCH_CREATED", count: result.created },
+  });
   return c.json({ success: true, data: result }, 201);
 });
 
@@ -527,7 +547,20 @@ app.post("/slots/block", requireRole([0, 1]), async (c) => {
   }
 
   assertRestaurantScope(c.get("user"), parsed.data.restaurantId);
-  const slot = await new ServiceBookingService(c.env).blockSlot(parsed.data);
+  const slot = await auditedRowChange(
+    c,
+    {
+      action: AUDIT_ACTIONS.RECORD_UPDATE,
+      table: serviceBookingSlots,
+      where: and(
+        eq(serviceBookingSlots.restaurantId, parsed.data.restaurantId),
+        eq(serviceBookingSlots.serviceItemId, parsed.data.serviceItemId),
+        eq(serviceBookingSlots.date, parsed.data.date),
+        eq(serviceBookingSlots.timeSlot, parsed.data.timeSlot),
+      ),
+    },
+    () => new ServiceBookingService(c.env).blockSlot(parsed.data),
+  );
   return c.json({ success: true, data: { slot } });
 });
 
@@ -536,7 +569,15 @@ app.delete("/slots/:slotId", requireRole([0, 1]), async (c) => {
   const slot = await service.getSlot(c.req.param("slotId") ?? "");
   if (!slot) throw notFound("Slot not found", "SERVICE_SLOT_NOT_FOUND");
   assertRestaurantScope(c.get("user"), slot.restaurantId);
-  await service.deleteSlot(slot.id);
+  await auditedRowChange(
+    c,
+    {
+      action: AUDIT_ACTIONS.RECORD_DELETE,
+      table: serviceBookingSlots,
+      ids: [slot.id],
+    },
+    () => service.deleteSlot(slot.id),
+  );
   return c.json({ success: true, data: { id: slot.id } });
 });
 

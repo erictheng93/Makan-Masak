@@ -128,6 +128,60 @@ describe("LeaveService balance concurrency", () => {
     expect(balance.manualAdjustment).toBe(3);
   });
 
+  it.each(["accrue", "adjust"] as const)(
+    "counts leave requested before the quota existed (%s)",
+    async (how) => {
+      const service = new LeaveService(testDb.bindings.DB, {
+        JWT_SECRET: "test",
+      });
+      const { employeeId, approverId, leaveTypeId, balanceId } =
+        await seedLeaveFixtures(testDb, { pendingDays: 0, usedDays: 0 });
+      await testDb.drizzle
+        .update(leaveTypes)
+        .set({ accrualType: "yearly", accrualAmount: 7 })
+        .where(eq(leaveTypes.id, leaveTypeId));
+      await testDb.drizzle
+        .delete(employeeLeaveBalances)
+        .where(eq(employeeLeaveBalances.id, balanceId));
+      const seed = { employeeId, leaveTypeId };
+      await seedLeaveRequest(testDb, {
+        ...seed,
+        totalDays: 2,
+        status: "approved",
+      });
+      await seedLeaveRequest(testDb, { ...seed, totalDays: 1 });
+      // Another year's leave belongs to another quota.
+      await seedLeaveRequest(testDb, {
+        ...seed,
+        totalDays: 4,
+        status: "approved",
+        startDate: "2025-06-10",
+        endDate: "2025-06-13",
+      });
+
+      if (how === "accrue") {
+        await service.accrueLeaveBalances(restaurantId, year);
+      } else {
+        await service.adjustLeaveBalance({
+          ...seed,
+          year,
+          adjustment: 7,
+          reason: "first quota",
+          adjustedBy: approverId,
+        });
+      }
+
+      expect(
+        await service.getLeaveBalance(employeeId, leaveTypeId, year),
+      ).toMatchObject({
+        totalDays: 7,
+        usedDays: 2,
+        pendingDays: 1,
+        remainingDays: 4,
+      });
+    },
+  );
+
   it("applies concurrent approvals to the same leave balance cumulatively", async () => {
     const service = new LeaveService(testDb.bindings.DB, {
       JWT_SECRET: "test",

@@ -65,6 +65,7 @@ export default {
     const {
       cleanupExpiredTokens,
       cleanupOldLogs,
+      cleanupOldLoginAudits,
       cleanupExpiredIdempotencyKeys,
       cleanupExpiredEphemeralKeys,
     } = await import("./scheduled/cleanup-tokens");
@@ -119,6 +120,7 @@ export default {
         console.log("[Cron] Running weekly log cleanup...");
         await cleanupOldLogs(env);
       });
+      await runJob("login audit cleanup", () => cleanupOldLoginAudits(env));
     }
 
     if (cronMatches(event.cron, "0 3 * * *")) {

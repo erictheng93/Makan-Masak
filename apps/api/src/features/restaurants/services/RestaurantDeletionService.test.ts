@@ -76,15 +76,21 @@ function buildEnv(overrides: Record<string, unknown> = {}) {
       }),
     delete: vi.fn().mockResolvedValue(undefined),
   };
+  const managementFetch = vi.fn(async (_request: Request) =>
+    Response.json({ success: true, data: { terminated: true } }),
+  );
   return {
     env: {
       DB: {},
       IMAGES_BUCKET: bucket,
       CACHE_KV: kv,
+      MANAGEMENT_API: { fetch: managementFetch },
+      INTERNAL_API_TOKEN: "internal-token",
       ...overrides,
     } as unknown as Env,
     bucket,
     kv,
+    managementFetch,
   };
 }
 
@@ -252,8 +258,36 @@ describe("RestaurantDeletionService", () => {
       );
     });
 
+    // Creating a restaurant provisions a tenant in the control plane, which
+    // has its own database: without this the shop stays listed there as active.
+    it("terminates the shop's tenant once the restaurant is gone", async () => {
+      const { env, managementFetch } = buildEnv();
+      managementFetch.mockImplementation(async () => {
+        expect(mocks.deleteRestaurantData).toHaveBeenCalledOnce();
+        return Response.json({ success: true, data: { terminated: true } });
+      });
+
+      const result = await new RestaurantDeletionService(env).delete(
+        RESTAURANT_ID,
+        confirm,
+        actor,
+      );
+
+      expect(managementFetch).toHaveBeenCalledOnce();
+      const request = managementFetch.mock.calls[0][0];
+      expect(request.method).toBe("DELETE");
+      expect(new URL(request.url).pathname).toBe(
+        `/api/v1/internal/platform-restaurants/${RESTAURANT_ID}/tenant`,
+      );
+      expect(request.headers.get("X-Internal-API-Token")).toBe(
+        "internal-token",
+      );
+      expect(result.tenantTerminated).toBe(true);
+    });
+
     it("still reports success when the tidying afterwards fails", async () => {
-      const { env, bucket, kv } = buildEnv();
+      const { env, bucket, kv, managementFetch } = buildEnv();
+      managementFetch.mockRejectedValue(new Error("management API down"));
       bucket.list.mockReset().mockRejectedValue(new Error("R2 unavailable"));
       kv.list.mockReset().mockRejectedValue(new Error("KV unavailable"));
       mocks.deleteWhere.mockRejectedValue(new Error("D1 hiccup"));
@@ -271,6 +305,7 @@ describe("RestaurantDeletionService", () => {
           totalRows: 4,
           imagesRemoved: 0,
           cacheKeysRemoved: 0,
+          tenantTerminated: false,
         }),
       );
     });

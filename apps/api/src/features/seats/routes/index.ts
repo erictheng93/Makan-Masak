@@ -3,6 +3,9 @@
  * API endpoints for seat management
  */
 
+import { AUDIT_ACTIONS, seats } from "@makanmasak/database";
+import { auditedRowChange } from "../../../shared/utils/audited-change";
+import { eq } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { SeatService, USER_ROLES } from "@makanmasak/database";
 import {
@@ -277,13 +280,23 @@ routes.post(
       );
     }
 
-    let seats;
+    let created;
     try {
-      seats = await seatService.createSeatsForTable(tableId, seatCount, {
-        numberingStyle,
-        customNumbers,
-        prefix,
-      });
+      created = await auditedRowChange(
+        c,
+        {
+          action: AUDIT_ACTIONS.RECORD_CREATE,
+          table: seats,
+          restaurantId: table.restaurantId,
+          createdIds: (rows) => rows.map((seat) => seat.id),
+        },
+        () =>
+          seatService.createSeatsForTable(tableId, seatCount, {
+            numberingStyle,
+            customNumbers,
+            prefix,
+          }),
+      );
     } catch (error) {
       // The service flattens everything through BaseService.handleError, which
       // rebuilds a plain Error, so the message is all that survives to map on.
@@ -301,8 +314,8 @@ routes.post(
     return c.json(
       {
         success: true,
-        data: seats,
-        message: `Successfully created ${seats.length} seats`,
+        data: created,
+        message: `Successfully created ${created.length} seats`,
       },
       201,
     );
@@ -321,11 +334,23 @@ routes.post(
   validateBody(batchRegenerateQRSchema),
   async (c) => {
     const { tableId } = c.get("validatedBody") as BatchRegenerateQRInput;
-    await ensureTableAccess(seatsContext(c), tableId);
+    const { restaurantId } = await getTableWithAccessCheck(
+      seatsContext(c),
+      tableId,
+    );
 
     const seatService = createSeatService(c.env);
 
-    const result = await seatService.batchGenerateSeatQRCodes(tableId);
+    const result = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RECORD_UPDATE,
+        table: seats,
+        restaurantId,
+        where: eq(seats.tableId, tableId),
+      },
+      () => seatService.batchGenerateSeatQRCodes(tableId),
+    );
 
     if (!result.success) {
       throw badRequest(result.error || "Failed to generate QR codes");
@@ -351,10 +376,22 @@ routes.post(
   validateBody(batchRegenerateQRSchema),
   async (c) => {
     const { tableId } = c.get("validatedBody") as BatchRegenerateQRInput;
-    await ensureTableAccess(seatsContext(c), tableId);
+    const { restaurantId } = await getTableWithAccessCheck(
+      seatsContext(c),
+      tableId,
+    );
 
     const seatService = createSeatService(c.env);
-    const result = await seatService.batchPrepareSeatQRCodeRotations(tableId);
+    const result = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RECORD_UPDATE,
+        table: seats,
+        restaurantId,
+        where: eq(seats.tableId, tableId),
+      },
+      () => seatService.batchPrepareSeatQRCodeRotations(tableId),
+    );
 
     if (!result.success) {
       throw badRequest(result.error || "Failed to prepare QR code rotation");
@@ -381,11 +418,21 @@ routes.put(
   validateBody(updateSeatSchema),
   async (c) => {
     const { id } = c.get("validatedParams") as { id: number };
-    await getSeatWithAccessCheck(seatsContext(c), id);
+    const seat = await getSeatWithAccessCheck(seatsContext(c), id);
+    const restaurantId = String(seat.restaurantId);
 
     const data = c.get("validatedBody") as UpdateSeatInput;
     const seatService = createSeatService(c.env);
-    const updatedSeat = await seatService.updateSeat(id, data);
+    const updatedSeat = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RECORD_UPDATE,
+        table: seats,
+        restaurantId,
+        ids: [id],
+      },
+      () => seatService.updateSeat(id, data),
+    );
 
     return c.json({
       success: true,
@@ -407,11 +454,21 @@ routes.delete(
   validateParams(commonSchemas.idParam),
   async (c) => {
     const { id } = c.get("validatedParams") as { id: number };
-    await getSeatWithAccessCheck(seatsContext(c), id);
+    const seat = await getSeatWithAccessCheck(seatsContext(c), id);
+    const restaurantId = String(seat.restaurantId);
 
     const seatService = createSeatService(c.env);
 
-    const success = await seatService.deleteSeat(id);
+    const success = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RECORD_DELETE,
+        table: seats,
+        restaurantId,
+        ids: [id],
+      },
+      () => seatService.deleteSeat(id),
+    );
 
     if (!success) {
       throw badRequest("Failed to delete seat");
@@ -436,11 +493,23 @@ routes.delete(
   validateParams(tableIdParamSchema),
   async (c) => {
     const { tableId } = c.get("validatedParams") as TableIdParamInput;
-    await ensureTableAccess(seatsContext(c), tableId);
+    const { restaurantId } = await getTableWithAccessCheck(
+      seatsContext(c),
+      tableId,
+    );
 
     const seatService = createSeatService(c.env);
 
-    const success = await seatService.deleteSeatsForTable(tableId);
+    const success = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RECORD_DELETE,
+        table: seats,
+        restaurantId,
+        where: eq(seats.tableId, tableId),
+      },
+      () => seatService.deleteSeatsForTable(tableId),
+    );
 
     if (!success) {
       throw badRequest("Failed to delete seats");
@@ -534,11 +603,21 @@ routes.post(
   validateParams(commonSchemas.idParam),
   async (c) => {
     const { id } = c.get("validatedParams") as { id: number };
-    await getSeatWithAccessCheck(seatsContext(c), id);
+    const seat = await getSeatWithAccessCheck(seatsContext(c), id);
+    const restaurantId = String(seat.restaurantId);
 
     const seatService = createSeatService(c.env);
 
-    const result = await seatService.regenerateSeatQRCode(id);
+    const result = await auditedRowChange(
+      c,
+      {
+        action: AUDIT_ACTIONS.RECORD_UPDATE,
+        table: seats,
+        restaurantId,
+        ids: [id],
+      },
+      () => seatService.regenerateSeatQRCode(id),
+    );
 
     if (!result.success) {
       throw badRequest(result.error || "Failed to regenerate QR code");
@@ -559,15 +638,43 @@ async function runSeatQrRotation(
   operation: "prepare" | "activate" | "discard",
 ) {
   const { id } = c.get("validatedParams") as { id: number };
-  await getSeatWithAccessCheck(c, id);
+  const seat = await getSeatWithAccessCheck(c, id);
+  const restaurantId = String(seat.restaurantId);
 
   const seatService = createSeatService(c.env);
   const result =
     operation === "prepare"
-      ? await seatService.prepareSeatQRCodeRotation(id)
+      ? await auditedRowChange(
+          c,
+          {
+            action: AUDIT_ACTIONS.RECORD_UPDATE,
+            table: seats,
+            restaurantId,
+            ids: [id],
+          },
+          () => seatService.prepareSeatQRCodeRotation(id),
+        )
       : operation === "activate"
-        ? await seatService.activateSeatQRCodeRotation(id)
-        : await seatService.discardSeatQRCodeRotation(id);
+        ? await auditedRowChange(
+            c,
+            {
+              action: AUDIT_ACTIONS.RECORD_UPDATE,
+              table: seats,
+              restaurantId,
+              ids: [id],
+            },
+            () => seatService.activateSeatQRCodeRotation(id),
+          )
+        : await auditedRowChange(
+            c,
+            {
+              action: AUDIT_ACTIONS.RECORD_UPDATE,
+              table: seats,
+              restaurantId,
+              ids: [id],
+            },
+            () => seatService.discardSeatQRCodeRotation(id),
+          );
 
   if (!result.success) {
     throw badRequest(result.error || `Failed to ${operation} QR rotation`);

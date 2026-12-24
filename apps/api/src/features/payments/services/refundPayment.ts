@@ -1,11 +1,12 @@
 import { drizzle } from "drizzle-orm/d1";
-import { and, eq, notInArray, sql } from "drizzle-orm";
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { Env } from "../../../types/env";
 import type { AuthUser } from "../../../middleware/auth";
 import { ApiError } from "../../../shared/utils/api-error";
 import {
   cashMovements,
+  cashRegisters,
   cashShifts,
   HELD_PAYMENT_STATUSES,
   type OrderCancellationRefund,
@@ -104,6 +105,7 @@ export async function refundPaymentTransaction(
     .select({
       amountCents: paymentTransactions.amountCents,
       heldCents: marketRefundHeldCents,
+      metadata: paymentTransactions.metadata,
     })
     .from(paymentTransactions)
     .where(eq(paymentTransactions.transactionId, input.transactionId))
@@ -159,6 +161,23 @@ export async function refundPaymentTransaction(
   const now = Date.now();
   const timestamp = new Date(now);
 
+  // Money taken at a till comes back out of the drawer, as it does when a paid
+  // order is cancelled.
+  const { pos } = (paymentRow?.metadata ?? {}) as PaymentMetadata;
+  const drawerWrites = pos?.shiftId
+    ? await prepareDrawerRefundWrites(db, {
+        shiftId: pos.shiftId,
+        restaurantId: row.restaurantId,
+        orderId: row.id,
+        transactionId: input.transactionId,
+        refundId,
+        refundAmountCents,
+        description: "Order refund",
+        recordedBy: options.user.id,
+        now,
+      })
+    : [];
+
   const currentRefundCentsSql = sql<number>`COALESCE(${orders.refundAmountCents}, 0)`;
   const guardedOrderUpdate = db
     .update(orders)
@@ -182,6 +201,11 @@ export async function refundPaymentTransaction(
         // cash payment is up to 2 sen above the order total. Bounding the
         // running total in SQL is what makes two concurrent refunds safe;
         // only the bound itself moved (#405).
+        // The drawer's cash part was worked out from the total read above, so
+        // that total must not have moved.
+        drawerWrites.length > 0
+          ? sql`${currentRefundCentsSql} = ${currentRefundTotalCents}`
+          : undefined,
         sql`${currentRefundCentsSql} + ${refundAmountCents} <= ${collectedCents}`,
         orderHasNoHeldMarketRefund,
       ),
@@ -202,6 +226,7 @@ export async function refundPaymentTransaction(
         reason: input.reason,
         now,
       }),
+      ...drawerWrites,
     ] as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
   } catch (error) {
     if (!isNoChangeAbort(error)) throw error;
@@ -235,9 +260,14 @@ export async function refundPaymentTransaction(
   };
 }
 
+interface PaymentMetadata {
+  marketCheckoutId?: string;
+  pos?: { shiftId?: string };
+}
+
 export type CancellationRefundActor =
   | Pick<AuthUser, "id" | "role" | "restaurantId">
-  /** The delivery platform cancelled and refunds its own customer. */
+  /** The delivery platform cancelled; no member of staff did. */
   | "platform";
 
 /**
@@ -254,7 +284,6 @@ export async function prepareCancellationRefund(
     .select({
       id: orders.id,
       restaurantId: orders.restaurantId,
-      orderSource: orders.orderSource,
       totalAmountCents: orders.totalAmountCents,
       refundAmountCents: orders.refundAmountCents,
       paymentMethod: orders.paymentMethod,
@@ -284,10 +313,7 @@ export async function prepareCancellationRefund(
     .from(paymentTransactions)
     .where(eq(paymentTransactions.transactionId, transactionId))
     .limit(1);
-  const metadata = (payment?.metadata ?? {}) as {
-    marketCheckoutId?: string;
-    pos?: { shiftId?: string };
-  };
+  const metadata = (payment?.metadata ?? {}) as PaymentMetadata;
 
   // One market payment covers several vendors, so this order's share can only
   // be returned by refunding the checkout.
@@ -304,11 +330,6 @@ export async function prepareCancellationRefund(
   const refundAmountCents = Math.max(0, collectedCents - refundedCents);
   const now = Date.now();
   const refundId = `ref_${transactionId}_${now}`;
-  // A delivery platform returns its customers' money itself, whoever cancels,
-  // so nothing leaves this till.
-  const paidBackByPlatform =
-    actor === "platform" ||
-    !["direct", "market_checkout"].includes(row.orderSource ?? "direct");
 
   return {
     guard: and(
@@ -332,15 +353,19 @@ export async function prepareCancellationRefund(
         reason: input.reason,
         now,
       }),
-      ...(paidBackByPlatform || !metadata.pos?.shiftId
+      // Whoever cancels, and whatever a delivery platform refunds on its own:
+      // money taken at this till has to come back out of it.
+      ...(!metadata.pos?.shiftId
         ? []
         : await prepareDrawerRefundWrites(db, {
             shiftId: metadata.pos.shiftId,
+            restaurantId: row.restaurantId,
             orderId: row.id,
             transactionId,
             refundId,
             refundAmountCents,
-            recordedBy: actor.id,
+            description: "Order cancelled",
+            recordedBy: actor === "platform" ? null : actor.id,
             now,
           })),
     ],
@@ -348,23 +373,65 @@ export async function prepareCancellationRefund(
 }
 
 /**
+ * The open shift whose drawer the money leaves. A closed shift is reconciled
+ * and must not change, but staff refunding yesterday's order still hand over
+ * cash from a drawer that is open now, and unrecorded it reads as a shortage.
+ * Undefined when several drawers are open and none is on the paying register:
+ * nothing here says which one was used.
+ */
+async function findRefundShift(
+  db: ReturnType<typeof drizzle>,
+  input: { shiftId: string; restaurantId: string; recordedBy: string | null },
+): Promise<string | undefined> {
+  const open = await db
+    .select({ id: cashShifts.id, registerId: cashShifts.registerId })
+    .from(cashShifts)
+    .innerJoin(cashRegisters, eq(cashShifts.registerId, cashRegisters.id))
+    .where(
+      and(
+        eq(cashRegisters.restaurantId, input.restaurantId),
+        eq(cashShifts.status, "active"),
+      ),
+    );
+  if (open.some((shift) => shift.id === input.shiftId)) return input.shiftId;
+  // A platform cancelled on its own: no one here is handing over cash now.
+  if (input.recordedBy === null || open.length === 0) return undefined;
+
+  const [paidIn] = await db
+    .select({ registerId: cashShifts.registerId })
+    .from(cashShifts)
+    .where(eq(cashShifts.id, input.shiftId))
+    .limit(1);
+  return (
+    open.find((shift) => shift.registerId === paidIn?.registerId) ??
+    (open.length === 1 ? open[0] : undefined)
+  )?.id;
+}
+
+/**
  * Reverse the till entries PaymentService posted for this payment. Both writes
- * require the shift to be active at commit: a closed shift is reconciled and
- * must not change.
+ * require the shift to still be active at commit.
  */
 async function prepareDrawerRefundWrites(
   db: ReturnType<typeof drizzle>,
   input: {
+    /** The shift that took the payment. */
     shiftId: string;
+    restaurantId: string;
     orderId: string;
     transactionId: string;
     refundId: string;
     refundAmountCents: number;
-    recordedBy: string;
+    description: string;
+    /** Null when no member of staff cancelled: the shift's operator is used. */
+    recordedBy: string | null;
     now: number;
   },
 ): Promise<BatchItem<"sqlite">[]> {
-  const [[sale], [returned]] = await Promise.all([
+  const refundShiftId = await findRefundShift(db, input);
+  if (!refundShiftId) return [];
+
+  const [[sale], [returned], [reversed]] = await Promise.all([
     db
       .select({ amountCents: cashMovements.amountCents })
       .from(cashMovements)
@@ -389,14 +456,41 @@ async function prepareDrawerRefundWrites(
           eq(refunds.status, "completed"),
         ),
       ),
+    // Cash an earlier refund through this function took out (negative rows).
+    db
+      .select({
+        cashCents: sql<number>`COALESCE(SUM(-${cashMovements.amountCents}), 0)`,
+      })
+      .from(cashMovements)
+      .where(
+        and(
+          // Any shift: an earlier part may have been refunded on another day.
+          inArray(
+            cashMovements.registerId,
+            db
+              .select({ id: cashRegisters.id })
+              .from(cashRegisters)
+              .where(eq(cashRegisters.restaurantId, input.restaurantId)),
+          ),
+          eq(cashMovements.type, "refund"),
+          sql`json_extract(${cashMovements.metadata}, '$.paymentId') = ${input.transactionId}`,
+        ),
+      ),
   ]);
   // Only the cash part of a split payment went into the drawer.
+  // ponytail: a partial refund of a split payment is taken as cash first; ask
+  // staff for the method if shops need to return the card part first.
   const cashCents = Math.min(
     input.refundAmountCents,
-    Math.max(0, (sale?.amountCents ?? 0) - (returned?.cashCents ?? 0)),
+    Math.max(
+      0,
+      (sale?.amountCents ?? 0) -
+        (returned?.cashCents ?? 0) -
+        (reversed?.cashCents ?? 0),
+    ),
   );
   const activeShift = and(
-    eq(cashShifts.id, input.shiftId),
+    eq(cashShifts.id, refundShiftId),
     eq(cashShifts.status, "active"),
   );
 
@@ -420,7 +514,7 @@ async function prepareDrawerRefundWrites(
             // Negative: money leaving the drawer.
             amountCents: sql<number>`${-cashCents}`.as("amount_cents"),
             description:
-              sql<string>`${`Order cancelled - ${input.refundId}`}`.as(
+              sql<string>`${`${input.description} - ${input.refundId}`}`.as(
                 "description",
               ),
             referenceId: sql<null>`NULL`.as("reference_id"),
@@ -429,7 +523,10 @@ async function prepareDrawerRefundWrites(
             denominationBreakdown: sql<string>`'{}'`.as(
               "denomination_breakdown",
             ),
-            recordedBy: sql<string>`${input.recordedBy}`.as("recorded_by"),
+            recordedBy:
+              sql<string>`${input.recordedBy ?? cashShifts.operatorId}`.as(
+                "recorded_by",
+              ),
             approvedBy: sql<null>`NULL`.as("approved_by"),
             approvalStatus: sql<string>`'approved'`.as("approval_status"),
             receiptNumber: sql<null>`NULL`.as("receipt_number"),
@@ -551,7 +648,10 @@ function assertRefundAccess(
   user: Pick<AuthUser, "role" | "restaurantId">,
   restaurantId: string,
 ) {
-  if (![0, 1, 4].includes(user.role)) {
+  // Not cashiers: theirs is the till refund, which waits for an owner's
+  // approval (RefundService). Settling one here would let them balance the
+  // drawer for cash they kept.
+  if (![0, 1].includes(user.role)) {
     throw new ApiError("INSUFFICIENT_ROLE", "Insufficient permissions", 403);
   }
 

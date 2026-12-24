@@ -73,6 +73,9 @@ export const waitingListMsMy = {
       confirmArrival: "Sahkan ketibaan",
       preOrder: "Pesan awal",
       cancel: "Batal tiket",
+      cancelAnyway: "Tetap batalkan",
+      paidPreOrderNotice:
+        "Pesanan awal anda sudah dibayar. Membatalkan tiket tidak membatalkan makanan dan wang tidak dipulangkan secara automatik. Sila hubungi staf.",
       rejoin: "Ambil nombor baru",
       backHome: "Kembali ke laman utama",
     },

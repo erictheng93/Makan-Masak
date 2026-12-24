@@ -22,7 +22,7 @@
 | 項目 | 內容 |
 | --- | --- |
 | 進入點 | Admin Dashboard 的 POS 畫面（`CashierView.vue`、`POSManagementView.vue`） |
-| 角色 | 付款端點需登入；退款端點 `requireRole([0, 1, 4])` |
+| 角色 | 付款端點需登入；`/payments/refund` 為 `requireRole([0, 1])` |
 | 標頭 | POS 收款必須同時帶 `registerId`、`shiftId`；POS 退款必須同時帶 `X-Register-Id`、`X-Shift-Id`。兩者都會驗證同店且綁定同一班次。 |
 | 冪等 | `POST /payments` 與 `/payments/create` **強制**要求 `Idempotency-Key`（`requireKey: true`） |
 
@@ -60,7 +60,7 @@ POS 收款與班次的記帳規則如下：`totalSales` 累加全部付款方式
 | --- | --- | --- |
 | 1 | 建立退款 | `POST /api/v1/pos/refunds/create`（必帶收銀機／班次標頭） |
 | 2 | 審核 | 收銀員（role 4）建立後維持 `processing`；Admin/Owner 用 `POST /pos/refunds/:refundId/approve` 結清，或 `/reject` ／ `/cancel` |
-| — | 針對金流交易的退款 | `POST /api/v1/payments/refund`（role 0/1/4） |
+| — | 針對金流交易的退款 | `POST /api/v1/payments/refund`（role 0/1；收銀員須走收銀台退款並等核准） |
 | — | 取消已付款的訂單 | `DELETE /api/v1/orders/:id` 或狀態改 `cancelled`；限 role 0/1；自動記錄尚未退的金額為已退款 |
 
 Admin/Owner 自己建立的 POS 退款會同步結清；收銀員不能自行完成退款。核准端點沿用
@@ -70,9 +70,14 @@ Admin/Owner 自己建立的 POS 退款會同步結清；收銀員不能自行完
 
 **系統只記帳，不會動到顧客的錢**：現金由店員從錢櫃交還，刷卡須在刷卡機上另外退刷。
 
-取消已付款的訂單會在同一批寫入 `refund_transactions`、付款稽核與班次退款統計；收現的部分
-另寫負數的 `cash_movements(type=refund)`。只有原收款班次仍是 active 才動班次與錢櫃，已結班的
-帳不改。外送平台的訂單由平台自行退款給顧客，只記退款、不動錢櫃。
+取消已付款的訂單、或從訂單頁退款（`POST /payments/refund`），都會在同一批寫入
+`refund_transactions`、付款稽核與班次退款統計；收現的部分另寫負數的 `cash_movements(type=refund)`。
+已結班的帳不改，退款依序記到：原收款班次（仍是 active）→ 同一台收銀機目前的 active 班次 →
+全店唯一的 active 班次。都不符合（例如同時開著多台其他收銀機）就不動錢櫃，因為無法判斷現金從哪個
+錢櫃拿出；這時請改從收銀台退款。外送平台主動取消只看原收款班次。
+
+外送平台的訂單也一樣：只要現金是在本店錢櫃收的，不論誰取消都從錢櫃扣回（平台主動取消時
+沒有操作者，記在該班次的收銀員名下），店員須把現金交還顧客；沒在本店收過錢的平台訂單不動錢櫃。
 
 ### 3.4 結班
 
