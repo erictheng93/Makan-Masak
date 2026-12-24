@@ -3087,7 +3087,7 @@ export class GroupOrdersService implements IGroupOrderService {
   ): Promise<GroupOrderStatistics> {
     // Calculate time range
     const nowMs = Date.now();
-    let startMs = 0;
+    let startMs: number;
 
     switch (timeRange) {
       case "day":

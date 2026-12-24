@@ -20,6 +20,14 @@ export default [
     ],
   },
 
+  // eslint 10 looks up a config per file, so one run can load several of them
+  // and typescript-eslint can no longer infer which root applies.
+  {
+    languageOptions: {
+      parserOptions: { tsconfigRootDir: import.meta.dirname },
+    },
+  },
+
   // Base JavaScript config
   js.configs.recommended,
 

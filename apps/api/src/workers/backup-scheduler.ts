@@ -437,8 +437,6 @@ async function handleDailyMaintenance(
   console.log("Running daily maintenance...");
 
   let cleanupCount = 0;
-  let auditCleanupCount = 0;
-  let alertCleanupCount = 0;
   let errorCount = 0;
 
   const runStep = async <T>(
@@ -490,13 +488,13 @@ async function handleDailyMaintenance(
     undefined,
   );
 
-  auditCleanupCount = await runStep(
+  const auditCleanupCount = await runStep(
     "audit_log_cleanup",
     () => cleanupOldAuditLogs(env.DB),
     0,
   );
 
-  alertCleanupCount = await runStep(
+  const alertCleanupCount = await runStep(
     "alert_cleanup",
     () => cleanupOldAlerts(env.DB),
     0,

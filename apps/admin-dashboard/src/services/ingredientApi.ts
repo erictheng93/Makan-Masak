@@ -48,7 +48,7 @@ export const ingredientApi = {
     const limit = Math.min(Math.max(pageSize, 1), 100);
     const items: IngredientDefinitionResponse[] = [];
     let page = 1;
-    let total = 0;
+    let total: number;
 
     do {
       const result = await this.list(restaurantId, { page, limit });
