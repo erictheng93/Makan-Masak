@@ -78,6 +78,8 @@
       <template v-else-if="menuStructure">
         <div class="min-w-0 flex-1 space-y-8">
           <div class="space-y-4">
+            <ActiveOrderRow :restaurant-id="restaurantId" />
+
             <!-- The menu stays readable; only ordering is off. -->
             <section
               v-if="orderingBlockedReason"
@@ -477,6 +479,7 @@ import { useI18n } from "@/composables/useI18n";
 import { useAppStore } from "@/stores/app";
 import { useMarketCartStore } from "@/stores/marketCart";
 import { useShopCartStore } from "@/stores/shopCart";
+import ActiveOrderRow from "@/components/ActiveOrderRow.vue";
 import AppBar from "@/components/AppBar.vue";
 import CartBar from "@/components/CartBar.vue";
 import CartButton from "@/components/CartButton.vue";

@@ -10,7 +10,7 @@
         t("home.activeOrder")
       }}</span>
       <span class="block truncate text-xs text-ios-secondary">{{
-        found.order.restaurant?.name
+        restaurantId ? found.order.orderNumber : found.order.restaurant?.name
       }}</span>
     </span>
     <span :class="orderStatusBadge(found.order.status)">
@@ -33,6 +33,7 @@ import { useI18n } from "@/composables/useI18n";
 import { customerOrderApi } from "@/services/customerOrderApi";
 import { orderApi } from "@/services/orderApi";
 import { useAuthStore } from "@/stores/auth";
+import { guestOrderIds } from "@/utils/guest-order-tokens";
 
 /**
  * The way back to an order still under way, from what the device already has:
@@ -45,7 +46,6 @@ const props = defineProps<{
 
 const UNFINISHED = ["pending", "confirmed", "preparing", "ready"];
 const RECENT_MS = 12 * 60 * 60 * 1000;
-const TOKEN_PREFIX = "guest_auth_token:";
 
 const { t } = useI18n();
 const authStore = useAuthStore();
@@ -61,10 +61,8 @@ const wanted = (order: Order) =>
   UNFINISHED.includes(order.status) &&
   (!props.restaurantId || order.restaurantId === props.restaurantId);
 
-const guestOrderIds = () =>
-  Object.keys(localStorage)
-    .filter((key) => key.startsWith(TOKEN_PREFIX))
-    .map((key) => key.slice(TOKEN_PREFIX.length))
+const recentGuestOrderIds = () =>
+  guestOrderIds()
     .filter((id) => Date.now() - madeAt(id) < RECENT_MS)
     .sort()
     .reverse()
@@ -82,7 +80,7 @@ const guestRoute = (order: Order): RouteLocationRaw => {
 };
 
 const load = async () => {
-  for (const id of guestOrderIds()) {
+  for (const id of recentGuestOrderIds()) {
     // An expired or foreign credential only means "nothing to show for it".
     const order = await orderApi.getGuestOrder(id).catch(() => null);
     if (order && wanted(order)) {

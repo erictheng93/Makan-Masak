@@ -165,7 +165,7 @@ async function submitOrder(page, submit) {
     { timeout: LIVE_MS },
   );
   await submit.click();
-  const confirm = page.getByTestId("confirmation-confirm");
+  const confirm = page.getByTestId("confirm-modal-confirm");
   if (await confirm.isVisible({ timeout: 3000 }).catch(() => false)) {
     await confirm.click();
   }
@@ -452,7 +452,7 @@ try {
     await page
       .getByRole("button", { name: /取消訂單/ })
       .click({ timeout: LIVE_MS });
-    await page.getByTestId("confirmation-confirm").click();
+    await page.getByTestId("confirm-modal-confirm").click();
     return waitForStatus(page, "已取消");
   });
 

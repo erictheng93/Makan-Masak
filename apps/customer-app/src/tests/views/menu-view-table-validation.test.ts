@@ -155,6 +155,12 @@ vi.mock("@/services/menuApi", () => ({
   },
 }));
 
+vi.mock("@/components/ActiveOrderRow.vue", () => ({
+  default: {
+    props: ["restaurantId"],
+    template: '<div data-testid="active-order" :data-shop="restaurantId" />',
+  },
+}));
 vi.mock("@/components/MenuItemCard.vue", () => ({
   default: {
     props: ["item"],
@@ -367,6 +373,10 @@ describe("MenuView table validation", () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain("Part 1 Smoke Restaurant");
+    // A diner back for more still finds the order already placed here.
+    expect(
+      wrapper.get('[data-testid="active-order"]').attributes("data-shop"),
+    ).toBe("restaurant-1");
     expect(wrapper.text()).toContain("A1");
     expect(wrapper.text()).toContain("Part 1 Test Nasi Lemak");
     expect(wrapper.text()).toContain("Part 1 Test Teh Tarik");
@@ -528,6 +538,14 @@ describe("MenuView table validation", () => {
     // Scrolled past the invite: the bar is the way to the cart again.
     inviteOnScreen.current!.value = false;
     await flushPromises();
+    expect(bar.isVisible()).toBe(true);
+
+    // Closed while in view: VueUse keeps its last answer once the element is
+    // gone, so the bar must not wait for a new one.
+    inviteOnScreen.current!.value = true;
+    await flushPromises();
+    expect(bar.isVisible()).toBe(false);
+    await wrapper.get('[data-testid="group-invite-toggle"]').trigger("click");
     expect(bar.isVisible()).toBe(true);
     wrapper.unmount();
   });
