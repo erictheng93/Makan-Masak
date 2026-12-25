@@ -8,13 +8,18 @@
 # capture.mjs, and writes the images to apps/onboarding-app/public/tour/.
 # Nothing touches .wrangler/shared-state, so your local dev data is safe.
 #
-# Needs the default dev ports free: 8787, 8788, 3000, 3001, 3002, 3099.
+# Needs the default dev ports free: 8787, 8788, 3000, 3001, 3002, 3099. Another
+# project on one of the app ports? Set CUSTOMER_PORT, ADMIN_PORT or KITCHEN_PORT.
 # `--serve` stops after seeding and keeps the stack up (Ctrl-C to quit), for
 # working on capture.mjs against it.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
+
+export CUSTOMER_PORT="${CUSTOMER_PORT:-3000}"
+export ADMIN_PORT="${ADMIN_PORT:-3001}"
+export KITCHEN_PORT="${KITCHEN_PORT:-3002}"
 
 STATE="$(mktemp -d "${TMPDIR:-/tmp}/onboarding-tour.XXXXXX")"
 LOGS="$STATE/logs"
@@ -31,7 +36,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-for port in 8787 8788 3000 3001 3002 3099; do
+for port in 8787 8788 "$CUSTOMER_PORT" "$ADMIN_PORT" "$KITCHEN_PORT" 3099; do
   if lsof -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
     echo "port $port is in use; stop your dev servers first" >&2
     exit 1
@@ -64,10 +69,10 @@ d1 execute makanmakan-local --file=./scripts/onboarding-tour/seed-showcase.sql
 
 # Dev-only secrets, passed as an env file in the throwaway directory rather
 # than written to apps/api/.dev.vars.
-cat >"$STATE/api.env" <<'EOF'
+cat >"$STATE/api.env" <<EOF
 JWT_SECRET=onboarding-tour-capture-jwt-secret-minimum-32-chars
 QR_SIGNING_KEY=onboarding-tour-capture-qr-signing-key-min-32-chars
-CORS_ORIGIN=http://localhost:3000,http://localhost:3001,http://localhost:3002
+CORS_ORIGIN=http://localhost:$CUSTOMER_PORT,http://localhost:$ADMIN_PORT,http://localhost:$KITCHEN_PORT
 EOF
 
 echo "starting API and SPAs"
@@ -81,18 +86,18 @@ wait_for http://localhost:8787/info
   --persist-to "$STATE/d1" --env-file "$STATE/api.env" >"$LOGS/realtime.log" 2>&1) &
 PIDS+=($!)
 
-for app in customer-app:3000 admin-dashboard:3001 kitchen-display:3002; do
+for app in "customer-app:$CUSTOMER_PORT" "admin-dashboard:$ADMIN_PORT" "kitchen-display:$KITCHEN_PORT"; do
   (cd "apps/${app%%:*}" && exec pnpm exec vite --port "${app##*:}" --strictPort \
     >"$LOGS/${app%%:*}.log" 2>&1) &
   PIDS+=($!)
 done
 wait_for http://localhost:8788/health
-for port in 3000 3001 3002; do wait_for "http://localhost:$port"; done
+for port in "$CUSTOMER_PORT" "$ADMIN_PORT" "$KITCHEN_PORT"; do wait_for "http://localhost:$port"; done
 
 if [ "${1:-}" = "--serve" ]; then
   node scripts/onboarding-tour/capture.mjs --serve-photos &
   PIDS+=($!)
-  echo "stack is up (customer :3000, admin :3001, kitchen :3002); Ctrl-C to stop"
+  echo "stack is up (customer :$CUSTOMER_PORT, admin :$ADMIN_PORT, kitchen :$KITCHEN_PORT); Ctrl-C to stop"
   wait
 fi
 
