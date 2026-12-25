@@ -1,405 +1,265 @@
 <template>
-  <div class="w-full">
-    <!-- Toolbar -->
-    <div class="ui-panel mb-6">
-      <div class="p-4 space-y-4">
-        <!-- Top Row -->
-        <div class="flex flex-col md:flex-row gap-4">
-          <!-- Search -->
-          <div class="relative flex-1">
-            <MagnifyingGlassIcon
-              class="absolute left-3 top-3 h-4 w-4 text-gray-400"
-            />
-            <input
-              v-model="searchQuery"
-              type="text"
-              :placeholder="t('scheduling.filters.searchEmployee')"
-              class="w-full pl-10 pr-10"
-            />
-            <button
-              v-if="searchQuery"
-              :aria-label="t('a11y.clearSearch')"
-              class="btn-ghost btn-icon absolute right-3 top-3"
-              @click="searchQuery = ''"
-            >
-              <XMarkIcon class="h-4 w-4" />
-            </button>
-          </div>
+  <section class="ui-panel">
+    <div class="ui-toolbar p-4">
+      <div class="relative min-w-60 flex-1">
+        <MagnifyingGlassIcon
+          class="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-ios-tertiary"
+          aria-hidden="true"
+        />
+        <input
+          v-model="searchQuery"
+          type="search"
+          :placeholder="t('scheduling.filters.searchEmployee')"
+          :aria-label="t('scheduling.filters.searchEmployee')"
+          class="w-full pl-10"
+        />
+      </div>
+      <div class="flex gap-2 max-sm:w-full">
+        <input
+          v-model="startDate"
+          type="date"
+          class="min-w-0 flex-1"
+          :aria-label="t('scheduling.filters.startDate')"
+        />
+        <input
+          v-model="endDate"
+          type="date"
+          class="min-w-0 flex-1"
+          :aria-label="t('scheduling.filters.endDate')"
+        />
+      </div>
+      <select
+        v-model="statusFilter"
+        :aria-label="t('scheduling.filters.status')"
+      >
+        <option value="">{{ t("scheduling.filters.allStatus") }}</option>
+        <option
+          v-for="status in Object.keys(STATUS_BADGE)"
+          :key="status"
+          :value="status"
+        >
+          {{ getStatusLabel(status) }}
+        </option>
+      </select>
+      <button
+        v-if="selectedItems.length"
+        type="button"
+        class="btn-secondary"
+        @click="batchExport"
+      >
+        {{ t("scheduling.batch.exportSelected") }} ({{ selectedItems.length }})
+      </button>
+      <button type="button" class="btn-secondary" @click="handleExport">
+        <ArrowDownTrayIcon class="h-4 w-4" aria-hidden="true" />
+        {{ t("scheduling.exportReport") }}
+      </button>
+    </div>
 
-          <!-- Date Range -->
-          <div
-            class="flex items-center gap-2 px-3 py-2 border border-gray-300 rounded-lg"
-          >
-            <CalendarIcon class="h-4 w-4 text-gray-400" />
-            <input v-model="startDate" type="date" />
-            <span class="text-gray-400 text-sm">{{
-              t("scheduling.filters.to")
-            }}</span>
-            <input v-model="endDate" type="date" />
-          </div>
+    <div
+      v-if="loading && !schedules.length"
+      class="space-y-3 p-4 pt-0"
+      role="status"
+      :aria-label="t('scheduling.loadingList')"
+    >
+      <div v-for="n in 5" :key="n" class="ui-skeleton h-12" />
+    </div>
+
+    <div v-else-if="!filteredSchedules.length" class="ui-empty-state">
+      <CalendarIcon aria-hidden="true" />
+      <h2>{{ t("scheduling.noData") }}</h2>
+      <p>{{ t("scheduling.noDataHint") }}</p>
+      <button
+        v-if="hasFilters"
+        type="button"
+        class="btn-secondary mt-2"
+        @click="clearFilters"
+      >
+        {{ t("orders.filter.clear") }}
+      </button>
+    </div>
+
+    <ul
+      v-else-if="isCompact"
+      class="divide-y divide-ios-separator border-t border-ios-separator"
+    >
+      <li v-for="schedule in paginatedSchedules" :key="schedule.id" class="p-4">
+        <div class="flex items-center justify-between gap-3">
+          <p class="min-w-0 truncate text-sm font-semibold">
+            {{ nameOf(schedule) }}
+          </p>
+          <span :class="STATUS_BADGE[schedule.status] ?? 'badge'">
+            {{ getStatusLabel(schedule.status) }}
+          </span>
         </div>
+        <p class="text-sm tabular-nums">
+          {{ formatDate(schedule.workDate) }} · {{ schedule.startTime }}–{{
+            schedule.endTime
+          }}
+        </p>
+        <p class="text-xs tabular-nums text-ios-secondary">
+          <template v-if="schedule.shiftTemplate">
+            {{ schedule.shiftTemplate.name }} ·
+          </template>
+          {{ schedule.scheduledHours }} {{ t("scheduling.hoursUnit") }}
+          <template v-if="schedule.clockInTime">
+            · {{ formatClockTime(schedule.clockInTime) }}–{{
+              formatClockTime(schedule.clockOutTime)
+            }}
+          </template>
+        </p>
+        <div class="mt-2 flex gap-2">
+          <button
+            type="button"
+            class="btn-secondary btn-sm flex-1"
+            @click="emit('edit', schedule)"
+          >
+            {{ t("common.edit") }}
+          </button>
+          <button
+            type="button"
+            class="btn-ghost btn-sm text-ios-red"
+            @click="emit('delete', schedule)"
+          >
+            {{ t("common.delete") }}
+          </button>
+        </div>
+      </li>
+    </ul>
 
-        <!-- Bottom Row -->
-        <div class="flex flex-col md:flex-row justify-between gap-4">
-          <!-- Status Filter -->
-          <select v-model="statusFilter">
-            <option value="">{{ t("scheduling.filters.allStatus") }}</option>
-            <option value="scheduled">{{ t("status.scheduled") }}</option>
-            <option value="confirmed">{{ t("status.confirmed") }}</option>
-            <option value="completed">{{ t("status.completed") }}</option>
-            <option value="cancelled">{{ t("status.cancelled") }}</option>
-          </select>
-
-          <!-- Actions -->
-          <div class="flex gap-2">
-            <!-- Batch Actions -->
-            <div class="relative">
+    <div v-else class="ui-table-scroll border-t border-ios-separator">
+      <table>
+        <thead>
+          <tr>
+            <th class="w-10">
+              <input
+                type="checkbox"
+                :checked="isAllSelected"
+                :aria-label="t('scheduling.batch.exportSelected')"
+                @change="toggleSelectAll"
+              />
+            </th>
+            <th
+              v-for="column in COLUMNS"
+              :key="column.key"
+              :class="column.end && '!text-end'"
+              :aria-sort="
+                column.sort && sortBy === column.sort
+                  ? sortOrder === 'asc'
+                    ? 'ascending'
+                    : 'descending'
+                  : undefined
+              "
+            >
               <button
-                class="btn-secondary"
-                :disabled="selectedItems.length === 0"
-                @click="showBatchMenu = !showBatchMenu"
+                v-if="column.sort"
+                type="button"
+                class="inline-flex items-center gap-1"
+                @click="toggleSort(column.sort)"
               >
-                <ClipboardDocumentListIcon class="h-4 w-4" />
-                <span
-                  >{{ t("scheduling.batch.title") }} ({{
-                    selectedItems.length
-                  }})</span
-                >
+                {{ t(`scheduling.columns.${column.key}`) }}
+                <component
+                  :is="sortOrder === 'asc' ? ChevronUpIcon : ChevronDownIcon"
+                  v-if="sortBy === column.sort"
+                  class="h-4 w-4"
+                  aria-hidden="true"
+                />
               </button>
-
-              <!-- Batch Menu -->
-              <div
-                v-if="showBatchMenu && selectedItems.length > 0"
-                class="absolute right-0 mt-2 w-48 bg-white border border-gray-200 rounded-lg shadow-lg z-10"
+              <template v-else>
+                {{ t(`scheduling.columns.${column.key}`) }}
+              </template>
+            </th>
+            <th>
+              <span class="sr-only">{{ t("common.actions") }}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="schedule in paginatedSchedules" :key="schedule.id">
+            <td>
+              <input
+                type="checkbox"
+                :checked="isSelected(schedule.id)"
+                :aria-label="`${nameOf(schedule)} ${formatDate(schedule.workDate)}`"
+                @change="toggleSelect(schedule.id)"
+              />
+            </td>
+            <td class="whitespace-nowrap">
+              {{ formatDate(schedule.workDate) }}
+            </td>
+            <td class="max-w-40 truncate font-medium">
+              {{ nameOf(schedule) }}
+            </td>
+            <td class="whitespace-nowrap">
+              <span
+                v-if="schedule.shiftTemplate"
+                class="inline-flex items-center gap-2"
               >
+                <span
+                  class="h-2 w-2 rounded-full"
+                  :style="{
+                    backgroundColor: schedule.shiftTemplate.colorCode,
+                  }"
+                  aria-hidden="true"
+                />
+                {{ schedule.shiftTemplate.name }}
+              </span>
+              <span v-else class="text-ios-secondary">—</span>
+            </td>
+            <td class="whitespace-nowrap">
+              {{ schedule.startTime }}–{{ schedule.endTime }}
+            </td>
+            <td class="!text-end">{{ schedule.scheduledHours }}</td>
+            <td class="whitespace-nowrap text-ios-secondary">
+              {{ formatClockTime(schedule.clockInTime) }}
+            </td>
+            <td class="whitespace-nowrap text-ios-secondary">
+              {{ formatClockTime(schedule.clockOutTime) }}
+            </td>
+            <td class="!text-end">
+              {{
+                schedule.actualHours != null
+                  ? Math.round(schedule.actualHours * 10) / 10
+                  : "—"
+              }}
+            </td>
+            <td>
+              <span :class="STATUS_BADGE[schedule.status] ?? 'badge'">
+                {{ getStatusLabel(schedule.status) }}
+              </span>
+            </td>
+            <td>
+              <div class="flex justify-end gap-1">
                 <button
-                  class="w-full flex items-center gap-2 px-4 py-2 text-left hover:bg-gray-50 transition-colors"
-                  @click="batchConfirm"
+                  type="button"
+                  class="btn-ghost btn-icon"
+                  :aria-label="t('common.edit')"
+                  @click="emit('edit', schedule)"
                 >
-                  <CheckIcon class="h-4 w-4" />
-                  <span>{{ t("scheduling.batch.confirmAll") }}</span>
+                  <PencilIcon class="h-4 w-4" aria-hidden="true" />
                 </button>
                 <button
-                  class="w-full flex items-center gap-2 px-4 py-2 text-left hover:bg-gray-50 transition-colors"
-                  @click="batchCancel"
+                  type="button"
+                  class="btn-ghost btn-icon text-ios-red"
+                  :aria-label="t('common.delete')"
+                  @click="emit('delete', schedule)"
                 >
-                  <XMarkIcon class="h-4 w-4" />
-                  <span>{{ t("scheduling.batch.cancelAll") }}</span>
-                </button>
-                <button
-                  class="w-full flex items-center gap-2 px-4 py-2 text-left hover:bg-gray-50 transition-colors"
-                  @click="batchExport"
-                >
-                  <ArrowDownTrayIcon class="h-4 w-4" />
-                  <span>{{ t("scheduling.batch.exportSelected") }}</span>
+                  <TrashIcon class="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
-            </div>
-
-            <!-- Export Button -->
-            <button class="btn-primary" @click="handleExport">
-              <ArrowDownTrayIcon class="h-4 w-4" />
-              <span>{{ t("scheduling.exportReport") }}</span>
-            </button>
-          </div>
-        </div>
-      </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
 
-    <!-- Loading State -->
-    <div v-if="loading" class="text-center py-12">
-      <div
-        class="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600 mx-auto"
-      ></div>
-      <p class="mt-4 text-gray-600">{{ t("scheduling.loadingList") }}</p>
-    </div>
-
-    <!-- Empty State -->
-    <div
-      v-else-if="filteredSchedules.length === 0"
-      class="ui-panel text-center py-12"
-    >
-      <CalendarIcon class="h-16 w-16 text-gray-400 mx-auto mb-4" />
-      <h3 class="text-lg font-semibold text-gray-900 mb-2">
-        {{ t("scheduling.noData") }}
-      </h3>
-      <p class="text-gray-600">{{ t("scheduling.noDataHint") }}</p>
-    </div>
-
-    <!-- Schedules Table -->
-    <div v-else class="ui-panel overflow-hidden">
-      <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-gray-200">
-          <thead class="bg-gray-50">
-            <tr>
-              <th class="w-12 px-6 py-3 text-center">
-                <input
-                  type="checkbox"
-                  :checked="isAllSelected"
-                  @change="toggleSelectAll"
-                />
-              </th>
-              <th
-                class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
-                @click="toggleSort('workDate')"
-              >
-                <div class="flex items-center gap-2">
-                  <span>{{ t("scheduling.columns.date") }}</span>
-                  <span v-if="sortBy === 'workDate'" class="text-blue-600">
-                    {{ sortOrder === "asc" ? "↑" : "↓" }}
-                  </span>
-                </div>
-              </th>
-              <th
-                class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
-                @click="toggleSort('employeeName')"
-              >
-                <div class="flex items-center gap-2">
-                  <span>{{ t("scheduling.columns.employee") }}</span>
-                  <span v-if="sortBy === 'employeeName'" class="text-blue-600">
-                    {{ sortOrder === "asc" ? "↑" : "↓" }}
-                  </span>
-                </div>
-              </th>
-              <th
-                class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
-              >
-                {{ t("scheduling.columns.shift") }}
-              </th>
-              <th
-                class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
-              >
-                {{ t("scheduling.columns.time") }}
-              </th>
-              <th
-                class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
-                @click="toggleSort('scheduledHours')"
-              >
-                <div class="flex items-center gap-2">
-                  <span>{{ t("scheduling.columns.hours") }}</span>
-                  <span
-                    v-if="sortBy === 'scheduledHours'"
-                    class="text-blue-600"
-                  >
-                    {{ sortOrder === "asc" ? "↑" : "↓" }}
-                  </span>
-                </div>
-              </th>
-              <th
-                class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
-              >
-                {{ t("scheduling.columns.clockIn") }}
-              </th>
-              <th
-                class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
-              >
-                {{ t("scheduling.columns.clockOut") }}
-              </th>
-              <th
-                class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
-              >
-                {{ t("scheduling.columns.actualHours") }}
-              </th>
-              <th
-                class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
-              >
-                {{ t("scheduling.columns.status") }}
-              </th>
-              <th
-                class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
-              >
-                {{ t("common.actions") }}
-              </th>
-            </tr>
-          </thead>
-          <tbody class="bg-white divide-y divide-gray-200">
-            <tr
-              v-for="schedule in paginatedSchedules"
-              :key="schedule.id"
-              :class="[
-                'hover:bg-gray-50 transition-colors',
-                isSelected(schedule.id) ? 'bg-blue-50' : '',
-              ]"
-            >
-              <td class="px-6 py-4 whitespace-nowrap text-center">
-                <input
-                  type="checkbox"
-                  :checked="isSelected(schedule.id)"
-                  @change="toggleSelect(schedule.id)"
-                />
-              </td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                {{ formatDate(schedule.workDate) }}
-              </td>
-              <td
-                class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900"
-              >
-                {{ schedule.employeeName }}
-              </td>
-              <td class="px-6 py-4 whitespace-nowrap">
-                <span
-                  v-if="schedule.shiftTemplate"
-                  class="px-3 py-1 text-xs font-medium rounded-full border"
-                  :style="{
-                    backgroundColor: schedule.shiftTemplate.colorCode + '20',
-                    color: schedule.shiftTemplate.colorCode,
-                    borderColor: schedule.shiftTemplate.colorCode,
-                  }"
-                >
-                  {{ schedule.shiftTemplate.name }}
-                </span>
-                <span v-else class="text-gray-400 text-sm">-</span>
-              </td>
-              <td
-                class="px-6 py-4 whitespace-nowrap text-sm text-gray-600 font-mono"
-              >
-                {{ schedule.startTime }} - {{ schedule.endTime }}
-              </td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                {{ schedule.scheduledHours }} {{ t("scheduling.hoursUnit") }}
-              </td>
-              <td
-                class="px-6 py-4 whitespace-nowrap text-sm text-gray-600 font-mono"
-              >
-                {{ formatClockTime(schedule.clockInTime) }}
-              </td>
-              <td
-                class="px-6 py-4 whitespace-nowrap text-sm text-gray-600 font-mono"
-              >
-                {{ formatClockTime(schedule.clockOutTime) }}
-              </td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                {{
-                  schedule.actualHours != null
-                    ? Math.round(schedule.actualHours * 10) / 10 + " h"
-                    : "—"
-                }}
-              </td>
-              <td class="px-6 py-4 whitespace-nowrap">
-                <div class="flex items-center gap-2">
-                  <span
-                    class="inline-block w-2 h-2 rounded-full"
-                    :class="getClockStatusDotClass(schedule)"
-                  ></span>
-                  <span
-                    :class="[
-                      'px-3 py-1 text-xs font-medium rounded-full border',
-                      getStatusClass(schedule.status),
-                    ]"
-                  >
-                    {{ getStatusLabel(schedule.status) }}
-                  </span>
-                </div>
-              </td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm">
-                <div class="flex gap-2">
-                  <button
-                    class="btn-ghost btn-icon"
-                    :title="t('common.edit')"
-                    :aria-label="t('common.edit')"
-                    @click="$emit('edit', schedule)"
-                  >
-                    <PencilIcon class="h-4 w-4" />
-                  </button>
-                  <button
-                    class="btn-ghost btn-icon"
-                    :title="t('common.delete')"
-                    :aria-label="t('common.delete')"
-                    @click="$emit('delete', schedule)"
-                  >
-                    <TrashIcon class="h-4 w-4" />
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Pagination -->
-      <div
-        v-if="totalPages > 1"
-        class="px-6 py-4 border-t border-gray-200 flex items-center justify-between bg-gray-50"
-      >
-        <div class="text-sm text-gray-700">
-          {{
-            t("scheduling.pagination.showing", {
-              start: startIndex + 1,
-              end: endIndex,
-              total: filteredSchedules.length,
-            })
-          }}
-        </div>
-
-        <div class="flex items-center gap-2">
-          <button
-            class="btn-secondary btn-sm"
-            :disabled="currentPage === 1"
-            :title="t('scheduling.pagination.firstPage')"
-            @click="goToPage(1)"
-          >
-            ««
-          </button>
-          <button
-            :aria-label="t('common.previousPage')"
-            class="btn-secondary btn-icon"
-            :disabled="currentPage === 1"
-            @click="goToPage(currentPage - 1)"
-          >
-            <ChevronLeftIcon class="h-4 w-4" />
-          </button>
-
-          <div class="flex gap-1">
-            <button
-              v-for="page in visiblePages"
-              :key="page"
-              :class="[
-                'px-3 py-1 border rounded',
-                page === currentPage
-                  ? 'bg-blue-600 text-white border-blue-600'
-                  : 'border-gray-300 hover:bg-gray-100',
-              ]"
-              @click="goToPage(page)"
-            >
-              {{ page }}
-            </button>
-          </div>
-
-          <button
-            :aria-label="t('common.nextPage')"
-            class="btn-secondary btn-icon"
-            :disabled="currentPage === totalPages"
-            @click="goToPage(currentPage + 1)"
-          >
-            <ChevronRightIcon class="h-4 w-4" />
-          </button>
-          <button
-            class="btn-secondary btn-sm"
-            :disabled="currentPage === totalPages"
-            :title="t('scheduling.pagination.lastPage')"
-            @click="goToPage(totalPages)"
-          >
-            »»
-          </button>
-        </div>
-
-        <select v-model.number="pageSize">
-          <option :value="10">
-            10 / {{ t("scheduling.pagination.page") }}
-          </option>
-          <option :value="20">
-            20 / {{ t("scheduling.pagination.page") }}
-          </option>
-          <option :value="50">
-            50 / {{ t("scheduling.pagination.page") }}
-          </option>
-          <option :value="100">
-            100 / {{ t("scheduling.pagination.page") }}
-          </option>
-        </select>
-      </div>
-    </div>
-  </div>
+    <ListPagination
+      class="border-t border-ios-separator"
+      :page="currentPage"
+      :pages="totalPages"
+      :total="filteredSchedules.length"
+      @change="currentPage = $event"
+    />
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -407,26 +267,24 @@ import { toLocalDateStr } from "@/utils/dateUtils";
 import { ref, computed, watch } from "vue";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
-import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import type { EmployeeSchedule } from "@/types/scheduling";
 import { toCsv } from "@/utils/csv";
+import ListPagination from "@/components/common/ListPagination.vue";
+import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 
 const { t } = useI18n();
 const toast = useToast();
-const { confirm: confirmModal } = useConfirmModal();
 const { formatTime } = useDateFormatter();
+const isCompact = useIsCompactViewport();
 import {
   MagnifyingGlassIcon,
   CalendarIcon,
-  XMarkIcon,
-  ClipboardDocumentListIcon,
-  CheckIcon,
   ArrowDownTrayIcon,
   PencilIcon,
   TrashIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
+  ChevronUpIcon,
+  ChevronDownIcon,
 } from "@heroicons/vue/24/outline";
 
 interface Props {
@@ -441,7 +299,6 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<{
   (e: "edit", schedule: EmployeeSchedule): void;
   (e: "delete", schedule: EmployeeSchedule): void;
-  (e: "batchUpdate", ids: number[], action: string): void;
 }>();
 
 // State
@@ -449,7 +306,6 @@ const searchQuery = ref("");
 const statusFilter = ref("");
 const startDate = ref("");
 const endDate = ref("");
-const showBatchMenu = ref(false);
 const selectedItems = ref<number[]>([]);
 
 // Sorting
@@ -458,7 +314,42 @@ const sortOrder = ref<"asc" | "desc">("desc");
 
 // Pagination
 const currentPage = ref(1);
-const pageSize = ref(20);
+const PAGE_SIZE = 20;
+
+type SortField = "workDate" | "employeeName" | "scheduledHours";
+const COLUMNS: Array<{ key: string; sort?: SortField; end?: boolean }> = [
+  { key: "date", sort: "workDate" },
+  { key: "employee", sort: "employeeName" },
+  { key: "shift" },
+  { key: "time" },
+  { key: "hours", sort: "scheduledHours", end: true },
+  { key: "clockIn" },
+  { key: "clockOut" },
+  { key: "actualHours", end: true },
+  { key: "status" },
+];
+const STATUS_BADGE: Record<string, string> = {
+  scheduled: "badge badge-info",
+  confirmed: "badge badge-success",
+  completed: "badge",
+  cancelled: "badge badge-danger",
+  no_show: "badge badge-warning",
+};
+
+const nameOf = (schedule: EmployeeSchedule) =>
+  schedule.employee?.fullName || schedule.employeeName || "";
+
+const hasFilters = computed(() =>
+  Boolean(
+    searchQuery.value || statusFilter.value || startDate.value || endDate.value,
+  ),
+);
+const clearFilters = () => {
+  searchQuery.value = "";
+  statusFilter.value = "";
+  startDate.value = "";
+  endDate.value = "";
+};
 
 // Computed - Filtered and Sorted
 const filteredSchedules = computed(() => {
@@ -467,9 +358,7 @@ const filteredSchedules = computed(() => {
   // Search filter
   if (searchQuery.value) {
     const query = searchQuery.value.toLowerCase();
-    result = result.filter(
-      (s) => s.employeeName?.toLowerCase().includes(query) ?? false,
-    );
+    result = result.filter((s) => nameOf(s).toLowerCase().includes(query));
   }
 
   // Status filter
@@ -490,14 +379,14 @@ const filteredSchedules = computed(() => {
   }
 
   // Sorting
-  return result.sort((a, b) => {
+  return [...result].sort((a, b) => {
     let compareValue = 0;
 
     if (sortBy.value === "workDate") {
       compareValue =
         new Date(a.workDate).getTime() - new Date(b.workDate).getTime();
     } else if (sortBy.value === "employeeName") {
-      compareValue = (a.employeeName || "").localeCompare(b.employeeName || "");
+      compareValue = nameOf(a).localeCompare(nameOf(b));
     } else if (sortBy.value === "scheduledHours") {
       compareValue = (a.scheduledHours || 0) - (b.scheduledHours || 0);
     }
@@ -508,32 +397,15 @@ const filteredSchedules = computed(() => {
 
 // Computed - Pagination
 const totalPages = computed(() =>
-  Math.ceil(filteredSchedules.value.length / pageSize.value),
+  Math.max(1, Math.ceil(filteredSchedules.value.length / PAGE_SIZE)),
 );
-const startIndex = computed(() => (currentPage.value - 1) * pageSize.value);
-const endIndex = computed(() =>
-  Math.min(startIndex.value + pageSize.value, filteredSchedules.value.length),
-);
-
 const paginatedSchedules = computed(() => {
-  return filteredSchedules.value.slice(startIndex.value, endIndex.value);
+  const start = (currentPage.value - 1) * PAGE_SIZE;
+  return filteredSchedules.value.slice(start, start + PAGE_SIZE);
 });
-
-const visiblePages = computed(() => {
-  const pages: number[] = [];
-  const maxVisible = 5;
-  let start = Math.max(1, currentPage.value - Math.floor(maxVisible / 2));
-  const end = Math.min(totalPages.value, start + maxVisible - 1);
-
-  if (end - start < maxVisible - 1) {
-    start = Math.max(1, end - maxVisible + 1);
-  }
-
-  for (let i = start; i <= end; i++) {
-    pages.push(i);
-  }
-
-  return pages;
+// A delete can empty the last page.
+watch(totalPages, (pages) => {
+  currentPage.value = Math.min(currentPage.value, pages);
 });
 
 // Computed - Selection
@@ -545,12 +417,12 @@ const isAllSelected = computed(() => {
 });
 
 // Watch - Reset page when filters change
-watch([searchQuery, statusFilter, startDate, endDate, pageSize], () => {
+watch([searchQuery, statusFilter, startDate, endDate], () => {
   currentPage.value = 1;
 });
 
 // Methods - Sorting
-const toggleSort = (field: "workDate" | "employeeName" | "scheduledHours") => {
+const toggleSort = (field: SortField) => {
   if (sortBy.value === field) {
     sortOrder.value = sortOrder.value === "asc" ? "desc" : "asc";
   } else {
@@ -588,48 +460,7 @@ const isSelected = (id: number): boolean => {
   return selectedItems.value.includes(id);
 };
 
-// Methods - Pagination
-const goToPage = (page: number) => {
-  if (page >= 1 && page <= totalPages.value) {
-    currentPage.value = page;
-  }
-};
-
-// Methods - Batch Operations
-const batchConfirm = async () => {
-  if (selectedItems.value.length === 0) return;
-
-  const confirmed = await confirmModal({
-    type: "warning",
-    title: t("scheduling.batch.confirm"),
-    message: t("scheduling.batch.confirmAction", {
-      count: selectedItems.value.length,
-    }),
-    confirmLabel: t("common.confirm"),
-  });
-  if (!confirmed) return;
-  emit("batchUpdate", selectedItems.value, "confirm");
-  selectedItems.value = [];
-  showBatchMenu.value = false;
-};
-
-const batchCancel = async () => {
-  if (selectedItems.value.length === 0) return;
-
-  const confirmed = await confirmModal({
-    type: "danger",
-    title: t("scheduling.batch.cancel"),
-    message: t("scheduling.batch.cancelConfirm", {
-      count: selectedItems.value.length,
-    }),
-    confirmLabel: t("common.cancel"),
-  });
-  if (!confirmed) return;
-  emit("batchUpdate", selectedItems.value, "cancel");
-  selectedItems.value = [];
-  showBatchMenu.value = false;
-};
-
+// Methods - Export selected
 const batchExport = () => {
   if (selectedItems.value.length === 0) return;
 
@@ -640,7 +471,6 @@ const batchExport = () => {
     selectedSchedules,
     `${t("scheduling.exportFilename")}_${t("scheduling.exportSelected")}_${toLocalDateStr(new Date())}.csv`,
   );
-  showBatchMenu.value = false;
 };
 
 // Methods - Export
@@ -682,7 +512,7 @@ const exportToCSV = (data: EmployeeSchedule[], filename: string) => {
     return [
       schedule.workDate,
       dayNames[date.getDay()],
-      schedule.employeeName || "",
+      nameOf(schedule),
       schedule.shiftTemplate?.name || "-",
       schedule.startTime,
       schedule.endTime,
@@ -744,35 +574,5 @@ const formatClockTime = (timeStr: string | null | undefined): string => {
   } catch {
     return "—";
   }
-};
-
-const getClockStatusDotClass = (schedule: EmployeeSchedule): string => {
-  const clockedIn = schedule.clockInTime;
-  const clockedOut = schedule.clockOutTime;
-  // Currently working: clocked in but not out
-  if (clockedIn && !clockedOut) {
-    return "bg-green-500 animate-pulse";
-  }
-  // No-show or late
-  if (schedule.status === "no_show") {
-    return "bg-red-500";
-  }
-  // Completed
-  if (schedule.status === "completed") {
-    return "bg-teal-500";
-  }
-  // Not yet started
-  return "bg-gray-400";
-};
-
-const getStatusClass = (status: string): string => {
-  const classes: Record<string, string> = {
-    scheduled: "bg-blue-100 text-blue-800 border-blue-200",
-    confirmed: "bg-green-100 text-green-800 border-green-200",
-    completed: "bg-teal-100 text-teal-800 border-teal-200",
-    cancelled: "bg-red-100 text-red-800 border-red-200",
-    no_show: "bg-yellow-100 text-yellow-800 border-yellow-200",
-  };
-  return classes[status] || "bg-gray-100 text-gray-800 border-gray-200";
 };
 </script>
