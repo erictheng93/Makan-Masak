@@ -78,7 +78,7 @@
                 submittedApplicationCount > 0
               "
               data-testid="submitted-applications-badge"
-              class="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-primary-600 px-1.5 text-xs font-semibold leading-5 text-white"
+              class="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-primary-700 px-1.5 text-xs font-semibold leading-5 text-white"
               :aria-label="
                 t('platformOnboarding.badgeAriaLabel', {
                   count: submittedApplicationCount,

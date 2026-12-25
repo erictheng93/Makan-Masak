@@ -27,7 +27,8 @@
       <QuotaBanner />
       <TrialExpiredModal />
 
-      <main class="admin-content flex-1 overflow-y-auto">
+      <!-- relative: off-screen text inside must not lengthen the document. -->
+      <main class="admin-content relative flex-1 overflow-y-auto">
         <router-view />
       </main>
     </div>

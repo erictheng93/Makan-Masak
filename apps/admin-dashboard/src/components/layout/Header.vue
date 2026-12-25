@@ -8,7 +8,7 @@
       class="flex min-h-11 items-center gap-3 px-2 font-bold"
     >
       <BrandMark class="h-9 w-9" />
-      <span class="hidden sm:inline">MakanMasak</span>
+      <span class="sr-only sm:not-sr-only">MakanMasak</span>
     </router-link>
     <button
       v-else
