@@ -31,6 +31,10 @@ vi.mock("@/components/LanguageSwitcher.vue", () => ({
   default: { template: "<div />" },
 }));
 
+vi.mock("@/components/ActiveOrderRow.vue", () => ({
+  default: { template: "<div />" },
+}));
+
 vi.mock("@/components/ManualInputModal.vue", () => ({
   default: { template: "<div />" },
 }));
@@ -43,7 +47,6 @@ describe("HomeView", () => {
           RouterLink: RouterLinkStub,
           LanguageSwitcher: true,
           ManualInputModal: true,
-          ActiveOrderRow: true,
           AppBar: true,
         },
       },
