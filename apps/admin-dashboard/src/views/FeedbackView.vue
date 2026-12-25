@@ -48,7 +48,7 @@
           v-for="filter in FILTERS"
           :key="filter.key"
           v-model="filters[filter.key]"
-          class="min-w-0 flex-1 sm:flex-none"
+          class="min-w-32 flex-1 sm:flex-none"
           :aria-label="t(filter.all)"
           @change="applyFilters"
         >

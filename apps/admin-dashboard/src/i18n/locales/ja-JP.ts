@@ -7184,6 +7184,9 @@ const jaJP: Messages = {
       empty: "この市場にはまだ参加店舗がありません。",
       loadFailed: "参加店舗を読み込めませんでした。",
       saveFailed: "店舗設定を保存できませんでした。権限を確認してください。",
+      removeTitle: "この店舗を外しますか？",
+      removeMessage:
+        "「{vendor}」を{market}から外します。ブース番号と地図上の位置も消去されます。店舗そのものには影響しません。",
       removeFailed: "店舗を外せませんでした。権限を確認してください。",
     },
     candidates: {
@@ -7260,7 +7263,7 @@ const jaJP: Messages = {
     },
     poster: {
       pageTitle: "{name} 市場 QR ポスター",
-      eyebrow: "Makanmakan 市場の入口",
+      eyebrow: "MakanMasak 市場の入口",
       cta: "スキャンして全屋台・商品・サービスを見る",
     },
   },

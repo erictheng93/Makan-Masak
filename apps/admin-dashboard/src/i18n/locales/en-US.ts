@@ -7185,6 +7185,9 @@ const enUS: Messages = {
       empty: "No stalls have joined this market.",
       loadFailed: "Could not load the stalls. Try again later.",
       saveFailed: "Could not save the stall. Check your permission.",
+      removeTitle: "Remove this shop?",
+      removeMessage:
+        "“{vendor}” leaves {market}, and its stall number and place on the map are cleared. The shop itself is not affected.",
       removeFailed: "Could not remove the stall. Check your permission.",
     },
     candidates: {
@@ -7261,7 +7264,7 @@ const enUS: Messages = {
     },
     poster: {
       pageTitle: "{name} market QR poster",
-      eyebrow: "Makanmakan market entrance",
+      eyebrow: "MakanMasak market entrance",
       cta: "Scan to see every stall, product and service",
     },
   },

@@ -6977,6 +6977,9 @@ const zhCN: Messages = {
       empty: "这个市场目前没有已加入店铺。",
       loadFailed: "读取已加入店铺失败，请稍后再试。",
       saveFailed: "保存店铺设置失败，请确认权限后再试。",
+      removeTitle: "移除这间店铺？",
+      removeMessage:
+        "“{vendor}”会从{market}移除，摊位编号与地图位置也会一并清除。店铺本身不受影响。",
       removeFailed: "移除店铺失败，请确认权限后再试。",
     },
     candidates: {
@@ -7052,7 +7055,7 @@ const zhCN: Messages = {
     },
     poster: {
       pageTitle: "{name} 市场 QR 海报",
-      eyebrow: "Makanmakan 市场入口",
+      eyebrow: "MakanMasak 市场入口",
       cta: "扫描查看全部摊位、商品与服务",
     },
   },

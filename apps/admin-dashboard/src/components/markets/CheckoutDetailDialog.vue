@@ -1,6 +1,6 @@
 <template>
   <AppDialog
-    :open="!!checkout && !isConfirming"
+    :open="!!checkout"
     :title="
       checkout
         ? t('platformCheckouts.detail.title', { market: checkout.market.name })
@@ -441,16 +441,13 @@ const { locale } = useI18n();
 const { confirm } = useConfirmModal();
 
 const isRefunding = ref(false);
-// Both dialogs share one z-index and this one is later in <body>, so it would
-// cover the question: step aside while it is asked.
-const isConfirming = ref(false);
 const isReconciling = ref(false);
 const isAssigning = ref(false);
 const error = ref("");
 const shares = ref<Record<string, number | "">>({});
 const alreadyRecorded = ref<Record<string, boolean>>({});
 
-watch([isConfirming, isRefunding, isReconciling, isAssigning], (flags) =>
+watch([isRefunding, isReconciling, isAssigning], (flags) =>
   emit("busy", flags.some(Boolean)),
 );
 watch(
@@ -663,7 +660,6 @@ async function assignRefund() {
 async function refund() {
   const checkout = props.checkout;
   if (!checkout || !canRefund.value) return;
-  isConfirming.value = true;
   const accepted = await confirm({
     type: "danger",
     title: t("platformCheckouts.detail.refundTitle"),
@@ -675,7 +671,6 @@ async function refund() {
       amount: cents(refundableCents.value),
     }),
   });
-  isConfirming.value = false;
   if (!accepted) return;
 
   isRefunding.value = true;

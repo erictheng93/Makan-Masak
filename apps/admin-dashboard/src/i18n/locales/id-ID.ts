@@ -7224,6 +7224,9 @@ const idID: Messages = {
       empty: "Pasar ini belum punya lapak.",
       loadFailed: "Gagal memuat lapak. Coba lagi.",
       saveFailed: "Gagal menyimpan lapak. Periksa izin.",
+      removeTitle: "Lepas toko ini?",
+      removeMessage:
+        "“{vendor}” dilepas dari {market}, nomor lapak dan posisinya di peta ikut dihapus. Tokonya sendiri tidak terpengaruh.",
       removeFailed: "Gagal mengeluarkan lapak. Periksa izin.",
     },
     candidates: {
@@ -7299,7 +7302,7 @@ const idID: Messages = {
     },
     poster: {
       pageTitle: "Poster QR pasar {name}",
-      eyebrow: "Pintu masuk pasar Makanmakan",
+      eyebrow: "Pintu masuk pasar MakanMasak",
       cta: "Pindai untuk melihat semua lapak, produk, dan layanan",
     },
   },

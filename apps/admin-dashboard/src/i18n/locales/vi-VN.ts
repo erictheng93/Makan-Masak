@@ -7174,6 +7174,9 @@ const viVN: Messages = {
       empty: "Chợ này chưa có gian hàng.",
       loadFailed: "Không tải được gian hàng. Thử lại sau.",
       saveFailed: "Không lưu được. Kiểm tra quyền rồi thử lại.",
+      removeTitle: "Gỡ cửa hàng này?",
+      removeMessage:
+        "“{vendor}” sẽ bị gỡ khỏi {market}, số gian hàng và vị trí trên bản đồ cũng bị xóa. Bản thân cửa hàng không bị ảnh hưởng.",
       removeFailed: "Không gỡ được. Kiểm tra quyền rồi thử lại.",
     },
     candidates: {
@@ -7248,7 +7251,7 @@ const viVN: Messages = {
     },
     poster: {
       pageTitle: "Áp phích QR chợ {name}",
-      eyebrow: "Lối vào chợ Makanmakan",
+      eyebrow: "Lối vào chợ MakanMasak",
       cta: "Quét để xem mọi gian hàng, sản phẩm, dịch vụ",
     },
   },

@@ -17,6 +17,11 @@ import { broadcastsService } from "@/services/broadcastsService";
 import { useAuthStore } from "@/stores/auth";
 import { useRoute, useRouter } from "vue-router";
 
+const confirm = vi.hoisted(() => vi.fn().mockResolvedValue(true));
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
+  useConfirmModal: () => ({ confirm }),
+}));
+
 vi.mock("@/services/marketsService", () => ({
   marketsService: {
     listPlatformReadiness: vi.fn(),
@@ -2035,6 +2040,19 @@ describe("PlatformMarketsView", () => {
         isPrimary: true,
       },
     );
+
+    // Its stall number and place on the map go with it, so ask first.
+    confirm.mockResolvedValueOnce(false);
+    await wrapper
+      .get('[data-testid="attached-vendor-remove-restaurant-1"]')
+      .trigger("click");
+    await flushPromises();
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining("已加入雞排"),
+      }),
+    );
+    expect(marketsService.removeVendor).not.toHaveBeenCalled();
 
     await wrapper
       .get('[data-testid="attached-vendor-remove-restaurant-1"]')

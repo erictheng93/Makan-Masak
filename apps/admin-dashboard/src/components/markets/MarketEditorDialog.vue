@@ -621,6 +621,7 @@
 import { computed, reactive, ref, watch } from "vue";
 import { useToast } from "vue-toastification";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import MarketOpenReportPanel from "./MarketOpenReportPanel.vue";
 import MarketGapGroups from "./MarketGapGroups.vue";
 import MarketStallFields from "./MarketStallFields.vue";
@@ -682,6 +683,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const toast = useToast();
+const { confirm } = useConfirmModal();
 
 const isSaving = ref(false);
 const formError = ref("");
@@ -1183,6 +1185,16 @@ function parseMapPositionDraft(vendor: EditableMarketVendor) {
 
 async function removeAttachedVendor(vendor: EditableMarketVendor) {
   if (!props.market) return;
+  const confirmed = await confirm({
+    type: "danger",
+    title: t("platformMarkets.attached.removeTitle"),
+    message: t("platformMarkets.attached.removeMessage", {
+      vendor: vendor.name,
+      market: props.market.name,
+    }),
+    confirmLabel: t("platformMarkets.attached.remove"),
+  });
+  if (!confirmed || !props.market) return;
 
   vendor.isRemoving = true;
   attachedVendorError.value = "";

@@ -6853,6 +6853,9 @@ const zhTWCore = {
       empty: "這個市場目前沒有已加入店鋪。",
       loadFailed: "讀取已加入店鋪失敗，請稍後再試。",
       saveFailed: "儲存店鋪設定失敗，請確認權限後再試。",
+      removeTitle: "移除這間店鋪？",
+      removeMessage:
+        "「{vendor}」會從{market}移除，攤位編號與地圖位置也會一併清除。店鋪本身不受影響。",
       removeFailed: "移除店鋪失敗，請確認權限後再試。",
     },
     candidates: {
@@ -6928,7 +6931,7 @@ const zhTWCore = {
     },
     poster: {
       pageTitle: "{name} 市場 QR 海報",
-      eyebrow: "Makanmakan 市場入口",
+      eyebrow: "MakanMasak 市場入口",
       cta: "掃描查看全部攤位、商品與服務",
     },
   },
