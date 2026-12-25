@@ -37,8 +37,8 @@ try {
         await dialog.waitFor();
         assert.ok(await dialog.getAttribute("aria-labelledby"));
         assert.ok(await dialog.getAttribute("aria-describedby"));
-        const cancel = dialog.getByTestId("confirmation-cancel");
-        const confirm = dialog.getByTestId("confirmation-confirm");
+        const cancel = dialog.getByTestId("confirm-modal-cancel");
+        const confirm = dialog.getByTestId("confirm-modal-confirm");
         await page.waitForFunction(
           (element) => element === globalThis.document.activeElement,
           await cancel.elementHandle(),

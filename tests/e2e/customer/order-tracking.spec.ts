@@ -237,7 +237,7 @@ test.describe("訂單追蹤流程 (real API + realtime)", () => {
               `/api/v1/guest-orders/${tracked.fixture.order.id}/cancel`,
             ) && response.request().method() === "POST",
       );
-      await page.getByTestId("confirmation-confirm").click();
+      await page.getByTestId("confirm-modal-confirm").click();
       expect((await cancelled).status(), "guest cancel").toBe(200);
 
       await expect(page.getByTestId("order-status-title")).toHaveText(
@@ -351,7 +351,7 @@ test.describe("訂單追蹤流程 (real API + realtime)", () => {
           response.url().endsWith("/api/v1/guest-orders") &&
           response.request().method() === "POST",
       );
-      await page.getByTestId("confirmation-confirm").click();
+      await page.getByTestId("confirm-modal-confirm").click();
       const response = await created;
       expect(response.status(), "second order").toBe(201);
       secondOrderId = (

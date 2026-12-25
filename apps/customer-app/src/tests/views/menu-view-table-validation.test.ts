@@ -529,6 +529,14 @@ describe("MenuView table validation", () => {
     inviteOnScreen.current!.value = false;
     await flushPromises();
     expect(bar.isVisible()).toBe(true);
+
+    // Closed while in view: VueUse keeps its last answer once the element is
+    // gone, so the bar must not wait for a new one.
+    inviteOnScreen.current!.value = true;
+    await flushPromises();
+    expect(bar.isVisible()).toBe(false);
+    await wrapper.get('[data-testid="group-invite-toggle"]').trigger("click");
+    expect(bar.isVisible()).toBe(true);
     wrapper.unmount();
   });
 

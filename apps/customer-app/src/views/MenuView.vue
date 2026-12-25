@@ -122,7 +122,7 @@
                 <InvitePanel
                   v-if="showGroupInvite"
                   ref="invitePanel"
-                  class="!bg-transparent !p-0 !shadow-none"
+                  class="mt-5 !bg-transparent !p-0 !shadow-none"
                   :share-code="groupOrder.groupOrder.value?.shareCode ?? ''"
                   :share-link="groupOrder.getShareLink()"
                 />
@@ -424,7 +424,11 @@ const hasRedirectedInvalidTable = ref(false);
 const showGroupStartForm = ref(false);
 const showGroupInvite = ref(false);
 const invitePanel = ref<InstanceType<typeof InvitePanel> | null>(null);
-const isInviteOnScreen = useElementVisibility(invitePanel);
+const isInviteInView = useElementVisibility(invitePanel);
+/** VueUse keeps its last answer once the element is gone. */
+const isInviteOnScreen = computed(
+  () => showGroupInvite.value && isInviteInView.value,
+);
 const groupHostName = ref("");
 const groupOrderError = ref("");
 const isCreatingGroupOrder = ref(false);

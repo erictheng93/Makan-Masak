@@ -142,6 +142,30 @@ describe("useGroupOrder — data layer", () => {
     expect(group.recoveryCode.value).toBe("recovery-1");
   });
 
+  it("asks for a scan when this phone has not scanned the table", async () => {
+    localStorage.removeItem("makanmakan_table_qr:rest-1:7");
+    const group = useGroupOrder({ restaurantId: "rest-1", tableId: "7" });
+
+    expect(await group.createGroupOrder({ hostName: "Alex" })).toBeNull();
+
+    // The server refuses it every time, so the reason has to say what helps.
+    expect(group.error.value).toBe("toast.orderSubmitQrInvalid");
+    expect(apiClient.post).not.toHaveBeenCalled();
+  });
+
+  it("asks for a new scan when the table's code was replaced", async () => {
+    localStorage.setItem("makanmakan_table_qr:rest-1:7", "old-qr");
+    const group = useGroupOrder({ restaurantId: "rest-1", tableId: "7" });
+    vi.mocked(apiClient.post).mockRejectedValueOnce({
+      code: "TABLE_QR_STALE",
+      status: 409,
+    });
+
+    expect(await group.createGroupOrder({ hostName: "Alex" })).toBeNull();
+
+    expect(group.error.value).toBe("toast.orderSubmitQrInvalid");
+  });
+
   /**
    * `table_id` is an integer column and the create schema is `z.number()` — it
    * rejects "7" outright rather than coercing it. Route params arrive as
@@ -150,6 +174,7 @@ describe("useGroupOrder — data layer", () => {
    * string going out. This is the assertion that failed in production.
    */
   it("sends the table id as a number the create endpoint will accept", async () => {
+    localStorage.setItem("makanmakan_table_qr:rest-1:7", "signed-qr");
     const group = useGroupOrder({ restaurantId: "rest-1", tableId: "7" });
     vi.mocked(apiClient.post).mockResolvedValueOnce(createResponse());
     vi.mocked(apiClient.get).mockResolvedValueOnce(summaryResponse());
@@ -179,6 +204,7 @@ describe("useGroupOrder — data layer", () => {
   });
 
   it("marks the created group order active for the current restaurant table", async () => {
+    localStorage.setItem("makanmakan_table_qr:rest-1:7", "signed-qr");
     const group = useGroupOrder({ restaurantId: "rest-1", tableId: "7" });
     vi.mocked(apiClient.post).mockResolvedValueOnce(createResponse());
     vi.mocked(apiClient.get).mockResolvedValueOnce(summaryResponse());
