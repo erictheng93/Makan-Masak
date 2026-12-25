@@ -6067,6 +6067,8 @@ const enUS: Messages = {
       "No ingredients added yet. Search and add ingredients above.",
   },
   forecast: {
+    generating: "Generating…",
+    accuracyLoadFailed: "Couldn’t load accuracy data",
     title: "Demand Forecast",
     subtitle: "AI-powered demand prediction for menu items and ingredients",
     generate: "Generate Forecast",

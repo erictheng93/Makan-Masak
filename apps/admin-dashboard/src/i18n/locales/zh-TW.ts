@@ -6059,6 +6059,8 @@ const zhTWCore = {
 
   // 需求預測
   forecast: {
+    generating: "產生中…",
+    accuracyLoadFailed: "無法載入準確率資料",
     title: "需求預測",
     subtitle: "AI 驅動的菜品與食材需求預測",
     generate: "產生預測",

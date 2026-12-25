@@ -5945,6 +5945,8 @@ const viVN: Messages = {
     noRecipeEntries: "Chưa thêm nguyên liệu. Tìm và thêm nguyên liệu ở trên.",
   },
   forecast: {
+    generating: "Đang tạo…",
+    accuracyLoadFailed: "Không tải được dữ liệu độ chính xác",
     title: "Dự báo nhu cầu",
     subtitle: "Dự báo nhu cầu món ăn và nguyên liệu bằng AI",
     generate: "Tạo dự báo",

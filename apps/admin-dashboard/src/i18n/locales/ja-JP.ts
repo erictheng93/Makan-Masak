@@ -5946,6 +5946,8 @@ const jaJP: Messages = {
       "食材がまだ追加されていません。上から検索して追加してください。",
   },
   forecast: {
+    generating: "生成中…",
+    accuracyLoadFailed: "精度データを読み込めませんでした",
     title: "需要予測",
     subtitle: "AIによるメニューと食材の需要予測",
     generate: "予測を生成",

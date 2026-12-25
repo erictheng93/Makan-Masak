@@ -5975,6 +5975,8 @@ const idID: Messages = {
     noRecipeEntries: "Belum ada bahan. Cari dan tambahkan bahan di atas.",
   },
   forecast: {
+    generating: "Membuat…",
+    accuracyLoadFailed: "Gagal memuat data akurasi",
     title: "Prakiraan Permintaan",
     subtitle: "Prakiraan permintaan menu dan bahan berbasis AI",
     generate: "Buat Prakiraan",

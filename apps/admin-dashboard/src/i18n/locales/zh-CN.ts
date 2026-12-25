@@ -5778,6 +5778,8 @@ const zhCN: Messages = {
     noRecipeEntries: "尚未添加食材。请在上方搜索并添加食材。",
   },
   forecast: {
+    generating: "生成中…",
+    accuracyLoadFailed: "无法载入准确率数据",
     title: "需求预测",
     subtitle: "AI 驱动的菜品与食材需求预测",
     generate: "生成预测",
