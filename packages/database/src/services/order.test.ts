@@ -670,6 +670,40 @@ describe("OrderService order pricing", () => {
     expect(listed.orders[0]?.paymentStatus).toBe("partial_refunded");
   });
 
+  // Few rows are open, so an open-only list must not walk the restaurant's
+  // whole history in date order; a closed-only list must (sorting it is worse).
+  it.each([
+    [["pending", "confirmed", "preparing", "ready"], "status=?"],
+    [["delivered", "paid"], "orders_restaurant_created_idx"],
+    [["pending", "paid"], "orders_restaurant_created_idx"],
+  ])("plans the %j list around %s", async (status, expected) => {
+    const d1 = testDb.bindings.DB;
+    const statements: string[] = [];
+    const service = new OrderService(
+      {
+        prepare: (text: string) => {
+          statements.push(text);
+          return d1.prepare(text);
+        },
+        batch: d1.batch.bind(d1),
+      } as unknown as typeof d1,
+      { JWT_SECRET: "test" },
+    );
+
+    await service.getOrders({ restaurantId, status });
+
+    const query = statements.find((text) =>
+      /from "orders".*order by/is.test(text),
+    )!;
+    const plan = await testDb.bindings.DB.prepare(`EXPLAIN QUERY PLAN ${query}`)
+      .bind(...Array.from(query.matchAll(/\?/g), () => "x"))
+      .all<{ detail: string }>();
+    const rootStep = plan.results.find((row) =>
+      /^SEARCH orders USING INDEX/.test(row.detail),
+    );
+    expect(rootStep?.detail).toContain(expected);
+  });
+
   it("searches the complete order set by customer name", async () => {
     const service = new OrderService(testDb.bindings.DB, {
       JWT_SECRET: "test",
