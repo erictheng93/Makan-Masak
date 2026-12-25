@@ -928,7 +928,7 @@ describe("SettingsView shop QR management", () => {
         ),
       );
 
-    expect(desktopCheckbox.isVisible()).toBe(false);
+    expect(desktopCheckbox?.isVisible()).toBe(false);
   });
 
   it("blocks enabling shop mode until at least one fulfillment method is enabled", async () => {
@@ -978,7 +978,7 @@ describe("SettingsView shop QR management", () => {
           "settings.qrcode.enableShopMode",
         ),
       );
-    await shopModeCheckbox.setValue(true);
+    await shopModeCheckbox?.setValue(true);
     await flushPromises();
 
     expect(api.put).not.toHaveBeenCalledWith(
