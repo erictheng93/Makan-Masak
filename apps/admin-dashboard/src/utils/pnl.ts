@@ -250,10 +250,10 @@ export function pnlStatus(netCents: number): PnlStatus {
 }
 
 /** Surface + text colours for a net-profit banner. */
-export const PNL_STATUS_CLASS: Record<PnlStatus, string> = {
-  profit: "bg-ios-green-soft text-ios-green-deep",
-  loss: "bg-ios-red-soft text-ios-red-deep",
-  even: "bg-ios-bg text-ios-text",
+export const PNL_STATUS_BADGE: Record<PnlStatus, string> = {
+  profit: "badge badge-success",
+  loss: "badge badge-danger",
+  even: "badge",
 };
 
 export function pnlStatusLabel(
