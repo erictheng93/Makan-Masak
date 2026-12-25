@@ -31,7 +31,7 @@ function contrast(a: string, b: string) {
 const apps = { admin, customer, kitchen, portal, onboarding };
 
 describe.each(Object.entries(apps))("%s theme", (_app, config) => {
-  const themes = themesOf(config.presets[0]);
+  const themes = themesOf(config.presets?.[0] as ReturnType<typeof uiPreset>);
 
   it.each(Object.entries(themes))(
     "keeps every text colour readable in %s",
