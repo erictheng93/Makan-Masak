@@ -36,18 +36,12 @@ function mountKanbanBoard() {
     global: {
       stubs: {
         DragDropOrderBoard: {
-          emits: [
-            "start-cooking",
-            "mark-ready",
-            "view-details",
-            "toggle-selection",
-          ],
+          emits: ["start-cooking", "mark-ready", "view-details"],
           template: `
             <div>
               <button data-testid="start" @click="$emit('start-cooking', 1001, 501)" />
               <button data-testid="ready" @click="$emit('mark-ready', 1001, 501)" />
               <button data-testid="details" @click="$emit('view-details', pendingOrders[0])" />
-              <button data-testid="toggle" @click="$emit('toggle-selection', 1001)" />
             </div>
           `,
           props: ["pendingOrders", "preparingOrders", "readyOrders"],
@@ -64,11 +58,9 @@ describe("KanbanBoard", () => {
     await wrapper.get('[data-testid="start"]').trigger("click");
     await wrapper.get('[data-testid="ready"]').trigger("click");
     await wrapper.get('[data-testid="details"]').trigger("click");
-    await wrapper.get('[data-testid="toggle"]').trigger("click");
 
     expect(wrapper.emitted("start-cooking")).toEqual([[1001, 501]]);
     expect(wrapper.emitted("mark-ready")).toEqual([[1001, 501]]);
     expect(wrapper.emitted("view-details")).toEqual([[order]]);
-    expect(wrapper.emitted("toggle-selection")).toEqual([[1001]]);
   });
 });

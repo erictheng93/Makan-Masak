@@ -18,12 +18,11 @@ const emit = defineEmits<{
   "start-cooking": [orderId: string | number, itemId: number];
   "mark-ready": [orderId: string | number, itemId: number];
   "view-details": [order: KitchenOrder];
-  "toggle-selection": [orderId: string | number];
 }>();
 </script>
 
 <template>
-  <div class="kanban-board h-full">
+  <div class="kanban-board">
     <DragDropOrderBoard
       v-bind="$attrs"
       :pending-orders="pendingOrders"
@@ -36,7 +35,6 @@ const emit = defineEmits<{
       "
       @mark-ready="(orderId, itemId) => emit('mark-ready', orderId, itemId)"
       @view-details="(order) => emit('view-details', order)"
-      @toggle-selection="(orderId) => emit('toggle-selection', orderId)"
     />
   </div>
 </template>

@@ -1,265 +1,200 @@
 <template>
-  <div
+  <article
     :data-testid="`kitchen-order-card-${order.id}`"
-    :class="[
-      'kitchen-ticket relative overflow-hidden rounded-3xl',
-      isUrgent
-        ? 'bg-ios-red-soft border-t-4 border-ios-red shadow-card'
-        : isCancelled
-          ? 'bg-white shadow-card opacity-45 ' + statusBorderClass
-          : 'bg-white shadow-card ' + statusBorderClass,
-    ]"
+    class="kitchen-ticket ui-panel p-4"
+    :class="{ 'opacity-45': isCancelled }"
   >
-    <!-- URGENT corner badge -->
+    <!-- Table and waiting time: what a cook reads from across the room. -->
+    <div class="flex flex-wrap items-baseline justify-between gap-x-3">
+      <h3
+        class="min-w-0 text-4xl font-bold leading-tight [overflow-wrap:anywhere]"
+      >
+        <span v-if="table !== undefined" data-testid="kitchen-order-table">
+          {{ t("orders.table") }} {{ table }}
+        </span>
+        <span v-else :data-order-type="orderType">{{ orderTypeLabel }}</span>
+      </h3>
+      <span
+        class="ml-auto text-3xl font-bold tabular-nums"
+        :class="{ 'text-ios-red': isUrgent }"
+      >
+        {{ formatElapsedTime(order.elapsedTime) }}
+      </span>
+    </div>
+
     <div
-      v-if="isUrgent"
-      class="absolute top-0 right-0 bg-red-700 text-white text-xs font-extrabold px-2.5 py-1 rounded-bl-xl tracking-wide"
+      class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ios-secondary"
     >
-      {{ t("orders.urgent") }}
+      <span v-if="isUrgent" class="badge badge-danger">
+        {{ t("orders.urgent") }}
+      </span>
+      <span
+        v-if="table !== undefined"
+        class="badge"
+        :data-order-type="orderType"
+      >
+        {{ orderTypeLabel }}
+      </span>
+      <span v-if="platformLabel" class="badge">{{ platformLabel }}</span>
+      <span :class="{ 'line-through': isCancelled }">
+        {{ order.orderNumber }}
+      </span>
+      <span class="ml-auto tabular-nums">
+        {{ formatOrderTime(order.createdAt) }}
+      </span>
+      <span
+        v-if="order.customerName && showCustomerNames"
+        class="flex basis-full items-center gap-1.5"
+      >
+        <UserIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
+        {{ order.customerName }}
+      </span>
     </div>
 
-    <div class="ticket-content p-5">
-      <!-- Row 1: Order number + Table number -->
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <span
-          :class="[
-            'ticket-number text-2xl font-extrabold text-ios-text',
-            isCancelled && 'line-through',
-          ]"
-        >
-          {{ order.orderNumber }}
-        </span>
-        <span
-          v-if="order.tableName && order.tableName !== 'No Table'"
-          data-testid="kitchen-order-table"
-          class="text-lg font-bold text-blue-700"
-        >
-          {{ t("orders.table") }} {{ displayTableName }}
-        </span>
-      </div>
-
-      <!-- Row 2: Badges + Elapsed time -->
-      <div class="flex items-center justify-between mb-3 flex-wrap gap-y-1">
-        <div class="flex items-center gap-1.5 flex-wrap">
-          <!-- Order type badge -->
-          <span
-            :class="orderTypeBadge.class"
-            :data-order-type="order.deliveryInfo?.type ?? 'dine_in'"
-            class="rounded-full px-2.5 py-0.5 text-sm font-semibold"
+    <ul
+      class="mt-3 divide-y divide-ios-separator border-t border-ios-separator"
+    >
+      <li
+        v-for="item in order.items"
+        :key="item.id"
+        class="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 py-3"
+      >
+        <div class="min-w-[9rem] flex-1 [overflow-wrap:anywhere]">
+          <p
+            class="text-xl font-semibold leading-snug"
+            :class="{ 'text-ios-secondary line-through': isDone(item) }"
           >
-            {{ orderTypeBadge.label }}
-          </span>
-
-          <!-- Platform badge (only if not direct) -->
-          <span
-            v-if="order.orderSource && order.orderSource !== 'direct'"
-            :class="platformBadge.class"
-            class="rounded-full px-2.5 py-0.5 text-sm font-semibold"
-          >
-            {{ platformBadge.label }}
-          </span>
-        </div>
-
-        <!-- Elapsed time -->
-        <div class="text-right">
-          <div :class="elapsedTimeClass">
-            {{ formatElapsedTime(order.elapsedTime) }}
-          </div>
-          <div class="text-xs text-ios-secondary">
-            {{ formatOrderTime(order.createdAt) }}
-          </div>
-        </div>
-      </div>
-
-      <!-- Customer info -->
-      <div v-if="order.customerName && showCustomerNames" class="mb-3">
-        <div class="flex items-center gap-1.5 text-sm text-ios-secondary">
-          <UserIcon class="w-4 h-4 shrink-0" />
-          <span>{{ order.customerName }}</span>
-        </div>
-      </div>
-
-      <!-- Item list -->
-      <div class="mb-4 divide-y divide-ios-bg">
-        <div
-          v-for="item in order.items"
-          :key="item.id"
-          class="py-2 first:pt-0 last:pb-0"
-        >
-          <div class="ticket-item-row flex items-center justify-between">
-            <!-- Item name + quantity + status icon -->
-            <div class="flex items-center gap-2 flex-1 min-w-0">
-              <span
-                class="ticket-item-name text-lg font-semibold text-ios-text"
-              >
-                {{ item.name }}
-              </span>
-              <span class="text-sm text-ios-secondary shrink-0">
-                ×{{ item.quantity }}
-              </span>
-              <component
-                :is="getItemStatusIcon(item.status)"
-                :class="getItemStatusClass(item.status)"
-                class="w-4 h-4 shrink-0"
-              />
-            </div>
-
-            <!-- Per-item action + estimated time -->
-            <div
-              class="ticket-item-controls flex items-center gap-2 ml-3 shrink-0"
-            >
-              <div
-                v-if="item.estimatedTime && showEstimatedTime"
-                class="flex flex-col items-center text-ios-secondary"
-              >
-                <ClockIcon class="w-4 h-4" />
-                <span class="text-xs"
-                  >{{ item.estimatedTime }}{{ t("time.min") }}</span
-                >
-              </div>
-
-              <button
-                v-if="statusType !== 'ready' && item.status === 'pending'"
-                class="btn-primary btn-sm"
-                :data-testid="`kitchen-item-start-${order.id}-${item.id}`"
-                :title="t('orders.startPreparing')"
-                @click.stop="handleStartCooking(item.id)"
-              >
-                {{ t("orders.startItem") }}
-              </button>
-              <button
-                v-else-if="
-                  statusType !== 'ready' && item.status === 'preparing'
-                "
-                class="min-h-[56px] px-3 py-1 rounded-full bg-green-700 text-white text-sm font-semibold"
-                :data-testid="`kitchen-item-ready-${order.id}-${item.id}`"
-                :title="t('orders.markComplete')"
-                @click.stop="handleMarkReady(item.id)"
-              >
-                {{ t("orders.completeItem") }}
-              </button>
-              <span
-                v-else-if="item.status === 'ready'"
-                class="text-sm px-3 py-1 rounded-full bg-ios-bg text-ios-secondary font-semibold"
-              >
-                {{ t("orders.itemCompleted") }}
-              </span>
-            </div>
-          </div>
-
-          <!-- Item notes -->
-          <div
-            v-if="item.notes"
-            class="mt-1.5 flex items-start gap-1.5 bg-ios-orange-soft rounded-lg px-2 py-1.5"
-          >
-            <ZapIcon class="w-3.5 h-3.5 text-ios-orange-deep shrink-0 mt-0.5" />
-            <span class="text-sm text-ios-orange-deep">{{ item.notes }}</span>
-          </div>
-
-          <!-- Customizations -->
-          <div
-            v-if="item.customizations && item.customizations.length"
-            class="mt-1 text-sm text-ios-blue"
-          >
-            <span class="font-medium">{{ t("orders.customization") }}</span>
+            <span class="tabular-nums">{{ item.quantity }}×</span>
+            {{ item.name }}
+          </p>
+          <p v-if="item.customizations?.length" class="mt-0.5 text-base">
             {{ item.customizations.join("、") }}
-          </div>
-        </div>
-      </div>
-
-      <!-- Order notes -->
-      <div
-        v-if="order.notes"
-        class="mb-4 flex items-start gap-2 bg-ios-orange-soft rounded-lg p-2"
-      >
-        <ZapIcon class="w-4 h-4 text-ios-orange-deep shrink-0 mt-0.5" />
-        <span class="text-sm text-ios-orange-deep">{{ order.notes }}</span>
-      </div>
-
-      <!-- Delivery info -->
-      <div
-        v-if="order.deliveryInfo?.type === 'delivery'"
-        class="mb-4 p-3 bg-ios-blue-soft rounded-xl text-sm text-ios-blue-deep space-y-1"
-      >
-        <div class="font-semibold">{{ t("orders.deliveryInfo") }}</div>
-        <div v-if="order.deliveryInfo.address">
-          📍 {{ order.deliveryInfo.address }}
-        </div>
-        <div v-if="order.deliveryInfo.phone">
-          📞 {{ order.deliveryInfo.phone }}
-        </div>
-        <div v-if="order.deliveryInfo.instructions" class="italic opacity-80">
-          💬 {{ order.deliveryInfo.instructions }}
-        </div>
-      </div>
-      <div
-        v-else-if="order.deliveryInfo?.type === 'takeaway'"
-        class="mb-4 p-3 bg-ios-orange-soft rounded-xl text-sm text-ios-orange-deep font-semibold"
-      >
-        {{ t("orders.takeawayNote") }}
-      </div>
-
-      <!-- Progress bar (preparing orders with estimated time) -->
-      <div
-        v-if="statusType === 'preparing' && order.estimatedTime"
-        class="mb-4"
-      >
-        <div class="flex justify-between text-xs text-ios-secondary mb-1">
-          <span>{{ t("orders.progress") }}</span>
-          <span>{{ getProgressPercentage(order) }}%</span>
-        </div>
-        <div class="w-full bg-ios-bg rounded-full h-1.5">
-          <div
-            class="bg-ios-blue h-1.5 rounded-full transition-all duration-300"
-            :style="{ width: `${getProgressPercentage(order)}%` }"
-          />
-        </div>
-      </div>
-
-      <!-- Action footer -->
-      <div class="flex items-center justify-between gap-2">
-        <!-- Primary action button (full-width pill) -->
-        <button
-          v-if="statusType === 'pending'"
-          class="btn-primary btn-lg flex-1"
-          :data-testid="`kitchen-order-start-${order.id}`"
-          @click="handleStartAll"
-        >
-          <PlayIcon class="w-4 h-4" />
-          {{ t("orders.startPreparing") }}
-        </button>
-        <button
-          v-else-if="statusType === 'preparing'"
-          class="flex-1 min-h-[56px] rounded-full py-3 font-bold text-white bg-green-700 flex items-center justify-center gap-2"
-          :data-testid="`kitchen-order-ready-${order.id}`"
-          @click="handleMarkAllReady"
-        >
-          <CheckIcon class="w-4 h-4" />
-          {{ t("orders.markCompleteBtn") }}
-        </button>
-        <p
-          v-else-if="statusType === 'ready'"
-          data-status="awaiting-pickup"
-          class="flex-1 flex items-center gap-2 font-semibold text-green-800"
-        >
-          <ClockIcon class="w-4 h-4" aria-hidden="true" />
-          {{ t("orders.awaitingPickup") }}
-        </p>
-
-        <!-- Secondary: view details -->
-        <div class="flex items-center gap-2 shrink-0">
-          <button
-            class="btn-secondary btn-icon"
-            :title="t('orders.viewDetails')"
-            :aria-label="t('orders.viewDetails')"
-            @click="$emit('view-details', order)"
+          </p>
+          <p
+            v-if="item.notes"
+            class="mt-0.5 text-base font-semibold text-ios-orange"
           >
-            <EyeIcon class="w-5 h-5" />
-          </button>
+            {{ item.notes }}
+          </p>
+          <p
+            v-if="item.estimatedTime && showEstimatedTime && !isDone(item)"
+            class="mt-0.5 flex items-center gap-1 text-sm text-ios-secondary"
+          >
+            <ClockIcon class="h-4 w-4" aria-hidden="true" />
+            {{ item.estimatedTime }}{{ t("time.min") }}
+          </p>
         </div>
+
+        <button
+          v-if="statusType !== 'ready' && item.status === 'pending'"
+          type="button"
+          class="btn-secondary btn-lg shrink-0"
+          :data-testid="`kitchen-item-start-${order.id}-${item.id}`"
+          :title="t('orders.startPreparing')"
+          @click.stop="emit('start-cooking', order.id, item.id)"
+        >
+          {{ t("orders.startItem") }}
+        </button>
+        <button
+          v-else-if="statusType !== 'ready' && item.status === 'preparing'"
+          type="button"
+          class="btn-secondary btn-lg shrink-0"
+          :data-testid="`kitchen-item-ready-${order.id}-${item.id}`"
+          :title="t('orders.markComplete')"
+          @click.stop="emit('mark-ready', order.id, item.id)"
+        >
+          {{ t("orders.completeItem") }}
+        </button>
+        <span
+          v-else-if="isDone(item)"
+          class="flex shrink-0 items-center gap-1 text-sm font-semibold text-ios-secondary"
+        >
+          <CheckIcon class="h-4 w-4" aria-hidden="true" />
+          {{ t("orders.itemCompleted") }}
+        </span>
+      </li>
+    </ul>
+
+    <p
+      v-if="order.notes"
+      class="flex items-start gap-2 border-t border-ios-separator py-3 text-base font-semibold text-ios-orange"
+    >
+      <MessageSquare class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+      {{ order.notes }}
+    </p>
+
+    <div
+      v-if="order.deliveryInfo?.type === 'delivery'"
+      class="space-y-1 border-t border-ios-separator py-3 text-sm"
+    >
+      <p
+        v-for="[icon, text] in deliveryLines"
+        :key="text"
+        class="flex items-start gap-2"
+      >
+        <component
+          :is="icon"
+          class="mt-0.5 h-4 w-4 shrink-0 text-ios-secondary"
+          aria-hidden="true"
+        />
+        {{ text }}
+      </p>
+    </div>
+
+    <!-- Progress bar (preparing orders with estimated time) -->
+    <div v-if="statusType === 'preparing' && order.estimatedTime" class="mb-3">
+      <div class="mb-1 flex justify-between text-xs text-ios-secondary">
+        <span>{{ t("orders.progress") }}</span>
+        <span>{{ progress }}%</span>
+      </div>
+      <div class="h-1.5 w-full rounded-full bg-ios-bg">
+        <div
+          class="h-1.5 rounded-full bg-ios-blue"
+          :style="{ width: `${progress}%` }"
+        />
       </div>
     </div>
-  </div>
+
+    <div class="flex items-center gap-3 border-t border-ios-separator pt-3">
+      <button
+        v-if="statusType === 'pending'"
+        type="button"
+        class="btn-primary btn-lg flex-1 !text-lg"
+        :data-testid="`kitchen-order-start-${order.id}`"
+        @click="handleStartAll"
+      >
+        <PlayIcon class="h-5 w-5" aria-hidden="true" />
+        {{ t("orders.startPreparing") }}
+      </button>
+      <button
+        v-else-if="statusType === 'preparing'"
+        type="button"
+        class="btn-primary btn-lg flex-1 !text-lg"
+        :data-testid="`kitchen-order-ready-${order.id}`"
+        @click="handleMarkAllReady"
+      >
+        <CheckIcon class="h-5 w-5" aria-hidden="true" />
+        {{ t("orders.markCompleteBtn") }}
+      </button>
+      <p
+        v-else
+        data-status="awaiting-pickup"
+        class="flex flex-1 items-center gap-2 text-lg font-semibold text-ios-green"
+      >
+        <ClockIcon class="h-5 w-5" aria-hidden="true" />
+        {{ t("orders.awaitingPickup") }}
+      </p>
+      <button
+        type="button"
+        class="btn-ghost btn-icon"
+        :title="t('orders.viewDetails')"
+        :aria-label="t('orders.viewDetails')"
+        @click="emit('view-details', order)"
+      >
+        <EyeIcon class="h-5 w-5" aria-hidden="true" />
+      </button>
+    </div>
+  </article>
 </template>
 
 <script setup lang="ts">
@@ -269,15 +204,16 @@ import {
   PlayIcon,
   CheckIcon,
   EyeIcon,
-  ZapIcon,
-  CheckCircleIcon,
-  FlameIcon,
+  MapPin,
+  Phone,
+  MessageSquare,
 } from "lucide-vue-next";
 import { computed } from "vue";
 import { useI18n } from "@/i18n";
 import { useSettingsStore } from "@/stores/settings";
-import type { KitchenOrder } from "@/types";
+import type { KitchenOrder, KitchenOrderItem } from "@/types";
 import { itemIdsToFinish, itemIdsToStart } from "@/utils/items";
+import { tableLabel } from "@/utils/table";
 import { storeToRefs } from "pinia";
 
 // Props
@@ -304,117 +240,50 @@ const { showEstimatedTime, showCustomerNames } = storeToRefs(settingsStore);
 // Derived state
 const isUrgent = computed(() => props.order.priority === "urgent");
 const isCancelled = computed(() => props.order.status === "cancelled");
+const table = computed(() => tableLabel(props.order.tableName));
+const isDone = (item: KitchenOrderItem) =>
+  item.status === "ready" || item.status === "completed";
 
-// Strip translated table prefixes only when they are followed by a separator,
-// so names like "Tabletop" or "桌子" remain intact.
-const displayTableName = computed(() => {
-  const name = props.order.tableName ?? "";
-  return name.replace(/^(Table|桌)[\s-]+/i, "");
-});
+const orderType = computed(() => props.order.deliveryInfo?.type ?? "dine_in");
+const orderTypeLabel = computed(() =>
+  t(
+    {
+      dine_in: "orderType.dineIn",
+      takeaway: "orderType.takeaway",
+      delivery: "orderType.delivery",
+    }[orderType.value],
+  ),
+);
 
-const statusBorderClass = computed(() => {
-  if (props.order.status === "cancelled")
-    return "border-t-4 border-ios-secondary";
-  const map: Record<string, string> = {
-    pending: "border-t-4 border-ios-orange",
-    preparing: "border-t-4 border-ios-blue",
-    ready: "border-t-4 border-ios-green",
-  };
-  return map[props.statusType] || "border-t-4 border-ios-orange";
-});
-
-// Order Type Badge
-const orderTypeBadge = computed(() => {
-  const type = props.order.deliveryInfo?.type ?? "dine_in";
-  const badges: Record<string, { label: string; class: string }> = {
-    dine_in: {
-      label: t("orderType.dineIn"),
-      class: "bg-blue-100 text-blue-800",
-    },
-    takeaway: {
-      label: t("orderType.takeaway"),
-      class: "bg-orange-100 text-orange-800",
-    },
-    delivery: {
-      label: t("orderType.delivery"),
-      class: "bg-teal-100 text-teal-800",
-    },
-  };
-  return badges[type] || badges.dine_in;
-});
-
-// Platform Source Badge
-const platformBadge = computed(() => {
+const PLATFORMS: Record<string, string> = {
+  uber_eats: "platform.uberEats",
+  foodpanda: "platform.foodpanda",
+  grabfood: "platform.grabFood",
+  market_checkout: "platform.marketCheckout",
+};
+const platformLabel = computed(() => {
   const source = props.order.orderSource ?? "direct";
-  const badges: Record<string, { label: string; class: string }> = {
-    uber_eats: {
-      label: t("platform.uberEats"),
-      class: "bg-green-100 text-green-800",
-    },
-    foodpanda: {
-      label: t("platform.foodpanda"),
-      class: "bg-red-100 text-red-800",
-    },
-    grabfood: {
-      label: t("platform.grabFood"),
-      class: "bg-green-100 text-green-800",
-    },
-    market_checkout: {
-      label: t("platform.marketCheckout"),
-      class: "bg-orange-100 text-orange-800",
-    },
-    direct: {
-      label: t("platform.direct"),
-      class: "bg-ios-bg text-ios-text",
-    },
-  };
-  return (
-    badges[source] || {
-      label: source,
-      class: "bg-ios-bg text-ios-text",
-    }
-  );
+  if (source === "direct") return "";
+  return PLATFORMS[source] ? t(PLATFORMS[source]) : source;
 });
 
-// Elapsed time class
-const elapsedTimeClass = computed(() => {
-  if (isUrgent.value) {
-    return "text-red-700 font-extrabold text-lg";
-  }
-  if (props.statusType === "preparing") {
-    return "text-blue-700 font-semibold text-lg";
-  }
-  return "text-ios-secondary text-sm";
+const deliveryLines = computed(() => {
+  const info = props.order.deliveryInfo;
+  return [
+    [MapPin, info?.address],
+    [Phone, info?.phone],
+    [MessageSquare, info?.instructions],
+  ].filter((line): line is [typeof MapPin, string] => !!line[1]);
 });
 
-// Item status icon (using lucide-vue-next equivalents)
-const getItemStatusIcon = (status: string) => {
-  const icons: Record<string, unknown> = {
-    pending: ClockIcon,
-    preparing: FlameIcon,
-    ready: CheckCircleIcon,
-    completed: CheckCircleIcon,
-  };
-  return icons[status] || ClockIcon;
-};
-
-const getItemStatusClass = (status: string) => {
-  const classes: Record<string, string> = {
-    pending: "text-ios-orange",
-    preparing: "text-ios-blue",
-    ready: "text-ios-green",
-    completed: "text-ios-green",
-  };
-  return classes[status] || "text-ios-secondary";
-};
-
-const getProgressPercentage = (order: KitchenOrder) => {
-  if (!order.estimatedTime) return 0;
-  return Math.min(
-    100,
-    Math.round((order.elapsedTime / order.estimatedTime) * 100),
-  );
-};
+const progress = computed(() =>
+  props.order.estimatedTime
+    ? Math.min(
+        100,
+        Math.round((props.order.elapsedTime / props.order.estimatedTime) * 100),
+      )
+    : 0,
+);
 
 // Methods
 const formatElapsedTime = (minutes: number) => {
@@ -433,14 +302,6 @@ const formatOrderTime = (dateString: string) => {
     minute: "2-digit",
     hour12: false,
   });
-};
-
-const handleStartCooking = (itemId: number) => {
-  emit("start-cooking", props.order.id, itemId);
-};
-
-const handleMarkReady = (itemId: number) => {
-  emit("mark-ready", props.order.id, itemId);
 };
 
 const handleStartAll = () => {

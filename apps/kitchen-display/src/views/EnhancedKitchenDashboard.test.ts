@@ -16,7 +16,6 @@ const stubWithIsConnected = (name: string) =>
   });
 const stubs = {
   KitchenHeader: stubWithIsConnected("KitchenHeader"),
-  ConnectionStatus: stubWithIsConnected("ConnectionStatus"),
 };
 
 const mocks = vi.hoisted(() => ({

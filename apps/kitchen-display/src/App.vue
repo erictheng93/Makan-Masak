@@ -95,3 +95,16 @@ onUnmounted(() => {
   document.removeEventListener("keydown", handleKeyDown);
 });
 </script>
+
+<style>
+/* Wall screens already start at 18px or 20px (main.css), so "large" and
+   "extra large" have to start above that to change anything there. */
+@media (min-width: 1920px) {
+  html.text-lg {
+    font-size: 1.25rem;
+  }
+  html.text-xl {
+    font-size: 1.5rem;
+  }
+}
+</style>

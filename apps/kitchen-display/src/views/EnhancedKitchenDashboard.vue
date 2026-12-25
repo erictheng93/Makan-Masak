@@ -1,11 +1,13 @@
 <template>
   <div
-    class="kitchen-page ui-page bg-ios-bg min-h-screen"
+    class="kitchen-page min-h-screen bg-ios-bg"
     data-testid="kitchen-dashboard"
   >
     <!-- Kitchen Header (fixed top) -->
     <KitchenHeader
       :is-connected="isRealtimeConnected"
+      :connection-status="realtimeConnectionStatus"
+      :urgent-count="stats.urgentOrders"
       :view-mode="viewMode"
       @logout="handleLogout"
       @refresh="handleRefresh"
@@ -16,22 +18,33 @@
       @update:view-mode="setViewMode"
     />
 
-    <!-- Main Content -->
-    <main class="px-5 py-6">
-      <OfflineStatus class="mb-4" />
+    <main class="px-4 pb-6 pt-2 sm:px-5">
+      <OfflineStatus class="mb-3" />
 
-      <!-- Stats Bar -->
-      <div class="mb-5">
-        <OrderStats
-          :stats="stats"
-          :loading="isLoading"
-          @refresh="handleRefresh"
-        />
+      <div
+        v-if="ordersError && lastUpdated === null"
+        role="alert"
+        class="ui-panel ui-empty-state"
+      >
+        <AlertTriangle aria-hidden="true" />
+        <h2>{{ t("kitchen.loadOrdersFailed") }}{{ ordersError }}</h2>
+        <button type="button" class="btn-primary" @click="handleRefresh">
+          {{ t("common.retry") }}
+        </button>
+      </div>
+
+      <div
+        v-else-if="isInitialLoading && orders.length === 0"
+        role="status"
+        class="grid grid-cols-1 gap-3 md:grid-cols-3"
+      >
+        <span class="sr-only">{{ t("kitchen.loadingOrders") }}</span>
+        <div v-for="n in 3" :key="n" class="ui-skeleton h-80" />
       </div>
 
       <!-- Kanban Mode: KanbanBoard -->
       <KanbanBoard
-        v-if="viewMode === 'kanban'"
+        v-else-if="viewMode === 'kanban'"
         :pending-orders="filteredPendingOrders"
         :preparing-orders="filteredPreparingOrders"
         :ready-orders="filteredReadyOrders"
@@ -51,28 +64,16 @@
           />
         </div>
 
-        <!-- Empty State -->
-        <div
-          v-if="filteredOrders.length === 0 && !isInitialLoading"
-          class="flex flex-col items-center justify-center py-20 text-center"
-        >
-          <div
-            class="w-16 h-16 bg-white rounded-full shadow-card flex items-center justify-center mb-4"
-          >
-            <ClipboardList class="w-8 h-8 text-ios-secondary" />
-          </div>
-          <p class="text-ios-text font-semibold text-lg mb-1">
-            {{ t("kitchen.noOrders") }}
-          </p>
-          <p class="text-ios-secondary text-sm">
-            {{ t("kitchen.newOrdersHint") }}
-          </p>
+        <div v-if="filteredOrders.length === 0" class="ui-empty-state">
+          <ClipboardList aria-hidden="true" />
+          <h2>{{ t("kitchen.noOrders") }}</h2>
+          <p>{{ t("kitchen.newOrdersHint") }}</p>
         </div>
 
         <!-- Order Cards Grid -->
         <div
           v-else
-          class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"
+          class="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3"
         >
           <OrderCard
             v-for="order in filteredOrders"
@@ -85,21 +86,6 @@
           />
         </div>
       </template>
-
-      <!-- Loading Overlay -->
-      <div
-        v-if="isInitialLoading && orders.length === 0"
-        role="status"
-        :aria-label="t('kitchen.loadingOrders')"
-        class="fixed inset-0 bg-ios-bg/95 flex items-center justify-center z-50"
-      >
-        <div class="text-center">
-          <div class="loading-spinner w-12 h-12 mx-auto mb-4" />
-          <p class="text-base font-medium text-ios-secondary">
-            {{ t("kitchen.loadingOrders") }}
-          </p>
-        </div>
-      </div>
     </main>
 
     <!-- Order Details Modal -->
@@ -110,16 +96,6 @@
       @close="showDetailsModal = false"
       @update-status="handleUpdateOrderStatus"
     />
-
-    <!-- Connection Status Monitor -->
-    <ConnectionStatus
-      :connection-status="realtimeConnectionStatus"
-      :is-connected="isRealtimeConnected"
-      :reconnect-attempts="0"
-      :last-heartbeat="null"
-      @reconnect="reconnectRealtime"
-      @refresh="handleRefresh"
-    />
   </div>
 </template>
 
@@ -128,7 +104,7 @@ import { ref, computed, watch, onMounted, onUnmounted } from "vue";
 import { storeToRefs } from "pinia";
 import { useRouter } from "vue-router";
 import { useToast } from "vue-toastification";
-import { ClipboardList } from "lucide-vue-next";
+import { ClipboardList, AlertTriangle } from "lucide-vue-next";
 import { RealtimeEventType } from "@makanmasak/shared-types";
 import type { RealtimeEvent } from "@makanmasak/shared-types";
 import { useAuthStore } from "@/stores/auth";
@@ -147,12 +123,10 @@ import type {
 
 // Components
 import KitchenHeader from "@/components/layout/KitchenHeader.vue";
-import OrderStats from "@/components/stats/OrderStats.vue";
 import OrderCard from "@/components/orders/OrderCard.vue";
 import OrderFilters from "@/components/orders/OrderFilters.vue";
 import KanbanBoard from "@/components/orders/KanbanBoard.vue";
 import OrderDetailsModal from "@/components/orders/OrderDetailsModal.vue";
-import ConnectionStatus from "@/components/common/ConnectionStatus.vue";
 import OfflineStatus from "@/components/offline/OfflineStatus.vue";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import { sameOrderId } from "@/utils/orderId";
@@ -543,20 +517,3 @@ onUnmounted(() => {
   kitchenRealtime.disconnect();
 });
 </script>
-
-<style scoped>
-.loading-spinner {
-  @apply border-[3px] border-ios-bg border-t-ios-blue;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
-}
-</style>

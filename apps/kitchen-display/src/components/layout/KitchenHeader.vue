@@ -6,15 +6,23 @@
         <h1 class="truncate text-xl font-bold">{{ t("header.title") }}</h1>
         <span
           class="flex items-center gap-1.5 text-sm font-medium"
-          :class="isConnected ? 'text-ios-green' : 'text-ios-red'"
+          data-testid="kitchen-connection-status"
+          :data-connection-status="status"
+          :class="STATUS[status].text"
         >
-          <span
-            class="h-2.5 w-2.5 rounded-full"
-            :class="isConnected ? 'bg-ios-green' : 'bg-ios-red'"
-          />
-          {{ isConnected ? t("header.connected") : t("header.disconnected") }}
+          <span class="h-2.5 w-2.5 rounded-full" :class="STATUS[status].dot" />
+          {{ t(STATUS[status].label) }}
         </span>
       </div>
+
+      <!-- Late orders are counted once, here. -->
+      <span
+        v-if="urgentCount > 0"
+        class="badge badge-danger !text-base tabular-nums"
+        data-testid="kitchen-urgent-count"
+      >
+        {{ t("orders.urgent") }} {{ urgentCount }}
+      </span>
 
       <div class="ui-tabs" role="group">
         <button
@@ -28,7 +36,9 @@
         </button>
       </div>
 
-      <div class="ml-auto flex flex-wrap items-center gap-1">
+      <div
+        class="ml-auto flex w-full flex-wrap items-center justify-between sm:w-auto sm:justify-end sm:gap-1"
+      >
         <button
           v-if="!isConnected"
           type="button"
@@ -130,6 +140,7 @@ import ThemeToggle from "@makanmasak/shared/components/ThemeToggle.vue";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useI18n, type Locale } from "@/i18n";
 import { useSettingsStore } from "@/stores/settings";
+import type { ConnectionStatus } from "@/types";
 
 const { t, locale, switchLocale, supportedLocales } = useI18n();
 const { confirm } = useConfirmModal();
@@ -138,13 +149,42 @@ const { audioEnabled } = storeToRefs(settingsStore);
 
 interface Props {
   isConnected?: boolean;
+  connectionStatus?: ConnectionStatus;
+  urgentCount?: number;
   viewMode?: "kanban" | "grid";
 }
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
   isConnected: false,
+  connectionStatus: undefined,
+  urgentCount: 0,
   viewMode: "kanban",
 });
+
+const status = computed(
+  () =>
+    props.connectionStatus ??
+    (props.isConnected ? "connected" : "disconnected"),
+);
+const offline = {
+  text: "text-ios-red",
+  dot: "bg-ios-red",
+  label: "header.disconnected",
+};
+const STATUS = {
+  connected: {
+    text: "text-ios-green",
+    dot: "bg-ios-green",
+    label: "header.connected",
+  },
+  connecting: {
+    text: "text-ios-orange",
+    dot: "bg-ios-orange",
+    label: "connection.connecting",
+  },
+  disconnected: offline,
+  error: offline,
+};
 
 const emit = defineEmits<{
   logout: [];
