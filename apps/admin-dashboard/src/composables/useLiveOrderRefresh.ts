@@ -76,5 +76,11 @@ export function useLiveOrderRefresh(refresh: () => unknown) {
     stopWatch();
   });
 
-  return { isLive: () => status.value === "connected", load, waiting };
+  return {
+    isLive: () => status.value === "connected",
+    load,
+    waiting,
+    /** The same debounced refetch, for an event only one view cares about. */
+    refreshSoon: schedule,
+  };
 }

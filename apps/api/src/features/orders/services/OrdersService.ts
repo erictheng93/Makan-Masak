@@ -458,6 +458,10 @@ export class OrdersService implements IOrdersService {
     id: string,
     userId: string,
     caller?: CallerContext,
+    options: {
+      /** Hand the realtime work to waitUntil instead of awaiting it. */
+      defer?: (work: Promise<unknown>) => void;
+    } = {},
   ): Promise<Order | null> {
     const order = await this.getOrder(id);
     if (!order) return null;
@@ -470,6 +474,22 @@ export class OrdersService implements IOrdersService {
         "DELIVERY_ALREADY_CLAIMED",
       );
     }
+
+    // Reports a failure in its result; it never rejects.
+    const broadcast = this.realtimeBroadcastService.broadcastDeliveryClaimed({
+      type: RealtimeEventType.ORDER_DELIVERY_CLAIMED,
+      eventId: this.realtimeBroadcastService.generateEventId(),
+      timestamp: Date.now(),
+      restaurantId: String(claimed.restaurantId),
+      data: {
+        orderId: claimed.id,
+        deliveryAssignedTo: userId,
+        deliveryStartTime: claimed.deliveryStartTime,
+      },
+    });
+    if (options.defer) options.defer(broadcast);
+    else await broadcast;
+
     return claimed;
   }
 

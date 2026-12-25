@@ -20,6 +20,7 @@ import {
 import { OrdersService } from "../services/OrdersService";
 import { resolveCouponCustomerIdentity } from "../../guest-orders/services/guest-coupon-identity";
 import { assertShopOrderingEnabled } from "../services/shop-mode-gate";
+import { deferAfterResponse } from "../../../shared/utils/defer-after-response";
 import { resolveRestaurantIdFromJsonBody } from "../../../shared/utils/request-restaurant";
 import { assertOrderCouponsAllowed } from "../../coupons/services/coupons-module";
 import { ConsoleLogger } from "../../../core/monitoring";
@@ -730,6 +731,7 @@ app.post(
       id,
       String(user.id),
       toCallerContext(user),
+      { defer: deferAfterResponse(c) },
     );
     if (!order) throw notFound("Order not found");
 

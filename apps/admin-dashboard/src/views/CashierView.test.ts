@@ -348,7 +348,8 @@ describe("CashierView", () => {
     }
   });
 
-  it("leaves the refresh to order events while the socket is up", async () => {
+  // A payment taken on another device sends no event.
+  it("still refreshes every 15 seconds while the socket is up", async () => {
     const socket = useWebSocketService();
     const status = vi
       .spyOn(socket, "status", "get")
@@ -361,7 +362,6 @@ describe("CashierView", () => {
         vi.mocked(api.get).mock.calls.filter(([url]) => url === "/orders")
           .length;
 
-      await vi.advanceTimersByTimeAsync(45_000);
       expect(orderLoads()).toBe(1);
       await vi.advanceTimersByTimeAsync(15_000);
       expect(orderLoads()).toBe(2);

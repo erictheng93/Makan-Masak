@@ -1887,14 +1887,12 @@ const processRefund = () =>
 // Orders become payable when the kitchen and floor staff move them along, not
 // from anything done here, so the list has to refresh on its own. Skip a tick
 // mid-load or mid-payment so a settled order does not flicker back in.
-// Order events drive the refetch while the socket is up; the slow poll then is
-// only a safety net, since a payment taken elsewhere may not broadcast.
-const { isLive, load } = useLiveOrderRefresh(() => {
+// Order events refetch at once. The poll keeps its pace while the socket is up,
+// since a payment taken on another device sends no event.
+const { load } = useLiveOrderRefresh(() => {
   if (!isProcessing.value) return loadOrders();
 });
 const ordersPoller = createVisibilityAwarePoller({
-  isLive,
-  liveIntervalMs: 60_000,
   intervalMs: 15_000,
   onTick: () => {
     if (isLoadingOrders.value || isProcessing.value) return;

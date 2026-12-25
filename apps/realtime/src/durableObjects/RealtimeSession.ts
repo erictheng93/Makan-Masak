@@ -584,9 +584,10 @@ export class RealtimeSession implements DurableObject {
         );
       }
 
-      // 廚房事件 - 只有廚房和管理員接收
+      // 廚房與送菜事件 - 只有員工和管理員接收
       case RealtimeEventType.KITCHEN_ITEM_STATUS:
       case RealtimeEventType.KITCHEN_QUEUE_UPDATE:
+      case RealtimeEventType.ORDER_DELIVERY_CLAIMED:
         return role === "staff" || role === "admin";
 
       // 桌台事件 - 所有角色接收

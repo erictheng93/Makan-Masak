@@ -144,6 +144,8 @@ export enum RealtimeEventType {
   ORDER_STATUS_UPDATE = "order_status_update",
   ORDER_ITEM_STATUS_UPDATE = "order_item_status_update",
   ORDER_CANCELLED = "order_cancelled",
+  /** 送菜員接走一張待送的單；訂單狀態不變 */
+  ORDER_DELIVERY_CLAIMED = "order_delivery_claimed",
 
   // 廚房事件
   KITCHEN_ITEM_STATUS = "kitchen_item_status",
@@ -326,6 +328,21 @@ export interface OrderCancelledEvent extends BaseRealtimeEvent {
       userName: string;
       role: string;
     };
+  };
+}
+
+/**
+ * 送菜員接走訂單事件。欄位名稱與 Order 相同；只送到員工的房間
+ */
+export interface OrderDeliveryClaimedEvent extends BaseRealtimeEvent {
+  type: RealtimeEventType.ORDER_DELIVERY_CLAIMED;
+  data: {
+    /** 訂單 ID */
+    orderId: string;
+    /** 接走的人（使用者 ID） */
+    deliveryAssignedTo: string;
+    /** 接走的時間（Unix 毫秒） */
+    deliveryStartTime?: number | null;
   };
 }
 
@@ -566,6 +583,7 @@ export type RealtimeEvent =
   | OrderStatusUpdateEvent
   | OrderItemStatusUpdateEvent
   | OrderCancelledEvent
+  | OrderDeliveryClaimedEvent
   // 廚房事件
   | KitchenItemStatusEvent
   | KitchenQueueUpdateEvent

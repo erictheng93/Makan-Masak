@@ -12,7 +12,7 @@
 
 | 呼叫端 | 事件 |
 | --- | --- |
-| `OrdersService`、`order-finalization` | `new_order`、`order_status_update`、`order_cancelled` |
+| `OrdersService`、`order-finalization` | `new_order`、`order_status_update`、`order_cancelled`、`order_delivery_claimed` |
 | `KitchenService` | `order_item_status_update`、`kitchen_item_status` |
 | `MenuService` | `menu_availability_update`、`menu_item_update` |
 | `WaitingListService` | `waiting_list_joined/called/confirmed/seated/cancelled/expired` |

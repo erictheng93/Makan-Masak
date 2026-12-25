@@ -23,8 +23,8 @@
 
 | # | 動作 | 端點 | 狀態變化 |
 | --- | --- | --- | --- |
-| 1 | 待送清單 | `GET /orders?status=ready&restaurantId=...`，每 15 秒輪詢 | — |
-| 2 | 開始配送（領單） | `POST /orders/:id/delivery-claim`（role 0／3） | `delivery_assigned_to`、`delivery_start_time_ms` |
+| 1 | 待送清單 | `GET /orders?status=ready&restaurantId=...`，訂單事件觸發重抓，另外每 15 秒輪詢 | — |
+| 2 | 開始配送（領單） | `POST /orders/:id/delivery-claim`（role 0／3） | `delivery_assigned_to`、`delivery_start_time_ms`；廣播 `order_delivery_claimed`，其他裝置立刻顯示已被領走 |
 | 3 | 送達桌位 | 前端 | — |
 | 4 | 標記送達 | `PUT /orders/:id/status` → `delivered` | `orders.status = delivered`；有桌號則**釋放桌位** |
 
@@ -99,5 +99,4 @@ DB 時間戳欄位、顧客追蹤頁文案與 i18n key，以及所有以 `ready`
 - **「回報問題」不會送出任何東西**。`submitIssue` 只 `console.log` 後關閉對話框（#417）。
 - **送菜流程的 E2E 只在夜間跑**，push 與 PR 不會觸發；壞掉要到隔天才看得到。
   在 push／PR 擋住狀態合約回歸的仍是元件測試。
-- **待送清單靠輪詢**。`ServiceLayout` 沒有即時連線，新單最多晚 15 秒出現。
 - **沒有送達失敗的處理路徑**。送錯桌、客人已離開這些情境只能靠取消或人工協調。

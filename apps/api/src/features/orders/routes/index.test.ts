@@ -1396,6 +1396,7 @@ describe("orders routes", () => {
     const response = await routes.fetch(
       jsonRequest("/55/delivery-claim", {}),
       createEnv() as never,
+      { waitUntil: vi.fn(), passThroughOnException: vi.fn() } as never,
     );
 
     expect(response.status).toBe(200);
@@ -1409,6 +1410,7 @@ describe("orders routes", () => {
         userId: "crew-1",
         userRestaurantId: "restaurant-1",
       }),
+      { defer: expect.any(Function) },
     );
   });
 

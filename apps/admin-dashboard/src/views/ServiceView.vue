@@ -243,9 +243,11 @@ import { useAuthStore } from "@/stores/auth";
 import { api, unwrapApiData } from "@/services/api";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
 import { useLiveOrderRefresh } from "@/composables/useLiveOrderRefresh";
-import type {
-  Order as ApiOrder,
-  OrderItem as ApiOrderItem,
+import { useWebSocketService } from "@/services/websocketService";
+import {
+  RealtimeEventType,
+  type Order as ApiOrder,
+  type OrderItem as ApiOrderItem,
 } from "@makanmasak/shared-types";
 
 const { t } = useI18n();
@@ -294,15 +296,30 @@ const avgDeliveryTime = ref(0);
 const selectedOrderForContact = ref<ServiceOrder | null>(null);
 
 let timeInterval: NodeJS.Timeout | null = null;
-// Order events drive the refetch while the socket is up; the slow poll then is
-// only a safety net, since another device's delivery claim does not broadcast.
-const { isLive, load } = useLiveOrderRefresh(() => refreshOrders());
+// Order events refetch at once. The poll keeps its pace while the socket is up:
+// a lost event would let two runners go for the same dish.
+const { load, refreshSoon } = useLiveOrderRefresh(() => refreshOrders());
 const orderPoller = createVisibilityAwarePoller({
-  isLive,
-  liveIntervalMs: 60_000,
   intervalMs: 15_000,
   onTick: () => refreshOrders(),
 });
+
+const socket = useWebSocketService();
+const claimSubscription = socket.subscribe(
+  [RealtimeEventType.ORDER_DELIVERY_CLAIMED],
+  (event) => {
+    if (event.type !== RealtimeEventType.ORDER_DELIVERY_CLAIMED) return;
+    const { orderId, deliveryAssignedTo, deliveryStartTime } = event.data;
+    const order = orders.value.find((candidate) => candidate.id === orderId);
+    if (order?.status === "ready") {
+      order.localPhase = "delivering";
+      order.assignedTo = deliveryAssignedTo;
+      order.deliveryStartTime = deliveryStartTime;
+    }
+    // A list requested just before the claim may still arrive without it.
+    refreshSoon();
+  },
+);
 
 // 訂單數據 - fetched from API
 const orders = ref<ServiceOrder[]>([]);
@@ -716,5 +733,6 @@ onMounted(() => {
 onUnmounted(() => {
   if (timeInterval) clearInterval(timeInterval);
   orderPoller.stop();
+  socket.unsubscribe(claimSubscription);
 });
 </script>
