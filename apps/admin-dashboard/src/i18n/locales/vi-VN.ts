@@ -2412,6 +2412,10 @@ const viVN: Messages = {
     searchRestaurants: "Tìm kiếm nhà hàng...",
     loading: "Đang tải...",
     noResults: "Không tìm thấy nhà hàng",
+    search: "Tìm theo tên hoặc địa chỉ",
+    loadFailed: "Không tải được danh sách nhà hàng",
+    noMatch: "Không có nhà hàng phù hợp",
+    clearSearch: "Xóa tìm kiếm",
   },
   auth: {
     oauth: {

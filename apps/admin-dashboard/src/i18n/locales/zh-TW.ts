@@ -2556,6 +2556,10 @@ const zhTWCore = {
     searchRestaurants: "搜尋餐廳...",
     loading: "載入中...",
     noResults: "找不到餐廳",
+    search: "搜尋店名或地址",
+    loadFailed: "無法載入餐廳清單",
+    noMatch: "沒有符合的餐廳",
+    clearSearch: "清除搜尋",
   },
 
   // 認證

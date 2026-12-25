@@ -2370,6 +2370,10 @@ const zhCN: Messages = {
     searchRestaurants: "搜索餐厅...",
     loading: "加载中...",
     noResults: "找不到餐厅",
+    search: "搜索店名或地址",
+    loadFailed: "无法加载餐厅列表",
+    noMatch: "没有匹配的餐厅",
+    clearSearch: "清除搜索",
   },
   auth: {
     oauth: {

@@ -2415,6 +2415,10 @@ const jaJP: Messages = {
     searchRestaurants: "レストランを検索...",
     loading: "読み込み中...",
     noResults: "レストランが見つかりません",
+    search: "店名または住所で検索",
+    loadFailed: "店舗一覧を読み込めませんでした",
+    noMatch: "一致する店舗がありません",
+    clearSearch: "検索をクリア",
   },
   auth: {
     oauth: {

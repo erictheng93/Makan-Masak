@@ -2533,6 +2533,10 @@ const idID: Messages = {
     searchRestaurants: "Cari restoran...",
     loading: "Memuat...",
     noResults: "Restoran tidak ditemukan",
+    search: "Cari nama atau alamat",
+    loadFailed: "Gagal memuat daftar restoran",
+    noMatch: "Tidak ada restoran yang cocok",
+    clearSearch: "Hapus pencarian",
   },
   auth: {
     oauth: {

@@ -2514,6 +2514,10 @@ const enUS: Messages = {
     searchRestaurants: "Search restaurants...",
     loading: "Loading...",
     noResults: "No restaurants found",
+    search: "Search by name or address",
+    loadFailed: "Couldn't load the restaurants",
+    noMatch: "No restaurants match",
+    clearSearch: "Clear search",
   },
   auth: {
     oauth: {
