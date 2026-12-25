@@ -6,14 +6,16 @@ import { useToast } from "vue-toastification";
 import {
   PlusIcon,
   MagnifyingGlassIcon,
-  FunnelIcon,
   BuildingStorefrontIcon,
 } from "@heroicons/vue/24/outline";
 import CreateTenantModal from "@/components/tenants/CreateTenantModal.vue";
 import type { TenantStatus } from "@/types";
 import { useI18n } from "@/i18n";
+import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
+import { tenantStatusBadge, tenantStatusLabel } from "@/utils/status";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const isCompact = useIsCompactViewport();
 const tenantsStore = useTenantsStore();
 const toast = useToast();
 
@@ -22,10 +24,19 @@ const showCreateModal = ref(false);
 const searchQuery = ref("");
 const statusFilter = ref<TenantStatus | "all">("all");
 
-// 載入資料
-onMounted(async () => {
-  await tenantsStore.fetchTenants();
-});
+// 載入資料；失敗時由 store.error 顯示重試
+const load = () => tenantsStore.fetchTenants().catch(() => {});
+onMounted(load);
+
+const hasFilters = computed(
+  () => searchQuery.value !== "" || statusFilter.value !== "all",
+);
+const clearFilters = () => {
+  searchQuery.value = "";
+  statusFilter.value = "all";
+};
+const formatDate = (value: string) =>
+  new Date(value).toLocaleDateString(locale.value);
 
 // 過濾後的租戶列表
 const filteredTenants = computed(() => {
@@ -50,137 +61,143 @@ const filteredTenants = computed(() => {
   return result;
 });
 
-// 狀態選項
-const statusOptions = computed(() => [
-  { value: "all", label: t("tenants.filter.allStatuses") },
-  { value: "active", label: t("tenants.status.active") },
-  { value: "pending", label: t("tenants.status.pending") },
-  { value: "provisioning", label: t("tenants.status.provisioning") },
-  { value: "suspended", label: t("tenants.status.suspended") },
-  { value: "terminated", label: t("tenants.status.terminated") },
-]);
+const STATUSES: TenantStatus[] = [
+  "active",
+  "pending",
+  "provisioning",
+  "suspended",
+  "terminated",
+];
 
 // 處理創建成功
 const handleCreateSuccess = () => {
   showCreateModal.value = false;
   toast.success(t("tenants.toast.createSuccess"));
 };
-
-// 獲取狀態標籤
-const getStatusLabel = (status: TenantStatus) => {
-  const key = `tenants.status.${status}`;
-  const label = t(key);
-  return label === key ? status : label;
-};
-
-// 獲取狀態樣式
-const getStatusClass = (status: TenantStatus) => {
-  const classes: Record<TenantStatus, string> = {
-    pending: "badge-warning",
-    provisioning: "badge-info",
-    active: "badge-success",
-    suspended: "badge-danger",
-    terminated: "badge-gray",
-  };
-  return classes[status] || "badge-gray";
-};
 </script>
 
 <template>
   <div class="ui-page" data-testid="management-tenants-page">
-    <!-- 頁面標題 -->
-    <div class="ui-page-heading">
-      <div>
-        <h1>
-          {{ t("tenants.title") }}
-        </h1>
-        <p>{{ t("tenants.subtitle") }}</p>
-      </div>
+    <header class="ui-page-heading">
+      <h1>{{ t("tenants.title") }}</h1>
       <button
         type="button"
         data-testid="management-tenant-create-open"
-        class="btn btn-primary"
+        class="btn-primary"
         @click="showCreateModal = true"
       >
-        <PlusIcon class="h-5 w-5 mr-2" />
+        <PlusIcon class="h-4 w-4" aria-hidden="true" />
         {{ t("tenants.create") }}
       </button>
-    </div>
+      <p>{{ t("tenants.subtitle") }}</p>
+    </header>
 
-    <!-- 過濾器 -->
-    <div class="card">
-      <div class="flex flex-col sm:flex-row gap-4">
-        <!-- 搜索 -->
-        <div class="flex-1 min-w-0">
-          <label for="tenant-search" class="label">{{
-            t("tenants.filter.searchPlaceholder")
-          }}</label>
-          <div class="relative">
-            <MagnifyingGlassIcon
-              class="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400"
-            />
-            <input
-              id="tenant-search"
-              v-model="searchQuery"
-              type="text"
-              :placeholder="t('tenants.filter.searchPlaceholder')"
-              class="input pl-10"
-            />
-          </div>
+    <section class="ui-panel">
+      <div class="ui-toolbar p-4">
+        <div class="relative min-w-60 flex-1">
+          <MagnifyingGlassIcon
+            class="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-ios-tertiary"
+            aria-hidden="true"
+          />
+          <input
+            id="tenant-search"
+            v-model="searchQuery"
+            type="search"
+            :placeholder="t('tenants.filter.searchPlaceholder')"
+            :aria-label="t('tenants.filter.searchPlaceholder')"
+            class="w-full pl-10"
+          />
         </div>
-
-        <!-- 狀態過濾 -->
-        <div>
-          <label for="tenant-status" class="label">{{
-            t("tenants.column.status")
-          }}</label>
-          <div class="flex items-center gap-2">
-            <FunnelIcon class="h-5 w-5 text-gray-400" />
-            <select
-              id="tenant-status"
-              v-model="statusFilter"
-              class="input w-full sm:w-44"
-            >
-              <option
-                v-for="option in statusOptions"
-                :key="option.value"
-                :value="option.value"
-              >
-                {{ option.label }}
-              </option>
-            </select>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 租戶列表 -->
-    <div class="card p-0 overflow-hidden">
-      <div v-if="tenantsStore.loading" class="text-center py-12">
-        <div class="loading-spinner mx-auto" />
-        <p class="mt-2 text-sm text-gray-500">{{ t("common.loading") }}</p>
+        <select
+          id="tenant-status"
+          v-model="statusFilter"
+          :aria-label="t('tenants.column.status')"
+        >
+          <option value="all">{{ t("tenants.filter.allStatuses") }}</option>
+          <option v-for="status in STATUSES" :key="status" :value="status">
+            {{ tenantStatusLabel(t, status) }}
+          </option>
+        </select>
       </div>
 
-      <div v-else-if="filteredTenants.length === 0" class="text-center py-12">
-        <BuildingStorefrontIcon class="mx-auto h-12 w-12 text-gray-400" />
-        <h3 class="mt-2 text-sm font-medium text-gray-900">
+      <div
+        v-if="tenantsStore.loading && !tenantsStore.tenants.length"
+        class="space-y-3 p-4 pt-0"
+        role="status"
+        :aria-label="t('common.loading')"
+      >
+        <div v-for="n in 4" :key="n" class="ui-skeleton h-12" />
+      </div>
+
+      <div
+        v-else-if="tenantsStore.error && !tenantsStore.tenants.length"
+        class="ui-empty-state"
+        role="alert"
+      >
+        <h2>{{ t("common.loadFailed") }}</h2>
+        <button type="button" class="btn-secondary mt-2" @click="load">
+          {{ t("common.retry") }}
+        </button>
+      </div>
+
+      <div v-else-if="!filteredTenants.length" class="ui-empty-state">
+        <BuildingStorefrontIcon aria-hidden="true" />
+        <h2>
           {{
-            searchQuery || statusFilter !== "all"
-              ? t("tenants.empty.noResults")
-              : t("tenants.empty.none")
+            hasFilters ? t("tenants.empty.noResults") : t("tenants.empty.none")
           }}
-        </h3>
-        <p class="mt-1 text-sm text-gray-500">
+        </h2>
+        <p>
           {{
-            searchQuery || statusFilter !== "all"
+            hasFilters
               ? t("tenants.empty.tryAdjust")
               : t("tenants.empty.createFirst")
           }}
         </p>
+        <button
+          v-if="hasFilters"
+          type="button"
+          class="btn-secondary mt-2"
+          @click="clearFilters"
+        >
+          {{ t("common.clearFilters") }}
+        </button>
       </div>
 
-      <div v-else class="ui-table-scroll overflow-x-auto">
-        <table class="table">
+      <ul
+        v-else-if="isCompact"
+        class="divide-y divide-ios-separator border-t border-ios-separator"
+      >
+        <li
+          v-for="tenant in filteredTenants"
+          :key="tenant.id"
+          data-testid="management-tenant-row"
+          :data-tenant-id="tenant.id"
+          class="p-4"
+        >
+          <div class="flex items-center justify-between gap-3">
+            <RouterLink
+              :to="`/tenants/${tenant.id}`"
+              class="ui-link flex min-h-11 min-w-0 items-center truncate"
+            >
+              {{ tenant.businessName }}
+            </RouterLink>
+            <span :class="tenantStatusBadge(tenant.status)">
+              {{ tenantStatusLabel(t, tenant.status) }}
+            </span>
+          </div>
+          <p class="truncate text-sm">{{ tenant.contactEmail }}</p>
+          <p class="mt-1 text-xs text-ios-secondary [overflow-wrap:anywhere]">
+            {{ formatDate(tenant.createdAt) }}
+            <template v-if="tenant.subdomain">
+              · {{ tenant.subdomain }}.makanmasak.com
+            </template>
+          </p>
+        </li>
+      </ul>
+
+      <div v-else class="ui-table-scroll">
+        <table>
           <thead>
             <tr>
               <th>{{ t("tenants.column.businessName") }}</th>
@@ -191,41 +208,30 @@ const getStatusClass = (status: TenantStatus) => {
                 {{ t("tenants.column.deployedVersion") }}
               </th>
               <th>{{ t("tenants.column.createdAt") }}</th>
-              <th class="text-right">{{ t("common.actions") }}</th>
+              <th>
+                <span class="sr-only">{{ t("common.actions") }}</span>
+              </th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-gray-200 bg-white">
+          <tbody>
             <tr
               v-for="tenant in filteredTenants"
               :key="tenant.id"
               data-testid="management-tenant-row"
               :data-tenant-id="tenant.id"
             >
-              <td>
-                <div class="flex items-center">
-                  <div
-                    class="flex-shrink-0 h-10 w-10 rounded-full bg-primary-100 flex items-center justify-center"
-                  >
-                    <span class="text-primary-700 font-medium">
-                      {{ tenant.businessName.charAt(0) }}
-                    </span>
-                  </div>
-                  <div class="ml-4">
-                    <div class="font-medium text-gray-900">
-                      {{ tenant.businessName }}
-                    </div>
-                    <div
-                      v-if="tenant.customDomain"
-                      class="text-sm text-gray-500"
-                    >
-                      {{ tenant.customDomain }}
-                    </div>
-                  </div>
-                </div>
+              <td class="font-medium">
+                {{ tenant.businessName }}
+                <span
+                  v-if="tenant.customDomain"
+                  class="block text-xs font-normal text-ios-secondary"
+                >
+                  {{ tenant.customDomain }}
+                </span>
               </td>
               <td>
-                <span class="badge" :class="getStatusClass(tenant.status)">
-                  {{ getStatusLabel(tenant.status) }}
+                <span :class="tenantStatusBadge(tenant.status)">
+                  {{ tenantStatusLabel(t, tenant.status) }}
                 </span>
               </td>
               <!-- Capped so every column fits a 1440px screen; the full
@@ -238,29 +244,35 @@ const getStatusClass = (status: TenantStatus) => {
                   {{ tenant.contactEmail }}
                 </span>
               </td>
-              <td>
-                <code
-                  v-if="tenant.subdomain"
-                  class="block max-w-[12rem] truncate text-sm bg-gray-100 px-2 py-1 rounded"
-                  :title="`${tenant.subdomain}.makanmasak.com`"
+              <td class="text-ios-secondary">
+                <span
+                  class="block max-w-[14rem] truncate"
+                  :title="
+                    tenant.subdomain && `${tenant.subdomain}.makanmasak.com`
+                  "
                 >
-                  {{ tenant.subdomain }}.makanmasak.com
-                </code>
-                <span v-else class="text-gray-400">-</span>
+                  {{
+                    tenant.subdomain
+                      ? `${tenant.subdomain}.makanmasak.com`
+                      : "-"
+                  }}
+                </span>
               </td>
               <!-- Also on the tenant detail page; dropped below 2xl so status
                    and actions fit a 1440px screen. -->
-              <td class="hidden 2xl:table-cell">
-                <code v-if="tenant.deployedVersion" class="text-sm">
-                  v{{ tenant.deployedVersion }}
-                </code>
-                <span v-else class="text-gray-400">-</span>
+              <td class="hidden text-ios-secondary 2xl:table-cell">
+                {{
+                  tenant.deployedVersion ? `v${tenant.deployedVersion}` : "-"
+                }}
               </td>
-              <td class="text-gray-500">
-                {{ new Date(tenant.createdAt).toLocaleDateString() }}
+              <td class="whitespace-nowrap text-ios-secondary">
+                {{ formatDate(tenant.createdAt) }}
               </td>
-              <td class="text-right">
-                <RouterLink :to="`/tenants/${tenant.id}`" class="ui-link">
+              <td class="text-end">
+                <RouterLink
+                  :to="`/tenants/${tenant.id}`"
+                  class="btn-ghost btn-sm"
+                >
                   {{ t("common.manage") }}
                 </RouterLink>
               </td>
@@ -268,9 +280,8 @@ const getStatusClass = (status: TenantStatus) => {
           </tbody>
         </table>
       </div>
-    </div>
+    </section>
 
-    <!-- 創建租戶 Modal -->
     <CreateTenantModal
       :show="showCreateModal"
       @close="showCreateModal = false"
