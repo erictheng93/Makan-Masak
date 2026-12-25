@@ -1,5 +1,6 @@
 <template>
-  <div class="ui-page pnl-print-page max-w-3xl">
+  <!-- A statement is one column; the range table needs the width. -->
+  <div class="ui-page pnl-print-page" :class="mode === 'day' && '!max-w-3xl'">
     <header class="ui-page-heading">
       <h1>
         {{ t("dailyPnl.title") }}
@@ -148,7 +149,7 @@
             })
           }}
         </span>
-        <RouterLink to="/dashboard/menu" class="ui-link">
+        <RouterLink to="/dashboard/menu" class="ui-link pnl-noprint">
           {{ t("dailyPnl.warning.manageMenu") }}
         </RouterLink>
       </div>
