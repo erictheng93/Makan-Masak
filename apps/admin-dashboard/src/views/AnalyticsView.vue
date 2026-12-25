@@ -484,7 +484,8 @@ const businessHours = computed(() => {
     true,
   );
   const first = slots.findIndex((slot) => slot.orders > 0);
-  const last = slots.findLastIndex((slot) => slot.orders > 0);
+  let last = slots.length - 1;
+  while (last > first && slots[last].orders <= 0) last--;
   return first < 0 ? [] : slots.slice(first, last + 1);
 });
 
