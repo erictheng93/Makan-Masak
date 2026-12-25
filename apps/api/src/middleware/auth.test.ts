@@ -1289,3 +1289,130 @@ describe("optionalCanonicalCustomerAuthMiddleware", () => {
     expect(response.status).toBe(200);
   });
 });
+
+// A route behind a mount-wide middleware and its own authenticates twice.
+describe("repeat authentication within one request", () => {
+  const owner = {
+    id: staffUserId,
+    username: "role-1",
+    role: 1,
+    restaurant_id: "rest-1",
+    is_active: 1,
+    token_version: 1,
+  };
+
+  function setup(row: Record<string, unknown> | null = owner) {
+    const app = new Hono();
+    app.onError(apiErrorHandler);
+    app.use("*", optionalAuth);
+    app.get("/", authMiddleware, (c) => c.json({ user: c.get("user") }));
+    const env = {
+      JWT_SECRET,
+      DB: createStaffDb(row),
+      TOKEN_BLACKLIST: { get: vi.fn(async () => null as string | null) },
+    };
+    const request = async (token?: string) =>
+      app.request(
+        "/",
+        token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
+        env as never,
+      );
+    return { env, request };
+  }
+
+  it("reads the blacklist and the principal once per request", async () => {
+    const { env, request } = setup();
+    const token = await staffToken(1);
+
+    expect((await request(token)).status).toBe(200);
+    expect(env.TOKEN_BLACKLIST.get).toHaveBeenCalledOnce();
+    expect(env.DB.prepare).toHaveBeenCalledOnce();
+
+    // Nothing carries over to the next request: role and tier stay live.
+    expect((await request(token)).status).toBe(200);
+    expect(env.DB.prepare).toHaveBeenCalledTimes(2);
+  });
+
+  it("sees a revocation on the very next request", async () => {
+    const { env, request } = setup();
+    const token = await staffToken(1);
+    expect((await request(token)).status).toBe(200);
+
+    env.TOKEN_BLACKLIST.get.mockResolvedValue("blacklisted");
+
+    expect((await request(token)).status).toBe(401);
+  });
+
+  it.each([
+    ["no token", owner, undefined],
+    ["an expired token", owner, "expired"],
+    ["a revoked session", { ...owner, session_valid: 0 }, "valid"],
+    ["a bumped token version", { ...owner, token_version: 2 }, "valid"],
+    ["a changed role", { ...owner, role: 3 }, "valid"],
+    ["another secret's token", owner, "forged"],
+  ])("still rejects %s", async (_name, row, kind) => {
+    const { request } = setup(row);
+    const now = Math.floor(Date.now() / 1000);
+    const claims = {
+      sub: staffUserId,
+      username: "role-1",
+      role: 1,
+      tv: 1,
+      iat: now - 7200,
+      exp: kind === "expired" ? now - 3600 : now + 3600,
+    };
+    const token =
+      kind &&
+      (await sign(
+        claims,
+        kind === "forged" ? "another-secret-of-32-characters!!" : JWT_SECRET,
+      ));
+
+    expect((await request(token)).status).toBe(401);
+  });
+
+  it("verifies a different token on the same context from scratch", async () => {
+    const vars = new Map<string, unknown>();
+    const env = { JWT_SECRET, DB: createStaffDb(owner) };
+    const contextWith = (token: string) =>
+      ({
+        env,
+        req: {
+          method: "GET",
+          path: "/",
+          header: () => `Bearer ${token}`,
+        },
+        get: (key: string) => vars.get(key),
+        set: (key: string, value: unknown) => vars.set(key, value),
+        header: vi.fn(),
+      }) as never;
+    const next = vi.fn(async () => {});
+
+    await authMiddleware(contextWith(await staffToken(1)), next);
+    // Same user, claims that no longer match the row.
+    await expect(
+      authMiddleware(contextWith(await staffToken(2)), next),
+    ).rejects.toMatchObject({ code: "TOKEN_INVALID" });
+
+    expect(env.DB.prepare).toHaveBeenCalledTimes(2);
+    expect(next).toHaveBeenCalledOnce();
+  });
+
+  it("re-applies each route's own role limit to the reused principal", async () => {
+    const app = new Hono();
+    app.onError(apiErrorHandler);
+    app.use("*", optionalAuth); // accepts role 5
+    app.get("/", authMiddleware, (c) => c.json({ ok: true })); // does not
+
+    const response = await app.request(
+      "/",
+      { headers: { Authorization: `Bearer ${await staffToken(5)}` } },
+      {
+        JWT_SECRET,
+        DB: createStaffDb({ ...owner, username: "role-5", role: 5 }),
+      } as never,
+    );
+
+    expect(response.status).toBe(401);
+  });
+});
