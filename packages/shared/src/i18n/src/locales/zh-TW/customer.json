@@ -49,7 +49,8 @@
       "realtimeDesc": "即時查看訂單製作進度",
       "payment": "多種付款",
       "paymentDesc": "支援現金、信用卡等多種付款方式"
-    }
+    },
+    "activeOrder": "進行中的訂單"
   },
   "qrScan": {
     "title": "掃描 QR Code",

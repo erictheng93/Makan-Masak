@@ -43,13 +43,15 @@ describe("HomeView", () => {
           RouterLink: RouterLinkStub,
           LanguageSwitcher: true,
           ManualInputModal: true,
+          ActiveOrderRow: true,
+          AppBar: true,
         },
       },
     });
 
     const link = wrapper.get('[data-testid="market-directory-link"]');
 
-    expect(link.text()).toContain("夜市與商圈");
+    expect(link.text()).toContain("navigation.markets");
     expect(
       wrapper
         .findAllComponents(RouterLinkStub)

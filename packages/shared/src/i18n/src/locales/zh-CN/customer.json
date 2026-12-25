@@ -49,7 +49,8 @@
       "realtimeDesc": "实时查看订单制作进度",
       "payment": "多种付款",
       "paymentDesc": "支持现金、信用卡等多种付款方式"
-    }
+    },
+    "activeOrder": "进行中的订单"
   },
   "qrScan": {
     "title": "扫描二维码",

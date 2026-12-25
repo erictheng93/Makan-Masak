@@ -49,7 +49,8 @@
       "realtimeDesc": "Jejak status pesanan anda secara masa nyata",
       "payment": "Pelbagai Pembayaran",
       "paymentDesc": "Menyokong tunai, kad kredit dan pelbagai kaedah pembayaran"
-    }
+    },
+    "activeOrder": "Pesanan sedang berjalan"
   },
   "qrScan": {
     "title": "Imbas Kod QR",

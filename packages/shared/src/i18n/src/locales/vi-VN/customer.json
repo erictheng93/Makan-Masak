@@ -49,7 +49,8 @@
       "realtimeDesc": "Theo dõi tình trạng đơn hàng theo thời gian thực",
       "payment": "Nhiều hình thức thanh toán",
       "paymentDesc": "Hỗ trợ tiền mặt, thẻ tín dụng và nhiều phương thức thanh toán khác"
-    }
+    },
+    "activeOrder": "Đơn đang xử lý"
   },
   "qrScan": {
     "title": "Quét mã QR",

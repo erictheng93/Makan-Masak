@@ -49,7 +49,8 @@
       "realtimeDesc": "Lacak status pesanan Anda secara real-time",
       "payment": "Berbagai Pembayaran",
       "paymentDesc": "Mendukung tunai, kartu kredit, dan berbagai metode pembayaran"
-    }
+    },
+    "activeOrder": "Pesanan sedang berlangsung"
   },
   "qrScan": {
     "title": "Pindai Kode QR",

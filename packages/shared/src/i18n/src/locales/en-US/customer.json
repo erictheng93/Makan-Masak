@@ -49,7 +49,8 @@
       "realtimeDesc": "Track your order status in real-time",
       "payment": "Multiple Payment",
       "paymentDesc": "Support cash, credit card and various payment methods"
-    }
+    },
+    "activeOrder": "Order in progress"
   },
   "qrScan": {
     "title": "Scan QR Code",
