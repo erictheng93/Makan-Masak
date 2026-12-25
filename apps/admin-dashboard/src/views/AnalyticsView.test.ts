@@ -113,6 +113,47 @@ describe("AnalyticsView loading", () => {
     expect(exportButton.attributes("disabled")).toBeDefined();
   });
 
+  it.each([
+    ["nothing to compare with", null, "— analytics.metrics.vsPrevious"],
+    ["the same as before", 0, "+0.0% analytics.metrics.vsPrevious"],
+    ["fewer orders", -12.5, "-12.5% analytics.metrics.vsPrevious"],
+  ])("order change: %s", async (_, orderGrowth, shown) => {
+    vi.mocked(api.get).mockImplementation(async (url: string) =>
+      url.includes("performance")
+        ? ok({ ...performance, totalOrders: 15, orderGrowth })
+        : answer(url),
+    );
+    const wrapper = shallowMount(AnalyticsView);
+    await flushPromises();
+
+    expect(
+      wrapper
+        .findAll("dl > div")
+        .find((s) => s.text().includes("analytics.metrics.totalOrders"))!
+        .findAll("dd")
+        .map((dd) => dd.text()),
+    ).toEqual(["15", shown]);
+  });
+
+  it("names the currency of a change when only one of two has one", async () => {
+    vi.mocked(api.get).mockImplementation(async (url: string) =>
+      url.includes("performance")
+        ? ok({
+            ...performance,
+            totalRevenue: [
+              { currency: "MYR", amountCents: 10000 },
+              { currency: "TWD", amountCents: 20000 },
+            ],
+            revenueGrowth: [{ currency: "TWD", percentage: 12 }],
+          })
+        : answer(url),
+    );
+    const wrapper = shallowMount(AnalyticsView);
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("+12.0% TWD analytics.metrics.vsPrevious");
+  });
+
   it("asks only for what the page shows", async () => {
     vi.mocked(api.get)
       .mockClear()

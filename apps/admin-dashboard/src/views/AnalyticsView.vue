@@ -350,7 +350,7 @@ const performanceData = ref<{
     currency: CurrencyCode;
     percentage: number;
   }>;
-  orderGrowth: number;
+  orderGrowth: number | null;
 }>({
   totalOrders: 0,
   completedOrders: 0,
@@ -362,7 +362,7 @@ const performanceData = ref<{
   popularTimeSlots: [],
   revenueGrowth: [],
   averageOrderValueGrowth: [],
-  orderGrowth: 0,
+  orderGrowth: null,
 });
 
 const productAnalytics = ref<{
@@ -417,7 +417,7 @@ const metrics = computed(() => ({
   // summary, whose growth rates are always month-over-month: picking 本年 put a
   // year's revenue next to a monthly change (#312).
   totalOrders: performanceData.value.totalOrders || 0,
-  ordersChange: performanceData.value.orderGrowth || 0,
+  ordersChange: performanceData.value.orderGrowth ?? null,
   averageOrderValue: performanceData.value.averageOrderValue,
   tableUtilization: currentTableUtilization.value,
 }));
@@ -464,8 +464,11 @@ const stats = computed<
     label: t("analytics.metrics.totalOrders"),
     from: "performance",
     value: metrics.value.totalOrders,
-    change: `${metrics.value.ordersChange >= 0 ? "+" : ""}${metrics.value.ordersChange.toFixed(1)}%`,
-    down: metrics.value.ordersChange < 0,
+    change:
+      metrics.value.ordersChange === null
+        ? "—"
+        : signedPercent(metrics.value.ordersChange),
+    down: (metrics.value.ordersChange ?? 0) < 0,
   },
   {
     label: t("analytics.metrics.averageOrderValue"),
@@ -569,15 +572,21 @@ function formatMoneyByCurrency(amounts: MoneyByCurrency): string {
     .join(" · ");
 }
 
+function signedPercent(percentage: number): string {
+  return `${percentage >= 0 ? "+" : ""}${percentage.toFixed(1)}%`;
+}
+
 function formatGrowthByCurrency(
   growthRates: Array<{ currency: CurrencyCode; percentage: number }>,
 ): string {
   if (growthRates.length === 0) return "—";
+  const several = revenueTotals.value.length > 1;
   return growthRates
-    .map(({ currency, percentage }) => {
-      const change = `${percentage >= 0 ? "+" : ""}${percentage.toFixed(1)}%`;
-      return growthRates.length > 1 ? `${change} ${currency}` : change;
-    })
+    .map(({ currency, percentage }) =>
+      several
+        ? `${signedPercent(percentage)} ${currency}`
+        : signedPercent(percentage),
+    )
     .join(" · ");
 }
 

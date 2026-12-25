@@ -149,10 +149,11 @@ export interface OrderAnalytics {
   /** Change against the equally long window immediately before this one, in
    * percent. Callers used to pair these figures with the dashboard summary's
    * month-over-month rates, so a year's revenue was shown beside a monthly
-   * change (#312). Zero when there is no prior window or it earned nothing. */
+   * change (#312). With no prior window, or an empty one, a currency is left
+   * out and the order change is null: 0 means "the same as before". */
   revenueGrowth: GrowthRateByCurrency;
   averageOrderValueGrowth: GrowthRateByCurrency;
-  orderGrowth: number;
+  orderGrowth: number | null;
 }
 
 export interface MenuAnalytics {
@@ -480,11 +481,10 @@ export class AnalyticsService extends BaseService {
 
   /**
    * Revenue and order change against the equally long window ending where the
-   * current one begins. Returns zeros when the caller gave no date range (the
+   * current one begins. Reports none when the caller gave no date range (the
    * window has no length, so "the period before" is undefined) or when the
    * prior window earned nothing — a percentage against zero is not a growth
-   * rate, and reporting one as an enormous positive number is worse than
-   * reporting none.
+   * rate, and an enormous positive number or a 0 would both be false.
    */
   private async getPriorWindowGrowth(
     filters: AnalyticsFilters,
@@ -494,18 +494,12 @@ export class AnalyticsService extends BaseService {
   ): Promise<{
     revenueGrowth: GrowthRateByCurrency;
     averageOrderValueGrowth: GrowthRateByCurrency;
-    orderGrowth: number;
+    orderGrowth: number | null;
   }> {
     const none = {
-      revenueGrowth: currentRevenue.map(({ currency }) => ({
-        currency,
-        percentage: 0,
-      })),
-      averageOrderValueGrowth: currentAverageOrderValue.map(({ currency }) => ({
-        currency,
-        percentage: 0,
-      })),
-      orderGrowth: 0,
+      revenueGrowth: [],
+      averageOrderValueGrowth: [],
+      orderGrowth: null,
     };
     if (!filters.dateFrom || !filters.dateTo) return none;
 
@@ -555,33 +549,28 @@ export class AnalyticsService extends BaseService {
           row.currency,
         ),
     );
-    const priorOrderTotal = priorOrders.total;
+    const growthByCurrency = (
+      current: MoneyByCurrency,
+      prior: MoneyByCurrency,
+    ) =>
+      current.flatMap(({ currency, amountCents }) => {
+        const before =
+          prior.find((entry) => entry.currency === currency)?.amountCents ?? 0;
+        return before > 0
+          ? [{ currency, percentage: this.growthAgainst(amountCents, before) }]
+          : [];
+      });
 
     return {
-      revenueGrowth: currentRevenue.map((current) => ({
-        currency: current.currency,
-        percentage: this.growthAgainst(
-          current.amountCents,
-          priorRevenueByCurrency.find(
-            (prior) => prior.currency === current.currency,
-          )?.amountCents ?? 0,
-        ),
-      })),
-      averageOrderValueGrowth: currentAverageOrderValue.map((current) => ({
-        currency: current.currency,
-        percentage: this.growthAgainst(
-          current.amountCents,
-          priorAverageOrderValueByCurrency.find(
-            (prior) => prior.currency === current.currency,
-          )?.amountCents ?? 0,
-        ),
-      })),
+      revenueGrowth: growthByCurrency(currentRevenue, priorRevenueByCurrency),
+      averageOrderValueGrowth: growthByCurrency(
+        currentAverageOrderValue,
+        priorAverageOrderValueByCurrency,
+      ),
       orderGrowth:
-        priorOrderTotal > 0
-          ? Math.round(
-              ((currentOrders - priorOrderTotal) / priorOrderTotal) * 10000,
-            ) / 100
-          : 0,
+        priorOrders.total > 0
+          ? this.growthAgainst(currentOrders, priorOrders.total)
+          : null,
     };
   }
 

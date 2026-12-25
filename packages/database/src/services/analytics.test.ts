@@ -986,8 +986,10 @@ describe("AnalyticsService order analytics", () => {
       {} as never,
     ).getOrderAnalytics(window);
 
-    expect(result.revenueGrowth).toEqual(growth(0));
-    expect(result.orderGrowth).toBe(0);
+    // Not 0: that would say the period went exactly like the one before.
+    expect(result.revenueGrowth).toEqual([]);
+    expect(result.averageOrderValueGrowth).toEqual([]);
+    expect(result.orderGrowth).toBeNull();
   });
 });
 

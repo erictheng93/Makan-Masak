@@ -171,7 +171,8 @@ export interface PerformanceAnalytics {
     currency: CurrencyCode;
     percentage: number;
   }>;
-  orderGrowth: number;
+  /** null: nothing in the period before to compare with. */
+  orderGrowth: number | null;
 }
 
 export interface PerformanceAnalyticsResponse {
