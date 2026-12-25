@@ -4,6 +4,11 @@ import { afterEach, expect, it, vi } from "vitest";
 import { licensesApi, tenantsApi } from "@/services/api";
 import LicensesView from "./LicensesView.vue";
 
+const confirm = vi.hoisted(() => vi.fn());
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
+  useConfirmModal: () => ({ confirm }),
+}));
+
 vi.mock("vue-toastification", () => ({
   useToast: () => ({ success: vi.fn(), error: vi.fn() }),
 }));
@@ -48,14 +53,19 @@ it("uses the current tenant keys, excludes expired licenses and confirms key rot
   expect(licensesApi.getTenantLicense).not.toHaveBeenCalled();
   expect(wrapper.get("tbody").text()).toContain("current-key");
   expect(wrapper.get(".ui-stat").text()).toContain("1");
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  confirm.mockResolvedValue(false);
   await wrapper.get("tbody button").trigger("click");
   expect(licensesApi.upgrade).not.toHaveBeenCalled();
-  confirm.mockReturnValue(true);
+  expect(confirm).toHaveBeenCalledWith(
+    expect.objectContaining({ confirmLabel: expect.any(String) }),
+  );
+  confirm.mockResolvedValue(true);
   await wrapper.get("tbody button").trigger("click");
   await flushPromises();
   expect(licensesApi.upgrade).toHaveBeenCalledWith("a", "professional");
-  await wrapper.get("button.btn-primary").trigger("click");
+  await wrapper
+    .get('[data-testid="management-license-generate"]')
+    .trigger("click");
   await flushPromises();
   const select = document.querySelector<HTMLSelectElement>("#license-tenant")!;
   select.value = "a";

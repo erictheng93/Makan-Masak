@@ -44,8 +44,8 @@ describe("marketVendorImport", () => {
     );
 
     expect(result.vendors).toEqual([]);
-    expect(result.errors).toContain("Row 2: restaurantId or name is required");
-    expect(result.errors).toContain("CSV has no importable vendors");
+    expect(result.errors).toContainEqual({ code: "rowIdentity", row: 2 });
+    expect(result.errors).toContainEqual({ code: "noVendors" });
   });
 
   it("provides an editable template", () => {
@@ -61,7 +61,7 @@ describe("marketVendorImport", () => {
       ),
     );
 
-    expect(result.errors).toEqual(["Unknown header: bogus"]);
+    expect(result.errors).toEqual([{ code: "unknownHeader", header: "bogus" }]);
     expect(result.vendors).toEqual([
       {
         name: "Chicken, Fried",

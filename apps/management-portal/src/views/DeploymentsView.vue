@@ -4,17 +4,12 @@ import { useTenantsStore } from "@/stores/tenants";
 import { deploymentsApi, isSemver } from "@/services/api";
 import { useToast } from "vue-toastification";
 import { RouterLink } from "vue-router";
-import {
-  RocketLaunchIcon,
-  ArrowPathIcon,
-  CheckCircleIcon,
-  ExclamationTriangleIcon,
-  ClockIcon,
-} from "@heroicons/vue/24/outline";
-import type { DeploymentLog, DeploymentStatus } from "@/types";
+import { RocketLaunchIcon } from "@heroicons/vue/24/outline";
+import type { DeploymentLog } from "@/types";
 import { useI18n } from "@/i18n";
+import { deploymentStatusBadge, deploymentStatusLabel } from "@/utils/status";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const tenantsStore = useTenantsStore();
 const toast = useToast();
 
@@ -24,12 +19,20 @@ const targetVersion = ref("");
 const deploying = ref(false);
 const recentDeployments = ref<(DeploymentLog & { tenantName?: string })[]>([]);
 
-// 載入資料
-onMounted(async () => {
-  await tenantsStore.fetchTenants();
-  // 載入所有租戶的最近部署
-  await loadRecentDeployments();
-});
+// 載入資料；租戶清單失敗時由 store.error 顯示重試
+const loadingHistory = ref(true);
+const load = async () => {
+  loadingHistory.value = true;
+  try {
+    await tenantsStore.fetchTenants();
+    await loadRecentDeployments();
+  } catch {
+    // store.error 已記錄
+  } finally {
+    loadingHistory.value = false;
+  }
+};
+onMounted(load);
 
 // 載入最近部署
 const loadRecentDeployments = async () => {
@@ -59,7 +62,9 @@ const deployableTenants = computed(() =>
 
 // 全選/取消全選
 const allSelected = computed({
-  get: () => selectedTenants.value.length === deployableTenants.value.length,
+  get: () =>
+    deployableTenants.value.length > 0 &&
+    selectedTenants.value.length === deployableTenants.value.length,
   set: (val) => {
     selectedTenants.value = val ? deployableTenants.value.map((t) => t.id) : [];
   },
@@ -97,196 +102,154 @@ const handleBatchDeploy = async () => {
     deploying.value = false;
   }
 };
-
-// 獲取狀態標籤
-const getStatusLabel = (status: DeploymentStatus) => {
-  const map: Record<DeploymentStatus, string> = {
-    pending: "deployments.status.pending",
-    in_progress: "deployments.status.inProgress",
-    completed: "deployments.status.completed",
-    failed: "deployments.status.failed",
-    rolled_back: "deployments.status.rolledBack",
-  };
-  const key = map[status];
-  if (!key) return status;
-  const label = t(key);
-  return label === key ? status : label;
-};
-
-const getStatusClass = (status: DeploymentStatus) => {
-  const classes: Record<DeploymentStatus, string> = {
-    pending: "badge-warning",
-    in_progress: "badge-info",
-    completed: "badge-success",
-    failed: "badge-danger",
-    rolled_back: "badge-gray",
-  };
-  return classes[status] || "badge-gray";
-};
-
-const getStatusIcon = (status: DeploymentStatus) => {
-  switch (status) {
-    case "completed":
-      return CheckCircleIcon;
-    case "failed":
-      return ExclamationTriangleIcon;
-    case "in_progress":
-      return ArrowPathIcon;
-    default:
-      return ClockIcon;
-  }
-};
 </script>
 
 <template>
   <div class="ui-page" data-testid="management-deployments-page">
-    <!-- 頁面標題 -->
-    <div class="ui-page-heading">
-      <h1>
-        {{ t("deployments.title") }}
-      </h1>
+    <header class="ui-page-heading">
+      <h1>{{ t("deployments.title") }}</h1>
       <p>{{ t("deployments.subtitle") }}</p>
+    </header>
+
+    <div
+      v-if="tenantsStore.error"
+      class="ui-panel flex flex-wrap items-center justify-between gap-3 p-4"
+      role="alert"
+    >
+      <p class="text-sm">{{ t("common.loadFailed") }}</p>
+      <button type="button" class="btn-secondary" @click="load">
+        {{ t("common.retry") }}
+      </button>
     </div>
 
-    <!-- 批量部署 -->
-    <div class="card">
-      <h3 class="card-header">{{ t("deployments.batch.title") }}</h3>
-      <div class="space-y-4">
-        <!-- 版本輸入 -->
-        <div class="ui-toolbar flex flex-col sm:flex-row gap-4">
-          <div class="flex-1">
-            <label for="deployment-target-version" class="label">
-              {{ t("deployments.batch.targetVersion") }}
-            </label>
+    <form class="ui-panel" @submit.prevent="handleBatchDeploy">
+      <div class="p-4">
+        <h2 class="text-base font-semibold">
+          {{ t("deployments.batch.title") }}
+        </h2>
+        <label for="deployment-target-version" class="label mt-4">
+          {{ t("deployments.batch.targetVersion") }}
+        </label>
+        <input
+          id="deployment-target-version"
+          v-model="targetVersion"
+          type="text"
+          autocomplete="off"
+          class="w-full sm:max-w-xs"
+          :placeholder="t('deployments.batch.versionPlaceholder')"
+        />
+      </div>
+
+      <div
+        class="flex items-center justify-between gap-3 border-t border-ios-separator px-4"
+      >
+        <h3 class="text-sm font-semibold">
+          {{ t("deployments.batch.selectTenants") }}
+        </h3>
+        <label class="flex min-h-11 items-center gap-2 text-sm">
+          {{ t("common.selectAll") }}
+          <input
+            v-model="allSelected"
+            type="checkbox"
+            :disabled="!deployableTenants.length"
+          />
+        </label>
+      </div>
+      <ul
+        class="max-h-80 divide-y divide-ios-separator overflow-y-auto border-t border-ios-separator"
+      >
+        <li v-for="tenant in deployableTenants" :key="tenant.id">
+          <label class="flex min-h-14 cursor-pointer items-center gap-3 px-4">
             <input
-              id="deployment-target-version"
-              v-model="targetVersion"
-              type="text"
-              class="input"
-              :placeholder="t('deployments.batch.versionPlaceholder')"
+              :id="tenant.id"
+              v-model="selectedTenants"
+              type="checkbox"
+              :value="tenant.id"
             />
-          </div>
-          <div class="flex flex-col justify-end gap-2">
-            <p class="text-sm text-gray-600" role="status">
-              {{
-                t("deployments.batch.deployWithCount", {
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-sm font-medium">
+                {{ tenant.businessName }}
+              </span>
+              <span class="block text-xs text-ios-secondary">
+                {{ t("deployments.batch.currentVersionLabel")
+                }}{{
+                  tenant.deployedVersion || t("deployments.batch.notDeployed")
+                }}
+              </span>
+            </span>
+          </label>
+        </li>
+        <li
+          v-if="!deployableTenants.length"
+          class="px-4 py-3 text-sm text-ios-secondary"
+        >
+          {{ t("deployments.batch.noTenants") }}
+        </li>
+      </ul>
+
+      <div class="flex justify-end border-t border-ios-separator p-4">
+        <button
+          type="submit"
+          class="btn-primary w-full sm:w-auto"
+          :disabled="deploying || selectedTenants.length === 0"
+        >
+          <RocketLaunchIcon class="h-4 w-4" aria-hidden="true" />
+          {{
+            deploying
+              ? t("deployments.batch.deploying")
+              : t("deployments.batch.deployWithCount", {
                   count: selectedTenants.length,
                 })
-              }}
-              · {{ targetVersion || "—" }}
-            </p>
-            <button
-              type="button"
-              class="btn btn-primary"
-              :disabled="deploying || selectedTenants.length === 0"
-              @click="handleBatchDeploy"
-            >
-              <RocketLaunchIcon class="h-5 w-5 mr-2" />
-              {{
-                deploying
-                  ? t("deployments.batch.deploying")
-                  : t("deployments.batch.deployWithCount", {
-                      count: selectedTenants.length,
-                    })
-              }}
-            </button>
-          </div>
-        </div>
-
-        <!-- 租戶選擇 -->
-        <div>
-          <div class="flex items-center justify-between mb-2">
-            <label class="label mb-0">
-              {{ t("deployments.batch.selectTenants") }}
-            </label>
-            <label class="flex items-center text-sm">
-              <input v-model="allSelected" type="checkbox" />
-              <span class="ml-2 text-gray-600">{{
-                t("common.selectAll")
-              }}</span>
-            </label>
-          </div>
-          <div class="border rounded-lg max-h-64 overflow-y-auto">
-            <div
-              v-for="tenant in deployableTenants"
-              :key="tenant.id"
-              class="flex items-center p-3 border-b last:border-b-0 hover:bg-gray-50"
-            >
-              <input
-                :id="tenant.id"
-                v-model="selectedTenants"
-                type="checkbox"
-                :value="tenant.id"
-              />
-              <label :for="tenant.id" class="ml-3 flex-1 cursor-pointer">
-                <div class="font-medium text-gray-900">
-                  {{ tenant.businessName }}
-                </div>
-                <div class="text-sm text-gray-500">
-                  {{ t("deployments.batch.currentVersionLabel")
-                  }}{{
-                    tenant.deployedVersion || t("deployments.batch.notDeployed")
-                  }}
-                </div>
-              </label>
-            </div>
-          </div>
-        </div>
+          }}
+        </button>
       </div>
-    </div>
+    </form>
 
-    <!-- 最近部署 -->
-    <div class="card">
-      <h3 class="card-header">{{ t("deployments.recent.title") }}</h3>
-      <div v-if="recentDeployments.length === 0" class="text-center py-8">
-        <RocketLaunchIcon class="mx-auto h-12 w-12 text-gray-400" />
-        <p class="mt-2 text-sm text-gray-500">
-          {{ t("deployments.recent.empty") }}
-        </p>
+    <section class="ui-panel">
+      <h2 class="p-4 text-base font-semibold">
+        {{ t("deployments.recent.title") }}
+      </h2>
+      <div
+        v-if="loadingHistory && !recentDeployments.length"
+        class="space-y-3 p-4 pt-0"
+        role="status"
+        :aria-label="t('common.loading')"
+      >
+        <div v-for="n in 3" :key="n" class="ui-skeleton h-12" />
       </div>
-      <div v-else class="space-y-4">
-        <div
+      <div v-else-if="!recentDeployments.length" class="ui-empty-state">
+        <RocketLaunchIcon aria-hidden="true" />
+        <h3>{{ t("deployments.recent.empty") }}</h3>
+        <p>{{ t("deployments.recent.emptyHint") }}</p>
+      </div>
+      <ul
+        v-else
+        class="divide-y divide-ios-separator border-t border-ios-separator"
+      >
+        <li
           v-for="deployment in recentDeployments"
           :key="deployment.id"
-          class="flex items-center justify-between p-4 border rounded-lg"
+          class="flex items-center justify-between gap-3 px-4 py-2"
         >
-          <div class="flex items-center gap-4">
-            <component
-              :is="getStatusIcon(deployment.status)"
-              class="h-6 w-6"
-              :class="{
-                'text-green-500': deployment.status === 'completed',
-                'text-red-500': deployment.status === 'failed',
-                'text-blue-500 animate-spin':
-                  deployment.status === 'in_progress',
-                'text-yellow-500': deployment.status === 'pending',
-                'text-gray-500': deployment.status === 'rolled_back',
-              }"
-            />
-            <div>
-              <RouterLink
-                :to="`/tenants/${deployment.tenantId}`"
-                class="ui-link"
-              >
-                {{ deployment.tenantName }}
-              </RouterLink>
-              <div class="text-sm text-gray-500">
-                {{
-                  deployment.fromVersion ? `v${deployment.fromVersion} → ` : ""
-                }}v{{ deployment.toVersion }}
-              </div>
-            </div>
+          <div class="min-w-0">
+            <RouterLink
+              :to="`/tenants/${deployment.tenantId}`"
+              class="ui-link flex min-h-11 items-center truncate"
+            >
+              {{ deployment.tenantName }}
+            </RouterLink>
+            <p class="text-xs text-ios-secondary">
+              {{
+                deployment.fromVersion ? `v${deployment.fromVersion} → ` : ""
+              }}v{{ deployment.toVersion }} ·
+              {{ new Date(deployment.startedAt).toLocaleString(locale) }}
+            </p>
           </div>
-          <div class="text-right">
-            <span class="badge" :class="getStatusClass(deployment.status)">
-              {{ getStatusLabel(deployment.status) }}
-            </span>
-            <div class="text-sm text-gray-500 mt-1">
-              {{ new Date(deployment.startedAt).toLocaleString() }}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+          <span :class="deploymentStatusBadge(deployment.status)">
+            {{ deploymentStatusLabel(t, deployment.status) }}
+          </span>
+        </li>
+      </ul>
+    </section>
   </div>
 </template>

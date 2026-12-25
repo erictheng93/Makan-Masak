@@ -3,6 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import PoliciesView from "./PoliciesView.vue";
 import { marketsApi, policiesApi } from "@/services/api";
 
+const confirm = vi.hoisted(() => vi.fn());
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
+  useConfirmModal: () => ({ confirm }),
+}));
+
 vi.mock("vue-toastification", () => ({
   useToast: () => ({ success: vi.fn(), error: vi.fn() }),
 }));
@@ -129,7 +134,7 @@ describe("PoliciesView", () => {
         },
       },
     });
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    confirm.mockResolvedValue(true);
     const wrapper = mount(PoliciesView);
     await flushPromises();
     await wrapper
@@ -140,7 +145,9 @@ describe("PoliciesView", () => {
       .trigger("click");
     await flushPromises();
 
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("3"));
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringContaining("3") }),
+    );
     expect(policiesApi.set).toHaveBeenNthCalledWith(
       1,
       "country",
@@ -172,7 +179,7 @@ describe("PoliciesView", () => {
     vi.mocked(policiesApi.set)
       .mockRejectedValueOnce(blocked(3))
       .mockRejectedValueOnce(blocked(4));
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    confirm.mockResolvedValue(true);
     const wrapper = mount(PoliciesView);
     await flushPromises();
     await wrapper
@@ -181,8 +188,14 @@ describe("PoliciesView", () => {
     await flushPromises();
 
     expect(confirm).toHaveBeenCalledTimes(2);
-    expect(confirm).toHaveBeenNthCalledWith(1, expect.stringContaining("3"));
-    expect(confirm).toHaveBeenNthCalledWith(2, expect.stringContaining("4"));
+    expect(confirm).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ message: expect.stringContaining("3") }),
+    );
+    expect(confirm).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ message: expect.stringContaining("4") }),
+    );
     expect(policiesApi.set).toHaveBeenNthCalledWith(
       3,
       "country",
@@ -204,7 +217,7 @@ describe("PoliciesView", () => {
         },
       },
     });
-    vi.spyOn(window, "confirm").mockReturnValue(false);
+    confirm.mockResolvedValue(false);
     const wrapper = mount(PoliciesView);
     await flushPromises();
     await wrapper
@@ -302,5 +315,40 @@ describe("PoliciesView", () => {
         .find('[data-testid="policy-row-pricing.default_tax_rate_bps"]')
         .exists(),
     ).toBe(false);
+  });
+
+  it("keeps the other unsaved edits when one box is saved", async () => {
+    const wrapper = mount(PoliciesView);
+    await flushPromises();
+    const pos = '[data-testid="policy-option-modules.disabled-pos"]';
+    await wrapper.get(pos).setValue(true);
+    await wrapper
+      .get('[data-testid="policy-input-pricing.default_tax_rate_bps"]')
+      .setValue("6");
+    await wrapper
+      .get('[data-testid="policy-save-pricing.default_tax_rate_bps"]')
+      .trigger("click");
+    await flushPromises();
+
+    expect((wrapper.get(pos).element as HTMLInputElement).checked).toBe(true);
+    expect(
+      wrapper
+        .get('[data-testid="policy-row-modules.disabled"]')
+        .attributes("data-dirty"),
+    ).toBe("true");
+  });
+
+  it("asks before switching scope would discard unsaved edits", async () => {
+    confirm.mockResolvedValue(false);
+    const wrapper = mount(PoliciesView);
+    await flushPromises();
+    await wrapper
+      .get('[data-testid="policy-option-modules.disabled-pos"]')
+      .setValue(true);
+    await wrapper.get('[data-testid="policies-country-MY"]').trigger("click");
+    await flushPromises();
+
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(policiesApi.list).not.toHaveBeenCalledWith("country", "MY");
   });
 });

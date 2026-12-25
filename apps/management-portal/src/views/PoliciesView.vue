@@ -9,10 +9,12 @@ import {
   type PolicyScopeType,
 } from "@/services/api";
 import type { Market } from "@/types";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useI18n } from "@/i18n";
 
 const { t } = useI18n();
 const toast = useToast();
+const { confirm } = useConfirmModal();
 
 const COUNTRIES = ["TW", "MY"] as const;
 
@@ -24,6 +26,7 @@ const marketOptions = ref<Market[]>([]);
 /** 表單草稿：清單類是勾選的值，比率類是百分比字串。 */
 const drafts = ref<Record<string, string[] | string>>({});
 const saving = ref<string | null>(null);
+const failed = ref(false);
 
 const visibleDefinitions = computed(() =>
   definitions.value.filter((definition) =>
@@ -40,29 +43,60 @@ function toDraft(definition: PolicyDefinition, value: unknown) {
   return typeof value === "number" ? String(value / 100) : "";
 }
 
-async function loadScope() {
+const savedDraft = (definition: PolicyDefinition) =>
+  toDraft(definition, state.value?.policies[definition.key]?.value);
+
+const comparable = (draft: string[] | string | undefined) =>
+  Array.isArray(draft) ? [...draft].sort().join() : String(draft ?? "");
+
+const isDirty = (definition: PolicyDefinition) =>
+  !!state.value &&
+  comparable(drafts.value[definition.key]) !==
+    comparable(savedDraft(definition));
+
+/** `done` 是剛存完的那一項；其他還沒存的編輯要留著。 */
+async function loadScope(done?: string) {
+  const unsaved = done
+    ? definitions.value.filter((d) => d.key !== done && isDirty(d))
+    : [];
+  const kept = unsaved.map((d) => [d.key, drafts.value[d.key]] as const);
   state.value = await policiesApi.list(scopeType.value, scopeId.value);
-  drafts.value = Object.fromEntries(
-    definitions.value.map((definition) => [
-      definition.key,
-      toDraft(definition, state.value?.policies[definition.key]?.value),
-    ]),
-  );
+  drafts.value = Object.fromEntries([
+    ...definitions.value.map((d) => [d.key, savedDraft(d)]),
+    ...kept,
+  ]);
 }
 
-async function selectCountry(code: string) {
-  scopeType.value = "country";
-  scopeId.value = code;
+async function mayLeaveScope() {
+  if (!visibleDefinitions.value.some(isDirty)) return true;
+  return confirm({
+    type: "warning",
+    title: t("policies.discard.title"),
+    message: t("policies.discard.message"),
+    confirmLabel: t("policies.discard.confirm"),
+  });
+}
+
+async function selectScope(type: PolicyScopeType, id: string) {
+  if (scopeType.value === type && scopeId.value === id) return;
+  if (!(await mayLeaveScope())) return;
+  scopeType.value = type;
+  scopeId.value = id;
+  state.value = null;
   await loadScope();
 }
 
 async function selectMarket(event: Event) {
-  const id = (event.target as HTMLSelectElement).value;
-  if (!id) return;
-  scopeType.value = "market";
-  scopeId.value = id;
-  await loadScope();
+  const select = event.target as HTMLSelectElement;
+  if (select.value) await selectScope("market", select.value);
+  select.value = scopeType.value === "market" ? scopeId.value : "";
 }
+
+const optionLabel = (option: string) => {
+  const key = `policies.options.${option}`;
+  const label = t(key);
+  return label === key ? option : label;
+};
 
 const isSet = (key: string) => state.value?.policies[key] !== undefined;
 
@@ -127,13 +161,18 @@ async function save(definition: PolicyDefinition) {
       } catch (error) {
         const count = unknownCountryCount(error);
         if (count === null) throw error;
-        if (!window.confirm(t("policies.confirmUnknownCountry", { count })))
-          return;
+        const proceed = await confirm({
+          type: "warning",
+          title: t("policies.unknownCountryTitle"),
+          message: t("policies.confirmUnknownCountry", { count }),
+          confirmLabel: t("policies.saveAnyway"),
+        });
+        if (!proceed) return;
         acknowledgedCount = count;
       }
     }
     toast.success(t("policies.toast.saved"));
-    await loadScope();
+    await loadScope(definition.key);
   } finally {
     saving.value = null;
   }
@@ -144,7 +183,7 @@ async function clear(definition: PolicyDefinition) {
   try {
     await policiesApi.clear(scopeType.value, scopeId.value, definition.key);
     toast.success(t("policies.toast.cleared"));
-    await loadScope();
+    await loadScope(definition.key);
   } finally {
     saving.value = null;
   }
@@ -160,68 +199,67 @@ async function loadAllMarkets(): Promise<Market[]> {
   }
 }
 
-onMounted(async () => {
-  const [registry, markets] = await Promise.all([
-    policiesApi.registry(),
-    loadAllMarkets(),
-  ]);
-  definitions.value = registry;
-  marketOptions.value = markets;
-  await loadScope();
-});
+async function load() {
+  failed.value = false;
+  try {
+    const [registry, markets] = await Promise.all([
+      policiesApi.registry(),
+      loadAllMarkets(),
+    ]);
+    definitions.value = registry;
+    marketOptions.value = markets;
+    await loadScope();
+  } catch {
+    failed.value = true;
+  }
+}
+
+onMounted(load);
 </script>
 
 <template>
   <div class="ui-page" data-testid="management-policies-page">
-    <div class="ui-page-heading">
-      <h1>
-        {{ t("policies.title") }}
-      </h1>
+    <header class="ui-page-heading">
+      <h1>{{ t("policies.title") }}</h1>
       <p>{{ t("policies.subtitle") }}</p>
-    </div>
+    </header>
 
-    <div class="card flex flex-wrap items-center gap-3">
-      <button
-        v-for="code in COUNTRIES"
-        :key="code"
-        type="button"
-        class="btn rounded-full"
-        :class="
-          scopeType === 'country' && scopeId === code
-            ? 'btn-primary'
-            : 'btn-secondary'
-        "
-        :aria-pressed="scopeType === 'country' && scopeId === code"
-        :data-testid="`policies-country-${code}`"
-        @click="selectCountry(code)"
-      >
-        {{ t(`policies.countries.${code}`) }}
-      </button>
-      <label class="flex items-center gap-2 text-sm text-gray-600">
-        {{ t("policies.scope.market") }}
-        <select
-          class="input"
-          data-testid="policies-market-select"
-          :value="scopeType === 'market' ? scopeId : ''"
-          @change="selectMarket"
+    <div class="ui-toolbar">
+      <div class="ui-tabs">
+        <button
+          v-for="code in COUNTRIES"
+          :key="code"
+          type="button"
+          class="min-h-11"
+          :aria-pressed="scopeType === 'country' && scopeId === code"
+          :data-testid="`policies-country-${code}`"
+          @click="selectScope('country', code)"
         >
-          <option value="">{{ t("policies.scope.marketPlaceholder") }}</option>
-          <option
-            v-for="market in marketOptions"
-            :key="market.id"
-            :value="market.id"
-          >
-            {{ market.name }}（{{ market.city }}）
-          </option>
-        </select>
-      </label>
+          {{ t(`policies.countries.${code}`) }}
+        </button>
+      </div>
+      <select
+        data-testid="policies-market-select"
+        :aria-label="t('policies.scope.market')"
+        :value="scopeType === 'market' ? scopeId : ''"
+        @change="selectMarket"
+      >
+        <option value="">{{ t("policies.scope.marketPlaceholder") }}</option>
+        <option
+          v-for="market in marketOptions"
+          :key="market.id"
+          :value="market.id"
+        >
+          {{ market.name }}（{{ market.city }}）
+        </option>
+      </select>
     </div>
 
     <p
       v-if="
         scopeType === 'country' && (state?.restaurantsWithoutCountry ?? 0) > 0
       "
-      class="card text-sm text-gray-700"
+      class="text-sm text-ios-orange"
       role="status"
       data-testid="policies-unknown-country"
     >
@@ -232,33 +270,54 @@ onMounted(async () => {
       }}
     </p>
 
-    <div class="space-y-4">
+    <div v-if="failed" class="ui-panel ui-empty-state" role="alert">
+      <h2>{{ t("common.loadFailed") }}</h2>
+      <button type="button" class="btn-secondary mt-2" @click="load">
+        {{ t("common.retry") }}
+      </button>
+    </div>
+    <div
+      v-else-if="!state"
+      class="space-y-4"
+      role="status"
+      :aria-label="t('common.loading')"
+    >
+      <div v-for="n in 3" :key="n" class="ui-skeleton h-32" />
+    </div>
+    <div v-else class="ui-panel divide-y divide-ios-separator">
       <section
         v-for="definition in visibleDefinitions"
         :key="definition.key"
-        class="card space-y-3"
+        class="space-y-3 p-4 sm:p-6"
         :data-testid="`policy-row-${definition.key}`"
         :data-state="isSet(definition.key) ? 'set' : 'unset'"
+        :data-dirty="isDirty(definition)"
       >
-        <div class="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 class="font-semibold text-gray-900">
-            {{ t(labelKey(definition.key)) }}
-          </h2>
-          <span
-            class="rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-600"
-          >
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-base font-semibold">
+              {{ t(labelKey(definition.key)) }}
+            </h2>
+            <span v-if="isDirty(definition)" class="badge badge-warning">
+              {{ t("policies.unsaved") }}
+            </span>
+          </div>
+          <p class="text-xs text-ios-secondary">
             {{ t(`policies.merge.${definition.merge}`) }}
-          </span>
+            <template v-if="!isSet(definition.key)">
+              · {{ t("policies.inherited") }}
+            </template>
+          </p>
         </div>
-        <p v-if="!isSet(definition.key)" class="text-sm text-gray-500">
-          {{ t("policies.inherited") }}
-        </p>
 
-        <div v-if="definition.ui.kind === 'list'" class="flex flex-wrap gap-3">
+        <div
+          v-if="definition.ui.kind === 'list'"
+          class="grid grid-cols-2 gap-x-4 lg:grid-cols-4"
+        >
           <label
             v-for="option in definition.ui.options"
             :key="option"
-            class="min-h-[44px] rounded-xl px-3 bg-gray-50 flex items-center gap-2 text-sm text-gray-700"
+            class="flex min-h-11 cursor-pointer items-center gap-2 text-sm"
           >
             <input
               v-model="drafts[definition.key]"
@@ -266,16 +325,13 @@ onMounted(async () => {
               :value="option"
               :data-testid="`policy-option-${definition.key}-${option}`"
             />
-            <code>{{ option }}</code>
+            {{ optionLabel(option) }}
           </label>
         </div>
-        <label
-          v-else
-          class="min-h-[44px] rounded-xl px-3 bg-gray-50 flex items-center gap-2 text-sm text-gray-700"
-        >
+        <label v-else class="flex items-center gap-2 text-sm">
           <input
             v-model="drafts[definition.key]"
-            class="input w-32"
+            class="w-32"
             type="number"
             min="0"
             max="100"
@@ -287,25 +343,25 @@ onMounted(async () => {
           %
         </label>
 
-        <div class="flex gap-2">
-          <button
-            type="button"
-            class="btn btn-primary rounded-full"
-            :disabled="saving === definition.key || !canSave(definition)"
-            :data-testid="`policy-save-${definition.key}`"
-            @click="save(definition)"
-          >
-            {{ t("policies.actions.save") }}
-          </button>
+        <div class="flex justify-end gap-2">
           <button
             v-if="isSet(definition.key)"
             type="button"
-            class="btn btn-secondary rounded-full"
+            class="btn-ghost"
             :disabled="saving === definition.key"
             :data-testid="`policy-clear-${definition.key}`"
             @click="clear(definition)"
           >
             {{ t("policies.actions.clear") }}
+          </button>
+          <button
+            type="button"
+            :class="isDirty(definition) ? 'btn-primary' : 'btn-secondary'"
+            :disabled="saving === definition.key || !canSave(definition)"
+            :data-testid="`policy-save-${definition.key}`"
+            @click="save(definition)"
+          >
+            {{ t("policies.actions.save") }}
           </button>
         </div>
       </section>

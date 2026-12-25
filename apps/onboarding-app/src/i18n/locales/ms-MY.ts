@@ -56,6 +56,7 @@ const msMY: Messages = {
         unsupported:
           "Penyemak imbas ini tidak menyokong geolokasi. Masukkan koordinat secara manual.",
         useCurrent: "Gunakan Lokasi Semasa",
+        manual: "Masukkan koordinat secara manual",
       },
       submit: "Hantar permohonan",
       subdomain: {
@@ -106,6 +107,7 @@ const msMY: Messages = {
       phoneInvalid: "Nombor telefon mestilah 8 hingga 20 aksara",
       subdomainTooShort: "Mestilah sekurang-kurangnya 3 aksara",
     },
+    hint: "Semua ruangan wajib diisi kecuali yang ditanda pilihan.",
   },
   common: {
     back: "belakang",
@@ -130,7 +132,7 @@ const msMY: Messages = {
       title: "Dari pesanan ke meja, sekali pandang",
       subtitle:
         "Ini ialah skrin sebenar sistem, dengan kedai dan pesanan contoh.",
-      tryDemo: "Cuba restoran demo →",
+      tryDemo: "Cuba restoran demo",
       tryDemoHint:
         "Buka di telefon anda, sama seperti pelanggan mengimbas kod. Tiada pesanan yang benar-benar dihantar.",
       steps: {
@@ -185,7 +187,7 @@ const msMY: Messages = {
     },
     hero: {
       ctaApply: "Mohon Sekarang",
-      ctaTour: "Lihat cara ia berfungsi ↓",
+      ctaTour: "Lihat cara ia berfungsi",
       subtitle:
         "Dihoskan Platform · Data Selamat · Disemak dan Diaktifkan oleh Pasukan Kami",
       titleLine1: "Bina Restoran Anda",
@@ -287,6 +289,11 @@ const msMY: Messages = {
       provisioning: "Sedang Disediakan",
       completed: "Diaktifkan",
       rejected: "Tidak Diluluskan",
+    },
+    steps: {
+      submitted: "Permohonan dihantar",
+      review: "Semakan platform",
+      activation: "Pengaktifan akaun",
     },
   },
 };
