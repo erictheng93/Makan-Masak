@@ -25,8 +25,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <FilterPanel
           :filters="store.filters"
-          :cities="cities"
-          :districts="districts"
+          :areas="marketAreas"
           :categories="categoryOptions"
           :service-types="serviceTypeOptions"
           @update:filters="updateFiltersAndSync($event)"
@@ -35,13 +34,14 @@
           v-if="marketOptions.length > 0"
           role="group"
           :aria-label="t('discovery.chooseMarket')"
-          class="ui-tabs min-w-0 flex-shrink"
+          class="-my-1 -mr-4 flex min-w-0 flex-1 gap-2 overflow-x-auto py-1 pl-1 pr-4 md:mr-0"
         >
           <button
             v-for="market in marketOptions"
             :key="market.id"
             type="button"
             data-testid="discovery-market-chip"
+            class="btn-secondary shrink-0"
             :aria-pressed="isSelectedMarket(market)"
             @click="toggleMarketFilter(market)"
           >
@@ -204,10 +204,7 @@
         </section>
       </template>
 
-      <div
-        v-else-if="!store.error && (store.searchQuery || hasFilters)"
-        class="ui-panel ui-empty-state"
-      >
+      <div v-else-if="!store.error" class="ui-panel ui-empty-state">
         <MagnifyingGlassIcon aria-hidden="true" />
         <h2>
           {{
@@ -219,6 +216,7 @@
           }}
         </h2>
         <button
+          v-if="store.searchQuery || hasFilters"
           type="button"
           class="btn-secondary mt-2"
           data-testid="discovery-clear-filters"
@@ -283,18 +281,6 @@ const selectedMarket = computed(() => {
 const selectedMarketName = computed(() => {
   return selectedMarket.value?.name ?? "";
 });
-const selectedCity = computed(() => store.filters.city);
-const cities = computed(() => marketAreas.value.map((area) => area.city));
-const districts = computed(() => {
-  const areas = selectedCity.value
-    ? marketAreas.value.filter((area) => area.city === selectedCity.value)
-    : marketAreas.value;
-
-  return Array.from(new Set(areas.flatMap((area) => area.districts))).sort(
-    (left, right) => left.localeCompare(right, "zh-Hant"),
-  );
-});
-
 const hasFilters = computed(() => Object.values(store.filters).some(Boolean));
 // Unfiltered popular picks only stand in while nothing narrows the list.
 const popularDishes = computed(() =>

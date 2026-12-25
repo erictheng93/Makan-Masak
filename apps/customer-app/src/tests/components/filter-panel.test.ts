@@ -15,8 +15,10 @@ describe("FilterPanel", () => {
     return mount(FilterPanel, {
       props: {
         filters: { city: "台中市", district: "西屯區", ...filters },
-        cities: ["台中市", "台北市"],
-        districts: ["北區", "西屯區"],
+        areas: [
+          { city: "台中市", districts: ["北區", "西屯區"] },
+          { city: "台北市", districts: ["萬華區"] },
+        ],
         categories: ["小吃", "飲品"],
         serviceTypes: [
           { serviceType: "delivery", count: 2 },
@@ -54,6 +56,25 @@ describe("FilterPanel", () => {
       district: undefined,
     });
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+  });
+
+  it("offers the districts of the city chosen in the dialog", async () => {
+    const wrapper = await openDialog();
+    const districts = () =>
+      wrapper
+        .findAll("#discovery-district option")
+        .slice(1)
+        .map((option) => option.text());
+    expect(districts()).toEqual(["北區", "西屯區"]);
+
+    const city = wrapper.get('[data-testid="discovery-city-select"]');
+    await city.setValue("台北市");
+    expect(districts()).toEqual(["萬華區"]);
+
+    await city.setValue("");
+    expect(districts()).toEqual(
+      expect.arrayContaining(["北區", "西屯區", "萬華區"]),
+    );
   });
 
   it("applies category, service type and open-now together", async () => {

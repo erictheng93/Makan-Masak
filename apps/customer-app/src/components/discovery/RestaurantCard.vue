@@ -104,6 +104,7 @@
       >
         {{ t("reservationBooking.title") }}
       </button>
+      <slot name="actions-end" />
     </div>
   </article>
 </template>

@@ -39,13 +39,13 @@
         :aria-label="t('markets.detail.exploreTitle')"
       >
         <a
-          v-for="section in SECTIONS"
+          v-for="(section, index) in SECTIONS"
           :key="section.id"
           :href="`#${section.id}`"
           :aria-current="
-            route.hash === `#${section.id}` ? 'location' : undefined
+            index === (activeSection ?? 0) ? 'location' : undefined
           "
-          @click="navigateSection"
+          @click="navigateSection($event, index)"
           >{{ t(section.labelKey) }}</a
         >
       </nav>
@@ -83,7 +83,7 @@
         <div class="space-y-3">
           <MarketDetailHero
             :market="store.selectedMarket"
-            :vendor-count="store.vendorCount"
+            :vendor-count="store.marketVendorCount"
           />
           <p
             v-if="isPublicSetupIncomplete"
@@ -227,7 +227,13 @@
       @submit="submitMarketCheckout"
     >
       <template v-if="marketCart">
-        <p class="text-sm text-ios-secondary">
+        <!-- Takes the focus: in the phone field it would raise the keyboard
+             over the basket. -->
+        <p
+          tabindex="-1"
+          autofocus
+          class="text-sm text-ios-secondary focus:outline-none"
+        >
           {{
             tWithParams("markets.detail.cartSummary", {
               vendors: marketCart.vendors.length,
@@ -447,6 +453,7 @@ import {
   shopMenuServiceQuery,
   shopMenuServicesQuery,
 } from "@/utils/shopMenuDeepLink";
+import { useCategoryScrollSpy } from "@/composables/useCategoryScrollSpy";
 import { useCurrency } from "@/composables/useCurrency";
 import { useI18n } from "@/composables/useI18n";
 import { getLocalizedMenuName } from "@/utils/localized-menu-content";
@@ -497,6 +504,11 @@ const SECTIONS = [
   { id: "market-vendors", labelKey: "customerNavigation.vendors" },
   { id: "market-maps", labelKey: "customerNavigation.maps" },
 ];
+const { activeCategoryId: activeSection, scrollToCategory: scrollToSection } =
+  useCategoryScrollSpy(
+    () => SECTIONS.map((_, index) => index),
+    (index) => SECTIONS[index].id,
+  );
 const faqQuery = ref("");
 const isFavorite = ref(false);
 // Empty, not "000": the submit button stays disabled until three digits are
@@ -741,7 +753,13 @@ function onDeliveryOnlyChange(value: boolean) {
 }
 
 function sortVendorsByLocation() {
-  if (!navigator.geolocation) return;
+  const onFailure = () => {
+    toast.error(t("markets.directory.locationFailed"));
+    vendorLocation.value = null;
+    syncVendorQueryState();
+    loadVendors();
+  };
+  if (!navigator.geolocation) return onFailure();
 
   navigator.geolocation.getCurrentPosition(
     (position) => {
@@ -753,11 +771,7 @@ function sortVendorsByLocation() {
       syncVendorQueryState();
       loadVendors();
     },
-    () => {
-      vendorLocation.value = null;
-      syncVendorQueryState();
-      loadVendors();
-    },
+    onFailure,
     { enableHighAccuracy: false, timeout: 5000, maximumAge: 300000 },
   );
 }
@@ -883,16 +897,21 @@ async function startTakeawayForRestaurant(
   restaurantId: string,
   query: Record<string, string> = {},
 ) {
-  const result = await discoveryApi.getTakeawayEligibility(restaurantId);
-  if (!result.eligible) {
+  try {
+    const result = await discoveryApi.getTakeawayEligibility(restaurantId);
+    if (!result.eligible) {
+      toast.error(t("discovery.takeawayUnavailable"));
+      return;
+    }
+    router.push({
+      name: "OrderTypeLanding",
+      params: { restaurantId },
+      query: { qr: result.shopQrCode, ...query },
+    });
+  } catch (error) {
+    console.error("Failed to start takeaway:", error);
     toast.error(t("discovery.takeawayUnavailable"));
-    return;
   }
-  router.push({
-    name: "OrderTypeLanding",
-    params: { restaurantId },
-    query: { qr: result.shopQrCode, ...query },
-  });
 }
 
 function openDishVendor(dish: DishSearchResult) {
@@ -1014,7 +1033,7 @@ function marketDirectoryReturnQuery() {
   };
 }
 
-function navigateSection(event: MouseEvent) {
+function navigateSection(event: MouseEvent, index: number) {
   if (
     event.button !== 0 ||
     event.metaKey ||
@@ -1029,13 +1048,7 @@ function navigateSection(event: MouseEvent) {
   // target, under the bar; scrollIntoView afterwards honours scroll-margin.
   void Promise.resolve(
     router.replace({ hash: anchor.hash, query: route.query }),
-  ).then(() =>
-    requestAnimationFrame(() =>
-      document.querySelector(anchor.hash)?.scrollIntoView?.({
-        behavior: "smooth",
-      }),
-    ),
-  );
+  ).then(() => requestAnimationFrame(() => scrollToSection(index)));
 }
 
 function goBack() {

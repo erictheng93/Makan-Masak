@@ -1,7 +1,8 @@
 import { onMounted, onUnmounted, ref } from "vue";
 
 /**
- * Category chip strip + scroll-spy shared by MenuView and ShopMenuView.
+ * Section links + scroll-spy, for the menu pages' categories and the market
+ * page's sections.
  *
  * The spy highlights the last section whose top has crossed a third of the
  * viewport. A short trailing section (e.g. a one-dish 飲料) can never cross

@@ -58,7 +58,7 @@ function vendor(overrides: Partial<MarketVendor> = {}): MarketVendor {
 provideRouterInjection();
 
 describe("VendorListInMarket", () => {
-  it("shows an unopened stall but blocks its menu and services", async () => {
+  it("shows an unopened stall without a way into its menu or services", async () => {
     const wrapper = mount(VendorListInMarket, {
       props: {
         vendors: [vendor({ isOpen: false })],
@@ -73,11 +73,11 @@ describe("VendorListInMarket", () => {
     expect(card.attributes("data-status")).toBe("closed-today");
     expect(card.text()).toContain("markets.vendors.notOpenToday");
     for (const action of ["menu", "services"]) {
-      const button = wrapper.get(
-        `[data-testid="open-vendor-${action}-restaurant-1"]`,
-      );
-      expect(button.attributes("disabled")).toBeDefined();
-      await button.trigger("click");
+      expect(
+        wrapper
+          .find(`[data-testid="open-vendor-${action}-restaurant-1"]`)
+          .exists(),
+      ).toBe(false);
     }
     await wrapper.get("article button").trigger("click");
     expect(
@@ -136,9 +136,13 @@ describe("VendorListInMarket", () => {
       },
     });
 
-    await wrapper.get('[data-testid="vendor-delivery-filter"]').setValue(true);
-
+    const delivery = wrapper.get('[data-testid="vendor-delivery-filter"]');
+    expect(delivery.attributes("aria-pressed")).toBe("false");
+    await delivery.trigger("click");
     expect(wrapper.emitted("update:deliveryOnly")).toEqual([[true]]);
+
+    await wrapper.setProps({ deliveryOnly: true });
+    expect(delivery.attributes("aria-pressed")).toBe("true");
   });
 
   it("emits a location sort request for market vendors", async () => {
@@ -220,7 +224,7 @@ describe("VendorListInMarket", () => {
     );
   });
 
-  it("keeps the service entry disabled when a vendor has no public services", () => {
+  it("offers no service entry when a vendor has no public services", () => {
     const wrapper = mount(VendorListInMarket, {
       props: {
         vendors: [vendor({ publicServiceItemCount: 0 })],
@@ -233,12 +237,13 @@ describe("VendorListInMarket", () => {
 
     expect(
       wrapper
-        .get('[data-testid="open-vendor-services-restaurant-1"]')
-        .attributes("disabled"),
-    ).toBeDefined();
+        .find('[data-testid="open-vendor-services-restaurant-1"]')
+        .exists(),
+    ).toBe(false);
+    expect(wrapper.text()).toContain("markets.common.noServices");
   });
 
-  it("keeps the menu entry disabled when a vendor has no available menu items", async () => {
+  it("offers no menu entry when a vendor has no available menu items", async () => {
     const wrapper = mount(VendorListInMarket, {
       props: {
         vendors: [
@@ -254,12 +259,9 @@ describe("VendorListInMarket", () => {
       },
     });
 
-    const menuButton = wrapper.get(
-      '[data-testid="open-vendor-menu-restaurant-1"]',
-    );
-    expect(menuButton.attributes("disabled")).toBeDefined();
-
-    await menuButton.trigger("click");
+    expect(
+      wrapper.find('[data-testid="open-vendor-menu-restaurant-1"]').exists(),
+    ).toBe(false);
     await wrapper
       .get('[data-testid="open-vendor-services-restaurant-1"]')
       .trigger("click");

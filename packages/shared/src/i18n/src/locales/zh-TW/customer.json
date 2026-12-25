@@ -1340,7 +1340,7 @@
       "vendorItemCount": "{count} 項",
       "phoneLastDigits": "手機末三碼",
       "submitting": "送出中",
-      "submit": "送出",
+      "submit": "送出訂單",
       "checkoutDisabledHint": "多攤位結帳尚未開放，可先到各攤位分別下單。",
       "checkoutMinVendors": "多攤位結帳需至少選擇 2 個攤位。",
       "contactTitle": "常見問題與聯絡方式",

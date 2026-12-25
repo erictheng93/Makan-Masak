@@ -521,6 +521,7 @@ describe("MarketDetailView", () => {
     createMarketCheckout.mockReset();
     toastSuccess.mockReset();
     toastError.mockReset();
+    vi.mocked(discoveryApi.getTakeawayEligibility).mockReset();
     vi.mocked(customerIdentityApi.listFavorites).mockReset();
     vi.mocked(customerIdentityApi.listFavorites).mockResolvedValue([]);
     vi.mocked(customerIdentityApi.addFavorite).mockReset();
@@ -571,6 +572,30 @@ describe("MarketDetailView", () => {
     await link.trigger("click", { button: 0, ctrlKey: true });
     expect(routerReplace).not.toHaveBeenCalled();
     expect(link.attributes("href")).toBe("#market-vendors");
+  });
+
+  it("keeps the market's own number of stalls while the list is filtered", () => {
+    vi.mocked(useMarketsStore).mockReturnValue(
+      marketStore({ marketVendorCount: 12, vendorCount: 1 }) as never,
+    );
+
+    expect(
+      mountView()
+        .getComponent({ name: "MarketDetailHero" })
+        .props("vendorCount"),
+    ).toBe(12);
+  });
+
+  it("marks the section on screen in the section links", async () => {
+    const wrapper = mountView();
+    const current = () =>
+      wrapper.findAll("nav [aria-current]").map((a) => a.attributes("href"));
+    expect(current()).toEqual(["#market-products"]);
+
+    await wrapper
+      .get('a[href="#market-vendors"]')
+      .trigger("click", { button: 0 });
+    await vi.waitFor(() => expect(current()).toEqual(["#market-vendors"]));
   });
 
   it("records recent market visits and toggles favorite markets", async () => {
@@ -730,6 +755,28 @@ describe("MarketDetailView", () => {
     expect(summary.text()).toContain("markets.detail.vendorItemCount:2");
     expect(summary.text()).toContain("章魚燒");
     expect(summary.text()).toContain("NT$160");
+  });
+
+  it("opens the basket to read, without calling up the phone keyboard", async () => {
+    useMarketCartStore().addItem({
+      marketSlug: "fengjia",
+      marketName: "逢甲夜市",
+      restaurantId: "restaurant-1",
+      restaurantName: "雞排攤",
+      item: { id: 42, name: "章魚燒", price: 80 } as never,
+      quantity: 1,
+    });
+    const wrapper = mountView();
+    document.body.append(wrapper.element);
+
+    await openBasket(wrapper);
+
+    const dialog = wrapper.get('[data-testid="market-cart-summary"]').element;
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(
+      wrapper.get('[data-testid="market-checkout-phone"]').element,
+    );
+    wrapper.unmount();
   });
 
   it("submits a multi-vendor market checkout from the basket", async () => {
@@ -1247,6 +1294,19 @@ describe("MarketDetailView", () => {
     });
   });
 
+  it("says so when takeaway cannot be checked", async () => {
+    vi.mocked(discoveryApi.getTakeawayEligibility).mockRejectedValueOnce(
+      new Error("offline"),
+    );
+    const wrapper = mountView();
+
+    await wrapper.get('[data-testid="takeaway-dish"]').trigger("click");
+    await flushPromises();
+
+    expect(toastError).toHaveBeenCalledWith("discovery.takeawayUnavailable");
+    expect(routerPush).not.toHaveBeenCalled();
+  });
+
   it("opens a market service result in the shop menu", async () => {
     const wrapper = mountView();
 
@@ -1416,6 +1476,20 @@ describe("MarketDetailView", () => {
         vendorRadiusKm: "2",
       },
     });
+  });
+
+  it("says so when the position cannot be read for sorting stalls", async () => {
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: { getCurrentPosition: vi.fn((_success, failure) => failure()) },
+    });
+    const wrapper = mountView();
+
+    await wrapper
+      .get('[data-testid="vendor-list-use-location"]')
+      .trigger("click");
+
+    expect(toastError).toHaveBeenCalledWith("markets.directory.locationFailed");
   });
 
   it("returns to the market directory context when provided", async () => {

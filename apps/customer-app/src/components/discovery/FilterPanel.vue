@@ -46,11 +46,10 @@
             v-for="key in TOGGLES"
             :key="key"
             type="button"
-            :class="draft[key] ? 'btn-primary' : 'btn-secondary'"
+            class="btn-secondary"
             :aria-pressed="Boolean(draft[key])"
             @click="draft[key] = draft[key] ? undefined : true"
           >
-            <CheckIcon v-if="draft[key]" class="h-4 w-4" aria-hidden="true" />
             {{ t(`discovery.${key}`) }}
           </button>
         </div>
@@ -151,7 +150,6 @@
 import { computed, ref } from "vue";
 import {
   AdjustmentsHorizontalIcon,
-  CheckIcon,
   XMarkIcon,
 } from "@heroicons/vue/24/outline";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
@@ -162,8 +160,7 @@ const { t, tWithParams } = useI18n();
 
 const props = defineProps<{
   filters: SearchFilters;
-  cities: string[];
-  districts: string[];
+  areas: { city: string; districts: string[] }[];
   categories: string[];
   serviceTypes: ServiceTypeFacet[];
 }>();
@@ -184,6 +181,18 @@ type Key = (typeof KEYS)[number];
 
 const isOpen = ref(false);
 const draft = ref<SearchFilters>({});
+
+const cities = computed(() => props.areas.map((area) => area.city));
+// Those of the city chosen here, which may not be applied yet.
+const districts = computed(() => {
+  const { city } = draft.value;
+  const areas = city
+    ? props.areas.filter((area) => area.city === city)
+    : props.areas;
+  return [...new Set(areas.flatMap((area) => area.districts))].sort(
+    (left, right) => left.localeCompare(right, "zh-Hant"),
+  );
+});
 
 const active = computed(() =>
   KEYS.filter((key) => props.filters[key]).map((key) => ({

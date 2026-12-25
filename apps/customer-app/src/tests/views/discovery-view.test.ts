@@ -114,11 +114,12 @@ function mountView() {
       stubs: {
         SearchBar: true,
         FilterPanel: {
-          props: ["cities", "districts", "categories", "serviceTypes"],
+          props: ["areas", "categories", "serviceTypes"],
           template: `
             <div>
-              <div data-testid="city-filter-options">{{ cities.join(",") }}</div>
-              <div data-testid="district-filter-options">{{ districts.join(",") }}</div>
+              <div data-testid="area-filter-options">
+                {{ areas.map((area) => area.city + ':' + area.districts.join('/')).join(',') }}
+              </div>
               <div data-testid="category-filter-options">{{ categories.join(",") }}</div>
               <div data-testid="service-type-filter-options">
                 {{ serviceTypes.map((facet) => facet.serviceType + ':' + facet.count).join(',') }}
@@ -923,16 +924,10 @@ describe("DiscoveryView", () => {
     const wrapper = mountView();
 
     await vi.waitFor(() => {
-      expect(
-        wrapper.get('[data-testid="city-filter-options"]').text(),
-      ).toContain("台北市");
-      expect(
-        wrapper.get('[data-testid="district-filter-options"]').text(),
-      ).toContain("萬華區");
+      expect(wrapper.get('[data-testid="area-filter-options"]').text()).toBe(
+        "台中市:西屯區/北區,台北市:萬華區",
+      );
     });
-    expect(
-      wrapper.get('[data-testid="district-filter-options"]').text(),
-    ).toContain("西屯區");
   });
 
   it("loads category filters with the selected market scope", async () => {

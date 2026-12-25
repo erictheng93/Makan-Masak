@@ -379,6 +379,9 @@ const router = createRouter({
         el: to.hash,
         behavior: "smooth",
       };
+    } else if (to.path === from.path) {
+      // Only the query changed: a filter or a search inside the page.
+      return false;
     } else {
       return { top: 0 };
     }

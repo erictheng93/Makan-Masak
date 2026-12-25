@@ -434,17 +434,12 @@ describe("MarketProductSearch", () => {
       wrapper.get('[data-testid="vendor-result-access"]').text(),
     ).toContain("markets.common.noServices");
 
-    const servicesButton = wrapper.get(
-      '[data-testid="vendor-result-open-services"]',
-    );
-    expect(servicesButton.attributes("disabled")).toBeDefined();
-
-    await servicesButton.trigger("click");
-
-    expect(wrapper.emitted("selectVendorServices")).toBeUndefined();
+    expect(
+      wrapper.find('[data-testid="vendor-result-open-services"]').exists(),
+    ).toBe(false);
   });
 
-  it("disables direct vendor menu links when no menu items are available", async () => {
+  it("offers no menu link when a vendor has no menu items available", async () => {
     vi.mocked(discoveryApi.browseRestaurants).mockResolvedValueOnce({
       results: [
         restaurant({
@@ -471,10 +466,9 @@ describe("MarketProductSearch", () => {
       wrapper.get('[data-testid="vendor-result-access"]').text(),
     ).toContain("markets.common.noMenuItems");
 
-    const menuButton = wrapper.get('[data-testid="vendor-result-open-menu"]');
-    expect(menuButton.attributes("disabled")).toBeDefined();
-
-    await menuButton.trigger("click");
+    expect(
+      wrapper.find('[data-testid="vendor-result-open-menu"]').exists(),
+    ).toBe(false);
     await wrapper
       .get('[data-testid="vendor-result-open-services"]')
       .trigger("click");
@@ -1035,7 +1029,9 @@ describe("MarketProductSearch", () => {
       },
     });
 
-    await wrapper.get('input[type="checkbox"]').setValue(true);
+    await wrapper
+      .get('[data-testid="market-product-takeaway-filter"]')
+      .trigger("click");
     await wrapper.get("form").trigger("submit.prevent");
 
     expect(discoveryApi.searchServices).toHaveBeenCalledWith({
@@ -1067,7 +1063,7 @@ describe("MarketProductSearch", () => {
 
     await wrapper
       .get('[data-testid="market-product-delivery-filter"]')
-      .setValue(true);
+      .trigger("click");
     await wrapper.get("form").trigger("submit.prevent");
 
     expect(discoveryApi.listCategories).toHaveBeenLastCalledWith({
@@ -1122,10 +1118,12 @@ describe("MarketProductSearch", () => {
     await wrapper
       .get('[data-testid="market-service-type-select"]')
       .setValue("delivery");
-    await wrapper.get('input[type="checkbox"]').setValue(true);
+    await wrapper
+      .get('[data-testid="market-product-takeaway-filter"]')
+      .trigger("click");
     await wrapper
       .get('[data-testid="market-product-delivery-filter"]')
-      .setValue(true);
+      .trigger("click");
     await wrapper
       .get('[data-testid="market-product-sort-select"]')
       .setValue("popular");
@@ -1179,7 +1177,9 @@ describe("MarketProductSearch", () => {
     await wrapper
       .get('[data-testid="market-service-type-select"]')
       .setValue("delivery");
-    await wrapper.get('input[type="checkbox"]').setValue(true);
+    await wrapper
+      .get('[data-testid="market-product-takeaway-filter"]')
+      .trigger("click");
     await wrapper.get("form").trigger("submit.prevent");
 
     expect(wrapper.text()).toContain("markets.search.emptyFiltered");
@@ -1476,7 +1476,9 @@ describe("MarketProductSearch", () => {
       });
     });
 
-    await wrapper.get('input[type="checkbox"]').setValue(true);
+    await wrapper
+      .get('[data-testid="market-product-takeaway-filter"]')
+      .trigger("click");
 
     await vi.waitFor(() => {
       expect(discoveryApi.listCategories).toHaveBeenLastCalledWith({

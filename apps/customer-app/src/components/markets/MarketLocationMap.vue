@@ -69,6 +69,10 @@ import type {
   MarketGeoJsonBoundary,
   MarketVendor,
 } from "@/services/marketsApi";
+import {
+  CHART_NEUTRAL_COLOR,
+  CHART_SERIES_COLORS,
+} from "@makanmasak/shared/utils/chart-palette";
 import { loadMarketMapRuntime } from "./mapRuntime";
 import { useI18n } from "@/composables/useI18n";
 
@@ -262,7 +266,7 @@ function renderBoundary() {
     type: "fill",
     source: "market-boundary",
     paint: {
-      "fill-color": "#2563eb",
+      "fill-color": CHART_SERIES_COLORS[0],
       "fill-opacity": 0.12,
     },
   });
@@ -271,7 +275,7 @@ function renderBoundary() {
     type: "line",
     source: "market-boundary",
     paint: {
-      "line-color": "#2563eb",
+      "line-color": CHART_SERIES_COLORS[0],
       "line-width": 2,
     },
   });
@@ -280,7 +284,7 @@ function renderBoundary() {
 function renderMarkers(maplibregl: typeof MapLibreGL) {
   if (!map) return;
 
-  new maplibregl.Marker({ color: "#2563eb" })
+  new maplibregl.Marker({ color: CHART_SERIES_COLORS[0] })
     .setLngLat([props.market.longitude, props.market.latitude])
     .setPopup(new maplibregl.Popup({ offset: 16 }).setText(props.market.name))
     .addTo(map);
@@ -293,7 +297,7 @@ function renderMarkers(maplibregl: typeof MapLibreGL) {
         })
       : vendor.name;
     new maplibregl.Marker({
-      color: vendor.isOpen ? "#2da34c" : "#6b7280",
+      color: vendor.isOpen ? CHART_SERIES_COLORS[1] : CHART_NEUTRAL_COLOR,
       scale: 0.82,
     })
       .setLngLat([vendor.longitude as number, vendor.latitude as number])

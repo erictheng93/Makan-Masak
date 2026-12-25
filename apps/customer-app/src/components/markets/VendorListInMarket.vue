@@ -18,33 +18,23 @@
       />
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <label class="btn-secondary btn-sm">
-        <input
-          :checked="takeawayOnly"
-          type="checkbox"
-          @change="
-            $emit(
-              'update:takeawayOnly',
-              ($event.target as HTMLInputElement).checked,
-            )
-          "
-        />
+      <button
+        type="button"
+        class="btn-secondary btn-sm"
+        :aria-pressed="takeawayOnly"
+        @click="$emit('update:takeawayOnly', !takeawayOnly)"
+      >
         {{ t("markets.common.takeaway") }}
-      </label>
-      <label class="btn-secondary btn-sm">
-        <input
-          :checked="deliveryOnly"
-          data-testid="vendor-delivery-filter"
-          type="checkbox"
-          @change="
-            $emit(
-              'update:deliveryOnly',
-              ($event.target as HTMLInputElement).checked,
-            )
-          "
-        />
+      </button>
+      <button
+        type="button"
+        data-testid="vendor-delivery-filter"
+        class="btn-secondary btn-sm"
+        :aria-pressed="deliveryOnly"
+        @click="$emit('update:deliveryOnly', !deliveryOnly)"
+      >
         {{ t("markets.common.delivery") }}
-      </label>
+      </button>
       <button
         type="button"
         data-testid="vendor-use-location"
@@ -161,23 +151,25 @@
           </div>
           <template #actions>
             <button
+              v-if="vendor.isOpen && vendor.availableMenuItemCount > 0"
               type="button"
-              class="btn-primary btn-sm"
+              class="btn-secondary btn-sm"
               :data-testid="`open-vendor-menu-${vendor.restaurantId}`"
-              :disabled="!vendor.isOpen || vendor.availableMenuItemCount <= 0"
               @click="$emit('selectVendor', vendor)"
             >
               {{ t("markets.common.viewMenu") }}
             </button>
             <button
+              v-if="vendor.isOpen && vendor.publicServiceItemCount > 0"
               type="button"
               class="btn-secondary btn-sm"
               :data-testid="`open-vendor-services-${vendor.restaurantId}`"
-              :disabled="!vendor.isOpen || vendor.publicServiceItemCount <= 0"
               @click="$emit('selectServices', vendor)"
             >
               {{ t("markets.common.viewServices") }}
             </button>
+          </template>
+          <template #actions-end>
             <button
               type="button"
               class="btn-ghost btn-sm"

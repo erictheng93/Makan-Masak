@@ -1340,7 +1340,7 @@
       "vendorItemCount": "{count} items",
       "phoneLastDigits": "Last 3 phone digits",
       "submitting": "Submitting",
-      "submit": "Submit",
+      "submit": "Place Order",
       "checkoutDisabledHint": "Multi-stall checkout is not open yet. Order from each stall separately for now.",
       "checkoutMinVendors": "Multi-stall checkout needs at least 2 stalls.",
       "contactTitle": "FAQs and contact",
