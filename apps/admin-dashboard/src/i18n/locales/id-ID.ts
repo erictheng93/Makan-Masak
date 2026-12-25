@@ -4424,6 +4424,7 @@ const idID: Messages = {
       chefRole: "Koki",
       serviceRole: "Pelayan",
       cashierRole: "Kasir",
+      clear: "Hapus filter",
     },
     table: {
       info: "Info Karyawan",
@@ -4469,6 +4470,8 @@ const idID: Messages = {
       cancel: "Batal",
       update: "Perbarui",
       add: "Tambah",
+      showPassword: "Tampilkan kata sandi",
+      hidePassword: "Sembunyikan kata sandi",
     },
     status: {
       active: "Aktif",
@@ -4521,6 +4524,15 @@ const idID: Messages = {
       toggleFailed: "Gagal mengubah status",
       archiveFailed: "Gagal menghapus karyawan",
       restoreFailed: "Gagal memulihkan karyawan",
+    },
+    created: {
+      title: "Akun staf dibuat",
+      hint: "Berikan data ini kepada karyawan. Kata sandi tidak ditampilkan lagi setelah ditutup.",
+      url: "Alamat masuk",
+      copy: "Salin data masuk",
+      copied: "Tersalin",
+      copyFailed: "Tidak bisa menyalin. Catat secara manual.",
+      done: "Selesai",
     },
   },
   // 平台顧客目錄（#299 A4，規格 §7.2／§12.3）。跨店視角，只有 role 0 看得到；

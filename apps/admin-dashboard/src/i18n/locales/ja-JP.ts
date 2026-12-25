@@ -4407,6 +4407,7 @@ const jaJP: Messages = {
       chefRole: "シェフ",
       serviceRole: "サービス",
       cashierRole: "レジ",
+      clear: "絞り込みを解除",
     },
     table: {
       info: "従業員情報",
@@ -4452,6 +4453,8 @@ const jaJP: Messages = {
       cancel: "キャンセル",
       update: "更新",
       add: "追加",
+      showPassword: "パスワードを表示",
+      hidePassword: "パスワードを隠す",
     },
     status: {
       active: "アクティブ",
@@ -4503,6 +4506,15 @@ const jaJP: Messages = {
       toggleFailed: "ステータスの切り替えに失敗しました",
       archiveFailed: "従業員の削除に失敗しました",
       restoreFailed: "復帰に失敗しました",
+    },
+    created: {
+      title: "スタッフアカウントを作成しました",
+      hint: "この情報をスタッフに渡してください。閉じるとパスワードは再表示されません。",
+      url: "ログインURL",
+      copy: "ログイン情報をコピー",
+      copied: "コピーしました",
+      copyFailed: "コピーできませんでした。手で控えてください。",
+      done: "完了",
     },
   },
   // 平台顧客目錄（#299 A4，規格 §7.2／§12.3）。跨店視角，只有 role 0 看得到；

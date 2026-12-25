@@ -1,100 +1,46 @@
 <template>
   <div class="ui-page">
-    <!-- Header -->
-    <div class="ui-page-heading">
-      <div>
-        <h1>
-          {{ t("employees.title") }}
-        </h1>
-        <p>
-          {{ t("employees.subtitle") }}
-        </p>
-      </div>
-      <button class="btn-primary btn-sm shrink-0" @click="showModal = true">
-        <Plus class="w-4 h-4" />
+    <header class="ui-page-heading">
+      <h1>{{ t("employees.title") }}</h1>
+      <button type="button" class="btn-primary" @click="showModal = true">
+        <Plus class="h-4 w-4" aria-hidden="true" />
         {{ t("users.addEmployee") }}
       </button>
-    </div>
+      <p>{{ t("employees.subtitle") }}</p>
+    </header>
 
-    <!-- Stats Grid -->
-    <div
-      class="ui-table-scroll -mx-6 flex snap-x gap-3 overflow-x-auto px-6 pb-1 lg:mx-0 lg:grid lg:grid-cols-7 lg:gap-4 lg:overflow-visible lg:px-0"
-      data-testid="employee-stats"
-    >
-      <div
-        v-for="stat in statCards"
-        :key="stat.label"
-        class="ui-panel w-36 shrink-0 snap-start p-4 transition-transform lg:w-auto"
+    <nav class="ui-tabs" data-testid="employee-tabs">
+      <router-link
+        v-for="tab in tabs"
+        :key="tab.name"
+        :to="tab.path"
+        :aria-current="isActiveTab(tab.path) ? 'page' : undefined"
       >
-        <div class="shrink-0 whitespace-nowrap flex items-center gap-3">
-          <div
-            class="w-10 h-10 rounded-xl flex items-center justify-center"
-            :class="stat.bgClass"
-          >
-            <component
-              :is="stat.icon"
-              class="w-5 h-5"
-              :class="stat.iconClass"
-            />
-          </div>
-          <div class="min-w-0">
-            <p class="text-xs text-ios-text/70 truncate">{{ stat.label }}</p>
-            <p class="text-xl font-bold" :class="stat.valueClass">
-              {{ stat.value }}
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Tab Navigation -->
-    <div class="ui-panel">
-      <nav
-        class="ui-table-scroll flex overflow-x-auto border-b border-ios-bg px-3 sm:px-6"
-        data-testid="employee-tabs"
-      >
-        <router-link
-          v-for="tab in tabs"
-          :key="tab.name"
-          :to="tab.path"
-          class="flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap px-4 py-3.5 text-sm font-medium border-b-2 transition-colors -mb-px"
-          :class="
-            isActiveTab(tab.path)
-              ? 'border-ios-blue text-ios-blue'
-              : 'border-transparent text-ios-text/70 hover:text-ios-text/70'
-          "
-          :data-active="isActiveTab(tab.path)"
+        {{ tab.label }}
+        <span
+          v-if="tab.badge"
+          :data-testid="`tab-badge-${tab.name}`"
+          class="badge badge-danger"
         >
-          <component :is="tab.icon" class="w-4 h-4" />
-          {{ tab.label }}
-          <span
-            v-if="tab.badge !== undefined && tab.badge > 0"
-            :data-testid="`tab-badge-${tab.name}`"
-            class="ml-1 px-1.5 py-0.5 text-xs font-bold rounded-full bg-ios-red text-white"
-          >
-            {{ tab.badge }}
-          </span>
-        </router-link>
-      </nav>
+          {{ tab.badge }}
+        </span>
+      </router-link>
+    </nav>
 
-      <!-- Tab Content -->
-      <div class="p-4 sm:p-6">
-        <router-view
-          :users-with-status="employeeList.usersWithStatus.value"
-          :archived-users="employeeList.archivedUsers.value"
-          :is-loading="employeeList.isLoading.value"
-          :archived-loading="employeeList.archivedLoading.value"
-          :busy="rowBusy"
-          @edit-user="editUser"
-          @refresh="employeeList.fetchAll"
-          @reset-password="handleResetPassword"
-          @toggle-status="handleToggleStatus"
-          @load-archived="employeeList.fetchArchivedUsers"
-          @archive-user="handleArchiveUser"
-          @restore-user="handleRestoreUser"
-        />
-      </div>
-    </div>
+    <router-view
+      :users-with-status="employeeList.usersWithStatus.value"
+      :archived-users="employeeList.archivedUsers.value"
+      :is-loading="employeeList.isLoading.value"
+      :archived-loading="employeeList.archivedLoading.value"
+      :busy="rowBusy"
+      @edit-user="editUser"
+      @refresh="employeeList.fetchAll"
+      @reset-password="handleResetPassword"
+      @toggle-status="handleToggleStatus"
+      @load-archived="employeeList.fetchArchivedUsers"
+      @archive-user="handleArchiveUser"
+      @restore-user="handleRestoreUser"
+    />
 
     <!-- Employee Form Modal -->
     <EmployeeFormModal
@@ -112,6 +58,45 @@
       @close="resetTarget = null"
       @done="resetTarget = null"
     />
+
+    <AppDialog
+      :open="createdLogin !== null"
+      :title="t('users.created.title')"
+      size="sm"
+      persistent
+      @close="createdLogin = null"
+    >
+      <template v-if="createdLogin">
+        <p class="text-sm text-ios-secondary">{{ t("users.created.hint") }}</p>
+        <dl class="mt-4 space-y-3 text-sm" data-testid="created-login">
+          <div v-for="row in loginRows" :key="row.label">
+            <dt class="text-ios-secondary">{{ row.label }}</dt>
+            <dd class="font-medium [overflow-wrap:anywhere]">
+              {{ row.value }}
+            </dd>
+          </div>
+        </dl>
+      </template>
+      <template #footer>
+        <button
+          type="button"
+          class="btn-secondary"
+          data-testid="created-login-copy"
+          @click="copyLogin"
+        >
+          {{ t("users.created.copy") }}
+        </button>
+        <button
+          type="button"
+          class="btn-primary"
+          data-testid="created-login-done"
+          autofocus
+          @click="createdLogin = null"
+        >
+          {{ t("users.created.done") }}
+        </button>
+      </template>
+    </AppDialog>
   </div>
 </template>
 
@@ -129,6 +114,7 @@ import {
   LEAVE_REQUESTS_CHANGED,
 } from "@/services/leavesService";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import EmployeeFormModal from "@/components/employees/EmployeeFormModal.vue";
 import ResetPasswordModal from "@/components/employees/ResetPasswordModal.vue";
 import type { Employee, EmployeeFormData } from "@/types/employee";
@@ -136,19 +122,7 @@ import { UserRole } from "@/types";
 import { extractApiErrorCode } from "@/utils/errorHandler";
 import { isRecord } from "@makanmasak/shared/utils/unknown";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
-import {
-  Users,
-  Plus,
-  Clock,
-  CalendarOff,
-  Crown,
-  ChefHat,
-  Truck,
-  CreditCard,
-  ClipboardCheck,
-  Calendar,
-  CalendarCheck,
-} from "lucide-vue-next";
+import { Plus } from "lucide-vue-next";
 
 const route = useRoute();
 const { t } = useI18n();
@@ -164,94 +138,30 @@ const showModal = ref(false);
 const editingEmployee = ref<Employee | null>(null);
 const pendingLeaveCount = ref(0);
 
-// Stats cards
-const statCards = computed(() => [
-  {
-    label: t("users.stats.owner"),
-    value: employeeList.stats.value.owner,
-    icon: Crown,
-    bgClass: "bg-teal-50",
-    iconClass: "text-teal-700",
-    valueClass: "text-teal-700",
-  },
-  {
-    label: t("users.stats.chef"),
-    value: employeeList.stats.value.chef,
-    icon: ChefHat,
-    bgClass: "bg-orange-50",
-    iconClass: "text-orange-700",
-    valueClass: "text-orange-700",
-  },
-  {
-    label: t("users.stats.service"),
-    value: employeeList.stats.value.service,
-    icon: Truck,
-    bgClass: "bg-green-50",
-    iconClass: "text-green-700",
-    valueClass: "text-green-700",
-  },
-  {
-    label: t("users.stats.cashier"),
-    value: employeeList.stats.value.cashier,
-    icon: CreditCard,
-    bgClass: "bg-blue-50",
-    iconClass: "text-blue-700",
-    valueClass: "text-blue-700",
-  },
-  {
-    label: t("users.stats.total"),
-    value: employeeList.stats.value.total,
-    icon: Users,
-    bgClass: "bg-gray-100",
-    iconClass: "text-ios-text/70",
-    valueClass: "text-ios-text",
-  },
-  {
-    label: t("employees.stats.currentlyWorking"),
-    value: employeeList.stats.value.currentlyWorking,
-    icon: Clock,
-    bgClass: "bg-emerald-50",
-    iconClass: "text-emerald-700",
-    valueClass: "text-emerald-700",
-  },
-  {
-    label: t("employees.stats.onLeaveToday"),
-    value: employeeList.stats.value.onLeaveToday,
-    icon: CalendarOff,
-    bgClass: "bg-amber-50",
-    iconClass: "text-amber-700",
-    valueClass: "text-amber-700",
-  },
-]);
-
 // Tabs
 const tabs = computed(() => [
   {
     name: "list",
     path: "/dashboard/employees",
     label: t("employees.tabs.list"),
-    icon: Users,
     badge: undefined,
   },
   {
     name: "scheduling",
     path: "/dashboard/employees/scheduling",
     label: t("employees.tabs.scheduling"),
-    icon: Calendar,
     badge: undefined,
   },
   {
     name: "leaves",
     path: "/dashboard/employees/leaves",
     label: t("employees.tabs.leaves"),
-    icon: CalendarCheck,
     badge: pendingLeaveCount.value,
   },
   {
     name: "attendance",
     path: "/dashboard/employees/attendance",
     label: t("employees.tabs.attendance"),
-    icon: ClipboardCheck,
     badge: undefined,
   },
 ]);
@@ -281,9 +191,37 @@ const saving = ref(false);
 const fieldErrors = ref<Record<string, string>>({});
 const FORM_FIELDS = ["username", "password", "fullName", "email"];
 
-// Staff cannot sign in from a shop-less page (usernames are per shop), so tell
-// the owner which link to hand the new employee. Best effort: never blocks.
-const announceSignInLink = async () => {
+// The new employee's login, shown once. Held in memory only.
+const createdLogin = ref<{
+  url: string;
+  username: string;
+  password: string;
+} | null>(null);
+const loginRows = computed(() => [
+  { label: t("users.created.url"), value: createdLogin.value?.url },
+  {
+    label: t("users.modal.usernameLabel"),
+    value: createdLogin.value?.username,
+  },
+  {
+    label: t("users.modal.passwordLabel"),
+    value: createdLogin.value?.password,
+  },
+]);
+const copyLogin = async () => {
+  try {
+    await navigator.clipboard.writeText(
+      loginRows.value.map((row) => `${row.label}: ${row.value}`).join("\n"),
+    );
+    toast.success(t("users.created.copied"));
+  } catch {
+    toast.error(t("users.created.copyFailed"));
+  }
+};
+
+// Staff cannot sign in from a shop-less page (usernames are per shop), so give
+// the owner the link to hand the new employee. Best effort: never blocks.
+const announceSignInLink = async (form: EmployeeFormData) => {
   let slug = authStore.user?.loginSlug ?? null;
   if (!slug && authStore.restaurantId) {
     try {
@@ -295,13 +233,15 @@ const announceSignInLink = async () => {
       /* the plain success path below still runs */
     }
   }
-  toast.success(
-    slug
-      ? t("users.success.createdSignIn", {
-          url: `${window.location.origin}/s/${slug}`,
-        })
-      : t("users.success.created"),
-  );
+  if (!slug) {
+    toast.success(t("users.success.created"));
+    return;
+  }
+  createdLogin.value = {
+    url: `${window.location.origin}/s/${slug}`,
+    username: form.username,
+    password: form.password,
+  };
 };
 
 const handleSave = async (form: EmployeeFormData, isEdit: boolean) => {
@@ -313,7 +253,7 @@ const handleSave = async (form: EmployeeFormData, isEdit: boolean) => {
       await employeeList.updateUser(editingEmployee.value, form);
     } else {
       await employeeList.createUser(form);
-      void announceSignInLink();
+      void announceSignInLink(form);
     }
     closeModal();
   } catch (error: unknown) {

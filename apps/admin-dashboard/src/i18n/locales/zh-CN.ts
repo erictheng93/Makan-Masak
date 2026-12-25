@@ -4285,6 +4285,7 @@ const zhCN: Messages = {
       chefRole: "厨师 (Chef)",
       serviceRole: "送菜员 (Service)",
       cashierRole: "收银员 (Cashier)",
+      clear: "清除筛选",
     },
     table: {
       info: "员工信息",
@@ -4328,6 +4329,8 @@ const zhCN: Messages = {
       cancel: "取消",
       update: "更新",
       add: "新增",
+      showPassword: "显示密码",
+      hidePassword: "隐藏密码",
     },
     status: {
       active: "活跃",
@@ -4378,6 +4381,15 @@ const zhCN: Messages = {
       toggleFailed: "状态切换失败",
       archiveFailed: "移除员工失败",
       restoreFailed: "复职失败",
+    },
+    created: {
+      title: "员工账号已创建",
+      hint: "把登录资料交给员工。关闭后密码不会再显示。",
+      url: "登录网址",
+      copy: "复制登录资料",
+      copied: "已复制",
+      copyFailed: "无法复制，请手动抄下",
+      done: "完成",
     },
   },
   // 平台顧客目錄（#299 A4，規格 §7.2／§12.3）。跨店視角，只有 role 0 看得到；

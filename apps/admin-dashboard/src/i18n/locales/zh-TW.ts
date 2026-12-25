@@ -4405,6 +4405,7 @@ const zhTWCore = {
       chefRole: "廚師 (Chef)",
       serviceRole: "送菜員 (Service)",
       cashierRole: "收銀員 (Cashier)",
+      clear: "清除篩選",
     },
     table: {
       info: "員工資訊",
@@ -4448,6 +4449,8 @@ const zhTWCore = {
       cancel: "取消",
       update: "更新",
       add: "新增",
+      showPassword: "顯示密碼",
+      hidePassword: "隱藏密碼",
     },
     status: {
       active: "活躍",
@@ -4498,6 +4501,15 @@ const zhTWCore = {
       toggleFailed: "狀態切換失敗",
       archiveFailed: "移除員工失敗",
       restoreFailed: "復職失敗",
+    },
+    created: {
+      title: "員工帳號已建立",
+      hint: "把登入資料交給員工。關閉後密碼不會再顯示。",
+      url: "登入網址",
+      copy: "複製登入資料",
+      copied: "已複製",
+      copyFailed: "無法複製，請手動抄下",
+      done: "完成",
     },
   },
   // 平台顧客目錄（#299 A4，規格 §7.2／§12.3）。跨店視角，只有 role 0 看得到；

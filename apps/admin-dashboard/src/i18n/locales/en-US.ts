@@ -4396,6 +4396,7 @@ const enUS: Messages = {
       chefRole: "Chef",
       serviceRole: "Service",
       cashierRole: "Cashier",
+      clear: "Clear filters",
     },
     table: {
       info: "Employee Info",
@@ -4441,6 +4442,8 @@ const enUS: Messages = {
       cancel: "Cancel",
       update: "Update",
       add: "Add",
+      showPassword: "Show password",
+      hidePassword: "Hide password",
     },
     status: {
       active: "Active",
@@ -4493,6 +4496,15 @@ const enUS: Messages = {
       toggleFailed: "Status toggle failed",
       archiveFailed: "Failed to remove employee",
       restoreFailed: "Failed to restore employee",
+    },
+    created: {
+      title: "Staff account created",
+      hint: "Hand these to the employee. The password is not shown again after you close this.",
+      url: "Sign-in address",
+      copy: "Copy sign-in details",
+      copied: "Copied",
+      copyFailed: "Could not copy. Note the details down by hand.",
+      done: "Done",
     },
   },
   // 平台顧客目錄（#299 A4，規格 §7.2／§12.3）。跨店視角，只有 role 0 看得到；

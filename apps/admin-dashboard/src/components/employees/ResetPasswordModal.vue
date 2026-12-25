@@ -1,110 +1,103 @@
 <template>
-  <div
-    v-if="user"
-    class="fixed inset-0 z-50 overflow-y-auto"
+  <AppDialog
+    :open="!!user"
+    :title="t('users.resetPasswordModal.title')"
+    size="sm"
+    form
+    persistent
     data-testid="reset-password-modal"
+    @close="close"
+    @submit="submit"
   >
-    <div class="flex items-center justify-center min-h-screen px-4">
-      <div
-        class="fixed inset-0 bg-black/30 backdrop-blur-[2px]"
-        @click="close"
-      />
-      <div
-        class="relative bg-white rounded-2xl shadow-xl max-w-md w-full"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="reset-password-title"
-      >
-        <form class="p-6" @submit.prevent="submit">
-          <h3
-            id="reset-password-title"
-            class="text-lg font-semibold text-ios-text mb-1"
+    <div v-if="user" class="space-y-4">
+      <p class="text-sm text-ios-secondary">
+        {{
+          t("users.resetPasswordModal.description", { username: user.username })
+        }}
+      </p>
+      <div>
+        <label for="reset-password-new" class="label">
+          {{ t("users.resetPasswordModal.newPassword") }}
+        </label>
+        <div class="relative">
+          <input
+            id="reset-password-new"
+            v-model="newPassword"
+            data-testid="reset-password-new"
+            :type="showPassword ? 'text' : 'password'"
+            autocomplete="new-password"
+            required
+            class="w-full pr-12"
+            aria-describedby="reset-password-rule"
+          />
+          <button
+            type="button"
+            class="btn-ghost btn-icon absolute right-0 top-0"
+            :aria-label="
+              showPassword
+                ? t('users.modal.hidePassword')
+                : t('users.modal.showPassword')
+            "
+            :aria-pressed="showPassword"
+            @click="showPassword = !showPassword"
           >
-            {{ t("users.resetPasswordModal.title") }}
-          </h3>
-          <p class="text-sm text-ios-text/60 mb-4">
-            {{
-              t("users.resetPasswordModal.description", {
-                username: user.username,
-              })
-            }}
-          </p>
-
-          <div class="space-y-4">
-            <div>
-              <label
-                for="reset-password-new"
-                class="block text-sm font-medium text-ios-text/70 mb-1"
-              >
-                {{ t("users.resetPasswordModal.newPassword") }}
-              </label>
-              <input
-                id="reset-password-new"
-                v-model="newPassword"
-                data-testid="reset-password-new"
-                type="password"
-                autocomplete="new-password"
-                required
-                class="w-full"
-              />
-              <p class="mt-1 text-xs text-ios-text/50">
-                {{ t("accountManagement.passwordStrength") }}
-              </p>
-            </div>
-
-            <div>
-              <label
-                for="reset-password-confirm"
-                class="block text-sm font-medium text-ios-text/70 mb-1"
-              >
-                {{ t("users.resetPasswordModal.confirmPassword") }}
-              </label>
-              <input
-                id="reset-password-confirm"
-                v-model="confirmPassword"
-                data-testid="reset-password-confirm"
-                type="password"
-                autocomplete="new-password"
-                required
-                class="w-full"
-              />
-            </div>
-
-            <p
-              v-if="error"
-              role="alert"
-              data-testid="reset-password-error"
-              class="text-sm text-ios-red"
-            >
-              {{ error }}
-            </p>
-          </div>
-
-          <div class="flex justify-end gap-3 mt-6">
-            <button type="button" class="btn-secondary btn-sm" @click="close">
-              {{ t("users.modal.cancel") }}
-            </button>
-            <button
-              type="submit"
-              data-testid="reset-password-submit"
-              :disabled="saving"
-              class="btn-primary btn-sm"
-            >
-              {{
-                saving
-                  ? t("common.saving")
-                  : t("users.resetPasswordModal.submit")
-              }}
-            </button>
-          </div>
-        </form>
+            <component
+              :is="showPassword ? EyeOff : Eye"
+              class="h-4 w-4"
+              aria-hidden="true"
+            />
+          </button>
+        </div>
+        <p id="reset-password-rule" class="mt-1 text-xs text-ios-secondary">
+          {{ t("accountManagement.passwordStrength") }}
+        </p>
       </div>
+
+      <div>
+        <label for="reset-password-confirm" class="label">
+          {{ t("users.resetPasswordModal.confirmPassword") }}
+        </label>
+        <input
+          id="reset-password-confirm"
+          v-model="confirmPassword"
+          data-testid="reset-password-confirm"
+          :type="showPassword ? 'text' : 'password'"
+          autocomplete="new-password"
+          required
+          class="w-full"
+        />
+      </div>
+
+      <p
+        v-if="error"
+        role="alert"
+        data-testid="reset-password-error"
+        class="ui-field-error"
+      >
+        {{ error }}
+      </p>
     </div>
-  </div>
+
+    <template #footer>
+      <button type="button" class="btn-secondary" @click="close">
+        {{ t("users.modal.cancel") }}
+      </button>
+      <button
+        type="submit"
+        data-testid="reset-password-submit"
+        :disabled="saving"
+        class="btn-primary"
+      >
+        {{ saving ? t("common.saving") : t("users.resetPasswordModal.submit") }}
+      </button>
+    </template>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
 import { ref, watch } from "vue";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import { Eye, EyeOff } from "lucide-vue-next";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
 import { api } from "@/services/api";
@@ -143,6 +136,7 @@ const newPassword = ref("");
 const confirmPassword = ref("");
 const error = ref("");
 const saving = ref(false);
+const showPassword = ref(false);
 
 watch(
   () => props.user,
@@ -150,6 +144,7 @@ watch(
     newPassword.value = "";
     confirmPassword.value = "";
     error.value = "";
+    showPassword.value = false;
   },
 );
 

@@ -4402,6 +4402,7 @@ const viVN: Messages = {
       chefRole: "Đầu bếp",
       serviceRole: "Phục vụ",
       cashierRole: "Thu ngân",
+      clear: "Xóa bộ lọc",
     },
     table: {
       info: "Thông tin nhân viên",
@@ -4447,6 +4448,8 @@ const viVN: Messages = {
       cancel: "Hủy",
       update: "Cập nhật",
       add: "Thêm",
+      showPassword: "Hiện mật khẩu",
+      hidePassword: "Ẩn mật khẩu",
     },
     status: {
       active: "Hoạt động",
@@ -4499,6 +4502,15 @@ const viVN: Messages = {
       toggleFailed: "Chuyển đổi trạng thái thất bại",
       archiveFailed: "Gỡ nhân viên thất bại",
       restoreFailed: "Khôi phục thất bại",
+    },
+    created: {
+      title: "Đã tạo tài khoản nhân viên",
+      hint: "Hãy gửi thông tin này cho nhân viên. Mật khẩu sẽ không hiện lại sau khi đóng.",
+      url: "Địa chỉ đăng nhập",
+      copy: "Sao chép thông tin đăng nhập",
+      copied: "Đã sao chép",
+      copyFailed: "Không sao chép được. Hãy ghi lại bằng tay.",
+      done: "Xong",
     },
   },
   // 平台顧客目錄（#299 A4，規格 §7.2／§12.3）。跨店視角，只有 role 0 看得到；
