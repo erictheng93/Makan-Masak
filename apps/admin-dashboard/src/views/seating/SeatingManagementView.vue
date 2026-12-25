@@ -23,10 +23,7 @@
       </router-link>
     </nav>
 
-    <dl
-      v-if="stats.length"
-      class="ui-stat-strip max-sm:[&>:last-child:nth-child(odd)]:col-span-2"
-    >
+    <dl v-if="stats.length" class="ui-stat-strip">
       <div v-for="stat in stats" :key="stat.label" class="ui-stat">
         <dt>{{ stat.label }}</dt>
         <dd class="ui-stat-value">{{ stat.value }}</dd>
