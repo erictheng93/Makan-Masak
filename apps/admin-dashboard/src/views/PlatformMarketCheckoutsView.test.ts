@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { flushPromises, mount } from "@vue/test-utils";
+import { config, flushPromises, mount } from "@vue/test-utils";
 import {
   afterEach,
   beforeAll,
@@ -12,6 +12,11 @@ import {
 } from "vitest";
 import PlatformMarketCheckoutsView from "./PlatformMarketCheckoutsView.vue";
 import { marketCheckoutsService } from "@/services/marketCheckoutsService";
+
+const confirm = vi.hoisted(() => vi.fn());
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
+  useConfirmModal: () => ({ confirm }),
+}));
 
 vi.mock("@/services/marketCheckoutsService", () => ({
   marketCheckoutsService: {
@@ -47,7 +52,7 @@ describe("PlatformMarketCheckoutsView", () => {
 
   function configureServiceMocks() {
     vi.clearAllMocks();
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    confirm.mockResolvedValue(true);
     // jsdom has no object-URL support. Assign onto the shared URL constructor
     // and put the originals back in afterEach, so nothing leaks to other files.
     urlStatics.createObjectURL = vi.fn(() => "blob:market-checkouts");
@@ -353,6 +358,9 @@ describe("PlatformMarketCheckoutsView", () => {
     });
   }
 
+  // The detail dialog teleports to <body>.
+  config.global.stubs = { teleport: true };
+
   beforeEach(configureServiceMocks);
 
   // The first mount of this view in a worker costs ~740ms against a loaded
@@ -460,7 +468,7 @@ describe("PlatformMarketCheckoutsView", () => {
     );
 
     expect(wrapper.get('[data-testid="checkout-summary"]').text()).toContain(
-      "GMV",
+      "成交總額",
     );
     expect(wrapper.get('[data-testid="checkout-summary"]').text()).toContain(
       "$320",
@@ -902,6 +910,51 @@ describe("PlatformMarketCheckoutsView", () => {
       "checkout-1",
       "admin_market_checkout_refund",
     );
+  });
+
+  it("names the amount before refunding, and does nothing when declined", async () => {
+    confirm.mockResolvedValue(false);
+    const wrapper = await mountView();
+    await openCheckoutDetail(wrapper);
+
+    const refund = wrapper.get('[data-testid="refund-checkout"]');
+    expect(refund.text()).toContain("NT$160");
+    await refund.trigger("click");
+    await flushPromises();
+
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining("NT$160"),
+      }),
+    );
+    expect(marketCheckoutsService.refund).not.toHaveBeenCalled();
+  });
+
+  it("adds a mixed total up per currency from the vendor rows", async () => {
+    const summary = await marketCheckoutsService.summary({});
+    vi.mocked(marketCheckoutsService.summary).mockResolvedValue({
+      ...summary,
+      currency: null,
+    });
+    const [vendor] = (await marketCheckoutsService.vendors({})).vendors;
+    vi.mocked(marketCheckoutsService.vendors).mockResolvedValue({
+      vendors: [
+        { ...vendor!, currency: "TWD", subtotalCents: 24000 },
+        {
+          ...vendor!,
+          restaurantId: "restaurant-9",
+          currency: "MYR",
+          subtotalCents: 1250,
+        },
+      ],
+    });
+
+    const wrapper = await mountView();
+    const text = wrapper.get('[data-testid="checkout-summary"]').text();
+
+    expect(text).toContain("NT$240");
+    expect(text).toContain("RM 12.50");
+    expect(text).not.toContain("多幣別");
   });
 
   it("sends an unassigned refund only to the vendor the admin names", async () => {

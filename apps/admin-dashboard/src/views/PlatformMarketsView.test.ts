@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { mount } from "@vue/test-utils";
+import { config, mount } from "@vue/test-utils";
 import {
   afterAll,
   beforeAll,
@@ -302,6 +302,9 @@ describe("PlatformMarketsView", () => {
     });
   }
 
+  // Details, editing and broadcasts are dialogs, which teleport to <body>.
+  config.global.stubs = { teleport: true };
+
   beforeEach(configureMarketMocks);
 
   // configureMarketMocks replaces the global URL and window.open; put the real
@@ -318,6 +321,15 @@ describe("PlatformMarketsView", () => {
       reader.readAsText(blob);
     });
   }
+
+  const openDetails = (
+    wrapper: ReturnType<typeof mount>,
+    marketId = "market-1",
+  ) =>
+    wrapper.get(`[data-testid="market-details-${marketId}"]`).trigger("click");
+
+  const filterBy = (wrapper: ReturnType<typeof mount>, value: string) =>
+    wrapper.get('[data-testid="market-readiness-filter"]').setValue(value);
 
   // This file has two one-offs and they used to land in two different bodies.
   //
@@ -371,6 +383,7 @@ describe("PlatformMarketsView", () => {
     routeQuery.areaDistrict = "西屯區";
     const wrapper = mount(PlatformMarketsView);
     await flushPromises();
+    await openDetails(wrapper);
 
     await wrapper
       .get('[data-testid="manage-products-restaurant-1"]')
@@ -547,6 +560,7 @@ describe("PlatformMarketsView", () => {
   it("shows stall number and search entrypoint gaps for operators", async () => {
     const wrapper = mount(PlatformMarketsView);
     await flushPromises();
+    await openDetails(wrapper);
 
     expect(wrapper.text()).toContain("缺攤位號");
     expect(wrapper.text()).toContain("缺攤位座標");
@@ -571,6 +585,7 @@ describe("PlatformMarketsView", () => {
       },
     );
 
+    await openDetails(wrapper);
     await wrapper
       .get('[data-testid="manage-map-position-restaurant-2"]')
       .trigger("click");
@@ -583,11 +598,13 @@ describe("PlatformMarketsView", () => {
       },
     );
 
+    await openDetails(wrapper);
     await wrapper
       .get('[data-testid="manage-map-layout-market-1"]')
       .trigger("click");
     expect(wrapper.text()).toContain("編輯公開資料：逢甲夜市");
 
+    await openDetails(wrapper);
     await wrapper
       .get('[data-testid="manage-entrypoint-products-restaurant-1"]')
       .trigger("click");
@@ -763,17 +780,11 @@ describe("PlatformMarketsView", () => {
     const wrapper = mount(PlatformMarketsView);
     await flushPromises();
 
-    await wrapper
-      .findAll("button")
-      .find((button) => button.text() === "缺商品")!
-      .trigger("click");
+    await filterBy(wrapper, "missingProducts");
     expect(wrapper.text()).toContain("缺商品市場");
     expect(wrapper.text()).not.toContain("缺服務市場");
 
-    await wrapper
-      .findAll("button")
-      .find((button) => button.text() === "缺服務")!
-      .trigger("click");
+    await filterBy(wrapper, "missingServices");
     expect(wrapper.text()).not.toContain("缺商品市場");
     expect(wrapper.text()).toContain("缺服務市場");
   });
@@ -837,9 +848,11 @@ describe("PlatformMarketsView", () => {
     const wrapper = mount(PlatformMarketsView);
     await flushPromises();
 
-    expect(wrapper.text()).toContain("無店鋪市場");
-    expect(wrapper.text()).toContain("無搜尋內容市場");
+    expect(wrapper.text()).toContain("尚無店鋪市場");
+    expect(wrapper.text()).toContain("尚無搜尋內容市場");
+    await openDetails(wrapper, "market-empty-vendors");
     expect(wrapper.text()).toContain("使用者會看到尚未收錄店鋪");
+    await openDetails(wrapper, "market-empty-catalog");
     expect(wrapper.text()).toContain("使用者會看到尚未上架商品/服務");
     expect(wrapper.text()).toContain("補菜單/服務或重建索引");
 
@@ -853,6 +866,7 @@ describe("PlatformMarketsView", () => {
     expect(marketsService.listAreaReadiness).toHaveBeenCalledTimes(2);
     expect(wrapper.text()).toContain("已重建 12 筆商品索引");
 
+    await openDetails(wrapper, "market-empty-vendors");
     await wrapper
       .get('[data-testid="import-vendors-market-empty-vendors"]')
       .trigger("click");
@@ -871,19 +885,26 @@ describe("PlatformMarketsView", () => {
       },
     );
 
-    await wrapper
-      .findAll("button")
-      .find((button) => button.text() === "無店鋪")!
-      .trigger("click");
+    await filterBy(wrapper, "emptyVendors");
     expect(wrapper.text()).toContain("尚無店鋪市場");
     expect(wrapper.text()).not.toContain("尚無搜尋內容市場");
 
-    await wrapper
-      .findAll("button")
-      .find((button) => button.text() === "無搜尋內容")!
-      .trigger("click");
+    await filterBy(wrapper, "emptyCatalog");
     expect(wrapper.text()).toContain("尚無店鋪市場");
     expect(wrapper.text()).toContain("尚無搜尋內容市場");
+  });
+
+  it("says so when the markets cannot be loaded", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(marketsService.listPlatformReadiness).mockRejectedValueOnce(
+      new Error("offline"),
+    );
+    const wrapper = mount(PlatformMarketsView);
+    await flushPromises();
+    await flushPromises();
+
+    expect(wrapper.get('[role="alert"]').text()).toContain("市場資料讀取失敗");
+    expect(wrapper.text()).not.toContain("沒有符合條件");
   });
 
   it("shows catalog completion priority and sorts urgent markets first", async () => {
