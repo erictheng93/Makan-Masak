@@ -1413,6 +1413,7 @@ const zhTWCore = {
       issueCount: "問題: {count} 個",
       lastCheck: "最後檢查",
       issuesFound: "發現問題:",
+      config: "系統設定",
     },
 
     // 通用狀態標籤
@@ -1565,6 +1566,7 @@ const zhTWCore = {
       responseTimeUnit: "回應時間 (毫秒)",
       live: "即時",
       stable: "穩定",
+      loadFailedHint: "請檢查網路連線後再試一次。",
     },
 
     // 新增警報規則表單
@@ -1648,6 +1650,13 @@ const zhTWCore = {
         critical: "嚴重",
         fatal: "致命",
       },
+      operators: {
+        gt: "大於",
+        lt: "小於",
+        gte: "大於或等於",
+        lte: "小於或等於",
+        eq: "等於",
+      },
     },
 
     // 輪詢狀態
@@ -1718,64 +1727,6 @@ const zhTWCore = {
         nameRequired: "請輸入篩選器名稱",
         filterSaved: "篩選器已保存",
         filterDeleted: "篩選器已刪除",
-      },
-    },
-
-    // 導出報告
-    export: {
-      title: "導出報告",
-      exportReport: "導出報告",
-      exporting: "導出中...",
-      exportSuccess: "導出成功",
-      exportFailed: "導出失敗",
-      format: "導出格式",
-      dataType: "數據類型",
-      timeRange: "時間範圍",
-      startDate: "開始日期",
-      endDate: "結束日期",
-      options: "導出選項",
-      includeSummary: "包含摘要統計",
-      includeDetails: "包含詳細數據",
-      includeCharts: "包含圖表",
-      pdfOptions: "PDF 選項",
-      orientation: "方向",
-      portrait: "直向",
-      landscape: "橫向",
-      pageSize: "頁面大小",
-      includePageNumbers: "包含頁碼",
-      csvOptions: "CSV 選項",
-      delimiter: "分隔符",
-      includeHeaders: "包含標題行",
-      quickTemplates: "快速範本",
-      customOptions: "自定義選項",
-      preview: "導出預覽",
-      recordCount: "記錄數",
-      estimatedSize: "估計大小",
-      cancel: "取消",
-      export: "導出",
-      formats: {
-        csv: "CSV (逗號分隔值)",
-        excel: "Excel (xlsx)",
-        pdf: "PDF (可攜式文件)",
-      },
-      dataTypes: {
-        alerts: "警報記錄",
-        performance: "性能指標",
-        errors: "錯誤日誌",
-        health: "健康狀態",
-        all: "完整數據",
-      },
-      templates: {
-        dailySummary: "每日摘要報告",
-        dailySummaryDesc: "包含過去24小時的健康狀態、性能指標和警報摘要",
-        weeklyPerformance: "週度性能報告",
-        weeklyPerformanceDesc: "過去7天的詳細性能指標和趨勢分析",
-        alertHistory: "警報歷史記錄",
-        alertHistoryDesc: "警報的完整歷史記錄，適合數據分析",
-        errorAnalysis: "錯誤分析報告",
-        errorAnalysisDesc: "錯誤日誌的詳細分析和統計",
-        executiveSummary: "管理層摘要",
-        executiveSummaryDesc: "高層次的系統健康狀態和關鍵指標概覽",
       },
     },
 
@@ -1871,6 +1822,13 @@ const zhTWCore = {
       justNow: "剛才",
       minutesAgo: "{count} 分鐘前",
       hoursAgo: "{count} 小時前",
+      sound: "提示音",
+      acknowledge: "標示為已確認",
+    },
+    duration: {
+      daysHours: "{days} 天 {hours} 小時",
+      hoursMinutes: "{hours} 小時 {minutes} 分鐘",
+      minutes: "{minutes} 分鐘",
     },
   },
 
@@ -5588,34 +5546,6 @@ const zhTWCore = {
       qrDescription: "使用您的銀行 App 掃描此 QR Code 可快速完成轉帳",
       copied: "已複製到剪貼板",
     },
-  },
-
-  // 錯誤顯示
-  errorDisplay: {
-    pendingRequestsCount: "{count} 個待處理請求",
-    reconnect: "重連",
-    pendingRequests: "待處理請求",
-    pendingRequestsHint: "這些請求將在網絡恢復後自動重試",
-    waiting: "等待中",
-    systemError: "系統異常",
-    recoveryHint: "檢測到系統出現異常，您可以嘗試以下恢復操作：",
-    clearCache: "清理本地緩存",
-    refreshPage: "刷新頁面",
-    resetSettings: "重置設定",
-    reportProblem: "回報問題",
-    errorStats: "錯誤統計 (開發模式)",
-    total: "總計",
-    clearStats: "清除統計",
-    connectionNormal: "連接正常",
-    realtimeDisconnected: "實時連接中斷",
-    networkDisconnected: "網絡已斷開",
-    offlineWithPending: "離線模式 - {count} 個請求等待處理",
-    offlineMode: "離線模式 - 某些功能可能受限",
-    cacheClearedAlert: "緩存已清理，請刷新頁面",
-    cacheCleanFailed: "清理緩存失敗",
-    resetSettingsConfirm:
-      "確定要重置所有設定嗎？這將清除您的偏好設定但不會影響登入狀態。",
-    reportNotImplemented: "錯誤報告功能尚未實現。請聯繫技術支援。",
   },
 
   // 支付 Store

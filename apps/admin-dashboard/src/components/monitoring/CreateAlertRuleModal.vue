@@ -2,7 +2,7 @@
 import { ref, computed, watch } from "vue";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
-import { XMarkIcon, BellAlertIcon, CheckIcon } from "@heroicons/vue/24/outline";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import { monitoringService } from "@/services/monitoringService";
 import type { CreateAlertRuleRequest } from "@/types/monitoring";
 
@@ -81,19 +81,14 @@ const METRIC_OPTIONS = [
 ];
 
 const OPERATOR_OPTIONS = [
-  { value: ">", label: "> (greater than)" },
-  { value: "<", label: "< (less than)" },
-  { value: ">=", label: ">= (greater or equal)" },
-  { value: "<=", label: "<= (less or equal)" },
-  { value: "=", label: "= (equal)" },
-];
-
-const SEVERITY_OPTIONS = [
-  { value: "info", color: "#007AFF" },
-  { value: "warning", color: "#FF9500" },
-  { value: "critical", color: "#FF3B30" },
-  { value: "fatal", color: "#8E0000" },
+  { value: ">", key: "gt" },
+  { value: "<", key: "lt" },
+  { value: ">=", key: "gte" },
+  { value: "<=", key: "lte" },
+  { value: "=", key: "eq" },
 ] as const;
+
+const SEVERITY_OPTIONS = ["info", "warning", "critical", "fatal"] as const;
 
 // Form state
 const form = ref({
@@ -117,6 +112,12 @@ const conditionString = computed(() => {
   const threshold =
     form.value.threshold !== null ? form.value.threshold : "...";
   return `${metric} ${operator} ${threshold}`;
+});
+
+// What a person reads; the request keeps the raw metric path.
+const conditionPreview = computed(() => {
+  const metric = form.value.metric ? getMetricLabel(form.value.metric) : "…";
+  return `${metric} ${form.value.operator} ${form.value.threshold ?? "…"}`;
 });
 
 const showWebhookUrl = computed(() => {
@@ -204,311 +205,198 @@ watch(
 </script>
 
 <template>
-  <Teleport to="body">
-    <Transition
-      enter-active-class="transition-opacity duration-300 ease-out"
-      enter-from-class="opacity-0"
-      enter-to-class="opacity-100"
-      leave-active-class="transition-opacity duration-200 ease-in"
-      leave-from-class="opacity-100"
-      leave-to-class="opacity-0"
-    >
-      <div
-        v-if="show"
-        class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center"
-        @click.self="handleClose"
-      >
-        <Transition
-          enter-active-class="transition-all duration-300 ease-out"
-          enter-from-class="opacity-0 scale-95 translate-y-4"
-          enter-to-class="opacity-100 scale-100 translate-y-0"
-          leave-active-class="transition-all duration-200 ease-in"
-          leave-from-class="opacity-100 scale-100 translate-y-0"
-          leave-to-class="opacity-0 scale-95 translate-y-4"
-        >
-          <div
-            v-if="show"
-            class="bg-white rounded-2xl shadow-xl max-w-2xl w-full mx-4 max-h-[80vh] flex flex-col"
-          >
-            <!-- Header -->
-            <div
-              class="flex items-center justify-between px-6 py-5 flex-shrink-0"
-            >
-              <div class="flex items-center gap-3">
-                <div
-                  class="w-10 h-10 rounded-xl bg-ios-blue/10 flex items-center justify-center"
-                >
-                  <BellAlertIcon class="w-5 h-5 text-ios-blue" />
-                </div>
-                <h2 class="text-lg font-semibold text-ios-text">
-                  {{ t("monitoring.createRule.title") }}
-                </h2>
-              </div>
-              <button
-                :aria-label="t('common.close')"
-                :disabled="submitting"
-                class="btn-ghost btn-icon"
-                @click="handleClose"
-              >
-                <XMarkIcon class="w-5 h-5 text-gray-400" />
-              </button>
-            </div>
-
-            <!-- Body (scrollable) -->
-            <div class="px-6 pb-6 overflow-y-auto flex-1 space-y-5">
-              <!-- Rule Name -->
-              <div>
-                <label class="block text-sm font-medium text-gray-500 mb-1.5">
-                  {{ t("monitoring.createRule.name") }}
-                </label>
-                <input
-                  v-model="form.name"
-                  type="text"
-                  maxlength="100"
-                  :placeholder="t('monitoring.createRule.namePlaceholder')"
-                  class="w-full"
-                />
-              </div>
-
-              <!-- Metric + Operator + Threshold (grid) -->
-              <div class="grid grid-cols-3 gap-3">
-                <!-- Metric -->
-                <div class="col-span-3 sm:col-span-1">
-                  <label class="block text-sm font-medium text-gray-500 mb-1.5">
-                    {{ t("monitoring.createRule.metric") }}
-                  </label>
-                  <select v-model="form.metric" class="w-full">
-                    <option value="" disabled>
-                      {{ t("monitoring.createRule.selectMetric") }}
-                    </option>
-                    <optgroup
-                      v-for="group in METRIC_OPTIONS"
-                      :key="group.group"
-                      :label="
-                        t(`monitoring.createRule.metricGroups.${group.group}`)
-                      "
-                    >
-                      <option
-                        v-for="metric in group.metrics"
-                        :key="metric"
-                        :value="metric"
-                      >
-                        {{ getMetricLabel(metric) }}
-                      </option>
-                    </optgroup>
-                  </select>
-                </div>
-
-                <!-- Operator -->
-                <div class="col-span-3 sm:col-span-1">
-                  <label class="block text-sm font-medium text-gray-500 mb-1.5">
-                    {{ t("monitoring.createRule.operator") }}
-                  </label>
-                  <select v-model="form.operator" class="w-full">
-                    <option
-                      v-for="op in OPERATOR_OPTIONS"
-                      :key="op.value"
-                      :value="op.value"
-                    >
-                      {{ op.label }}
-                    </option>
-                  </select>
-                </div>
-
-                <!-- Threshold -->
-                <div class="col-span-3 sm:col-span-1">
-                  <label class="block text-sm font-medium text-gray-500 mb-1.5">
-                    {{ t("monitoring.createRule.threshold") }}
-                  </label>
-                  <input
-                    v-model.number="form.threshold"
-                    type="number"
-                    :placeholder="
-                      t('monitoring.createRule.thresholdPlaceholder')
-                    "
-                    class="w-full"
-                  />
-                </div>
-              </div>
-
-              <!-- Condition Preview -->
-              <div class="bg-gray-50 rounded-xl p-3">
-                <p class="text-xs font-medium text-gray-500 mb-1">
-                  {{ t("monitoring.createRule.conditionPreview") }}
-                </p>
-                <p class="font-mono text-sm text-ios-text">
-                  {{ conditionString }}
-                </p>
-              </div>
-
-              <!-- Duration -->
-              <div>
-                <label class="block text-sm font-medium text-gray-500 mb-1.5">
-                  {{ t("monitoring.createRule.duration") }}
-                </label>
-                <input
-                  v-model.number="form.duration"
-                  type="number"
-                  min="1"
-                  max="3600"
-                  step="1"
-                  class="w-full"
-                />
-                <p class="mt-1 text-xs text-gray-400">
-                  {{ t("monitoring.createRule.durationHint") }}
-                </p>
-              </div>
-
-              <!-- Notification Configuration -->
-              <div class="grid grid-cols-2 gap-3">
-                <!-- Notification Type -->
-                <div>
-                  <label class="block text-sm font-medium text-gray-500 mb-1.5">
-                    {{ t("monitoring.createRule.alertType") }}
-                  </label>
-                  <select v-model="form.configType" class="w-full">
-                    <option value="email">
-                      {{ t("monitoring.createRule.alertTypes.email") }}
-                    </option>
-                    <option value="slack">
-                      {{ t("monitoring.createRule.alertTypes.slack") }}
-                    </option>
-                    <option value="webhook">
-                      {{ t("monitoring.createRule.alertTypes.webhook") }}
-                    </option>
-                    <option value="sms">
-                      {{ t("monitoring.createRule.alertTypes.sms") }}
-                    </option>
-                  </select>
-                </div>
-
-                <!-- Severity -->
-                <div>
-                  <label class="block text-sm font-medium text-gray-500 mb-1.5">
-                    {{ t("monitoring.createRule.severity") }}
-                  </label>
-                  <select v-model="form.configSeverity" class="w-full">
-                    <option
-                      v-for="sev in SEVERITY_OPTIONS"
-                      :key="sev.value"
-                      :value="sev.value"
-                    >
-                      {{ t(`monitoring.createRule.severities.${sev.value}`) }}
-                    </option>
-                  </select>
-                </div>
-              </div>
-
-              <!-- Webhook URL (conditional) -->
-              <Transition
-                enter-active-class="transition-all duration-200 ease-out"
-                enter-from-class="opacity-0 -translate-y-2"
-                enter-to-class="opacity-100 translate-y-0"
-                leave-active-class="transition-all duration-150 ease-in"
-                leave-from-class="opacity-100 translate-y-0"
-                leave-to-class="opacity-0 -translate-y-2"
-              >
-                <div v-if="showWebhookUrl">
-                  <label class="block text-sm font-medium text-gray-500 mb-1.5">
-                    {{ t("monitoring.createRule.webhookUrl") }}
-                  </label>
-                  <input
-                    v-model="form.configWebhookUrl"
-                    type="url"
-                    placeholder="https://hooks.slack.com/services/..."
-                    class="w-full"
-                  />
-                </div>
-              </Transition>
-
-              <!-- Enabled Toggle -->
-              <div class="flex items-center justify-between">
-                <div>
-                  <p class="text-sm font-medium text-ios-text">
-                    {{ t("monitoring.createRule.enabled") }}
-                  </p>
-                </div>
-                <button
-                  :aria-label="t('monitoring.createRule.enabled')"
-                  type="button"
-                  role="switch"
-                  :aria-checked="form.configEnabled"
-                  :class="[
-                    'relative inline-flex h-7 w-12 flex-shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out',
-                    form.configEnabled ? 'bg-ios-green' : 'bg-gray-200',
-                  ]"
-                  @click="form.configEnabled = !form.configEnabled"
-                >
-                  <span
-                    :class="[
-                      'pointer-events-none inline-flex h-6 w-6 transform items-center justify-center rounded-full bg-white shadow ring-0 transition-transform duration-200 ease-in-out mt-0.5',
-                      form.configEnabled
-                        ? 'translate-x-5.5 ml-0.5'
-                        : 'translate-x-0.5',
-                    ]"
-                  >
-                    <CheckIcon
-                      v-if="form.configEnabled"
-                      class="h-3 w-3 text-ios-green"
-                    />
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Footer -->
-            <div
-              class="flex items-center justify-end gap-3 px-6 py-4 flex-shrink-0"
-            >
-              <button
-                :disabled="submitting"
-                class="btn-secondary"
-                @click="handleClose"
-              >
-                {{ t("monitoring.createRule.cancel") }}
-              </button>
-              <button
-                :disabled="!isFormValid || submitting"
-                :class="[
-                  'rounded-full px-6 py-2.5 text-sm font-medium text-white transition-colors duration-200 flex items-center gap-2',
-                  isFormValid && !submitting
-                    ? 'bg-ios-blue hover:bg-blue-600'
-                    : 'bg-gray-300 cursor-not-allowed',
-                ]"
-                @click="handleSubmit"
-              >
-                <BellAlertIcon v-if="!submitting" class="w-4 h-4" />
-                <svg
-                  v-else
-                  class="animate-spin h-4 w-4 text-white"
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <circle
-                    class="opacity-25"
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    stroke="currentColor"
-                    stroke-width="4"
-                  />
-                  <path
-                    class="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-                  />
-                </svg>
-                {{
-                  submitting
-                    ? t("monitoring.createRule.submitting")
-                    : t("monitoring.createRule.submit")
-                }}
-              </button>
-            </div>
-          </div>
-        </Transition>
+  <AppDialog
+    :open="show"
+    :title="t('monitoring.createRule.title')"
+    size="lg"
+    form
+    persistent
+    @close="handleClose"
+    @submit="handleSubmit"
+  >
+    <div class="space-y-4">
+      <div>
+        <label class="label" for="rule-name">
+          {{ t("monitoring.createRule.name") }}
+        </label>
+        <input
+          id="rule-name"
+          v-model="form.name"
+          type="text"
+          maxlength="100"
+          required
+          autofocus
+          :placeholder="t('monitoring.createRule.namePlaceholder')"
+          class="w-full"
+        />
       </div>
-    </Transition>
-  </Teleport>
+
+      <div class="grid gap-4 sm:grid-cols-3">
+        <div>
+          <label class="label" for="rule-metric">
+            {{ t("monitoring.createRule.metric") }}
+          </label>
+          <select
+            id="rule-metric"
+            v-model="form.metric"
+            required
+            class="w-full"
+          >
+            <option value="" disabled>
+              {{ t("monitoring.createRule.selectMetric") }}
+            </option>
+            <optgroup
+              v-for="group in METRIC_OPTIONS"
+              :key="group.group"
+              :label="t(`monitoring.createRule.metricGroups.${group.group}`)"
+            >
+              <option
+                v-for="metric in group.metrics"
+                :key="metric"
+                :value="metric"
+              >
+                {{ getMetricLabel(metric) }}
+              </option>
+            </optgroup>
+          </select>
+        </div>
+        <div>
+          <label class="label" for="rule-operator">
+            {{ t("monitoring.createRule.operator") }}
+          </label>
+          <select id="rule-operator" v-model="form.operator" class="w-full">
+            <option
+              v-for="op in OPERATOR_OPTIONS"
+              :key="op.value"
+              :value="op.value"
+            >
+              {{ op.value }}
+              {{ t(`monitoring.createRule.operators.${op.key}`) }}
+            </option>
+          </select>
+        </div>
+        <div>
+          <label class="label" for="rule-threshold">
+            {{ t("monitoring.createRule.threshold") }}
+          </label>
+          <input
+            id="rule-threshold"
+            v-model.number="form.threshold"
+            type="number"
+            step="any"
+            required
+            :placeholder="t('monitoring.createRule.thresholdPlaceholder')"
+            class="w-full"
+          />
+        </div>
+      </div>
+      <p class="text-xs text-ios-secondary">
+        {{ t("monitoring.createRule.conditionPreview") }}：{{
+          conditionPreview
+        }}
+      </p>
+
+      <div>
+        <label class="label" for="rule-duration">
+          {{ t("monitoring.createRule.duration") }}
+        </label>
+        <input
+          id="rule-duration"
+          v-model.number="form.duration"
+          type="number"
+          min="1"
+          max="3600"
+          step="1"
+          required
+          aria-describedby="rule-duration-hint"
+          class="w-full"
+        />
+        <p id="rule-duration-hint" class="mt-1 text-xs text-ios-secondary">
+          {{ t("monitoring.createRule.durationHint") }}
+        </p>
+      </div>
+
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label class="label" for="rule-type">
+            {{ t("monitoring.createRule.alertType") }}
+          </label>
+          <select id="rule-type" v-model="form.configType" class="w-full">
+            <option
+              v-for="type in ['email', 'slack', 'webhook', 'sms']"
+              :key="type"
+              :value="type"
+            >
+              {{ t(`monitoring.createRule.alertTypes.${type}`) }}
+            </option>
+          </select>
+        </div>
+        <div>
+          <label class="label" for="rule-severity">
+            {{ t("monitoring.createRule.severity") }}
+          </label>
+          <select
+            id="rule-severity"
+            v-model="form.configSeverity"
+            class="w-full"
+          >
+            <option
+              v-for="severity in SEVERITY_OPTIONS"
+              :key="severity"
+              :value="severity"
+            >
+              {{ t(`monitoring.createRule.severities.${severity}`) }}
+            </option>
+          </select>
+        </div>
+      </div>
+
+      <div v-if="showWebhookUrl">
+        <label class="label" for="rule-webhook">
+          {{ t("monitoring.createRule.webhookUrl") }}
+        </label>
+        <input
+          id="rule-webhook"
+          v-model="form.configWebhookUrl"
+          type="url"
+          placeholder="https://hooks.slack.com/services/..."
+          class="w-full"
+        />
+      </div>
+
+      <label
+        class="flex min-h-11 items-center justify-between gap-3 text-sm font-medium"
+      >
+        {{ t("monitoring.createRule.enabled") }}
+        <input
+          v-model="form.configEnabled"
+          type="checkbox"
+          role="switch"
+          class="ui-switch"
+        />
+      </label>
+    </div>
+
+    <template #footer>
+      <button
+        type="button"
+        class="btn-secondary"
+        :disabled="submitting"
+        @click="handleClose"
+      >
+        {{ t("monitoring.createRule.cancel") }}
+      </button>
+      <button
+        type="submit"
+        class="btn-primary"
+        :disabled="!isFormValid || submitting"
+      >
+        {{
+          submitting
+            ? t("monitoring.createRule.submitting")
+            : t("monitoring.createRule.submit")
+        }}
+      </button>
+    </template>
+  </AppDialog>
 </template>

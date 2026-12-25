@@ -3,7 +3,6 @@ import { createPinia } from "pinia";
 import { router } from "./router";
 import App from "./App.vue";
 import { setupGlobalErrorHandler, errorHandler } from "@/utils/errorHandler";
-import ErrorDisplay from "@/components/ErrorDisplay.vue";
 import { initI18n } from "./i18n";
 import { useAuthStore } from "@/stores/auth";
 import {
@@ -48,9 +47,6 @@ async function bootstrap() {
     icon: true,
     rtl: false,
   });
-
-  // 註冊全局組件
-  app.component("ErrorDisplay", ErrorDisplay);
 
   const authStore = useAuthStore();
 

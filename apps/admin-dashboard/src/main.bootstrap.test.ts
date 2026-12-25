@@ -20,7 +20,6 @@ const ROUTER = { __marker: "router" };
 
 vi.mock("./router", () => ({ router: ROUTER }));
 vi.mock("./App.vue", () => ({ default: {} }));
-vi.mock("@/components/ErrorDisplay.vue", () => ({ default: {} }));
 vi.mock("vue-toastification", () => ({ default: { __marker: "toast" } }));
 vi.mock("vue-toastification/dist/index.css", () => ({}));
 vi.mock("./assets/css/main.css", () => ({}));
