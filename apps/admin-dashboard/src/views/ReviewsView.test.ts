@@ -213,6 +213,7 @@ describe("ReviewsView", () => {
     const wrapper = await mountView();
     const listCallsAfterLoad = list.mock.calls.length;
 
+    await wrapper.get('[data-testid="review-reply-open"]').trigger("click");
     await wrapper
       .get('[data-testid="review-reply-input"]')
       .setValue("謝謝您的鼓勵，麵條時間我們會再調整！");
@@ -239,6 +240,35 @@ describe("ReviewsView", () => {
     expect(wrapper.get('[data-testid="reviews-unreplied"]').text()).toContain(
       "2",
     );
+  });
+
+  it("opens the reply box in place and keeps the draft when it is closed", async () => {
+    const wrapper = await mountView();
+    expect(wrapper.find('[data-testid="review-reply-input"]').exists()).toBe(
+      false,
+    );
+
+    await wrapper.get('[data-testid="review-reply-open"]').trigger("click");
+    await wrapper.get('[data-testid="review-reply-input"]').setValue("草稿");
+    await wrapper.get('[data-testid="review-reply-cancel"]').trigger("click");
+    await wrapper.get('[data-testid="review-reply-open"]').trigger("click");
+
+    expect(
+      (
+        wrapper.get('[data-testid="review-reply-input"]')
+          .element as HTMLTextAreaElement
+      ).value,
+    ).toBe("草稿");
+  });
+
+  it("offers a retry when the reviews cannot be loaded", async () => {
+    getSummary.mockRejectedValueOnce(new Error("boom"));
+    const wrapper = await mountView();
+
+    await wrapper.get('[role="alert"] button').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.findAll('[data-testid="review-card"]')).toHaveLength(1);
   });
 
   it("shows an existing reply instead of an input", async () => {

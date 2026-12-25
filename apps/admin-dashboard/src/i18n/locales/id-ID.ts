@@ -2140,11 +2140,6 @@ const idID: Messages = {
       filteredHint:
         "Coba longgarkan penilaian, status balasan, atau rentang tanggal.",
     },
-    pagination: {
-      summary: "Halaman {page} dari {totalPages} · {total} ulasan",
-      prev: "Sebelumnya",
-      next: "Berikutnya",
-    },
     errors: {
       noRestaurant: "Pilih restoran terlebih dahulu.",
       loadFailed: "Tidak dapat memuat ulasan pelanggan. Coba lagi.",

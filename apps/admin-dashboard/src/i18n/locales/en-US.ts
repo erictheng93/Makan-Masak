@@ -2123,11 +2123,6 @@ const enUS: Messages = {
       filteredTitle: "No reviews match these filters",
       filteredHint: "Try widening the rating, reply status or date range.",
     },
-    pagination: {
-      summary: "Page {page} of {totalPages} · {total} reviews",
-      prev: "Previous",
-      next: "Next",
-    },
     errors: {
       noRestaurant: "Choose a restaurant first.",
       loadFailed: "Could not load customer reviews. Please try again.",

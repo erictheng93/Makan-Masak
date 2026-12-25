@@ -2021,11 +2021,6 @@ const viVN: Messages = {
       filteredTitle: "Không có đánh giá nào khớp bộ lọc",
       filteredHint: "Thử nới rộng điểm, trạng thái trả lời hoặc khoảng ngày.",
     },
-    pagination: {
-      summary: "Trang {page}/{totalPages} · {total} đánh giá",
-      prev: "Trước",
-      next: "Sau",
-    },
     errors: {
       noRestaurant: "Hãy chọn nhà hàng trước.",
       loadFailed: "Không tải được đánh giá của khách. Vui lòng thử lại.",

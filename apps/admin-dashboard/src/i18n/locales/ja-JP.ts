@@ -2019,11 +2019,6 @@ const jaJP: Messages = {
       filteredTitle: "条件に一致するレビューがありません",
       filteredHint: "評価・返信状況・期間の条件を広げてみてください。",
     },
-    pagination: {
-      summary: "{page} / {totalPages} ページ · 全 {total} 件",
-      prev: "前へ",
-      next: "次へ",
-    },
     errors: {
       noRestaurant: "先に店舗を選択してください。",
       loadFailed:

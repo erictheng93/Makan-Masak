@@ -2166,11 +2166,6 @@ const zhTWCore = {
       filteredTitle: "沒有符合條件的評價",
       filteredHint: "試著放寬評分、回覆狀態或日期範圍。",
     },
-    pagination: {
-      summary: "第 {page} / {totalPages} 頁 · 共 {total} 則",
-      prev: "上一頁",
-      next: "下一頁",
-    },
     errors: {
       noRestaurant: "請先選擇要查看的店家。",
       loadFailed: "無法載入顧客評價，請稍後再試。",

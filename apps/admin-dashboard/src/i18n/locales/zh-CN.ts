@@ -1984,11 +1984,6 @@ const zhCN: Messages = {
       filteredTitle: "没有符合条件的评价",
       filteredHint: "试着放宽评分、回复状态或日期范围。",
     },
-    pagination: {
-      summary: "第 {page} / {totalPages} 页 · 共 {total} 条",
-      prev: "上一页",
-      next: "下一页",
-    },
     errors: {
       noRestaurant: "请先选择要查看的门店。",
       loadFailed: "无法加载顾客评价，请稍后再试。",
