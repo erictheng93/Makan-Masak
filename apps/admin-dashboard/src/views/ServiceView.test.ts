@@ -8,6 +8,7 @@ import { api } from "@/services/api";
 import { useWebSocketService } from "@/services/websocketService";
 import {
   RealtimeEventType,
+  type OrderDeliveryClaimedEvent,
   type RealtimeEvent,
 } from "@makanmasak/shared-types";
 
@@ -340,7 +341,7 @@ describe("ServiceView", () => {
 
   describe("when a colleague takes a dish on another device", () => {
     const socket = useWebSocketService();
-    const claimedBy = (userId: string) => ({
+    const claimedBy = (userId: string): OrderDeliveryClaimedEvent => ({
       type: RealtimeEventType.ORDER_DELIVERY_CLAIMED,
       eventId: "evt-claim-1",
       timestamp: Date.now(),

@@ -161,10 +161,7 @@
       />
     </section>
 
-    <!-- !z-40: the delete confirmation (z-50) is earlier in the body and would
-         otherwise open behind this dialog. -->
     <AppDialog
-      class="!z-40"
       :open="selectedFeedback !== null"
       :title="selectedFeedback?.subject ?? ''"
       size="lg"
