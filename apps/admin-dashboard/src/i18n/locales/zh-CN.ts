@@ -4188,8 +4188,11 @@ const zhCN: Messages = {
     pagination: {
       previous: "上一页",
       next: "下一页",
-      showing: "显示第 {start} 到 {end} 项，共 {total} 项结果",
-      label: "分页",
+    },
+    empty: {
+      title: "还没有优惠券",
+      description: "建立第一张优惠券后，它的折扣、使用次数与有效期会列在这里。",
+      filteredTitle: "没有符合条件的优惠券",
     },
     moduleUnavailable: {
       title: "优惠券功能不在当前方案内",
@@ -4962,6 +4965,7 @@ const zhCN: Messages = {
     processing: "处理中...",
     update: "更新",
     createBtn: "创建",
+    endBeforeStart: "结束时间必须晚于开始时间。",
   },
   couponDistribute: {
     title: "发放优惠券",
@@ -4996,12 +5000,9 @@ const zhCN: Messages = {
   },
   couponStats: {
     title: "优惠券统计",
-    couponInfo: "优惠券信息",
     code: "代码",
-    name: "名称",
     discount: "折扣",
     maxDiscount: "最高",
-    validityPeriod: "有效期",
     start: "开始",
     end: "结束",
     statusLabel: "状态",
@@ -5011,21 +5012,11 @@ const zhCN: Messages = {
     totalDiscount: "总折扣金额",
     avgDiscount: "平均折扣",
     usageRate: "使用率",
-    usageTimeline: "使用时间线",
     lastUsed: "最后使用时间",
     createdAt: "创建时间",
-    performanceInsights: "效能洞察",
     couponEffect: "优惠券效果",
     effectDescription: "基于使用频率和折扣金额评估",
     recommendations: "建议",
-    loading: "加载统计数据中...",
-    status: {
-      inactive: "已停用",
-      scheduled: "未开始",
-      expired: "已过期",
-      exhausted: "已用完",
-      active: "进行中",
-    },
     rating: {
       noData: "无数据",
       excellent: "优秀",

@@ -4325,8 +4325,12 @@ const idID: Messages = {
     pagination: {
       previous: "Sebelumnya",
       next: "Selanjutnya",
-      showing: "Menampilkan {start} sampai {end} dari {total} hasil",
-      label: "Paginasi",
+    },
+    empty: {
+      title: "Belum ada kupon",
+      description:
+        "Setelah kupon dibuat, diskon, pemakaian, dan masa berlakunya muncul di sini.",
+      filteredTitle: "Tidak ada kupon yang cocok",
     },
     moduleUnavailable: {
       title: "Kupon tidak termasuk dalam paket Anda",
@@ -5127,6 +5131,7 @@ const idID: Messages = {
     processing: "Memproses...",
     update: "Perbarui",
     createBtn: "Buat",
+    endBeforeStart: "Waktu berakhir harus setelah waktu mulai.",
   },
   couponDistribute: {
     title: "Bagikan kupon",
@@ -5161,12 +5166,9 @@ const idID: Messages = {
   },
   couponStats: {
     title: "Statistik Kupon",
-    couponInfo: "Informasi Kupon",
     code: "Kode",
-    name: "Nama",
     discount: "Diskon",
     maxDiscount: "Maks",
-    validityPeriod: "Periode Berlaku",
     start: "Mulai",
     end: "Selesai",
     statusLabel: "Status",
@@ -5176,21 +5178,11 @@ const idID: Messages = {
     totalDiscount: "Total Diskon",
     avgDiscount: "Rata-rata Diskon",
     usageRate: "Tingkat Penggunaan",
-    usageTimeline: "Timeline Penggunaan",
     lastUsed: "Terakhir Digunakan",
     createdAt: "Dibuat Pada",
-    performanceInsights: "Wawasan Performa",
     couponEffect: "Efek Kupon",
     effectDescription: "Berdasarkan frekuensi penggunaan dan jumlah diskon",
     recommendations: "Rekomendasi",
-    loading: "Memuat statistik...",
-    status: {
-      inactive: "Tidak Aktif",
-      scheduled: "Dijadwalkan",
-      expired: "Kedaluwarsa",
-      exhausted: "Habis",
-      active: "Aktif",
-    },
     rating: {
       noData: "Tidak Ada Data",
       excellent: "Sangat Baik",

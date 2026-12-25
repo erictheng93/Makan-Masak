@@ -42,6 +42,10 @@ const moduleAccess = vi.hoisted(() => ({
   isLoaded: true,
 }));
 
+const confirm = vi.hoisted(() => vi.fn());
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
+  useConfirmModal: () => ({ confirm }),
+}));
 vi.mock("@/i18n", () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }));
@@ -134,12 +138,9 @@ function mountCoupons() {
   return mount(CouponsView);
 }
 
-// `findAll("button").find(...)` over this view's rendered tree, reused by the
-// warm-up and by the body that walks the filters.
+// Reused by the warm-up and by the body that walks the filters.
 function paginationNext(wrapper: ReturnType<typeof mountCoupons>) {
-  return wrapper
-    .findAll("button")
-    .find((button) => button.text().includes("coupons.pagination.next"));
+  return wrapper.find('[data-testid="coupons-next-page"]');
 }
 
 describe("CouponsView", () => {
@@ -189,7 +190,7 @@ describe("CouponsView", () => {
     configureCouponMocks();
     const warmup = mountCoupons();
     await flushPromises();
-    await paginationNext(warmup)!.trigger("click");
+    await paginationNext(warmup).trigger("click");
     await flushPromises();
     warmup.unmount();
   }, 30_000);
@@ -199,23 +200,11 @@ describe("CouponsView", () => {
   // warm-up, which runs before the first `beforeEach`.
   afterAll(() => vi.useRealTimers());
 
-  it("names the icon pagination actions", async () => {
-    const wrapper = mountCoupons();
-    await flushPromises();
-    const nav = wrapper.get('nav[aria-label="coupons.pagination.label"]');
-    expect(
-      nav.find('button[aria-label="coupons.pagination.previous"]').exists(),
-    ).toBe(true);
-    expect(
-      nav.find('button[aria-label="coupons.pagination.next"]').exists(),
-    ).toBe(true);
-  });
-
   it("resets pagination before requesting status, discount, and search filters", async () => {
     const wrapper = mountCoupons();
     await flushPromises();
     const next = paginationNext(wrapper);
-    await next!.trigger("click");
+    await next.trigger("click");
     await flushPromises();
 
     const selects = wrapper.findAll("select");
@@ -226,7 +215,7 @@ describe("CouponsView", () => {
       expect.objectContaining({ page: "1", status: "active" }),
     );
 
-    await next!.trigger("click");
+    await next.trigger("click");
     await selects[1].setValue("fixed");
     await flushPromises();
     expect(api.get).toHaveBeenLastCalledWith(
@@ -238,7 +227,7 @@ describe("CouponsView", () => {
       }),
     );
 
-    await next!.trigger("click");
+    await next.trigger("click");
     vi.useFakeTimers();
     await wrapper.find("input").setValue("SAVE");
     await vi.advanceTimersByTimeAsync(300);
@@ -254,7 +243,7 @@ describe("CouponsView", () => {
     );
   });
 
-  it("renders a loading row and then an empty row", async () => {
+  it("renders a skeleton and then an empty state", async () => {
     let resolveCoupons:
       | ((value: AxiosResponse<ApiResponse<unknown>>) => void)
       | undefined;
@@ -268,12 +257,59 @@ describe("CouponsView", () => {
     });
     const wrapper = mount(CouponsView);
     await nextTick();
-    expect(wrapper.text()).toContain("common.loading");
+    expect(
+      wrapper.find('[role="status"][aria-label="common.loading"]').exists(),
+    ).toBe(true);
 
     resolveCoupons?.(couponResponse(0, []));
     await flushPromises();
-    expect(wrapper.text()).toContain("common.noData");
-    expect(wrapper.findAll("tbody tr")).toHaveLength(1);
+    expect(wrapper.text()).toContain("coupons.empty.title");
+    expect(wrapper.find("table").exists()).toBe(false);
+  });
+
+  it("offers a retry when the list cannot be loaded", async () => {
+    let failed = false;
+    vi.mocked(api.get).mockImplementation((url: string) => {
+      if (url === "/coupons/stats/summary") {
+        return Promise.resolve(summaryResponse());
+      }
+      if (!failed) {
+        failed = true;
+        return Promise.reject(new Error("boom"));
+      }
+      return Promise.resolve(couponResponse());
+    });
+    const wrapper = mountCoupons();
+    await flushPromises();
+
+    await wrapper.get('[role="alert"] button').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Save 10");
+  });
+
+  it("deletes only after the shared confirmation", async () => {
+    vi.mocked(api.delete).mockResolvedValue({} as never);
+    confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const wrapper = mountCoupons();
+    await flushPromises();
+    const remove = () =>
+      wrapper
+        .findAll("button")
+        .find((b) => b.text() === "coupons.actions.delete")!
+        .trigger("click");
+
+    await remove();
+    await flushPromises();
+    expect(api.delete).not.toHaveBeenCalled();
+
+    await remove();
+    await flushPromises();
+    expect(api.delete).toHaveBeenCalledOnce();
+    expect(api.delete).toHaveBeenCalledWith("/coupons/1");
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "danger" }),
+    );
   });
 
   it("explains a plan without the module instead of requesting the list", async () => {

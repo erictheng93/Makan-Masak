@@ -4307,8 +4307,11 @@ const zhTWCore = {
     pagination: {
       previous: "上一頁",
       next: "下一頁",
-      showing: "顯示第 {start} 到 {end} 項，共 {total} 項結果",
-      label: "分頁",
+    },
+    empty: {
+      title: "還沒有優惠券",
+      description: "建立第一張優惠券後，它的折扣、使用次數與有效期會列在這裡。",
+      filteredTitle: "沒有符合條件的優惠券",
     },
     moduleUnavailable: {
       title: "優惠券功能不在目前方案內",
@@ -5087,6 +5090,7 @@ const zhTWCore = {
     processing: "處理中...",
     update: "更新",
     createBtn: "建立",
+    endBeforeStart: "結束時間必須晚於開始時間。",
   },
 
   // 優惠券統計
@@ -5123,12 +5127,9 @@ const zhTWCore = {
   },
   couponStats: {
     title: "優惠券統計",
-    couponInfo: "優惠券資訊",
     code: "代碼",
-    name: "名稱",
     discount: "折扣",
     maxDiscount: "最高",
-    validityPeriod: "有效期",
     start: "開始",
     end: "結束",
     statusLabel: "狀態",
@@ -5138,21 +5139,11 @@ const zhTWCore = {
     totalDiscount: "總折扣金額",
     avgDiscount: "平均折扣",
     usageRate: "使用率",
-    usageTimeline: "使用時間線",
     lastUsed: "最後使用時間",
     createdAt: "創建時間",
-    performanceInsights: "效能洞察",
     couponEffect: "優惠券效果",
     effectDescription: "基於使用頻率和折扣金額評估",
     recommendations: "建議",
-    loading: "載入統計數據中...",
-    status: {
-      inactive: "已停用",
-      scheduled: "未開始",
-      expired: "已過期",
-      exhausted: "已用完",
-      active: "進行中",
-    },
     rating: {
       noData: "無數據",
       excellent: "優秀",

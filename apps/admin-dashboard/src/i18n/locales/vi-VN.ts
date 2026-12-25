@@ -4303,8 +4303,12 @@ const viVN: Messages = {
     pagination: {
       previous: "Trước",
       next: "Sau",
-      showing: "Hiển thị {start} đến {end} trong tổng {total} kết quả",
-      label: "Phân trang",
+    },
+    empty: {
+      title: "Chưa có phiếu giảm giá",
+      description:
+        "Sau khi tạo phiếu, mức giảm, số lượt dùng và thời hạn sẽ hiển thị tại đây.",
+      filteredTitle: "Không có phiếu phù hợp",
     },
     moduleUnavailable: {
       title: "Gói hiện tại không bao gồm phiếu giảm giá",
@@ -5100,6 +5104,7 @@ const viVN: Messages = {
     processing: "Đang xử lý...",
     update: "Cập nhật",
     createBtn: "Tạo",
+    endBeforeStart: "Thời điểm kết thúc phải sau thời điểm bắt đầu.",
   },
   couponDistribute: {
     title: "Phát hành phiếu giảm giá",
@@ -5134,12 +5139,9 @@ const viVN: Messages = {
   },
   couponStats: {
     title: "Thống kê phiếu giảm giá",
-    couponInfo: "Thông tin phiếu",
     code: "Mã",
-    name: "Tên",
     discount: "Giảm giá",
     maxDiscount: "Tối đa",
-    validityPeriod: "Thời gian hiệu lực",
     start: "Bắt đầu",
     end: "Kết thúc",
     statusLabel: "Trạng thái",
@@ -5149,21 +5151,11 @@ const viVN: Messages = {
     totalDiscount: "Tổng giảm giá",
     avgDiscount: "Giảm giá TB",
     usageRate: "Tỷ lệ sử dụng",
-    usageTimeline: "Dòng thời gian sử dụng",
     lastUsed: "Lần dùng cuối",
     createdAt: "Ngày tạo",
-    performanceInsights: "Phân tích hiệu suất",
     couponEffect: "Hiệu quả phiếu",
     effectDescription: "Dựa trên tần suất sử dụng và số tiền giảm",
     recommendations: "Đề xuất",
-    loading: "Đang tải thống kê...",
-    status: {
-      inactive: "Không hoạt động",
-      scheduled: "Chưa bắt đầu",
-      expired: "Hết hạn",
-      exhausted: "Đã hết",
-      active: "Hoạt động",
-    },
     rating: {
       noData: "Không có dữ liệu",
       excellent: "Xuất sắc",

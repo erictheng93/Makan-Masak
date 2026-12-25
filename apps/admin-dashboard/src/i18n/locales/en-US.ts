@@ -4297,8 +4297,12 @@ const enUS: Messages = {
     pagination: {
       previous: "Previous",
       next: "Next",
-      showing: "Showing {start} to {end} of {total} results",
-      label: "Pagination",
+    },
+    empty: {
+      title: "No coupons yet",
+      description:
+        "Once you create a coupon, its discount, uses and validity appear here.",
+      filteredTitle: "No coupons match these filters",
     },
     moduleUnavailable: {
       title: "Coupons are not included in your plan",
@@ -5100,6 +5104,7 @@ const enUS: Messages = {
     processing: "Processing...",
     update: "Update",
     createBtn: "Create",
+    endBeforeStart: "The end must be after the start.",
   },
   couponDistribute: {
     title: "Distribute coupon",
@@ -5134,12 +5139,9 @@ const enUS: Messages = {
   },
   couponStats: {
     title: "Coupon Statistics",
-    couponInfo: "Coupon Information",
     code: "Code",
-    name: "Name",
     discount: "Discount",
     maxDiscount: "Max",
-    validityPeriod: "Validity Period",
     start: "Start",
     end: "End",
     statusLabel: "Status",
@@ -5149,21 +5151,11 @@ const enUS: Messages = {
     totalDiscount: "Total Discount",
     avgDiscount: "Avg Discount",
     usageRate: "Usage Rate",
-    usageTimeline: "Usage Timeline",
     lastUsed: "Last Used",
     createdAt: "Created At",
-    performanceInsights: "Performance Insights",
     couponEffect: "Coupon Effect",
     effectDescription: "Based on usage frequency and discount amount",
     recommendations: "Recommendations",
-    loading: "Loading statistics...",
-    status: {
-      inactive: "Inactive",
-      scheduled: "Scheduled",
-      expired: "Expired",
-      exhausted: "Exhausted",
-      active: "Active",
-    },
     rating: {
       noData: "No Data",
       excellent: "Excellent",

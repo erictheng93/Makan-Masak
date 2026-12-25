@@ -1,163 +1,152 @@
 <template>
-  <div
-    class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50"
+  <AppDialog
+    open
+    :title="`${t('couponDistribute.title')} - ${coupon.name}`"
+    size="lg"
+    form
+    persistent
+    @close="$emit('close')"
+    @submit="submit"
   >
-    <div
-      class="relative top-20 mx-auto p-5 border w-11/12 md:w-3/4 lg:w-1/2 shadow-lg rounded-md bg-white"
-    >
-      <div class="mt-3">
-        <div class="flex items-center justify-between pb-4 border-b">
-          <h3 class="text-lg font-semibold text-gray-900">
-            {{ t("couponDistribute.title") }} - {{ coupon.name }}
-          </h3>
-          <button
-            class="btn-ghost btn-icon"
-            data-testid="distribute-close"
-            @click="$emit('close')"
-          >
-            <XMarkIcon class="h-6 w-6" />
-          </button>
-        </div>
+    <div class="space-y-4">
+      <div>
+        <label class="label" for="distribute-target">
+          {{ t("couponDistribute.targetType") }}
+        </label>
+        <select
+          id="distribute-target"
+          v-model="form.targetType"
+          data-testid="distribute-target-type"
+          class="w-full"
+          aria-describedby="distribute-target-hint"
+        >
+          <option value="all">{{ t("couponDistribute.targets.all") }}</option>
+          <option value="new_user">
+            {{ t("couponDistribute.targets.newUser") }}
+          </option>
+          <option value="vip">{{ t("couponDistribute.targets.vip") }}</option>
+          <option value="user">{{ t("couponDistribute.targets.user") }}</option>
+        </select>
+        <p id="distribute-target-hint" class="mt-1 text-xs text-ios-secondary">
+          {{ t(`couponDistribute.hints.${targetKey(form.targetType)}`) }}
+        </p>
+      </div>
 
-        <div class="mt-6 space-y-4">
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">
-              {{ t("couponDistribute.targetType") }}
-            </label>
-            <select
-              v-model="form.targetType"
-              data-testid="distribute-target-type"
-              class="w-full"
-            >
-              <option value="all">
-                {{ t("couponDistribute.targets.all") }}
-              </option>
-              <option value="new_user">
-                {{ t("couponDistribute.targets.newUser") }}
-              </option>
-              <option value="vip">
-                {{ t("couponDistribute.targets.vip") }}
-              </option>
-              <option value="user">
-                {{ t("couponDistribute.targets.user") }}
-              </option>
-            </select>
-            <p class="mt-1 text-xs text-gray-500">
-              {{ t(`couponDistribute.hints.${targetKey(form.targetType)}`) }}
-            </p>
-          </div>
+      <div v-if="form.targetType === 'vip'">
+        <label class="label" for="distribute-min">
+          {{ t("couponDistribute.minOrders") }}
+        </label>
+        <input
+          id="distribute-min"
+          v-model.number="form.minOrders"
+          type="number"
+          min="1"
+          data-testid="distribute-min-orders"
+          class="w-full"
+        />
+      </div>
 
-          <div v-if="form.targetType === 'vip'">
-            <label class="block text-sm font-medium text-gray-700 mb-2">
-              {{ t("couponDistribute.minOrders") }}
-            </label>
-            <input
-              v-model.number="form.minOrders"
-              type="number"
-              min="1"
-              data-testid="distribute-min-orders"
-              class="w-full"
-            />
-          </div>
+      <div v-if="form.targetType === 'user'">
+        <label class="label" for="distribute-ids">
+          {{ t("couponDistribute.customerIds") }}
+        </label>
+        <textarea
+          id="distribute-ids"
+          v-model="form.customerIdsRaw"
+          rows="3"
+          data-testid="distribute-customer-ids"
+          class="w-full"
+        />
+      </div>
 
-          <div v-if="form.targetType === 'user'">
-            <label class="block text-sm font-medium text-gray-700 mb-2">
-              {{ t("couponDistribute.customerIds") }}
-            </label>
-            <textarea
-              v-model="form.customerIdsRaw"
-              rows="3"
-              data-testid="distribute-customer-ids"
-              class="w-full"
-            />
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">
-              {{ t("couponDistribute.notes") }}
-            </label>
-            <input
-              v-model="form.notes"
-              type="text"
-              maxlength="500"
-              data-testid="distribute-notes"
-              class="w-full"
-            />
-          </div>
-        </div>
-
-        <div class="mt-6 flex justify-end space-x-3 pb-4 border-b">
-          <button class="btn-secondary" @click="$emit('close')">
-            {{ t("common.cancel") }}
-          </button>
-          <button
-            :disabled="!canSubmit || isSubmitting"
-            class="btn-primary"
-            data-testid="distribute-submit"
-            @click="submit"
-          >
-            {{
-              isSubmitting
-                ? t("couponDistribute.submitting")
-                : t("couponDistribute.submit")
-            }}
-          </button>
-        </div>
-
-        <!-- Batches already issued for this coupon -->
-        <div class="mt-6">
-          <h4 class="text-sm font-medium text-gray-700 mb-3">
-            {{ t("couponDistribute.history") }}
-          </h4>
-          <p
-            v-if="isLoadingHistory"
-            class="text-sm text-gray-500"
-            data-testid="distribute-history-loading"
-          >
-            {{ t("common.loading") }}
-          </p>
-          <p
-            v-else-if="distributions.length === 0"
-            class="text-sm text-gray-500"
-            data-testid="distribute-history-empty"
-          >
-            {{ t("couponDistribute.historyEmpty") }}
-          </p>
-          <table v-else class="w-full text-sm" data-testid="distribute-history">
-            <thead>
-              <tr class="text-left text-gray-500">
-                <th class="py-1">{{ t("couponDistribute.colTarget") }}</th>
-                <th class="py-1">{{ t("couponDistribute.colIssued") }}</th>
-                <th class="py-1">{{ t("couponDistribute.colUsed") }}</th>
-                <th class="py-1">{{ t("couponDistribute.colWhen") }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="row in distributions"
-                :key="row.id"
-                class="border-t border-gray-100"
-              >
-                <td class="py-1">
-                  {{
-                    t(`couponDistribute.targets.${targetKey(row.targetType)}`)
-                  }}
-                </td>
-                <td class="py-1">{{ row.totalDistributed ?? 0 }}</td>
-                <td class="py-1">{{ row.totalUsed ?? 0 }}</td>
-                <td class="py-1">{{ formatDate(row.distributedAt) }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+      <div>
+        <label class="label" for="distribute-notes">
+          {{ t("couponDistribute.notes") }}
+        </label>
+        <input
+          id="distribute-notes"
+          v-model="form.notes"
+          type="text"
+          maxlength="500"
+          data-testid="distribute-notes"
+          class="w-full"
+        />
       </div>
     </div>
-  </div>
+
+    <!-- Batches already issued for this coupon -->
+    <section class="mt-6 border-t border-ios-separator pt-5">
+      <h3 class="text-base font-semibold">
+        {{ t("couponDistribute.history") }}
+      </h3>
+      <div
+        v-if="isLoadingHistory && !distributions.length"
+        class="ui-skeleton mt-3 h-16"
+        role="status"
+        :aria-label="t('common.loading')"
+        data-testid="distribute-history-loading"
+      />
+      <p
+        v-else-if="distributions.length === 0"
+        class="mt-2 text-sm text-ios-secondary"
+        data-testid="distribute-history-empty"
+      >
+        {{ t("couponDistribute.historyEmpty") }}
+      </p>
+      <div v-else class="ui-table-scroll -mx-4 mt-2">
+        <table data-testid="distribute-history">
+          <thead>
+            <tr>
+              <th>{{ t("couponDistribute.colTarget") }}</th>
+              <th class="text-end">{{ t("couponDistribute.colIssued") }}</th>
+              <th class="text-end">{{ t("couponDistribute.colUsed") }}</th>
+              <th>{{ t("couponDistribute.colWhen") }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in distributions" :key="row.id">
+              <td>
+                {{ t(`couponDistribute.targets.${targetKey(row.targetType)}`) }}
+              </td>
+              <td class="text-end">{{ row.totalDistributed ?? 0 }}</td>
+              <td class="text-end">{{ row.totalUsed ?? 0 }}</td>
+              <td class="whitespace-nowrap">
+                {{ formatDate(row.distributedAt) }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <template #footer>
+      <button
+        type="button"
+        class="btn-secondary"
+        data-testid="distribute-close"
+        @click="$emit('close')"
+      >
+        {{ t("common.cancel") }}
+      </button>
+      <button
+        type="submit"
+        :disabled="!canSubmit || isSubmitting"
+        class="btn-primary"
+        data-testid="distribute-submit"
+      >
+        {{
+          isSubmitting
+            ? t("couponDistribute.submitting")
+            : t("couponDistribute.submit")
+        }}
+      </button>
+    </template>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { XMarkIcon } from "@heroicons/vue/24/outline";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import { useI18n } from "@/i18n";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import { api } from "@/services/api";

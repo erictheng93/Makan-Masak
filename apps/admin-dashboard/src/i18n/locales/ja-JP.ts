@@ -4308,8 +4308,12 @@ const jaJP: Messages = {
     pagination: {
       previous: "前へ",
       next: "次へ",
-      showing: "{total}件中{start}〜{end}件を表示",
-      label: "ページネーション",
+    },
+    empty: {
+      title: "クーポンはまだありません",
+      description:
+        "クーポンを作成すると、割引・利用回数・有効期間がここに表示されます。",
+      filteredTitle: "条件に一致するクーポンはありません",
     },
     moduleUnavailable: {
       title: "クーポン機能は現在のプランに含まれていません",
@@ -5102,6 +5106,7 @@ const jaJP: Messages = {
     processing: "処理中...",
     update: "更新",
     createBtn: "作成",
+    endBeforeStart: "終了日時は開始日時より後にしてください。",
   },
   couponDistribute: {
     title: "クーポンを配布",
@@ -5136,12 +5141,9 @@ const jaJP: Messages = {
   },
   couponStats: {
     title: "クーポン統計",
-    couponInfo: "クーポン情報",
     code: "コード",
-    name: "名前",
     discount: "割引",
     maxDiscount: "最大",
-    validityPeriod: "有効期間",
     start: "開始",
     end: "終了",
     statusLabel: "ステータス",
@@ -5151,21 +5153,11 @@ const jaJP: Messages = {
     totalDiscount: "割引合計",
     avgDiscount: "平均割引",
     usageRate: "使用率",
-    usageTimeline: "使用タイムライン",
     lastUsed: "最終使用",
     createdAt: "作成日時",
-    performanceInsights: "パフォーマンスインサイト",
     couponEffect: "クーポン効果",
     effectDescription: "使用頻度と割引額に基づく",
     recommendations: "推奨事項",
-    loading: "統計を読み込み中...",
-    status: {
-      inactive: "無効",
-      scheduled: "開始前",
-      expired: "期限切れ",
-      exhausted: "使い切り",
-      active: "有効",
-    },
     rating: {
       noData: "データなし",
       excellent: "優秀",

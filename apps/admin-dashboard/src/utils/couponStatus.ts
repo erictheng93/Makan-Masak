@@ -20,6 +20,17 @@ export const getCouponStatus = (coupon: {
   return "active";
 };
 
+const STATUS_BADGES: Record<CouponStatus, string> = {
+  active: "badge badge-success",
+  scheduled: "badge badge-info",
+  exhausted: "badge badge-warning",
+  expired: "badge",
+  inactive: "badge",
+};
+
+export const couponStatusBadge = (status: CouponStatus) =>
+  STATUS_BADGES[status];
+
 /**
  * Paid uses. usedCount also includes slots held by unpaid checkouts
  * (reservedCount) — right for "is it exhausted", wrong for "how many used".
