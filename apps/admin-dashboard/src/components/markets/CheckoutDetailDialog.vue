@@ -92,22 +92,19 @@
           {{ t("platformCheckouts.assign.hint") }}
         </p>
         <div
-          v-for="payment in checkout.payment?.childPayments"
-          :key="payment.orderId"
+          v-for="child in checkout.payment?.childPayments"
+          :key="child.orderId"
           class="flex flex-wrap items-center gap-x-4 gap-y-2"
         >
-          <label
-            :for="`assign-${payment.orderId}`"
-            class="min-w-44 font-medium"
-          >
-            {{ payment.restaurantName }} · {{ payment.orderNumber }}
+          <label :for="`assign-${child.orderId}`" class="min-w-44 font-medium">
+            {{ child.restaurantName }} · {{ child.orderNumber }}
           </label>
           <input
-            :id="`assign-${payment.orderId}`"
-            v-model.number="shares[String(payment.orderId)]"
+            :id="`assign-${child.orderId}`"
+            v-model.number="shares[String(child.orderId)]"
             type="number"
             min="0"
-            :max="limitCents(payment) / 100"
+            :max="limitCents(child) / 100"
             step="any"
             placeholder="0"
             class="w-28"
@@ -115,21 +112,21 @@
           <span class="text-xs text-ios-secondary">
             {{
               t("platformCheckouts.assign.upTo", {
-                amount: cents(limitCents(payment)),
+                amount: cents(limitCents(child)),
               })
             }}
           </span>
           <label
-            v-if="(payment.ownRefundCents ?? 0) > 0"
+            v-if="(child.ownRefundCents ?? 0) > 0"
             class="flex min-h-11 items-center gap-2 text-xs"
           >
             <input
-              v-model="alreadyRecorded[String(payment.orderId)]"
+              v-model="alreadyRecorded[String(child.orderId)]"
               type="checkbox"
             />
             {{
               t("platformCheckouts.assign.already", {
-                amount: cents(payment.ownRefundCents ?? 0),
+                amount: cents(child.ownRefundCents ?? 0),
               })
             }}
           </label>
@@ -346,28 +343,28 @@
             </thead>
             <tbody>
               <tr
-                v-for="payment in checkout.payment.childPayments"
-                :key="`${payment.restaurantId}-${payment.orderId}`"
+                v-for="child in checkout.payment.childPayments"
+                :key="`${child.restaurantId}-${child.orderId}`"
               >
                 <td class="min-w-36 font-medium">
-                  {{ payment.restaurantName }}
+                  {{ child.restaurantName }}
                 </td>
                 <td class="whitespace-nowrap">
-                  {{ payment.orderNumber }} · #{{ payment.orderId }}
+                  {{ child.orderNumber }} · #{{ child.orderId }}
                 </td>
                 <td>
-                  <span :class="paymentBadge(payment.status)">
-                    {{ paymentLabel(payment.status) }}
+                  <span :class="paymentBadge(child.status)">
+                    {{ paymentLabel(child.status) }}
                   </span>
                 </td>
                 <td class="whitespace-nowrap !text-end">
-                  {{ cents(payment.amountCents) }}
+                  {{ cents(child.amountCents) }}
                 </td>
                 <td class="text-xs text-ios-secondary">
-                  {{ payment.paymentId || payment.refundId || "-" }}
+                  {{ child.paymentId || child.refundId || "-" }}
                 </td>
                 <td class="min-w-40 text-ios-red">
-                  {{ payment.errorMessage || "-" }}
+                  {{ child.errorMessage || "-" }}
                 </td>
               </tr>
             </tbody>

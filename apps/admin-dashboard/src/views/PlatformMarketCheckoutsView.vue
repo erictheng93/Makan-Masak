@@ -2,7 +2,7 @@
   <div class="ui-page">
     <header class="ui-page-heading">
       <div>
-        <h1>{{ t("platformCheckouts.title") }}</h1>
+        <h1>{{ t("pages.platformMarketCheckouts") }}</h1>
         <p>{{ t("platformCheckouts.subtitle") }}</p>
       </div>
       <button
