@@ -2665,15 +2665,12 @@ const idID: Messages = {
     missingToken: "Token atur ulang tidak ditemukan",
   },
   platformOnboarding: {
-    pagination: {
-      previous: "Sebelumnya",
-      next: "Berikutnya",
-    },
     approve: {
       title: "Setujui pengajuan ini?",
       description:
         "Menyetujui “{business}” akan membuat restoran, akun pemilik, dan langganan, lalu mengirim tautan penyetelan ke {email}.",
       confirm: "Setujui",
+      busy: "Menyetujui…",
     },
     purge: {
       title: "Batalkan dan hapus toko ini",
@@ -2687,6 +2684,7 @@ const idID: Messages = {
           "Toko ini sudah memiliki menu atau data lain dan tidak dapat dihapus. Hapus data tersebut terlebih dahulu.",
         failed: "Gagal menghapus. Coba lagi nanti.",
       },
+      busy: "Menghapus…",
     },
     create: {
       open: "Daftarkan untuk pemilik",
@@ -2764,6 +2762,8 @@ const idID: Messages = {
       auditTrail: "Riwayat audit",
       approve: "Setujui",
       reject: "Tolak",
+      review: "Tinjau",
+      view: "Lihat",
     },
     plan: { trial: "Uji coba" },
     handoff: {
@@ -2810,6 +2810,7 @@ const idID: Messages = {
       description: "Jelaskan alasannya. Pemohon akan melihat teks ini.",
       reasonLabel: "Alasan penolakan",
       confirm: "Konfirmasi tolak",
+      busy: "Menolak…",
     },
     regenerate: {
       title: "Buat ulang tautan penyetelan?",
@@ -2825,6 +2826,11 @@ const idID: Messages = {
       copy: "Tidak dapat menyalin ke papan klip. Pilih teksnya dan salin manual.",
       reject: "Penolakan gagal. Coba lagi.",
       regenerate: "Gagal membuat ulang tautan. Coba lagi.",
+    },
+    showAll: "Tampilkan semua pengajuan",
+    details: {
+      coordinates: "Koordinat",
+      reference: "Nomor pengajuan",
     },
   },
   marketOpenReport: {

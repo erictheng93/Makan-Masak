@@ -2643,15 +2643,12 @@ const enUS: Messages = {
     missingToken: "Missing reset token",
   },
   platformOnboarding: {
-    pagination: {
-      previous: "Previous",
-      next: "Next",
-    },
     approve: {
       title: "Approve this application?",
       description:
         "Approving {business} creates the restaurant, the owner account and a subscription, and emails a setup link to {email}.",
       confirm: "Approve",
+      busy: "Approving…",
     },
     purge: {
       title: "Revoke and delete this shop",
@@ -2665,6 +2662,7 @@ const enUS: Messages = {
           "This shop already has a menu or other records and cannot be deleted. Remove them first.",
         failed: "Deletion failed. Please try again later.",
       },
+      busy: "Deleting…",
     },
     create: {
       open: "Register for owner",
@@ -2743,6 +2741,8 @@ const enUS: Messages = {
       auditTrail: "Audit trail",
       approve: "Approve",
       reject: "Reject",
+      review: "Review",
+      view: "View",
     },
     plan: { trial: "Trial" },
     handoff: {
@@ -2789,6 +2789,7 @@ const enUS: Messages = {
       description: "Explain why. The applicant will see this text.",
       reasonLabel: "Rejection reason",
       confirm: "Confirm rejection",
+      busy: "Rejecting…",
     },
     regenerate: {
       title: "Regenerate the setup link?",
@@ -2805,6 +2806,11 @@ const enUS: Messages = {
       copy: "Could not copy to the clipboard. Select the text and copy it manually.",
       reject: "Rejecting the application failed. Try again.",
       regenerate: "Regenerating the setup link failed. Try again.",
+    },
+    showAll: "Show all applications",
+    details: {
+      coordinates: "Coordinates",
+      reference: "Application number",
     },
   },
   marketOpenReport: {

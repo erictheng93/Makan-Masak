@@ -1,12 +1,18 @@
 // @vitest-environment jsdom
 
-import { flushPromises, mount } from "@vue/test-utils";
+import { config, flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import PlatformOnboardingApplicationsView from "./PlatformOnboardingApplicationsView.vue";
 import {
   onboardingApplicationsService,
   type OnboardingApplication,
 } from "@/services/onboardingApplicationsService";
+
+const confirmModal = vi.hoisted(() => vi.fn());
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
+  useConfirmModal: () => ({ confirm: confirmModal }),
+}));
+config.global.stubs.teleport = true;
 
 vi.mock("@/i18n", () => ({
   // useDateFormatter reads `locale` as well as `t`; a mock without it throws
@@ -95,14 +101,16 @@ function buildDelivery(overrides = {}) {
   };
 }
 
-// Approve provisions a real tenant, so the row button only opens a dialog.
+// Every decision lives in the application's details dialog.
+async function openDetails(wrapper: ReturnType<typeof mount>, id: string) {
+  await wrapper.get(`[data-testid="view-onboarding-${id}"]`).trigger("click");
+}
+
 async function approveRow(wrapper: ReturnType<typeof mount>, id: string) {
+  await openDetails(wrapper, id);
   await wrapper
     .get(`[data-testid="approve-onboarding-${id}"]`)
     .trigger("click");
-  await wrapper
-    .get('[data-testid="approve-onboarding-dialog"] form')
-    .trigger("submit");
 }
 
 function mockList(applications: OnboardingApplication[]) {
@@ -119,6 +127,7 @@ describe("PlatformOnboardingApplicationsView", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    confirmModal.mockResolvedValue(true);
     writeText.mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText },
@@ -209,6 +218,7 @@ describe("PlatformOnboardingApplicationsView", () => {
     const wrapper = mount(PlatformOnboardingApplicationsView);
     await flushPromises();
 
+    await openDetails(wrapper, "APP-1");
     await wrapper.get('[data-testid="audit-events-APP-1"]').trigger("click");
     await flushPromises();
 
@@ -296,16 +306,9 @@ describe("PlatformOnboardingApplicationsView", () => {
     const wrapper = mount(PlatformOnboardingApplicationsView);
     await flushPromises();
 
-    const approveButton = wrapper.get(
-      '[data-testid="approve-onboarding-APP-2"]',
-    );
-    expect(approveButton.attributes("disabled")).toBeUndefined();
     expect(wrapper.get('[data-testid="approvable-count"]').text()).toBe("1");
 
-    await approveButton.trigger("click");
-    await wrapper
-      .get('[data-testid="approve-onboarding-dialog"] form')
-      .trigger("submit");
+    await approveRow(wrapper, "APP-2");
     await flushPromises();
 
     expect(onboardingApplicationsService.approve).toHaveBeenCalledWith("APP-2");
@@ -409,9 +412,6 @@ describe("PlatformOnboardingApplicationsView", () => {
       await wrapper
         .get('[data-testid="regenerate-setup-link"]')
         .trigger("click");
-      await wrapper
-        .get('[data-testid="confirm-regenerate-setup-link"]')
-        .trigger("click");
       await flushPromises();
       expect(noteText()).toBe(`platformOnboarding.${note}`);
     });
@@ -428,11 +428,10 @@ describe("PlatformOnboardingApplicationsView", () => {
     expect(
       wrapper.find('[data-testid="approved-owner-account"]').exists(),
     ).toBe(false);
+    await openDetails(wrapper, "APP-3");
     expect(
-      wrapper
-        .get('[data-testid="approve-onboarding-APP-3"]')
-        .attributes("disabled"),
-    ).toBeDefined();
+      wrapper.find('[data-testid="approve-onboarding-APP-3"]').exists(),
+    ).toBe(false);
 
     await wrapper.get('[data-testid="owner-handoff-APP-3"]').trigger("click");
     await flushPromises();
@@ -456,6 +455,7 @@ describe("PlatformOnboardingApplicationsView", () => {
   it("does not offer the handoff button before an application is completed", async () => {
     const wrapper = mount(PlatformOnboardingApplicationsView);
     await flushPromises();
+    await openDetails(wrapper, "APP-1");
 
     expect(wrapper.find('[data-testid="owner-handoff-APP-1"]').exists()).toBe(
       false,
@@ -471,6 +471,7 @@ describe("PlatformOnboardingApplicationsView", () => {
 
     const wrapper = mount(PlatformOnboardingApplicationsView);
     await flushPromises();
+    await openDetails(wrapper, "APP-4");
     await wrapper.get('[data-testid="owner-handoff-APP-4"]').trigger("click");
     await flushPromises();
 
@@ -494,6 +495,7 @@ describe("PlatformOnboardingApplicationsView", () => {
 
     const wrapper = mount(PlatformOnboardingApplicationsView);
     await flushPromises();
+    await openDetails(wrapper, "APP-5");
     await wrapper.get('[data-testid="owner-handoff-APP-5"]').trigger("click");
     await flushPromises();
 
@@ -515,8 +517,12 @@ describe("PlatformOnboardingApplicationsView", () => {
 
     const wrapper = mount(PlatformOnboardingApplicationsView);
     await flushPromises();
-    await wrapper.get('[data-testid="owner-handoff-APP-6"]').trigger("click");
-    await flushPromises();
+    const reopen = async () => {
+      await openDetails(wrapper, "APP-6");
+      await wrapper.get('[data-testid="owner-handoff-APP-6"]').trigger("click");
+      await flushPromises();
+    };
+    await reopen();
 
     expect(wrapper.find('[data-testid="regenerate-setup-link"]').exists()).toBe(
       false,
@@ -529,18 +535,17 @@ describe("PlatformOnboardingApplicationsView", () => {
       }),
       status: "completed",
     });
-    await wrapper.get('[data-testid="owner-handoff-APP-6"]').trigger("click");
-    await flushPromises();
+    await reopen();
 
+    confirmModal.mockResolvedValueOnce(false);
     await wrapper.get('[data-testid="regenerate-setup-link"]').trigger("click");
     await flushPromises();
+    expect(confirmModal).toHaveBeenCalledOnce();
     expect(
       onboardingApplicationsService.regenerateSetupLink,
     ).not.toHaveBeenCalled();
 
-    await wrapper
-      .get('[data-testid="confirm-regenerate-setup-link"]')
-      .trigger("click");
+    await wrapper.get('[data-testid="regenerate-setup-link"]').trigger("click");
     await flushPromises();
 
     expect(
@@ -558,6 +563,7 @@ describe("PlatformOnboardingApplicationsView", () => {
     const wrapper = mount(PlatformOnboardingApplicationsView);
     await flushPromises();
 
+    await openDetails(wrapper, "APP-1");
     await wrapper
       .get('[data-testid="reject-onboarding-APP-1"]')
       .trigger("click");
@@ -592,11 +598,10 @@ describe("PlatformOnboardingApplicationsView", () => {
     const wrapper = mount(PlatformOnboardingApplicationsView);
     await flushPromises();
 
+    await openDetails(wrapper, "APP-1");
     expect(
-      wrapper
-        .get('[data-testid="reject-onboarding-APP-1"]')
-        .attributes("disabled"),
-    ).toBeDefined();
+      wrapper.find('[data-testid="reject-onboarding-APP-1"]').exists(),
+    ).toBe(false);
     expect(
       wrapper.get('[data-testid="onboarding-rejection-reason"]').text(),
     ).toContain("platformOnboarding.rejectionReason");
@@ -609,6 +614,7 @@ describe("PlatformOnboardingApplicationsView", () => {
     const wrapper = mount(PlatformOnboardingApplicationsView);
     await flushPromises();
 
+    await openDetails(wrapper, "APP-1");
     await wrapper
       .get('[data-testid="purge-onboarding-APP-1"]')
       .trigger("click");
@@ -639,6 +645,7 @@ describe("PlatformOnboardingApplicationsView", () => {
     const wrapper = mount(PlatformOnboardingApplicationsView);
     await flushPromises();
 
+    await openDetails(wrapper, "APP-1");
     await wrapper
       .get('[data-testid="purge-onboarding-APP-1"]')
       .trigger("click");
@@ -659,6 +666,7 @@ describe("PlatformOnboardingApplicationsView", () => {
     mockList([buildApplication({ status: "provisioning" })]);
     const wrapper = mount(PlatformOnboardingApplicationsView);
     await flushPromises();
+    await openDetails(wrapper, "APP-1");
 
     expect(
       wrapper.find('[data-testid="purge-onboarding-APP-1"]').exists(),
@@ -680,6 +688,7 @@ describe("PlatformOnboardingApplicationsView", () => {
     const location = wrapper.get('[data-testid="application-location"]');
     for (const value of ["MY", "Kuala Lumpur", "Pasar Malam", "A12"])
       expect(location.text()).toContain(value);
+    await openDetails(wrapper, "APP-1");
     expect(
       (
         wrapper.get('[data-testid="approve-market-membership-APP-1"]')
@@ -701,6 +710,7 @@ describe("PlatformOnboardingApplicationsView", () => {
     mockList([buildApplication({ marketId: "market-1", marketName: "Pasar" })]);
     const wrapper = mount(PlatformOnboardingApplicationsView);
     await flushPromises();
+    await openDetails(wrapper, "APP-1");
     await wrapper
       .get('[data-testid="approve-market-membership-APP-1"]')
       .setValue(false);
@@ -748,66 +758,46 @@ describe("PlatformOnboardingApplicationsView", () => {
   });
 
   describe("approve confirmation and summary counters", () => {
-    it("asks before approving and only provisions after confirm", async () => {
-      const wrapper = mount(PlatformOnboardingApplicationsView, {
-        attachTo: document.body,
-      });
+    it("asks before approving, naming the shop and the recipient", async () => {
+      const wrapper = mount(PlatformOnboardingApplicationsView);
       await flushPromises();
+
+      confirmModal.mockResolvedValueOnce(false);
+      await approveRow(wrapper, "APP-1");
+      await flushPromises();
+      expect(confirmModal).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.stringMatching(/Laksa Shop.*tan@example\.test/),
+        }),
+      );
+      expect(onboardingApplicationsService.approve).not.toHaveBeenCalled();
 
       await wrapper
         .get('[data-testid="approve-onboarding-APP-1"]')
         .trigger("click");
       await flushPromises();
-
-      const dialog = wrapper.get('[data-testid="approve-onboarding-dialog"]');
-      expect(dialog.text()).toContain("Laksa Shop");
-      expect(dialog.text()).toContain("tan@example.test");
-      expect(onboardingApplicationsService.approve).not.toHaveBeenCalled();
-      // Cancel, not Approve: Enter on open must not provision a tenant.
-      expect(document.activeElement).toBe(
-        dialog.get('button[type="button"]').element,
-      );
-
-      await dialog.get("form").trigger("submit");
-      await flushPromises();
-
       expect(onboardingApplicationsService.approve).toHaveBeenCalledOnce();
       expect(onboardingApplicationsService.approve).toHaveBeenCalledWith(
         "APP-1",
       );
-      expect(
-        wrapper.find('[data-testid="approve-onboarding-dialog"]').exists(),
-      ).toBe(false);
-      wrapper.unmount();
     });
 
-    it("cancels with the button or Escape without approving", async () => {
-      const wrapper = mount(PlatformOnboardingApplicationsView, {
-        attachTo: document.body,
-      });
+    it("says the list failed to load instead of claiming it is empty", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.mocked(onboardingApplicationsService.list).mockRejectedValueOnce(
+        new Error("offline"),
+      );
+      const wrapper = mount(PlatformOnboardingApplicationsView);
       await flushPromises();
-      const open = () =>
-        wrapper
-          .get('[data-testid="approve-onboarding-APP-1"]')
-          .trigger("click");
 
-      await open();
+      expect(wrapper.find('[data-testid="onboarding-empty"]').exists()).toBe(
+        false,
+      );
       await wrapper
-        .get('[data-testid="approve-onboarding-dialog"] button[type="button"]')
+        .get('[data-testid="onboarding-load-error"] button')
         .trigger("click");
-      expect(
-        wrapper.find('[data-testid="approve-onboarding-dialog"]').exists(),
-      ).toBe(false);
-
-      await open();
-      await wrapper
-        .get('[data-testid="confirm-approve-onboarding"]')
-        .trigger("keydown", { key: "Escape" });
-      expect(
-        wrapper.find('[data-testid="approve-onboarding-dialog"]').exists(),
-      ).toBe(false);
-      expect(onboardingApplicationsService.approve).not.toHaveBeenCalled();
-      wrapper.unmount();
+      await flushPromises();
+      expect(wrapper.text()).toContain("Laksa Shop");
     });
 
     it("does not prompt for Activation details on a completed application", async () => {
@@ -817,12 +807,11 @@ describe("PlatformOnboardingApplicationsView", () => {
       const wrapper = mount(PlatformOnboardingApplicationsView);
       await flushPromises();
 
+      await openDetails(wrapper, "APP-3");
       await wrapper.get('[data-testid="owner-handoff-APP-3"]').trigger("click");
       await flushPromises();
 
-      expect(
-        wrapper.find('[data-testid="approve-onboarding-dialog"]').exists(),
-      ).toBe(false);
+      expect(confirmModal).not.toHaveBeenCalled();
       expect(onboardingApplicationsService.approve).toHaveBeenCalledWith(
         "APP-3",
       );
@@ -839,6 +828,7 @@ describe("PlatformOnboardingApplicationsView", () => {
       expect(wrapper.get('[data-testid="approvable-count"]').text()).toBe("2");
 
       mockList([submitted("APP-2"), rejected("APP-1")]);
+      await openDetails(wrapper, "APP-1");
       await wrapper
         .get('[data-testid="reject-onboarding-APP-1"]')
         .trigger("click");
@@ -869,6 +859,7 @@ describe("PlatformOnboardingApplicationsView", () => {
         purged: true,
       });
       mockList([submitted("APP-2")]);
+      await openDetails(wrapper, "APP-1");
       await wrapper
         .get('[data-testid="purge-onboarding-APP-1"]')
         .trigger("click");

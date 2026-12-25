@@ -2681,15 +2681,12 @@ const zhTWCore = {
 
   // 儀表板
   platformOnboarding: {
-    pagination: {
-      previous: "上一頁",
-      next: "下一頁",
-    },
     approve: {
       title: "核准此申請？",
       description:
         "核准「{business}」會建立餐廳、店主帳號與訂閱，並將設定連結寄到 {email}。",
       confirm: "核准",
+      busy: "核准中…",
     },
     purge: {
       title: "撤銷代建並刪除店鋪",
@@ -2702,6 +2699,7 @@ const zhTWCore = {
         inUse: "這家店已有菜單或其他資料，無法刪除。請先清除相關資料。",
         failed: "刪除失敗，請稍後再試。",
       },
+      busy: "刪除中…",
     },
     create: {
       open: "代店主建立",
@@ -2776,6 +2774,8 @@ const zhTWCore = {
       auditTrail: "稽核紀錄",
       approve: "核准",
       reject: "拒絕",
+      review: "審核",
+      view: "查看",
     },
     plan: { trial: "試用" },
     handoff: {
@@ -2822,6 +2822,7 @@ const zhTWCore = {
       description: "請說明拒絕原因，申請者將可看見這項說明。",
       reasonLabel: "拒絕原因",
       confirm: "確認拒絕",
+      busy: "處理中…",
     },
     regenerate: {
       title: "重新產生設定密碼連結？",
@@ -2837,6 +2838,11 @@ const zhTWCore = {
       copy: "無法複製到剪貼簿，請手動選取文字複製。",
       reject: "拒絕申請失敗，請稍後再試。",
       regenerate: "重新產生設定連結失敗，請稍後再試。",
+    },
+    showAll: "顯示全部申請",
+    details: {
+      coordinates: "座標",
+      reference: "申請編號",
     },
   },
   marketOpenReport: {

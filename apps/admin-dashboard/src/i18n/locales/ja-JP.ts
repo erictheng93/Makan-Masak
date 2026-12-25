@@ -2547,15 +2547,12 @@ const jaJP: Messages = {
     missingToken: "リセットトークンがありません",
   },
   platformOnboarding: {
-    pagination: {
-      previous: "前へ",
-      next: "次へ",
-    },
     approve: {
       title: "この申請を承認しますか？",
       description:
         "「{business}」を承認すると、レストラン、オーナーアカウント、サブスクリプションが作成され、設定リンクが {email} にメール送信されます。",
       confirm: "承認",
+      busy: "承認中…",
     },
     purge: {
       title: "代理登録を取り消して店舗を削除",
@@ -2569,6 +2566,7 @@ const jaJP: Messages = {
           "この店舗にはメニューなどのデータがあるため削除できません。先に削除してください。",
         failed: "削除に失敗しました。しばらくしてから再試行してください。",
       },
+      busy: "削除中…",
     },
     create: {
       open: "店主の代理で登録",
@@ -2646,6 +2644,8 @@ const jaJP: Messages = {
       auditTrail: "監査履歴",
       approve: "承認",
       reject: "却下",
+      review: "審査",
+      view: "表示",
     },
     plan: { trial: "トライアル" },
     handoff: {
@@ -2692,6 +2692,7 @@ const jaJP: Messages = {
       description: "理由を入力してください。申請者に表示されます。",
       reasonLabel: "却下理由",
       confirm: "却下する",
+      busy: "却下中…",
     },
     regenerate: {
       title: "設定リンクを再生成しますか？",
@@ -2707,6 +2708,11 @@ const jaJP: Messages = {
       copy: "クリップボードにコピーできませんでした。テキストを選択してコピーしてください。",
       reject: "却下に失敗しました。もう一度お試しください。",
       regenerate: "設定リンクの再生成に失敗しました。もう一度お試しください。",
+    },
+    showAll: "すべての申請を表示",
+    details: {
+      coordinates: "座標",
+      reference: "申請番号",
     },
   },
   marketOpenReport: {

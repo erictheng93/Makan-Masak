@@ -1,248 +1,239 @@
 <template>
-  <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 p-4"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="operator-onboarding-title"
+  <AppDialog
+    open
+    :title="t('platformOnboarding.create.title')"
+    size="lg"
+    form
+    persistent
     data-testid="operator-onboarding-dialog"
+    @close="emit('close')"
+    @submit="submit"
   >
-    <form
-      class="ui-panel max-h-[90vh] w-full max-w-2xl overflow-y-auto p-6"
-      @submit.prevent="submit"
-    >
-      <h2
-        id="operator-onboarding-title"
-        class="text-lg font-semibold text-gray-900"
-      >
-        {{ t("platformOnboarding.create.title") }}
-      </h2>
-      <p class="mt-1 text-sm text-gray-600">
-        {{ t("platformOnboarding.create.description") }}
-      </p>
+    <p class="mb-4 text-sm text-ios-secondary">
+      {{ t("platformOnboarding.create.description") }}
+    </p>
 
-      <div class="mt-5 grid gap-4 sm:grid-cols-2">
-        <label class="block text-sm font-medium text-gray-700 sm:col-span-2">
-          {{ t("platformOnboarding.create.businessName") }}
-          <input
-            v-model.trim="form.businessName"
-            data-testid="operator-business-name"
-            required
-            minlength="2"
-            maxlength="100"
-            :class="inputClass"
-          />
-        </label>
-        <label class="block text-sm font-medium text-gray-700">
-          {{ t("platformOnboarding.create.contactName") }}
-          <input
-            v-model.trim="form.contactName"
-            data-testid="operator-contact-name"
-            required
-            minlength="2"
-            maxlength="100"
-            :class="inputClass"
-          />
-        </label>
-        <label class="block text-sm font-medium text-gray-700">
-          {{ t("platformOnboarding.create.contactEmail") }}
-          <input
-            v-model.trim="form.contactEmail"
-            data-testid="operator-contact-email"
-            type="email"
-            required
-            :class="inputClass"
-          />
-        </label>
-        <label class="block text-sm font-medium text-gray-700">
-          {{ t("platformOnboarding.create.contactPhone") }}
-          <input
-            v-model.trim="form.contactPhone"
-            data-testid="operator-contact-phone"
-            type="tel"
-            required
-            minlength="8"
-            maxlength="20"
-            :class="inputClass"
-          />
-        </label>
-        <label class="block text-sm font-medium text-gray-700">
-          {{ t("platformOnboarding.create.plan") }}
-          <select
-            v-model="form.planId"
-            data-testid="operator-plan"
-            :class="inputClass"
-          >
-            <option v-for="plan in PLANS" :key="plan" :value="plan">
-              {{ planLabel(plan) }}
-            </option>
-          </select>
-        </label>
-        <label class="block text-sm font-medium text-gray-700">
-          {{ t("platformOnboarding.create.country") }}
-          <select
-            v-model="form.countryCode"
-            data-testid="operator-country"
-            required
-            :class="inputClass"
-            @change="onCountryChange"
-          >
-            <option
-              v-for="country in SUPPORTED_COUNTRIES"
-              :key="country"
-              :value="country"
-            >
-              {{ country }}
-            </option>
-          </select>
-        </label>
-        <label class="block text-sm font-medium text-gray-700">
-          {{ t("platformOnboarding.create.city") }}
-          <select
-            v-model="form.city"
-            data-testid="operator-city"
-            required
-            :class="inputClass"
-            @change="form.marketId = ''"
-          >
-            <option v-for="city in cityOptions" :key="city" :value="city">
-              {{ city }}
-            </option>
-          </select>
-        </label>
-        <label class="block text-sm font-medium text-gray-700">
-          {{ t("platformOnboarding.create.emailLanguage") }}
-          <select
-            v-model="form.locale"
-            data-testid="operator-email-language"
-            :class="inputClass"
-          >
-            <option
-              v-for="locale in ONBOARDING_LOCALES"
-              :key="locale"
-              :value="locale"
-            >
-              {{ ONBOARDING_LOCALE_NAMES[locale] }}
-            </option>
-          </select>
-        </label>
-        <label class="block text-sm font-medium text-gray-700">
-          {{ t("platformOnboarding.create.district") }}
-          <input
-            v-model.trim="form.district"
-            data-testid="operator-district"
-            maxlength="100"
-            :class="inputClass"
-          />
-        </label>
-        <label class="block text-sm font-medium text-gray-700">
-          {{ t("platformOnboarding.create.address") }}
-          <input
-            v-model.trim="form.address"
-            data-testid="operator-address"
-            maxlength="200"
-            :class="inputClass"
-          />
-        </label>
-        <label class="block text-sm font-medium text-gray-700">
-          {{ t("platformOnboarding.create.market") }}
-          <select
-            v-model="form.marketId"
-            data-testid="operator-market"
-            :class="inputClass"
-          >
-            <option value="">
-              {{ t("platformOnboarding.create.noMarket") }}
-            </option>
-            <option
-              v-for="market in cityMarkets"
-              :key="market.id"
-              :value="market.id"
-            >
-              {{ market.name }}
-            </option>
-          </select>
-        </label>
-        <label class="block text-sm font-medium text-gray-700">
-          {{ t("platformOnboarding.create.stall") }}
-          <input
-            v-model.trim="form.stallNumber"
-            data-testid="operator-stall"
-            maxlength="32"
-            :disabled="!form.marketId"
-            :class="inputClass"
-          />
-        </label>
-        <label class="block text-sm font-medium text-gray-700">
-          {{ t("platformOnboarding.create.latitude") }}
-          <input
-            v-model.number="form.latitude"
-            data-testid="operator-latitude"
-            type="number"
-            step="any"
-            min="-90"
-            max="90"
-            required
-            :class="inputClass"
-          />
-        </label>
-        <label class="block text-sm font-medium text-gray-700">
-          {{ t("platformOnboarding.create.longitude") }}
-          <input
-            v-model.number="form.longitude"
-            data-testid="operator-longitude"
-            type="number"
-            step="any"
-            min="-180"
-            max="180"
-            required
-            :class="inputClass"
-          />
-        </label>
-      </div>
-
-      <label
-        class="mt-4 flex min-h-11 items-center gap-2 text-sm text-gray-700"
-      >
+    <div class="grid gap-4 sm:grid-cols-2">
+      <label class="label !mb-0 sm:col-span-2">
+        {{ t("platformOnboarding.create.businessName") }}
         <input
-          v-model="form.approveImmediately"
-          data-testid="operator-approve-immediately"
-          type="checkbox"
+          v-model.trim="form.businessName"
+          data-testid="operator-business-name"
+          required
+          minlength="2"
+          maxlength="100"
+          class="mt-1.5 w-full font-normal"
         />
-        {{ t("platformOnboarding.create.approveImmediately") }}
       </label>
-
-      <p
-        v-if="submitError"
-        role="alert"
-        data-testid="operator-onboarding-error"
-        class="mt-4 rounded-2xl bg-red-50 px-3 py-2 text-sm text-red-700"
-      >
-        {{ submitError }}
-      </p>
-
-      <div class="mt-5 flex justify-end gap-2">
-        <button type="button" class="btn-secondary" @click="emit('close')">
-          {{ t("common.cancel") }}
-        </button>
-        <button
-          type="submit"
-          data-testid="submit-operator-onboarding"
-          class="btn-primary"
-          :disabled="isSubmitting"
+      <label class="label !mb-0">
+        {{ t("platformOnboarding.create.contactName") }}
+        <input
+          v-model.trim="form.contactName"
+          data-testid="operator-contact-name"
+          required
+          minlength="2"
+          maxlength="100"
+          class="mt-1.5 w-full font-normal"
+        />
+      </label>
+      <label class="label !mb-0">
+        {{ t("platformOnboarding.create.contactEmail") }}
+        <input
+          v-model.trim="form.contactEmail"
+          data-testid="operator-contact-email"
+          type="email"
+          required
+          class="mt-1.5 w-full font-normal"
+        />
+      </label>
+      <label class="label !mb-0">
+        {{ t("platformOnboarding.create.contactPhone") }}
+        <input
+          v-model.trim="form.contactPhone"
+          data-testid="operator-contact-phone"
+          type="tel"
+          required
+          minlength="8"
+          maxlength="20"
+          class="mt-1.5 w-full font-normal"
+        />
+      </label>
+      <label class="label !mb-0">
+        {{ t("platformOnboarding.create.plan") }}
+        <select
+          v-model="form.planId"
+          data-testid="operator-plan"
+          class="mt-1.5 w-full font-normal"
         >
-          {{
-            isSubmitting
-              ? t("platformOnboarding.create.submitting")
-              : t("platformOnboarding.create.submit")
-          }}
-        </button>
-      </div>
-    </form>
-  </div>
+          <option v-for="plan in PLANS" :key="plan" :value="plan">
+            {{ planLabel(plan) }}
+          </option>
+        </select>
+      </label>
+      <label class="label !mb-0">
+        {{ t("platformOnboarding.create.country") }}
+        <select
+          v-model="form.countryCode"
+          data-testid="operator-country"
+          required
+          class="mt-1.5 w-full font-normal"
+          @change="onCountryChange"
+        >
+          <option
+            v-for="country in SUPPORTED_COUNTRIES"
+            :key="country"
+            :value="country"
+          >
+            {{ country }}
+          </option>
+        </select>
+      </label>
+      <label class="label !mb-0">
+        {{ t("platformOnboarding.create.city") }}
+        <select
+          v-model="form.city"
+          data-testid="operator-city"
+          required
+          class="mt-1.5 w-full font-normal"
+          @change="form.marketId = ''"
+        >
+          <option v-for="city in cityOptions" :key="city" :value="city">
+            {{ city }}
+          </option>
+        </select>
+      </label>
+      <label class="label !mb-0">
+        {{ t("platformOnboarding.create.emailLanguage") }}
+        <select
+          v-model="form.locale"
+          data-testid="operator-email-language"
+          class="mt-1.5 w-full font-normal"
+        >
+          <option
+            v-for="locale in ONBOARDING_LOCALES"
+            :key="locale"
+            :value="locale"
+          >
+            {{ ONBOARDING_LOCALE_NAMES[locale] }}
+          </option>
+        </select>
+      </label>
+      <label class="label !mb-0">
+        {{ t("platformOnboarding.create.district") }}
+        <input
+          v-model.trim="form.district"
+          data-testid="operator-district"
+          maxlength="100"
+          class="mt-1.5 w-full font-normal"
+        />
+      </label>
+      <label class="label !mb-0">
+        {{ t("platformOnboarding.create.address") }}
+        <input
+          v-model.trim="form.address"
+          data-testid="operator-address"
+          maxlength="200"
+          class="mt-1.5 w-full font-normal"
+        />
+      </label>
+      <label class="label !mb-0">
+        {{ t("platformOnboarding.create.market") }}
+        <select
+          v-model="form.marketId"
+          data-testid="operator-market"
+          class="mt-1.5 w-full font-normal"
+        >
+          <option value="">
+            {{ t("platformOnboarding.create.noMarket") }}
+          </option>
+          <option
+            v-for="market in cityMarkets"
+            :key="market.id"
+            :value="market.id"
+          >
+            {{ market.name }}
+          </option>
+        </select>
+      </label>
+      <label class="label !mb-0">
+        {{ t("platformOnboarding.create.stall") }}
+        <input
+          v-model.trim="form.stallNumber"
+          data-testid="operator-stall"
+          maxlength="32"
+          :disabled="!form.marketId"
+          class="mt-1.5 w-full font-normal"
+        />
+      </label>
+      <label class="label !mb-0">
+        {{ t("platformOnboarding.create.latitude") }}
+        <input
+          v-model.number="form.latitude"
+          data-testid="operator-latitude"
+          type="number"
+          step="any"
+          min="-90"
+          max="90"
+          required
+          class="mt-1.5 w-full font-normal"
+        />
+      </label>
+      <label class="label !mb-0">
+        {{ t("platformOnboarding.create.longitude") }}
+        <input
+          v-model.number="form.longitude"
+          data-testid="operator-longitude"
+          type="number"
+          step="any"
+          min="-180"
+          max="180"
+          required
+          class="mt-1.5 w-full font-normal"
+        />
+      </label>
+    </div>
+
+    <label class="mt-4 flex min-h-11 items-center gap-2 text-sm">
+      <input
+        v-model="form.approveImmediately"
+        data-testid="operator-approve-immediately"
+        type="checkbox"
+      />
+      {{ t("platformOnboarding.create.approveImmediately") }}
+    </label>
+
+    <p
+      v-if="submitError"
+      role="alert"
+      data-testid="operator-onboarding-error"
+      class="ui-field-error"
+    >
+      {{ submitError }}
+    </p>
+
+    <template #footer>
+      <button type="button" class="btn-secondary" @click="emit('close')">
+        {{ t("common.cancel") }}
+      </button>
+      <button
+        type="submit"
+        data-testid="submit-operator-onboarding"
+        class="btn-primary"
+        :disabled="isSubmitting"
+      >
+        {{
+          isSubmitting
+            ? t("platformOnboarding.create.submitting")
+            : t("platformOnboarding.create.submit")
+        }}
+      </button>
+    </template>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import {
   ONBOARDING_LOCALES,
   ONBOARDING_LOCALE_NAMES,
@@ -267,9 +258,6 @@ const emit = defineEmits<{
 const { t } = useI18n();
 
 const PLANS = ["trial", "standard", "professional", "enterprise"] as const;
-const inputClass =
-  "mt-1 w-full rounded-2xl bg-gray-50 px-3 py-2 text-sm font-normal focus:ring-2 focus:ring-primary-500/20 disabled:opacity-50";
-
 const form = ref({
   businessName: "",
   contactName: "",

@@ -2544,15 +2544,12 @@ const viVN: Messages = {
     missingToken: "Thiếu token đặt lại",
   },
   platformOnboarding: {
-    pagination: {
-      previous: "Trang trước",
-      next: "Trang sau",
-    },
     approve: {
       title: "Duyệt đơn đăng ký này?",
       description:
         "Duyệt {business} sẽ tạo nhà hàng, tài khoản chủ quán và gói đăng ký, đồng thời gửi liên kết đặt mật khẩu đến {email}.",
       confirm: "Duyệt",
+      busy: "Đang duyệt…",
     },
     purge: {
       title: "Thu hồi và xóa cửa hàng này",
@@ -2566,6 +2563,7 @@ const viVN: Messages = {
           "Cửa hàng này đã có thực đơn hoặc dữ liệu khác nên không thể xóa. Hãy xóa chúng trước.",
         failed: "Xóa thất bại. Vui lòng thử lại sau.",
       },
+      busy: "Đang xóa…",
     },
     create: {
       open: "Đăng ký thay chủ quán",
@@ -2642,6 +2640,8 @@ const viVN: Messages = {
       auditTrail: "Lịch sử kiểm toán",
       approve: "Duyệt",
       reject: "Từ chối",
+      review: "Xét duyệt",
+      view: "Xem",
     },
     plan: { trial: "Dùng thử" },
     handoff: {
@@ -2689,6 +2689,7 @@ const viVN: Messages = {
         "Vui lòng nêu lý do. Người nộp đơn sẽ nhìn thấy nội dung này.",
       reasonLabel: "Lý do từ chối",
       confirm: "Xác nhận từ chối",
+      busy: "Đang từ chối…",
     },
     regenerate: {
       title: "Tạo lại liên kết đặt mật khẩu?",
@@ -2704,6 +2705,11 @@ const viVN: Messages = {
       copy: "Không sao chép được. Hãy chọn văn bản và sao chép thủ công.",
       reject: "Từ chối đơn thất bại. Vui lòng thử lại.",
       regenerate: "Tạo lại liên kết thất bại. Vui lòng thử lại.",
+    },
+    showAll: "Hiển thị mọi đơn",
+    details: {
+      coordinates: "Tọa độ",
+      reference: "Mã đơn",
     },
   },
   marketOpenReport: {

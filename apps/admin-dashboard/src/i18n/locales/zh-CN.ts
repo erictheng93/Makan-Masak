@@ -2489,15 +2489,12 @@ const zhCN: Messages = {
     missingToken: "缺少重设 Token",
   },
   platformOnboarding: {
-    pagination: {
-      previous: "上一页",
-      next: "下一页",
-    },
     approve: {
       title: "批准此申请？",
       description:
         "批准“{business}”会创建餐厅、店主账号和订阅，并将设置链接发送到 {email}。",
       confirm: "批准",
+      busy: "核准中…",
     },
     purge: {
       title: "撤销代建并删除店铺",
@@ -2510,6 +2507,7 @@ const zhCN: Messages = {
         inUse: "这家店已有菜单或其他数据，无法删除。请先清除相关数据。",
         failed: "删除失败，请稍后再试。",
       },
+      busy: "删除中…",
     },
     create: {
       open: "代店主创建",
@@ -2584,6 +2582,8 @@ const zhCN: Messages = {
       auditTrail: "审核记录",
       approve: "核准",
       reject: "拒绝",
+      review: "审核",
+      view: "查看",
     },
     plan: { trial: "试用" },
     handoff: {
@@ -2630,6 +2630,7 @@ const zhCN: Messages = {
       description: "请说明拒绝原因，申请者将可看见这项说明。",
       reasonLabel: "拒绝原因",
       confirm: "确认拒绝",
+      busy: "处理中…",
     },
     regenerate: {
       title: "重新产生设定密码连结？",
@@ -2645,6 +2646,11 @@ const zhCN: Messages = {
       copy: "无法复制到剪贴簿，请手动选取文字复制。",
       reject: "拒绝申请失败，请稍后再试。",
       regenerate: "重新产生设定连结失败，请稍后再试。",
+    },
+    showAll: "显示全部申请",
+    details: {
+      coordinates: "坐标",
+      reference: "申请编号",
     },
   },
   marketOpenReport: {
