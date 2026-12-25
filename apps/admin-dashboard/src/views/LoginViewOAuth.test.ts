@@ -30,7 +30,7 @@ vi.mock("vue-router", () => ({
   useRouter: () => ({ push, replace }),
 }));
 vi.mock("@/i18n", () => ({
-  useI18n: () => ({ t: (key: string) => key }),
+  useI18n: () => ({ t: (key: string) => key, supportedLocales: [] }),
 }));
 vi.mock("@/services/api", () => ({
   api: { get: vi.fn() },

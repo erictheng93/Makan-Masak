@@ -1,154 +1,118 @@
 <template>
-  <div
-    class="ui-page min-h-screen flex items-center justify-center bg-ios-bg py-12 px-4 sm:px-6 lg:px-8"
-  >
-    <div class="max-w-md w-full space-y-8">
-      <div class="text-center">
-        <div
-          class="mx-auto w-16 h-16 bg-primary-600 rounded-xl flex items-center justify-center mb-4"
-        >
-          <span class="text-white font-bold text-2xl">M</span>
-        </div>
-        <p class="text-sm font-semibold text-primary-700">MakanMasak</p>
-        <h1 class="ui-page-heading mt-3">
-          {{ t("auth.adminLogin") }}
-        </h1>
+  <AuthShell :title="t('auth.adminLogin')">
+    <div
+      v-if="shopSlug"
+      data-testid="login-shop"
+      class="flex flex-col items-center gap-1"
+    >
+      <img
+        v-if="shopLogoUrl"
+        :src="shopLogoUrl"
+        alt=""
+        class="h-12 w-12 rounded-full object-cover"
+      />
+      <p class="text-base font-semibold">
+        {{ t("auth.shopSigningIn", { shop: shopName || shopSlug }) }}
+      </p>
+      <button
+        v-if="!isShopRoute"
+        type="button"
+        data-testid="login-shop-clear"
+        class="btn-ghost btn-sm"
+        @click="clearShop"
+      >
+        {{ t("auth.shopNotYours") }}
+      </button>
+    </div>
+    <div
+      v-else-if="shopInvalid"
+      data-testid="login-shop-invalid"
+      class="text-center text-sm text-ios-orange"
+    >
+      <p>{{ t("auth.shopInvalidLink") }}</p>
+      <router-link to="/login" class="ui-link mt-2 inline-block">
+        {{ t("auth.shopPlainLogin") }}
+      </router-link>
+    </div>
 
-        <div
-          v-if="shopSlug"
-          data-testid="login-shop"
-          class="mt-4 flex flex-col items-center gap-1"
-        >
-          <img
-            v-if="shopLogoUrl"
-            :src="shopLogoUrl"
-            alt=""
-            class="w-12 h-12 rounded-full object-cover"
-          />
-          <p class="text-base font-semibold text-gray-900">
-            {{ t("auth.shopSigningIn", { shop: shopName || shopSlug }) }}
-          </p>
-          <button
-            v-if="!isShopRoute"
-            type="button"
-            data-testid="login-shop-clear"
-            class="btn-ghost"
-            @click="clearShop"
-          >
-            {{ t("auth.shopNotYours") }}
-          </button>
-        </div>
-        <div
-          v-else-if="shopInvalid"
-          data-testid="login-shop-invalid"
-          class="mt-4 rounded-2xl bg-orange-50 p-4 text-sm text-orange-800"
-        >
-          <p>{{ t("auth.shopInvalidLink") }}</p>
-          <router-link to="/login" class="ui-link mt-2">
-            {{ t("auth.shopPlainLogin") }}
-          </router-link>
-        </div>
+    <div class="ui-panel space-y-5 p-4 sm:p-6">
+      <!-- A kitchen account signed in here: send them to their own app. -->
+      <div v-if="showChefRedirect" class="space-y-2 text-sm" role="status">
+        <p class="font-semibold">{{ t("auth.chefTitle") }}</p>
+        <p class="text-ios-secondary">{{ t("auth.chefBody") }}</p>
+        <a :href="KITCHEN_DISPLAY_URL" class="btn-secondary w-full">
+          {{ t("auth.chefLink") }}
+        </a>
       </div>
 
-      <form class="mt-8 space-y-6" @submit.prevent="handleSubmit">
-        <div class="space-y-4">
-          <div>
-            <label for="username" class="form-label">{{
-              t("auth.username")
-            }}</label>
-            <input
-              id="username"
-              v-model="form.username"
-              type="text"
-              required
-              autocomplete="username"
-              class="form-input"
-              :class="{ 'border-red-500': errors.username }"
-              :placeholder="t('auth.enterUsername')"
-            />
-            <p v-if="errors.username" class="mt-1 text-sm text-red-700">
-              {{ errors.username }}
-            </p>
-          </div>
-
-          <div>
-            <label for="password" class="form-label">{{
-              t("auth.password")
-            }}</label>
-            <div class="relative">
-              <input
-                id="password"
-                v-model="form.password"
-                :type="showPassword ? 'text' : 'password'"
-                required
-                autocomplete="current-password"
-                class="form-input pr-10"
-                :class="{ 'border-red-500': errors.password }"
-                :placeholder="t('auth.enterPassword')"
-              />
-              <button
-                :aria-label="
-                  showPassword ? t('a11y.hidePassword') : t('a11y.showPassword')
-                "
-                type="button"
-                class="btn-ghost btn-icon absolute inset-y-0 right-0"
-                @click="showPassword = !showPassword"
-              >
-                <Eye v-if="showPassword" class="w-4 h-4 text-gray-400" />
-                <EyeOff v-else class="w-4 h-4 text-gray-400" />
-              </button>
-            </div>
-            <p v-if="errors.password" class="mt-1 text-sm text-red-700">
-              {{ errors.password }}
-            </p>
-            <div class="ui-toolbar flex items-center justify-end mt-2">
-              <router-link :to="forgotPasswordTo" class="ui-link">
-                {{ t("auth.forgotPasswordLink") }}
-              </router-link>
-            </div>
-          </div>
-        </div>
-
-        <div
-          v-if="error"
-          class="bg-red-50 border border-red-200 rounded-lg p-4"
-        >
-          <div class="flex items-center">
-            <AlertCircle class="w-5 h-5 text-red-700 mr-2" />
-            <p class="text-sm text-red-800">
-              {{ error }}
-            </p>
-          </div>
+      <form class="space-y-4" @submit.prevent="handleSubmit">
+        <div>
+          <label for="username" class="label">{{ t("auth.username") }}</label>
+          <input
+            id="username"
+            v-model="form.username"
+            type="text"
+            required
+            autocomplete="username"
+            class="w-full"
+            :aria-invalid="!!errors.username"
+            :aria-describedby="errors.username ? 'username-error' : undefined"
+          />
+          <p v-if="errors.username" id="username-error" class="ui-field-error">
+            {{ errors.username }}
+          </p>
         </div>
 
         <div>
-          <button
-            type="submit"
-            :disabled="isLoading"
-            class="w-full btn-primary"
-            :class="{ 'opacity-50 cursor-not-allowed': isLoading }"
-          >
-            <span v-if="isLoading" class="flex items-center justify-center">
-              <div
-                class="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2"
-              />
-              {{ t("auth.loggingIn") }}
-            </span>
-            <span v-else>{{ t("auth.login") }}</span>
-          </button>
+          <div class="flex items-baseline justify-between gap-3">
+            <label for="password" class="label">{{ t("auth.password") }}</label>
+            <router-link :to="forgotPasswordTo" class="ui-link mb-1.5">
+              {{ t("auth.forgotPasswordLink") }}
+            </router-link>
+          </div>
+          <div class="relative">
+            <input
+              id="password"
+              v-model="form.password"
+              :type="showPassword ? 'text' : 'password'"
+              required
+              autocomplete="current-password"
+              class="w-full pr-12"
+              :aria-invalid="!!errors.password"
+              :aria-describedby="errors.password ? 'password-error' : undefined"
+            />
+            <button
+              type="button"
+              class="btn-ghost btn-icon absolute inset-y-0 right-0"
+              :aria-label="
+                showPassword ? t('a11y.hidePassword') : t('a11y.showPassword')
+              "
+              @click="showPassword = !showPassword"
+            >
+              <Eye v-if="showPassword" class="h-4 w-4" aria-hidden="true" />
+              <EyeOff v-else class="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+          <p v-if="errors.password" id="password-error" class="ui-field-error">
+            {{ errors.password }}
+          </p>
         </div>
+
+        <p v-if="error" role="alert" class="ui-field-error">{{ error }}</p>
+
+        <button type="submit" :disabled="isLoading" class="btn-primary w-full">
+          {{ isLoading ? t("auth.loggingIn") : t("auth.login") }}
+        </button>
       </form>
 
-      <div aria-live="polite">
+      <div aria-live="polite" class="empty:hidden">
         <p
           v-if="oauthMessage"
           :role="oauthMessage.kind === 'error' ? 'alert' : 'status'"
           data-testid="oauth-message"
           :data-kind="oauthMessage.kind"
-          class="rounded-2xl bg-white p-4 text-sm shadow-[0_2px_8px_rgba(0,0,0,0.06)]"
-          :class="
-            oauthMessage.kind === 'error' ? 'text-ios-red' : 'text-ios-text'
-          "
+          class="text-center text-sm"
+          :class="oauthMessage.kind === 'error' && 'text-ios-red'"
         >
           {{ oauthMessage.text }}
         </p>
@@ -157,13 +121,13 @@
       <section
         v-if="shopChoice"
         data-testid="oauth-shop-picker"
-        class="ui-panel p-6 space-y-3"
+        class="space-y-3 border-t border-ios-separator pt-5"
         :aria-busy="oauthBusy"
         aria-labelledby="oauth-shop-picker-title"
       >
         <h2
           id="oauth-shop-picker-title"
-          class="text-center text-base font-semibold text-ios-text"
+          class="text-center text-base font-semibold"
         >
           {{ t("auth.oauth.chooseShop") }}
         </h2>
@@ -183,10 +147,10 @@
       <section
         v-else-if="providers.length > 0"
         data-testid="oauth-section"
-        class="ui-panel p-6 space-y-3"
+        class="space-y-3 border-t border-ios-separator pt-5"
         :aria-busy="oauthBusy"
       >
-        <p class="text-center text-sm text-ios-text/60">
+        <p class="text-center text-xs text-ios-secondary">
           {{ t("auth.oauth.divider") }}
         </p>
         <button
@@ -201,29 +165,8 @@
           {{ t(`auth.oauth.${provider}`) }}
         </button>
       </section>
-
-      <!-- Chef redirect prompt -->
-      <div
-        v-if="showChefRedirect"
-        class="rounded-2xl bg-emerald-50 border border-emerald-200 p-6 text-center space-y-3"
-      >
-        <div class="text-3xl">👨‍🍳</div>
-        <p class="font-semibold text-emerald-800">廚師帳號請使用廚房顯示系統</p>
-        <p class="text-sm text-emerald-700">
-          此管理後台不適用於廚師角色，請前往專用的廚房看板系統。
-        </p>
-        <a :href="KITCHEN_DISPLAY_URL" class="btn-primary w-full">
-          前往廚房顯示系統 →
-        </a>
-      </div>
-
-      <div class="text-center">
-        <p class="text-xs text-gray-500">
-          © 2026 MakanMasak. All rights reserved.
-        </p>
-      </div>
     </div>
-  </div>
+  </AuthShell>
 </template>
 
 <script setup lang="ts">
@@ -237,6 +180,7 @@ import {
 } from "@/utils/loginRedirect";
 import { useI18n } from "@/i18n";
 import { api } from "@/services/api";
+import { markErrorHandled } from "@/utils/errorHandler";
 import {
   fetchStaffOAuthProviders,
   oauthErrorMessageKey,
@@ -251,7 +195,8 @@ import {
   parseShopSlug,
 } from "@/utils/loginShop";
 import { UserRole } from "@/types";
-import { Eye, EyeOff, AlertCircle } from "lucide-vue-next";
+import { Eye, EyeOff } from "lucide-vue-next";
+import AuthShell from "@/components/auth/AuthShell.vue";
 import { getInitialLoginCredentials } from "./loginDefaults";
 
 const { t } = useI18n();
@@ -302,6 +247,7 @@ const loadShopContext = async () => {
     shopLogoUrl.value = response.data?.data?.logoUrl ?? null;
   } catch (e) {
     if (getApiErrorStatus(e) !== 404) return; // offline: still send the shop
+    markErrorHandled(e); // this page says what is wrong with the link
     shopSlug.value = null;
     if (isShopRoute) shopInvalid.value = true;
     else clearRememberedShop(); // a stale remembered shop must not block login
@@ -437,13 +383,6 @@ const handleSubmit = async () => {
     isLoading.value = false;
   }
 };
-
-// Clear errors when user types
-// const clearErrors = () => {
-//   errors.username = ''
-//   errors.password = ''
-//   error.value = ''
-// }
 
 // Auto-redirect if already authenticated
 onMounted(() => {

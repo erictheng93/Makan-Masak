@@ -13,7 +13,7 @@ const feedbackApi = vi.hoisted(() => ({
 }));
 
 vi.mock("@/i18n", () => ({
-  useI18n: () => ({ t: (key: string) => key }),
+  useI18n: () => ({ t: (key: string) => key, locale: { value: "zh-TW" } }),
 }));
 
 vi.mock("@/stores/auth", () => ({
@@ -97,7 +97,7 @@ describe("FeedbackView", () => {
     async function goToSecondPage() {
       const next = wrapper
         .findAll("button")
-        .find((button) => button.text() === "common.next");
+        .find((button) => button.text() === "common.nextPage");
       await next!.trigger("click");
       await flushPromises();
     }
@@ -195,5 +195,20 @@ describe("FeedbackView", () => {
       expect.objectContaining({ page: 1, status: "resolved" }),
     );
     expect(wrapper.text()).not.toContain("New open ticket");
+  });
+
+  it("says the list failed to load, with a retry, instead of 'nothing yet'", async () => {
+    feedbackApi.fetchFeedback.mockRejectedValueOnce(new Error("offline"));
+    const wrapper = mountView();
+    await flushPromises();
+    expect(wrapper.text()).toContain("feedback.loadError");
+    expect(wrapper.text()).not.toContain("feedback.noFeedback");
+
+    await wrapper.get('[data-testid="feedback-retry"]').trigger("click");
+    await flushPromises();
+
+    expect(feedbackApi.fetchFeedback).toHaveBeenCalledTimes(2);
+    expect(wrapper.text()).toContain("Resolved ticket");
+    expect(wrapper.text()).not.toContain("feedback.loadError");
   });
 });
