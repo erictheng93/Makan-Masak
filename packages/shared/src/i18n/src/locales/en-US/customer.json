@@ -671,11 +671,37 @@
   "qrScanView": {
     "title": "Scan QR Code",
     "instruction": "Please align the QR code within the scanning frame",
-    "manualInputLink": "Can't scan? Click here to enter manually",
     "scanFailed": "Scan Failed",
     "processing": "Processing...",
     "startingCamera": "Starting camera...",
-    "aimAtQR": "Please aim at the QR code"
+    "type": {
+      "market": "Night market QR code",
+      "shop": "Shop QR code",
+      "table": "Table QR code",
+      "seat": "Seat QR code"
+    },
+    "camera": {
+      "denied": {
+        "title": "Camera access is blocked",
+        "help": "Allow the camera in your browser’s site settings, then retry, or enter the details by hand."
+      },
+      "notFound": {
+        "title": "No camera found",
+        "help": "This device has no camera to use. Enter the details by hand."
+      },
+      "inUse": {
+        "title": "Camera is in use",
+        "help": "Close other apps or tabs that are using the camera, then retry."
+      },
+      "unsupported": {
+        "title": "This browser cannot use the camera",
+        "help": "Try another browser, or enter the details by hand."
+      },
+      "failed": {
+        "title": "The camera did not start",
+        "help": "Retry. If it still fails, enter the details by hand."
+      }
+    }
   },
   "shopMenu": {
     "loadingMenu": "Loading menu...",

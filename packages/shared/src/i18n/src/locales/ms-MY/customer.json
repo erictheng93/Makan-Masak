@@ -671,11 +671,37 @@
   "qrScanView": {
     "title": "Imbas Kod QR",
     "instruction": "Sila sejajarkan kod QR dalam bingkai imbasan",
-    "manualInputLink": "Tidak dapat mengimbas? Klik di sini untuk input manual",
     "scanFailed": "Imbasan Gagal",
     "processing": "Memproses...",
     "startingCamera": "Memulakan kamera...",
-    "aimAtQR": "Sila halakan ke kod QR"
+    "type": {
+      "market": "Kod QR pasar malam",
+      "shop": "Kod QR kedai",
+      "table": "Kod QR meja",
+      "seat": "Kod QR tempat duduk"
+    },
+    "camera": {
+      "denied": {
+        "title": "Akses kamera disekat",
+        "help": "Benarkan kamera dalam tetapan laman pelayar anda, kemudian cuba semula, atau masukkan secara manual."
+      },
+      "notFound": {
+        "title": "Kamera tidak dijumpai",
+        "help": "Peranti ini tiada kamera. Sila masukkan secara manual."
+      },
+      "inUse": {
+        "title": "Kamera sedang digunakan",
+        "help": "Tutup aplikasi atau tab lain yang menggunakan kamera, kemudian cuba semula."
+      },
+      "unsupported": {
+        "title": "Pelayar ini tidak menyokong kamera",
+        "help": "Cuba pelayar lain, atau masukkan secara manual."
+      },
+      "failed": {
+        "title": "Kamera gagal dimulakan",
+        "help": "Cuba semula. Jika masih gagal, masukkan secara manual."
+      }
+    }
   },
   "shopMenu": {
     "loadingMenu": "Memuatkan menu...",

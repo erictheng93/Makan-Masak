@@ -671,11 +671,37 @@
   "qrScanView": {
     "title": "掃描QR碼",
     "instruction": "請將QR碼對準掃描框內",
-    "manualInputLink": "無法掃描？點此手動輸入",
     "scanFailed": "掃描失敗",
     "processing": "正在處理...",
     "startingCamera": "正在啟動相機...",
-    "aimAtQR": "請對準QR碼"
+    "type": {
+      "market": "夜市與商圈 QR Code",
+      "shop": "店家 QR Code",
+      "table": "桌台 QR Code",
+      "seat": "座位 QR Code"
+    },
+    "camera": {
+      "denied": {
+        "title": "無法使用相機",
+        "help": "請在瀏覽器的網站設定中允許相機，再按重試；或改用手動輸入。"
+      },
+      "notFound": {
+        "title": "找不到相機",
+        "help": "這部裝置沒有可用的相機，請改用手動輸入。"
+      },
+      "inUse": {
+        "title": "相機正被使用中",
+        "help": "請關閉其他正在使用相機的程式或分頁，再按重試。"
+      },
+      "unsupported": {
+        "title": "瀏覽器不支援相機",
+        "help": "請改用其他瀏覽器，或使用手動輸入。"
+      },
+      "failed": {
+        "title": "相機啟動失敗",
+        "help": "請按重試；仍然不行時，請改用手動輸入。"
+      }
+    }
   },
   "shopMenu": {
     "loadingMenu": "正在載入菜單...",

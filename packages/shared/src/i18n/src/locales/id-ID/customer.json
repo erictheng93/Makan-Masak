@@ -671,11 +671,37 @@
   "qrScanView": {
     "title": "Pindai Kode QR",
     "instruction": "Silakan sejajarkan kode QR dalam bingkai pemindaian",
-    "manualInputLink": "Tidak bisa memindai? Klik di sini untuk input manual",
     "scanFailed": "Pemindaian Gagal",
     "processing": "Memproses...",
     "startingCamera": "Memulai kamera...",
-    "aimAtQR": "Silakan arahkan ke kode QR"
+    "type": {
+      "market": "Kode QR pasar malam",
+      "shop": "Kode QR toko",
+      "table": "Kode QR meja",
+      "seat": "Kode QR kursi"
+    },
+    "camera": {
+      "denied": {
+        "title": "Akses kamera diblokir",
+        "help": "Izinkan kamera di setelan situs browser Anda lalu coba lagi, atau masukkan secara manual."
+      },
+      "notFound": {
+        "title": "Kamera tidak ditemukan",
+        "help": "Perangkat ini tidak memiliki kamera. Masukkan secara manual."
+      },
+      "inUse": {
+        "title": "Kamera sedang dipakai",
+        "help": "Tutup aplikasi atau tab lain yang memakai kamera, lalu coba lagi."
+      },
+      "unsupported": {
+        "title": "Browser ini tidak mendukung kamera",
+        "help": "Coba browser lain, atau masukkan secara manual."
+      },
+      "failed": {
+        "title": "Kamera gagal dimulai",
+        "help": "Coba lagi. Jika masih gagal, masukkan secara manual."
+      }
+    }
   },
   "shopMenu": {
     "loadingMenu": "Memuat menu...",

@@ -671,11 +671,37 @@
   "qrScanView": {
     "title": "扫描二维码",
     "instruction": "请将二维码对准扫描框内",
-    "manualInputLink": "无法扫描？点此手动输入",
     "scanFailed": "扫描失败",
     "processing": "正在处理...",
     "startingCamera": "正在启动相机...",
-    "aimAtQR": "请对准二维码"
+    "type": {
+      "market": "夜市与商圈 QR Code",
+      "shop": "店铺 QR Code",
+      "table": "餐桌 QR Code",
+      "seat": "座位 QR Code"
+    },
+    "camera": {
+      "denied": {
+        "title": "无法使用相机",
+        "help": "请在浏览器的网站设置中允许相机，再点重试；或改用手动输入。"
+      },
+      "notFound": {
+        "title": "找不到相机",
+        "help": "此设备没有可用的相机，请改用手动输入。"
+      },
+      "inUse": {
+        "title": "相机正在被使用",
+        "help": "请关闭其他正在使用相机的应用或标签页，再点重试。"
+      },
+      "unsupported": {
+        "title": "浏览器不支持相机",
+        "help": "请改用其他浏览器，或使用手动输入。"
+      },
+      "failed": {
+        "title": "相机启动失败",
+        "help": "请点重试；仍然不行时，请改用手动输入。"
+      }
+    }
   },
   "shopMenu": {
     "loadingMenu": "正在加载菜单...",

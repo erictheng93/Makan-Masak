@@ -671,11 +671,37 @@
   "qrScanView": {
     "title": "Quét mã QR",
     "instruction": "Vui lòng căn chỉnh mã QR trong khung quét",
-    "manualInputLink": "Không quét được? Nhấn vào đây để nhập thủ công",
     "scanFailed": "Quét thất bại",
     "processing": "Đang xử lý...",
     "startingCamera": "Đang khởi động camera...",
-    "aimAtQR": "Vui lòng hướng vào mã QR"
+    "type": {
+      "market": "Mã QR chợ đêm",
+      "shop": "Mã QR của quán",
+      "table": "Mã QR của bàn",
+      "seat": "Mã QR chỗ ngồi"
+    },
+    "camera": {
+      "denied": {
+        "title": "Không được dùng camera",
+        "help": "Hãy cho phép camera trong cài đặt trang web của trình duyệt rồi thử lại, hoặc nhập thủ công."
+      },
+      "notFound": {
+        "title": "Không tìm thấy camera",
+        "help": "Thiết bị này không có camera. Hãy nhập thủ công."
+      },
+      "inUse": {
+        "title": "Camera đang được sử dụng",
+        "help": "Đóng ứng dụng hoặc tab khác đang dùng camera rồi thử lại."
+      },
+      "unsupported": {
+        "title": "Trình duyệt không hỗ trợ camera",
+        "help": "Hãy dùng trình duyệt khác hoặc nhập thủ công."
+      },
+      "failed": {
+        "title": "Không khởi động được camera",
+        "help": "Hãy thử lại. Nếu vẫn không được, hãy nhập thủ công."
+      }
+    }
   },
   "shopMenu": {
     "loadingMenu": "Đang tải thực đơn...",
