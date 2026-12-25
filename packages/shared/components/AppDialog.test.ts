@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { mount, type VueWrapper } from "@vue/test-utils";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick, ref } from "vue";
 import AppDialog from "./AppDialog.vue";
 
@@ -34,6 +34,7 @@ const press = (key: string, init: KeyboardEventInit = {}) => {
 afterEach(() => {
   mounted.splice(0).forEach((wrapper) => wrapper.unmount());
   document.body.innerHTML = "";
+  vi.unstubAllGlobals();
 });
 
 describe("AppDialog", () => {
@@ -169,5 +170,60 @@ describe("AppDialog", () => {
     await nextTick();
     press("Escape");
     expect(closed).toEqual(["inner", "outer"]);
+  });
+
+  // Where the browser has CloseWatcher (Chrome), Android's Back goes there.
+  describe("with the Back button of Android", () => {
+    const watchers: { onclose?: () => void; destroyed?: boolean }[] = [];
+    const back = () => {
+      const watcher = watchers.findLast((one) => !one.destroyed)!;
+      watcher.destroyed = true;
+      watcher.onclose!();
+      return nextTick();
+    };
+    const listening = () => watchers.filter((one) => !one.destroyed).length;
+    beforeEach(() => {
+      watchers.length = 0;
+      vi.stubGlobal(
+        "CloseWatcher",
+        class {
+          destroyed = false;
+          constructor() {
+            watchers.push(this);
+          }
+          destroy() {
+            this.destroyed = true;
+          }
+        },
+      );
+    });
+
+    it("closes the top one only, then gives Back to the page again", async () => {
+      const below = render();
+      const above = render({ title: "On top" });
+      await back();
+      expect(above.emitted("close")).toHaveLength(1);
+      expect(below.emitted("close")).toBeUndefined();
+
+      await above.setProps({ open: false });
+      await back();
+      expect(below.emitted("close")).toHaveLength(1);
+      await below.setProps({ open: false });
+      expect(listening()).toBe(0);
+    });
+
+    it("keeps listening when the page asks before it closes", async () => {
+      const wrapper = render();
+      await back();
+      await back();
+      expect(wrapper.emitted("close")).toHaveLength(2);
+    });
+
+    it("stops listening when it is closed another way", async () => {
+      const wrapper = render();
+      expect(listening()).toBe(1);
+      await wrapper.setProps({ open: false });
+      expect(listening()).toBe(0);
+    });
   });
 });

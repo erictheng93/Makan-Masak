@@ -1,6 +1,36 @@
 <script lang="ts">
-/** Open dialogs, oldest first; only the last one answers the keyboard. */
-const openDialogs: object[] = [];
+/** Open dialogs, oldest first; only the last one answers the keyboard and Back. */
+const openDialogs: { close: () => void }[] = [];
+
+interface BackWatcher {
+  onclose: (() => void) | null;
+  destroy(): void;
+}
+let backWatcher: BackWatcher | undefined;
+
+/**
+ * Android's Back closes the dialog on top instead of leaving the page. Only
+ * Chrome has CloseWatcher; in other browsers Back keeps its usual meaning.
+ */
+function watchBack() {
+  const { CloseWatcher } = globalThis as {
+    CloseWatcher?: new () => BackWatcher;
+  };
+  if (!CloseWatcher || Boolean(backWatcher) === openDialogs.length > 0) return;
+  if (backWatcher) {
+    backWatcher.destroy();
+    backWatcher = undefined;
+    return;
+  }
+  backWatcher = new CloseWatcher();
+  backWatcher.onclose = () => {
+    // Used up. Watch again if a dialog is still open: one below this one, or
+    // this one because it asks before it closes.
+    backWatcher = undefined;
+    openDialogs.at(-1)?.close();
+    void nextTick(watchBack);
+  };
+}
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]';
 </script>
@@ -28,7 +58,7 @@ const label = useUiLabels();
 const titleId = useId();
 const root = ref<HTMLElement>();
 const body = ref<HTMLElement>();
-const self = {};
+const self = { close: () => emit("close") };
 /** Place in the pile: a dialog opened later lies above, whatever the DOM order. */
 const layer = ref(0);
 let opener: HTMLElement | null = null;
@@ -56,6 +86,7 @@ function release() {
   const index = openDialogs.indexOf(self);
   if (index < 0) return;
   openDialogs.splice(index, 1);
+  watchBack();
   document.removeEventListener("keydown", onKeydown);
   if (opener?.isConnected) opener.focus();
 }
@@ -66,6 +97,7 @@ watch(
     if (!open) return release();
     opener = document.activeElement as HTMLElement | null;
     layer.value = openDialogs.push(self);
+    watchBack();
     document.addEventListener("keydown", onKeydown);
     await nextTick();
     const start =
