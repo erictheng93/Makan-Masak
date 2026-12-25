@@ -729,19 +729,19 @@
   },
   "orderTypeLanding": {
     "selectMethod": "Pilih jenis pesanan",
-    "dineIn": "Makan di tempat Dine-in",
+    "dineIn": "Makan di tempat",
     "dineInDesc": "Makan di restoran",
-    "takeaway": "Bawa Pulang Takeaway",
+    "takeaway": "Bawa Pulang",
     "takeawayDesc": "Ambil di toko",
-    "delivery": "Pengiriman Delivery",
+    "delivery": "Pengiriman",
     "deliveryDesc": "Kirim ke alamat Anda",
     "noMethodsTitle": "Pemesanan belum tersedia",
     "noMethodsDescription": "Restoran ini masih menyiapkan jenis pesanan yang tersedia. Silakan coba lagi nanti atau hubungi restoran.",
-    "continue": "Lanjutkan",
     "qrRevokedTitle": "Kode QR ini sudah tidak berlaku",
     "qrRevokedDescription": "Toko telah menerbitkan kode QR baru. Mintalah stiker atau tautan terbaru kepada staf.",
     "shopDisabledTitle": "Pemesanan lewat QR sedang dimatikan",
-    "shopDisabledDescription": "Toko ini menghentikan sementara pemesanan online. Silakan pesan langsung ke staf."
+    "shopDisabledDescription": "Toko ini menghentikan sementara pemesanan online. Silakan pesan langsung ke staf.",
+    "methodUnavailable": "Belum tersedia di toko ini"
   },
   "group": {
     "sharedCart": "Keranjang Grup",

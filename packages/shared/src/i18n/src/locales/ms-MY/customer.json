@@ -729,19 +729,19 @@
   },
   "orderTypeLanding": {
     "selectMethod": "Pilih jenis pesanan",
-    "dineIn": "Makan di sini Dine-in",
+    "dineIn": "Makan di sini",
     "dineInDesc": "Makan di restoran",
-    "takeaway": "Bungkus Takeaway",
+    "takeaway": "Bungkus",
     "takeawayDesc": "Ambil di kedai",
-    "delivery": "Penghantaran Delivery",
+    "delivery": "Penghantaran",
     "deliveryDesc": "Hantar ke alamat anda",
     "noMethodsTitle": "Pesanan belum tersedia",
     "noMethodsDescription": "Restoran ini masih menetapkan jenis pesanan yang tersedia. Sila cuba lagi kemudian atau hubungi restoran.",
-    "continue": "Teruskan",
     "qrRevokedTitle": "Kod QR ini tidak lagi sah",
     "qrRevokedDescription": "Kedai telah mengeluarkan kod QR baharu. Sila minta pelekat atau pautan terkini daripada kakitangan.",
     "shopDisabledTitle": "Pesanan melalui QR ditutup",
-    "shopDisabledDescription": "Kedai ini telah menjeda pesanan dalam talian. Sila buat pesanan terus dengan kakitangan."
+    "shopDisabledDescription": "Kedai ini telah menjeda pesanan dalam talian. Sila buat pesanan terus dengan kakitangan.",
+    "methodUnavailable": "Belum disediakan di kedai ini"
   },
   "group": {
     "sharedCart": "Troli Kumpulan",

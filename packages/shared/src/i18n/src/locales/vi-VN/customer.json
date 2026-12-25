@@ -729,19 +729,19 @@
   },
   "orderTypeLanding": {
     "selectMethod": "Chọn loại đơn hàng",
-    "dineIn": "Ăn tại chỗ Dine-in",
+    "dineIn": "Ăn tại chỗ",
     "dineInDesc": "Dùng bữa tại nhà hàng",
-    "takeaway": "Mang đi Takeaway",
+    "takeaway": "Mang đi",
     "takeawayDesc": "Nhận tại cửa hàng",
-    "delivery": "Giao hàng Delivery",
+    "delivery": "Giao hàng",
     "deliveryDesc": "Giao đến địa chỉ của bạn",
     "noMethodsTitle": "Chưa thể đặt món",
     "noMethodsDescription": "Nhà hàng đang thiết lập các hình thức đặt món. Vui lòng thử lại sau hoặc liên hệ nhà hàng.",
-    "continue": "Tiếp tục",
     "qrRevokedTitle": "Mã QR này không còn hiệu lực",
     "qrRevokedDescription": "Cửa hàng đã phát hành mã QR mới. Vui lòng hỏi nhân viên để lấy nhãn dán hoặc liên kết mới nhất.",
     "shopDisabledTitle": "Đặt món bằng QR đang tắt",
-    "shopDisabledDescription": "Cửa hàng đã tạm dừng đặt món trực tuyến. Vui lòng đặt trực tiếp với nhân viên."
+    "shopDisabledDescription": "Cửa hàng đã tạm dừng đặt món trực tuyến. Vui lòng đặt trực tiếp với nhân viên.",
+    "methodUnavailable": "Quán hiện chưa hỗ trợ"
   },
   "group": {
     "sharedCart": "Giỏ hàng nhóm",

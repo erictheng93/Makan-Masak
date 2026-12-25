@@ -1114,7 +1114,7 @@ describe("i18n Integration Tests", () => {
       "orderTypeLanding.deliveryDesc",
       "orderTypeLanding.noMethodsTitle",
       "orderTypeLanding.noMethodsDescription",
-      "orderTypeLanding.continue",
+      "orderTypeLanding.methodUnavailable",
       "orderTypeLanding.qrRevokedTitle",
       "orderTypeLanding.qrRevokedDescription",
       "orderTypeLanding.shopDisabledTitle",
