@@ -199,42 +199,12 @@
                           {{ formatPrice(item.price) }}
                         </p>
 
-                        <!-- Customizations -->
-                        <div
-                          v-if="item.customizations"
-                          class="mt-2 space-y-1 text-sm text-ios-secondary"
+                        <p
+                          v-if="choicesText(item.customizations)"
+                          class="mt-2 text-sm text-ios-secondary"
                         >
-                          <p v-if="item.customizations.size">
-                            {{ t("customization.size") }}:
-                            {{ item.customizations.size.name }}
-                          </p>
-                          <p
-                            v-if="
-                              item.customizations.options &&
-                              item.customizations.options.length > 0
-                            "
-                          >
-                            {{ t("customization.options") }}:
-                            {{
-                              item.customizations.options
-                                .map((o) => o.choiceName)
-                                .join(", ")
-                            }}
-                          </p>
-                          <p
-                            v-if="
-                              item.customizations.addOns &&
-                              item.customizations.addOns.length > 0
-                            "
-                          >
-                            {{ t("customization.addOns") }}:
-                            {{
-                              item.customizations.addOns
-                                .map((a) => a.name)
-                                .join(", ")
-                            }}
-                          </p>
-                        </div>
+                          {{ choicesText(item.customizations) }}
+                        </p>
 
                         <!-- Notes -->
                         <p
@@ -460,6 +430,7 @@ import { apiClient } from "@/services/api";
 import { hasCustomerAccessToken } from "@/services/customerAccessToken";
 import { useI18n } from "@/composables/useI18n";
 import { useCurrency } from "@/composables/useCurrency";
+import { choicesText } from "@/utils/cart-line";
 import { getLocalizedMenuName } from "@/utils/localized-menu-content";
 import { WAITING_LIST_LAST_TICKET_KEY } from "@/composables/useWaitingTicket";
 import { getOrderSubmitErrorI18nKey } from "@/utils/order-submit-error";

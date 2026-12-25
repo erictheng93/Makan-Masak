@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { z } from "zod";
 import { SelectedCustomizationsSchema } from "./customizations-schema";
+import { cartLineId, cartUnitPrice } from "@/utils/cart-line";
 import type {
   MenuItem,
   SelectedCustomizations,
@@ -94,10 +95,10 @@ export const useCartStore = defineStore("cart", () => {
     notes?: string,
   ) => {
     // 計算客製化後的價格
-    const unitPrice = calculatePrice(menuItem, customizations);
+    const unitPrice = cartUnitPrice(menuItem, customizations);
 
     // 生成唯一ID（基於菜品ID + 客製化選項）
-    const id = generateCartItemId(menuItem.id, customizations, notes);
+    const id = cartLineId(menuItem.id, customizations, notes);
 
     // 檢查是否已存在相同配置的項目
     const existingItem = getItemById(id);
@@ -162,70 +163,6 @@ export const useCartStore = defineStore("cart", () => {
   };
 
   // Helper functions
-  const calculatePrice = (
-    menuItem: MenuItem,
-    customizations?: SelectedCustomizations,
-  ): number => {
-    let price = menuItem.price;
-
-    if (!customizations) return price;
-
-    // 計算尺寸價格調整
-    if (customizations.size) {
-      price += customizations.size.priceAdjustment || 0;
-    }
-
-    // 計算客製化選項價格
-    if (customizations.options && customizations.options.length > 0) {
-      for (const option of customizations.options) {
-        price += option.priceAdjustment || 0;
-      }
-    }
-
-    // 計算加購項目價格
-    if (customizations.addOns && customizations.addOns.length > 0) {
-      for (const addOn of customizations.addOns) {
-        price += addOn.unitPrice;
-      }
-    }
-
-    return Math.max(0, price); // 確保價格不為負數
-  };
-
-  const generateCartItemId = (
-    menuItemId: number,
-    customizations?: SelectedCustomizations,
-    notes?: string,
-  ): string => {
-    const parts = [menuItemId.toString()];
-
-    if (customizations) {
-      if (customizations.size) parts.push(`size:${customizations.size.id}`);
-
-      if (customizations.options && customizations.options.length > 0) {
-        const optionIds = customizations.options
-          .map((opt) => opt.id)
-          .sort()
-          .join(",");
-        parts.push(`options:${optionIds}`);
-      }
-
-      if (customizations.addOns && customizations.addOns.length > 0) {
-        const addonIds = customizations.addOns
-          .map((addon) => addon.id)
-          .sort()
-          .join(",");
-        parts.push(`addons:${addonIds}`);
-      }
-    }
-
-    if (notes?.trim()) {
-      parts.push(`notes:${notes.trim()}`);
-    }
-
-    return parts.join("|");
-  };
-
   const getCartStorageKey = () => {
     const baseKey = `makanmakan_cart_${restaurantId.value}_${tableId.value}`;
     return seatId.value ? `${baseKey}_seat_${seatId.value}` : baseKey;

@@ -193,6 +193,7 @@ import { ref, computed } from "vue";
 import { useCurrency } from "@/composables/useCurrency";
 import type { CartItem } from "@makanmasak/shared-types";
 import { useI18n } from "@/composables/useI18n";
+import { choicesText } from "@/utils/cart-line";
 import { menuImageAttrs } from "@/utils/menu-image";
 import { getLocalizedMenuName } from "@/utils/localized-menu-content";
 
@@ -219,33 +220,9 @@ const itemTotal = computed(() => {
   return props.item.price * props.item.quantity;
 });
 
-const customizationText = computed(() => {
-  if (!props.item.customizations) return "";
-
-  const parts: string[] = [];
-  const customizations = props.item.customizations;
-
-  // 尺寸 - size is now an object with name property
-  if (customizations.size) {
-    parts.push(customizations.size.name);
-  }
-
-  // 客製化選項 - options is now an array of objects
-  if (customizations.options && customizations.options.length > 0) {
-    const optionNames = customizations.options.map(
-      (option) => option.choiceName,
-    );
-    parts.push(...optionNames);
-  }
-
-  // 加購項目 - addOns is now an array of objects
-  if (customizations.addOns && customizations.addOns.length > 0) {
-    const addOnNames = customizations.addOns.map((addOn) => `+${addOn.name}`);
-    parts.push(...addOnNames);
-  }
-
-  return parts.join(", ");
-});
+const customizationText = computed(() =>
+  choicesText(props.item.customizations),
+);
 
 // Methods
 // w-16 is 56px under the 14px mobile root, 64px above 768px. DPR 3 -> small.

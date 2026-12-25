@@ -56,7 +56,7 @@ describe("MenuItemModal hero image", () => {
       "https://images.example.com/thumbnail.jpg 150w, https://images.example.com/small.jpg 300w, https://images.example.com/medium.jpg 600w, https://images.example.com/large.jpg 1200w",
     );
     expect(img.attributes("sizes")).toBe(
-      "(min-width: 769px) 448px, min(100vw, 392px)",
+      "(min-width: 640px) 464px, calc(100vw - 48px)",
     );
     // First thing in an opened sheet: must not be deferred.
     expect(img.attributes("loading")).toBeUndefined();

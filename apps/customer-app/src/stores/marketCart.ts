@@ -1,6 +1,7 @@
 import { computed, ref } from "vue";
 import { defineStore } from "pinia";
 import { z } from "zod";
+import { cartLineId, cartUnitPrice } from "@/utils/cart-line";
 import type {
   CartItem,
   MenuItem,
@@ -97,12 +98,8 @@ export const useMarketCartStore = defineStore("marketCart", () => {
   function addItem(input: AddMarketCartItemInput) {
     const cart = ensureCart(input.marketSlug, input.marketName);
     const vendor = ensureVendor(cart, input.restaurantId, input.restaurantName);
-    const unitPrice = calculatePrice(input.item, input.customizations);
-    const id = generateCartItemId(
-      input.item.id,
-      input.customizations,
-      input.notes,
-    );
+    const unitPrice = cartUnitPrice(input.item, input.customizations);
+    const id = cartLineId(input.item.id, input.customizations, input.notes);
     const existingItem = vendor.items.find((item) => item.id === id);
 
     if (existingItem) {
@@ -278,58 +275,6 @@ export const useMarketCartStore = defineStore("marketCart", () => {
     } catch (error) {
       console.warn("保存市場購物籃失敗:", error);
     }
-  }
-
-  function calculatePrice(
-    menuItem: MenuItem,
-    customizations?: SelectedCustomizations,
-  ) {
-    let price = menuItem.price;
-    if (!customizations) return price;
-
-    if (customizations.size) {
-      price += customizations.size.priceAdjustment || 0;
-    }
-    for (const option of customizations.options ?? []) {
-      price += option.priceAdjustment || 0;
-    }
-    for (const addOn of customizations.addOns ?? []) {
-      price += addOn.unitPrice;
-    }
-    return Math.max(0, price);
-  }
-
-  function generateCartItemId(
-    menuItemId: number,
-    customizations?: SelectedCustomizations,
-    notes?: string,
-  ) {
-    const parts = [String(menuItemId)];
-
-    if (customizations?.size) {
-      parts.push(`size:${customizations.size.id}`);
-    }
-    if (customizations?.options?.length) {
-      parts.push(
-        `options:${customizations.options
-          .map((option) => option.choiceId)
-          .sort()
-          .join(",")}`,
-      );
-    }
-    if (customizations?.addOns?.length) {
-      parts.push(
-        `addons:${customizations.addOns
-          .map((addOn) => addOn.id)
-          .sort()
-          .join(",")}`,
-      );
-    }
-    if (notes?.trim()) {
-      parts.push(`notes:${notes.trim()}`);
-    }
-
-    return parts.join("|");
   }
 
   return {

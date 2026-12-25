@@ -94,6 +94,7 @@ import { computed } from "vue";
 import { useCurrency } from "@/composables/useCurrency";
 import { type OrderItem } from "@makanmasak/shared-types";
 import { useI18n } from "@/composables/useI18n";
+import { choicesText } from "@/utils/cart-line";
 import { menuImageAttrs } from "@/utils/menu-image";
 import { getLocalizedMenuName } from "@/utils/localized-menu-content";
 
@@ -115,31 +116,9 @@ const itemTotal = computed(() => {
   return props.item.totalPrice;
 });
 
-const customizationText = computed(() => {
-  if (!props.item.customizations) return "";
-
-  const parts: string[] = [];
-  const customizations = props.item.customizations;
-
-  // 尺寸
-  if (customizations.size) {
-    parts.push(customizations.size.name);
-  }
-
-  // 客製化選項
-  if (customizations.options && customizations.options.length > 0) {
-    const optionNames = customizations.options.map((opt) => opt.choiceName);
-    parts.push(...optionNames);
-  }
-
-  // 加購項目
-  if (customizations.addOns && customizations.addOns.length > 0) {
-    const addOnNames = customizations.addOns.map((addOn) => `+${addOn.name}`);
-    parts.push(...addOnNames);
-  }
-
-  return parts.join(", ");
-});
+const customizationText = computed(() =>
+  choicesText(props.item.customizations),
+);
 
 const statusMap = computed<Record<string, string>>(() => ({
   pending: t("orderItem.statusPending"),
