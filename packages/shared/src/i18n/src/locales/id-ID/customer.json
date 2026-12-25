@@ -1116,7 +1116,10 @@
     "howToCancel": "Untuk membatalkan, cari di bawah dengan kode konfirmasi.",
     "venueRule": "Bayar di tempat.",
     "prepayRule": "Pembayaran harus dilakukan di muka.",
-    "depositRule": "Diperlukan uang muka {amount}."
+    "depositRule": "Diperlukan uang muka {amount}.",
+    "cancelMessage": "Tindakan ini tidak dapat dibatalkan. Waktu ini akan dibuka untuk orang lain.",
+    "cancelAnyway": "Tetap batalkan",
+    "keep": "Pertahankan reservasi"
   },
   "markets": {
     "loadListFailed": "Tidak dapat memuat daftar pasar. Silakan coba lagi.",

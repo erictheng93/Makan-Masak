@@ -88,8 +88,8 @@ export const waitingListViVn = {
       backHome: "Về trang chủ",
       aheadCount: "Còn {count} nhóm phía trước",
       nextUp: "Bạn là nhóm tiếp theo",
-      smsHint:
-        "Khi đến lượt, chúng tôi sẽ nhắn tin đến {phone}. Trang này cũng tự cập nhật.",
+      updateHint:
+        "Hãy giữ trang này mở. Trang sẽ tự cập nhật khi đến lượt bạn.",
       calledTitle: "Đến lượt bạn",
       calledTable: "Mời đến bàn {table}",
       calledUntil: "Xác nhận đã đến trước {time}",

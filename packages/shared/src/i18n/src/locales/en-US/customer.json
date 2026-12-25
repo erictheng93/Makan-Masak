@@ -1116,7 +1116,10 @@
     "howToCancel": "To cancel, look it up below with your confirmation code.",
     "venueRule": "Pay at the shop.",
     "prepayRule": "Payment is required in advance.",
-    "depositRule": "A deposit of {amount} is required."
+    "depositRule": "A deposit of {amount} is required.",
+    "cancelMessage": "This cannot be undone. The time will be offered to others.",
+    "cancelAnyway": "Cancel anyway",
+    "keep": "Keep booking"
   },
   "markets": {
     "loadListFailed": "Unable to load markets. Please try again.",

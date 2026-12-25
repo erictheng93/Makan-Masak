@@ -89,8 +89,8 @@ export const waitingListEn = {
       backHome: "Back to home",
       aheadCount: "{count} parties ahead",
       nextUp: "You are next",
-      smsHint:
-        "When it is your turn we will text {phone}. This page also updates by itself.",
+      updateHint:
+        "Keep this page open. It updates by itself when it is your turn.",
       calledTitle: "It is your turn",
       calledTable: "Go to table {table}",
       calledUntil: "Confirm your arrival by {time}",

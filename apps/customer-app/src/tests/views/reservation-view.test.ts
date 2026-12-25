@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ReservationView from "@/views/ReservationView.vue";
 import { menuApi } from "@/services/menuApi";
 import { reservationsApi } from "@/services/reservationsApi";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 
 // The failure paths below are driven on purpose and the code logs each one.
 const silencedConsole: Array<{ mockRestore: () => void }> = [];
@@ -66,6 +67,13 @@ function mountView(attachTo?: HTMLElement) {
   });
 }
 
+/** Answers the question the page asked, as a tap in the dialog does. */
+async function answer(yes: boolean) {
+  expect(useConfirmModal().modalState.value).not.toBeNull();
+  useConfirmModal().close(yes);
+  await flushPromises();
+}
+
 describe("ReservationView", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -113,7 +121,7 @@ describe("ReservationView", () => {
     expect(reservationsApi.getAvailability).toHaveBeenCalledWith({
       restaurantId: "restaurant-1",
       date: expect.any(String),
-      partySize: 1,
+      partySize: 2,
     });
     expect(wrapper.text()).toContain("Demo Noodles");
     for (const field of wrapper.findAll("input, textarea")) {
@@ -178,7 +186,7 @@ describe("ReservationView", () => {
       const cancel = wrapper.get('[data-testid="reservation-cancel"]');
       (cancel.element as HTMLButtonElement).focus();
       await cancel.trigger("click");
-      await flushPromises();
+      await answer(true);
       expect(document.activeElement).toBe(
         wrapper.get('[data-testid="reservation-verified"]').element,
       );
@@ -258,12 +266,16 @@ describe("ReservationView", () => {
     await wrapper
       .get('[data-testid="reservation-verify-code"]')
       .setValue("CONFIRM-1");
-    await wrapper.get('[data-testid="reservation-verify"]').trigger("click");
+    await wrapper.get('[data-testid="reservation-verify"]').trigger("submit");
     await flushPromises();
-    await wrapper.get('[data-testid="reservation-cancel"]').trigger("click");
-    await flushPromises();
-
     expect(reservationsApi.verify).toHaveBeenCalledWith("CONFIRM-1");
+
+    await wrapper.get('[data-testid="reservation-cancel"]').trigger("click");
+    await answer(false);
+    expect(reservationsApi.cancel).not.toHaveBeenCalled();
+
+    await wrapper.get('[data-testid="reservation-cancel"]').trigger("click");
+    await answer(true);
     expect(reservationsApi.cancel).toHaveBeenCalledWith(
       {
         reservationId: "reservation-1",
@@ -320,6 +332,44 @@ describe("ReservationView", () => {
       expect.objectContaining({ reservationTime: "19:30" }),
       expect.any(String),
     );
+  });
+
+  it("keeps the chosen time for another party size and asks again once it is taken", async () => {
+    const day = (...open: string[]) => ({
+      date: "2026-09-23",
+      partySize: 2,
+      slots: ["18:00", "19:30"].map((time) => ({
+        time,
+        available: open.includes(time),
+        remainingCapacity: 8,
+        remainingTables: 2,
+        occupancyRate: 0,
+      })),
+    });
+    const load = vi.mocked(reservationsApi.getAvailability);
+    load.mockResolvedValue(day("18:00", "19:30"));
+    const wrapper = mountView();
+    await flushPromises();
+    const slot = (index: number) =>
+      wrapper.findAll('[data-testid="reservation-slot"]')[index];
+    const more = wrapper.get('[aria-label="customizationLimits.increase"]');
+    await slot(1).trigger("click");
+
+    await more.trigger("click");
+    await flushPromises();
+    expect(slot(1).attributes("aria-pressed")).toBe("true");
+
+    // Never a time the diner did not choose.
+    load.mockResolvedValue(day("18:00"));
+    await more.trigger("click");
+    await flushPromises();
+    expect(slot(0).attributes("aria-pressed")).toBe("false");
+    expect(wrapper.get('[data-testid="booking-summary"]').text()).toBe(
+      "serviceBooking.summaryPending",
+    );
+    expect(
+      wrapper.get('[data-testid="reservation-create"]').attributes("disabled"),
+    ).toBeDefined();
   });
 
   it("says exactly what is booked and marks a full time as taken", async () => {

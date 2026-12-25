@@ -3,7 +3,7 @@
     <AppBar
       :title="t('waitingList.history.title')"
       :subtitle="shop?.name"
-      @back="router.back()"
+      @back="router.push(`/r/${props.restaurantId}/wait-list`)"
     />
 
     <main class="mx-auto w-full max-w-md space-y-6 px-4 py-6">

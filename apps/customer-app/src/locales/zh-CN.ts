@@ -82,7 +82,7 @@ export const waitingListZhCn = {
       backHome: "返回首页",
       aheadCount: "前面还有 {count} 组",
       nextUp: "下一组就是您",
-      smsHint: "轮到您时，我们会发短信到 {phone}。本页也会自动更新。",
+      updateHint: "请开着这一页，轮到您时会自动更新。",
       calledTitle: "轮到您了",
       calledTable: "请到 {table} 桌",
       calledUntil: "请在 {time} 前确认到达",

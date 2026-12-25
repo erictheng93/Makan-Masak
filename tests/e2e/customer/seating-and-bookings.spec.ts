@@ -412,6 +412,7 @@ test.describe("座位與預約流程 (real API)", () => {
           r.request().method() === "DELETE",
       );
       await page.getByTestId("reservation-cancel").click();
+      await page.getByTestId("confirm-modal-confirm").click();
       expect((await cancelled).status(), "cancel reservation").toBe(200);
       await expect
         .poll(

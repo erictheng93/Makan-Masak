@@ -88,8 +88,8 @@ export const waitingListMsMy = {
       backHome: "Kembali ke laman utama",
       aheadCount: "{count} kumpulan di hadapan",
       nextUp: "Anda seterusnya",
-      smsHint:
-        "Apabila giliran anda, kami akan hantar SMS ke {phone}. Halaman ini juga dikemas kini sendiri.",
+      updateHint:
+        "Biarkan halaman ini terbuka. Ia dikemas kini sendiri apabila tiba giliran anda.",
       calledTitle: "Giliran anda",
       calledTable: "Sila ke meja {table}",
       calledUntil: "Sahkan ketibaan sebelum {time}",

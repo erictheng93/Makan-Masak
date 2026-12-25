@@ -92,12 +92,12 @@
                 data-testid="service-booking-slot"
                 class="flex-col !gap-0 !px-2"
                 :class="
-                  selectedTime === slot.timeSlot
+                  chosen?.timeSlot === slot.timeSlot
                     ? 'btn-primary'
                     : 'btn-secondary'
                 "
                 :disabled="!slot.isAvailable"
-                :aria-pressed="selectedTime === slot.timeSlot"
+                :aria-pressed="chosen?.timeSlot === slot.timeSlot"
                 @click="selectedTime = slot.timeSlot"
               >
                 <span class="text-base tabular-nums">{{ slot.timeSlot }}</span>
@@ -244,7 +244,7 @@
               type="submit"
               data-testid="service-booking-create"
               class="btn-primary btn-lg w-full"
-              :disabled="isCreating || !selectedTime"
+              :disabled="isCreating || isLoadingSlots || !chosen"
             >
               {{
                 isCreating
@@ -340,11 +340,10 @@
               autocomplete="off"
             />
             <button
-              type="button"
+              type="submit"
               data-testid="service-booking-pay"
               class="btn-primary btn-lg w-full"
               :disabled="isPaying || !creditCardPublicId.trim()"
-              @click="pay"
             >
               {{ t("serviceBooking.payWithCredits") }}
             </button>
@@ -396,10 +395,9 @@
               :label="t('serviceBooking.contactPlaceholder')"
             />
             <button
-              type="button"
+              type="submit"
               data-testid="service-booking-verify"
               class="btn-secondary w-full"
-              @click="lookUp"
             >
               {{ t("serviceBooking.lookup") }}
             </button>
@@ -464,6 +462,7 @@ import FormField from "@/components/FormField.vue";
 import { formatShopDay, shopDay } from "@/utils/shop-time";
 import { bookingFieldErrors, focusFirstInvalid } from "@/utils/booking-form";
 import ModuleUnavailable from "@/components/ModuleUnavailable.vue";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import {
   isModuleNotEnabled,
   moduleUnavailableI18nKey,
@@ -531,7 +530,14 @@ const successMessage = ref("");
 const today = ref("");
 const bookingDate = ref("");
 const fieldErrors = ref({ name: "", phone: "", email: "" });
+// What the diner asked for. It stays through another day, and counts only
+// while the times on screen have it open.
 const selectedTime = ref("");
+const chosen = computed(() =>
+  slots.value.find(
+    (slot) => slot.isAvailable && slot.timeSlot === selectedTime.value,
+  ),
+);
 const creditCardPublicId = ref("");
 const creditPin = ref("");
 const verifyCode = ref("");
@@ -545,6 +551,15 @@ const form = reactive({
   voucherCode: "",
   specialRequests: "",
 });
+
+const { confirm } = useConfirmModal();
+const confirmCancel = () =>
+  confirm({
+    title: t("serviceBooking.cancel"),
+    message: t("serviceBooking.cancelMessage"),
+    confirmLabel: t("serviceBooking.cancelAnyway"),
+    cancelLabel: t("serviceBooking.keep"),
+  });
 
 const servicePriceLabel = computed(() => {
   if (!serviceItem.value) return "";
@@ -563,8 +578,8 @@ const summaryOf = (date: string, time: string, count: number) =>
   });
 
 const summary = computed(() =>
-  selectedTime.value
-    ? summaryOf(bookingDate.value, selectedTime.value, form.partySize)
+  chosen.value
+    ? summaryOf(bookingDate.value, chosen.value.timeSlot, form.partySize)
     : t("serviceBooking.summaryPending"),
 );
 
@@ -620,9 +635,12 @@ function lookUp() {
   void verifyBooking();
 }
 
-function cancel() {
+async function cancel() {
+  const booked = verifiedBooking.value;
+  // Already cancelled: the button only asks for the refund again.
+  if (booked && !refundPending(booked) && !(await confirmCancel())) return;
   messageContext.value = "lookup";
-  void cancelVerifiedBooking();
+  await cancelVerifiedBooking();
 }
 
 async function loadService() {
@@ -653,7 +671,6 @@ async function loadAvailability() {
   const request = ++availabilityRequest;
   isLoadingSlots.value = true;
   errorMessage.value = "";
-  selectedTime.value = "";
   try {
     const loaded = await serviceBookingsApi.getAvailability({
       serviceItemId: props.serviceItemId,
@@ -661,14 +678,8 @@ async function loadAvailability() {
     });
     if (request !== availabilityRequest) return;
     slots.value = loaded;
-    // Keep a slot the diner picked while this load was in flight, if it is
-    // still open; resetting it booked a time they had not chosen.
-    const available = loaded.filter((slot) => slot.isAvailable);
-    selectedTime.value =
-      available.find((slot) => slot.timeSlot === selectedTime.value)
-        ?.timeSlot ??
-      available[0]?.timeSlot ??
-      "";
+    selectedTime.value ||=
+      loaded.find((slot) => slot.isAvailable)?.timeSlot ?? "";
   } catch (error) {
     if (request !== availabilityRequest) return;
     if (isModuleNotEnabled(error)) {
@@ -676,6 +687,7 @@ async function loadAvailability() {
       return;
     }
     console.error("Load service booking availability failed:", error);
+    slots.value = [];
     errorMessage.value = t("serviceBooking.slotsFailed");
   } finally {
     if (request === availabilityRequest) isLoadingSlots.value = false;
@@ -688,7 +700,7 @@ function bookingErrorMessage(error: unknown, fallbackKey: string): string {
 }
 
 async function createBooking() {
-  if (!serviceItem.value || !selectedTime.value || isCreating.value) return;
+  if (!serviceItem.value || !chosen.value || isCreating.value) return;
   isCreating.value = true;
   errorMessage.value = "";
   successMessage.value = "";
@@ -700,7 +712,7 @@ async function createBooking() {
       customerPhone: form.customerPhone.trim(),
       customerEmail: form.customerEmail.trim() || undefined,
       bookingDate: bookingDate.value,
-      bookingTime: selectedTime.value,
+      bookingTime: chosen.value.timeSlot,
       partySize: form.partySize,
       specialRequests: form.specialRequests.trim() || undefined,
       voucherCode: form.voucherCode.trim() || undefined,

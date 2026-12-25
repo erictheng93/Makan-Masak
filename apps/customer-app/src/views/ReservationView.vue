@@ -101,10 +101,10 @@
                 data-testid="reservation-slot"
                 class="flex-col !gap-0 !px-2"
                 :class="
-                  selectedTime === slot.time ? 'btn-primary' : 'btn-secondary'
+                  chosen?.time === slot.time ? 'btn-primary' : 'btn-secondary'
                 "
                 :disabled="!slot.available"
-                :aria-pressed="selectedTime === slot.time"
+                :aria-pressed="chosen?.time === slot.time"
                 @click="selectedTime = slot.time"
               >
                 <span class="text-base tabular-nums">{{ slot.time }}</span>
@@ -210,7 +210,7 @@
               type="submit"
               data-testid="reservation-create"
               class="btn-primary btn-lg w-full"
-              :disabled="isCreating || !selectedTime"
+              :disabled="isCreating || isLoadingSlots || !chosen"
             >
               {{
                 isCreating
@@ -286,10 +286,9 @@
               spellcheck="false"
             />
             <button
-              type="button"
+              type="submit"
               data-testid="reservation-verify"
               class="btn-secondary w-full"
-              @click="lookUp"
             >
               {{ t("serviceBooking.lookup") }}
             </button>
@@ -356,6 +355,7 @@ import FormField from "@/components/FormField.vue";
 import { formatShopDay, shopDay } from "@/utils/shop-time";
 import { bookingFieldErrors, focusFirstInvalid } from "@/utils/booking-form";
 import ModuleUnavailable from "@/components/ModuleUnavailable.vue";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import {
   isModuleNotEnabled,
   moduleUnavailableI18nKey,
@@ -394,7 +394,14 @@ const successMessage = ref("");
 const today = ref("");
 const bookingDate = ref("");
 const fieldErrors = ref({ name: "", phone: "", email: "" });
+// What the diner asked for. It stays through another day or party size, and
+// counts only while the times on screen have it open.
 const selectedTime = ref("");
+const chosen = computed(() =>
+  slots.value.find(
+    (slot) => slot.available && slot.time === selectedTime.value,
+  ),
+);
 let availabilityRequest = 0;
 const verifyCode = ref("");
 const createIdempotencyKey = ref(crypto.randomUUID());
@@ -405,9 +412,18 @@ const form = reactive({
   customerName: "",
   customerPhone: "",
   customerEmail: "",
-  partySize: 1,
+  partySize: 2,
   specialRequests: "",
 });
+
+const { confirm } = useConfirmModal();
+const confirmCancel = () =>
+  confirm({
+    title: t("serviceBooking.cancel"),
+    message: t("serviceBooking.cancelMessage"),
+    confirmLabel: t("serviceBooking.cancelAnyway"),
+    cancelLabel: t("serviceBooking.keep"),
+  });
 
 const summaryOf = (date: string, time: string, count: number) =>
   tWithParams("serviceBooking.summary", {
@@ -417,8 +433,8 @@ const summaryOf = (date: string, time: string, count: number) =>
   });
 
 const summary = computed(() =>
-  selectedTime.value
-    ? summaryOf(bookingDate.value, selectedTime.value, form.partySize)
+  chosen.value
+    ? summaryOf(bookingDate.value, chosen.value.time, form.partySize)
     : t("serviceBooking.summaryPending"),
 );
 
@@ -460,9 +476,10 @@ function lookUp() {
   void verifyReservation();
 }
 
-function cancel() {
+async function cancel() {
+  if (!(await confirmCancel())) return;
   messageContext.value = "lookup";
-  void cancelVerifiedReservation();
+  await cancelVerifiedReservation();
 }
 
 async function loadRestaurant() {
@@ -485,7 +502,6 @@ async function loadAvailability() {
   const request = ++availabilityRequest;
   isLoadingSlots.value = true;
   errorMessage.value = "";
-  selectedTime.value = "";
   try {
     const availability = await reservationsApi.getAvailability({
       restaurantId: props.restaurantId,
@@ -494,13 +510,8 @@ async function loadAvailability() {
     });
     if (request !== availabilityRequest) return;
     slots.value = availability.slots;
-    // Keep a slot the diner picked while this load was in flight, if it is
-    // still open; resetting it booked a time they had not chosen.
-    const available = availability.slots.filter((slot) => slot.available);
-    selectedTime.value =
-      available.find((slot) => slot.time === selectedTime.value)?.time ??
-      available[0]?.time ??
-      "";
+    selectedTime.value ||=
+      availability.slots.find((slot) => slot.available)?.time ?? "";
   } catch (error) {
     if (request !== availabilityRequest) return;
     if (isModuleNotEnabled(error)) {
@@ -508,6 +519,7 @@ async function loadAvailability() {
       return;
     }
     console.error("Load reservation availability failed:", error);
+    slots.value = [];
     errorMessage.value = t("serviceBooking.slotsFailed");
   } finally {
     if (request === availabilityRequest) isLoadingSlots.value = false;
@@ -515,7 +527,7 @@ async function loadAvailability() {
 }
 
 async function createReservation() {
-  if (!selectedTime.value || isCreating.value) return;
+  if (!chosen.value || isCreating.value) return;
   isCreating.value = true;
   errorMessage.value = "";
   successMessage.value = "";
@@ -526,7 +538,7 @@ async function createReservation() {
     customerEmail: form.customerEmail.trim() || undefined,
     partySize: form.partySize,
     reservationDate: bookingDate.value,
-    reservationTime: selectedTime.value,
+    reservationTime: chosen.value.time,
     specialRequests: form.specialRequests.trim() || undefined,
   };
   const payload = JSON.stringify(input);

@@ -84,8 +84,8 @@ export const waitingListIdId = {
       backHome: "Kembali ke beranda",
       aheadCount: "{count} rombongan di depan",
       nextUp: "Anda berikutnya",
-      smsHint:
-        "Saat giliran Anda, kami kirim SMS ke {phone}. Halaman ini juga diperbarui sendiri.",
+      updateHint:
+        "Biarkan halaman ini terbuka. Halaman akan diperbarui sendiri saat giliran Anda.",
       calledTitle: "Giliran Anda",
       calledTable: "Silakan ke meja {table}",
       calledUntil: "Konfirmasi kedatangan sebelum {time}",

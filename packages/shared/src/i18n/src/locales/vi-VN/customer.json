@@ -1116,7 +1116,10 @@
     "howToCancel": "Để hủy, hãy tra cứu bên dưới bằng mã xác nhận.",
     "venueRule": "Thanh toán tại quán.",
     "prepayRule": "Cần thanh toán trước.",
-    "depositRule": "Cần đặt cọc {amount}."
+    "depositRule": "Cần đặt cọc {amount}.",
+    "cancelMessage": "Không thể hoàn tác. Khung giờ này sẽ mở lại cho người khác.",
+    "cancelAnyway": "Vẫn hủy",
+    "keep": "Giữ chỗ đặt"
   },
   "markets": {
     "loadListFailed": "Không thể tải danh sách chợ. Vui lòng thử lại.",

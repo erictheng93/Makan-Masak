@@ -12,6 +12,7 @@ import {
 import ServiceBookingView from "@/views/ServiceBookingView.vue";
 import { restaurantContactApi } from "@/services/restaurantContactApi";
 import { serviceBookingsApi } from "@/services/serviceBookingsApi";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { i18n } from "@/i18n";
 import { menuApi } from "@/services/menuApi";
 import { createPinia, setActivePinia } from "pinia";
@@ -122,6 +123,13 @@ function mountView(attachTo?: HTMLElement) {
   });
 }
 
+/** Answers the question the page asked, as a tap in the dialog does. */
+async function answer(yes: boolean) {
+  expect(useConfirmModal().modalState.value).not.toBeNull();
+  useConfirmModal().close(yes);
+  await flushPromises();
+}
+
 let pinia = createPinia();
 
 describe("ServiceBookingView", () => {
@@ -181,12 +189,12 @@ describe("ServiceBookingView", () => {
       );
       await wrapper
         .get('[data-testid="service-booking-verify"]')
-        .trigger("click");
+        .trigger("submit");
       await flushPromises();
       const cancel = wrapper.get('[data-testid="service-booking-cancel"]');
       (cancel.element as HTMLButtonElement).focus();
       await cancel.trigger("click");
-      await flushPromises();
+      await answer(true);
       expect(document.activeElement).toBe(
         wrapper.get('[data-testid="service-booking-verified"]').element,
       );
@@ -258,6 +266,34 @@ describe("ServiceBookingView", () => {
       const promise = new Promise<T>((r) => (resolve = r));
       return { promise, resolve };
     }
+
+    it("keeps the chosen time on another day and asks again once it is taken", async () => {
+      const load = vi.mocked(serviceBookingsApi.getAvailability);
+      load.mockResolvedValue(twoOpenSlots);
+      const wrapper = mountView();
+      await flushPromises();
+      const slot = (index: number) =>
+        wrapper.findAll('[data-testid="service-booking-slot"]')[index];
+      const date = wrapper.get('[data-testid="service-booking-date"]');
+      await slot(1).trigger("click");
+
+      await date.setValue("2027-01-05");
+      await date.trigger("change");
+      await flushPromises();
+      expect(slot(1).attributes("aria-pressed")).toBe("true");
+
+      load.mockResolvedValue([
+        twoOpenSlots[0],
+        { ...twoOpenSlots[1], isAvailable: false },
+      ]);
+      await date.setValue("2027-01-06");
+      await date.trigger("change");
+      await flushPromises();
+      expect(slot(0).attributes("aria-pressed")).toBe("false");
+      expect(wrapper.get('[data-testid="booking-summary"]').text()).toBe(
+        "serviceBooking.summaryPending",
+      );
+    });
 
     // The customer-real E2E caught this: filling the date fires @change and
     // "check slots" fires a second load; a slot picked while that second load
@@ -441,7 +477,7 @@ describe("ServiceBookingView", () => {
     await wrapper
       .get('[data-testid="service-booking-credit-pin"]')
       .setValue("1234");
-    await wrapper.get('[data-testid="service-booking-pay"]').trigger("click");
+    await wrapper.get('[data-testid="service-booking-pay"]').trigger("submit");
     await flushPromises();
 
     expect(serviceBookingsApi.payWithCredits).toHaveBeenCalledWith({
@@ -456,7 +492,7 @@ describe("ServiceBookingView", () => {
       .setValue("ABC123");
     await wrapper
       .get('[data-testid="service-booking-verify"]')
-      .trigger("click");
+      .trigger("submit");
     await flushPromises();
 
     expect(serviceBookingsApi.verify).toHaveBeenCalledWith("ABC123", {
@@ -470,7 +506,13 @@ describe("ServiceBookingView", () => {
     await wrapper
       .get('[data-testid="service-booking-cancel"]')
       .trigger("click");
-    await flushPromises();
+    await answer(false);
+    expect(serviceBookingsApi.cancelByCode).not.toHaveBeenCalled();
+
+    await wrapper
+      .get('[data-testid="service-booking-cancel"]')
+      .trigger("click");
+    await answer(true);
 
     expect(serviceBookingsApi.cancelByCode).toHaveBeenCalledWith("ABC123", {
       requireContact: true,
@@ -544,7 +586,7 @@ describe("ServiceBookingView", () => {
         .setValue("ABC123");
       await wrapper
         .get('[data-testid="service-booking-verify"]')
-        .trigger("click");
+        .trigger("submit");
       await flushPromises();
 
       expect(
@@ -638,7 +680,7 @@ describe("ServiceBookingView", () => {
       .setValue("ABC123");
     await wrapper
       .get('[data-testid="service-booking-verify"]')
-      .trigger("click");
+      .trigger("submit");
     await flushPromises();
 
     expect(
@@ -673,6 +715,35 @@ describe("ServiceBookingView", () => {
     );
   });
 
+  it("retries a refund that failed without asking about the cancellation again", async () => {
+    const refundOwed = {
+      ...pendingBooking,
+      status: "cancelled" as const,
+      paymentMethod: "credits" as const,
+      paymentStatus: "paid" as const,
+    };
+    vi.mocked(serviceBookingsApi.verify).mockResolvedValue(refundOwed);
+    vi.mocked(serviceBookingsApi.cancelByCode).mockResolvedValue({
+      ...refundOwed,
+      paymentStatus: "refunded",
+    });
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper
+      .get('[data-testid="service-booking-verify-code"]')
+      .setValue("ABC123");
+    await wrapper
+      .get('[data-testid="service-booking-verify"]')
+      .trigger("submit");
+    await flushPromises();
+
+    await wrapper
+      .get('[data-testid="service-booking-cancel"]')
+      .trigger("click");
+    await flushPromises();
+    expect(serviceBookingsApi.cancelByCode).toHaveBeenCalledOnce();
+  });
+
   it("does not ask for payment on a cancelled pay-at-venue booking", async () => {
     const payAtVenue = {
       ...pendingBooking,
@@ -691,7 +762,7 @@ describe("ServiceBookingView", () => {
       .setValue("ABC123");
     await wrapper
       .get('[data-testid="service-booking-verify"]')
-      .trigger("click");
+      .trigger("submit");
     await flushPromises();
     const card = wrapper.get('[data-testid="service-booking-verified"]');
     expect(card.text()).toContain("Please pay the staff at the venue");
@@ -699,7 +770,7 @@ describe("ServiceBookingView", () => {
     await wrapper
       .get('[data-testid="service-booking-cancel"]')
       .trigger("click");
-    await flushPromises();
+    await answer(true);
 
     expect(serviceBookingsApi.cancelByCode).toHaveBeenCalledOnce();
     expect(card.text()).toContain("serviceBooking.bookingStatus.cancelled");

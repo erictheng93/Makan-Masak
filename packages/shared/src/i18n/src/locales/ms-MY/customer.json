@@ -1116,7 +1116,10 @@
     "howToCancel": "Untuk membatalkan, cari di bawah dengan kod pengesahan.",
     "venueRule": "Bayar di kedai.",
     "prepayRule": "Bayaran diperlukan terlebih dahulu.",
-    "depositRule": "Deposit {amount} diperlukan."
+    "depositRule": "Deposit {amount} diperlukan.",
+    "cancelMessage": "Tindakan ini tidak boleh dibuat asal. Masa ini akan dibuka kepada orang lain.",
+    "cancelAnyway": "Batalkan juga",
+    "keep": "Kekalkan tempahan"
   },
   "markets": {
     "loadListFailed": "Tidak dapat memuatkan senarai pasar. Sila cuba lagi.",

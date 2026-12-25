@@ -268,9 +268,7 @@ const statusBadge = computed(() => {
 // What happens next, or what the ended ticket means.
 const sentence = computed(() => {
   if (isWaiting.value) {
-    return tWithParams("waitingList.ticket.smsHint", {
-      phone: ticket.value?.customerPhone,
-    });
+    return t("waitingList.ticket.updateHint");
   }
   if (status.value === WaitingStatus.CONFIRMED) {
     return t("waitingList.ticket.confirmedHint");

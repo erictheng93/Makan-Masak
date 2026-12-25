@@ -1116,7 +1116,10 @@
     "howToCancel": "要取消時，用下方的確認碼查詢後即可取消。",
     "venueRule": "費用到店支付。",
     "prepayRule": "需先完成付款。",
-    "depositRule": "需支付訂金 {amount}。"
+    "depositRule": "需支付訂金 {amount}。",
+    "cancelMessage": "取消後無法復原，這個時段會開放給其他人預約。",
+    "cancelAnyway": "仍要取消",
+    "keep": "保留預約"
   },
   "markets": {
     "loadListFailed": "無法載入夜市列表，請稍後再試。",
