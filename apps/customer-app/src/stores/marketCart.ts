@@ -1,6 +1,7 @@
 import { computed, ref } from "vue";
 import { defineStore } from "pinia";
-import { z } from "zod";
+import * as z from "zod/mini";
+import { CartItemSchema } from "./customizations-schema";
 import { cartLineId, cartUnitPrice } from "@/utils/cart-line";
 import type {
   CartItem,
@@ -11,38 +12,22 @@ import type {
 const STORAGE_KEY = "makanmakan_market_carts_v1";
 const CART_TTL_MS = 2 * 60 * 60 * 1000;
 
-const MenuItemSchema = z
-  .object({
-    id: z.number().int().positive(),
-    name: z.string().min(1).max(200),
-    price: z.number().min(0),
-  })
-  .loose();
-
-const CartItemSchema = z
-  .object({
-    id: z.string().min(1).max(500),
-    menuItem: MenuItemSchema,
-    quantity: z.number().int().min(1).max(100),
-    customizations: z.unknown().optional(),
-    notes: z.string().max(500).optional(),
-    price: z.number().min(0),
-    totalPrice: z.number().min(0),
-  })
-  .loose();
+const MarketCartItemSchema = z.extend(CartItemSchema, {
+  customizations: z.optional(z.unknown()),
+});
 
 const MarketCartVendorSchema = z.object({
-  restaurantId: z.string().min(1),
-  name: z.string().min(1).max(200),
-  items: z.array(CartItemSchema).max(100),
-  currency: z.string().max(8).optional(),
+  restaurantId: z.string().check(z.minLength(1)),
+  name: z.string().check(z.minLength(1), z.maxLength(200)),
+  items: z.array(MarketCartItemSchema).check(z.maxLength(100)),
+  currency: z.optional(z.string().check(z.maxLength(8))),
 });
 
 const MarketCartSchema = z.object({
-  marketSlug: z.string().min(1).max(120),
-  marketName: z.string().min(1).max(200),
-  vendors: z.array(MarketCartVendorSchema).max(100),
-  updatedAt: z.number().int().positive(),
+  marketSlug: z.string().check(z.minLength(1), z.maxLength(120)),
+  marketName: z.string().check(z.minLength(1), z.maxLength(200)),
+  vendors: z.array(MarketCartVendorSchema).check(z.maxLength(100)),
+  updatedAt: z.int().check(z.positive()),
 });
 
 const MarketCartsSchema = z.record(z.string(), MarketCartSchema);

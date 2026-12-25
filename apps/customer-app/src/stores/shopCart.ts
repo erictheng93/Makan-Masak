@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
-import { z } from "zod";
-import { SelectedCustomizationsSchema } from "./customizations-schema";
+import * as z from "zod/mini";
+import { CartItemSchema } from "./customizations-schema";
 import {
   cartLineId,
   cartUnitPrice,
@@ -15,46 +15,29 @@ import type {
 } from "@makanmasak/shared-types";
 
 // Zod schemas for localStorage validation (XSS prevention)
-const MenuItemSchema = z
-  .object({
-    id: z.number().int().positive(),
-    name: z.string().min(1).max(200),
-    price: z.number().min(0),
-  })
-  .loose();
-
-const CartItemSchema = z
-  .object({
-    id: z.string().min(1).max(500),
-    menuItem: MenuItemSchema,
-    quantity: z.number().int().min(1).max(100),
-    customizations: SelectedCustomizationsSchema,
-    notes: z.string().max(500).optional(),
-    price: z.number().min(0),
-    totalPrice: z.number().min(0),
-  })
-  .loose();
-
 const ShopCartDataSchema = z.object({
-  items: z.array(CartItemSchema).max(100),
-  restaurantId: z.string().min(1),
+  items: z.array(CartItemSchema).check(z.maxLength(100)),
+  restaurantId: z.string().check(z.minLength(1)),
   // Payloads written by older builds carry a phoneLastDigits field; zod strips
   // it. The pickup-digits step is gone — the order number is the pickup
   // identifier now.
-  timestamp: z.number().int().positive(),
-  fulfillmentType: z
-    .enum(["dine-in", "takeaway", "delivery"])
-    .optional()
-    .default("takeaway"),
-  deliveryInfo: z
-    .object({
-      address: z.string(),
-      phone: z.string(),
-      instructions: z.string(),
-    })
-    .nullable()
-    .optional()
-    .default(null),
+  timestamp: z.int().check(z.positive()),
+  fulfillmentType: z._default(
+    z.optional(z.enum(["dine-in", "takeaway", "delivery"])),
+    "takeaway",
+  ),
+  deliveryInfo: z._default(
+    z.optional(
+      z.nullable(
+        z.object({
+          address: z.string(),
+          phone: z.string(),
+          instructions: z.string(),
+        }),
+      ),
+    ),
+    null,
+  ),
 });
 
 export const useShopCartStore = defineStore("shopCart", () => {

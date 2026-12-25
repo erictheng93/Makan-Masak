@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
-import { z } from "zod";
-import { SelectedCustomizationsSchema } from "./customizations-schema";
+import * as z from "zod/mini";
+import { CartItemSchema } from "./customizations-schema";
 import {
   cartLineId,
   cartUnitPrice,
@@ -15,33 +15,12 @@ import type {
 } from "@makanmasak/shared-types";
 
 // Zod schemas for localStorage validation (XSS prevention)
-// Using passthrough() to allow additional fields while validating critical ones
-const MenuItemSchema = z
-  .object({
-    id: z.number().int().positive(),
-    name: z.string().min(1).max(200),
-    price: z.number().min(0),
-  })
-  .loose(); // Allow additional MenuItem fields
-
-const CartItemSchema = z
-  .object({
-    id: z.string().min(1).max(500),
-    menuItem: MenuItemSchema,
-    quantity: z.number().int().min(1).max(100),
-    customizations: SelectedCustomizationsSchema,
-    notes: z.string().max(500).optional(),
-    price: z.number().min(0),
-    totalPrice: z.number().min(0),
-  })
-  .loose(); // Allow additional CartItem fields
-
 const CartDataSchema = z.object({
-  items: z.array(CartItemSchema).max(100),
-  restaurantId: z.string().min(1),
-  tableId: z.number().int().positive(),
-  seatId: z.number().int().positive().optional(),
-  timestamp: z.number().int().positive(),
+  items: z.array(CartItemSchema).check(z.maxLength(100)),
+  restaurantId: z.string().check(z.minLength(1)),
+  tableId: z.int().check(z.positive()),
+  seatId: z.optional(z.int().check(z.positive())),
+  timestamp: z.int().check(z.positive()),
 });
 
 export const useCartStore = defineStore("cart", () => {
