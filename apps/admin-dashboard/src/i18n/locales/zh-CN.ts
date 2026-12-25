@@ -2701,6 +2701,7 @@ const zhCN: Messages = {
     },
   },
   dashboard: {
+    waitingOrders: "待确认订单",
     title: "仪表板",
     marketOpenToday: {
       title: "今日营业",
@@ -2714,6 +2715,7 @@ const zhCN: Messages = {
       report: "开店记录",
     },
     setupChecklist: {
+      doneCount: "{count} 项已完成",
       title: "完成店铺设置",
       description: "开店前请完成这些基本项目。",
       dismiss: "关闭",
@@ -5633,6 +5635,7 @@ const zhCN: Messages = {
     submitError: "表单提交失败",
   },
   realtimeNotification: {
+    title: "实时通知",
     mute: "静音",
     unmute: "开启音效",
     orderNotifications: "订单通知",

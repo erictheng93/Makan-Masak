@@ -2886,6 +2886,7 @@ const idID: Messages = {
     },
   },
   dashboard: {
+    waitingOrders: "Pesanan menunggu konfirmasi",
     title: "Dasbor",
     marketOpenToday: {
       title: "Open today",
@@ -2900,6 +2901,7 @@ const idID: Messages = {
       report: "Open-day report",
     },
     setupChecklist: {
+      doneCount: "{count} selesai",
       title: "Selesaikan pengaturan toko",
       description: "Selesaikan hal penting ini sebelum buka.",
       dismiss: "Tutup",
@@ -5830,6 +5832,7 @@ const idID: Messages = {
     submitError: "Pengiriman formulir gagal",
   },
   realtimeNotification: {
+    title: "Notifikasi langsung",
     mute: "Bisukan",
     unmute: "Bunyikan",
     orderNotifications: "Notifikasi Pesanan",

@@ -2895,6 +2895,7 @@ const zhTWCore = {
     },
   },
   dashboard: {
+    waitingOrders: "待確認訂單",
     title: "儀表板",
     marketOpenToday: {
       title: "今日營業",
@@ -2908,6 +2909,7 @@ const zhTWCore = {
       report: "開店紀錄",
     },
     setupChecklist: {
+      doneCount: "{count} 項已完成",
       title: "完成店家設定",
       description: "開店前請完成這些基本項目。",
       dismiss: "關閉",
@@ -5779,6 +5781,7 @@ const zhTWCore = {
 
   // 即時通知面板
   realtimeNotification: {
+    title: "即時通知",
     mute: "靜音",
     unmute: "開啟音效",
     orderNotifications: "訂單通知",

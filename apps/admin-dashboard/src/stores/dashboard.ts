@@ -152,6 +152,8 @@ export const useDashboardStore = defineStore("dashboard", () => {
   const revenueChartData = ref<ChartData[]>([]);
   const ordersChartData = ref<ChartData[]>([]);
   const recentOrdersData = ref<DashboardRecentOrder[]>([]);
+  // Orders nobody has confirmed yet; null until known, so a failed read is not 0.
+  const waitingOrders = ref<number | null>(null);
   const isLoading = ref(false);
   const error = ref<string | null>(null);
   const lastUpdated = ref<Date | null>(null);
@@ -329,6 +331,22 @@ export const useDashboardStore = defineStore("dashboard", () => {
     }
   };
 
+  const fetchWaitingOrders = async () => {
+    const restaurantId = authStore.restaurantId;
+    if (!restaurantId) return;
+    try {
+      const { data } = await api.get<Array<{ status: OrderStatus }>>(
+        `/orders/active?restaurantId=${encodeURIComponent(restaurantId)}`,
+      );
+      if (authStore.restaurantId !== restaurantId) return;
+      waitingOrders.value = data.success
+        ? (data.data ?? []).filter((order) => order.status === "pending").length
+        : null;
+    } catch {
+      waitingOrders.value = null;
+    }
+  };
+
   const refreshStats = () => {
     return fetchDashboardStats();
   };
@@ -343,6 +361,7 @@ export const useDashboardStore = defineStore("dashboard", () => {
     revenueChartData.value = [];
     ordersChartData.value = [];
     recentOrdersData.value = [];
+    waitingOrders.value = null;
     error.value = null;
     lastUpdated.value = null;
   };
@@ -379,6 +398,8 @@ export const useDashboardStore = defineStore("dashboard", () => {
     revenueChart,
     ordersChart,
     recentOrders,
+    waitingOrders,
+    fetchWaitingOrders,
     fetchDashboardStats,
     fetchRevenueAnalytics,
     fetchOrderAnalytics,

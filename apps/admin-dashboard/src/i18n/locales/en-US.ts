@@ -2866,6 +2866,7 @@ const enUS: Messages = {
     },
   },
   dashboard: {
+    waitingOrders: "Orders to confirm",
     title: "Dashboard",
     marketOpenToday: {
       title: "Open today",
@@ -2880,6 +2881,7 @@ const enUS: Messages = {
       report: "Open-day report",
     },
     setupChecklist: {
+      doneCount: "{count} completed",
       title: "Finish setting up your shop",
       description: "Complete these essentials before opening.",
       dismiss: "Dismiss",
@@ -5800,6 +5802,7 @@ const enUS: Messages = {
     submitError: "Form submission failed",
   },
   realtimeNotification: {
+    title: "Live events",
     mute: "Mute",
     unmute: "Unmute",
     orderNotifications: "Order Notifications",

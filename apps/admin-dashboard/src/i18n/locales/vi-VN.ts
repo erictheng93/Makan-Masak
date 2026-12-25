@@ -2765,6 +2765,7 @@ const viVN: Messages = {
     },
   },
   dashboard: {
+    waitingOrders: "Đơn chờ xác nhận",
     title: "Bảng điều khiển",
     marketOpenToday: {
       title: "Open today",
@@ -2779,6 +2780,7 @@ const viVN: Messages = {
       report: "Open-day report",
     },
     setupChecklist: {
+      doneCount: "Đã xong {count} mục",
       title: "Hoàn tất thiết lập cửa hàng",
       description: "Hoàn thành các mục thiết yếu trước khi mở cửa.",
       dismiss: "Đóng",
@@ -5800,6 +5802,7 @@ const viVN: Messages = {
     submitError: "Gửi form thất bại",
   },
   realtimeNotification: {
+    title: "Thông báo trực tiếp",
     mute: "Tắt tiếng",
     unmute: "Bật tiếng",
     orderNotifications: "Thông báo đơn hàng",

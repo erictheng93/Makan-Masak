@@ -35,6 +35,8 @@ const dashboardStore = vi.hoisted(() => ({
       createdAt: "2026-08-28T08:00:00.000Z",
     },
   ],
+  waitingOrders: 3 as number | null,
+  fetchWaitingOrders: vi.fn(),
   fetchDashboardStats: vi.fn(),
   fetchRevenueAnalytics: vi.fn(),
   fetchOrderAnalytics: vi.fn(),
@@ -53,7 +55,10 @@ const authState = vi.hoisted(() => ({
   canAccessAdminFeatures: false,
 }));
 
-vi.mock("vue-router", () => ({ useRouter: () => router }));
+vi.mock("vue-router", () => ({
+  useRouter: () => router,
+  RouterLink: { template: "<a><slot /></a>" },
+}));
 vi.mock("@/i18n", () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }));
@@ -124,5 +129,17 @@ describe("DashboardView", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("leads with the orders waiting to be confirmed", async () => {
+    const wrapper = shallowMount(DashboardView, {
+      global: { renderStubDefaultSlot: true },
+    });
+    await flushPromises();
+
+    expect(dashboardStore.fetchWaitingOrders).toHaveBeenCalledOnce();
+    const waiting = wrapper.get('[data-testid="dashboard-waiting-orders"]');
+    expect(waiting.text()).toContain("dashboard.waitingOrders");
+    expect(waiting.text()).toContain("3");
   });
 });

@@ -2767,6 +2767,7 @@ const jaJP: Messages = {
     },
   },
   dashboard: {
+    waitingOrders: "確認待ちの注文",
     title: "ダッシュボード",
     marketOpenToday: {
       title: "Open today",
@@ -2781,6 +2782,7 @@ const jaJP: Messages = {
       report: "Open-day report",
     },
     setupChecklist: {
+      doneCount: "{count} 件完了",
       title: "店舗設定を完了",
       description: "営業開始前に基本項目を完了してください。",
       dismiss: "閉じる",
@@ -5800,6 +5802,7 @@ const jaJP: Messages = {
     submitError: "フォームの送信に失敗しました",
   },
   realtimeNotification: {
+    title: "リアルタイム通知",
     mute: "ミュート",
     unmute: "ミュート解除",
     orderNotifications: "注文通知",

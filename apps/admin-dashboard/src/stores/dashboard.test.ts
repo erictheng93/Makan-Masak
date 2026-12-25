@@ -266,3 +266,35 @@ describe("dashboard analytics access errors", () => {
     expect(store.error).toBe("errors.subscription.moduleNotEnabled");
   });
 });
+
+describe("fetchWaitingOrders", () => {
+  it("counts the orders nobody has confirmed yet", async () => {
+    vi.mocked(api.get).mockResolvedValue(
+      axiosResponse({
+        success: true,
+        data: [
+          { status: "pending" },
+          { status: "preparing" },
+          { status: "pending" },
+        ],
+      }),
+    );
+    const store = useDashboardStore();
+
+    await store.fetchWaitingOrders();
+
+    expect(api.get).toHaveBeenCalledWith(
+      "/orders/active?restaurantId=restaurant-1",
+    );
+    expect(store.waitingOrders).toBe(2);
+  });
+
+  it("stays unknown, not zero, when the read fails", async () => {
+    vi.mocked(api.get).mockRejectedValue(new Error("offline"));
+    const store = useDashboardStore();
+
+    await store.fetchWaitingOrders();
+
+    expect(store.waitingOrders).toBeNull();
+  });
+});
