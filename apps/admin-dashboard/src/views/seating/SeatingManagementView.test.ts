@@ -37,11 +37,11 @@ function mountView() {
   });
 }
 
-describe("SeatingManagementView stat cards", () => {
+describe("SeatingManagementView stat strip", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.useFakeTimers();
-    routeState.path = "/dashboard/seating";
+    routeState.path = "/dashboard/seating/waiting-list";
     vi.mocked(ReservationService.getStats).mockResolvedValue({
       totalReservations: 4,
       confirmedCount: 2,
@@ -82,7 +82,7 @@ describe("SeatingManagementView stat cards", () => {
     expect(loads()).toBe(2);
     expect(wrapper.text()).toContain("7");
 
-    routeState.path = "/dashboard/seating/waiting-list";
+    routeState.path = "/dashboard/seating";
     await nextTick();
     await flushPromises();
     expect(loads()).toBe(2);
@@ -94,5 +94,16 @@ describe("SeatingManagementView stat cards", () => {
     notifySeatingChanged();
     await vi.advanceTimersByTimeAsync(30_000);
     expect(loads()).toBe(3);
+  });
+});
+
+describe("SeatingManagementView on a single table", () => {
+  it("leaves the page heading to the table's own page", () => {
+    routeState.path = "/dashboard/seating/tables/11";
+
+    const wrapper = mountView();
+
+    expect(wrapper.find("h1").exists()).toBe(false);
+    wrapper.unmount();
   });
 });
