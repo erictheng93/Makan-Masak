@@ -21,7 +21,7 @@
       <!-- Error Details (Developer Mode) -->
       <div v-if="isDevelopment && errorDetails" class="mt-4 text-left">
         <div
-          class="bg-gray-100 rounded-xl p-3 text-xs font-mono text-gray-700 overflow-auto max-h-40"
+          class="bg-ios-bg rounded-xl p-3 text-xs font-mono text-ios-text overflow-auto max-h-40"
         >
           {{ errorDetails }}
         </div>
@@ -57,7 +57,7 @@
       </div>
 
       <!-- System Status -->
-      <div class="mt-6 pt-5 border-t border-gray-100 text-left">
+      <div class="mt-6 pt-5 border-t border-ios-separator text-left">
         <h4 class="text-sm font-semibold text-ios-text mb-3">
           {{ t("errorBoundary.systemStatus") }}
         </h4>
@@ -112,7 +112,7 @@
       </div>
 
       <!-- Recovery Mode Toggle -->
-      <div class="mt-4 pt-4 border-t border-gray-100">
+      <div class="mt-4 pt-4 border-t border-ios-separator">
         <label class="flex items-center gap-2 cursor-pointer">
           <input v-model="safeMode" type="checkbox" />
           <span class="text-sm text-ios-secondary">{{

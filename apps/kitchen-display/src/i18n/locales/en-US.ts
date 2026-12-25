@@ -113,6 +113,8 @@ const enUS: Messages = {
   },
 
   login: {
+    usernameRequired: "Enter your username",
+    passwordRequired: "Enter your password",
     title: "Kitchen Display System",
     subtitle: "Kitchen Display System",
     username: "Username",
@@ -206,8 +208,6 @@ const enUS: Messages = {
     markCompleteBtn: "Mark Complete",
     awaitingPickup: "Waiting for pickup",
     viewDetails: "View Details",
-    deliveryInfo: "🛵 Delivery Info",
-    takeawayNote: "🛍️ Takeaway — Please prepare packaging",
     notes: "Notes:",
     startAll: "Start All",
     completeAll: "All Completed",
@@ -348,11 +348,6 @@ const enUS: Messages = {
     showEstimatedTime: "Show Estimated Time",
     audioNotifications: "Audio Notifications",
     volume: "Volume",
-    notificationSound: "Notification Sound",
-    soundDefault: "Default",
-    soundCrisp: "Crisp Bell",
-    soundBell: "Bell",
-    soundChime: "Chime",
     urgentTime: "Urgent Time",
     autoRefreshInterval: "Auto Refresh Interval",
     min: "min",
@@ -384,13 +379,6 @@ const enUS: Messages = {
 
   confirmModal: {
     cancel: "Cancel",
-  },
-
-  stats: {
-    pending: "Pending",
-    preparing: "Preparing",
-    completed: "Completed",
-    urgentOrders: "Urgent",
   },
 
   offlineStatus: {

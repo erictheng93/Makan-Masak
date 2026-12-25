@@ -115,3 +115,23 @@ describe("kitchen LoginView shop mode", () => {
     );
   });
 });
+
+describe("kitchen LoginView empty fields", () => {
+  it("keeps the button usable and says which fields are missing", async () => {
+    const wrapper = mount(LoginView);
+    await flushPromises();
+    const button = wrapper.get('button[type="submit"]');
+    expect(button.attributes("disabled")).toBeUndefined();
+
+    await wrapper.find("form").trigger("submit");
+
+    expect(login).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("login.usernameRequired");
+    expect(wrapper.text()).toContain("login.passwordRequired");
+    expect(wrapper.get("#username").attributes("aria-invalid")).toBe("true");
+    expect(wrapper.get("#password").attributes("aria-invalid")).toBe("true");
+
+    await wrapper.find("#username").setValue("chef1");
+    expect(wrapper.text()).not.toContain("login.usernameRequired");
+  });
+});

@@ -111,6 +111,8 @@ const zhTW = {
   },
 
   login: {
+    usernameRequired: "請輸入用戶名稱",
+    passwordRequired: "請輸入密碼",
     title: "廚房顯示系統",
     subtitle: "Kitchen Display System",
     username: "用戶名稱",
@@ -201,8 +203,6 @@ const zhTW = {
     markCompleteBtn: "標記完成",
     awaitingPickup: "待取餐",
     viewDetails: "查看詳情",
-    deliveryInfo: "🛵 外送資訊",
-    takeawayNote: "🛍️ 外帶訂單 — 請準備打包",
     notes: "備註:",
     startAll: "開始全部製作",
     completeAll: "全部已完成",
@@ -323,7 +323,7 @@ const zhTW = {
     yesterday: "昨天",
     thisWeek: "本週",
     totalOrders: "總訂單",
-    avgPrepTime: "平均製作 (min)",
+    avgPrepTime: "平均製作（分鐘）",
     onTimeRate: "準時率",
     noRecords: "尚無訂單紀錄",
     noRecordsHint: "選擇的時間範圍內沒有已完成的訂單",
@@ -343,11 +343,6 @@ const zhTW = {
     showEstimatedTime: "顯示預估時間",
     audioNotifications: "音效通知",
     volume: "音量",
-    notificationSound: "通知音效",
-    soundDefault: "預設",
-    soundCrisp: "清脆鈴聲",
-    soundBell: "鈴鐺",
-    soundChime: "提示音",
     urgentTime: "緊急時間",
     autoRefreshInterval: "自動刷新間隔",
     min: "分",
@@ -378,13 +373,6 @@ const zhTW = {
 
   confirmModal: {
     cancel: "取消",
-  },
-
-  stats: {
-    pending: "待處理",
-    preparing: "製作中",
-    completed: "已完成",
-    urgentOrders: "緊急訂單",
   },
 
   offlineStatus: {

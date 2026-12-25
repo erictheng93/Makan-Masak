@@ -1,21 +1,14 @@
 <template>
   <div
-    class="kitchen-page ui-page bg-ios-bg min-h-screen flex items-center justify-center p-4"
+    class="kitchen-page flex min-h-screen items-center justify-center bg-ios-bg p-4"
   >
-    <div class="max-w-sm w-full">
-      <!-- App Icon & Title -->
-      <div class="flex flex-col items-center mb-8">
-        <div
-          class="w-20 h-20 rounded-[22px] bg-gradient-to-br from-ios-blue to-ios-green shadow-[0_8px_30px_rgba(0,122,255,0.08)] flex items-center justify-center mb-4"
-        >
-          <ChefHat class="w-10 h-10 text-white" />
-        </div>
-        <h1 class="text-2xl font-extrabold text-ios-text mb-1">
-          {{ t("login.title") }}
-        </h1>
+    <div class="w-full max-w-sm">
+      <div class="mb-6 flex flex-col items-center text-center">
+        <BrandMark class="mb-4 h-16 w-16" />
+        <h1 class="text-2xl font-bold">{{ t("login.title") }}</h1>
         <p class="text-sm text-ios-secondary">{{ t("login.subtitle") }}</p>
-        <div v-if="shopName" class="mt-3 text-center" data-testid="login-shop">
-          <p class="text-base font-semibold text-ios-text">{{ shopName }}</p>
+        <div v-if="shopName" class="mt-3" data-testid="login-shop">
+          <p class="text-base font-semibold">{{ shopName }}</p>
           <button
             v-if="!routeSlug"
             type="button"
@@ -28,59 +21,63 @@
         </div>
       </div>
 
-      <!-- Login Form Card -->
       <div class="ui-panel p-6">
-        <form class="space-y-4" @submit.prevent="handleLogin">
-          <!-- Username Field -->
+        <form class="space-y-4" novalidate @submit.prevent="handleLogin">
           <div>
-            <label
-              for="username"
-              class="text-sm font-semibold text-ios-text mb-1.5 block"
-            >
-              {{ t("login.username") }}
-            </label>
+            <label class="label" for="username">{{
+              t("login.username")
+            }}</label>
             <div class="relative">
-              <div
-                class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none"
-              >
-                <User class="w-4.5 h-4.5 text-ios-tertiary" />
-              </div>
+              <User
+                class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ios-secondary"
+                aria-hidden="true"
+              />
               <input
                 id="username"
                 v-model="credentials.username"
                 type="text"
-                required
                 autocomplete="username"
+                aria-required="true"
+                :aria-invalid="missing.username"
+                :aria-describedby="
+                  missing.username ? 'username-error' : undefined
+                "
                 :placeholder="t('login.usernamePlaceholder')"
                 :disabled="isLoading"
-                class="w-full pl-10"
+                class="w-full !pl-10"
               />
             </div>
+            <p
+              v-if="missing.username"
+              id="username-error"
+              class="ui-field-error"
+            >
+              {{ t("login.usernameRequired") }}
+            </p>
           </div>
 
-          <!-- Password Field -->
           <div>
-            <label
-              for="password"
-              class="text-sm font-semibold text-ios-text mb-1.5 block"
-            >
-              {{ t("login.password") }}
-            </label>
+            <label class="label" for="password">{{
+              t("login.password")
+            }}</label>
             <div class="relative">
-              <div
-                class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none"
-              >
-                <Lock class="w-4.5 h-4.5 text-ios-tertiary" />
-              </div>
+              <Lock
+                class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ios-secondary"
+                aria-hidden="true"
+              />
               <input
                 id="password"
                 v-model="credentials.password"
                 :type="showPassword ? 'text' : 'password'"
-                required
                 autocomplete="current-password"
+                aria-required="true"
+                :aria-invalid="missing.password"
+                :aria-describedby="
+                  missing.password ? 'password-error' : undefined
+                "
                 :placeholder="t('login.passwordPlaceholder')"
                 :disabled="isLoading"
-                class="w-full pl-10 pr-10"
+                class="w-full !pl-10 !pr-12"
               />
               <button
                 :aria-label="
@@ -91,51 +88,46 @@
                 class="btn-ghost btn-icon absolute inset-y-0 right-0"
                 @click="showPassword = !showPassword"
               >
-                <Eye
-                  v-if="showPassword"
-                  class="w-4.5 h-4.5 text-ios-tertiary hover:text-ios-secondary transition-colors"
-                />
-                <EyeOff
-                  v-else
-                  class="w-4.5 h-4.5 text-ios-tertiary hover:text-ios-secondary transition-colors"
+                <component
+                  :is="showPassword ? Eye : EyeOff"
+                  class="h-4 w-4"
+                  aria-hidden="true"
                 />
               </button>
             </div>
+            <p
+              v-if="missing.password"
+              id="password-error"
+              class="ui-field-error"
+            >
+              {{ t("login.passwordRequired") }}
+            </p>
           </div>
 
-          <!-- Error Message -->
-          <div
+          <p
             v-if="errorMessage"
-            class="flex items-center gap-2 bg-ios-red/10 rounded-xl px-4 py-3"
+            role="alert"
+            class="flex items-center gap-2 text-sm text-ios-red"
           >
-            <AlertTriangle class="w-4 h-4 text-ios-red flex-shrink-0" />
-            <span class="text-ios-red text-sm">{{ errorMessage }}</span>
-          </div>
+            <AlertTriangle class="h-4 w-4 shrink-0" aria-hidden="true" />
+            {{ errorMessage }}
+          </p>
 
-          <!-- Login Button -->
           <button
             type="submit"
-            :disabled="isLoading || !canSubmit"
-            class="w-full bg-blue-700 text-white rounded-full py-4 font-bold text-base min-h-[44px] flex items-center justify-center gap-2 transition-opacity disabled:opacity-50 active:scale-[0.98] transition-transform mt-2"
+            :disabled="isLoading || shopInvalid"
+            class="btn-primary btn-lg w-full"
           >
-            <div
-              v-if="isLoading"
-              class="w-4.5 h-4.5 border-2 border-white border-t-transparent rounded-full animate-spin"
-            />
-            <span>{{
-              isLoading ? t("login.loggingIn") : t("login.loginButton")
-            }}</span>
+            {{ isLoading ? t("login.loggingIn") : t("login.loginButton") }}
           </button>
         </form>
 
-        <!-- Footer -->
-        <p class="text-xs text-ios-secondary mt-5 text-center">
+        <p class="mt-4 text-center text-xs text-ios-secondary">
           {{ t("login.roleNote") }}
         </p>
       </div>
 
-      <!-- System Info -->
-      <div class="mt-6 text-center text-xs text-ios-secondary space-y-1">
+      <div class="mt-6 space-y-1 text-center text-xs text-ios-secondary">
         <p>{{ t("login.systemInfo") }}</p>
         <p>{{ t("login.helpNote") }}</p>
       </div>
@@ -147,14 +139,8 @@
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "vue-toastification";
-import {
-  ChefHat,
-  User,
-  Lock,
-  Eye,
-  EyeOff,
-  AlertTriangle,
-} from "lucide-vue-next";
+import BrandMark from "@makanmasak/shared/components/BrandMark.vue";
+import { User, Lock, Eye, EyeOff, AlertTriangle } from "lucide-vue-next";
 import { useAuthStore } from "@/stores/auth";
 import { useI18n } from "@/i18n";
 import { resolveKitchenLoginError } from "@/utils/login-error";
@@ -209,19 +195,18 @@ const loadShop = async () => {
   }
 };
 
-// Computed
-const canSubmit = computed(() => {
-  return (
-    credentials.value.username.trim() !== "" &&
-    credentials.value.password.trim() !== "" &&
-    !isLoading.value &&
-    !shopInvalid.value
-  );
-});
+// Field errors appear after a submit, and clear as soon as the field is filled.
+const submitted = ref(false);
+const missing = computed(() => ({
+  username: submitted.value && !credentials.value.username.trim(),
+  password: submitted.value && !credentials.value.password.trim(),
+}));
 
 // Methods
 const handleLogin = async () => {
-  if (!canSubmit.value) return;
+  if (isLoading.value || shopInvalid.value) return;
+  submitted.value = true;
+  if (missing.value.username || missing.value.password) return;
 
   errorMessage.value = "";
   isLoading.value = true;
@@ -247,17 +232,13 @@ const handleLogin = async () => {
   } catch (error: unknown) {
     console.error("Login failed:", error);
     errorMessage.value = resolveKitchenLoginError(error, t);
+    // The password is cleared on purpose; that is not a missing field.
+    submitted.value = false;
 
     // 清除密碼欄位
     credentials.value.password = "";
   } finally {
     isLoading.value = false;
-  }
-};
-
-const handleKeyDown = (event: KeyboardEvent) => {
-  if (event.key === "Enter" && canSubmit.value) {
-    handleLogin();
   }
 };
 
@@ -277,9 +258,6 @@ onMounted(async () => {
     }
   }
 
-  // 設置鍵盤監聽
-  document.addEventListener("keydown", handleKeyDown);
-
   // 聚焦到用戶名稱欄位
   focusTimer = setTimeout(() => {
     // A test that never unmounts the view leaves this to fire after jsdom is
@@ -296,6 +274,5 @@ onMounted(async () => {
 // after a test unmounted the page, failing CI with an uncaught error).
 onUnmounted(() => {
   clearTimeout(focusTimer);
-  document.removeEventListener("keydown", handleKeyDown);
 });
 </script>
