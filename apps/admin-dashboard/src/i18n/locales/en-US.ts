@@ -184,10 +184,8 @@ const enUS: Messages = {
     allStatus: "All Status",
     statusActive: "Active",
     statusInactive: "Inactive",
-    actionUnpublish: "Take off sale",
     moreActions: "More actions",
     manageCategories: "Manage categories",
-    actionPublish: "Put on sale",
     available: "Available",
     soldOut: "Sold Out",
     metrics: {
@@ -201,6 +199,9 @@ const enUS: Messages = {
     empty: {
       title: "No Menu Items",
       subtitle: "Click the button above to add menu items",
+      filteredTitle: "No matching dishes",
+      filteredSubtitle: "Try another word, or clear the filters.",
+      clearFilters: "Clear filters",
     },
     form: {
       categoryName: "Category Name",
@@ -279,6 +280,16 @@ const enUS: Messages = {
       categoryVisible: "Show on customer menu",
       categoryVisibleHint: "Customers can see this category",
       categoryHiddenHint: "Hidden from customers — still editable here",
+      sections: {
+        basics: "Basics",
+        photo: "Photo",
+        pricing: "Price and availability",
+        more: "More",
+      },
+      catalogType: "Type",
+      typeDish: "Dish",
+      typeProduct: "Product",
+      missingGroup: "Missing option group",
     },
     upload: {
       selectFile: "Select file",
@@ -329,12 +340,10 @@ const enUS: Messages = {
       title: "Categories",
       add: "Add",
       allItems: "All Items",
-      totalItems: "{count} total",
       noItems: "No items yet",
-      allAvailable: "All available",
-      mixedStatus: "{available} available · {unavailable} unavailable",
       hidden: "Hidden",
       hiddenHint: "Not shown to customers",
+      soldOutCount: "{count} sold out",
     },
     toast: {
       categoryCreated: "Category created",
@@ -344,6 +353,8 @@ const enUS: Messages = {
       itemUpdated: "Item updated",
       itemDeleted: "Item deleted",
       itemsImported: "Imported {count} items",
+      soldOut: "“{name}” marked as sold out",
+      backInStock: "“{name}” is available again",
     },
     errors: {
       fetchFailed: "Failed to load menu",
@@ -397,16 +408,22 @@ const enUS: Messages = {
     },
     itemsHeader: {
       filterAll: "All",
-      filterAvailable: "Available",
-      filterUnavailable: "Unavailable",
-      searchPlaceholder: "Search items...",
-      addItem: "Add Item",
       itemCount: "{count} items",
     },
-    stats: {
-      categories: "categories",
-      items: "items",
-      available: "available",
+    outOfStock: "Out of stock",
+    filterLabel: "Filter by availability",
+    discard: {
+      title: "Discard changes?",
+      message: "What you typed has not been saved.",
+      confirm: "Discard",
+      keep: "Keep editing",
+    },
+    marketGap: {
+      title: "Missing from market search",
+      body: "Add dishes or products and keep them available so this shop is easier to find in {market} search.",
+      market: "the market",
+      next: "Products for {market} are filled in. Go back to market quality and rebuild the search index so diners can find them now.",
+      return: "Back to market quality",
     },
   },
   orders: {
@@ -5981,6 +5998,26 @@ const enUS: Messages = {
     optional: "Optional",
     noRecipeEntries:
       "No ingredients added yet. Search and add ingredients above.",
+    empty: {
+      title: "No ingredients yet",
+      description:
+        "Add ingredients to track stock, set recipes and forecast what you need.",
+      filteredTitle: "No matching ingredients",
+      filteredDescription: "Try another word, or clear the filters.",
+      clearFilters: "Clear filters",
+    },
+    toast: {
+      saved: "Ingredient saved",
+      deleted: "“{name}” deleted",
+      imported: "{count} ingredients imported",
+      stockAdjusted: "Stock updated",
+    },
+    saveFailed: "Could not save the ingredient",
+    deleteFailed: "Could not delete the ingredient",
+    unitPlaceholder: "kg, g, ml, portion",
+    categoryPlaceholder: "Meat, vegetables, seasoning",
+    bulkImportExample: "Chicken breast,kg,Meat,120,Wong Butcher,5,10",
+    bulkImportLineError: "Line {line}: a name and a unit are required",
   },
   forecast: {
     generating: "Generating…",

@@ -180,10 +180,8 @@ const zhTWCore = {
     allStatus: "全部狀態",
     statusActive: "上架中",
     statusInactive: "已下架",
-    actionUnpublish: "下架",
     moreActions: "更多操作",
     manageCategories: "管理分類",
-    actionPublish: "上架",
     available: "供應中",
     soldOut: "已售完",
     metrics: {
@@ -197,6 +195,9 @@ const zhTWCore = {
     empty: {
       title: "尚無菜品",
       subtitle: "點擊上方按鈕新增菜品",
+      filteredTitle: "沒有符合的菜品",
+      filteredSubtitle: "換個關鍵字，或清除篩選條件。",
+      clearFilters: "清除篩選",
     },
     form: {
       originalPrice: "原價",
@@ -274,6 +275,16 @@ const zhTWCore = {
       categoryVisible: "顯示於顧客菜單",
       categoryVisibleHint: "顧客可以看到此分類",
       categoryHiddenHint: "顧客看不到此分類，你仍可在此編輯",
+      sections: {
+        basics: "基本資料",
+        photo: "照片",
+        pricing: "價格與供應",
+        more: "更多",
+      },
+      catalogType: "類型",
+      typeDish: "餐點",
+      typeProduct: "商品",
+      missingGroup: "找不到的選項組",
     },
     upload: {
       selectFile: "選擇檔案",
@@ -321,12 +332,10 @@ const zhTWCore = {
       title: "分類管理",
       add: "新增",
       allItems: "所有菜品",
-      totalItems: "共 {count} 項",
       noItems: "尚無菜品",
-      allAvailable: "全部供應中",
-      mixedStatus: "{available} 供應中 · {unavailable} 已停售",
       hidden: "已隱藏",
       hiddenHint: "顧客看不到此分類",
+      soldOutCount: "{count} 道已售完",
     },
     toast: {
       categoryCreated: "分類已新增",
@@ -336,6 +345,8 @@ const zhTWCore = {
       itemUpdated: "菜品已更新",
       itemDeleted: "菜品已刪除",
       itemsImported: "已匯入 {count} 個商品",
+      soldOut: "「{name}」已標記為售完",
+      backInStock: "「{name}」已恢復供應",
     },
     errors: {
       fetchFailed: "載入菜單失敗",
@@ -387,16 +398,22 @@ const zhTWCore = {
     },
     itemsHeader: {
       filterAll: "全部",
-      filterAvailable: "供應中",
-      filterUnavailable: "已停售",
-      searchPlaceholder: "搜尋菜品...",
-      addItem: "新增菜品",
       itemCount: "{count} 項菜品",
     },
-    stats: {
-      categories: "分類",
-      items: "菜品",
-      available: "供應中",
+    outOfStock: "庫存用完",
+    filterLabel: "依供應狀態篩選",
+    discard: {
+      title: "放棄修改？",
+      message: "你輸入的內容還沒有儲存。",
+      confirm: "放棄修改",
+      keep: "繼續編輯",
+    },
+    marketGap: {
+      title: "市場搜尋缺商品",
+      body: "新增可販售餐點或商品並保持上架後，這間店鋪會更容易出現在 {market} 搜尋結果。",
+      market: "夜市/商圈",
+      next: "已補齊 {market} 的商品資料。請回到市場公開品質並重建搜尋索引，讓顧客搜尋立即包含這批商品。",
+      return: "回市場公開品質",
     },
   },
 
@@ -5972,6 +5989,25 @@ const zhTWCore = {
     quantity: "用量",
     optional: "可選",
     noRecipeEntries: "尚未新增食材。請在上方搜尋並新增食材。",
+    empty: {
+      title: "還沒有食材",
+      description: "新增食材後，可以追蹤庫存、設定配方並預測用量。",
+      filteredTitle: "沒有符合的食材",
+      filteredDescription: "換個關鍵字，或清除篩選條件。",
+      clearFilters: "清除篩選",
+    },
+    toast: {
+      saved: "食材已儲存",
+      deleted: "「{name}」已刪除",
+      imported: "已匯入 {count} 項食材",
+      stockAdjusted: "庫存已更新",
+    },
+    saveFailed: "食材儲存失敗",
+    deleteFailed: "食材刪除失敗",
+    unitPlaceholder: "kg、g、ml、份",
+    categoryPlaceholder: "肉類、蔬菜、調味料",
+    bulkImportExample: "雞胸肉,kg,肉類,120,王記肉鋪,5,10",
+    bulkImportLineError: "第 {line} 列：至少要有名稱和單位",
   },
 
   // 需求預測

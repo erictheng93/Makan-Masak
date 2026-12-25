@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { mount, flushPromises } from "@vue/test-utils";
+import { config, mount, flushPromises } from "@vue/test-utils";
 import { ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import OptionGroupsView from "./OptionGroupsView.vue";
@@ -69,6 +69,8 @@ vi.mock("vue-toastification", () => ({
   useToast: () => ({ success: toastSuccess, error: toastError }),
 }));
 
+config.global.stubs = { teleport: true };
+
 function group(overrides: Record<string, unknown> = {}) {
   return {
     id: "group-sweet",
@@ -101,8 +103,9 @@ function respondWith(groups: unknown[]) {
   get.mockResolvedValue({ data: { success: true, data: groups } });
 }
 
+// Attached, so a key pressed in a dialog reaches its document listener.
 async function mountView() {
-  const wrapper = mount(OptionGroupsView);
+  const wrapper = mount(OptionGroupsView, { attachTo: document.body });
   await flushPromises();
   return wrapper;
 }
@@ -110,6 +113,7 @@ async function mountView() {
 describe("OptionGroupsView", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    document.body.innerHTML = "";
     respondWith([]);
     post.mockResolvedValue({ data: { success: true } });
     put.mockResolvedValue({ data: { success: true } });
@@ -146,9 +150,7 @@ describe("OptionGroupsView", () => {
       .get('[data-testid="group-modal"]')
       .trigger("keydown", { key: "Escape" });
     expect(confirmation.modalState.value).toBe(pending);
-    expect(confirmation.modalState.value?.message).toBe(
-      "confirmations.unsavedChanges",
-    );
+    expect(confirmation.modalState.value?.message).toBe("menu.discard.message");
     confirmation.close(false);
     await flushPromises();
     expect(wrapper.vm.showGroupModal).toBe(true);
@@ -272,7 +274,7 @@ describe("OptionGroupsView", () => {
 
     await wrapper
       .get('[data-testid="toggle-choice-choice-half"]')
-      .trigger("click");
+      .trigger("change");
     await flushPromises();
 
     expect(patch).toHaveBeenCalledWith("/menu/option-choices/choice-half", {

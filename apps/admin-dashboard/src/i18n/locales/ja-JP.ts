@@ -182,10 +182,8 @@ const jaJP: Messages = {
     allStatus: "全ステータス",
     statusActive: "提供中",
     statusInactive: "非公開",
-    actionUnpublish: "販売停止",
     moreActions: "その他の操作",
     manageCategories: "カテゴリを管理",
-    actionPublish: "販売再開",
     available: "提供中",
     soldOut: "売り切れ",
     metrics: {
@@ -199,6 +197,9 @@ const jaJP: Messages = {
     empty: {
       title: "メニューがありません",
       subtitle: "上のボタンをクリックしてメニューを追加してください",
+      filteredTitle: "該当する料理がありません",
+      filteredSubtitle: "別のキーワードを試すか、絞り込みを解除してください。",
+      clearFilters: "絞り込みを解除",
     },
     form: {
       originalPrice: "定価",
@@ -277,6 +278,16 @@ const jaJP: Messages = {
       categoryVisible: "お客様のメニューに表示",
       categoryVisibleHint: "お客様はこのカテゴリを閲覧できます",
       categoryHiddenHint: "お客様には表示されませんが、ここで編集できます",
+      sections: {
+        basics: "基本情報",
+        photo: "写真",
+        pricing: "価格と提供状況",
+        more: "その他",
+      },
+      catalogType: "種類",
+      typeDish: "料理",
+      typeProduct: "商品",
+      missingGroup: "見つからないオプショングループ",
     },
     upload: {
       selectFile: "Select file",
@@ -325,12 +336,10 @@ const jaJP: Messages = {
       title: "Categories",
       add: "Add",
       allItems: "All Items",
-      totalItems: "{count} total",
       noItems: "No items yet",
-      allAvailable: "All available",
-      mixedStatus: "{available} available · {unavailable} unavailable",
       hidden: "非表示",
       hiddenHint: "お客様には表示されません",
+      soldOutCount: "{count}品が売り切れ",
     },
     toast: {
       categoryCreated: "Category created",
@@ -340,6 +349,8 @@ const jaJP: Messages = {
       itemUpdated: "Item updated",
       itemDeleted: "Item deleted",
       itemsImported: "Imported {count} items",
+      soldOut: "「{name}」を売り切れにしました",
+      backInStock: "「{name}」の提供を再開しました",
     },
     errors: {
       fetchFailed: "Failed to load menu",
@@ -393,16 +404,22 @@ const jaJP: Messages = {
     },
     itemsHeader: {
       filterAll: "All",
-      filterAvailable: "Available",
-      filterUnavailable: "Unavailable",
-      searchPlaceholder: "Search items...",
-      addItem: "Add Item",
       itemCount: "{count} items",
     },
-    stats: {
-      categories: "categories",
-      items: "items",
-      available: "available",
+    outOfStock: "在庫切れ",
+    filterLabel: "提供状況で絞り込む",
+    discard: {
+      title: "変更を破棄しますか？",
+      message: "入力した内容はまだ保存されていません。",
+      confirm: "破棄する",
+      keep: "編集を続ける",
+    },
+    marketGap: {
+      title: "マーケット検索に商品がありません",
+      body: "料理や商品を追加して提供中にすると、この店舗は{market}の検索で見つかりやすくなります。",
+      market: "夜市・商圏",
+      next: "{market}の商品情報がそろいました。マーケット公開品質に戻って検索インデックスを再構築すると、すぐに検索に反映されます。",
+      return: "マーケット公開品質に戻る",
     },
   },
   orders: {
@@ -5860,6 +5877,27 @@ const jaJP: Messages = {
     optional: "任意",
     noRecipeEntries:
       "食材がまだ追加されていません。上から検索して追加してください。",
+    empty: {
+      title: "食材はまだありません",
+      description:
+        "食材を追加すると、在庫の管理、レシピの設定、使用量の予測ができます。",
+      filteredTitle: "該当する食材がありません",
+      filteredDescription:
+        "別のキーワードを試すか、絞り込みを解除してください。",
+      clearFilters: "絞り込みを解除",
+    },
+    toast: {
+      saved: "食材を保存しました",
+      deleted: "「{name}」を削除しました",
+      imported: "{count}件の食材を取り込みました",
+      stockAdjusted: "在庫を更新しました",
+    },
+    saveFailed: "食材を保存できませんでした",
+    deleteFailed: "食材を削除できませんでした",
+    unitPlaceholder: "kg、g、ml、人前",
+    categoryPlaceholder: "肉、野菜、調味料",
+    bulkImportExample: "鶏むね肉,kg,肉,120,王精肉店,5,10",
+    bulkImportLineError: "{line}行目：名称と単位が必要です",
   },
   forecast: {
     generating: "生成中…",
