@@ -155,6 +155,12 @@ vi.mock("@/services/menuApi", () => ({
   },
 }));
 
+vi.mock("@/components/ActiveOrderRow.vue", () => ({
+  default: {
+    props: ["restaurantId"],
+    template: '<div data-testid="active-order" :data-shop="restaurantId" />',
+  },
+}));
 vi.mock("@/components/MenuItemCard.vue", () => ({
   default: {
     props: ["item"],
@@ -367,6 +373,10 @@ describe("MenuView table validation", () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain("Part 1 Smoke Restaurant");
+    // A diner back for more still finds the order already placed here.
+    expect(
+      wrapper.get('[data-testid="active-order"]').attributes("data-shop"),
+    ).toBe("restaurant-1");
     expect(wrapper.text()).toContain("A1");
     expect(wrapper.text()).toContain("Part 1 Test Nasi Lemak");
     expect(wrapper.text()).toContain("Part 1 Test Teh Tarik");

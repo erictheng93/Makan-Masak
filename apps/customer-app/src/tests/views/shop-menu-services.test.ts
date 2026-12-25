@@ -92,6 +92,13 @@ vi.mock("@/utils/seoMeta", () => ({
   applyShopMenuSeoMeta: vi.fn(),
 }));
 
+vi.mock("@/components/ActiveOrderRow.vue", () => ({
+  default: {
+    props: ["restaurantId"],
+    template: '<div data-testid="active-order" :data-shop="restaurantId" />',
+  },
+}));
+
 vi.mock("@/components/MenuItemCard.vue", () => ({
   default: {
     props: ["item", "isFeatured", "anchorId"],
@@ -577,6 +584,16 @@ describe("ShopMenuView service items", () => {
       wrapper.get('[data-testid="shop-market-type-jingming"]').text(),
     ).toBe("markets.type.commercial_district");
     expect(marketContext.text()).toContain("B-02");
+  });
+
+  it("leads back to an order still under way at this shop", () => {
+    const wrapper = mount(ShopMenuView, {
+      props: { restaurantId: "restaurant-1" },
+    });
+
+    expect(
+      wrapper.get('[data-testid="active-order"]').attributes("data-shop"),
+    ).toBe("restaurant-1");
   });
 
   it("confirms a dish in the cart without covering the page", async () => {
