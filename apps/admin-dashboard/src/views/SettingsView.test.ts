@@ -19,6 +19,9 @@ vi.mock("@/i18n", () => ({
 }));
 
 const toastSuccess = vi.fn();
+const confirmModal = vi.hoisted(() => vi.fn(async () => true));
+const routerReplace = vi.hoisted(() => vi.fn());
+const leaveGuards = vi.hoisted(() => [] as Array<() => unknown>);
 const toastError = vi.fn();
 
 vi.mock("vue-toastification", () => ({
@@ -29,9 +32,7 @@ vi.mock("vue-toastification", () => ({
 }));
 
 vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
-  useConfirmModal: () => ({
-    confirm: vi.fn().mockResolvedValue(true),
-  }),
+  useConfirmModal: () => ({ confirm: confirmModal }),
 }));
 
 vi.mock("@/stores/auth", () => ({
@@ -40,7 +41,8 @@ vi.mock("@/stores/auth", () => ({
 
 vi.mock("vue-router", () => ({
   useRoute: vi.fn(),
-  useRouter: vi.fn(() => ({ push: vi.fn() })),
+  useRouter: vi.fn(() => ({ push: vi.fn(), replace: routerReplace })),
+  onBeforeRouteLeave: (guard: () => unknown) => leaveGuards.push(guard),
 }));
 
 vi.mock("@/services/api", () => ({
@@ -107,6 +109,12 @@ function apiGetResponse<T>(data: T): AxiosResponse<ApiResponse<T>> {
     headers: new AxiosHeaders(),
     config: { headers: new AxiosHeaders() },
   };
+}
+
+/** Saving is off until something changed, so touch a field nothing asserts on. */
+async function editAndSave(wrapper: VueWrapper) {
+  await wrapper.get('input[type="tel"]').setValue("0912345678");
+  await wrapper.get('[data-testid="settings-save"]').trigger("click");
 }
 
 // No test in this file asserts on these three panels' own output, and each of
@@ -353,20 +361,13 @@ describe("SettingsView guest ordering availability", () => {
 
   it("defaults automatic confirmation off when the restaurant has not saved it", async () => {
     const wrapper = await mountSettings();
-    const autoConfirmCheckbox = wrapper
-      .findAll<HTMLInputElement>('input[type="checkbox"]')
-      .find((input) =>
-        input.element.parentElement?.parentElement?.textContent?.includes(
-          "settings.orders.autoConfirm",
-        ),
-      );
+    const autoConfirmCheckbox = wrapper.get<HTMLInputElement>(
+      '[data-testid="settings-auto-confirm"]',
+    );
 
-    expect(autoConfirmCheckbox?.element.checked).toBe(false);
+    expect(autoConfirmCheckbox.element.checked).toBe(false);
 
-    await wrapper
-      .findAll("button")
-      .find((button) => button.text() === "settings.saveSettings")
-      ?.trigger("click");
+    await editAndSave(wrapper);
     await flushPromises();
 
     expect(api.put).toHaveBeenCalledWith(
@@ -390,20 +391,13 @@ describe("SettingsView guest ordering availability", () => {
       ),
     );
     const wrapper = await mountSettings();
-    const checkbox = wrapper
-      .findAll<HTMLInputElement>('input[type="checkbox"]')
-      .find((input) =>
-        input.element.parentElement?.parentElement?.textContent?.includes(
-          "settings.orders.autoConfirm",
-        ),
-      );
-    expect(checkbox?.element.checked).toBe(true);
+    const checkbox = wrapper.get<HTMLInputElement>(
+      '[data-testid="settings-auto-confirm"]',
+    );
+    expect(checkbox.element.checked).toBe(true);
 
-    await checkbox?.setValue(false);
-    await wrapper
-      .findAll("button")
-      .find((button) => button.text() === "settings.saveSettings")
-      ?.trigger("click");
+    await checkbox.setValue(false);
+    await editAndSave(wrapper);
     await flushPromises();
 
     expect(api.put).toHaveBeenCalledWith(
@@ -434,10 +428,7 @@ describe("SettingsView guest ordering availability", () => {
         ),
       );
       const wrapper = await mountSettings();
-      await wrapper
-        .findAll("button")
-        .find((button) => button.text() === "settings.saveSettings")
-        ?.trigger("click");
+      await editAndSave(wrapper);
       await flushPromises();
       expect(api.put).toHaveBeenCalledWith(
         "/restaurants/restaurant-1",
@@ -457,20 +448,13 @@ describe("SettingsView guest ordering availability", () => {
   it("saves the guest ordering switch to both restaurant availability gates", async () => {
     const wrapper = await mountSettings();
 
-    const guestOrderingCheckbox = wrapper
-      .findAll<HTMLInputElement>('input[type="checkbox"]')
-      .find((input) =>
-        input.element.parentElement?.parentElement?.textContent?.includes(
-          "settings.orders.acceptGuestOrders",
-        ),
-      );
-    expect(guestOrderingCheckbox?.element.checked).toBe(false);
+    const guestOrderingCheckbox = wrapper.get<HTMLInputElement>(
+      '[data-testid="settings-accept-guest-orders"]',
+    );
+    expect(guestOrderingCheckbox.element.checked).toBe(false);
 
-    await guestOrderingCheckbox?.setValue(true);
-    await wrapper
-      .findAll("button")
-      .find((button) => button.text() === "settings.saveSettings")
-      ?.trigger("click");
+    await guestOrderingCheckbox.setValue(true);
+    await editAndSave(wrapper);
     await flushPromises();
 
     expect(api.put).toHaveBeenCalledWith(
@@ -499,9 +483,7 @@ describe("SettingsView guest ordering availability", () => {
     await wrapper
       .get('[data-testid="settings-district"]')
       .setValue("Bukit Bintang");
-    const save = wrapper
-      .findAll("button")
-      .find((button) => button.text() === "settings.saveSettings")!;
+    const save = wrapper.get('[data-testid="settings-save"]');
     await save.trigger("click");
     await flushPromises();
     expect(api.put).toHaveBeenCalledWith(
@@ -529,10 +511,7 @@ describe("SettingsView guest ordering availability", () => {
   it("sends the fields the form edits, not just the three it used to", async () => {
     const wrapper = await mountSettings();
 
-    await wrapper
-      .findAll("button")
-      .find((button) => button.text() === "settings.saveSettings")
-      ?.trigger("click");
+    await editAndSave(wrapper);
     await flushPromises();
 
     const body = vi.mocked(api.put).mock.calls[0][1] as {
@@ -573,10 +552,7 @@ describe("SettingsView guest ordering availability", () => {
   it("sends zero for the minimum spend when the toggle is off", async () => {
     const wrapper = await mountSettings();
 
-    await wrapper
-      .findAll("button")
-      .find((button) => button.text() === "settings.saveSettings")
-      ?.trigger("click");
+    await editAndSave(wrapper);
     await flushPromises();
 
     const body = vi.mocked(api.put).mock.calls[0][1] as {
@@ -634,10 +610,7 @@ describe("SettingsView guest ordering availability", () => {
     }
 
     async function saveAndReadCurrency(wrapper: VueWrapper) {
-      await wrapper
-        .findAll("button")
-        .find((button) => button.text() === "settings.saveSettings")
-        ?.trigger("click");
+      await editAndSave(wrapper);
       await flushPromises();
       const body = vi.mocked(api.put).mock.calls[0][1] as {
         settings: { currency: string };
@@ -723,10 +696,7 @@ describe("SettingsView guest ordering availability", () => {
     await wrapper
       .get('[data-testid="settings-service-charge-rate"]')
       .setValue(10);
-    await wrapper
-      .findAll("button")
-      .find((button) => button.text() === "settings.saveSettings")
-      ?.trigger("click");
+    await editAndSave(wrapper);
     await flushPromises();
 
     const body = vi.mocked(api.put).mock.calls[0][1] as {
@@ -792,10 +762,7 @@ describe("SettingsView guest ordering availability", () => {
     expect(select.element.value).toBe("Asia/Tokyo");
 
     await select.setValue("Asia/Ho_Chi_Minh");
-    await wrapper
-      .findAll("button")
-      .find((button) => button.text() === "settings.saveSettings")
-      ?.trigger("click");
+    await editAndSave(wrapper);
     await flushPromises();
 
     const body = vi.mocked(api.put).mock.calls[0][1] as {
@@ -829,10 +796,7 @@ describe("SettingsView guest ordering availability", () => {
   it("leaves business hours alone when the hours fields were not touched", async () => {
     const wrapper = await mountSettings();
 
-    await wrapper
-      .findAll("button")
-      .find((button) => button.text() === "settings.saveSettings")
-      ?.trigger("click");
+    await editAndSave(wrapper);
     await flushPromises();
 
     const body = vi.mocked(api.put).mock.calls[0][1] as Record<string, unknown>;
@@ -964,7 +928,7 @@ describe("SettingsView shop QR management", () => {
         ),
       );
 
-    expect(desktopCheckbox?.isVisible()).toBe(false);
+    expect(desktopCheckbox.isVisible()).toBe(false);
   });
 
   it("blocks enabling shop mode until at least one fulfillment method is enabled", async () => {
@@ -1014,7 +978,7 @@ describe("SettingsView shop QR management", () => {
           "settings.qrcode.enableShopMode",
         ),
       );
-    await shopModeCheckbox?.setValue(true);
+    await shopModeCheckbox.setValue(true);
     await flushPromises();
 
     expect(api.put).not.toHaveBeenCalledWith(
@@ -1057,5 +1021,87 @@ describe("SettingsView sign-in methods card", () => {
     expect(owner.find('[data-testid="signin-stub"]').exists()).toBe(true);
     const cashier = await mountAs(4);
     expect(cashier.find('[data-testid="signin-stub"]').exists()).toBe(false);
+  });
+});
+
+describe("SettingsView saving and navigation", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    leaveGuards.length = 0;
+    vi.mocked(useAuthStore).mockReturnValue({
+      restaurantId: "restaurant-1",
+    } as unknown as ReturnType<typeof useAuthStore>);
+    vi.mocked(useRoute).mockReturnValue({
+      query: { tab: "orders" },
+    } as unknown as ReturnType<typeof useRoute>);
+    vi.mocked(api.get).mockImplementation(async (url: string) =>
+      apiGetResponse(
+        url === "/restaurants/restaurant-1"
+          ? { name: "Vendor", district: "Datong" }
+          : {},
+      ),
+    );
+    vi.mocked(marketsService.listMarkets).mockResolvedValue([]);
+    vi.mocked(marketsService.listRestaurantMemberships).mockResolvedValue([]);
+    vi.mocked(marketsService.listJoinRequests).mockResolvedValue([]);
+  });
+
+  async function mountSettings() {
+    const wrapper = mount(SettingsView, {
+      global: { stubs: settingsStubs },
+    });
+    await flushPromises();
+    return wrapper;
+  }
+
+  const save = (wrapper: VueWrapper) =>
+    wrapper.get<HTMLButtonElement>('[data-testid="settings-save"]');
+
+  it("keeps the open section in the URL", async () => {
+    const wrapper = await mountSettings();
+    await wrapper.get('[data-testid="settings-tab-security"]').trigger("click");
+    expect(routerReplace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: expect.objectContaining({ tab: "security" }),
+      }),
+    );
+  });
+
+  it("enables saving only while something is unsaved", async () => {
+    const wrapper = await mountSettings();
+    expect(save(wrapper).element.disabled).toBe(true);
+
+    await wrapper.get('[data-testid="settings-tax-rate"]').setValue(5);
+    expect(save(wrapper).element.disabled).toBe(false);
+
+    await save(wrapper).trigger("click");
+    await flushPromises();
+    expect(api.put).toHaveBeenCalledOnce();
+    expect(toastSuccess).toHaveBeenCalledWith("settings.savedSuccess");
+    expect(save(wrapper).element.disabled).toBe(true);
+  });
+
+  it("asks before leaving the page with unsaved changes", async () => {
+    const wrapper = await mountSettings();
+    const leave = () => Promise.all(leaveGuards.map((guard) => guard()));
+
+    expect(await leave()).not.toContain(false);
+    expect(confirmModal).not.toHaveBeenCalled();
+
+    await wrapper.get('[data-testid="settings-tax-rate"]').setValue(5);
+    confirmModal.mockResolvedValueOnce(false);
+    expect(await leave()).toContain(false);
+    expect(confirmModal).toHaveBeenCalledOnce();
+  });
+
+  it("offers a retry instead of a form of defaults when loading fails", async () => {
+    vi.mocked(api.get).mockRejectedValue(new Error("offline"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const wrapper = await mountSettings();
+
+    expect(wrapper.find('[data-testid="settings-load-error"]').exists()).toBe(
+      true,
+    );
+    expect(wrapper.find('[data-testid="settings-save"]').exists()).toBe(false);
   });
 });

@@ -3419,6 +3419,17 @@ const viVN: Messages = {
     countedCash: "Tiền mặt đã đếm",
   },
   settings: {
+    unsaved: "Bạn có thay đổi chưa lưu",
+    noChanges: "Không có thay đổi chưa lưu",
+    loadFailed: "Không tải được cài đặt. Hãy kiểm tra mạng rồi thử lại.",
+    retry: "Thử lại",
+    sections: "Mục cài đặt",
+    leave: {
+      title: "Chưa lưu thay đổi",
+      message: "Nếu rời đi bây giờ, nội dung bạn đã sửa sẽ bị mất.",
+      confirm: "Bỏ và rời đi",
+      stay: "Tiếp tục sửa",
+    },
     serviceItems: {
       price: "Giá ({symbol})",
       noPrice: "Chưa đặt giá",
@@ -3465,6 +3476,8 @@ const viVN: Messages = {
       save: "Lưu",
     },
     general: {
+      openTime: "Giờ mở cửa",
+      closeTime: "Giờ đóng cửa",
       restaurantInfo: "Thông tin nhà hàng",
       restaurantName: "Tên nhà hàng",
       contactPhone: "Số điện thoại liên hệ",
@@ -3535,6 +3548,8 @@ const viVN: Messages = {
       retentionDays: "Thời gian lưu trữ hồ sơ đơn hàng",
     },
     delivery: {
+      prepMin: "Số phút ít nhất",
+      prepMax: "Số phút nhiều nhất",
       title: "Cài đặt loại đơn hàng",
       subtitle: "Cấu hình ăn tại chỗ, mang đi và giao hàng",
       enableDineIn: "Bật ăn tại chỗ",
@@ -3555,6 +3570,7 @@ const viVN: Messages = {
       cleanDelay: "Thời gian trễ dọn (phút)",
     },
     qrcode: {
+      payload: "Liên kết gọi món",
       shopTitle: "Mã QR cửa hàng",
       shopDesc: "Thiết lập mã QR chế độ cửa hàng để đặt hàng không cần bàn",
       enableShopMode: "Bật chế độ cửa hàng",
@@ -3706,6 +3722,7 @@ const viVN: Messages = {
       title: "Kênh liên hệ & Câu hỏi thường gặp",
     },
     markets: {
+      coverage: "{products} sản phẩm tìm được, {services} dịch vụ công khai",
       area: "Khu vực",
       completed: "Hoàn thành",
       market: "Chợ",

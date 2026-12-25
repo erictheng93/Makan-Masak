@@ -3420,6 +3420,18 @@ const enUS: Messages = {
     countedCash: "Cash counted",
   },
   settings: {
+    unsaved: "You have unsaved changes",
+    noChanges: "No unsaved changes",
+    loadFailed:
+      "Settings could not be loaded. Check your connection and try again.",
+    retry: "Try again",
+    sections: "Settings sections",
+    leave: {
+      title: "Changes not saved",
+      message: "If you leave now, what you changed will be lost.",
+      confirm: "Discard and leave",
+      stay: "Keep editing",
+    },
     serviceItems: {
       price: "Price ({symbol})",
       noPrice: "No price set",
@@ -3466,6 +3478,8 @@ const enUS: Messages = {
       save: "Save",
     },
     general: {
+      openTime: "Opening time",
+      closeTime: "Closing time",
       restaurantInfo: "Restaurant Information",
       restaurantName: "Restaurant Name",
       contactPhone: "Contact Phone",
@@ -3534,6 +3548,8 @@ const enUS: Messages = {
       retentionDays: "Order Record Retention Period",
     },
     delivery: {
+      prepMin: "Minimum minutes",
+      prepMax: "Maximum minutes",
       title: "Fulfillment Settings",
       subtitle: "Configure dine-in, takeaway and delivery options",
       enableDineIn: "Enable Dine-in",
@@ -3554,6 +3570,7 @@ const enUS: Messages = {
       cleanDelay: "Clean Delay (minutes)",
     },
     qrcode: {
+      payload: "Ordering link",
       shopTitle: "Shop QR Code",
       shopDesc: "Set up shop mode QR Code for table-free ordering",
       enableShopMode: "Enable Shop Mode",
@@ -3586,6 +3603,7 @@ const enUS: Messages = {
         "Regenerating immediately invalidates every QR Code you have already printed — customers scanning an old sticker cannot order. Reprint and replace all of them. Only regenerate if the code has leaked or you have a security concern.",
     },
     markets: {
+      coverage: "{products} searchable products, {services} public services",
       title: "Market Memberships",
       subtitle:
         "View the night markets, districts, or food clusters this shop belongs to.",

@@ -3455,6 +3455,17 @@ const zhTWCore = {
 
   // 系統設定
   settings: {
+    unsaved: "有未儲存的變更",
+    noChanges: "沒有未儲存的變更",
+    loadFailed: "無法載入設定。請檢查網路後重試。",
+    retry: "重試",
+    sections: "設定分類",
+    leave: {
+      title: "尚未儲存",
+      message: "離開後，剛才修改的內容會遺失。",
+      confirm: "放棄並離開",
+      stay: "繼續編輯",
+    },
     serviceItems: {
       price: "價格（{symbol}）",
       noPrice: "未設定價格",
@@ -3499,6 +3510,8 @@ const zhTWCore = {
       save: "儲存",
     },
     general: {
+      openTime: "開店時間",
+      closeTime: "打烊時間",
       restaurantInfo: "餐廳資訊",
       restaurantName: "餐廳名稱",
       contactPhone: "聯絡電話",
@@ -3563,6 +3576,8 @@ const zhTWCore = {
       retentionDays: "訂單記錄保留期限",
     },
     delivery: {
+      prepMin: "最短分鐘",
+      prepMax: "最長分鐘",
       title: "用餐方式設定",
       subtitle: "設定內用、外帶與外送相關選項",
       enableDineIn: "啟用內用",
@@ -3583,6 +3598,7 @@ const zhTWCore = {
       cleanDelay: "清理延遲（分鐘）",
     },
     qrcode: {
+      payload: "點餐連結",
       shopTitle: "店家 QR Code",
       shopDesc: "設定店家模式 QR Code，讓客戶無需桌號即可點餐",
       enableShopMode: "啟用店家模式",
@@ -3615,6 +3631,7 @@ const zhTWCore = {
         "重新生成後，已印出的舊 QR Code 會立即失效，顧客掃描將無法點餐。請務必重新列印並更換所有貼紙。僅在 QR Code 外流或有安全顧慮時才需要重新生成。",
     },
     markets: {
+      coverage: "可搜尋商品 {products} 項、公開服務 {services} 項",
       title: "所屬市場 / 商圈",
       subtitle: "查看目前已加入的夜市、商圈或美食聚落。",
       refresh: "重新整理",

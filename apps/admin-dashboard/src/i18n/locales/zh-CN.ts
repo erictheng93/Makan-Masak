@@ -3344,6 +3344,17 @@ const zhCN: Messages = {
     countedCash: "清点现金",
   },
   settings: {
+    unsaved: "有未保存的更改",
+    noChanges: "没有未保存的更改",
+    loadFailed: "无法加载设置。请检查网络后重试。",
+    retry: "重试",
+    sections: "设置分类",
+    leave: {
+      title: "尚未保存",
+      message: "离开后，刚才修改的内容会丢失。",
+      confirm: "放弃并离开",
+      stay: "继续编辑",
+    },
     serviceItems: {
       price: "价格（{symbol}）",
       noPrice: "未设置价格",
@@ -3388,6 +3399,8 @@ const zhCN: Messages = {
       save: "保存",
     },
     general: {
+      openTime: "开店时间",
+      closeTime: "打烊时间",
       restaurantInfo: "餐厅信息",
       restaurantName: "餐厅名称",
       contactPhone: "联系电话",
@@ -3452,6 +3465,8 @@ const zhCN: Messages = {
       retentionDays: "订单记录保留期限",
     },
     delivery: {
+      prepMin: "最短分钟",
+      prepMax: "最长分钟",
       title: "用餐方式设置",
       subtitle: "设置堂食、外带与外送相关选项",
       enableDineIn: "启用堂食",
@@ -3472,6 +3487,7 @@ const zhCN: Messages = {
       cleanDelay: "清理延迟（分钟）",
     },
     qrcode: {
+      payload: "点餐链接",
       shopTitle: "店家 QR Code",
       shopDesc: "设置店家模式 QR Code，让客户无需桌号即可点餐",
       enableShopMode: "启用店家模式",
@@ -3615,6 +3631,7 @@ const zhCN: Messages = {
       title: "联络渠道与常见问题",
     },
     markets: {
+      coverage: "可搜索商品 {products} 项、公开服务 {services} 项",
       completed: "已完成",
       area: "区域",
       empty: "尚未加入任何市场或商圈。",

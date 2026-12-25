@@ -3424,6 +3424,18 @@ const jaJP: Messages = {
     countedCash: "数えた現金",
   },
   settings: {
+    unsaved: "未保存の変更があります",
+    noChanges: "未保存の変更はありません",
+    loadFailed:
+      "設定を読み込めませんでした。接続を確認して再試行してください。",
+    retry: "再試行",
+    sections: "設定の項目",
+    leave: {
+      title: "保存されていません",
+      message: "このまま移動すると、変更内容は失われます。",
+      confirm: "破棄して移動",
+      stay: "編集を続ける",
+    },
     serviceItems: {
       price: "価格（{symbol}）",
       noPrice: "価格未設定",
@@ -3470,6 +3482,8 @@ const jaJP: Messages = {
       save: "保存",
     },
     general: {
+      openTime: "開店時刻",
+      closeTime: "閉店時刻",
       restaurantInfo: "レストラン情報",
       restaurantName: "レストラン名",
       contactPhone: "連絡先電話番号",
@@ -3538,6 +3552,8 @@ const jaJP: Messages = {
       retentionDays: "注文記録の保持期間",
     },
     delivery: {
+      prepMin: "最短（分）",
+      prepMax: "最長（分）",
       title: "注文方式設定",
       subtitle: "イートイン・テイクアウト・デリバリーの設定",
       enableDineIn: "イートイン有効化",
@@ -3558,6 +3574,7 @@ const jaJP: Messages = {
       cleanDelay: "クリア遅延（分）",
     },
     qrcode: {
+      payload: "注文用リンク",
       shopTitle: "ショップQRコード",
       shopDesc: "テーブルフリー注文用のショップモードQRコードを設定",
       enableShopMode: "ショップモードを有効化",
@@ -3713,6 +3730,7 @@ const jaJP: Messages = {
         "ベンダーのディープリンクと顧客向けの一般的な回答を公開します。",
     },
     markets: {
+      coverage: "検索できる商品 {products} 件、公開サービス {services} 件",
       area: "エリア",
       completed: "完了",
       market: "市場",

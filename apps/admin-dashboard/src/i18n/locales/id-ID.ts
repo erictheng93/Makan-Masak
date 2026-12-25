@@ -3440,6 +3440,18 @@ const idID: Messages = {
     countedCash: "Uang tunai dihitung",
   },
   settings: {
+    unsaved: "Ada perubahan yang belum disimpan",
+    noChanges: "Tidak ada perubahan yang belum disimpan",
+    loadFailed:
+      "Pengaturan tidak dapat dimuat. Periksa koneksi lalu coba lagi.",
+    retry: "Coba lagi",
+    sections: "Bagian pengaturan",
+    leave: {
+      title: "Perubahan belum disimpan",
+      message: "Jika Anda pergi sekarang, perubahan akan hilang.",
+      confirm: "Buang dan pergi",
+      stay: "Lanjut mengedit",
+    },
     serviceItems: {
       price: "Harga ({symbol})",
       noPrice: "Harga belum diatur",
@@ -3486,6 +3498,8 @@ const idID: Messages = {
       save: "Simpan",
     },
     general: {
+      openTime: "Jam buka",
+      closeTime: "Jam tutup",
       restaurantInfo: "Informasi Restoran",
       restaurantName: "Nama Restoran",
       contactPhone: "Telepon Kontak",
@@ -3556,6 +3570,8 @@ const idID: Messages = {
       retentionDays: "Periode Penyimpanan Catatan Pesanan",
     },
     delivery: {
+      prepMin: "Menit minimum",
+      prepMax: "Menit maksimum",
       title: "Pengaturan Jenis Pesanan",
       subtitle: "Atur makan di tempat, bawa pulang, dan pengiriman",
       enableDineIn: "Aktifkan Makan di Tempat",
@@ -3576,6 +3592,7 @@ const idID: Messages = {
       cleanDelay: "Jeda Pembersihan (menit)",
     },
     qrcode: {
+      payload: "Tautan pemesanan",
       shopTitle: "Kode QR Toko",
       shopDesc: "Atur kode QR mode toko untuk pemesanan tanpa meja",
       enableShopMode: "Aktifkan Mode Toko",
@@ -3728,6 +3745,7 @@ const idID: Messages = {
       title: "Saluran Kontak & FAQ",
     },
     markets: {
+      coverage: "{products} produk dapat dicari, {services} layanan publik",
       completed: "Menyelesaikan",
       area: "Daerah",
       empty: "Toko ini belum bergabung dengan pasar atau distrik mana pun.",
