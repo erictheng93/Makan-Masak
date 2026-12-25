@@ -109,6 +109,7 @@
 - **確認**：無法復原的動作用 `useConfirmModal()`。問句要點名對象，按鈕寫結果（「保留預約」「仍要取消」）。
 - **開關**：切換後立即生效才用 `ui-switch`；要按儲存才生效的用核取方塊。
 - **分段控制**：`ui-tabs`，選取狀態用 `aria-selected`、`aria-pressed` 或 `aria-current` 表示，外觀會跟著變。
+- **可按下的選項**（篩選、人數、時段）：`btn-secondary` 加 `aria-pressed`，選取時自動變成主色。不要在按鈕裡塞勾選框。
 
 ---
 

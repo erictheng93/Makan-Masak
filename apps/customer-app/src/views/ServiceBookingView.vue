@@ -90,12 +90,7 @@
                 :key="slot.timeSlot"
                 type="button"
                 data-testid="service-booking-slot"
-                class="flex-col !gap-0 !px-2"
-                :class="
-                  chosen?.timeSlot === slot.timeSlot
-                    ? 'btn-primary'
-                    : 'btn-secondary'
-                "
+                class="btn-secondary flex-col !gap-0 !px-2"
                 :disabled="!slot.isAvailable"
                 :aria-pressed="chosen?.timeSlot === slot.timeSlot"
                 @click="selectedTime = slot.timeSlot"

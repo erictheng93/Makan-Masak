@@ -270,6 +270,7 @@ Use the shared class or component before writing utilities. Classes come from `a
 | On/off that applies at once | `<input type="checkbox" role="switch" class="ui-switch">` |
 | Quantity | `ui-stepper` |
 | Segmented control | `ui-tabs`, with `aria-selected`, `aria-pressed` or `aria-current` on the current one |
+| Choices that can be on (filters, sizes, times) | `btn-secondary` with `aria-pressed`; no checkbox inside a pill |
 | Card | `ui-panel` |
 | Status | `badge` with `-info`, `-success`, `-warning`, `-danger` |
 | Page | `ui-page`, `ui-page-heading`, `ui-toolbar` |

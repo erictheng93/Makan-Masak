@@ -238,6 +238,12 @@ html:root :where(button:not([role="switch"])) {
     background: var(--ui-fill);
   }
 
+  /* A choice that can be on, such as a filter: mark it with aria-pressed. */
+  .btn-secondary[aria-pressed="true"] {
+    color: #fff;
+    background: var(--ui-accent);
+  }
+
   .btn-danger {
     color: #fff;
     background: theme("colors.red.600");
@@ -254,6 +260,10 @@ html:root :where(button:not([role="switch"])) {
 
     .btn-secondary:hover {
       background: var(--ui-fill-strong);
+    }
+
+    .btn-secondary[aria-pressed="true"]:hover {
+      background: var(--ui-accent-hover);
     }
 
     .btn-danger:hover {
@@ -585,7 +595,8 @@ html:root :where(button:not([role="switch"])) {
     > :is(
       [aria-selected="true"],
       [aria-pressed="true"],
-      [aria-current="page"]
+      [aria-current="page"],
+      [aria-current="location"]
     ) {
     color: var(--ui-ink);
     font-weight: 600;

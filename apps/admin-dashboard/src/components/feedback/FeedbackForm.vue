@@ -17,10 +17,6 @@
             :key="cat.value"
             type="button"
             class="btn-secondary btn-sm"
-            :class="
-              form.category === cat.value &&
-              'ring-2 ring-primary-600 text-primary-600'
-            "
             :aria-pressed="form.category === cat.value"
             :data-testid="`feedback-category-${cat.value}`"
             @click="form.category = cat.value"

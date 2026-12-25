@@ -199,7 +199,6 @@ const handleSaveConfig = async () => {
             <button
               type="button"
               class="btn-secondary"
-              :aria-pressed="showKey"
               aria-controls="ai-provider-key"
               @click="showKey = !showKey"
             >

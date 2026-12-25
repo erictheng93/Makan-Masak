@@ -35,7 +35,7 @@
         v-for="pill in pills"
         :key="pill.label"
         type="button"
-        :class="pill.active ? 'btn-primary' : 'btn-secondary'"
+        class="btn-secondary"
         :aria-pressed="pill.active"
         @click="pill.toggle()"
       >
@@ -67,7 +67,7 @@
             v-for="option in group.options"
             :key="option.label"
             type="button"
-            :class="option.active ? 'btn-primary' : 'btn-secondary'"
+            class="btn-secondary"
             :aria-pressed="option.active"
             @click="option.toggle()"
           >

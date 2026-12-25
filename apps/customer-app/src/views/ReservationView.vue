@@ -99,10 +99,7 @@
                 :key="slot.time"
                 type="button"
                 data-testid="reservation-slot"
-                class="flex-col !gap-0 !px-2"
-                :class="
-                  chosen?.time === slot.time ? 'btn-primary' : 'btn-secondary'
-                "
+                class="btn-secondary flex-col !gap-0 !px-2"
                 :disabled="!slot.available"
                 :aria-pressed="chosen?.time === slot.time"
                 @click="selectedTime = slot.time"
