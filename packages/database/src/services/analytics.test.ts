@@ -1248,6 +1248,23 @@ describe("AnalyticsService table analytics", () => {
     ]);
   });
 
+  it("counts today's completed orders, leaving cancelled ones out of both figures", async () => {
+    const now = new Date().toISOString();
+    await testDb.drizzle
+      .insert(orders)
+      .values(
+        (["delivered", "paid", "preparing", "cancelled"] as const).map(
+          (status) =>
+            order(`today-${status}`, `TD-${status}`, now, 10000, { status }),
+        ),
+      );
+    const service = new AnalyticsService(testDb.bindings.DB, {} as never);
+
+    const { summary } = await service.getDashboardData("analytics-restaurant");
+
+    expect(summary).toMatchObject({ todayOrders: 3, completedOrders: 2 });
+  });
+
   it("keeps live tables but excludes revenue outside the reporting window", async () => {
     const service = new AnalyticsService(testDb.bindings.DB, {} as never);
     const result = await service.getTableAnalytics({

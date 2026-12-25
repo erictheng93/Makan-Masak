@@ -209,6 +209,8 @@ export interface DashboardData {
   summary: {
     todayRevenue: number;
     todayOrders: number;
+    /** Of todayOrders: delivered or paid. */
+    completedOrders: number;
     monthRevenue: number;
     monthOrders: number;
     growthRates: {
@@ -1066,6 +1068,7 @@ export class AnalyticsService extends BaseService {
           summary: {
             todayRevenue: 0,
             todayOrders: 0,
+            completedOrders: 0,
             monthRevenue: 0,
             monthOrders: 0,
             growthRates: {
@@ -1110,6 +1113,7 @@ export class AnalyticsService extends BaseService {
         .select({
           revenue: sumMoneyAmount(netOrderRevenueCents()),
           orderCount: count(),
+          completedOrders: sql<number>`count(case when ${inArray(orders.status, FULFILLED_ORDER_STATUSES)} then 1 end)`,
         })
         .from(orders)
         .where(
@@ -1305,6 +1309,7 @@ export class AnalyticsService extends BaseService {
         summary: {
           todayRevenue: Number(todayRevenueRow?.revenue) || 0,
           todayOrders: todayStats.orderCount,
+          completedOrders: todayStats.completedOrders,
           monthRevenue: Number(monthRevenueRow?.revenue) || 0,
           monthOrders: monthStats.orderCount,
           growthRates: {

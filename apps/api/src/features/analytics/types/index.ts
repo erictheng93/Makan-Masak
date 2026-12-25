@@ -33,6 +33,7 @@ export interface DashboardMetrics {
 export interface DashboardSummary {
   todayRevenue: number;
   todayOrders: number;
+  completedOrders: number;
   monthRevenue: number;
   monthOrders: number;
   growthRates: {

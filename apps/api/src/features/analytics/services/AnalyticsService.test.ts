@@ -97,6 +97,7 @@ describe("AnalyticsService cache writes", () => {
 const dashboardSummary = {
   todayRevenue: 1250,
   todayOrders: 25,
+  completedOrders: 0,
   monthRevenue: 12_500,
   monthOrders: 250,
   growthRates: {
@@ -284,7 +285,7 @@ describe("AnalyticsService", () => {
       expect.objectContaining({ restaurantId: "7", groupBy: "day" }),
     );
     expect(mocks.cache.set).toHaveBeenCalledWith(
-      'analytics:reports:7:dashboard:v2:{"period":"week"}',
+      'analytics:reports:7:dashboard:v3:{"period":"week"}',
       dashboardData,
       expect.any(Number),
     );

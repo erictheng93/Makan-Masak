@@ -230,7 +230,7 @@ export class AnalyticsService implements IAnalyticsService {
       this.logger.debug("Getting dashboard data", { restaurantId, period });
 
       // Try cache first
-      const cacheKey = reportKey("dashboard:v2", { restaurantId, period });
+      const cacheKey = reportKey("dashboard:v3", { restaurantId, period });
       const cached = await this.cache.get<DashboardData>(cacheKey);
       if (cached) {
         this.logger.debug("Returning cached dashboard data");
