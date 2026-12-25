@@ -92,8 +92,8 @@
     <OrderDetailsModal
       v-if="selectedOrder"
       :order="selectedOrder"
-      :show="showDetailsModal"
-      @close="showDetailsModal = false"
+      show
+      @close="selectedOrderId = null"
       @update-status="handleUpdateOrderStatus"
     />
   </div>
@@ -159,8 +159,8 @@ const handleRealtimeOrderEvent = (event: KitchenSSEEvent) => {
 };
 
 // State
-const selectedOrder = ref<KitchenOrder | null>(null);
-const showDetailsModal = ref(false);
+// The id, not the order: the store replaces the object on every update.
+const selectedOrderId = ref<KitchenOrder["id"] | null>(null);
 const viewMode = ref<"kanban" | "grid">("kanban");
 
 // Computed
@@ -179,6 +179,14 @@ const {
 const isInitialLoading = computed(
   () => isLoading.value && lastUpdated.value === null,
 );
+
+const selectedOrder = computed(() =>
+  orders.value.find((order) => sameOrderId(order.id, selectedOrderId.value)),
+);
+// An order that left the board must not reopen the dialog if it comes back.
+watch(selectedOrder, (order) => {
+  if (!order) selectedOrderId.value = null;
+});
 
 const { filterOrders, sortOrders } = orderManagementStore;
 
@@ -292,8 +300,7 @@ const handleMarkReady = async (orderId: string | number, itemId: number) => {
 };
 
 const handleViewDetails = (order: KitchenOrder) => {
-  selectedOrder.value = order;
-  showDetailsModal.value = true;
+  selectedOrderId.value = order.id;
 };
 
 // Both reject when nothing was sent or a request failed; the board reports it.

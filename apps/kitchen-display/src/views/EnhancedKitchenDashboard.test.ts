@@ -115,6 +115,8 @@ vi.mock("@/services/realtimeService", async () => {
 });
 
 import EnhancedKitchenDashboard from "./EnhancedKitchenDashboard.vue";
+import KanbanBoard from "@/components/orders/KanbanBoard.vue";
+import OrderDetailsModal from "@/components/orders/OrderDetailsModal.vue";
 
 describe("EnhancedKitchenDashboard realtime catch-up", () => {
   beforeEach(() => {
@@ -225,5 +227,30 @@ describe("EnhancedKitchenDashboard realtime catch-up", () => {
     await flushPromises();
     expect(wrapper.text()).toBe(idle);
     wrapper.unmount();
+  });
+
+  it("keeps the open details dialog on the order's current state", async () => {
+    const wrapper = shallowMount(EnhancedKitchenDashboard, {
+      props: { restaurantId: "r1" },
+      global: { stubs },
+    });
+    await flushPromises();
+    const order = { id: "o1", status: "confirmed", items: [] };
+    ordersState.store!.orders = [order];
+    await flushPromises();
+    wrapper.findComponent(KanbanBoard).vm.$emit("view-details", order);
+    await flushPromises();
+
+    // The store replaces the object on every update.
+    ordersState.store!.orders = [{ ...order, status: "preparing" }];
+    await flushPromises();
+    expect(
+      wrapper.findComponent(OrderDetailsModal).props("order"),
+    ).toMatchObject({ status: "preparing" });
+
+    // Cancelled or served: it has left the board, so the dialog goes too.
+    ordersState.store!.orders = [];
+    await flushPromises();
+    expect(wrapper.findComponent(OrderDetailsModal).exists()).toBe(false);
   });
 });
