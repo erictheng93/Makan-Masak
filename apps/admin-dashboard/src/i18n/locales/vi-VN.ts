@@ -1021,6 +1021,7 @@ const viVN: Messages = {
     },
   },
   reservation: {
+    emptyHint: "Đặt bàn trực tuyến hoặc do nhân viên tạo sẽ hiện ở đây.",
     title: "Quản Lý Đặt Bàn",
     subtitle: "Quản lý đặt bàn và đặt chỗ nhà hàng",
     create: "Đặt bàn mới",
@@ -1110,6 +1111,7 @@ const viVN: Messages = {
     confirmTitle: "Xác nhận đặt chỗ",
   },
   waitingList: {
+    emptyHint: "Khách lấy số hoặc được nhân viên thêm sẽ hiện ở đây.",
     title: "Quản Lý Xếp Hàng",
     subtitle: "Quản lý hàng đợi nhà hàng",
     addCustomer: "Thêm vào hàng chờ",
@@ -1205,6 +1207,9 @@ const viVN: Messages = {
     expireAction: "Hết hạn",
   },
   seating: {
+    tableList: "Danh sách bàn",
+    clearFilters: "Xóa bộ lọc",
+    noMatches: "Không có mục nào khớp bộ lọc.",
     title: "Quản lý chỗ ngồi",
     subtitle: "Quản lý đặt bàn, danh sách chờ và hàng đợi",
     tabs: {
@@ -2058,7 +2063,7 @@ const viVN: Messages = {
       "Món được khôi phục vẫn ở trạng thái ngừng bán cho đến khi bạn kiểm tra giá và mở bán lại. Nếu danh mục cũng đã bị xóa, danh mục sẽ được khôi phục cùng món.",
     tablesTitle: "Bàn đã xóa",
     tablesHint:
-      "Mã QR đã in của bàn sẽ có hiệu lực lại ngay khi khôi phục. Nếu nhãn dán từng bị mất hoặc lộ ra ngoài, hãy chọn “Chuẩn bị” rồi “Kích hoạt” mã QR mới cho bàn; nhãn cũ sẽ hết hiệu lực.",
+      "Khi khôi phục, mã QR đã in dùng lại được ngay, không cần in lại. Nếu tem từng bị mất hoặc bị sao chép, hãy đổi mã mới cho bàn này (chuẩn bị rồi kích hoạt) để tem cũ hết hiệu lực.",
     capacity: "{count} chỗ",
     deletedOn: "Đã xóa ngày {date}",
     restore: "Khôi phục",
@@ -3166,7 +3171,7 @@ const viVN: Messages = {
       "Chuyển chế độ sẽ xóa các chỗ ngồi hiện có và làm mất hiệu lực nhãn QR đã in.",
     addTable: "Thêm bàn",
     editTable: "Chỉnh sửa bàn",
-    batchGenerateQR: "Tạo QR hàng loạt",
+    batchGenerateQR: "Đổi mã QR ngay",
     searchPlaceholder: "Tìm số bàn, tên hoặc vị trí...",
     tableNumber: "Bàn",
     capacity: "Sức chứa",
@@ -3192,10 +3197,10 @@ const viVN: Messages = {
       maintenance: "Bảo trì",
     },
     statusAction: {
-      available: "Sử dụng",
+      available: "Đánh dấu đang dùng",
       occupied: "Dọn bàn",
       reserved: "Ngồi",
-      maintenance: "Sửa chữa",
+      maintenance: "Đưa vào sử dụng",
       change: "Thay đổi",
     },
     filter: {
@@ -3231,12 +3236,13 @@ const viVN: Messages = {
       selectForPrint: "Chọn bàn {number} để in",
     },
     confirm: {
-      regenerateAllQR: "Bạn có chắc muốn tạo lại mã QR cho tất cả các bàn?",
-      regenerateAllQRAction: "Tạo lại tất cả QR",
-      regenerateAllQRTitle: "Tạo lại tất cả các bảng QR",
+      regenerateAllQR:
+        "Các bàn đã chọn (hoặc tất cả nếu chưa chọn) sẽ đổi mã QR ngay. Tem đã dán sẽ không dùng được và phải in lại.",
+      regenerateAllQRAction: "Đổi mã",
+      regenerateAllQRTitle: "Đổi mã QR ngay",
       deleteTitle: "Xóa bàn",
       delete:
-        "Xóa bàn {number}? Các nhãn QR đã in cho bàn này sẽ ngừng hoạt động ngay lập tức. Không thể hoàn tác thao tác này.",
+        "Xóa bàn {number}? Tem QR đã dán sẽ ngừng hoạt động ngay. Bạn có thể khôi phục sau trong mục Đã xóa.",
       deleteAction: "Xóa bàn",
     },
     alert: {
@@ -4086,6 +4092,11 @@ const viVN: Messages = {
     createRegister: "Tạo Đăng ký",
   },
   queue: {
+    seatConfirm: "Xếp chỗ cho {name}?",
+    seatConfirmAtTable: "Xếp {name} vào bàn {table}?",
+    releaseTable: "Dọn bàn",
+    releaseConfirm:
+      "Khách ở bàn {number} đã rời đi chưa? Dọn bàn xong có thể xếp nhóm tiếp theo.",
     title: "Quản lý hàng đợi",
     subtitle: "Quản lý hàng đợi thông minh và phân bổ chỗ ngồi",
     waitingCount: "Đang chờ",
@@ -4185,9 +4196,9 @@ const viVN: Messages = {
       seatFailed: "Phân chỗ thất bại",
       seatRetry: "Phân chỗ thất bại, vui lòng thử lại",
       editInDev: "Tính năng chỉnh sửa đang phát triển...",
-      cleanDone: "Bàn {number} đã dọn xong, sẵn sàng phục vụ",
+      cleanDone: "Bàn {number} đã trống",
       cleanStart: "Bắt đầu dọn bàn {number}",
-      cleanFailed: "Thao tác dọn bàn thất bại",
+      cleanFailed: "Không dọn được bàn. Hãy thử lại.",
       notifyInDev: "Tính năng thông báo đang phát triển...",
       reportInDev: "Báo cáo thống kê đang phát triển...",
       autoAssignOn: "Đã bật phân bổ thông minh",
@@ -4895,7 +4906,7 @@ const viVN: Messages = {
     batchCreate: "Tạo ghế hàng loạt",
     atCapacity:
       "Bàn đã đủ {capacity} ghế theo sức chứa. Hãy tăng sức chứa của bàn trước khi thêm ghế.",
-    regenerateQR: "Tạo lại QR",
+    regenerateQR: "Đổi mã QR ngay",
     printAllQR: "In tất cả QR ghế",
     printAllTitle: "Mã QR ghế bàn {table}",
     printLabel: "Bàn {table} · Ghế {seat}",
@@ -4927,7 +4938,7 @@ const viVN: Messages = {
     alerts: {
       updateFailed: "Cập nhật ghế thất bại",
       cannotDeleteOccupied: "Không thể xóa ghế đang sử dụng",
-      deleteConfirm: "Bạn có chắc muốn xóa ghế {seat}?",
+      deleteConfirm: "Xóa ghế {seat}? Tem QR của ghế sẽ ngừng hoạt động.",
       deleteFailed: "Xóa ghế thất bại",
       releaseConfirm: "Bạn có chắc muốn giải phóng ghế {seat}?",
       releaseFailed: "Giải phóng ghế thất bại",
@@ -4944,13 +4955,16 @@ const viVN: Messages = {
     },
   },
   qrRotation: {
-    pending: "Đã chuẩn bị để kích hoạt",
-    prepare: "Chuẩn bị",
-    prepareAll: "Chuẩn bị tất cả",
+    pendingCount: "{count} bàn có mã QR mới chờ kích hoạt",
+    pendingHint:
+      "Đây là mã QR mới. Dán tem mới rồi hãy kích hoạt; tem cũ vẫn dùng được cho đến lúc đó.",
+    pending: "Mã mới chờ kích hoạt",
+    prepare: "Chuẩn bị mã QR mới",
+    prepareAll: "Chuẩn bị mã mới cho tất cả",
     prepareShown: "Chuẩn bị mục đang hiển thị",
-    activate: "Kích hoạt",
-    discard: "Hủy",
-    discardAll: "Hủy tất cả mã đã chuẩn bị",
+    activate: "Kích hoạt mã mới",
+    discard: "Hủy đổi mã",
+    discardAll: "Hủy tất cả việc đổi mã",
     confirmActivate: "Kích hoạt mã QR đã chuẩn bị sau khi dán nhãn mới.",
     confirmDiscard: "Hủy mã QR đã chuẩn bị và giữ mã đang hoạt động.",
     confirmDiscardAll:

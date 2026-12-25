@@ -533,7 +533,7 @@ const idID: Messages = {
       "Mengganti mode akan menghapus kursi yang ada dan membatalkan label QR kursi yang telah dicetak.",
     addTable: "Tambah Meja",
     editTable: "Edit Meja",
-    batchGenerateQR: "Buat QR Massal",
+    batchGenerateQR: "Ganti kode QR sekarang",
     searchPlaceholder: "Cari nomor meja, nama atau lokasi...",
     tableNumber: "Meja",
     capacity: "Kapasitas",
@@ -560,10 +560,10 @@ const idID: Messages = {
       maintenance: "Pemeliharaan",
     },
     statusAction: {
-      available: "Tempati",
-      occupied: "Kosongkan",
+      available: "Tandai terisi",
+      occupied: "Kosongkan meja",
       reserved: "Dudukkan",
-      maintenance: "Perbaiki",
+      maintenance: "Pakai kembali",
       change: "Ubah",
     },
     filter: {
@@ -600,12 +600,12 @@ const idID: Messages = {
     },
     confirm: {
       regenerateAllQR:
-        "Apakah Anda yakin ingin membuat ulang kode QR untuk semua meja?",
-      regenerateAllQRAction: "Regenerasi Semua QR",
-      regenerateAllQRTitle: "Regenerasi Semua Tabel QR",
+        "Meja yang dipilih (semua meja jika tidak ada) langsung mendapat kode QR baru. Stiker yang sudah terpasang tidak berlaku dan harus dicetak ulang.",
+      regenerateAllQRAction: "Ganti",
+      regenerateAllQRTitle: "Ganti kode QR sekarang",
       deleteTitle: "Hapus meja",
       delete:
-        "Hapus meja {number}? Stiker QR yang sudah dicetak untuk meja ini akan langsung berhenti berfungsi. Tindakan ini tidak dapat dibatalkan.",
+        "Hapus meja {number}? Stiker QR-nya langsung tidak berlaku. Meja bisa dipulihkan lewat Dihapus.",
       deleteAction: "Hapus Meja",
     },
     alert: {
@@ -1137,6 +1137,7 @@ const idID: Messages = {
     },
   },
   reservation: {
+    emptyHint: "Reservasi online atau yang dibuat staf tampil di sini.",
     title: "Manajemen Reservasi",
     create: "Reservasi Baru",
     subtitle: "Kelola reservasi dan pemesanan restoran",
@@ -1226,6 +1227,8 @@ const idID: Messages = {
     confirmTitle: "Konfirmasi Reservasi",
   },
   waitingList: {
+    emptyHint:
+      "Tamu yang mengambil nomor atau ditambahkan staf tampil di sini.",
     title: "Manajemen Daftar Tunggu",
     subtitle: "Kelola antrian tunggu restoran",
     addCustomer: "Tambah ke Daftar Tunggu",
@@ -1321,6 +1324,9 @@ const idID: Messages = {
     expireTitle: "Daftar Tunggu Kedaluwarsa",
   },
   seating: {
+    tableList: "Daftar meja",
+    clearFilters: "Hapus filter",
+    noMatches: "Tidak ada yang cocok dengan filter.",
     title: "Manajemen Tempat Duduk",
     subtitle: "Kelola reservasi, daftar tunggu, dan antrean",
     tabs: {
@@ -2179,7 +2185,7 @@ const idID: Messages = {
       "Item yang dipulihkan tetap tidak tersedia sampai Anda memeriksa harganya dan mengaktifkannya. Jika kategorinya juga dihapus, kategori ikut dipulihkan.",
     tablesTitle: "Meja yang dihapus",
     tablesHint:
-      "Kode QR meja yang sudah dicetak langsung berlaku lagi setelah meja dipulihkan. Jika stikernya pernah hilang atau tersebar, pilih “Siapkan” lalu “Aktifkan” kode QR baru untuk meja itu; stiker lama tidak akan berlaku lagi.",
+      "Setelah dipulihkan, kode QR yang sudah dicetak langsung berlaku lagi tanpa cetak ulang. Jika stiker pernah hilang atau disalin, ganti kode QR meja ini (siapkan lalu aktifkan) agar stiker lama tidak berlaku.",
     capacity: "{count} kursi",
     deletedOn: "Dihapus {date}",
     restore: "Pulihkan",
@@ -4110,6 +4116,11 @@ const idID: Messages = {
     createRegister: "Buat Daftar",
   },
   queue: {
+    seatConfirm: "Dudukkan {name}?",
+    seatConfirmAtTable: "Dudukkan {name} di meja {table}?",
+    releaseTable: "Kosongkan meja",
+    releaseConfirm:
+      "Apakah tamu di meja {number} sudah pergi? Setelah dikosongkan, meja bisa dipakai tamu berikutnya.",
     title: "Manajemen Antrean",
     subtitle: "Manajemen antrean cerdas dan penempatan kursi",
     waitingCount: "Menunggu",
@@ -4209,9 +4220,9 @@ const idID: Messages = {
       seatFailed: "Penempatan kursi gagal",
       seatRetry: "Penempatan kursi gagal, silakan coba lagi",
       editInDev: "Fungsi edit sedang dalam pengembangan..",
-      cleanDone: "Pembersihan meja {number} selesai, tersedia untuk pelanggan",
+      cleanDone: "Meja {number} sudah kosong",
       cleanStart: "Mulai membersihkan meja {number}",
-      cleanFailed: "Operasi pembersihan gagal",
+      cleanFailed: "Gagal mengosongkan meja. Coba lagi.",
       notifyInDev: "Fungsi notifikasi sedang dalam pengembangan..",
       reportInDev: "Laporan statistik sedang dalam pengembangan..",
       autoAssignOn: "Penempatan cerdas diaktifkan",
@@ -4919,7 +4930,7 @@ const idID: Messages = {
     batchCreate: "Buat Kursi Massal",
     atCapacity:
       "Meja ini sudah memiliki {capacity} kursi sesuai kapasitasnya. Naikkan kapasitas meja sebelum menambah kursi.",
-    regenerateQR: "Buat Ulang QR",
+    regenerateQR: "Ganti QR sekarang",
     printAllQR: "Cetak Semua QR Kursi",
     printAllTitle: "Kode QR Kursi Meja {table}",
     printLabel: "Meja {table} · Kursi {seat}",
@@ -4951,7 +4962,7 @@ const idID: Messages = {
     alerts: {
       updateFailed: "Gagal memperbarui kursi",
       cannotDeleteOccupied: "Tidak dapat menghapus kursi yang sedang terisi",
-      deleteConfirm: "Apakah Anda yakin ingin menghapus kursi {seat}?",
+      deleteConfirm: "Hapus kursi {seat}? Stiker QR-nya tidak berlaku lagi.",
       deleteFailed: "Gagal menghapus kursi",
       releaseConfirm: "Apakah Anda yakin ingin melepaskan kursi {seat}?",
       releaseFailed: "Gagal melepaskan kursi",
@@ -4970,13 +4981,16 @@ const idID: Messages = {
     },
   },
   qrRotation: {
-    pending: "Siap diaktifkan",
-    prepare: "Siapkan",
-    prepareAll: "Siapkan semua",
+    pendingCount: "{count} meja menunggu aktivasi QR baru",
+    pendingHint:
+      "Ini kode QR baru. Pasang stiker baru lalu aktifkan; sampai saat itu stiker lama masih berlaku.",
+    pending: "QR baru menunggu",
+    prepare: "Siapkan QR baru",
+    prepareAll: "Siapkan QR baru untuk semua",
     prepareShown: "Siapkan yang tampil",
-    activate: "Aktifkan",
-    discard: "Buang",
-    discardAll: "Buang semua yang siap",
+    activate: "Aktifkan QR baru",
+    discard: "Batalkan penggantian",
+    discardAll: "Batalkan semua penggantian",
     confirmActivate:
       "Aktifkan kode QR yang sudah disiapkan setelah stiker baru ditempel.",
     confirmDiscard: "Buang kode QR yang disiapkan dan pertahankan kode aktif.",

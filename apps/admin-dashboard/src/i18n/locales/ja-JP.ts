@@ -1024,6 +1024,7 @@ const jaJP: Messages = {
     },
   },
   reservation: {
+    emptyHint: "オンライン予約やスタッフが作成した予約がここに表示されます。",
     title: "予約管理",
     subtitle: "レストランの予約を管理",
     create: "新規予約",
@@ -1112,6 +1113,8 @@ const jaJP: Messages = {
     confirmTitle: "予約を確認する",
   },
   waitingList: {
+    emptyHint:
+      "番号を取ったお客様やスタッフが追加したお客様がここに表示されます。",
     title: "待機リスト管理",
     subtitle: "レストランの待機列を管理",
     addCustomer: "待機リストに追加",
@@ -1207,6 +1210,9 @@ const jaJP: Messages = {
     expireTitle: "待機リストの期限切れ",
   },
   seating: {
+    tableList: "テーブル一覧",
+    clearFilters: "絞り込みを解除",
+    noMatches: "条件に一致するものはありません。",
     title: "座席管理",
     subtitle: "予約・ウェイティング・順番待ちを一元管理",
     tabs: {
@@ -2060,7 +2066,7 @@ const jaJP: Messages = {
       "復元後は販売停止のままです。価格を確認してから販売を再開してください。カテゴリーも削除されている場合は一緒に復元されます。",
     tablesTitle: "削除したテーブル",
     tablesHint:
-      "復元すると、印刷済みの QR コードがすぐに再び有効になります。ステッカーを紛失した場合や外部に流出した場合は、復元後にそのテーブルで新しい QR コードを「準備」して「有効化」してください。古いステッカーは使えなくなります。",
+      "復元すると、印刷済みの QR コードはすぐに再び使えるため、再印刷は不要です。シールを紛失したり流出した場合は、復元後にこのテーブルの QR コードを新しくしてください（準備してから有効化）。古いシールは使えなくなります。",
     capacity: "{count}名席",
     deletedOn: "{date} に削除",
     restore: "復元",
@@ -3170,7 +3176,7 @@ const jaJP: Messages = {
       "モードを切り替えると既存の座席が削除され、印刷済みの座席QRラベルは無効になります。",
     addTable: "テーブル追加",
     editTable: "テーブル編集",
-    batchGenerateQR: "QR一括生成",
+    batchGenerateQR: "QR コードを今すぐ差し替え",
     searchPlaceholder: "テーブル番号、名前、場所を検索...",
     tableNumber: "テーブル",
     capacity: "定員",
@@ -3196,10 +3202,10 @@ const jaJP: Messages = {
       maintenance: "メンテナンス",
     },
     statusAction: {
-      available: "使用開始",
-      occupied: "片付け",
+      available: "使用中にする",
+      occupied: "テーブルを空ける",
       reserved: "着席",
-      maintenance: "修理",
+      maintenance: "利用を再開",
       change: "変更",
     },
     filter: {
@@ -3236,12 +3242,12 @@ const jaJP: Messages = {
     },
     confirm: {
       regenerateAllQR:
-        "すべてのテーブルのQRコードを再生成してもよろしいですか？",
-      regenerateAllQRAction: "すべての QR を再生成",
-      regenerateAllQRTitle: "すべての QR テーブルを再生成",
+        "選択中のテーブル（未選択の場合はすべて）の QR コードがすぐに差し替わります。貼付済みのシールは使えなくなり、再印刷が必要です。",
+      regenerateAllQRAction: "差し替える",
+      regenerateAllQRTitle: "QR コードを今すぐ差し替え",
       deleteTitle: "テーブルを削除",
       delete:
-        "テーブル{number}を削除しますか？このテーブル用に印刷済みのQRステッカーは直ちに無効になります。この操作は元に戻せません。",
+        "テーブル {number} を削除しますか？貼付済みの QR シールはすぐに使えなくなります。後で「削除済み」から復元できます。",
       deleteAction: "テーブルを削除",
     },
     alert: {
@@ -4093,6 +4099,11 @@ const jaJP: Messages = {
     createRegister: "レジスターの作成",
   },
   queue: {
+    seatConfirm: "{name} 様をご案内しますか？",
+    seatConfirmAtTable: "{name} 様をテーブル {table} にご案内しますか？",
+    releaseTable: "テーブルを空ける",
+    releaseConfirm:
+      "テーブル {number} のお客様は退店しましたか？空けると次のお客様を案内できます。",
     title: "キュー管理",
     subtitle: "スマートキュー管理と座席割り当て",
     waitingCount: "待機中",
@@ -4192,9 +4203,9 @@ const jaJP: Messages = {
       seatFailed: "座席割り当てに失敗しました",
       seatRetry: "座席割り当てに失敗しました。再試行してください",
       editInDev: "編集機能は開発中です...",
-      cleanDone: "テーブル{number}の清掃が完了しました。お客様をご案内できます",
+      cleanDone: "テーブル {number} が空きました",
       cleanStart: "テーブル{number}の清掃を開始しました",
-      cleanFailed: "清掃操作に失敗しました",
+      cleanFailed: "テーブルを空けられませんでした。もう一度お試しください。",
       notifyInDev: "通知機能は開発中です...",
       reportInDev: "統計レポートは開発中です...",
       autoAssignOn: "スマート割り当てが有効化されました",
@@ -4897,7 +4908,7 @@ const jaJP: Messages = {
     batchCreate: "座席一括作成",
     atCapacity:
       "座席数がテーブル定員 {capacity} に達しています。先にテーブル定員を増やしてください。",
-    regenerateQR: "QR再生成",
+    regenerateQR: "QR を今すぐ差し替え",
     printAllQR: "全座席のQRを印刷",
     printAllTitle: "テーブル{table} 座席QRコード",
     printLabel: "テーブル{table}・座席{seat}",
@@ -4929,7 +4940,8 @@ const jaJP: Messages = {
     alerts: {
       updateFailed: "座席の更新に失敗しました",
       cannotDeleteOccupied: "使用中の座席は削除できません",
-      deleteConfirm: "座席{seat}を削除してもよろしいですか？",
+      deleteConfirm:
+        "座席 {seat} を削除しますか？この座席の QR シールは使えなくなります。",
       deleteFailed: "座席の削除に失敗しました",
       releaseConfirm: "座席{seat}を解放してもよろしいですか？",
       releaseFailed: "座席の解放に失敗しました",
@@ -4947,13 +4959,16 @@ const jaJP: Messages = {
     },
   },
   qrRotation: {
-    pending: "有効化待ち",
-    prepare: "準備",
-    prepareAll: "すべて準備",
+    pendingCount: "{count} 卓の新しい QR が有効化待ちです",
+    pendingHint:
+      "これは新しい QR コードです。新しいシールを貼ってから有効化してください。それまで古いシールも使えます。",
+    pending: "新 QR 有効化待ち",
+    prepare: "新しい QR を準備",
+    prepareAll: "すべて新しい QR を準備",
     prepareShown: "表示中を準備",
-    activate: "有効化",
-    discard: "破棄",
-    discardAll: "準備済みをすべて破棄",
+    activate: "新しい QR を有効化",
+    discard: "差し替えを取り消す",
+    discardAll: "すべての差し替えを取り消す",
     confirmActivate:
       "新しいステッカーを貼り付けた後、準備済みのQRコードを有効化します。",
     confirmDiscard: "準備済みのQRコードを破棄し、現在のコードを維持します。",

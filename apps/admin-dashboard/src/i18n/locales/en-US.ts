@@ -533,7 +533,7 @@ const enUS: Messages = {
       "Switching modes deletes existing seats and invalidates printed seat QR labels.",
     addTable: "Add Table",
     editTable: "Edit Table",
-    batchGenerateQR: "Batch Generate QR",
+    batchGenerateQR: "Replace QR codes now",
     searchPlaceholder: "Search table number, name or location...",
     tableNumber: "Table",
     capacity: "Capacity",
@@ -559,10 +559,10 @@ const enUS: Messages = {
       maintenance: "Maintenance",
     },
     statusAction: {
-      available: "Occupy",
-      occupied: "Clear",
+      available: "Mark occupied",
+      occupied: "Clear table",
       reserved: "Seat",
-      maintenance: "Repair",
+      maintenance: "Back in service",
       change: "Change",
     },
     filter: {
@@ -599,12 +599,12 @@ const enUS: Messages = {
     },
     confirm: {
       regenerateAllQR:
-        "Are you sure you want to regenerate QR codes for all tables?",
-      regenerateAllQRAction: "Regenerate All QR",
-      regenerateAllQRTitle: "Regenerate All QR Tables",
+        "The selected tables (all tables if none are selected) get new QR codes at once. Stickers already in place stop working and must be reprinted.",
+      regenerateAllQRAction: "Replace",
+      regenerateAllQRTitle: "Replace QR codes now",
       deleteTitle: "Delete table",
       delete:
-        "Delete table {number}? Printed QR stickers for this table will stop working immediately. This action cannot be undone.",
+        "Delete table {number}? Its QR stickers stop working at once. You can restore it later under Deleted.",
       deleteAction: "Delete Table",
     },
     alert: {
@@ -1129,6 +1129,7 @@ const enUS: Messages = {
     },
   },
   reservation: {
+    emptyHint: "Bookings made online or by staff appear here.",
     title: "Reservation Management",
     subtitle: "Manage restaurant reservations and bookings",
     create: "Create Reservation",
@@ -1217,6 +1218,7 @@ const enUS: Messages = {
     confirmTitle: "Confirm Reservation",
   },
   waitingList: {
+    emptyHint: "Guests who take a number, or are added by staff, appear here.",
     title: "Waiting List Management",
     subtitle: "Manage restaurant waiting queue",
     addCustomer: "Add to Queue",
@@ -1312,6 +1314,9 @@ const enUS: Messages = {
     cancelTitle: "Cancel Waiting List",
   },
   seating: {
+    tableList: "Tables",
+    clearFilters: "Clear filters",
+    noMatches: "Nothing matches these filters.",
     title: "Seating Management",
     subtitle: "Manage reservations, waiting list, and queue",
     tabs: {
@@ -2160,7 +2165,7 @@ const enUS: Messages = {
       "Restored items stay unavailable until you check the price and turn them on. If the category was deleted too, it comes back with the item.",
     tablesTitle: "Deleted tables",
     tablesHint:
-      "QR codes already printed for a table start working again as soon as it is restored. If a sticker was lost or shared, use Prepare and then Activate on the table to replace its code; the old sticker then stops working.",
+      "Restoring makes the printed QR code work again at once, with no reprint. If a sticker was lost or copied, give the table a new QR code afterwards (prepare, then activate) so the old sticker stops working.",
     capacity: "Seats {count}",
     deletedOn: "Deleted {date}",
     restore: "Restore",
@@ -4081,6 +4086,11 @@ const enUS: Messages = {
     createPromotion: "Create Promotion",
   },
   queue: {
+    seatConfirm: "Seat {name}?",
+    seatConfirmAtTable: "Seat {name} at table {table}?",
+    releaseTable: "Clear table",
+    releaseConfirm:
+      "Have the guests at table {number} left? Clearing it makes it free for the next party.",
     title: "Queue Management",
     subtitle: "Smart queue management and seat assignment",
     waitingCount: "Waiting",
@@ -4181,9 +4191,9 @@ const enUS: Messages = {
       seatFailed: "Seat assignment failed",
       seatRetry: "Seat assignment failed, please retry",
       editInDev: "Edit function is under development..",
-      cleanDone: "Table {number} cleaning complete, available for customers",
+      cleanDone: "Table {number} is free",
       cleanStart: "Started cleaning table {number}",
-      cleanFailed: "Clean operation failed",
+      cleanFailed: "Could not clear the table. Try again.",
       notifyInDev: "Notification function is under development..",
       reportInDev: "Statistics report is under development..",
       autoAssignOn: "Smart assignment enabled",
@@ -4892,7 +4902,7 @@ const enUS: Messages = {
     batchCreate: "Batch Create Seats",
     atCapacity:
       "This table already has all {capacity} seats its capacity allows. Raise the table capacity before adding more.",
-    regenerateQR: "Regenerate QR",
+    regenerateQR: "Replace QR now",
     printAllQR: "Print All Seat QR Codes",
     printAllTitle: "Table {table} Seat QR Codes",
     printLabel: "Table {table} · Seat {seat}",
@@ -4924,7 +4934,7 @@ const enUS: Messages = {
     alerts: {
       updateFailed: "Failed to update seat",
       cannotDeleteOccupied: "Cannot delete an occupied seat",
-      deleteConfirm: "Are you sure you want to delete seat {seat}?",
+      deleteConfirm: "Delete seat {seat}? Its QR sticker stops working.",
       deleteFailed: "Failed to delete seat",
       releaseConfirm: "Are you sure you want to release seat {seat}?",
       releaseFailed: "Failed to release seat",
@@ -4943,13 +4953,16 @@ const enUS: Messages = {
     },
   },
   qrRotation: {
-    pending: "Prepared for activation",
-    prepare: "Prepare",
-    prepareAll: "Prepare all",
+    pendingCount: "New QR codes waiting on {count} tables",
+    pendingHint:
+      "This is the new QR code. Put up the new sticker, then activate it; the old sticker works until then.",
+    pending: "New QR waiting",
+    prepare: "Prepare new QR",
+    prepareAll: "Prepare new QR for all",
     prepareShown: "Prepare shown",
-    activate: "Activate",
-    discard: "Discard",
-    discardAll: "Discard all prepared",
+    activate: "Activate new QR",
+    discard: "Cancel replacement",
+    discardAll: "Cancel all replacements",
     confirmActivate:
       "Activate the prepared QR code after the new sticker has been placed.",
     confirmDiscard: "Discard the prepared QR code and keep the live code.",

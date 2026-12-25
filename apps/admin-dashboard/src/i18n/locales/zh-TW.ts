@@ -524,7 +524,7 @@ const zhTWCore = {
     modeSwitchWarning: "切換模式會刪除現有座位，並使已印製的座位 QR 貼紙失效。",
     addTable: "新增桌台",
     editTable: "編輯桌台",
-    batchGenerateQR: "批量生成 QR 碼",
+    batchGenerateQR: "立即換新 QR 碼",
     searchPlaceholder: "搜尋桌台號碼、名稱或位置...",
     tableNumber: "桌號",
     capacity: "容量",
@@ -550,10 +550,10 @@ const zhTWCore = {
       maintenance: "維護中",
     },
     statusAction: {
-      available: "使用",
-      occupied: "清理",
+      available: "設為使用中",
+      occupied: "清桌",
       reserved: "入座",
-      maintenance: "修復",
+      maintenance: "恢復使用",
       change: "變更",
     },
     filter: {
@@ -589,10 +589,11 @@ const zhTWCore = {
       selectForPrint: "選取桌號 {number} 以列印",
     },
     confirm: {
-      regenerateAllQR: "確定要為所有桌台重新生成 QR 碼嗎？",
+      regenerateAllQR:
+        "選取的桌台（未選取時為全部桌台）會立刻換成新的 QR 碼，已貼出的貼紙會失效，需要重新列印。",
       deleteTitle: "刪除桌台",
       delete:
-        "確定要刪除桌號 {number} 嗎？已印出的 QR 貼紙會立刻失效，且此操作無法復原。",
+        "確定要刪除桌號 {number} 嗎？已貼出的 QR 貼紙會立刻失效。之後可以在「已刪除」復原。",
       deleteAction: "刪除桌台",
     },
     alert: {
@@ -1158,6 +1159,7 @@ const zhTWCore = {
 
   // 訂位系統
   reservation: {
+    emptyHint: "顧客線上訂位或由店員建立後，會列在這裡。",
     title: "訂位管理",
     subtitle: "管理餐廳訂位與預約",
     create: "建立訂位",
@@ -1244,6 +1246,7 @@ const zhTWCore = {
 
   // 候位系統
   waitingList: {
+    emptyHint: "顧客取號或由店員新增後，會列在這裡。",
     title: "候位管理",
     subtitle: "管理餐廳候位隊列",
     addCustomer: "新增候位",
@@ -1337,6 +1340,9 @@ const zhTWCore = {
 
   // 座位管理
   seating: {
+    tableList: "桌台清單",
+    clearFilters: "清除篩選",
+    noMatches: "沒有符合篩選條件的資料。",
     title: "座位管理",
     subtitle: "統一管理訂位、候位與排隊",
     tabs: {
@@ -2200,7 +2206,7 @@ const zhTWCore = {
       "復原後會先維持停售，確認價格後再開放供應。原本的分類若已刪除，也會一併復原。",
     tablesTitle: "已刪除的桌台",
     tablesHint:
-      "復原後，之前印出的 QR code 會立刻重新生效，不必重印。如果貼紙曾遺失或外流，復原後請為這張桌台「備妥」並「啟用」新的 QR code，舊貼紙就會失效。",
+      "復原後，之前印出的 QR code 會立刻重新生效，不必重印。如果貼紙曾遺失或外流，復原後請為這張桌台換一組新的 QR code（準備後啟用），舊貼紙就會失效。",
     capacity: "{count} 人座",
     deletedOn: "{date} 刪除",
     restore: "復原",
@@ -4093,6 +4099,10 @@ const zhTWCore = {
 
   // 候位管理
   queue: {
+    seatConfirm: "帶 {name} 入座？",
+    seatConfirmAtTable: "帶 {name} 到桌號 {table} 入座？",
+    releaseTable: "清桌",
+    releaseConfirm: "桌號 {number} 的客人離開了嗎？清桌後即可安排下一組。",
     title: "候位管理系統",
     subtitle: "智能候位管理與座位分配",
     waitingCount: "候位中",
@@ -4191,9 +4201,9 @@ const zhTWCore = {
       seatFailed: "座位安排失敗",
       seatRetry: "座位安排失敗，請重試",
       editInDev: "編輯功能開發中..",
-      cleanDone: "桌號 {number} 清潔完成，可供候位顧客",
+      cleanDone: "桌號 {number} 已清桌",
       cleanStart: "開始清潔桌號 {number}",
-      cleanFailed: "清潔操作失敗",
+      cleanFailed: "清桌失敗，請再試一次",
       notifyInDev: "發送通知功能開發中..",
       reportInDev: "統計報表功能開發中..",
       autoAssignOn: "已啟用智慧分配",
@@ -4881,7 +4891,7 @@ const zhTWCore = {
     tableInfo: "桌號: {tableNumber} | 座位模式",
     batchCreate: "批量新增座位",
     atCapacity: "座位數已達桌台容量 {capacity}，請先調高桌台容量再新增座位。",
-    regenerateQR: "重新生成 QR",
+    regenerateQR: "立即換新 QR 碼",
     printAllQR: "列印本桌全部座位 QR",
     printAllTitle: "桌號 {table} 座位 QR",
     printLabel: "桌號 {table}・座位 {seat}",
@@ -4913,7 +4923,7 @@ const zhTWCore = {
     alerts: {
       updateFailed: "更新座位失敗",
       cannotDeleteOccupied: "無法刪除正在使用的座位",
-      deleteConfirm: "確定要刪除座位 {seat} 嗎？",
+      deleteConfirm: "確定要刪除座位 {seat} 嗎？它的 QR 貼紙會失效。",
       deleteFailed: "刪除座位失敗",
       releaseConfirm: "確定要釋放座位 {seat} 嗎？",
       releaseFailed: "釋放座位失敗",
@@ -4932,13 +4942,15 @@ const zhTWCore = {
 
   // QR 模式選擇
   qrRotation: {
-    pending: "已備妥待啟用",
-    prepare: "備妥",
-    prepareAll: "全部備妥",
+    pendingCount: "{count} 張桌台的新 QR 碼待啟用",
+    pendingHint: "這是新的 QR 碼。貼上新貼紙後再啟用，在那之前舊貼紙仍可使用。",
+    pending: "新碼待啟用",
+    prepare: "準備新 QR 碼",
+    prepareAll: "全部準備新 QR 碼",
     prepareShown: "備妥目前顯示",
-    activate: "啟用",
-    discard: "捨棄",
-    discardAll: "捨棄所有已備妥",
+    activate: "啟用新 QR 碼",
+    discard: "取消換碼",
+    discardAll: "取消全部換碼",
     confirmActivate: "新貼紙貼上後，啟用已備妥的 QR 碼。",
     confirmDiscard: "捨棄已備妥的 QR 碼，保留目前有效碼。",
     confirmDiscardAll: "捨棄所有已備妥的 QR 碼，保留目前有效碼。",
@@ -6583,8 +6595,8 @@ const zhTWRuntimeKeys = {
   },
   tables: {
     confirm: {
-      regenerateAllQRTitle: "重新產生所有 QR 碼",
-      regenerateAllQRAction: "重新產生",
+      regenerateAllQRTitle: "立即換新 QR 碼",
+      regenerateAllQRAction: "換新",
     },
   },
   waitingList: {
