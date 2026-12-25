@@ -14,11 +14,10 @@
       :data-state="alert.meter.state"
     >
       <span>{{ alert.text }}</span>
-      <div class="flex shrink-0 items-center gap-2">
+      <div class="ml-auto flex shrink-0 items-center gap-2">
         <router-link
           :to="{ name: 'Billing', hash: '#plans' }"
-          class="rounded-full px-4 py-1.5 font-medium text-white"
-          :class="alert.meter.state === 'over' ? 'bg-ios-red' : 'bg-ios-orange'"
+          class="btn-primary"
           data-testid="quota-banner-action"
         >
           {{ t("billing.quota.viewPlans") }}

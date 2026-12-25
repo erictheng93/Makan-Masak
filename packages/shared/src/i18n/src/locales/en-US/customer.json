@@ -38,8 +38,7 @@
     "manualInput": "Manual Input",
     "restaurantId": "Restaurant ID",
     "tableId": "Table ID",
-    "recentOrders": "Recent Orders",
-    "noRecentOrders": "No recent orders",
+    "recentRestaurants": "Recently visited restaurants",
     "discoverFood": "Discover Food",
     "features": {
       "title": "Our Features",
@@ -1331,6 +1330,7 @@
       "exploreTitle": "Explore this market",
       "cartTitle": "Market basket",
       "cartSummary": "{vendors} stalls, {items} items",
+      "cartSubtotalNote": "Stalls may add a service charge and tax. You see the amount due after sending.",
       "vendorItemCount": "{count} items",
       "phoneLastDigits": "Last 3 phone digits",
       "submitting": "Submitting",

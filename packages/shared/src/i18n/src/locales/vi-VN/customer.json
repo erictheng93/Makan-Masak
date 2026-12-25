@@ -38,8 +38,7 @@
     "manualInput": "Nhập thủ công",
     "restaurantId": "Mã nhà hàng",
     "tableId": "Số bàn",
-    "recentOrders": "Đơn hàng gần đây",
-    "noRecentOrders": "Không có đơn hàng gần đây",
+    "recentRestaurants": "Nhà hàng đã ghé gần đây",
     "discoverFood": "Khám Phá Ẩm Thực",
     "features": {
       "title": "Tính năng của chúng tôi",
@@ -1331,6 +1330,7 @@
       "exploreTitle": "Khám phá chợ này",
       "cartTitle": "Giỏ chợ",
       "cartSummary": "{vendors} quầy, {items} món",
+      "cartSubtotalNote": "Từng quầy có thể cộng thêm phí dịch vụ và thuế. Số tiền phải trả hiện ra sau khi gửi.",
       "vendorItemCount": "{count} món",
       "phoneLastDigits": "3 số cuối điện thoại",
       "submitting": "Đang gửi",

@@ -38,8 +38,7 @@
     "manualInput": "Input Manual",
     "restaurantId": "ID Restoran",
     "tableId": "ID Meja",
-    "recentOrders": "Pesanan Terkini",
-    "noRecentOrders": "Tiada pesanan terkini",
+    "recentRestaurants": "Restoran yang baru dikunjungi",
     "discoverFood": "Terokai Makanan",
     "features": {
       "title": "Ciri-ciri Kami",
@@ -1331,6 +1330,7 @@
       "exploreTitle": "Terokai pasar ini",
       "cartTitle": "Bakul pasar",
       "cartSummary": "{vendors} gerai, {items} item",
+      "cartSubtotalNote": "Gerai mungkin menambah caj perkhidmatan dan cukai. Jumlah perlu dibayar dipaparkan selepas dihantar.",
       "vendorItemCount": "{count} item",
       "phoneLastDigits": "3 digit akhir telefon",
       "submitting": "Menghantar",

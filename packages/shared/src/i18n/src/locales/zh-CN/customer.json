@@ -38,8 +38,7 @@
     "manualInput": "手动输入",
     "restaurantId": "餐厅编号",
     "tableId": "桌号",
-    "recentOrders": "最近订单",
-    "noRecentOrders": "暂无最近订单",
+    "recentRestaurants": "最近去过的餐厅",
     "discoverFood": "探索美食",
     "features": {
       "title": "服务特色",
@@ -1331,6 +1330,7 @@
       "exploreTitle": "探索这个市场",
       "cartTitle": "市场购物篮",
       "cartSummary": "{vendors} 个摊位，{items} 项",
+      "cartSubtotalNote": "服务费与税费按各摊位设置另计，提交后会看到应付金额。",
       "vendorItemCount": "{count} 项",
       "phoneLastDigits": "手机末三码",
       "submitting": "提交中",

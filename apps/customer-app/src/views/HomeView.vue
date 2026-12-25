@@ -86,14 +86,13 @@
 
           <section v-if="recentRestaurants.length > 0" class="ui-panel">
             <h2 class="px-4 pt-4 text-base font-semibold">
-              {{ t("home.recentOrders") }}
+              {{ t("home.recentRestaurants") }}
             </h2>
             <ul class="divide-y divide-ios-separator">
               <li v-for="restaurant in recentRestaurants" :key="restaurant.id">
-                <button
-                  type="button"
-                  class="flex w-full items-center gap-3 px-4 py-3 text-left"
-                  @click="showManualInput = true"
+                <router-link
+                  :to="`/restaurant/${restaurant.id}/shop/order-type`"
+                  class="flex min-h-14 items-center gap-3 px-4 py-3"
                 >
                   <span class="min-w-0 flex-1">
                     <span class="block truncate text-sm font-medium">
@@ -107,7 +106,7 @@
                     class="h-5 w-5 shrink-0 text-ios-tertiary"
                     aria-hidden="true"
                   />
-                </button>
+                </router-link>
               </li>
             </ul>
           </section>

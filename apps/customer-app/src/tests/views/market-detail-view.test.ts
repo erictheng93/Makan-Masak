@@ -755,6 +755,9 @@ describe("MarketDetailView", () => {
     expect(summary.text()).toContain("markets.detail.vendorItemCount:2");
     expect(summary.text()).toContain("章魚燒");
     expect(summary.text()).toContain("NT$160");
+    // The stalls' service charge and tax come on top, on the server.
+    expect(summary.text()).toContain("cart.subtotal");
+    expect(summary.text()).toContain("markets.detail.cartSubtotalNote");
   });
 
   it("opens the basket to read, without calling up the phone keyboard", async () => {

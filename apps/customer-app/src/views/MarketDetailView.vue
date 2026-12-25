@@ -268,8 +268,14 @@
             </p>
           </li>
         </ul>
-        <p class="flex justify-end py-2 text-lg font-semibold tabular-nums">
-          {{ formatPrice(marketCartSubtotal) }}
+        <dl
+          class="flex items-baseline justify-between gap-3 pt-2 text-lg font-semibold"
+        >
+          <dt>{{ t("cart.subtotal") }}</dt>
+          <dd class="tabular-nums">{{ formatPrice(marketCartSubtotal) }}</dd>
+        </dl>
+        <p class="pb-3 text-xs text-ios-secondary">
+          {{ t("markets.detail.cartSubtotalNote") }}
         </p>
 
         <label class="label" for="market-checkout-phone">

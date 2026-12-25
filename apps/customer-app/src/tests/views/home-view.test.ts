@@ -1,5 +1,6 @@
+import { nextTick } from "vue";
 import { mount, RouterLinkStub } from "@vue/test-utils";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import HomeView from "@/views/HomeView.vue";
 
 vi.mock("vue-router", () => ({
@@ -40,6 +41,26 @@ vi.mock("@/components/ManualInputModal.vue", () => ({
 }));
 
 describe("HomeView", () => {
+  afterEach(() => localStorage.clear());
+
+  it("takes diners straight back to a shop they visited lately", async () => {
+    localStorage.setItem(
+      "makanmakan_recent_restaurants",
+      JSON.stringify([
+        { id: "shop-1", name: "阿姨麵店", address: "", lastVisit: Date.now() },
+      ]),
+    );
+    const wrapper = mount(HomeView, {
+      global: { stubs: { RouterLink: RouterLinkStub, AppBar: true } },
+    });
+    await nextTick();
+
+    const link = wrapper
+      .findAllComponents(RouterLinkStub)
+      .find((routerLink) => routerLink.text().includes("阿姨麵店"));
+    expect(link?.props("to")).toBe("/restaurant/shop-1/shop/order-type");
+  });
+
   it("leads diners to their own orders", () => {
     const wrapper = mount(HomeView, {
       global: { stubs: { RouterLink: RouterLinkStub, AppBar: true } },

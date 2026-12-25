@@ -55,6 +55,16 @@ describe("MarketCard", () => {
     );
   });
 
+  it("starts with the stall count when the market has no district", () => {
+    const wrapper = mount(MarketCard, {
+      props: { market: market({ city: "", district: "" }) },
+    });
+
+    expect(wrapper.get('[data-testid="market-card-facts"]').text()).toBe(
+      "markets.common.stallCount:12",
+    );
+  });
+
   it("uses gallery image fallback and shows open status", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-05-22T18:30:00Z"));

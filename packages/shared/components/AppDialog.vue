@@ -226,7 +226,7 @@ footer {
   border-block-start: 1px solid var(--ui-separator);
 }
 @media (max-width: 639px) {
-  footer :slotted(button) {
+  footer :slotted(:is(button, a)) {
     flex: 1;
   }
 }

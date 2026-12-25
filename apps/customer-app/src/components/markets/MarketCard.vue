@@ -23,10 +23,12 @@
             {{ market.name }}
           </button>
         </h3>
-        <p class="text-sm text-ios-secondary">
-          <span v-if="place">{{ place }}</span>
-          <span v-if="market.vendorCount"> · {{ vendorLabel }}</span>
-          <span v-if="distanceLabel"> · {{ distanceLabel }}</span>
+        <p
+          v-if="facts"
+          data-testid="market-card-facts"
+          class="text-sm text-ios-secondary"
+        >
+          {{ facts }}
         </p>
         <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span data-testid="market-card-type" class="badge">
@@ -102,19 +104,20 @@ defineEmits<{
 
 const { t, tWithParams } = useI18n();
 
-const vendorLabel = computed(() =>
-  tWithParams("markets.common.stallCount", {
-    count: props.market.vendorCount ?? 0,
-  }),
-);
 const typeLabel = computed(() => t(marketTypeLabelKey(props.market.type)));
-const distanceLabel = computed(() =>
-  props.market.distanceKm == null
-    ? ""
-    : tWithParams("markets.card.distance", {
-        km: props.market.distanceKm.toFixed(1),
-      }),
-);
+const facts = computed(() => {
+  const { city, district, vendorCount, distanceKm } = props.market;
+  return [
+    city,
+    district,
+    vendorCount &&
+      tWithParams("markets.common.stallCount", { count: vendorCount }),
+    distanceKm != null &&
+      tWithParams("markets.card.distance", { km: distanceKm.toFixed(1) }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+});
 const heroImageUrl = computed(
   () =>
     props.market.bannerUrl ||
@@ -137,9 +140,6 @@ const publicReadinessLabel = computed(() => {
     total: readiness.totalCount,
   });
 });
-const place = computed(() =>
-  [props.market.city, props.market.district].filter(Boolean).join(" · "),
-);
 
 const today = computed(() => marketToday(props.market.openingHours));
 const isOpenToday = computed(() => today.value?.open ?? false);

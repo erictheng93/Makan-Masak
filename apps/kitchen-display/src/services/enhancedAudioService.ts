@@ -401,7 +401,6 @@ class EnhancedAudioNotificationService {
     // Visual feedback
     this.toast.info(`新訂單 ${orderData?.tableNumber || ""}`, {
       timeout: 3000,
-      icon: "🔔",
     });
   }
 
@@ -418,7 +417,6 @@ class EnhancedAudioNotificationService {
 
     this.toast.error(message || "緊急通知！", {
       timeout: 5000,
-      icon: "🚨",
     });
   }
 
@@ -432,7 +430,6 @@ class EnhancedAudioNotificationService {
 
     this.toast.success(`訂單 ${orderNumber} 已完成`, {
       timeout: 4000,
-      icon: "✅",
     });
   }
 

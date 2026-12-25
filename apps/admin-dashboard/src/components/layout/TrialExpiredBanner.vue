@@ -1,11 +1,13 @@
 <template>
   <div
     v-if="visible"
-    class="mx-4 mt-2 sm:mx-6 flex items-center justify-between gap-3 rounded-2xl bg-ios-orange-soft px-5 py-3 text-sm text-ios-orange-deep"
+    class="mx-4 mt-2 sm:mx-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-ios-orange-soft px-5 py-3 text-sm text-ios-orange-deep"
     data-testid="trial-expired-banner"
   >
-    <span>{{ t("billing.trialExpiredBanner") }}</span>
-    <div class="flex shrink-0 items-center gap-2">
+    <span class="min-w-0 flex-1 basis-72">
+      {{ t("billing.trialExpiredBanner") }}
+    </span>
+    <div class="ml-auto flex shrink-0 items-center gap-2">
       <a
         :href="plansGuideUrl(locale, 'trial')"
         target="_blank"

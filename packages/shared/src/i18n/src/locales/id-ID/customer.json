@@ -38,8 +38,7 @@
     "manualInput": "Input Manual",
     "restaurantId": "ID Restoran",
     "tableId": "ID Meja",
-    "recentOrders": "Pesanan Terbaru",
-    "noRecentOrders": "Tidak ada pesanan terbaru",
+    "recentRestaurants": "Restoran yang baru dikunjungi",
     "discoverFood": "Jelajahi Makanan",
     "features": {
       "title": "Fitur Kami",
@@ -1331,6 +1330,7 @@
       "exploreTitle": "Jelajahi pasar ini",
       "cartTitle": "Keranjang pasar",
       "cartSummary": "{vendors} lapak, {items} item",
+      "cartSubtotalNote": "Lapak dapat menambahkan biaya layanan dan pajak. Jumlah yang harus dibayar tampil setelah dikirim.",
       "vendorItemCount": "{count} item",
       "phoneLastDigits": "3 digit akhir telepon",
       "submitting": "Mengirim",
