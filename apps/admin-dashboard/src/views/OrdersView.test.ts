@@ -26,8 +26,8 @@ const authStore = vi.hoisted(() => ({
 // returning only `t` makes that read throw.
 vi.mock("@/i18n", () => ({
   useI18n: () => ({
-    t: (key: string, params?: { amount?: string }) =>
-      params?.amount ? `${key} ${params.amount}` : key,
+    t: (key: string, params?: { amount?: string; status?: string }) =>
+      [key, params?.amount, params?.status].filter(Boolean).join(" "),
     locale: ref("zh-TW"),
   }),
 }));
@@ -37,8 +37,9 @@ vi.mock("vue-router", () => ({
 }));
 
 const toastError = vi.hoisted(() => vi.fn());
+const toastSuccess = vi.hoisted(() => vi.fn());
 vi.mock("vue-toastification", () => ({
-  useToast: () => ({ error: toastError }),
+  useToast: () => ({ error: toastError, success: toastSuccess }),
 }));
 
 vi.mock("@/composables/useCurrency", () => ({
@@ -398,5 +399,88 @@ describe("OrdersView", () => {
       ).toBe(false);
       view.unmount();
     }
+  });
+
+  it.each([
+    ["pending", "confirmed"],
+    ["confirmed", "preparing"],
+    ["preparing", "ready"],
+    ["ready", "delivered"],
+  ] as const)(
+    "names the next step of a %s order, takes it and says so",
+    async (status, next) => {
+      const order = makeOrder({ status });
+      orderStore.orders = [order];
+      const wrapper = mount(OrdersView);
+      const button = wrapper.get(
+        `[data-testid="admin-order-update-${order.id}"]`,
+      );
+      expect(button.text()).toBe(`orders.advance.${next}`);
+
+      await button.trigger("click");
+      await flushPromises();
+
+      expect(orderStore.updateOrderStatus).toHaveBeenCalledWith(order.id, next);
+      expect(toastSuccess).toHaveBeenCalledWith(
+        `orders.advanced orders.status.${next}`,
+      );
+    },
+  );
+
+  it("does not claim success when the update was refused", async () => {
+    const order = makeOrder();
+    orderStore.orders = [order];
+    orderStore.updateOrderStatus.mockResolvedValueOnce(false);
+    const wrapper = mount(OrdersView);
+
+    await wrapper
+      .get(`[data-testid="admin-order-update-${order.id}"]`)
+      .trigger("click");
+    await flushPromises();
+
+    expect(toastError).toHaveBeenCalledWith("orders.updateFailed");
+    expect(toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it("lets staff take the next step from the order details", async () => {
+    const order = makeOrder();
+    orderStore.orders = [order];
+    const wrapper = mount(OrdersView, {
+      global: { stubs: { teleport: true } },
+    });
+    await wrapper
+      .get(`[data-testid="admin-order-view-${order.id}"]`)
+      .trigger("click");
+    const dialog = wrapper.get('[role="dialog"]');
+    expect(dialog.text()).toContain("Test Customer");
+
+    await dialog
+      .get('[data-testid="admin-order-detail-update"]')
+      .trigger("click");
+    await flushPromises();
+
+    expect(orderStore.updateOrderStatus).toHaveBeenCalledWith(
+      order.id,
+      "confirmed",
+    );
+  });
+
+  it("offers a way back when the filters match nothing", async () => {
+    const wrapper = mount(OrdersView);
+    expect(
+      wrapper.find('[data-testid="admin-orders-clear-filters"]').exists(),
+    ).toBe(false);
+    await wrapper
+      .get('[data-testid="admin-orders-status-filter"]')
+      .setValue("cancelled");
+    orderStore.fetchOrders.mockClear();
+
+    await wrapper
+      .get('[data-testid="admin-orders-clear-filters"]')
+      .trigger("click");
+
+    expect(orderStore.fetchOrders).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1, status: undefined }),
+    );
   });
 });

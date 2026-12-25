@@ -58,6 +58,10 @@ const viVN: Messages = {
     previous: "Trước đó",
     previousPage: "Trang trước",
     nextPage: "Trang sau",
+    pagination: {
+      label: "Phân trang",
+      summary: "Tổng {total}, trang {page} / {pages}",
+    },
     close: "Đóng",
     view: "Xem",
     download: "Tải xuống",
@@ -412,6 +416,7 @@ const viVN: Messages = {
       allStatus: "Tất cả trạng thái",
       allTypes: "Tất cả loại",
       allSources: "Tất cả nguồn",
+      clear: "Xóa bộ lọc",
     },
     status: {
       pending: "Chờ xác nhận",
@@ -482,6 +487,13 @@ const viVN: Messages = {
       failed: "Không thể sửa đơn hàng",
       menuLoadFailed: "Không tải được thực đơn",
     },
+    advance: {
+      confirmed: "Xác nhận đơn",
+      preparing: "Bắt đầu chuẩn bị",
+      ready: "Báo món sẵn sàng",
+      delivered: "Báo đã giao",
+    },
+    advanced: "Đơn {number} đã chuyển sang “{status}”",
     actions: {
       view: "Xem",
       update: "Cập nhật",

@@ -57,6 +57,10 @@ const jaJP: Messages = {
     previous: "前へ",
     previousPage: "前のページ",
     nextPage: "次のページ",
+    pagination: {
+      label: "ページ送り",
+      summary: "全 {total} 件、{page} / {pages} ページ",
+    },
     close: "閉じる",
     view: "表示",
     download: "ダウンロード",
@@ -413,6 +417,7 @@ const jaJP: Messages = {
       allStatus: "全ステータス",
       allTypes: "全タイプ",
       allSources: "全ソース",
+      clear: "絞り込みを解除",
     },
     status: {
       pending: "確認待ち",
@@ -483,6 +488,13 @@ const jaJP: Messages = {
       failed: "注文の変更に失敗しました",
       menuLoadFailed: "メニューの読み込みに失敗しました",
     },
+    advance: {
+      confirmed: "注文を確認",
+      preparing: "準備を開始",
+      ready: "受取可能にする",
+      delivered: "配達済みにする",
+    },
+    advanced: "注文 {number} を「{status}」に更新しました",
     actions: {
       view: "表示",
       update: "更新",

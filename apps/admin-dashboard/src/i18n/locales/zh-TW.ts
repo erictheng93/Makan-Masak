@@ -57,6 +57,10 @@ const zhTWCore = {
     previous: "上一步",
     previousPage: "上一頁",
     nextPage: "下一頁",
+    pagination: {
+      label: "分頁",
+      summary: "共 {total} 筆，第 {page} / {pages} 頁",
+    },
     close: "關閉",
     view: "檢視",
     download: "下載",
@@ -409,6 +413,7 @@ const zhTWCore = {
       allStatus: "全部狀態",
       allTypes: "全部類型",
       allSources: "全部來源",
+      clear: "清除篩選",
     },
     status: {
       pending: "待確認",
@@ -420,6 +425,7 @@ const zhTWCore = {
       served: "已出餐",
       completed: "已完成",
       cancelled: "已取消",
+      refunded: "已退款",
     },
     type: {
       dineIn: "內用",
@@ -477,6 +483,13 @@ const zhTWCore = {
       failed: "訂單修改失敗",
       menuLoadFailed: "菜單載入失敗",
     },
+    advance: {
+      confirmed: "確認訂單",
+      preparing: "開始準備",
+      ready: "餐點完成",
+      delivered: "標記出餐",
+    },
+    advanced: "訂單 {number} 已更新為「{status}」",
     actions: {
       view: "查看",
       update: "更新",

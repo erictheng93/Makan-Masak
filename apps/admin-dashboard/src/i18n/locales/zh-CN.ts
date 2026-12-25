@@ -56,6 +56,10 @@ const zhCN: Messages = {
     previous: "上一步",
     previousPage: "上一页",
     nextPage: "下一页",
+    pagination: {
+      label: "分页",
+      summary: "共 {total} 条，第 {page} / {pages} 页",
+    },
     close: "关闭",
     view: "查看",
     download: "下载",
@@ -405,6 +409,7 @@ const zhCN: Messages = {
       allStatus: "全部状态",
       allTypes: "全部类型",
       allSources: "全部来源",
+      clear: "清除筛选",
     },
     status: {
       pending: "待确认",
@@ -474,6 +479,13 @@ const zhCN: Messages = {
       failed: "订单修改失败",
       menuLoadFailed: "菜单加载失败",
     },
+    advance: {
+      confirmed: "确认订单",
+      preparing: "开始准备",
+      ready: "餐点完成",
+      delivered: "标记出餐",
+    },
+    advanced: "订单 {number} 已更新为「{status}」",
     actions: {
       view: "查看",
       update: "更新",

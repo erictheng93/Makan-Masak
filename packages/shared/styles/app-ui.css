@@ -56,6 +56,18 @@ html:root :where(button:not([role="switch"])) {
   touch-action: manipulation;
 }
 
+/* With a mouse, shorter rows put more of a table on screen. */
+@media (pointer: fine) {
+  html:root .ui-table-scroll :is(.btn-sm, .btn-icon, .ui-link) {
+    min-block-size: 36px;
+  }
+
+  html:root .ui-table-scroll .btn-icon {
+    min-inline-size: 36px;
+    inline-size: 36px;
+  }
+}
+
 @layer base {
   body {
     min-block-size: 100vh;
@@ -367,6 +379,44 @@ html:root :where(button:not([role="switch"])) {
 
   input.ui-switch:checked::before {
     transform: translateX(20px);
+  }
+
+  /* Quantity, as [-] 2 [+]; the buttons keep their own names and handlers. */
+  .ui-stepper {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    background: var(--ui-fill);
+    border-radius: 999px;
+  }
+
+  .ui-stepper > button {
+    display: grid;
+    place-items: center;
+    inline-size: 44px;
+    block-size: 44px;
+    border-radius: 999px;
+    transition: background-color 0.15s;
+  }
+
+  .ui-stepper > button:active:not(:disabled) {
+    background: var(--ui-fill-strong);
+  }
+
+  .ui-stepper > button:disabled {
+    opacity: 0.35;
+  }
+
+  .ui-stepper > :where(span, output) {
+    min-inline-size: 1.75rem;
+    font-weight: 600;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ui-stepper :where(svg) {
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
   }
 
   /* Surfaces --------------------------------------------------------------- */

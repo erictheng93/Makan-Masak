@@ -58,6 +58,10 @@ const idID: Messages = {
     previous: "Sebelumnya",
     previousPage: "Halaman sebelumnya",
     nextPage: "Halaman berikutnya",
+    pagination: {
+      label: "Navigasi halaman",
+      summary: "Total {total}, halaman {page} dari {pages}",
+    },
     close: "Tutup",
     view: "Lihat",
     download: "Unduh",
@@ -417,6 +421,7 @@ const idID: Messages = {
       allStatus: "Semua Status",
       allTypes: "Semua Jenis",
       allSources: "Semua Sumber",
+      clear: "Hapus filter",
     },
     status: {
       pending: "Menunggu Konfirmasi",
@@ -487,6 +492,13 @@ const idID: Messages = {
       failed: "Gagal mengubah pesanan",
       menuLoadFailed: "Gagal memuat menu",
     },
+    advance: {
+      confirmed: "Konfirmasi pesanan",
+      preparing: "Mulai siapkan",
+      ready: "Tandai siap",
+      delivered: "Tandai diantar",
+    },
+    advanced: "Pesanan {number} kini “{status}”",
     actions: {
       view: "Lihat",
       update: "Perbarui",

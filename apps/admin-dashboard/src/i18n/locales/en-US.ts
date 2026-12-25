@@ -58,6 +58,10 @@ const enUS: Messages = {
     previous: "Previous",
     previousPage: "Previous page",
     nextPage: "Next page",
+    pagination: {
+      label: "Pagination",
+      summary: "{total} total, page {page} of {pages}",
+    },
     close: "Close",
     view: "View",
     download: "Download",
@@ -417,6 +421,7 @@ const enUS: Messages = {
       allStatus: "All Status",
       allTypes: "All Types",
       allSources: "All Sources",
+      clear: "Clear filters",
     },
     status: {
       pending: "Pending",
@@ -487,6 +492,13 @@ const enUS: Messages = {
       failed: "Could not modify the order",
       menuLoadFailed: "Could not load the menu",
     },
+    advance: {
+      confirmed: "Confirm order",
+      preparing: "Start preparing",
+      ready: "Mark ready",
+      delivered: "Mark delivered",
+    },
+    advanced: "Order {number} is now {status}",
     actions: {
       view: "View",
       update: "Update",
