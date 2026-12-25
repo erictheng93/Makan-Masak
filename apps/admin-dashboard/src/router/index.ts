@@ -4,7 +4,7 @@ import { UserRole } from "@/types";
 import { t } from "@/i18n";
 import { navigationPending } from "@/utils/routeProgress";
 import type { RouteRecordRaw } from "vue-router";
-import { isTokenExpired } from "@makanmasak/utils";
+import { isTokenExpired } from "@makanmasak/utils/token";
 import {
   clearChunkRecoveryMark,
   createChunkRecovery,

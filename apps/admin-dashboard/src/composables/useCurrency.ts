@@ -8,7 +8,7 @@ import {
   roundToCurrencyCents,
   normalizeCurrencyCode,
   DEFAULT_CURRENCY,
-} from "@makanmasak/utils";
+} from "@makanmasak/utils/currency";
 
 const STORAGE_KEY = "admin_restaurant_currency";
 /** Which restaurant the stored currency belongs to. */

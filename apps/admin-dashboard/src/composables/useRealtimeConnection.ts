@@ -5,7 +5,7 @@ import {
   type OrderStatus,
   type RealtimeEvent,
 } from "@makanmasak/shared-types";
-import { isTokenExpired } from "@makanmasak/utils";
+import { isTokenExpired } from "@makanmasak/utils/token";
 import { useAuthStore } from "@/stores/auth";
 import { useNotificationStore } from "@/stores/notification";
 import { useOrderStore } from "@/stores/order";

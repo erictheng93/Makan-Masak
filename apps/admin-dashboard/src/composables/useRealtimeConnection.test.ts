@@ -37,7 +37,6 @@ vi.mock("@/stores/notification", () => ({
   useNotificationStore: () => ({ addNotification: vi.fn() }),
 }));
 vi.mock("@makanmasak/utils/token", () => ({ isTokenExpired: () => false }));
-vi.mock("@makanmasak/utils", () => ({ isTokenExpired: () => false }));
 
 describe("useRealtimeConnection", () => {
   it("leaves refetching a new order to the open view", async () => {
