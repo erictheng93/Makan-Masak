@@ -2381,6 +2381,7 @@ const idID: Messages = {
       cancelled: "Dibatalkan",
       no_show: "Tidak hadir",
     },
+    changedTo: "menjadi",
   },
 
   nav: {

@@ -2263,6 +2263,7 @@ const jaJP: Messages = {
       cancelled: "キャンセル",
       no_show: "無断欠勤",
     },
+    changedTo: "変更後",
   },
 
   nav: {

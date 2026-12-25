@@ -2220,6 +2220,7 @@ const zhCN: Messages = {
       cancelled: "已取消",
       no_show: "未到岗",
     },
+    changedTo: "改为",
   },
 
   nav: {

@@ -2401,6 +2401,7 @@ const zhTWCore = {
       cancelled: "已取消",
       no_show: "未到班",
     },
+    changedTo: "改為",
   },
 
   // 導航

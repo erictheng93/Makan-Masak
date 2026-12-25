@@ -2362,6 +2362,7 @@ const enUS: Messages = {
       cancelled: "Cancelled",
       no_show: "No-show",
     },
+    changedTo: "changed to",
   },
 
   nav: {

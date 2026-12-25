@@ -1,151 +1,169 @@
 <template>
-  <div class="ui-page max-w-4xl">
+  <div class="ui-page">
     <header class="ui-page-heading">
-      <h1>
-        {{ t("auditLog.title") }}
-      </h1>
-      <p>
-        {{ t("auditLog.description") }}
-      </p>
+      <div>
+        <h1>{{ t("auditLog.title") }}</h1>
+        <p>{{ t("auditLog.description") }}</p>
+      </div>
     </header>
 
-    <div
+    <section
       v-if="!restaurantId"
       data-testid="audit-no-restaurant"
-      class="ui-panel p-10 text-center text-sm font-semibold text-ios-text"
+      class="ui-panel ui-empty-state"
     >
-      {{ t("auditLog.noRestaurant") }}
-    </div>
+      <BuildingStorefrontIcon aria-hidden="true" />
+      <h2>{{ t("auditLog.noRestaurant") }}</h2>
+    </section>
 
-    <template v-else>
-      <section class="ui-panel p-4">
-        <div class="flex flex-wrap items-center gap-2">
+    <section v-else class="ui-panel">
+      <div class="ui-toolbar p-4">
+        <div class="ui-tabs">
           <button
             v-for="option in CATEGORIES"
             :key="option.labelKey"
             type="button"
             :data-testid="`audit-filter-${option.value ?? 'all'}`"
             :aria-pressed="category === option.value"
-            class="min-h-11 rounded-full px-4 py-2 text-sm font-semibold transition-colors duration-200"
-            :class="
-              category === option.value
-                ? 'bg-primary-700 text-white'
-                : 'bg-ios-bg text-ios-text'
-            "
             @click="selectCategory(option.value)"
           >
             {{ t(option.labelKey) }}
           </button>
         </div>
-        <div class="mt-3 flex flex-wrap items-end gap-3">
-          <label class="text-xs font-medium text-ios-secondary">
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="flex items-center gap-2 text-sm text-ios-secondary">
             {{ t("auditLog.from") }}
             <input
               v-model="fromDate"
               type="date"
               data-testid="audit-filter-from"
-              class="mt-1 min-h-11"
               @change="load(1)"
             />
           </label>
-          <label class="text-xs font-medium text-ios-secondary">
+          <label class="flex items-center gap-2 text-sm text-ios-secondary">
             {{ t("auditLog.to") }}
             <input
               v-model="toDate"
               type="date"
               data-testid="audit-filter-to"
-              class="mt-1 min-h-11"
               @change="load(1)"
             />
           </label>
-          <button
-            v-if="hasFilters"
-            type="button"
-            data-testid="audit-filter-reset"
-            class="btn-secondary btn-sm"
-            @click="resetFilters"
-          >
-            {{ t("common.reset") }}
-          </button>
         </div>
-      </section>
+        <button
+          v-if="hasFilters"
+          type="button"
+          data-testid="audit-filter-reset"
+          class="btn-ghost btn-sm"
+          @click="resetFilters"
+        >
+          {{ t("orders.filter.clear") }}
+        </button>
+      </div>
 
       <div
-        v-if="isLoading"
+        v-if="isLoading && !logs.length"
         role="status"
-        class="ui-panel mt-4 p-8 text-center text-sm text-ios-secondary"
+        :aria-label="t('common.loading')"
+        class="space-y-3 p-4 pt-0"
       >
-        {{ t("common.loading") }}
+        <div v-for="n in 6" :key="n" class="ui-skeleton h-14" />
       </div>
 
       <div
         v-else-if="errorMessage"
         role="alert"
         data-testid="audit-error"
-        class="ui-panel mt-4 p-8 text-center text-sm text-ios-text"
+        class="ui-empty-state"
       >
+        <ExclamationTriangleIcon aria-hidden="true" />
         <p>{{ errorMessage }}</p>
         <button
           type="button"
           data-testid="audit-retry"
-          class="btn-secondary btn-sm mt-4"
+          class="btn-secondary mt-2"
           @click="load(page)"
         >
-          {{ t("common.refresh") }}
+          {{ t("common.retry") }}
         </button>
       </div>
 
       <div
         v-else-if="logs.length === 0"
         data-testid="audit-empty"
-        class="ui-panel mt-4 p-10 text-center"
+        class="ui-empty-state"
       >
-        <p class="text-sm font-semibold text-ios-text">
+        <ClockIcon aria-hidden="true" />
+        <h2>
           {{ hasFilters ? t("auditLog.filteredEmpty") : t("auditLog.empty") }}
-        </p>
-        <p v-if="!hasFilters" class="mt-2 text-sm text-ios-secondary">
-          {{ t("auditLog.emptyHint") }}
-        </p>
+        </h2>
+        <p v-if="!hasFilters">{{ t("auditLog.emptyHint") }}</p>
       </div>
 
-      <ul v-else class="mt-4 space-y-3">
-        <li
-          v-for="entry in entries"
-          :key="entry.id"
-          data-testid="audit-entry"
-          class="ui-panel p-4"
-        >
-          <p class="break-words text-sm font-semibold text-ios-text">
-            {{ entry.headline }}
-          </p>
-          <p class="mt-0.5 text-xs text-ios-secondary">
-            {{ entry.actor }} · {{ formatDateTime(entry.createdAt) }}
-          </p>
-          <dl v-if="entry.lines.length > 0" class="mt-3 space-y-1.5">
-            <div
-              v-for="line in entry.lines"
-              :key="line.field"
-              data-testid="audit-change"
-              class="flex flex-wrap gap-x-3 text-sm"
-            >
-              <dt class="text-ios-secondary">{{ line.label }}</dt>
-              <dd class="min-w-0 break-words text-ios-text">
-                {{ line.text }}
-              </dd>
-            </div>
-          </dl>
-          <p
-            v-if="entry.reason"
-            class="mt-2 break-words text-sm text-ios-secondary"
+      <template v-else>
+        <section v-for="day in days" :key="day.date">
+          <h2
+            data-testid="audit-day"
+            class="border-t border-ios-separator px-4 pb-1 pt-4 text-base font-semibold"
           >
-            {{ t("auditLog.reason", { reason: entry.reason }) }}
-          </p>
-        </li>
-      </ul>
+            {{ day.date }}
+          </h2>
+          <ul class="divide-y divide-ios-separator">
+            <li
+              v-for="entry in day.entries"
+              :key="entry.id"
+              data-testid="audit-entry"
+              class="gap-6 px-4 py-3 text-sm sm:flex sm:justify-between"
+            >
+              <div class="min-w-0">
+                <p class="break-words font-medium">{{ entry.headline }}</p>
+                <dl v-if="entry.lines.length">
+                  <div
+                    v-for="line in entry.lines"
+                    :key="line.field"
+                    data-testid="audit-change"
+                    class="flex flex-wrap gap-x-3"
+                  >
+                    <dt class="text-ios-secondary">{{ line.label }}</dt>
+                    <dd class="min-w-0 break-words">
+                      <template
+                        v-for="(value, index) in line.values"
+                        :key="index"
+                      >
+                        <template v-if="index">
+                          <ArrowRightIcon
+                            class="mx-1.5 inline h-4 w-4 text-ios-secondary"
+                            aria-hidden="true"
+                          />
+                          <span class="sr-only">
+                            {{ t("auditLog.changedTo") }}
+                          </span>
+                        </template>
+                        {{ value }}
+                      </template>
+                    </dd>
+                  </div>
+                </dl>
+                <p v-if="entry.reason" class="break-words text-ios-secondary">
+                  {{ t("auditLog.reason", { reason: entry.reason }) }}
+                </p>
+              </div>
+              <p
+                class="mt-1 shrink-0 text-xs text-ios-secondary sm:mt-0 sm:text-end"
+              >
+                {{ entry.actor }}
+                <span class="tabular-nums sm:block">
+                  {{ formatTime(entry.createdAt) }}
+                </span>
+              </p>
+            </li>
+          </ul>
+        </section>
+      </template>
 
       <nav
         v-if="!isLoading && !errorMessage && (page > 1 || hasMore)"
-        class="ui-panel ui-toolbar mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 shadow-ios-sm"
+        class="ui-toolbar justify-between border-t border-ios-separator p-4"
       >
         <p class="text-xs text-ios-secondary">
           {{ t("auditLog.page", { page }) }}
@@ -171,12 +189,18 @@
           </button>
         </div>
       </nav>
-    </template>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import {
+  ArrowRightIcon,
+  BuildingStorefrontIcon,
+  ClockIcon,
+  ExclamationTriangleIcon,
+} from "@heroicons/vue/24/outline";
 import { useI18n } from "@/i18n";
 import { useCurrency } from "@/composables/useCurrency";
 import { useDateFormatter } from "@/composables/useDateFormatter";
@@ -277,7 +301,8 @@ const ROLE_KEYS: Record<number, string> = {
 
 const { t } = useI18n();
 const { formatCents } = useCurrency();
-const { formatDateTime, startOfDay, endOfDay } = useDateFormatter();
+const { formatDate, formatTime, formatDateTime, startOfDay, endOfDay } =
+  useDateFormatter();
 const authStore = useAuthStore();
 const restaurantId = computed(() => authStore.restaurantId);
 
@@ -387,11 +412,14 @@ function formatValue(field: string, value: unknown): string | null {
   return String(value);
 }
 
-function lineText(line: AuditChangeLine): string {
+/** Before and after, or one "edited" when either has no readable form. */
+function lineValues(line: AuditChangeLine): string[] {
   const sides = (["before", "after"] as const)
     .filter((side) => side in line)
     .map((side) => formatValue(line.field, line[side]));
-  return sides.includes(null) ? t("auditLog.edited") : sides.join(" → ");
+  return sides.some((side) => side === null)
+    ? [t("auditLog.edited")]
+    : (sides as string[]);
 }
 
 const entries = computed(() =>
@@ -412,11 +440,22 @@ const entries = computed(() =>
           line.field === "quantity" && typeof itemName === "string"
             ? itemName
             : tOr(`auditLog.fields.${line.field}`, t("auditLog.fields.other")),
-        text: lineText(line),
+        values: lineValues(line),
       })),
     };
   }),
 );
+
+/** The list arrives newest first, so one pass keeps the days in order. */
+const days = computed(() => {
+  const groups: { date: string; entries: typeof entries.value }[] = [];
+  for (const entry of entries.value) {
+    const date = formatDate(entry.createdAt);
+    if (groups.at(-1)?.date !== date) groups.push({ date, entries: [] });
+    groups.at(-1)!.entries.push(entry);
+  }
+  return groups;
+});
 
 /** The picked day in the viewer's own timezone, not UTC midnight. */
 function dayEdge(value: string, edge: (date: Date) => Date) {

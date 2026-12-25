@@ -2260,6 +2260,7 @@ const viVN: Messages = {
       cancelled: "Đã hủy",
       no_show: "Không đến",
     },
+    changedTo: "đổi thành",
   },
 
   nav: {
