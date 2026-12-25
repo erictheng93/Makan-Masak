@@ -280,7 +280,8 @@ const setViewMode = (mode: "kanban" | "grid") => {
 const fetchOrders = async () => {
   try {
     await ordersStore.fetchOrders(restaurantIdNum.value);
-    if (ordersError.value) {
+    // With nothing on the board yet, the page itself shows the error.
+    if (ordersError.value && lastUpdated.value) {
       toast.error(t("kitchen.loadOrdersFailed") + ordersError.value);
     }
   } catch (error: unknown) {

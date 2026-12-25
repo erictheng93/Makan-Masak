@@ -36,9 +36,7 @@
         </button>
       </div>
 
-      <div
-        class="ml-auto flex w-full flex-wrap items-center justify-between sm:w-auto sm:justify-end sm:gap-1"
-      >
+      <div class="ml-auto flex flex-wrap items-center justify-end sm:gap-1">
         <button
           v-if="!isConnected"
           type="button"
