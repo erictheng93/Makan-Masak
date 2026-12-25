@@ -49,7 +49,8 @@
       "realtimeDesc": "即時查看訂單製作進度",
       "payment": "多種付款",
       "paymentDesc": "支援現金、信用卡等多種付款方式"
-    }
+    },
+    "activeOrder": "進行中的訂單"
   },
   "qrScan": {
     "title": "掃描 QR Code",
@@ -270,7 +271,11 @@
     "browseMenu": "瀏覽菜單",
     "viewRestaurantMenu": "查看餐廳菜單",
     "accountSettings": "帳號設定",
-    "logoutAccount": "登出帳號"
+    "logoutAccount": "登出帳號",
+    "myData": "我的資料",
+    "appearance": "外觀與語言",
+    "darkMode": "深色模式",
+    "waitingNotify": "候位通知"
   },
   "errors": {
     "general": "發生錯誤",
@@ -451,7 +456,9 @@
     "otpRecoverySwitchedAccount": "這支手機已綁定另一個帳號，已為你切換到該帳號。",
     "forgotPasswordHint": "輸入註冊時使用的手機號碼或 Email，我們會寄出重設連結。",
     "resetPasswordHint": "請設定新的密碼。",
-    "enterNewPassword": "請輸入新密碼"
+    "enterNewPassword": "請輸入新密碼",
+    "showPassword": "顯示密碼",
+    "hidePassword": "隱藏密碼"
   },
   "toast": {
     "orderSubmitSuccess": "訂單提交成功！",
@@ -524,9 +531,7 @@
     "loadingOrder": "載入訂單資訊中...",
     "loadFailed": "載入失敗",
     "reload": "重新載入",
-    "orderProgress": "訂單進度",
     "estimatedMinutes": "預估還需 {minutes} 分鐘",
-    "orderTimeline": "訂單時間軸",
     "orderDetails": "訂單詳情",
     "orderTime": "下單時間",
     "customerName": "顧客姓名",
@@ -536,7 +541,7 @@
     "cancelOrder": "取消訂單",
     "continueOrdering": "繼續點餐",
     "confirmCancel": "確認取消訂單",
-    "confirmCancelMessage": "確定要取消這個訂單嗎？此操作無法撤銷。",
+    "confirmCancelMessage": "取消後廚房不會製作這張訂單，而且無法復原。",
     "confirmCancelBtn": "確認取消",
     "keepOrder": "保留訂單",
     "reconnecting": "連接已斷開，正在重新連接...",
@@ -580,7 +585,30 @@
       "paid": "已完成",
       "refunded": "已退款",
       "unknown": "未知狀態"
-    }
+    },
+    "stepDone": "已完成",
+    "pickupNumber": "取餐號碼",
+    "takeaway": {
+      "readyStep": "可以取餐",
+      "readyDesc": "可以來取餐了",
+      "servedStatus": "已取餐",
+      "servedDesc": "您已取餐，祝用餐愉快"
+    },
+    "delivery": {
+      "outStatus": "外送中",
+      "outDesc": "餐點正在送往您的途中",
+      "servedDesc": "餐點已送達"
+    },
+    "paymentState": "付款狀態",
+    "payment": {
+      "pending": "尚未付款",
+      "completed": "已付款",
+      "failed": "付款失敗",
+      "refunded": "已退款",
+      "partial_refunded": "部分退款"
+    },
+    "orderTimeline": "訂單時間軸",
+    "orderProgress": "訂單進度"
   },
   "orderHistory": {
     "title": "我的訂單",
@@ -590,7 +618,7 @@
     "allStatus": "全部狀態",
     "statusPending": "待確認",
     "statusConfirmed": "已確認",
-    "statusPreparing": "準備中",
+    "statusPreparing": "製作中",
     "statusCompleted": "已完成",
     "statusServed": "已送達",
     "statusPaid": "已付款",
@@ -615,7 +643,10 @@
     "pageInfo": "第 {current} / {total} 頁 （共 {count} 筆）",
     "confirmCancelOrder": "確定要取消這個訂單嗎？",
     "confirmLogout": "確定要登出嗎？",
-    "customerCancelled": "客戶主動取消"
+    "customerCancelled": "客戶主動取消",
+    "loadFailed": "無法載入訂單",
+    "loadFailedDesc": "請檢查網路後再試一次。",
+    "noMatches": "沒有符合條件的訂單"
   },
   "shopCart": {
     "title": "購物車",
@@ -670,35 +701,69 @@
   "qrScanView": {
     "title": "掃描QR碼",
     "instruction": "請將QR碼對準掃描框內",
-    "manualInputLink": "無法掃描？點此手動輸入",
     "scanFailed": "掃描失敗",
     "processing": "正在處理...",
     "startingCamera": "正在啟動相機...",
-    "aimAtQR": "請對準QR碼"
+    "type": {
+      "market": "夜市與商圈 QR Code",
+      "shop": "店家 QR Code",
+      "table": "桌台 QR Code",
+      "seat": "座位 QR Code"
+    },
+    "camera": {
+      "denied": {
+        "title": "無法使用相機",
+        "help": "請在瀏覽器的網站設定中允許相機，再按重試；或改用手動輸入。"
+      },
+      "notFound": {
+        "title": "找不到相機",
+        "help": "這部裝置沒有可用的相機，請改用手動輸入。"
+      },
+      "inUse": {
+        "title": "相機正被使用中",
+        "help": "請關閉其他正在使用相機的程式或分頁，再按重試。"
+      },
+      "unsupported": {
+        "title": "瀏覽器不支援相機",
+        "help": "請改用其他瀏覽器，或使用手動輸入。"
+      },
+      "failed": {
+        "title": "相機啟動失敗",
+        "help": "請按重試；仍然不行時，請改用手動輸入。"
+      }
+    }
   },
   "shopMenu": {
     "loadingMenu": "正在載入菜單...",
     "loadFailed": "載入失敗",
     "reload": "重新載入",
     "searchPlaceholder": "搜尋菜品...",
-    "recommended": "🌟 推薦菜品",
-    "noItemsInCategory": "此分類暫無可用菜品",
+    "recommended": "推薦菜品",
     "noResults": "找不到相關菜品",
     "tryOtherKeywords": "試試其他關鍵字",
     "viewCart": "查看購物車",
-    "shopOrdering": "店家點餐",
     "locatedTo": "已定位到 {target}",
-    "viewingShop": "正在查看此店鋪菜單與服務",
     "targetService": "服務：{name}",
     "targetProduct": "商品：{name}",
     "targetDish": "餐點：{name}",
     "qrRevokedTitle": "此 QR Code 已失效，暫時無法點餐",
     "qrRevokedDescription": "菜單仍可瀏覽。要下單請向店家索取最新的 QR Code。",
     "shopDisabledTitle": "店家目前暫停線上點餐",
-    "shopDisabledDescription": "菜單仍可瀏覽。要下單請直接向店員點餐。"
+    "shopDisabledDescription": "菜單仍可瀏覽。要下單請直接向店員點餐。",
+    "returnTo": "返回{place}",
+    "previousPage": "上一頁",
+    "shop": "店鋪",
+    "clearSearch": "清除搜尋",
+    "loadFailedDesc": "請檢查網路連線，然後再試一次。",
+    "servicesTitle": "店家服務",
+    "marketsTitle": "所屬夜市與商圈",
+    "noDishesTitle": "菜單還沒上架",
+    "noDishesDescription": "店家目前沒有可以點的餐點，請晚點再來看看。",
+    "noServicesTitle": "目前沒有公開的服務",
+    "noServicesDescription": "這間店沒有開放預約、外送或其他服務，菜單仍可瀏覽。",
+    "invalidTable": "此桌號無效或已停用，請重新掃描 QR Code。"
   },
   "menuItemCard": {
-    "featured": "⭐ 招牌推薦",
     "unavailable": "暫不供應",
     "soldOut": "售完",
     "addToCart": "加入",
@@ -706,7 +771,6 @@
     "orderedCount": "{count} 人點過"
   },
   "menuItemModal": {
-    "featured": "⭐ 招牌推薦",
     "quantity": "數量",
     "notesLabel": "備註（選填）",
     "notesPlaceholder": "有什麼特別需求嗎？例如：不要辣、少冰等...",
@@ -728,19 +792,19 @@
   },
   "orderTypeLanding": {
     "selectMethod": "請選擇用餐方式",
-    "dineIn": "內用 Dine-in",
+    "dineIn": "內用",
     "dineInDesc": "在店內用餐",
-    "takeaway": "外帶 Takeaway",
+    "takeaway": "外帶",
     "takeawayDesc": "到店自取",
-    "delivery": "外送 Delivery",
+    "delivery": "外送",
     "deliveryDesc": "送到指定地址",
     "noMethodsTitle": "目前尚未開放點餐",
     "noMethodsDescription": "店家正在設定可用的用餐方式，請稍後再試或洽詢店家。",
-    "continue": "繼續",
     "qrRevokedTitle": "此 QR Code 已失效",
     "qrRevokedDescription": "店家已更換新的 QR Code，請向店家索取最新的貼紙或連結。",
     "shopDisabledTitle": "店家目前未開放掃碼點餐",
-    "shopDisabledDescription": "店家已暫停線上點餐，請直接向店員點餐。"
+    "shopDisabledDescription": "店家已暫停線上點餐，請直接向店員點餐。",
+    "methodUnavailable": "本店目前未提供"
   },
   "group": {
     "sharedCart": "揪團購物車",
@@ -854,7 +918,12 @@
     "removedTitle": "你已被移出這個揪團",
     "removedDesc": "主揪把你移出了這個揪團，你點的菜也一併刪除了。如需加入，請再掃一次邀請 QR Code。",
     "removedMenuHint": "現在加入的菜會放進你自己的購物車，不會算進揪團。",
-    "cartFull": "揪團購物車已滿（最多 100 項），請先移除部分餐點。"
+    "cartFull": "揪團購物車已滿（最多 100 項），請先移除部分餐點。",
+    "pageTitle": "{name} 的揪團單",
+    "submitConfirm": "送出後大家就不能再改餐點了。",
+    "removeItem": "刪除",
+    "decreaseItem": "減少",
+    "increaseItem": "增加"
   },
   "messages": {
     "networkError": "網路連接失敗，請檢查您的網路連接",
@@ -938,7 +1007,8 @@
     "fulfillmentDelivery": "外送",
     "fulfillmentPickup": "外帶",
     "defaultMemberName": "成員 {n}",
-    "nameTaken": "這個名字已經有人用了，換一個吧。"
+    "nameTaken": "這個名字已經有人用了，換一個吧。",
+    "restaurant": "店家"
   },
   "footer": {
     "copyright": "© {year} MakanMasak. 版權所有。"
@@ -966,7 +1036,7 @@
     "notes": "備註",
     "create": "建立預約",
     "created": "預約已建立",
-    "confirmationCode": "確認碼：",
+    "confirmationCode": "確認碼",
     "amountDue": "應付",
     "status": "狀態",
     "paymentStatusLabel": "付款狀態",
@@ -1031,7 +1101,25 @@
       "CREDIT_CARD_NOT_FOUND": "找不到這張代幣卡，請確認卡號。",
       "CREDIT_CARD_LOCKED": "此代幣卡已鎖定，請洽店家。",
       "CREDIT_CARD_INACTIVE": "此代幣卡已停用，請洽店家。"
-    }
+    },
+    "when": "什麼時候",
+    "who": "聯絡資料",
+    "slotFull": "已額滿",
+    "summary": "{date} {time}，{count} 位",
+    "summaryPending": "請先選一個時間",
+    "emailOptional": "Email（選填）",
+    "nameRequired": "請輸入姓名。",
+    "phoneInvalid": "請輸入聯絡得到您的電話號碼。",
+    "emailInvalid": "Email 格式不正確。",
+    "creating": "送出中…",
+    "newBooking": "再訂一筆",
+    "howToCancel": "要取消時，用下方的確認碼查詢後即可取消。",
+    "venueRule": "費用到店支付。",
+    "prepayRule": "需先完成付款。",
+    "depositRule": "需支付訂金 {amount}。",
+    "cancelMessage": "取消後無法復原，這個時段會開放給其他人預約。",
+    "cancelAnyway": "仍要取消",
+    "keep": "保留預約"
   },
   "markets": {
     "loadListFailed": "無法載入夜市列表，請稍後再試。",
@@ -1355,7 +1443,7 @@
     "formTitle": "留下你的評價",
     "ratingLabel": "整體評分",
     "ratingHint": "請先選擇星等",
-    "starLabel": "{count} 星",
+    "starLabel": "{count} 顆星",
     "contentLabel": "想說些什麼？（選填）",
     "contentPlaceholder": "餐點、服務或用餐環境如何？",
     "contentCounter": "{current}/{max}",
@@ -1419,12 +1507,14 @@
     "quietHoursIncomplete": "免擾時段的開始與結束要一起設定，或一起清除",
     "pushRequiredTitle": "尚未啟用推播",
     "pushRequiredHint": "行銷推播需要先在這台裝置啟用推播通知",
-    "pushPermissionDenied": "推播權限未開啟",
+    "pushPermissionDenied": "瀏覽器已封鎖通知。請到瀏覽器的網站設定中允許通知，再重新整理本頁。",
     "pushEnabled": "推播已啟用",
     "pushFailed": "推播啟用失敗",
     "saved": "設定已儲存",
     "saveFailed": "設定儲存失敗，請稍後再試",
-    "loadFailed": "設定載入失敗，請稍後再試"
+    "loadFailed": "設定載入失敗，請稍後再試",
+    "enablePush": "啟用推播",
+    "pushUnavailable": "尚未開放"
   },
   "demoShop": {
     "bannerTitle": "這是示範店",

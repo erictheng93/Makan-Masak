@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 
-import { flushPromises, mount } from "@vue/test-utils";
+import { config, flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ createForOwner: vi.fn() }));
+config.global.stubs.teleport = true;
 
 vi.mock("@/i18n", () => ({
   useI18n: () => ({ t: (key: string) => key }),

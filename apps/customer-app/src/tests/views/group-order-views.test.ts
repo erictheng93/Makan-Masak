@@ -70,6 +70,11 @@ vi.mock("vue-router", async (importOriginal) => {
 
 vi.mock("@/services/api", () => ({ apiClient: groupApi }));
 
+const confirmDialog = vi.hoisted(() => vi.fn());
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
+  useConfirmModal: () => ({ confirm: confirmDialog }),
+}));
+
 vi.mock("@/composables/useGroupOrder", () => ({
   useGroupOrder: () => groupOrderMock,
 }));
@@ -431,6 +436,10 @@ describe("GroupOrderView", () => {
       };
     }
 
+    beforeEach(() => {
+      confirmDialog.mockReset().mockResolvedValue(true);
+    });
+
     afterEach(() => {
       groupOrderMock.isHost.value = true;
       groupOrderMock.removedFromGroup.value = false;
@@ -449,11 +458,17 @@ describe("GroupOrderView", () => {
       expect(wrapper.find('[data-testid="remove-member-m-1"]').exists()).toBe(
         false,
       );
+      confirmDialog.mockResolvedValueOnce(false);
       await wrapper.find('[data-testid="remove-member-m-2"]').trigger("click");
-      expect(wrapper.text()).toContain("group.removeMemberWithItems");
+      await flushPromises();
+      expect(confirmDialog).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.stringContaining("group.removeMemberWithItems"),
+        }),
+      );
       expect(groupOrderMock.removeMember).not.toHaveBeenCalled();
 
-      await wrapper.find('[data-testid="confirm-remove-m-2"]').trigger("click");
+      await wrapper.find('[data-testid="remove-member-m-2"]').trigger("click");
       await flushPromises();
       expect(groupOrderMock.removeMember).toHaveBeenCalledWith("m-2");
     });
@@ -468,7 +483,6 @@ describe("GroupOrderView", () => {
       await flushPromises();
 
       await wrapper.find('[data-testid="remove-member-m-2"]').trigger("click");
-      await wrapper.find('[data-testid="confirm-remove-m-2"]').trigger("click");
       await flushPromises();
       expect(wrapper.find('[data-testid="remove-member-error"]').text()).toBe(
         "group.removeMemberFailed",
@@ -903,6 +917,20 @@ describe("GroupOrderView — submitting", () => {
     groupOrderMock.isHost.value = true;
   });
 
+  beforeEach(() => {
+    confirmDialog.mockReset().mockResolvedValue(true);
+  });
+
+  it("asks before sending the order, and sends nothing when declined", async () => {
+    confirmDialog.mockResolvedValueOnce(false);
+    const wrapper = await mountView();
+    await wrapper.find('[data-testid="group-order-submit"]').trigger("click");
+    await flushPromises();
+
+    expect(confirmDialog).toHaveBeenCalledOnce();
+    expect(groupOrderMock.submitOrder).not.toHaveBeenCalled();
+  });
+
   async function mountView() {
     const wrapper = mount(GroupOrderView, {
       ...mountOptions,
@@ -995,6 +1023,7 @@ describe("GroupOrderView — submitting", () => {
     const wrapper = await mountView();
     const button = wrapper.find('[data-testid="group-order-submit"]');
     await button.trigger("click");
+    await flushPromises();
 
     // A double tap must not produce two real orders. The composable's
     // clientMutationId would catch it server-side, but the host should never
@@ -1077,6 +1106,23 @@ describe("GroupOrderView — submitting", () => {
     expect(
       wrapper.find('[data-testid="group-order-submit-error"]').exists(),
     ).toBe(false);
+  });
+});
+
+describe("GroupOrderView — load failure", () => {
+  it("offers a retry instead of loading forever", async () => {
+    vi.clearAllMocks();
+    groupOrderMock.groupOrder.value = null;
+    groupOrderMock.loadGroupOrder.mockRejectedValueOnce(new Error("offline"));
+    const wrapper = mount(GroupOrderView, {
+      ...mountOptions,
+      props: { groupOrderId: "go-1" },
+    });
+    await flushPromises();
+
+    await wrapper.get('[data-testid="group-order-retry"]').trigger("click");
+    await flushPromises();
+    expect(groupOrderMock.loadGroupOrder).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -1,5 +1,5 @@
-import { mount } from "@vue/test-utils";
-import { computed, ref, unref, type MaybeRef } from "vue";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { computed, ref, unref, type MaybeRef, type Ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ShopMenuView from "@/views/ShopMenuView.vue";
 
@@ -16,6 +16,8 @@ const serviceItemsFixture = vi.hoisted(() => ({
 const marketMembershipsFixture = vi.hoisted(() => ({
   memberships: null as Array<Record<string, unknown>> | null,
 }));
+
+const shopLoading = vi.hoisted(() => ({ value: null as Ref<boolean> | null }));
 
 vi.mock("@/composables/useMenuRealtime", () => ({ useMenuRealtime: vi.fn() }));
 
@@ -36,8 +38,9 @@ vi.mock("@/services/orderApi", () => ({
   orderApi: { getRestaurantReviews: vi.fn() },
 }));
 
+const toastSuccess = vi.hoisted(() => vi.fn());
 vi.mock("vue-toastification", () => ({
-  useToast: () => ({ success: vi.fn(), error: vi.fn() }),
+  useToast: () => ({ success: toastSuccess, error: vi.fn() }),
 }));
 
 vi.mock("@/composables/useI18n", () => ({
@@ -87,6 +90,13 @@ vi.mock("@/stores/marketCart", () => ({
 
 vi.mock("@/utils/seoMeta", () => ({
   applyShopMenuSeoMeta: vi.fn(),
+}));
+
+vi.mock("@/components/ActiveOrderRow.vue", () => ({
+  default: {
+    props: ["restaurantId"],
+    template: '<div data-testid="active-order" :data-shop="restaurantId" />',
+  },
 }));
 
 vi.mock("@/components/MenuItemCard.vue", () => ({
@@ -148,7 +158,7 @@ vi.mock("@tanstack/vue-query", () => ({
           enableShopMode: true,
           settings: { currency: "TWD" },
         }),
-        isLoading: ref(false),
+        isLoading: shopLoading.value ?? ref(false),
         error: ref(null),
         refetch: vi.fn(),
       };
@@ -294,6 +304,8 @@ vi.mock("@/composables/useCurrency", () => ({
   }),
 }));
 
+enableAutoUnmount(afterEach);
+
 describe("ShopMenuView service items", () => {
   let scrollIntoView: Element["scrollIntoView"];
   const originalElementScroll = Element.prototype.scrollIntoView;
@@ -307,8 +319,10 @@ describe("ShopMenuView service items", () => {
   beforeEach(() => {
     routerPush.mockReset();
     marketCartAddItem.mockReset();
+    toastSuccess.mockReset();
     setFulfillmentType.mockReset();
     routeQuery.value = {};
+    shopLoading.value = null;
     menuItemsFixture.items = null;
     serviceItemsFixture.items = null;
     marketMembershipsFixture.memberships = null;
@@ -371,8 +385,34 @@ describe("ShopMenuView service items", () => {
       block: "center",
     });
     expect(vi.mocked(scrollIntoView).mock.contexts[0]).toBe(service.element);
-    wrapper.unmount();
   });
+
+  it.each([
+    ["service", { linkedServiceItemId: "1" }, "#service-item-1"],
+    ["services section", { linkedServices: "true" }, "#shop-service-items"],
+    ["category", { linkedCategoryName: "小吃" }, "#category-10"],
+    ["dish", { linkedItemId: "42" }, "#menu-item-42"],
+  ])(
+    "scrolls to a linked %s once the page is there, however late the shop loads",
+    async (_target, link, selector) => {
+      const loading = ref(true);
+      shopLoading.value = loading;
+      const wrapper = mount(ShopMenuView, {
+        props: { restaurantId: "restaurant-1", ...link },
+        attachTo: document.body,
+      });
+      await flushPromises();
+      expect(scrollIntoView).not.toHaveBeenCalled();
+
+      loading.value = false;
+      await flushPromises();
+
+      expect(scrollIntoView).toHaveBeenCalledOnce();
+      expect(vi.mocked(scrollIntoView).mock.contexts[0]).toBe(
+        wrapper.get(selector).element,
+      );
+    },
+  );
 
   it("scrolls to the public services section from a vendor service link", async () => {
     const wrapper = mount(ShopMenuView, {
@@ -396,7 +436,6 @@ describe("ShopMenuView service items", () => {
       behavior: "smooth",
       block: "start",
     });
-    wrapper.unmount();
   });
 
   it("opens the internal service booking flow for bookable services", async () => {
@@ -424,7 +463,6 @@ describe("ShopMenuView service items", () => {
         serviceItemId: "1",
       },
     });
-    wrapper.unmount();
   });
 
   it("offers an accessible reservation entry for the current restaurant", async () => {
@@ -451,7 +489,6 @@ describe("ShopMenuView service items", () => {
       name: "Reservation",
       params: { restaurantId: "restaurant-1" },
     });
-    wrapper.unmount();
   });
 
   it("shows the linked service target and returns to the search context", async () => {
@@ -547,6 +584,29 @@ describe("ShopMenuView service items", () => {
       wrapper.get('[data-testid="shop-market-type-jingming"]').text(),
     ).toBe("markets.type.commercial_district");
     expect(marketContext.text()).toContain("B-02");
+  });
+
+  it("leads back to an order still under way at this shop", () => {
+    const wrapper = mount(ShopMenuView, {
+      props: { restaurantId: "restaurant-1" },
+    });
+
+    expect(
+      wrapper.get('[data-testid="active-order"]').attributes("data-shop"),
+    ).toBe("restaurant-1");
+  });
+
+  it("confirms a dish in the cart without covering the page", async () => {
+    const wrapper = mount(ShopMenuView, {
+      props: { restaurantId: "restaurant-1" },
+    });
+
+    await wrapper.get('[data-testid="menu-card-add"]').trigger("click");
+
+    expect(toastSuccess).not.toHaveBeenCalled();
+    expect(wrapper.get('[data-testid="cart-announcement"]').text()).toContain(
+      "章魚燒",
+    );
   });
 
   it("mirrors market-origin menu additions into the market basket", async () => {
@@ -656,7 +716,7 @@ describe("ShopMenuView service items", () => {
       "預約外送",
     );
     expect(wrapper.get('[data-testid="shop-empty-menu"]').text()).toContain(
-      "尚未提供可點選的菜單商品",
+      "shopMenu.noDishesTitle",
     );
     expect(wrapper.find('[data-testid="shop-empty-services"]').exists()).toBe(
       false,
@@ -679,12 +739,71 @@ describe("ShopMenuView service items", () => {
     });
 
     expect(wrapper.get('[data-testid="menu-card"]').text()).toContain("章魚燒");
-    expect(wrapper.get('[data-testid="shop-empty-services"]').text()).toContain(
-      "尚未提供公開服務",
+    // Someone who came to eat is not told what the shop does not do.
+    expect(wrapper.find('[data-testid="shop-empty-services"]').exists()).toBe(
+      false,
     );
     expect(wrapper.find('[data-testid="shop-empty-menu"]').exists()).toBe(
       false,
     );
+  });
+
+  it("tells a visitor who came for the services that there are none", () => {
+    serviceItemsFixture.items = [];
+
+    const wrapper = mount(ShopMenuView, {
+      props: { restaurantId: "restaurant-1", linkedServices: "true" },
+    });
+
+    expect(wrapper.get('[data-testid="shop-empty-services"]').text()).toContain(
+      "shopMenu.noServicesTitle",
+    );
+  });
+
+  it("shows the dishes before services and markets", () => {
+    const wrapper = mount(ShopMenuView, {
+      props: { restaurantId: "restaurant-1" },
+    });
+
+    const order = ["shop-service-items", "shop-market-context"].map((id) =>
+      wrapper
+        .get('[data-testid="shop-dish-items"]')
+        .element.compareDocumentPosition(
+          wrapper.get(`[data-testid="${id}"]`).element,
+        ),
+    );
+    expect(order).toEqual([
+      Node.DOCUMENT_POSITION_FOLLOWING,
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    ]);
+  });
+
+  it("puts the search results first, without the recommendations", async () => {
+    menuItemsFixture.items = [
+      {
+        id: 42,
+        restaurantId: "restaurant-1",
+        categoryId: 10,
+        name: "章魚燒",
+        price: 8000,
+        spiceLevel: 0,
+        sortOrder: 1,
+        isAvailable: true,
+        isFeatured: true,
+        inventoryCount: null,
+        orderCount: 0,
+      },
+    ];
+    const wrapper = mount(ShopMenuView, {
+      props: { restaurantId: "restaurant-1" },
+    });
+    const featured = () =>
+      wrapper.find('[data-testid="featured-menu-card"]').exists();
+
+    expect(featured()).toBe(true);
+    await wrapper.get('input[type="search"]').setValue("章魚");
+    expect(featured()).toBe(false);
+    expect(wrapper.get('[data-testid="menu-card"]').text()).toContain("章魚燒");
   });
 
   it("filters dish items by canonical and English names", async () => {
@@ -737,7 +856,7 @@ describe("ShopMenuView service items", () => {
       },
     });
 
-    const searchInput = wrapper.get('input[type="text"]');
+    const searchInput = wrapper.get('input[type="search"]');
 
     await searchInput.setValue("hainanese");
     const englishSearchResults = wrapper

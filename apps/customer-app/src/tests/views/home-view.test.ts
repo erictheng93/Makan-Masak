@@ -31,11 +31,26 @@ vi.mock("@/components/LanguageSwitcher.vue", () => ({
   default: { template: "<div />" },
 }));
 
+vi.mock("@/components/ActiveOrderRow.vue", () => ({
+  default: { template: "<div />" },
+}));
+
 vi.mock("@/components/ManualInputModal.vue", () => ({
   default: { template: "<div />" },
 }));
 
 describe("HomeView", () => {
+  it("leads diners to their own orders", () => {
+    const wrapper = mount(HomeView, {
+      global: { stubs: { RouterLink: RouterLinkStub, AppBar: true } },
+    });
+
+    const link = wrapper
+      .findAllComponents(RouterLinkStub)
+      .find((routerLink) => routerLink.props("to") === "/orders");
+    expect(link?.text()).toContain("navigation.myOrders");
+  });
+
   it("links customers to the full market directory", () => {
     const wrapper = mount(HomeView, {
       global: {
@@ -43,13 +58,14 @@ describe("HomeView", () => {
           RouterLink: RouterLinkStub,
           LanguageSwitcher: true,
           ManualInputModal: true,
+          AppBar: true,
         },
       },
     });
 
     const link = wrapper.get('[data-testid="market-directory-link"]');
 
-    expect(link.text()).toContain("夜市與商圈");
+    expect(link.text()).toContain("navigation.markets");
     expect(
       wrapper
         .findAllComponents(RouterLinkStub)

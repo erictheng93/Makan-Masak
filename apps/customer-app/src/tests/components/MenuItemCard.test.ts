@@ -208,6 +208,18 @@ describe("MenuItemCard", () => {
     ]);
   });
 
+  it("offers no add button while the shop takes no orders", async () => {
+    const wrapper = mount(MenuItemCard, {
+      props: { item: menuItem(), orderingDisabled: true },
+    });
+
+    expect(wrapper.find('[data-testid="menu-item-add-1"]').exists()).toBe(
+      false,
+    );
+    await wrapper.get('button[aria-label="滷肉飯"]').trigger("click");
+    expect(wrapper.emitted("view-details")).toHaveLength(1);
+  });
+
   it("says which dish an add button adds", async () => {
     const wrapper = mount(MenuItemCard, { props: { item: menuItem() } });
     const add = wrapper.get('[data-testid="menu-item-add-1"]');

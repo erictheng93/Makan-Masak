@@ -4,45 +4,48 @@
     class="space-y-5"
     @submit.prevent="handleSubmit"
   >
-    <div>
-      <h3 class="text-base font-semibold text-ios-text">
-        {{ t("review.formTitle") }}
-      </h3>
-      <p class="mt-0.5 text-sm text-ios-secondary">
-        {{ t("review.ratingLabel") }}
-      </p>
-    </div>
+    <h2 class="text-base font-semibold">{{ t("review.formTitle") }}</h2>
 
     <!-- 整體評分 -->
-    <div class="flex items-center gap-1">
-      <button
-        v-for="star in STAR_VALUES"
-        :key="star"
-        type="button"
-        :data-testid="`order-review-star-${star}`"
-        :aria-label="tWithParams('review.starLabel', { count: star })"
-        :aria-pressed="rating === star"
-        class="rounded-full p-1 transition-transform duration-200 ease-out active:scale-90"
-        :class="star <= rating ? 'text-ios-orange' : 'text-ios-separator'"
-        @click="rating = star"
-      >
-        <svg class="h-9 w-9" viewBox="0 0 24 24" fill="currentColor">
-          <path
-            d="M12 2.6l2.9 5.88 6.49.94-4.7 4.58 1.11 6.46L12 17.41l-5.8 3.05 1.1-6.46-4.69-4.58 6.49-.94L12 2.6z"
+    <fieldset>
+      <legend class="text-sm text-ios-secondary">
+        {{ t("review.ratingLabel") }}
+      </legend>
+      <div class="flex items-center">
+        <label v-for="star in STAR_VALUES" :key="star" class="cursor-pointer">
+          <input
+            type="radio"
+            :name="`review-${orderId}`"
+            :value="star"
+            :checked="rating === star"
+            :data-testid="`order-review-star-${star}`"
+            :aria-label="tWithParams('review.starLabel', { count: star })"
+            class="peer sr-only"
+            @click="rating = star"
           />
-        </svg>
-      </button>
-      <span v-if="rating === 0" class="ml-2 text-sm text-ios-secondary">
-        {{ t("review.ratingHint") }}
-      </span>
-    </div>
+          <span
+            class="flex h-11 w-11 items-center justify-center rounded-full peer-focus-visible:ring-2 peer-focus-visible:ring-primary-600"
+          >
+            <StarIcon
+              class="h-8 w-8"
+              :class="
+                star <= rating
+                  ? 'fill-current text-ios-orange'
+                  : 'text-ios-secondary'
+              "
+              aria-hidden="true"
+            />
+          </span>
+        </label>
+        <span v-if="rating === 0" class="ml-2 text-sm text-ios-secondary">
+          {{ t("review.ratingHint") }}
+        </span>
+      </div>
+    </fieldset>
 
     <!-- 文字評語 -->
-    <div class="space-y-1.5">
-      <label
-        for="order-review-content"
-        class="block text-sm font-medium text-ios-text"
-      >
+    <div>
+      <label class="label" for="order-review-content">
         {{ t("review.contentLabel") }}
       </label>
       <textarea
@@ -54,7 +57,7 @@
         :placeholder="t('review.contentPlaceholder')"
         class="w-full"
       />
-      <p class="text-right text-xs text-ios-tertiary">
+      <p class="text-end text-xs text-ios-secondary">
         {{
           tWithParams("review.contentCounter", {
             current: content.length,
@@ -65,48 +68,51 @@
     </div>
 
     <!-- 單品評分 -->
-    <div v-if="dishes.length > 0" class="space-y-3">
-      <p class="text-sm font-medium text-ios-text">
-        {{ t("review.itemsHeading") }}
-      </p>
-      <div
+    <div v-if="dishes.length > 0">
+      <p class="text-sm font-medium">{{ t("review.itemsHeading") }}</p>
+      <fieldset
         v-for="dish in dishes"
         :key="dish.menuItemId"
-        class="flex items-center justify-between gap-3 rounded-2xl bg-ios-bg px-4 py-2.5"
+        class="border-b border-ios-separator py-2 last:border-b-0"
       >
-        <span class="min-w-0 flex-1 truncate text-sm text-ios-text">
-          {{ dish.name }}
-        </span>
-        <div class="flex shrink-0 items-center gap-0.5">
-          <button
-            v-for="star in STAR_VALUES"
-            :key="star"
-            type="button"
-            :data-testid="`order-review-item-${dish.menuItemId}-star-${star}`"
-            :aria-label="tWithParams('review.starLabel', { count: star })"
-            :aria-pressed="itemRatings[dish.menuItemId] === star"
-            class="rounded-full p-0.5 transition-transform duration-200 ease-out active:scale-90"
-            :class="
-              star <= (itemRatings[dish.menuItemId] ?? 0)
-                ? 'text-ios-orange'
-                : 'text-ios-separator'
-            "
-            @click="setItemRating(dish.menuItemId, star)"
-          >
-            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="currentColor">
-              <path
-                d="M12 2.6l2.9 5.88 6.49.94-4.7 4.58 1.11 6.46L12 17.41l-5.8 3.05 1.1-6.46-4.69-4.58 6.49-.94L12 2.6z"
+        <legend class="sr-only">{{ dish.name }}</legend>
+        <p class="truncate text-sm" aria-hidden="true">{{ dish.name }}</p>
+        <!-- Clicking the chosen star again clears that dish. -->
+        <div class="flex items-center">
+          <label v-for="star in STAR_VALUES" :key="star" class="cursor-pointer">
+            <input
+              type="radio"
+              :name="`review-${orderId}-${dish.menuItemId}`"
+              :value="star"
+              :checked="itemRatings[dish.menuItemId] === star"
+              :data-testid="`order-review-item-${dish.menuItemId}-star-${star}`"
+              :aria-label="tWithParams('review.starLabel', { count: star })"
+              class="peer sr-only"
+              @click="setItemRating(dish.menuItemId, star)"
+            />
+            <span
+              class="flex h-11 w-11 items-center justify-center rounded-full peer-focus-visible:ring-2 peer-focus-visible:ring-primary-600"
+            >
+              <StarIcon
+                class="h-6 w-6"
+                :class="
+                  star <= (itemRatings[dish.menuItemId] ?? 0)
+                    ? 'fill-current text-ios-orange'
+                    : 'text-ios-secondary'
+                "
+                aria-hidden="true"
               />
-            </svg>
-          </button>
+            </span>
+          </label>
         </div>
-      </div>
+      </fieldset>
     </div>
 
     <p
       v-if="errorMessage"
       data-testid="order-review-error"
-      class="rounded-2xl bg-ios-red/10 px-4 py-3 text-sm text-ios-red"
+      role="alert"
+      class="text-sm text-ios-red"
     >
       {{ errorMessage }}
     </p>
@@ -124,7 +130,7 @@
       <button
         type="button"
         data-testid="order-review-cancel"
-        class="btn-secondary btn-lg"
+        class="btn-ghost btn-lg"
         @click="emit('cancel')"
       >
         {{ t("review.cancel") }}
@@ -136,6 +142,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from "vue";
 import { useToast } from "vue-toastification";
+import { StarIcon } from "@heroicons/vue/24/outline";
 import { useI18n } from "@/composables/useI18n";
 import { orderApi, type OrderReview } from "@/services/orderApi";
 import { isRecord } from "@/utils/unknown";

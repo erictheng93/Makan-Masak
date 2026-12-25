@@ -14,6 +14,11 @@ import {
   readMemberCredentials,
   saveActiveGroupOrder,
 } from "@/utils/groupOrderSession";
+import AppBar from "@/components/AppBar.vue";
+import {
+  ExclamationTriangleIcon,
+  LinkSlashIcon,
+} from "@heroicons/vue/24/outline";
 
 interface GroupOrderJoinPreview {
   groupOrderId: string;
@@ -212,28 +217,26 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="customer-shell min-h-screen bg-ios-bg px-4 py-8">
-    <section class="mx-auto w-full max-w-md">
-      <div v-if="isLoading" class="py-16 text-center text-ios-secondary">
-        {{ t("groupJoin.loading") }}
+  <div class="customer-shell min-h-screen bg-ios-bg">
+    <AppBar :title="t('groupJoin.join')" @back="router.push('/')" />
+
+    <main class="mx-auto w-full max-w-md space-y-6 px-4 py-6">
+      <div v-if="isLoading" aria-busy="true">
+        <p class="sr-only">{{ t("groupJoin.loading") }}</p>
+        <div class="ui-skeleton h-72" />
       </div>
 
       <div
         v-else-if="isNotFound"
         data-testid="join-not-found"
-        class="rounded-2xl bg-ios-card p-6 text-center shadow-card-sm"
+        class="ui-panel ui-empty-state"
       >
-        <h1 class="text-xl font-semibold text-ios-text">
+        <LinkSlashIcon aria-hidden="true" />
+        <h2 class="text-base font-semibold">
           {{ t("groupJoin.notFoundTitle") }}
-        </h1>
-        <p class="mt-2 text-sm text-ios-secondary">
-          {{ t("groupJoin.notFoundDesc") }}
-        </p>
-        <button
-          type="button"
-          class="btn-primary btn-lg mt-4"
-          @click="router.push('/')"
-        >
+        </h2>
+        <p>{{ t("groupJoin.notFoundDesc") }}</p>
+        <button type="button" class="btn-primary" @click="router.push('/')">
           {{ t("common.home") }}
         </button>
       </div>
@@ -241,55 +244,58 @@ onMounted(() => {
       <div
         v-else-if="previewError"
         data-testid="join-preview-error"
-        class="rounded-2xl bg-ios-card p-6 text-center shadow-card-sm"
+        role="alert"
+        class="ui-panel ui-empty-state"
       >
-        <h1 class="text-xl font-semibold text-ios-text">
+        <ExclamationTriangleIcon aria-hidden="true" />
+        <h2 class="text-base font-semibold">
           {{ t("groupJoin.loadFailedTitle") }}
-        </h1>
-        <p class="mt-2 text-sm text-ios-secondary">{{ previewError }}</p>
+        </h2>
+        <p>{{ previewError }}</p>
         <button
           data-testid="join-retry-button"
           type="button"
-          class="btn-primary mt-5"
+          class="btn-primary"
           @click="start"
         >
           {{ t("groupJoin.retry") }}
         </button>
       </div>
 
-      <div v-else-if="preview" class="rounded-2xl bg-ios-card p-6 shadow-card">
-        <p
-          data-testid="join-restaurant-name"
-          class="text-sm font-medium text-ios-secondary"
-        >
-          {{ preview.restaurantName || t("groupJoin.label") }}
-        </p>
-        <h1 class="mt-1 text-2xl font-semibold text-ios-text">
+      <section v-else-if="preview" class="ui-panel p-4">
+        <h2 class="text-xl font-semibold">
           {{
             tWithParams("groupJoin.hostOrdering", {
               hostName: preview.hostName,
             })
           }}
-        </h1>
+        </h2>
 
-        <dl class="mt-6 grid grid-cols-2 gap-3 text-sm">
-          <div class="rounded-xl bg-ios-bg p-4">
+        <dl class="mt-3 divide-y divide-ios-separator text-sm">
+          <div
+            v-if="preview.restaurantName"
+            class="flex justify-between gap-3 py-2"
+          >
+            <dt class="shrink-0 text-ios-secondary">
+              {{ t("groupJoin.restaurant") }}
+            </dt>
+            <dd data-testid="join-restaurant-name" class="min-w-0 text-end">
+              {{ preview.restaurantName }}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-3 py-2">
             <dt class="text-ios-secondary">{{ t("groupJoin.members") }}</dt>
-            <dd class="mt-1 text-lg font-semibold text-ios-text">
-              {{ preview.memberCount }}
-            </dd>
+            <dd class="tabular-nums">{{ preview.memberCount }}</dd>
           </div>
-          <div class="rounded-xl bg-ios-bg p-4">
+          <div class="flex justify-between gap-3 py-2">
             <dt class="text-ios-secondary">{{ t("groupJoin.fulfillment") }}</dt>
-            <dd class="mt-1 text-lg font-semibold text-ios-text">
-              {{ fulfillmentLabel }}
-            </dd>
+            <dd>{{ fulfillmentLabel }}</dd>
           </div>
-          <div class="col-span-2 rounded-xl bg-ios-bg p-4">
-            <dt class="text-ios-secondary">{{ t("groupJoin.expires") }}</dt>
-            <dd class="mt-1 font-semibold text-ios-text">
-              {{ expiresAtLabel }}
-            </dd>
+          <div class="flex justify-between gap-3 py-2">
+            <dt class="shrink-0 text-ios-secondary">
+              {{ t("groupJoin.expires") }}
+            </dt>
+            <dd class="min-w-0 text-end">{{ expiresAtLabel }}</dd>
           </div>
         </dl>
 
@@ -297,25 +303,36 @@ onMounted(() => {
           v-if="!showJoinForm"
           data-testid="join-entering"
           role="status"
-          class="mt-6 w-full rounded-full bg-ios-blue/10 px-4 py-3.5 text-center text-base font-semibold text-ios-blue"
+          class="mt-4 text-center text-sm text-ios-secondary"
         >
           {{ t("groupJoin.joining") }}
         </p>
 
-        <form v-else class="mt-6 space-y-4" @submit.prevent="submitJoin">
-          <label class="block text-sm font-medium text-ios-text">
-            {{ t("groupJoin.yourName") }}
+        <form v-else class="mt-4 space-y-4" @submit.prevent="submitJoin">
+          <div>
+            <label class="label" for="join-name">{{
+              t("groupJoin.yourName")
+            }}</label>
             <input
+              id="join-name"
               v-model="memberName"
               data-testid="join-name-input"
-              class="mt-2 w-full"
+              class="w-full"
               autocomplete="name"
               type="text"
+              :aria-invalid="!!joinError"
+              :aria-describedby="joinError ? 'join-error' : undefined"
               :placeholder="t('groupJoin.namePlaceholder')"
             />
-          </label>
-
-          <p v-if="joinError" class="text-sm text-ios-red">{{ joinError }}</p>
+            <p
+              v-if="joinError"
+              id="join-error"
+              role="alert"
+              class="ui-field-error"
+            >
+              {{ joinError }}
+            </p>
+          </div>
 
           <button
             data-testid="join-submit-button"
@@ -327,7 +344,7 @@ onMounted(() => {
             {{ isJoining ? t("groupJoin.joining") : t("groupJoin.joinNow") }}
           </button>
         </form>
-      </div>
-    </section>
-  </main>
+      </section>
+    </main>
+  </div>
 </template>

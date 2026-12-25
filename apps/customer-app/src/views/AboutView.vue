@@ -1,23 +1,18 @@
 <template>
   <div class="customer-shell min-h-screen bg-ios-bg">
-    <div class="max-w-4xl mx-auto py-8 px-4">
-      <h1 class="text-3xl font-bold text-gray-900 mb-8">
-        {{ t("about.title") }}
-      </h1>
-
-      <div class="ui-panel p-6 space-y-6">
+    <AppBar :title="t('about.title')" @back="router.push('/')" />
+    <main class="mx-auto w-full max-w-md space-y-6 px-4 py-6">
+      <div class="ui-panel customer-prose space-y-4 p-4 sm:p-6">
         <section>
-          <h2 class="text-xl font-semibold text-gray-900 mb-4">MakanMasak</h2>
-          <p class="text-gray-700 leading-relaxed">
-            {{ t("about.description") }}
-          </p>
+          <h2 class="text-base font-semibold">MakanMasak</h2>
+          <p class="mt-1 text-sm">{{ t("about.description") }}</p>
         </section>
 
         <section>
-          <h2 class="text-xl font-semibold text-gray-900 mb-4">
+          <h2 class="text-base font-semibold">
             {{ t("about.features.title") }}
           </h2>
-          <ul class="list-disc list-inside text-gray-700 space-y-2">
+          <ul class="mt-1 list-inside list-disc space-y-1 text-sm">
             <li>{{ t("about.features.qrOrder") }}</li>
             <li>{{ t("about.features.tracking") }}</li>
             <li>{{ t("about.features.payment") }}</li>
@@ -27,20 +22,21 @@
         </section>
 
         <section>
-          <h2 class="text-xl font-semibold text-gray-900 mb-4">
+          <h2 class="text-base font-semibold">
             {{ t("about.contact.title") }}
           </h2>
-          <p class="text-gray-700">
-            {{ t("about.contact.description") }}
-          </p>
+          <p class="mt-1 text-sm">{{ t("about.contact.description") }}</p>
         </section>
       </div>
-    </div>
+    </main>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useRouter } from "vue-router";
+import AppBar from "@/components/AppBar.vue";
 import { useI18n } from "@/composables/useI18n";
 
+const router = useRouter();
 const { t } = useI18n();
 </script>

@@ -10,10 +10,18 @@ const getAll = vi.hoisted(() => vi.fn());
 const changePlan = vi.hoisted(() => vi.fn());
 const getImpact = vi.hoisted(() => vi.fn());
 const confirmModal = vi.hoisted(() => vi.fn());
+const setActive = vi.hoisted(() => vi.fn());
+const updateModules = vi.hoisted(() => vi.fn());
 
 // `@/i18n` is deliberately not mocked: a key-echo stub hides missing keys.
 vi.mock("@/services/subscriptionService", () => ({
-  subscriptionService: { create, getAll, changePlan },
+  subscriptionService: {
+    create,
+    getAll,
+    changePlan,
+    setActive,
+    updateModules,
+  },
 }));
 vi.mock("@/services/planService", () => ({ planService: { getImpact } }));
 vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
@@ -71,6 +79,7 @@ describe("SubscriptionsView", () => {
       buildSubscription({
         restaurantName: "阿明小吃",
         moduleOverrides: { pos: true },
+        effectiveModules: { pos: true, menu_management: true, coupons: false },
         pendingPlanTier: "basic",
         pendingEffectiveAt: "2027-01-15T00:00:00.000Z",
       }),
@@ -116,7 +125,8 @@ describe("SubscriptionsView", () => {
     expect(rows()[0].text()).toContain("Kopi Corner");
 
     await wrapper.get('input[type="search"]').setValue("");
-    const [plan, status] = wrapper.findAll(".ui-panel > select");
+    const plan = wrapper.get('[data-testid="subscription-filter-plan"]');
+    const status = wrapper.get('[data-testid="subscription-filter-status"]');
     await plan.setValue("pro");
     expect(rows()).toHaveLength(1);
     await status.setValue("inactive");
@@ -130,10 +140,7 @@ describe("SubscriptionsView", () => {
     await wrapper.get('input[type="text"]').setValue("rest-3");
     await wrapper.get('input[type="date"]').setValue("2027-01-01");
     await wrapper.findAll("select").at(-1)!.setValue("basic");
-    await wrapper
-      .findAll("button")
-      .find((b) => b.text() === "建立訂閱")!
-      .trigger("click");
+    await wrapper.get("form").trigger("submit");
     await flushPromises();
     expect(create).toHaveBeenCalledWith({
       restaurantId: "rest-3",
@@ -189,5 +196,75 @@ describe("SubscriptionsView", () => {
     expect(confirmModal).toHaveBeenCalledWith(
       expect.objectContaining({ confirmDisabled: true }),
     );
+  });
+
+  it("asks before the kill switch, naming the shop", async () => {
+    const wrapper = await mountView();
+    const toggle = () =>
+      wrapper.get('[data-testid="subscription-row"] input[role="switch"]');
+
+    confirmModal.mockResolvedValue(false);
+    await toggle().setValue(false);
+    await flushPromises();
+
+    expect(confirmModal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "danger",
+        message: expect.stringContaining("阿明小吃"),
+      }),
+    );
+    expect(setActive).not.toHaveBeenCalled();
+    expect((toggle().element as HTMLInputElement).checked).toBe(true);
+
+    confirmModal.mockResolvedValue(true);
+    setActive.mockResolvedValue(buildSubscription({ isActive: false }));
+    await toggle().setValue(false);
+    await flushPromises();
+
+    expect(setActive).toHaveBeenCalledWith("rest-1", false);
+    expect((toggle().element as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("says in words where each module comes from and confirms an override", async () => {
+    const wrapper = await mountView();
+    await wrapper
+      .get('[data-testid="subscription-modules-rest-1"]')
+      .trigger("click");
+    const row = (key: string) =>
+      wrapper.get(`[data-testid="subscription-module-${key}"]`);
+
+    expect(row("pos").text()).toContain("手動開啟");
+    expect(row("menu_management").text()).toContain("方案內含");
+    expect(row("coupons").text()).toContain("方案未含");
+
+    confirmModal.mockResolvedValue(false);
+    await row("menu_management").get("input").setValue(false);
+    await flushPromises();
+
+    expect(confirmModal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringMatching(/阿明小吃.*菜單管理/),
+      }),
+    );
+    expect(updateModules).not.toHaveBeenCalled();
+    expect(
+      (row("menu_management").get("input").element as HTMLInputElement).checked,
+    ).toBe(true);
+
+    confirmModal.mockResolvedValue(true);
+    updateModules.mockResolvedValue(
+      buildSubscription({
+        moduleOverrides: { pos: true, menu_management: false },
+        effectiveModules: { pos: true, menu_management: false },
+      }),
+    );
+    await row("menu_management").get("input").setValue(false);
+    await flushPromises();
+
+    expect(updateModules).toHaveBeenCalledWith("rest-1", {
+      pos: true,
+      menu_management: false,
+    });
+    expect(row("menu_management").text()).toContain("手動關閉");
   });
 });

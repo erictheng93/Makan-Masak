@@ -79,10 +79,7 @@ export default defineConfig({
                 if (id.includes("node_modules/pinia/")) {
                   return "pinia";
                 }
-                if (
-                  id.includes("node_modules/@headlessui/vue") ||
-                  id.includes("node_modules/@heroicons/vue")
-                ) {
+                if (id.includes("node_modules/@heroicons/vue")) {
                   return "ui";
                 }
                 if (id.includes("node_modules/")) {

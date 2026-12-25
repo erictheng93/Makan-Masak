@@ -1,127 +1,116 @@
 <template>
-  <div class="customer-shell min-h-screen bg-ios-bg text-ios-text">
-    <main class="max-w-md mx-auto px-4 py-8 space-y-5">
-      <section class="ui-panel p-6 animate-slide-up">
-        <div class="flex items-center gap-3 mb-6">
-          <button
-            class="btn-secondary btn-icon"
-            type="button"
-            :aria-label="t('common.back')"
-            @click="router.back()"
-          >
-            <ArrowLeftIcon class="w-5 h-5" />
-          </button>
-          <div>
-            <h1 class="text-2xl font-semibold text-ios-text">
-              {{ t("waitingList.history.title") }}
-            </h1>
-            <p class="text-sm text-ios-secondary">
-              {{ t("waitingList.history.subtitle") }}
-            </p>
-          </div>
-        </div>
+  <div class="customer-shell min-h-screen bg-ios-bg">
+    <AppBar
+      :title="t('waitingList.history.title')"
+      :subtitle="shop?.name"
+      @back="router.push(`/r/${props.restaurantId}/wait-list`)"
+    />
 
-        <form class="space-y-4" @submit.prevent="loadHistory">
-          <label class="block">
-            <span class="text-sm font-medium text-ios-text">{{
-              t("waitingList.form.phone")
-            }}</span>
-            <input
-              v-model.trim="customerPhone"
-              data-testid="history-phone-input"
-              class="mt-2 w-full"
-              inputmode="tel"
-              autocomplete="tel"
-              :placeholder="t('waitingList.form.phonePlaceholder')"
-              required
-            />
-          </label>
-
-          <p
-            v-if="message"
-            data-testid="history-message"
-            class="text-sm text-ios-red"
-          >
-            {{ message }}
-          </p>
-
-          <button
-            data-testid="load-history-button"
-            class="btn-primary btn-lg w-full"
-            type="submit"
-            :disabled="isLoading"
-          >
-            {{
-              isLoading
-                ? t("waitingList.history.loading")
-                : t("waitingList.history.submit")
-            }}
-          </button>
-        </form>
-      </section>
-
-      <section
-        v-if="history.length > 0"
-        class="ui-panel overflow-hidden animate-slide-up"
+    <main class="mx-auto w-full max-w-md space-y-6 px-4 py-6">
+      <form
+        class="ui-panel space-y-4 p-4 sm:p-6"
+        novalidate
+        @submit.prevent="loadHistory"
       >
-        <div
+        <FormField
+          id="history-phone"
+          v-model="customerPhone"
+          data-testid="history-phone-input"
+          :label="t('waitingList.form.phone')"
+          :error="phoneError"
+          type="tel"
+          autocomplete="tel"
+          :placeholder="t('waitingList.form.phonePlaceholder')"
+          required
+        />
+
+        <p
+          v-if="message"
+          data-testid="history-message"
+          class="ui-field-error"
+          role="alert"
+        >
+          {{ message }}
+        </p>
+
+        <button
+          data-testid="load-history-button"
+          class="btn-primary btn-lg w-full"
+          type="submit"
+          :disabled="isLoading"
+        >
+          {{
+            isLoading
+              ? t("waitingList.history.loading")
+              : t("waitingList.history.submit")
+          }}
+        </button>
+      </form>
+
+      <div v-if="isLoading && !history.length" class="ui-skeleton h-40" />
+
+      <ul
+        v-else-if="history.length > 0"
+        class="ui-panel divide-y divide-ios-separator"
+      >
+        <li
           v-for="ticket in history"
           :key="ticket.id"
-          class="px-5 py-4 border-b border-ios-bg last:border-b-0"
+          class="relative flex items-center gap-3 p-4"
         >
-          <div class="flex items-start justify-between gap-4">
-            <div>
-              <p class="text-xl font-semibold text-ios-text">
-                {{ ticket.queueDisplay }}
-              </p>
-              <p class="mt-1 text-sm text-ios-secondary">
-                {{
-                  tWithParams("waitingList.history.partySummary", {
-                    size: ticket.partySize,
-                  })
-                }}
-              </p>
-            </div>
-            <span
-              class="rounded-full px-2.5 py-1 text-xs font-semibold"
-              :class="statusClass(ticket.status)"
-            >
-              {{ t(`waitingList.status.${ticket.status}`) }}
-            </span>
+          <div class="min-w-0 flex-1">
+            <p class="text-xl font-semibold tabular-nums">
+              {{ ticket.queueDisplay }}
+            </p>
+            <p class="text-sm text-ios-secondary">
+              {{ formatDate(ticket) }} ·
+              {{
+                tWithParams("waitingList.history.partySummary", {
+                  size: ticket.partySize,
+                })
+              }}
+            </p>
           </div>
-
-          <div class="mt-3 flex items-center justify-between text-sm">
-            <span class="text-ios-secondary">{{ formatDate(ticket) }}</span>
+          <span :class="statusBadge(ticket.status)">
+            {{ t(`waitingList.status.${ticket.status}`) }}
+          </span>
+          <template v-if="!isTerminalWaitingStatus(ticket.status)">
+            <ChevronRightIcon
+              class="h-5 w-5 text-ios-secondary"
+              aria-hidden="true"
+            />
             <button
-              v-if="!isTerminalWaitingStatus(ticket.status)"
-              class="btn-ghost"
               type="button"
+              class="absolute inset-0"
+              :aria-label="`${t('waitingList.history.openTicket')} ${ticket.queueDisplay}`"
               @click="openTicket(ticket.id)"
-            >
-              {{ t("waitingList.history.openTicket") }}
-            </button>
-          </div>
-        </div>
-      </section>
+            />
+          </template>
+        </li>
+      </ul>
 
-      <section
-        v-else-if="hasSearched && !isLoading"
-        class="ui-panel p-8 text-center animate-slide-up"
-      >
-        <ClockIcon class="mx-auto h-10 w-10 text-ios-tertiary" />
-        <p class="mt-4 font-semibold text-ios-text">
-          {{ t("waitingList.history.empty") }}
-        </p>
-      </section>
+      <div v-else-if="hasSearched && !message" class="ui-panel ui-empty-state">
+        <ClockIcon aria-hidden="true" />
+        <h2>{{ t("waitingList.history.empty") }}</h2>
+        <p>{{ t("waitingList.history.emptyHint") }}</p>
+        <RouterLink
+          :to="`/r/${props.restaurantId}/wait-list`"
+          class="btn-secondary"
+        >
+          {{ t("waitingList.join.title") }}
+        </RouterLink>
+      </div>
     </main>
   </div>
 </template>
-
 <script setup lang="ts">
 import { hasCustomerAccessToken } from "@/services/customerAccessToken";
 import { ref } from "vue";
 import { useRouter } from "vue-router";
-import { ArrowLeftIcon, ClockIcon } from "@heroicons/vue/24/outline";
+import { ChevronRightIcon, ClockIcon } from "@heroicons/vue/24/outline";
+import AppBar from "@/components/AppBar.vue";
+import FormField from "@/components/FormField.vue";
+import { useShopInfo } from "@/composables/useShopInfo";
 import { useI18n } from "@/composables/useI18n";
 import { isTerminalWaitingStatus } from "@/composables/useWaitingTicket";
 import { waitingListApi } from "@/services/waitingListApi";
@@ -137,7 +126,9 @@ const props = defineProps<{
 const router = useRouter();
 const { t, tWithParams, currentLanguage } = useI18n();
 
+const shop = useShopInfo(props.restaurantId);
 const customerPhone = ref("");
+const phoneError = ref("");
 const history = ref<WaitingListResponse[]>([]);
 const message = ref("");
 const isLoading = ref(false);
@@ -147,8 +138,11 @@ const normalizedPhone = () => customerPhone.value.replace(/[-\s]/g, "");
 
 const loadHistory = async () => {
   const phone = normalizedPhone();
-  if (!/^09\d{8}$/.test(phone)) {
-    message.value = t("waitingList.errors.invalidPhone");
+  phoneError.value = /^09\d{8}$/.test(phone)
+    ? ""
+    : t("waitingList.errors.invalidPhone");
+  if (phoneError.value) {
+    document.getElementById("history-phone")?.focus();
     return;
   }
 
@@ -202,18 +196,17 @@ const formatDate = (ticket: WaitingListResponse) =>
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: shop.value?.timezone,
   });
 
-const statusClass = (status: WaitingStatus) => {
-  if (status === WaitingStatus.SEATED) {
-    return "bg-ios-green/10 text-ios-green";
-  }
-  if (status === WaitingStatus.CANCELLED || status === WaitingStatus.EXPIRED) {
-    return "bg-ios-red/10 text-ios-red";
+const statusBadge = (status: WaitingStatus) => {
+  if (status === WaitingStatus.SEATED) return "badge badge-success";
+  if (status === WaitingStatus.EXPIRED || status === WaitingStatus.NO_SHOW) {
+    return "badge badge-danger";
   }
   if (status === WaitingStatus.CALLED || status === WaitingStatus.CONFIRMED) {
-    return "bg-ios-blue/10 text-ios-blue";
+    return "badge badge-info";
   }
-  return "bg-ios-bg text-ios-secondary";
+  return "badge";
 };
 </script>

@@ -39,9 +39,7 @@
     </div>
 
     <template v-else>
-      <dl
-        class="ui-stat-strip max-sm:[&>:last-child:nth-child(odd)]:col-span-2"
-      >
+      <dl class="ui-stat-strip">
         <div class="ui-stat">
           <dt>{{ t("common.status") }}</dt>
           <dd>

@@ -1,7 +1,5 @@
 <template>
-  <header
-    class="flex shrink-0 flex-wrap items-center gap-1 px-2 pt-2 sm:px-4 sm:pt-3"
-  >
+  <header class="flex shrink-0 items-center gap-1 px-2 pt-2 sm:px-4 sm:pt-3">
     <router-link
       v-if="noSidebar"
       :to="authStore.getDefaultRoute()"
@@ -38,7 +36,7 @@
       </template>
     </nav>
 
-    <div class="ml-auto flex items-center gap-1">
+    <div class="ml-auto flex min-w-0 items-center gap-1">
       <RestaurantSelector />
 
       <span

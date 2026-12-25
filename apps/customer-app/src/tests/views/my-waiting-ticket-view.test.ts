@@ -11,7 +11,8 @@ const { confirm } = vi.hoisted(() => ({ confirm: vi.fn() }));
 vi.mock("@/composables/useI18n", () => ({
   useI18n: () => ({
     t: (key: string) => key,
-    tWithParams: (key: string) => key,
+    tWithParams: (key: string, params: unknown) =>
+      `${key}:${JSON.stringify(params)}`,
   }),
 }));
 vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
@@ -21,6 +22,14 @@ vi.mock("@/services/waitingListApi", () => ({
   waitingListApi: { getById: vi.fn(), cancel: vi.fn() },
 }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/services/menuApi", () => ({
+  menuApi: {
+    getRestaurant: vi.fn(async () => ({
+      name: "Demo Noodles",
+      timezone: "Asia/Taipei",
+    })),
+  },
+}));
 
 function buildTicket(overrides = {}) {
   return {
@@ -90,14 +99,64 @@ describe("cancelling a waiting ticket", () => {
     wrapper.unmount();
   });
 
-  it("cancels straight away without a paid pre-order", async () => {
+  it("asks before cancelling and names what is lost", async () => {
+    confirm.mockResolvedValue(false);
     const wrapper = await openTicket(false);
     await wrapper.get('[data-testid="cancel-ticket-button"]').trigger("click");
     await flushPromises();
 
-    expect(confirm).not.toHaveBeenCalled();
-    expect(waitingListApi.cancel).toHaveBeenCalledOnce();
-    expect(wrapper.find(NOTICE).exists()).toBe(false);
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: "waitingList.ticket.cancelMessage",
+      }),
+    );
+    expect(waitingListApi.cancel).not.toHaveBeenCalled();
     wrapper.unmount();
   });
+});
+
+describe("what the ticket says", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  async function show(overrides: Record<string, unknown>) {
+    vi.mocked(waitingListApi.getById).mockResolvedValue(
+      buildTicket(overrides) as never,
+    );
+    const wrapper = mount(MyWaitingTicketView, {
+      props: { restaurantId: "rest-1", ticketId: "ticket-1" },
+    });
+    await flushPromises();
+    return wrapper;
+  }
+
+  it("tells a called party which table and until when, in shop time", async () => {
+    const wrapper = await show({
+      status: WaitingStatus.CALLED,
+      table: { id: 1, number: "A7", capacity: 4 },
+      timeoutAt: Date.parse("2026-09-18T11:35:00.000Z"),
+    });
+    const called = wrapper.get('[data-testid="called-notice"]').text();
+    expect(called).toContain("waitingList.ticket.calledTitle");
+    expect(called).toContain('"table":"A7"');
+    expect(called).toContain('"time":"19:35"');
+    expect(
+      wrapper.find('[data-testid="confirm-arrival-button"]').exists(),
+    ).toBe(true);
+    wrapper.unmount();
+  });
+
+  it.each(["seated", "cancelled", "expired", "no_show"])(
+    "says what a %s ticket means and offers a new number",
+    async (status) => {
+      const wrapper = await show({ status });
+      expect(wrapper.text()).toContain(`waitingList.ticket.ended.${status}`);
+      expect(wrapper.find('[data-testid="rejoin-queue-button"]').exists()).toBe(
+        true,
+      );
+      expect(wrapper.find('[data-testid="parties-ahead"]').exists()).toBe(
+        false,
+      );
+      wrapper.unmount();
+    },
+  );
 });

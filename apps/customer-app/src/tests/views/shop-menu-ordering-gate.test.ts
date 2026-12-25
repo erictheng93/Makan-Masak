@@ -86,6 +86,9 @@ vi.mock("@/utils/seoMeta", () => ({ applyShopMenuSeoMeta: vi.fn() }));
 
 // Kept real enough to prove the button state, since "can browse, cannot order"
 // is exactly what the disabled attribute carries.
+vi.mock("@/components/ActiveOrderRow.vue", () => ({
+  default: { template: "<div />" },
+}));
 vi.mock("@/components/MenuItemCard.vue", () => ({
   default: {
     props: ["item", "isFeatured", "anchorId", "orderingDisabled"],

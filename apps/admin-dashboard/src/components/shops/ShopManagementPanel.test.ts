@@ -94,6 +94,32 @@ describe("ShopManagementPanel", () => {
     expect(wrapper.text()).toContain("makan");
   });
 
+  it("says the shops failed to load and retries", async () => {
+    vi.mocked(api.get).mockRejectedValueOnce(new Error("offline"));
+    vi.mocked(api.get).mockResolvedValue({
+      data: { success: true, data: [buildShop()] },
+    } as never);
+    const wrapper = mount(ShopManagementPanel, { props: { canManage: true } });
+    await flushPromises();
+
+    const failed = wrapper.get('[role="alert"]');
+    expect(failed.text()).toContain("shopManagement.loadFailed");
+    await failed.get("button").trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("Makan House");
+  });
+
+  it("closes the permanent delete without deleting", async () => {
+    const wrapper = await mountPanel([buildShop()]);
+    await openDelete(wrapper);
+
+    (byId("permanent-delete-cancel") as HTMLButtonElement).click();
+    await flushPromises();
+
+    expect(api.delete).not.toHaveBeenCalled();
+    expect(byId("permanent-delete-confirm")).toBeNull();
+  });
+
   it("hides every action for a non-administrator tier", async () => {
     const wrapper = await mountPanel(
       [buildShop(), buildShop({ id: "shop-2", isActive: true })],

@@ -1,16 +1,16 @@
 <template>
-  <div v-if="authStore.isAdminRole" ref="selectorRef" class="relative">
+  <div v-if="authStore.isAdminRole" ref="selectorRef" class="relative min-w-0">
     <button
       type="button"
-      class="btn-secondary"
+      class="btn-secondary w-full"
       :aria-expanded="isOpen"
       @click="toggleDropdown"
     >
-      <Store class="h-4 w-4 text-ios-secondary" />
-      <span class="max-w-32 truncate">
+      <Store class="hidden h-4 w-4 text-ios-secondary sm:block" />
+      <span class="min-w-0 max-w-32 truncate">
         {{ authStore.selectedRestaurantName || t("platform.selectRestaurant") }}
       </span>
-      <ChevronDown class="h-4 w-4 text-ios-secondary" />
+      <ChevronDown class="h-4 w-4 shrink-0 text-ios-secondary" />
     </button>
 
     <div v-if="isOpen" class="ui-menu absolute right-0 z-50 mt-1 w-72">

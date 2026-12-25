@@ -285,6 +285,11 @@ html:root :where(button:not([role="switch"])) {
     padding: 0;
   }
 
+  .btn-icon > :where(svg) {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
+
   .btn-ghost.btn-icon {
     color: var(--ui-muted);
   }
@@ -713,11 +718,13 @@ html:root :where(button:not([role="switch"])) {
     grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
     gap: 1px;
     overflow: hidden;
-    background: var(--ui-separator);
+    background: var(--ui-paper);
     border-radius: 1rem;
     box-shadow: var(--shadow-card);
   }
 
+  /* Each figure draws the line after and below it, so a row that is not full
+     ends in paper rather than in a grey hole. */
   .ui-stat {
     display: flex;
     flex-direction: column;
@@ -727,7 +734,7 @@ html:root :where(button:not([role="switch"])) {
     color: var(--ui-muted);
     font-size: 0.8125rem;
     line-height: 1.4;
-    background: var(--ui-paper);
+    box-shadow: 1px 1px 0 var(--ui-separator);
   }
 
   .ui-stat-value {

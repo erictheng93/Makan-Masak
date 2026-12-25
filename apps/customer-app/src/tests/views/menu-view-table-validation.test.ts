@@ -155,6 +155,12 @@ vi.mock("@/services/menuApi", () => ({
   },
 }));
 
+vi.mock("@/components/ActiveOrderRow.vue", () => ({
+  default: {
+    props: ["restaurantId"],
+    template: '<div data-testid="active-order" :data-shop="restaurantId" />',
+  },
+}));
 vi.mock("@/components/MenuItemCard.vue", () => ({
   default: {
     props: ["item"],
@@ -321,7 +327,7 @@ describe("MenuView table validation", () => {
       name: "Error",
       query: {
         code: "INVALID_TABLE",
-        message: "此桌號無效或已停用，請重新掃描 QR Code。",
+        message: "shopMenu.invalidTable",
       },
     });
   });
@@ -351,7 +357,7 @@ describe("MenuView table validation", () => {
           name: "Part 1 Test Teh Tarik",
           description: "Pulled milk tea",
           price: 55,
-          isFeatured: false,
+          isFeatured: true,
           isAvailable: true,
           sortOrder: 2,
         },
@@ -367,6 +373,10 @@ describe("MenuView table validation", () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain("Part 1 Smoke Restaurant");
+    // A diner back for more still finds the order already placed here.
+    expect(
+      wrapper.get('[data-testid="active-order"]').attributes("data-shop"),
+    ).toBe("restaurant-1");
     expect(wrapper.text()).toContain("A1");
     expect(wrapper.text()).toContain("Part 1 Test Nasi Lemak");
     expect(wrapper.text()).toContain("Part 1 Test Teh Tarik");
@@ -383,7 +393,11 @@ describe("MenuView table validation", () => {
       params: { restaurantId: "restaurant-1" },
     });
 
-    await wrapper.find("input[type='text']").setValue("teh");
+    expect(wrapper.find('[data-testid="featured-items"]').exists()).toBe(true);
+    await wrapper.find("input[type='search']").setValue("teh");
+
+    // The results come first then, not the recommendations.
+    expect(wrapper.find('[data-testid="featured-items"]').exists()).toBe(false);
 
     expect(wrapper.text()).not.toContain("Part 1 Test Nasi Lemak");
     expect(wrapper.text()).toContain("Part 1 Test Teh Tarik");
@@ -525,7 +539,47 @@ describe("MenuView table validation", () => {
     inviteOnScreen.current!.value = false;
     await flushPromises();
     expect(bar.isVisible()).toBe(true);
+
+    // Closed while in view: VueUse keeps its last answer once the element is
+    // gone, so the bar must not wait for a new one.
+    inviteOnScreen.current!.value = true;
+    await flushPromises();
+    expect(bar.isVisible()).toBe(false);
+    await wrapper.get('[data-testid="group-invite-toggle"]').trigger("click");
+    expect(bar.isVisible()).toBe(true);
     wrapper.unmount();
+  });
+
+  it("confirms a dish in the cart without covering the page", async () => {
+    tableValidationResult.value = { isValid: true, table: { number: "A1" } };
+    menuResult.value = {
+      categories: [{ id: 10, name: "Part 1 Specials", sortOrder: 1 }],
+      menuItems: [
+        {
+          id: 101,
+          categoryId: 10,
+          name: "Part 1 Test Nasi Lemak",
+          description: "Coconut rice with sambal",
+          price: 120,
+          isFeatured: false,
+          isAvailable: true,
+          sortOrder: 1,
+        },
+      ],
+    };
+    const wrapper = mount(MenuView, {
+      props: { restaurantId: "restaurant-1", tableId: 1 },
+    });
+    await flushPromises();
+
+    await wrapper.get('[data-testid="menu-item-add"]').trigger("click");
+    await flushPromises();
+
+    expect(addCartItem).toHaveBeenCalledOnce();
+    expect(toastSuccess).not.toHaveBeenCalled();
+    expect(wrapper.get('[data-testid="cart-announcement"]').text()).toContain(
+      "toast.itemAdded",
+    );
   });
 
   it("routes menu additions to the active group cart instead of local cart", async () => {

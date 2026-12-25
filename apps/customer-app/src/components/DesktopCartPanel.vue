@@ -1,11 +1,13 @@
 <template>
   <!--
     self-stretch: the menu row is items-start, which would size this aside to
-    the panel itself and leave the sticky child no room to stick. top-32 keeps
-    it clear of the app bar with its category tabs.
+    the panel itself and leave the sticky child no room to stick. --app-bar is
+    the height of the bar on top, where a page has more in it than usual.
   -->
   <aside class="w-[300px] shrink-0 self-stretch">
-    <div class="ui-panel sticky top-32 p-5">
+    <div
+      class="ui-panel sticky top-[var(--app-bar,8rem)] flex max-h-[calc(100vh-var(--app-bar,8rem)-1.5rem)] flex-col p-5"
+    >
       <h2 class="flex items-center justify-between text-base font-semibold">
         {{ t("shopCart.title") }}
         <span v-if="itemCount > 0" class="badge tabular-nums">
@@ -19,7 +21,9 @@
         <p>{{ t("shopCart.emptyHint") }}</p>
       </div>
       <template v-else>
-        <ul class="mt-2 divide-y divide-ios-separator">
+        <ul
+          class="-mx-5 mt-2 min-h-0 divide-y divide-ios-separator overflow-y-auto px-5"
+        >
           <li v-for="item in items" :key="item.id" class="py-3">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0 flex-1">
@@ -81,7 +85,7 @@
         </div>
         <button
           type="button"
-          class="btn-primary btn-lg mt-4 w-full"
+          class="btn-primary btn-lg mt-4 w-full shrink-0"
           @click="$emit('checkout')"
         >
           {{ t("shopCart.confirmOrder") }}

@@ -1,6 +1,5 @@
 <template>
   <article
-    :id="resolvedAnchorId"
     :data-testid="`menu-item-card-${item.id}`"
     class="relative flex gap-4 p-4"
     :class="{ 'flex-col !gap-3 !p-3': isFeatured }"
@@ -75,12 +74,11 @@
         }}
       </span>
       <button
-        v-else
+        v-else-if="!orderingDisabled"
         type="button"
-        class="btn-primary btn-icon absolute -bottom-1.5 -right-1.5 ring-4 ring-ios-card"
+        class="btn-primary btn-icon absolute -bottom-1.5 -right-1.5 ring-4 ring-[color:var(--ui-paper)]"
         :data-testid="`menu-item-${hasOptions ? 'customize' : 'add'}-${item.id}`"
         :aria-label="`${hasOptions ? t('menuItemCard.selectSpec') : t('menuItemCard.addToCart')} ${name}`"
-        :disabled="orderingDisabled"
         @click="add"
       >
         <PlusIcon aria-hidden="true" />
@@ -98,20 +96,19 @@ import { useI18n } from "@/composables/useI18n";
 import { hasDishOptions, isDishSoldOut } from "@/utils/dish";
 import { getLocalizedMenuName } from "@/utils/localized-menu-content";
 import { menuImageAttrs } from "@/utils/menu-image";
-import { menuItemElementId } from "@/utils/shopMenuDeepLink";
 import type { MenuItem } from "@makanmasak/shared-types";
 
 const props = defineProps<{
   item: MenuItem;
   /** Upright card of the recommendations row, photo on top. */
   isFeatured?: boolean;
-  anchorId?: string | null;
   /** Order of the card on the first screen, from 0. Omit for cards below it. */
   screenPosition?: number;
   /**
    * The channel this card is shown in cannot take orders right now: the shop
    * has QR ordering switched off, or the code that got the customer here has
-   * been retired. Distinct from sold out, which is about this one dish.
+   * been retired. The card then only shows the dish. Distinct from sold out,
+   * which is about this one dish.
    */
   orderingDisabled?: boolean;
 }>();
@@ -126,11 +123,6 @@ const { formatPrice } = useCurrency();
 const photoFailed = ref(false);
 const name = computed(() =>
   getLocalizedMenuName(props.item, currentLanguage?.value),
-);
-const resolvedAnchorId = computed(() =>
-  props.anchorId === null
-    ? undefined
-    : (props.anchorId ?? menuItemElementId(props.item.id)),
 );
 const soldOut = computed(() => isDishSoldOut(props.item));
 const hasOptions = computed(() => hasDishOptions(props.item));

@@ -1,27 +1,9 @@
 <template>
-  <div class="customer-shell min-h-screen bg-ios-bg py-12 px-4 sm:px-6 lg:px-8">
-    <div class="max-w-md w-full mx-auto space-y-8">
-      <!-- Logo 和標題 -->
-      <div class="text-center">
-        <div
-          class="mx-auto w-16 h-16 bg-ios-blue rounded-2xl flex items-center justify-center mb-4 shadow-[0_4px_16px_rgba(0,122,255,0.24)]"
-        >
-          <span class="text-white font-bold text-2xl">M</span>
-        </div>
-        <h2 class="text-3xl font-bold text-ios-text">MakanMasak</h2>
-        <p class="mt-2 text-sm text-ios-secondary">
-          {{ t("auth.memberLogin") }}
-        </p>
-      </div>
-
-      <div
-        class="bg-ios-card rounded-3xl shadow-[0_4px_16px_rgba(0,0,0,0.06)] p-8"
-      >
-        <!-- 登入方式切換 -->
-        <div
-          v-if="smsEnabled"
-          class="flex gap-1 bg-ios-bg rounded-full p-1 mb-6"
-        >
+  <div class="customer-shell min-h-screen bg-ios-bg">
+    <AppBar :title="t('auth.memberLogin')" @back="router.push('/')" />
+    <main class="mx-auto w-full max-w-md space-y-6 px-4 py-6">
+      <div class="ui-panel space-y-5 p-4 sm:p-6">
+        <div v-if="smsEnabled" class="ui-tabs !w-full [&>*]:flex-1">
           <button
             v-for="option in modeOptions"
             :key="option.value"
@@ -29,34 +11,24 @@
             :data-testid="`tab-${option.value}`"
             :data-active="mode === option.value"
             :aria-pressed="mode === option.value"
-            class="flex-1 rounded-full py-2 text-sm font-medium transition-all duration-200 ease-out"
-            :class="
-              mode === option.value
-                ? 'bg-ios-card text-ios-text shadow-[0_2px_8px_rgba(0,0,0,0.06)]'
-                : 'text-ios-secondary'
-            "
             @click="switchMode(option.value)"
           >
             {{ t(option.labelKey) }}
           </button>
         </div>
 
-        <form class="space-y-5" @submit.prevent="handleSubmit">
+        <form class="space-y-4" @submit.prevent="handleSubmit">
           <!-- 簡訊驗證碼 -->
           <template v-if="mode === 'otp'">
             <div>
-              <label
-                for="phone"
-                class="block text-sm font-medium text-ios-text mb-2"
-              >
-                {{ t("auth.phone") }}
-              </label>
+              <label for="phone" class="label">{{ t("auth.phone") }}</label>
               <input
                 id="phone"
                 v-model="form.phone"
                 :aria-invalid="!!errors.phone"
                 :aria-describedby="errors.phone ? 'phone-error' : undefined"
                 type="tel"
+                inputmode="tel"
                 required
                 autocomplete="tel"
                 data-testid="phone-input"
@@ -67,19 +39,14 @@
                 v-if="errors.phone"
                 id="phone-error"
                 role="alert"
-                class="mt-2 text-sm text-ios-red"
+                class="ui-field-error"
               >
                 {{ errors.phone }}
               </p>
             </div>
 
             <div v-if="otpRequested">
-              <label
-                for="otp"
-                class="block text-sm font-medium text-ios-text mb-2"
-              >
-                {{ t("auth.otp") }}
-              </label>
+              <label for="otp" class="label">{{ t("auth.otp") }}</label>
               <input
                 id="otp"
                 v-model="form.otp"
@@ -98,14 +65,14 @@
                 v-if="errors.otp"
                 id="otp-error"
                 role="alert"
-                class="mt-2 text-sm text-ios-red"
+                class="ui-field-error"
               >
                 {{ errors.otp }}
               </p>
               <p
                 v-if="fromRegistration"
                 data-testid="registration-otp-notice"
-                class="mt-2 text-sm text-ios-secondary"
+                class="mt-1.5 text-xs text-ios-secondary"
               >
                 {{ t("auth.otpSentForRegistration") }}
               </p>
@@ -120,10 +87,7 @@
           <!-- 密碼 -->
           <template v-else>
             <div>
-              <label
-                for="identifier"
-                class="block text-sm font-medium text-ios-text mb-2"
-              >
+              <label for="identifier" class="label">
                 {{ t("auth.identifier") }}
               </label>
               <input
@@ -136,6 +100,8 @@
                 type="text"
                 required
                 autocomplete="username"
+                autocapitalize="none"
+                spellcheck="false"
                 data-testid="identifier-input"
                 class="w-full"
                 :placeholder="t('auth.identifierPlaceholder')"
@@ -144,53 +110,41 @@
                 v-if="errors.identifier"
                 id="identifier-error"
                 role="alert"
-                class="mt-2 text-sm text-ios-red"
+                class="ui-field-error"
               >
                 {{ errors.identifier }}
               </p>
             </div>
 
             <div>
-              <label
-                for="password"
-                class="block text-sm font-medium text-ios-text mb-2"
-              >
-                {{ t("auth.password") }}
-              </label>
-              <input
+              <PasswordField
                 id="password"
                 v-model="form.password"
-                :aria-invalid="!!errors.password"
-                :aria-describedby="
-                  errors.password ? 'password-error' : undefined
-                "
-                type="password"
-                required
+                :label="t('auth.password')"
+                testid="password-input"
                 autocomplete="current-password"
-                data-testid="password-input"
-                class="w-full"
                 :placeholder="t('auth.passwordPlaceholder')"
+                :error="errors.password"
               />
-              <p
-                v-if="errors.password"
-                id="password-error"
-                role="alert"
-                class="mt-2 text-sm text-ios-red"
+              <router-link
+                to="/forgot-password"
+                data-testid="forgot-password-link"
+                class="ui-link mt-2 inline-flex min-h-11 items-center"
               >
-                {{ errors.password }}
-              </p>
+                {{ t("auth.forgotPassword") }}
+              </router-link>
             </div>
           </template>
 
           <!-- 錯誤提示：兩種方式共用同一句，登入失敗永遠不透露帳號是否存在 -->
-          <div
+          <p
             v-if="error"
             data-testid="auth-error"
             role="alert"
-            class="bg-ios-red/10 rounded-2xl px-4 py-3"
+            class="ui-field-error"
           >
-            <p class="text-sm text-ios-red">{{ error }}</p>
-          </div>
+            {{ error }}
+          </p>
 
           <button
             type="submit"
@@ -198,53 +152,30 @@
             data-testid="submit"
             class="btn-primary btn-lg w-full"
           >
-            <span v-if="isLoading" class="flex items-center justify-center">
-              <span
-                class="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent mr-2"
-              />
-              {{ t("auth.loggingIn") }}
-            </span>
-            <span v-else>{{ t(submitLabelKey) }}</span>
+            {{ isLoading ? t("auth.loggingIn") : t(submitLabelKey) }}
           </button>
         </form>
-
-        <div v-if="mode === 'password'" class="mt-4 text-center">
-          <router-link
-            to="/forgot-password"
-            data-testid="forgot-password-link"
-            class="ui-link"
-          >
-            {{ t("auth.forgotPassword") }}
-          </router-link>
-        </div>
-
-        <div class="mt-6 text-center">
-          <p class="text-sm text-ios-secondary">
-            {{ t("auth.noAccount") }}
-            <router-link
-              to="/register"
-              data-testid="register-link"
-              class="ui-link"
-            >
-              {{ t("auth.registerNow") }}
-            </router-link>
-          </p>
-        </div>
-
-        <!-- 訪客繼續 -->
-        <div class="mt-4 text-center">
-          <router-link to="/menu" class="text-sm text-ios-secondary">
-            {{ t("auth.guestBrowse") }}
-          </router-link>
-        </div>
       </div>
 
-      <div class="text-center">
-        <p class="text-xs text-ios-tertiary">
+      <div class="space-y-3 text-center">
+        <p class="text-sm text-ios-secondary">
+          {{ t("auth.noAccount") }}
+          <router-link
+            to="/register"
+            data-testid="register-link"
+            class="ui-link inline-flex min-h-11 items-center"
+          >
+            {{ t("auth.registerNow") }}
+          </router-link>
+        </p>
+        <router-link to="/menu" class="btn-secondary w-full">
+          {{ t("auth.guestBrowse") }}
+        </router-link>
+        <p class="text-xs text-ios-secondary">
           {{ tWithParams("footer.copyright", { year: currentYear }) }}
         </p>
       </div>
-    </div>
+    </main>
   </div>
 </template>
 
@@ -259,6 +190,8 @@ import {
   nextTick,
 } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import AppBar from "@/components/AppBar.vue";
+import PasswordField from "@/components/PasswordField.vue";
 import { useAuthStore } from "@/stores/auth";
 import { useToast } from "vue-toastification";
 import { useI18n } from "@/composables/useI18n";

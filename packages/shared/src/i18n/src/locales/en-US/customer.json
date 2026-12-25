@@ -49,7 +49,8 @@
       "realtimeDesc": "Track your order status in real-time",
       "payment": "Multiple Payment",
       "paymentDesc": "Support cash, credit card and various payment methods"
-    }
+    },
+    "activeOrder": "Order in progress"
   },
   "qrScan": {
     "title": "Scan QR Code",
@@ -270,7 +271,11 @@
     "browseMenu": "Browse Menu",
     "viewRestaurantMenu": "View restaurant menu",
     "accountSettings": "Account Settings",
-    "logoutAccount": "Sign Out"
+    "logoutAccount": "Sign Out",
+    "myData": "My details",
+    "appearance": "Appearance and language",
+    "darkMode": "Dark mode",
+    "waitingNotify": "Waiting list notifications"
   },
   "errors": {
     "general": "An Error Occurred",
@@ -451,7 +456,9 @@
     "otpRecoverySwitchedAccount": "This phone number belongs to another account, so you are now signed in to that account.",
     "forgotPasswordHint": "Enter the phone or email you signed up with and we will send a reset link.",
     "resetPasswordHint": "Choose a new password.",
-    "enterNewPassword": "Enter a new password"
+    "enterNewPassword": "Enter a new password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "toast": {
     "orderSubmitSuccess": "Order submitted successfully!",
@@ -524,9 +531,7 @@
     "loadingOrder": "Loading order information...",
     "loadFailed": "Loading failed",
     "reload": "Reload",
-    "orderProgress": "Order Progress",
     "estimatedMinutes": "Estimated {minutes} minutes remaining",
-    "orderTimeline": "Order Timeline",
     "orderDetails": "Order Details",
     "orderTime": "Order Time",
     "customerName": "Customer Name",
@@ -536,7 +541,7 @@
     "cancelOrder": "Cancel Order",
     "continueOrdering": "Continue Ordering",
     "confirmCancel": "Confirm Cancellation",
-    "confirmCancelMessage": "Are you sure you want to cancel this order? This action cannot be undone.",
+    "confirmCancelMessage": "The kitchen will not make this order. This cannot be undone.",
     "confirmCancelBtn": "Confirm Cancel",
     "keepOrder": "Keep Order",
     "reconnecting": "Connection lost, reconnecting...",
@@ -580,7 +585,30 @@
       "paid": "Completed",
       "refunded": "Refunded",
       "unknown": "Unknown"
-    }
+    },
+    "stepDone": "Done",
+    "pickupNumber": "Pickup number",
+    "takeaway": {
+      "readyStep": "Ready to collect",
+      "readyDesc": "Your food is ready to collect",
+      "servedStatus": "Collected",
+      "servedDesc": "You have collected your food. Enjoy!"
+    },
+    "delivery": {
+      "outStatus": "Out for delivery",
+      "outDesc": "Your food is on its way",
+      "servedDesc": "Your food has been delivered"
+    },
+    "paymentState": "Payment",
+    "payment": {
+      "pending": "Not paid yet",
+      "completed": "Paid",
+      "failed": "Payment failed",
+      "refunded": "Refunded",
+      "partial_refunded": "Partly refunded"
+    },
+    "orderTimeline": "Order Timeline",
+    "orderProgress": "Order Progress"
   },
   "orderHistory": {
     "title": "My Orders",
@@ -615,7 +643,10 @@
     "pageInfo": "Page {current} / {total} ({count} records)",
     "confirmCancelOrder": "Are you sure you want to cancel this order?",
     "confirmLogout": "Are you sure you want to logout?",
-    "customerCancelled": "Customer cancelled"
+    "customerCancelled": "Customer cancelled",
+    "loadFailed": "Could not load your orders",
+    "loadFailedDesc": "Check your connection and try again.",
+    "noMatches": "No orders match these filters"
   },
   "shopCart": {
     "title": "Shopping Cart",
@@ -670,35 +701,69 @@
   "qrScanView": {
     "title": "Scan QR Code",
     "instruction": "Please align the QR code within the scanning frame",
-    "manualInputLink": "Can't scan? Click here to enter manually",
     "scanFailed": "Scan Failed",
     "processing": "Processing...",
     "startingCamera": "Starting camera...",
-    "aimAtQR": "Please aim at the QR code"
+    "type": {
+      "market": "Night market QR code",
+      "shop": "Shop QR code",
+      "table": "Table QR code",
+      "seat": "Seat QR code"
+    },
+    "camera": {
+      "denied": {
+        "title": "Camera access is blocked",
+        "help": "Allow the camera in your browser’s site settings, then retry, or enter the details by hand."
+      },
+      "notFound": {
+        "title": "No camera found",
+        "help": "This device has no camera to use. Enter the details by hand."
+      },
+      "inUse": {
+        "title": "Camera is in use",
+        "help": "Close other apps or tabs that are using the camera, then retry."
+      },
+      "unsupported": {
+        "title": "This browser cannot use the camera",
+        "help": "Try another browser, or enter the details by hand."
+      },
+      "failed": {
+        "title": "The camera did not start",
+        "help": "Retry. If it still fails, enter the details by hand."
+      }
+    }
   },
   "shopMenu": {
     "loadingMenu": "Loading menu...",
     "loadFailed": "Loading failed",
     "reload": "Reload",
     "searchPlaceholder": "Search dishes...",
-    "recommended": "🌟 Recommended",
-    "noItemsInCategory": "No items available in this category",
+    "recommended": "Recommended",
     "noResults": "No dishes found",
     "tryOtherKeywords": "Try other keywords",
     "viewCart": "View Cart",
-    "shopOrdering": "Shop Ordering",
     "locatedTo": "Jumped to {target}",
-    "viewingShop": "Viewing this shop's menu and services",
     "targetService": "Service: {name}",
     "targetProduct": "Product: {name}",
     "targetDish": "Dish: {name}",
     "qrRevokedTitle": "This QR code has expired, so ordering is paused",
     "qrRevokedDescription": "The menu is still browsable. To order, ask staff for the current QR code.",
     "shopDisabledTitle": "This shop has paused online ordering",
-    "shopDisabledDescription": "The menu is still browsable. To order, please speak to staff directly."
+    "shopDisabledDescription": "The menu is still browsable. To order, please speak to staff directly.",
+    "returnTo": "Back to {place}",
+    "previousPage": "the previous page",
+    "shop": "Shop",
+    "clearSearch": "Clear search",
+    "loadFailedDesc": "Check your connection, then try again.",
+    "servicesTitle": "Services",
+    "marketsTitle": "Markets this shop is part of",
+    "noDishesTitle": "The menu is not up yet",
+    "noDishesDescription": "There is nothing to order here right now. Please check back later.",
+    "noServicesTitle": "No public services right now",
+    "noServicesDescription": "This shop offers no bookings, delivery or other services here. You can still browse the menu.",
+    "invalidTable": "This table number is invalid or no longer in use. Please scan the QR code again."
   },
   "menuItemCard": {
-    "featured": "⭐ Featured",
     "unavailable": "Unavailable",
     "soldOut": "Sold Out",
     "addToCart": "Add",
@@ -706,7 +771,6 @@
     "orderedCount": "{count} people ordered"
   },
   "menuItemModal": {
-    "featured": "⭐ Featured",
     "quantity": "Quantity",
     "notesLabel": "Notes (optional)",
     "notesPlaceholder": "Any special requests? E.g., no spicy, less ice...",
@@ -736,11 +800,11 @@
     "deliveryDesc": "Deliver to your address",
     "noMethodsTitle": "Ordering is not available yet",
     "noMethodsDescription": "This restaurant is still setting up its available order types. Please try again later or contact the restaurant.",
-    "continue": "Continue",
     "qrRevokedTitle": "This QR code is no longer valid",
     "qrRevokedDescription": "The shop has issued a new QR code. Ask staff for the current sticker or link.",
     "shopDisabledTitle": "QR ordering is turned off",
-    "shopDisabledDescription": "This shop has paused online ordering. Please order with staff directly."
+    "shopDisabledDescription": "This shop has paused online ordering. Please order with staff directly.",
+    "methodUnavailable": "Not offered by this shop right now"
   },
   "group": {
     "sharedCart": "Group Cart",
@@ -854,7 +918,12 @@
     "removedTitle": "You were removed from this group order",
     "removedDesc": "The host removed you from this group order, and your dishes were removed with you. To join again, scan the invite QR code again.",
     "removedMenuHint": "Anything you add now goes to your own cart, not the group's.",
-    "cartFull": "The group cart is full (100 items at most). Remove something before adding more."
+    "cartFull": "The group cart is full (100 items at most). Remove something before adding more.",
+    "pageTitle": "{name}'s group order",
+    "submitConfirm": "Nobody can change their dishes after this.",
+    "removeItem": "Remove",
+    "decreaseItem": "Fewer",
+    "increaseItem": "More"
   },
   "messages": {
     "networkError": "Network connection failed, please check your connection",
@@ -938,7 +1007,8 @@
     "fulfillmentDelivery": "Delivery",
     "fulfillmentPickup": "Pickup",
     "defaultMemberName": "Member {n}",
-    "nameTaken": "Someone in this group already uses that name. Try another."
+    "nameTaken": "Someone in this group already uses that name. Try another.",
+    "restaurant": "Restaurant"
   },
   "footer": {
     "copyright": "© {year} MakanMasak. All rights reserved."
@@ -966,7 +1036,7 @@
     "notes": "Notes",
     "create": "Create booking",
     "created": "Booking created",
-    "confirmationCode": "Confirmation code:",
+    "confirmationCode": "Confirmation code",
     "amountDue": "Amount due",
     "status": "Status",
     "paymentStatusLabel": "Payment",
@@ -1031,7 +1101,25 @@
       "CREDIT_CARD_NOT_FOUND": "Credit card not found. Check the card ID.",
       "CREDIT_CARD_LOCKED": "This card is locked. Please contact the shop.",
       "CREDIT_CARD_INACTIVE": "This card is not active. Please contact the shop."
-    }
+    },
+    "when": "When",
+    "who": "Your details",
+    "slotFull": "Full",
+    "summary": "{date} {time}, party of {count}",
+    "summaryPending": "Choose a time first",
+    "emailOptional": "Email (optional)",
+    "nameRequired": "Enter your name.",
+    "phoneInvalid": "Enter a phone number we can reach you on.",
+    "emailInvalid": "This email address is not valid.",
+    "creating": "Sending...",
+    "newBooking": "Make another booking",
+    "howToCancel": "To cancel, look it up below with your confirmation code.",
+    "venueRule": "Pay at the shop.",
+    "prepayRule": "Payment is required in advance.",
+    "depositRule": "A deposit of {amount} is required.",
+    "cancelMessage": "This cannot be undone. The time will be offered to others.",
+    "cancelAnyway": "Cancel anyway",
+    "keep": "Keep booking"
   },
   "markets": {
     "loadListFailed": "Unable to load markets. Please try again.",
@@ -1419,12 +1507,14 @@
     "quietHoursIncomplete": "Set both the start and the end of quiet hours, or clear both",
     "pushRequiredTitle": "Push not enabled",
     "pushRequiredHint": "Marketing notifications need push enabled on this device first",
-    "pushPermissionDenied": "Push permission was not granted",
+    "pushPermissionDenied": "Your browser is blocking notifications. Allow them in the site settings, then reload this page.",
     "pushEnabled": "Push enabled",
     "pushFailed": "Push could not be enabled",
     "saved": "Settings saved",
     "saveFailed": "Settings could not be saved. Please try again.",
-    "loadFailed": "Settings could not be loaded. Please try again."
+    "loadFailed": "Settings could not be loaded. Please try again.",
+    "enablePush": "Turn on notifications",
+    "pushUnavailable": "Not available yet"
   },
   "demoShop": {
     "bannerTitle": "This is a demo restaurant",

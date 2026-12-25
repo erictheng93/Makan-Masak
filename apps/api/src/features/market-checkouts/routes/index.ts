@@ -115,6 +115,7 @@ import {
 import {
   countryForCurrency,
   currencyFromRestaurantSettings,
+  displayCurrencyFromRestaurantSettings,
   resolveCurrencyForRequest,
   resolveDisplaySharedRestaurantCurrency,
   resolveSharedRestaurantCurrency,
@@ -260,6 +261,8 @@ interface MarketCheckoutSession {
   phoneLastDigits?: string;
   childOrders: MarketCheckoutChildOrder[];
   payment?: MarketCheckoutPaymentSummary;
+  /** Set by the admin reads only, where no payment may name it yet. */
+  currency?: CurrencyCode;
   subtotal: number;
   /** Voucher(s) applied to this checkout; KV-session scoped. */
   appliedVoucher?: AppliedMarketCheckoutVoucher;
@@ -364,7 +367,7 @@ interface MarketCheckoutIndexItem {
   status: MarketCheckoutSession["status"];
   paymentStatus: MarketCheckoutPaymentSummary["status"] | "pending";
   subtotal: number;
-  /** The payment's currency, once there is a payment. */
+  /** The payment's currency, or its vendors' while nobody has paid. */
   currency?: MarketCheckoutPaymentSummary["currency"];
   childOrderCount: number;
   operationAlerts?: MarketCheckoutOperationAlert[];
@@ -3705,6 +3708,47 @@ function numberValue(value: unknown): number | undefined {
     : undefined;
 }
 
+/**
+ * Currency per checkout, for the admin lists. One that nobody has paid yet has
+ * no payment to name it; its vendors, who all share one, do.
+ */
+async function readMarketCheckoutCurrencies(
+  env: Env,
+  rows: Array<{ id: string; paymentSummary: unknown }>,
+): Promise<Map<string, CurrencyCode>> {
+  const currencies = new Map<string, CurrencyCode>();
+  const unpaidIds: string[] = [];
+  for (const row of rows) {
+    const currency = paymentCurrencyOf(row.paymentSummary);
+    if (currency) currencies.set(row.id, currency);
+    else unpaidIds.push(row.id);
+  }
+  const db = createDatabase(env.DB);
+  const vendors = await Promise.all(
+    chunkForD1(unpaidIds, 1).map((ids) =>
+      db
+        .select({
+          checkoutId: marketCheckoutChildOrders.checkoutId,
+          settings: restaurants.settings,
+        })
+        .from(marketCheckoutChildOrders)
+        .innerJoin(
+          restaurants,
+          eq(restaurants.id, marketCheckoutChildOrders.restaurantId),
+        )
+        .where(inArray(marketCheckoutChildOrders.checkoutId, ids))
+        .all(),
+    ),
+  );
+  for (const vendor of vendors.flat()) {
+    currencies.set(
+      vendor.checkoutId,
+      displayCurrencyFromRestaurantSettings(vendor.settings),
+    );
+  }
+  return currencies;
+}
+
 async function readPersistedMarketCheckoutIndex(
   env: Env,
 ): Promise<MarketCheckoutIndexItem[]> {
@@ -3715,7 +3759,10 @@ async function readPersistedMarketCheckoutIndex(
     .orderBy(desc(marketCheckoutSessions.createdAt))
     .limit(MARKET_CHECKOUT_INDEX_LIMIT)
     .all();
-  const unassigned = await readUnassignedRefunds(env, rows);
+  const [unassigned, currencies] = await Promise.all([
+    readUnassignedRefunds(env, rows),
+    readMarketCheckoutCurrencies(env, rows),
+  ]);
 
   return rows.map((row) => ({
     id: row.id,
@@ -3729,7 +3776,7 @@ async function readPersistedMarketCheckoutIndex(
     paymentStatus:
       row.paymentStatus as MarketCheckoutIndexItem["paymentStatus"],
     subtotal: row.subtotalCents,
-    currency: paymentCurrencyOf(row.paymentSummary),
+    currency: currencies.get(row.id),
     childOrderCount: row.childOrderCount,
     operationAlerts: buildMarketCheckoutOperationAlerts(
       row.paymentSummary
@@ -3754,7 +3801,10 @@ async function readPersistedMarketCheckoutSummaryItems(
     .orderBy(desc(marketCheckoutSessions.createdAt))
     .limit(MARKET_CHECKOUT_INDEX_LIMIT)
     .all();
-  const unassigned = await readUnassignedRefunds(env, rows);
+  const [unassigned, currencies] = await Promise.all([
+    readUnassignedRefunds(env, rows),
+    readMarketCheckoutCurrencies(env, rows),
+  ]);
 
   return rows.map((row) => ({
     id: row.id,
@@ -3768,7 +3818,7 @@ async function readPersistedMarketCheckoutSummaryItems(
     paymentStatus:
       row.paymentStatus as MarketCheckoutIndexItem["paymentStatus"],
     subtotal: row.subtotalCents,
-    currency: paymentCurrencyOf(row.paymentSummary),
+    currency: currencies.get(row.id),
     childOrderCount: row.childOrderCount,
     payment: (row.paymentSummary ?? undefined) as
       | MarketCheckoutPaymentSummary
@@ -3801,8 +3851,8 @@ async function readPersistedMarketCheckoutOpsSessions(
 
   const checkoutIds = rows.map((row) => row.id);
   // Up to MARKET_CHECKOUT_INDEX_LIMIT ids: more than one statement can bind.
-  const children = (
-    await Promise.all(
+  const [childRows, currencies] = await Promise.all([
+    Promise.all(
       chunkForD1(checkoutIds, 1).map((ids) =>
         db
           .select()
@@ -3810,8 +3860,10 @@ async function readPersistedMarketCheckoutOpsSessions(
           .where(inArray(marketCheckoutChildOrders.checkoutId, ids))
           .all(),
       ),
-    )
-  ).flat();
+    ),
+    readMarketCheckoutCurrencies(env, rows),
+  ]);
+  const children = childRows.flat();
   const childrenByCheckout = new Map<string, typeof children>();
   for (const child of children) {
     const existing = childrenByCheckout.get(child.checkoutId) ?? [];
@@ -3828,6 +3880,7 @@ async function readPersistedMarketCheckoutOpsSessions(
         name: row.marketName,
         platformFeeRateBps: row.platformFeeRateBps,
       },
+      currency: currencies.get(row.id),
       status: row.status as MarketCheckoutSession["status"],
       customerId: row.customerId ?? undefined,
       phoneLastDigits: row.phoneLastDigits ?? undefined,
@@ -3996,7 +4049,7 @@ function buildMarketCheckoutVendorSettlements(
       settlement.checkoutIds.add(session.id);
       settlement.currency = mergeSummaryCurrency(
         settlement.currency,
-        session.payment?.currency,
+        session.currency,
       );
       settlement.childOrderCount += 1;
       settlement.subtotalCents += orderChildTotalCents(child);

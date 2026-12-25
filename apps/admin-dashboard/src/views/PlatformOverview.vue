@@ -1,113 +1,120 @@
 <template>
   <div class="ui-page">
-    <!-- Header -->
-    <div class="ui-page-heading">
-      <h1>
-        {{ t("platform.title") }}
-      </h1>
-      <p>
-        {{ t("platform.description") }}
-      </p>
-    </div>
+    <header class="ui-page-heading">
+      <h1>{{ t("platform.title") }}</h1>
+      <p>{{ t("platform.description") }}</p>
+    </header>
 
-    <!-- Stats Row -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <div class="ui-panel p-4">
-        <div class="text-sm font-medium text-gray-500">
-          {{ t("platform.totalRestaurants") }}
-        </div>
-        <div class="mt-1 text-2xl font-bold text-gray-900">
-          {{ restaurants.length }}
-        </div>
+    <dl v-if="!isLoading && !loadError" class="ui-stat-strip !grid-cols-3">
+      <div class="ui-stat">
+        <dt>{{ t("platform.totalRestaurants") }}</dt>
+        <dd class="ui-stat-value">{{ restaurants.length }}</dd>
       </div>
-      <div class="ui-panel p-4">
-        <div class="text-sm font-medium text-gray-500">
-          {{ t("platform.active") }}
-        </div>
-        <div class="mt-1 text-2xl font-bold text-green-700">
-          {{ activeCount }}
-        </div>
+      <div class="ui-stat">
+        <dt>{{ t("platform.active") }}</dt>
+        <dd class="ui-stat-value">{{ activeCount }}</dd>
       </div>
-      <div class="ui-panel p-4">
-        <div class="text-sm font-medium text-gray-500">
-          {{ t("platform.inactive") }}
-        </div>
-        <div class="mt-1 text-2xl font-bold text-gray-400">
-          {{ restaurants.length - activeCount }}
-        </div>
+      <div class="ui-stat">
+        <dt>{{ t("platform.inactive") }}</dt>
+        <dd class="ui-stat-value">{{ restaurants.length - activeCount }}</dd>
       </div>
-    </div>
+    </dl>
 
-    <!-- Loading -->
-    <div
-      v-if="isLoading"
-      class="flex items-center justify-center py-12 text-gray-500"
-    >
+    <section class="ui-panel">
+      <div class="p-4">
+        <div class="relative">
+          <Search
+            class="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-ios-tertiary"
+            aria-hidden="true"
+          />
+          <input
+            v-model="search"
+            type="search"
+            :placeholder="t('platform.search')"
+            :aria-label="t('platform.search')"
+            class="w-full pl-10"
+          />
+        </div>
+      </div>
+
+      <div v-if="loadError" class="ui-empty-state" role="alert">
+        <AlertTriangle aria-hidden="true" />
+        <h2>{{ t("platform.loadFailed") }}</h2>
+        <button
+          type="button"
+          class="btn-secondary mt-2"
+          @click="fetchRestaurants"
+        >
+          {{ t("common.retry") }}
+        </button>
+      </div>
+
       <div
-        class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"
-      />
-    </div>
-
-    <!-- Empty State -->
-    <div
-      v-else-if="restaurants.length === 0"
-      class="ui-panel text-center py-12"
-    >
-      <Store class="mx-auto h-12 w-12 text-gray-400" />
-      <h3 class="mt-2 text-sm font-medium text-gray-900">
-        {{ t("platform.noRestaurants") }}
-      </h3>
-      <p class="mt-1 text-sm text-gray-500">
-        {{ t("platform.noRestaurantsDesc") }}
-      </p>
-    </div>
-
-    <!-- Restaurant Grid -->
-    <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-      <div
-        v-for="restaurant in restaurants"
-        :key="restaurant.id"
-        class="ui-panel p-5 transition-shadow"
+        v-else-if="isLoading"
+        class="space-y-3 p-4 pt-0"
+        role="status"
+        :aria-label="t('common.loading')"
       >
-        <div class="ui-toolbar flex items-start justify-between">
+        <div v-for="n in 4" :key="n" class="ui-skeleton h-14" />
+      </div>
+
+      <div v-else-if="!visible.length" class="ui-empty-state">
+        <Store aria-hidden="true" />
+        <template v-if="search">
+          <h2>{{ t("platform.noMatch") }}</h2>
+          <button type="button" class="btn-secondary mt-2" @click="search = ''">
+            {{ t("platform.clearSearch") }}
+          </button>
+        </template>
+        <template v-else>
+          <h2>{{ t("platform.noRestaurants") }}</h2>
+          <p>{{ t("platform.noRestaurantsDesc") }}</p>
+        </template>
+      </div>
+
+      <ul
+        v-else
+        class="divide-y divide-ios-separator border-t border-ios-separator"
+      >
+        <li
+          v-for="restaurant in visible"
+          :key="restaurant.id"
+          class="flex items-center gap-3 p-4"
+        >
           <div class="min-w-0 flex-1">
-            <h3
-              :title="restaurant.name"
-              class="text-lg font-semibold text-gray-900 line-clamp-2 break-words"
-            >
-              {{ restaurant.name }}
-            </h3>
+            <div class="flex flex-wrap items-center gap-x-2">
+              <p class="text-sm font-semibold [overflow-wrap:anywhere]">
+                {{ restaurant.name }}
+              </p>
+              <span
+                class="badge"
+                :class="restaurant.isActive !== false && 'badge-success'"
+              >
+                {{
+                  restaurant.isActive !== false
+                    ? t("platform.active")
+                    : t("platform.inactive")
+                }}
+              </span>
+            </div>
             <p
               v-if="restaurant.address"
-              class="mt-1 text-sm text-gray-500 break-words"
+              class="text-xs text-ios-secondary [overflow-wrap:anywhere]"
             >
               {{ restaurant.address }}
             </p>
           </div>
-          <span
-            class="ml-3 flex-shrink-0 text-xs px-2 py-1 rounded-full font-medium"
-            :class="
-              restaurant.isActive !== false
-                ? 'bg-green-100 text-green-700'
-                : 'bg-gray-100 text-gray-500'
-            "
+          <button
+            type="button"
+            class="btn-secondary btn-sm shrink-0"
+            :data-testid="`platform-manage-${restaurant.id}`"
+            @click="manageRestaurant(restaurant)"
           >
-            {{
-              restaurant.isActive !== false
-                ? t("platform.active")
-                : t("platform.inactive")
-            }}
-          </span>
-        </div>
-
-        <button
-          class="btn-primary mt-4 w-full"
-          @click="manageRestaurant(restaurant)"
-        >
-          {{ t("platform.manage") }}
-        </button>
-      </div>
-    </div>
+            {{ t("platform.manage") }}
+          </button>
+        </li>
+      </ul>
+    </section>
   </div>
 </template>
 
@@ -117,7 +124,7 @@ import { useRouter } from "vue-router";
 import { useI18n } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
 import { api, unwrapApiList } from "@/services/api";
-import { Store } from "lucide-vue-next";
+import { Search, Store, AlertTriangle } from "lucide-vue-next";
 
 interface RestaurantItem {
   id: number | string;
@@ -132,6 +139,15 @@ const authStore = useAuthStore();
 
 const restaurants = ref<RestaurantItem[]>([]);
 const isLoading = ref(true);
+const loadError = ref(false);
+const search = ref("");
+
+const visible = computed(() => {
+  const term = search.value.trim().toLowerCase();
+  return restaurants.value.filter((r) =>
+    `${r.name} ${r.address ?? ""}`.toLowerCase().includes(term),
+  );
+});
 
 const activeCount = computed(
   () => restaurants.value.filter((r) => r.isActive !== false).length,
@@ -139,15 +155,19 @@ const activeCount = computed(
 
 const fetchRestaurants = async () => {
   isLoading.value = true;
+  loadError.value = false;
   try {
     const response = await api.get<RestaurantItem[]>("/restaurants");
     if (response.data.success && response.data.data) {
       // Handle both direct array and nested {success, data: [...]} response formats
       const payload = response.data.data;
       restaurants.value = unwrapApiList<RestaurantItem>(payload);
+    } else {
+      loadError.value = true;
     }
   } catch (error) {
     console.error("Failed to fetch restaurants:", error);
+    loadError.value = true;
   } finally {
     isLoading.value = false;
   }

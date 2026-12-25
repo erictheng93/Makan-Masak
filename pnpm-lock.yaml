@@ -356,9 +356,6 @@ importers:
 
   apps/admin-dashboard:
     dependencies:
-      '@headlessui/vue':
-        specifier: ^1.7.0
-        version: 1.7.23(vue@3.5.48(typescript@6.0.3))
       '@heroicons/vue':
         specifier: ^2.0.0
         version: 2.2.0(vue@3.5.48(typescript@6.0.3))
@@ -577,9 +574,6 @@ importers:
       '@chenfengyuan/vue-qrcode':
         specifier: ^2.0.0
         version: 2.0.0(qrcode@1.5.4)(vue@3.5.48(typescript@6.0.3))
-      '@headlessui/vue':
-        specifier: ^1.7.0
-        version: 1.7.23(vue@3.5.48(typescript@6.0.3))
       '@heroicons/vue':
         specifier: ^2.0.0
         version: 2.2.0(vue@3.5.48(typescript@6.0.3))
@@ -595,12 +589,6 @@ importers:
       '@makanmasak/utils':
         specifier: workspace:*
         version: link:../../packages/utils
-      '@tailwindcss/forms':
-        specifier: ^0.5.0
-        version: 0.5.11(tailwindcss@3.4.19(tsx@4.21.0)(yaml@2.8.3))
-      '@tailwindcss/typography':
-        specifier: ^0.5.20
-        version: 0.5.20(tailwindcss@3.4.19(tsx@4.21.0)(yaml@2.8.3))
       '@tanstack/vue-query':
         specifier: ^5.102.8
         version: 5.102.8(vue@3.5.48(typescript@6.0.3))
@@ -738,9 +726,6 @@ importers:
 
   apps/kitchen-display:
     dependencies:
-      '@headlessui/vue':
-        specifier: ^1.7.0
-        version: 1.7.23(vue@3.5.48(typescript@6.0.3))
       '@makanmasak/auth-client':
         specifier: workspace:*
         version: link:../../packages/auth-client
@@ -750,9 +735,6 @@ importers:
       '@makanmasak/shared':
         specifier: workspace:*
         version: link:../../packages/shared
-      '@tanstack/vue-query':
-        specifier: ^5.102.8
-        version: 5.102.8(vue@3.5.48(typescript@6.0.3))
       '@vue/devtools-api':
         specifier: ^8.2.1
         version: 8.2.1
@@ -881,9 +863,6 @@ importers:
 
   apps/management-portal:
     dependencies:
-      '@headlessui/vue':
-        specifier: ^1.7.0
-        version: 1.7.23(vue@3.5.48(typescript@6.0.3))
       '@heroicons/vue':
         specifier: ^2.0.0
         version: 2.2.0(vue@3.5.48(typescript@6.0.3))
@@ -899,9 +878,6 @@ importers:
       '@makanmasak/utils':
         specifier: workspace:*
         version: link:../../packages/utils
-      '@tailwindcss/forms':
-        specifier: ^0.5.0
-        version: 0.5.11(tailwindcss@3.4.19(tsx@4.21.0)(yaml@2.8.3))
       '@vue/devtools-api':
         specifier: ^8.2.1
         version: 8.2.1
@@ -981,9 +957,6 @@ importers:
       '@makanmasak/utils':
         specifier: workspace:*
         version: link:../../packages/utils
-      '@tailwindcss/forms':
-        specifier: ^0.5.0
-        version: 0.5.11(tailwindcss@3.4.19(tsx@4.21.0)(yaml@2.8.3))
       '@vue/devtools-api':
         specifier: ^8.2.1
         version: 8.2.1
@@ -2522,12 +2495,6 @@ packages:
   '@hapi/topo@5.1.0':
     resolution: {integrity: sha512-foQZKJig7Ob0BMAYBfcJk8d77QtOe7Wo4ox7ff1lQYoNNAb6jwcY1ncdoy2e9wQZzvNy7ODZCYJkK8kzmcAnAg==}
 
-  '@headlessui/vue@1.7.23':
-    resolution: {integrity: sha512-JzdCNqurrtuu0YW6QaDtR2PIYCKPUWq28csDyMvN4zmGccmE7lz40Is6hc3LA4HFeCI7sekZ/PQMTNmn9I/4Wg==}
-    engines: {node: '>=10'}
-    peerDependencies:
-      vue: ^3.5.48
-
   '@heroicons/vue@2.2.0':
     resolution: {integrity: sha512-G3dbSxoeEKqbi/DFalhRxJU4mTXJn7GwZ7ae8NuEQzd1bqdd0jAbdaBZlHPcvPD2xI1iGzNVB4k20Un2AguYPw==}
     peerDependencies:
@@ -3687,25 +3654,12 @@ packages:
   '@speed-highlight/core@1.2.24':
     resolution: {integrity: sha512-qeW2e1l78afw8VhRPfPQ1Gjj+KU5XFQ/OFV5ti6eTa9bruO7mJyZtA4vw0ofqmA3tKCkROE9xLk3VZoeRc98nw==}
 
-  '@tailwindcss/forms@0.5.11':
-    resolution: {integrity: sha512-h9wegbZDPurxG22xZSoWtdzc41/OlNEUQERNqI/0fOwa2aVlWGu7C35E/x6LDyD3lgtztFSSjKZyuVM0hxhbgA==}
-    peerDependencies:
-      tailwindcss: '>=3.0.0 || >= 3.0.0-alpha.1 || >= 4.0.0-alpha.20 || >= 4.0.0-beta.1'
-
-  '@tailwindcss/typography@0.5.20':
-    resolution: {integrity: sha512-hwbzQuNUfcPvbegQFatVPl/MY/tcM9KLl963hQ5laJKPh81TEZ1+dNG9PirGvcaDBkp+BCshExAyKVPW91dozw==}
-    peerDependencies:
-      tailwindcss: '>=3.0.0 || >=4.0.0 || insiders'
-
   '@tanstack/match-sorter-utils@8.19.4':
     resolution: {integrity: sha512-Wo1iKt2b9OT7d+YGhvEPD3DXvPv2etTusIMhMUoG7fbhmxcXCtIjJDEygy91Y2JFlwGyjqiBPRozme7UD8hoqg==}
     engines: {node: '>=12'}
 
   '@tanstack/query-core@5.102.8':
     resolution: {integrity: sha512-ZNjkJ33CqvPNec/6lZBnHqLc3EVGPZ9ySLhYahU9TcuRFdmwXewuj0c4hwSWcGHqEUwcSrKeZ+oGcvPBqXcQcg==}
-
-  '@tanstack/virtual-core@3.13.18':
-    resolution: {integrity: sha512-Mx86Hqu1k39icq2Zusq+Ey2J6dDWTjDvEv43PJtRCoEYTLyfaPnxIQ6iy7YAOK0NV/qOEmZQ/uCufrppZxTgcg==}
 
   '@tanstack/vue-query@5.102.8':
     resolution: {integrity: sha512-W3Q6Od3FbdttACuavgbICKMFgYCPobvuMiO8tIpqMP073QnREVSaO4ZPqrFqosIbFKikiQTmZhEEbYR9bPsWLA==}
@@ -3715,11 +3669,6 @@ packages:
     peerDependenciesMeta:
       '@vue/composition-api':
         optional: true
-
-  '@tanstack/vue-virtual@3.13.18':
-    resolution: {integrity: sha512-6pT8HdHtTU5Z+t906cGdCroUNA5wHjFXsNss9gwk7QAr1VNZtz9IQCs2Nhx0gABK48c+OocHl2As+TMg8+Hy4A==}
-    peerDependencies:
-      vue: ^3.5.48
 
   '@trickfilm400/rollup-plugin-off-main-thread@3.0.0-pre1':
     resolution: {integrity: sha512-/67zpWDBLV+oYAEL682s1ktXL0HgqX76f6gaVGkGnVZlBbm1zd0v4Bz8MFF2GGhoX9rvfq3KSQHubFHwa6w6/Q==}
@@ -6249,10 +6198,6 @@ packages:
   mimic-response@4.0.0:
     resolution: {integrity: sha512-e5ISH9xMYU0DzrT+jl8q2ze9D6eWBto+I8CNpe+VI+K2J/F/k3PdkdTdz4wvGVH4NTpo+NRYTVIuMQEMMcsLqg==}
     engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
-
-  mini-svg-data-uri@1.4.4:
-    resolution: {integrity: sha512-r9deDe9p5FJUPZAk3A59wGH7Ii9YrjjWw0jmw/liSbHl2CHiyXj6FcDXDu2K3TjVAXqiJdaw3xxwlZZr9E6nHg==}
-    hasBin: true
 
   miniflare@4.20260730.0:
     resolution: {integrity: sha512-1Z9SB9r/o//80UA02Re3QhtcecSHAyAjf5EcKBfQVlQrCg7Miy79hl2PvtkwFLIaJ5rcrOPdDcRr577okwZPsg==}
@@ -9489,11 +9434,6 @@ snapshots:
     dependencies:
       '@hapi/hoek': 9.3.0
 
-  '@headlessui/vue@1.7.23(vue@3.5.48(typescript@6.0.3))':
-    dependencies:
-      '@tanstack/vue-virtual': 3.13.18(vue@3.5.48(typescript@6.0.3))
-      vue: 3.5.48(typescript@6.0.3)
-
   '@heroicons/vue@2.2.0(vue@3.5.48(typescript@6.0.3))':
     dependencies:
       vue: 3.5.48(typescript@6.0.3)
@@ -10431,23 +10371,11 @@ snapshots:
 
   '@speed-highlight/core@1.2.24': {}
 
-  '@tailwindcss/forms@0.5.11(tailwindcss@3.4.19(tsx@4.21.0)(yaml@2.8.3))':
-    dependencies:
-      mini-svg-data-uri: 1.4.4
-      tailwindcss: 3.4.19(tsx@4.21.0)(yaml@2.8.3)
-
-  '@tailwindcss/typography@0.5.20(tailwindcss@3.4.19(tsx@4.21.0)(yaml@2.8.3))':
-    dependencies:
-      postcss-selector-parser: 7.2.1
-      tailwindcss: 3.4.19(tsx@4.21.0)(yaml@2.8.3)
-
   '@tanstack/match-sorter-utils@8.19.4':
     dependencies:
       remove-accents: 0.5.0
 
   '@tanstack/query-core@5.102.8': {}
-
-  '@tanstack/virtual-core@3.13.18': {}
 
   '@tanstack/vue-query@5.102.8(vue@3.5.48(typescript@6.0.3))':
     dependencies:
@@ -10456,11 +10384,6 @@ snapshots:
       '@vue/devtools-api': 6.6.4
       vue: 3.5.48(typescript@6.0.3)
       vue-demi: 0.14.10(vue@3.5.48(typescript@6.0.3))
-
-  '@tanstack/vue-virtual@3.13.18(vue@3.5.48(typescript@6.0.3))':
-    dependencies:
-      '@tanstack/virtual-core': 3.13.18
-      vue: 3.5.48(typescript@6.0.3)
 
   '@trickfilm400/rollup-plugin-off-main-thread@3.0.0-pre1':
     dependencies:
@@ -13169,8 +13092,6 @@ snapshots:
   mimic-response@3.1.0: {}
 
   mimic-response@4.0.0: {}
-
-  mini-svg-data-uri@1.4.4: {}
 
   miniflare@4.20260730.0(@types/node@25.0.7):
     dependencies:
