@@ -73,3 +73,23 @@ describe("TrendChart", () => {
     expect(wrapper.text()).toContain("4 charts.trend.items");
   });
 });
+
+describe("TrendChart change rate", () => {
+  it("shows no percentage when the previous day was zero", async () => {
+    vi.mocked(schedulingService.getDailyStats).mockImplementation(
+      async (_restaurant, date) => {
+        const today = new Date().getDate();
+        const hours = Number(date.slice(-2)) === today ? 8 : 0;
+        return { ...dayStats, totalHours: hours };
+      },
+    );
+
+    const wrapper = mount(TrendChart, {
+      props: { autoFetch: true },
+      global: { stubs: { BaseChart: true } },
+    });
+    await flushPromises();
+
+    expect(wrapper.text()).not.toMatch(/Infinity|NaN/);
+  });
+});

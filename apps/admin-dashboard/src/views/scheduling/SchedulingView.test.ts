@@ -29,7 +29,10 @@ vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
 }));
 
 vi.mock("@/stores/auth", () => ({
-  useAuthStore: () => ({ restaurantId: "restaurant-1" }),
+  useAuthStore: () => ({
+    restaurantId: "restaurant-1",
+    user: { id: "manager-1" },
+  }),
 }));
 
 const getSchedules = vi.fn();
@@ -37,6 +40,8 @@ const getShiftTemplates = vi.fn();
 const getConflicts = vi.fn();
 const getSwapRequests = vi.fn();
 const getClockedInEmployees = vi.fn();
+const rejectSwapRequest = vi.fn();
+const resolveConflict = vi.fn();
 
 vi.mock("@/services/schedulingService", () => ({
   schedulingService: {
@@ -53,8 +58,8 @@ vi.mock("@/services/schedulingService", () => ({
     updateShiftTemplate: vi.fn(),
     deleteShiftTemplate: vi.fn(),
     approveSwapRequest: vi.fn(),
-    rejectSwapRequest: vi.fn(),
-    resolveConflict: vi.fn(),
+    rejectSwapRequest: (...args: unknown[]) => rejectSwapRequest(...args),
+    resolveConflict: (...args: unknown[]) => resolveConflict(...args),
   },
 }));
 
@@ -160,4 +165,56 @@ describe("SchedulingView", () => {
 
     expect(wrapper.text()).toContain("陳小明");
   });
+});
+
+async function openTab(label: string) {
+  const wrapper = mount(SchedulingView, {
+    global: { stubs: { teleport: true } },
+  });
+  await flushPromises();
+  await wrapper
+    .findAll("nav button")
+    .find((button) => button.text().includes(label))!
+    .trigger("click");
+  return wrapper;
+}
+
+describe("SchedulingView actions", () => {
+  it("opens the template form from the templates tab", async () => {
+    const wrapper = await openTab("shiftTemplates.title");
+
+    await wrapper.get('[data-testid="add-first-template"]').trigger("click");
+
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(true);
+  });
+
+  it.each([
+    [
+      "swapRequests.title",
+      "swapRequests.reject",
+      rejectSwapRequest,
+      ["swap-1", "manager-1", "沒有人手"],
+    ],
+    [
+      "scheduling.conflictWarnings",
+      "schedulingConflicts.markResolved",
+      resolveConflict,
+      ["conflict-1", "manager-1", "沒有人手"],
+    ],
+  ])(
+    "%s asks for the note in a dialog of its own",
+    async (tab, action, call, args) => {
+      const wrapper = await openTab(tab);
+      await wrapper
+        .findAll("button")
+        .find((button) => button.text() === action)!
+        .trigger("click");
+
+      await wrapper.get("#scheduling-note").setValue("沒有人手");
+      await wrapper.get('[role="dialog"] form, form').trigger("submit");
+      await flushPromises();
+
+      expect(call).toHaveBeenCalledWith(...args);
+    },
+  );
 });

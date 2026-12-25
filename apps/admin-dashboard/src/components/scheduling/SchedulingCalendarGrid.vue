@@ -1,136 +1,178 @@
 <template>
-  <div class="ui-panel overflow-hidden">
-    <!-- Grid Header: dates -->
-    <div class="overflow-x-auto">
-      <table class="w-full border-collapse min-w-[600px]">
-        <thead>
-          <tr class="border-b border-ios-bg">
-            <!-- Shift name column header -->
-            <th
-              class="w-28 px-4 py-3 text-left text-xs font-semibold text-ios-text/40 uppercase tracking-wide bg-ios-bg/50"
+  <!-- Phones and tablets: the range as a list, one day after another. -->
+  <ul
+    v-if="isCompact"
+    class="divide-y divide-ios-separator border-t border-ios-separator"
+  >
+    <li v-for="col in dateColumns" :key="col.dateStr" class="p-4">
+      <h3
+        class="text-sm font-semibold"
+        :class="col.isToday && 'text-primary-600'"
+        :aria-current="col.isToday ? 'date' : undefined"
+      >
+        {{ col.weekday }} {{ col.day }}
+      </h3>
+      <div
+        v-for="template in shiftTemplates"
+        :key="template.id"
+        class="mt-2 space-y-1"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <p class="min-w-0 truncate text-xs text-ios-secondary">
+            {{ template.name }} · {{ template.startTime }}–{{
+              template.endTime
+            }}
+          </p>
+          <button
+            type="button"
+            class="btn-ghost btn-icon"
+            :aria-label="addLabel(template, col)"
+            @click="emit('cell-click', template.id, col.dateStr)"
+          >
+            <Plus class="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+        <div
+          v-for="schedule in getCellSchedules(template.id, col.dateStr)"
+          :key="schedule.id"
+          class="group/shift flex items-center gap-2 rounded-xl py-1 pl-2.5 pr-1 text-start"
+          :style="{ backgroundColor: tint(template) }"
+        >
+          <span
+            class="h-2 w-2 shrink-0 rounded-full"
+            :style="{ backgroundColor: dot(template) }"
+            aria-hidden="true"
+          />
+          <div class="min-w-0 flex-1">
+            <p
+              class="truncate text-sm font-medium"
+              :title="employeeLabel(schedule)"
             >
-              班次
-            </th>
-            <!-- Date column headers -->
-            <th
-              v-for="col in dateColumns"
-              :key="col.dateStr"
-              class="px-3 py-3 text-center text-xs font-semibold min-w-[100px]"
+              {{ employeeLabel(schedule) }}
+            </p>
+            <p class="text-xs tabular-nums text-ios-secondary">
+              {{ schedule.startTime }}–{{ schedule.endTime }}
+            </p>
+          </div>
+          <button
+            type="button"
+            class="btn-ghost btn-icon"
+            :aria-label="
+              t('employees.scheduling.removeShift', {
+                name: employeeLabel(schedule),
+              })
+            "
+            @click.stop="emit('remove', schedule.id)"
+          >
+            <X class="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </li>
+  </ul>
+
+  <div v-else class="ui-table-scroll border-t border-ios-separator">
+    <table class="min-w-[50rem] table-fixed">
+      <thead>
+        <tr>
+          <th class="w-32">{{ t("scheduling.columns.shift") }}</th>
+          <th
+            v-for="col in dateColumns"
+            :key="col.dateStr"
+            class="!text-center"
+            :class="viewMode === 'month' && 'w-36'"
+            :aria-current="col.isToday ? 'date' : undefined"
+          >
+            <span :class="col.isToday && 'text-primary-600'">
+              {{ col.weekday }}
+            </span>
+            <span
+              class="mx-auto mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold"
               :class="
-                col.isToday
-                  ? 'text-ios-blue bg-ios-blue/5'
-                  : 'text-ios-text/50 bg-transparent'
+                col.isToday ? 'bg-primary-700 text-white' : 'text-ios-text'
               "
             >
-              <div class="flex flex-col items-center gap-0.5">
-                <span class="text-xs uppercase tracking-wide">{{
-                  col.weekday
-                }}</span>
-                <span
-                  class="w-7 h-7 flex items-center justify-center rounded-full text-sm font-bold"
-                  :class="
-                    col.isToday ? 'bg-ios-blue text-white' : 'text-ios-text'
-                  "
-                >
-                  {{ col.day }}
-                </span>
-              </div>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <!-- One row per shift template -->
-          <tr
-            v-for="template in shiftTemplates"
-            :key="template.id"
-            class="border-b border-ios-bg last:border-0"
+              {{ col.day }}
+            </span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="template in shiftTemplates" :key="template.id">
+          <th scope="row" class="!whitespace-normal align-top">
+            <span class="flex items-center gap-2 text-sm text-ios-text">
+              <span
+                class="h-2 w-2 shrink-0 rounded-full"
+                :style="{ backgroundColor: dot(template) }"
+                aria-hidden="true"
+              />
+              {{ template.name }}
+            </span>
+            <span class="text-xs font-normal tabular-nums">
+              {{ template.startTime }}–{{ template.endTime }}
+            </span>
+          </th>
+          <td
+            v-for="col in dateColumns"
+            :key="col.dateStr"
+            class="group/cell border-l border-ios-separator !p-1.5 !align-top transition-colors"
+            :class="isDragOver(template.id, col.dateStr) && 'bg-ios-bg'"
+            @dragover.prevent="onDragOver(template.id, col.dateStr)"
+            @dragleave="onDragLeave"
+            @drop.prevent="onDrop(template.id, col.dateStr, $event)"
+            @click="emit('cell-click', template.id, col.dateStr)"
           >
-            <!-- Shift template name -->
-            <td class="px-4 py-3 bg-ios-bg/30">
-              <div class="flex flex-col gap-0.5">
-                <span class="text-xs font-semibold text-ios-text">{{
-                  template.name
-                }}</span>
-                <span class="text-xs text-ios-text/40">
-                  {{ template.startTime }}–{{ template.endTime }}
-                </span>
-              </div>
-            </td>
-            <!-- One cell per date -->
-            <td
-              v-for="col in dateColumns"
-              :key="col.dateStr"
-              class="px-2 py-2 align-top transition-colors"
-              :class="[
-                col.isToday ? 'bg-ios-blue/5' : '',
-                isDragOver(template.id, col.dateStr) ? 'bg-ios-green/10' : '',
-              ]"
-              @dragover.prevent="onDragOver(template.id, col.dateStr)"
-              @dragleave="onDragLeave"
-              @drop.prevent="onDrop(template.id, col.dateStr, $event)"
-              @click="$emit('cell-click', template.id, col.dateStr)"
-            >
-              <!-- Assigned employee pills -->
-              <div class="flex flex-col gap-1 min-h-[40px]">
-                <template
-                  v-if="getCellSchedules(template.id, col.dateStr).length > 0"
-                >
-                  <div
-                    v-for="schedule in getCellSchedules(
-                      template.id,
-                      col.dateStr,
-                    )"
-                    :key="schedule.id"
-                    class="group flex items-center gap-1.5 px-2 py-1 rounded-full text-xs font-medium cursor-default select-none transition-all"
-                    :style="{
-                      backgroundColor: template.colorCode + '22',
-                      color: template.colorCode,
-                    }"
+            <div class="flex flex-col gap-1">
+              <div
+                v-for="schedule in getCellSchedules(template.id, col.dateStr)"
+                :key="schedule.id"
+                class="group/shift relative flex items-center gap-2 rounded-xl py-1 pl-2.5 pr-2 text-start [@media(hover:none)]:pr-10"
+                :style="{ backgroundColor: tint(template) }"
+              >
+                <span
+                  class="h-2 w-2 shrink-0 rounded-full"
+                  :style="{ backgroundColor: dot(template) }"
+                  aria-hidden="true"
+                />
+                <div class="min-w-0 flex-1">
+                  <p
+                    class="truncate text-sm font-medium"
                     :title="employeeLabel(schedule)"
                   >
-                    <span class="truncate max-w-[70px]">{{
-                      employeeLabel(schedule)
-                    }}</span>
-                    <button
-                      class="btn-ghost btn-icon ml-auto shrink-0"
-                      :title="'移除排班'"
-                      :aria-label="'移除排班'"
-                      @click.stop="$emit('remove', schedule.id)"
-                    >
-                      <X class="w-2.5 h-2.5" />
-                    </button>
-                  </div>
-                </template>
-                <!-- Empty cell placeholder -->
-                <div
-                  v-else
-                  class="h-[32px] rounded-lg border-2 border-dashed border-ios-text/10 flex items-center justify-center opacity-0 hover:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer"
-                  role="button"
-                  tabindex="0"
-                  :aria-label="t('a11y.addShift')"
-                  @click.stop="$emit('cell-click', template.id, col.dateStr)"
-                  @keydown.enter.stop.prevent="
-                    $emit('cell-click', template.id, col.dateStr)
-                  "
-                >
-                  <Plus class="w-3 h-3 text-ios-text/30" />
+                    {{ employeeLabel(schedule) }}
+                  </p>
+                  <p
+                    class="whitespace-nowrap text-xs tabular-nums text-ios-secondary"
+                  >
+                    {{ schedule.startTime }}–{{ schedule.endTime }}
+                  </p>
                 </div>
+                <button
+                  type="button"
+                  class="btn-ghost btn-icon btn-sm !absolute right-0 top-1 bg-white opacity-0 focus-visible:opacity-100 group-hover/shift:opacity-100 [@media(hover:none)]:opacity-100"
+                  :aria-label="
+                    t('employees.scheduling.removeShift', {
+                      name: employeeLabel(schedule),
+                    })
+                  "
+                  @click.stop="emit('remove', schedule.id)"
+                >
+                  <X class="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
-            </td>
-          </tr>
-
-          <!-- Empty state when no templates -->
-          <tr v-if="shiftTemplates.length === 0">
-            <td
-              :colspan="dateColumns.length + 1"
-              class="py-12 text-center text-ios-text/40 text-sm"
-            >
-              尚無班次範本，請先新增班次範本
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+              <button
+                type="button"
+                class="flex w-full justify-center rounded-xl text-ios-secondary opacity-0 transition-opacity hover:bg-ios-bg focus-visible:opacity-100 group-hover/cell:opacity-100 [@media(hover:none)]:opacity-100"
+                :aria-label="addLabel(template, col)"
+                @click.stop="emit('cell-click', template.id, col.dateStr)"
+              >
+                <Plus class="my-3 h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
   </div>
 </template>
 
@@ -138,11 +180,26 @@
 import { computed, ref } from "vue";
 import { useI18n } from "@/i18n";
 import { X, Plus } from "lucide-vue-next";
+import {
+  chartSeriesColor,
+  withAlpha,
+} from "@makanmasak/shared/utils/chart-palette";
+import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import type { ShiftTemplate, EmployeeSchedule } from "@/types/scheduling";
 import type { UserId } from "@/types/api-user";
 import { toLocalDateStr } from "@/utils/dateUtils";
 
 const { t } = useI18n();
+const isCompact = useIsCompactViewport();
+
+// A template's colour is data; it shows as a dot and a light tint under ink.
+const dot = (template: ShiftTemplate) =>
+  template.colorCode || chartSeriesColor(0);
+const tint = (template: ShiftTemplate) => withAlpha(dot(template), 0.14);
+const addLabel = (
+  template: ShiftTemplate,
+  col: { weekday: string; day: number },
+) => `${t("a11y.addShift")} ${template.name} ${col.weekday} ${col.day}`;
 
 /**
  * A past shift still names whoever worked it, including someone who has since
@@ -169,7 +226,15 @@ const emit = defineEmits<{
 }>();
 
 // --- Date columns ---
-const WEEKDAYS_ZH = ["日", "一", "二", "三", "四", "五", "六"];
+const WEEKDAYS = [
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+];
 
 const dateColumns = computed(() => {
   const cols: Array<{
@@ -188,7 +253,7 @@ const dateColumns = computed(() => {
     const dateStr = toLocalDateStr(cursor);
     cols.push({
       dateStr,
-      weekday: `週${WEEKDAYS_ZH[cursor.getDay()]}`,
+      weekday: t(`weekdays.short.${WEEKDAYS[cursor.getDay()]}`),
       day: cursor.getDate(),
       isToday: dateStr === todayStr,
     });

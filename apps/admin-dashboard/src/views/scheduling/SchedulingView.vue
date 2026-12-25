@@ -1,111 +1,73 @@
 <template>
   <div class="ui-page">
-    <!-- 頁面標題和操作 -->
-    <div class="ui-page-heading">
-      <div>
-        <h1>
-          {{ t("scheduling.managementTitle") }}
-        </h1>
-        <p>
-          {{ t("scheduling.managementSubtitle") }}
-        </p>
-      </div>
+    <div class="ui-toolbar justify-between">
+      <h2 class="text-base font-semibold">
+        {{ t("scheduling.managementTitle") }}
+      </h2>
       <div class="ui-toolbar">
         <button
+          type="button"
           class="btn-secondary"
           :disabled="isRefreshing"
           @click="refreshData"
         >
-          <ArrowPathIcon class="h-4 w-4" />
+          <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />
           {{ t("common.refresh") }}
         </button>
-        <button class="btn-primary" @click="showCreateTemplateModal">
-          <PlusIcon class="h-4 w-4" />
+        <button
+          type="button"
+          class="btn-secondary"
+          @click="showCreateTemplateModal"
+        >
           {{ t("scheduling.addTemplate") }}
         </button>
-        <button class="btn-primary" @click="showCreateScheduleModal">
-          <PlusIcon class="h-4 w-4" />
+        <button
+          type="button"
+          class="btn-primary"
+          @click="showCreateScheduleModal"
+        >
+          <PlusIcon class="h-4 w-4" aria-hidden="true" />
           {{ t("scheduling.createSchedule") }}
         </button>
       </div>
     </div>
 
-    <!-- Quick Stats -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-      <div class="ui-panel p-6">
-        <div class="flex items-center">
-          <div class="p-2 bg-blue-100 rounded-lg">
-            <CalendarIcon class="h-6 w-6 text-blue-700" />
-          </div>
-          <div class="ml-4">
-            <h3 class="text-sm font-semibold text-gray-900">
-              {{ t("scheduling.monthlySchedules") }}
-            </h3>
-            <p class="text-xl font-bold text-blue-700">
-              {{ schedulesLoading ? "—" : schedules.length }}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div class="ui-panel p-6">
-        <div class="flex items-center">
-          <div class="p-2 bg-green-100 rounded-lg">
-            <CalendarIcon class="h-6 w-6 text-green-700" />
-          </div>
-          <div class="ml-4">
-            <h3 class="text-sm font-semibold text-gray-900">
-              {{ t("shiftTemplates.title") }}
-            </h3>
-            <p class="text-xl font-bold text-green-700">
-              {{ templatesLoading ? "—" : shiftTemplates.length }}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div v-if="conflicts.length > 0" class="ui-panel p-6">
-        <div class="flex items-center">
-          <div class="p-2 bg-yellow-100 rounded-lg">
-            <ExclamationTriangleIcon class="h-6 w-6 text-yellow-700" />
-          </div>
-          <div class="ml-4">
-            <h3 class="text-sm font-semibold text-gray-900">
-              {{ t("scheduling.pendingConflicts") }}
-            </h3>
-            <p class="text-xl font-bold text-yellow-700">
-              {{ conflicts.length }}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div v-if="swapRequests.length > 0" class="ui-panel p-6">
-        <div class="flex items-center">
-          <div class="p-2 bg-teal-100 rounded-lg">
-            <ArrowPathIcon class="h-6 w-6 text-teal-700" />
-          </div>
-          <div class="ml-4">
-            <h3 class="text-sm font-semibold text-gray-900">
-              {{ t("scheduling.pendingSwaps") }}
-            </h3>
-            <p class="text-xl font-bold text-teal-700">
-              {{ swapRequests.filter((r) => r.status === "pending").length }}
-            </p>
-          </div>
-        </div>
-      </div>
+    <div v-if="error" role="alert" class="ui-panel ui-toolbar p-4">
+      <p class="flex-1 text-sm text-ios-red">{{ error }}</p>
+      <button type="button" class="btn-secondary" @click="refreshData">
+        {{ t("employees.scheduling.retry") }}
+      </button>
     </div>
 
-    <!-- Currently Working Employees -->
-    <div class="ui-panel p-6">
-      <div class="ui-toolbar flex items-center justify-between mb-4">
-        <h3 class="text-lg font-semibold text-gray-900">
+    <dl class="ui-stat-strip">
+      <div class="ui-stat">
+        <dt>{{ t("scheduling.monthlySchedules") }}</dt>
+        <dd class="ui-stat-value">
+          {{ schedulesLoading ? "—" : schedules.length }}
+        </dd>
+      </div>
+      <div class="ui-stat">
+        <dt>{{ t("shiftTemplates.title") }}</dt>
+        <dd class="ui-stat-value">
+          {{ templatesLoading ? "—" : shiftTemplates.length }}
+        </dd>
+      </div>
+      <div v-if="conflicts.length" class="ui-stat">
+        <dt>{{ t("scheduling.pendingConflicts") }}</dt>
+        <dd class="ui-stat-value text-ios-orange">{{ conflicts.length }}</dd>
+      </div>
+      <div v-if="swapRequests.length" class="ui-stat">
+        <dt>{{ t("scheduling.pendingSwaps") }}</dt>
+        <dd class="ui-stat-value">{{ pendingSwaps }}</dd>
+      </div>
+    </dl>
+
+    <section class="ui-panel">
+      <div class="ui-toolbar justify-between p-4">
+        <h2 class="text-base font-semibold">
           {{ t("scheduling.currentlyWorking") }}
-        </h3>
-        <span
-          class="px-3 py-1 bg-green-100 text-green-800 text-sm font-medium rounded-full"
-        >
+        </h2>
+        <span class="badge">
           {{
             clockedInLoading
               ? "—"
@@ -115,177 +77,153 @@
           }}
         </span>
       </div>
-      <div
-        v-if="clockedInLoading"
-        class="flex items-center justify-center py-4 text-gray-400"
-      >
-        <div
-          class="animate-spin h-5 w-5 border-2 border-green-500 border-t-transparent rounded-full mr-2"
-        ></div>
-        <span class="text-sm">{{ t("common.loading") }}</span>
-      </div>
-      <div
-        v-else-if="clockedInEmployees.length === 0"
-        class="text-center py-4 text-gray-500"
+      <div v-if="clockedInLoading" class="ui-skeleton mx-4 mb-4 h-6" />
+      <p
+        v-else-if="!clockedInEmployees.length"
+        class="px-4 pb-4 text-sm text-ios-secondary"
       >
         {{ t("scheduling.noEmployeesWorking") }}
-      </div>
-      <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-        <div
-          v-for="emp in clockedInEmployees"
-          :key="emp.id"
-          class="flex items-center space-x-3 p-3 bg-green-50 rounded-lg"
-        >
-          <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-          <div>
-            <div class="font-medium text-gray-900">
-              {{
-                emp.employeeName ||
-                t("scheduling.employeeNumber", { id: emp.employeeId })
-              }}
-            </div>
-            <div class="text-xs text-gray-500">
-              {{
-                t("scheduling.since", {
-                  time: formatClockTime(emp.clockInTime),
-                })
-              }}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+      </p>
+      <ul v-else class="flex flex-wrap gap-x-8 gap-y-2 px-4 pb-4 text-sm">
+        <li v-for="emp in clockedInEmployees" :key="emp.id">
+          <span class="font-medium">
+            {{
+              emp.employeeName ||
+              t("scheduling.employeeNumber", { id: emp.employeeId })
+            }}
+          </span>
+          <span class="text-ios-secondary">
+            {{
+              t("scheduling.since", {
+                time: formatClockTime(emp.clockInTime),
+              })
+            }}
+          </span>
+        </li>
+      </ul>
+    </section>
 
-    <!-- Error Banner -->
-    <div
-      v-if="error"
-      class="ui-toolbar bg-red-50 border border-red-200 rounded-lg p-4 flex items-center justify-between"
+    <nav
+      class="ui-tabs"
+      :aria-label="t('scheduling.managementTitle')"
+      tabindex="0"
     >
-      <div class="flex items-center">
-        <ExclamationCircleIcon class="h-5 w-5 text-red-700 mr-3" />
-        <span class="text-sm text-red-800 font-medium">{{ error }}</span>
-      </div>
       <button
-        :aria-label="t('common.close')"
-        class="btn-ghost btn-icon text-ios-red"
-        @click="error = null"
+        v-for="tab in tabs"
+        :key="tab.id"
+        type="button"
+        :aria-pressed="activeTab === tab.id"
+        @click="activeTab = tab.id"
       >
-        <XMarkIcon class="h-5 w-5" />
+        {{ tab.label }}
+        <span v-if="tab.badge" class="tabular-nums">{{ tab.badge }}</span>
       </button>
-    </div>
+    </nav>
 
-    <!-- Tab Navigation -->
-    <div class="ui-panel">
-      <div class="border-b border-gray-200">
-        <nav
-          class="ui-table-scroll -mb-px flex overflow-x-auto space-x-8 px-6"
-          :aria-label="t('scheduling.managementTitle')"
-          tabindex="0"
-        >
-          <button
-            v-for="tab in tabs"
-            :key="tab.id"
-            :aria-pressed="activeTab === tab.id"
-            :class="[
-              'whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-colors',
-              activeTab === tab.id
-                ? 'border-blue-500 text-blue-700'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300',
-            ]"
-            @click="switchTab(tab.id)"
-          >
-            <component :is="getIconComponent(tab.icon)" class="h-5 w-5 mr-2" />
-            {{ tab.label }}
-            <span
-              v-if="tab.badge"
-              :class="[
-                'ml-2 py-0.5 px-2 rounded-full text-xs font-medium',
-                activeTab === tab.id
-                  ? 'bg-blue-100 text-blue-700'
-                  : 'bg-gray-100 text-gray-600',
-              ]"
-            >
-              {{ tab.badge }}
-            </span>
-          </button>
-        </nav>
-      </div>
-    </div>
+    <SchedulingCalendar
+      v-if="activeTab === 'calendar'"
+      :schedules="schedules"
+      :loading="schedulesLoading"
+    />
+    <SchedulingList
+      v-else-if="activeTab === 'list'"
+      :schedules="schedules"
+      :loading="schedulesLoading"
+      @edit="handleEditSchedule"
+      @delete="handleDeleteSchedule"
+    />
+    <ShiftTemplatesList
+      v-else-if="activeTab === 'templates'"
+      :templates="shiftTemplates"
+      :loading="templatesLoading"
+      @add="showCreateTemplateModal"
+      @edit="handleEditTemplate"
+      @delete="handleDeleteTemplate"
+    />
+    <SchedulingConflicts
+      v-else-if="activeTab === 'conflicts'"
+      :conflicts="conflicts"
+      :loading="conflictsLoading"
+      :employee-names="employeeNames"
+      @resolve="noteFor = { conflict: $event }"
+    />
+    <SwapRequests
+      v-else
+      :requests="swapRequests"
+      :loading="swapsLoading"
+      @approve="handleApproveSwap"
+      @reject="noteFor = { swap: $event }"
+    />
 
-    <!-- Tab Content -->
-    <div class="ui-panel p-6">
-      <!-- Calendar View -->
-      <div v-if="activeTab === 'calendar'">
-        <SchedulingCalendar
-          :schedules="schedules"
-          :loading="schedulesLoading"
-          @date-select="handleDateSelect"
-          @schedule-click="handleScheduleClick"
-        />
-      </div>
-
-      <!-- List View -->
-      <div v-if="activeTab === 'list'">
-        <SchedulingList
-          :schedules="schedules"
-          :loading="schedulesLoading"
-          @edit="handleEditSchedule"
-          @delete="handleDeleteSchedule"
-        />
-      </div>
-
-      <!-- Shift Templates -->
-      <div v-if="activeTab === 'templates'">
-        <ShiftTemplatesList
-          :templates="shiftTemplates"
-          :loading="templatesLoading"
-          @edit="handleEditTemplate"
-          @delete="handleDeleteTemplate"
-        />
-      </div>
-
-      <!-- Conflicts -->
-      <div v-if="activeTab === 'conflicts'">
-        <SchedulingConflicts
-          :conflicts="conflicts"
-          :loading="conflictsLoading"
-          @resolve="handleResolveConflict"
-        />
-      </div>
-
-      <!-- Swap Requests -->
-      <div v-if="activeTab === 'swaps'">
-        <SwapRequests
-          :requests="swapRequests"
-          :loading="swapsLoading"
-          @approve="handleApproveSwap"
-          @reject="handleRejectSwap"
-        />
-      </div>
-    </div>
-
-    <!-- Create/Edit Schedule Modal -->
     <ScheduleFormModal
       v-if="showScheduleModal"
       :schedule="selectedSchedule"
       :shift-templates="shiftTemplates"
+      :saving="saving"
       @save="handleSaveSchedule"
       @close="closeScheduleModal"
     />
 
-    <!-- Create/Edit Shift Template Modal -->
     <ShiftTemplateFormModal
       v-model="showTemplateFormModal"
       :template="selectedTemplate"
       :restaurant-id="restaurantId"
+      :saving="saving"
       @save="handleSaveTemplate"
     />
+
+    <AppDialog
+      :open="noteFor !== null"
+      :title="
+        noteFor?.swap
+          ? t('swapRequests.actions.reject')
+          : t('schedulingConflicts.markResolved')
+      "
+      size="sm"
+      form
+      persistent
+      @close="noteFor = null"
+      @submit="submitNote"
+    >
+      <label class="label" for="scheduling-note">
+        {{
+          noteFor?.swap
+            ? t("scheduling.enterRejectReason")
+            : t("scheduling.enterResolutionNotes")
+        }}
+      </label>
+      <textarea
+        id="scheduling-note"
+        v-model="note"
+        class="input"
+        rows="3"
+        required
+      />
+      <template #footer>
+        <button type="button" class="btn-secondary" @click="noteFor = null">
+          {{ t("common.cancel") }}
+        </button>
+        <button
+          type="submit"
+          :class="noteFor?.swap ? 'btn-danger' : 'btn-primary'"
+          :disabled="saving || !note.trim()"
+        >
+          {{
+            saving
+              ? t("common.saving")
+              : noteFor?.swap
+                ? t("swapRequests.actions.reject")
+                : t("schedulingConflicts.markResolved")
+          }}
+        </button>
+      </template>
+    </AppDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { fetchAllPages } from "@/utils/fetchAllPages";
-import { ref, computed, onMounted, type Component } from "vue";
+import { ref, computed, onMounted, watch } from "vue";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
@@ -300,15 +238,9 @@ import type {
   SwapRequest,
   CreateScheduleData,
 } from "@/types/scheduling";
-import {
-  CalendarIcon,
-  PlusIcon,
-  ArrowPathIcon,
-  ExclamationTriangleIcon,
-  ExclamationCircleIcon,
-  XMarkIcon,
-  ListBulletIcon,
-} from "@heroicons/vue/24/outline";
+import { PlusIcon, ArrowPathIcon } from "@heroicons/vue/24/outline";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import SchedulingCalendar from "@/components/scheduling/SchedulingCalendar.vue";
 import SchedulingList from "@/components/scheduling/SchedulingList.vue";
 import ShiftTemplatesList from "@/components/scheduling/ShiftTemplatesList.vue";
@@ -356,58 +288,80 @@ const selectedTemplate = ref<ShiftTemplate | null>(null);
 // Get restaurant ID from auth store — use authStore.restaurantId which handles admin managing other restaurants
 const restaurantId = computed(() => authStore.restaurantId || "");
 
-// Icon mapping for tabs
-const getIconComponent = (icon: string) => {
-  const iconMap: Record<string, Component> = {
-    calendar: CalendarIcon,
-    list: ListBulletIcon,
-    templates: CalendarIcon,
-    conflicts: ExclamationTriangleIcon,
-    swaps: ArrowPathIcon,
-  };
-  return iconMap[icon] || CalendarIcon;
-};
+const saving = ref(false);
+const noteFor = ref<{
+  swap?: SwapRequest;
+  conflict?: SchedulingConflict;
+} | null>(null);
+const note = ref("");
+// Typed text stays if the save fails; a new question starts empty.
+watch(noteFor, () => (note.value = ""));
+
+const pendingSwaps = computed(
+  () => swapRequests.value.filter((r) => r.status === "pending").length,
+);
+const employeeNames = computed(() =>
+  Object.fromEntries(
+    schedules.value.map((s) => [
+      s.employeeId,
+      s.employee?.fullName || s.employeeName || "",
+    ]),
+  ),
+);
+
+/** Runs one change, says how it went, and reloads. */
+async function change(
+  action: () => Promise<unknown>,
+  successKey: string,
+  failureKey: string,
+): Promise<boolean> {
+  if (saving.value) return false;
+  saving.value = true;
+  try {
+    await action();
+  } catch (err) {
+    console.error(err);
+    toast.error(
+      resolveUserFacingError(err, t, { fallbackKey: failureKey }).message,
+    );
+    return false;
+  } finally {
+    saving.value = false;
+  }
+  toast.success(t(successKey));
+  await refreshData();
+  return true;
+}
+
+function loadFailed(err: unknown) {
+  console.error(err);
+  error.value = resolveUserFacingError(err, t, {
+    fallbackKey: "employees.scheduling.loadFailed",
+  }).message;
+}
 
 // Tabs
 const tabs = computed(() => [
-  {
-    id: "calendar",
-    label: t("scheduling.calendar"),
-    icon: "calendar",
-    badge: null,
-  },
+  { id: "calendar", label: t("scheduling.calendar") },
   {
     id: "list",
     label: t("scheduling.list"),
-    icon: "list",
-    badge: schedules.value.length || null,
+    badge: schedules.value.length,
   },
   {
     id: "templates",
     label: t("shiftTemplates.title"),
-    icon: "templates",
-    badge: shiftTemplates.value.length || null,
+    badge: shiftTemplates.value.length,
   },
   {
     id: "conflicts",
     label: t("scheduling.conflictWarnings"),
-    icon: "conflicts",
-    badge: conflicts.value.filter((c) => c.severity === "error").length || null,
+    badge: conflicts.value.filter((c) => c.severity === "error").length,
   },
-  {
-    id: "swaps",
-    label: t("swapRequests.title"),
-    icon: "swaps",
-    badge:
-      swapRequests.value.filter((r) => r.status === "pending").length || null,
-  },
+  { id: "swaps", label: t("swapRequests.title"), badge: pendingSwaps.value },
 ]);
 
 // Methods
-const switchTab = (tabId: string) => {
-  activeTab.value = tabId;
-};
-
 const refreshData = async () => {
   error.value = null;
   await Promise.all([
@@ -438,9 +392,7 @@ const fetchSchedules = async () => {
       ),
     );
   } catch (err) {
-    console.error("Failed to fetch schedules:", err);
-    error.value =
-      err instanceof Error ? err.message : "Failed to load schedules";
+    loadFailed(err);
   } finally {
     schedulesLoading.value = false;
   }
@@ -453,9 +405,7 @@ const fetchShiftTemplates = async () => {
       restaurantId.value,
     );
   } catch (err) {
-    console.error("Failed to fetch shift templates:", err);
-    error.value =
-      err instanceof Error ? err.message : "Failed to load shift templates";
+    loadFailed(err);
   } finally {
     templatesLoading.value = false;
   }
@@ -538,16 +488,6 @@ const closeScheduleModal = () => {
   selectedSchedule.value = null;
 };
 
-const handleDateSelect = (date: string) => {
-  console.log("Date selected:", date);
-  // TODO: Filter schedules by date or open create modal
-};
-
-const handleScheduleClick = (schedule: EmployeeSchedule) => {
-  selectedSchedule.value = schedule;
-  showScheduleModal.value = true;
-};
-
 const handleEditSchedule = (schedule: EmployeeSchedule) => {
   selectedSchedule.value = schedule;
   showScheduleModal.value = true;
@@ -561,37 +501,24 @@ const handleDeleteSchedule = async (schedule: EmployeeSchedule) => {
     confirmLabel: t("common.delete"),
   });
   if (!confirmed) return;
-
-  try {
-    await schedulingService.deleteSchedule(schedule.id);
-    await refreshData();
-  } catch (err) {
-    console.error("Failed to delete schedule:", err);
-    error.value =
-      err instanceof Error ? err.message : "Failed to delete schedule";
-    toast.error(t("scheduling.deleteScheduleFailed"));
-  }
+  await change(
+    () => schedulingService.deleteSchedule(schedule.id),
+    "success.deleted",
+    "scheduling.deleteScheduleFailed",
+  );
 };
 
 const handleSaveSchedule = async (scheduleData: CreateScheduleData) => {
-  try {
-    if (selectedSchedule.value?.id) {
-      await schedulingService.updateSchedule(
-        selectedSchedule.value.id,
-        scheduleData,
-      );
-    } else {
-      await schedulingService.createSchedule(restaurantId.value, scheduleData);
-    }
-
-    closeScheduleModal();
-    await refreshData();
-  } catch (err) {
-    console.error("Failed to save schedule:", err);
-    error.value =
-      err instanceof Error ? err.message : "Failed to save schedule";
-    toast.error(t("scheduling.saveScheduleFailed"));
-  }
+  const id = selectedSchedule.value?.id;
+  const saved = await change(
+    () =>
+      id
+        ? schedulingService.updateSchedule(id, scheduleData)
+        : schedulingService.createSchedule(restaurantId.value, scheduleData),
+    "success.saved",
+    "scheduling.saveScheduleFailed",
+  );
+  if (saved) closeScheduleModal();
 };
 
 const handleEditTemplate = (template: ShiftTemplate) => {
@@ -605,27 +532,21 @@ const showCreateTemplateModal = () => {
 };
 
 const handleSaveTemplate = async (templateData: ShiftTemplateSaveData) => {
-  try {
-    if (selectedTemplate.value?.id) {
-      await schedulingService.updateShiftTemplate(
-        selectedTemplate.value.id,
-        templateData,
-      );
-    } else {
-      await schedulingService.createShiftTemplate(
-        restaurantId.value,
-        templateData,
-      );
-    }
-
+  const id = selectedTemplate.value?.id;
+  const saved = await change(
+    () =>
+      id
+        ? schedulingService.updateShiftTemplate(id, templateData)
+        : schedulingService.createShiftTemplate(
+            restaurantId.value,
+            templateData,
+          ),
+    "success.saved",
+    "scheduling.saveTemplateFailed",
+  );
+  if (saved) {
     showTemplateFormModal.value = false;
     selectedTemplate.value = null;
-    await refreshData();
-  } catch (err) {
-    console.error("Failed to save template:", err);
-    error.value =
-      err instanceof Error ? err.message : "Failed to save template";
-    toast.error(t("scheduling.saveTemplateFailed"));
   }
 };
 
@@ -637,41 +558,11 @@ const handleDeleteTemplate = async (template: ShiftTemplate) => {
     confirmLabel: t("common.delete"),
   });
   if (!confirmed) return;
-
-  try {
-    await schedulingService.deleteShiftTemplate(template.id);
-    await refreshData();
-  } catch (err) {
-    console.error("Failed to delete template:", err);
-    error.value =
-      err instanceof Error ? err.message : "Failed to delete template";
-    toast.error(t("scheduling.deleteTemplateFailed"));
-  }
-};
-
-const handleResolveConflict = async (conflict: SchedulingConflict) => {
-  const userId = authStore.user?.id;
-  if (!userId) {
-    toast.error(t("scheduling.cannotGetUserInfo"));
-    return;
-  }
-
-  const resolutionNotes = prompt(t("scheduling.enterResolutionNotes"));
-  if (resolutionNotes) {
-    try {
-      await schedulingService.resolveConflict(
-        conflict.id,
-        userId,
-        resolutionNotes,
-      );
-      await refreshData();
-    } catch (err) {
-      console.error("Failed to resolve conflict:", err);
-      error.value =
-        err instanceof Error ? err.message : "Failed to resolve conflict";
-      toast.error(t("scheduling.resolveConflictFailed"));
-    }
-  }
+  await change(
+    () => schedulingService.deleteShiftTemplate(template.id),
+    "success.deleted",
+    "scheduling.deleteTemplateFailed",
+  );
 };
 
 const handleApproveSwap = async (request: SwapRequest) => {
@@ -688,36 +579,33 @@ const handleApproveSwap = async (request: SwapRequest) => {
     toast.error(t("scheduling.cannotGetManagerInfo"));
     return;
   }
-
-  try {
-    await schedulingService.approveSwapRequest(request.id, managerId);
-    await refreshData();
-  } catch (err) {
-    console.error("Failed to approve swap request:", err);
-    error.value = err instanceof Error ? err.message : "Failed to approve swap";
-    toast.error(t("scheduling.approveSwapFailed"));
-  }
+  await change(
+    () => schedulingService.approveSwapRequest(request.id, managerId),
+    "success.approved",
+    "scheduling.approveSwapFailed",
+  );
 };
 
-const handleRejectSwap = async (request: SwapRequest) => {
-  const reason = prompt(t("scheduling.enterRejectReason"));
-  if (reason) {
-    const managerId = authStore.user?.id;
-    if (!managerId) {
-      toast.error(t("scheduling.cannotGetManagerInfo"));
-      return;
-    }
-
-    try {
-      await schedulingService.rejectSwapRequest(request.id, managerId, reason);
-      await refreshData();
-    } catch (err) {
-      console.error("Failed to reject swap request:", err);
-      error.value =
-        err instanceof Error ? err.message : "Failed to reject swap";
-      toast.error(t("scheduling.rejectSwapFailed"));
-    }
+// Rejecting a swap and resolving a conflict both need a written note.
+const submitNote = async () => {
+  const target = noteFor.value;
+  const text = note.value.trim();
+  const userId = authStore.user?.id;
+  if (!target || !text) return;
+  if (!userId) {
+    toast.error(t("scheduling.cannotGetUserInfo"));
+    return;
   }
+  const { swap, conflict } = target;
+  const done = await change(
+    () =>
+      swap
+        ? schedulingService.rejectSwapRequest(swap.id, userId, text)
+        : schedulingService.resolveConflict(conflict!.id, userId, text),
+    swap ? "success.rejected" : "success.updated",
+    swap ? "scheduling.rejectSwapFailed" : "scheduling.resolveConflictFailed",
+  );
+  if (done) noteFor.value = null;
 };
 
 // Lifecycle — tiered progressive loading

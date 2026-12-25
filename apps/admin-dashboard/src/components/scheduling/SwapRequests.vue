@@ -1,77 +1,41 @@
 <template>
-  <div class="w-full">
-    <!-- Header with Filters -->
-    <div class="ui-panel mb-8 p-6">
-      <div class="mb-5">
-        <div class="flex items-center gap-3 mb-2">
-          <div class="p-2 bg-teal-100 rounded-lg">
-            <ArrowPathIcon class="h-6 w-6 text-teal-600" />
-          </div>
-          <h2 class="text-2xl font-bold text-gray-900">
-            {{ t("swapRequests.title") }}
-          </h2>
-        </div>
-        <p v-if="!loading" class="text-sm text-gray-600">
-          {{ t("swapRequests.totalRequests", { count: requests.length }) }}
-          <span v-if="pendingCount > 0" class="text-yellow-600 font-bold">
-            ({{ t("swapRequests.pendingCount", { count: pendingCount }) }})
-          </span>
-        </p>
-      </div>
+  <div
+    v-if="loading"
+    class="ui-panel space-y-3 p-4"
+    role="status"
+    :aria-label="t('swapRequests.loading')"
+  >
+    <div v-for="n in 4" :key="n" class="ui-skeleton h-12" />
+  </div>
 
-      <!-- Status Filters -->
-      <div class="flex gap-2 flex-wrap">
+  <section v-else class="ui-panel">
+    <div class="ui-toolbar p-4">
+      <div class="ui-tabs">
         <button
-          v-for="status in statusFilters"
-          :key="status.value"
-          class="flex items-center gap-2 px-4 py-2.5 border-2 rounded-lg font-bold text-sm transition-all"
-          :class="
-            selectedStatus === status.value
-              ? 'border-blue-600 bg-blue-50 text-blue-600 shadow-md'
-              : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:bg-gray-50'
-          "
-          @click="selectedStatus = status.value"
+          v-for="value in STATUSES"
+          :key="value"
+          type="button"
+          :aria-pressed="selectedStatus === value"
+          @click="selectedStatus = value"
         >
-          <component
-            :is="status.icon"
-            class="h-4 w-4"
-            :class="status.iconClass"
-          />
-          <span>{{ status.label }}</span>
-          <span
-            v-if="getStatusCount(status.value) > 0"
-            class="flex items-center justify-center min-w-[22px] h-5 px-2 rounded-full text-xs font-bold"
-            :class="
-              selectedStatus === status.value
-                ? 'bg-blue-600 text-white'
-                : 'bg-blue-600 text-white'
-            "
-          >
-            {{ getStatusCount(status.value) }}
+          {{
+            value === "all"
+              ? t("swapRequests.filterAll")
+              : getStatusLabel(value)
+          }}
+          <span v-if="count(value)" class="tabular-nums">
+            {{ count(value) }}
           </span>
         </button>
       </div>
     </div>
 
-    <!-- Loading State -->
-    <div v-if="loading" class="text-center py-20">
-      <div
-        class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"
-      ></div>
-      <p class="text-gray-600">{{ t("swapRequests.loading") }}</p>
-    </div>
-
-    <!-- Empty State -->
     <div
-      v-else-if="filteredRequests.length === 0"
-      class="ui-panel text-center py-20"
+      v-if="!filteredRequests.length"
+      class="ui-empty-state border-t border-ios-separator"
     >
-      <div class="flex items-center justify-center mb-6">
-        <div class="p-6 bg-gray-100 rounded-full">
-          <ArrowPathIcon class="h-16 w-16 text-gray-400" />
-        </div>
-      </div>
-      <h3 class="text-xl font-bold text-gray-900 mb-3">
+      <ArrowPathIcon aria-hidden="true" />
+      <h2>
         {{
           selectedStatus === "all"
             ? t("swapRequests.noRequests")
@@ -79,8 +43,8 @@
                 status: getStatusLabel(selectedStatus),
               })
         }}
-      </h3>
-      <p class="text-sm text-gray-600">
+      </h2>
+      <p>
         {{
           selectedStatus === "all"
             ? t("swapRequests.noRequestsHint")
@@ -89,244 +53,98 @@
       </p>
     </div>
 
-    <!-- Requests List -->
-    <div v-else class="space-y-5">
-      <div
+    <ul
+      v-else
+      class="divide-y divide-ios-separator border-t border-ios-separator"
+    >
+      <li
         v-for="request in filteredRequests"
         :key="request.id"
-        class="ui-panel border-2 transition-all duration-200 hover:-translate-y-1 overflow-hidden"
-        :class="getStatusBorderClass(request.status)"
+        class="space-y-2 p-4 text-sm"
       >
-        <!-- Card Header -->
-        <div
-          class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-5 bg-gray-50 border-b border-gray-200"
+        <p class="flex flex-wrap items-center gap-2">
+          <span class="font-semibold">
+            {{ request.requesterName || request.requesterEmployeeName }}
+          </span>
+          <span :class="STATUS_BADGE[request.status] ?? 'badge'">
+            {{ getStatusLabel(request.status) }}
+          </span>
+          <span class="text-xs text-ios-secondary">
+            {{ formatDateTime(request.createdAt) }}
+          </span>
+        </p>
+        <dl class="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+          <div>
+            <dt class="text-xs text-ios-secondary">
+              {{ t("swapRequests.form.originalShift") }}
+            </dt>
+            <dd class="tabular-nums">
+              {{
+                shift(
+                  request.originalShiftDate,
+                  request.originalStartTime,
+                  request.originalEndTime,
+                )
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs text-ios-secondary">
+              {{ t("swapRequests.form.targetShift") }}
+              <template v-if="request.targetEmployeeName">
+                · {{ request.targetEmployeeName }}
+              </template>
+            </dt>
+            <dd class="tabular-nums">
+              {{
+                shift(
+                  request.targetShiftDate,
+                  request.targetStartTime,
+                  request.targetEndTime,
+                )
+              }}
+            </dd>
+          </div>
+        </dl>
+        <p v-if="request.reason" class="text-ios-secondary">
+          {{ t("swapRequests.form.reason") }}: {{ request.reason }}
+        </p>
+        <p
+          v-if="request.status !== 'pending' && request.responseNote"
+          class="text-ios-secondary"
         >
-          <div
-            class="flex items-center gap-2 px-4 py-2 rounded-lg font-bold text-sm border-2"
-            :class="getStatusBadgeClass(request.status)"
-          >
-            <component
-              :is="getStatusIconComponent(request.status)"
-              class="h-4 w-4"
-            />
-            <span>{{ getStatusLabel(request.status) }}</span>
-          </div>
-          <div class="flex items-center gap-2 text-xs text-gray-600">
-            <CalendarIcon class="h-4 w-4 text-gray-500" />
-            <span>{{ formatDateTime(request.createdAt) }}</span>
-          </div>
-        </div>
-
-        <!-- Card Content -->
-        <div class="p-6 space-y-5">
-          <!-- Requester Info -->
-          <div class="p-4 bg-gray-50 rounded-lg border border-gray-200">
-            <div class="flex items-center gap-2 mb-3">
-              <UserIcon class="h-4 w-4 text-gray-500" />
-              <h4
-                class="text-xs font-bold text-gray-700 uppercase tracking-wide"
-              >
-                {{ t("swapRequests.form.requester") }}
-              </h4>
-            </div>
-            <div class="flex items-center gap-3">
-              <span class="text-base font-bold text-gray-900">{{
-                request.requesterName
-              }}</span>
-              <span
-                class="px-2.5 py-1 bg-gray-200 text-gray-700 rounded-md text-xs font-semibold"
-              >
-                {{ request.requesterRole || t("swapRequests.defaultRole") }}
-              </span>
-            </div>
-          </div>
-
-          <!-- Swap Flow -->
-          <div class="p-5 bg-blue-50 rounded-xl border-2 border-blue-200">
-            <div
-              class="grid grid-cols-1 lg:grid-cols-[1fr,auto,1fr] gap-4 items-center"
-            >
-              <!-- Original Shift -->
-              <div class="ui-panel p-4 border-2 border-yellow-500">
-                <div class="flex justify-between items-center mb-2">
-                  <span
-                    class="text-xs font-bold text-gray-500 uppercase tracking-wide"
-                    >{{ t("swapRequests.form.originalShift") }}</span
-                  >
-                  <span class="text-xs font-semibold text-gray-700">
-                    {{
-                      request.originalShiftDate
-                        ? formatShiftDate(request.originalShiftDate)
-                        : "-"
-                    }}
-                  </span>
-                </div>
-                <div class="text-lg font-bold text-gray-900 font-mono">
-                  {{ request.originalStartTime }} -
-                  {{ request.originalEndTime }}
-                </div>
-              </div>
-
-              <!-- Arrow -->
-              <div
-                class="flex lg:flex-col items-center justify-center gap-1 text-blue-600"
-              >
-                <ArrowPathIcon class="h-8 w-8 lg:rotate-0 rotate-90" />
-                <span class="text-xs font-bold uppercase">{{
-                  t("swapRequests.swap")
-                }}</span>
-              </div>
-
-              <!-- Target Shift -->
-              <div class="ui-panel p-4 border-2 border-blue-500">
-                <div class="flex justify-between items-center mb-2">
-                  <span
-                    class="text-xs font-bold text-gray-500 uppercase tracking-wide"
-                    >{{ t("swapRequests.form.targetShift") }}</span
-                  >
-                  <span class="text-xs font-semibold text-gray-700">
-                    {{
-                      request.targetShiftDate
-                        ? formatShiftDate(request.targetShiftDate)
-                        : "-"
-                    }}
-                  </span>
-                </div>
-                <div class="text-lg font-bold text-gray-900 font-mono">
-                  {{ request.targetStartTime }} - {{ request.targetEndTime }}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Target Employee -->
-          <div
-            v-if="request.targetEmployeeName"
-            class="p-4 bg-gray-50 rounded-lg border border-gray-200"
-          >
-            <div class="flex items-center gap-2 mb-3">
-              <UserGroupIcon class="h-4 w-4 text-gray-500" />
-              <h4
-                class="text-xs font-bold text-gray-700 uppercase tracking-wide"
-              >
-                {{ t("swapRequests.details.swapWith") }}
-              </h4>
-            </div>
-            <div class="flex items-center gap-3">
-              <span class="text-base font-bold text-gray-900">{{
-                request.targetEmployeeName
-              }}</span>
-              <span
-                class="px-2.5 py-1 bg-gray-200 text-gray-700 rounded-md text-xs font-semibold"
-              >
-                {{
-                  request.targetEmployeeRole || t("swapRequests.defaultRole")
-                }}
-              </span>
-            </div>
-          </div>
-
-          <!-- Reason -->
-          <div
-            v-if="request.reason"
-            class="p-4 bg-yellow-50 rounded-lg border border-yellow-200"
-          >
-            <div class="flex items-center gap-2 mb-3">
-              <DocumentTextIcon class="h-4 w-4 text-yellow-600" />
-              <h4
-                class="text-xs font-bold text-gray-700 uppercase tracking-wide"
-              >
-                {{ t("swapRequests.form.reason") }}
-              </h4>
-            </div>
-            <p class="text-sm text-gray-700 leading-relaxed">
-              {{ request.reason }}
-            </p>
-          </div>
-
-          <!-- Response -->
-          <div
-            v-if="request.status !== 'pending' && request.responseNote"
-            class="p-4 bg-gray-50 rounded-lg border border-gray-200"
-          >
-            <div class="flex items-center gap-2 mb-3">
-              <ChatBubbleLeftEllipsisIcon class="h-4 w-4 text-gray-500" />
-              <h4
-                class="text-xs font-bold text-gray-700 uppercase tracking-wide"
-              >
-                {{ t("swapRequests.responseNote") }}
-              </h4>
-            </div>
-            <div class="space-y-2">
-              <p class="text-sm text-gray-700 leading-relaxed">
-                {{ request.responseNote }}
-              </p>
-              <div
-                class="flex flex-col sm:flex-row sm:justify-between gap-2 pt-2 border-t border-gray-200 text-xs text-gray-600"
-              >
-                <span>{{
-                  t("swapRequests.processedBy", {
-                    name: request.respondedBy || t("swapRequests.admin"),
-                  })
-                }}</span>
-                <span>{{
-                  request.respondedAt
-                    ? formatDateTime(request.respondedAt)
-                    : "-"
-                }}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Card Actions -->
-        <div
-          v-if="request.status === 'pending'"
-          class="flex gap-3 p-4 bg-gray-50 border-t border-gray-200"
-        >
+          {{ t("swapRequests.responseNote") }}: {{ request.responseNote }}
+        </p>
+        <div v-if="request.status === 'pending'" class="flex gap-2">
           <button
-            class="btn-secondary text-ios-red flex-1"
-            @click="handleReject(request)"
+            type="button"
+            class="btn-primary btn-sm"
+            @click="emit('approve', request)"
           >
-            <XMarkIcon class="h-5 w-5" />
-            <span>{{ t("swapRequests.reject") }}</span>
+            {{ t("swapRequests.approve") }}
           </button>
-          <button class="btn-primary flex-1" @click="handleApprove(request)">
-            <CheckIcon class="h-5 w-5" />
-            <span>{{ t("swapRequests.approve") }}</span>
+          <button
+            type="button"
+            class="btn-ghost btn-sm text-ios-red"
+            @click="emit('reject', request)"
+          >
+            {{ t("swapRequests.reject") }}
           </button>
         </div>
-      </div>
-    </div>
-  </div>
+      </li>
+    </ul>
+  </section>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, type Component } from "vue";
+import { ref, computed } from "vue";
 import { useI18n } from "@/i18n";
-import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import type { SwapRequest } from "@/types/scheduling";
 
 const { t } = useI18n();
-const { confirm: confirmModal } = useConfirmModal();
 const { formatDateTime } = useDateFormatter();
-import {
-  ArrowPathIcon,
-  CalendarIcon,
-  UserIcon,
-  UserGroupIcon,
-  DocumentTextIcon,
-  ChatBubbleLeftEllipsisIcon,
-  XMarkIcon,
-  CheckIcon,
-  ChartBarIcon,
-  ClockIcon,
-  CheckCircleIcon,
-  XCircleIcon,
-  EyeSlashIcon,
-  QuestionMarkCircleIcon,
-} from "@heroicons/vue/24/outline";
+import { ArrowPathIcon } from "@heroicons/vue/24/outline";
 
 interface Props {
   requests: SwapRequest[];
@@ -345,33 +163,12 @@ const emit = defineEmits<{
 // State
 const selectedStatus = ref<string>("all");
 
-// Filters
-const statusFilters = computed(() => [
-  {
-    value: "all",
-    label: t("swapRequests.filterAll"),
-    icon: ChartBarIcon,
-    iconClass: "text-gray-500",
-  },
-  {
-    value: "pending",
-    label: t("swapRequests.status.pending"),
-    icon: ClockIcon,
-    iconClass: "text-yellow-500",
-  },
-  {
-    value: "approved",
-    label: t("swapRequests.status.approved"),
-    icon: CheckCircleIcon,
-    iconClass: "text-green-500",
-  },
-  {
-    value: "rejected",
-    label: t("swapRequests.status.rejected"),
-    icon: XCircleIcon,
-    iconClass: "text-red-500",
-  },
-]);
+const STATUSES = ["all", "pending", "approved", "rejected"];
+const STATUS_BADGE: Record<string, string> = {
+  pending: "badge badge-warning",
+  approved: "badge badge-success",
+  rejected: "badge badge-danger",
+};
 
 // Computed
 const filteredRequests = computed(() => {
@@ -381,45 +178,10 @@ const filteredRequests = computed(() => {
   return props.requests.filter((r) => r.status === selectedStatus.value);
 });
 
-const pendingCount = computed(() => {
-  return props.requests.filter((r) => r.status === "pending").length;
-});
-
-const getStatusCount = (status: string): number => {
-  if (status === "all") return props.requests.length;
-  return props.requests.filter((r) => r.status === status).length;
-};
-
-// Styling Methods
-const getStatusBorderClass = (status: string) => {
-  const classes: Record<string, string> = {
-    pending: "border-l-yellow-500",
-    approved: "border-l-green-500",
-    rejected: "border-l-red-500",
-    cancelled: "border-l-gray-500",
-  };
-  return classes[status] || "border-l-gray-300";
-};
-
-const getStatusBadgeClass = (status: string) => {
-  const classes: Record<string, string> = {
-    pending: "bg-yellow-100 text-yellow-800 border-yellow-300",
-    approved: "bg-green-100 text-green-800 border-green-300",
-    rejected: "bg-red-100 text-red-800 border-red-300",
-    cancelled: "bg-gray-100 text-gray-800 border-gray-300",
-  };
-  return classes[status] || "bg-gray-100 text-gray-700 border-gray-300";
-};
-
-const getStatusIconComponent = (status: string) => {
-  const icons: Record<string, Component> = {
-    pending: ClockIcon,
-    approved: CheckCircleIcon,
-    rejected: XCircleIcon,
-    cancelled: EyeSlashIcon,
-  };
-  return icons[status] || QuestionMarkCircleIcon;
-};
+const count = (status: string): number =>
+  status === "all"
+    ? props.requests.length
+    : props.requests.filter((r) => r.status === status).length;
 
 // Label Methods
 const getStatusLabel = (status: string): string => {
@@ -445,26 +207,6 @@ const formatShiftDate = (dateString: string): string => {
   return `${month}/${day} (${weekday})`;
 };
 
-// Event Handlers
-const handleApprove = async (request: SwapRequest) => {
-  const confirmed = await confirmModal({
-    type: "warning",
-    title: t("swapRequests.actions.approve"),
-    message: t("swapRequests.actions.approveConfirm"),
-    confirmLabel: t("swapRequests.actions.approve"),
-  });
-  if (!confirmed) return;
-  emit("approve", request);
-};
-
-const handleReject = async (request: SwapRequest) => {
-  const confirmed = await confirmModal({
-    type: "danger",
-    title: t("swapRequests.actions.reject"),
-    message: t("swapRequests.actions.rejectConfirm"),
-    confirmLabel: t("swapRequests.actions.reject"),
-  });
-  if (!confirmed) return;
-  emit("reject", request);
-};
+const shift = (date?: string, start?: string, end?: string) =>
+  date ? `${formatShiftDate(date)} ${start ?? ""}–${end ?? ""}` : "—";
 </script>
