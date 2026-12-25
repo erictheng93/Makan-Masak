@@ -4528,13 +4528,13 @@ const jaJP: Messages = {
     empty: {
       title: "顧客データはまだありません",
       description: "顧客が最初の注文を完了するとここに表示されます。",
+      filteredTitle: "条件に合う顧客がいません",
     },
     search: {
       label: "顧客を検索",
       placeholder: "名前で検索。電話番号とメールは完全一致のみ",
     },
     filters: {
-      title: "絞り込み",
       status: "アカウント状態",
       statusOptions: {
         all: "すべて",
@@ -4567,16 +4567,9 @@ const jaJP: Messages = {
     actions: {
       detail: "詳細",
     },
-    pagination: {
-      previous: "前へ",
-      next: "次へ",
-      showing: "{total} 件中 {start} 〜 {end} 件を表示",
-      label: "ページネーション",
-    },
     detail: {
       title: "顧客詳細",
       close: "閉じる",
-      identity: "顧客情報",
       perRestaurant: "店舗別の利用",
       perRestaurantHint:
         "金額のみを表示します。各店舗のタグやメモは含まれません。",
@@ -4607,6 +4600,7 @@ const jaJP: Messages = {
         failed: "表示に失敗しました。後でもう一度お試しください。",
       },
     },
+    loadFailed: "顧客データを読み込めませんでした",
   },
 
   members: {

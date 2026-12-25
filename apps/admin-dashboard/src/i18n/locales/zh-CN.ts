@@ -4404,13 +4404,13 @@ const zhCN: Messages = {
     empty: {
       title: "尚无顾客资料",
       description: "顾客完成第一笔订单后就会出现在这里。",
+      filteredTitle: "没有符合条件的顾客",
     },
     search: {
       label: "搜索顾客",
       placeholder: "搜索姓名；手机与 Email 需输入完整值",
     },
     filters: {
-      title: "筛选条件",
       status: "账号状态",
       statusOptions: {
         all: "全部",
@@ -4443,16 +4443,9 @@ const zhCN: Messages = {
     actions: {
       detail: "详情",
     },
-    pagination: {
-      previous: "上一页",
-      next: "下一页",
-      showing: "显示第 {start} 到 {end} 笔，共 {total} 笔",
-      label: "分页",
-    },
     detail: {
       title: "顾客详情",
       close: "关闭",
-      identity: "顾客资料",
       perRestaurant: "各店消费",
       perRestaurantHint: "只显示消费金额，不包含各店自己的标签与备注。",
       perRestaurantEmpty: "这位顾客尚未在任何店家消费。",
@@ -4479,6 +4472,7 @@ const zhCN: Messages = {
         failed: "查看失败，请稍后再试。",
       },
     },
+    loadFailed: "无法加载顾客数据",
   },
 
   members: {

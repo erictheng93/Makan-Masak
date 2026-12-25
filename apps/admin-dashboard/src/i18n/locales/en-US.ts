@@ -4518,13 +4518,13 @@ const enUS: Messages = {
       title: "No customers yet",
       description:
         "A customer appears here once they complete their first order.",
+      filteredTitle: "No customers match these filters",
     },
     search: {
       label: "Search customers",
       placeholder: "Search by name; phone and email must be complete values",
     },
     filters: {
-      title: "Filters",
       status: "Account status",
       statusOptions: {
         all: "All",
@@ -4557,16 +4557,9 @@ const enUS: Messages = {
     actions: {
       detail: "Details",
     },
-    pagination: {
-      previous: "Previous",
-      next: "Next",
-      showing: "Showing {start} to {end} of {total}",
-      label: "Pagination",
-    },
     detail: {
       title: "Customer details",
       close: "Close",
-      identity: "Identity",
       perRestaurant: "Spending by shop",
       perRestaurantHint:
         "Spending only — a shop's own tags and notes are not shown here.",
@@ -4598,6 +4591,7 @@ const enUS: Messages = {
         failed: "Could not reveal the contact details. Please try again.",
       },
     },
+    loadFailed: "Couldn't load customers",
   },
 
   members: {

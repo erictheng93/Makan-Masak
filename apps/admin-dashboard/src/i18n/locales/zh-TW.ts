@@ -4522,13 +4522,13 @@ const zhTWCore = {
     empty: {
       title: "尚無顧客資料",
       description: "顧客完成第一筆訂單後就會出現在這裡。",
+      filteredTitle: "沒有符合條件的顧客",
     },
     search: {
       label: "搜尋顧客",
       placeholder: "搜尋姓名；手機與 Email 需輸入完整值",
     },
     filters: {
-      title: "篩選條件",
       status: "帳號狀態",
       statusOptions: {
         all: "全部",
@@ -4561,16 +4561,9 @@ const zhTWCore = {
     actions: {
       detail: "詳情",
     },
-    pagination: {
-      previous: "上一頁",
-      next: "下一頁",
-      showing: "顯示第 {start} 到 {end} 筆，共 {total} 筆",
-      label: "分頁",
-    },
     detail: {
       title: "顧客詳情",
       close: "關閉",
-      identity: "顧客資料",
       perRestaurant: "各店消費",
       perRestaurantHint: "只顯示消費金額，不包含各店自己的標籤與備註。",
       perRestaurantEmpty: "這位顧客尚未在任何店家消費。",
@@ -4597,6 +4590,7 @@ const zhTWCore = {
         failed: "查看失敗，請稍後再試。",
       },
     },
+    loadFailed: "無法載入顧客資料",
   },
 
   members: {

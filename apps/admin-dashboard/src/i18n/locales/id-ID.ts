@@ -4546,13 +4546,13 @@ const idID: Messages = {
       title: "Belum ada pelanggan",
       description:
         "Pelanggan muncul di sini setelah menyelesaikan pesanan pertama.",
+      filteredTitle: "Tidak ada pelanggan yang cocok",
     },
     search: {
       label: "Cari pelanggan",
       placeholder: "Cari berdasarkan nama; telepon dan email harus lengkap",
     },
     filters: {
-      title: "Filter",
       status: "Status akun",
       statusOptions: {
         all: "Semua",
@@ -4585,16 +4585,9 @@ const idID: Messages = {
     actions: {
       detail: "Detail",
     },
-    pagination: {
-      previous: "Sebelumnya",
-      next: "Berikutnya",
-      showing: "Menampilkan {start} sampai {end} dari {total}",
-      label: "Paginasi",
-    },
     detail: {
       title: "Detail pelanggan",
       close: "Tutup",
-      identity: "Identitas",
       perRestaurant: "Belanja per toko",
       perRestaurantHint:
         "Hanya nominal — tag dan catatan milik masing-masing toko tidak ditampilkan.",
@@ -4624,6 +4617,7 @@ const idID: Messages = {
         failed: "Gagal menampilkan kontak. Silakan coba lagi.",
       },
     },
+    loadFailed: "Gagal memuat data pelanggan",
   },
 
   members: {

@@ -4521,13 +4521,13 @@ const viVN: Messages = {
     empty: {
       title: "Chưa có khách hàng",
       description: "Khách hàng sẽ xuất hiện ở đây sau đơn hàng đầu tiên.",
+      filteredTitle: "Không có khách hàng phù hợp",
     },
     search: {
       label: "Tìm khách hàng",
       placeholder: "Tìm theo tên; số điện thoại và email phải nhập đầy đủ",
     },
     filters: {
-      title: "Bộ lọc",
       status: "Trạng thái tài khoản",
       statusOptions: {
         all: "Tất cả",
@@ -4560,16 +4560,9 @@ const viVN: Messages = {
     actions: {
       detail: "Chi tiết",
     },
-    pagination: {
-      previous: "Trước",
-      next: "Sau",
-      showing: "Hiển thị {start} đến {end} trong tổng số {total}",
-      label: "Phân trang",
-    },
     detail: {
       title: "Chi tiết khách hàng",
       close: "Đóng",
-      identity: "Thông tin khách hàng",
       perRestaurant: "Chi tiêu theo cửa hàng",
       perRestaurantHint:
         "Chỉ hiển thị số tiền — không bao gồm thẻ và ghi chú riêng của từng cửa hàng.",
@@ -4601,6 +4594,7 @@ const viVN: Messages = {
         failed: "Không hiển thị được thông tin liên hệ. Vui lòng thử lại.",
       },
     },
+    loadFailed: "Không tải được dữ liệu khách hàng",
   },
 
   members: {
