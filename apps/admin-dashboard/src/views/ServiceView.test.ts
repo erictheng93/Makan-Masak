@@ -374,6 +374,24 @@ describe("ServiceView", () => {
       wrapper.unmount();
     });
 
+    // The page's clock moves twice a minute, so a fresh claim lies ahead of it.
+    it("counts a fresh delivery from 0 minutes, not from -1", async () => {
+      vi.useFakeTimers();
+      const wrapper = mount(ServiceView);
+      await flushPromises();
+      await vi.advanceTimersByTimeAsync(5_000);
+
+      const event = claimedBy("4");
+      event.data.deliveryStartTime = Date.now();
+      receive(event);
+      await flushPromises();
+
+      expect(wrapper.text()).toContain(
+        "serviceView.delivering 0 serviceView.minutes",
+      );
+      wrapper.unmount();
+    });
+
     it("asks the server again, in case an older list was still on its way", async () => {
       vi.useFakeTimers();
       const wrapper = mount(ServiceView);

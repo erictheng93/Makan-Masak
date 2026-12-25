@@ -678,7 +678,7 @@ const contact = (scheme: "tel" | "sms") => {
 };
 
 const minutesSince = (value: string | number) =>
-  Math.floor((now.value - new Date(value).getTime()) / 60_000);
+  Math.max(0, Math.floor((now.value - new Date(value).getTime()) / 60_000));
 
 const waitingText = (readyAt: number) => {
   const minutes = minutesSince(readyAt);
