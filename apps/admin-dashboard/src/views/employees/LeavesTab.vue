@@ -37,7 +37,7 @@
       <p
         v-if="noTypes"
         id="leaves-apply-reason"
-        class="basis-full text-end text-xs text-ios-secondary"
+        class="basis-full text-xs text-ios-secondary sm:text-end"
       >
         {{ t("leaves.manage.noTypesHint") }}
       </p>

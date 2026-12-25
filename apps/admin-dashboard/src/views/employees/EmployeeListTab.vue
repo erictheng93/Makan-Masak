@@ -322,7 +322,10 @@ watch([searchQuery, roleFilter, statusFilter, roster], () => {
 const rosterStats = computed(() => {
   const staff = props.usersWithStatus ?? [];
   return [
-    { label: t("employees.attendance.totalActive"), value: staff.length },
+    {
+      label: t("employees.attendance.totalActive"),
+      value: staff.filter((u) => u.status === "active").length,
+    },
     {
       label: t("employees.stats.currentlyWorking"),
       value: staff.filter((u) => u.clockInStatus?.isClockedIn).length,

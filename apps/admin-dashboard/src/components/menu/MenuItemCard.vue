@@ -77,7 +77,7 @@
   <article
     v-else
     :data-testid="`admin-menu-item-${item.id}`"
-    class="ui-panel overflow-hidden"
+    class="ui-panel flex h-full flex-col overflow-hidden"
     :class="highlighted && 'ring-2 ring-primary-500'"
   >
     <div
@@ -134,7 +134,7 @@
       </p>
     </div>
 
-    <div class="flex items-center gap-1 py-2 pe-4 ps-2">
+    <div class="mt-auto flex items-center gap-1 py-2 pe-4 ps-2">
       <button
         type="button"
         :data-testid="`admin-menu-item-edit-${item.id}`"

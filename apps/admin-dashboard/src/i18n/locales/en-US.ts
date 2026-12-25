@@ -303,6 +303,7 @@ const enUS: Messages = {
       invalidType: "Unsupported file type",
     },
     imageImport: {
+      items: "Dishes",
       title: "Build from menu images",
       temporaryNotice:
         "Images are temporary review aids and are removed after 48 hours.",
@@ -2856,7 +2857,7 @@ const enUS: Messages = {
       dismiss: "Dismiss",
       check: "Check",
       unableToVerify: "Unable to verify",
-      complete: "Complete",
+      complete: "Set up",
       done: "Done",
       profile: "Shop profile",
       menu: "Add menu items",

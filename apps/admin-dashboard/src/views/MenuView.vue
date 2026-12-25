@@ -351,7 +351,6 @@
           ref="menuGridRef"
           :menu-items="filteredItems"
           :item-height="180"
-          :container-height="800"
           :columns-count="3"
           :buffer-size="3"
         >
@@ -454,7 +453,6 @@
       form
       persistent
       data-testid="item-modal"
-      style="z-index: 40"
       @close="requestCloseMenuItemModal"
       @submit="handleSaveMenuItem"
     >

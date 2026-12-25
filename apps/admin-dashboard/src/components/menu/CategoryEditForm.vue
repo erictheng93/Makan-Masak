@@ -7,7 +7,6 @@
     persistent
     data-category-form
     data-testid="admin-category-form"
-    style="z-index: 40"
     @close="cancel"
     @submit="handleSubmit"
   >

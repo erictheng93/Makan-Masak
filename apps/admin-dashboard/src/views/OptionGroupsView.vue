@@ -175,7 +175,6 @@
       form
       persistent
       data-testid="group-modal"
-      style="z-index: 40"
       @close="closeEditor('group')"
       @submit="saveGroup"
     >
@@ -291,7 +290,6 @@
       form
       persistent
       data-testid="choice-modal"
-      style="z-index: 40"
       @close="closeEditor('choice')"
       @submit="saveChoice"
     >

@@ -1,7 +1,7 @@
 <template>
   <div
     ref="container"
-    :style="{ height: containerHeight + 'px', overflowY: 'auto' }"
+    :style="{ height: viewHeight + 'px', overflowY: 'auto' }"
     class="virtual-menu-grid-container -m-2 grid gap-4 p-2"
     data-testid="menu-grid-container"
     :class="gridCols"
@@ -47,7 +47,6 @@
 export interface VirtualMenuGridProps<T extends { id: number }> {
   menuItems: T[];
   itemHeight: number;
-  containerHeight?: number;
   columnsCount?: number;
   bufferSize?: number;
 }
@@ -76,7 +75,6 @@ type MenuItemWithIndex = T & {
 };
 
 const props = withDefaults(defineProps<VirtualMenuGridProps<T>>(), {
-  containerHeight: 600,
   columnsCount: 4,
   bufferSize: 3,
 });
@@ -84,6 +82,14 @@ const props = withDefaults(defineProps<VirtualMenuGridProps<T>>(), {
 // Refs
 const container = ref<HTMLElement>();
 const scrollTop = ref(0);
+
+// The grid ends where the window ends: one scrollbar instead of two, and the
+// categories and filters stay in view.
+const viewHeight = ref(800);
+const fitWindow = () => {
+  const top = container.value?.getBoundingClientRect().top ?? 0;
+  viewHeight.value = Math.max(480, window.innerHeight - Math.max(0, top) - 32);
+};
 
 // The props are only estimates: the column count follows the breakpoint and a
 // card's height follows its width and content. Scrolling by the estimates made
@@ -202,7 +208,7 @@ const startRow = computed(() =>
 );
 
 const endRow = computed(() => {
-  const bottom = scrollTop.value + props.containerHeight;
+  const bottom = scrollTop.value + viewHeight.value;
   let row = firstVisibleRow.value;
   while (row < totalRows.value - 1 && rowTops.value[row + 1] < bottom) row++;
   return Math.min(totalRows.value - 1, row + props.bufferSize);
@@ -321,6 +327,8 @@ watch(
 onMounted(() => {
   if (container.value) {
     scrollTop.value = container.value.scrollTop;
+    fitWindow();
+    window.addEventListener("resize", fitWindow);
     measure();
     if (typeof ResizeObserver !== "undefined") {
       resizeObserver = new ResizeObserver(measure);
@@ -330,7 +338,10 @@ onMounted(() => {
 });
 
 onUpdated(measure);
-onBeforeUnmount(() => resizeObserver?.disconnect());
+onBeforeUnmount(() => {
+  window.removeEventListener("resize", fitWindow);
+  resizeObserver?.disconnect();
+});
 
 // Expose methods for parent components
 // NOTE: the public contract is VirtualMenuGridInstance (exported above).

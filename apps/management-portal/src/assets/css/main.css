@@ -3,35 +3,3 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-@layer components {
-  .card {
-    @apply p-6;
-  }
-
-  .card-header {
-    @apply mb-4 text-lg font-semibold text-ios-text;
-  }
-
-  .loading-spinner {
-    @apply h-5 w-5 animate-spin text-primary-700;
-  }
-
-  .portal-page {
-    @apply min-w-0 space-y-6;
-  }
-  .portal-page dl > div {
-    @apply flex-wrap gap-2;
-  }
-  .portal-page dd {
-    overflow-wrap: anywhere;
-    min-width: 0;
-  }
-  .portal-page
-    :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
-    min-width: 0;
-  }
-  .portal-page label:has(input[type="checkbox"], input[type="radio"]) {
-    min-height: 44px;
-  }
-}

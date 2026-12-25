@@ -301,6 +301,7 @@ const jaJP: Messages = {
       invalidType: "Unsupported file type",
     },
     imageImport: {
+      items: "料理",
       title: "メニュー画像から作成",
       temporaryNotice: "画像は確認用の一時データで、48 時間後に削除されます。",
       selectImages: "メニュー画像を選択",
@@ -2758,7 +2759,7 @@ const jaJP: Messages = {
       dismiss: "閉じる",
       check: "確認",
       unableToVerify: "確認できません",
-      complete: "設定",
+      complete: "設定する",
       done: "完了",
       profile: "店舗プロフィール",
       menu: "メニューを追加",

@@ -5,7 +5,6 @@
     size="sm"
     form
     persistent
-    style="z-index: 40"
     @close="close"
     @submit="submit"
   >

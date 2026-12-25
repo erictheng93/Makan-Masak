@@ -148,7 +148,9 @@ html:root :where(button:not([role="switch"])) {
   }
 
   input:where([type="checkbox"], [type="radio"], [type="range"]) {
-    accent-color: var(--ui-accent);
+    /* The ink tone: on dark, the fill tone is so close to the track that
+       browsers fall back to a white one. */
+    accent-color: var(--ui-accent-ink);
   }
 
   input:where([type="checkbox"], [type="radio"]) {

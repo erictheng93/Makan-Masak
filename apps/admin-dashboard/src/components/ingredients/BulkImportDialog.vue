@@ -3,7 +3,6 @@
     open
     :title="t('ingredients.bulkImport')"
     persistent
-    style="z-index: 40"
     @close="close"
   >
     <div class="space-y-3">

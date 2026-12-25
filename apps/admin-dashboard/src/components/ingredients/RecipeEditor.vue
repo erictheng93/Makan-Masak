@@ -4,7 +4,6 @@
     :title="`${t('ingredients.editRecipe')}: ${menuItemName}`"
     size="lg"
     persistent
-    style="z-index: 40"
     @close="close"
   >
     <label class="label" for="recipe-search">

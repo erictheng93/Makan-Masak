@@ -148,6 +148,23 @@ describe("EmployeeListTab disable confirmation", () => {
   });
 });
 
+describe("EmployeeListTab figures", () => {
+  it("counts only people who can still sign in as active staff", () => {
+    const wrapper = mount(EmployeeListTab, {
+      props: {
+        usersWithStatus: [
+          buildUser({ id: "a" }),
+          buildUser({ id: "b", status: "inactive", isActive: false }),
+        ],
+      },
+    });
+
+    expect(
+      wrapper.get('[data-testid="employee-stats"] > div').text(),
+    ).toContain("1");
+  });
+});
+
 // Only the top admin tier may touch another admin's credentials (API-enforced),
 // so the reset-password action must not be offered on an admin row to anyone else.
 describe("EmployeeListTab admin-row password reset", () => {

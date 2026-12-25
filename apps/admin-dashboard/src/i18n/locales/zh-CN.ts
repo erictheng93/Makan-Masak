@@ -296,6 +296,7 @@ const zhCN: Messages = {
       invalidType: "格式不符",
     },
     imageImport: {
+      items: "菜品",
       title: "从菜单图片校对建立",
       temporaryNotice: "图片仅供本次校对，48 小时后移除。",
       selectImages: "选择菜单图片",
@@ -2694,7 +2695,7 @@ const zhCN: Messages = {
       dismiss: "关闭",
       check: "查看",
       unableToVerify: "无法确认",
-      complete: "完成",
+      complete: "前往设置",
       done: "已完成",
       profile: "店铺资料",
       menu: "添加菜单项目",

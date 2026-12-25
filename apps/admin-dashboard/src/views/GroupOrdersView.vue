@@ -1,7 +1,10 @@
 <template>
   <div class="ui-page">
     <header class="ui-page-heading">
-      <h1>{{ t("groupOrders.title") }}</h1>
+      <div>
+        <h1>{{ t("groupOrders.title") }}</h1>
+        <p>{{ t("groupOrders.subtitle") }}</p>
+      </div>
       <div class="flex flex-wrap gap-2">
         <button
           type="button"
@@ -23,7 +26,6 @@
           {{ t("groupOrders.createOrder") }}
         </button>
       </div>
-      <p>{{ t("groupOrders.subtitle") }}</p>
     </header>
 
     <dl class="ui-stat-strip">

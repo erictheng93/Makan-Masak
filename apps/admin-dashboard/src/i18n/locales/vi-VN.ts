@@ -302,6 +302,7 @@ const viVN: Messages = {
       invalidType: "Unsupported file type",
     },
     imageImport: {
+      items: "Món ăn",
       title: "Tạo từ ảnh thực đơn",
       temporaryNotice: "Ảnh chỉ dùng tạm thời và sẽ bị xóa sau 48 giờ.",
       selectImages: "Chọn ảnh thực đơn",
@@ -2755,7 +2756,7 @@ const viVN: Messages = {
       dismiss: "Đóng",
       check: "Kiểm tra",
       unableToVerify: "Không thể xác minh",
-      complete: "Hoàn tất",
+      complete: "Thiết lập",
       done: "Đã xong",
       profile: "Hồ sơ cửa hàng",
       menu: "Thêm món",

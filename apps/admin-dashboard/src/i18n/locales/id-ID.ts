@@ -304,6 +304,7 @@ const idID: Messages = {
       invalidType: "Unsupported file type",
     },
     imageImport: {
+      items: "Hidangan",
       title: "Buat dari gambar menu",
       temporaryNotice: "Gambar bersifat sementara dan dihapus setelah 48 jam.",
       selectImages: "Pilih gambar menu",
@@ -2876,7 +2877,7 @@ const idID: Messages = {
       dismiss: "Tutup",
       check: "Periksa",
       unableToVerify: "Tidak dapat memverifikasi",
-      complete: "Selesaikan",
+      complete: "Atur",
       done: "Selesai",
       profile: "Profil toko",
       menu: "Tambah menu",

@@ -298,6 +298,7 @@ const zhTWCore = {
       invalidType: "格式不符",
     },
     imageImport: {
+      items: "菜品",
       title: "從菜單圖片校對建立",
       temporaryNotice: "圖片僅供本次校對，48 小時後移除。",
       selectImages: "選取菜單圖片",
@@ -2886,7 +2887,7 @@ const zhTWCore = {
       dismiss: "關閉",
       check: "查看",
       unableToVerify: "無法確認",
-      complete: "完成",
+      complete: "前往設定",
       done: "已完成",
       profile: "店家資料",
       menu: "新增菜單品項",

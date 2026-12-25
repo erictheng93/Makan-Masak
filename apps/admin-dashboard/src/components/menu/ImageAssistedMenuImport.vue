@@ -89,7 +89,9 @@
 
         <div>
           <div class="mb-2 flex items-center justify-between gap-2">
-            <h3 class="text-sm font-semibold">{{ t("menu.title") }}</h3>
+            <h3 class="text-sm font-semibold">
+              {{ t("menu.imageImport.items") }}
+            </h3>
             <button
               type="button"
               data-testid="image-menu-import-add-item"

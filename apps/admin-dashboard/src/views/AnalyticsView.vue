@@ -86,7 +86,7 @@
             </span>
             <span class="h-2 flex-1 rounded-full bg-ios-bg">
               <span
-                class="block h-2 rounded-full bg-primary-600"
+                class="block h-2 rounded-full bg-ios-blue"
                 :style="{ width: `${item.percentage}%` }"
               />
             </span>
@@ -159,7 +159,7 @@
               </p>
               <div class="mt-1 h-1 rounded-full bg-ios-bg">
                 <div
-                  class="h-1 rounded-full bg-primary-600"
+                  class="h-1 rounded-full bg-ios-blue"
                   :style="{
                     width: `${popularItems[0]?.orders ? (item.orders / popularItems[0].orders) * 100 : 0}%`,
                   }"
@@ -204,7 +204,7 @@
             </span>
             <span class="h-2 flex-1 rounded-full bg-ios-bg">
               <span
-                class="block h-2 rounded-full bg-primary-600"
+                class="block h-2 rounded-full bg-ios-blue"
                 :style="{ width: `${period.percentage}%` }"
               />
             </span>
