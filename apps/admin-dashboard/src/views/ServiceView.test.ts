@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { config, flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { computed, ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ServiceView from "./ServiceView.vue";
@@ -11,6 +11,14 @@ const authState = vi.hoisted(() => ({
   restaurantId: "restaurant-1",
   user: { id: 3, username: "service-crew" },
 }));
+
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock("vue-toastification", () => ({
+  useToast: () => ({ error: toastError, success: vi.fn() }),
+}));
+
+// The contact dialog teleports to <body>; keep it inside the wrapper.
+config.global.stubs = { teleport: true };
 
 vi.mock("@/i18n", () => ({
   useI18n: () => ({ t: (key: string) => key, locale: ref("zh-TW") }),
@@ -298,6 +306,58 @@ describe("ServiceView", () => {
     expect(otherRestaurant.text()).not.toContain("serviceView.confirmDelivery");
 
     otherRestaurant.unmount();
+  });
+
+  it("says how long a dish has waited, and claims it only once", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-08-21T12:07:00.000Z"));
+    let claimed!: () => void;
+    vi.mocked(api.post).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          claimed = () => resolve({ data: { data: {} } } as never);
+        }),
+    );
+    const wrapper = mount(ServiceView);
+    await flushPromises();
+    expect(wrapper.text()).toContain("serviceView.waitingMinutes");
+
+    const start = () =>
+      wrapper
+        .findAll("button")
+        .find((button) => button.text() === "serviceView.startDelivery")!;
+    await start().trigger("click");
+    await start().trigger("click");
+    expect(api.post).toHaveBeenCalledOnce();
+    claimed();
+    await flushPromises();
+    wrapper.unmount();
+  });
+
+  it("tells the runner when a delivery could not be claimed", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(api.post).mockRejectedValueOnce(new Error("taken"));
+    const wrapper = mount(ServiceView);
+    await flushPromises();
+    await wrapper
+      .findAll("button")
+      .find((button) => button.text() === "serviceView.startDelivery")!
+      .trigger("click");
+    await flushPromises();
+
+    expect(toastError).toHaveBeenCalledWith("serviceView.actionFailed");
+    wrapper.unmount();
+  });
+
+  it("says the orders could not be loaded instead of 'all delivered'", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(api.get).mockRejectedValue(new Error("offline"));
+    const wrapper = mount(ServiceView);
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("serviceView.loadFailed");
+    expect(wrapper.text()).not.toContain("serviceView.allDelivered");
+    wrapper.unmount();
   });
 
   describe("found on production, 2026-09-22", () => {
