@@ -1,181 +1,148 @@
 <template>
   <div class="ui-page">
-    <div class="ui-toolbar flex justify-end">
+    <div class="ui-toolbar justify-between">
+      <h2 class="text-base font-semibold">
+        {{ t("employees.attendance.title") }}
+      </h2>
       <RouterLink
         :to="{ name: 'SchedulingAnalytics' }"
         data-testid="scheduling-analytics-link"
-        class="btn-secondary"
+        class="btn-secondary btn-sm"
       >
         {{ t("pages.schedulingAnalytics") }}
       </RouterLink>
     </div>
 
-    <!-- Quick Stats -->
-    <div
-      class="admin-stat-strip grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4"
+    <dl
+      class="ui-stat-strip -mt-3 grid-cols-2 sm:grid-cols-3 xl:grid-cols-6"
+      data-testid="attendance-stats"
     >
-      <div
-        v-for="stat in attendanceStats"
-        :key="stat.label"
-        class="bg-ios-bg rounded-2xl p-4"
-      >
-        <p class="text-xs text-ios-text/70 mb-1">{{ stat.label }}</p>
-        <p class="text-2xl font-bold" :class="stat.valueClass">
+      <div v-for="stat in attendanceStats" :key="stat.label" class="ui-stat">
+        <dt>{{ stat.label }}</dt>
+        <dd class="ui-stat-value" :class="stat.alert && 'text-ios-red'">
           {{ stat.value }}
-        </p>
+        </dd>
       </div>
-    </div>
+    </dl>
 
-    <!-- Clock In / Out -->
-    <div>
-      <h3
-        class="text-sm font-semibold text-ios-text mb-3 flex items-center gap-2"
+    <div class="grid items-start gap-6 lg:grid-cols-2">
+      <ClockInOutPanel
+        v-if="restaurantId && clockTargetId !== undefined"
+        :key="String(clockTargetId)"
+        class="lg:max-w-none"
+        :restaurant-id="restaurantId"
+        :employee-id="clockTargetId"
+        @clock-in="refreshAttendance"
+        @clock-out="refreshAttendance"
       >
-        <Clock class="w-4 h-4 text-ios-blue" />
-        {{ t("employees.attendance.clockPanel") }}
-      </h3>
-
-      <div v-if="clockableEmployees.length > 0" class="max-w-[500px] mx-auto">
-        <label
-          class="block text-xs text-ios-text/70 mb-1"
-          for="clock-target-select"
-        >
-          {{ t("employees.attendance.clockFor") }}
-        </label>
-        <select
-          id="clock-target-select"
-          v-model="clockTargetId"
-          data-testid="clock-target-select"
-          class="w-full mb-4"
-        >
-          <option
-            v-for="emp in clockableEmployees"
-            :key="emp.id"
-            :value="emp.id"
-          >
-            {{ emp.fullName || emp.username }}
-          </option>
-        </select>
-
         <!-- Remount on target change: the panel loads its schedule onMounted. -->
-        <ClockInOutPanel
-          v-if="restaurantId && clockTargetId !== undefined"
-          :key="String(clockTargetId)"
-          :restaurant-id="restaurantId"
-          :employee-id="clockTargetId"
-          @clock-in="refreshAttendance"
-          @clock-out="refreshAttendance"
-        />
-      </div>
-      <div v-else class="text-center py-8">
-        <Clock class="mx-auto w-8 h-8 text-ios-text/15 mb-2" />
-        <p class="text-xs text-ios-text/70">
-          {{ t("employees.attendance.noClockableStaff") }}
-        </p>
-      </div>
-    </div>
-
-    <!-- Currently Working -->
-    <div>
-      <h3
-        class="text-sm font-semibold text-ios-text mb-3 flex items-center gap-2"
-      >
-        <div class="w-2 h-2 rounded-full bg-ios-green animate-pulse" />
-        {{ t("employees.attendance.working") }}
-        <span class="text-ios-text/70">({{ clockedInEmployees.length }})</span>
-      </h3>
-      <div
-        v-if="clockedInLoading"
-        class="flex items-center justify-center py-8"
-      >
-        <div
-          class="w-6 h-6 border-2 border-ios-blue border-t-transparent rounded-full animate-spin"
-        />
-      </div>
-      <div v-else-if="clockedInEmployees.length === 0" class="text-center py-8">
-        <Clock class="mx-auto w-8 h-8 text-ios-text/15 mb-2" />
-        <p class="text-xs text-ios-text/70">
-          {{ t("employees.attendance.noOneWorking") }}
-        </p>
-      </div>
-      <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        <div
-          v-for="emp in clockedInEmployees"
-          :key="emp.id"
-          class="flex items-center gap-3 p-3 bg-emerald-50/50 rounded-xl cursor-pointer hover:bg-emerald-50 transition-colors"
-          @click="navigateToDetail(emp.employeeId)"
-        >
-          <div class="relative">
-            <div
-              class="w-9 h-9 rounded-full bg-emerald-100 flex items-center justify-center text-xs font-semibold text-emerald-700"
-            >
-              {{ getEmployeeInitials(emp) }}
-            </div>
-            <span
-              class="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-ios-green border-2 border-white rounded-full"
-            >
-              <span
-                class="absolute inset-0 rounded-full bg-ios-green animate-ping opacity-40"
-              />
-            </span>
-          </div>
-          <div class="min-w-0 flex-1">
-            <p class="text-sm font-medium text-ios-text truncate">
-              {{ emp.employeeName || `Employee #${emp.employeeId}` }}
-            </p>
-            <p class="text-xs text-emerald-700">
-              {{ emp.clockInTime ? formatClockTime(emp.clockInTime) : "" }}
-              {{
-                emp.startTime && emp.endTime
-                  ? `(${emp.startTime} - ${emp.endTime})`
-                  : ""
-              }}
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- On Leave Today -->
-    <div>
-      <h3
-        class="text-sm font-semibold text-ios-text mb-3 flex items-center gap-2"
-      >
-        <div class="w-2 h-2 rounded-full bg-ios-orange" />
-        {{ t("employees.attendance.onLeave") }}
-        <span class="text-ios-text/70">({{ onLeaveEmployees.length }})</span>
-      </h3>
-      <div v-if="leaveLoading" class="flex items-center justify-center py-8">
-        <div
-          class="w-6 h-6 border-2 border-ios-blue border-t-transparent rounded-full animate-spin"
-        />
-      </div>
-      <div v-else-if="onLeaveEmployees.length === 0" class="text-center py-8">
-        <CalendarOff class="mx-auto w-8 h-8 text-ios-text/15 mb-2" />
-        <p class="text-xs text-ios-text/70">
-          {{ t("employees.attendance.noOneOnLeave") }}
-        </p>
-      </div>
-      <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        <div
-          v-for="emp in onLeaveEmployees"
-          :key="emp.employeeId"
-          class="flex items-center gap-3 p-3 bg-amber-50/50 rounded-xl"
-        >
-          <div
-            class="w-9 h-9 rounded-full bg-amber-100 flex items-center justify-center"
+        <div class="mb-4">
+          <label class="label" for="clock-target-select">
+            {{ t("employees.attendance.clockFor") }}
+          </label>
+          <select
+            id="clock-target-select"
+            v-model="clockTargetId"
+            data-testid="clock-target-select"
+            class="w-full"
           >
-            <CalendarOff class="w-4 h-4 text-amber-700" />
-          </div>
-          <div class="min-w-0 flex-1">
-            <p class="text-sm font-medium text-ios-text truncate">
-              {{
-                getEmployeeName(emp.employeeId) || `Employee #${emp.employeeId}`
-              }}
-            </p>
-            <p class="text-xs text-amber-700">{{ emp.leaveTypeName }}</p>
-          </div>
+            <option
+              v-for="emp in clockableEmployees"
+              :key="emp.id"
+              :value="emp.id"
+            >
+              {{ emp.fullName || emp.username }}
+            </option>
+          </select>
         </div>
+      </ClockInOutPanel>
+      <div v-else class="ui-panel ui-empty-state">
+        <Clock aria-hidden="true" />
+        <p>{{ t("employees.attendance.noClockableStaff") }}</p>
+      </div>
+
+      <div class="space-y-6">
+        <section class="ui-panel p-4">
+          <h2 class="text-base font-semibold">
+            {{ t("employees.attendance.working") }}
+            <span class="text-ios-secondary">
+              ({{ clockedInEmployees.length }})
+            </span>
+          </h2>
+          <div
+            v-if="clockedInLoading && !clockedInEmployees.length"
+            class="ui-skeleton mt-3 h-12"
+            role="status"
+            :aria-label="t('common.loading')"
+          />
+          <p
+            v-else-if="!clockedInEmployees.length"
+            class="mt-2 text-sm text-ios-secondary"
+          >
+            {{ t("employees.attendance.noOneWorking") }}
+          </p>
+          <ul v-else class="divide-y divide-ios-separator">
+            <li
+              v-for="emp in clockedInEmployees"
+              :key="emp.id"
+              class="flex items-center justify-between gap-3 py-2 text-sm"
+            >
+              <button
+                type="button"
+                class="ui-link min-w-0 truncate text-start"
+                @click="navigateToDetail(emp.employeeId)"
+              >
+                {{ emp.employeeName || t("leaves.card.unknownEmployee") }}
+              </button>
+              <span class="shrink-0 tabular-nums text-ios-secondary">
+                {{ emp.clockInTime ? formatClockTime(emp.clockInTime) : "" }}
+                {{
+                  emp.startTime && emp.endTime
+                    ? `(${emp.startTime} - ${emp.endTime})`
+                    : ""
+                }}
+              </span>
+            </li>
+          </ul>
+        </section>
+
+        <section class="ui-panel p-4">
+          <h2 class="text-base font-semibold">
+            {{ t("employees.attendance.onLeave") }}
+            <span class="text-ios-secondary">
+              ({{ onLeaveEmployees.length }})
+            </span>
+          </h2>
+          <div
+            v-if="leaveLoading && !onLeaveEmployees.length"
+            class="ui-skeleton mt-3 h-12"
+            role="status"
+            :aria-label="t('common.loading')"
+          />
+          <p
+            v-else-if="!onLeaveEmployees.length"
+            class="mt-2 text-sm text-ios-secondary"
+          >
+            {{ t("employees.attendance.noOneOnLeave") }}
+          </p>
+          <ul v-else class="divide-y divide-ios-separator">
+            <li
+              v-for="emp in onLeaveEmployees"
+              :key="emp.employeeId"
+              class="flex justify-between gap-3 py-3 text-sm"
+            >
+              <span class="min-w-0 truncate font-medium">
+                {{
+                  getEmployeeName(emp.employeeId) ||
+                  t("leaves.card.unknownEmployee")
+                }}
+              </span>
+              <span class="shrink-0 text-ios-secondary">
+                {{ emp.leaveTypeName }}
+              </span>
+            </li>
+          </ul>
+        </section>
       </div>
     </div>
   </div>
@@ -188,15 +155,10 @@ import { useI18n } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
 import { useEmployeeList } from "@/composables/useEmployeeList";
 import ClockInOutPanel from "@/components/scheduling/ClockInOutPanel.vue";
-import { getInitials } from "@/composables/useEmployeeDisplay";
 import { useDateFormatter } from "@/composables/useDateFormatter";
-import { Clock, CalendarOff } from "lucide-vue-next";
+import { Clock } from "lucide-vue-next";
 import type { EmployeeWithStatus } from "@/types/employee";
 import type { UserId } from "@/types/api-user";
-
-interface AttendanceSchedule {
-  employeeName?: string;
-}
 
 defineProps<{
   usersWithStatus?: EmployeeWithStatus[];
@@ -299,47 +261,23 @@ const attendanceStats = computed(() => {
   // failure rather than as "no shifts today".
   const rate = scheduled > 0 ? Math.round((present / scheduled) * 100) : null;
 
+  // Numbers stay in ink; only someone missing needs attention.
   return [
-    {
-      label: t("employees.attendance.totalActive"),
-      value: totalActive,
-      valueClass: "text-ios-text",
-    },
-    {
-      label: t("employees.attendance.scheduled"),
-      value: scheduled,
-      valueClass: "text-ios-text",
-    },
-    {
-      label: t("employees.attendance.present"),
-      value: present,
-      valueClass: "text-emerald-700",
-    },
-    {
-      label: t("employees.attendance.onLeave"),
-      value: onLeaveIds.size,
-      valueClass: "text-amber-700",
-    },
+    { label: t("employees.attendance.totalActive"), value: totalActive },
+    { label: t("employees.attendance.scheduled"), value: scheduled },
+    { label: t("employees.attendance.present"), value: present },
+    { label: t("employees.attendance.onLeave"), value: onLeaveIds.size },
     {
       label: t("employees.attendance.absent"),
       value: absent,
-      valueClass: "text-red-700",
+      alert: absent > 0,
     },
     {
       label: t("employees.attendance.rate"),
       value: rate === null ? "—" : `${rate}%`,
-      valueClass:
-        rate === null
-          ? "text-ios-text/70"
-          : rate >= 80
-            ? "text-emerald-700"
-            : "text-amber-700",
     },
   ];
 });
-
-const getEmployeeInitials = (schedule: AttendanceSchedule) =>
-  getInitials(schedule.employeeName || "");
 
 const getEmployeeName = (employeeId: UserId) => {
   const user = employeeList.users.value.find((u) => u.id === employeeId);
