@@ -62,8 +62,7 @@ import type {
  *
  * `menu_items.updated_at_ms` is INTEGER ms and Drizzle hands it back as a Date,
  * but the same value reaches this layer as an ISO string when it has been
- * through a JSON round-trip (the KV query cache, a fixture, a re-serialised
- * response). Comparing epoch ms sidesteps that entirely — comparing strings
+ * through a JSON round-trip (a fixture, a re-serialised response). Comparing epoch ms sidesteps that entirely — comparing strings
  * would treat "…Z" and "…+00:00" as different instants.
  */
 function toEpochMs(value: Date | string | number | null | undefined) {
@@ -86,7 +85,8 @@ export class MenuService implements IMenuService {
    *
    * `deferred` (set by the edge-cache middleware on menu writes) takes cache
    * clears off the request path too; realtime then rides behind them so no
-   * client is told to refetch into a still-cached copy.
+   * client is told to refetch into a still-cached copy. The database service
+   * names each restaurant it changed there.
    */
   constructor(
     private readonly env: Env,
@@ -95,7 +95,7 @@ export class MenuService implements IMenuService {
   ) {
     this.logger = new ConsoleLogger("MenuService");
     this.dbService = new DatabaseMenuService(env.DB, env);
-    if (deferred) this.dbService.deferCacheInvalidation(deferred);
+    if (deferred) this.dbService.reportMenuChangesTo(deferred.cleared);
     this.db = drizzle(env.DB);
   }
 
@@ -203,7 +203,7 @@ export class MenuService implements IMenuService {
 
   async getMenu(
     restaurantId: string,
-    options?: { includeUnavailable?: boolean; skipCache?: boolean },
+    options?: { includeUnavailable?: boolean },
   ): Promise<MenuStructure | null> {
     try {
       this.logger.info("Fetching complete menu", { restaurantId });
@@ -633,7 +633,7 @@ export class MenuService implements IMenuService {
     if (items.length === 0) return;
     const restaurantId = items[0].restaurantId;
     if (this.deferred) {
-      // Runs after the query-cache clears have settled: edge tier, then push.
+      // Edge tier first, then push.
       this.deferred.after.push(async () => {
         await invalidateRestaurantMenuEdgeCache(this.env, restaurantId);
         await this.broadcastAvailabilityChanges(items, restaurantId);

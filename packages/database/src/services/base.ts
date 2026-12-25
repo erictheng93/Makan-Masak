@@ -8,11 +8,6 @@ import { eq } from "drizzle-orm";
 import { ApiError, type CurrencyCode } from "@makanmasak/utils";
 import * as schema from "../schema";
 import {
-  QueryCache,
-  buildCacheKey,
-  type QueryCacheOptions,
-} from "../utils/query-cache";
-import {
   getConnectionManager,
   type ConnectionManager,
 } from "../utils/connection-manager";
@@ -124,19 +119,11 @@ export function isWebPushEnabled(
   return env.WEB_PUSH_ENABLED !== "false";
 }
 
-/** Where a request collects cache clears it settles after responding. */
-export interface CacheInvalidationSink {
-  pending: Promise<void>[];
-  replay: Array<() => Promise<unknown>>;
-  cleared: string[];
-}
-
 // 基礎服務類別
 export class BaseService {
   protected db: ReturnType<typeof drizzle<typeof schema>>;
   protected d1: D1Database;
   protected env: CloudflareEnv;
-  protected queryCache: QueryCache;
   protected connectionManager: ConnectionManager;
   protected softDelete: SoftDeleteService<typeof schema>;
 
@@ -171,65 +158,10 @@ export class BaseService {
       logger: env.NODE_ENV === "development",
     });
 
-    this.queryCache = new QueryCache(env.CACHE_KV);
     this.connectionManager = getConnectionManager();
     this.softDelete = new SoftDeleteService(this.db, {
       retentionDays: 90,
     });
-  }
-
-  /**
-   * Execute query with caching support
-   * For frequently accessed, read-only queries
-   */
-  protected async cachedQuery<T>(
-    cacheKey: string,
-    queryFn: () => Promise<T>,
-    options: QueryCacheOptions,
-  ): Promise<T> {
-    // A deferred invalidation from this same request may not have landed yet;
-    // read through to D1 rather than see (and re-cache) the pre-write copy.
-    if (this.deferredInvalidations?.pending.length) return queryFn();
-    return this.queryCache.getOrExecute(cacheKey, queryFn, options);
-  }
-
-  private deferredInvalidations?: CacheInvalidationSink;
-
-  /**
-   * Collect cache invalidations into `sink` instead of awaiting them, so a
-   * request can answer first and settle them (in order) after responding.
-   * `replay` receives a re-run of each clear, for a later sweep that removes
-   * a stale copy a concurrent reader wrote back while the first clear ran;
-   * `cleared` records what was cleared so callers can scope other cache tiers.
-   */
-  deferCacheInvalidation(sink: CacheInvalidationSink): void {
-    this.deferredInvalidations = sink;
-  }
-
-  /**
-   * Invalidate cache by key or tags
-   */
-  protected async invalidateCache(
-    keyOrTags: string | string[],
-    type: "key" | "tag" = "key",
-  ): Promise<void> {
-    const work = this.queryCache.invalidate(keyOrTags, type);
-    const sink = this.deferredInvalidations;
-    if (!sink) return work;
-    sink.pending.push(work);
-    sink.replay.push(() => this.queryCache.invalidate(keyOrTags, type));
-    sink.cleared.push(...(Array.isArray(keyOrTags) ? keyOrTags : [keyOrTags]));
-  }
-
-  /**
-   * Build consistent cache keys
-   */
-  protected buildCacheKey(
-    resource: string,
-    identifier: string | number,
-    suffix?: string,
-  ): string {
-    return buildCacheKey(resource, identifier, suffix);
   }
 
   /**

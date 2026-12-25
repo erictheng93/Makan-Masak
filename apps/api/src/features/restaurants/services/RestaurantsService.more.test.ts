@@ -178,7 +178,7 @@ describe("RestaurantsService login slug", () => {
     expect(mocks.db.update).not.toHaveBeenCalled();
   });
 
-  it("stores the normalized code and drops the cached restaurant", async () => {
+  it("stores the normalized code", async () => {
     mockSelectRows([]);
     const update = mockUpdateReturning([{ id: "restaurant-1" }]);
 
@@ -189,7 +189,6 @@ describe("RestaurantsService login slug", () => {
     expect(update.set).toHaveBeenCalledWith(
       expect.objectContaining({ loginSlug: "my-shop" }),
     );
-    expect(mocks.cache.delete).toHaveBeenCalledWith("restaurant:restaurant-1");
   });
 
   it("lets a restaurant re-save its own current code", async () => {
@@ -252,10 +251,8 @@ describe("RestaurantsService read-through wrappers", () => {
     vi.clearAllMocks();
   });
 
-  it("getRestaurant caches a hit, skips caching a miss, and hides database errors", async () => {
+  it("getRestaurant reads D1 with no KV copy, and hides database errors", async () => {
     const service = createService();
-    mocks.cache.get.mockResolvedValue(null);
-
     mocks.dbService.getRestaurant.mockResolvedValueOnce({
       id: "r1",
       name: "A",
@@ -263,15 +260,9 @@ describe("RestaurantsService read-through wrappers", () => {
     await expect(service.getRestaurant("r1")).resolves.toMatchObject({
       id: "r1",
     });
-    expect(mocks.cache.set).toHaveBeenCalledWith(
-      "restaurant:r1",
-      expect.objectContaining({ id: "r1" }),
-      expect.any(Number),
-    );
-
-    mocks.cache.set.mockClear();
     mocks.dbService.getRestaurant.mockResolvedValueOnce(null);
     await expect(service.getRestaurant("r2")).resolves.toBeNull();
+    expect(mocks.cache.get).not.toHaveBeenCalled();
     expect(mocks.cache.set).not.toHaveBeenCalled();
 
     mocks.dbService.getRestaurant.mockRejectedValueOnce(
@@ -348,7 +339,7 @@ describe("RestaurantsService shop QR wrappers", () => {
     vi.clearAllMocks();
   });
 
-  it("regenerate invalidates both the restaurant and shop-qr cache entries", async () => {
+  it("regenerate invalidates the shop-qr cache entry", async () => {
     mocks.dbService.regenerateShopQrCode.mockResolvedValue({
       qrCode: "SHOP-1",
       version: 2,
@@ -356,7 +347,6 @@ describe("RestaurantsService shop QR wrappers", () => {
 
     await createService().regenerateShopQrCode("r1");
 
-    expect(mocks.cache.delete).toHaveBeenCalledWith("restaurant:r1");
     expect(mocks.cache.delete).toHaveBeenCalledWith("restaurant:r1:shop-qr");
   });
 

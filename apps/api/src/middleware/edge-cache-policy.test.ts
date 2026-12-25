@@ -481,8 +481,8 @@ describe("isPublicApiCacheableRequest", () => {
   });
 
   // A menu write answers before its cache clears, but realtime must not go
-  // out until both tiers are clear, or a client refetches into a stale copy.
-  it("answers a menu write first, then clears query cache, edge cache, and only then pushes", async () => {
+  // out until the edge is clear, or a client refetches into a stale copy.
+  it("answers a menu write first, then clears the edge cache, and only then pushes", async () => {
     const order: string[] = [];
     vi.stubGlobal("caches", {
       default: {
@@ -501,17 +501,8 @@ describe("isPublicApiCacheableRequest", () => {
     };
     const app = new Hono();
     app.use("*", smartCacheMiddleware({ defaultTtl: 300 }));
-    let releaseQueryCache!: () => void;
     app.post("/api/v1/menu/:restaurantId/items", (c) => {
       const deferred = c.get("deferredCache");
-      deferred.pending.push(
-        new Promise<void>((resolve) => {
-          releaseQueryCache = () => {
-            order.push("query-cache");
-            resolve();
-          };
-        }),
-      );
       deferred.after.push(async () => {
         order.push("push");
       });
@@ -530,13 +521,11 @@ describe("isPublicApiCacheableRequest", () => {
     );
 
     expect(response.status).toBe(201);
-    expect(order).toEqual([]);
-    expect(executionCtx.waitUntil).toHaveBeenCalledOnce();
+    expect(order).not.toContain("push");
+    expect(executionCtx.waitUntil).toHaveBeenCalled();
 
-    releaseQueryCache();
     await settleDeferred(executionCtx.waitUntil);
     const firstPass = order.slice(0, order.indexOf("push") + 1);
-    expect(firstPass[0]).toBe("query-cache");
     expect(firstPass).toContain("edge");
     expect(firstPass.at(-1)).toBe("push");
   });
@@ -683,11 +672,8 @@ describe("menu writes without a restaurant in the URL", () => {
     );
     app.put("/api/v1/menu/items/:id", (c) => {
       price = 200;
-      // What the query-cache layer records when the item's restaurant clears.
-      c.get("deferredCache").cleared.push(
-        "menu:restaurant-1",
-        "restaurant:restaurant-1",
-      );
+      // What the database service reports for the item's restaurant.
+      c.get("deferredCache").cleared.push("restaurant:restaurant-1");
       return c.json({ success: true });
     });
     const env = { CACHE_KV: cacheKv };
@@ -770,7 +756,7 @@ describe("coupon writes", () => {
     return { app, env, executionCtx, kvDelete };
   }
 
-  it("answers before the edge clear, then clears the customer coupon list the route scoped", async () => {
+  it("clears the customer coupon list the route scoped, after responding", async () => {
     const { app, env, executionCtx, kvDelete } = setup();
     let active = true;
     app.get("/api/v1/coupons/available/:restaurantId", (c) =>
@@ -778,15 +764,8 @@ describe("coupon writes", () => {
     );
     // No user on the context (an admin write): only the route's recorded
     // scope can name the restaurant.
-    let release!: () => void;
     app.post("/api/v1/coupons/:id/deactivate", (c) => {
       active = false;
-      // Stands in for a query-cache clear still in flight at response time.
-      c.get("deferredCache").pending.push(
-        new Promise<void>((resolve) => {
-          release = resolve;
-        }),
-      );
       c.get("deferredCache").cleared.push("restaurant:restaurant-1");
       return c.json({ success: true });
     });
@@ -813,8 +792,6 @@ describe("coupon writes", () => {
     );
 
     expect(res.status).toBe(200);
-    expect(kvDelete).not.toHaveBeenCalled(); // edge clear waits on the query cache
-    release();
     await settleDeferred(executionCtx.waitUntil);
     expect(kvDelete).toHaveBeenCalledWith(
       "GET:/api/v1/coupons/available/restaurant-1:",

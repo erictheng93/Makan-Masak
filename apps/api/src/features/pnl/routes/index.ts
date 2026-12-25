@@ -10,7 +10,6 @@ import {
   validateQuery,
 } from "../../../shared/middleware";
 import { forbidden, notFound } from "../../../shared/utils/api-error";
-import { KVCacheService } from "../../../core/cache";
 import { invalidateRestaurantMenuEdgeCache } from "../../../middleware/edge-cache";
 import { PnlService } from "../services/PnlService";
 import {
@@ -126,14 +125,8 @@ app.put(
       },
       () => new PnlService(c.env.DB).setRates(restaurantId, body),
     );
-    // GET /restaurants/:id serves settings from two caches: RestaurantsService's
-    // KV row and the edge response cache. Drop both, as restaurant writes do.
-    if (c.env.CACHE_KV) {
-      await new KVCacheService(c.env.CACHE_KV).delete(
-        `restaurant:${restaurantId}`,
-      );
-      await invalidateRestaurantMenuEdgeCache(c.env, restaurantId);
-    }
+    // GET /restaurants/:id serves these settings through the edge cache.
+    await invalidateRestaurantMenuEdgeCache(c.env, restaurantId);
     return c.json({ success: true, data });
   },
 );
