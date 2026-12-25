@@ -1385,7 +1385,7 @@
     "formTitle": "留下你的评价",
     "ratingLabel": "整体评分",
     "ratingHint": "请先选择星级",
-    "starLabel": "{count} 星",
+    "starLabel": "{count} 颗星",
     "contentLabel": "想说些什么？（选填）",
     "contentPlaceholder": "餐点、服务或用餐环境如何？",
     "contentCounter": "{current}/{max}",
