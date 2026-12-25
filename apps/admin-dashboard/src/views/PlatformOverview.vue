@@ -5,7 +5,7 @@
       <p>{{ t("platform.description") }}</p>
     </header>
 
-    <dl v-if="!isLoading && !loadError" class="ui-stat-strip">
+    <dl v-if="!isLoading && !loadError" class="ui-stat-strip !grid-cols-3">
       <div class="ui-stat">
         <dt>{{ t("platform.totalRestaurants") }}</dt>
         <dd class="ui-stat-value">{{ restaurants.length }}</dd>
@@ -38,7 +38,7 @@
       </div>
 
       <div v-if="loadError" class="ui-empty-state" role="alert">
-        <TriangleAlert aria-hidden="true" />
+        <AlertTriangle aria-hidden="true" />
         <h2>{{ t("platform.loadFailed") }}</h2>
         <button
           type="button"
@@ -124,7 +124,7 @@ import { useRouter } from "vue-router";
 import { useI18n } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
 import { api, unwrapApiList } from "@/services/api";
-import { Search, Store, TriangleAlert } from "lucide-vue-next";
+import { Search, Store, AlertTriangle } from "lucide-vue-next";
 
 interface RestaurantItem {
   id: number | string;
