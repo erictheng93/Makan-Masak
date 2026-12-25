@@ -1,49 +1,49 @@
 <template>
-  <div class="ui-page">
-    <p v-if="reportError" role="alert">{{ reportError }}</p>
-    <!-- 結帳操作列 -->
-    <div
-      class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
-    >
-      <div class="flex flex-wrap items-center gap-3">
-        <!-- 班次資訊 -->
-        <div class="bg-blue-50 px-4 py-2 rounded-2xl">
-          <p class="text-sm text-blue-800 font-medium">
-            {{ t("cashier.shift") }}: {{ currentShift.id || "—" }}
-          </p>
-          <p class="text-xs text-blue-700">
-            <span data-testid="cashier-shift-times">{{ shiftTimeRange }}</span>
-          </p>
+  <div class="flex min-w-0 flex-col gap-4">
+    <div class="ui-toolbar justify-between">
+      <dl class="flex min-w-0 flex-wrap gap-x-8 gap-y-2">
+        <div data-testid="cashier-shift">
+          <dt class="text-xs text-ios-secondary">{{ t("cashier.shift") }}</dt>
+          <dd class="text-base font-semibold">
+            <template v-if="currentShift.id">
+              {{ currentShift.registerName || t("pos.register") }}
+              <span
+                class="text-sm font-normal text-ios-secondary"
+                data-testid="cashier-shift-times"
+              >
+                {{ t("cashier.shiftStarted") }} {{ shiftStartedAt }}
+              </span>
+            </template>
+            <template v-else>—</template>
+          </dd>
         </div>
-
-        <!-- 今日業績 -->
-        <div class="bg-green-50 px-4 py-2 rounded-2xl">
-          <p class="text-sm text-gray-500">
+        <div>
+          <dt class="text-xs text-ios-secondary">
             {{ t("cashier.todayPerformance") }}
-          </p>
-          <p
+          </dt>
+          <dd
             data-testid="cashier-today-revenue"
-            class="text-lg font-semibold text-ios-green"
+            class="text-base font-semibold tabular-nums"
             role="status"
             :aria-label="todayRevenueUnavailableLabel"
             :title="todayRevenueUnavailableLabel"
           >
             {{ todayRevenue === null ? "—" : formatPrice(todayRevenue) }}
-          </p>
+          </dd>
         </div>
-      </div>
-
-      <!-- 功能按鈕 -->
+      </dl>
       <div class="flex flex-wrap items-center gap-2">
         <button
+          type="button"
           data-testid="cashier-open-shift-report"
           :disabled="isProcessing || !currentShift.id"
-          class="btn-primary"
+          class="btn-secondary"
           @click="openShiftReport"
         >
           {{ t("cashier.shiftReport") }}
         </button>
         <button
+          type="button"
           data-testid="cashier-open-refund"
           :disabled="isProcessing"
           class="btn-secondary"
@@ -53,51 +53,78 @@
         </button>
       </div>
     </div>
+    <p v-if="reportError" role="alert" class="ui-field-error">
+      {{ reportError }}
+    </p>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-      <!-- 左側：待結帳訂單列表 -->
-      <div class="lg:col-span-2">
-        <div class="ui-panel">
-          <div class="p-6 border-b border-gray-200">
-            <div
-              class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <h2 class="text-xl font-semibold text-gray-900">
-                {{ t("cashier.pendingOrders") }}
-              </h2>
-              <div class="flex w-full min-w-0 items-center gap-2 sm:w-auto">
-                <div class="relative min-w-0 flex-1 sm:flex-none">
-                  <MagnifyingGlassIcon
-                    class="absolute left-3 top-3 h-4 w-4 text-gray-400"
-                  />
-                  <input
-                    v-model="searchQuery"
-                    type="text"
-                    :placeholder="t('cashier.searchPlaceholder')"
-                    class="w-full pl-10 sm:w-56"
-                  />
-                </div>
-                <button
-                  :aria-label="t('common.refresh')"
-                  class="btn-secondary btn-icon"
-                  @click="refreshOrders"
-                >
-                  <ArrowPathIcon class="h-5 w-5" />
-                </button>
-              </div>
+    <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start">
+      <section class="ui-panel" data-testid="cashier-pending-orders">
+        <div class="ui-toolbar justify-between p-4">
+          <h2 class="text-base font-semibold">
+            {{ t("cashier.pendingOrders") }}
+          </h2>
+          <div class="flex min-w-0 flex-1 items-center justify-end gap-2">
+            <div class="relative min-w-0 max-w-64 flex-1">
+              <MagnifyingGlassIcon
+                class="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-ios-tertiary"
+                aria-hidden="true"
+              />
+              <input
+                v-model="searchQuery"
+                type="search"
+                :aria-label="t('cashier.searchPlaceholder')"
+                :placeholder="t('cashier.searchPlaceholder')"
+                class="w-full pl-10"
+              />
             </div>
+            <button
+              type="button"
+              :aria-label="t('common.refresh')"
+              class="btn-secondary btn-icon"
+              @click="refreshOrders"
+            >
+              <ArrowPathIcon class="h-5 w-5" />
+            </button>
           </div>
+        </div>
 
-          <div class="divide-y divide-gray-200">
+        <div v-if="!ordersLoaded" class="space-y-3 p-4" aria-busy="true">
+          <div v-for="n in 4" :key="n" class="ui-skeleton h-14" />
+        </div>
+        <div
+          v-else-if="ordersFailed && orders.length === 0"
+          class="ui-empty-state"
+          role="alert"
+        >
+          <p>{{ t("cashier.ordersLoadFailed") }}</p>
+          <button type="button" class="btn-secondary" @click="refreshOrders">
+            {{ t("common.retry") }}
+          </button>
+        </div>
+        <div v-else-if="filteredOrders.length === 0" class="ui-empty-state">
+          <ShoppingBagIcon aria-hidden="true" />
+          <template v-if="searchQuery">
+            <h3>{{ t("cashier.noMatches") }}</h3>
+            <p>{{ t("cashier.noMatchesHint") }}</p>
+            <button
+              type="button"
+              class="btn-secondary"
+              data-testid="cashier-clear-search"
+              @click="searchQuery = ''"
+            >
+              {{ t("cashier.clearSearch") }}
+            </button>
+          </template>
+          <template v-else>
+            <h3>{{ t("cashier.noPendingOrders") }}</h3>
+            <p>{{ t("cashier.noOrdersHint") }}</p>
+          </template>
+        </div>
+        <ul v-else class="divide-y divide-ios-separator">
+          <li v-for="order in filteredOrders" :key="order.id">
             <div
-              v-for="order in filteredOrders"
-              :key="order.id"
-              :class="[
-                'p-6 cursor-pointer hover:bg-gray-50 transition-colors',
-                selectedOrder?.id === order.id
-                  ? 'bg-blue-50 border-l-4 border-blue-500'
-                  : '',
-              ]"
+              class="flex min-h-16 cursor-pointer items-center justify-between gap-3 p-4"
+              :class="selectedOrder?.id === order.id && 'bg-primary-50'"
               role="button"
               tabindex="0"
               :aria-disabled="isProcessing"
@@ -106,881 +133,802 @@
               @keydown.enter.prevent="selectOrder(order)"
               @keydown.space.prevent="selectOrder(order)"
             >
-              <div class="ui-toolbar flex items-center justify-between">
-                <div class="flex items-center">
-                  <div class="flex-shrink-0">
-                    <div
-                      class="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center"
-                    >
-                      <DocumentTextIcon class="w-5 h-5 text-blue-700" />
-                    </div>
-                  </div>
-                  <div class="ml-4">
-                    <div class="flex items-center">
-                      <h3 class="text-lg font-medium text-gray-900">
-                        {{ order.orderNumber }}
-                      </h3>
-                      <span
-                        :class="getOrderStatusClass(order.status)"
-                        class="ml-2 px-2 py-1 text-xs font-medium rounded-full"
-                      >
-                        {{ getOrderStatusText(order.status) }}
-                      </span>
-                    </div>
-                    <div class="flex items-center mt-1 text-sm text-gray-500">
-                      <MapPinIcon class="w-4 h-4 mr-1" />
-                      <span>{{
-                        order.tableNumber
-                          ? `${t("cashier.tableNumber")} ${order.tableNumber}`
-                          : t("cashier.takeaway")
-                      }}</span>
-                      <span class="mx-2">•</span>
-                      <ClockIcon class="w-4 h-4 mr-1" />
-                      <span>{{ formatClockTime(order.createdAt) }}</span>
-                    </div>
-                  </div>
-                </div>
-                <div class="text-right">
-                  <p class="text-xl font-bold text-gray-900">
-                    {{ formatPrice(order.totalAmount) }}
-                  </p>
-                  <p class="text-sm text-gray-500">
-                    {{ t("cashier.itemCount", { count: order.items.length }) }}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <!-- 空狀態 -->
-            <div v-if="filteredOrders.length === 0" class="p-12 text-center">
-              <ShoppingBagIcon class="mx-auto h-12 w-12 text-gray-400 mb-4" />
-              <h3 class="text-lg font-medium text-gray-900 mb-2">
-                {{ t("cashier.noPendingOrders") }}
-              </h3>
-              <p class="text-gray-500">{{ t("cashier.allOrdersCompleted") }}</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 右側：結帳區域 -->
-      <div class="space-y-6">
-        <!-- 選中的訂單詳情 -->
-        <div class="ui-panel">
-          <div class="p-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">
-              {{
-                selectedOrder
-                  ? t("cashier.orderDetails")
-                  : t("cashier.selectOrder")
-              }}
-            </h3>
-
-            <div v-if="selectedOrder">
-              <!-- 訂單基本信息 -->
-              <div class="mb-6">
-                <div class="ui-toolbar flex items-center justify-between mb-4">
-                  <h4 class="font-medium text-gray-900">
-                    {{ selectedOrder.orderNumber }}
-                  </h4>
-                  <span
-                    :class="getOrderStatusClass(selectedOrder.status)"
-                    class="px-2 py-1 text-xs font-medium rounded-full"
-                  >
-                    {{ getOrderStatusText(selectedOrder.status) }}
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="text-base font-semibold">
+                    {{ order.orderNumber }}
+                  </h3>
+                  <span :class="orderStatusBadge(order.status)">
+                    {{ getOrderStatusText(order.status) }}
                   </span>
                 </div>
-                <div class="text-sm text-gray-600 space-y-1">
-                  <div class="ui-toolbar flex justify-between">
-                    <span>{{ t("cashier.tableNumber") }}:</span>
-                    <span>{{
-                      selectedOrder.tableNumber || t("cashier.takeaway")
-                    }}</span>
-                  </div>
-                  <div class="ui-toolbar flex justify-between">
-                    <span>{{ t("cashier.orderTime") }}:</span>
-                    <span>{{ formatDateTime(selectedOrder.createdAt) }}</span>
-                  </div>
-                  <div class="ui-toolbar flex justify-between">
-                    <span>{{ t("cashier.customer") }}:</span>
-                    <span>{{
-                      selectedOrder.customerName || t("cashier.customer")
-                    }}</span>
-                  </div>
-                </div>
+                <p class="mt-1 text-sm text-ios-secondary">
+                  {{ tableLabel(order) }} · {{ formatWhen(order.createdAt) }}
+                </p>
               </div>
-
-              <!-- 商品清單 -->
-              <div class="mb-6">
-                <h5 class="font-medium text-gray-900 mb-3">
-                  {{ t("cashier.itemList") }}
-                </h5>
-                <div class="space-y-2">
-                  <div
-                    v-for="item in selectedOrder.items"
-                    :key="item.id"
-                    class="ui-toolbar flex justify-between text-sm"
-                  >
-                    <div>
-                      <span class="font-medium">{{ item.menuItemName }}</span>
-                      <span class="text-gray-500 ml-2"
-                        >x{{ item.quantity }}</span
-                      >
-                    </div>
-                    <span>{{ formatPrice(item.totalPrice) }}</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- 金額計算 -->
-              <div class="border-t border-gray-200 pt-4 space-y-2">
-                <div class="ui-toolbar flex justify-between text-sm">
-                  <span>{{ t("cashier.subtotal") }}:</span>
-                  <span>{{ formatPrice(selectedOrder.subtotal) }}</span>
-                </div>
-                <div class="ui-toolbar flex justify-between text-sm">
-                  <span>{{ t("cashier.serviceCharge") }}:</span>
-                  <span>{{ formatPrice(selectedOrder.serviceCharge) }}</span>
-                </div>
-                <div class="ui-toolbar flex justify-between text-sm">
-                  <span>{{ t("cashier.tax") }}:</span>
-                  <span>{{ formatPrice(selectedOrder.taxAmount) }}</span>
-                </div>
-                <div
-                  v-if="
-                    selectedOrder.discountAmount > 0 ||
-                    selectedOrder.appliedCoupons?.length
-                  "
-                  class="text-sm text-green-700"
-                >
-                  <div
-                    v-for="coupon in selectedOrder.appliedCoupons"
-                    :key="coupon.couponId"
-                    data-testid="applied-coupon"
-                    class="ui-toolbar flex justify-between"
-                  >
-                    <span>{{ coupon.name }} ({{ coupon.code }})</span>
-                    <span>-{{ formatPrice(coupon.discountAmount) }}</span>
-                  </div>
-                  <div
-                    v-if="!selectedOrder.appliedCoupons?.length"
-                    class="ui-toolbar flex justify-between"
-                  >
-                    <span
-                      >{{ t("cashier.discount")
-                      }}<template v-if="selectedOrder.couponCode">
-                        ({{ selectedOrder.couponCode }})</template
-                      >:</span
-                    >
-                    <span
-                      >-{{ formatPrice(selectedOrder.discountAmount) }}</span
-                    >
-                  </div>
-                </div>
-                <div
-                  class="ui-toolbar flex justify-between text-lg font-bold text-gray-900 pt-2 border-t border-gray-200"
-                >
-                  <span>{{ t("cashier.total") }}:</span>
-                  <span>{{ formatPrice(selectedOrder.totalAmount) }}</span>
-                </div>
+              <div class="shrink-0 text-end tabular-nums">
+                <p class="text-lg font-semibold">
+                  {{ formatPrice(order.totalAmount) }}
+                </p>
+                <p class="text-xs text-ios-secondary">
+                  {{ t("cashier.itemCount", { count: order.items.length }) }}
+                </p>
               </div>
             </div>
+          </li>
+        </ul>
+      </section>
 
-            <div v-else class="text-center py-8">
-              <CursorArrowRaysIcon
-                class="mx-auto h-12 w-12 text-gray-400 mb-2"
-              />
-              <p class="text-gray-500">{{ t("cashier.pleaseSelectOrder") }}</p>
+      <!-- A column beside the list on wide screens, a sheet on phones. -->
+      <component
+        :is="isCompact ? AppDialog : 'section'"
+        v-bind="paymentPanel"
+        @close="closeOrder"
+      >
+        <template v-if="selectedOrder">
+          <div
+            class="min-h-28 space-y-2 lg:flex-1 lg:overflow-y-auto lg:p-4 lg:pb-2"
+            data-testid="cashier-order-details"
+          >
+            <div
+              v-if="!isCompact"
+              class="flex items-center justify-between gap-2"
+            >
+              <h2 class="text-base font-semibold">
+                {{ selectedOrder.orderNumber }}
+              </h2>
+              <span :class="orderStatusBadge(selectedOrder.status)">
+                {{ getOrderStatusText(selectedOrder.status) }}
+              </span>
             </div>
+            <p class="text-sm text-ios-secondary">
+              {{ tableLabel(selectedOrder) }} ·
+              {{ formatWhen(selectedOrder.createdAt) }}
+              <template v-if="selectedOrder.customerName">
+                · {{ selectedOrder.customerName }}
+              </template>
+            </p>
+            <ul class="space-y-1 text-sm">
+              <li
+                v-for="item in selectedOrder.items"
+                :key="item.id"
+                class="flex justify-between gap-3"
+              >
+                <span>{{ item.menuItemName }} × {{ item.quantity }}</span>
+                <span class="tabular-nums">{{
+                  formatPrice(item.totalPrice)
+                }}</span>
+              </li>
+            </ul>
+            <dl
+              class="space-y-1 border-t border-ios-separator pt-2 text-sm text-ios-secondary"
+            >
+              <div class="flex justify-between gap-3">
+                <dt>{{ t("cashier.subtotal") }}</dt>
+                <dd>{{ formatPrice(selectedOrder.subtotal) }}</dd>
+              </div>
+              <div
+                v-if="selectedOrder.serviceCharge"
+                class="flex justify-between gap-3"
+              >
+                <dt>{{ t("cashier.serviceCharge") }}</dt>
+                <dd>{{ formatPrice(selectedOrder.serviceCharge) }}</dd>
+              </div>
+              <div
+                v-if="selectedOrder.taxAmount"
+                class="flex justify-between gap-3"
+              >
+                <dt>{{ t("cashier.tax") }}</dt>
+                <dd>{{ formatPrice(selectedOrder.taxAmount) }}</dd>
+              </div>
+              <div
+                v-for="coupon in selectedOrder.appliedCoupons"
+                :key="coupon.couponId"
+                data-testid="applied-coupon"
+                class="flex justify-between gap-3 text-ios-green"
+              >
+                <dt>{{ coupon.name }} ({{ coupon.code }})</dt>
+                <dd>-{{ formatPrice(coupon.discountAmount) }}</dd>
+              </div>
+              <div
+                v-if="
+                  selectedOrder.discountAmount > 0 &&
+                  !selectedOrder.appliedCoupons?.length
+                "
+                class="flex justify-between gap-3 text-ios-green"
+              >
+                <dt>
+                  {{ t("cashier.discount")
+                  }}<template v-if="selectedOrder.couponCode">
+                    ({{ selectedOrder.couponCode }})</template
+                  >
+                </dt>
+                <dd>-{{ formatPrice(selectedOrder.discountAmount) }}</dd>
+              </div>
+            </dl>
           </div>
-        </div>
 
-        <!-- 付款方式選擇 -->
-        <div v-if="selectedOrder" class="ui-panel">
-          <div class="p-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">
-              {{ t("cashier.paymentMethod") }}
-            </h3>
+          <div
+            class="space-y-3 border-t border-ios-separator pt-3 max-lg:mt-3 lg:p-4"
+          >
+            <!--
+              現金進位（#405）。馬幣現金收到最接近的 5 sen，所以應付跟訂單總額
+              差最多 2 sen；把訂單總額與調整值攤開，收銀員才看得出應付金額是
+              怎麼來的。沒有調整時只印「應付金額」。
+            -->
+            <dl
+              v-if="cashRoundingAdjustmentCents !== 0"
+              class="space-y-1 text-sm text-ios-secondary"
+            >
+              <div class="flex justify-between gap-3">
+                <dt>{{ t("cashier.orderTotal") }}</dt>
+                <dd>{{ formatPrice(selectedOrder.totalAmount) }}</dd>
+              </div>
+              <div class="flex justify-between gap-3">
+                <dt>{{ t("cashier.cashRounding") }}</dt>
+                <dd data-testid="cash-rounding-adjustment">
+                  {{ formattedCashRoundingAdjustment }}
+                </dd>
+              </div>
+            </dl>
+            <div class="flex flex-wrap items-baseline justify-between gap-x-3">
+              <span class="text-sm font-medium">{{
+                t("cashier.amountDue")
+              }}</span>
+              <span
+                data-testid="cash-amount-due"
+                class="text-4xl font-bold tracking-tight tabular-nums"
+                >{{ formatPrice(amountDueCents / 100) }}</span
+              >
+            </div>
 
-            <div class="grid grid-cols-2 gap-3 mb-4">
+            <div
+              class="ui-tabs !w-full"
+              role="group"
+              :aria-label="t('cashier.paymentMethod')"
+            >
               <button
                 v-for="method in paymentMethods"
                 :key="method.id"
-                :class="[
-                  'flex flex-col items-center p-4 border-2 rounded-lg transition-colors',
-                  selectedPaymentMethod === method.id
-                    ? 'border-blue-500 bg-blue-50'
-                    : 'border-gray-200 hover:border-gray-300',
-                ]"
+                type="button"
+                class="flex-1"
+                :aria-pressed="selectedPaymentMethod === method.id"
                 :data-selected="selectedPaymentMethod === method.id"
                 :disabled="isProcessing"
                 @click="selectedPaymentMethod = method.id"
               >
-                <component :is="method.icon" class="w-6 h-6 mb-2" />
-                <span class="text-sm font-medium">{{ method.name }}</span>
+                <component :is="method.icon" class="h-4 w-4" />
+                {{ method.name }}
               </button>
             </div>
 
-            <!-- 現金付款輸入 -->
-            <div v-if="selectedPaymentMethod === 'cash'" class="mb-4">
-              <label
-                for="cash-received"
-                class="block text-sm font-medium text-gray-700 mb-2"
-                >{{ t("cashier.amountReceived") }}</label
-              >
+            <div v-if="selectedPaymentMethod === 'cash'" class="space-y-2">
+              <label for="cash-received" class="label">{{
+                t("cashier.amountReceived")
+              }}</label>
               <div class="relative">
-                <span class="absolute left-3 top-3 text-gray-500">{{
-                  currencySymbol
-                }}</span>
+                <span
+                  class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ios-secondary"
+                  >{{ currencySymbol }}</span
+                >
                 <input
                   id="cash-received"
                   v-model.number="cashReceived"
                   data-testid="received-amount"
                   :disabled="isProcessing"
                   type="number"
+                  inputmode="decimal"
                   :step="inputStep"
                   min="0"
-                  class="w-full pl-10"
+                  class="w-full pl-14 !text-lg tabular-nums"
                   :placeholder="inputPlaceholder"
                 />
               </div>
-              <div
-                v-if="cashReceived > 0"
-                class="mt-2 p-3 bg-gray-50 rounded-lg"
-              >
-                <!--
-                  現金進位（#405）。馬幣現金收到最接近的 5 sen，所以應付跟
-                  訂單總額差最多 2 sen；把訂單總額與調整值攤開，收銀員才看得出
-                  應付金額是怎麼來的。沒有調整時（台幣、越南盾、所有電子支付）
-                  只印原來那一行「應付金額」，畫面完全不變。
-                -->
-                <template v-if="cashRoundingAdjustmentCents !== 0">
-                  <div class="ui-toolbar flex justify-between text-sm">
-                    <span>{{ t("cashier.orderTotal") }}:</span>
-                    <span class="font-medium">{{
-                      formatPrice(selectedOrder.totalAmount)
-                    }}</span>
-                  </div>
-                  <div class="ui-toolbar flex justify-between text-sm">
-                    <span>{{ t("cashier.cashRounding") }}:</span>
-                    <span
-                      data-testid="cash-rounding-adjustment"
-                      class="font-medium text-ios-secondary"
-                      >{{ formattedCashRoundingAdjustment }}</span
-                    >
-                  </div>
-                </template>
-                <div class="ui-toolbar flex justify-between text-sm">
-                  <span>{{ t("cashier.amountDue") }}:</span>
-                  <span data-testid="cash-amount-due" class="font-medium">{{
-                    formatPrice(amountDueCents / 100)
-                  }}</span>
-                </div>
-                <div class="ui-toolbar flex justify-between text-sm">
-                  <span>{{ t("cashier.received") }}:</span>
-                  <span class="font-medium">{{
-                    formatPrice(cashReceived)
-                  }}</span>
-                </div>
-                <div
-                  class="ui-toolbar flex justify-between text-lg font-bold mt-1 pt-1 border-t border-gray-200"
+              <div class="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  class="btn-secondary btn-sm"
+                  data-testid="cash-quick-exact"
+                  :disabled="isProcessing"
+                  @click="cashReceived = amountDueCents / 100"
                 >
-                  <span>{{ t("cashier.change") }}:</span>
+                  {{ t("cashier.exact") }}
+                </button>
+                <button
+                  v-for="note in quickNotes"
+                  :key="note"
+                  type="button"
+                  class="btn-secondary btn-sm tabular-nums"
+                  :data-testid="`cash-quick-${note}`"
+                  :disabled="isProcessing || toCents(note) < amountDueCents"
+                  @click="cashReceived = note"
+                >
+                  {{ formatPrice(note) }}
+                </button>
+              </div>
+              <!-- Fixed height: the pay button must not move while typing. -->
+              <div class="flex min-h-9 items-center">
+                <p
+                  v-if="cashPaymentBlockedReason"
+                  data-testid="cash-insufficient"
+                  role="status"
+                  class="text-sm font-medium text-ios-red"
+                >
+                  {{ cashPaymentBlockedReason }}
+                </p>
+                <p v-else class="flex w-full items-baseline justify-between">
+                  <span class="text-sm font-medium">{{
+                    t("cashier.change")
+                  }}</span>
                   <span
                     data-testid="cash-change"
-                    :class="change >= 0 ? 'text-green-700' : 'text-red-700'"
+                    class="text-2xl font-bold tabular-nums"
+                    >{{ formatPrice(change) }}</span
                   >
-                    {{ formatPrice(change) }}
-                  </span>
-                </div>
-              </div>
-              <p
-                v-if="cashPaymentBlockedReason"
-                data-testid="cash-insufficient"
-                role="status"
-                class="mt-2 text-sm font-medium text-red-700"
-              >
-                {{ cashPaymentBlockedReason }}
-              </p>
-            </div>
-
-            <!-- 結帳按鈕 -->
-            <div class="space-y-3">
-              <div
-                v-if="paymentError"
-                data-testid="payment-error"
-                role="alert"
-                class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700"
-              >
-                {{ paymentError }}
-              </div>
-
-              <p
-                v-if="shiftRequired"
-                data-testid="shift-required"
-                role="status"
-                class="text-sm font-medium text-red-700"
-              >
-                <router-link to="/dashboard/pos/management" class="underline">{{
-                  t("cashier.shiftRequired")
-                }}</router-link>
-              </p>
-
-              <button
-                :disabled="!canProcessPayment || isProcessing"
-                data-testid="pay-btn"
-                class="btn-primary btn-lg w-full"
-                @click="processPayment"
-              >
-                {{ t("cashier.confirmPayment") }}
-              </button>
-
-              <div class="grid grid-cols-2 gap-3">
-                <button
-                  :disabled="isProcessing"
-                  class="btn-primary"
-                  @click="applyDiscount"
-                >
-                  {{ t("cashier.applyDiscount") }}
-                </button>
-                <button
-                  :disabled="isProcessing"
-                  class="btn-secondary"
-                  @click="printReceipt"
-                >
-                  {{ t("cashier.printReceipt") }}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 班次報告模態框 -->
-    <div
-      v-if="showShiftReport"
-      class="shift-print fixed inset-0 z-50 overflow-y-auto"
-    >
-      <div class="flex items-center justify-center min-h-screen px-4">
-        <div
-          class="fixed inset-0 bg-black opacity-30"
-          @click="closeShiftReport"
-        />
-        <div
-          class="ui-panel relative bg-white rounded-lg shadow-xl max-w-2xl w-full p-6"
-        >
-          <div class="ui-toolbar flex items-center justify-between mb-6">
-            <h3 class="text-xl font-semibold text-gray-900">
-              {{ t("cashier.shiftReport") }}
-            </h3>
-            <button
-              :aria-label="t('common.close')"
-              class="btn-ghost btn-icon"
-              @click="closeShiftReport"
-            >
-              <XMarkIcon class="w-6 h-6" />
-            </button>
-          </div>
-
-          <div class="space-y-6">
-            <!-- 班次基本資訊 -->
-            <div class="grid grid-cols-2 gap-4">
-              <div class="bg-blue-50 p-4 rounded-lg">
-                <h4 class="font-medium text-blue-900 mb-2">
-                  {{ t("cashier.shiftInfo") }}
-                </h4>
-                <div class="text-sm text-blue-800 space-y-1">
-                  <p>{{ t("cashier.shift") }}: {{ shiftReport.name }}</p>
-                  <p>
-                    {{ t("cashier.time") }}: {{ shiftReport.startTime }} -
-                    {{ shiftReport.endTime }}
-                  </p>
-                  <p>
-                    {{ t("cashier.cashierName") }}:
-                    {{ shiftReport.cashierName }}
-                  </p>
-                </div>
-              </div>
-              <div class="bg-green-50 p-4 rounded-lg">
-                <h4 class="font-medium text-green-900 mb-2">
-                  {{ t("cashier.revenueTotal") }}
-                </h4>
-                <div class="text-sm text-green-800 space-y-1">
-                  <p>
-                    {{ t("cashier.cash") }}:
-                    {{ formatPrice(shiftReport.cashTotal) }}
-                  </p>
-                  <p>
-                    {{ t("cashier.card") }}:
-                    {{ formatPrice(shiftReport.cardTotal) }}
-                  </p>
-                  <p>
-                    {{ t("cashier.digitalPayment") }}:
-                    {{ formatPrice(shiftReport.digitalTotal) }}
-                  </p>
-                  <p class="font-bold text-lg pt-1 border-t border-green-200">
-                    {{ t("cashier.total") }}:
-                    {{ formatPrice(shiftReport.totalRevenue) }}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <!-- 交易明細 -->
-            <div>
-              <h4 class="font-medium text-gray-900 mb-3">
-                {{ t("cashier.transactionDetails") }}
-              </h4>
-              <div class="grid grid-cols-3 gap-4 text-center">
-                <div class="bg-gray-50 p-3 rounded">
-                  <p class="text-sm text-gray-600">
-                    {{ t("cashier.totalOrders") }}
-                  </p>
-                  <p class="text-2xl font-bold text-gray-900">
-                    {{ shiftReport.totalOrders }}
-                  </p>
-                </div>
-                <div class="bg-gray-50 p-3 rounded">
-                  <p class="text-sm text-gray-600">
-                    {{ t("cashier.avgOrderValue") }}
-                  </p>
-                  <p class="text-2xl font-bold text-gray-900">
-                    {{ formatPrice(shiftReport.avgOrderValue) }}
-                  </p>
-                </div>
-                <div class="bg-gray-50 p-3 rounded">
-                  <p class="text-sm text-gray-600">
-                    {{ t("cashier.refundAmount") }}
-                  </p>
-                  <p class="text-2xl font-bold text-gray-900">
-                    {{ formatPrice(shiftReport.refundAmount) }}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <!-- 現金盤點 -->
-            <div class="bg-yellow-50 p-4 rounded-lg">
-              <h4 class="font-medium text-yellow-900 mb-3">
-                {{ t("cashier.cashCount") }}
-              </h4>
-              <div class="grid grid-cols-2 gap-4">
-                <div>
-                  <label
-                    class="block text-sm font-medium text-yellow-800 mb-1"
-                    >{{ t("cashier.systemAmount") }}</label
-                  >
-                  <div class="text-lg font-bold text-yellow-900">
-                    {{ formatPrice(shiftReport.systemCashAmount) }}
-                  </div>
-                </div>
-                <div>
-                  <label
-                    class="block text-sm font-medium text-yellow-800 mb-1"
-                    >{{ t("cashier.actualAmount") }}</label
-                  >
-                  <input
-                    v-model.number="actualCashAmount"
-                    type="number"
-                    :step="inputStep"
-                    class="w-full"
-                    :placeholder="inputPlaceholder"
-                  />
-                </div>
-              </div>
-              <div
-                v-if="cashDifference !== null"
-                class="mt-3 p-2 rounded"
-                :class="
-                  cashDifference === 0
-                    ? 'bg-green-100 text-green-800'
-                    : 'bg-red-100 text-red-800'
-                "
-              >
-                <p class="text-sm font-medium">
-                  {{
-                    cashDifference === 0
-                      ? t("cashier.cashMatch")
-                      : cashDifference > 0
-                        ? t("cashier.cashOver", {
-                            amount: formatPrice(Math.abs(cashDifference)),
-                          })
-                        : t("cashier.cashShort", {
-                            amount: formatPrice(Math.abs(cashDifference)),
-                          })
-                  }}
                 </p>
               </div>
             </div>
-          </div>
 
-          <div class="ui-toolbar flex justify-end space-x-3 mt-6">
-            <button class="btn-secondary" @click="closeShiftReport">
-              {{ t("common.close") }}
-            </button>
-            <button class="btn-primary" @click="printShiftReport">
-              {{ t("cashier.printReport") }}
-            </button>
-            <button
-              data-testid="cashier-open-end-shift"
-              class="btn-danger"
-              @click="endShift"
-            >
-              {{ t("cashier.endShift") }}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 退款處理模態框 -->
-    <div v-if="showRefundDialog" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex items-center justify-center min-h-screen px-4">
-        <div
-          class="fixed inset-0 bg-black opacity-30"
-          @click="closeRefundDialog"
-        />
-        <div
-          class="ui-panel relative bg-white rounded-lg shadow-xl max-w-md w-full p-6"
-        >
-          <div class="ui-toolbar flex items-center justify-between mb-6">
-            <h3 class="text-xl font-semibold text-gray-900">
-              {{ t("cashier.refundProcess") }}
-            </h3>
-            <button
-              :aria-label="t('common.close')"
-              class="btn-ghost btn-icon"
-              @click="closeRefundDialog"
-            >
-              <XMarkIcon class="w-6 h-6" />
-            </button>
-          </div>
-
-          <div class="space-y-4">
-            <p
-              data-testid="refund-record-only"
-              class="rounded-lg bg-ios-orange-soft px-4 py-3 text-sm text-ios-orange-deep"
-            >
-              {{ t("cashier.refundRecordOnly") }}
-            </p>
-            <div
-              v-if="refundError"
-              data-testid="refund-error"
-              role="alert"
-              class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700"
-            >
-              {{ refundError }}
-            </div>
-            <div
-              v-if="refundNotice"
-              data-testid="refund-pending-notice"
-              role="status"
-              class="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800"
-            >
-              {{ refundNotice }}
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">{{
-                t("cashier.orderNumber")
-              }}</label>
-              <input
-                v-model="refundData.orderNumber"
-                data-testid="cashier-refund-order-number"
-                type="text"
-                class="w-full"
-                :placeholder="t('cashier.enterOrderNumber')"
-              />
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">{{
-                t("cashier.refundAmount")
-              }}</label>
-              <div class="relative">
-                <span class="absolute left-3 top-3 text-gray-500">{{
-                  currencySymbol
-                }}</span>
-                <input
-                  v-model.number="refundData.amount"
-                  data-testid="cashier-refund-amount"
-                  type="number"
-                  :step="inputStep"
-                  min="0"
-                  class="w-full pl-10"
-                  :placeholder="inputPlaceholder"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">{{
-                t("cashier.refundType") || "退款類型"
-              }}</label>
-              <select v-model="refundData.refundType" class="w-full">
-                <option value="full">
-                  {{ t("cashier.refundTypes.full") || "全額退款" }}
-                </option>
-                <option value="partial">
-                  {{ t("cashier.refundTypes.partial") || "部分退款" }}
-                </option>
-                <option value="item">
-                  {{ t("cashier.refundTypes.item") || "單品退款" }}
-                </option>
-                <option value="service">
-                  {{ t("cashier.refundTypes.service") || "服務退款" }}
-                </option>
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">{{
-                t("cashier.refundMethod") || "退款方式"
-              }}</label>
-              <select v-model="refundData.refundMethod" class="w-full">
-                <option value="cash">
-                  {{ t("cashier.paymentMethods.cash") }}
-                </option>
-                <option value="card">
-                  {{ t("cashier.paymentMethods.card") }}
-                </option>
-                <option value="digital_wallet">
-                  {{ t("cashier.paymentMethods.digitalWallet") }}
-                </option>
-                <option value="bank_transfer">
-                  {{ t("cashier.paymentMethods.bankTransfer") }}
-                </option>
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">{{
-                t("cashier.refundReason")
-              }}</label>
-              <select
-                v-model="refundData.reason"
-                data-testid="cashier-refund-reason"
-                class="w-full"
+            <div v-if="shiftError" role="alert" class="space-y-2">
+              <p class="text-sm text-ios-red">
+                {{ t("cashier.shiftLoadFailed") }}
+              </p>
+              <button
+                type="button"
+                class="btn-secondary w-full"
+                @click="loadCurrentShift"
               >
-                <option value="">{{ t("cashier.selectReason") }}</option>
-                <option value="quality_issue">
-                  {{ t("cashier.reasons.qualityIssue") }}
-                </option>
-                <option value="wrong_order">
-                  {{ t("cashier.reasons.wrongOrder") }}
-                </option>
-                <option value="customer_change">
-                  {{ t("cashier.reasons.customerChange") }}
-                </option>
-                <option value="service_issue">
-                  {{ t("cashier.reasons.serviceIssue") }}
-                </option>
-                <option value="other">{{ t("cashier.reasons.other") }}</option>
-              </select>
+                {{ t("common.retry") }}
+              </button>
+            </div>
+            <div
+              v-else-if="shiftRequired"
+              data-testid="shift-required"
+              role="status"
+              class="space-y-2"
+            >
+              <p class="text-sm font-semibold text-ios-orange">
+                {{ t("cashier.noShiftOpen") }}
+              </p>
+              <p v-if="needsRegister && !canManageRegisters" class="text-sm">
+                {{ t("pos.noRegisterAskOwner") }}
+              </p>
+              <router-link
+                v-else-if="!currentShift.registerId && !needsRegister"
+                to="/dashboard/pos/management"
+                class="btn-secondary w-full"
+              >
+                {{ t("pos.tabs.management") }}
+              </router-link>
+              <button
+                v-else
+                type="button"
+                class="btn-primary btn-lg w-full"
+                data-testid="cashier-open-shift"
+                @click="startOpeningShift"
+              >
+                {{ t("cashier.openShift") }}
+              </button>
             </div>
 
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">{{
-                t("cashier.notes")
-              }}</label>
-              <textarea
-                v-model="refundData.notes"
-                rows="3"
-                class="w-full"
-                :placeholder="t('cashier.optionalNotes')"
-              />
-            </div>
-          </div>
-
-          <div class="ui-toolbar flex justify-end space-x-3 mt-6">
-            <button class="btn-secondary" @click="closeRefundDialog">
-              {{ t("common.cancel") }}
-            </button>
             <button
-              :disabled="!canProcessRefund || refundAction.pending.value"
-              data-testid="cashier-confirm-refund"
-              class="btn-danger"
-              @click="processRefund"
+              type="button"
+              :disabled="!canProcessPayment || isProcessing"
+              data-testid="pay-btn"
+              class="btn-primary btn-lg w-full"
+              @click="processPayment"
             >
               {{
-                refundAction.pending.value
+                isProcessing
                   ? t("common.processing")
-                  : t("cashier.confirmRefund")
+                  : t("cashier.confirmPayment")
               }}
             </button>
+            <p
+              v-if="paymentError"
+              data-testid="payment-error"
+              role="alert"
+              class="text-sm text-ios-red"
+            >
+              {{ paymentError }}
+            </p>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                :disabled="isProcessing"
+                class="btn-ghost btn-sm"
+                @click="applyDiscount"
+              >
+                {{ t("cashier.applyDiscount") }}
+              </button>
+              <button
+                type="button"
+                :disabled="isProcessing"
+                class="btn-ghost btn-sm"
+                @click="printReceipt"
+              >
+                {{ t("cashier.printReceipt") }}
+              </button>
+            </div>
           </div>
+        </template>
+        <div v-else class="ui-empty-state">
+          <CursorArrowRaysIcon aria-hidden="true" />
+          <h2>{{ t("cashier.selectOrder") }}</h2>
+          <p>{{ t("cashier.pleaseSelectOrder") }}</p>
         </div>
-      </div>
+      </component>
     </div>
 
-    <!-- 收款成功模態框 -->
-    <div
-      v-if="showPaymentSuccess"
-      data-testid="payment-success"
-      class="fixed inset-0 z-50 overflow-y-auto"
+    <AppDialog
+      :open="showShiftReport"
+      :title="t('cashier.shiftReport')"
+      class="shift-print"
+      @close="closeShiftReport"
     >
-      <div class="flex items-center justify-center min-h-screen px-4">
-        <div class="fixed inset-0 bg-black opacity-30" />
+      <p class="mb-3 text-sm text-ios-secondary">
+        {{ shiftReport.name }} · {{ shiftReport.startTime }}
+        <template v-if="shiftReport.endTime">
+          - {{ shiftReport.endTime }}
+        </template>
+        · {{ t("cashier.cashierName") }} {{ shiftReport.cashierName }}
+      </p>
+      <dl class="divide-y divide-ios-separator text-sm">
         <div
-          class="ui-panel relative bg-white rounded-lg shadow-xl max-w-md w-full p-6 text-center"
+          v-for="row in shiftReportRows"
+          :key="row.label"
+          class="flex justify-between gap-3 py-2"
+          :class="row.strong && 'text-base font-semibold'"
         >
-          <CheckCircleIcon class="mx-auto h-16 w-16 text-green-700 mb-4" />
-          <h3 class="text-xl font-semibold text-gray-900 mb-2">
-            {{ t("cashier.paymentSuccess") }}
-          </h3>
-          <p class="text-gray-600 mb-6">
-            {{
-              t("cashier.orderCompleted", {
-                orderNumber: completedOrder?.orderNumber ?? "",
-              })
-            }}
-          </p>
-          <p
-            v-if="receiptError"
-            data-testid="receipt-error"
-            role="alert"
-            class="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700"
-          >
-            {{ receiptError }}
-          </p>
-          <div class="space-y-3">
-            <button
-              data-testid="print-final-receipt"
-              class="btn-primary w-full"
-              :disabled="isProcessing"
-              @click="printFinalReceipt"
-            >
-              {{ t("cashier.printReceipt") }}
-            </button>
-            <button class="btn-secondary w-full" @click="closePaymentSuccess">
-              {{ t("cashier.done") }}
-            </button>
-          </div>
+          <dt>{{ row.label }}</dt>
+          <dd class="tabular-nums">{{ row.value }}</dd>
         </div>
-      </div>
-    </div>
-
-    <!-- 折扣輸入 Modal -->
-    <div v-if="showDiscountModal" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex items-center justify-center min-h-screen px-4">
-        <div
-          class="fixed inset-0 bg-black opacity-30"
-          @click="showDiscountModal = false"
+      </dl>
+      <div class="mt-4">
+        <label for="report-actual-cash" class="label">{{
+          t("cashier.actualAmount")
+        }}</label>
+        <input
+          id="report-actual-cash"
+          v-model.number="actualCashAmount"
+          type="number"
+          inputmode="decimal"
+          :step="inputStep"
+          class="w-full"
+          :placeholder="inputPlaceholder"
         />
-        <div
-          class="ui-panel relative bg-white rounded-2xl shadow-xl max-w-md w-full p-6"
+        <p
+          v-if="cashDifference !== null"
+          class="mt-2 text-sm font-medium"
+          :class="cashDifference === 0 ? 'text-ios-green' : 'text-ios-red'"
+          role="status"
         >
-          <div class="ui-toolbar flex items-center justify-between mb-6">
-            <h3 class="text-xl font-semibold text-ios-text">
-              {{ t("cashier.applyDiscount") || "套用折扣" }}
-            </h3>
-            <button
-              :aria-label="t('common.close')"
-              class="btn-ghost btn-icon"
-              @click="showDiscountModal = false"
-            >
-              <XMarkIcon class="w-6 h-6" />
-            </button>
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">
-              {{ t("cashier.prompts.discountPercent") || "折扣百分比" }}
-            </label>
-            <div class="relative">
-              <input
-                v-model.number="discountPercentInput"
-                type="number"
-                step="1"
-                min="0"
-                max="100"
-                class="w-full pr-10"
-                placeholder="0"
-                @keyup.enter="confirmApplyDiscount"
-              />
-              <span class="absolute right-3 top-2.5 text-gray-500">%</span>
-            </div>
-          </div>
-          <div class="ui-toolbar flex justify-end space-x-3 mt-6">
-            <button class="btn-secondary" @click="showDiscountModal = false">
-              {{ t("common.cancel") || "取消" }}
-            </button>
-            <button
-              :disabled="
-                !discountPercentInput ||
-                discountPercentInput <= 0 ||
-                discountPercentInput > 100
-              "
-              class="btn-primary"
-              @click="confirmApplyDiscount"
-            >
-              {{ t("common.confirm") || "確認" }}
-            </button>
-          </div>
+          {{
+            cashDifference === 0
+              ? t("cashier.cashMatch")
+              : t(
+                  cashDifference > 0 ? "cashier.cashOver" : "cashier.cashShort",
+                  { amount: formatPrice(Math.abs(cashDifference)) },
+                )
+          }}
+        </p>
+      </div>
+      <template #footer>
+        <button
+          type="button"
+          data-testid="cashier-open-end-shift"
+          class="btn-secondary text-ios-red"
+          @click="endShift"
+        >
+          {{ t("cashier.endShift") }}
+        </button>
+        <button type="button" class="btn-primary" @click="printShiftReport">
+          {{ t("cashier.printReport") }}
+        </button>
+      </template>
+    </AppDialog>
+
+    <AppDialog
+      :open="showRefundDialog"
+      :title="t('cashier.refundProcess')"
+      form
+      persistent
+      @close="closeRefundDialog"
+      @submit="processRefund"
+    >
+      <div class="space-y-4">
+        <p
+          data-testid="refund-record-only"
+          class="text-sm font-medium text-ios-orange"
+        >
+          {{ t("cashier.refundRecordOnly") }}
+        </p>
+        <p
+          v-if="refundError"
+          data-testid="refund-error"
+          role="alert"
+          class="text-sm text-ios-red"
+        >
+          {{ refundError }}
+        </p>
+        <p
+          v-if="refundNotice"
+          data-testid="refund-pending-notice"
+          role="status"
+          class="text-sm font-medium text-ios-orange"
+        >
+          {{ refundNotice }}
+        </p>
+        <div>
+          <label for="refund-order-number" class="label">{{
+            t("cashier.orderNumber")
+          }}</label>
+          <input
+            id="refund-order-number"
+            v-model="refundData.orderNumber"
+            data-testid="cashier-refund-order-number"
+            type="text"
+            class="w-full"
+            :placeholder="t('cashier.enterOrderNumber')"
+          />
         </div>
-      </div>
-    </div>
-
-    <!-- 結束班次確認 Modal -->
-    <div v-if="showEndShiftModal" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex items-center justify-center min-h-screen px-4">
-        <div
-          class="fixed inset-0 bg-black opacity-30"
-          @click="showEndShiftModal = false"
-        />
-        <div
-          class="ui-panel relative bg-white rounded-2xl shadow-xl max-w-md w-full p-6"
-        >
-          <div class="ui-toolbar flex items-center justify-between mb-6">
-            <h3 class="text-xl font-semibold text-ios-text">
-              {{ t("cashier.endShift") || "結束班次" }}
-            </h3>
-            <button
-              :aria-label="t('common.close')"
-              class="btn-ghost btn-icon"
-              @click="showEndShiftModal = false"
+        <div>
+          <label for="refund-amount" class="label">{{
+            t("cashier.refundAmount")
+          }}</label>
+          <div class="relative">
+            <span
+              class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ios-secondary"
+              >{{ currencySymbol }}</span
             >
-              <XMarkIcon class="w-6 h-6" />
-            </button>
-          </div>
-          <p class="text-gray-600 mb-6">
-            {{ t("cashier.confirms.endShift") || "確定要結束當前班次嗎？" }}
-          </p>
-          <label class="mb-6 block">
-            <span class="mb-2 block text-sm font-medium text-gray-700">
-              {{ t("cashier.actualAmount") || "實際清點現金" }}
-            </span>
             <input
-              v-model.number="actualCashAmount"
-              data-testid="cashier-ending-cash-amount"
+              id="refund-amount"
+              v-model.number="refundData.amount"
+              data-testid="cashier-refund-amount"
               type="number"
-              min="0"
+              inputmode="decimal"
               :step="inputStep"
+              min="0"
+              class="w-full pl-14"
               :placeholder="inputPlaceholder"
-              class="w-full"
             />
-          </label>
-          <div class="ui-toolbar flex justify-end space-x-3">
-            <button class="btn-secondary" @click="showEndShiftModal = false">
-              {{ t("common.cancel") || "取消" }}
-            </button>
-            <button
-              :disabled="
-                !hasValidActualCashAmount || endShiftAction.pending.value
-              "
-              data-testid="cashier-confirm-end-shift"
-              class="btn-danger"
-              @click="confirmEndShift"
+          </div>
+        </div>
+        <div>
+          <label for="refund-type" class="label">{{
+            t("cashier.refundType")
+          }}</label>
+          <select
+            id="refund-type"
+            v-model="refundData.refundType"
+            class="w-full"
+          >
+            <option
+              v-for="type in ['full', 'partial', 'item', 'service']"
+              :key="type"
+              :value="type"
             >
-              {{
-                endShiftAction.pending.value
-                  ? t("common.processing")
-                  : t("cashier.endShift") || "結束班次"
-              }}
-            </button>
+              {{ t(`cashier.refundTypes.${type}`) }}
+            </option>
+          </select>
+        </div>
+        <div>
+          <label for="refund-method" class="label">{{
+            t("cashier.refundMethod")
+          }}</label>
+          <select
+            id="refund-method"
+            v-model="refundData.refundMethod"
+            class="w-full"
+          >
+            <option value="cash">
+              {{ t("cashier.paymentMethods.cash") }}
+            </option>
+            <option value="card">
+              {{ t("cashier.paymentMethods.card") }}
+            </option>
+            <option value="digital_wallet">
+              {{ t("cashier.paymentMethods.digitalWallet") }}
+            </option>
+            <option value="bank_transfer">
+              {{ t("cashier.paymentMethods.bankTransfer") }}
+            </option>
+          </select>
+        </div>
+        <div>
+          <label for="refund-reason" class="label">{{
+            t("cashier.refundReason")
+          }}</label>
+          <select
+            id="refund-reason"
+            v-model="refundData.reason"
+            data-testid="cashier-refund-reason"
+            class="w-full"
+          >
+            <option value="">{{ t("cashier.selectReason") }}</option>
+            <option value="quality_issue">
+              {{ t("cashier.reasons.qualityIssue") }}
+            </option>
+            <option value="wrong_order">
+              {{ t("cashier.reasons.wrongOrder") }}
+            </option>
+            <option value="customer_change">
+              {{ t("cashier.reasons.customerChange") }}
+            </option>
+            <option value="service_issue">
+              {{ t("cashier.reasons.serviceIssue") }}
+            </option>
+            <option value="other">{{ t("cashier.reasons.other") }}</option>
+          </select>
+        </div>
+        <div>
+          <label for="refund-notes" class="label">{{
+            t("cashier.notes")
+          }}</label>
+          <textarea
+            id="refund-notes"
+            v-model="refundData.notes"
+            rows="3"
+            class="w-full"
+            :placeholder="t('cashier.optionalNotes')"
+          />
+        </div>
+      </div>
+      <template #footer>
+        <button type="button" class="btn-secondary" @click="closeRefundDialog">
+          {{ t("common.cancel") }}
+        </button>
+        <button
+          type="submit"
+          :disabled="!canProcessRefund || refundAction.pending.value"
+          data-testid="cashier-confirm-refund"
+          class="btn-danger"
+        >
+          {{
+            refundAction.pending.value
+              ? t("common.processing")
+              : t("cashier.confirmRefund")
+          }}
+        </button>
+      </template>
+    </AppDialog>
+
+    <AppDialog
+      :open="showPaymentSuccess"
+      :title="t('cashier.paymentSuccess')"
+      size="sm"
+      persistent
+      data-testid="payment-success"
+      @close="closePaymentSuccess"
+    >
+      <div class="space-y-3 text-center">
+        <CheckCircleIcon
+          class="mx-auto h-12 w-12 text-ios-green"
+          aria-hidden="true"
+        />
+        <p>
+          {{
+            t("cashier.orderCompleted", {
+              orderNumber: completedOrder?.orderNumber ?? "",
+            })
+          }}
+        </p>
+        <p
+          v-if="completedChange !== null"
+          class="flex items-baseline justify-between"
+        >
+          <span class="text-sm font-medium">{{ t("cashier.change") }}</span>
+          <span class="text-4xl font-bold tabular-nums">{{
+            formatPrice(completedChange)
+          }}</span>
+        </p>
+        <p
+          v-if="receiptError"
+          data-testid="receipt-error"
+          role="alert"
+          class="text-sm text-ios-red"
+        >
+          {{ receiptError }}
+        </p>
+      </div>
+      <template #footer>
+        <button
+          type="button"
+          data-testid="print-final-receipt"
+          class="btn-secondary"
+          :disabled="isProcessing"
+          @click="printFinalReceipt"
+        >
+          {{ t("cashier.printReceipt") }}
+        </button>
+        <button
+          type="button"
+          class="btn-primary"
+          data-testid="payment-done"
+          autofocus
+          @click="closePaymentSuccess"
+        >
+          {{ t("cashier.done") }}
+        </button>
+      </template>
+    </AppDialog>
+
+    <AppDialog
+      :open="showDiscountModal"
+      :title="t('cashier.applyDiscount')"
+      size="sm"
+      form
+      persistent
+      @close="showDiscountModal = false"
+      @submit="confirmApplyDiscount"
+    >
+      <label for="discount-percent" class="label">{{
+        t("cashier.prompts.discountPercent")
+      }}</label>
+      <div class="relative">
+        <input
+          id="discount-percent"
+          v-model.number="discountPercentInput"
+          type="number"
+          inputmode="decimal"
+          step="1"
+          min="0"
+          max="100"
+          class="w-full pr-10"
+          placeholder="0"
+        />
+        <span
+          class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ios-secondary"
+          >%</span
+        >
+      </div>
+      <template #footer>
+        <button
+          type="button"
+          class="btn-secondary"
+          @click="showDiscountModal = false"
+        >
+          {{ t("common.cancel") }}
+        </button>
+        <button
+          type="submit"
+          :disabled="
+            isProcessing ||
+            !discountPercentInput ||
+            discountPercentInput <= 0 ||
+            discountPercentInput > 100
+          "
+          class="btn-primary"
+        >
+          {{ t("common.confirm") }}
+        </button>
+      </template>
+    </AppDialog>
+
+    <AppDialog
+      :open="showEndShiftModal"
+      :title="t('cashier.endShift')"
+      size="sm"
+      form
+      persistent
+      @close="showEndShiftModal = false"
+      @submit="confirmEndShift"
+    >
+      <p class="mb-4 text-sm">{{ t("cashier.confirms.endShift") }}</p>
+      <label for="ending-cash" class="label">{{
+        t("cashier.actualAmount")
+      }}</label>
+      <input
+        id="ending-cash"
+        v-model.number="actualCashAmount"
+        data-testid="cashier-ending-cash-amount"
+        type="number"
+        inputmode="decimal"
+        min="0"
+        :step="inputStep"
+        :placeholder="inputPlaceholder"
+        class="w-full"
+      />
+      <p
+        v-if="hasValidActualCashAmount"
+        class="mt-3 flex items-baseline justify-between"
+      >
+        <span class="text-sm">{{ t("cashier.countedCash") }}</span>
+        <span class="text-2xl font-bold tabular-nums">{{
+          formatPrice(actualCashAmount ?? 0)
+        }}</span>
+      </p>
+      <template #footer>
+        <button
+          type="button"
+          class="btn-secondary"
+          @click="showEndShiftModal = false"
+        >
+          {{ t("common.cancel") }}
+        </button>
+        <button
+          type="submit"
+          :disabled="!hasValidActualCashAmount || endShiftAction.pending.value"
+          data-testid="cashier-confirm-end-shift"
+          class="btn-danger"
+        >
+          {{
+            endShiftAction.pending.value
+              ? t("common.processing")
+              : t("cashier.endShift")
+          }}
+        </button>
+      </template>
+    </AppDialog>
+
+    <AppDialog
+      :open="showOpenShift"
+      :title="t('cashier.openShift')"
+      size="sm"
+      form
+      persistent
+      @close="showOpenShift = false"
+      @submit="openShiftAction.run()"
+    >
+      <div class="space-y-4">
+        <div v-if="!currentShift.registerId">
+          <label for="new-register-name" class="label">{{
+            t("pos.prompts.registerName")
+          }}</label>
+          <input
+            id="new-register-name"
+            v-model="newRegisterName"
+            data-testid="cashier-register-name"
+            type="text"
+            class="w-full"
+            :placeholder="t('pos.prompts.registerNamePlaceholder')"
+          />
+        </div>
+        <div>
+          <label for="opening-cash" class="label">{{
+            t("pos.prompts.startingCash")
+          }}</label>
+          <div class="relative">
+            <span
+              class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ios-secondary"
+              >{{ currencySymbol }}</span
+            >
+            <input
+              id="opening-cash"
+              v-model.number="startingCash"
+              data-testid="cashier-starting-cash"
+              type="number"
+              inputmode="decimal"
+              :step="inputStep"
+              min="0"
+              class="w-full pl-14"
+              :placeholder="inputPlaceholder"
+            />
           </div>
         </div>
       </div>
-    </div>
+      <template #footer>
+        <button
+          type="button"
+          class="btn-secondary"
+          @click="showOpenShift = false"
+        >
+          {{ t("common.cancel") }}
+        </button>
+        <button
+          type="submit"
+          class="btn-primary"
+          data-testid="cashier-confirm-open-shift"
+          :disabled="!canOpenShift || openShiftAction.pending.value"
+        >
+          {{
+            openShiftAction.pending.value
+              ? t("common.processing")
+              : t("cashier.openShift")
+          }}
+        </button>
+      </template>
+    </AppDialog>
   </div>
 </template>
 
@@ -990,14 +938,14 @@ import { ref, computed, onBeforeUnmount, onMounted } from "vue";
 import {
   MagnifyingGlassIcon,
   ArrowPathIcon,
-  DocumentTextIcon,
-  MapPinIcon,
-  ClockIcon,
   ShoppingBagIcon,
   CursorArrowRaysIcon,
   CheckCircleIcon,
-  XMarkIcon,
 } from "@heroicons/vue/24/outline";
+import { useToast } from "vue-toastification";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import { orderStatusBadge } from "@makanmasak/shared/utils/order-status";
+import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import { CreditCardIcon, BanknotesIcon } from "@heroicons/vue/24/solid";
 import { posService } from "@/services/posService";
 import { collectableAmount } from "@makanmasak/utils";
@@ -1029,8 +977,13 @@ const {
 } = useCurrency();
 const { formatDateTime, formatTime } = useDateFormatter();
 const authStore = useAuthStore();
+const toast = useToast();
+const isCompact = useIsCompactViewport();
 
 // Loading states
+const ordersLoaded = ref(false);
+const ordersFailed = ref(false);
+const shiftError = ref(false);
 const isLoadingOrders = ref(false);
 const isLoadingShift = ref(false);
 const isProcessing = ref(false);
@@ -1069,6 +1022,7 @@ interface CashierOrder {
 
 interface RegisterPayload {
   id: string;
+  name?: string;
   isActive: boolean;
 }
 
@@ -1098,6 +1052,7 @@ const paymentError = ref("");
 const showPaymentSuccess = ref(false);
 const receiptError = ref("");
 const completedOrder = ref<CashierOrder | null>(null);
+const completedChange = ref<number | null>(null);
 
 // 新增的狀態
 const showShiftReport = ref(false);
@@ -1126,15 +1081,21 @@ const currentShift = ref({
   endTime: "",
   cashierName: "",
   registerId: "",
+  registerName: "",
 });
 
-// currentShift keeps the API's ISO strings (other code compares them); the
-// badge shows the shop-local time a cashier can read, not "…T18:14:56.405Z".
-const shiftTimeRange = computed(() => {
-  const { startTime, endTime } = currentShift.value;
-  if (!startTime) return "";
-  return `${formatDateTime(startTime)} - ${endTime ? formatDateTime(endTime) : ""}`;
-});
+// Time only for today, with the date otherwise. formatTime treats a bare string
+// as an "HH:mm" time-of-day, so datetimes go in as a Date.
+const formatWhen = (value: string | number) => {
+  const date = new Date(value);
+  return toLocalDateStr(date) === toLocalDateStr(new Date())
+    ? formatTime(date)
+    : formatDateTime(date);
+};
+// currentShift keeps the API's ISO strings (other code compares them).
+const shiftStartedAt = computed(() =>
+  currentShift.value.startTime ? formatWhen(currentShift.value.startTime) : "",
+);
 
 // 班次報告數據
 const shiftReport = ref({
@@ -1191,7 +1152,7 @@ const filteredOrders = computed(() => {
   }
 
   return filtered.sort(
-    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
 });
 
@@ -1233,6 +1194,14 @@ const formattedCashRoundingAdjustment = computed(() => {
   return `${cents > 0 ? "+" : "-"}${formatPrice(Math.abs(cents) / 100)}`;
 });
 
+// The two notes a cashier is most often handed, per currency.
+const QUICK_NOTES = {
+  TWD: [500, 1000],
+  MYR: [50, 100],
+  VND: [200_000, 500_000],
+};
+const quickNotes = computed(() => QUICK_NOTES[currencyCode.value]);
+
 const changeCents = computed(() => {
   if (!selectedOrder.value || selectedPaymentMethod.value !== "cash") return 0;
   return toCents(cashReceived.value) - amountDueCents.value;
@@ -1260,7 +1229,7 @@ const canProcessPayment = computed(() => {
 /** Payment needs an open shift on a register; say so instead of a dead button. */
 const shiftRequired = computed(
   () =>
-    Boolean(selectedOrder.value) &&
+    !isLoadingShift.value &&
     (!currentShift.value.id || !currentShift.value.registerId),
 );
 
@@ -1351,15 +1320,23 @@ const loadOrders = async () => {
         })),
       }));
     }
+    ordersFailed.value = false;
   } catch (error) {
     console.error("Failed to load orders:", error);
+    ordersFailed.value = true;
   } finally {
     isLoadingOrders.value = false;
+    ordersLoaded.value = true;
   }
 };
 
+const needsRegister = ref(false);
+const canManageRegisters = computed(() =>
+  [0, 1].includes(authStore.user?.role ?? 1),
+);
 const loadCurrentShift = async () => {
   isLoadingShift.value = true;
+  shiftError.value = false;
   try {
     // Try to get registers first, then current shift for the first one
     const regResponse = await api.get("/pos/registers", {
@@ -1367,9 +1344,11 @@ const loadCurrentShift = async () => {
     });
     if (regResponse.data.success && regResponse.data.data) {
       const registers = unwrapApiList<RegisterPayload>(regResponse.data.data);
+      needsRegister.value = registers.length === 0;
       const activeRegister = registers.find((r) => r.isActive === true);
       if (activeRegister) {
         currentShift.value.registerId = activeRegister.id;
+        currentShift.value.registerName = activeRegister.name ?? "";
         const shiftResponse = await api.get(
           `/pos/shifts/current/${activeRegister.id}`,
         );
@@ -1382,12 +1361,14 @@ const loadCurrentShift = async () => {
             endTime: validIsoDate(shift.endedAt ?? shift.endTime) ?? "",
             cashierName: shift.operatorName || authStore.user?.username || "",
             registerId: activeRegister.id,
+            registerName: activeRegister.name ?? "",
           };
         }
       }
     }
-  } catch {
-    // No active shift — keep defaults
+  } catch (error) {
+    console.error("Failed to load the current shift:", error);
+    shiftError.value = true;
   } finally {
     isLoadingShift.value = false;
   }
@@ -1420,24 +1401,75 @@ const refreshOrders = async () => {
 
 const selectOrder = (order: CashierOrder) => {
   if (isProcessing.value) return;
+  // Tapping the same order again must not wipe the cash already counted.
+  const same = selectedOrder.value?.id === order.id;
   selectedOrder.value = order;
+  if (same) return;
   paymentError.value = "";
   cashReceived.value = 0;
   selectedPaymentMethod.value = "cash";
 };
 
-// formatTime treats a bare string as an "HH:mm" time-of-day, so ISO datetimes
-// must be converted to a Date first.
-const formatClockTime = (dateTime: number) => formatTime(new Date(dateTime));
-
-const getOrderStatusClass = (status: string) => {
-  const classes: Record<string, string> = {
-    ready: "bg-green-100 text-green-800",
-    delivered: "bg-blue-100 text-blue-800",
-    completed: "bg-gray-100 text-gray-800",
-  };
-  return classes[status] || "bg-gray-100 text-gray-800";
+const closeOrder = () => {
+  if (!isProcessing.value) selectedOrder.value = null;
 };
+
+const tableLabel = (order: CashierOrder) =>
+  order.tableNumber
+    ? `${t("cashier.tableNumber")} ${order.tableNumber}`
+    : t("cashier.takeaway");
+
+const paymentPanel = computed(() =>
+  isCompact.value
+    ? {
+        open: Boolean(selectedOrder.value),
+        title: selectedOrder.value?.orderNumber ?? "",
+      }
+    : {
+        class:
+          "ui-panel flex flex-col lg:sticky lg:top-3 lg:max-h-[calc(100dvh-1.5rem)] lg:overflow-y-auto",
+      },
+);
+
+// 開班：收銀台上直接完成，沒有收銀櫃就先建一台。
+const showOpenShift = ref(false);
+const newRegisterName = ref("");
+const startingCash = ref<number | "">(0);
+const canOpenShift = computed(
+  () =>
+    typeof startingCash.value === "number" &&
+    startingCash.value >= 0 &&
+    Boolean(currentShift.value.registerId || newRegisterName.value.trim()),
+);
+const startOpeningShift = () => {
+  newRegisterName.value = "";
+  startingCash.value = 0;
+  showOpenShift.value = true;
+};
+const openShiftAction = useAsyncAction(
+  async () => {
+    if (!canOpenShift.value) return;
+    if (!currentShift.value.registerId) {
+      const response = await api.post("/pos/registers", {
+        name: newRegisterName.value.trim(),
+        restaurantId: authStore.restaurantId,
+        location: t("pos.defaults.locationPending"),
+      });
+      currentShift.value.registerId = unwrapApiPayload<{ id: string }>(
+        response.data.data,
+      ).id;
+      needsRegister.value = false;
+    }
+    await api.post("/pos/shifts/start", {
+      registerId: currentShift.value.registerId,
+      startAmount: startingCash.value,
+      operatorId: authStore.user?.id ?? "",
+    });
+    showOpenShift.value = false;
+    await loadCurrentShift();
+  },
+  { fallbackError: t("pos.alerts.operationFailed") },
+);
 
 const getOrderStatusText = (status: string) => {
   const texts: Record<string, string> = {
@@ -1484,8 +1516,11 @@ const processPayment = async () => {
       }
 
       completedOrder.value = { ...selectedOrder.value };
+      completedChange.value =
+        selectedPaymentMethod.value === "cash" ? change.value : null;
       showPaymentSuccess.value = true;
       selectedOrder.value = null;
+      searchQuery.value = "";
 
       // Update today's revenue
       if (todayRevenue.value !== null) {
@@ -1668,7 +1703,10 @@ const openShiftReport = async () => {
     const report = await loadShiftReport(id);
     if (currentShift.value.id !== id) return;
     shiftReport.value = {
-      name: currentShift.value.name || id,
+      name:
+        currentShift.value.name ||
+        currentShift.value.registerName ||
+        t("pos.register"),
       startTime: formatDateTime(currentShift.value.startTime),
       endTime: currentShift.value.endTime
         ? formatDateTime(currentShift.value.endTime)
@@ -1697,6 +1735,29 @@ const openShiftReport = async () => {
   }
 };
 
+const shiftReportRows = computed(() => {
+  const report = shiftReport.value;
+  const money = (key: string, amount: number, strong = false) => ({
+    label: t(`cashier.${key}`),
+    value: formatPrice(amount),
+    strong,
+  });
+  return [
+    money("cash", report.cashTotal),
+    money("card", report.cardTotal),
+    money("digitalPayment", report.digitalTotal),
+    money("total", report.totalRevenue, true),
+    {
+      label: t("cashier.totalOrders"),
+      value: String(report.totalOrders),
+      strong: false,
+    },
+    money("avgOrderValue", report.avgOrderValue),
+    money("refundAmount", report.refundAmount),
+    money("systemAmount", report.systemCashAmount),
+  ];
+});
+
 const closeShiftReport = () => {
   showShiftReport.value = false;
 };
@@ -1723,9 +1784,11 @@ const endShiftAction = useAsyncAction(
       startTime: "",
       endTime: "",
       cashierName: "",
-      registerId: "",
+      registerId: currentShift.value.registerId,
+      registerName: currentShift.value.registerName,
     };
     closeShiftReport();
+    toast.success(t("cashier.alerts.shiftEnded"));
   },
   { fallbackError: t("pos.alerts.operationFailed") },
 );
@@ -1801,6 +1864,7 @@ const refundAction = useAsyncAction(async () => {
     }
 
     closeRefundDialog();
+    toast.success(t("cashier.alerts.refundRecorded"));
   } catch (error) {
     console.error("Refund processing error:", error);
     // axios's own message is only the HTTP status line; the reason is below.
@@ -1846,21 +1910,28 @@ onMounted(async () => {
 onBeforeUnmount(() => ordersPoller.stop());
 </script>
 
-<style scoped>
+<!-- Not scoped: the report dialog is teleported to <body>. -->
+<style>
 @media print {
-  :global(body:has(.shift-print) *) {
+  body:has(.shift-print) * {
     visibility: hidden;
   }
   .shift-print,
   .shift-print * {
     visibility: visible !important;
   }
-  .shift-print {
+  body .shift-print {
     position: absolute;
-    overflow: visible;
+    inset-block-end: auto;
   }
-  .shift-print button,
-  .shift-print .fixed {
+  body .shift-print [class*="ui-dialog-"] {
+    max-block-size: none;
+    overflow: visible;
+    box-shadow: none;
+  }
+  body .shift-print button,
+  body .shift-print .ui-dialog-backdrop,
+  body .shift-print footer {
     display: none;
   }
 }

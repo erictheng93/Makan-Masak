@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { flushPromises, mount, RouterLinkStub } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { computed, ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CashierView from "./CashierView.vue";
@@ -75,6 +75,9 @@ vi.mock("@/services/api", () => ({
   unwrapApiPayload: (payload: unknown) => payload,
 }));
 
+// Dialogs teleport to <body>; keep them inside the wrapper.
+const global = { stubs: { teleport: true } };
+
 describe("CashierView", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -142,16 +145,30 @@ describe("CashierView", () => {
     });
   });
 
-  it("shows the active shift id returned by the POS API", async () => {
-    const wrapper = mount(CashierView);
+  it("names the shift by its register, not by the raw shift id", async () => {
+    const get = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (url: string, ...rest) =>
+      url === "/pos/registers"
+        ? ({
+            data: {
+              success: true,
+              data: [{ id: "register-1", name: "Front", isActive: true }],
+            },
+          } as never)
+        : get(url, ...rest),
+    );
+    const wrapper = mount(CashierView, { global });
     await flushPromises();
 
-    expect(wrapper.text()).toContain("cashier.shift: shift-1");
+    expect(wrapper.get('[data-testid="cashier-shift"]').text()).toContain(
+      "Front",
+    );
+    expect(wrapper.text()).not.toContain("shift-1");
     wrapper.unmount();
   });
 
   it("shows the shift's start as a readable local time, not the raw ISO string", async () => {
-    const wrapper = mount(CashierView);
+    const wrapper = mount(CashierView, { global });
     await flushPromises();
 
     const times = wrapper.get('[data-testid="cashier-shift-times"]').text();
@@ -161,35 +178,130 @@ describe("CashierView", () => {
     wrapper.unmount();
   });
 
-  it("says a shift must be opened instead of leaving a dead pay button", async () => {
-    const defaultGet = vi.mocked(api.get).getMockImplementation()!;
-    vi.mocked(api.get).mockImplementation(async (url: string, ...rest) =>
-      url === "/pos/shifts/current/register-1"
-        ? ({ data: { success: true, data: null } } as never)
-        : defaultGet(url, ...rest),
-    );
-    const wrapper = mount(CashierView, {
-      global: { stubs: { RouterLink: RouterLinkStub } },
+  it("opens the register and the shift from the payment panel, keeping the order", async () => {
+    const get = vi.mocked(api.get).getMockImplementation()!;
+    let registers: unknown[] = [];
+    let shiftOpen = false;
+    vi.mocked(api.get).mockImplementation(async (url: string, ...rest) => {
+      if (url === "/pos/registers")
+        return { data: { success: true, data: registers } } as never;
+      if (url === "/pos/shifts/current/register-1" && !shiftOpen)
+        return { data: { success: true, data: null } } as never;
+      return get(url, ...rest);
     });
+    vi.mocked(api.post).mockImplementation(async (url: string) => {
+      if (url === "/pos/registers") {
+        registers = [{ id: "register-1", name: "Front", isActive: true }];
+        return { data: { success: true, data: { id: "register-1" } } } as never;
+      }
+      shiftOpen = true;
+      return { data: { success: true, data: { id: "shift-1" } } } as never;
+    });
+    const wrapper = mount(CashierView, { global });
     await flushPromises();
+    await wrapper.find(".cursor-pointer").trigger("click");
 
-    await wrapper.find('[role="button"]').trigger("keydown", { key: "Enter" });
-
-    expect(wrapper.get('[data-testid="shift-required"]').text()).toBe(
-      "cashier.shiftRequired",
-    );
-    expect(wrapper.getComponent(RouterLinkStub).props("to")).toBe(
-      "/dashboard/pos/management",
+    expect(wrapper.get('[data-testid="shift-required"]').text()).toContain(
+      "cashier.noShiftOpen",
     );
     expect(
       wrapper.get('[data-testid="pay-btn"]').attributes("disabled"),
     ).toBeDefined();
+    await wrapper.get('[data-testid="cashier-open-shift"]').trigger("click");
+    await wrapper
+      .get('[data-testid="cashier-register-name"]')
+      .setValue("Front");
+    await wrapper.get('[data-testid="cashier-starting-cash"]').setValue(500);
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(api.post).toHaveBeenNthCalledWith(
+      1,
+      "/pos/registers",
+      expect.objectContaining({
+        name: "Front",
+        restaurantId: "restaurant-1",
+      }),
+    );
+    expect(api.post).toHaveBeenNthCalledWith(
+      2,
+      "/pos/shifts/start",
+      expect.objectContaining({
+        registerId: "register-1",
+        startAmount: 500,
+        operatorId: 7,
+      }),
+    );
+    expect(wrapper.find('[data-testid="shift-required"]').exists()).toBe(false);
+    expect(wrapper.get('[role="button"]').attributes("aria-pressed")).toBe(
+      "true",
+    );
+    wrapper.unmount();
+  });
+
+  it("offers the exact amount and two notes, and no change while short", async () => {
+    const wrapper = mount(CashierView, { global });
+    await flushPromises();
+    await wrapper.find(".cursor-pointer").trigger("click");
+    const input = () =>
+      wrapper.get<HTMLInputElement>('[data-testid="received-amount"]').element
+        .value;
+
+    await wrapper.get('[data-testid="received-amount"]').setValue(40);
+    expect(wrapper.find('[data-testid="cash-change"]').exists()).toBe(false);
+
+    await wrapper.get('[data-testid="cash-quick-exact"]').trigger("click");
+    expect(input()).toBe("100");
+    await wrapper.get('[data-testid="cash-quick-500"]').trigger("click");
+    expect(input()).toBe("500");
+    expect(wrapper.get('[data-testid="cash-change"]').text()).toBe("400");
+    expect(wrapper.find('[data-testid="cash-quick-1000"]').exists()).toBe(true);
+
+    // A second tap on the same order must not wipe what was counted.
+    await wrapper.find(".cursor-pointer").trigger("click");
+    expect(input()).toBe("500");
+    wrapper.unmount();
+  });
+
+  it("lists the newest order first and says when nothing matches the search", async () => {
+    const get = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (...args) => {
+      const response = await get(...args);
+      if (args[0] === "/orders") {
+        const rows = response.data.data as Record<string, unknown>[];
+        rows.push({
+          ...rows[0],
+          id: "newer",
+          orderNumber: "ORD-300",
+          createdAt: Date.parse("2026-08-19T12:00:00.000Z"),
+        });
+      }
+      return response;
+    });
+    const wrapper = mount(CashierView, { global });
+    await flushPromises();
+    expect(wrapper.findAll('[role="button"]')[0].text()).toContain("ORD-300");
+
+    await wrapper.get('input[type="search"]').setValue("zzz");
+    expect(wrapper.text()).toContain("cashier.noMatches");
+    expect(wrapper.text()).not.toContain("cashier.noPendingOrders");
+    await wrapper.get('[data-testid="cashier-clear-search"]').trigger("click");
+    expect(wrapper.findAll('[role="button"]')).toHaveLength(2);
+
+    vi.mocked(api.post).mockResolvedValue({
+      data: { success: true, data: { transactionId: "txn-9" } },
+    } as never);
+    await wrapper.get('input[type="search"]').setValue("ORD-206");
+    await checkout(wrapper);
+    expect(
+      wrapper.get<HTMLInputElement>('input[type="search"]').element.value,
+    ).toBe("");
     wrapper.unmount();
   });
 
   it("shows no shift prompt while a shift is open", async () => {
     const wrapper = mount(CashierView, {
-      global: { stubs: { RouterLink: RouterLinkStub } },
+      global,
     });
     await flushPromises();
     await wrapper.find('[role="button"]').trigger("click");
@@ -199,7 +311,7 @@ describe("CashierView", () => {
   });
 
   it("loads pending orders with their API table and customer fields", async () => {
-    const wrapper = mount(CashierView);
+    const wrapper = mount(CashierView, { global });
     await flushPromises();
 
     expect(api.get).toHaveBeenCalledWith("/orders", {
@@ -218,7 +330,7 @@ describe("CashierView", () => {
   it("picks up newly payable orders without a reload, and stops when left", async () => {
     vi.useFakeTimers();
     try {
-      const wrapper = mount(CashierView);
+      const wrapper = mount(CashierView, { global });
       await flushPromises();
       const orderLoads = () =>
         vi.mocked(api.get).mock.calls.filter(([url]) => url === "/orders")
@@ -243,7 +355,7 @@ describe("CashierView", () => {
       .mockReturnValue(computed(() => "connected" as const));
     vi.useFakeTimers();
     try {
-      const wrapper = mount(CashierView);
+      const wrapper = mount(CashierView, { global });
       await flushPromises();
       const orderLoads = () =>
         vi.mocked(api.get).mock.calls.filter(([url]) => url === "/orders")
@@ -281,7 +393,7 @@ describe("CashierView", () => {
           },
         }),
       );
-      const wrapper = mount(CashierView);
+      const wrapper = mount(CashierView, { global });
       await flushPromises();
 
       await wrapper.get('[data-testid="cashier-open-refund"]').trigger("click");
@@ -294,7 +406,7 @@ describe("CashierView", () => {
         .setValue("wrong_order");
       await wrapper
         .get('[data-testid="cashier-confirm-refund"]')
-        .trigger("click");
+        .trigger("submit");
       await flushPromises();
 
       expect(api.post).toHaveBeenCalledWith(
@@ -336,7 +448,7 @@ describe("CashierView", () => {
         });
       return response;
     });
-    const wrapper = mount(CashierView);
+    const wrapper = mount(CashierView, { global });
     await flushPromises();
     await wrapper.find(".cursor-pointer").trigger("click");
     expect(wrapper.text()).toContain("LUNCH10");
@@ -371,7 +483,7 @@ describe("CashierView", () => {
         });
       return response;
     });
-    const wrapper = mount(CashierView);
+    const wrapper = mount(CashierView, { global });
     await flushPromises();
     await wrapper.find(".cursor-pointer").trigger("click");
     const rows = wrapper.findAll('[data-testid="applied-coupon"]');
@@ -404,7 +516,7 @@ describe("CashierView", () => {
         });
       return response;
     });
-    const wrapper = mount(CashierView);
+    const wrapper = mount(CashierView, { global });
     await flushPromises();
     await wrapper.find(".cursor-pointer").trigger("click");
     expect(wrapper.get('[data-testid="applied-coupon"]').text()).toContain(
@@ -415,7 +527,7 @@ describe("CashierView", () => {
 
   describe("cash tendered", () => {
     async function selectOrder() {
-      const wrapper = mount(CashierView);
+      const wrapper = mount(CashierView, { global });
       await flushPromises();
       await wrapper.find(".cursor-pointer").trigger("click");
       return wrapper;
@@ -535,7 +647,7 @@ describe("CashierView", () => {
         }
         return { data: { success: true, data: [] } } as never;
       });
-      const wrapper = mount(CashierView);
+      const wrapper = mount(CashierView, { global });
       await flushPromises();
       await wrapper.find(".cursor-pointer").trigger("click");
       return wrapper;
@@ -650,7 +762,7 @@ describe("CashierView", () => {
     vi.mocked(api.post).mockResolvedValue({
       data: { success: true, data: { transactionId: "txn-9" } },
     } as never);
-    const wrapper = mount(CashierView);
+    const wrapper = mount(CashierView, { global });
     await flushPromises();
 
     await checkout(wrapper);
@@ -685,7 +797,7 @@ describe("CashierView", () => {
   });
 
   it("requires a physical count before ending a shift and never defaults it to zero", async () => {
-    const wrapper = mount(CashierView);
+    const wrapper = mount(CashierView, { global });
     await flushPromises();
 
     await wrapper
@@ -707,7 +819,7 @@ describe("CashierView", () => {
       .setValue(250);
     await wrapper
       .get('[data-testid="cashier-confirm-end-shift"]')
-      .trigger("click");
+      .trigger("submit");
     await flushPromises();
 
     expect(api.post).toHaveBeenCalledWith("/pos/shifts/shift-1/end", {
@@ -732,7 +844,7 @@ describe("CashierView", () => {
         data: { success: true, data: { transactionId: "txn-2" } },
       } as never);
 
-    const wrapper = mount(CashierView);
+    const wrapper = mount(CashierView, { global });
     await flushPromises();
     await checkout(wrapper);
     const second = wrapper.findAll('[role="button"]')[1];
@@ -761,7 +873,7 @@ describe("CashierView", () => {
     vi.mocked(api.post).mockResolvedValue({
       data: { success: true, data: { transactionId: "txn-9" } },
     } as never);
-    const wrapper = mount(CashierView);
+    const wrapper = mount(CashierView, { global });
     await flushPromises();
 
     await checkout(wrapper);
@@ -788,7 +900,7 @@ describe("CashierView", () => {
     // 00:30 on 13 September in Taipei, still 12 September in UTC.
     vi.setSystemTime(new Date("2026-09-12T16:30:00.000Z"));
     try {
-      mount(CashierView);
+      mount(CashierView, { global });
       await flushPromises();
 
       expect(api.get).toHaveBeenCalledWith(
@@ -829,7 +941,7 @@ describe("CashierView", () => {
       }
       return { data: { success: true, data: [] } } as never;
     });
-    const wrapper = mount(CashierView);
+    const wrapper = mount(CashierView, { global });
     await flushPromises();
 
     expect(wrapper.get('[data-testid="cashier-today-revenue"]').text()).toBe(
@@ -862,7 +974,7 @@ describe("CashierView", () => {
       }
       return { data: { success: true, data: [] } } as never;
     });
-    const wrapper = mount(CashierView);
+    const wrapper = mount(CashierView, { global });
     await flushPromises();
 
     expect(wrapper.get('[data-testid="cashier-today-revenue"]').text()).toBe(
@@ -891,7 +1003,7 @@ describe("CashierView", () => {
       return { data: { success: true, data: [] } } as never;
     });
     vi.mocked(api.post).mockResolvedValue({ data: { success: true } } as never);
-    const wrapper = mount(CashierView);
+    const wrapper = mount(CashierView, { global });
     await flushPromises();
 
     await wrapper.get('[data-testid="cashier-open-refund"]').trigger("click");
@@ -904,7 +1016,7 @@ describe("CashierView", () => {
       .setValue("wrong_order");
     await wrapper
       .get('[data-testid="cashier-confirm-refund"]')
-      .trigger("click");
+      .trigger("submit");
     await flushPromises();
 
     expect(api.post).toHaveBeenCalledWith(
@@ -923,7 +1035,7 @@ describe("CashierView", () => {
     vi.mocked(api.post).mockResolvedValue({
       data: { success: true, data: { approvalRequired: true } },
     } as never);
-    const wrapper = mount(CashierView);
+    const wrapper = mount(CashierView, { global });
     await flushPromises();
 
     await wrapper.get('[data-testid="cashier-open-refund"]').trigger("click");
@@ -936,7 +1048,7 @@ describe("CashierView", () => {
       .setValue("wrong_order");
     await wrapper
       .get('[data-testid="cashier-confirm-refund"]')
-      .trigger("click");
+      .trigger("submit");
     await flushPromises();
 
     expect(api.post).toHaveBeenCalledWith(
@@ -962,7 +1074,7 @@ describe("CashierView", () => {
         },
       },
     });
-    const wrapper = mount(CashierView);
+    const wrapper = mount(CashierView, { global });
     await flushPromises();
 
     await checkout(wrapper);
@@ -1000,7 +1112,7 @@ describe("CashierView", () => {
       vi.mocked(api.post).mockResolvedValue({
         data: { success: true, data: { transactionId: "txn-9" } },
       } as never);
-      const wrapper = mount(CashierView);
+      const wrapper = mount(CashierView, { global });
       await flushPromises();
       await checkout(wrapper);
 
@@ -1039,7 +1151,7 @@ describe("CashierView", () => {
           data: { success: true, data: { transactionId: "txn-9" } },
         } as never;
       });
-      const wrapper = mount(CashierView);
+      const wrapper = mount(CashierView, { global });
       await flushPromises();
       await checkout(wrapper);
 
