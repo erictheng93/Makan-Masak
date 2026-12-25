@@ -86,6 +86,17 @@ const viVN: Messages = {
     processing: "Xử lý",
   },
   printAgents: {
+    setup: {
+      title: "Cách để máy in hoạt động",
+      issue: "Cấp một thông tin xác thực để lấy khóa.",
+      paste: "Trên máy tính nối với máy in, dán khóa vào biến môi trường này:",
+      check:
+        "Khởi động lại trình in. Khi ở đây hiện trạng thái hoạt động là xong.",
+      copyName: "Sao chép tên biến",
+    },
+    copied: "Đã sao chép",
+    copyFailed: "Không sao chép được",
+    retry: "Thử lại",
     title: "Tác nhân in",
     description:
       "Mỗi máy in tại cửa hàng có một thông tin xác thực riêng. Tác nhân gắn với quầy thu ngân sẽ in hóa đơn của quầy đó; tác nhân không gắn quầy sẽ in phiếu bếp phát sinh khi đơn được xác nhận.",
@@ -113,7 +124,7 @@ const viVN: Messages = {
     },
     empty: {
       title: "Chưa có tác nhân in nào",
-      hint: "Cấp một thông tin xác thực và đặt vào PRINT_AGENT_CLOUD_KEY của tác nhân in tại cửa hàng để bắt đầu nhận việc.",
+      hint: "Cấp thông tin xác thực để máy in bắt đầu nhận việc.",
     },
     form: {
       label: "Tên",
@@ -125,6 +136,7 @@ const viVN: Messages = {
       submit: "Cấp",
     },
     issued: {
+      copy: "Sao chép khóa",
       title: "Đã cấp thông tin xác thực",
       warning: "Khóa chỉ hiển thị một lần. Đóng lại sẽ không lấy lại được.",
       done: "Đã lưu",

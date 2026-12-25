@@ -86,6 +86,17 @@ const idID: Messages = {
     processing: "Pengolahan",
   },
   printAgents: {
+    setup: {
+      title: "Menyiapkan printer",
+      issue: "Terbitkan kredensial untuk mendapatkan kunci.",
+      paste:
+        "Di komputer yang tersambung ke printer, tempel kunci ke variabel lingkungan ini:",
+      check: "Mulai ulang agen cetak. Selesai jika di sini tampil daring.",
+      copyName: "Salin nama variabel",
+    },
+    copied: "Disalin",
+    copyFailed: "Tidak dapat menyalin",
+    retry: "Coba lagi",
     title: "Agen cetak",
     description:
       "Satu kredensial untuk setiap printer di toko. Agen yang terikat pada kasir mencetak struk kasir tersebut; yang tidak terikat mencetak tiket dapur yang dibuat saat pesanan dikonfirmasi.",
@@ -113,7 +124,7 @@ const idID: Messages = {
     },
     empty: {
       title: "Belum ada agen cetak",
-      hint: "Terbitkan kredensial dan isikan ke PRINT_AGENT_CLOUD_KEY pada agen cetak toko untuk mulai mengambil pekerjaan.",
+      hint: "Terbitkan kredensial agar printer mulai menerima tugas.",
     },
     form: {
       label: "Nama",
@@ -125,6 +136,7 @@ const idID: Messages = {
       submit: "Terbitkan",
     },
     issued: {
+      copy: "Salin kunci",
       title: "Kredensial diterbitkan",
       warning:
         "Kunci hanya ditampilkan sekali. Setelah ditutup tidak bisa diambil lagi.",

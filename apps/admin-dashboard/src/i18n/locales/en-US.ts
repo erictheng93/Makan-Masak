@@ -86,6 +86,18 @@ const enUS: Messages = {
     processing: "Processing",
   },
   printAgents: {
+    setup: {
+      title: "Get a printer working",
+      issue: "Issue a credential to get a key.",
+      paste:
+        "On the computer connected to the printer, paste the key into this environment variable:",
+      check:
+        "Restart the print agent. It is ready when it shows as online here.",
+      copyName: "Copy variable name",
+    },
+    copied: "Copied",
+    copyFailed: "Could not copy",
+    retry: "Try again",
     title: "Print agents",
     description:
       "One credential per on-site printer. An agent bound to a till prints that till's receipts; an unbound one prints the kitchen tickets raised when an order is confirmed.",
@@ -113,7 +125,7 @@ const enUS: Messages = {
     },
     empty: {
       title: "No print agents yet",
-      hint: "Issue a credential and set it as PRINT_AGENT_CLOUD_KEY on the shop's print agent to start collecting jobs.",
+      hint: "Issue a credential and the printer can start taking jobs.",
     },
     form: {
       label: "Name",
@@ -125,6 +137,7 @@ const enUS: Messages = {
       submit: "Issue",
     },
     issued: {
+      copy: "Copy key",
       title: "Credential issued",
       warning:
         "The key is shown once. It cannot be retrieved after you close this.",

@@ -86,6 +86,16 @@ const zhTWCore = {
 
   // 菜單管理
   printAgents: {
+    setup: {
+      title: "如何讓出單機開始工作",
+      issue: "按「核發憑證」，取得一組金鑰。",
+      paste: "在接出單機的電腦上，把金鑰填到這個環境變數：",
+      check: "重新啟動列印代理。這裡顯示「正常」就完成了。",
+      copyName: "複製變數名稱",
+    },
+    copied: "已複製",
+    copyFailed: "無法複製",
+    retry: "重試",
     title: "列印代理",
     description:
       "每台店內出單機一份憑證。綁收銀機的只印該台的收據，不綁的印訂單確認時自動產生的廚房票。",
@@ -112,7 +122,7 @@ const zhTWCore = {
     },
     empty: {
       title: "尚未核發任何列印代理",
-      hint: "核發一份憑證，填進店內出單機的 PRINT_AGENT_CLOUD_KEY 就會開始取件。",
+      hint: "核發一份憑證後，出單機就能開始收單。",
     },
     form: {
       label: "名稱",
@@ -123,6 +133,7 @@ const zhTWCore = {
       submit: "核發",
     },
     issued: {
+      copy: "複製金鑰",
       title: "憑證已核發",
       warning: "金鑰只會顯示這一次，關閉後無法再取得。",
       done: "我已保存",

@@ -84,6 +84,16 @@ const zhCN: Messages = {
     processing: "处理中...",
   },
   printAgents: {
+    setup: {
+      title: "如何让出单机开始工作",
+      issue: "点“签发凭证”，取得一组密钥。",
+      paste: "在连接出单机的电脑上，把密钥填到这个环境变量：",
+      check: "重新启动打印代理。这里显示“正常”就完成了。",
+      copyName: "复制变量名",
+    },
+    copied: "已复制",
+    copyFailed: "无法复制",
+    retry: "重试",
     title: "打印代理",
     description:
       "每台店内出单机一份凭证。绑定收银机的只打印该台的收据，不绑定的打印订单确认时自动生成的厨房票。",
@@ -110,7 +120,7 @@ const zhCN: Messages = {
     },
     empty: {
       title: "尚未签发任何打印代理",
-      hint: "签发一份凭证，填入店内出单机的 PRINT_AGENT_CLOUD_KEY 即可开始取件。",
+      hint: "签发一份凭证后，出单机就能开始接单。",
     },
     form: {
       label: "名称",
@@ -121,6 +131,7 @@ const zhCN: Messages = {
       submit: "签发",
     },
     issued: {
+      copy: "复制密钥",
       title: "凭证已签发",
       warning: "密钥只会显示这一次，关闭后无法再获取。",
       done: "我已保存",
