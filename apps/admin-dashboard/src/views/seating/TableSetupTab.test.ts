@@ -106,7 +106,11 @@ async function mountTab(tables: Record<string, unknown>[] = []) {
 
   const wrapper = mount(TableSetupTab, {
     global: {
-      stubs: { QRModeSelector: true, QRCodeRenderer: QRCodeRendererStub },
+      stubs: {
+        teleport: true,
+        QRModeSelector: true,
+        QRCodeRenderer: QRCodeRendererStub,
+      },
     },
   });
   await flushPromises();
@@ -498,12 +502,10 @@ describe("TableSetupTab", () => {
       buildTable({ isOccupied: true, currentOrderId: "order-1" }),
     ]);
 
-    const deleteButton = wrapper
-      .findAll("button")
-      .find((button) => button.text() === "common.delete");
+    const deleteButton = wrapper.get('[data-testid="delete-table-11"]');
 
-    expect(deleteButton?.attributes("disabled")).toBeDefined();
-    expect(deleteButton?.attributes("title")).toBe("tables.deleteBlocked");
+    expect(deleteButton.attributes("disabled")).toBeDefined();
+    expect(deleteButton.attributes("title")).toBe("tables.deleteBlocked");
   });
 });
 
@@ -672,12 +674,17 @@ describe("TableSetupTab QR print selection", () => {
       buildTable({ id: 2, number: "B1", qrCode: "qr-2" }),
     ]);
 
-    const renderedContents = wrapper
-      .findAllComponents(QRCodeRendererStub)
-      .map((renderer) => renderer.props("content"));
+    const rendered = () =>
+      wrapper
+        .findAllComponents(QRCodeRendererStub)
+        .map((renderer) => renderer.props("content"));
 
-    expect(renderedContents).toEqual(["qr-2"]);
-    expect(wrapper.text()).toContain("qrReadiness.notReady");
+    await wrapper.get('[data-testid="open-qr-1"]').trigger("click");
+    expect(rendered()).toEqual([]);
+    expect(wrapper.text()).toContain("qrReadiness.notReadyDescription");
+
+    await wrapper.get('[data-testid="open-qr-2"]').trigger("click");
+    expect(rendered()).toEqual(["qr-2"]);
   });
 
   it("prints every table despite an active filter", async () => {

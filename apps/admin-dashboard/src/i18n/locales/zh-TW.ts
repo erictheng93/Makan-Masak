@@ -542,7 +542,7 @@ const zhTWCore = {
     modeSwitchWarning: "切換模式會刪除現有座位，並使已印製的座位 QR 貼紙失效。",
     addTable: "新增桌台",
     editTable: "編輯桌台",
-    batchGenerateQR: "批量生成 QR 碼",
+    batchGenerateQR: "立即換新 QR 碼",
     searchPlaceholder: "搜尋桌台號碼、名稱或位置...",
     tableNumber: "桌號",
     capacity: "容量",
@@ -551,7 +551,6 @@ const zhTWCore = {
     notSet: "未設定",
     order: "訂單",
     qrPreview: {
-      hint: "點擊放大",
       enlarge: "放大檢視桌號 {number} 的 QR 碼",
     },
     deleteBlocked: "使用中或有進行中訂單的桌台不能刪除",
@@ -568,11 +567,10 @@ const zhTWCore = {
       maintenance: "維護中",
     },
     statusAction: {
-      available: "使用",
-      occupied: "清理",
+      available: "設為使用中",
+      occupied: "清桌",
       reserved: "入座",
-      maintenance: "修復",
-      change: "變更",
+      maintenance: "恢復使用",
     },
     filter: {
       allStatus: "全部狀態",
@@ -607,10 +605,11 @@ const zhTWCore = {
       selectForPrint: "選取桌號 {number} 以列印",
     },
     confirm: {
-      regenerateAllQR: "確定要為所有桌台重新生成 QR 碼嗎？",
+      regenerateAllQR:
+        "選取的桌台（未選取時為全部桌台）會立刻換成新的 QR 碼，已貼出的貼紙會失效，需要重新列印。",
       deleteTitle: "刪除桌台",
       delete:
-        "確定要刪除桌號 {number} 嗎？已印出的 QR 貼紙會立刻失效，且此操作無法復原。",
+        "確定要刪除桌號 {number} 嗎？已貼出的 QR 貼紙會立刻失效。之後可以在「已刪除」復原。",
       deleteAction: "刪除桌台",
     },
     alert: {
@@ -1176,6 +1175,7 @@ const zhTWCore = {
 
   // 訂位系統
   reservation: {
+    emptyHint: "顧客線上訂位或由店員建立後，會列在這裡。",
     title: "訂位管理",
     subtitle: "管理餐廳訂位與預約",
     create: "建立訂位",
@@ -1262,6 +1262,7 @@ const zhTWCore = {
 
   // 候位系統
   waitingList: {
+    emptyHint: "顧客取號或由店員新增後，會列在這裡。",
     title: "候位管理",
     subtitle: "管理餐廳候位隊列",
     addCustomer: "新增候位",
@@ -1316,8 +1317,6 @@ const zhTWCore = {
     both: "兩者皆是",
     queue: "候位隊列",
     noQueue: "暫無候位隊列",
-    cardView: "卡片檢視",
-    tableView: "表格檢視",
     confirmAdd: "確認加入",
     processing: "處理中...",
     confirmCallBtn: "確認叫號",
@@ -1355,6 +1354,9 @@ const zhTWCore = {
 
   // 座位管理
   seating: {
+    tableList: "桌台清單",
+    clearFilters: "清除篩選",
+    noMatches: "沒有符合篩選條件的資料。",
     title: "座位管理",
     subtitle: "統一管理訂位、候位與排隊",
     tabs: {
@@ -2219,7 +2221,7 @@ const zhTWCore = {
       "復原後會先維持停售，確認價格後再開放供應。原本的分類若已刪除，也會一併復原。",
     tablesTitle: "已刪除的桌台",
     tablesHint:
-      "復原後，之前印出的 QR code 會立刻重新生效，不必重印。如果貼紙曾遺失或外流，復原後請為這張桌台「備妥」並「啟用」新的 QR code，舊貼紙就會失效。",
+      "復原後，之前印出的 QR code 會立刻重新生效，不必重印。如果貼紙曾遺失或外流，復原後請為這張桌台換一組新的 QR code（準備後啟用），舊貼紙就會失效。",
     capacity: "{count} 人座",
     deletedOn: "{date} 刪除",
     restore: "復原",
@@ -4139,20 +4141,21 @@ const zhTWCore = {
 
   // 候位管理
   queue: {
+    seatConfirm: "帶 {name} 入座？",
+    seatConfirmAtTable: "帶 {name} 到桌號 {table} 入座？",
+    releaseTable: "清桌",
+    releaseConfirm: "桌號 {number} 的客人離開了嗎？清桌後即可安排下一組。",
     title: "候位管理系統",
     subtitle: "智能候位管理與座位分配",
     waitingCount: "候位中",
     avgWait: "平均等待",
     minutes: "分鐘",
     minutesShort: "分",
-    queueSettings: "候位設定",
-    displaySettings: "顯示設定",
     callNext: "呼叫下一位",
     availableSeats: "可用桌位",
     todayServed: "今日服務",
     overdueQueue: "超時候位",
     queueList: "候位佇列",
-    filterAll: "全部",
     status: {
       waiting: "候位中",
       called: "已叫號",
@@ -4165,13 +4168,9 @@ const zhTWCore = {
     customerNumber: "顧客 {number}",
     people: "人",
     waitingFor: "等待",
-    estimated: "預估",
-    joined: "加入",
     call: "呼叫",
     assignSeat: "安排座位",
-    edit: "編輯",
     specialRequests: "特殊需求",
-    notes: "備註",
     noCustomers: "尚無候位顧客",
     noCustomersHint: "目前沒有顧客在候位佇列",
     tableStatus: "桌位狀態",
@@ -4180,51 +4179,14 @@ const zhTWCore = {
     all: "全部",
     seats: "人座",
     usedFor: "已用",
-    quickActions: "快速操作",
     manualAdd: "手動加入候位",
-    cleanTable: "清潔桌位",
-    sendNotification: "發送通知",
-    statsReport: "統計報表",
-    smartAssignment: "智慧分配",
-    autoAssignEnabled: "已啟用自動座位分配",
-    autoAssignDisabled: "已關閉自動座位分配",
     addToQueue: "加入候位",
     customerName: "顧客姓名",
-    customerNamePlaceholder: "輸入顧客姓名（可選）",
     contactPhone: "聯絡電話",
-    contactPhonePlaceholder: "輸入聯絡電話",
     partySize: "用餐人數",
-    tablePreference: "桌位偏好",
-    preferences: {
-      none: "無偏好",
-      window: "靠窗",
-      corner: "角落",
-      center: "中央區域",
-      quiet: "安靜區域",
-    },
     specialRequestsPlaceholder: "兒童座椅、輪椅通道等（可選）",
-    vipCustomer: "VIP 顧客（優先安排）",
-    cancel: "取消",
     addToQueueBtn: "加入候位",
-    customerInfo: "顧客資訊",
-    number: "號碼",
-    name: "姓名",
-    notProvided: "未提供",
-    partyCount: "人數",
-    preference: "偏好",
-    waitTime: "等待時間",
-    recommendedTables: "推薦桌位",
-    tableNumberLabel: "桌號 {number}",
-    matchScore: "適配度",
-    additionalNotes: "額外備註",
-    seatNotesPlaceholder: "座位安排備註...",
     confirmAssignment: "確認安排",
-    tableStatusText: {
-      available: "可用",
-      occupied: "使用中",
-      reserved: "已預訂",
-      cleaning: "清潔中",
-    },
     alerts: {
       refreshFailed: "刷新候位失敗",
       called: "已呼叫 {name}",
@@ -4236,16 +4198,8 @@ const zhTWCore = {
       seatSuccess: "座位安排完成",
       seatFailed: "座位安排失敗",
       seatRetry: "座位安排失敗，請重試",
-      editInDev: "編輯功能開發中..",
-      cleanDone: "桌號 {number} 清潔完成，可供候位顧客",
-      cleanStart: "開始清潔桌號 {number}",
-      cleanFailed: "清潔操作失敗",
-      notifyInDev: "發送通知功能開發中..",
-      reportInDev: "統計報表功能開發中..",
-      autoAssignOn: "已啟用智慧分配",
-      autoAssignOff: "已關閉智慧分配",
-      settingsInDev: "候位設定功能開發中..",
-      displayInDev: "顯示設定功能開發中..",
+      cleanDone: "桌號 {number} 已清桌",
+      cleanFailed: "清桌失敗，請再試一次",
     },
   },
 
@@ -4936,10 +4890,9 @@ const zhTWCore = {
   // 座位管理
   seatManagement: {
     title: "座位管理",
-    tableInfo: "桌號: {tableNumber} | 座位模式",
     batchCreate: "批量新增座位",
     atCapacity: "座位數已達桌台容量 {capacity}，請先調高桌台容量再新增座位。",
-    regenerateQR: "重新生成 QR",
+    regenerateQR: "立即換新 QR 碼",
     printAllQR: "列印本桌全部座位 QR",
     printAllTitle: "桌號 {table} 座位 QR",
     printLabel: "桌號 {table}・座位 {seat}",
@@ -4971,7 +4924,7 @@ const zhTWCore = {
     alerts: {
       updateFailed: "更新座位失敗",
       cannotDeleteOccupied: "無法刪除正在使用的座位",
-      deleteConfirm: "確定要刪除座位 {seat} 嗎？",
+      deleteConfirm: "確定要刪除座位 {seat} 嗎？它的 QR 貼紙會失效。",
       deleteFailed: "刪除座位失敗",
       releaseConfirm: "確定要釋放座位 {seat} 嗎？",
       releaseFailed: "釋放座位失敗",
@@ -4990,13 +4943,15 @@ const zhTWCore = {
 
   // QR 模式選擇
   qrRotation: {
-    pending: "已備妥待啟用",
-    prepare: "備妥",
-    prepareAll: "全部備妥",
+    pendingCount: "{count} 張桌台的新 QR 碼待啟用",
+    pendingHint: "這是新的 QR 碼。貼上新貼紙後再啟用，在那之前舊貼紙仍可使用。",
+    pending: "新碼待啟用",
+    prepare: "準備新 QR 碼",
+    prepareAll: "全部準備新 QR 碼",
     prepareShown: "備妥目前顯示",
-    activate: "啟用",
-    discard: "捨棄",
-    discardAll: "捨棄所有已備妥",
+    activate: "啟用新 QR 碼",
+    discard: "取消換碼",
+    discardAll: "取消全部換碼",
     confirmActivate: "新貼紙貼上後，啟用已備妥的 QR 碼。",
     confirmDiscard: "捨棄已備妥的 QR 碼，保留目前有效碼。",
     confirmDiscardAll: "捨棄所有已備妥的 QR 碼，保留目前有效碼。",
@@ -5019,20 +4974,10 @@ const zhTWCore = {
 
   qrMode: {
     label: "QR 碼管理模式",
-    description: "選擇如何為此桌台生成 QR 碼",
     tableMode: "桌子模式",
     tableModeDesc: "整張桌子共用一個 QR 碼，適合傳統用餐模式",
-    oneTableOneCode: "一桌一碼",
-    tableAdvantage1: "簡單易管理",
-    tableAdvantage2: "適合家庭或團體用餐",
-    tableAdvantage3: "訂單統一管理",
     seatMode: "座位模式",
     seatModeDesc: "每個座位有獨立 QR 碼，適合個人點餐模式",
-    oneSeatOneCode: "一位一碼",
-    seatAdvantage1: "獨立點餐結帳",
-    seatAdvantage2: "適合陌生人併桌",
-    seatAdvantage3: "精確座位管理",
-    seatConfig: "座位配置",
     seatCount: "座位數量",
     seatCountManaged: "請透過座位管理調整座位數。",
     seatCountExceedsCapacity: "座位數超過桌台容量，請先調整座位或提高容量。",
@@ -5040,12 +4985,6 @@ const zhTWCore = {
     numberingStyle: "編號風格",
     numeric: "數字 (01, 02, 03...)",
     alphabetic: "字母 (A, B, C...)",
-    customNumbering: "自訂編號",
-    seatNumberPreview: "座位編號預覽",
-    totalCount: "...共 {count} 個",
-    notice: "注意事項",
-    noticeItem1: "切換模式將會影響 QR 碼的生成和訂單管理方式",
-    noticeItem2: "切換到座位模式後，將自動創建指定數量的座位",
     noticeItem3: "已有訂單的桌台無法切換模式",
   },
 
@@ -6660,8 +6599,8 @@ const zhTWRuntimeKeys = {
   },
   tables: {
     confirm: {
-      regenerateAllQRTitle: "重新產生所有 QR 碼",
-      regenerateAllQRAction: "重新產生",
+      regenerateAllQRTitle: "立即換新 QR 碼",
+      regenerateAllQRAction: "換新",
     },
   },
   waitingList: {

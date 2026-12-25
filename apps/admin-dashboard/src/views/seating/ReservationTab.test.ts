@@ -99,4 +99,26 @@ describe("ReservationTab", () => {
     await vi.advanceTimersByTimeAsync(30_000);
     expect(ReservationService.listReservations).toHaveBeenCalledTimes(3);
   });
+
+  it("pages with the total the API reports in `pagination`", async () => {
+    vi.mocked(ReservationService.listReservations).mockResolvedValue({
+      success: true,
+      data: [buildReservation()],
+      pagination: { page: 1, limit: 20, total: 45, totalPages: 3 },
+    } as never);
+    const wrapper = mount(ReservationTab, {
+      global: { stubs: { teleport: true } },
+    });
+    await flushPromises();
+
+    await wrapper
+      .get('[data-testid="reservations-next-page"]')
+      .trigger("click");
+    await flushPromises();
+
+    expect(ReservationService.listReservations).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 2 }),
+    );
+    wrapper.unmount();
+  });
 });

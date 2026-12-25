@@ -1,7 +1,7 @@
 <template>
   <div class="qr-code-renderer inline-flex flex-col items-center">
     <div
-      class="bg-white rounded-2xl overflow-hidden"
+      class="overflow-hidden rounded-lg"
       :class="containerClass"
       :style="{
         width: `${size + padding * 2}px`,
@@ -16,16 +16,8 @@
         :height="size + padding * 2"
         class="block"
       />
-      <div
-        v-else
-        class="w-full h-full flex items-center justify-center bg-gray-50"
-      >
-        <div class="animate-pulse w-3/4 h-3/4 bg-gray-200 rounded-lg" />
-      </div>
+      <div v-else class="ui-skeleton h-full w-full" />
     </div>
-    <p v-if="label" class="mt-1.5 text-xs text-gray-500 font-medium">
-      {{ label }}
-    </p>
   </div>
 </template>
 
