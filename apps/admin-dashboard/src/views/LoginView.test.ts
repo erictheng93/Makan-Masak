@@ -21,11 +21,14 @@ vi.mock("vue-router", () => ({
 }));
 vi.mock("@/i18n", () => ({
   useI18n: () => ({
+    supportedLocales: [],
     t: (key: string, params?: Record<string, string>) =>
       params ? `${key}:${Object.values(params).join(",")}` : key,
   }),
 }));
 vi.mock("@/services/api", () => ({ api: { get: vi.fn() } }));
+const markErrorHandled = vi.hoisted(() => vi.fn());
+vi.mock("@/utils/errorHandler", () => ({ markErrorHandled }));
 vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({
     isAuthenticated: false,
@@ -101,6 +104,11 @@ describe("LoginView shop mode", () => {
       "auth.shopInvalidLink",
     );
     expect(login).toHaveBeenCalledWith("alice", "secret123", undefined);
+    // The page says it itself; the global "not found" toast would repeat it.
+    expect(markErrorHandled).toHaveBeenCalledOnce();
+    expect(markErrorHandled).toHaveBeenCalledWith(
+      expect.objectContaining({ response: expect.any(Object) }),
+    );
   });
 
   it("shows the store's SHOP_REQUIRED message on /login", async () => {
