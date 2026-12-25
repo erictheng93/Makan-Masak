@@ -30,6 +30,9 @@ const apiGet = vi.hoisted(() => vi.fn());
 vi.mock("@/services/api", () => ({ api: { get: apiGet } }));
 apiGet.mockResolvedValue({ data: { data: [], pagination: { total: 0 } } });
 
+// AppDialog teleports to <body>.
+const global = { stubs: { teleport: true } };
+
 function coupon() {
   return {
     id: 1,
@@ -58,6 +61,7 @@ describe("CouponFormModal", () => {
       },
     });
     const wrapper = mount(CouponFormModal, {
+      global,
       props: {
         coupon: { ...coupon(), incompatibleCouponIds: [2, 99] },
         restaurantId: "shop",
@@ -77,6 +81,7 @@ describe("CouponFormModal", () => {
   });
   it("can clear exclusions even when a referenced coupon is no longer listed", async () => {
     const wrapper = mount(CouponFormModal, {
+      global,
       props: { coupon: { ...coupon(), incompatibleCouponIds: [99] } },
     });
     await flushPromises();
@@ -89,9 +94,29 @@ describe("CouponFormModal", () => {
     });
   });
 
+  it("says why it cannot save when the window ends before it starts", async () => {
+    const wrapper = mount(CouponFormModal, {
+      global,
+      props: { coupon: coupon() },
+    });
+    await nextTick();
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+
+    await wrapper
+      .get('[data-testid="coupon-valid-to"]')
+      .setValue("2026-07-01T00:00");
+
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      "couponForm.endBeforeStart",
+    );
+    expect(
+      wrapper.get('[data-testid="coupon-submit"]').attributes("disabled"),
+    ).toBeDefined();
+  });
+
   it("defaults a new coupon start time to now, not tomorrow", async () => {
     const before = Date.now() - 60_000;
-    const wrapper = mount(CouponFormModal);
+    const wrapper = mount(CouponFormModal, { global });
     await nextTick();
     const start = wrapper.find('input[type="datetime-local"]')
       .element as HTMLInputElement;
@@ -103,7 +128,10 @@ describe("CouponFormModal", () => {
   });
 
   it("emits explicit nulls when an edited owner clears optional limits", async () => {
-    const wrapper = mount(CouponFormModal, { props: { coupon: coupon() } });
+    const wrapper = mount(CouponFormModal, {
+      global,
+      props: { coupon: coupon() },
+    });
     await nextTick();
     const numberInputs = wrapper.findAll('input[type="number"]');
     await numberInputs[1].setValue("");
@@ -125,6 +153,7 @@ describe("CouponFormModal", () => {
     it("TWD: whole-dollar steps and placeholders", async () => {
       clearRestaurantCurrency();
       const wrapper = mount(CouponFormModal, {
+        global,
         props: { coupon: { ...coupon(), discountType: "fixed" as const } },
       });
       await nextTick();
@@ -138,7 +167,10 @@ describe("CouponFormModal", () => {
 
     it("MYR: sen steps, and a percentage keeps its own step", async () => {
       setRestaurantCurrency("MYR");
-      const wrapper = mount(CouponFormModal, { props: { coupon: coupon() } });
+      const wrapper = mount(CouponFormModal, {
+        global,
+        props: { coupon: coupon() },
+      });
       await nextTick();
       const maxDiscount = wrapper.get('[data-testid="coupon-max-discount"]');
       expect(maxDiscount.attributes("step")).toBe("0.01");

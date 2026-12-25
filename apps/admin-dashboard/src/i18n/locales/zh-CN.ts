@@ -1944,11 +1944,6 @@ const zhCN: Messages = {
       filteredTitle: "没有符合条件的评价",
       filteredHint: "试着放宽评分、回复状态或日期范围。",
     },
-    pagination: {
-      summary: "第 {page} / {totalPages} 页 · 共 {total} 条",
-      prev: "上一页",
-      next: "下一页",
-    },
     errors: {
       noRestaurant: "请先选择要查看的门店。",
       loadFailed: "无法加载顾客评价，请稍后再试。",
@@ -2004,9 +1999,6 @@ const zhCN: Messages = {
       empty: "还没有发送过推送。",
       sentAt: "发送时间 {time}",
       linkLabel: "链接",
-      pagination: "第 {page} / {totalPages} 页 · 共 {total} 条",
-      prev: "上一页",
-      next: "下一页",
     },
     errors: {
       noRestaurant: "请先选择要推送的店铺。",
@@ -2842,6 +2834,7 @@ const zhCN: Messages = {
       no_show: "未到",
     },
     actions: {
+      cancelBooking: "取消预约",
       cancelAndRefund: "取消并退款",
       retryRefund: "重试退款",
       confirmCash: "现金确认",
@@ -2870,6 +2863,7 @@ const zhCN: Messages = {
         "此预约已付款 {amount}，取消后将会退款。储值会退回顾客的卡；现金请自行交还给顾客。",
       cancelRefundFailed: "预约已取消，但储值尚未退回。请点击“重试退款”。",
     },
+    showAll: "显示所有日期与状态",
   },
   owner: {
     escalated: "已升级处理",
@@ -3740,6 +3734,9 @@ const zhCN: Messages = {
     details: "详情",
     noOrders: "暂无团体订单",
     noOrdersHint: "创建第一个团体订单开始使用",
+    noMatches: "找不到符合的团体订单",
+    clearFilters: "清除筛选",
+    creating: "创建中…",
     orderDetails: "订单详情",
     selectOrder: "选择订单",
     copyShareCode: "复制分享码",
@@ -3753,10 +3750,8 @@ const zhCN: Messages = {
     tax: "税费",
     total: "总计",
     selectOrderHint: "点击一个团体订单查看详情",
-    quickActions: "快速操作",
     joinOrder: "加入订单",
     exportReport: "导出报表",
-    usageStats: "使用统计",
     todayOrders: "今日订单",
     avgMembers: "平均成员数",
     tableNumberLabel: "桌号",
@@ -4147,8 +4142,11 @@ const zhCN: Messages = {
     pagination: {
       previous: "上一页",
       next: "下一页",
-      showing: "显示第 {start} 到 {end} 项，共 {total} 项结果",
-      label: "分页",
+    },
+    empty: {
+      title: "还没有优惠券",
+      description: "建立第一张优惠券后，它的折扣、使用次数与有效期会列在这里。",
+      filteredTitle: "没有符合条件的优惠券",
     },
     moduleUnavailable: {
       title: "优惠券功能不在当前方案内",
@@ -4429,8 +4427,10 @@ const zhCN: Messages = {
     subtitle: "查看在本店有消费记录的顾客",
     deletedCustomer: "已删除的顾客",
     unnamedCustomer: "未留姓名",
+    loadFailed: "无法加载会员资料",
     cancelledCount: "取消 {count}",
     empty: {
+      filteredTitle: "没有符合条件的会员",
       title: "暂无会员数据",
       description: "顾客在本店完成第一笔订单后就会出现在这里。",
     },
@@ -4457,7 +4457,7 @@ const zhCN: Messages = {
       blocked: "已屏蔽",
     },
     filters: {
-      title: "高级筛选",
+      more: "更多筛选",
       sort: "排序方式",
       minOrders: "最少订单数",
       minSpent: "最低消费金额",
@@ -4532,12 +4532,6 @@ const zhCN: Messages = {
     },
     actions: {
       detail: "详情",
-    },
-    pagination: {
-      previous: "上一页",
-      next: "下一页",
-      showing: "显示第 {start} 到 {end} 条，共 {total} 条",
-      label: "分页",
     },
     detail: {
       title: "会员详情",
@@ -4925,6 +4919,7 @@ const zhCN: Messages = {
     processing: "处理中...",
     update: "更新",
     createBtn: "创建",
+    endBeforeStart: "结束时间必须晚于开始时间。",
   },
   couponDistribute: {
     title: "发放优惠券",
@@ -4959,12 +4954,9 @@ const zhCN: Messages = {
   },
   couponStats: {
     title: "优惠券统计",
-    couponInfo: "优惠券信息",
     code: "代码",
-    name: "名称",
     discount: "折扣",
     maxDiscount: "最高",
-    validityPeriod: "有效期",
     start: "开始",
     end: "结束",
     statusLabel: "状态",
@@ -4974,21 +4966,11 @@ const zhCN: Messages = {
     totalDiscount: "总折扣金额",
     avgDiscount: "平均折扣",
     usageRate: "使用率",
-    usageTimeline: "使用时间线",
     lastUsed: "最后使用时间",
     createdAt: "创建时间",
-    performanceInsights: "效能洞察",
     couponEffect: "优惠券效果",
     effectDescription: "基于使用频率和折扣金额评估",
     recommendations: "建议",
-    loading: "加载统计数据中...",
-    status: {
-      inactive: "已停用",
-      scheduled: "未开始",
-      expired: "已过期",
-      exhausted: "已用完",
-      active: "进行中",
-    },
     rating: {
       noData: "无数据",
       excellent: "优秀",

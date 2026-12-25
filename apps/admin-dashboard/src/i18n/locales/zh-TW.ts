@@ -2124,11 +2124,6 @@ const zhTWCore = {
       filteredTitle: "沒有符合條件的評價",
       filteredHint: "試著放寬評分、回覆狀態或日期範圍。",
     },
-    pagination: {
-      summary: "第 {page} / {totalPages} 頁 · 共 {total} 則",
-      prev: "上一頁",
-      next: "下一頁",
-    },
     errors: {
       noRestaurant: "請先選擇要查看的店家。",
       loadFailed: "無法載入顧客評價，請稍後再試。",
@@ -2184,9 +2179,6 @@ const zhTWCore = {
       empty: "還沒有發送過推播。",
       sentAt: "發送時間 {time}",
       linkLabel: "連結",
-      pagination: "第 {page} / {totalPages} 頁 · 共 {total} 則",
-      prev: "上一頁",
-      next: "下一頁",
     },
     errors: {
       noRestaurant: "請先選擇要推播的店家。",
@@ -3041,6 +3033,7 @@ const zhTWCore = {
       no_show: "未到",
     },
     actions: {
+      cancelBooking: "取消預約",
       cancelAndRefund: "取消並退款",
       retryRefund: "重試退款",
       confirmCash: "現金確認",
@@ -3069,6 +3062,7 @@ const zhTWCore = {
         "此預約已付款 {amount}，取消後將會退款。儲值會退回顧客的卡；現金請自行交還給顧客。",
       cancelRefundFailed: "預約已取消，但儲值尚未退回。請點選「重試退款」。",
     },
+    showAll: "顯示所有日期與狀態",
   },
 
   // 店主儀表板
@@ -3849,6 +3843,9 @@ const zhTWCore = {
     details: "詳情",
     noOrders: "尚無團體訂單",
     noOrdersHint: "建立第一個團體訂單開始使用",
+    noMatches: "找不到符合的團體訂單",
+    clearFilters: "清除篩選",
+    creating: "建立中…",
     orderDetails: "訂單詳情",
     selectOrder: "選擇訂單",
     copyShareCode: "複製分享碼",
@@ -3862,10 +3859,8 @@ const zhTWCore = {
     tax: "稅費",
     total: "總計",
     selectOrderHint: "點選一個團體訂單查看詳情",
-    quickActions: "快速操作",
     joinOrder: "加入訂單",
     exportReport: "匯出報表",
-    usageStats: "使用統計",
     todayOrders: "今日訂單",
     avgMembers: "平均成員數",
     tableNumberLabel: "桌號",
@@ -4264,8 +4259,11 @@ const zhTWCore = {
     pagination: {
       previous: "上一頁",
       next: "下一頁",
-      showing: "顯示第 {start} 到 {end} 項，共 {total} 項結果",
-      label: "分頁",
+    },
+    empty: {
+      title: "還沒有優惠券",
+      description: "建立第一張優惠券後，它的折扣、使用次數與有效期會列在這裡。",
+      filteredTitle: "沒有符合條件的優惠券",
     },
     moduleUnavailable: {
       title: "優惠券功能不在目前方案內",
@@ -4547,8 +4545,10 @@ const zhTWCore = {
     subtitle: "查看在本店有消費紀錄的顧客",
     deletedCustomer: "已刪除的顧客",
     unnamedCustomer: "未留姓名",
+    loadFailed: "無法載入會員資料",
     cancelledCount: "取消 {count}",
     empty: {
+      filteredTitle: "沒有符合條件的會員",
       title: "尚無會員資料",
       description: "顧客在本店完成第一筆訂單後就會出現在這裡。",
     },
@@ -4575,7 +4575,7 @@ const zhTWCore = {
       blocked: "已封鎖",
     },
     filters: {
-      title: "進階篩選",
+      more: "更多篩選",
       sort: "排序方式",
       minOrders: "最少訂單數",
       minSpent: "最低消費金額",
@@ -4650,12 +4650,6 @@ const zhTWCore = {
     },
     actions: {
       detail: "詳情",
-    },
-    pagination: {
-      previous: "上一頁",
-      next: "下一頁",
-      showing: "顯示第 {start} 到 {end} 筆，共 {total} 筆",
-      label: "分頁",
     },
     detail: {
       title: "會員詳情",
@@ -5048,6 +5042,7 @@ const zhTWCore = {
     processing: "處理中...",
     update: "更新",
     createBtn: "建立",
+    endBeforeStart: "結束時間必須晚於開始時間。",
   },
 
   // 優惠券統計
@@ -5084,12 +5079,9 @@ const zhTWCore = {
   },
   couponStats: {
     title: "優惠券統計",
-    couponInfo: "優惠券資訊",
     code: "代碼",
-    name: "名稱",
     discount: "折扣",
     maxDiscount: "最高",
-    validityPeriod: "有效期",
     start: "開始",
     end: "結束",
     statusLabel: "狀態",
@@ -5099,21 +5091,11 @@ const zhTWCore = {
     totalDiscount: "總折扣金額",
     avgDiscount: "平均折扣",
     usageRate: "使用率",
-    usageTimeline: "使用時間線",
     lastUsed: "最後使用時間",
     createdAt: "創建時間",
-    performanceInsights: "效能洞察",
     couponEffect: "優惠券效果",
     effectDescription: "基於使用頻率和折扣金額評估",
     recommendations: "建議",
-    loading: "載入統計數據中...",
-    status: {
-      inactive: "已停用",
-      scheduled: "未開始",
-      expired: "已過期",
-      exhausted: "已用完",
-      active: "進行中",
-    },
     rating: {
       noData: "無數據",
       excellent: "優秀",

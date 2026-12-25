@@ -1977,11 +1977,6 @@ const viVN: Messages = {
       filteredTitle: "Không có đánh giá nào khớp bộ lọc",
       filteredHint: "Thử nới rộng điểm, trạng thái trả lời hoặc khoảng ngày.",
     },
-    pagination: {
-      summary: "Trang {page}/{totalPages} · {total} đánh giá",
-      prev: "Trước",
-      next: "Sau",
-    },
     errors: {
       noRestaurant: "Hãy chọn nhà hàng trước.",
       loadFailed: "Không tải được đánh giá của khách. Vui lòng thử lại.",
@@ -2041,9 +2036,6 @@ const viVN: Messages = {
       empty: "Chưa gửi tin đẩy nào.",
       sentAt: "Gửi lúc {time}",
       linkLabel: "Liên kết",
-      pagination: "Trang {page} / {totalPages} · tổng {total} tin",
-      prev: "Trước",
-      next: "Sau",
     },
     errors: {
       noRestaurant: "Hãy chọn cửa hàng để gửi trước.",
@@ -2906,6 +2898,7 @@ const viVN: Messages = {
       no_show: "Vắng mặt",
     },
     actions: {
+      cancelBooking: "Hủy đặt chỗ",
       cancelAndRefund: "Hủy và hoàn tiền",
       retryRefund: "Thử hoàn tiền lại",
       confirmCash: "Xác nhận tiền mặt",
@@ -2935,6 +2928,7 @@ const viVN: Messages = {
       cancelRefundFailed:
         'Đặt chỗ đã hủy nhưng tín dụng chưa được hoàn lại. Nhấn "Thử hoàn tiền lại" để thử lại.',
     },
+    showAll: "Hiện mọi ngày và trạng thái",
   },
   owner: {
     escalated: "Đã chuyển cấp xử lý",
@@ -3843,6 +3837,9 @@ const viVN: Messages = {
     details: "Chi tiết",
     noOrders: "Chưa có đơn hàng nhóm",
     noOrdersHint: "Tạo đơn hàng nhóm đầu tiên để bắt đầu",
+    noMatches: "Không có đơn nhóm phù hợp",
+    clearFilters: "Xóa bộ lọc",
+    creating: "Đang tạo…",
     orderDetails: "Chi tiết đơn hàng",
     selectOrder: "Chọn đơn hàng",
     copyShareCode: "Sao chép mã chia sẻ",
@@ -3856,10 +3853,8 @@ const viVN: Messages = {
     tax: "Thuế",
     total: "Tổng cộng",
     selectOrderHint: "Nhấp vào đơn hàng nhóm để xem chi tiết",
-    quickActions: "Thao tác nhanh",
     joinOrder: "Tham gia đơn hàng",
     exportReport: "Xuất báo cáo",
-    usageStats: "Thống kê sử dụng",
     todayOrders: "Đơn hàng hôm nay",
     avgMembers: "Thành viên TB",
     tableNumberLabel: "Số bàn",
@@ -4256,8 +4251,12 @@ const viVN: Messages = {
     pagination: {
       previous: "Trước",
       next: "Sau",
-      showing: "Hiển thị {start} đến {end} trong tổng {total} kết quả",
-      label: "Phân trang",
+    },
+    empty: {
+      title: "Chưa có phiếu giảm giá",
+      description:
+        "Sau khi tạo phiếu, mức giảm, số lượt dùng và thời hạn sẽ hiển thị tại đây.",
+      filteredTitle: "Không có phiếu phù hợp",
     },
     moduleUnavailable: {
       title: "Gói hiện tại không bao gồm phiếu giảm giá",
@@ -4550,8 +4549,10 @@ const viVN: Messages = {
     subtitle: "Xem những khách hàng đã mua tại cửa hàng này",
     deletedCustomer: "Khách hàng đã xoá",
     unnamedCustomer: "Chưa có tên",
+    loadFailed: "Không tải được danh sách thành viên",
     cancelledCount: "Đã huỷ {count}",
     empty: {
+      filteredTitle: "Không có thành viên phù hợp",
       title: "Chưa có dữ liệu thành viên",
       description:
         "Khách hàng sẽ xuất hiện ở đây sau khi hoàn tất đơn đầu tiên tại cửa hàng này.",
@@ -4580,7 +4581,7 @@ const viVN: Messages = {
       blocked: "Đã chặn",
     },
     filters: {
-      title: "Bộ lọc nâng cao",
+      more: "Thêm bộ lọc",
       sort: "Sắp xếp theo",
       minOrders: "Số đơn tối thiểu",
       minSpent: "Chi tiêu tối thiểu",
@@ -4656,12 +4657,6 @@ const viVN: Messages = {
     },
     actions: {
       detail: "Chi tiết",
-    },
-    pagination: {
-      previous: "Trang trước",
-      next: "Trang sau",
-      showing: "Hiển thị {start} đến {end} trong tổng số {total}",
-      label: "Phân trang",
     },
     detail: {
       title: "Chi tiết thành viên",
@@ -5057,6 +5052,7 @@ const viVN: Messages = {
     processing: "Đang xử lý...",
     update: "Cập nhật",
     createBtn: "Tạo",
+    endBeforeStart: "Thời điểm kết thúc phải sau thời điểm bắt đầu.",
   },
   couponDistribute: {
     title: "Phát hành phiếu giảm giá",
@@ -5091,12 +5087,9 @@ const viVN: Messages = {
   },
   couponStats: {
     title: "Thống kê phiếu giảm giá",
-    couponInfo: "Thông tin phiếu",
     code: "Mã",
-    name: "Tên",
     discount: "Giảm giá",
     maxDiscount: "Tối đa",
-    validityPeriod: "Thời gian hiệu lực",
     start: "Bắt đầu",
     end: "Kết thúc",
     statusLabel: "Trạng thái",
@@ -5106,21 +5099,11 @@ const viVN: Messages = {
     totalDiscount: "Tổng giảm giá",
     avgDiscount: "Giảm giá TB",
     usageRate: "Tỷ lệ sử dụng",
-    usageTimeline: "Dòng thời gian sử dụng",
     lastUsed: "Lần dùng cuối",
     createdAt: "Ngày tạo",
-    performanceInsights: "Phân tích hiệu suất",
     couponEffect: "Hiệu quả phiếu",
     effectDescription: "Dựa trên tần suất sử dụng và số tiền giảm",
     recommendations: "Đề xuất",
-    loading: "Đang tải thống kê...",
-    status: {
-      inactive: "Không hoạt động",
-      scheduled: "Chưa bắt đầu",
-      expired: "Hết hạn",
-      exhausted: "Đã hết",
-      active: "Hoạt động",
-    },
     rating: {
       noData: "Không có dữ liệu",
       excellent: "Xuất sắc",

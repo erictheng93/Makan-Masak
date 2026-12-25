@@ -1,404 +1,391 @@
 <template>
-  <div class="ui-page max-w-4xl">
+  <div class="ui-page">
     <header class="ui-page-heading">
-      <h1>
-        {{ t("reviews.title") }}
-      </h1>
-      <p>
-        {{ t("reviews.description") }}
-      </p>
+      <h1>{{ t("reviews.title") }}</h1>
+      <p>{{ t("reviews.description") }}</p>
     </header>
 
     <div
       v-if="!restaurantId"
       data-testid="reviews-no-restaurant"
-      class="ui-panel p-10 text-center"
+      class="ui-panel ui-empty-state"
     >
-      <p class="text-sm font-semibold text-ios-text">
-        {{ t("reviews.errors.noRestaurant") }}
-      </p>
+      <Store aria-hidden="true" />
+      <h2>{{ t("reviews.errors.noRestaurant") }}</h2>
     </div>
 
     <div
       v-else-if="isInitialLoading"
-      class="ui-panel p-10 text-center text-sm text-ios-secondary"
+      class="space-y-6"
+      role="status"
+      :aria-label="t('common.loading')"
     >
-      {{ t("common.loading") }}
+      <div class="ui-skeleton h-40" />
+      <div class="ui-skeleton h-64" />
+    </div>
+
+    <div v-else-if="!summary" class="ui-panel ui-empty-state" role="alert">
+      <AlertTriangle aria-hidden="true" />
+      <h2>{{ t("reviews.errors.loadFailed") }}</h2>
+      <button type="button" class="btn-secondary mt-2" @click="loadAll">
+        {{ t("common.retry") }}
+      </button>
     </div>
 
     <!-- A restaurant with no reviews at all gets one card, not a 0.00
-           average over five empty bars and a filter bar that can only make
-           the page emptier. -->
+         average over five empty bars and a filter bar that can only make
+         the page emptier. -->
     <div
-      v-else-if="summary && summary.count === 0"
+      v-else-if="summary.count === 0"
       data-testid="reviews-empty"
-      class="ui-panel p-10 text-center"
+      class="ui-panel ui-empty-state"
     >
-      <p class="text-sm font-semibold text-ios-text">
-        {{ t("reviews.empty.title") }}
-      </p>
-      <p class="mt-2 text-sm text-ios-secondary">
-        {{ t("reviews.empty.hint") }}
-      </p>
+      <Star aria-hidden="true" />
+      <h2>{{ t("reviews.empty.title") }}</h2>
+      <p>{{ t("reviews.empty.hint") }}</p>
     </div>
 
-    <template v-else-if="summary">
-      <section data-testid="reviews-summary" class="ui-panel p-5">
-        <div class="flex flex-wrap items-start gap-6">
-          <div class="min-w-[120px]">
-            <p class="text-xs font-medium text-ios-secondary">
-              {{ t("reviews.summary.average") }}
-            </p>
-            <p
-              data-testid="reviews-average"
-              class="mt-1 text-[40px] font-bold leading-none text-ios-text"
-            >
-              {{ averageLabel }}
-            </p>
-            <div class="mt-2 flex items-center gap-0.5">
-              <Star
-                v-for="star in 5"
-                :key="star"
-                class="h-4 w-4"
-                :class="
-                  star <= Math.round(summary.average)
-                    ? 'text-ios-orange'
-                    : 'text-ios-tertiary'
-                "
-                :fill="
-                  star <= Math.round(summary.average) ? 'currentColor' : 'none'
-                "
-                aria-hidden="true"
-              />
-            </div>
-            <p class="mt-2 text-sm text-ios-secondary">
-              {{ t("reviews.summary.count", { count: summary.count }) }}
-            </p>
-            <span
-              data-testid="reviews-unreplied"
-              class="mt-2 inline-flex rounded-full px-3 py-1 text-xs font-semibold"
-              :class="
-                summary.unrepliedCount > 0
-                  ? 'bg-ios-orange-soft text-ios-orange-deep'
-                  : 'bg-ios-green-soft text-ios-green-deep'
+    <template v-else>
+      <section
+        data-testid="reviews-summary"
+        class="ui-panel flex flex-wrap items-start gap-x-10 gap-y-6 p-4 sm:p-6"
+      >
+        <div>
+          <p class="text-xs text-ios-secondary">
+            {{ t("reviews.summary.average") }}
+          </p>
+          <p data-testid="reviews-average" class="ui-stat-value mt-1 !text-4xl">
+            {{ averageLabel }}
+          </p>
+          <div class="mt-2 flex items-center gap-0.5" aria-hidden="true">
+            <Star
+              v-for="star in 5"
+              :key="star"
+              class="h-4 w-4"
+              :class="starClass(star, summary.average)"
+              :fill="
+                star <= Math.round(summary.average) ? 'currentColor' : 'none'
               "
-            >
-              {{
-                summary.unrepliedCount > 0
-                  ? t("reviews.summary.unreplied", {
-                      count: summary.unrepliedCount,
-                    })
-                  : t("reviews.summary.allReplied")
-              }}
-            </span>
+            />
           </div>
+          <p class="mt-2 text-sm text-ios-secondary">
+            {{ t("reviews.summary.count", { count: summary.count }) }}
+          </p>
+          <span
+            data-testid="reviews-unreplied"
+            class="badge mt-2"
+            :class="
+              summary.unrepliedCount > 0 ? 'badge-warning' : 'badge-success'
+            "
+          >
+            {{
+              summary.unrepliedCount > 0
+                ? t("reviews.summary.unreplied", {
+                    count: summary.unrepliedCount,
+                  })
+                : t("reviews.summary.allReplied")
+            }}
+          </span>
+        </div>
 
-          <div class="min-w-[200px] flex-1">
-            <p class="mb-2 text-xs font-medium text-ios-secondary">
-              {{ t("reviews.summary.distribution") }}
-            </p>
-            <div
-              v-for="row in distributionRows"
-              :key="row.rating"
-              :data-testid="`reviews-distribution-${row.rating}`"
-              class="mb-1.5 flex items-center gap-2 last:mb-0"
-            >
-              <span class="w-12 shrink-0 text-xs text-ios-secondary">
-                {{ t("reviews.summary.starLabel", { rating: row.rating }) }}
-              </span>
-              <span class="h-2 flex-1 rounded-full bg-ios-bg">
-                <span
-                  class="block h-2 rounded-full bg-ios-orange transition-all duration-300 ease-out"
-                  :style="{ width: `${row.percent}%` }"
-                />
-              </span>
+        <div class="min-w-48 flex-1">
+          <h2 class="mb-2 text-xs text-ios-secondary">
+            {{ t("reviews.summary.distribution") }}
+          </h2>
+          <div
+            v-for="row in distributionRows"
+            :key="row.rating"
+            :data-testid="`reviews-distribution-${row.rating}`"
+            class="mb-1.5 flex items-center gap-2 text-xs last:mb-0"
+          >
+            <span class="w-12 shrink-0 text-ios-secondary">
+              {{ t("reviews.summary.starLabel", { rating: row.rating }) }}
+            </span>
+            <span class="h-2 flex-1 rounded-full bg-ios-bg">
               <span
-                class="w-8 shrink-0 text-right text-xs font-semibold text-ios-text"
-              >
-                {{ row.count }}
-              </span>
-            </div>
+                class="block h-2 rounded-full bg-ios-orange"
+                :style="{ width: `${row.percent}%` }"
+              />
+            </span>
+            <span class="w-8 shrink-0 text-end font-semibold tabular-nums">
+              {{ row.count }}
+            </span>
           </div>
         </div>
       </section>
 
-      <section class="ui-panel mt-4 p-4">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs font-medium text-ios-secondary">
-            {{ t("reviews.filters.rating") }}
-          </span>
-          <button
-            type="button"
-            data-testid="reviews-filter-rating-all"
-            class="btn-ghost btn-sm"
-            :class="chipClass(rating === null)"
-            @click="selectRating(null)"
-          >
-            {{ t("reviews.filters.all") }}
-          </button>
-          <button
-            v-for="value in RATINGS"
-            :key="value"
-            type="button"
-            :data-testid="`reviews-filter-rating-${value}`"
-            class="btn-ghost btn-sm"
-            :class="chipClass(rating === value)"
-            @click="selectRating(value)"
-          >
-            {{ value }}
-          </button>
+      <section class="ui-panel">
+        <div class="space-y-3 p-4">
+          <div class="ui-toolbar">
+            <div
+              class="ui-tabs"
+              role="group"
+              :aria-label="t('reviews.filters.replied')"
+            >
+              <button
+                v-for="option in REPLIED_OPTIONS"
+                :key="option.key"
+                type="button"
+                :data-testid="`reviews-filter-replied-${option.key}`"
+                :aria-pressed="replied === option.value"
+                @click="selectReplied(option.value)"
+              >
+                {{ t(option.labelKey) }}
+              </button>
+            </div>
+            <div
+              class="ui-tabs"
+              role="group"
+              :aria-label="t('reviews.filters.rating')"
+            >
+              <button
+                type="button"
+                data-testid="reviews-filter-rating-all"
+                :aria-pressed="rating === null"
+                @click="selectRating(null)"
+              >
+                {{ t("reviews.filters.all") }}
+              </button>
+              <button
+                v-for="value in RATINGS"
+                :key="value"
+                type="button"
+                :data-testid="`reviews-filter-rating-${value}`"
+                :aria-pressed="rating === value"
+                :aria-label="t('reviews.summary.starLabel', { rating: value })"
+                @click="selectRating(value)"
+              >
+                {{ value }}
+                <Star class="h-3 w-3" fill="currentColor" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          <div class="ui-toolbar">
+            <label class="flex items-center gap-2 text-sm text-ios-secondary">
+              {{ t("reviews.filters.from") }}
+              <input
+                v-model="fromDate"
+                type="date"
+                data-testid="reviews-filter-from"
+                @change="applyFilters"
+              />
+            </label>
+            <label class="flex items-center gap-2 text-sm text-ios-secondary">
+              {{ t("reviews.filters.to") }}
+              <input
+                v-model="toDate"
+                type="date"
+                data-testid="reviews-filter-to"
+                @change="applyFilters"
+              />
+            </label>
+            <button
+              v-if="hasFilters"
+              type="button"
+              data-testid="reviews-filter-reset"
+              class="btn-ghost btn-sm"
+              @click="resetFilters"
+            >
+              {{ t("reviews.filters.reset") }}
+            </button>
+          </div>
         </div>
 
-        <div class="mt-3 flex flex-wrap items-center gap-2">
-          <span class="text-xs font-medium text-ios-secondary">
-            {{ t("reviews.filters.replied") }}
-          </span>
-          <button
-            v-for="option in REPLIED_OPTIONS"
-            :key="option.key"
-            type="button"
-            :data-testid="`reviews-filter-replied-${option.key}`"
-            class="btn-ghost btn-sm"
-            :class="chipClass(replied === option.value)"
-            @click="selectReplied(option.value)"
-          >
-            {{ t(option.labelKey) }}
-          </button>
+        <div
+          v-if="isListLoading && !reviews.length"
+          class="space-y-3 p-4 pt-0"
+          role="status"
+          :aria-label="t('common.loading')"
+        >
+          <div v-for="n in 3" :key="n" class="ui-skeleton h-24" />
         </div>
 
-        <div class="mt-3 flex flex-wrap items-end gap-3">
-          <label class="text-xs font-medium text-ios-secondary">
-            {{ t("reviews.filters.from") }}
-            <input
-              v-model="fromDate"
-              type="date"
-              data-testid="reviews-filter-from"
-              class="mt-1"
-              @change="applyFilters"
-            />
-          </label>
-          <label class="text-xs font-medium text-ios-secondary">
-            {{ t("reviews.filters.to") }}
-            <input
-              v-model="toDate"
-              type="date"
-              data-testid="reviews-filter-to"
-              class="mt-1"
-              @change="applyFilters"
-            />
-          </label>
+        <div
+          v-else-if="reviews.length === 0"
+          data-testid="reviews-empty-filtered"
+          class="ui-empty-state"
+        >
+          <Star aria-hidden="true" />
+          <h2>{{ t("reviews.empty.filteredTitle") }}</h2>
+          <p>{{ t("reviews.empty.filteredHint") }}</p>
           <button
-            v-if="hasFilters"
             type="button"
-            data-testid="reviews-filter-reset"
-            class="btn-secondary btn-sm"
+            class="btn-secondary mt-2"
             @click="resetFilters"
           >
             {{ t("reviews.filters.reset") }}
           </button>
         </div>
-      </section>
 
-      <div
-        v-if="isListLoading"
-        class="ui-panel mt-4 p-8 text-center text-sm text-ios-secondary"
-      >
-        {{ t("common.loading") }}
-      </div>
-
-      <div
-        v-else-if="reviews.length === 0"
-        data-testid="reviews-empty-filtered"
-        class="ui-panel mt-4 p-10 text-center"
-      >
-        <p class="text-sm font-semibold text-ios-text">
-          {{ t("reviews.empty.filteredTitle") }}
-        </p>
-        <p class="mt-2 text-sm text-ios-secondary">
-          {{ t("reviews.empty.filteredHint") }}
-        </p>
-      </div>
-
-      <ul v-else class="mt-4 space-y-3">
-        <li
-          v-for="item in reviews"
-          :key="item.id"
-          data-testid="review-card"
-          :data-rating="item.rating"
-          :data-replied="item.reply ? 'yes' : 'no'"
-          class="ui-panel p-4"
+        <ul
+          v-else
+          class="divide-y divide-ios-separator border-t border-ios-separator"
+          :aria-busy="isListLoading"
         >
-          <div
-            class="ui-toolbar flex flex-wrap items-start justify-between gap-2"
+          <li
+            v-for="item in reviews"
+            :key="item.id"
+            data-testid="review-card"
+            :data-rating="item.rating"
+            :data-replied="item.reply ? 'yes' : 'no'"
+            class="p-4"
           >
-            <div class="min-w-0">
-              <div class="flex items-center gap-0.5">
-                <Star
-                  v-for="star in 5"
-                  :key="star"
-                  class="h-4 w-4"
-                  :class="
-                    star <= item.rating
-                      ? 'text-ios-orange'
-                      : 'text-ios-tertiary'
-                  "
-                  :fill="star <= item.rating ? 'currentColor' : 'none'"
-                  aria-hidden="true"
-                />
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-0.5">
+                  <Star
+                    v-for="star in 5"
+                    :key="star"
+                    class="h-4 w-4"
+                    :class="starClass(star, item.rating)"
+                    :fill="star <= item.rating ? 'currentColor' : 'none'"
+                    aria-hidden="true"
+                  />
+                  <span class="sr-only">
+                    {{
+                      t("reviews.summary.starLabel", { rating: item.rating })
+                    }}
+                  </span>
+                </div>
+                <p class="mt-1.5 text-sm font-semibold">
+                  {{ item.customerName || t("reviews.card.guest") }}
+                </p>
+                <p class="text-xs text-ios-secondary">
+                  {{
+                    item.orderNumber
+                      ? t("reviews.card.order", {
+                          orderNumber: item.orderNumber,
+                        })
+                      : t("reviews.card.orderUnknown")
+                  }}
+                </p>
               </div>
-              <p class="mt-1.5 text-sm font-semibold text-ios-text">
-                {{ item.customerName || t("reviews.card.guest") }}
-              </p>
-              <p class="mt-0.5 text-xs text-ios-secondary">
-                {{
-                  item.orderNumber
-                    ? t("reviews.card.order", {
-                        orderNumber: item.orderNumber,
-                      })
-                    : t("reviews.card.orderUnknown")
-                }}
-              </p>
-            </div>
-            <p
-              class="text-xs text-ios-secondary"
-              :title="formatDateTime(item.createdAt)"
-            >
-              {{ formatRelativeTime(item.createdAt) }}
-            </p>
-          </div>
-
-          <p
-            v-if="item.content"
-            class="mt-3 whitespace-pre-line text-sm leading-relaxed text-ios-text"
-          >
-            {{ item.content }}
-          </p>
-          <p v-else class="mt-3 text-sm italic text-ios-secondary">
-            {{ t("reviews.card.noContent") }}
-          </p>
-
-          <div v-if="item.items.length > 0" class="mt-3">
-            <p class="text-xs font-medium text-ios-secondary">
-              {{ t("reviews.card.dishRatings") }}
-            </p>
-            <div class="mt-1.5 flex flex-wrap gap-1.5">
-              <span
-                v-for="dish in item.items"
-                :key="dish.menuItemId"
-                class="inline-flex items-center gap-1 rounded-full bg-ios-bg px-2.5 py-1 text-xs text-ios-text"
+              <p
+                class="shrink-0 text-xs text-ios-secondary"
+                :title="formatDateTime(item.createdAt)"
               >
-                {{ dish.menuItemName || t("reviews.card.dishUnknown") }}
-                <Star
-                  class="h-3 w-3 text-ios-orange"
-                  fill="currentColor"
-                  aria-hidden="true"
-                />
-                {{ dish.rating }}
-              </span>
+                {{ formatRelativeTime(item.createdAt) }}
+              </p>
             </div>
-          </div>
 
-          <div
-            v-if="item.reply"
-            data-testid="review-reply"
-            class="mt-3 rounded-xl bg-ios-bg p-3"
-          >
-            <div
-              class="ui-toolbar flex flex-wrap items-center justify-between gap-2"
-            >
-              <p class="text-xs font-semibold text-ios-blue-deep">
-                {{ t("reviews.card.replyHeading") }}
-              </p>
-              <p v-if="item.reply.repliedAt" class="text-xs text-ios-secondary">
-                {{ formatRelativeTime(item.reply.repliedAt) }}
-              </p>
-            </div>
             <p
-              class="mt-1 whitespace-pre-line text-sm leading-relaxed text-ios-text"
+              v-if="item.content"
+              class="mt-2 whitespace-pre-line text-sm leading-relaxed"
             >
-              {{ item.reply.content }}
+              {{ item.content }}
             </p>
-          </div>
+            <p v-else class="mt-2 text-sm text-ios-secondary">
+              {{ t("reviews.card.noContent") }}
+            </p>
 
-          <!-- A plain div rather than a <form>: the only control is the
+            <div v-if="item.items.length > 0" class="mt-2">
+              <p class="text-xs text-ios-secondary">
+                {{ t("reviews.card.dishRatings") }}
+              </p>
+              <div class="mt-1 flex flex-wrap gap-1.5">
+                <span
+                  v-for="dish in item.items"
+                  :key="dish.menuItemId"
+                  class="badge"
+                >
+                  {{ dish.menuItemName || t("reviews.card.dishUnknown") }}
+                  <Star
+                    class="h-3 w-3 text-ios-orange"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  />
+                  {{ dish.rating }}
+                </span>
+              </div>
+            </div>
+
+            <div v-if="item.reply" data-testid="review-reply" class="mt-3 pl-4">
+              <p class="text-xs text-ios-secondary">
+                <span class="font-semibold">
+                  {{ t("reviews.card.replyHeading") }}
+                </span>
+                <template v-if="item.reply.repliedAt">
+                  · {{ formatRelativeTime(item.reply.repliedAt) }}
+                </template>
+              </p>
+              <p class="mt-1 whitespace-pre-line text-sm leading-relaxed">
+                {{ item.reply.content }}
+              </p>
+            </div>
+
+            <!-- A plain div rather than a <form>: the only control is the
                  textarea, where Enter inserts a newline, so a submit event
                  has no way to be raised other than this button. -->
-          <div v-else class="mt-3">
-            <label
-              :for="`review-reply-${item.id}`"
-              class="mb-2 block text-sm font-medium text-ios-text"
-              >{{ t("reviews.card.replyPlaceholder") }}</label
-            >
-            <textarea
-              :id="`review-reply-${item.id}`"
-              :value="drafts[item.id] ?? ''"
-              data-testid="review-reply-input"
-              rows="2"
-              maxlength="1000"
-              :placeholder="t('reviews.card.replyPlaceholder')"
-              class="w-full resize-none"
-              @input="onDraftInput(item.id, $event)"
-            />
-            <div class="ui-toolbar mt-2 flex justify-end">
-              <button
-                type="button"
-                data-testid="review-reply-submit"
-                :disabled="!canSubmit(item.id)"
-                class="btn-primary btn-sm"
-                @click="submitReply(item)"
-              >
-                {{
-                  pendingReplyId === item.id
-                    ? t("reviews.card.replySending")
-                    : t("reviews.card.replySubmit")
-                }}
-              </button>
+            <div v-else-if="openReplies.has(item.id)" class="mt-3">
+              <label :for="`review-reply-${item.id}`" class="label">
+                {{ t("reviews.card.replyHeading") }}
+              </label>
+              <textarea
+                :id="`review-reply-${item.id}`"
+                v-focus
+                :value="drafts[item.id] ?? ''"
+                data-testid="review-reply-input"
+                rows="3"
+                maxlength="1000"
+                :placeholder="t('reviews.card.replyPlaceholder')"
+                class="w-full"
+                @input="onDraftInput(item.id, $event)"
+              />
+              <div class="mt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  data-testid="review-reply-cancel"
+                  class="btn-secondary btn-sm"
+                  @click="openReplies.delete(item.id)"
+                >
+                  {{ t("common.cancel") }}
+                </button>
+                <button
+                  type="button"
+                  data-testid="review-reply-submit"
+                  :disabled="!canSubmit(item.id)"
+                  class="btn-primary btn-sm"
+                  @click="submitReply(item)"
+                >
+                  {{
+                    pendingReplyId === item.id
+                      ? t("reviews.card.replySending")
+                      : t("reviews.card.replySubmit")
+                  }}
+                </button>
+              </div>
             </div>
-          </div>
-        </li>
-      </ul>
+            <button
+              v-else
+              type="button"
+              data-testid="review-reply-open"
+              class="btn-secondary btn-sm mt-3"
+              @click="openReplies.add(item.id)"
+            >
+              {{ t("reviews.card.replySubmit") }}
+            </button>
+          </li>
+        </ul>
 
-      <nav
-        v-if="pagination && pagination.totalPages > 1"
-        class="ui-panel ui-toolbar mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 shadow-ios-sm"
-      >
-        <p class="text-xs text-ios-secondary">
-          {{
-            t("reviews.pagination.summary", {
-              page: pagination.page,
-              totalPages: pagination.totalPages,
-              total: pagination.total,
-            })
-          }}
-        </p>
-        <div class="flex gap-2">
-          <button
-            type="button"
-            data-testid="reviews-pagination-prev"
-            :disabled="page <= 1 || isListLoading"
-            class="btn-secondary btn-sm"
-            @click="goToPage(page - 1)"
-          >
-            {{ t("reviews.pagination.prev") }}
-          </button>
-          <button
-            type="button"
-            data-testid="reviews-pagination-next"
-            :disabled="page >= pagination.totalPages || isListLoading"
-            class="btn-secondary btn-sm"
-            @click="goToPage(page + 1)"
-          >
-            {{ t("reviews.pagination.next") }}
-          </button>
-        </div>
-      </nav>
+        <ListPagination
+          v-if="pagination"
+          class="border-t border-ios-separator"
+          :page="page"
+          :pages="pagination.totalPages"
+          :total="pagination.total"
+          test-id="reviews"
+          @change="goToPage"
+        />
+      </section>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
-import { Star } from "lucide-vue-next";
+import { Star, Store, AlertTriangle } from "lucide-vue-next";
+import ListPagination from "@/components/common/ListPagination.vue";
 import { useToast } from "vue-toastification";
 import { useI18n } from "@/i18n";
 import { useDateFormatter } from "@/composables/useDateFormatter";
@@ -448,6 +435,8 @@ const isInitialLoading = ref(false);
 const isListLoading = ref(false);
 const pendingReplyId = ref<string | null>(null);
 const drafts = reactive<Record<string, string>>({});
+const openReplies = reactive(new Set<string>());
+const vFocus = { mounted: (el: HTMLElement) => el.focus() };
 
 const averageLabel = computed(() => (summary.value?.average ?? 0).toFixed(2));
 
@@ -502,11 +491,8 @@ const listParams = computed<ReviewListParams>(() => {
   return params;
 });
 
-function chipClass(active: boolean): string {
-  return active
-    ? "bg-ios-blue text-white"
-    : "bg-ios-bg text-ios-secondary hover:text-ios-text";
-}
+const starClass = (star: number, value: number) =>
+  star <= Math.round(value) ? "text-ios-orange" : "text-ios-tertiary";
 
 function canSubmit(reviewId: string): boolean {
   return (

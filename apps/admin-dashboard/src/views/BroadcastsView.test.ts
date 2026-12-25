@@ -103,7 +103,10 @@ function apiError(code: string, details?: unknown) {
 }
 
 async function mountView(): Promise<VueWrapper> {
-  const wrapper = mount(BroadcastsView);
+  const wrapper = mount(BroadcastsView, {
+    // AppDialog teleports to <body>.
+    global: { stubs: { teleport: true } },
+  });
   await flushPromises();
   return wrapper;
 }
@@ -296,7 +299,7 @@ describe("BroadcastsView", () => {
       ),
     );
     await wrapper
-      .get('[data-testid="broadcast-history-next"]')
+      .get('[data-testid="broadcast-history-next-page"]')
       .trigger("click");
     await flushPromises();
 
@@ -379,6 +382,20 @@ describe("BroadcastsView", () => {
     expect(
       wrapper.findAll('[data-testid="broadcast-history-item"]'),
     ).toHaveLength(0);
+  });
+
+  it("offers a retry instead of an empty history when loading fails", async () => {
+    list.mockRejectedValueOnce(new Error("network down"));
+    const wrapper = await mountView();
+    expect(wrapper.text()).not.toContain(TEXT.historyEmpty);
+
+    list.mockResolvedValue(listResult());
+    await wrapper.get('[role="alert"] button').trigger("click");
+    await flushPromises();
+
+    expect(
+      wrapper.findAll('[data-testid="broadcast-history-item"]'),
+    ).toHaveLength(1);
   });
 
   it("falls back to the generic load message when the failure carries no code", async () => {

@@ -1976,11 +1976,6 @@ const jaJP: Messages = {
       filteredTitle: "条件に一致するレビューがありません",
       filteredHint: "評価・返信状況・期間の条件を広げてみてください。",
     },
-    pagination: {
-      summary: "{page} / {totalPages} ページ · 全 {total} 件",
-      prev: "前へ",
-      next: "次へ",
-    },
     errors: {
       noRestaurant: "先に店舗を選択してください。",
       loadFailed:
@@ -2041,9 +2036,6 @@ const jaJP: Messages = {
       empty: "まだ送信したプッシュ通知はありません。",
       sentAt: "送信日時 {time}",
       linkLabel: "リンク",
-      pagination: "{page} / {totalPages} ページ · 全 {total} 件",
-      prev: "前へ",
-      next: "次へ",
     },
     errors: {
       noRestaurant: "先に送信する店舗を選択してください。",
@@ -2910,6 +2902,7 @@ const jaJP: Messages = {
       no_show: "無断キャンセル",
     },
     actions: {
+      cancelBooking: "予約をキャンセル",
       cancelAndRefund: "キャンセルして返金",
       retryRefund: "返金を再試行",
       confirmCash: "現金確認",
@@ -2939,6 +2932,7 @@ const jaJP: Messages = {
       cancelRefundFailed:
         "予約はキャンセルされましたが、クレジットは返金されていません。「返金を再試行」を押してください。",
     },
+    showAll: "すべての日付と状態を表示",
   },
   owner: {
     escalated: "エスカレーションしました",
@@ -3850,6 +3844,9 @@ const jaJP: Messages = {
     details: "詳細",
     noOrders: "グループ注文はまだありません",
     noOrdersHint: "最初のグループ注文を作成して始めましょう",
+    noMatches: "条件に合うグループ注文はありません",
+    clearFilters: "絞り込みを解除",
+    creating: "作成中…",
     orderDetails: "注文詳細",
     selectOrder: "注文を選択",
     copyShareCode: "シェアコードをコピー",
@@ -3863,10 +3860,8 @@ const jaJP: Messages = {
     tax: "税金",
     total: "合計",
     selectOrderHint: "グループ注文をクリックして詳細を表示",
-    quickActions: "クイックアクション",
     joinOrder: "注文に参加",
     exportReport: "レポートをエクスポート",
-    usageStats: "利用統計",
     todayOrders: "本日の注文",
     avgMembers: "平均メンバー数",
     tableNumberLabel: "テーブル番号",
@@ -4263,8 +4258,12 @@ const jaJP: Messages = {
     pagination: {
       previous: "前へ",
       next: "次へ",
-      showing: "{total}件中{start}〜{end}件を表示",
-      label: "ページネーション",
+    },
+    empty: {
+      title: "クーポンはまだありません",
+      description:
+        "クーポンを作成すると、割引・利用回数・有効期間がここに表示されます。",
+      filteredTitle: "条件に一致するクーポンはありません",
     },
     moduleUnavailable: {
       title: "クーポン機能は現在のプランに含まれていません",
@@ -4554,8 +4553,10 @@ const jaJP: Messages = {
     subtitle: "当店で購入履歴のあるお客様を確認できます",
     deletedCustomer: "削除された顧客",
     unnamedCustomer: "氏名の登録なし",
+    loadFailed: "会員データを読み込めませんでした",
     cancelledCount: "キャンセル {count}",
     empty: {
+      filteredTitle: "条件に一致する会員はいません",
       title: "会員データはまだありません",
       description: "お客様が当店で最初の注文を完了すると、ここに表示されます。",
     },
@@ -4582,7 +4583,7 @@ const jaJP: Messages = {
       blocked: "ブロック中",
     },
     filters: {
-      title: "詳細絞り込み",
+      more: "詳細フィルター",
       sort: "並び替え",
       minOrders: "最小注文数",
       minSpent: "最低利用金額",
@@ -4657,12 +4658,6 @@ const jaJP: Messages = {
     },
     actions: {
       detail: "詳細",
-    },
-    pagination: {
-      previous: "前のページ",
-      next: "次のページ",
-      showing: "{total} 件中 {start} 〜 {end} 件を表示",
-      label: "ページ送り",
     },
     detail: {
       title: "会員詳細",
@@ -5061,6 +5056,7 @@ const jaJP: Messages = {
     processing: "処理中...",
     update: "更新",
     createBtn: "作成",
+    endBeforeStart: "終了日時は開始日時より後にしてください。",
   },
   couponDistribute: {
     title: "クーポンを配布",
@@ -5095,12 +5091,9 @@ const jaJP: Messages = {
   },
   couponStats: {
     title: "クーポン統計",
-    couponInfo: "クーポン情報",
     code: "コード",
-    name: "名前",
     discount: "割引",
     maxDiscount: "最大",
-    validityPeriod: "有効期間",
     start: "開始",
     end: "終了",
     statusLabel: "ステータス",
@@ -5110,21 +5103,11 @@ const jaJP: Messages = {
     totalDiscount: "割引合計",
     avgDiscount: "平均割引",
     usageRate: "使用率",
-    usageTimeline: "使用タイムライン",
     lastUsed: "最終使用",
     createdAt: "作成日時",
-    performanceInsights: "パフォーマンスインサイト",
     couponEffect: "クーポン効果",
     effectDescription: "使用頻度と割引額に基づく",
     recommendations: "推奨事項",
-    loading: "統計を読み込み中...",
-    status: {
-      inactive: "無効",
-      scheduled: "開始前",
-      expired: "期限切れ",
-      exhausted: "使い切り",
-      active: "有効",
-    },
     rating: {
       noData: "データなし",
       excellent: "優秀",

@@ -2079,11 +2079,6 @@ const enUS: Messages = {
       filteredTitle: "No reviews match these filters",
       filteredHint: "Try widening the rating, reply status or date range.",
     },
-    pagination: {
-      summary: "Page {page} of {totalPages} · {total} reviews",
-      prev: "Previous",
-      next: "Next",
-    },
     errors: {
       noRestaurant: "Choose a restaurant first.",
       loadFailed: "Could not load customer reviews. Please try again.",
@@ -2143,9 +2138,6 @@ const enUS: Messages = {
       empty: "No push has been sent yet.",
       sentAt: "Sent {time}",
       linkLabel: "Link",
-      pagination: "Page {page} of {totalPages} · {total} in total",
-      prev: "Previous",
-      next: "Next",
     },
     errors: {
       noRestaurant: "Pick a shop to send from first.",
@@ -3008,6 +3000,7 @@ const enUS: Messages = {
       no_show: "No-show",
     },
     actions: {
+      cancelBooking: "Cancel booking",
       cancelAndRefund: "Cancel and refund",
       retryRefund: "Retry refund",
       confirmCash: "Confirm Cash",
@@ -3037,6 +3030,7 @@ const enUS: Messages = {
       cancelRefundFailed:
         'The booking is cancelled, but the credits were not returned. Use "Retry refund" to try again.',
     },
+    showAll: "Show all dates and statuses",
   },
   owner: {
     escalated: "Alert escalated",
@@ -3838,6 +3832,9 @@ const enUS: Messages = {
     details: "Details",
     noOrders: "No group orders yet",
     noOrdersHint: "Create your first group order to get started",
+    noMatches: "No matching group orders",
+    clearFilters: "Clear filters",
+    creating: "Creating…",
     orderDetails: "Order Details",
     selectOrder: "Select Order",
     copyShareCode: "Copy Share Code",
@@ -3851,10 +3848,8 @@ const enUS: Messages = {
     tax: "Tax",
     total: "Total",
     selectOrderHint: "Click a group order to view details",
-    quickActions: "Quick Actions",
     joinOrder: "Join Order",
     exportReport: "Export Report",
-    usageStats: "Usage Statistics",
     todayOrders: "Today's Orders",
     avgMembers: "Avg. Members",
     tableNumberLabel: "Table Number",
@@ -4252,8 +4247,12 @@ const enUS: Messages = {
     pagination: {
       previous: "Previous",
       next: "Next",
-      showing: "Showing {start} to {end} of {total} results",
-      label: "Pagination",
+    },
+    empty: {
+      title: "No coupons yet",
+      description:
+        "Once you create a coupon, its discount, uses and validity appear here.",
+      filteredTitle: "No coupons match these filters",
     },
     moduleUnavailable: {
       title: "Coupons are not included in your plan",
@@ -4546,8 +4545,10 @@ const enUS: Messages = {
     subtitle: "Customers who have ordered at this restaurant",
     deletedCustomer: "Deleted customer",
     unnamedCustomer: "No name on file",
+    loadFailed: "Could not load members",
     cancelledCount: "{count} cancelled",
     empty: {
+      filteredTitle: "No members match these filters",
       title: "No members yet",
       description:
         "A customer appears here once they complete their first order at this restaurant.",
@@ -4575,7 +4576,7 @@ const enUS: Messages = {
       blocked: "Blocked",
     },
     filters: {
-      title: "Advanced filters",
+      more: "More filters",
       sort: "Sort by",
       minOrders: "Minimum orders",
       minSpent: "Minimum spend",
@@ -4651,12 +4652,6 @@ const enUS: Messages = {
     },
     actions: {
       detail: "Details",
-    },
-    pagination: {
-      previous: "Previous",
-      next: "Next",
-      showing: "Showing {start} to {end} of {total}",
-      label: "Pagination",
     },
     detail: {
       title: "Member details",
@@ -5059,6 +5054,7 @@ const enUS: Messages = {
     processing: "Processing...",
     update: "Update",
     createBtn: "Create",
+    endBeforeStart: "The end must be after the start.",
   },
   couponDistribute: {
     title: "Distribute coupon",
@@ -5093,12 +5089,9 @@ const enUS: Messages = {
   },
   couponStats: {
     title: "Coupon Statistics",
-    couponInfo: "Coupon Information",
     code: "Code",
-    name: "Name",
     discount: "Discount",
     maxDiscount: "Max",
-    validityPeriod: "Validity Period",
     start: "Start",
     end: "End",
     statusLabel: "Status",
@@ -5108,21 +5101,11 @@ const enUS: Messages = {
     totalDiscount: "Total Discount",
     avgDiscount: "Avg Discount",
     usageRate: "Usage Rate",
-    usageTimeline: "Usage Timeline",
     lastUsed: "Last Used",
     createdAt: "Created At",
-    performanceInsights: "Performance Insights",
     couponEffect: "Coupon Effect",
     effectDescription: "Based on usage frequency and discount amount",
     recommendations: "Recommendations",
-    loading: "Loading statistics...",
-    status: {
-      inactive: "Inactive",
-      scheduled: "Scheduled",
-      expired: "Expired",
-      exhausted: "Exhausted",
-      active: "Active",
-    },
     rating: {
       noData: "No Data",
       excellent: "Excellent",

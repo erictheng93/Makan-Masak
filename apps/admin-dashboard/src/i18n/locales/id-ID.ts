@@ -2096,11 +2096,6 @@ const idID: Messages = {
       filteredHint:
         "Coba longgarkan penilaian, status balasan, atau rentang tanggal.",
     },
-    pagination: {
-      summary: "Halaman {page} dari {totalPages} · {total} ulasan",
-      prev: "Sebelumnya",
-      next: "Berikutnya",
-    },
     errors: {
       noRestaurant: "Pilih restoran terlebih dahulu.",
       loadFailed: "Tidak dapat memuat ulasan pelanggan. Coba lagi.",
@@ -2161,9 +2156,6 @@ const idID: Messages = {
       empty: "Belum ada pesan dorong yang dikirim.",
       sentAt: "Dikirim {time}",
       linkLabel: "Tautan",
-      pagination: "Halaman {page} dari {totalPages} · total {total}",
-      prev: "Sebelumnya",
-      next: "Berikutnya",
     },
     errors: {
       noRestaurant: "Pilih dulu toko yang akan mengirim.",
@@ -3026,6 +3018,7 @@ const idID: Messages = {
       no_show: "Tidak hadir",
     },
     actions: {
+      cancelBooking: "Batalkan reservasi",
       cancelAndRefund: "Batalkan dan kembalikan dana",
       retryRefund: "Coba lagi pengembalian dana",
       confirmCash: "Konfirmasi Tunai",
@@ -3055,6 +3048,7 @@ const idID: Messages = {
       cancelRefundFailed:
         'Reservasi sudah dibatalkan, tetapi kredit belum dikembalikan. Gunakan "Coba lagi pengembalian dana" untuk mengulang.',
     },
+    showAll: "Tampilkan semua tanggal dan status",
   },
   owner: {
     escalated: "Peringatan dieskalasi",
@@ -3865,6 +3859,9 @@ const idID: Messages = {
     details: "Detail",
     noOrders: "Belum ada pesanan grup",
     noOrdersHint: "Buat pesanan grup pertama untuk memulai",
+    noMatches: "Tidak ada pesanan grup yang cocok",
+    clearFilters: "Hapus filter",
+    creating: "Membuat…",
     orderDetails: "Detail Pesanan",
     selectOrder: "Pilih Pesanan",
     copyShareCode: "Salin Kode Berbagi",
@@ -3878,10 +3875,8 @@ const idID: Messages = {
     tax: "Pajak",
     total: "Total",
     selectOrderHint: "Klik pesanan grup untuk melihat detail",
-    quickActions: "Aksi Cepat",
     joinOrder: "Gabung Pesanan",
     exportReport: "Ekspor Laporan",
-    usageStats: "Statistik Penggunaan",
     todayOrders: "Pesanan Hari Ini",
     avgMembers: "Rata-rata Anggota",
     tableNumberLabel: "Nomor Meja",
@@ -4280,8 +4275,12 @@ const idID: Messages = {
     pagination: {
       previous: "Sebelumnya",
       next: "Selanjutnya",
-      showing: "Menampilkan {start} sampai {end} dari {total} hasil",
-      label: "Paginasi",
+    },
+    empty: {
+      title: "Belum ada kupon",
+      description:
+        "Setelah kupon dibuat, diskon, pemakaian, dan masa berlakunya muncul di sini.",
+      filteredTitle: "Tidak ada kupon yang cocok",
     },
     moduleUnavailable: {
       title: "Kupon tidak termasuk dalam paket Anda",
@@ -4573,8 +4572,10 @@ const idID: Messages = {
     subtitle: "Lihat pelanggan yang pernah berbelanja di toko ini",
     deletedCustomer: "Pelanggan yang dihapus",
     unnamedCustomer: "Tanpa nama",
+    loadFailed: "Gagal memuat data anggota",
     cancelledCount: "Batal {count}",
     empty: {
+      filteredTitle: "Tidak ada anggota yang cocok",
       title: "Belum ada data anggota",
       description:
         "Pelanggan akan muncul di sini setelah menyelesaikan pesanan pertamanya di toko ini.",
@@ -4603,7 +4604,7 @@ const idID: Messages = {
       blocked: "Diblokir",
     },
     filters: {
-      title: "Filter lanjutan",
+      more: "Filter lainnya",
       sort: "Urutkan menurut",
       minOrders: "Pesanan minimum",
       minSpent: "Belanja minimum",
@@ -4679,12 +4680,6 @@ const idID: Messages = {
     },
     actions: {
       detail: "Detail",
-    },
-    pagination: {
-      previous: "Sebelumnya",
-      next: "Berikutnya",
-      showing: "Menampilkan {start} sampai {end} dari {total}",
-      label: "Penomoran halaman",
     },
     detail: {
       title: "Detail anggota",
@@ -5086,6 +5081,7 @@ const idID: Messages = {
     processing: "Memproses...",
     update: "Perbarui",
     createBtn: "Buat",
+    endBeforeStart: "Waktu berakhir harus setelah waktu mulai.",
   },
   couponDistribute: {
     title: "Bagikan kupon",
@@ -5120,12 +5116,9 @@ const idID: Messages = {
   },
   couponStats: {
     title: "Statistik Kupon",
-    couponInfo: "Informasi Kupon",
     code: "Kode",
-    name: "Nama",
     discount: "Diskon",
     maxDiscount: "Maks",
-    validityPeriod: "Periode Berlaku",
     start: "Mulai",
     end: "Selesai",
     statusLabel: "Status",
@@ -5135,21 +5128,11 @@ const idID: Messages = {
     totalDiscount: "Total Diskon",
     avgDiscount: "Rata-rata Diskon",
     usageRate: "Tingkat Penggunaan",
-    usageTimeline: "Timeline Penggunaan",
     lastUsed: "Terakhir Digunakan",
     createdAt: "Dibuat Pada",
-    performanceInsights: "Wawasan Performa",
     couponEffect: "Efek Kupon",
     effectDescription: "Berdasarkan frekuensi penggunaan dan jumlah diskon",
     recommendations: "Rekomendasi",
-    loading: "Memuat statistik...",
-    status: {
-      inactive: "Tidak Aktif",
-      scheduled: "Dijadwalkan",
-      expired: "Kedaluwarsa",
-      exhausted: "Habis",
-      active: "Aktif",
-    },
     rating: {
       noData: "Tidak Ada Data",
       excellent: "Sangat Baik",
