@@ -6303,7 +6303,6 @@ const idID: Messages = {
     },
   },
   accountManagement: {
-    adminName: "Admin",
     createdAtCol: "Dibuat",
     actionsCol: "Aksi",
     tierCol: "Tingkat",
@@ -6325,11 +6324,9 @@ const idID: Messages = {
     tierChanged: "Tingkat {username} telah diperbarui",
     tierChangeError: "Tidak dapat memperbarui tingkat",
     email: "E-mail",
-    emailCol: "E-mail",
     newShopHint:
       "Membuka toko baru? Daftarkan dari onboarding platform, yang juga menyiapkan langganan dan tautan pengaturan kata sandi pemilik.",
     newShopLink: "Daftarkan toko untuk pemilik",
-    accountInfo: "Informasi Akun",
     emailInvalid: "Silakan masukkan email yang valid",
     createOwnerSuccess: "Akun pemilik berhasil dibuat",
     createAdminSuccess: "Akun admin berhasil dibuat",
@@ -6341,15 +6338,7 @@ const idID: Messages = {
     fullNameRequired: "Nama lengkap wajib diisi",
     existingAdmins: "Admin yang ada",
     existingOwners: "Pemilik yang Ada",
-    ownerName: "Pemilik",
     noAdmins: "Belum ada akun admin lain",
-    ownerPermissions: {
-      manageEmployees: "Kelola karyawan (Koki, Layanan, Kasir)",
-      manageOrders: "Lihat dan kelola pesanan",
-      viewAnalytics: "Lihat analisis bisnis",
-      manageMenu: "Kelola menu restoran",
-      manageSettings: "Kelola pengaturan restoran",
-    },
     password: "Kata sandi",
     noOwners: "Belum ada akun pemilik",
     passwordRequired: "Kata sandi diperlukan",
@@ -6360,12 +6349,7 @@ const idID: Messages = {
       "Kata sandi harus terdiri dari 8+ karakter dengan huruf besar, huruf kecil, angka, karakter khusus",
     passwordPlaceholder:
       "Minimal 8 karakter, huruf besar, huruf kecil, angka, karakter khusus",
-    restaurantCol: "Restoran",
-    permissionNote: "Akun ini akan memiliki izin berikut:",
-    restaurantBinding: "Pengikatan Restoran",
-    permissionConfirm: "Konfirmasi Izin",
     statusActive: "Aktif",
-    statusCol: "Status",
     statusInactive: "Tidak aktif",
     restaurantRequired: "Silakan pilih atau buat restoran",
     selectRestaurant: "Pilih restoran",
@@ -6379,6 +6363,9 @@ const idID: Messages = {
     usernameLength: "Nama pengguna harus terdiri dari 3-50 karakter",
     usernamePlaceholder: "3-50 karakter",
     usernameRequired: "Nama pengguna diperlukan",
+    ownerPermissionSummary:
+      "Pemilik dapat mengelola menu, pesanan, staf (koki, pelayan, kasir), analitik, dan pengaturan restoran ini.",
+    loadFailed: "Gagal memuat daftar akun",
   },
   backup: {
     actions: {

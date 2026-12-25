@@ -5894,9 +5894,6 @@ const zhTWCore = {
     tabOwners: "店主帳號",
     tabAdmins: "管理員帳號",
     // Form sections
-    accountInfo: "帳號資訊",
-    restaurantBinding: "餐廳綁定",
-    permissionConfirm: "權限確認",
     // Form fields
     username: "用戶名",
     usernamePlaceholder: "3-50 個字元",
@@ -5915,14 +5912,6 @@ const zhTWCore = {
       "要開新店？請到平台 Onboarding 代店主建立，系統會一併開通訂閱與設定密碼連結。",
     newShopLink: "前往代店主建立",
     // Permissions info
-    permissionNote: "此帳號建立後將擁有以下權限：",
-    ownerPermissions: {
-      manageMenu: "管理餐廳菜單",
-      manageOrders: "查看及管理訂單",
-      manageEmployees: "管理員工（廚師、服務員、收銀員）",
-      viewAnalytics: "查看營業數據分析",
-      manageSettings: "管理餐廳設定",
-    },
     // Actions
     submitOwner: "建立店主帳號",
     submitAdmin: "建立管理員帳號",
@@ -5930,11 +5919,6 @@ const zhTWCore = {
     // Table
     existingOwners: "現有店主列表",
     existingAdmins: "現有管理員列表",
-    ownerName: "店主",
-    adminName: "管理員",
-    restaurantCol: "餐廳",
-    emailCol: "Email",
-    statusCol: "狀態",
     createdAtCol: "建立日期",
     actionsCol: "操作",
     tierCol: "權限層級",
@@ -5973,6 +5957,9 @@ const zhTWCore = {
     emailRequired: "請輸入 Email",
     emailInvalid: "請輸入有效的 Email",
     restaurantRequired: "請選擇或新增餐廳",
+    ownerPermissionSummary:
+      "店主可以管理本店的菜單、訂單、員工（廚師、服務員、收銀員）、營業數據與餐廳設定。",
+    loadFailed: "無法載入帳號清單",
   },
 
   // 食材管理

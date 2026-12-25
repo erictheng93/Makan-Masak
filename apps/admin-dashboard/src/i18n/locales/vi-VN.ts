@@ -6261,8 +6261,6 @@ const viVN: Messages = {
     },
   },
   accountManagement: {
-    accountInfo: "Thông tin tài khoản",
-    adminName: "Quản trị viên",
     createdAtCol: "Tạo",
     actionsCol: "Thao tác",
     tierCol: "Cấp quyền",
@@ -6284,7 +6282,6 @@ const viVN: Messages = {
     tierChanged: "Đã cập nhật cấp quyền cho {username}",
     tierChangeError: "Không thể cập nhật cấp quyền",
     email: "E-mail",
-    emailCol: "E-mail",
     emailPlaceholder: "user@example.com",
     createError: "Tạo không thành công, vui lòng thử lại",
     emailInvalid: "Vui lòng nhập email hợp lệ",
@@ -6296,16 +6293,8 @@ const viVN: Messages = {
     fullNameRequired: "Tên đầy đủ là bắt buộc",
     existingOwners: "Chủ sở hữu hiện tại",
     noAdmins: "Chưa có tài khoản quản trị viên nào khác",
-    ownerName: "Người sở hữu",
     noOwners: "Chưa có tài khoản chủ sở hữu",
     existingAdmins: "Quản trị viên hiện tại",
-    ownerPermissions: {
-      manageOrders: "Xem và quản lý đơn hàng",
-      manageEmployees: "Quản lý nhân viên (Đầu bếp, Phục vụ, Thu ngân)",
-      manageSettings: "Quản lý cài đặt nhà hàng",
-      manageMenu: "Quản lý thực đơn nhà hàng",
-      viewAnalytics: "Xem phân tích kinh doanh",
-    },
     newShopHint:
       "Mở cửa hàng mới? Hãy đăng ký từ onboarding nền tảng, hệ thống sẽ thiết lập gói đăng ký và liên kết đặt mật khẩu cho chủ quán.",
     newShopLink: "Đăng ký cửa hàng thay chủ quán",
@@ -6316,15 +6305,10 @@ const viVN: Messages = {
     phone: "Điện thoại",
     phonePlaceholder: "Không bắt buộc",
     restaurant: "Nhà hàng",
-    permissionConfirm: "Xác nhận quyền",
-    restaurantCol: "Nhà hàng",
-    restaurantBinding: "Ràng buộc nhà hàng",
     passwordPlaceholder:
       "Tối thiểu 8 ký tự, chữ hoa, chữ thường, chữ số, ký tự đặc biệt",
-    permissionNote: "Tài khoản này sẽ có các quyền sau:",
     statusActive: "Tích cực",
     restaurantRequired: "Vui lòng chọn hoặc tạo một nhà hàng",
-    statusCol: "Trạng thái",
     statusInactive: "Không hoạt động",
     submitAdmin: "Tạo tài khoản quản trị",
     submitOwner: "Tạo tài khoản chủ sở hữu",
@@ -6337,6 +6321,9 @@ const viVN: Messages = {
     usernameLength: "Tên người dùng phải có 3-50 ký tự",
     tabOwners: "Tài khoản chủ sở hữu",
     usernamePlaceholder: "3-50 ký tự",
+    ownerPermissionSummary:
+      "Chủ quán có thể quản lý thực đơn, đơn hàng, nhân viên (đầu bếp, phục vụ, thu ngân), số liệu và cài đặt của quán.",
+    loadFailed: "Không tải được danh sách tài khoản",
   },
   backup: {
     actions: {

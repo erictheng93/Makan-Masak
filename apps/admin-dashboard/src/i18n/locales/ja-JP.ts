@@ -6267,8 +6267,6 @@ const jaJP: Messages = {
     },
   },
   accountManagement: {
-    accountInfo: "アカウント情報",
-    adminName: "管理者",
     createdAtCol: "作成されました",
     actionsCol: "操作",
     tierCol: "権限レベル",
@@ -6290,7 +6288,6 @@ const jaJP: Messages = {
     tierChanged: "{username} の権限レベルを更新しました",
     tierChangeError: "権限レベルを更新できませんでした",
     email: "電子メール",
-    emailCol: "電子メール",
     createError: "作成に失敗しました。もう一度お試しください。",
     emailPlaceholder: "user@example.com",
     createAdminSuccess: "管理者アカウントが正常に作成されました",
@@ -6305,14 +6302,6 @@ const jaJP: Messages = {
     existingAdmins: "既存の管理者",
     fullNameRequired: "フルネームは必須です",
     existingOwners: "既存の所有者",
-    ownerName: "所有者",
-    ownerPermissions: {
-      manageEmployees: "従業員の管理 (シェフ、サービス、レジ係)",
-      manageSettings: "レストランの設定を管理する",
-      manageMenu: "レストランのメニューを管理する",
-      manageOrders: "注文の表示と管理",
-      viewAnalytics: "ビジネス分析を表示する",
-    },
     noAdmins: "他に管理者アカウントはまだありません",
     password: "パスワード",
     passwordRequired: "パスワードが必要です",
@@ -6323,13 +6312,8 @@ const jaJP: Messages = {
     passwordPlaceholder: "8 文字以上、大文字、小文字、数字、特殊文字",
     passwordStrength:
       "パスワードは、大文字、小文字、数字、特殊文字を含む 8 文字以上である必要があります",
-    restaurantCol: "レストラン",
-    permissionConfirm: "許可の確認",
-    restaurantBinding: "レストランの装丁",
-    permissionNote: "このアカウントには次の権限が与えられます。",
     restaurantRequired: "レストランを選択または作成してください",
     statusActive: "アクティブ",
-    statusCol: "状態",
     statusInactive: "非アクティブ",
     submitAdmin: "管理者アカウントの作成",
     submitting: "作成...",
@@ -6342,6 +6326,9 @@ const jaJP: Messages = {
     tabOwners: "所有者のアカウント",
     usernamePlaceholder: "3～50文字",
     usernameLength: "ユーザー名は 3 ～ 50 文字である必要があります",
+    ownerPermissionSummary:
+      "店主は自店のメニュー、注文、スタッフ（調理・配膳・レジ）、分析、設定を管理できます。",
+    loadFailed: "アカウント一覧を読み込めませんでした",
   },
   backup: {
     actions: {
