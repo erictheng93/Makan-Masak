@@ -1265,6 +1265,27 @@ describe("AnalyticsService table analytics", () => {
     expect(summary).toMatchObject({ todayOrders: 3, completedOrders: 2 });
   });
 
+  it("averages today's revenue over the paid orders, as the reports do", async () => {
+    const now = new Date().toISOString();
+    await testDb.drizzle.insert(orders).values([
+      order("today-paid-1", "TP-1", now, 10000),
+      order("today-paid-2", "TP-2", now, 20000),
+      order("today-unpaid", "TP-3", now, 90000, {
+        status: "preparing",
+        paymentStatus: "pending",
+      }),
+    ]);
+    const service = new AnalyticsService(testDb.bindings.DB, {} as never);
+
+    const { summary } = await service.getDashboardData("analytics-restaurant");
+
+    expect(summary).toMatchObject({
+      todayRevenue: 300,
+      todayOrders: 3,
+      averageOrderValue: 150,
+    });
+  });
+
   it("keeps live tables but excludes revenue outside the reporting window", async () => {
     const service = new AnalyticsService(testDb.bindings.DB, {} as never);
     const result = await service.getTableAnalytics({

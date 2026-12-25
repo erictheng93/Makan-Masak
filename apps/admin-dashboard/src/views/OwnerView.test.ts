@@ -213,6 +213,28 @@ describe("OwnerView data loading", () => {
     wrapper.unmount();
   });
 
+  it("shows the average the API reports, not revenue spread over unpaid orders", async () => {
+    respondWith({
+      "/analytics/dashboard": () =>
+        Promise.resolve(
+          ok({
+            summary: {
+              todayRevenue: 1000,
+              todayOrders: 4,
+              averageOrderValue: 500,
+            },
+          }),
+        ),
+    });
+    const wrapper = await mountView();
+    const finance = wrapper
+      .findAll("section")
+      .find((section) => section.text().includes("owner.todayFinance"))!;
+    expect(finance.text()).toContain("$500");
+    expect(finance.text()).not.toContain("$250");
+    wrapper.unmount();
+  });
+
   it("gives no health verdict before the probe has answered", async () => {
     respondWith({ "/monitoring/health": () => new Promise(() => {}) });
     const wrapper = await mountView();

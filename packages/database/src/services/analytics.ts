@@ -26,7 +26,11 @@ import {
   restaurants,
   tables,
 } from "../schema";
-import { moneyAmountExpression, sumMoneyAmount } from "../utils/money-sql";
+import {
+  avgMoneyAmount,
+  moneyAmountExpression,
+  sumMoneyAmount,
+} from "../utils/money-sql";
 import { displayRestaurantCurrencySql } from "../utils/market-currency";
 import { roundToCurrencyCents, type CurrencyCode } from "@makanmasak/utils";
 import {
@@ -211,6 +215,8 @@ export interface DashboardData {
     todayOrders: number;
     /** Of todayOrders: delivered or paid. */
     completedOrders: number;
+    /** Per paid order, as in the reports: an unpaid one has no revenue yet. */
+    averageOrderValue: number;
     monthRevenue: number;
     monthOrders: number;
     growthRates: {
@@ -1069,6 +1075,7 @@ export class AnalyticsService extends BaseService {
             todayRevenue: 0,
             todayOrders: 0,
             completedOrders: 0,
+            averageOrderValue: 0,
             monthRevenue: 0,
             monthOrders: 0,
             growthRates: {
@@ -1128,6 +1135,7 @@ export class AnalyticsService extends BaseService {
       const todayRevenueQuery = this.db
         .select({
           revenue: sumMoneyAmount(netOrderRevenueCents()),
+          averageOrderValue: avgMoneyAmount(netOrderRevenueCents()),
         })
         .from(orders)
         .where(
@@ -1310,6 +1318,7 @@ export class AnalyticsService extends BaseService {
           todayRevenue: Number(todayRevenueRow?.revenue) || 0,
           todayOrders: todayStats.orderCount,
           completedOrders: todayStats.completedOrders,
+          averageOrderValue: Number(todayRevenueRow?.averageOrderValue) || 0,
           monthRevenue: Number(monthRevenueRow?.revenue) || 0,
           monthOrders: monthStats.orderCount,
           growthRates: {

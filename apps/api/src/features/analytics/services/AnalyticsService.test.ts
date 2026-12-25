@@ -98,6 +98,7 @@ const dashboardSummary = {
   todayRevenue: 1250,
   todayOrders: 25,
   completedOrders: 0,
+  averageOrderValue: 0,
   monthRevenue: 12_500,
   monthOrders: 250,
   growthRates: {

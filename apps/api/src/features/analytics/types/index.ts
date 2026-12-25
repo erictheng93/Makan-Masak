@@ -34,6 +34,7 @@ export interface DashboardSummary {
   todayRevenue: number;
   todayOrders: number;
   completedOrders: number;
+  averageOrderValue: number;
   monthRevenue: number;
   monthOrders: number;
   growthRates: {

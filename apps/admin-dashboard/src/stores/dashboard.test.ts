@@ -96,6 +96,8 @@ describe("mapDashboardPayload", () => {
         summary: {
           todayRevenue: 1250,
           todayOrders: 5,
+          // Two of the five are still unpaid, so not 1250 / 5.
+          averageOrderValue: 416.67,
           monthRevenue: 12_500,
           monthOrders: 50,
           growthRates: { revenueGrowth: 12, orderGrowth: 8 },
@@ -114,7 +116,7 @@ describe("mapDashboardPayload", () => {
     ).toMatchObject({
       todayRevenue: 1250,
       todayOrders: 5,
-      averageOrderValue: 250,
+      averageOrderValue: 416.67,
       topMenuItems: [{ id: 7, name: "Nasi Lemak", quantity: 4, revenue: 800 }],
     });
   });
