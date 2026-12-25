@@ -1,179 +1,201 @@
 <template>
   <div class="ui-page">
-    <section class="ui-panel px-4 py-2 sm:px-6">
-      <SettingSwitch
-        v-model="shopQR.enabled"
-        :label="t('settings.qrcode.enableShopMode')"
-        :hint="t('settings.qrcode.enableShopModeDesc')"
-        data-testid="shop-mode-switch"
-        @change="handleToggleShopMode"
-      />
-    </section>
-
-    <form
-      v-if="shopQR.enabled"
-      class="ui-panel space-y-4 p-4 sm:p-6"
-      @submit.prevent="saveShopSettings"
+    <div
+      v-if="loadState === 'loading'"
+      class="ui-skeleton h-20"
+      aria-busy="true"
+    />
+    <div
+      v-else-if="loadState === 'error'"
+      class="ui-panel ui-empty-state"
+      role="alert"
     >
-      <header>
-        <h2 class="text-base font-semibold">
-          {{ t("settings.qrcode.shopTitle") }}
-        </h2>
-        <p class="mt-1 text-sm text-ios-secondary">
-          {{ t("settings.qrcode.shopDesc") }}
-        </p>
-      </header>
-      <div>
-        <label class="label" for="shop-qr-name">
-          {{ t("settings.qrcode.displayName") }}
-        </label>
-        <input
-          id="shop-qr-name"
-          v-model="shopQR.settings.displayName"
-          type="text"
-          maxlength="50"
-          :placeholder="t('settings.qrcode.displayNameExample')"
-          class="w-full"
+      <p>{{ t("settings.loadFailed") }}</p>
+      <button type="button" class="btn-secondary" @click="loadShopQRInfo">
+        {{ t("settings.retry") }}
+      </button>
+    </div>
+    <template v-else>
+      <section class="ui-panel px-4 py-2 sm:px-6">
+        <SettingSwitch
+          v-model="shopQR.enabled"
+          :label="t('settings.qrcode.enableShopMode')"
+          :hint="t('settings.qrcode.enableShopModeDesc')"
+          data-testid="shop-mode-switch"
+          @change="handleToggleShopMode"
         />
-        <p class="mt-1 text-xs text-ios-secondary">
-          {{ t("settings.qrcode.displayNameHint") }}
-        </p>
-      </div>
-      <div>
-        <label class="label" for="shop-qr-instructions">
-          {{ t("settings.qrcode.instructions") }}
-        </label>
-        <textarea
-          id="shop-qr-instructions"
-          v-model="shopQR.settings.instructions"
-          rows="2"
-          maxlength="100"
-          :placeholder="t('settings.qrcode.instructionsExample')"
-          class="w-full"
-        />
-        <p class="mt-1 text-xs text-ios-secondary">
-          {{ t("settings.qrcode.instructionsHint") }}
-        </p>
-      </div>
-      <div class="flex justify-end">
-        <button
-          type="submit"
-          class="btn-primary"
-          data-testid="shop-qr-save"
-          :disabled="!isDirty || isSavingShopSettings"
-        >
-          {{
-            isSavingShopSettings
-              ? t("settings.qrcode.saving")
-              : t("settings.qrcode.saveSettings")
-          }}
-        </button>
-      </div>
-    </form>
+      </section>
 
-    <section v-if="shopQR.enabled" class="ui-panel p-4 sm:p-6">
-      <h2 class="text-base font-semibold">
-        {{ t("settings.qrcode.management") }}
-      </h2>
-
-      <div v-if="!shopQR.qrCode" class="ui-empty-state">
-        <QrCodeIcon aria-hidden="true" />
-        <p>{{ t("settings.qrcode.notGenerated") }}</p>
-        <button
-          type="button"
-          class="btn-primary"
-          :disabled="isGeneratingQR"
-          @click="generateShopQR"
-        >
-          {{
-            isGeneratingQR
-              ? t("settings.qrcode.generating")
-              : t("settings.qrcode.generateQR")
-          }}
-        </button>
-      </div>
-
-      <div v-else class="mt-4 space-y-4">
-        <div
-          class="flex flex-col items-center gap-4 sm:flex-row sm:items-start"
-        >
-          <div class="ui-qr grid h-56 w-56 shrink-0 place-items-center">
-            <img
-              v-if="shopQrPreviewUrl"
-              :src="shopQrPreviewUrl"
-              :alt="t('settings.qrcode.previewAlt')"
-              class="max-h-full max-w-full"
-            />
-            <div v-else class="ui-skeleton h-full w-full" />
-          </div>
-          <div class="w-full min-w-0 space-y-3">
-            <div>
-              <p class="label">{{ t("settings.qrcode.payload") }}</p>
-              <div class="flex items-center gap-2">
-                <code class="min-w-0 flex-1 break-all text-sm">
-                  {{ shopQrPayload }}
-                </code>
-                <button
-                  type="button"
-                  class="btn-secondary btn-icon"
-                  :title="t('settings.qrcode.copy')"
-                  :aria-label="t('settings.qrcode.copy')"
-                  @click="copyQRCode"
-                >
-                  <ClipboardIcon class="h-5 w-5" aria-hidden="true" />
-                </button>
-              </div>
-              <p class="text-xs text-ios-secondary">
-                {{ t("settings.qrcode.version") }} v{{ shopQR.version }}
-              </p>
-            </div>
-            <p class="text-sm leading-6 text-ios-secondary">
-              {{ t("settings.qrcode.usageGuideText") }}
-            </p>
-            <div class="flex flex-wrap gap-3">
-              <button
-                type="button"
-                data-testid="shop-qr-download"
-                class="btn-secondary"
-                @click="downloadQRCode"
-              >
-                <ArrowDownTrayIcon class="h-4 w-4" aria-hidden="true" />
-                {{ t("settings.qrcode.downloadQR") }}
-              </button>
-              <button
-                type="button"
-                data-testid="shop-qr-print"
-                class="btn-secondary"
-                @click="printShopQRCode"
-              >
-                <PrinterIcon class="h-4 w-4" aria-hidden="true" />
-                {{ t("settings.qrcode.printQR") }}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div
-          class="flex flex-col gap-3 border-t border-ios-separator pt-4 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <p class="text-xs leading-5 text-ios-secondary">
-            {{ t("settings.qrcode.warningText") }}
+      <form
+        v-if="shopQR.enabled"
+        class="ui-panel space-y-4 p-4 sm:p-6"
+        @submit.prevent="saveShopSettings"
+      >
+        <header>
+          <h2 class="text-base font-semibold">
+            {{ t("settings.qrcode.shopTitle") }}
+          </h2>
+          <p class="mt-1 text-sm text-ios-secondary">
+            {{ t("settings.qrcode.shopDesc") }}
           </p>
+        </header>
+        <div>
+          <label class="label" for="shop-qr-name">
+            {{ t("settings.qrcode.displayName") }}
+          </label>
+          <input
+            id="shop-qr-name"
+            v-model="shopQR.settings.displayName"
+            type="text"
+            maxlength="50"
+            :placeholder="t('settings.qrcode.displayNameExample')"
+            class="w-full"
+          />
+          <p class="mt-1 text-xs text-ios-secondary">
+            {{ t("settings.qrcode.displayNameHint") }}
+          </p>
+        </div>
+        <div>
+          <label class="label" for="shop-qr-instructions">
+            {{ t("settings.qrcode.instructions") }}
+          </label>
+          <textarea
+            id="shop-qr-instructions"
+            v-model="shopQR.settings.instructions"
+            rows="2"
+            maxlength="100"
+            :placeholder="t('settings.qrcode.instructionsExample')"
+            class="w-full"
+          />
+          <p class="mt-1 text-xs text-ios-secondary">
+            {{ t("settings.qrcode.instructionsHint") }}
+          </p>
+        </div>
+        <div class="flex justify-end">
           <button
-            type="button"
-            class="btn-secondary shrink-0 text-ios-red"
-            :disabled="isRegeneratingQR"
-            @click="regenerateShopQR"
+            type="submit"
+            class="btn-primary"
+            data-testid="shop-qr-save"
+            :disabled="!isDirty || isSavingShopSettings"
           >
             {{
-              isRegeneratingQR
-                ? t("settings.qrcode.regenerating")
-                : t("settings.qrcode.regenerate")
+              isSavingShopSettings
+                ? t("settings.qrcode.saving")
+                : t("settings.qrcode.saveSettings")
             }}
           </button>
         </div>
-      </div>
-    </section>
+      </form>
+
+      <section v-if="shopQR.enabled" class="ui-panel p-4 sm:p-6">
+        <h2 class="text-base font-semibold">
+          {{ t("settings.qrcode.management") }}
+        </h2>
+
+        <div v-if="!shopQR.qrCode" class="ui-empty-state">
+          <QrCodeIcon aria-hidden="true" />
+          <p>{{ t("settings.qrcode.notGenerated") }}</p>
+          <button
+            type="button"
+            class="btn-primary"
+            :disabled="isGeneratingQR"
+            @click="generateShopQR"
+          >
+            {{
+              isGeneratingQR
+                ? t("settings.qrcode.generating")
+                : t("settings.qrcode.generateQR")
+            }}
+          </button>
+        </div>
+
+        <div v-else class="mt-4 space-y-4">
+          <div
+            class="flex flex-col items-center gap-4 sm:flex-row sm:items-start"
+          >
+            <div class="ui-qr grid h-56 w-56 shrink-0 place-items-center">
+              <img
+                v-if="shopQrPreviewUrl"
+                :src="shopQrPreviewUrl"
+                :alt="t('settings.qrcode.previewAlt')"
+                class="max-h-full max-w-full"
+              />
+              <QrCodeIcon
+                v-else-if="previewFailed"
+                class="h-10 w-10 text-gray-400"
+                aria-hidden="true"
+              />
+              <div v-else class="ui-skeleton h-full w-full" />
+            </div>
+            <div class="w-full min-w-0 space-y-3">
+              <div>
+                <p class="label">{{ t("settings.qrcode.payload") }}</p>
+                <div class="flex items-center gap-2">
+                  <code class="min-w-0 flex-1 break-all text-sm">
+                    {{ shopQrPayload }}
+                  </code>
+                  <button
+                    type="button"
+                    class="btn-secondary btn-icon"
+                    :title="t('settings.qrcode.copy')"
+                    :aria-label="t('settings.qrcode.copy')"
+                    @click="copyQRCode"
+                  >
+                    <ClipboardIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+                <p class="text-xs text-ios-secondary">
+                  {{ t("settings.qrcode.version") }} v{{ shopQR.version }}
+                </p>
+              </div>
+              <p class="text-sm leading-6 text-ios-secondary">
+                {{ t("settings.qrcode.usageGuideText") }}
+              </p>
+              <div class="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  data-testid="shop-qr-download"
+                  class="btn-secondary"
+                  @click="downloadQRCode"
+                >
+                  <ArrowDownTrayIcon class="h-4 w-4" aria-hidden="true" />
+                  {{ t("settings.qrcode.downloadQR") }}
+                </button>
+                <button
+                  type="button"
+                  data-testid="shop-qr-print"
+                  class="btn-secondary"
+                  @click="printShopQRCode"
+                >
+                  <PrinterIcon class="h-4 w-4" aria-hidden="true" />
+                  {{ t("settings.qrcode.printQR") }}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div
+            class="flex flex-col gap-3 border-t border-ios-separator pt-4 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <p class="text-xs leading-5 text-ios-secondary">
+              {{ t("settings.qrcode.warningText") }}
+            </p>
+            <button
+              type="button"
+              class="btn-secondary shrink-0 text-ios-red"
+              :disabled="isRegeneratingQR"
+              @click="regenerateShopQR"
+            >
+              {{
+                isRegeneratingQR
+                  ? t("settings.qrcode.regenerating")
+                  : t("settings.qrcode.regenerate")
+              }}
+            </button>
+          </div>
+        </div>
+      </section>
+    </template>
   </div>
 </template>
 
@@ -237,7 +259,10 @@ const shopQR = reactive({
   },
 });
 
+/** Until this is known, an "off" switch would be a guess. */
+const loadState = ref<"loading" | "ready" | "error">("loading");
 const generatedShopQrDataUrl = ref("");
+const previewFailed = ref(false);
 const shopQrPreviewUrl = computed(
   () => shopQR.qrCodeImageUrl || generatedShopQrDataUrl.value,
 );
@@ -271,17 +296,21 @@ watch(
       return;
     }
 
+    previewFailed.value = false;
     try {
       generatedShopQrDataUrl.value = await toPrintableDataUrl(payload);
     } catch (error) {
       console.error("Failed to prepare shop QR image:", error);
       generatedShopQrDataUrl.value = "";
+      previewFailed.value = true;
+      toast.error(t("settings.alerts.generateFailed"));
     }
   },
 );
 
 // Shop QR 方法
 const loadShopQRInfo = async () => {
+  if (loadState.value === "error") loadState.value = "loading";
   try {
     const restaurantId = props.restaurantId;
     if (!restaurantId) return;
@@ -301,8 +330,11 @@ const loadShopQRInfo = async () => {
       }
       savedSettings.value = JSON.stringify(shopQR.settings);
     }
+    loadState.value = "ready";
   } catch (error) {
+    // silent-catch-ok: the section shows the failure with a retry button
     console.error("Failed to load shop QR info:", error);
+    loadState.value = "error";
   }
 };
 
