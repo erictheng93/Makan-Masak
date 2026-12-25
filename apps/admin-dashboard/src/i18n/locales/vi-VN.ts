@@ -2735,6 +2735,7 @@ const viVN: Messages = {
     },
   },
   marketOpenReport: {
+    empty: "Không có bản ghi mở quán trong khoảng này",
     pageTitle: "Open-day report",
     title: "Stall open-day report",
     market: "Market",

@@ -2866,6 +2866,7 @@ const zhTWCore = {
     },
   },
   marketOpenReport: {
+    empty: "這段期間沒有開店紀錄",
     pageTitle: "開店紀錄",
     title: "開店紀錄報表",
     market: "商圈",

@@ -2856,6 +2856,7 @@ const idID: Messages = {
     },
   },
   marketOpenReport: {
+    empty: "Tidak ada catatan buka toko pada periode ini",
     pageTitle: "Open-day report",
     title: "Stall open-day report",
     market: "Market",

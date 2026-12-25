@@ -2737,6 +2737,7 @@ const jaJP: Messages = {
     },
   },
   marketOpenReport: {
+    empty: "この期間の開店記録はありません",
     pageTitle: "Open-day report",
     title: "Stall open-day report",
     market: "Market",

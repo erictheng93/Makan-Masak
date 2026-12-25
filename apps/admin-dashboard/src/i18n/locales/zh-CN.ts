@@ -2672,6 +2672,7 @@ const zhCN: Messages = {
     },
   },
   marketOpenReport: {
+    empty: "这段期间没有开店记录",
     pageTitle: "开店记录",
     title: "开店记录报表",
     market: "商圈",

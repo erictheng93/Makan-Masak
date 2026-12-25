@@ -2836,6 +2836,7 @@ const enUS: Messages = {
     },
   },
   marketOpenReport: {
+    empty: "No opening records in this period",
     pageTitle: "Open-day report",
     title: "Stall open-day report",
     market: "Market",
