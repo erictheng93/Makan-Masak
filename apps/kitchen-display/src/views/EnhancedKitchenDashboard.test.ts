@@ -59,6 +59,7 @@ vi.mock("@/stores/settings", () => ({
   // Auto-refresh off: the reconnect catch-up is the only thing that fetches.
   useSettingsStore: () => ({ autoRefresh: false, refreshInterval: 30 }),
 }));
+const filterState = vi.hoisted(() => ({ active: false, clear: vi.fn() }));
 const ordersState = vi.hoisted(() => ({
   store: null as null | {
     orders: unknown[];
@@ -87,6 +88,8 @@ vi.mock("@/stores/orderManagement", () => ({
   useOrderManagementStore: () => ({
     filterOrders: (orders: unknown[]) => orders,
     sortOrders: (orders: unknown[]) => orders,
+    hasActiveFilters: filterState.active,
+    clearFilters: filterState.clear,
   }),
 }));
 vi.mock("@/composables/useAudioNotifications", () => ({
@@ -252,5 +255,19 @@ describe("EnhancedKitchenDashboard realtime catch-up", () => {
     ordersState.store!.orders = [];
     await flushPromises();
     expect(wrapper.findComponent(OrderDetailsModal).exists()).toBe(false);
+  });
+
+  it("says on the board that a filter is hiding orders, and lifts it", async () => {
+    filterState.active = true;
+    const wrapper = shallowMount(EnhancedKitchenDashboard, {
+      props: { restaurantId: "r1" },
+      global: { stubs },
+    });
+    await flushPromises();
+
+    await wrapper.get('[data-testid="board-clear-filters"]').trigger("click");
+
+    expect(filterState.clear).toHaveBeenCalledOnce();
+    filterState.active = false;
   });
 });

@@ -21,6 +21,22 @@
     <main class="px-4 pb-6 pt-2 sm:px-5">
       <OfflineStatus class="mb-3" />
 
+      <p
+        v-if="viewMode === 'kanban' && orderManagementStore.hasActiveFilters"
+        class="mb-2 flex flex-wrap items-center gap-x-3 text-sm font-semibold text-ios-orange"
+      >
+        {{ t("filters.matchCount") }} {{ filteredOrders.length }}
+        {{ t("filters.matchUnit") }}
+        <button
+          type="button"
+          class="btn-ghost btn-sm"
+          data-testid="board-clear-filters"
+          @click="orderManagementStore.clearFilters()"
+        >
+          {{ t("common.clearAll") }}
+        </button>
+      </p>
+
       <div
         v-if="ordersError && lastUpdated === null"
         role="alert"
