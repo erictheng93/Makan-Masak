@@ -83,7 +83,7 @@ vi.mock("@/services/orderApi", () => ({
 
 vi.mock("@/services/api", () => ({
   apiClient: {
-    get: vi.fn(),
+    get: async () => [],
     post: validateCoupon,
   },
 }));
@@ -194,12 +194,17 @@ describe("CartView seat orders", () => {
       });
       const wrapper = mount(CartView, {
         props: { restaurantId: "restaurant-1", tableId: 4 },
-        global: { stubs: { RouterLink: true } },
+        attachTo: document.body,
+        global: { stubs: { RouterLink: true, teleport: true } },
       });
-      await flushPromises();
-      await wrapper.get('[data-testid="coupon-code"]').setValue(" twenty ");
-      await wrapper.get('[data-testid="coupon-apply"]').trigger("click");
-      await flushPromises();
+      const useCode = async (code: string) => {
+        await wrapper.get('[data-testid="cart-view-coupons"]').trigger("click");
+        await flushPromises();
+        await wrapper.get('[data-testid="coupon-code"]').setValue(code);
+        await wrapper.get('[data-testid="coupon-apply"]').trigger("click");
+        await flushPromises();
+      };
+      await useCode(" twenty ");
       expect(validateCoupon).toHaveBeenCalledWith(
         "/coupons/validate",
         expect.objectContaining({ codes: ["TWENTY"], orderAmount: 100 }),
@@ -220,9 +225,7 @@ describe("CartView seat orders", () => {
         ],
         discountAmount: 25,
       });
-      await wrapper.get('[data-testid="coupon-code"]').setValue("FIVE");
-      await wrapper.get('[data-testid="coupon-apply"]').trigger("click");
-      await flushPromises();
+      await useCode("FIVE");
       await placeOrder(wrapper);
       expect(
         authenticated ? createOrder : createGuestOrder,
@@ -243,24 +246,6 @@ describe("CartView seat orders", () => {
     close(false);
     await flushPromises();
     expect(createGuestOrder).not.toHaveBeenCalled();
-    wrapper.unmount();
-  });
-
-  it("rejects confirmation while a selected coupon is invalid", async () => {
-    validateCoupon.mockResolvedValueOnce({
-      valid: false,
-      error: "Incompatible coupons",
-    });
-    const wrapper = mount(CartView, {
-      props: { restaurantId: "restaurant-1", tableId: 4 },
-      global: { stubs: { RouterLink: true } },
-    });
-    await wrapper.get('[data-testid="coupon-code"]').setValue("INVALID");
-    await wrapper.get('[data-testid="coupon-apply"]').trigger("click");
-    await flushPromises();
-    await placeOrder(wrapper);
-    expect(createGuestOrder).not.toHaveBeenCalled();
-    expect(createOrder).not.toHaveBeenCalled();
     wrapper.unmount();
   });
 

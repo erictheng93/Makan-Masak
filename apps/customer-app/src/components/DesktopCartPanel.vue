@@ -24,53 +24,14 @@
         <ul
           class="-mx-5 mt-2 min-h-0 divide-y divide-ios-separator overflow-y-auto px-5"
         >
-          <li v-for="item in items" :key="item.id" class="py-3">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0 flex-1">
-                <!-- line-clamp rather than truncate: see CartItemCard, the
-                     bilingual form must not lose its Chinese half. -->
-                <p class="line-clamp-2 text-sm font-medium">
-                  {{ nameOf(item) }}
-                </p>
-                <p
-                  v-if="item.customizations"
-                  class="mt-0.5 text-xs text-ios-secondary"
-                >
-                  {{ choicesText(item.customizations) }}
-                </p>
-              </div>
-              <button
-                type="button"
-                class="btn-ghost btn-icon -mr-3 -mt-2.5"
-                :aria-label="`${t('cart.remove')} ${nameOf(item)}`"
-                @click="$emit('remove-item', item.id)"
-              >
-                <XMarkIcon aria-hidden="true" />
-              </button>
-            </div>
-            <div class="mt-2 flex items-center justify-between">
-              <div class="ui-stepper" role="group" :aria-label="nameOf(item)">
-                <button
-                  type="button"
-                  :aria-label="t('customizationLimits.decrease')"
-                  @click="$emit('update-quantity', item.id, item.quantity - 1)"
-                >
-                  <MinusIcon aria-hidden="true" />
-                </button>
-                <output>{{ item.quantity }}</output>
-                <button
-                  type="button"
-                  :aria-label="t('customizationLimits.increase')"
-                  @click="$emit('update-quantity', item.id, item.quantity + 1)"
-                >
-                  <PlusIcon aria-hidden="true" />
-                </button>
-              </div>
-              <span class="text-sm font-semibold tabular-nums">
-                {{ formatPrice(item.totalPrice) }}
-              </span>
-            </div>
-          </li>
+          <CartItemCard
+            v-for="item in items"
+            :key="item.id"
+            :item="item"
+            @update-quantity="(id, qty) => $emit('update-quantity', id, qty)"
+            @update-notes="(id, notes) => $emit('update-notes', id, notes)"
+            @remove="$emit('remove-item', $event)"
+          />
         </ul>
 
         <div
@@ -96,16 +57,10 @@
 </template>
 
 <script setup lang="ts">
-import {
-  MinusIcon,
-  PlusIcon,
-  ShoppingBagIcon,
-  XMarkIcon,
-} from "@heroicons/vue/24/outline";
+import { ShoppingBagIcon } from "@heroicons/vue/24/outline";
+import CartItemCard from "@/components/CartItemCard.vue";
 import { useCurrency } from "@/composables/useCurrency";
 import { useI18n } from "@/composables/useI18n";
-import { choicesText } from "@/utils/cart-line";
-import { getLocalizedMenuName } from "@/utils/localized-menu-content";
 import type { CartItem } from "@makanmasak/shared-types";
 
 defineProps<{
@@ -117,10 +72,9 @@ defineEmits<{
   checkout: [];
   "remove-item": [id: string];
   "update-quantity": [id: string, quantity: number];
+  "update-notes": [id: string, notes: string];
 }>();
 
-const { t, currentLanguage } = useI18n();
+const { t } = useI18n();
 const { formatPrice } = useCurrency();
-const nameOf = (item: CartItem) =>
-  getLocalizedMenuName(item.menuItem, currentLanguage?.value);
 </script>

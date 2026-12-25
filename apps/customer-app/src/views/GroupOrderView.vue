@@ -688,9 +688,9 @@ onUnmounted(() => {
 
     <div
       v-if="hasBottomBar"
-      class="customer-checkout-footer fixed inset-x-0 bottom-0 border-t border-ios-separator bg-ios-card p-4"
+      class="customer-checkout-footer fixed inset-x-0 bottom-0 border-t border-ios-separator bg-ios-card py-4"
     >
-      <div class="mx-auto max-w-md space-y-2">
+      <div class="mx-auto max-w-md space-y-2 px-4">
         <p
           v-if="orderPlacedWarning"
           data-testid="group-order-placed-warning"

@@ -2,7 +2,12 @@ import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { z } from "zod";
 import { SelectedCustomizationsSchema } from "./customizations-schema";
-import { cartLineId, cartUnitPrice } from "@/utils/cart-line";
+import {
+  cartLineId,
+  cartUnitPrice,
+  freeLineId,
+  sameLine,
+} from "@/utils/cart-line";
 import type {
   MenuItem,
   SelectedCustomizations,
@@ -97,19 +102,23 @@ export const useCartStore = defineStore("cart", () => {
     // 計算客製化後的價格
     const unitPrice = cartUnitPrice(menuItem, customizations);
 
-    // 生成唯一ID（基於菜品ID + 客製化選項）
-    const id = cartLineId(menuItem.id, customizations, notes);
-
     // 檢查是否已存在相同配置的項目
-    const existingItem = getItemById(id);
+    const existingItem = sameLine(items.value, {
+      menuItem,
+      customizations,
+      notes,
+    });
 
     if (existingItem) {
       // 更新數量
-      updateQuantity(id, existingItem.quantity + quantity);
+      updateQuantity(existingItem.id, existingItem.quantity + quantity);
     } else {
       // 新增項目
       const cartItem: CartItem = {
-        id,
+        id: freeLineId(
+          items.value,
+          cartLineId(menuItem.id, customizations, notes),
+        ),
         menuItem,
         quantity,
         customizations,
@@ -147,12 +156,13 @@ export const useCartStore = defineStore("cart", () => {
 
   /** Undo of removeItem: the same line, back where it was. */
   const restoreItem = (line: CartItem, index: number) => {
-    const again = getItemById(line.id);
+    const again = sameLine(items.value, line);
     if (again) {
-      updateQuantity(line.id, Math.min(99, again.quantity + line.quantity));
+      updateQuantity(again.id, Math.min(99, again.quantity + line.quantity));
       return;
     }
-    items.value.splice(index, 0, line);
+    const id = freeLineId(items.value, line.id);
+    items.value.splice(index, 0, { ...line, id });
     saveCart();
   };
 

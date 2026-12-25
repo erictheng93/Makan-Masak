@@ -298,9 +298,6 @@ async function loadEntry() {
 
 function choose(type: FulfillmentType) {
   shopCartStore.setFulfillmentType(type);
-  if (type === "delivery" && restaurant.value?.settings?.deliveryFee) {
-    shopCartStore.setDeliveryFee(restaurant.value.settings.deliveryFee);
-  }
 
   // 取餐識別用訂單編號，不再攔一個末三碼頁面。
   router.push({

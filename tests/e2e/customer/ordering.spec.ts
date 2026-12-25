@@ -241,12 +241,8 @@ test.describe("點餐主流程 (real API)", () => {
       // C5, second half: the cart offered 外帶 unguarded and 外送 behind a
       // `deliveryFee >= 0` check that was always true, and never 內用.
       await expect(cart.getByRole("button", { name: "內用" })).toBeVisible();
-      await expect(cart.getByRole("button", { name: "🛍️ 外帶" })).toHaveCount(
-        0,
-      );
-      await expect(cart.getByRole("button", { name: "🛵 外送" })).toHaveCount(
-        0,
-      );
+      await expect(cart.getByRole("button", { name: "外帶" })).toHaveCount(0);
+      await expect(cart.getByRole("button", { name: "外送" })).toHaveCount(0);
 
       const submitted = page.waitForResponse(
         (response) =>
@@ -355,8 +351,8 @@ test.describe("點餐主流程 (real API)", () => {
       await page.getByTestId(`menu-item-add-${menu.plainItem.id}`).click();
       await page.getByTestId("cart-btn").click();
       const cart = page.getByTestId("shop-cart-modal");
-      await expect(cart.getByRole("button", { name: "🛵 外送" })).toBeVisible();
-      await expect(cart.getByRole("button", { name: "🛍️ 外帶" })).toBeVisible();
+      await expect(cart.getByRole("button", { name: "外送" })).toBeVisible();
+      await expect(cart.getByRole("button", { name: "外帶" })).toBeVisible();
       await expect(cart.getByRole("button", { name: "內用" })).toHaveCount(0);
 
       const address = `E2E 路 ${suffix()} 號`;
@@ -685,6 +681,7 @@ test.describe("點餐主流程 (real API)", () => {
       await page.getByTestId(`menu-item-add-${menu.plainItem.id}`).click();
       await page.getByTestId("cart-btn").click();
 
+      await page.getByTestId("cart-view-coupons").click();
       await page.getByTestId("coupon-code").fill(code);
       await page.getByTestId("coupon-apply").click();
       const discounted = menu.plainItem.price * 2 - 20;

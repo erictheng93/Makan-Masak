@@ -421,8 +421,9 @@
           :item-count="shopCartStore.itemCount"
           :subtotal="shopCartStore.subtotal"
           @checkout="showCart = true"
-          @remove-item="shopCartStore.removeItem($event)"
-          @update-quantity="(id, qty) => shopCartStore.updateQuantity(id, qty)"
+          @remove-item="removeWithUndo(shopCartStore, $event)"
+          @update-notes="shopCartStore.updateItemNotes"
+          @update-quantity="shopCartStore.updateQuantity"
         />
       </template>
     </main>
@@ -456,6 +457,7 @@
       :waiting-ticket-id="waitingTicketId"
       :ordering-disabled="orderingBlocked"
       :fulfillment="shopFulfillment"
+      :settings="restaurant?.settings"
       :is-demo="isDemo"
       @close="showCart = false"
     />
@@ -497,6 +499,7 @@ import { menuApi } from "@/services/menuApi";
 import { discoveryApi } from "@/services/discoveryApi";
 import { shopQrApi } from "@/services/shopQrApi";
 import { restaurantContactApi } from "@/services/restaurantContactApi";
+import { useCartUndo } from "@/composables/useCartUndo";
 import { useCurrency } from "@/composables/useCurrency";
 import { useCategoryScrollSpy } from "@/composables/useCategoryScrollSpy";
 import type {
@@ -540,6 +543,7 @@ const props = defineProps<{
 const router = useRouter();
 const route = useRoute();
 const toast = useToast();
+const { removeWithUndo } = useCartUndo();
 const { t, tWithParams, currentLanguage } = useI18n();
 const appStore = useAppStore();
 const marketCartStore = useMarketCartStore();

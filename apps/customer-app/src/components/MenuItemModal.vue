@@ -52,7 +52,7 @@
           :id="notesId"
           v-model="notes"
           rows="2"
-          :maxlength="NOTES_LIMIT"
+          :maxlength="LINE_NOTE_LIMIT"
           :placeholder="t('menuItemModal.notesPlaceholder')"
           class="w-full"
         />
@@ -107,7 +107,7 @@ import DishBadges from "./DishBadges.vue";
 import FollowButton from "@/components/follow/FollowButton.vue";
 import { useCurrency } from "@/composables/useCurrency";
 import { useI18n } from "@/composables/useI18n";
-import { cartUnitPrice } from "@/utils/cart-line";
+import { cartUnitPrice, LINE_NOTE_LIMIT } from "@/utils/cart-line";
 import { hasDishOptions, isDishSoldOut } from "@/utils/dish";
 import { getLocalizedMenuName } from "@/utils/localized-menu-content";
 import { menuImageAttrs } from "@/utils/menu-image";
@@ -115,9 +115,6 @@ import type {
   MenuItem,
   SelectedCustomizations,
 } from "@makanmasak/shared-types";
-
-/** The order schemas refuse a longer note on a dish. */
-const NOTES_LIMIT = 200;
 
 const props = defineProps<{
   show: boolean;

@@ -67,6 +67,72 @@ describe.each(Object.entries(carts))("add-ons in the %s", (_name, open) => {
   });
 });
 
+describe.each([
+  [
+    "table cart",
+    () => {
+      const cart = useCartStore();
+      cart.initializeCart("restaurant-1", 4);
+      return cart;
+    },
+  ],
+  [
+    "shop cart",
+    () => {
+      const cart = useShopCartStore();
+      cart.initializeCart("restaurant-1");
+      return cart;
+    },
+  ],
+])("a note changed in the %s", (_name, open) => {
+  beforeEach(() => {
+    localStorage.clear();
+    setActivePinia(createPinia());
+  });
+
+  it("stays with its own portion when the same dish is ordered again", () => {
+    const cart = open();
+    cart.addItem(noodles, 1);
+    cart.updateItemNotes(cart.items[0].id, "不要香菜");
+    cart.addItem(noodles, 1);
+    cart.addItem(noodles, 1);
+
+    expect(cart.items.map((line) => [line.notes ?? "", line.quantity])).toEqual(
+      [
+        ["不要香菜", 1],
+        ["", 2],
+      ],
+    );
+    expect(new Set(cart.items.map((line) => line.id)).size).toBe(2);
+  });
+
+  it("is what the next portion with that note joins", () => {
+    const cart = open();
+    cart.addItem(noodles, 1);
+    cart.updateItemNotes(cart.items[0].id, "不要香菜");
+    cart.addItem(noodles, 2, undefined, "不要香菜");
+
+    expect(cart.items).toHaveLength(1);
+    expect(cart.items[0].quantity).toBe(3);
+  });
+
+  it("comes back with an undo, even if the plain dish took its place", () => {
+    const cart = open();
+    cart.addItem(noodles, 1);
+    cart.updateItemNotes(cart.items[0].id, "不要香菜");
+    const [removed] = cart.items;
+    cart.removeItem(removed.id);
+    cart.addItem(noodles, 1);
+    cart.restoreItem(removed, 0);
+
+    expect(cart.items.map((line) => line.notes ?? "")).toEqual([
+      "不要香菜",
+      "",
+    ]);
+    expect(new Set(cart.items.map((line) => line.id)).size).toBe(2);
+  });
+});
+
 // Choice ids repeat from group to group, so the group is part of the choice.
 it("keeps half sugar with no ice apart from no sugar with half ice", () => {
   const drink = (sugar: string, ice: string): SelectedCustomizations => ({

@@ -1,443 +1,187 @@
 <template>
-  <!-- Modal Overlay -->
-  <Teleport to="body">
-    <Transition
-      enter-active-class="transition-opacity duration-300"
-      leave-active-class="transition-opacity duration-200"
-      enter-from-class="opacity-0"
-      leave-to-class="opacity-0"
+  <AppDialog
+    :open="show"
+    :title="t('shopCart.title')"
+    data-testid="shop-cart-modal"
+    @close="emit('close')"
+  >
+    <div v-if="shopCartStore.isEmpty" class="ui-empty-state">
+      <ShoppingBagIcon aria-hidden="true" />
+      <h3>{{ t("shopCart.empty") }}</h3>
+      <p>{{ t("shopCart.emptyHint") }}</p>
+    </div>
+
+    <!-- Nothing in the order may change while it is being sent. -->
+    <fieldset
+      v-else
+      ref="fields"
+      class="min-w-0 space-y-6"
+      :disabled="isSubmitting"
     >
-      <div
-        v-if="show"
-        data-testid="shop-cart-modal"
-        class="fixed inset-0 bg-black/30 z-50 flex items-end justify-center"
-        @click.self="emit('close')"
-      >
-        <!-- Modal Content -->
-        <Transition
-          enter-active-class="transition-transform duration-300"
-          leave-active-class="transition-transform duration-200"
-          enter-from-class="translate-y-full"
-          leave-to-class="translate-y-full"
-        >
-          <div
-            v-if="show"
-            class="bg-white rounded-t-ios-lg shadow-card-lg w-full max-w-md max-h-[90vh] overflow-hidden flex flex-col"
+      <ul class="-mt-3 divide-y divide-ios-separator">
+        <CartItemCard
+          v-for="item in shopCartStore.items"
+          :key="item.id"
+          :item="item"
+          @update-quantity="shopCartStore.updateQuantity"
+          @update-notes="shopCartStore.updateItemNotes"
+          @remove="removeWithUndo(shopCartStore, $event)"
+        />
+      </ul>
+
+      <div v-if="ways.length">
+        <p id="shop-cart-way" class="label">
+          {{ t("shopCart.pickupMethod") }}
+        </p>
+        <div class="ui-tabs" role="group" aria-labelledby="shop-cart-way">
+          <button
+            v-for="way in ways"
+            :key="way.type"
+            type="button"
+            :aria-pressed="shopCartStore.fulfillmentType === way.type"
+            @click="shopCartStore.setFulfillmentType(way.type)"
           >
-            <!-- Header -->
-            <div class="px-6 py-4">
-              <div class="flex items-center justify-between">
-                <h2 class="text-xl font-bold text-ios-text">
-                  {{ t("shopCart.title") }}
-                </h2>
-                <button class="btn-ghost btn-icon" @click="emit('close')">
-                  <svg
-                    class="w-6 h-6"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M6 18L18 6M6 6l12 12"
-                    />
-                  </svg>
-                </button>
-              </div>
-            </div>
-
-            <!-- Cart Items -->
-            <div class="flex-1 overflow-y-auto px-6 py-4">
-              <!-- Empty cart state -->
-              <div v-if="shopCartStore.isEmpty" class="text-center py-12">
-                <div
-                  class="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4"
-                >
-                  <svg
-                    class="w-10 h-10 text-gray-400"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M3 3h2l.4 2M7 13h10l4-8H5.4m2.6 8L6 2H3m4 11a3 3 0 100 6 3 3 0 000-6zm10 0a3 3 0 100 6 3 3 0 000-6z"
-                    />
-                  </svg>
-                </div>
-                <p class="text-ios-secondary">{{ t("shopCart.empty") }}</p>
-              </div>
-
-              <!-- Non-empty cart content -->
-              <div v-else>
-                <!-- Fulfillment Type Toggle -->
-                <div class="mb-4">
-                  <p class="text-sm font-semibold text-ios-text mb-2">
-                    {{ t("shopCart.pickupMethod") }}
-                  </p>
-                  <div class="flex gap-2">
-                    <button
-                      v-if="dineInEnabled"
-                      :class="[
-                        'flex-1 py-2 px-3 rounded-full text-sm font-semibold transition-colors',
-                        shopCartStore.fulfillmentType === 'dine-in'
-                          ? 'bg-green-500 text-white'
-                          : 'bg-gray-100 text-ios-secondary',
-                      ]"
-                      @click="shopCartStore.setFulfillmentType('dine-in')"
-                    >
-                      {{ t("orderTypeLanding.dineIn") }}
-                    </button>
-                    <button
-                      v-if="takeawayEnabled"
-                      :class="[
-                        'flex-1 py-2 px-3 rounded-full text-sm font-semibold transition-colors',
-                        shopCartStore.fulfillmentType === 'takeaway'
-                          ? 'bg-green-500 text-white'
-                          : 'bg-gray-100 text-ios-secondary',
-                      ]"
-                      @click="shopCartStore.setFulfillmentType('takeaway')"
-                    >
-                      {{ t("shopCart.takeaway") }}
-                    </button>
-                    <button
-                      v-if="deliveryEnabled"
-                      :class="[
-                        'flex-1 py-2 px-3 rounded-full text-sm font-semibold transition-colors',
-                        shopCartStore.fulfillmentType === 'delivery'
-                          ? 'bg-amber-500 text-white'
-                          : 'bg-gray-100 text-ios-secondary',
-                      ]"
-                      @click="shopCartStore.setFulfillmentType('delivery')"
-                    >
-                      {{ t("shopCart.delivery") }}
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Delivery Form -->
-                <div
-                  v-if="shopCartStore.fulfillmentType === 'delivery'"
-                  class="mb-4 space-y-3"
-                >
-                  <div>
-                    <label
-                      for="shop-delivery-address"
-                      class="block text-xs text-ios-secondary mb-1"
-                      >{{ t("shopCart.deliveryAddress") }}</label
-                    >
-                    <input
-                      id="shop-delivery-address"
-                      v-model="deliveryAddress"
-                      type="text"
-                      :placeholder="t('shopCart.deliveryAddressPlaceholder')"
-                      class="w-full"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      for="shop-delivery-phone"
-                      class="block text-xs text-ios-secondary mb-1"
-                      >{{ t("shopCart.contactPhone") }}</label
-                    >
-                    <input
-                      id="shop-delivery-phone"
-                      v-model="deliveryPhone"
-                      type="tel"
-                      :placeholder="t('shopCart.contactPhonePlaceholder')"
-                      class="w-full"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      for="shop-delivery-notes"
-                      class="block text-xs text-ios-secondary mb-1"
-                      >{{ t("shopCart.deliveryNotes") }}</label
-                    >
-                    <input
-                      id="shop-delivery-notes"
-                      v-model="deliveryInstructions"
-                      type="text"
-                      :placeholder="t('shopCart.deliveryNotesPlaceholder')"
-                      class="w-full"
-                    />
-                  </div>
-                </div>
-
-                <!-- Takeaway Info -->
-                <div
-                  v-if="shopCartStore.fulfillmentType === 'takeaway'"
-                  class="mb-4 p-3 bg-gray-50 rounded-lg"
-                >
-                  <p class="text-xs text-ios-secondary">
-                    {{ t("shopCart.estimatedPickup") }}
-                  </p>
-                  <p class="font-semibold text-sm">
-                    {{ t("shopCart.estimatedTime") }}
-                  </p>
-                </div>
-
-                <!-- Cart Items List -->
-                <div class="space-y-4">
-                  <div
-                    v-for="item in shopCartStore.items"
-                    :key="item.id"
-                    class="bg-gray-50 rounded-lg p-4"
-                  >
-                    <div class="flex items-start justify-between mb-2">
-                      <div class="flex-1">
-                        <h3 class="font-semibold text-ios-text">
-                          {{
-                            getLocalizedMenuName(item.menuItem, currentLanguage)
-                          }}
-                        </h3>
-                        <p class="text-sm text-ios-secondary mt-1">
-                          {{ formatPrice(item.price) }}
-                        </p>
-
-                        <p
-                          v-if="choicesText(item.customizations)"
-                          class="mt-2 text-sm text-ios-secondary"
-                        >
-                          {{ choicesText(item.customizations) }}
-                        </p>
-
-                        <!-- Notes -->
-                        <p
-                          v-if="item.notes"
-                          class="mt-2 text-sm text-ios-secondary italic"
-                        >
-                          {{ t("shopCart.notes") }} {{ item.notes }}
-                        </p>
-                      </div>
-
-                      <button
-                        data-testid="remove-item"
-                        class="btn-ghost btn-icon text-ios-red ml-4"
-                        @click="shopCartStore.removeItem(item.id)"
-                      >
-                        <svg
-                          class="w-5 h-5"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                          />
-                        </svg>
-                      </button>
-                    </div>
-
-                    <!-- Quantity Controls -->
-                    <div class="flex items-center justify-between mt-3">
-                      <div class="flex items-center space-x-3">
-                        <button
-                          class="btn-secondary btn-icon"
-                          @click="
-                            shopCartStore.updateQuantity(
-                              item.id,
-                              item.quantity - 1,
-                            )
-                          "
-                        >
-                          <svg
-                            class="w-4 h-4"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
-                              stroke-width="2"
-                              d="M20 12H4"
-                            />
-                          </svg>
-                        </button>
-                        <span
-                          class="text-lg font-semibold text-ios-text w-8 text-center"
-                          >{{ item.quantity }}</span
-                        >
-                        <button
-                          class="btn-secondary btn-icon"
-                          @click="
-                            shopCartStore.updateQuantity(
-                              item.id,
-                              item.quantity + 1,
-                            )
-                          "
-                        >
-                          <svg
-                            class="w-4 h-4"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
-                              stroke-width="2"
-                              d="M12 4v16m8-8H4"
-                            />
-                          </svg>
-                        </button>
-                      </div>
-                      <div class="text-lg font-bold text-ios-text">
-                        {{ formatPrice(item.totalPrice) }}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <!-- end v-else (non-empty cart) -->
-            </div>
-
-            <!-- Footer -->
-            <div
-              v-if="!shopCartStore.isEmpty"
-              class="bg-white/95 backdrop-blur-xl shadow-[0_-4px_16px_rgb(0,0,0,0.04)] px-6 py-4 space-y-4"
-            >
-              <!-- Subtotal / Totals -->
-              <div
-                v-if="shopCartStore.fulfillmentType === 'delivery'"
-                class="flex justify-between text-sm text-ios-secondary"
-              >
-                <span>{{ t("shopCart.subtotal") }}</span>
-                <span>{{ formatPrice(shopCartStore.subtotal) }}</span>
-              </div>
-              <div
-                v-if="
-                  shopCartStore.fulfillmentType === 'delivery' &&
-                  shopCartStore.deliveryFee > 0
-                "
-                class="flex justify-between text-sm text-ios-secondary"
-              >
-                <span>{{ t("shopCart.deliveryFee") }}</span>
-                <span>{{ formatPrice(shopCartStore.deliveryFee) }}</span>
-              </div>
-              <div class="flex justify-between font-bold text-lg">
-                <span>{{ t("shopCart.total") }}</span>
-                <span class="text-ios-text">{{
-                  formatPrice(shopCartStore.totalWithDelivery)
-                }}</span>
-              </div>
-
-              <!--
-                The showcase shop stops here: the prospect has just walked the
-                whole guest flow, so this is where to say what happens in a real
-                shop and offer the application form.
-              -->
-              <section
-                v-if="showDemoNotice"
-                data-testid="demo-order-notice"
-                class="rounded-2xl bg-ios-orange-soft p-4 text-center"
-              >
-                <p class="font-semibold text-ios-orange-deep">
-                  {{ t("demoShop.noticeTitle") }}
-                </p>
-                <p class="mt-1 text-sm text-ios-orange-deep">
-                  {{ t("demoShop.noticeBody") }}
-                </p>
-                <a
-                  :href="ONBOARDING_URL"
-                  data-testid="demo-apply-link"
-                  class="btn-primary btn-lg mt-4 w-full"
-                >
-                  {{ t("demoShop.applyCta") }}
-                </a>
-                <button
-                  type="button"
-                  class="btn-ghost mt-2 w-full"
-                  @click="showDemoNotice = false"
-                >
-                  {{ t("demoShop.keepBrowsing") }}
-                </button>
-              </section>
-
-              <!-- Checkout Button -->
-              <button
-                v-else
-                :disabled="isSubmitting || orderingDisabled"
-                data-testid="submit-order-btn"
-                class="btn-primary btn-lg w-full"
-                @click="handleCheckout"
-              >
-                <span
-                  v-if="!isSubmitting"
-                  class="flex items-center justify-center"
-                >
-                  <svg
-                    class="w-5 h-5 mr-2"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                    />
-                  </svg>
-                  {{ t("shopCart.confirmOrder") }}
-                </span>
-                <span v-else class="flex items-center justify-center">
-                  <svg
-                    class="animate-spin h-5 w-5 mr-2"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <circle
-                      class="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      stroke-width="4"
-                    ></circle>
-                    <path
-                      class="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    ></path>
-                  </svg>
-                  {{ t("shopCart.processing") }}
-                </span>
-              </button>
-            </div>
-          </div>
-        </Transition>
+            {{ t(way.label) }}
+          </button>
+        </div>
+        <p
+          v-if="shopCartStore.fulfillmentType === 'takeaway'"
+          class="mt-3 flex justify-between gap-3 text-sm"
+        >
+          <span class="text-ios-secondary">
+            {{ t("shopCart.estimatedPickup") }}
+          </span>
+          <span class="tabular-nums">{{ pickupEstimate }}</span>
+        </p>
       </div>
-    </Transition>
-  </Teleport>
+
+      <div v-if="isDelivery" class="space-y-4">
+        <FormField
+          id="shop-delivery-address"
+          v-model="deliveryAddress"
+          :label="t('shopCart.deliveryAddress')"
+          :placeholder="t('shopCart.deliveryAddressPlaceholder')"
+          :error="addressError"
+          multiline
+          rows="2"
+          maxlength="200"
+          autocomplete="street-address"
+          required
+        />
+        <FormField
+          id="shop-delivery-phone"
+          v-model="deliveryPhone"
+          :label="t('shopCart.contactPhone')"
+          :placeholder="t('shopCart.contactPhonePlaceholder')"
+          :error="phoneError"
+          type="tel"
+          maxlength="20"
+          autocomplete="tel"
+          required
+        />
+        <FormField
+          id="shop-delivery-notes"
+          v-model="deliveryInstructions"
+          :label="t('shopCart.deliveryNotes')"
+          :placeholder="t('shopCart.deliveryNotesPlaceholder')"
+          maxlength="500"
+        />
+      </div>
+
+      <CartTotals
+        :subtotal="shopCartStore.subtotal"
+        :service-charge="serviceCharge"
+        :tax="tax"
+        :delivery-fee="deliveryFee"
+        :discount="0"
+        :total="total"
+      />
+    </fieldset>
+
+    <template v-if="!shopCartStore.isEmpty" #footer>
+      <!--
+        The showcase shop stops here: the prospect has just walked the whole
+        guest flow, so this is where to say what happens in a real shop and
+        offer the application form.
+      -->
+      <section
+        v-if="showDemoNotice"
+        data-testid="demo-order-notice"
+        class="w-full text-center"
+        role="status"
+      >
+        <p class="font-semibold">{{ t("demoShop.noticeTitle") }}</p>
+        <p class="mt-1 text-sm text-ios-secondary">
+          {{ t("demoShop.noticeBody") }}
+        </p>
+        <a
+          :href="ONBOARDING_URL"
+          data-testid="demo-apply-link"
+          class="btn-primary btn-lg mt-4 w-full"
+        >
+          {{ t("demoShop.applyCta") }}
+        </a>
+        <button
+          type="button"
+          class="btn-ghost mt-2 w-full"
+          @click="showDemoNotice = false"
+        >
+          {{ t("demoShop.keepBrowsing") }}
+        </button>
+      </section>
+
+      <div v-else class="w-full space-y-2">
+        <p
+          v-if="blockedReason"
+          id="shop-order-blocked"
+          class="text-center text-sm text-ios-orange"
+          role="status"
+        >
+          {{ blockedReason }}
+        </p>
+        <button
+          type="button"
+          data-testid="submit-order-btn"
+          class="btn-primary btn-lg w-full tabular-nums"
+          :disabled="isSubmitting || Boolean(blockedReason)"
+          :aria-describedby="blockedReason ? 'shop-order-blocked' : undefined"
+          @click="handleCheckout"
+        >
+          {{
+            isSubmitting
+              ? t("shopCart.processing")
+              : `${t("order.placeOrder")} · ${formatPrice(total)}`
+          }}
+        </button>
+      </div>
+    </template>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "vue-toastification";
+import { ShoppingBagIcon } from "@heroicons/vue/24/outline";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import CartItemCard from "@/components/CartItemCard.vue";
+import CartTotals from "@/components/CartTotals.vue";
+import FormField from "@/components/FormField.vue";
 import { useShopCartStore } from "@/stores/shopCart";
 import { apiClient } from "@/services/api";
 import { hasCustomerAccessToken } from "@/services/customerAccessToken";
+import { useCartUndo } from "@/composables/useCartUndo";
 import { useI18n } from "@/composables/useI18n";
 import { useCurrency } from "@/composables/useCurrency";
-import { choicesText } from "@/utils/cart-line";
-import { getLocalizedMenuName } from "@/utils/localized-menu-content";
+import { useOrderTotals } from "@/composables/useOrderTotals";
 import { WAITING_LIST_LAST_TICKET_KEY } from "@/composables/useWaitingTicket";
+import { focusFirstInvalid } from "@/utils/booking-form";
 import { getOrderSubmitErrorI18nKey } from "@/utils/order-submit-error";
 import {
   quantitiesAfterOrder,
   submitOrderAttempt,
 } from "@/utils/order-attempt";
+import type { RestaurantSettings } from "@makanmasak/shared-types";
 
 const props = defineProps<{
   show: boolean;
@@ -464,6 +208,8 @@ const props = defineProps<{
     takeaway: boolean;
     delivery: boolean;
   };
+  /** The shop's charges, delivery fee, minimum and pick-up time. */
+  settings?: RestaurantSettings;
   /** The onboarding showcase shop; the server refuses its orders. */
   isDemo?: boolean;
 }>();
@@ -474,30 +220,93 @@ const emit = defineEmits<{
 
 const router = useRouter();
 const toast = useToast();
-const { t, currentLanguage } = useI18n();
+const { t, tWithParams } = useI18n();
 const { formatPrice } = useCurrency();
 const shopCartStore = useShopCartStore();
+const { removeWithUndo } = useCartUndo();
 const isSubmitting = ref(false);
 const showDemoNotice = ref(false);
 const ONBOARDING_URL =
   import.meta.env.VITE_ONBOARDING_URL ?? "https://onboarding.makanmasak.com";
 
+const WAYS = [
+  { type: "dine-in", offer: "dineIn", label: "orderTypeLanding.dineIn" },
+  { type: "takeaway", offer: "takeaway", label: "shopCart.takeaway" },
+  { type: "delivery", offer: "delivery", label: "shopCart.delivery" },
+] as const;
+
+// A waiting-list pre-order is always eaten in, so it pins the method.
+const ways = computed(() =>
+  props.waitingTicketId
+    ? []
+    : WAYS.filter(({ offer }) => props.fulfillment?.[offer]),
+);
+const isDelivery = computed(
+  () => !props.waitingTicketId && shopCartStore.fulfillmentType === "delivery",
+);
+
+// The cart starts on takeaway, which not every shop does.
+watch(
+  ways,
+  (offered) => {
+    if (
+      offered.length &&
+      !offered.some(({ type }) => type === shopCartStore.fulfillmentType)
+    ) {
+      shopCartStore.setFulfillmentType(offered[0].type);
+    }
+  },
+  { immediate: true },
+);
+
+// 15 and 20 are what the settings form shows a shop that never set them.
+const pickupEstimate = computed(() => {
+  const from = props.settings?.estimatedPrepTimeMin ?? 15;
+  const to = props.settings?.estimatedPrepTimeMax ?? 20;
+  return tWithParams("shopCart.estimatedTime", {
+    minutes: to > from ? `${from}-${to}` : from,
+  });
+});
+
+const { serviceCharge, tax, deliveryFee, total, minimum, shortfall } =
+  useOrderTotals({
+    settings: () => props.settings,
+    subtotal: () => shopCartStore.subtotal,
+    delivery: isDelivery,
+  });
+
+const blockedReason = computed(() => {
+  if (props.orderingDisabled) return t("shopCart.orderingUnavailable");
+  return shortfall.value > 0
+    ? tWithParams("cart.minimumOrderShortfall", {
+        amount: formatPrice(shortfall.value),
+        minimum: formatPrice(minimum.value),
+      })
+    : "";
+});
+
+// This component stays mounted behind the menu, so what was typed stays too.
 const deliveryAddress = ref("");
 const deliveryPhone = ref("");
 const deliveryInstructions = ref("");
+const addressError = ref("");
+const phoneError = ref("");
+watch(deliveryAddress, () => (addressError.value = ""));
+watch(deliveryPhone, () => (phoneError.value = ""));
 
-// A waiting-list pre-order is always eaten in, so it pins the method.
-const dineInEnabled = computed(
-  () => !props.waitingTicketId && (props.fulfillment?.dineIn ?? false),
-);
-
-const takeawayEnabled = computed(
-  () => !props.waitingTicketId && (props.fulfillment?.takeaway ?? false),
-);
-
-const deliveryEnabled = computed(
-  () => !props.waitingTicketId && (props.fulfillment?.delivery ?? false),
-);
+const fields = ref<HTMLElement>();
+function deliveryIsComplete() {
+  addressError.value = deliveryAddress.value.trim()
+    ? ""
+    : t("toast.deliveryAddressRequired");
+  phoneError.value =
+    deliveryPhone.value.replace(/\D/g, "").length < 8
+      ? t("toast.invalidPhoneNumber")
+      : "";
+  if (!addressError.value && !phoneError.value) return true;
+  if (fields.value) void focusFirstInvalid(fields.value);
+  return false;
+}
 
 const getWaitingListCustomerPhone = () => {
   if (!props.waitingTicketId) {
@@ -541,24 +350,14 @@ const handleCheckout = async () => {
     return;
   }
 
-  // Validate delivery fields before submitting
-  if (shopCartStore.fulfillmentType === "delivery") {
-    if (!deliveryAddress.value.trim()) {
-      toast.error(t("toast.deliveryAddressRequired"));
-      return;
-    }
-    if (
-      !deliveryPhone.value.trim() ||
-      deliveryPhone.value.replace(/\D/g, "").length < 8
-    ) {
-      toast.error(t("toast.invalidPhoneNumber"));
-      return;
-    }
-    shopCartStore.setDeliveryInfo({
-      address: deliveryAddress.value.trim(),
-      phone: deliveryPhone.value.trim(),
-      instructions: deliveryInstructions.value.trim(),
-    });
+  const delivery = {
+    address: deliveryAddress.value.trim(),
+    phone: deliveryPhone.value.trim(),
+    instructions: deliveryInstructions.value.trim(),
+  };
+  if (isDelivery.value) {
+    if (!deliveryIsComplete()) return;
+    shopCartStore.setDeliveryInfo(delivery);
   }
 
   try {
@@ -590,7 +389,7 @@ const handleCheckout = async () => {
       customerInfo: {
         orderType: "shop",
       },
-      totalAmount: shopCartStore.totalWithDelivery,
+      totalAmount: total.value,
       deliveryInfo: {
         // The store and the route query spell it "dine-in"; both order schemas
         // on the server accept only "dine_in", so the hyphenated value made
@@ -599,14 +398,8 @@ const handleCheckout = async () => {
           props.waitingTicketId || shopCartStore.fulfillmentType === "dine-in"
             ? "dine_in"
             : shopCartStore.fulfillmentType,
-        ...(!props.waitingTicketId &&
-        shopCartStore.fulfillmentType === "delivery"
-          ? {
-              address: deliveryAddress.value,
-              phone: deliveryPhone.value,
-              instructions: deliveryInstructions.value,
-              deliveryFee: shopCartStore.deliveryFee,
-            }
+        ...(isDelivery.value
+          ? { ...delivery, deliveryFee: deliveryFee.value }
           : {}),
       },
     };
@@ -626,7 +419,7 @@ const handleCheckout = async () => {
         customizations: item.customizations,
         notes: item.notes,
       })),
-      notes: orderData.deliveryInfo?.instructions,
+      notes: isDelivery.value ? delivery.instructions : undefined,
       deliveryInfo: orderData.deliveryInfo,
     };
 
@@ -684,23 +477,3 @@ const handleCheckout = async () => {
   }
 };
 </script>
-
-<style scoped>
-/* Scrollbar styling */
-::-webkit-scrollbar {
-  width: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: #f1f1f1;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #888;
-  border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #555;
-}
-</style>

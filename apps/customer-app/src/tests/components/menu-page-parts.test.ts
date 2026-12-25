@@ -85,4 +85,26 @@ describe("DesktopCartPanel", () => {
     expect(panel.text()).toContain("加珍珠 ×2");
     expect(panel.text()).toContain("shopCart.confirmOrder");
   });
+
+  it("hands on what the diner does to a line", async () => {
+    const panel = mount(DesktopCartPanel, {
+      props: { items: [line(1)], itemCount: 1, subtotal: 65 },
+    });
+    expect(
+      panel.get('[data-testid="qty-decrease-42"]').attributes("disabled"),
+    ).toBeDefined();
+
+    await panel.get('[data-testid="qty-increase-42"]').trigger("click");
+    await panel
+      .get('[data-testid="cart-item-notes-toggle-42"]')
+      .trigger("click");
+    await panel.get("textarea").setValue("少冰");
+    await panel.get('[data-testid="remove-item"]').trigger("click");
+
+    expect(panel.emitted()).toMatchObject({
+      "update-quantity": [["42", 2]],
+      "update-notes": [["42", "少冰"]],
+      "remove-item": [["42"]],
+    });
+  });
 });

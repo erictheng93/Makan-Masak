@@ -247,6 +247,7 @@ test.describe("會員入口 (real API)", () => {
           );
         }
       });
+      await page.getByTestId("cart-view-coupons").click();
       await page.getByTestId("coupon-code").fill(code);
       await page.getByTestId("coupon-apply").click();
       const discounted = menu.plainItem.price * 2 - 20;

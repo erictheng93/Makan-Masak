@@ -31,7 +31,6 @@ vi.mock("@/composables/useI18n", () => ({
 vi.mock("@/stores/shopCart", () => ({
   useShopCartStore: () => ({
     setFulfillmentType: vi.fn(),
-    setDeliveryFee: vi.fn(),
   }),
 }));
 

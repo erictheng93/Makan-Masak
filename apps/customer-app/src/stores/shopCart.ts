@@ -2,7 +2,12 @@ import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { z } from "zod";
 import { SelectedCustomizationsSchema } from "./customizations-schema";
-import { cartLineId, cartUnitPrice } from "@/utils/cart-line";
+import {
+  cartLineId,
+  cartUnitPrice,
+  freeLineId,
+  sameLine,
+} from "@/utils/cart-line";
 import type {
   MenuItem,
   SelectedCustomizations,
@@ -50,7 +55,6 @@ const ShopCartDataSchema = z.object({
     .nullable()
     .optional()
     .default(null),
-  deliveryFee: z.number().optional().default(0),
 });
 
 export const useShopCartStore = defineStore("shopCart", () => {
@@ -63,7 +67,6 @@ export const useShopCartStore = defineStore("shopCart", () => {
     phone: string;
     instructions: string;
   } | null>(null);
-  const deliveryFee = ref<number>(0);
 
   // Getters
   const itemCount = computed(() => {
@@ -75,13 +78,6 @@ export const useShopCartStore = defineStore("shopCart", () => {
   });
 
   const isEmpty = computed(() => items.value.length === 0);
-
-  const totalWithDelivery = computed((): number => {
-    return (
-      subtotal.value +
-      (fulfillmentType.value === "delivery" ? deliveryFee.value : 0)
-    );
-  });
 
   const getItemById = (id: string) => {
     return items.value.find((item) => item.id === id);
@@ -109,19 +105,23 @@ export const useShopCartStore = defineStore("shopCart", () => {
     // 計算客製化後的價格
     const unitPrice = cartUnitPrice(menuItem, customizations);
 
-    // 生成唯一ID（基於菜品ID + 客製化選項）
-    const id = cartLineId(menuItem.id, customizations, notes);
-
     // 檢查是否已存在相同配置的項目
-    const existingItem = getItemById(id);
+    const existingItem = sameLine(items.value, {
+      menuItem,
+      customizations,
+      notes,
+    });
 
     if (existingItem) {
       // 更新數量
-      updateQuantity(id, existingItem.quantity + quantity);
+      updateQuantity(existingItem.id, existingItem.quantity + quantity);
     } else {
       // 新增項目
       const cartItem: CartItem = {
-        id,
+        id: freeLineId(
+          items.value,
+          cartLineId(menuItem.id, customizations, notes),
+        ),
         menuItem,
         quantity,
         customizations,
@@ -159,12 +159,13 @@ export const useShopCartStore = defineStore("shopCart", () => {
 
   /** Undo of removeItem: the same line, back where it was. */
   const restoreItem = (line: CartItem, index: number) => {
-    const again = getItemById(line.id);
+    const again = sameLine(items.value, line);
     if (again) {
-      updateQuantity(line.id, Math.min(99, again.quantity + line.quantity));
+      updateQuantity(again.id, Math.min(99, again.quantity + line.quantity));
       return;
     }
-    items.value.splice(index, 0, line);
+    const id = freeLineId(items.value, line.id);
+    items.value.splice(index, 0, { ...line, id });
     saveCart();
   };
 
@@ -200,11 +201,6 @@ export const useShopCartStore = defineStore("shopCart", () => {
     saveCart();
   };
 
-  const setDeliveryFee = (fee: number) => {
-    deliveryFee.value = fee;
-    saveCart();
-  };
-
   // Helper functions
   /**
    * Keyed on the restaurant alone. The customer's pickup digits used to be part
@@ -224,7 +220,6 @@ export const useShopCartStore = defineStore("shopCart", () => {
       timestamp: Date.now(),
       fulfillmentType: fulfillmentType.value,
       deliveryInfo: deliveryInfo.value,
-      deliveryFee: deliveryFee.value,
     };
 
     try {
@@ -265,7 +260,6 @@ export const useShopCartStore = defineStore("shopCart", () => {
         timestamp,
         fulfillmentType: savedFulfillmentType,
         deliveryInfo: savedDeliveryInfo,
-        deliveryFee: savedDeliveryFee,
       } = validationResult.data;
 
       // 檢查是否過期（2小時）
@@ -278,7 +272,6 @@ export const useShopCartStore = defineStore("shopCart", () => {
       items.value = savedItems as unknown as CartItem[];
       fulfillmentType.value = savedFulfillmentType ?? "takeaway";
       deliveryInfo.value = savedDeliveryInfo ?? null;
-      deliveryFee.value = savedDeliveryFee ?? 0;
     } catch (error) {
       console.warn("恢復購物車失敗:", error);
       discardStoredCart();
@@ -291,13 +284,11 @@ export const useShopCartStore = defineStore("shopCart", () => {
     restaurantId,
     fulfillmentType,
     deliveryInfo,
-    deliveryFee,
 
     // Getters
     itemCount,
     subtotal,
     isEmpty,
-    totalWithDelivery,
     getItemById,
 
     // Actions
@@ -310,6 +301,5 @@ export const useShopCartStore = defineStore("shopCart", () => {
     updateItemNotes,
     setFulfillmentType,
     setDeliveryInfo,
-    setDeliveryFee,
   };
 });

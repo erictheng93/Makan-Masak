@@ -305,8 +305,9 @@
           :item-count="cartStore.itemCount"
           :subtotal="cartStore.subtotal"
           @checkout="router.push(cartRoute)"
-          @remove-item="cartStore.removeItem($event)"
-          @update-quantity="(id, qty) => cartStore.updateQuantity(id, qty)"
+          @remove-item="removeWithUndo(cartStore, $event)"
+          @update-notes="cartStore.updateItemNotes"
+          @update-quantity="cartStore.updateQuantity"
         />
       </template>
     </main>
@@ -380,6 +381,7 @@ import MenuSkeleton from "@/components/MenuSkeleton.vue";
 import { useIsDesktop } from "@/composables/useBreakpoint";
 import { useMenuRealtime } from "@/composables/useMenuRealtime";
 import { menuApi } from "@/services/menuApi";
+import { useCartUndo } from "@/composables/useCartUndo";
 import { useCurrency } from "@/composables/useCurrency";
 import { useCategoryScrollSpy } from "@/composables/useCategoryScrollSpy";
 import type {
@@ -404,6 +406,7 @@ const props = defineProps<{
 // Composables
 const router = useRouter();
 const toast = useToast();
+const { removeWithUndo } = useCartUndo();
 const { t, tWithParams, currentLanguage } = useI18n();
 const appStore = useAppStore();
 const cartStore = useCartStore();
