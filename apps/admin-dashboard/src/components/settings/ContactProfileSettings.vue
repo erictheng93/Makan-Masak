@@ -276,6 +276,7 @@ const load = async () => {
     savedSnapshot.value = JSON.stringify(contactProfile);
     loadState.value = "ready";
   } catch (error) {
+    // silent-catch-ok: the section shows the failure with a retry button
     console.error("Failed to load contact profile:", error);
     loadState.value = "error";
   }

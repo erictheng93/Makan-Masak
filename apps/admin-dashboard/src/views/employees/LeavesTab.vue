@@ -317,7 +317,7 @@ const myBalances = computed(() => {
 
 const noTypes = computed(() => leaveTypes.value.length === 0);
 
-const failed = (e: unknown, fallbackKey: string) =>
+const showError = (e: unknown, fallbackKey: string) =>
   toast.error(resolveUserFacingError(e, t, { fallbackKey }).message);
 
 const pendingRequests = computed(() =>
@@ -378,7 +378,7 @@ const handleCreateType = async () => {
     };
     await loadData();
   } catch (e) {
-    failed(e, "leaves.manage.createFailed");
+    showError(e, "leaves.manage.createFailed");
   } finally {
     isSavingType.value = false;
   }
@@ -395,7 +395,7 @@ const handleDeleteType = async (type: LeaveType) => {
     await leavesService.deleteLeaveType(type.id);
     await loadData();
   } catch (e) {
-    failed(e, "leaves.manage.deleteFailed");
+    showError(e, "leaves.manage.deleteFailed");
   }
 };
 
@@ -501,7 +501,7 @@ const handleApprove = async (requestId: number) => {
     if (req) req.status = "approved";
   } catch (e) {
     console.error("Failed to approve request:", e);
-    failed(e, "leaves.messages.approveFailed");
+    showError(e, "leaves.messages.approveFailed");
     await loadData(); // Refresh on error
   } finally {
     busyId.value = null;
@@ -522,7 +522,7 @@ const handleReject = async (requestId: number, reason?: string) => {
     }
   } catch (e) {
     console.error("Failed to reject request:", e);
-    failed(e, "leaves.messages.rejectFailed");
+    showError(e, "leaves.messages.rejectFailed");
     await loadData(); // Refresh on error
   } finally {
     busyId.value = null;
@@ -564,7 +564,7 @@ const handleLeaveRequest = async (formData: LeaveRequestFormData) => {
     toast.success(t("leaves.messages.submitSuccess"));
     await loadData();
   } catch (e) {
-    failed(e, "leaves.messages.submitFailed");
+    showError(e, "leaves.messages.submitFailed");
   } finally {
     submitting.value = false;
   }
@@ -579,7 +579,7 @@ const handleAccrue = async () => {
     });
     await loadData();
   } catch (e) {
-    failed(e, "leaves.messages.initFailed");
+    showError(e, "leaves.messages.initFailed");
   }
 };
 

@@ -90,7 +90,7 @@
       >
         <div v-for="i in 2" :key="i" class="ui-skeleton h-11" />
       </div>
-      <div v-else-if="loadFailed" class="ui-empty-state" role="alert">
+      <div v-else-if="loadError" class="ui-empty-state" role="alert">
         <p>{{ t("settings.markets.loadFailed") }}</p>
         <button type="button" class="btn-secondary" @click="load">
           {{ t("settings.retry") }}
@@ -336,7 +336,7 @@ const toast = useToast();
 
 const isLoading = ref(false);
 const isSubmitting = ref(false);
-const loadFailed = ref(false);
+const loadError = ref(false);
 const availableMarkets = ref<MarketListItem[]>([]);
 const memberships = ref<RestaurantMarketMembership[]>([]);
 const joinRequests = ref<MarketJoinRequest[]>([]);
@@ -398,7 +398,7 @@ async function load() {
   const restaurantId = props.restaurantId;
   if (!restaurantId) return;
   isLoading.value = true;
-  loadFailed.value = false;
+  loadError.value = false;
   try {
     [availableMarkets.value, memberships.value, joinRequests.value] =
       await Promise.all([
@@ -408,7 +408,7 @@ async function load() {
       ]);
   } catch (error) {
     console.error("Failed to load market settings:", error);
-    loadFailed.value = true;
+    loadError.value = true;
   } finally {
     isLoading.value = false;
   }
