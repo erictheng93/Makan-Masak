@@ -15,6 +15,12 @@ const routerPush = vi.hoisted(() => vi.fn());
 const routerReplace = vi.hoisted(() => vi.fn());
 const routeQuery = vi.hoisted(() => ({}) as Record<string, unknown>);
 
+const toastError = vi.hoisted(() => vi.fn());
+
+vi.mock("vue-toastification", () => ({
+  useToast: () => ({ error: toastError }),
+}));
+
 vi.mock("vue-router", () => ({
   useRoute: () => ({
     fullPath: "/markets?q=夜市&city=台中市&district=西屯區",
@@ -662,5 +668,54 @@ describe("MarketsView", () => {
     ).toContain("\u88dd\u7f6e\u5feb\u53d6");
     expect(consoleError).toHaveBeenCalled();
     consoleError.mockRestore();
+  });
+
+  it("keeps the list on screen while a new search loads", () => {
+    vi.mocked(useMarketsStore).mockReturnValue(
+      marketsStore({
+        loading: true,
+        hasMarkets: true,
+        markets: [{ id: "m1", slug: "fengjia", name: "逢甲夜市" }],
+      }) as never,
+    );
+    const wrapper = mountView();
+
+    expect(wrapper.find('[data-testid="market-card"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="markets-skeleton"]').exists()).toBe(
+      false,
+    );
+  });
+
+  it("offers to retry a list that could not load", async () => {
+    const store = marketsStore({ errors: { List: "markets.loadListFailed" } });
+    vi.mocked(useMarketsStore).mockReturnValue(store as never);
+    const wrapper = mountView();
+
+    await wrapper.get('[data-testid="markets-retry"]').trigger("click");
+
+    expect(store.loadMarkets).toHaveBeenCalledTimes(2);
+  });
+
+  it("says what was searched when nothing matches", () => {
+    routeQuery.q = "不存在";
+    const wrapper = mountView();
+
+    expect(wrapper.get('[data-testid="markets-empty-state"]').text()).toContain(
+      "markets.directory.emptyQuery:不存在",
+    );
+  });
+
+  it("says so when the location cannot be read", async () => {
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: {
+        getCurrentPosition: (_ok: unknown, fail: () => void) => fail(),
+      },
+    });
+    const wrapper = mountView();
+
+    await wrapper.get('[data-testid="markets-nearby"]').trigger("click");
+
+    expect(toastError).toHaveBeenCalledWith("markets.directory.locationFailed");
   });
 });

@@ -1190,7 +1190,9 @@
       "emptyFilteredDesc": "Hapus filter, atau cari berdasarkan kota atau distrik.",
       "emptyNoDataDesc": "Pasar, kawasan dan lapak akan muncul di sini setelah diterbitkan.",
       "loadMoreMarkets": "Muat lebih banyak pasar",
-      "checkoutStallCount": "{count} lapak ·"
+      "checkoutStallCount": "{count} lapak ·",
+      "emptyQuery": "Tidak ada pasar yang cocok dengan “{query}”",
+      "locationFailed": "Lokasi Anda tidak dapat dibaca. Periksa izin lokasi."
     },
     "checkoutStatus": {
       "pending": "Menunggu pembayaran",

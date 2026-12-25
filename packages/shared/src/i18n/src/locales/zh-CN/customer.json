@@ -1190,7 +1190,9 @@
       "emptyFilteredDesc": "可清除搜索条件，或改用城市、行政区重新查找。",
       "emptyNoDataDesc": "资料上架后会在这里显示可搜索的夜市、商圈与店铺。",
       "loadMoreMarkets": "加载更多市场",
-      "checkoutStallCount": "{count} 摊 ·"
+      "checkoutStallCount": "{count} 摊 ·",
+      "emptyQuery": "找不到符合“{query}”的夜市或商圈",
+      "locationFailed": "无法获取你的位置，请检查定位权限。"
     },
     "checkoutStatus": {
       "pending": "待付款",

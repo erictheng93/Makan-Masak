@@ -1190,7 +1190,9 @@
       "emptyFilteredDesc": "Kosongkan penapis, atau cari mengikut bandar atau daerah.",
       "emptyNoDataDesc": "Pasar, kawasan dan gerai akan muncul di sini selepas diterbitkan.",
       "loadMoreMarkets": "Muat lebih banyak pasar",
-      "checkoutStallCount": "{count} gerai ·"
+      "checkoutStallCount": "{count} gerai ·",
+      "emptyQuery": "Tiada pasar sepadan dengan “{query}”",
+      "locationFailed": "Lokasi anda tidak dapat dibaca. Semak kebenaran lokasi."
     },
     "checkoutStatus": {
       "pending": "Menunggu bayaran",

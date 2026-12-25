@@ -1190,7 +1190,9 @@
       "emptyFilteredDesc": "Hãy xoá bộ lọc, hoặc tìm theo thành phố hay quận.",
       "emptyNoDataDesc": "Chợ, khu phố và quầy sẽ hiện ở đây sau khi được đăng.",
       "loadMoreMarkets": "Tải thêm chợ",
-      "checkoutStallCount": "{count} quầy ·"
+      "checkoutStallCount": "{count} quầy ·",
+      "emptyQuery": "Không có chợ nào khớp với “{query}”",
+      "locationFailed": "Không lấy được vị trí của bạn. Hãy kiểm tra quyền vị trí."
     },
     "checkoutStatus": {
       "pending": "Chờ thanh toán",

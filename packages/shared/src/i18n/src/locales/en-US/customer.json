@@ -1190,7 +1190,9 @@
       "emptyFilteredDesc": "Clear the filters, or search by city or district instead.",
       "emptyNoDataDesc": "Markets, districts and stalls appear here once they are published.",
       "loadMoreMarkets": "Load more markets",
-      "checkoutStallCount": "{count} stalls ·"
+      "checkoutStallCount": "{count} stalls ·",
+      "emptyQuery": "No markets match “{query}”",
+      "locationFailed": "Your location could not be read. Check the location permission."
     },
     "checkoutStatus": {
       "pending": "Awaiting payment",

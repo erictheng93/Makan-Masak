@@ -1,38 +1,14 @@
 <template>
   <div class="customer-shell min-h-screen bg-ios-bg">
-    <nav class="sticky top-0 z-10 border-b border-gray-100 bg-white shadow-sm">
-      <div class="mx-auto flex max-w-md items-center gap-3 px-4 py-3">
-        <button
-          type="button"
-          class="btn-ghost btn-icon"
-          :aria-label="t('markets.common.back')"
-          @click="$router.back()"
-        >
-          <svg
-            class="h-6 w-6"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M15 19l-7-7 7-7"
-            />
-          </svg>
-        </button>
-        <h1 class="text-lg font-semibold text-gray-900">
-          {{ t("markets.directory.title") }}
-        </h1>
-      </div>
-    </nav>
+    <AppBar :title="t('markets.directory.title')" wide @back="$router.back()" />
 
-    <main class="mx-auto max-w-md space-y-4 px-4 py-4">
-      <section class="space-y-3">
+    <main
+      class="mx-auto w-full max-w-lg space-y-6 px-4 py-4 md:max-w-3xl md:px-6 lg:max-w-6xl lg:px-8"
+    >
+      <section class="space-y-2">
         <form
           data-testid="markets-search-form"
-          class="flex gap-2"
+          class="relative"
           @submit.prevent="reloadList"
         >
           <input
@@ -40,19 +16,23 @@
             :aria-label="t('markets.common.search')"
             data-testid="markets-search-input"
             type="search"
-            class="min-w-0 flex-1"
+            class="w-full !pr-12"
             :placeholder="t('markets.directory.searchPlaceholder')"
           />
-          <button type="submit" class="btn-primary shrink-0">
-            {{ t("markets.common.search") }}
+          <button
+            type="submit"
+            class="btn-ghost btn-icon absolute right-0 top-1/2 -translate-y-1/2"
+            :aria-label="t('markets.common.search')"
+          >
+            <MagnifyingGlassIcon aria-hidden="true" />
           </button>
         </form>
-        <div class="flex gap-2">
+        <div class="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
           <select
             v-model="city"
             :aria-label="t('markets.directory.allCities')"
             data-testid="markets-city-select"
-            class="flex-1"
+            class="w-full sm:w-auto"
             @change="onCityChange"
           >
             <option value="">{{ t("markets.directory.allCities") }}</option>
@@ -68,7 +48,7 @@
             v-model="district"
             :aria-label="t('markets.directory.allDistricts')"
             data-testid="markets-district-select"
-            class="flex-1"
+            class="w-full sm:w-auto"
             @change="reloadList"
           >
             <option value="">{{ t("markets.directory.allDistricts") }}</option>
@@ -76,67 +56,80 @@
               {{ item }}
             </option>
           </select>
-        </div>
-        <select
-          v-model="marketType"
-          :aria-label="t('markets.directory.allTypes')"
-          data-testid="markets-type-select"
-          class="w-full"
-          @change="reloadList"
-        >
-          <option value="">{{ t("markets.directory.allTypes") }}</option>
-          <option
-            v-for="option in MARKET_TYPE_OPTIONS"
-            :key="option.value"
-            :value="option.value"
+          <select
+            v-model="marketType"
+            :aria-label="t('markets.directory.allTypes')"
+            data-testid="markets-type-select"
+            class="w-full sm:w-auto"
+            @change="reloadList"
           >
-            {{ t(option.labelKey) }}
-          </option>
-        </select>
-        <button
-          type="button"
-          class="btn-secondary w-full"
-          :disabled="locating"
-          @click="loadNearby"
-        >
-          {{
-            locating
-              ? t("markets.common.locating")
-              : t("markets.directory.findNearby")
-          }}
-        </button>
+            <option value="">{{ t("markets.directory.allTypes") }}</option>
+            <option
+              v-for="option in MARKET_TYPE_OPTIONS"
+              :key="option.value"
+              :value="option.value"
+            >
+              {{ t(option.labelKey) }}
+            </option>
+          </select>
+          <button
+            type="button"
+            data-testid="markets-nearby"
+            class="btn-secondary btn-sm"
+            :disabled="locating"
+            @click="loadNearby"
+          >
+            <MapPinIcon class="h-4 w-4" aria-hidden="true" />
+            {{
+              locating
+                ? t("markets.common.locating")
+                : t("markets.directory.findNearby")
+            }}
+          </button>
+        </div>
       </section>
 
-      <div v-if="store.loading" class="py-12 text-center text-sm text-gray-500">
-        {{ t("markets.common.loading") }}
+      <!-- The list stays while the next one loads. -->
+      <div
+        v-if="store.loading && store.markets.length === 0"
+        data-testid="markets-skeleton"
+        aria-busy="true"
+        :aria-label="t('markets.common.loading')"
+        class="space-y-3"
+      >
+        <div v-for="n in 3" :key="n" class="ui-skeleton h-40"></div>
       </div>
       <template v-else>
-        <section v-if="favoriteMarkets.length > 0" class="space-y-3">
-          <h2 class="text-sm font-medium text-gray-700">
+        <section v-if="favoriteMarkets.length > 0" class="space-y-2">
+          <h2 class="text-base font-semibold">
             {{ t("markets.directory.favorites") }}
           </h2>
-          <MarketCard
-            v-for="market in favoriteMarkets"
-            :key="`favorite-${market.id}`"
-            :market="market"
-            @select="openMarket"
-          />
+          <ResultList>
+            <MarketCard
+              v-for="market in favoriteMarkets"
+              :key="`favorite-${market.id}`"
+              :market="market"
+              @select="openMarket"
+            />
+          </ResultList>
         </section>
 
-        <section v-if="recentMarkets.length > 0" class="space-y-3">
-          <h2 class="text-sm font-medium text-gray-700">
+        <section v-if="recentMarkets.length > 0" class="space-y-2">
+          <h2 class="text-base font-semibold">
             {{ t("markets.directory.recentVisits") }}
           </h2>
-          <MarketCard
-            v-for="market in recentMarkets"
-            :key="`recent-${market.id}`"
-            :market="market"
-            @select="openMarket"
-          />
+          <ResultList>
+            <MarketCard
+              v-for="market in recentMarkets"
+              :key="`recent-${market.id}`"
+              :market="market"
+              @select="openMarket"
+            />
+          </ResultList>
         </section>
 
-        <section v-if="recentCheckouts.length > 0" class="space-y-3">
-          <h2 class="text-sm font-medium text-gray-700">
+        <section v-if="recentCheckouts.length > 0" class="space-y-2">
+          <h2 class="text-base font-semibold">
             {{ t("markets.directory.recentOrders") }}
           </h2>
           <!-- Kept visible but inert while the API has market checkouts
@@ -144,111 +137,125 @@
                read /market-checkouts, so following the link would land the
                user on a refusal; dropping the list instead would silently
                lose orders they already placed. -->
-          <button
-            v-for="checkout in recentCheckouts"
-            :key="checkout.id"
-            type="button"
-            data-testid="recent-market-checkout"
-            :data-disabled="marketCheckoutsDisabled ? 'true' : undefined"
-            :aria-disabled="marketCheckoutsDisabled ? 'true' : undefined"
-            :title="
-              marketCheckoutsDisabled
-                ? t('markets.common.checkoutUnavailable')
-                : undefined
-            "
-            :disabled="marketCheckoutsDisabled"
-            class="w-full rounded-xl border border-gray-200 px-4 py-3 text-left disabled:cursor-not-allowed"
-            :class="marketCheckoutsDisabled ? 'bg-gray-50' : 'bg-white'"
-            @click="openCheckout(checkout)"
-          >
-            <span
-              class="block text-sm font-semibold"
-              :class="
-                marketCheckoutsDisabled ? 'text-gray-400' : 'text-gray-900'
-              "
+          <div class="ui-panel divide-y divide-ios-separator">
+            <button
+              v-for="checkout in recentCheckouts"
+              :key="checkout.id"
+              type="button"
+              data-testid="recent-market-checkout"
+              :data-disabled="marketCheckoutsDisabled ? 'true' : undefined"
+              :aria-disabled="marketCheckoutsDisabled ? 'true' : undefined"
+              :disabled="marketCheckoutsDisabled"
+              class="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-gray-500/5"
+              @click="openCheckout(checkout)"
             >
-              {{ checkout.marketName }}
-            </span>
-            <span
-              class="mt-1 block text-xs"
-              :class="
-                marketCheckoutsDisabled ? 'text-gray-400' : 'text-gray-500'
-              "
-            >
-              <template v-if="marketCheckoutsDisabled">
-                {{ t("markets.common.checkoutUnavailable") }}
-              </template>
-              <template v-else>
-                {{
-                  tWithParams("markets.directory.checkoutStallCount", {
-                    count: checkout.childOrderCount,
-                  })
-                }}
-                {{ marketCheckoutPaymentLabel(checkout.paymentStatus) }}
-              </template>
-            </span>
-          </button>
+              <span class="min-w-0 flex-1">
+                <span class="block text-sm font-semibold">
+                  {{ checkout.marketName }}
+                </span>
+                <span class="block text-xs text-ios-secondary">
+                  <template v-if="marketCheckoutsDisabled">
+                    {{ t("markets.common.checkoutUnavailable") }}
+                  </template>
+                  <template v-else>
+                    {{
+                      tWithParams("markets.directory.checkoutStallCount", {
+                        count: checkout.childOrderCount,
+                      })
+                    }}
+                    {{ marketCheckoutPaymentLabel(checkout.paymentStatus) }}
+                  </template>
+                </span>
+              </span>
+              <ChevronRightIcon
+                v-if="!marketCheckoutsDisabled"
+                class="h-5 w-5 shrink-0 text-ios-tertiary"
+                aria-hidden="true"
+              />
+            </button>
+          </div>
         </section>
 
         <p
           v-if="nearbyLocation && store.errors.Nearby"
           role="alert"
-          class="text-sm text-red-500"
+          class="text-sm text-ios-red"
         >
           {{ t(store.errors.Nearby) }}
         </p>
-        <section v-if="store.nearbyMarkets.length > 0" class="space-y-3">
-          <h2 class="text-sm font-medium text-gray-700">
+        <section v-if="store.nearbyMarkets.length > 0" class="space-y-2">
+          <h2 class="text-base font-semibold">
             {{ t("markets.directory.nearby") }}
           </h2>
-          <MarketCard
-            v-for="market in store.nearbyMarkets"
-            :key="`nearby-${market.id}`"
-            :market="market"
-            @select="openMarket"
-          />
+          <ResultList>
+            <MarketCard
+              v-for="market in store.nearbyMarkets"
+              :key="`nearby-${market.id}`"
+              :market="market"
+              @select="openMarket"
+            />
+          </ResultList>
         </section>
 
-        <section class="space-y-3">
-          <h2 class="text-sm font-medium text-gray-700">
+        <section class="space-y-2">
+          <h2 class="text-base font-semibold">
             {{ t("markets.directory.allMarkets") }}
-            <span class="ml-2 text-ios-text/70"
+            <span class="font-normal text-ios-secondary"
               >({{ store.markets.length }})</span
             >
           </h2>
-          <p v-if="store.errors.List" role="alert" class="text-sm text-red-500">
-            {{ t(store.errors.List) }}
-          </p>
-          <MarketCard
-            v-for="market in store.markets"
-            :key="market.id"
-            :market="market"
-            @select="openMarket"
-          />
+          <div
+            v-if="store.errors.List"
+            role="alert"
+            class="ui-panel flex flex-wrap items-center justify-between gap-3 p-4"
+          >
+            <p class="text-sm text-ios-red">{{ t(store.errors.List) }}</p>
+            <button
+              type="button"
+              data-testid="markets-retry"
+              class="btn-secondary"
+              @click="reloadList"
+            >
+              {{ t("common.retry") }}
+            </button>
+          </div>
+          <ResultList v-if="store.markets.length > 0">
+            <MarketCard
+              v-for="market in store.markets"
+              :key="market.id"
+              :market="market"
+              @select="openMarket"
+            />
+          </ResultList>
           <div
             v-if="!store.hasMarkets && !store.errors.List"
             data-testid="markets-empty-state"
-            class="rounded-xl border border-dashed border-gray-200 bg-white px-4 py-6 text-center"
+            class="ui-panel ui-empty-state"
           >
-            <span class="block text-sm font-medium text-gray-700">
+            <MagnifyingGlassIcon aria-hidden="true" />
+            <h3>
               {{
-                hasDirectoryFilters
-                  ? t("markets.directory.emptyFiltered")
-                  : t("markets.directory.emptyNoData")
+                query.trim()
+                  ? tWithParams("markets.directory.emptyQuery", {
+                      query: query.trim(),
+                    })
+                  : hasDirectoryFilters
+                    ? t("markets.directory.emptyFiltered")
+                    : t("markets.directory.emptyNoData")
               }}
-            </span>
-            <span class="mt-1 block text-sm text-gray-500">
+            </h3>
+            <p>
               {{
                 hasDirectoryFilters
                   ? t("markets.directory.emptyFilteredDesc")
                   : t("markets.directory.emptyNoDataDesc")
               }}
-            </span>
+            </p>
             <button
               v-if="hasDirectoryFilters"
               type="button"
               data-testid="markets-clear-filters"
-              class="btn-secondary mt-4"
+              class="btn-secondary mt-2"
               @click="clearFilters"
             >
               {{ t("markets.common.clearFilters") }}
@@ -277,6 +284,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { useToast } from "vue-toastification";
+import {
+  ChevronRightIcon,
+  MagnifyingGlassIcon,
+  MapPinIcon,
+} from "@heroicons/vue/24/outline";
+import AppBar from "@/components/AppBar.vue";
+import ResultList from "@/components/discovery/ResultList.vue";
 import MarketCard from "@/components/markets/MarketCard.vue";
 import { useMarketsStore } from "@/stores/markets";
 import {
@@ -301,6 +316,7 @@ import { useFeatureAvailability } from "@/composables/useFeatureAvailability";
 import { useI18n } from "@/composables/useI18n";
 
 const router = useRouter();
+const toast = useToast();
 const route = useRoute();
 const store = useMarketsStore();
 const { t, tWithParams } = useI18n();
@@ -476,6 +492,7 @@ function loadNearby() {
     },
     () => {
       locating.value = false;
+      toast.error(t("markets.directory.locationFailed"));
       reloadList();
     },
     { enableHighAccuracy: false, timeout: 5000, maximumAge: 300000 },

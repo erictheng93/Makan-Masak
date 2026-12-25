@@ -1,133 +1,92 @@
 <template>
-  <article class="ui-panel overflow-hidden">
-    <button
-      type="button"
-      class="block w-full text-left"
-      @click="$emit('select', market)"
-    >
-      <div class="h-32 bg-gray-100">
-        <img
-          v-if="heroImageUrl"
-          width="320"
-          height="128"
-          loading="lazy"
-          decoding="async"
-          :src="heroImageUrl"
-          :alt="market.name"
-          class="h-full w-full object-cover"
-          data-testid="market-card-image"
-        />
-        <div
-          v-else
-          class="flex h-full items-center justify-center bg-gray-100 text-sm text-gray-500"
-        >
-          {{ market.name }}
-        </div>
-      </div>
-      <div class="space-y-2 p-4">
-        <div class="flex items-start justify-between gap-3">
-          <div class="min-w-0">
-            <h2 class="truncate text-base font-semibold text-gray-900">
-              {{ market.name }}
-            </h2>
-            <div class="mt-1 flex flex-wrap items-center gap-1.5">
-              <span
-                data-testid="market-card-type"
-                class="rounded-full bg-ios-blue/10 px-2 py-0.5 text-xs font-medium text-ios-blue"
-              >
-                {{ typeLabel }}
-              </span>
-              <span class="text-sm text-gray-500">
-                {{ market.city }} · {{ market.district }}
-              </span>
-            </div>
-          </div>
-          <span class="shrink-0 text-sm font-medium text-ios-blue">
-            {{ vendorLabel }}
+  <article class="relative flex flex-col gap-3 p-4">
+    <img
+      v-if="heroImageUrl"
+      width="320"
+      height="128"
+      loading="lazy"
+      decoding="async"
+      :src="heroImageUrl"
+      :alt="market.name"
+      class="h-32 w-full rounded-xl object-cover"
+      data-testid="market-card-image"
+    />
+    <div class="flex items-start gap-3">
+      <div class="min-w-0 flex-1 space-y-1.5">
+        <h3 class="-my-2.5 font-semibold leading-snug">
+          <!-- The whole card opens the market. -->
+          <button
+            type="button"
+            class="min-w-0 text-left after:absolute after:inset-0 after:rounded-2xl hover:after:bg-gray-500/5"
+            @click="$emit('select', market)"
+          >
+            {{ market.name }}
+          </button>
+        </h3>
+        <p class="text-sm text-ios-secondary">
+          <span v-if="place">{{ place }}</span>
+          <span v-if="market.vendorCount"> · {{ vendorLabel }}</span>
+          <span v-if="distanceLabel"> · {{ distanceLabel }}</span>
+        </p>
+        <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span data-testid="market-card-type" class="badge">
+            {{ typeLabel }}
           </span>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
           <span
             v-if="todayStatusLabel"
-            class="rounded-full px-2.5 py-1 text-xs font-medium"
-            :class="
-              isOpenToday
-                ? 'bg-green-50 text-green-700'
-                : 'bg-gray-100 text-gray-600'
-            "
+            class="badge"
+            :class="{ 'badge-success': isOpenToday }"
           >
             {{ todayStatusLabel }}
           </span>
-          <span v-if="todayHoursLabel" class="text-xs text-gray-500">
+          <span v-if="todayHoursLabel" class="text-xs text-ios-secondary">
             {{ todayHoursLabel }}
           </span>
-        </div>
-        <div
-          v-if="catalogCoverage"
-          data-testid="market-card-catalog"
-          class="flex flex-wrap gap-2 text-xs"
-        >
-          <template v-if="hasSearchableCatalog">
-            <span
-              class="rounded-full bg-ios-blue/10 px-2.5 py-1 font-medium text-ios-blue"
-            >
-              {{
-                tWithParams("markets.card.productCount", {
-                  count: catalogCoverage.searchableProductCount,
-                })
-              }}
-            </span>
-            <span
-              class="rounded-full bg-emerald-50 px-2.5 py-1 font-medium text-emerald-700"
-            >
-              {{
-                tWithParams("markets.card.serviceCount", {
-                  count: catalogCoverage.publicServiceCount,
-                })
-              }}
-            </span>
-          </template>
-          <span v-else class="text-gray-500">
-            {{ t("markets.card.catalogPending") }}
-          </span>
-        </div>
-        <div
-          v-if="publicReadinessLabel"
-          data-testid="market-card-readiness"
-          class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800"
-        >
-          {{ publicReadinessLabel }}
-        </div>
+        </p>
         <p
           v-if="market.description"
-          class="line-clamp-2 text-sm leading-5 text-gray-600"
+          class="line-clamp-2 text-sm text-ios-secondary"
         >
           {{ market.description }}
         </p>
-        <p v-if="distanceLabel" class="text-xs font-medium text-gray-500">
-          {{ distanceLabel }}
-        </p>
-        <div
-          data-testid="market-card-explore-status"
-          class="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2 text-sm"
+        <p
+          v-if="catalogCoverage"
+          data-testid="market-card-catalog"
+          class="flex flex-wrap gap-x-3 text-xs text-ios-secondary"
         >
-          <span
-            class="font-medium"
-            :class="hasSearchableCatalog ? 'text-ios-blue' : 'text-gray-500'"
-          >
-            {{ exploreStatusLabel }}
-          </span>
-          <span class="text-xs text-gray-400">{{
-            t("markets.card.viewMarket")
-          }}</span>
-        </div>
+          <template v-if="hasSearchableCatalog">
+            <span>{{
+              tWithParams("markets.card.productCount", {
+                count: catalogCoverage.searchableProductCount,
+              })
+            }}</span>
+            <span>{{
+              tWithParams("markets.card.serviceCount", {
+                count: catalogCoverage.publicServiceCount,
+              })
+            }}</span>
+          </template>
+          <span v-else>{{ t("markets.card.catalogPending") }}</span>
+        </p>
+        <p
+          v-if="publicReadinessLabel"
+          data-testid="market-card-readiness"
+          class="text-xs text-ios-secondary"
+        >
+          {{ publicReadinessLabel }}
+        </p>
       </div>
-    </button>
+      <ChevronRightIcon
+        class="h-5 w-5 shrink-0 self-center text-ios-tertiary"
+        aria-hidden="true"
+      />
+    </div>
   </article>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
+import { ChevronRightIcon } from "@heroicons/vue/24/outline";
 import type { MarketListItem } from "@/services/marketsApi";
 import { marketTypeLabelKey } from "@/utils/marketTypes";
 import { useI18n } from "@/composables/useI18n";
@@ -177,10 +136,8 @@ const publicReadinessLabel = computed(() => {
     total: readiness.totalCount,
   });
 });
-const exploreStatusLabel = computed(() =>
-  hasSearchableCatalog.value
-    ? t("markets.card.enterSearch")
-    : t("markets.common.dataPending"),
+const place = computed(() =>
+  [props.market.city, props.market.district].filter(Boolean).join(" · "),
 );
 
 const weekdayKeys = [
