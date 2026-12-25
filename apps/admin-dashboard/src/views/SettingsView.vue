@@ -464,10 +464,14 @@
                     {{ t("settings.delivery.freeDeliveryHint") }}
                   </p>
                 </div>
-                <fieldset class="pt-4">
-                  <legend class="label float-start w-full">
+                <div
+                  class="pt-4"
+                  role="group"
+                  aria-labelledby="settings-prep-label"
+                >
+                  <p id="settings-prep-label" class="label">
                     {{ t("settings.delivery.estimatedPrepTime") }}
-                  </legend>
+                  </p>
                   <div class="flex items-center gap-2">
                     <input
                       v-model.number="deliverySettings.estimatedPrepTimeMin"
@@ -490,7 +494,7 @@
                       {{ t("settings.minutes") }}
                     </span>
                   </div>
-                </fieldset>
+                </div>
               </div>
             </section>
             <section class="ui-panel p-4 sm:p-6">
