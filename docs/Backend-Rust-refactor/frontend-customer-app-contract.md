@@ -78,12 +78,11 @@ local dev behavior.
 ### HTTP client shape (`src/services/api.ts`)
 
 - axios instance, `baseURL = VITE_API_BASE_URL`, `timeout: 10000ms`.
-- Static headers on every request: `Content-Type: application/json`,
-  `X-Client-Version: 2.0.0`, `X-Client-Platform: web`.
-- Request interceptor adds (see §3 for details): `Authorization: Bearer …`,
-  `X-Request-ID: <uuid v4 via crypto.randomUUID()>`, and conditionally
-  `X-Restaurant-ID` / `X-Table-ID` from a `localStorage` "restaurant context"
-  blob.
+- Static header: `Content-Type: application/json` (axios drops it from requests
+  without a body).
+- Request interceptor adds `Authorization: Bearer …` when there is a token (see
+  §3 for details). An anonymous read carries no header of our own, so the
+  browser sends it without a CORS preflight.
 - Every call is unwrapped: `apiClient.get/post/...` return
   `response.data.data` if `"data" in response.data`, else `response.data`
   itself as a fallback. **Callers therefore receive the inner payload, not
@@ -360,12 +359,7 @@ Two independent, coexisting auth mechanisms, distinguished purely by which
 ```
 Authorization: Bearer <customer_auth_token>          // if present
              else Bearer <guest_auth_token>           // fallback
-X-Request-ID: <crypto.randomUUID()>                    // always, fresh per request
-X-Restaurant-ID / X-Table-ID: from JSON.parse(localStorage["makanmakan_restaurant_context"])
 ```
-The restaurant-context header injection is wrapped in try/catch — a malformed
-blob just skips the two headers with a console warning, it does not fail the
-request.
 
 **Token shape assumption**: `@makanmasak/utils`'s `getRefreshDelay`/
 `isTokenExpired`/`getTimeUntilExpiry` (`packages/utils/src/token.ts`) decode
