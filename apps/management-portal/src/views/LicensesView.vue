@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import { Dialog, DialogPanel, DialogTitle } from "@headlessui/vue";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { ref, onMounted, computed } from "vue";
 import { useTenantsStore } from "@/stores/tenants";
 import { licensesApi } from "@/services/api";
 import { useToast } from "vue-toastification";
 import { RouterLink } from "vue-router";
-import { KeyIcon, PlusIcon, ArrowUpIcon } from "@heroicons/vue/24/outline";
+import { KeyIcon, PlusIcon } from "@heroicons/vue/24/outline";
 import type { LicenseTier, GenerateLicenseRequest } from "@/types";
 import { useI18n } from "@/i18n";
+import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const { confirm } = useConfirmModal();
+const isCompact = useIsCompactViewport();
 const tenantsStore = useTenantsStore();
 const toast = useToast();
 
@@ -50,13 +54,22 @@ const generateForm = ref<GenerateLicenseRequest>({
   validityMonths: 12,
 });
 
-const closeGenerateModal = () => {
+const closeGenerateModal = async () => {
   if (generating.value) return;
   const dirty =
     generateForm.value.tenantId ||
     generateForm.value.validityMonths !== 12 ||
     generateForm.value.tier !== "standard";
-  if (dirty && !window.confirm(t("licenses.confirmDiscard"))) return;
+  if (
+    dirty &&
+    !(await confirm({
+      type: "warning",
+      title: t("licenses.discardTitle"),
+      message: t("licenses.confirmDiscard"),
+      confirmLabel: t("licenses.discard"),
+    }))
+  )
+    return;
   showGenerateModal.value = false;
   generateForm.value = { tenantId: "", tier: "standard", validityMonths: 12 };
 };
@@ -105,14 +118,21 @@ const upgrade = async (id: string, name: string, tier: LicenseTier) => {
   const next = tier === "standard" ? "professional" : "enterprise";
   if (
     generating.value ||
-    !window.confirm(
-      t("licenses.confirmUpgrade", { name, tier: getTierLabel(next) }),
-    )
+    !(await confirm({
+      type: "warning",
+      title: t("licenses.upgradeTitle"),
+      message: t("licenses.confirmUpgrade", {
+        name,
+        tier: getTierLabel(next),
+      }),
+      confirmLabel: t("licenses.upgrade"),
+    }))
   )
     return;
   generating.value = true;
   try {
     await licensesApi.upgrade(id, next);
+    toast.success(t("licenses.toast.upgradeSuccess"));
     await refresh();
   } catch {
     // The API interceptor already reported the failure.
@@ -128,99 +148,109 @@ const getTierLabel = (tier: LicenseTier) => {
   return label === key ? tier : label;
 };
 
-const getTierClass = (tier: LicenseTier) => {
-  const classes: Record<LicenseTier, string> = {
-    standard: "badge-info",
-    professional: "badge-success",
-    enterprise: "bg-teal-100 text-teal-800",
-  };
-  return classes[tier] || "badge-gray";
-};
+const formatDate = (value: string) =>
+  new Date(value).toLocaleDateString(locale.value);
+const validity = (expiresAt?: string | null) =>
+  expiresAt ? formatDate(expiresAt) : t("licenses.permanent");
 </script>
 
 <template>
   <div class="ui-page" data-testid="management-licenses-page">
-    <!-- 頁面標題 -->
-    <div class="ui-page-heading">
-      <div>
-        <h1>
-          {{ t("licenses.title") }}
-        </h1>
-        <p>{{ t("licenses.subtitle") }}</p>
-      </div>
+    <header class="ui-page-heading">
+      <h1>{{ t("licenses.title") }}</h1>
       <button
         type="button"
-        class="btn btn-primary"
+        class="btn-primary"
+        data-testid="management-license-generate"
         @click="showGenerateModal = true"
       >
-        <PlusIcon class="h-5 w-5 mr-2" />
+        <PlusIcon class="h-4 w-4" aria-hidden="true" />
         {{ t("licenses.generate") }}
       </button>
-    </div>
+      <p>{{ t("licenses.subtitle") }}</p>
+    </header>
 
-    <!-- 統計卡片 -->
-    <div class="ui-stat-strip">
+    <dl class="ui-stat-strip">
       <div class="ui-stat">
-        <div class="flex items-center">
-          <div class="rounded-full bg-blue-100 p-3">
-            <KeyIcon class="h-6 w-6 text-blue-600" />
+        <dt>{{ t("licenses.stats.active") }}</dt>
+        <dd class="ui-stat-value">{{ stats.active }}</dd>
+      </div>
+      <div
+        v-for="tier in ['standard', 'professional', 'enterprise'] as const"
+        :key="tier"
+        class="ui-stat"
+      >
+        <dt>{{ t(`licenses.tier.${tier}`) }}</dt>
+        <dd class="ui-stat-value">{{ stats[tier] }}</dd>
+      </div>
+    </dl>
+
+    <section class="ui-panel">
+      <div
+        v-if="tenantsStore.loading && !licenses.length"
+        class="space-y-3 p-4"
+        role="status"
+        :aria-label="t('common.loading')"
+      >
+        <div v-for="n in 4" :key="n" class="ui-skeleton h-12" />
+      </div>
+
+      <div
+        v-else-if="tenantsStore.error && !licenses.length"
+        class="ui-empty-state"
+        role="alert"
+      >
+        <h2>{{ t("common.loadFailed") }}</h2>
+        <button type="button" class="btn-secondary mt-2" @click="refresh">
+          {{ t("common.retry") }}
+        </button>
+      </div>
+
+      <div v-else-if="!licenses.length" class="ui-empty-state">
+        <KeyIcon aria-hidden="true" />
+        <h2>{{ t("licenses.empty") }}</h2>
+        <p>{{ t("licenses.emptyHint") }}</p>
+      </div>
+
+      <ul v-else-if="isCompact" class="divide-y divide-ios-separator">
+        <li v-for="license in licenses" :key="license.tenantId" class="p-4">
+          <div class="flex items-center justify-between gap-3">
+            <RouterLink
+              :to="`/tenants/${license.tenantId}`"
+              class="ui-link flex min-h-11 min-w-0 items-center truncate"
+            >
+              {{ license.tenantName }}
+            </RouterLink>
+            <span
+              :class="
+                license.valid ? 'badge badge-success' : 'badge badge-danger'
+              "
+            >
+              {{ t(license.status) }}
+            </span>
           </div>
-          <div class="ml-4">
-            <p class="text-sm font-medium text-gray-500">
-              {{ t("licenses.stats.active") }}
-            </p>
-            <p class="text-2xl font-semibold text-gray-900">
-              {{ stats.active }}
-            </p>
-          </div>
-        </div>
-      </div>
-      <div class="ui-stat">
-        <div class="text-center">
-          <p class="text-sm font-medium text-gray-500">
-            {{ t("licenses.tier.standard") }}
+          <p class="font-mono text-xs [overflow-wrap:anywhere]">
+            {{ license.licenseKey }}
           </p>
-          <p class="text-2xl font-semibold text-blue-600">
-            {{ stats.standard }}
+          <p class="mt-1 text-xs text-ios-secondary">
+            {{ getTierLabel(license.tier) }} ·
+            {{ t("licenses.column.validity") }}:
+            {{ validity(license.expiresAt) }}
           </p>
-        </div>
-      </div>
-      <div class="ui-stat">
-        <div class="text-center">
-          <p class="text-sm font-medium text-gray-500">
-            {{ t("licenses.tier.professional") }}
-          </p>
-          <p class="text-2xl font-semibold text-green-600">
-            {{ stats.professional }}
-          </p>
-        </div>
-      </div>
-      <div class="ui-stat">
-        <div class="text-center">
-          <p class="text-sm font-medium text-gray-500">
-            {{ t("licenses.tier.enterprise") }}
-          </p>
-          <p class="text-2xl font-semibold text-teal-600">
-            {{ stats.enterprise }}
-          </p>
-        </div>
-      </div>
-    </div>
+          <button
+            v-if="license.tier !== 'enterprise'"
+            type="button"
+            class="btn-secondary mt-3 w-full"
+            :disabled="generating"
+            @click="upgrade(license.tenantId, license.tenantName, license.tier)"
+          >
+            {{ t("licenses.upgrade") }}
+          </button>
+        </li>
+      </ul>
 
-    <!-- 授權列表 -->
-    <div class="card p-0 overflow-hidden">
-      <div v-if="tenantsStore.loading" class="text-center py-12">
-        <div class="loading-spinner mx-auto" />
-        <p class="mt-2 text-sm text-gray-500">{{ t("common.loading") }}</p>
-      </div>
-
-      <div v-else-if="licenses.length === 0" class="text-center py-12">
-        <KeyIcon class="mx-auto h-12 w-12 text-gray-400" />
-        <p class="mt-2 text-sm text-gray-500">{{ t("licenses.empty") }}</p>
-      </div>
-
-      <div v-else class="ui-table-scroll overflow-x-auto">
-        <table class="table">
+      <div v-else class="ui-table-scroll">
+        <table>
           <thead>
             <tr>
               <th>{{ t("licenses.column.tenant") }}</th>
@@ -229,10 +259,12 @@ const getTierClass = (tier: LicenseTier) => {
               <th>{{ t("licenses.column.status") }}</th>
               <th>{{ t("licenses.column.validity") }}</th>
               <th>{{ t("licenses.column.createdAt") }}</th>
-              <th class="text-right">{{ t("common.actions") }}</th>
+              <th>
+                <span class="sr-only">{{ t("common.actions") }}</span>
+              </th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-gray-200 bg-white">
+          <tbody>
             <tr v-for="license in licenses" :key="license.tenantId">
               <td>
                 <RouterLink
@@ -242,41 +274,31 @@ const getTierClass = (tier: LicenseTier) => {
                   {{ license.tenantName }}
                 </RouterLink>
               </td>
-              <td class="font-mono text-sm">{{ license.licenseKey }}</td>
-              <td>
-                <span class="badge" :class="getTierClass(license.tier)">
-                  {{ getTierLabel(license.tier) }}
-                </span>
-              </td>
+              <td class="font-mono">{{ license.licenseKey }}</td>
+              <td>{{ getTierLabel(license.tier) }}</td>
               <td>
                 <span
-                  class="badge"
-                  :class="license.valid ? 'badge-success' : 'badge-danger'"
+                  :class="
+                    license.valid ? 'badge badge-success' : 'badge badge-danger'
+                  "
                 >
                   {{ t(license.status) }}
                 </span>
               </td>
-              <td>
-                {{
-                  license.expiresAt
-                    ? new Date(license.expiresAt).toLocaleDateString()
-                    : t("licenses.permanent")
-                }}
+              <td>{{ validity(license.expiresAt) }}</td>
+              <td class="text-ios-secondary">
+                {{ formatDate(license.createdAt) }}
               </td>
-              <td class="text-gray-500">
-                {{ new Date(license.createdAt).toLocaleDateString() }}
-              </td>
-              <td class="text-right">
+              <td class="text-end">
                 <button
                   v-if="license.tier !== 'enterprise'"
+                  type="button"
+                  class="btn-ghost btn-sm whitespace-nowrap"
                   :disabled="generating"
                   @click="
                     upgrade(license.tenantId, license.tenantName, license.tier)
                   "
-                  type="button"
-                  class="btn-ghost"
                 >
-                  <ArrowUpIcon class="h-4 w-4 inline" />
                   {{ t("licenses.upgrade") }}
                 </button>
               </td>
@@ -284,110 +306,86 @@ const getTierClass = (tier: LicenseTier) => {
           </tbody>
         </table>
       </div>
-    </div>
+    </section>
 
-    <!-- 生成授權 Modal -->
-    <Teleport to="body">
-      <Dialog
-        :open="showGenerateModal"
-        class="fixed inset-0 z-50 overflow-y-auto"
-        @close="closeGenerateModal"
-      >
-        <div class="fixed inset-0 bg-gray-500 bg-opacity-75" />
-        <div class="flex min-h-full items-center justify-center p-4">
-          <DialogPanel
-            as="form"
-            @submit.prevent="handleGenerate"
-            class="relative overflow-hidden bg-white rounded-3xl shadow-xl max-w-md w-full"
+    <AppDialog
+      :open="showGenerateModal"
+      :title="t('licenses.modal.title')"
+      size="sm"
+      form
+      persistent
+      @close="closeGenerateModal"
+      @submit="handleGenerate"
+    >
+      <div class="space-y-4">
+        <div>
+          <label for="license-tenant" class="label">
+            {{ t("licenses.modal.selectTenant") }}
+          </label>
+          <select
+            id="license-tenant"
+            v-model="generateForm.tenantId"
+            class="input"
           >
-            <div class="px-6 py-4 border-b">
-              <DialogTitle as="h3" class="text-lg font-semibold">
-                {{ t("licenses.modal.title") }}
-              </DialogTitle>
-            </div>
-            <div class="px-6 py-4 space-y-4">
-              <!-- 選擇租戶 -->
-              <div>
-                <label for="license-tenant" class="label">
-                  {{ t("licenses.modal.selectTenant") }}
-                </label>
-                <select
-                  id="license-tenant"
-                  v-model="generateForm.tenantId"
-                  class="input"
-                >
-                  <option value="">{{ t("common.pleaseSelect") }}</option>
-                  <option
-                    v-for="tenant in tenantsStore.tenants"
-                    :key="tenant.id"
-                    :value="tenant.id"
-                  >
-                    {{ tenant.businessName }}
-                  </option>
-                </select>
-              </div>
-
-              <!-- 選擇等級 -->
-              <div>
-                <label for="license-tier" class="label">{{
-                  t("licenses.modal.tier")
-                }}</label>
-                <select
-                  id="license-tier"
-                  v-model="generateForm.tier"
-                  class="input"
-                >
-                  <option value="standard">
-                    {{ t("licenses.modal.tierOption.standard") }}
-                  </option>
-                  <option value="professional">
-                    {{ t("licenses.modal.tierOption.professional") }}
-                  </option>
-                  <option value="enterprise">
-                    {{ t("licenses.modal.tierOption.enterprise") }}
-                  </option>
-                </select>
-              </div>
-
-              <!-- 有效期 -->
-              <div>
-                <label for="license-expiry" class="label">{{
-                  t("licenses.modal.validityMonths")
-                }}</label>
-                <input
-                  id="license-expiry"
-                  v-model.number="generateForm.validityMonths"
-                  type="number"
-                  required
-                  min="1"
-                  max="36"
-                  class="input"
-                />
-                <p class="mt-1 text-xs text-gray-500">
-                  {{ t("licenses.modal.validityMonthsHint") }}
-                </p>
-              </div>
-            </div>
-            <div class="px-6 py-4 border-t bg-gray-50 flex justify-end gap-3">
-              <button
-                type="button"
-                class="btn btn-secondary"
-                :disabled="generating"
-                @click="closeGenerateModal"
-              >
-                {{ t("common.cancel") }}
-              </button>
-              <button
-                type="submit"
-                class="btn btn-primary"
-                :disabled="generating"
-              >
-                {{ generating ? t("common.processing") : t("common.generate") }}
-              </button>
-            </div>
-          </DialogPanel>
+            <option value="">{{ t("common.pleaseSelect") }}</option>
+            <option
+              v-for="tenant in tenantsStore.tenants"
+              :key="tenant.id"
+              :value="tenant.id"
+            >
+              {{ tenant.businessName }}
+            </option>
+          </select>
         </div>
-      </Dialog>
-    </Teleport>
+        <div>
+          <label for="license-tier" class="label">
+            {{ t("licenses.modal.tier") }}
+          </label>
+          <select id="license-tier" v-model="generateForm.tier" class="input">
+            <option value="standard">
+              {{ t("licenses.modal.tierOption.standard") }}
+            </option>
+            <option value="professional">
+              {{ t("licenses.modal.tierOption.professional") }}
+            </option>
+            <option value="enterprise">
+              {{ t("licenses.modal.tierOption.enterprise") }}
+            </option>
+          </select>
+        </div>
+        <div>
+          <label for="license-expiry" class="label">
+            {{ t("licenses.modal.validityMonths") }}
+          </label>
+          <input
+            id="license-expiry"
+            v-model.number="generateForm.validityMonths"
+            type="number"
+            inputmode="numeric"
+            required
+            min="1"
+            max="36"
+            class="input"
+            aria-describedby="license-expiry-hint"
+          />
+          <p id="license-expiry-hint" class="mt-1 text-xs text-ios-secondary">
+            {{ t("licenses.modal.validityMonthsHint") }}
+          </p>
+        </div>
+      </div>
+      <template #footer>
+        <button
+          type="button"
+          class="btn-secondary"
+          :disabled="generating"
+          @click="closeGenerateModal"
+        >
+          {{ t("common.cancel") }}
+        </button>
+        <button type="submit" class="btn-primary" :disabled="generating">
+          {{ generating ? t("common.processing") : t("licenses.generate") }}
+        </button>
+      </template>
+    </AppDialog>
   </div>
 </template>
