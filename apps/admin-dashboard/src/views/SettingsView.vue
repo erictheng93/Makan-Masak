@@ -770,7 +770,9 @@
         <!-- Saves on its own, so it sits outside the shared form. -->
         <StaffLoginLinkCard
           v-if="
-            authStore.user?.role === UserRole.OWNER && authStore.restaurantId
+            loadState === 'ready' &&
+            authStore.user?.role === UserRole.OWNER &&
+            authStore.restaurantId
           "
           v-show="activeTab === 'general'"
           :restaurant-id="authStore.restaurantId"

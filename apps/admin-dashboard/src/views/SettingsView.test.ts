@@ -1095,6 +1095,10 @@ describe("SettingsView saving and navigation", () => {
   });
 
   it("offers a retry instead of a form of defaults when loading fails", async () => {
+    vi.mocked(useAuthStore).mockReturnValue({
+      restaurantId: "restaurant-1",
+      user: { role: 1 },
+    } as unknown as ReturnType<typeof useAuthStore>);
     vi.mocked(api.get).mockRejectedValue(new Error("offline"));
     vi.spyOn(console, "error").mockImplementation(() => {});
     const wrapper = await mountSettings();
@@ -1103,5 +1107,9 @@ describe("SettingsView saving and navigation", () => {
       true,
     );
     expect(wrapper.find('[data-testid="settings-save"]').exists()).toBe(false);
+    // "No shop code yet" would be a guess, and saving one would overwrite it.
+    expect(wrapper.find('[data-testid="staff-login-card"]').exists()).toBe(
+      false,
+    );
   });
 });
