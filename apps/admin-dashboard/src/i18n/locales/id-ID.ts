@@ -2813,6 +2813,7 @@ const idID: Messages = {
     },
   },
   marketOpenReport: {
+    empty: "Tidak ada catatan buka toko pada periode ini",
     pageTitle: "Open-day report",
     title: "Stall open-day report",
     market: "Market",
@@ -2843,6 +2844,7 @@ const idID: Messages = {
     },
   },
   dashboard: {
+    waitingOrders: "Pesanan menunggu konfirmasi",
     title: "Dasbor",
     marketOpenToday: {
       title: "Open today",
@@ -2857,6 +2859,7 @@ const idID: Messages = {
       report: "Open-day report",
     },
     setupChecklist: {
+      doneCount: "{count} selesai",
       title: "Selesaikan pengaturan toko",
       description: "Selesaikan hal penting ini sebelum buka.",
       dismiss: "Tutup",
@@ -3054,6 +3057,7 @@ const idID: Messages = {
     },
   },
   owner: {
+    escalated: "Peringatan dieskalasi",
     kpi: {
       todayRevenue: "Pendapatan Hari Ini",
       todayOrders: "Pesanan Hari Ini",
@@ -5752,6 +5756,7 @@ const idID: Messages = {
     submitError: "Pengiriman formulir gagal",
   },
   realtimeNotification: {
+    title: "Notifikasi langsung",
     mute: "Bisukan",
     unmute: "Bunyikan",
     orderNotifications: "Notifikasi Pesanan",
@@ -5893,6 +5898,8 @@ const idID: Messages = {
     noRecipeEntries: "Belum ada bahan. Cari dan tambahkan bahan di atas.",
   },
   forecast: {
+    generating: "Membuat…",
+    accuracyLoadFailed: "Gagal memuat data akurasi",
     title: "Prakiraan Permintaan",
     subtitle: "Prakiraan permintaan menu dan bahan berbasis AI",
     generate: "Buat Prakiraan",

@@ -1,15 +1,11 @@
 <template>
-  <div class="flex items-center gap-3">
-    <div class="flex rounded-lg border border-gray-300 overflow-hidden">
+  <div class="ui-toolbar">
+    <div class="ui-tabs" role="group">
       <button
         v-for="preset in presets"
         :key="preset.key"
-        class="px-4 py-2 text-sm font-medium transition-colors"
-        :class="
-          selectedPreset === preset.key
-            ? 'bg-blue-600 text-white'
-            : 'bg-white text-gray-700 hover:bg-gray-50'
-        "
+        type="button"
+        :aria-pressed="selectedPreset === preset.key"
         @click="selectPreset(preset.key)"
       >
         {{ preset.label }}
@@ -19,14 +15,16 @@
       <input
         type="date"
         :value="startDate"
+        :aria-label="t('dailyPnl.range.from')"
         @input="
           $emit('update:startDate', ($event.target as HTMLInputElement).value)
         "
       />
-      <span class="text-gray-500">~</span>
+      <span class="text-ios-secondary">~</span>
       <input
         type="date"
         :value="endDate"
+        :aria-label="t('dailyPnl.range.to')"
         @input="
           $emit('update:endDate', ($event.target as HTMLInputElement).value)
         "

@@ -2692,6 +2692,7 @@ const viVN: Messages = {
     },
   },
   marketOpenReport: {
+    empty: "Không có bản ghi mở quán trong khoảng này",
     pageTitle: "Open-day report",
     title: "Stall open-day report",
     market: "Market",
@@ -2722,6 +2723,7 @@ const viVN: Messages = {
     },
   },
   dashboard: {
+    waitingOrders: "Đơn chờ xác nhận",
     title: "Bảng điều khiển",
     marketOpenToday: {
       title: "Open today",
@@ -2736,6 +2738,7 @@ const viVN: Messages = {
       report: "Open-day report",
     },
     setupChecklist: {
+      doneCount: "Đã xong {count} mục",
       title: "Hoàn tất thiết lập cửa hàng",
       description: "Hoàn thành các mục thiết yếu trước khi mở cửa.",
       dismiss: "Đóng",
@@ -2934,6 +2937,7 @@ const viVN: Messages = {
     },
   },
   owner: {
+    escalated: "Đã chuyển cấp xử lý",
     kpi: {
       todayRevenue: "Doanh thu hôm nay",
       todayOrders: "Đơn hàng hôm nay",
@@ -5720,6 +5724,7 @@ const viVN: Messages = {
     submitError: "Gửi form thất bại",
   },
   realtimeNotification: {
+    title: "Thông báo trực tiếp",
     mute: "Tắt tiếng",
     unmute: "Bật tiếng",
     orderNotifications: "Thông báo đơn hàng",
@@ -5861,6 +5866,8 @@ const viVN: Messages = {
     noRecipeEntries: "Chưa thêm nguyên liệu. Tìm và thêm nguyên liệu ở trên.",
   },
   forecast: {
+    generating: "Đang tạo…",
+    accuracyLoadFailed: "Không tải được dữ liệu độ chính xác",
     title: "Dự báo nhu cầu",
     subtitle: "Dự báo nhu cầu món ăn và nguyên liệu bằng AI",
     generate: "Tạo dự báo",

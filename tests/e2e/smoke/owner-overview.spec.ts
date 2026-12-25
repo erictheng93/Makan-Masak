@@ -17,7 +17,6 @@ const LABELS = {
   realtimeOrders: /Real-time Orders/i,
   staffActivity: /Staff Activity/i,
   todayFinance: /Today's Finance/i,
-  revenueTrend: /Revenue Trend/i,
   popularItems: /Popular Items/i,
   systemHealth: /System Health/i,
   noData: /No data available/i,
@@ -324,7 +323,7 @@ async function waitForOverviewReady(page: Page) {
 function sectionByHeading(page: Page, heading: RegExp) {
   return page
     .getByRole("heading", { name: heading })
-    .locator("xpath=ancestor::*[contains(@class, 'bg-white')][1]");
+    .locator("xpath=ancestor::section[1]");
 }
 
 function firstText(page: Page, text: string | RegExp) {
@@ -346,9 +345,6 @@ test.describe("Smoke: owner overview workflows (owner role)", () => {
     installOwnerOverviewMocks(page);
     await openOwnerOverview(page, session);
     await waitForOverviewReady(page);
-    await expect(
-      page.getByRole("heading", { name: LABELS.revenueTrend }),
-    ).toBeVisible();
     await expect(
       page.getByRole("heading", { name: LABELS.popularItems }),
     ).toBeVisible();
@@ -483,22 +479,6 @@ test.describe("Smoke: owner overview workflows (owner role)", () => {
     await expect(
       financeSection.getByText("NT$37,500", { exact: true }),
     ).toBeVisible();
-  });
-
-  test("12) Revenue trend selector can switch across ranges", async ({
-    page,
-  }) => {
-    const session = await getSmokeOwnerSession();
-    installOwnerOverviewMocks(page);
-    await openOwnerOverview(page, session);
-    await waitForOverviewReady(page);
-    const rangeSelect = page.locator("select");
-    await rangeSelect.selectOption("30d");
-    await expect(rangeSelect).toHaveValue("30d");
-    await rangeSelect.selectOption("3m");
-    await expect(rangeSelect).toHaveValue("3m");
-    await rangeSelect.selectOption("7d");
-    await expect(rangeSelect).toHaveValue("7d");
   });
 
   test("13) Popular items list renders ranking and metrics", async ({

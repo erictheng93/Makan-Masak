@@ -1,397 +1,270 @@
 <template>
   <div class="ui-page">
-    <!-- 頁面標題和日期選擇 -->
-    <div class="ui-page-heading">
-      <div>
-        <h1>
-          {{ t("analytics.title") }}
-        </h1>
-        <p>{{ t("analytics.subtitle") }}</p>
-      </div>
-      <div class="ui-toolbar mt-4 sm:mt-0">
-        <label class="admin-field" for="analyticsview-selectedPeriod"
-          ><span>{{ t("ui.analysisPeriod") }}</span
-          ><select id="analyticsview-selectedPeriod" v-model="selectedPeriod">
-            <option value="today">{{ t("analytics.period.today") }}</option>
-            <option value="week">{{ t("analytics.period.week") }}</option>
-            <option value="month">{{ t("analytics.period.month") }}</option>
-            <option value="quarter">{{ t("analytics.period.quarter") }}</option>
-            <option value="year">{{ t("analytics.period.year") }}</option>
-          </select></label
+    <header class="ui-page-heading">
+      <h1>{{ t("nav.analytics") }}</h1>
+      <div class="ui-toolbar">
+        <select
+          id="analyticsview-selectedPeriod"
+          v-model="selectedPeriod"
+          :aria-label="t('ui.analysisPeriod')"
         >
+          <option value="today">{{ t("analytics.period.today") }}</option>
+          <option value="week">{{ t("analytics.period.week") }}</option>
+          <option value="month">{{ t("analytics.period.month") }}</option>
+          <option value="quarter">{{ t("analytics.period.quarter") }}</option>
+          <option value="year">{{ t("analytics.period.year") }}</option>
+        </select>
         <button
-          class="btn-primary"
+          type="button"
+          class="btn-secondary"
           :disabled="isExporting"
           @click="exportReport"
         >
-          <DocumentArrowDownIcon class="h-4 w-4" />
+          <DocumentArrowDownIcon class="h-4 w-4" aria-hidden="true" />
           {{
             isExporting ? t("analytics.exporting") : t("analytics.exportReport")
           }}
         </button>
       </div>
-    </div>
+      <p>{{ t("analytics.subtitle") }}</p>
+    </header>
 
-    <!-- 載入錯誤提示 -->
     <div
       v-if="error"
-      class="ui-toolbar p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 flex items-center justify-between"
+      class="ui-panel ui-toolbar justify-between p-4"
+      role="alert"
     >
-      <span>{{ error }}</span>
-      <button class="btn-ghost text-ios-red" @click="fetchAllData">
+      <p class="text-sm text-ios-red">{{ error }}</p>
+      <button type="button" class="btn-secondary" @click="fetchAllData">
         {{ t("analytics.retry") }}
       </button>
     </div>
 
-    <!-- 關鍵指標卡片 -->
-    <div
-      class="admin-stat-strip grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"
-    >
-      <!-- 總營收 -->
-      <div class="ui-panel p-6">
-        <div class="flex items-center">
-          <div class="p-3 rounded-full bg-green-100">
-            <CurrencyDollarIcon class="h-8 w-8 text-green-700" />
-          </div>
-          <div class="ml-4">
-            <p class="text-sm text-gray-500">
-              {{ t("analytics.metrics.totalRevenue") }}
-            </p>
-            <p v-if="isLoading" class="text-2xl font-bold text-gray-300">--</p>
-            <p v-else class="text-2xl font-bold text-gray-900">
-              {{ formatMoneyByCurrency(revenueTotals) }}
-            </p>
-            <p v-if="!isLoading" class="text-sm text-gray-600">
-              {{ formatGrowthByCurrency(performanceData.revenueGrowth) }}
-              {{ t("analytics.metrics.vsPrevious") }}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <!-- 訂單數量 -->
-      <div class="ui-panel p-6">
-        <div class="flex items-center">
-          <div class="p-3 rounded-full bg-blue-100">
-            <ShoppingBagIcon class="h-8 w-8 text-blue-700" />
-          </div>
-          <div class="ml-4">
-            <p class="text-sm text-gray-500">
-              {{ t("analytics.metrics.totalOrders") }}
-            </p>
-            <p v-if="isLoading" class="text-2xl font-bold text-gray-300">--</p>
-            <p v-else class="text-2xl font-bold text-gray-900">
-              {{ metrics.totalOrders }}
-            </p>
-            <p
-              v-if="!isLoading"
-              :class="
-                metrics.ordersChange >= 0 ? 'text-green-700' : 'text-red-700'
-              "
-              class="text-sm"
-            >
-              <ArrowTrendingUpIcon
-                v-if="metrics.ordersChange >= 0"
-                class="w-4 h-4 inline mr-1"
-              />
-              <ArrowTrendingDownIcon v-else class="w-4 h-4 inline mr-1" />
-              {{ Math.abs(metrics.ordersChange).toFixed(1) }}%
-              {{ t("analytics.metrics.vsPrevious") }}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <!-- 平均客單價 -->
-      <div class="ui-panel p-6">
-        <div class="flex items-center">
-          <div class="p-3 rounded-full bg-teal-100">
-            <CalculatorIcon class="h-8 w-8 text-teal-700" />
-          </div>
-          <div class="ml-4">
-            <p class="text-sm text-gray-500">
-              {{ t("analytics.metrics.averageOrderValue") }}
-            </p>
-            <p v-if="isLoading" class="text-2xl font-bold text-gray-300">--</p>
-            <p v-else class="text-2xl font-bold text-gray-900">
-              {{ formatMoneyByCurrency(metrics.averageOrderValue) }}
-            </p>
-            <p v-if="!isLoading" class="text-sm text-gray-600">
-              {{
-                formatGrowthByCurrency(performanceData.averageOrderValueGrowth)
-              }}
-              {{ t("analytics.metrics.vsPrevious") }}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <!-- 桌台使用率 -->
-      <div class="ui-panel p-6">
-        <div class="flex items-center">
-          <div class="p-3 rounded-full bg-yellow-100">
-            <TableCellsIcon class="h-8 w-8 text-yellow-700" />
-          </div>
-          <div class="ml-4">
-            <p class="text-sm text-gray-500">
-              {{ t("analytics.metrics.tableUtilization") }}
-            </p>
-            <p v-if="isLoading" class="text-2xl font-bold text-gray-300">--</p>
-            <p v-else class="text-2xl font-bold text-gray-900">
-              {{ metrics.tableUtilization }}%
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 圖表區域 -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-      <!-- 營收趨勢圖 -->
-      <div class="ui-panel p-6">
-        <h3 class="text-lg font-semibold text-gray-900 mb-4">
-          {{ t("analytics.charts.revenueTrend") }}
-        </h3>
-        <div v-if="isLoading" class="h-64 flex items-center justify-center">
-          <p class="text-gray-400">{{ t("analytics.loading") }}</p>
-        </div>
-        <div
-          v-else-if="revenueChartData.length === 0"
-          class="h-64 flex items-center justify-center bg-gray-50 rounded-lg"
+    <dl class="ui-stat-strip">
+      <div v-for="stat in stats" :key="stat.label" class="ui-stat">
+        <dt>{{ stat.label }}</dt>
+        <dd class="ui-stat-value">{{ isLoading ? "–" : stat.value }}</dd>
+        <dd
+          v-if="stat.change && !isLoading"
+          :class="stat.down && 'text-ios-red'"
         >
-          <div class="text-center">
-            <ChartBarIcon class="mx-auto h-12 w-12 text-gray-400 mb-2" />
-            <p class="text-gray-500">{{ t("analytics.noData") }}</p>
-          </div>
+          {{ stat.change }} {{ t("analytics.metrics.vsPrevious") }}
+        </dd>
+      </div>
+    </dl>
+
+    <div class="grid gap-6 lg:grid-cols-2">
+      <section class="ui-panel">
+        <h2 class="p-4 text-base font-semibold">
+          {{ t("analytics.charts.revenueTrend") }}
+        </h2>
+        <div
+          v-if="isLoading"
+          class="space-y-2 px-4 pb-4"
+          role="status"
+          :aria-label="t('analytics.loading')"
+        >
+          <div v-for="n in 4" :key="n" class="ui-skeleton h-6" />
         </div>
-        <div v-else class="h-64 space-y-2 overflow-y-auto">
-          <div
+        <p
+          v-else-if="!revenueChartData.length"
+          class="px-4 pb-4 text-sm text-ios-secondary"
+        >
+          {{ t("analytics.noData") }}
+        </p>
+        <ul v-else class="max-h-64 space-y-2 overflow-y-auto px-4 pb-4 text-sm">
+          <li
             v-for="item in revenueChartData"
             :key="`${item.date}-${item.currency}`"
-            class="ui-toolbar flex items-center justify-between text-sm"
+            class="flex items-center gap-3"
           >
-            <span class="text-gray-600 w-24 flex-shrink-0">
-              {{ formatDate(item.date) }} · {{ item.currency }}
+            <span class="w-20 shrink-0 text-ios-secondary">
+              {{ formatDate(item.date) }}
+              <template v-if="revenueTotals.length > 1">
+                {{ item.currency }}
+              </template>
             </span>
-            <div class="flex-1 mx-3">
-              <div class="bg-gray-200 rounded-full h-4">
+            <span class="h-2 flex-1 rounded-full bg-ios-bg">
+              <span
+                class="block h-2 rounded-full bg-primary-600"
+                :style="{ width: `${item.percentage}%` }"
+              />
+            </span>
+            <span class="w-24 shrink-0 text-end font-medium tabular-nums">
+              {{ formatCents(item.amountCents, item.currency) }}
+            </span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="ui-panel">
+        <h2 class="p-4 text-base font-semibold">
+          {{ t("analytics.charts.orderStatusDist") }}
+        </h2>
+        <div
+          v-if="isLoading"
+          class="space-y-2 px-4 pb-4"
+          role="status"
+          :aria-label="t('analytics.loading')"
+        >
+          <div v-for="n in 3" :key="n" class="ui-skeleton h-8" />
+        </div>
+        <dl v-else class="divide-y divide-ios-separator px-4 pb-2 text-sm">
+          <div
+            v-for="status in orderStatusData"
+            :key="status.name"
+            class="flex justify-between gap-3 py-3"
+          >
+            <dt class="text-ios-secondary">{{ status.name }}</dt>
+            <dd class="font-semibold tabular-nums">{{ status.count }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="ui-panel">
+        <h2 class="p-4 text-base font-semibold">
+          {{ t("analytics.popularItems.title") }}
+        </h2>
+        <div
+          v-if="isLoading"
+          class="space-y-2 px-4 pb-4"
+          role="status"
+          :aria-label="t('analytics.loading')"
+        >
+          <div v-for="n in 5" :key="n" class="ui-skeleton h-11" />
+        </div>
+        <p
+          v-else-if="!popularItems.length"
+          class="px-4 pb-4 text-sm text-ios-secondary"
+        >
+          {{ t("analytics.noData") }}
+        </p>
+        <ol v-else class="divide-y divide-ios-separator px-4 pb-2 text-sm">
+          <li
+            v-for="(item, index) in popularItems"
+            :key="item.id"
+            class="flex items-center gap-3 py-2"
+          >
+            <span class="w-4 shrink-0 tabular-nums text-ios-secondary">
+              {{ index + 1 }}
+            </span>
+            <div class="min-w-0 flex-1">
+              <p class="truncate font-medium">{{ item.name }}</p>
+              <p class="text-xs text-ios-secondary">
+                {{
+                  t("analytics.popularItems.ordersCount", {
+                    count: item.orders,
+                  })
+                }}
+              </p>
+              <div class="mt-1 h-1 rounded-full bg-ios-bg">
                 <div
-                  :style="{ width: `${item.percentage}%` }"
-                  class="bg-green-500 h-4 rounded-full transition-all duration-300"
+                  class="h-1 rounded-full bg-primary-600"
+                  :style="{
+                    width: `${popularItems[0]?.orders ? (item.orders / popularItems[0].orders) * 100 : 0}%`,
+                  }"
                 />
               </div>
             </div>
-            <span class="text-gray-900 font-medium w-24 text-right">
-              {{ formatCents(item.amountCents, item.currency) }}
+            <span class="shrink-0 font-semibold tabular-nums">
+              {{ formatCurrency(item.revenue, item.currency) }}
             </span>
-          </div>
-        </div>
-      </div>
+          </li>
+        </ol>
+      </section>
 
-      <!-- 訂單狀態分布 -->
-      <div class="ui-panel p-6">
-        <h3 class="text-lg font-semibold text-gray-900 mb-4">
-          {{ t("analytics.charts.orderStatusDist") }}
-        </h3>
-        <div v-if="isLoading" class="h-64 flex items-center justify-center">
-          <p class="text-gray-400">{{ t("analytics.loading") }}</p>
-        </div>
-        <div v-else class="h-64">
-          <div class="grid grid-cols-2 gap-4 h-full">
-            <div
-              v-for="status in orderStatusData"
-              :key="status.name"
-              class="flex flex-col items-center justify-center"
-            >
-              <div
-                :class="status.color"
-                class="w-16 h-16 rounded-full flex items-center justify-center mb-2"
-              >
-                <span :class="status.textColor" class="font-bold text-lg">{{
-                  status.count
-                }}</span>
-              </div>
-              <p class="text-sm text-gray-600 text-center">
-                {{ status.name }}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 熱門菜品和詳細數據 -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-      <!-- 熱門菜品 -->
-      <div class="ui-panel">
-        <div class="p-6">
-          <h3 class="text-lg font-semibold text-gray-900 mb-4">
-            {{ t("analytics.popularItems.title") }}
-          </h3>
-          <div v-if="isLoading" class="text-center py-8 text-gray-400">
-            {{ t("analytics.loading") }}
-          </div>
-          <div
-            v-else-if="popularItems.length === 0"
-            class="text-center py-8 text-gray-400"
-          >
-            {{ t("analytics.noData") }}
-          </div>
-          <div v-else class="space-y-4">
-            <div
-              v-for="(item, index) in popularItems"
-              :key="item.id"
-              class="ui-toolbar flex items-center justify-between"
-            >
-              <div class="flex items-center">
-                <div
-                  class="flex-shrink-0 w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center"
-                >
-                  <span class="text-blue-800 font-semibold text-sm">{{
-                    index + 1
-                  }}</span>
-                </div>
-                <div class="ml-4">
-                  <p class="text-sm font-medium text-gray-900">
-                    {{ item.name }}
-                  </p>
-                  <p class="text-sm text-gray-500">
-                    {{
-                      t("analytics.popularItems.ordersCount", {
-                        count: item.orders,
-                      })
-                    }}
-                  </p>
-                </div>
-              </div>
-              <div class="text-right">
-                <p class="text-sm font-medium text-gray-900">
-                  {{ formatCurrency(item.revenue, item.currency) }}
-                </p>
-                <div class="w-32 bg-gray-200 rounded-full h-2 mt-1">
-                  <div
-                    :style="{
-                      width: `${popularItems[0]?.orders ? (item.orders / popularItems[0].orders) * 100 : 0}%`,
-                    }"
-                    class="bg-blue-600 h-2 rounded-full"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 營業時段分析 -->
-      <div class="ui-panel">
-        <div class="p-6">
-          <h3 class="text-lg font-semibold text-gray-900 mb-4">
-            {{ t("analytics.businessHours.title") }}
-          </h3>
-          <div v-if="isLoading" class="text-center py-8 text-gray-400">
-            {{ t("analytics.loading") }}
-          </div>
-          <div
-            v-else-if="businessHours.length === 0"
-            class="text-center py-8 text-gray-400"
-          >
-            {{ t("analytics.noData") }}
-          </div>
-          <div v-else class="space-y-4">
-            <div
-              v-for="period in businessHours"
-              :key="period.time"
-              class="ui-toolbar flex items-center justify-between"
-            >
-              <div class="flex items-center">
-                <ClockIcon class="w-5 h-5 text-gray-400 mr-3" />
-                <span class="text-sm font-medium text-gray-900">{{
-                  period.time
-                }}</span>
-              </div>
-              <div class="flex items-center">
-                <div class="w-32 bg-gray-200 rounded-full h-2 mr-3">
-                  <div
-                    :style="{ width: `${period.percentage}%` }"
-                    :class="getBusinessHourColor(period.percentage)"
-                    class="h-2 rounded-full"
-                  />
-                </div>
-                <span class="text-sm text-gray-600 w-16">{{
-                  t("analytics.businessHours.orders", { count: period.orders })
-                }}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 詳細報表 -->
-    <div class="ui-panel">
-      <div class="p-6">
-        <h3 class="text-lg font-semibold text-gray-900 mb-4">
-          {{ t("analytics.detailedReport.title") }}
-        </h3>
-        <div v-if="isLoading" class="text-center py-8 text-gray-400">
-          {{ t("analytics.loading") }}
-        </div>
+      <section class="ui-panel">
+        <h2 class="p-4 text-base font-semibold">
+          {{ t("analytics.businessHours.title") }}
+        </h2>
         <div
-          v-else-if="dailyData.length === 0"
-          class="text-center py-8 text-gray-400"
+          v-if="isLoading"
+          class="space-y-2 px-4 pb-4"
+          role="status"
+          :aria-label="t('analytics.loading')"
+        >
+          <div v-for="n in 5" :key="n" class="ui-skeleton h-6" />
+        </div>
+        <p
+          v-else-if="!businessHours.length"
+          class="px-4 pb-4 text-sm text-ios-secondary"
         >
           {{ t("analytics.noData") }}
-        </div>
-        <div v-else class="ui-table-scroll overflow-x-auto">
-          <table class="min-w-full divide-y divide-gray-200">
-            <thead class="bg-gray-50">
-              <tr>
-                <th
-                  class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase"
-                >
-                  {{ t("analytics.detailedReport.date") }}
-                </th>
-                <th
-                  class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase"
-                >
-                  {{ t("analytics.detailedReport.orders") }}
-                </th>
-                <th
-                  class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase"
-                >
-                  {{ t("analytics.detailedReport.revenue") }}
-                </th>
-                <th
-                  class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase"
-                >
-                  {{ t("analytics.detailedReport.averageOrder") }}
-                </th>
-              </tr>
-            </thead>
-            <tbody class="bg-white divide-y divide-gray-200">
-              <tr
-                v-for="day in dailyData"
-                :key="day.date"
-                class="hover:bg-gray-50"
-              >
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                  {{ day.date }}
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                  {{ day.orders }}
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                  {{ formatMoneyByCurrency(day.revenue) }}
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                  {{ formatMoneyByCurrency(day.averageOrder) }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+        </p>
+        <ul v-else class="space-y-2 px-4 pb-4 text-sm">
+          <li
+            v-for="period in businessHours"
+            :key="period.time"
+            class="flex items-center gap-3"
+            data-testid="analytics-hour"
+            :data-hour="period.time"
+          >
+            <span class="w-28 shrink-0 tabular-nums text-ios-secondary">
+              {{ period.time }}
+            </span>
+            <span class="h-2 flex-1 rounded-full bg-ios-bg">
+              <span
+                class="block h-2 rounded-full bg-primary-600"
+                :style="{ width: `${period.percentage}%` }"
+              />
+            </span>
+            <span class="w-14 shrink-0 text-end tabular-nums">
+              {{
+                t("analytics.businessHours.orders", { count: period.orders })
+              }}
+            </span>
+          </li>
+        </ul>
+      </section>
     </div>
+
+    <section class="ui-panel">
+      <h2 class="p-4 text-base font-semibold">
+        {{ t("analytics.detailedReport.title") }}
+      </h2>
+      <div
+        v-if="isLoading"
+        class="space-y-2 px-4 pb-4"
+        role="status"
+        :aria-label="t('analytics.loading')"
+      >
+        <div v-for="n in 3" :key="n" class="ui-skeleton h-11" />
+      </div>
+      <p
+        v-else-if="!dailyData.length"
+        class="px-4 pb-4 text-sm text-ios-secondary"
+      >
+        {{ t("analytics.noData") }}
+      </p>
+      <div v-else class="ui-table-scroll">
+        <table class="max-sm:!text-xs max-sm:[&_td]:px-2 max-sm:[&_th]:px-2">
+          <thead>
+            <tr>
+              <th>{{ t("analytics.detailedReport.date") }}</th>
+              <th class="text-end">
+                {{ t("analytics.detailedReport.orders") }}
+              </th>
+              <th class="text-end">
+                {{ t("analytics.detailedReport.revenue") }}
+              </th>
+              <th class="text-end">
+                {{ t("analytics.detailedReport.averageOrder") }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="day in dailyData" :key="day.date">
+              <td class="whitespace-nowrap">{{ day.date }}</td>
+              <td class="text-end">{{ day.orders }}</td>
+              <td class="text-end">{{ formatMoneyByCurrency(day.revenue) }}</td>
+              <td class="text-end">
+                {{ formatMoneyByCurrency(day.averageOrder) }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -409,15 +282,7 @@ import {
 import { buildBusinessHourSlots } from "@/utils/businessHourSlots";
 import { api } from "@/services/api";
 import { useAuthStore } from "@/stores/auth";
-import {
-  CurrencyDollarIcon,
-  ShoppingBagIcon,
-  CalculatorIcon,
-  TableCellsIcon,
-  ChartBarIcon,
-  DocumentArrowDownIcon,
-  ClockIcon,
-} from "@heroicons/vue/24/outline";
+import { DocumentArrowDownIcon } from "@heroicons/vue/24/outline";
 
 const { t } = useI18n();
 const authStore = useAuthStore();
@@ -553,40 +418,51 @@ const metrics = computed(() => ({
 // them here would silently understate a long selected period.
 const revenueTotals = computed(() => performanceData.value.totalRevenue);
 
-// Computed: order status distribution
+// Computed: order status distribution. "In progress" is everything neither
+// done nor cancelled, orders still waiting included.
 const orderStatusData = computed(() => {
   const total = performanceData.value.totalOrders || 0;
   const completed = performanceData.value.completedOrders || 0;
   const cancelled = performanceData.value.cancelledOrders || 0;
-  const inProgress = Math.max(0, total - completed - cancelled);
 
   return [
+    { name: t("analytics.orderStatus.delivered"), count: completed },
     {
-      name: t("analytics.orderStatus.delivered"),
-      count: completed,
-      color: "bg-green-100",
-      textColor: "text-green-700",
+      name: t("orders.stats.preparing"),
+      count: Math.max(0, total - completed - cancelled),
     },
-    {
-      name: t("analytics.orderStatus.preparing"),
-      count: inProgress,
-      color: "bg-blue-100",
-      textColor: "text-blue-700",
-    },
-    {
-      name: t("analytics.orderStatus.pending"),
-      count: 0,
-      color: "bg-amber-100",
-      textColor: "text-amber-700",
-    },
-    {
-      name: t("analytics.orderStatus.cancelled"),
-      count: cancelled,
-      color: "bg-red-100",
-      textColor: "text-red-700",
-    },
+    { name: t("analytics.orderStatus.cancelled"), count: cancelled },
   ];
 });
+
+const stats = computed(() => [
+  {
+    label: t("analytics.metrics.totalRevenue"),
+    value: formatMoneyByCurrency(revenueTotals.value),
+    change: formatGrowthByCurrency(performanceData.value.revenueGrowth),
+    down: performanceData.value.revenueGrowth.some((g) => g.percentage < 0),
+  },
+  {
+    label: t("analytics.metrics.totalOrders"),
+    value: metrics.value.totalOrders,
+    change: `${metrics.value.ordersChange >= 0 ? "+" : ""}${metrics.value.ordersChange.toFixed(1)}%`,
+    down: metrics.value.ordersChange < 0,
+  },
+  {
+    label: t("analytics.metrics.averageOrderValue"),
+    value: formatMoneyByCurrency(metrics.value.averageOrderValue),
+    change: formatGrowthByCurrency(
+      performanceData.value.averageOrderValueGrowth,
+    ),
+    down: performanceData.value.averageOrderValueGrowth.some(
+      (g) => g.percentage < 0,
+    ),
+  },
+  {
+    label: t("analytics.metrics.tableUtilization"),
+    value: `${metrics.value.tableUtilization}%`,
+  },
+]);
 
 // Computed: popular items
 const popularItems = computed(() => {
@@ -601,13 +477,17 @@ const popularItems = computed(() => {
     }));
 });
 
-// Computed: business hours from popular time slots
-const businessHours = computed(() =>
-  buildBusinessHourSlots(
+// Computed: business hours, from the first to the last slot with orders.
+const businessHours = computed(() => {
+  const slots = buildBusinessHourSlots(
     performanceData.value.popularTimeSlots || [],
-    selectedPeriod.value === "today",
-  ),
-);
+    true,
+  );
+  const first = slots.findIndex((slot) => slot.orders > 0);
+  let last = slots.length - 1;
+  while (last > first && slots[last].orders <= 0) last--;
+  return first < 0 ? [] : slots.slice(first, last + 1);
+});
 
 // Computed: revenue chart data
 const revenueChartData = computed(() => {
@@ -673,19 +553,12 @@ function formatGrowthByCurrency(
 ): string {
   if (growthRates.length === 0) return "—";
   return growthRates
-    .map(
-      ({ currency, percentage }) =>
-        `${percentage >= 0 ? "+" : ""}${percentage.toFixed(1)}% ${currency}`,
-    )
+    .map(({ currency, percentage }) => {
+      const change = `${percentage >= 0 ? "+" : ""}${percentage.toFixed(1)}%`;
+      return growthRates.length > 1 ? `${change} ${currency}` : change;
+    })
     .join(" · ");
 }
-
-// Business hour bar color
-const getBusinessHourColor = (percentage: number) => {
-  if (percentage >= 60) return "bg-green-500";
-  if (percentage >= 40) return "bg-yellow-500";
-  return "bg-red-500";
-};
 
 // Fetch all analytics data
 async function fetchAllData() {

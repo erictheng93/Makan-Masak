@@ -1,41 +1,29 @@
 <template>
-  <div v-if="alerts.length > 0" class="space-y-3">
-    <div
+  <ul class="ui-panel divide-y divide-ios-separator px-4">
+    <li
       v-for="(alert, index) in alerts"
       :key="index"
-      class="flex items-start gap-3 p-4 rounded-lg border"
-      :class="alertStyles[alert.severity]"
+      class="flex items-start gap-3 py-3"
     >
-      <div class="flex-shrink-0 mt-0.5">
-        <ExclamationTriangleIcon
-          v-if="alert.severity === 'critical'"
-          class="h-5 w-5 text-red-600"
-        />
-        <ExclamationCircleIcon
-          v-else-if="alert.severity === 'warning'"
-          class="h-5 w-5 text-yellow-600"
-        />
-        <InformationCircleIcon v-else class="h-5 w-5 text-blue-600" />
-      </div>
-      <div class="flex-1">
-        <div class="flex items-center gap-2">
-          <span
-            class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium"
-            :class="typeStyles[alert.type]"
-          >
+      <component
+        :is="severityIcons[alert.severity]"
+        class="mt-0.5 h-5 w-5 flex-shrink-0"
+        :class="severityColors[alert.severity]"
+        aria-hidden="true"
+      />
+      <div class="min-w-0 flex-1 text-sm">
+        <div class="flex flex-wrap items-center gap-2">
+          <span :class="typeStyles[alert.type]">
             {{ typeLabels[alert.type] }}
           </span>
-          <span class="text-sm font-medium text-gray-900">
+          <span class="font-medium">
             {{ alert.ingredientName || alert.menuItemName }}
           </span>
         </div>
-        <p class="mt-1 text-sm text-gray-600">{{ alertMessage(alert) }}</p>
+        <p class="mt-1 text-ios-secondary">{{ alertMessage(alert) }}</p>
       </div>
-    </div>
-  </div>
-  <div v-else class="text-center py-6 text-gray-500 text-sm">
-    {{ t("forecast.noAlerts") }}
-  </div>
+    </li>
+  </ul>
 </template>
 
 <script setup lang="ts">
@@ -59,24 +47,24 @@ function alertMessage(alert: ForecastAlert): string {
     : alert.message;
 }
 
-const alertStyles: Record<string, string> = {
-  critical: "bg-red-50 border-red-200",
-  warning: "bg-yellow-50 border-yellow-200",
-  info: "bg-blue-50 border-blue-200",
+const severityIcons = {
+  critical: ExclamationTriangleIcon,
+  warning: ExclamationCircleIcon,
+  info: InformationCircleIcon,
 };
 
-// Five alert types on a five-hue palette. `procurement_needed` was amber and
-// `high_demand` orange -- distinct in Tailwind's palette, identical in ours,
-// since amber resolves to orange here. It takes blue instead: it is the one
-// entry that asks for an action rather than reporting a condition.
-// `excess_stock` and `unusual_spike` are both teal data anomalies, so they
-// separate by depth rather than hue.
+const severityColors: Record<string, string> = {
+  critical: "text-ios-red",
+  warning: "text-ios-orange",
+  info: "text-ios-secondary",
+};
+
 const typeStyles: Record<string, string> = {
-  high_demand: "bg-orange-100 text-orange-800",
-  low_stock: "bg-red-100 text-red-800",
-  unusual_spike: "bg-teal-200 text-teal-900",
-  procurement_needed: "bg-blue-100 text-blue-800",
-  excess_stock: "bg-teal-100 text-teal-800",
+  high_demand: "badge badge-warning",
+  low_stock: "badge badge-danger",
+  unusual_spike: "badge badge-info",
+  procurement_needed: "badge badge-info",
+  excess_stock: "badge",
 };
 
 const typeLabels: Record<string, string> = {

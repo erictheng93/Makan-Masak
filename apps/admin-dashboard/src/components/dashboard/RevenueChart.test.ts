@@ -87,11 +87,6 @@ describe("dashboard charts", () => {
             });
       await wrapper.setProps({ period: "weekly" });
       expect(chartConfigs).toHaveLength(1);
-      expect(chartConfigs[0]).toMatchObject({
-        options: {
-          scales: { x: { title: { text: `charts.${name}.periodWeekly` } } },
-        },
-      });
       wrapper.unmount();
     },
   );

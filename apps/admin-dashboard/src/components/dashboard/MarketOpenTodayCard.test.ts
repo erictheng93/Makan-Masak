@@ -21,6 +21,10 @@ vi.mock("@/i18n", () => ({
 }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => authState }));
 vi.mock("@/services/marketsService", () => ({ marketsService }));
+const confirmModal = vi.hoisted(() => ({ confirm: vi.fn() }));
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
+  useConfirmModal: () => confirmModal,
+}));
 vi.mock("vue-router", () => ({
   RouterLink: { template: "<a><slot /></a>" },
 }));
@@ -92,7 +96,7 @@ describe("MarketOpenTodayCard", () => {
     marketsService.listRestaurantMemberships.mockResolvedValue([
       membership({ isOpenToday: true, openedAt: Date.now() }),
     ]);
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    confirmModal.confirm.mockResolvedValue(false);
 
     const wrapper = mount(MarketOpenTodayCard);
     await flushPromises();
@@ -100,9 +104,12 @@ describe("MarketOpenTodayCard", () => {
       .find('[data-testid="market-close-button-market-1"]')
       .trigger("click");
 
-    expect(confirm).toHaveBeenCalledOnce();
+    expect(confirmModal.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: "dashboard.marketOpenToday.confirmClose",
+      }),
+    );
     expect(marketsService.setMarketOpenToday).not.toHaveBeenCalled();
-    confirm.mockRestore();
   });
 
   it("closes only after confirmation", async () => {
@@ -114,7 +121,7 @@ describe("MarketOpenTodayCard", () => {
       openedAt: null,
       businessDate: "2026-09-28",
     });
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    confirmModal.confirm.mockResolvedValue(true);
 
     const wrapper = mount(MarketOpenTodayCard);
     await flushPromises();
@@ -133,7 +140,6 @@ describe("MarketOpenTodayCard", () => {
         .find('[data-testid="market-open-market-1"]')
         .attributes("data-status"),
     ).toBe("closed");
-    confirm.mockRestore();
   });
 
   it("stays hidden for shops not in any market and for staff roles", async () => {

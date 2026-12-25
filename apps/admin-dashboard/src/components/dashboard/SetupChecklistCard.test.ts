@@ -201,6 +201,16 @@ describe("SetupChecklistCard", () => {
     );
   });
 
+  it("shows placeholders, not failed checks, while the checks run", () => {
+    vi.mocked(api.get).mockReturnValue(new Promise(() => {}));
+    const wrapper = mount(SetupChecklistCard);
+
+    expect(wrapper.find('[role="status"]').exists()).toBe(true);
+    expect(wrapper.text()).not.toContain(
+      "dashboard.setupChecklist.unableToVerify",
+    );
+  });
+
   it("does not render after all essential setup is complete", async () => {
     mockChecklistRequests();
 

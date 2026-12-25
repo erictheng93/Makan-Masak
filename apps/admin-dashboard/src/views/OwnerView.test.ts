@@ -7,11 +7,10 @@ import { ownerService } from "@/services/ownerService";
 
 const apiGet = vi.hoisted(() => vi.fn());
 const authState = vi.hoisted(() => ({ restaurantId: "rest-1" }));
+const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock("vue-toastification", () => ({
-  useToast: () => ({ error: vi.fn(), success: vi.fn() }),
-}));
+vi.mock("vue-toastification", () => ({ useToast: () => toast }));
 vi.mock("@/i18n", () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }));
@@ -27,6 +26,7 @@ vi.mock("@/services/api", () => ({
 vi.mock("@/services/ownerService", () => ({
   ownerService: {
     listEmergencyAlerts: vi.fn().mockResolvedValue([]),
+    escalateEmergencyAlert: vi.fn().mockResolvedValue(undefined),
     getQuickActionRoute: vi.fn(),
   },
 }));
@@ -175,6 +175,28 @@ describe("OwnerView data loading", () => {
     expect(validateStatus(503)).toBe(true);
     expect(validateStatus(500)).toBe(false);
     expect(validateStatus(404)).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("says so when an alert has been escalated", async () => {
+    vi.mocked(ownerService.listEmergencyAlerts).mockResolvedValueOnce([
+      {
+        id: "alert-1",
+        type: "order_overdue",
+        params: {},
+        createdAt: 0,
+      } as never,
+    ]);
+    const wrapper = await mountView();
+
+    await wrapper.get('[data-testid="escalate-alert-1"]').trigger("click");
+    await flushPromises();
+
+    expect(ownerService.escalateEmergencyAlert).toHaveBeenCalledWith(
+      "alert-1",
+      "rest-1",
+    );
+    expect(toast.success).toHaveBeenCalledWith("owner.escalated");
     wrapper.unmount();
   });
 });

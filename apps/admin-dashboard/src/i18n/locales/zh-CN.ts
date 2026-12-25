@@ -2633,6 +2633,7 @@ const zhCN: Messages = {
     },
   },
   marketOpenReport: {
+    empty: "这段期间没有开店记录",
     pageTitle: "开店记录",
     title: "开店记录报表",
     market: "商圈",
@@ -2662,6 +2663,7 @@ const zhCN: Messages = {
     },
   },
   dashboard: {
+    waitingOrders: "待确认订单",
     title: "仪表板",
     marketOpenToday: {
       title: "今日营业",
@@ -2675,6 +2677,7 @@ const zhCN: Messages = {
       report: "开店记录",
     },
     setupChecklist: {
+      doneCount: "{count} 项已完成",
       title: "完成店铺设置",
       description: "开店前请完成这些基本项目。",
       dismiss: "关闭",
@@ -2869,6 +2872,7 @@ const zhCN: Messages = {
     },
   },
   owner: {
+    escalated: "已升级处理",
     kpi: {
       todayRevenue: "今日营收",
       todayOrders: "今日订单",
@@ -5562,6 +5566,7 @@ const zhCN: Messages = {
     submitError: "表单提交失败",
   },
   realtimeNotification: {
+    title: "实时通知",
     mute: "静音",
     unmute: "开启音效",
     orderNotifications: "订单通知",
@@ -5703,6 +5708,8 @@ const zhCN: Messages = {
     noRecipeEntries: "尚未添加食材。请在上方搜索并添加食材。",
   },
   forecast: {
+    generating: "生成中…",
+    accuracyLoadFailed: "无法载入准确率数据",
     title: "需求预测",
     subtitle: "AI 驱动的菜品与食材需求预测",
     generate: "生成预测",

@@ -1,73 +1,45 @@
 <template>
-  <div class="ui-panel overflow-hidden">
-    <div class="px-6 py-4 border-b border-gray-200">
-      <h3 class="text-lg font-medium text-gray-900">
+  <section class="ui-panel">
+    <div class="p-4">
+      <h2 class="text-base font-semibold">
         {{ t("forecast.accuracyReport") }}
-      </h3>
-      <p class="text-sm text-gray-500">
+      </h2>
+      <p class="text-xs text-ios-secondary">
         {{ t("forecast.accuracyDescription") }}
       </p>
     </div>
-    <div v-if="loading" class="flex justify-center py-12">
-      <div
-        class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"
-      ></div>
+    <div v-if="loading && items.length === 0" class="space-y-3 p-4 pt-0">
+      <div v-for="n in 5" :key="n" class="ui-skeleton h-10" />
     </div>
-    <table v-else class="min-w-full divide-y divide-gray-200">
-      <thead class="bg-gray-50">
-        <tr>
-          <th
-            class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase"
-          >
-            {{ t("forecast.menuItem") }}
-          </th>
-          <th
-            class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase"
-          >
-            {{ t("forecast.predicted") }}
-          </th>
-          <th
-            class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase"
-          >
-            {{ t("forecast.actual") }}
-          </th>
-          <th
-            class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase"
-          >
-            {{ t("forecast.deviation") }}
-          </th>
-        </tr>
-      </thead>
-      <tbody class="divide-y divide-gray-200">
-        <tr
-          v-for="item in items"
-          :key="item.menuItemId"
-          class="hover:bg-gray-50"
-        >
-          <td class="px-6 py-4 text-sm font-medium text-gray-900">
-            {{ item.menuItemName }}
-          </td>
-          <td class="px-6 py-4 text-sm text-right text-gray-700">
-            {{ item.predicted }}
-          </td>
-          <td class="px-6 py-4 text-sm text-right text-gray-700">
-            {{ item.actual }}
-          </td>
-          <td
-            class="px-6 py-4 text-sm text-right font-medium"
-            :class="deviationColor(item.deviation)"
-          >
-            {{ item.deviation.toFixed(1) }}%
-          </td>
-        </tr>
-        <tr v-if="items.length === 0">
-          <td colspan="4" class="px-6 py-8 text-center text-gray-500">
-            {{ t("forecast.noAccuracyData") }}
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+    <div v-else-if="items.length === 0" class="ui-empty-state">
+      <p>{{ t("forecast.noAccuracyData") }}</p>
+    </div>
+    <div v-else class="ui-table-scroll">
+      <table class="max-sm:!text-xs max-sm:[&_:is(th,td)]:!px-2">
+        <thead>
+          <tr>
+            <th>{{ t("forecast.menuItem") }}</th>
+            <th class="!text-end">{{ t("forecast.predicted") }}</th>
+            <th class="!text-end">{{ t("forecast.actual") }}</th>
+            <th class="!text-end">{{ t("forecast.deviation") }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="item in items" :key="item.menuItemId">
+            <td class="font-medium">{{ item.menuItemName }}</td>
+            <td class="!text-end tabular-nums">{{ item.predicted }}</td>
+            <td class="!text-end tabular-nums">{{ item.actual }}</td>
+            <td
+              class="!text-end font-medium tabular-nums"
+              :class="deviationColor(item.deviation)"
+            >
+              {{ item.deviation.toFixed(1) }}%
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -82,8 +54,8 @@ defineProps<{
 }>();
 
 function deviationColor(deviation: number): string {
-  if (deviation <= 10) return "text-green-600";
-  if (deviation <= 25) return "text-yellow-600";
-  return "text-red-600";
+  if (deviation <= 10) return "";
+  if (deviation <= 25) return "text-ios-orange";
+  return "text-ios-red";
 }
 </script>

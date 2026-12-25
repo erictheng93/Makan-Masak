@@ -2825,6 +2825,7 @@ const zhTWCore = {
     },
   },
   marketOpenReport: {
+    empty: "這段期間沒有開店紀錄",
     pageTitle: "開店紀錄",
     title: "開店紀錄報表",
     market: "商圈",
@@ -2854,6 +2855,7 @@ const zhTWCore = {
     },
   },
   dashboard: {
+    waitingOrders: "待確認訂單",
     title: "儀表板",
     marketOpenToday: {
       title: "今日營業",
@@ -2867,6 +2869,7 @@ const zhTWCore = {
       report: "開店紀錄",
     },
     setupChecklist: {
+      doneCount: "{count} 項已完成",
       title: "完成店家設定",
       description: "開店前請完成這些基本項目。",
       dismiss: "關閉",
@@ -3070,6 +3073,7 @@ const zhTWCore = {
 
   // 店主儀表板
   owner: {
+    escalated: "已升級處理",
     kpi: {
       todayRevenue: "今日營收",
       todayOrders: "今日訂單",
@@ -5704,6 +5708,7 @@ const zhTWCore = {
 
   // 即時通知面板
   realtimeNotification: {
+    title: "即時通知",
     mute: "靜音",
     unmute: "開啟音效",
     orderNotifications: "訂單通知",
@@ -5980,6 +5985,8 @@ const zhTWCore = {
 
   // 需求預測
   forecast: {
+    generating: "產生中…",
+    accuracyLoadFailed: "無法載入準確率資料",
     title: "需求預測",
     subtitle: "AI 驅動的菜品與食材需求預測",
     generate: "產生預測",

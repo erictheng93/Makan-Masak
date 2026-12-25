@@ -2793,6 +2793,7 @@ const enUS: Messages = {
     },
   },
   marketOpenReport: {
+    empty: "No opening records in this period",
     pageTitle: "Open-day report",
     title: "Stall open-day report",
     market: "Market",
@@ -2823,6 +2824,7 @@ const enUS: Messages = {
     },
   },
   dashboard: {
+    waitingOrders: "Orders to confirm",
     title: "Dashboard",
     marketOpenToday: {
       title: "Open today",
@@ -2837,6 +2839,7 @@ const enUS: Messages = {
       report: "Open-day report",
     },
     setupChecklist: {
+      doneCount: "{count} completed",
       title: "Finish setting up your shop",
       description: "Complete these essentials before opening.",
       dismiss: "Dismiss",
@@ -3036,6 +3039,7 @@ const enUS: Messages = {
     },
   },
   owner: {
+    escalated: "Alert escalated",
     kpi: {
       todayRevenue: "Today's Revenue",
       todayOrders: "Today's Orders",
@@ -5722,6 +5726,7 @@ const enUS: Messages = {
     submitError: "Form submission failed",
   },
   realtimeNotification: {
+    title: "Live events",
     mute: "Mute",
     unmute: "Unmute",
     orderNotifications: "Order Notifications",
@@ -5985,6 +5990,8 @@ const enUS: Messages = {
       "No ingredients added yet. Search and add ingredients above.",
   },
   forecast: {
+    generating: "Generating…",
+    accuracyLoadFailed: "Couldn’t load accuracy data",
     title: "Demand Forecast",
     subtitle: "AI-powered demand prediction for menu items and ingredients",
     generate: "Generate Forecast",

@@ -2695,6 +2695,7 @@ const jaJP: Messages = {
     },
   },
   marketOpenReport: {
+    empty: "この期間の開店記録はありません",
     pageTitle: "Open-day report",
     title: "Stall open-day report",
     market: "Market",
@@ -2725,6 +2726,7 @@ const jaJP: Messages = {
     },
   },
   dashboard: {
+    waitingOrders: "確認待ちの注文",
     title: "ダッシュボード",
     marketOpenToday: {
       title: "Open today",
@@ -2739,6 +2741,7 @@ const jaJP: Messages = {
       report: "Open-day report",
     },
     setupChecklist: {
+      doneCount: "{count} 件完了",
       title: "店舗設定を完了",
       description: "営業開始前に基本項目を完了してください。",
       dismiss: "閉じる",
@@ -2938,6 +2941,7 @@ const jaJP: Messages = {
     },
   },
   owner: {
+    escalated: "エスカレーションしました",
     kpi: {
       todayRevenue: "本日の売上",
       todayOrders: "本日の注文数",
@@ -5722,6 +5726,7 @@ const jaJP: Messages = {
     submitError: "フォームの送信に失敗しました",
   },
   realtimeNotification: {
+    title: "リアルタイム通知",
     mute: "ミュート",
     unmute: "ミュート解除",
     orderNotifications: "注文通知",
@@ -5864,6 +5869,8 @@ const jaJP: Messages = {
       "食材がまだ追加されていません。上から検索して追加してください。",
   },
   forecast: {
+    generating: "生成中…",
+    accuracyLoadFailed: "精度データを読み込めませんでした",
     title: "需要予測",
     subtitle: "AIによるメニューと食材の需要予測",
     generate: "予測を生成",

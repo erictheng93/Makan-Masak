@@ -1,80 +1,108 @@
 <template>
-  <section class="ui-panel p-6" aria-labelledby="open-report-title">
-    <div class="flex flex-wrap items-end justify-between gap-4">
-      <h2 id="open-report-title" class="text-lg font-semibold text-ios-text">
+  <section class="ui-panel" aria-labelledby="open-report-title">
+    <div class="ui-toolbar justify-between p-4">
+      <h2 id="open-report-title" class="text-base font-semibold">
         {{ t("marketOpenReport.title") }}
       </h2>
-      <div class="flex flex-wrap items-end gap-3">
-        <label class="text-sm text-ios-secondary">
-          {{ t("marketOpenReport.from") }}
-          <input
-            v-model="from"
-            type="date"
-            data-testid="open-report-from"
-            class="mt-1"
-            @change="load"
-          />
-        </label>
-        <label class="text-sm text-ios-secondary">
-          {{ t("marketOpenReport.to") }}
-          <input
-            v-model="to"
-            type="date"
-            data-testid="open-report-to"
-            class="mt-1"
-            @change="load"
-          />
-        </label>
-        <div class="flex rounded-full bg-ios-bg p-1" role="tablist">
-          <button
-            v-for="option in views"
-            :key="option"
-            type="button"
-            role="tab"
-            :aria-selected="view === option"
-            :data-testid="`open-report-view-${option}`"
-            class="min-h-9 rounded-full px-4 text-sm font-medium transition-colors duration-200 ease-out"
-            :class="
-              view === option
-                ? 'bg-white text-ios-text shadow-ios-card'
-                : 'text-ios-secondary'
-            "
-            @click="view = option"
-          >
-            {{ t(`marketOpenReport.view.${option}`) }}
-          </button>
-        </div>
+      <button
+        type="button"
+        data-testid="open-report-export"
+        :disabled="!report"
+        class="btn-secondary"
+        @click="exportCsv"
+      >
+        {{ t("marketOpenReport.export") }}
+      </button>
+    </div>
+    <div class="ui-toolbar px-4 pb-4">
+      <div class="ui-tabs" role="tablist">
         <button
+          v-for="option in views"
+          :key="option"
           type="button"
-          data-testid="open-report-export"
-          :disabled="!report"
-          class="btn-primary"
-          @click="exportCsv"
+          role="tab"
+          :aria-selected="view === option"
+          :data-testid="`open-report-view-${option}`"
+          @click="view = option"
         >
-          {{ t("marketOpenReport.export") }}
+          {{ t(`marketOpenReport.view.${option}`) }}
         </button>
       </div>
+      <label class="flex items-center gap-2 text-sm">
+        {{ t("marketOpenReport.from") }}
+        <input
+          v-model="from"
+          type="date"
+          data-testid="open-report-from"
+          @change="load"
+        />
+      </label>
+      <label class="flex items-center gap-2 text-sm">
+        {{ t("marketOpenReport.to") }}
+        <input
+          v-model="to"
+          type="date"
+          data-testid="open-report-to"
+          @change="load"
+        />
+      </label>
     </div>
 
-    <p v-if="loadFailed" role="alert" class="mt-4 text-sm text-ios-red">
+    <p v-if="loadFailed" role="alert" class="px-4 pb-4 text-sm text-ios-red">
       {{ t("marketOpenReport.loadFailed") }}
     </p>
-    <p v-if="exportFailed" role="alert" class="mt-4 text-sm text-ios-red">
+    <p v-if="exportFailed" role="alert" class="px-4 pb-4 text-sm text-ios-red">
       {{ t("marketOpenReport.exportFailed") }}
     </p>
 
-    <div v-if="report" class="mt-4 overflow-x-auto">
-      <table v-if="view === 'daily'" class="w-full text-left text-sm">
-        <thead class="text-xs text-ios-secondary">
+    <div v-if="!report && !loadFailed" class="space-y-3 p-4 pt-0">
+      <div v-for="n in 4" :key="n" class="ui-skeleton h-10" />
+    </div>
+    <div v-else-if="report && report[view].length === 0" class="ui-empty-state">
+      <p>{{ t("marketOpenReport.empty") }}</p>
+    </div>
+
+    <!-- 手機：一列一格 -->
+    <ul
+      v-else-if="report && isCompact"
+      class="divide-y divide-ios-separator px-4"
+    >
+      <li
+        v-for="row in compactRows"
+        :key="row.testid"
+        :data-testid="row.testid"
+        :data-auto-closed="row.autoClosed"
+        class="py-3 text-sm"
+      >
+        <div class="flex justify-between gap-3 font-semibold">
+          <span>{{ row.title }}</span>
+          <span class="tabular-nums">{{ row.revenue }}</span>
+        </div>
+        <dl class="grid grid-cols-2 gap-x-4 text-xs">
+          <div
+            v-for="[label, value] in row.fields"
+            :key="label"
+            class="flex justify-between gap-2"
+          >
+            <dt class="text-ios-secondary">{{ label }}</dt>
+            <dd class="text-end tabular-nums">{{ value }}</dd>
+          </div>
+        </dl>
+      </li>
+    </ul>
+
+    <div v-else-if="report" class="ui-table-scroll">
+      <table v-if="view === 'daily'">
+        <thead>
           <tr>
-            <th class="py-2 pr-4">{{ t("marketOpenReport.col.date") }}</th>
-            <th class="py-2 pr-4">{{ t("marketOpenReport.col.vendor") }}</th>
-            <th class="py-2 pr-4">{{ t("marketOpenReport.col.opened") }}</th>
-            <th class="py-2 pr-4">{{ t("marketOpenReport.col.closed") }}</th>
-            <th class="py-2 pr-4">{{ t("marketOpenReport.col.hours") }}</th>
-            <th class="py-2 pr-4">{{ t("marketOpenReport.col.openedBy") }}</th>
-            <th class="py-2 pr-4">{{ t("marketOpenReport.col.orders") }}</th>
-            <th class="py-2">{{ t("marketOpenReport.col.revenue") }}</th>
+            <th>{{ t("marketOpenReport.col.date") }}</th>
+            <th>{{ t("marketOpenReport.col.vendor") }}</th>
+            <th>{{ t("marketOpenReport.col.opened") }}</th>
+            <th>{{ t("marketOpenReport.col.closed") }}</th>
+            <th class="!text-end">{{ t("marketOpenReport.col.hours") }}</th>
+            <th>{{ t("marketOpenReport.col.openedBy") }}</th>
+            <th class="!text-end">{{ t("marketOpenReport.col.orders") }}</th>
+            <th class="!text-end">{{ t("marketOpenReport.col.revenue") }}</th>
           </tr>
         </thead>
         <tbody>
@@ -84,38 +112,38 @@
             :data-testid="`open-report-daily-${row.restaurantId}-${row.businessDate}`"
             :data-auto-closed="String(row.autoClosed)"
           >
-            <td class="py-2 pr-4">{{ row.businessDate }}</td>
-            <td class="py-2 pr-4">{{ vendorLabel(row) }}</td>
-            <td class="py-2 pr-4">
+            <td class="whitespace-nowrap">{{ row.businessDate }}</td>
+            <td>{{ vendorLabel(row) }}</td>
+            <td class="tabular-nums">
               {{ localTime(row.firstOpenedAtMs, row.offsetMinutes) }}
             </td>
-            <td class="py-2 pr-4">
+            <td class="tabular-nums">
               {{ localTime(row.lastClosedAtMs, row.offsetMinutes) }}
-              <span
-                v-if="row.autoClosed"
-                class="ml-1 text-xs text-ios-secondary"
-                >{{ t("marketOpenReport.autoClosed") }}</span
-              >
+              <span v-if="row.autoClosed" class="badge ms-1">
+                {{ t("marketOpenReport.autoClosed") }}
+              </span>
             </td>
-            <td class="py-2 pr-4">{{ hours(row.openMinutes) }}</td>
-            <td class="py-2 pr-4">{{ row.openedBy ?? "" }}</td>
-            <td class="py-2 pr-4">{{ row.orderCount }}</td>
-            <td class="py-2">{{ money(row.revenueCents, row.currency) }}</td>
+            <td class="!text-end tabular-nums">{{ hours(row.openMinutes) }}</td>
+            <td>{{ row.openedBy ?? "" }}</td>
+            <td class="!text-end tabular-nums">{{ row.orderCount }}</td>
+            <td class="!text-end tabular-nums">
+              {{ money(row.revenueCents, row.currency) }}
+            </td>
           </tr>
         </tbody>
       </table>
 
-      <table v-else class="w-full text-left text-sm">
-        <thead class="text-xs text-ios-secondary">
+      <table v-else>
+        <thead>
           <tr>
-            <th class="py-2 pr-4">{{ t("marketOpenReport.col.vendor") }}</th>
-            <th class="py-2 pr-4">{{ t("marketOpenReport.col.openDays") }}</th>
-            <th class="py-2 pr-4">
+            <th>{{ t("marketOpenReport.col.vendor") }}</th>
+            <th class="!text-end">{{ t("marketOpenReport.col.openDays") }}</th>
+            <th class="!text-end">
               {{ t("marketOpenReport.col.attendance") }}
             </th>
-            <th class="py-2 pr-4">{{ t("marketOpenReport.col.avgHours") }}</th>
-            <th class="py-2 pr-4">{{ t("marketOpenReport.col.orders") }}</th>
-            <th class="py-2">{{ t("marketOpenReport.col.revenue") }}</th>
+            <th class="!text-end">{{ t("marketOpenReport.col.avgHours") }}</th>
+            <th class="!text-end">{{ t("marketOpenReport.col.orders") }}</th>
+            <th class="!text-end">{{ t("marketOpenReport.col.revenue") }}</th>
           </tr>
         </thead>
         <tbody>
@@ -124,20 +152,20 @@
             :key="row.restaurantId"
             :data-testid="`open-report-summary-${row.restaurantId}`"
           >
-            <td class="py-2 pr-4">{{ vendorLabel(row) }}</td>
-            <td class="py-2 pr-4">
+            <td>{{ vendorLabel(row) }}</td>
+            <td class="!text-end tabular-nums">
               {{ row.openDays }} / {{ row.expectedDays }}
             </td>
-            <td class="py-2 pr-4">
-              {{
-                row.attendanceRate === null
-                  ? "—"
-                  : `${Math.round(row.attendanceRate * 100)}%`
-              }}
+            <td class="!text-end tabular-nums">
+              {{ percent(row.attendanceRate) }}
             </td>
-            <td class="py-2 pr-4">{{ hours(row.avgOpenMinutes) }}</td>
-            <td class="py-2 pr-4">{{ row.orderCount }}</td>
-            <td class="py-2">{{ money(row.revenueCents, row.currency) }}</td>
+            <td class="!text-end tabular-nums">
+              {{ hours(row.avgOpenMinutes) }}
+            </td>
+            <td class="!text-end tabular-nums">{{ row.orderCount }}</td>
+            <td class="!text-end tabular-nums">
+              {{ money(row.revenueCents, row.currency) }}
+            </td>
           </tr>
         </tbody>
       </table>
@@ -146,10 +174,11 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { formatCurrency } from "@makanmasak/utils";
 import type { CurrencyCode } from "@makanmasak/shared-types";
 import { useI18n } from "@/i18n";
+import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import {
   marketsService,
   type MarketOpenReport,
@@ -159,6 +188,7 @@ import {
 const props = defineProps<{ scope: MarketOpenReportScope }>();
 
 const { t } = useI18n();
+const isCompact = useIsCompactViewport();
 const views = ["daily", "summary"] as const;
 const view = ref<(typeof views)[number]>("daily");
 // ponytail: the viewer's local calendar date. It never falls before the stall's
@@ -230,6 +260,48 @@ function hours(minutes: number) {
 function money(cents: number, currency: string) {
   return formatCurrency(cents / 100, currency as CurrencyCode);
 }
+
+function percent(rate: number | null) {
+  return rate === null ? "—" : `${Math.round(rate * 100)}%`;
+}
+
+const compactRows = computed(() => {
+  const col = (key: string) => t(`marketOpenReport.col.${key}`);
+  if (!report.value) return [];
+  if (view.value === "daily") {
+    return report.value.daily.map((row) => ({
+      testid: `open-report-daily-${row.restaurantId}-${row.businessDate}`,
+      autoClosed: String(row.autoClosed),
+      title: `${row.businessDate} ${vendorLabel(row)}`,
+      revenue: money(row.revenueCents, row.currency),
+      fields: [
+        [col("opened"), localTime(row.firstOpenedAtMs, row.offsetMinutes)],
+        [
+          col("closed"),
+          [
+            localTime(row.lastClosedAtMs, row.offsetMinutes),
+            row.autoClosed ? t("marketOpenReport.autoClosed") : "",
+          ].join(" "),
+        ],
+        [col("hours"), hours(row.openMinutes)],
+        [col("orders"), row.orderCount],
+        [col("openedBy"), row.openedBy ?? ""],
+      ],
+    }));
+  }
+  return report.value.summary.map((row) => ({
+    testid: `open-report-summary-${row.restaurantId}`,
+    autoClosed: undefined,
+    title: vendorLabel(row),
+    revenue: money(row.revenueCents, row.currency),
+    fields: [
+      [col("openDays"), `${row.openDays} / ${row.expectedDays}`],
+      [col("attendance"), percent(row.attendanceRate)],
+      [col("avgHours"), hours(row.avgOpenMinutes)],
+      [col("orders"), row.orderCount],
+    ],
+  }));
+});
 
 onMounted(load);
 // Keyed on the values: parents pass `scope` as an inline object, so a fresh

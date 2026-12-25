@@ -170,4 +170,28 @@ describe("ForecastView", () => {
     await flushPromises();
     expect(wrapper.text()).toContain("forecast.ingredientLoadFailed");
   });
+
+  it("shows a single empty state when there is nothing to forecast", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    expect(wrapper.find('[data-testid="forecast-empty"]').exists()).toBe(true);
+    expect(wrapper.find("forecast-table-stub").exists()).toBe(false);
+    expect(wrapper.find("forecast-alerts-stub").exists()).toBe(false);
+  });
+
+  it("shows an accuracy load failure with a retry instead of no data", async () => {
+    api.getAccuracy.mockRejectedValueOnce(new Error("offline"));
+    api.getAccuracy.mockResolvedValue([]);
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.get('[data-testid="forecast-accuracy-tab"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("forecast.accuracyLoadFailed");
+    await wrapper
+      .get('[data-testid="forecast-accuracy-retry"]')
+      .trigger("click");
+    await flushPromises();
+    expect(api.getAccuracy).toHaveBeenCalledTimes(2);
+    expect(wrapper.text()).not.toContain("forecast.accuracyLoadFailed");
+  });
 });
