@@ -22,11 +22,10 @@
       >
         <img
           v-if="item.imageUrl"
-          v-bind="featuredImage"
+          v-bind="{ ...featuredImage, ...imagePriority }"
           :alt="getLocalizedMenuName(item, currentLanguage)"
           width="320"
           height="160"
-          loading="lazy"
           decoding="async"
           class="w-full h-full object-cover lazy-image"
         />
@@ -207,11 +206,10 @@
             >
               <img
                 v-if="item.imageUrl"
-                v-bind="listImage"
+                v-bind="{ ...listImage, ...imagePriority }"
                 :alt="getLocalizedMenuName(item, currentLanguage)"
                 width="80"
                 height="80"
-                loading="lazy"
                 decoding="async"
                 class="w-full h-full object-cover lazy-image"
               />
@@ -406,6 +404,8 @@ const props = defineProps<{
   item: MenuItem;
   isFeatured?: boolean;
   anchorId?: string | null;
+  /** Order of the card on the first screen, from 0. Omit for cards below it. */
+  screenPosition?: number;
   /**
    * The channel this card is shown in cannot take orders right now — the shop
    * has QR ordering switched off, or the code that got the customer here has
@@ -431,6 +431,16 @@ const emits = defineEmits<{
 
 const { t, tWithParams, currentLanguage } = useI18n();
 const { formatPrice } = useCurrency();
+
+// Images of the first screenful load at once; the rest wait for scrolling.
+const EAGER_IMAGES = 4;
+const imagePriority = computed(() => ({
+  loading:
+    (props.screenPosition ?? EAGER_IMAGES) < EAGER_IMAGES
+      ? ("eager" as const)
+      : ("lazy" as const),
+  fetchpriority: props.screenPosition === 0 ? ("high" as const) : undefined,
+}));
 
 // Computed
 const resolvedAnchorId = computed(() =>

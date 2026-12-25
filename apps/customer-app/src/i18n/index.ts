@@ -7,6 +7,7 @@ import {
   type LocaleInfo,
 } from "@makanmasak/i18n/types";
 import english from "@/locales/en";
+import traditionalChinese from "@/locales/zh-TW";
 
 type I18nInstance = ReturnType<typeof createI18n> & {
   global: ReturnType<typeof createI18n>["global"] & {
@@ -15,7 +16,6 @@ type I18nInstance = ReturnType<typeof createI18n> & {
 };
 
 const loaders = {
-  "zh-TW": () => import("@/locales/zh-TW"),
   "zh-CN": () => import("@/locales/zh-CN"),
   "ms-MY": () => import("@/locales/ms-MY"),
   "id-ID": () => import("@/locales/id-ID"),
@@ -35,12 +35,13 @@ export const i18n = createI18n({
   locale: "en-US",
   fallbackLocale: "en-US",
   globalInjection: true,
-  messages: { "en-US": english } as never,
+  // Most diners read zh-TW: bundling it saves a request before first paint.
+  messages: { "en-US": english, "zh-TW": traditionalChinese } as never,
 }) as I18nInstance;
 
 export async function loadLanguage(language: SupportedLanguage) {
-  if (language === "en-US" || i18n.global.availableLocales.includes(language))
-    return;
+  if (language === "en-US" || language === "zh-TW") return;
+  if (i18n.global.availableLocales.includes(language)) return;
   const messages = await loaders[language]();
   i18n.global.setLocaleMessage(language, messages.default as never);
 }

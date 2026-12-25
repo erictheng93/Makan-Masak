@@ -741,7 +741,7 @@ const statusFilter = ref("");
 const typeFilter = ref("");
 const sourceFilter = ref("");
 const selectedOrder = ref<Order | null>(null);
-const isLoading = computed(() => orderStore.isLoading);
+const isLoading = computed(() => orderStore.isLoading || waiting.value);
 const isEditingItems = ref(false);
 
 /**
@@ -1127,7 +1127,7 @@ const getTypeText = (type: string) => {
 // with the socket down it polls every 30s as before.
 const refetchOrdersAndStats = () =>
   Promise.all([orderStore.refetchOrders(), refreshOrderStats()]);
-const { isLive } = useLiveOrderRefresh(refetchOrdersAndStats);
+const { isLive, load, waiting } = useLiveOrderRefresh(refetchOrdersAndStats);
 const ordersPoller = createVisibilityAwarePoller({
   intervalMs: 30_000,
   isLive,
@@ -1149,7 +1149,7 @@ watch(
 
 // 生命周期
 onMounted(() => {
-  refreshOrders();
+  load(refreshOrders);
   ordersPoller.start();
 });
 onBeforeUnmount(() => ordersPoller.stop());

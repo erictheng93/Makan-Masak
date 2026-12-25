@@ -48,14 +48,15 @@ export default defineConfig({
         ],
         skipWaiting: true,
         clientsClaim: true,
-        // App shell only: root files (index.html, icons, push/cleanup scripts)
-        // plus the entry and the shared chunks index.html modulepreloads.
+        // Offline shell only: index.html, favicons, the entry and the shared
+        // chunks index.html modulepreloads. Install/share/notification images
+        // and the importScripts() files are not needed from the cache.
         // Route chunks and lazy libraries (maplibre, zxing, pmtiles...) are
         // cached on first use by the /assets/ rule below. A new eager
         // chunk must be added here, otherwise it is only runtime-cached.
         globPatterns: [
-          "*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff2}",
-          "assets/{index,rolldown-runtime,helpers,src,api,i18n,vendor,vue-core,vue-router,vue-i18n,intlify,pinia,tanstack-query,heroicons,zod,axios}-*.{js,css}",
+          "{index.html,favicon.ico,favicon.svg}",
+          "assets/{index,theme-boot,rolldown-runtime,helpers,src,api,i18n,vendor,vue-core,vue-router,vue-i18n,intlify,pinia,tanstack-query,heroicons,zod,axios}-*.{js,css}",
         ],
         runtimeCaching: [
           // Hashed, immutable build output. Only 200s are stored: the Pages
@@ -90,7 +91,7 @@ export default defineConfig({
           },
         ],
       },
-      includeAssets: ["favicon.ico", "apple-touch-icon.png", "masked-icon.svg"],
+      includeManifestIcons: false,
       manifest: {
         name: "MakanMasak - 點餐系統",
         short_name: "MakanMasak",
@@ -227,6 +228,12 @@ export default defineConfig({
                 }
 
                 // Utils - keep commonly used together
+                if (
+                  id.includes("node_modules/qrcode") ||
+                  id.includes("node_modules/@chenfengyuan/vue-qrcode")
+                ) {
+                  return "qrcode";
+                }
                 if (id.includes("node_modules/axios/")) {
                   return "axios";
                 }

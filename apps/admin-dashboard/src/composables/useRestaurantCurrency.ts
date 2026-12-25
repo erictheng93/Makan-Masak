@@ -1,7 +1,7 @@
 import { watch } from "vue";
 import { api } from "@/services/api";
 import { useAuthStore } from "@/stores/auth";
-import { normalizeCurrencyCode } from "@makanmasak/utils";
+import { normalizeCurrencyCode } from "@makanmasak/utils/currency";
 import {
   clearRestaurantCurrency,
   getRestaurantCurrencyOwner,

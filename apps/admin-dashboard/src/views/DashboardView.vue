@@ -345,7 +345,7 @@ const revenueChartPeriod = ref<DashboardChartPeriod>("daily");
 const ordersChartPeriod = ref<DashboardChartPeriod>("daily");
 
 const user = computed(() => authStore.user);
-const isLoading = computed(() => dashboardStore.isLoading);
+const isLoading = computed(() => dashboardStore.isLoading || waiting.value);
 const canAccessAdminFeatures = computed(() => authStore.canAccessAdminFeatures);
 
 // Dashboard stats
@@ -434,7 +434,7 @@ const navigateToOrder = () => {
 // background tab. Poll the same refreshData the button uses instead.
 // These numbers only move when an order does, so while the socket is up order
 // events drive the refresh and the poll is a 5-minute safety net.
-const { isLive } = useLiveOrderRefresh(() => refreshData());
+const { isLive, load, waiting } = useLiveOrderRefresh(() => refreshData());
 const dashboardPoller = createVisibilityAwarePoller({
   intervalMs: 30_000,
   isLive,
@@ -446,7 +446,7 @@ const dashboardPoller = createVisibilityAwarePoller({
 
 onMounted(() => {
   dashboardPoller.start();
-  return refreshData();
+  load(refreshData);
 });
 
 onUnmounted(() => {

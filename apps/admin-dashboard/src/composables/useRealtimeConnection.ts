@@ -5,7 +5,7 @@ import {
   type OrderStatus,
   type RealtimeEvent,
 } from "@makanmasak/shared-types";
-import { isTokenExpired } from "@makanmasak/utils";
+import { isTokenExpired } from "@makanmasak/utils/token";
 import { t } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
 import { useNotificationStore } from "@/stores/notification";
@@ -139,13 +139,9 @@ export function useRealtimeConnection() {
             ? (order.status as OrderStatus)
             : undefined;
 
-      const merged = orderStore.applyOrderStatusEvent(orderId, status);
-      // Only a NEW_ORDER is legitimately absent from the loaded list. Anything
-      // else that misses is an order outside the current page -- leave it be
-      // rather than refetching on every event the shop isn't looking at.
-      if (!merged && event.type === RealtimeEventType.NEW_ORDER) {
-        void orderStore.refetchOrders();
-      }
+      // Patches the loaded row at once. Refetching (a new order) is the open
+      // view's job, through useLiveOrderRefresh.
+      orderStore.applyOrderStatusEvent(orderId, status);
     }
 
     if (event.type === RealtimeEventType.NEW_ORDER) {
