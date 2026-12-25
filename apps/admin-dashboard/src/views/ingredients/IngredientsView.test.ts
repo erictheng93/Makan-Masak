@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { flushPromises, mount } from "@vue/test-utils";
+import { config, flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import IngredientsView from "./IngredientsView.vue";
 import type { IngredientDefinitionResponse } from "@makanmasak/shared-types";
@@ -47,6 +47,12 @@ vi.mock("@makanmasak/shared/utils/user-facing-error", () => ({
     _t: unknown,
     options: { fallbackKey: string },
   ) => ({ message: options.fallbackKey }),
+}));
+
+config.global.stubs = { teleport: true };
+
+vi.mock("vue-toastification", () => ({
+  useToast: () => ({ success: vi.fn(), error: vi.fn() }),
 }));
 
 function ingredient(id: number, name: string): IngredientDefinitionResponse {

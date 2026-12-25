@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { mount } from "@vue/test-utils";
+import { config, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import RecipeEditor from "./RecipeEditor.vue";
 import type { RecipeEntryResponse } from "@makanmasak/shared-types";
 
 vi.mock("@/i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+
+config.global.stubs = { teleport: true };
 
 function entry(): RecipeEntryResponse {
   return {

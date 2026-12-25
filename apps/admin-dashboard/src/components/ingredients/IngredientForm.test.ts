@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { mount } from "@vue/test-utils";
+import { config, mount } from "@vue/test-utils";
 import { ref } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import IngredientForm from "./IngredientForm.vue";
@@ -9,6 +9,8 @@ import type { IngredientDefinitionResponse } from "@makanmasak/shared-types";
 vi.mock("@/i18n", () => ({
   useI18n: () => ({ t: (key: string) => key, locale: ref("zh-TW") }),
 }));
+
+config.global.stubs = { teleport: true };
 
 function ingredient(
   overrides: Partial<IngredientDefinitionResponse> = {},
