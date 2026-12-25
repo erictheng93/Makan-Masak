@@ -821,6 +821,7 @@ const enUS: Messages = {
       never: "Never Used",
     },
     colors: {
+      custom: "Current colour",
       blue: "Blue",
       green: "Green",
       orange: "Orange",
@@ -4820,6 +4821,15 @@ const enUS: Messages = {
       rejected: "Rejected",
     },
     scheduling: {
+      noTemplatesHint:
+        "Create a shift template, then assign staff on the weekly calendar.",
+      removeShift: "Remove {name}'s shift",
+      removeMessage: "Remove {name}'s shift on {date}?",
+      unassigned: "Not scheduled",
+      allAssigned: "Everyone is scheduled",
+      weekHours: "{hours} h this week",
+      hoursAtLimit: "{hours} h this week, at the limit",
+      warnings: "Schedule warnings ({count})",
       today: "Today",
       week: "Week",
       month: "Month",
@@ -6488,6 +6498,8 @@ const enUS: Messages = {
     },
   },
   schedulingAnalytics: {
+    loadFailed:
+      "Could not load scheduling analytics. Check your connection and retry.",
     insightAbsenceDesc: "{count} no-shows recently — worth a look.",
     activeEmployees: "Active Employees",
     dataInsights: "Data Insights",

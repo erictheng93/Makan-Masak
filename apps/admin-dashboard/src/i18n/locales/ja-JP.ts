@@ -716,6 +716,7 @@ const jaJP: Messages = {
       never: "未使用",
     },
     colors: {
+      custom: "現在の色",
       blue: "青",
       green: "緑",
       orange: "オレンジ",
@@ -4825,6 +4826,15 @@ const jaJP: Messages = {
       rejected: "却下",
     },
     scheduling: {
+      noTemplatesHint:
+        "シフトテンプレートを作成すると、週カレンダーでスタッフを割り当てられます。",
+      removeShift: "{name} のシフトを削除",
+      removeMessage: "{date} の {name} のシフトを削除しますか？",
+      unassigned: "未割り当てのスタッフ",
+      allAssigned: "全員のシフトが決まっています",
+      weekHours: "今週 {hours} 時間",
+      hoursAtLimit: "今週 {hours} 時間（上限に達しました）",
+      warnings: "シフトの注意（{count}）",
       today: "今日",
       week: "週",
       month: "月",
@@ -6484,6 +6494,8 @@ const jaJP: Messages = {
     },
   },
   schedulingAnalytics: {
+    loadFailed:
+      "シフト分析を読み込めません。接続を確認して再試行してください。",
     exportReport: "レポートのエクスポート",
     dataInsights: "データ洞察",
     currentlyOnDuty: "現在勤務中",

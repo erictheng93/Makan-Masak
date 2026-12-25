@@ -823,6 +823,7 @@ const idID: Messages = {
       never: "Belum Pernah Digunakan",
     },
     colors: {
+      custom: "Warna saat ini",
       blue: "Biru",
       green: "Hijau",
       orange: "Oranye",
@@ -4847,6 +4848,15 @@ const idID: Messages = {
       rejected: "Ditolak",
     },
     scheduling: {
+      noTemplatesHint:
+        "Buat templat shift, lalu tugaskan staf di kalender mingguan.",
+      removeShift: "Hapus shift {name}",
+      removeMessage: "Hapus shift {name} pada {date}?",
+      unassigned: "Belum dijadwalkan",
+      allAssigned: "Semua staf sudah dijadwalkan",
+      weekHours: "{hours} jam minggu ini",
+      hoursAtLimit: "{hours} jam minggu ini, sudah di batas",
+      warnings: "Peringatan jadwal ({count})",
       today: "Hari Ini",
       week: "Minggu",
       month: "Bulan",
@@ -6523,6 +6533,8 @@ const idID: Messages = {
     },
   },
   schedulingAnalytics: {
+    loadFailed:
+      "Analisis jadwal tidak dapat dimuat. Periksa koneksi lalu coba lagi.",
     activeEmployees: "Karyawan Aktif",
     currentlyOnDuty: "Saat ini sedang bertugas",
     exportReport: "Ekspor Laporan",

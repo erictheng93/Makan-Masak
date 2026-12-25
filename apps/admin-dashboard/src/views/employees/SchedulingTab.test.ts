@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { flushPromises, shallowMount } from "@vue/test-utils";
+import { flushPromises, mount, shallowMount } from "@vue/test-utils";
 import { ref } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import SchedulingTab from "./SchedulingTab.vue";
@@ -8,6 +8,7 @@ import SchedulingTab from "./SchedulingTab.vue";
 import { schedulingService } from "@/services/schedulingService";
 
 vi.mock("@/i18n", () => ({
+  t: (key: string) => key,
   useI18n: () => ({ t: (key: string) => key }),
 }));
 
@@ -40,6 +41,10 @@ vi.mock("vue-toastification", () => ({
 
 describe("SchedulingTab", () => {
   it("offers a visible keyboard-accessible link to advanced scheduling", async () => {
+    // The week toolbar appears once there is a template to schedule against.
+    vi.mocked(schedulingService.getShiftTemplates).mockResolvedValueOnce([
+      { id: 1, name: "Morning", startTime: "09:00", endTime: "17:00" },
+    ] as never);
     const wrapper = shallowMount(SchedulingTab, {
       global: {
         stubs: {
@@ -87,5 +92,21 @@ describe("SchedulingTab roster paging", () => {
     expect(schedulingService.getSchedules).toHaveBeenLastCalledWith(
       expect.objectContaining({ page: 2, limit: 100 }),
     );
+  });
+});
+
+describe("SchedulingTab without shift templates", () => {
+  it("shows one empty state that leads to creating the first template", async () => {
+    const wrapper = mount(SchedulingTab, {
+      global: { stubs: { teleport: true, RouterLink: true } },
+    });
+    await flushPromises();
+
+    expect(wrapper.find("table").exists()).toBe(false);
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+
+    await wrapper.get('[data-testid="create-first-template"]').trigger("click");
+
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(true);
   });
 });

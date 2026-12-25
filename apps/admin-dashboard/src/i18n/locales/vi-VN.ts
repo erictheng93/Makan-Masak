@@ -716,6 +716,7 @@ const viVN: Messages = {
       never: "Chưa sử dụng",
     },
     colors: {
+      custom: "Màu hiện tại",
       blue: "Xanh dương",
       green: "Xanh lá",
       orange: "Cam",
@@ -4826,6 +4827,14 @@ const viVN: Messages = {
       rejected: "Đã từ chối",
     },
     scheduling: {
+      noTemplatesHint: "Tạo mẫu ca làm, sau đó xếp nhân viên trên lịch tuần.",
+      removeShift: "Xóa ca của {name}",
+      removeMessage: "Xóa ca của {name} ngày {date}?",
+      unassigned: "Chưa được xếp ca",
+      allAssigned: "Tất cả nhân viên đã có ca",
+      weekHours: "{hours} giờ tuần này",
+      hoursAtLimit: "{hours} giờ tuần này, đã đạt giới hạn",
+      warnings: "Cảnh báo xếp ca ({count})",
       today: "Hôm nay",
       week: "Tuần",
       month: "Tháng",
@@ -6485,6 +6494,8 @@ const viVN: Messages = {
     },
   },
   schedulingAnalytics: {
+    loadFailed:
+      "Không tải được phân tích xếp ca. Kiểm tra kết nối rồi thử lại.",
     exportReport: "Xuất báo cáo",
     insightAbsenceDesc: "Gần đây có {count} lần vắng mặt cần lưu ý.",
     currentlyOnDuty: "Hiện đang làm nhiệm vụ",
