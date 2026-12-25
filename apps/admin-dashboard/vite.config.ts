@@ -189,10 +189,8 @@ export default defineConfig({
                   return "papaparse";
                 }
 
-                // Other node_modules
-                if (id.includes("node_modules/")) {
-                  return "vendor";
-                }
+                // No catch-all: it would pull jsPDF's optional html2canvas,
+                // canvg, dompurify and core-js into a chunk eager pages load.
               },
             },
           ],
