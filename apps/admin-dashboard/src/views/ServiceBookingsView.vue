@@ -1,14 +1,7 @@
 <template>
   <div class="ui-page" data-testid="service-bookings-view">
-    <div class="ui-page-heading">
-      <div>
-        <h1>
-          {{ t("serviceBookings.title") }}
-        </h1>
-        <p>
-          {{ t("serviceBookings.subtitle") }}
-        </p>
-      </div>
+    <header class="ui-page-heading">
+      <h1>{{ t("serviceBookings.title") }}</h1>
       <button
         type="button"
         data-testid="service-bookings-refresh"
@@ -16,211 +9,210 @@
         :disabled="isLoading"
         @click="loadBookings()"
       >
+        <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />
         {{ t("common.refresh") }}
       </button>
-    </div>
+      <p>{{ t("serviceBookings.subtitle") }}</p>
+    </header>
 
-    <section class="ui-panel p-5">
-      <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
-        <div>
-          <label
-            for="servicebookingsview-field-1"
-            class="mb-2 block text-sm font-medium text-gray-700"
-          >
-            {{ t("serviceBookings.filters.date") }}
-          </label>
-          <input
-            id="servicebookingsview-field-1"
-            v-model="filters.date"
-            data-testid="service-bookings-date"
-            type="date"
-            class="w-full"
-            @change="loadBookings()"
-          />
-        </div>
-        <div>
-          <label
-            for="servicebookingsview-field-2"
-            class="mb-2 block text-sm font-medium text-gray-700"
-          >
-            {{ t("serviceBookings.filters.status") }}
-          </label>
-          <select
-            id="servicebookingsview-field-2"
-            v-model="filters.status"
-            data-testid="service-bookings-status"
-            class="w-full"
-            @change="loadBookings()"
-          >
-            <option value="">
-              {{ t("serviceBookings.filters.allStatuses") }}
-            </option>
-            <option value="pending">
-              {{ t("serviceBookings.status.pendingPayment") }}
-            </option>
-            <option value="confirmed">
-              {{ t("serviceBookings.status.confirmed") }}
-            </option>
-            <option value="completed">
-              {{ t("serviceBookings.status.completed") }}
-            </option>
-            <option value="no_show">
-              {{ t("serviceBookings.status.no_show") }}
-            </option>
-            <option value="cancelled">
-              {{ t("serviceBookings.status.cancelled") }}
-            </option>
-          </select>
-        </div>
+    <section class="ui-panel">
+      <div class="ui-toolbar p-4">
+        <input
+          v-model="filters.date"
+          data-testid="service-bookings-date"
+          type="date"
+          :aria-label="t('serviceBookings.filters.date')"
+          @change="loadBookings()"
+        />
+        <select
+          v-model="filters.status"
+          data-testid="service-bookings-status"
+          :aria-label="t('serviceBookings.filters.status')"
+          @change="loadBookings()"
+        >
+          <option value="">
+            {{ t("serviceBookings.filters.allStatuses") }}
+          </option>
+          <option value="pending">
+            {{ t("serviceBookings.status.pendingPayment") }}
+          </option>
+          <option v-for="status in STATUSES" :key="status" :value="status">
+            {{ statusLabel(status) }}
+          </option>
+        </select>
       </div>
-      <p v-if="errorMessage" class="mt-4 text-sm text-red-700">
+      <p v-if="errorMessage" class="ui-field-error px-4 pb-4" role="alert">
         {{ errorMessage }}
       </p>
-      <p v-if="successMessage" class="mt-4 text-sm text-green-700">
+      <p
+        v-if="successMessage"
+        class="px-4 pb-4 text-sm text-ios-green"
+        role="status"
+      >
         {{ successMessage }}
       </p>
-    </section>
 
-    <section class="ui-panel overflow-hidden">
-      <div class="ui-table-scroll overflow-x-auto">
-        <table class="min-w-full divide-y divide-gray-200 text-sm">
-          <thead class="bg-gray-50 text-left text-xs uppercase text-gray-500">
+      <div
+        v-if="isLoading && !bookings.length"
+        class="space-y-3 p-4 pt-0"
+        role="status"
+        :aria-label="t('common.loading')"
+      >
+        <div v-for="n in 5" :key="n" class="ui-skeleton h-12" />
+      </div>
+
+      <div v-else-if="!bookings.length" class="ui-empty-state">
+        <template v-if="errorMessage">
+          <button type="button" class="btn-secondary" @click="loadBookings()">
+            {{ t("common.retry") }}
+          </button>
+        </template>
+        <template v-else>
+          <CalendarDaysIcon aria-hidden="true" />
+          <h2>{{ t("serviceBookings.empty") }}</h2>
+          <button
+            v-if="filters.date || filters.status"
+            type="button"
+            class="btn-secondary mt-2"
+            data-testid="service-bookings-show-all"
+            @click="showAll"
+          >
+            {{ t("serviceBookings.showAll") }}
+          </button>
+        </template>
+      </div>
+
+      <ul
+        v-else-if="isCompact"
+        class="divide-y divide-ios-separator border-t border-ios-separator"
+      >
+        <li
+          v-for="booking in bookings"
+          :key="booking.id"
+          data-testid="service-booking-row"
+          class="p-4 text-sm"
+        >
+          <div class="flex items-center justify-between gap-3">
+            <p class="min-w-0 truncate font-semibold">
+              {{ booking.serviceNameSnapshot }}
+            </p>
+            <span :class="STATUS_BADGES[booking.status]">
+              {{ statusLabel(booking.status) }}
+            </span>
+          </div>
+          <p class="mt-1">
+            {{ booking.bookingDate }} {{ booking.bookingTime }} ·
+            {{ t("serviceBookings.partySize", { count: booking.partySize }) }}
+          </p>
+          <p class="text-ios-secondary [overflow-wrap:anywhere]">
+            {{ booking.customerName }} · {{ booking.customerPhone }}
+            <template v-if="booking.customerEmail">
+              · {{ booking.customerEmail }}
+            </template>
+          </p>
+          <p class="text-xs text-ios-secondary">
+            {{ formatCents(booking.amountDueCents) }} ·
+            {{ paymentMethodLabel(booking.paymentMethod) }} ·
+            {{ paymentStatusLabel(booking.paymentStatus) }} ·
+            {{ booking.confirmationCode }}
+          </p>
+          <p v-if="booking.specialRequests" class="mt-1">
+            {{ booking.specialRequests }}
+          </p>
+          <div class="mt-3 flex flex-wrap gap-2 empty:hidden">
+            <button
+              v-for="action in actionsFor(booking)"
+              :key="action.testId"
+              type="button"
+              class="btn-sm"
+              :class="action.class"
+              :data-testid="action.testId"
+              :disabled="isSaving"
+              @click="action.run"
+            >
+              {{ action.label }}
+            </button>
+          </div>
+        </li>
+      </ul>
+
+      <div v-else class="ui-table-scroll">
+        <table>
+          <thead>
             <tr>
-              <th class="px-4 py-3">
-                {{ t("serviceBookings.table.booking") }}
-              </th>
-              <th class="px-4 py-3">
-                {{ t("serviceBookings.table.customer") }}
-              </th>
-              <th class="px-4 py-3">
-                {{ t("serviceBookings.table.time") }}
-              </th>
-              <th class="px-4 py-3">
-                {{ t("serviceBookings.table.payment") }}
-              </th>
-              <th class="px-4 py-3">
-                {{ t("serviceBookings.table.status") }}
-              </th>
-              <th class="px-4 py-3 text-right">
-                {{ t("serviceBookings.table.actions") }}
+              <th>{{ t("serviceBookings.table.booking") }}</th>
+              <th>{{ t("serviceBookings.table.customer") }}</th>
+              <th>{{ t("serviceBookings.table.time") }}</th>
+              <th>{{ t("serviceBookings.table.payment") }}</th>
+              <th>{{ t("serviceBookings.table.status") }}</th>
+              <th>
+                <span class="sr-only">
+                  {{ t("serviceBookings.table.actions") }}
+                </span>
               </th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-gray-100 bg-white">
-            <tr v-if="isLoading">
-              <td colspan="6" class="px-4 py-8 text-center text-gray-500">
-                {{ t("common.loading") }}
-              </td>
-            </tr>
-            <tr v-else-if="bookings.length === 0">
-              <td colspan="6" class="px-4 py-8 text-center text-gray-500">
-                {{ t("serviceBookings.empty") }}
-              </td>
-            </tr>
+          <tbody>
             <tr
               v-for="booking in bookings"
-              v-else
               :key="booking.id"
               data-testid="service-booking-row"
             >
-              <td class="px-4 py-3 align-top">
-                <div class="font-medium text-gray-900">
-                  {{ booking.serviceNameSnapshot }}
-                </div>
-                <div class="mt-1 font-mono text-xs text-gray-500">
+              <td class="max-w-64">
+                <p class="font-medium">{{ booking.serviceNameSnapshot }}</p>
+                <p class="text-xs text-ios-secondary">
                   {{ booking.confirmationCode }}
-                </div>
-                <div
+                </p>
+                <p
                   v-if="booking.specialRequests"
-                  class="mt-1 max-w-xs text-xs text-gray-500"
+                  class="text-xs text-ios-secondary"
                 >
                   {{ booking.specialRequests }}
-                </div>
+                </p>
               </td>
-              <td class="px-4 py-3 align-top text-gray-600">
-                <div class="font-medium text-gray-900">
+              <td class="text-ios-secondary">
+                <p class="font-medium text-ios-text">
                   {{ booking.customerName }}
-                </div>
-                <div>{{ booking.customerPhone }}</div>
-                <div v-if="booking.customerEmail">
-                  {{ booking.customerEmail }}
-                </div>
-                <div>
+                </p>
+                <p>{{ booking.customerPhone }}</p>
+                <p v-if="booking.customerEmail">{{ booking.customerEmail }}</p>
+                <p>
                   {{
-                    t("serviceBookings.partySize", {
-                      count: booking.partySize,
-                    })
+                    t("serviceBookings.partySize", { count: booking.partySize })
                   }}
-                </div>
+                </p>
               </td>
-              <td class="px-4 py-3 align-top text-gray-600">
-                <div>{{ booking.bookingDate }}</div>
-                <div>{{ booking.bookingTime }}</div>
+              <td class="whitespace-nowrap">
+                <p>{{ booking.bookingDate }}</p>
+                <p>{{ booking.bookingTime }}</p>
               </td>
-              <td class="px-4 py-3 align-top text-gray-600">
-                <div>{{ formatCents(booking.amountDueCents) }}</div>
-                <div class="mt-1 text-xs">
+              <td class="whitespace-nowrap">
+                <p class="font-medium">
+                  {{ formatCents(booking.amountDueCents) }}
+                </p>
+                <p class="text-xs text-ios-secondary">
                   {{ paymentMethodLabel(booking.paymentMethod) }} ·
                   {{ paymentStatusLabel(booking.paymentStatus) }}
-                </div>
+                </p>
               </td>
-              <td class="px-4 py-3 align-top">
-                <span
-                  class="rounded-full px-2 py-1 text-xs font-medium"
-                  :class="statusClass(booking.status)"
-                >
+              <td>
+                <span :class="STATUS_BADGES[booking.status]">
                   {{ statusLabel(booking.status) }}
                 </span>
               </td>
-              <td class="px-4 py-3 align-top">
-                <div class="ui-toolbar flex flex-wrap justify-end gap-2">
+              <td>
+                <div class="flex justify-end gap-1">
                   <button
-                    v-if="booking.status === 'pending'"
+                    v-for="action in actionsFor(booking)"
+                    :key="action.testId"
                     type="button"
-                    :data-testid="`booking-confirm-cash-${booking.id}`"
-                    class="btn-primary btn-sm"
+                    class="btn-sm"
+                    :class="action.class"
+                    :data-testid="action.testId"
                     :disabled="isSaving"
-                    @click="runAction(() => confirmCash(booking.id))"
+                    @click="action.run"
                   >
-                    {{ t("serviceBookings.actions.confirmCash") }}
-                  </button>
-                  <button
-                    v-if="booking.status === 'confirmed'"
-                    type="button"
-                    :data-testid="`booking-complete-${booking.id}`"
-                    class="btn-primary btn-sm"
-                    :disabled="isSaving"
-                    @click="runAction(() => completeBooking(booking.id))"
-                  >
-                    {{ t("serviceBookings.actions.complete") }}
-                  </button>
-                  <button
-                    v-if="booking.status === 'confirmed'"
-                    type="button"
-                    :data-testid="`booking-no-show-${booking.id}`"
-                    class="btn-secondary btn-sm"
-                    :disabled="isSaving"
-                    @click="runAction(() => markNoShow(booking.id))"
-                  >
-                    {{ t("serviceBookings.actions.noShow") }}
-                  </button>
-                  <button
-                    v-if="
-                      booking.status === 'pending' ||
-                      booking.status === 'confirmed' ||
-                      needsRefundRetry(booking)
-                    "
-                    type="button"
-                    :data-testid="`booking-cancel-${booking.id}`"
-                    class="btn-secondary btn-sm text-ios-red"
-                    :disabled="isSaving"
-                    @click="cancelBooking(booking)"
-                  >
-                    {{
-                      needsRefundRetry(booking)
-                        ? t("serviceBookings.actions.retryRefund")
-                        : t("common.cancel")
-                    }}
+                    {{ action.label }}
                   </button>
                 </div>
               </td>
@@ -241,6 +233,8 @@ import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
 import { useI18n } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
 import { useCurrency } from "@/composables/useCurrency";
+import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
+import { ArrowPathIcon, CalendarDaysIcon } from "@heroicons/vue/24/outline";
 import {
   serviceBookingsService,
   type ServiceBooking,
@@ -252,6 +246,15 @@ const { t } = useI18n();
 const { formatPrice } = useCurrency();
 const { confirm } = useConfirmModal();
 const today = toLocalDateStr(new Date());
+const isCompact = useIsCompactViewport();
+const STATUSES = ["confirmed", "completed", "no_show", "cancelled"] as const;
+const STATUS_BADGES: Record<ServiceBookingStatus, string> = {
+  pending: "badge badge-warning",
+  confirmed: "badge badge-info",
+  completed: "badge badge-success",
+  cancelled: "badge",
+  no_show: "badge badge-danger",
+};
 
 const bookings = ref<ServiceBooking[]>([]);
 const isLoading = ref(false);
@@ -393,23 +396,60 @@ async function cancelBooking(booking: ServiceBooking) {
   });
 }
 
+function showAll() {
+  filters.date = "";
+  filters.status = "";
+  void loadBookings();
+}
+
+/** One list for the table row and the phone block. */
+function actionsFor(booking: ServiceBooking) {
+  const id = booking.id;
+  const actions = [];
+  if (booking.status === "pending") {
+    actions.push({
+      testId: `booking-confirm-cash-${id}`,
+      class: "btn-primary",
+      label: t("serviceBookings.actions.confirmCash"),
+      run: () => runAction(() => confirmCash(id)),
+    });
+  }
+  if (booking.status === "confirmed") {
+    actions.push(
+      {
+        testId: `booking-complete-${id}`,
+        class: "btn-secondary",
+        label: t("serviceBookings.actions.complete"),
+        run: () => runAction(() => completeBooking(id)),
+      },
+      {
+        testId: `booking-no-show-${id}`,
+        class: "btn-secondary",
+        label: t("serviceBookings.actions.noShow"),
+        run: () => runAction(() => markNoShow(id)),
+      },
+    );
+  }
+  const retry = needsRefundRetry(booking);
+  if (["pending", "confirmed"].includes(booking.status) || retry) {
+    actions.push({
+      testId: `booking-cancel-${id}`,
+      class: "btn-ghost text-ios-red",
+      label: retry
+        ? t("serviceBookings.actions.retryRefund")
+        : t("serviceBookings.actions.cancelBooking"),
+      run: () => cancelBooking(booking),
+    });
+  }
+  return actions;
+}
+
 function formatCents(cents: number): string {
   return formatPrice(cents / 100);
 }
 
 function statusLabel(status: ServiceBookingStatus): string {
   return t(`serviceBookings.status.${status}`);
-}
-
-function statusClass(status: ServiceBookingStatus): string {
-  const classes: Record<ServiceBookingStatus, string> = {
-    pending: "bg-blue-50 text-blue-700",
-    confirmed: "bg-green-50 text-green-700",
-    completed: "bg-gray-100 text-gray-700",
-    cancelled: "bg-red-50 text-red-700",
-    no_show: "bg-amber-50 text-amber-700",
-  };
-  return classes[status];
 }
 
 function paymentMethodLabel(method: ServiceBooking["paymentMethod"]): string {

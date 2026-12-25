@@ -235,6 +235,23 @@ describe("ServiceBookingsView", () => {
     });
   });
 
+  it("offers every date and status when the filters leave nothing", async () => {
+    vi.mocked(serviceBookingsService.listBookings).mockResolvedValue([]);
+    const wrapper = mount(ServiceBookingsView);
+    await flushPromises();
+
+    await wrapper
+      .get('[data-testid="service-bookings-show-all"]')
+      .trigger("click");
+    await flushPromises();
+
+    expect(serviceBookingsService.listBookings).toHaveBeenLastCalledWith({
+      restaurantId: "restaurant-1",
+      date: undefined,
+      status: undefined,
+    });
+  });
+
   it("runs booking lifecycle actions", async () => {
     const wrapper = mount(ServiceBookingsView);
     await flushPromises();

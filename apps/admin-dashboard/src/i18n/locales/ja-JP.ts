@@ -2949,6 +2949,7 @@ const jaJP: Messages = {
       no_show: "無断キャンセル",
     },
     actions: {
+      cancelBooking: "予約をキャンセル",
       cancelAndRefund: "キャンセルして返金",
       retryRefund: "返金を再試行",
       confirmCash: "現金確認",
@@ -2978,6 +2979,7 @@ const jaJP: Messages = {
       cancelRefundFailed:
         "予約はキャンセルされましたが、クレジットは返金されていません。「返金を再試行」を押してください。",
     },
+    showAll: "すべての日付と状態を表示",
   },
   owner: {
     kpi: {

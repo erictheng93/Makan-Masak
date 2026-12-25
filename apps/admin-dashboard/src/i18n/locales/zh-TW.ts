@@ -3079,6 +3079,7 @@ const zhTWCore = {
       no_show: "未到",
     },
     actions: {
+      cancelBooking: "取消預約",
       cancelAndRefund: "取消並退款",
       retryRefund: "重試退款",
       confirmCash: "現金確認",
@@ -3107,6 +3108,7 @@ const zhTWCore = {
         "此預約已付款 {amount}，取消後將會退款。儲值會退回顧客的卡；現金請自行交還給顧客。",
       cancelRefundFailed: "預約已取消，但儲值尚未退回。請點選「重試退款」。",
     },
+    showAll: "顯示所有日期與狀態",
   },
 
   // 店主儀表板

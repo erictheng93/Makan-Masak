@@ -3048,6 +3048,7 @@ const enUS: Messages = {
       no_show: "No-show",
     },
     actions: {
+      cancelBooking: "Cancel booking",
       cancelAndRefund: "Cancel and refund",
       retryRefund: "Retry refund",
       confirmCash: "Confirm Cash",
@@ -3077,6 +3078,7 @@ const enUS: Messages = {
       cancelRefundFailed:
         'The booking is cancelled, but the credits were not returned. Use "Retry refund" to try again.',
     },
+    showAll: "Show all dates and statuses",
   },
   owner: {
     kpi: {

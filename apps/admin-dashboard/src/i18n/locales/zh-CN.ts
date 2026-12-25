@@ -2878,6 +2878,7 @@ const zhCN: Messages = {
       no_show: "未到",
     },
     actions: {
+      cancelBooking: "取消预约",
       cancelAndRefund: "取消并退款",
       retryRefund: "重试退款",
       confirmCash: "现金确认",
@@ -2906,6 +2907,7 @@ const zhCN: Messages = {
         "此预约已付款 {amount}，取消后将会退款。储值会退回顾客的卡；现金请自行交还给顾客。",
       cancelRefundFailed: "预约已取消，但储值尚未退回。请点击“重试退款”。",
     },
+    showAll: "显示所有日期与状态",
   },
   owner: {
     kpi: {

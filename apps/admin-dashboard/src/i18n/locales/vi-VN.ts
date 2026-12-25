@@ -2946,6 +2946,7 @@ const viVN: Messages = {
       no_show: "Vắng mặt",
     },
     actions: {
+      cancelBooking: "Hủy đặt chỗ",
       cancelAndRefund: "Hủy và hoàn tiền",
       retryRefund: "Thử hoàn tiền lại",
       confirmCash: "Xác nhận tiền mặt",
@@ -2975,6 +2976,7 @@ const viVN: Messages = {
       cancelRefundFailed:
         'Đặt chỗ đã hủy nhưng tín dụng chưa được hoàn lại. Nhấn "Thử hoàn tiền lại" để thử lại.',
     },
+    showAll: "Hiện mọi ngày và trạng thái",
   },
   owner: {
     kpi: {

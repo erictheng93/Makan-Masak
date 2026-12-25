@@ -3066,6 +3066,7 @@ const idID: Messages = {
       no_show: "Tidak hadir",
     },
     actions: {
+      cancelBooking: "Batalkan reservasi",
       cancelAndRefund: "Batalkan dan kembalikan dana",
       retryRefund: "Coba lagi pengembalian dana",
       confirmCash: "Konfirmasi Tunai",
@@ -3095,6 +3096,7 @@ const idID: Messages = {
       cancelRefundFailed:
         'Reservasi sudah dibatalkan, tetapi kredit belum dikembalikan. Gunakan "Coba lagi pengembalian dana" untuk mengulang.',
     },
+    showAll: "Tampilkan semua tanggal dan status",
   },
   owner: {
     kpi: {
