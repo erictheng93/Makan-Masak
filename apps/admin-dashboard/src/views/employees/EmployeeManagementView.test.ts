@@ -95,3 +95,27 @@ describe("EmployeeManagementView pending-leave badge", () => {
     expect(leavesService.getRequestCount).toHaveBeenCalledTimes(3);
   });
 });
+
+describe("EmployeeManagementView on one person's pages", () => {
+  it("leaves the heading and section tabs to the person's own page", async () => {
+    vi.mocked(leavesService.getRequestCount).mockResolvedValue(0);
+    Object.assign(routeState, {
+      path: "/dashboard/employees/u1",
+      params: { id: "u1" },
+    });
+    const wrapper = mount(EmployeeManagementView, {
+      global: {
+        stubs: {
+          RouterLink: { template: "<a><slot /></a>" },
+          RouterView: true,
+          EmployeeFormModal: true,
+        },
+      },
+    });
+    await flushPromises();
+
+    expect(wrapper.find("h1").exists()).toBe(false);
+    expect(wrapper.find('[data-testid="employee-tabs"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+});

@@ -1,6 +1,6 @@
 <template>
   <div class="ui-page">
-    <header class="ui-page-heading">
+    <header v-if="!isDetail" class="ui-page-heading">
       <h1>{{ t("employees.title") }}</h1>
       <button type="button" class="btn-primary" @click="showModal = true">
         <Plus class="h-4 w-4" aria-hidden="true" />
@@ -9,7 +9,7 @@
       <p>{{ t("employees.subtitle") }}</p>
     </header>
 
-    <nav class="ui-tabs" data-testid="employee-tabs">
+    <nav v-if="!isDetail" class="ui-tabs" data-testid="employee-tabs">
       <router-link
         v-for="tab in tabs"
         :key="tab.name"
@@ -125,6 +125,8 @@ import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-err
 import { Plus } from "lucide-vue-next";
 
 const route = useRoute();
+// One person's pages are child routes and bring their own heading and tabs.
+const isDetail = computed(() => Boolean(route.params?.id));
 const { t } = useI18n();
 const toast = useToast();
 const employeeList = useEmployeeList();
