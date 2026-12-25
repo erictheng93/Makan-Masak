@@ -80,6 +80,8 @@ for (const key of Object.keys(form.value)) {
   );
 }
 const isLocating = ref(false);
+// 座標欄位平常收著；定位失敗或送出時缺座標才打開
+const manualCoordinates = ref(false);
 const markets = ref<MarketOption[]>([]);
 const isLoadingMarkets = ref(false);
 const marketError = ref(false);
@@ -247,6 +249,10 @@ const validate = (): boolean => {
     errors.value.longitude = t("apply.validation.longitudeInvalid");
   }
 
+  if (errors.value.latitude || errors.value.longitude) {
+    manualCoordinates.value = true;
+  }
+
   return Object.keys(errors.value).length === 0;
 };
 
@@ -300,9 +306,29 @@ const handleSubmit = async () => {
   }
 };
 
+const hasCoordinates = computed(
+  () =>
+    parseCoordinate(form.value.latitude) !== null &&
+    parseCoordinate(form.value.longitude) !== null,
+);
+
+/** 欄位共用的無障礙屬性；`key` 是 form / errors 的鍵。 */
+const invalid = (key: string) => ({
+  "aria-invalid": errors.value[key] ? ("true" as const) : undefined,
+  "aria-describedby": errors.value[key] ? `onboarding-${key}-error` : undefined,
+});
+
+const CONTACT_FIELDS = [
+  ["businessName", "business-name", "text", "organization", 100],
+  ["contactName", "contact-name", "text", "name", 100],
+  ["contactEmail", "contact-email", "email", "email", 254],
+  ["contactPhone", "contact-phone", "tel", "tel", 20],
+] as const;
+
 const useCurrentLocation = () => {
   if (!navigator.geolocation) {
     toast.error(t("apply.form.location.unsupported"));
+    manualCoordinates.value = true;
     return;
   }
 
@@ -317,6 +343,7 @@ const useCurrentLocation = () => {
     },
     () => {
       toast.error(t("apply.form.location.failure"));
+      manualCoordinates.value = true;
       isLocating.value = false;
     },
     { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
@@ -325,445 +352,304 @@ const useCurrentLocation = () => {
 </script>
 
 <template>
-  <div class="onboarding-page ui-page max-w-2xl mx-auto">
-    <ol class="onboarding-progress">
-      <li aria-current="step"><span>1</span>{{ t("apply.title") }}</li>
-      <li><span>2</span>{{ t("success.title") }}</li>
-    </ol>
+  <div class="ui-page mx-auto max-w-2xl">
+    <header class="ui-page-heading">
+      <h1>{{ t("apply.title") }}</h1>
+      <p>{{ t("apply.hint") }}</p>
+    </header>
 
-    <div class="card">
-      <h1 class="text-2xl font-bold text-gray-900 mb-6">
-        {{ t("apply.title") }}
-      </h1>
-
-      <!-- API Error Alert -->
+    <form
+      ref="formEl"
+      class="ui-panel grid gap-4 p-4 sm:grid-cols-2 sm:p-6"
+      novalidate
+      @submit.prevent="handleSubmit"
+    >
       <div
-        v-if="submitErrorMessage"
-        role="alert"
-        class="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg"
+        v-for="[key, id, type, autocomplete, maxlength] in CONTACT_FIELDS"
+        :key="key"
       >
-        <p class="text-sm text-red-700">{{ submitErrorMessage }}</p>
+        <label :for="`onboarding-${id}`" class="label">
+          {{ t(`apply.form.${key}.label`) }}
+        </label>
+        <input
+          :id="`onboarding-${id}`"
+          v-model="form[key]"
+          :data-testid="`onboarding-${id}`"
+          :type="type"
+          :autocomplete="autocomplete"
+          :maxlength="maxlength"
+          class="input"
+          v-bind="invalid(key)"
+          :placeholder="t(`apply.form.${key}.placeholder`)"
+        />
+        <p
+          v-if="errors[key]"
+          :id="`onboarding-${key}-error`"
+          class="ui-field-error"
+        >
+          {{ errors[key] }}
+        </p>
       </div>
 
-      <form ref="formEl" @submit.prevent="handleSubmit" class="onboarding-form">
-        <!-- 餐廳名稱 -->
-        <div>
-          <label for="onboarding-business-name" class="label"
-            >{{ t("apply.form.businessName.label") }} *</label
-          >
-          <input
-            id="onboarding-business-name"
-            v-model="form.businessName"
-            data-testid="onboarding-business-name"
-            maxlength="100"
-            type="text"
-            class="input"
-            :class="{ 'input-error': errors.businessName }"
-            :aria-invalid="errors.businessName ? 'true' : undefined"
-            :aria-describedby="
-              errors.businessName ? 'onboarding-businessName-error' : undefined
-            "
-            :placeholder="t('apply.form.businessName.placeholder')"
-          />
-          <p
-            v-if="errors.businessName"
-            id="onboarding-businessName-error"
-            class="mt-1 text-sm text-red-600"
-          >
-            {{ errors.businessName }}
-          </p>
-        </div>
+      <div class="mt-4 sm:col-span-2">
+        <label for="onboarding-address" class="label">
+          {{ t("apply.form.address.label") }}
+        </label>
+        <input
+          id="onboarding-address"
+          v-model="form.address"
+          data-testid="onboarding-address"
+          type="text"
+          autocomplete="street-address"
+          maxlength="200"
+          class="input"
+          v-bind="invalid('address')"
+          :placeholder="t('apply.form.address.placeholder')"
+        />
+        <p
+          v-if="errors.address"
+          id="onboarding-address-error"
+          class="ui-field-error"
+        >
+          {{ errors.address }}
+        </p>
+      </div>
 
-        <!-- 聯絡人姓名 -->
-        <div>
-          <label for="onboarding-contact-name" class="label"
-            >{{ t("apply.form.contactName.label") }} *</label
-          >
-          <input
-            id="onboarding-contact-name"
-            v-model="form.contactName"
-            data-testid="onboarding-contact-name"
-            maxlength="100"
-            type="text"
-            class="input"
-            :class="{ 'input-error': errors.contactName }"
-            :aria-invalid="errors.contactName ? 'true' : undefined"
-            :aria-describedby="
-              errors.contactName ? 'onboarding-contactName-error' : undefined
-            "
-            :placeholder="t('apply.form.contactName.placeholder')"
-          />
-          <p
-            v-if="errors.contactName"
-            id="onboarding-contactName-error"
-            class="mt-1 text-sm text-red-600"
-          >
-            {{ errors.contactName }}
-          </p>
-        </div>
+      <div>
+        <label for="onboarding-country" class="label">
+          {{ t("apply.form.country.label") }}
+        </label>
+        <select
+          id="onboarding-country"
+          v-model="form.countryCode"
+          data-testid="onboarding-country"
+          autocomplete="country"
+          class="input"
+          v-bind="invalid('countryCode')"
+        >
+          <option value="">{{ t("apply.form.country.placeholder") }}</option>
+          <option v-for="code in SUPPORTED_COUNTRIES" :key="code" :value="code">
+            {{ t(`apply.form.country.options.${code}`) }}
+          </option>
+        </select>
+        <p
+          v-if="errors.countryCode"
+          id="onboarding-countryCode-error"
+          class="ui-field-error"
+        >
+          {{ errors.countryCode }}
+        </p>
+      </div>
+      <div>
+        <label for="onboarding-city" class="label">
+          {{ t("apply.form.city.label") }}
+        </label>
+        <select
+          id="onboarding-city"
+          v-model="form.city"
+          data-testid="onboarding-city"
+          autocomplete="address-level1"
+          class="input"
+          v-bind="invalid('city')"
+          :disabled="!form.countryCode"
+        >
+          <option value="">{{ t("apply.form.city.placeholder") }}</option>
+          <option v-for="city in cityOptions" :key="city" :value="city">
+            {{ city }}
+          </option>
+        </select>
+        <p v-if="errors.city" id="onboarding-city-error" class="ui-field-error">
+          {{ errors.city }}
+        </p>
+      </div>
 
-        <!-- Email -->
-        <div>
-          <label for="onboarding-contact-email" class="label"
-            >{{ t("apply.form.contactEmail.label") }} *</label
-          >
-          <input
-            id="onboarding-contact-email"
-            v-model="form.contactEmail"
-            data-testid="onboarding-contact-email"
-            maxlength="254"
-            type="email"
-            class="input"
-            :class="{ 'input-error': errors.contactEmail }"
-            :aria-invalid="errors.contactEmail ? 'true' : undefined"
-            :aria-describedby="
-              errors.contactEmail ? 'onboarding-contactEmail-error' : undefined
-            "
-            :placeholder="t('apply.form.contactEmail.placeholder')"
-          />
-          <p
-            v-if="errors.contactEmail"
-            id="onboarding-contactEmail-error"
-            class="mt-1 text-sm text-red-600"
-          >
-            {{ errors.contactEmail }}
-          </p>
-        </div>
+      <div>
+        <label for="onboarding-district" class="label">
+          {{ t("apply.form.district.label") }}
+        </label>
+        <input
+          id="onboarding-district"
+          v-model="form.district"
+          data-testid="onboarding-district"
+          type="text"
+          autocomplete="address-level2"
+          maxlength="100"
+          class="input"
+          v-bind="invalid('district')"
+          :placeholder="t('apply.form.district.placeholder')"
+        />
+        <p
+          v-if="errors.district"
+          id="onboarding-district-error"
+          class="ui-field-error"
+        >
+          {{ errors.district }}
+        </p>
+      </div>
+      <div
+        v-if="isLoadingMarkets"
+        class="ui-skeleton h-11 self-end"
+        role="status"
+        :aria-label="t('common.loading')"
+      />
+      <div v-else-if="markets.length || marketError">
+        <label for="onboarding-market" class="label">
+          {{ t("apply.form.market.label") }}
+        </label>
+        <select
+          id="onboarding-market"
+          v-model="form.marketId"
+          data-testid="onboarding-market"
+          class="input"
+          :aria-describedby="
+            marketError ? 'onboarding-market-error' : undefined
+          "
+        >
+          <option value="">{{ t("apply.form.market.independent") }}</option>
+          <option v-for="market in markets" :key="market.id" :value="market.id">
+            {{ market.name }}
+          </option>
+        </select>
+        <p
+          v-if="marketError"
+          id="onboarding-market-error"
+          role="alert"
+          class="ui-field-error"
+        >
+          {{ t("apply.form.market.fetchError") }}
+          <button type="button" class="ui-link" @click="loadMarkets">
+            {{ t("apply.form.market.retry") }}
+          </button>
+        </p>
+      </div>
 
-        <!-- 電話 -->
-        <div>
-          <label for="onboarding-contact-phone" class="label"
-            >{{ t("apply.form.contactPhone.label") }} *</label
-          >
-          <input
-            id="onboarding-contact-phone"
-            v-model="form.contactPhone"
-            data-testid="onboarding-contact-phone"
-            maxlength="20"
-            type="tel"
-            class="input"
-            :class="{ 'input-error': errors.contactPhone }"
-            :aria-invalid="errors.contactPhone ? 'true' : undefined"
-            :aria-describedby="
-              errors.contactPhone ? 'onboarding-contactPhone-error' : undefined
-            "
-            :placeholder="t('apply.form.contactPhone.placeholder')"
-          />
-          <p
-            v-if="errors.contactPhone"
-            id="onboarding-contactPhone-error"
-            class="mt-1 text-sm text-red-600"
-          >
-            {{ errors.contactPhone }}
-          </p>
-        </div>
+      <div v-if="form.marketId" class="sm:col-span-2">
+        <label for="onboarding-stall-number" class="label">
+          {{ t("apply.form.stallNumber.label") }}
+        </label>
+        <input
+          id="onboarding-stall-number"
+          v-model="form.stallNumber"
+          data-testid="onboarding-stall-number"
+          type="text"
+          maxlength="32"
+          class="input"
+          :placeholder="t('apply.form.stallNumber.placeholder')"
+        />
+      </div>
 
-        <!-- 店家地址 -->
-        <div class="address-field">
-          <label for="onboarding-address" class="label"
-            >{{ t("apply.form.address.label") }} *</label
-          >
-          <input
-            id="onboarding-address"
-            v-model="form.address"
-            data-testid="onboarding-address"
-            type="text"
-            autocomplete="street-address"
-            maxlength="200"
-            class="input"
-            :class="{ 'input-error': errors.address }"
-            :aria-invalid="errors.address ? 'true' : undefined"
-            :aria-describedby="
-              errors.address ? 'onboarding-address-error' : undefined
-            "
-            :placeholder="t('apply.form.address.placeholder')"
-          />
-          <p
-            v-if="errors.address"
-            id="onboarding-address-error"
-            class="mt-1 text-sm text-red-600"
-          >
-            {{ errors.address }}
-          </p>
-        </div>
-
-        <div class="country-fields grid gap-4 sm:grid-cols-2">
-          <div>
-            <label for="onboarding-country" class="label"
-              >{{ t("apply.form.country.label") }} *</label
-            >
-            <select
-              id="onboarding-country"
-              v-model="form.countryCode"
-              data-testid="onboarding-country"
-              autocomplete="country"
-              class="input"
-              :class="{ 'input-error': errors.countryCode }"
-              :aria-invalid="errors.countryCode ? 'true' : undefined"
-              :aria-describedby="
-                errors.countryCode ? 'onboarding-countryCode-error' : undefined
-              "
-            >
-              <option value="">
-                {{ t("apply.form.country.placeholder") }}
-              </option>
-              <option
-                v-for="code in SUPPORTED_COUNTRIES"
-                :key="code"
-                :value="code"
-              >
-                {{ t(`apply.form.country.options.${code}`) }}
-              </option>
-            </select>
-            <p
-              v-if="errors.countryCode"
-              id="onboarding-countryCode-error"
-              class="mt-1 text-sm text-red-600"
-            >
-              {{ errors.countryCode }}
-            </p>
-          </div>
-          <div>
-            <label for="onboarding-city" class="label"
-              >{{ t("apply.form.city.label") }} *</label
-            >
-            <select
-              id="onboarding-city"
-              v-model="form.city"
-              data-testid="onboarding-city"
-              autocomplete="address-level1"
-              class="input"
-              :class="{ 'input-error': errors.city }"
-              :aria-invalid="errors.city ? 'true' : undefined"
-              :aria-describedby="
-                errors.city ? 'onboarding-city-error' : undefined
-              "
-              :disabled="!form.countryCode"
-            >
-              <option value="">{{ t("apply.form.city.placeholder") }}</option>
-              <option v-for="city in cityOptions" :key="city" :value="city">
-                {{ city }}
-              </option>
-            </select>
-            <p
-              v-if="errors.city"
-              id="onboarding-city-error"
-              class="mt-1 text-sm text-red-600"
-            >
-              {{ errors.city }}
-            </p>
-          </div>
-        </div>
-
-        <div class="district-fields grid gap-4 sm:grid-cols-2">
-          <div>
-            <label for="onboarding-district" class="label"
-              >{{ t("apply.form.district.label") }} *</label
-            >
-            <input
-              id="onboarding-district"
-              v-model="form.district"
-              data-testid="onboarding-district"
-              type="text"
-              autocomplete="address-level2"
-              maxlength="100"
-              class="input"
-              :class="{ 'input-error': errors.district }"
-              :aria-invalid="errors.district ? 'true' : undefined"
-              :aria-describedby="
-                errors.district ? 'onboarding-district-error' : undefined
-              "
-              :placeholder="t('apply.form.district.placeholder')"
-            />
-            <p
-              v-if="errors.district"
-              id="onboarding-district-error"
-              class="mt-1 text-sm text-red-600"
-            >
-              {{ errors.district }}
-            </p>
-          </div>
-          <p
-            v-if="isLoadingMarkets"
-            role="status"
-            class="text-sm text-gray-500"
-          >
-            {{ t("common.loading") }}
-          </p>
-          <div v-else-if="markets.length || marketError">
-            <label for="onboarding-market" class="label">
-              {{ t("apply.form.market.label") }}
-            </label>
-            <select
-              id="onboarding-market"
-              v-model="form.marketId"
-              data-testid="onboarding-market"
-              class="input"
-              :aria-describedby="
-                marketError ? 'onboarding-market-error' : undefined
-              "
-            >
-              <option value="">{{ t("apply.form.market.independent") }}</option>
-              <option
-                v-for="market in markets"
-                :key="market.id"
-                :value="market.id"
-              >
-                {{ market.name }}
-              </option>
-            </select>
-            <p
-              v-if="marketError"
-              id="onboarding-market-error"
-              role="alert"
-              class="mt-1 text-sm text-red-600"
-            >
-              {{ t("apply.form.market.fetchError") }}
-              <button
-                type="button"
-                class="underline font-medium"
-                @click="loadMarkets"
-              >
-                {{ t("apply.form.market.retry") }}
-              </button>
-            </p>
-          </div>
-        </div>
-
-        <div v-if="form.marketId" class="stall-field">
-          <label for="onboarding-stall-number" class="label">
-            {{ t("apply.form.stallNumber.label") }}
-          </label>
-          <input
-            id="onboarding-stall-number"
-            v-model="form.stallNumber"
-            data-testid="onboarding-stall-number"
-            type="text"
-            maxlength="32"
-            class="input"
-            :placeholder="t('apply.form.stallNumber.placeholder')"
-          />
-        </div>
-
-        <!-- 餐廳位置 -->
-        <div class="location-fields space-y-3">
-          <div
-            class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
-          >
-            <div>
-              <p class="label">{{ t("apply.form.location.label") }} *</p>
-              <p class="mt-1 text-sm text-gray-500">
-                {{ t("apply.form.location.help") }}
-              </p>
-            </div>
-            <button
-              type="button"
-              class="btn btn-secondary shrink-0"
-              :disabled="isLocating"
-              @click="useCurrentLocation"
-            >
-              <ArrowPathIcon
-                v-if="isLocating"
-                class="h-4 w-4 mr-2 animate-spin"
-              />
-              <MapPinIcon v-else class="h-4 w-4 mr-2" />
-              {{
-                isLocating
-                  ? t("apply.form.location.locating")
-                  : t("apply.form.location.useCurrent")
-              }}
-            </button>
-          </div>
-
-          <div class="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label for="onboarding-latitude" class="label">{{
-                t("apply.form.location.latitudePlaceholder")
-              }}</label>
-              <input
-                id="onboarding-latitude"
-                v-model.number="form.latitude"
-                data-testid="onboarding-latitude"
-                :aria-label="t('apply.form.location.latitudePlaceholder')"
-                type="number"
-                step="0.000001"
-                min="-90"
-                max="90"
-                class="input"
-                :class="{ 'input-error': errors.latitude }"
-                :aria-invalid="errors.latitude ? 'true' : undefined"
-                :aria-describedby="
-                  errors.latitude ? 'onboarding-latitude-error' : undefined
-                "
-                :placeholder="t('apply.form.location.latitudePlaceholder')"
-              />
-              <p
-                v-if="errors.latitude"
-                id="onboarding-latitude-error"
-                class="mt-1 text-sm text-red-600"
-              >
-                {{ errors.latitude }}
-              </p>
-            </div>
-            <div>
-              <label for="onboarding-longitude" class="label">{{
-                t("apply.form.location.longitudePlaceholder")
-              }}</label>
-              <input
-                id="onboarding-longitude"
-                v-model.number="form.longitude"
-                data-testid="onboarding-longitude"
-                :aria-label="t('apply.form.location.longitudePlaceholder')"
-                type="number"
-                step="0.000001"
-                min="-180"
-                max="180"
-                class="input"
-                :class="{ 'input-error': errors.longitude }"
-                :aria-invalid="errors.longitude ? 'true' : undefined"
-                :aria-describedby="
-                  errors.longitude ? 'onboarding-longitude-error' : undefined
-                "
-                :placeholder="t('apply.form.location.longitudePlaceholder')"
-              />
-              <p
-                v-if="errors.longitude"
-                id="onboarding-longitude-error"
-                class="mt-1 text-sm text-red-600"
-              >
-                {{ errors.longitude }}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <!-- 提交按鈕 -->
-        <div class="form-actions flex justify-between pt-4">
+      <fieldset class="mt-4 min-w-0 sm:col-span-2">
+        <legend class="label">{{ t("apply.form.location.label") }}</legend>
+        <p class="text-xs text-ios-secondary">
+          {{ t("apply.form.location.help") }}
+        </p>
+        <div class="mt-3 flex flex-wrap items-center gap-3">
           <button
             type="button"
-            class="btn btn-secondary"
-            @click="router.push('/')"
-          >
-            {{ t("common.back") }}
-          </button>
-          <button
-            type="submit"
-            data-testid="onboarding-submit"
-            class="btn btn-primary"
-            :disabled="store.isLoading || marketUnresolved"
+            class="btn-secondary"
+            :disabled="isLocating"
+            @click="useCurrentLocation"
           >
             <ArrowPathIcon
-              v-if="store.isLoading"
-              class="h-4 w-4 mr-2 animate-spin"
+              v-if="isLocating"
+              class="h-4 w-4 animate-spin"
+              aria-hidden="true"
             />
+            <MapPinIcon v-else class="h-4 w-4" aria-hidden="true" />
             {{
-              store.isLoading
-                ? t("apply.form.submitting")
-                : t("apply.form.submit")
+              isLocating
+                ? t("apply.form.location.locating")
+                : t("apply.form.location.useCurrent")
             }}
           </button>
+          <p
+            v-if="hasCoordinates"
+            class="text-sm tabular-nums text-ios-green"
+            role="status"
+          >
+            {{ form.latitude }}, {{ form.longitude }}
+          </p>
         </div>
-      </form>
-    </div>
+        <details
+          class="mt-2"
+          :open="manualCoordinates"
+          @toggle="
+            manualCoordinates = ($event.target as HTMLDetailsElement).open
+          "
+        >
+          <summary
+            class="ui-link flex min-h-11 cursor-pointer items-center"
+            data-testid="onboarding-coordinates-toggle"
+          >
+            {{ t("apply.form.location.manual") }}
+          </summary>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div
+              v-for="[key, limit] in [
+                ['latitude', 90],
+                ['longitude', 180],
+              ] as const"
+              :key="key"
+            >
+              <label :for="`onboarding-${key}`" class="label">
+                {{ t(`apply.form.location.${key}Placeholder`) }}
+              </label>
+              <input
+                :id="`onboarding-${key}`"
+                v-model.number="form[key]"
+                :data-testid="`onboarding-${key}`"
+                type="number"
+                inputmode="decimal"
+                step="0.000001"
+                :min="-limit"
+                :max="limit"
+                class="input"
+                v-bind="invalid(key)"
+              />
+              <p
+                v-if="errors[key]"
+                :id="`onboarding-${key}-error`"
+                class="ui-field-error"
+              >
+                {{ errors[key] }}
+              </p>
+            </div>
+          </div>
+        </details>
+      </fieldset>
+
+      <p
+        v-if="submitErrorMessage"
+        role="alert"
+        class="text-sm text-ios-red sm:col-span-2"
+      >
+        {{ submitErrorMessage }}
+      </p>
+
+      <div
+        class="flex justify-between gap-3 border-t border-ios-separator pt-4 sm:col-span-2"
+      >
+        <button type="button" class="btn-secondary" @click="router.push('/')">
+          {{ t("common.back") }}
+        </button>
+        <button
+          type="submit"
+          data-testid="onboarding-submit"
+          class="btn-primary"
+          :disabled="store.isLoading || marketUnresolved"
+        >
+          <ArrowPathIcon
+            v-if="store.isLoading"
+            class="h-4 w-4 animate-spin"
+            aria-hidden="true"
+          />
+          {{
+            store.isLoading
+              ? t("apply.form.submitting")
+              : t("apply.form.submit")
+          }}
+        </button>
+      </div>
+    </form>
   </div>
 </template>
