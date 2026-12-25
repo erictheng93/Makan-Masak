@@ -55,6 +55,7 @@
         :leave-requests="leaveRequests"
         :schedules-loading="schedulesLoading"
         :leaves-loading="leavesLoading"
+        @retry="fetchAll"
       />
     </template>
   </div>

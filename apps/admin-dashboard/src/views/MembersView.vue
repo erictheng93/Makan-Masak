@@ -191,18 +191,12 @@
         </div>
       </div>
 
-      <div
+      <LoadError
         v-if="loadError"
-        class="ui-empty-state"
-        role="alert"
         data-testid="members-load-error"
-      >
-        <ExclamationTriangleIcon aria-hidden="true" />
-        <h2>{{ t("members.loadFailed") }}</h2>
-        <button type="button" class="btn-secondary mt-2" @click="load">
-          {{ t("common.retry") }}
-        </button>
-      </div>
+        :title="t('members.loadFailed')"
+        @retry="load"
+      />
 
       <div
         v-else-if="loading && !members.length"
@@ -705,7 +699,6 @@ import { computed, onUnmounted, onMounted, reactive, ref } from "vue";
 import {
   AdjustmentsHorizontalIcon,
   ArrowDownTrayIcon,
-  ExclamationTriangleIcon,
   EyeIcon,
   EyeSlashIcon,
   MagnifyingGlassIcon,
@@ -713,6 +706,7 @@ import {
   XMarkIcon,
 } from "@heroicons/vue/24/outline";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { orderStatusBadge } from "@makanmasak/shared/utils/order-status";
 import ListPagination from "@/components/common/ListPagination.vue";
 import { useIsCompactViewport } from "@/composables/useIsCompactViewport";

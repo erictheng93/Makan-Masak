@@ -68,18 +68,11 @@
         </button>
       </div>
 
-      <div v-if="loadFailed" role="alert" class="ui-empty-state">
-        <AlertCircle aria-hidden="true" />
-        <p>{{ t("feedback.loadError") }}</p>
-        <button
-          type="button"
-          class="btn-secondary"
-          data-testid="feedback-retry"
-          @click="loadFeedback"
-        >
-          {{ t("common.retry") }}
-        </button>
-      </div>
+      <LoadError
+        v-if="loadFailed"
+        :title="t('feedback.loadError')"
+        @retry="loadFeedback"
+      />
 
       <div
         v-else-if="isLoading && !feedbackList.length"
@@ -184,8 +177,9 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, reactive } from "vue";
-import { Plus, MessageSquare, Search, AlertCircle } from "lucide-vue-next";
+import { Plus, MessageSquare, Search } from "lucide-vue-next";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import ListPagination from "@/components/common/ListPagination.vue";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import { priorityBadge, statusBadge } from "@/components/feedback/badges";

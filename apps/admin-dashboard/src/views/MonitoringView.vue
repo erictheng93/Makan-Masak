@@ -48,20 +48,14 @@
       <div class="ui-skeleton h-64" />
     </div>
 
-    <section v-else-if="!overview" class="ui-panel ui-empty-state" role="alert">
-      <ExclamationTriangleIcon aria-hidden="true" />
-      <h2>{{ t("monitoring.notifications.loadingFailed") }}</h2>
-      <p>{{ t("monitoring.misc.loadFailedHint") }}</p>
-      <button
-        type="button"
-        class="btn-secondary mt-2"
-        data-testid="monitoring-retry"
-        :disabled="loading"
-        @click="loadAll"
-      >
-        {{ t("common.retry") }}
-      </button>
-    </section>
+    <LoadError
+      v-else-if="!overview"
+      class="ui-panel"
+      :title="t('monitoring.notifications.loadingFailed')"
+      :hint="t('monitoring.misc.loadFailedHint')"
+      :busy="loading"
+      @retry="loadAll"
+    />
 
     <template v-else>
       <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
@@ -430,7 +424,6 @@ import { useToast } from "vue-toastification";
 import { useI18n } from "@/i18n";
 import {
   CheckCircleIcon,
-  ExclamationTriangleIcon,
   ArrowPathIcon,
   BellIcon,
   ChartBarIcon,
@@ -461,6 +454,7 @@ import {
   CHART_METRIC_COLORS,
   chartSeriesColor,
 } from "@makanmasak/shared/utils/chart-palette";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { UserRole } from "@/types";
 
 const toast = useToast();

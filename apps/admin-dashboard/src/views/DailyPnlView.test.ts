@@ -307,7 +307,7 @@ describe("DailyPnlView", () => {
 
     expect(wrapper.find('[data-testid="pnl-error"]').exists()).toBe(true);
 
-    await wrapper.get('[data-testid="pnl-retry"]').trigger("click");
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
     await flushPromises();
 
     expect(getDaily).toHaveBeenCalledTimes(2);
@@ -573,7 +573,7 @@ describe("DailyPnlView", () => {
     await flushPromises();
 
     expect(wrapper.find('[data-testid="pnl-range-error"]').exists()).toBe(true);
-    await wrapper.get('[data-testid="pnl-range-retry"]').trigger("click");
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
     await flushPromises();
     expect(wrapper.find('[data-testid="pnl-range-table"]').exists()).toBe(true);
 
@@ -583,7 +583,7 @@ describe("DailyPnlView", () => {
     expect(wrapper.get('[data-testid="pnl-range-error"]').text()).toContain(
       "最長 92 天",
     );
-    expect(wrapper.find('[data-testid="pnl-range-retry"]').exists()).toBe(
+    expect(wrapper.find('[data-testid="load-error-retry"]').exists()).toBe(
       false,
     );
   });

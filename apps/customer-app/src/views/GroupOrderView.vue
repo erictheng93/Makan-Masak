@@ -7,6 +7,7 @@ import HostRecoveryPanel from "@/components/group/HostRecoveryPanel.vue";
 import InvitePanel from "@/components/group/InvitePanel.vue";
 import AppBar from "@/components/AppBar.vue";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useGroupOrder } from "@/composables/useGroupOrder";
 import { useI18n } from "@/composables/useI18n";
 import { getGroupOrderErrorI18nKey } from "@/utils/group-order-error";
@@ -14,11 +15,7 @@ import { getOrderSubmitErrorCodeI18nKey } from "@/utils/order-submit-error";
 import { storeGuestOrderToken } from "@/utils/guest-order-tokens";
 import type { SplitBillConfig } from "@/composables/useGroupOrder";
 import type { GroupOrderFeeMode } from "@makanmasak/shared-types";
-import {
-  ExclamationTriangleIcon,
-  LockClosedIcon,
-  UserMinusIcon,
-} from "@heroicons/vue/24/outline";
+import { LockClosedIcon, UserMinusIcon } from "@heroicons/vue/24/outline";
 
 const props = defineProps<{
   groupOrderId: string;
@@ -661,18 +658,12 @@ onUnmounted(() => {
         </section>
       </template>
 
-      <div v-else-if="viewError" class="ui-panel ui-empty-state" role="alert">
-        <ExclamationTriangleIcon aria-hidden="true" />
-        <p>{{ viewError }}</p>
-        <button
-          type="button"
-          data-testid="group-order-retry"
-          class="btn-primary"
-          @click="loadGroupOrder"
-        >
-          {{ t("common.retry") }}
-        </button>
-      </div>
+      <LoadError
+        v-else-if="viewError"
+        class="ui-panel"
+        :title="viewError"
+        @retry="loadGroupOrder"
+      />
 
       <div v-else class="space-y-4" aria-busy="true">
         <p class="sr-only">{{ t("group.loading") }}</p>

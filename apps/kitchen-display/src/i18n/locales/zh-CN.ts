@@ -11,7 +11,6 @@ const zhCN: Messages = {
     upcomingTitle: "即将到来的班次",
     requestsTitle: "我的换班申请",
     loading: "加载中…",
-    retry: "重试",
     noShifts: "目前没有排定的班次",
     noShiftsHint: "店长排班后会显示在这里",
     noRequests: "尚未提交任何换班申请",

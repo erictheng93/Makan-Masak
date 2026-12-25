@@ -93,7 +93,6 @@ const zhCN: Messages = {
     },
     copied: "已复制",
     copyFailed: "无法复制",
-    retry: "重试",
     title: "打印代理",
     description:
       "每台店内出单机一份凭证。绑定收银机的只打印该台的收据，不绑定的打印订单确认时自动生成的厨房票。",
@@ -5854,7 +5853,6 @@ const zhCN: Messages = {
     mayTakeFewSeconds: "这可能需要几秒钟",
     reportError: "报告生成失败",
     generateFailed: "无法生成 AI 分析报告",
-    retry: "重试",
     providerNotConfiguredTitle: "尚未配置 AI 服务商",
     providerNotConfiguredHint: "前往 AI 设置填写 API 密钥后即可生成报告。",
     configureProvider: "前往 AI 设置",

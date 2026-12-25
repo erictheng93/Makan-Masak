@@ -87,21 +87,11 @@
         <div v-for="n in 5" :key="n" class="ui-skeleton h-12" />
       </div>
 
-      <div
+      <LoadError
         v-else-if="loadFailed && !waitingList.length"
-        class="ui-empty-state"
-        role="alert"
-      >
-        <AlertCircle aria-hidden="true" />
-        <h3>{{ t("waitingList.loadError") }}</h3>
-        <button
-          type="button"
-          class="btn-secondary mt-2"
-          @click="loadWaitingList"
-        >
-          {{ t("common.retry") }}
-        </button>
-      </div>
+        :title="t('waitingList.loadError')"
+        @retry="loadWaitingList"
+      />
 
       <div v-else-if="!waitingList.length" class="ui-empty-state">
         <Users aria-hidden="true" />
@@ -406,16 +396,9 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, onUnmounted, computed } from "vue";
-import {
-  Plus,
-  Bell,
-  Users,
-  Search,
-  RefreshCw,
-  AlertCircle,
-  X,
-} from "lucide-vue-next";
+import { Plus, Bell, Users, Search, RefreshCw, X } from "lucide-vue-next";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import ListPagination from "@/components/common/ListPagination.vue";
 import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import { useToast } from "vue-toastification";

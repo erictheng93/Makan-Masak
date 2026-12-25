@@ -137,6 +137,24 @@ describe("OptionGroupsView", () => {
     wrapper.unmount();
   });
 
+  it("offers a retry when the groups did not load, not an empty list", async () => {
+    get.mockRejectedValueOnce(new Error("offline"));
+    const wrapper = await mountView();
+    expect(wrapper.find('[data-testid="option-groups-empty"]').exists()).toBe(
+      false,
+    );
+    respondWith([group()]);
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
+    await flushPromises();
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(get).toHaveBeenLastCalledWith(
+      expect.stringContaining("/option-groups"),
+    );
+    expect(wrapper.text()).toContain("甜度");
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it("keeps edited group data until discarding is confirmed", async () => {
     const wrapper = await mountView();
     await wrapper.get('[data-testid="add-group"]').trigger("click");

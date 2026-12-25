@@ -101,17 +101,12 @@
 
     <!-- Accuracy Tab -->
     <template v-else-if="activeTab === 'accuracy'">
-      <div v-if="accuracyError" class="ui-panel ui-empty-state" role="alert">
-        <p>{{ t("forecast.accuracyLoadFailed") }}</p>
-        <button
-          type="button"
-          class="btn-secondary"
-          data-testid="forecast-accuracy-retry"
-          @click="loadAccuracy"
-        >
-          {{ t("common.retry") }}
-        </button>
-      </div>
+      <LoadError
+        v-if="accuracyError"
+        class="ui-panel"
+        :title="t('forecast.accuracyLoadFailed')"
+        @retry="loadAccuracy"
+      />
       <ForecastAccuracyTab
         v-else
         :items="accuracyItems"
@@ -127,20 +122,12 @@
       >
         <div v-for="n in 5" :key="n" class="ui-skeleton h-10" />
       </div>
-      <div
+      <LoadError
         v-else-if="ingredientError"
-        class="ui-panel ui-empty-state"
-        role="alert"
-      >
-        <p>{{ ingredientError }}</p>
-        <button
-          type="button"
-          class="btn-secondary"
-          @click="loadIngredientForecast"
-        >
-          {{ t("common.retry") }}
-        </button>
-      </div>
+        class="ui-panel"
+        :title="ingredientError"
+        @retry="loadIngredientForecast"
+      />
       <div
         v-else-if="ingredientForecastItems.length === 0"
         class="ui-panel ui-empty-state"
@@ -166,6 +153,7 @@ import { forecastApi } from "@/services/forecastApi";
 import { ingredientApi } from "@/services/ingredientApi";
 import { useAuthStore } from "@/stores/auth";
 import { useModuleAccessStore } from "@makanmasak/shared/stores/moduleAccess";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import ForecastDatePicker from "@/components/forecast/ForecastDatePicker.vue";
 import ForecastTable from "@/components/forecast/ForecastTable.vue";
 import ForecastAlerts from "@/components/forecast/ForecastAlerts.vue";

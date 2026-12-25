@@ -44,17 +44,13 @@
       <div v-for="i in 2" :key="i" class="ui-skeleton h-16" />
     </div>
 
-    <div
+    <LoadError
       v-else-if="error"
+      class="ui-panel"
       data-testid="print-agents-error"
-      class="ui-panel ui-empty-state"
-      role="alert"
-    >
-      <p>{{ error }}</p>
-      <button type="button" class="btn-secondary" @click="load()">
-        {{ t("printAgents.retry") }}
-      </button>
-    </div>
+      :title="error"
+      @retry="load()"
+    />
 
     <div
       v-else-if="agents.length === 0"
@@ -193,6 +189,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useToast } from "vue-toastification";
 import { ClipboardIcon, PrinterIcon } from "@heroicons/vue/24/outline";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useI18n } from "@/i18n";
 import { posService } from "@/services/posService";

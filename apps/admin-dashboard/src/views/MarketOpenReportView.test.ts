@@ -25,7 +25,7 @@ describe("MarketOpenReportView", () => {
     expect(wrapper.get('[role="alert"]').text()).toContain("common.loadFailed");
     expect(wrapper.text()).not.toContain("marketOpenReport.noMarkets");
 
-    await wrapper.get('[data-testid="open-report-retry"]').trigger("click");
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
     await flushPromises();
     expect(marketsService.listRestaurantMemberships).toHaveBeenCalledTimes(2);
     expect(wrapper.text()).toContain("marketOpenReport.noMarkets");

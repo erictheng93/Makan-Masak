@@ -2,13 +2,14 @@
 import { ref, reactive, computed, onMounted, nextTick } from "vue";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
-import { AlertTriangle, KeyRound, Users } from "lucide-vue-next";
+import { KeyRound, Users } from "lucide-vue-next";
 import { api, unwrapApiList } from "@/services/api";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import type { Restaurant, PlatformUser, AdminTier } from "@/types";
 import { UserRole, ADMIN_TIERS } from "@/types";
 import { useAuthStore } from "@/stores/auth";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import ShopManagementPanel from "@/components/shops/ShopManagementPanel.vue";
 import ResetPasswordModal from "@/components/employees/ResetPasswordModal.vue";
 
@@ -560,18 +561,12 @@ const isActive = (user: PlatformUser) =>
           }}
         </h2>
 
-        <div
+        <LoadError
           v-if="rowsFailed"
-          class="ui-empty-state"
-          role="alert"
           data-testid="account-management-load-error"
-        >
-          <AlertTriangle aria-hidden="true" />
-          <h3>{{ t("accountManagement.loadFailed") }}</h3>
-          <button type="button" class="btn-secondary mt-2" @click="reloadRows">
-            {{ t("common.retry") }}
-          </button>
-        </div>
+          :title="t('accountManagement.loadFailed')"
+          @retry="reloadRows"
+        />
         <div
           v-else-if="rowsLoading && !rows.length"
           class="space-y-3 p-4 pt-0"

@@ -991,7 +991,6 @@
     "notFoundDesc": "This share link may have expired or been cancelled.",
     "loadFailedTitle": "Unable to load group order",
     "loadFailed": "Unable to load this group order.",
-    "retry": "Try again",
     "label": "Group order",
     "hostOrdering": "{hostName} invited you to order",
     "members": "Members",

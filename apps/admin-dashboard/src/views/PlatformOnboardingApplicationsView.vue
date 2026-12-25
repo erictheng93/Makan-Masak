@@ -106,22 +106,12 @@
         </select>
       </div>
 
-      <div
+      <LoadError
         v-if="loadFailed && !applications.length"
-        class="ui-empty-state"
-        role="alert"
         data-testid="onboarding-load-error"
-      >
-        <AlertTriangle aria-hidden="true" />
-        <h2>{{ t("platformOnboarding.errors.load") }}</h2>
-        <button
-          type="button"
-          class="btn-secondary mt-2"
-          @click="loadApplications"
-        >
-          {{ t("common.retry") }}
-        </button>
-      </div>
+        :title="t('platformOnboarding.errors.load')"
+        @retry="loadApplications"
+      />
 
       <div
         v-else-if="isLoading && !applications.length"
@@ -782,8 +772,9 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { AlertTriangle, Inbox } from "lucide-vue-next";
+import { Inbox } from "lucide-vue-next";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import ListPagination from "@/components/common/ListPagination.vue";
 import { useIsCompactViewport } from "@/composables/useIsCompactViewport";

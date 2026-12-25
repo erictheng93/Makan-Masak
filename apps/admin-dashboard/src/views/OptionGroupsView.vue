@@ -23,6 +23,13 @@
       <div v-for="n in 3" :key="n" class="ui-skeleton h-40" />
     </div>
 
+    <LoadError
+      v-else-if="loadFailed && !groups.length"
+      class="ui-panel"
+      :title="t('optionGroups.errors.fetchFailed')"
+      @retry="fetchGroups"
+    />
+
     <div
       v-else-if="groups.length === 0"
       data-testid="option-groups-empty"
@@ -373,6 +380,7 @@
 
 <script setup lang="ts">
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useDiscardGuard } from "@/components/menu/discardGuard";
 import {
   PencilIcon,
@@ -394,6 +402,7 @@ const { formatPrice, inputStep, currencySymbol } = useCurrency();
 const {
   groups,
   isLoading,
+  loadFailed,
   fetchGroups,
   createGroup,
   updateGroup,

@@ -116,16 +116,11 @@
           <div v-if="!registersLoaded" class="space-y-3 p-4" aria-busy="true">
             <div class="ui-skeleton h-16" />
           </div>
-          <div
+          <LoadError
             v-else-if="registersFailed && registers.length === 0"
-            class="ui-empty-state"
-            role="alert"
-          >
-            <p>{{ t("pos.registersLoadFailed") }}</p>
-            <button type="button" class="btn-secondary" @click="loadRegisters">
-              {{ t("common.retry") }}
-            </button>
-          </div>
+            :title="t('pos.registersLoadFailed')"
+            @retry="loadRegisters"
+          />
           <p
             v-else-if="registers.length === 0 && !canManageRegisters"
             data-testid="pos-no-register"
@@ -903,6 +898,7 @@ import {
   type PromotionInput,
 } from "@/services/posService";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import CouponFormModal from "@/components/coupons/CouponFormModal.vue";
 import { getCouponStatus } from "@/utils/couponStatus";

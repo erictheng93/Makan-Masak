@@ -54,16 +54,11 @@
       <div v-if="!ordersLoaded" class="space-y-3 p-4" aria-busy="true">
         <div v-for="n in 3" :key="n" class="ui-skeleton h-28" />
       </div>
-      <div
+      <LoadError
         v-else-if="loadFailed && orders.length === 0"
-        class="ui-empty-state"
-        role="alert"
-      >
-        <p>{{ t("serviceView.loadFailed") }}</p>
-        <button type="button" class="btn-secondary" @click="refreshOrders">
-          {{ t("common.retry") }}
-        </button>
-      </div>
+        :title="t('serviceView.loadFailed')"
+        @retry="refreshOrders"
+      />
       <div v-else-if="filteredOrders.length === 0" class="ui-empty-state">
         <CheckCircleIcon aria-hidden="true" />
         <h3>{{ t("serviceView.noOrders") }}</h3>
@@ -237,6 +232,7 @@ import { ref, computed, watch, onMounted, onUnmounted } from "vue";
 import { ArrowPathIcon, CheckCircleIcon } from "@heroicons/vue/24/outline";
 import { useToast } from "vue-toastification";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useI18n } from "@/i18n";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import { useAuthStore } from "@/stores/auth";

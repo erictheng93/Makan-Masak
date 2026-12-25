@@ -1561,7 +1561,7 @@ describe("MarketDetailView", () => {
     const wrapper = mountView();
     await flushPromises();
 
-    await wrapper.get('[data-testid="market-detail-retry"]').trigger("click");
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
 
     expect(store.loadMarketDetail).toHaveBeenCalledTimes(2);
   });

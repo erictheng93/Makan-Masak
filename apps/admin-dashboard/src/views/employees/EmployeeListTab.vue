@@ -70,6 +70,12 @@
         <div v-for="n in 5" :key="n" class="ui-skeleton h-12" />
       </div>
 
+      <LoadError
+        v-else-if="!filteredUsers.length && rosterError"
+        :title="rosterError"
+        @retry="isArchivedRoster ? $emit('loadArchived') : $emit('refresh')"
+      />
+
       <div v-else-if="!filteredUsers.length" class="ui-empty-state">
         <Users aria-hidden="true" />
         <h2>
@@ -234,12 +240,15 @@ import EmployeeRowActions from "@/components/employees/EmployeeRowActions.vue";
 import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useAuthStore } from "@/stores/auth";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 const props = defineProps<{
   usersWithStatus?: EmployeeWithStatus[];
   archivedUsers?: EmployeeWithStatus[];
   isLoading?: boolean;
   archivedLoading?: boolean;
+  loadError?: string | null;
+  archivedError?: string | null;
   /** A row write is in flight; the status and remove buttons wait. */
   busy?: boolean;
 }>();
@@ -264,6 +273,9 @@ const roster = ref<Roster>("current");
 const isArchivedRoster = computed(() => roster.value === "archived");
 const rosterLoading = computed(() =>
   isArchivedRoster.value ? props.archivedLoading : props.isLoading,
+);
+const rosterError = computed(() =>
+  isArchivedRoster.value ? props.archivedError : props.loadError,
 );
 const rosterOptions = computed<Array<{ value: Roster; label: string }>>(() => [
   { value: "current", label: t("users.roster.current") },

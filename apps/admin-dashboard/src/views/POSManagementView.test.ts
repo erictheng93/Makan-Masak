@@ -624,10 +624,7 @@ describe("POSManagementView", () => {
     expect(wrapper.text()).toContain("pos.registersLoadFailed");
 
     vi.mocked(api.get).mockImplementation(get);
-    await wrapper
-      .findAll("button")
-      .find((b) => b.text() === "common.retry")!
-      .trigger("click");
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
     await flushPromises();
     expect(wrapper.text()).not.toContain("pos.registersLoadFailed");
     wrapper.unmount();

@@ -35,17 +35,13 @@
         >
           <div v-for="i in 5" :key="i" class="ui-skeleton h-11" />
         </div>
-        <div
+        <LoadError
           v-else-if="loadState === 'error' && isFormTab"
-          class="ui-panel ui-empty-state"
-          role="alert"
+          class="ui-panel"
           data-testid="settings-load-error"
-        >
-          <p>{{ t("settings.loadFailed") }}</p>
-          <button type="button" class="btn-secondary" @click="loadSettings">
-            {{ t("settings.retry") }}
-          </button>
-        </div>
+          :title="t('settings.loadFailed')"
+          @retry="loadSettings"
+        />
 
         <div v-show="activeTab === 'security'" class="ui-page mb-6">
           <ChangePasswordCard />
@@ -862,6 +858,7 @@ import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useAuthStore } from "@/stores/auth";
 import { api } from "@/services/api";
 import { setRestaurantCurrency } from "@/composables/useCurrency";

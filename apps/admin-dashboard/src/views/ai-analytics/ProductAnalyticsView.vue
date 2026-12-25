@@ -12,9 +12,9 @@ import {
   ArrowPathIcon,
   ArrowTrendingUpIcon,
   ArrowTrendingDownIcon,
-  ExclamationTriangleIcon,
 } from "@heroicons/vue/24/outline";
 import AiHeader from "./AiHeader.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 const { t } = useI18n();
 const authStore = useAuthStore();
@@ -209,18 +209,12 @@ function figures(product: ProductAnalysis): [string, string | number][] {
         </p>
       </div>
 
-      <div
+      <LoadError
         v-if="errorMessage && !isRefreshing"
-        role="alert"
-        class="ui-empty-state"
-      >
-        <ExclamationTriangleIcon aria-hidden="true" />
-        <h2>{{ t("productAnalytics.loadError") }}</h2>
-        <p>{{ errorMessage }}</p>
-        <button type="button" class="btn-secondary mt-2" @click="loadData()">
-          {{ t("aiAnalytics.retry") }}
-        </button>
-      </div>
+        :title="t('productAnalytics.loadError')"
+        :hint="errorMessage"
+        @retry="loadData()"
+      />
 
       <div
         v-else-if="isRefreshing && !currentProducts.length"

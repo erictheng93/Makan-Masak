@@ -13,6 +13,7 @@ import type { TenantStatus } from "@/types";
 import { useI18n } from "@/i18n";
 import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import { tenantStatusBadge, tenantStatusLabel } from "@/utils/status";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 const { t, locale } = useI18n();
 const isCompact = useIsCompactViewport();
@@ -129,16 +130,11 @@ const handleCreateSuccess = () => {
         <div v-for="n in 4" :key="n" class="ui-skeleton h-12" />
       </div>
 
-      <div
+      <LoadError
         v-else-if="tenantsStore.error && !tenantsStore.tenants.length"
-        class="ui-empty-state"
-        role="alert"
-      >
-        <h2>{{ t("common.loadFailed") }}</h2>
-        <button type="button" class="btn-secondary mt-2" @click="load">
-          {{ t("common.retry") }}
-        </button>
-      </div>
+        :title="t('common.loadFailed')"
+        @retry="load"
+      />
 
       <div v-else-if="!filteredTenants.length" class="ui-empty-state">
         <BuildingStorefrontIcon aria-hidden="true" />

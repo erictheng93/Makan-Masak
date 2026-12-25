@@ -12,25 +12,21 @@
         <div class="ui-skeleton h-72" />
       </div>
 
-      <div v-else-if="!ticket" class="ui-panel ui-empty-state" role="alert">
-        <ExclamationTriangleIcon aria-hidden="true" />
-        <h2>{{ t("waitingList.errors.ticketLoadFailed") }}</h2>
-        <p>{{ t("waitingList.errors.ticketLoadHint") }}</p>
-        <button
-          type="button"
-          class="btn-primary"
-          :disabled="isLoading"
-          @click="retry"
-        >
-          {{ t("common.retry") }}
-        </button>
+      <LoadError
+        v-else-if="!ticket"
+        class="ui-panel"
+        :title="t('waitingList.errors.ticketLoadFailed')"
+        :hint="t('waitingList.errors.ticketLoadHint')"
+        :busy="isLoading"
+        @retry="retry"
+      >
         <RouterLink
           :to="`/r/${props.restaurantId}/wait-list`"
           class="ui-link inline-flex min-h-11 items-center"
         >
           {{ t("waitingList.join.lookup") }}
         </RouterLink>
-      </div>
+      </LoadError>
 
       <template v-else>
         <section class="ui-panel overflow-hidden text-center">
@@ -207,14 +203,12 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
-import {
-  BellAlertIcon,
-  ExclamationTriangleIcon,
-} from "@heroicons/vue/24/outline";
+import { BellAlertIcon } from "@heroicons/vue/24/outline";
 import AppBar from "@/components/AppBar.vue";
 import { useShopInfo } from "@/composables/useShopInfo";
 import { formatShopTime } from "@/utils/shop-time";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useI18n } from "@/composables/useI18n";
 import {
   useWaitingTicket,

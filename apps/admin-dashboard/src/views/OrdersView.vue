@@ -81,6 +81,12 @@
         <div v-for="n in 6" :key="n" class="ui-skeleton h-12" />
       </div>
 
+      <LoadError
+        v-else-if="!filteredOrders.length && orderStore.error"
+        :title="orderStore.error"
+        @retry="refreshOrders"
+      />
+
       <div v-else-if="!filteredOrders.length" class="ui-empty-state">
         <ShoppingBagIcon />
         <h2>{{ t("orders.empty.title") }}</h2>
@@ -441,6 +447,7 @@ import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { orderStatusBadge } from "@makanmasak/shared/utils/order-status";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import ListPagination from "@/components/common/ListPagination.vue";
 import OrderItemsEditor from "@/components/orders/OrderItemsEditor.vue";
 import type { Order, OrderItem, OrderStatus } from "@/types";

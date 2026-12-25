@@ -15,10 +15,8 @@ import {
   saveActiveGroupOrder,
 } from "@/utils/groupOrderSession";
 import AppBar from "@/components/AppBar.vue";
-import {
-  ExclamationTriangleIcon,
-  LinkSlashIcon,
-} from "@heroicons/vue/24/outline";
+import { LinkSlashIcon } from "@heroicons/vue/24/outline";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 interface GroupOrderJoinPreview {
   groupOrderId: string;
@@ -241,26 +239,14 @@ onMounted(() => {
         </button>
       </div>
 
-      <div
+      <LoadError
         v-else-if="previewError"
+        class="ui-panel"
         data-testid="join-preview-error"
-        role="alert"
-        class="ui-panel ui-empty-state"
-      >
-        <ExclamationTriangleIcon aria-hidden="true" />
-        <h2 class="text-base font-semibold">
-          {{ t("groupJoin.loadFailedTitle") }}
-        </h2>
-        <p>{{ previewError }}</p>
-        <button
-          data-testid="join-retry-button"
-          type="button"
-          class="btn-primary"
-          @click="start"
-        >
-          {{ t("groupJoin.retry") }}
-        </button>
-      </div>
+        :title="t('groupJoin.loadFailedTitle')"
+        :hint="previewError"
+        @retry="start"
+      />
 
       <section v-else-if="preview" class="ui-panel p-4">
         <h2 class="text-xl font-semibold">

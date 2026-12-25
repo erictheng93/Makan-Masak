@@ -5,16 +5,12 @@
       class="ui-skeleton h-20"
       aria-busy="true"
     />
-    <div
+    <LoadError
       v-else-if="loadState === 'error'"
-      class="ui-panel ui-empty-state"
-      role="alert"
-    >
-      <p>{{ t("settings.loadFailed") }}</p>
-      <button type="button" class="btn-secondary" @click="loadShopQRInfo">
-        {{ t("settings.retry") }}
-      </button>
-    </div>
+      class="ui-panel"
+      :title="t('settings.loadFailed')"
+      @retry="loadShopQRInfo"
+    />
     <template v-else>
       <section class="ui-panel px-4 py-2 sm:px-6">
         <SettingSwitch
@@ -209,6 +205,7 @@ import {
   QrCodeIcon,
 } from "@heroicons/vue/24/outline";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import SettingSwitch from "@/components/settings/SettingSwitch.vue";
 import { useI18n } from "@/i18n";
 import { api } from "@/services/api";

@@ -12,13 +12,12 @@
         <div class="ui-skeleton h-56" />
         <div class="ui-skeleton h-72" />
       </div>
-      <div v-else-if="loadError" class="ui-panel ui-empty-state" role="alert">
-        <ExclamationTriangleIcon aria-hidden="true" />
-        <h2>{{ loadError }}</h2>
-        <button type="button" class="btn-primary" @click="start">
-          {{ t("common.retry") }}
-        </button>
-      </div>
+      <LoadError
+        v-else-if="loadError"
+        class="ui-panel"
+        :title="loadError"
+        @retry="start"
+      />
 
       <ModuleUnavailable
         v-else-if="moduleUnavailable"
@@ -343,7 +342,6 @@
 import {
   ArrowPathIcon,
   CheckCircleIcon,
-  ExclamationTriangleIcon,
   MinusIcon,
   PlusIcon,
 } from "@heroicons/vue/24/outline";
@@ -353,6 +351,7 @@ import { formatShopDay, shopDay } from "@/utils/shop-time";
 import { bookingFieldErrors, focusFirstInvalid } from "@/utils/booking-form";
 import ModuleUnavailable from "@/components/ModuleUnavailable.vue";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import {
   isModuleNotEnabled,
   moduleUnavailableI18nKey,

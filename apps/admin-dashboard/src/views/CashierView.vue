@@ -91,16 +91,11 @@
         <div v-if="!ordersLoaded" class="space-y-3 p-4" aria-busy="true">
           <div v-for="n in 4" :key="n" class="ui-skeleton h-14" />
         </div>
-        <div
+        <LoadError
           v-else-if="ordersFailed && orders.length === 0"
-          class="ui-empty-state"
-          role="alert"
-        >
-          <p>{{ t("cashier.ordersLoadFailed") }}</p>
-          <button type="button" class="btn-secondary" @click="refreshOrders">
-            {{ t("common.retry") }}
-          </button>
-        </div>
+          :title="t('cashier.ordersLoadFailed')"
+          @retry="refreshOrders"
+        />
         <div v-else-if="filteredOrders.length === 0" class="ui-empty-state">
           <ShoppingBagIcon aria-hidden="true" />
           <template v-if="searchQuery">
@@ -944,6 +939,7 @@ import {
 } from "@heroicons/vue/24/outline";
 import { useToast } from "vue-toastification";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { orderStatusBadge } from "@makanmasak/shared/utils/order-status";
 import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import { CreditCardIcon, BanknotesIcon } from "@heroicons/vue/24/solid";

@@ -199,7 +199,10 @@ function setTabHidden(hidden: boolean) {
 }
 
 async function mountView() {
-  const wrapper = mount(MonitoringView, { shallow: true });
+  const wrapper = mount(MonitoringView, {
+    shallow: true,
+    global: { stubs: { LoadError: false } },
+  });
   await flushPromises();
   return wrapper;
 }
@@ -356,7 +359,7 @@ describe("MonitoringView refresh cost", () => {
     const wrapper = await mountView();
     expect(wrapper.find('[role="alert"]').exists()).toBe(true);
 
-    await wrapper.get('[data-testid="monitoring-retry"]').trigger("click");
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
     await flushPromises();
 
     expect(service.getOverview).toHaveBeenCalledTimes(2);

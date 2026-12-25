@@ -11,7 +11,6 @@ const msMY: Messages = {
     upcomingTitle: "Syif akan datang",
     requestsTitle: "Permohonan tukar syif saya",
     loading: "Memuatkan…",
-    retry: "Cuba lagi",
     noShifts: "Tiada syif dijadualkan",
     noShiftsHint: "Syif akan dipaparkan di sini selepas pengurus menjadualkan",
     noRequests: "Anda belum menghantar sebarang permohonan tukar syif",

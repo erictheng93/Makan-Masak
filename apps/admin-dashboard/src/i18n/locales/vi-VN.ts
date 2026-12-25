@@ -96,7 +96,6 @@ const viVN: Messages = {
     },
     copied: "Đã sao chép",
     copyFailed: "Không sao chép được",
-    retry: "Thử lại",
     title: "Tác nhân in",
     description:
       "Mỗi máy in tại cửa hàng có một thông tin xác thực riêng. Tác nhân gắn với quầy thu ngân sẽ in hóa đơn của quầy đó; tác nhân không gắn quầy sẽ in phiếu bếp phát sinh khi đơn được xác nhận.",
@@ -6018,7 +6017,6 @@ const viVN: Messages = {
     mayTakeFewSeconds: "Có thể mất vài giây",
     reportError: "Tạo báo cáo thất bại",
     generateFailed: "Không thể tạo báo cáo phân tích AI",
-    retry: "Thử lại",
     providerNotConfiguredTitle: "Chưa cấu hình nhà cung cấp AI",
     providerNotConfiguredHint: "Nhập khóa API trong Cài đặt AI để tạo báo cáo.",
     configureProvider: "Đi tới Cài đặt AI",

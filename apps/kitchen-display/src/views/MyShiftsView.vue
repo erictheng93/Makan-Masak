@@ -6,18 +6,13 @@
     />
 
     <!-- Page-level error (module gate, session, network) -->
-    <div
+    <LoadError
       v-if="loadError"
+      class="ui-panel"
       data-testid="my-shifts-error"
-      role="alert"
-      class="ui-panel ui-empty-state"
-    >
-      <AlertTriangle aria-hidden="true" />
-      <h2>{{ loadError }}</h2>
-      <button type="button" class="btn-primary" @click="loadAll">
-        {{ t("myShifts.retry") }}
-      </button>
-    </div>
+      :title="loadError"
+      @retry="loadAll"
+    />
 
     <section class="ui-panel">
       <h2 class="p-4 text-base font-semibold">
@@ -210,8 +205,9 @@
  * reads another employee's schedule.
  */
 import { computed, onMounted, reactive, ref } from "vue";
-import { AlertTriangle, CalendarClock } from "lucide-vue-next";
+import { CalendarClock } from "lucide-vue-next";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import PageHeading from "@/components/layout/PageHeading.vue";
 import { useToast } from "vue-toastification";
 import { useI18n } from "@/i18n";

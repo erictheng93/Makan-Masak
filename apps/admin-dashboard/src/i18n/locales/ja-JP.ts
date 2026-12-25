@@ -95,7 +95,6 @@ const jaJP: Messages = {
     },
     copied: "コピーしました",
     copyFailed: "コピーできませんでした",
-    retry: "再試行",
     title: "プリントエージェント",
     description:
       "店内のプリンター 1 台につき 1 つの資格情報です。レジに紐づけた場合はそのレジのレシートを、紐づけない場合は注文確定時に発行されるキッチン伝票を印刷します。",
@@ -6031,7 +6030,6 @@ const jaJP: Messages = {
     mayTakeFewSeconds: "数秒かかる場合があります",
     reportError: "レポート生成に失敗",
     generateFailed: "AI分析レポートを生成できませんでした",
-    retry: "再試行",
     providerNotConfiguredTitle: "AIプロバイダーが未設定です",
     providerNotConfiguredHint:
       "AI設定でAPIキーを入力するとレポートを生成できます。",

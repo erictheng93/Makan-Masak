@@ -204,7 +204,7 @@ describe("FeedbackView", () => {
     expect(wrapper.text()).toContain("feedback.loadError");
     expect(wrapper.text()).not.toContain("feedback.noFeedback");
 
-    await wrapper.get('[data-testid="feedback-retry"]').trigger("click");
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
     await flushPromises();
 
     expect(feedbackApi.fetchFeedback).toHaveBeenCalledTimes(2);

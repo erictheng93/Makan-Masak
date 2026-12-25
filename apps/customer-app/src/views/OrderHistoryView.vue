@@ -67,21 +67,13 @@
         <div v-for="row in 4" :key="row" class="ui-skeleton h-20" />
       </div>
 
-      <div v-else-if="loadFailed" class="ui-panel ui-empty-state" role="alert">
-        <ExclamationTriangleIcon aria-hidden="true" />
-        <h2 class="text-base font-semibold">
-          {{ t("orderHistory.loadFailed") }}
-        </h2>
-        <p>{{ t("orderHistory.loadFailedDesc") }}</p>
-        <button
-          type="button"
-          data-testid="history-retry"
-          class="btn-primary"
-          @click="loadOrders"
-        >
-          {{ t("common.retry") }}
-        </button>
-      </div>
+      <LoadError
+        v-else-if="loadFailed"
+        class="ui-panel"
+        :title="t('orderHistory.loadFailed')"
+        :hint="t('orderHistory.loadFailedDesc')"
+        @retry="loadOrders"
+      />
 
       <div v-else-if="orders.length === 0" class="ui-panel ui-empty-state">
         <ClipboardDocumentListIcon aria-hidden="true" />
@@ -229,11 +221,11 @@ import { formatDateTime } from "@/utils/format";
 import { orderFulfillment } from "@/utils/order-fulfillment";
 import { getLocalizedMenuName } from "@/utils/localized-menu-content";
 import { orderStatusBadge } from "@makanmasak/shared/utils/order-status";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
   ClipboardDocumentListIcon,
-  ExclamationTriangleIcon,
   UserCircleIcon,
 } from "@heroicons/vue/24/outline";
 

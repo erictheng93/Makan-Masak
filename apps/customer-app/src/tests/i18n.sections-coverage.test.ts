@@ -1152,7 +1152,6 @@ describe("i18n Integration Tests", () => {
       "groupJoin.notFoundDesc",
       "groupJoin.loadFailedTitle",
       "groupJoin.loadFailed",
-      "groupJoin.retry",
       "groupJoin.label",
       "groupJoin.hostOrdering",
       "groupJoin.members",

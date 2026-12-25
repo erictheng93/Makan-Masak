@@ -11,7 +11,6 @@ const viVN: Messages = {
     upcomingTitle: "Ca sắp tới",
     requestsTitle: "Yêu cầu đổi ca của tôi",
     loading: "Đang tải…",
-    retry: "Thử lại",
     noShifts: "Chưa có ca làm nào được xếp",
     noShiftsHint: "Ca làm sẽ hiển thị ở đây sau khi quản lý xếp lịch",
     noRequests: "Bạn chưa gửi yêu cầu đổi ca nào",

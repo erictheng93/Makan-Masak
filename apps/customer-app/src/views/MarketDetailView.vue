@@ -64,21 +64,12 @@
         <div class="ui-skeleton h-16"></div>
         <div v-for="n in 3" :key="n" class="ui-skeleton h-28"></div>
       </div>
-      <div
+      <LoadError
         v-else-if="store.errors.Detail"
-        role="alert"
-        class="ui-panel ui-empty-state"
-      >
-        <p>{{ t(store.errors.Detail) }}</p>
-        <button
-          type="button"
-          data-testid="market-detail-retry"
-          class="btn-secondary"
-          @click="loadMarket"
-        >
-          {{ t("common.retry") }}
-        </button>
-      </div>
+        class="ui-panel"
+        :title="t(store.errors.Detail)"
+        @retry="loadMarket"
+      />
       <template v-else-if="store.selectedMarket">
         <div class="space-y-3">
           <MarketDetailHero
@@ -424,6 +415,7 @@ import { useToast } from "vue-toastification";
 import { HeartIcon } from "@heroicons/vue/24/outline";
 import { HeartIcon as SolidHeartIcon } from "@heroicons/vue/24/solid";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import AppBar from "@/components/AppBar.vue";
 import CartBar from "@/components/CartBar.vue";
 import CartButton from "@/components/CartButton.vue";

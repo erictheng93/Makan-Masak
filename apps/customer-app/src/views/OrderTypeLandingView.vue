@@ -10,13 +10,7 @@
         <div class="ui-skeleton h-48 w-full" />
       </div>
 
-      <div v-else-if="error" class="ui-empty-state" role="alert">
-        <ExclamationCircleIcon aria-hidden="true" />
-        <p>{{ error }}</p>
-        <button type="button" class="btn-primary" @click="loadEntry">
-          {{ t("common.retry") }}
-        </button>
-      </div>
+      <LoadError v-else-if="error" :title="error" @retry="loadEntry" />
 
       <!--
         Terminal state: the server says this entry cannot order. No retry —
@@ -136,11 +130,11 @@ import AppBar from "@/components/AppBar.vue";
 import {
   BuildingStorefrontIcon,
   ChevronRightIcon,
-  ExclamationCircleIcon,
   ShoppingBagIcon,
   TruckIcon,
 } from "@heroicons/vue/24/outline";
 import type { Restaurant } from "@makanmasak/shared-types";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 type FulfillmentType = "dine-in" | "takeaway" | "delivery";
 

@@ -48,6 +48,8 @@ vi.mock("@/composables/useEmployeeList", () => ({
     archivedUsers: ref([]),
     isLoading: ref(false),
     archivedLoading: ref(false),
+    error: ref(null),
+    archivedError: ref(null),
     stats: ref({
       owner: 0,
       chef: 0,

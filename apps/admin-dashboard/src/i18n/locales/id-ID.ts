@@ -96,7 +96,6 @@ const idID: Messages = {
     },
     copied: "Disalin",
     copyFailed: "Tidak dapat menyalin",
-    retry: "Coba lagi",
     title: "Agen cetak",
     description:
       "Satu kredensial untuk setiap printer di toko. Agen yang terikat pada kasir mencetak struk kasir tersebut; yang tidak terikat mencetak tiket dapur yang dibuat saat pesanan dikonfirmasi.",
@@ -6054,7 +6053,6 @@ const idID: Messages = {
     mayTakeFewSeconds: "Ini mungkin memakan beberapa detik",
     reportError: "Gagal membuat laporan",
     generateFailed: "Tidak dapat membuat laporan analisis AI",
-    retry: "Coba Lagi",
     providerNotConfiguredTitle: "Penyedia AI belum dikonfigurasi",
     providerNotConfiguredHint:
       "Masukkan kunci API di Pengaturan AI untuk membuat laporan.",

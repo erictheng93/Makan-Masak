@@ -8,18 +8,11 @@
         <div class="ui-skeleton h-28 w-full" />
       </div>
 
-      <div v-else-if="loadFailed" class="ui-empty-state" role="alert">
-        <ExclamationCircleIcon aria-hidden="true" />
-        <p>{{ t("errors.requestFailed") }}</p>
-        <button
-          type="button"
-          data-testid="profile-retry"
-          class="btn-primary"
-          @click="loadProfile"
-        >
-          {{ t("common.retry") }}
-        </button>
-      </div>
+      <LoadError
+        v-else-if="loadFailed"
+        :title="t('errors.requestFailed')"
+        @retry="loadProfile"
+      />
 
       <template v-else>
         <section class="ui-panel p-4">
@@ -122,9 +115,9 @@ import {
   BookOpenIcon,
   ChevronRightIcon,
   ClipboardDocumentListIcon,
-  ExclamationCircleIcon,
 } from "@heroicons/vue/24/outline";
 import ThemeToggle from "@makanmasak/shared/components/ThemeToggle.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import AppBar from "@/components/AppBar.vue";
 import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
 import { useRouter } from "vue-router";

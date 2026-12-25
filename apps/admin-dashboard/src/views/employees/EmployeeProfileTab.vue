@@ -48,6 +48,11 @@
       >
         <div v-for="n in 3" :key="n" class="ui-skeleton h-12" />
       </div>
+      <LoadError
+        v-else-if="!schedules || !leaveRequests"
+        :title="t('common.loadFailed')"
+        @retry="$emit('retry')"
+      />
       <div v-else-if="recentActivity.length === 0" class="ui-empty-state">
         <Activity aria-hidden="true" />
         <p>{{ t("employees.profile.noActivity") }}</p>
@@ -81,6 +86,7 @@ import {
   scheduleStatusBadge,
   scheduleStatusText,
 } from "@/components/employees/scheduleStatus";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 const props = defineProps<{
   employee?: Employee | null;
@@ -90,6 +96,7 @@ const props = defineProps<{
   schedulesLoading?: boolean;
   leavesLoading?: boolean;
 }>();
+defineEmits<{ retry: [] }>();
 
 const { t } = useI18n();
 const { formatDate, formatDateTime } = useDateFormatter();

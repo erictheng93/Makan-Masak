@@ -77,16 +77,11 @@
           </button>
         </div>
 
-        <div v-if="loadFailed" class="ui-empty-state" role="alert">
-          <p>{{ t("groupOrders.alerts.loadFailed") }}</p>
-          <button
-            type="button"
-            class="btn-secondary mt-2"
-            @click="refreshGroupOrders()"
-          >
-            {{ t("common.retry") }}
-          </button>
-        </div>
+        <LoadError
+          v-if="loadFailed"
+          :title="t('groupOrders.alerts.loadFailed')"
+          @retry="refreshGroupOrders()"
+        />
         <div
           v-else-if="!isLoaded"
           class="space-y-3 p-4 pt-0"
@@ -652,6 +647,7 @@ import {
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useCurrency } from "@/composables/useCurrency";
 import { useDateFormatter } from "@/composables/useDateFormatter";

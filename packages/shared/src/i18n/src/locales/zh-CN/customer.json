@@ -991,7 +991,6 @@
     "notFoundDesc": "该分享链接可能已过期或被取消。",
     "loadFailedTitle": "无法加载组团订单",
     "loadFailed": "无法加载该组团订单。",
-    "retry": "重试",
     "label": "组团订单",
     "hostOrdering": "{hostName} 约你一起点",
     "members": "成员",

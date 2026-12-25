@@ -73,13 +73,11 @@
         </select>
       </div>
 
-      <div v-if="loadError" class="ui-empty-state" role="alert">
-        <ExclamationTriangleIcon aria-hidden="true" />
-        <h2>{{ t("coupons.messages.fetchFailed") }}</h2>
-        <button type="button" class="btn-secondary mt-2" @click="fetchCoupons">
-          {{ t("common.retry") }}
-        </button>
-      </div>
+      <LoadError
+        v-if="loadError"
+        :title="t('coupons.messages.fetchFailed')"
+        @retry="fetchCoupons"
+      />
 
       <div
         v-else-if="isLoading && !coupons.length"
@@ -378,7 +376,6 @@ import {
   PlusIcon,
   TicketIcon,
   MagnifyingGlassIcon,
-  ExclamationTriangleIcon,
 } from "@heroicons/vue/24/outline";
 import ListPagination from "@/components/common/ListPagination.vue";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
@@ -392,6 +389,7 @@ import {
 import { useAsyncModals } from "@/composables/useAsyncModals";
 import { useAuthStore } from "@/stores/auth";
 import { useModuleAccessStore } from "@makanmasak/shared/stores/moduleAccess";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { extractApiErrorCode } from "@/utils/errorHandler";
 
 const { t } = useI18n();

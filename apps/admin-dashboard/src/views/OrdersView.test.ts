@@ -132,6 +132,20 @@ describe("OrdersView", () => {
     wrapper.unmount();
   });
 
+  it("says the orders did not load, not that there are none", async () => {
+    orderStore.error = "無法載入訂單";
+    const wrapper = mount(OrdersView);
+    expect(wrapper.get('[role="alert"]').text()).toContain("無法載入訂單");
+    expect(wrapper.text()).not.toContain("orders.empty.title");
+
+    orderStore.fetchOrders.mockClear();
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
+    expect(orderStore.fetchOrders).toHaveBeenCalledOnce();
+    expect(orderStore.fetchOrders).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 1 }),
+    );
+  });
+
   it("renders API order numbers", () => {
     orderStore.orders = [makeOrder()];
 

@@ -167,6 +167,23 @@ describe("SchedulingView", () => {
   });
 });
 
+// "No conflicts" and "nobody is working" must not be how a failed request reads.
+it.each([
+  ["conflicts", getConflicts],
+  ["swap requests", getSwapRequests],
+  ["who is clocked in", getClockedInEmployees],
+])("says so when the %s did not load, and asks again", async (_, call) => {
+  vi.spyOn(console, "error").mockImplementationOnce(() => {});
+  call.mockRejectedValueOnce(new Error("offline"));
+  const wrapper = mount(SchedulingView);
+  await flushPromises();
+  await wrapper.get('[role="alert"] button').trigger("click");
+  await flushPromises();
+  expect(call).toHaveBeenCalledTimes(2);
+  expect(call).toHaveBeenLastCalledWith(expect.anything());
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+});
+
 async function openTab(label: string) {
   const wrapper = mount(SchedulingView, {
     global: { stubs: { teleport: true } },

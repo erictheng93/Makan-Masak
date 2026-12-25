@@ -24,13 +24,12 @@
       <div class="ui-skeleton h-64" />
     </div>
 
-    <div v-else-if="!summary" class="ui-panel ui-empty-state" role="alert">
-      <AlertTriangle aria-hidden="true" />
-      <h2>{{ t("reviews.errors.loadFailed") }}</h2>
-      <button type="button" class="btn-secondary mt-2" @click="loadAll">
-        {{ t("common.retry") }}
-      </button>
-    </div>
+    <LoadError
+      v-else-if="!summary"
+      class="ui-panel"
+      :title="t('reviews.errors.loadFailed')"
+      @retry="loadAll"
+    />
 
     <!-- A restaurant with no reviews at all gets one card, not a 0.00
          average over five empty bars and a filter bar that can only make
@@ -384,7 +383,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
-import { Star, Store, AlertTriangle } from "lucide-vue-next";
+import { Star, Store } from "lucide-vue-next";
 import ListPagination from "@/components/common/ListPagination.vue";
 import { useToast } from "vue-toastification";
 import { useI18n } from "@/i18n";
@@ -399,6 +398,7 @@ import {
   type ReviewSummary,
 } from "@/services/reviewsService";
 import { extractApiErrorCode } from "@/utils/errorHandler";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 /**
  * 顧客評價（#286）。

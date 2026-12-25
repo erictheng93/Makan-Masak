@@ -89,7 +89,7 @@ describe("ProfileView", () => {
     );
     const wrapper = await mountProfile();
 
-    await wrapper.get('[data-testid="profile-retry"]').trigger("click");
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
     await flushPromises();
 
     expect(customerOrderApi.getMyProfile).toHaveBeenCalledTimes(2);

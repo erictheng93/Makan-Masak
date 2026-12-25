@@ -8,6 +8,7 @@ import {
   TrashIcon,
 } from "@heroicons/vue/24/outline";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import MarketFormDialog from "@/components/markets/MarketFormDialog.vue";
 import MarketVendorsDialog from "@/components/markets/MarketVendorsDialog.vue";
 import { marketsApi } from "@/services/api";
@@ -240,12 +241,11 @@ onMounted(() => Promise.all([loadMarkets(), loadJoinRequests()]));
       >
         <div v-for="n in 4" :key="n" class="ui-skeleton h-14" />
       </div>
-      <div v-else-if="loadFailed" class="ui-empty-state" role="alert">
-        <h2>{{ t("common.loadFailed") }}</h2>
-        <button type="button" class="btn-secondary mt-2" @click="loadMarkets">
-          {{ t("common.retry") }}
-        </button>
-      </div>
+      <LoadError
+        v-else-if="loadFailed"
+        :title="t('common.loadFailed')"
+        @retry="loadMarkets"
+      />
       <div v-else-if="!markets.length" class="ui-empty-state">
         <MapIcon aria-hidden="true" />
         <h2>{{ t("markets.empty.title") }}</h2>

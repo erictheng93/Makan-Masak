@@ -63,12 +63,7 @@
         </label>
       </div>
 
-      <div v-if="loadError" class="ui-empty-state" role="alert">
-        <p class="text-sm">{{ loadError }}</p>
-        <button type="button" class="btn-secondary" @click="loadIngredients">
-          {{ t("common.retry") }}
-        </button>
-      </div>
+      <LoadError v-if="loadError" :title="loadError" @retry="loadIngredients" />
 
       <div
         v-else-if="loading && !ingredients.length"
@@ -236,6 +231,7 @@ import {
   PlusIcon,
 } from "@heroicons/vue/24/outline";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import ListPagination from "@/components/common/ListPagination.vue";
 import { useAuthStore } from "@/stores/auth";
 import { ingredientApi } from "@/services/ingredientApi";

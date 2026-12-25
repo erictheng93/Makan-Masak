@@ -41,26 +41,20 @@
       <div v-for="n in 8" :key="n" class="ui-skeleton h-6" />
     </div>
     <div
-      v-else-if="range === null"
+      v-else-if="invalid"
       role="alert"
       data-testid="pnl-range-error"
       class="ui-panel ui-empty-state"
     >
-      <p>
-        {{
-          invalid ? t("dailyPnl.range.invalid") : t("dailyPnl.range.loadFailed")
-        }}
-      </p>
-      <button
-        v-if="!invalid"
-        type="button"
-        data-testid="pnl-range-retry"
-        class="btn-secondary"
-        @click="load()"
-      >
-        {{ t("common.retry") }}
-      </button>
+      <h2>{{ t("dailyPnl.range.invalid") }}</h2>
     </div>
+    <LoadError
+      v-else-if="range === null"
+      data-testid="pnl-range-error"
+      class="ui-panel"
+      :title="t('dailyPnl.range.loadFailed')"
+      @retry="load()"
+    />
 
     <template v-else>
       <section data-testid="pnl-range-totals" class="ui-panel p-4 sm:p-6">
@@ -253,6 +247,7 @@ import {
   inclusiveDays,
   shiftDay,
 } from "@/utils/pnl";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 const props = defineProps<{
   restaurantId: string;

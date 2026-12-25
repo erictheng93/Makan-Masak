@@ -90,12 +90,11 @@
       >
         <div v-for="i in 2" :key="i" class="ui-skeleton h-11" />
       </div>
-      <div v-else-if="loadError" class="ui-empty-state" role="alert">
-        <p>{{ t("settings.markets.loadFailed") }}</p>
-        <button type="button" class="btn-secondary" @click="load">
-          {{ t("settings.retry") }}
-        </button>
-      </div>
+      <LoadError
+        v-else-if="loadError"
+        :title="t('settings.markets.loadFailed')"
+        @retry="load"
+      />
       <p
         v-else-if="memberships.length === 0"
         class="px-4 pb-6 text-sm text-ios-secondary sm:px-6"
@@ -321,6 +320,7 @@ import {
 } from "@/utils/marketPublicReadiness";
 import { filterMarketJoinRequestOptions } from "@/utils/marketJoinRequestOptions";
 import { formatMarketMembershipLocation } from "@/utils/marketMembershipDisplay";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 const props = defineProps<{
   restaurantId?: string | null;

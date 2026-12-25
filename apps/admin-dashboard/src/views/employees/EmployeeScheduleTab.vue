@@ -38,6 +38,12 @@
         <div v-for="n in 3" :key="n" class="ui-skeleton h-12" />
       </div>
 
+      <LoadError
+        v-else-if="!schedules"
+        :title="t('common.loadFailed')"
+        @retry="$emit('retry')"
+      />
+
       <div v-else-if="!sortedSchedules.length" class="ui-empty-state">
         <Calendar aria-hidden="true" />
         <p>{{ t("employees.schedule.noShifts") }}</p>
@@ -89,12 +95,14 @@ import {
   scheduleStatusBadge,
   scheduleStatusText,
 } from "@/components/employees/scheduleStatus";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 const props = defineProps<{
   employee?: Employee | null;
   schedules?: EmployeeSchedule[];
   schedulesLoading?: boolean;
 }>();
+defineEmits<{ retry: [] }>();
 
 const { t } = useI18n();
 const { formatDate, getWeekdayName } = useDateFormatter();

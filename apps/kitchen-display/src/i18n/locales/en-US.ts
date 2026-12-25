@@ -11,7 +11,6 @@ const enUS: Messages = {
     upcomingTitle: "Upcoming shifts",
     requestsTitle: "My swap requests",
     loading: "Loading…",
-    retry: "Try again",
     noShifts: "No shifts scheduled",
     noShiftsHint: "Shifts appear here once your manager schedules them",
     noRequests: "You have not sent any swap requests yet",

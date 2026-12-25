@@ -277,13 +277,14 @@ Use the shared class or component before writing utilities. Classes come from `a
 | Figures side by side | `ui-stat-strip` holding `ui-stat` and `ui-stat-value` |
 | Table | `ui-table-scroll` around the table |
 | Loading | `ui-skeleton` in the shape of what is coming |
-| Nothing to show, or failed to load | `ui-empty-state` with an icon, a title, a sentence and a button |
+| Nothing to show | `ui-empty-state` with an icon, a title, a sentence and a button; if it failed to load, `LoadError` below |
 | Navigation, pop-up menu | `ui-nav-item`, `ui-nav-heading`, `ui-menu`, `ui-menu-item` |
 
 Vue components from `@makanmasak/shared/components`:
 
 - **`AppDialog`** is every dialog: a sheet from the bottom on phones, centred from tablet width up. It traps focus, closes with Escape, and with Android's Back where the browser supports it. Dialogs stack in the order they open, so none needs a `z-index`.
 - **`ConfirmDialog`** with `useConfirmModal().confirm({ … })` asks before anything that cannot be undone. It is mounted once per app.
+- **`LoadError`** stands in for content that did not load: a title naming what failed and a retry button. Never show the empty state for a failed request.
 - **`ThemeToggle`**, **`LanguageSwitcher`**, **`BrandMark`**.
 
 ## States

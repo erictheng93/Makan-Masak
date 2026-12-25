@@ -178,7 +178,7 @@ describe("AuditLogView", () => {
       "無法載入操作紀錄",
     );
 
-    await wrapper.find('[data-testid="audit-retry"]').trigger("click");
+    await wrapper.find('[data-testid="load-error-retry"]').trigger("click");
     await flushPromises();
     expect(wrapper.findAll('[data-testid="audit-entry"]')).toHaveLength(1);
   });

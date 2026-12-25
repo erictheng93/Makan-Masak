@@ -10,6 +10,7 @@ import {
 } from "@/services/api";
 import type { Market } from "@/types";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useI18n } from "@/i18n";
 
 const { t } = useI18n();
@@ -270,12 +271,12 @@ onMounted(load);
       }}
     </p>
 
-    <div v-if="failed" class="ui-panel ui-empty-state" role="alert">
-      <h2>{{ t("common.loadFailed") }}</h2>
-      <button type="button" class="btn-secondary mt-2" @click="load">
-        {{ t("common.retry") }}
-      </button>
-    </div>
+    <LoadError
+      v-if="failed"
+      class="ui-panel"
+      :title="t('common.loadFailed')"
+      @retry="load"
+    />
     <div
       v-else-if="!state"
       class="space-y-4"

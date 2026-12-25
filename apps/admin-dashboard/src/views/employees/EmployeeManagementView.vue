@@ -32,6 +32,8 @@
       :archived-users="employeeList.archivedUsers.value"
       :is-loading="employeeList.isLoading.value"
       :archived-loading="employeeList.archivedLoading.value"
+      :load-error="employeeList.error.value"
+      :archived-error="employeeList.archivedError.value"
       :busy="rowBusy"
       @edit-user="editUser"
       @refresh="employeeList.fetchAll"

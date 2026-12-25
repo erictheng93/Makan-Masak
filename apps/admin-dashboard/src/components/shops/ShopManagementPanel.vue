@@ -7,13 +7,11 @@
       </p>
     </div>
 
-    <div v-if="loadError" class="ui-empty-state" role="alert">
-      <AlertTriangle aria-hidden="true" />
-      <h3>{{ t("shopManagement.loadFailed") }}</h3>
-      <button type="button" class="btn-secondary mt-2" @click="load">
-        {{ t("common.retry") }}
-      </button>
-    </div>
+    <LoadError
+      v-if="loadError"
+      :title="t('shopManagement.loadFailed')"
+      @retry="load"
+    />
     <div
       v-else-if="loading"
       class="space-y-3 p-4 pt-0"
@@ -90,12 +88,12 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
-import { AlertTriangle } from "lucide-vue-next";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
 import { api, unwrapApiList } from "@/services/api";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import PermanentDeleteShopModal from "./PermanentDeleteShopModal.vue";
 
 interface Shop {

@@ -50,18 +50,12 @@
         </select>
       </div>
 
-      <div
+      <LoadError
         v-if="loadError"
-        class="ui-empty-state"
-        role="alert"
         data-testid="platform-customers-load-error"
-      >
-        <ExclamationTriangleIcon aria-hidden="true" />
-        <h2>{{ t("platformCustomers.loadFailed") }}</h2>
-        <button type="button" class="btn-secondary mt-2" @click="load">
-          {{ t("common.retry") }}
-        </button>
-      </div>
+        :title="t('platformCustomers.loadFailed')"
+        @retry="load"
+      />
 
       <div
         v-else-if="loading && !customers.length"
@@ -394,7 +388,6 @@
  */
 import { onMounted, onUnmounted, reactive, ref } from "vue";
 import {
-  ExclamationTriangleIcon,
   EyeIcon,
   EyeSlashIcon,
   MagnifyingGlassIcon,
@@ -404,6 +397,7 @@ import { useI18n } from "@/i18n";
 import { formatCurrency } from "@makanmasak/utils";
 import type { CurrencyCode } from "@makanmasak/shared-types";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import ListPagination from "@/components/common/ListPagination.vue";
 import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";

@@ -65,7 +65,9 @@ describe("AIInsightsDashboard", () => {
     expect(wrapper.text()).not.toContain(
       "AI provider not configured. Please configure an AI provider first.",
     );
-    expect(wrapper.text()).not.toContain("aiAnalytics.retry");
+    expect(wrapper.find('[data-testid="load-error-retry"]').exists()).toBe(
+      false,
+    );
     expect(wrapper.text()).not.toContain("aiAnalytics.regenerateReport");
     expect(wrapper.text()).not.toContain("aiAnalytics.generateNow");
     expect(
@@ -102,7 +104,9 @@ describe("AIInsightsDashboard", () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain("Temporary service failure");
-    expect(wrapper.text()).toContain("aiAnalytics.retry");
+    expect(wrapper.find('[data-testid="load-error-retry"]').exists()).toBe(
+      true,
+    );
     expect(wrapper.text()).not.toContain(
       "aiAnalytics.providerNotConfiguredTitle",
     );

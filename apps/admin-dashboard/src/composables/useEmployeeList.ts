@@ -30,6 +30,7 @@ const clockedInLoading = ref(false);
 const schedulesLoading = ref(false);
 const leaveLoading = ref(false);
 const error = ref<string | null>(null);
+const archivedError = ref<string | null>(null);
 
 interface TodayLeaveRequest {
   employeeId: UserId;
@@ -326,6 +327,7 @@ export function useEmployeeList() {
 
   const fetchArchivedUsers = async () => {
     archivedLoading.value = true;
+    archivedError.value = null;
     try {
       const response = await api.get(
         buildUsersUrl(authStore.restaurantId, "only"),
@@ -337,7 +339,7 @@ export function useEmployeeList() {
         (user) => mapApiUser(user as ApiUser),
       );
     } catch (e: unknown) {
-      error.value = resolveUserFacingError(e, t, {
+      archivedError.value = resolveUserFacingError(e, t, {
         fallbackKey: "errors.loadUsersFailed",
       }).message;
       console.error("Failed to fetch archived users:", e);
@@ -374,6 +376,7 @@ export function useEmployeeList() {
     schedulesLoading,
     leaveLoading,
     error,
+    archivedError,
 
     // Methods
     fetchAll,

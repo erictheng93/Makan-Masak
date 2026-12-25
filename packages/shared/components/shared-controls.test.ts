@@ -8,6 +8,7 @@ import { isDark } from "../composables/useTheme";
 import { UI_LABELS, uiLocaleKey } from "../utils/ui-labels";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import LanguageSwitcher from "./LanguageSwitcher.vue";
+import LoadError from "./LoadError.vue";
 import ThemeToggle from "./ThemeToggle.vue";
 
 const locales = [
@@ -39,6 +40,28 @@ describe("LanguageSwitcher", () => {
     expect(select.element.value).toBe("zh-TW");
     await wrapper.setProps({ modelValue: "ms-MY" });
     expect(select.element.value).toBe("ms-MY");
+  });
+});
+
+describe("LoadError", () => {
+  it("says what did not load and asks for it again", async () => {
+    const wrapper = mount(LoadError, {
+      props: { title: "Orders did not load", hint: "Check the connection." },
+      global: { provide: { [uiLocaleKey as symbol]: ref("en-US") } },
+    });
+    expect(wrapper.attributes("role")).toBe("alert");
+    expect(wrapper.get("h2").text()).toBe("Orders did not load");
+    expect(wrapper.text()).toContain("Check the connection.");
+    const retry = wrapper.get("button");
+    expect(retry.text()).toBe("Try again");
+    await retry.trigger("click");
+    expect(wrapper.emitted("retry")).toHaveLength(1);
+  });
+
+  it("takes no second request while the first is on its way", async () => {
+    const wrapper = mount(LoadError, { props: { title: "x", busy: true } });
+    await wrapper.get("button").trigger("click");
+    expect(wrapper.emitted("retry")).toBeUndefined();
   });
 });
 

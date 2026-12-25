@@ -97,7 +97,6 @@ const enUS: Messages = {
     },
     copied: "Copied",
     copyFailed: "Could not copy",
-    retry: "Try again",
     title: "Print agents",
     description:
       "One credential per on-site printer. An agent bound to a till prints that till's receipts; an unbound one prints the kitchen tickets raised when an order is confirmed.",
@@ -6133,7 +6132,6 @@ const enUS: Messages = {
     mayTakeFewSeconds: "This may take a few seconds",
     reportError: "Report generation failed",
     generateFailed: "Unable to generate AI analytics report",
-    retry: "Retry",
     providerNotConfiguredTitle: "AI provider is not configured",
     providerNotConfiguredHint:
       "Configure an API key in AI Settings to generate a report.",

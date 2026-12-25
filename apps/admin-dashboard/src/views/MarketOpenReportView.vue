@@ -24,17 +24,12 @@
       </label>
     </div>
     <MarketOpenReportPanel v-if="scope" :scope="scope" />
-    <div v-else-if="loadFailed" class="ui-panel ui-empty-state" role="alert">
-      <p>{{ t("common.loadFailed") }}</p>
-      <button
-        type="button"
-        class="btn-secondary"
-        data-testid="open-report-retry"
-        @click="loadMemberships"
-      >
-        {{ t("common.retry") }}
-      </button>
-    </div>
+    <LoadError
+      v-else-if="loadFailed"
+      class="ui-panel"
+      :title="t('common.loadFailed')"
+      @retry="loadMemberships"
+    />
     <div v-else-if="loaded" class="ui-panel ui-empty-state">
       <p>{{ t("marketOpenReport.noMarkets") }}</p>
     </div>
@@ -53,6 +48,7 @@ import {
   marketsService,
   type RestaurantMarketMembership,
 } from "@/services/marketsService";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 const { t } = useI18n();
 const authStore = useAuthStore();

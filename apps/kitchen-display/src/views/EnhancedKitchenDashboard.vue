@@ -37,17 +37,12 @@
         </button>
       </p>
 
-      <div
+      <LoadError
         v-if="ordersError && lastUpdated === null"
-        role="alert"
-        class="ui-panel ui-empty-state"
-      >
-        <AlertTriangle aria-hidden="true" />
-        <h2>{{ t("kitchen.loadOrdersFailed") }}{{ ordersError }}</h2>
-        <button type="button" class="btn-primary" @click="handleRefresh">
-          {{ t("common.retry") }}
-        </button>
-      </div>
+        class="ui-panel"
+        :title="t('kitchen.loadOrdersFailed') + ordersError"
+        @retry="handleRefresh"
+      />
 
       <div
         v-else-if="isInitialLoading && orders.length === 0"
@@ -120,7 +115,7 @@ import { ref, computed, watch, onMounted, onUnmounted } from "vue";
 import { storeToRefs } from "pinia";
 import { useRouter } from "vue-router";
 import { useToast } from "vue-toastification";
-import { ClipboardList, AlertTriangle } from "lucide-vue-next";
+import { ClipboardList } from "lucide-vue-next";
 import { RealtimeEventType } from "@makanmasak/shared-types";
 import type { RealtimeEvent } from "@makanmasak/shared-types";
 import { useAuthStore } from "@/stores/auth";
@@ -145,6 +140,7 @@ import KanbanBoard from "@/components/orders/KanbanBoard.vue";
 import OrderDetailsModal from "@/components/orders/OrderDetailsModal.vue";
 import OfflineStatus from "@/components/offline/OfflineStatus.vue";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { sameOrderId } from "@/utils/orderId";
 import { itemIdsToFinish, itemIdsToStart } from "@/utils/items";
 import { loginPath } from "@/utils/login-shop";

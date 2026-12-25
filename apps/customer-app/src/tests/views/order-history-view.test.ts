@@ -184,7 +184,7 @@ describe("OrderHistoryView filters and failures", () => {
     );
     expect(wrapper.text()).not.toContain("orderHistory.noOrders");
 
-    await wrapper.get('[data-testid="history-retry"]').trigger("click");
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
     await flushPromises();
     expect(customerOrderApi.getMyOrders).toHaveBeenCalledTimes(2);
     expect(wrapper.text()).toContain("ORD-1");

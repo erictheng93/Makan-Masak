@@ -24,17 +24,7 @@
     <UsageTab v-if="activeTab === 'usage'" :subscriptions="subscriptions" />
 
     <section v-else-if="errorMessage" class="ui-panel">
-      <div class="ui-empty-state" role="alert">
-        <AlertCircle aria-hidden="true" />
-        <h2>{{ errorMessage }}</h2>
-        <button
-          type="button"
-          class="btn-secondary mt-2"
-          @click="loadSubscriptions"
-        >
-          {{ t("common.retry") }}
-        </button>
-      </div>
+      <LoadError :title="errorMessage" @retry="loadSubscriptions" />
     </section>
 
     <div
@@ -361,8 +351,9 @@
 <script setup lang="ts">
 import { computed, ref, reactive, onMounted } from "vue";
 import { useToast } from "vue-toastification";
-import { AlertCircle, CreditCard, Plus, Search } from "lucide-vue-next";
+import { CreditCard, Plus, Search } from "lucide-vue-next";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useI18n } from "@/i18n";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import {

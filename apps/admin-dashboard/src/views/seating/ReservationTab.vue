@@ -72,21 +72,11 @@
         <div v-for="n in 5" :key="n" class="ui-skeleton h-12" />
       </div>
 
-      <div
+      <LoadError
         v-else-if="loadFailed && !reservations.length"
-        class="ui-empty-state"
-        role="alert"
-      >
-        <AlertCircle aria-hidden="true" />
-        <h3>{{ t("reservation.loadError") }}</h3>
-        <button
-          type="button"
-          class="btn-secondary mt-2"
-          @click="loadReservations()"
-        >
-          {{ t("common.retry") }}
-        </button>
-      </div>
+        :title="t('reservation.loadError')"
+        @retry="loadReservations()"
+      />
 
       <div v-else-if="!reservations.length" class="ui-empty-state">
         <Calendar aria-hidden="true" />
@@ -385,8 +375,9 @@
 import { ref, reactive, onBeforeUnmount, onMounted, computed } from "vue";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
 import { notifySeatingChanged } from "./seatingEvents";
-import { Plus, Calendar, AlertCircle, Search, X } from "lucide-vue-next";
+import { Plus, Calendar, Search, X } from "lucide-vue-next";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import ListPagination from "@/components/common/ListPagination.vue";
 import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import { useToast } from "vue-toastification";

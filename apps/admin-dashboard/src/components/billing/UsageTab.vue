@@ -42,13 +42,12 @@
       <div v-for="n in 4" :key="n" class="ui-skeleton h-16" />
     </div>
 
-    <div v-else-if="errorMessage" role="alert" class="ui-panel ui-empty-state">
-      <AlertCircle aria-hidden="true" />
-      <p>{{ errorMessage }}</p>
-      <button type="button" class="btn-secondary" @click="loadUsage">
-        {{ t("common.retry") }}
-      </button>
-    </div>
+    <LoadError
+      v-else-if="errorMessage"
+      class="ui-panel"
+      :title="errorMessage"
+      @retry="loadUsage"
+    />
 
     <template v-else>
       <ul class="ui-panel divide-y divide-ios-separator">
@@ -148,7 +147,7 @@
 
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import { AlertCircle, Gauge, RefreshCw } from "lucide-vue-next";
+import { Gauge, RefreshCw } from "lucide-vue-next";
 import {
   subscriptionService,
   type MeterKey,
@@ -159,6 +158,7 @@ import {
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import { useI18n } from "@/i18n";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 const { formatShortDateTime } = useDateFormatter();
 const { t, locale } = useI18n();

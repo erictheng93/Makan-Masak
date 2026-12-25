@@ -95,7 +95,6 @@ const zhTWCore = {
     },
     copied: "已複製",
     copyFailed: "無法複製",
-    retry: "重試",
     title: "列印代理",
     description:
       "每台店內出單機一份憑證。綁收銀機的只印該台的收據，不綁的印訂單確認時自動產生的廚房票。",
@@ -4346,12 +4345,12 @@ const zhTWCore = {
         "你的方案沒有包含優惠券模組。升級方案後即可建立與管理優惠券。",
     },
     messages: {
-      fetchFailed: "獲取優惠券列表失敗",
+      fetchFailed: "無法載入優惠券",
       codeExists: "此優惠券代碼在本店已存在，請換一個。",
       updateSuccess: "優惠券更新成功",
       createSuccess: "優惠券創建成功",
       operationFailed: "操作失敗：{message}",
-      statsFailed: "無法獲取統計數據",
+      statsFailed: "無法載入統計資料",
       deactivateSuccess: "優惠券已停用",
       deactivateFailed: "停用失敗",
       activateSuccess: "優惠券已啟用",
@@ -5628,7 +5627,7 @@ const zhTWCore = {
       "這張訂單已使用優惠券，無法修改品項。請取消後重新下單",
     changeItemFailed: "數量修改失敗",
     removeItemFailed: "移除品項失敗",
-    fetchFailed: "獲取訂單失敗",
+    fetchFailed: "無法載入訂單",
     updateStatusFailed: "更新訂單狀態失敗",
     cancelFailed: "取消訂單失敗",
     marketPaidRefundFirst:
@@ -5638,8 +5637,8 @@ const zhTWCore = {
   // 儀表板 Store
   dashboardStore: {
     restaurantIdMissing: "餐廳 ID 不存在",
-    fetchDataFailed: "獲取數據失敗",
-    fetchDashboardFailed: "獲取儀表板數據失敗",
+    fetchDataFailed: "無法載入資料",
+    fetchDashboardFailed: "無法載入儀表板資料",
   },
 
   // 打卡系統
@@ -6117,7 +6116,6 @@ const zhTWCore = {
     mayTakeFewSeconds: "這可能需要幾秒鐘",
     reportError: "報告生成失敗",
     generateFailed: "無法生成 AI 分析報告",
-    retry: "重試",
     providerNotConfiguredTitle: "尚未設定 AI 供應商",
     providerNotConfiguredHint: "前往 AI 設定填入 API 金鑰後即可生成報告。",
     configureProvider: "前往 AI 設定",

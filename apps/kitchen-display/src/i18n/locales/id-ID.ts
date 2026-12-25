@@ -11,7 +11,6 @@ const idID: Messages = {
     upcomingTitle: "Shift mendatang",
     requestsTitle: "Permintaan tukar shift saya",
     loading: "Memuat…",
-    retry: "Coba lagi",
     noShifts: "Belum ada shift yang dijadwalkan",
     noShiftsHint: "Shift muncul di sini setelah manajer menjadwalkannya",
     noRequests: "Anda belum mengirim permintaan tukar shift",

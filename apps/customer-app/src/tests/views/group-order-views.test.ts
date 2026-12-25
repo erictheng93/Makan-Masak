@@ -367,7 +367,7 @@ describe("GroupOrderJoinView", () => {
     expect(wrapper.find('[data-testid="join-preview-error"]').exists()).toBe(
       true,
     );
-    expect(wrapper.find('[data-testid="join-retry-button"]').exists()).toBe(
+    expect(wrapper.find('[data-testid="load-error-retry"]').exists()).toBe(
       true,
     );
   });
@@ -1120,7 +1120,7 @@ describe("GroupOrderView — load failure", () => {
     });
     await flushPromises();
 
-    await wrapper.get('[data-testid="group-order-retry"]').trigger("click");
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
     await flushPromises();
     expect(groupOrderMock.loadGroupOrder).toHaveBeenCalledTimes(2);
   });

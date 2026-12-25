@@ -14,7 +14,13 @@
         <div v-for="n in 2" :key="n" class="ui-skeleton h-12" />
       </div>
 
-      <div v-else-if="!leaveBalances?.length" class="ui-empty-state">
+      <LoadError
+        v-else-if="!leaveBalances"
+        :title="t('common.loadFailed')"
+        @retry="$emit('retry')"
+      />
+
+      <div v-else-if="!leaveBalances.length" class="ui-empty-state">
         <CalendarOff aria-hidden="true" />
         <p>{{ t("employees.leave.noBalances") }}</p>
       </div>
@@ -51,7 +57,7 @@
       </ul>
     </section>
 
-    <section class="ui-panel">
+    <section v-if="leavesLoading || leaveRequests" class="ui-panel">
       <h2 class="p-4 text-base font-semibold">
         {{ t("employees.leave.requests") }}
       </h2>
@@ -117,6 +123,7 @@ import { useDateFormatter } from "@/composables/useDateFormatter";
 import type { Employee, LeaveBalance, LeaveRequest } from "@/types/employee";
 import { CalendarOff } from "lucide-vue-next";
 import { leaveStatusBadge } from "@/components/leaves/leaveStatus";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 defineProps<{
   employee?: Employee | null;
@@ -124,6 +131,7 @@ defineProps<{
   leaveRequests?: LeaveRequest[];
   leavesLoading?: boolean;
 }>();
+defineEmits<{ retry: [] }>();
 
 const { t } = useI18n();
 const { formatDate } = useDateFormatter();

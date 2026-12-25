@@ -218,16 +218,11 @@
         {{ t("broadcasts.history.heading") }}
       </h2>
 
-      <div v-if="loadFailed" class="ui-empty-state" role="alert">
-        <p>{{ t("broadcasts.errors.loadFailed") }}</p>
-        <button
-          type="button"
-          class="btn-secondary mt-2"
-          @click="loadHistory(page)"
-        >
-          {{ t("common.retry") }}
-        </button>
-      </div>
+      <LoadError
+        v-if="loadFailed"
+        :title="t('broadcasts.errors.loadFailed')"
+        @retry="loadHistory(page)"
+      />
       <div
         v-else-if="isLoading && !history.length"
         class="space-y-3 p-4 pt-0"
@@ -299,6 +294,7 @@
 import { computed, onMounted, ref, useId, watch } from "vue";
 import { Megaphone } from "lucide-vue-next";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import ListPagination from "@/components/common/ListPagination.vue";
 import { useToast } from "vue-toastification";
 import {

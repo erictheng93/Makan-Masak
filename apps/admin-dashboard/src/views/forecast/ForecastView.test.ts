@@ -187,9 +187,7 @@ describe("ForecastView", () => {
     await wrapper.get('[data-testid="forecast-accuracy-tab"]').trigger("click");
     await flushPromises();
     expect(wrapper.text()).toContain("forecast.accuracyLoadFailed");
-    await wrapper
-      .get('[data-testid="forecast-accuracy-retry"]')
-      .trigger("click");
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
     await flushPromises();
     expect(api.getAccuracy).toHaveBeenCalledTimes(2);
     expect(wrapper.text()).not.toContain("forecast.accuracyLoadFailed");

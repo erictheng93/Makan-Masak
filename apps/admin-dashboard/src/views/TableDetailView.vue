@@ -31,12 +31,12 @@
       :aria-label="t('common.loading')"
     />
 
-    <div v-else-if="!table.id" class="ui-panel ui-empty-state" role="alert">
-      <p>{{ t("tables.alert.loadFailed") }}</p>
-      <button type="button" class="btn-secondary" @click="loadTableData">
-        {{ t("common.retry") }}
-      </button>
-    </div>
+    <LoadError
+      v-else-if="!table.id"
+      class="ui-panel"
+      :title="t('tables.alert.loadFailed')"
+      @retry="loadTableData"
+    />
 
     <template v-else>
       <dl class="ui-stat-strip">
@@ -172,6 +172,7 @@ import { api, unwrapApiList, unwrapApiPayload } from "@/services/api";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
 import type { Seat } from "@makanmasak/shared-types";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import SeatManagement from "../components/tables/SeatManagement.vue";
 import QRModeSelector from "../components/tables/QRModeSelector.vue";
 import QRCodeRenderer from "../components/tables/QRCodeRenderer.vue";

@@ -9,7 +9,6 @@ const zhTW = {
     upcomingTitle: "即將到來的班次",
     requestsTitle: "我的換班申請",
     loading: "載入中…",
-    retry: "重試",
     noShifts: "目前沒有排定的班次",
     noShiftsHint: "店長排班後會顯示在這裡",
     noRequests: "尚未送出任何換班申請",

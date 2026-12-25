@@ -701,7 +701,7 @@ All frontend UI design and implementation MUST follow the **Apple-Native Soft Mi
 
 **Key rules:**
 
-- Use the shared class or component first: `btn-*`, `ui-panel`, `badge-*`, `ui-page`, `ui-tabs`, `ui-switch`, `ui-empty-state`, `ui-skeleton`; `AppDialog`, `useConfirmModal()`, `ThemeToggle` and `LanguageSwitcher` from `@makanmasak/shared`
+- Use the shared class or component first: `btn-*`, `ui-panel`, `badge-*`, `ui-page`, `ui-tabs`, `ui-switch`, `ui-empty-state`, `ui-skeleton`; `AppDialog`, `useConfirmModal()`, `LoadError`, `ThemeToggle` and `LanguageSwitcher` from `@makanmasak/shared`
 - Light and dark: write no `dark:` variants. The preset switches each colour per utility, so ordinary class names work in both themes. `ring-*` colours and `theme()` inside `<style>` do not switch; use the `--ui-*` variables
 - One accent per app, for the main action, selection and links only. White text goes on `btn-primary` / `bg-primary-*`, never on `bg-ios-*`
 - Colours mean states: blue under way, green done, orange waiting, red failed or destructive. Order status uses `orderStatusBadge()`

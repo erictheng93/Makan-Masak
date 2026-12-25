@@ -17,16 +17,11 @@
       >
         <div v-for="i in 4" :key="i" class="ui-skeleton h-11" />
       </div>
-      <div
+      <LoadError
         v-else-if="loadState === 'error'"
-        class="ui-empty-state"
-        role="alert"
-      >
-        <p>{{ t("settings.contact.loadFailed") }}</p>
-        <button type="button" class="btn-secondary" @click="load">
-          {{ t("settings.retry") }}
-        </button>
-      </div>
+        :title="t('settings.contact.loadFailed')"
+        @retry="load"
+      />
       <div v-else class="space-y-6 px-4 pb-6 sm:px-6">
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div v-for="channel in contactChannelFields" :key="channel.key">
@@ -153,6 +148,7 @@ import SettingSwitch from "@/components/settings/SettingSwitch.vue";
 import SettingsSaveBar from "@/components/settings/SettingsSaveBar.vue";
 import { useI18n } from "@/i18n";
 import { api } from "@/services/api";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 const props = defineProps<{ restaurantId?: string | null }>();
 /** The marketplace readiness checklist counts these. */

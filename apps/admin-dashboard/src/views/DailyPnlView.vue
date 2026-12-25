@@ -118,22 +118,13 @@
       <div v-for="n in 8" :key="n" class="ui-skeleton h-6" />
     </div>
 
-    <div
+    <LoadError
       v-else-if="statement === null"
-      role="alert"
+      class="ui-panel"
       data-testid="pnl-error"
-      class="ui-panel ui-empty-state"
-    >
-      <p>{{ t("dailyPnl.errors.loadFailed") }}</p>
-      <button
-        type="button"
-        data-testid="pnl-retry"
-        class="btn-secondary"
-        @click="load()"
-      >
-        {{ t("common.retry") }}
-      </button>
-    </div>
+      :title="t('dailyPnl.errors.loadFailed')"
+      @retry="load()"
+    />
 
     <template v-else>
       <div
@@ -466,6 +457,7 @@ import {
 } from "@makanmasak/utils";
 import { useI18n } from "@/i18n";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useAuthStore } from "@/stores/auth";
 import {
   EXPENSE_CATEGORIES,

@@ -37,17 +37,11 @@
         </div>
       </div>
 
-      <div v-if="loadError" class="ui-empty-state" role="alert">
-        <AlertTriangle aria-hidden="true" />
-        <h2>{{ t("platform.loadFailed") }}</h2>
-        <button
-          type="button"
-          class="btn-secondary mt-2"
-          @click="fetchRestaurants"
-        >
-          {{ t("common.retry") }}
-        </button>
-      </div>
+      <LoadError
+        v-if="loadError"
+        :title="t('platform.loadFailed')"
+        @retry="fetchRestaurants"
+      />
 
       <div
         v-else-if="isLoading"
@@ -124,7 +118,8 @@ import { useRouter } from "vue-router";
 import { useI18n } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
 import { api, unwrapApiList } from "@/services/api";
-import { Search, Store, AlertTriangle } from "lucide-vue-next";
+import { Search, Store } from "lucide-vue-next";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 interface RestaurantItem {
   id: number | string;

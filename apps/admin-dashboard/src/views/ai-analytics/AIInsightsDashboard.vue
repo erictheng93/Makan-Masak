@@ -5,12 +5,12 @@ import { useAuthStore } from "@/stores/auth";
 import { useAIAnalytics } from "@/composables/useAIAnalytics";
 import { useCurrency } from "@/composables/useCurrency";
 import ModuleGate from "@makanmasak/shared/components/ModuleGate.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import type { AIAnalyticsReport, AIInsight } from "@makanmasak/ai-analytics";
 
 // Icons
 import {
   ArrowPathIcon,
-  ExclamationTriangleIcon,
   ArrowTrendingUpIcon,
   ArrowTrendingDownIcon,
   Cog6ToothIcon,
@@ -222,22 +222,13 @@ const formatPercent = (value: number) => {
         </router-link>
       </section>
 
-      <section
+      <LoadError
         v-else-if="errorMessage && !isGenerating"
-        class="ui-panel ui-empty-state"
-        role="alert"
-      >
-        <ExclamationTriangleIcon aria-hidden="true" />
-        <h2>{{ t("aiAnalytics.reportError") }}</h2>
-        <p>{{ errorMessage }}</p>
-        <button
-          type="button"
-          class="btn-secondary mt-2"
-          @click="handleGenerateReport(true)"
-        >
-          {{ t("aiAnalytics.retry") }}
-        </button>
-      </section>
+        class="ui-panel"
+        :title="t('aiAnalytics.reportError')"
+        :hint="errorMessage"
+        @retry="handleGenerateReport(true)"
+      />
 
       <div
         v-if="isGenerating && !report"

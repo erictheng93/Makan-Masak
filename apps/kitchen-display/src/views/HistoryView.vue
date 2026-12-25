@@ -19,18 +19,12 @@
       <div class="ui-skeleton h-24" />
       <div class="ui-skeleton h-64" />
     </div>
-    <div v-else-if="loadError" role="alert" class="ui-panel ui-empty-state">
-      <AlertTriangle aria-hidden="true" />
-      <h2>{{ loadError }}</h2>
-      <button
-        type="button"
-        data-testid="history-retry"
-        class="btn-primary"
-        @click="loadOrders"
-      >
-        {{ t("common.retry") }}
-      </button>
-    </div>
+    <LoadError
+      v-else-if="loadError"
+      class="ui-panel"
+      :title="loadError"
+      @retry="loadOrders"
+    />
     <template v-else>
       <div data-testid="history-summary" class="ui-stat-strip !grid-cols-3">
         <div class="ui-stat">
@@ -95,8 +89,9 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
-import { AlertTriangle, Inbox } from "lucide-vue-next";
+import { Inbox } from "lucide-vue-next";
 import { orderStatusBadge } from "@makanmasak/shared/utils/order-status";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import PageHeading from "@/components/layout/PageHeading.vue";
 import { tableLabel } from "@/utils/table";
 import { useAuthStore } from "@/stores/auth";

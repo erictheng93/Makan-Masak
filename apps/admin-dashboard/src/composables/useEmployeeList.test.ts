@@ -310,6 +310,20 @@ describe("useEmployeeList status lookup", () => {
   });
 });
 
+describe("useEmployeeList.fetchArchivedUsers", () => {
+  it("keeps its failure apart from the current roster's, and forgets it on success", async () => {
+    const list = useEmployeeList();
+    apiGet.mockRejectedValueOnce(new Error("offline"));
+    await list.fetchArchivedUsers();
+    expect(list.archivedError.value).toBeTruthy();
+    expect(list.error.value).toBeNull();
+
+    apiGet.mockResolvedValueOnce({ data: { success: true, data: [] } });
+    await list.fetchArchivedUsers();
+    expect(list.archivedError.value).toBeNull();
+  });
+});
+
 describe("useEmployeeList.fetchAll", () => {
   it("starts every request before any of them resolves", async () => {
     const gate = new Promise<never>(() => {});

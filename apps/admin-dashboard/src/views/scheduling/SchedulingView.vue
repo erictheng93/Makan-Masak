@@ -421,8 +421,7 @@ const fetchConflicts = async () => {
     });
     conflicts.value = unwrapApiList<SchedulingConflict>(response);
   } catch (err) {
-    console.error("Failed to fetch conflicts:", err);
-    conflicts.value = [];
+    loadFailed(err);
   } finally {
     conflictsLoading.value = false;
   }
@@ -438,8 +437,7 @@ const fetchSwapRequests = async () => {
     });
     swapRequests.value = unwrapApiList<SwapRequest>(response);
   } catch (err) {
-    console.error("Failed to fetch swap requests:", err);
-    swapRequests.value = [];
+    loadFailed(err);
   } finally {
     swapsLoading.value = false;
   }
@@ -453,8 +451,7 @@ const fetchClockedIn = async () => {
     );
     clockedInEmployees.value = response;
   } catch (err) {
-    console.error("Failed to fetch clocked-in employees:", err);
-    clockedInEmployees.value = [];
+    loadFailed(err);
   } finally {
     clockedInLoading.value = false;
   }

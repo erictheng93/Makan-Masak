@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { ref, onMounted, computed } from "vue";
 import { useTenantsStore } from "@/stores/tenants";
@@ -195,16 +196,11 @@ const validity = (expiresAt?: string | null) =>
         <div v-for="n in 4" :key="n" class="ui-skeleton h-12" />
       </div>
 
-      <div
+      <LoadError
         v-else-if="tenantsStore.error && !licenses.length"
-        class="ui-empty-state"
-        role="alert"
-      >
-        <h2>{{ t("common.loadFailed") }}</h2>
-        <button type="button" class="btn-secondary mt-2" @click="refresh">
-          {{ t("common.retry") }}
-        </button>
-      </div>
+        :title="t('common.loadFailed')"
+        @retry="refresh"
+      />
 
       <div v-else-if="!licenses.length" class="ui-empty-state">
         <KeyIcon aria-hidden="true" />

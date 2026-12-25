@@ -70,23 +70,12 @@
         <div v-for="n in 6" :key="n" class="ui-skeleton h-14" />
       </div>
 
-      <div
+      <LoadError
         v-else-if="errorMessage"
-        role="alert"
         data-testid="audit-error"
-        class="ui-empty-state"
-      >
-        <ExclamationTriangleIcon aria-hidden="true" />
-        <p>{{ errorMessage }}</p>
-        <button
-          type="button"
-          data-testid="audit-retry"
-          class="btn-secondary mt-2"
-          @click="load(page)"
-        >
-          {{ t("common.retry") }}
-        </button>
-      </div>
+        :title="errorMessage"
+        @retry="load(page)"
+      />
 
       <div
         v-else-if="logs.length === 0"
@@ -199,7 +188,6 @@ import {
   ArrowRightIcon,
   BuildingStorefrontIcon,
   ClockIcon,
-  ExclamationTriangleIcon,
 } from "@heroicons/vue/24/outline";
 import { useI18n } from "@/i18n";
 import { useCurrency } from "@/composables/useCurrency";
@@ -216,6 +204,7 @@ import {
   type AuditChangeLine,
 } from "@/utils/auditLogChanges";
 import { extractApiErrorCode } from "@/utils/errorHandler";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 const CATEGORIES: { value: AuditCategory | null; labelKey: string }[] = [
   { value: null, labelKey: "auditLog.categories.all" },
