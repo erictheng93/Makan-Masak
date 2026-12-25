@@ -531,9 +531,7 @@
     "loadingOrder": "Loading order information...",
     "loadFailed": "Loading failed",
     "reload": "Reload",
-    "orderProgress": "Order Progress",
     "estimatedMinutes": "Estimated {minutes} minutes remaining",
-    "orderTimeline": "Order Timeline",
     "orderDetails": "Order Details",
     "orderTime": "Order Time",
     "customerName": "Customer Name",
@@ -543,7 +541,7 @@
     "cancelOrder": "Cancel Order",
     "continueOrdering": "Continue Ordering",
     "confirmCancel": "Confirm Cancellation",
-    "confirmCancelMessage": "Are you sure you want to cancel this order? This action cannot be undone.",
+    "confirmCancelMessage": "The kitchen will not make this order. This cannot be undone.",
     "confirmCancelBtn": "Confirm Cancel",
     "keepOrder": "Keep Order",
     "reconnecting": "Connection lost, reconnecting...",
@@ -587,7 +585,30 @@
       "paid": "Completed",
       "refunded": "Refunded",
       "unknown": "Unknown"
-    }
+    },
+    "stepDone": "Done",
+    "pickupNumber": "Pickup number",
+    "takeaway": {
+      "readyStep": "Ready to collect",
+      "readyDesc": "Your food is ready to collect",
+      "servedStatus": "Collected",
+      "servedDesc": "You have collected your food. Enjoy!"
+    },
+    "delivery": {
+      "outStatus": "Out for delivery",
+      "outDesc": "Your food is on its way",
+      "servedDesc": "Your food has been delivered"
+    },
+    "paymentState": "Payment",
+    "payment": {
+      "pending": "Not paid yet",
+      "completed": "Paid",
+      "failed": "Payment failed",
+      "refunded": "Refunded",
+      "partial_refunded": "Partly refunded"
+    },
+    "orderTimeline": "Order Timeline",
+    "orderProgress": "Order Progress"
   },
   "orderHistory": {
     "title": "My Orders",
@@ -622,7 +643,10 @@
     "pageInfo": "Page {current} / {total} ({count} records)",
     "confirmCancelOrder": "Are you sure you want to cancel this order?",
     "confirmLogout": "Are you sure you want to logout?",
-    "customerCancelled": "Customer cancelled"
+    "customerCancelled": "Customer cancelled",
+    "loadFailed": "Could not load your orders",
+    "loadFailedDesc": "Check your connection and try again.",
+    "noMatches": "No orders match these filters"
   },
   "shopCart": {
     "title": "Shopping Cart",
@@ -894,7 +918,12 @@
     "removedTitle": "You were removed from this group order",
     "removedDesc": "The host removed you from this group order, and your dishes were removed with you. To join again, scan the invite QR code again.",
     "removedMenuHint": "Anything you add now goes to your own cart, not the group's.",
-    "cartFull": "The group cart is full (100 items at most). Remove something before adding more."
+    "cartFull": "The group cart is full (100 items at most). Remove something before adding more.",
+    "pageTitle": "{name}'s group order",
+    "submitConfirm": "Nobody can change their dishes after this.",
+    "removeItem": "Remove",
+    "decreaseItem": "Fewer",
+    "increaseItem": "More"
   },
   "messages": {
     "networkError": "Network connection failed, please check your connection",
@@ -978,7 +1007,8 @@
     "fulfillmentDelivery": "Delivery",
     "fulfillmentPickup": "Pickup",
     "defaultMemberName": "Member {n}",
-    "nameTaken": "Someone in this group already uses that name. Try another."
+    "nameTaken": "Someone in this group already uses that name. Try another.",
+    "restaurant": "Restaurant"
   },
   "footer": {
     "copyright": "© {year} MakanMasak. All rights reserved."

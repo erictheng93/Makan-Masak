@@ -531,9 +531,7 @@
     "loadingOrder": "載入訂單資訊中...",
     "loadFailed": "載入失敗",
     "reload": "重新載入",
-    "orderProgress": "訂單進度",
     "estimatedMinutes": "預估還需 {minutes} 分鐘",
-    "orderTimeline": "訂單時間軸",
     "orderDetails": "訂單詳情",
     "orderTime": "下單時間",
     "customerName": "顧客姓名",
@@ -543,7 +541,7 @@
     "cancelOrder": "取消訂單",
     "continueOrdering": "繼續點餐",
     "confirmCancel": "確認取消訂單",
-    "confirmCancelMessage": "確定要取消這個訂單嗎？此操作無法撤銷。",
+    "confirmCancelMessage": "取消後廚房不會製作這張訂單，而且無法復原。",
     "confirmCancelBtn": "確認取消",
     "keepOrder": "保留訂單",
     "reconnecting": "連接已斷開，正在重新連接...",
@@ -587,7 +585,30 @@
       "paid": "已完成",
       "refunded": "已退款",
       "unknown": "未知狀態"
-    }
+    },
+    "stepDone": "已完成",
+    "pickupNumber": "取餐號碼",
+    "takeaway": {
+      "readyStep": "可以取餐",
+      "readyDesc": "可以來取餐了",
+      "servedStatus": "已取餐",
+      "servedDesc": "您已取餐，祝用餐愉快"
+    },
+    "delivery": {
+      "outStatus": "外送中",
+      "outDesc": "餐點正在送往您的途中",
+      "servedDesc": "餐點已送達"
+    },
+    "paymentState": "付款狀態",
+    "payment": {
+      "pending": "尚未付款",
+      "completed": "已付款",
+      "failed": "付款失敗",
+      "refunded": "已退款",
+      "partial_refunded": "部分退款"
+    },
+    "orderTimeline": "訂單時間軸",
+    "orderProgress": "訂單進度"
   },
   "orderHistory": {
     "title": "我的訂單",
@@ -597,7 +618,7 @@
     "allStatus": "全部狀態",
     "statusPending": "待確認",
     "statusConfirmed": "已確認",
-    "statusPreparing": "準備中",
+    "statusPreparing": "製作中",
     "statusCompleted": "已完成",
     "statusServed": "已送達",
     "statusPaid": "已付款",
@@ -622,7 +643,10 @@
     "pageInfo": "第 {current} / {total} 頁 （共 {count} 筆）",
     "confirmCancelOrder": "確定要取消這個訂單嗎？",
     "confirmLogout": "確定要登出嗎？",
-    "customerCancelled": "客戶主動取消"
+    "customerCancelled": "客戶主動取消",
+    "loadFailed": "無法載入訂單",
+    "loadFailedDesc": "請檢查網路後再試一次。",
+    "noMatches": "沒有符合條件的訂單"
   },
   "shopCart": {
     "title": "購物車",
@@ -894,7 +918,12 @@
     "removedTitle": "你已被移出這個揪團",
     "removedDesc": "主揪把你移出了這個揪團，你點的菜也一併刪除了。如需加入，請再掃一次邀請 QR Code。",
     "removedMenuHint": "現在加入的菜會放進你自己的購物車，不會算進揪團。",
-    "cartFull": "揪團購物車已滿（最多 100 項），請先移除部分餐點。"
+    "cartFull": "揪團購物車已滿（最多 100 項），請先移除部分餐點。",
+    "pageTitle": "{name} 的揪團單",
+    "submitConfirm": "送出後大家就不能再改餐點了。",
+    "removeItem": "刪除",
+    "decreaseItem": "減少",
+    "increaseItem": "增加"
   },
   "messages": {
     "networkError": "網路連接失敗，請檢查您的網路連接",
@@ -978,7 +1007,8 @@
     "fulfillmentDelivery": "外送",
     "fulfillmentPickup": "外帶",
     "defaultMemberName": "成員 {n}",
-    "nameTaken": "這個名字已經有人用了，換一個吧。"
+    "nameTaken": "這個名字已經有人用了，換一個吧。",
+    "restaurant": "店家"
   },
   "footer": {
     "copyright": "© {year} MakanMasak. 版權所有。"
@@ -1395,7 +1425,7 @@
     "formTitle": "留下你的評價",
     "ratingLabel": "整體評分",
     "ratingHint": "請先選擇星等",
-    "starLabel": "{count} 星",
+    "starLabel": "{count} 顆星",
     "contentLabel": "想說些什麼？（選填）",
     "contentPlaceholder": "餐點、服務或用餐環境如何？",
     "contentCounter": "{current}/{max}",

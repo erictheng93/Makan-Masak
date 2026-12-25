@@ -531,9 +531,7 @@
     "loadingOrder": "Đang tải thông tin đơn hàng...",
     "loadFailed": "Tải thất bại",
     "reload": "Tải lại",
-    "orderProgress": "Tiến độ đơn hàng",
     "estimatedMinutes": "Dự kiến còn {minutes} phút",
-    "orderTimeline": "Dòng thời gian đơn hàng",
     "orderDetails": "Chi tiết đơn hàng",
     "orderTime": "Thời gian đặt hàng",
     "customerName": "Tên khách hàng",
@@ -543,7 +541,7 @@
     "cancelOrder": "Hủy đơn hàng",
     "continueOrdering": "Tiếp tục đặt món",
     "confirmCancel": "Xác nhận hủy đơn hàng",
-    "confirmCancelMessage": "Bạn có chắc chắn muốn hủy đơn hàng này? Hành động này không thể hoàn tác.",
+    "confirmCancelMessage": "Bếp sẽ không làm đơn này. Không thể hoàn tác.",
     "confirmCancelBtn": "Xác nhận hủy",
     "keepOrder": "Giữ đơn hàng",
     "reconnecting": "Mất kết nối, đang kết nối lại...",
@@ -587,7 +585,30 @@
       "paid": "Đã hoàn thành",
       "refunded": "Đã hoàn tiền",
       "unknown": "Trạng thái không xác định"
-    }
+    },
+    "stepDone": "Đã xong",
+    "pickupNumber": "Số lấy món",
+    "takeaway": {
+      "readyStep": "Sẵn sàng để lấy",
+      "readyDesc": "Món đã sẵn sàng, mời bạn đến lấy",
+      "servedStatus": "Đã lấy món",
+      "servedDesc": "Bạn đã lấy món. Chúc ngon miệng!"
+    },
+    "delivery": {
+      "outStatus": "Đang giao",
+      "outDesc": "Món đang trên đường đến bạn",
+      "servedDesc": "Món đã được giao đến"
+    },
+    "paymentState": "Thanh toán",
+    "payment": {
+      "pending": "Chưa thanh toán",
+      "completed": "Đã thanh toán",
+      "failed": "Thanh toán thất bại",
+      "refunded": "Đã hoàn tiền",
+      "partial_refunded": "Hoàn tiền một phần"
+    },
+    "orderTimeline": "Dòng thời gian đơn hàng",
+    "orderProgress": "Tiến độ đơn hàng"
   },
   "orderHistory": {
     "title": "Đơn hàng của tôi",
@@ -622,7 +643,10 @@
     "pageInfo": "Trang {current} / {total} ({count} bản ghi)",
     "confirmCancelOrder": "Bạn có chắc chắn muốn hủy đơn hàng này?",
     "confirmLogout": "Bạn có chắc chắn muốn đăng xuất?",
-    "customerCancelled": "Khách hàng chủ động hủy"
+    "customerCancelled": "Khách hàng chủ động hủy",
+    "loadFailed": "Không tải được đơn hàng",
+    "loadFailedDesc": "Kiểm tra kết nối rồi thử lại.",
+    "noMatches": "Không có đơn nào khớp bộ lọc"
   },
   "shopCart": {
     "title": "Giỏ hàng",
@@ -894,7 +918,12 @@
     "removedTitle": "Bạn đã bị xóa khỏi đơn nhóm này",
     "removedDesc": "Chủ nhóm đã xóa bạn khỏi đơn nhóm, các món bạn gọi cũng bị xóa. Muốn tham gia lại, hãy quét lại mã QR mời.",
     "removedMenuHint": "Món bạn thêm từ giờ sẽ vào giỏ hàng của riêng bạn, không vào đơn nhóm.",
-    "cartFull": "Giỏ hàng nhóm đã đầy (tối đa 100 dòng). Hãy bỏ bớt món trước khi thêm."
+    "cartFull": "Giỏ hàng nhóm đã đầy (tối đa 100 dòng). Hãy bỏ bớt món trước khi thêm.",
+    "pageTitle": "Đơn nhóm của {name}",
+    "submitConfirm": "Sau khi gửi, không ai đổi được món nữa.",
+    "removeItem": "Xoá",
+    "decreaseItem": "Bớt",
+    "increaseItem": "Thêm"
   },
   "messages": {
     "networkError": "Kết nối mạng thất bại, vui lòng kiểm tra kết nối của bạn",
@@ -978,7 +1007,8 @@
     "fulfillmentDelivery": "Giao hàng",
     "fulfillmentPickup": "Mang đi",
     "defaultMemberName": "Thành viên {n}",
-    "nameTaken": "Tên này đã có người trong nhóm dùng. Hãy chọn tên khác."
+    "nameTaken": "Tên này đã có người trong nhóm dùng. Hãy chọn tên khác.",
+    "restaurant": "Quán"
   },
   "footer": {
     "copyright": "© {year} MakanMasak. Bảo lưu mọi quyền."

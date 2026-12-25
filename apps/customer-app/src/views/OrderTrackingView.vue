@@ -1,306 +1,165 @@
 <template>
   <div class="customer-shell min-h-screen bg-ios-bg">
-    <!-- 頂部導航 -->
-    <nav class="sticky top-0 z-40 bg-white/80 backdrop-blur-xl shadow-card-sm">
-      <div class="max-w-md mx-auto px-5 py-4">
-        <div class="flex items-center justify-between">
-          <button
-            class="btn-secondary btn-icon"
-            data-testid="back-to-menu"
-            :aria-label="t('common.back')"
-            @click="router.push(menuReturnRoute)"
-          >
-            <svg
-              class="w-5 h-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M15 19l-7-7 7-7"
-              />
-            </svg>
-          </button>
+    <AppBar
+      :title="t('orderTracking.title')"
+      :subtitle="barSubtitle"
+      back-testid="back-to-menu"
+      @back="router.push(backRoute)"
+    />
 
-          <div class="flex-1 text-center">
-            <h1 class="text-lg font-semibold text-ios-text">
-              {{ t("orderTracking.title") }}
-            </h1>
-            <p class="text-sm text-ios-secondary">
-              {{ t("orderTracking.orderNumber") }} {{ order?.orderNumber }}
-            </p>
-          </div>
-
-          <div class="w-10 h-10" />
-          <!-- 占位符保持居中 -->
-        </div>
-      </div>
-    </nav>
-
-    <!-- 主要內容 -->
-    <main class="max-w-md mx-auto">
-      <!-- 載入狀態 -->
-      <div v-if="isLoading" class="p-8 text-center">
-        <div
-          class="animate-spin rounded-full h-12 w-12 border-2 border-ios-blue/20 border-t-ios-blue mx-auto mb-4"
-        />
-        <p class="text-ios-secondary">{{ t("orderTracking.loadingOrder") }}</p>
+    <main class="mx-auto w-full max-w-md space-y-6 px-4 py-6">
+      <div v-if="isLoading" class="space-y-6" aria-busy="true">
+        <p class="sr-only">{{ t("orderTracking.loadingOrder") }}</p>
+        <div class="ui-skeleton h-72" />
+        <div class="ui-skeleton h-48" />
       </div>
 
-      <!-- 錯誤狀態 -->
-      <div v-else-if="error" class="p-8 text-center">
-        <div
-          class="w-16 h-16 bg-ios-red/15 rounded-full flex items-center justify-center mx-auto mb-4"
-        >
-          <svg
-            class="w-8 h-8 text-ios-red"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-            />
-          </svg>
-        </div>
-        <h3 class="text-lg font-medium text-ios-text mb-2">
+      <div v-else-if="error" class="ui-panel ui-empty-state" role="alert">
+        <ExclamationTriangleIcon aria-hidden="true" />
+        <h2 class="text-base font-semibold">
           {{ t("orderTracking.loadFailed") }}
-        </h3>
-        <p class="text-ios-secondary mb-4">
-          {{ error }}
-        </p>
-        <button class="btn-primary" @click="() => refetch()">
+        </h2>
+        <p>{{ loadErrorMessage }}</p>
+        <button type="button" class="btn-primary" @click="() => refetch()">
           {{ t("orderTracking.reload") }}
         </button>
       </div>
 
-      <!-- 訂單內容 -->
-      <div v-else-if="order" class="px-4 py-6 space-y-6">
-        <!-- 訂單狀態卡片 -->
-        <div class="ui-panel p-6">
-          <!-- 狀態圖標和標題 -->
-          <div class="text-center mb-6" role="status" aria-live="polite">
-            <div
-              :class="[
-                'w-20 h-20 mx-auto rounded-full flex items-center justify-center mb-4',
-                getStatusColor(order.status).bg,
-              ]"
-            >
-              <component
-                :is="getStatusIcon(order.status)"
-                :class="['w-10 h-10', getStatusColor(order.status).text]"
-              />
-            </div>
-            <h2
+      <template v-else-if="order">
+        <section class="ui-panel p-4">
+          <div role="status" aria-live="polite">
+            <span
               data-testid="order-status-title"
-              class="text-xl font-semibold text-ios-text mb-2"
+              :class="orderStatusBadge(order.status)"
+              >{{ statusTitle(order.status) }}</span
             >
-              {{ getStatusTitle(order.status) }}
-            </h2>
-            <p class="text-ios-secondary">
-              {{ getStatusDescription(order.status) }}
+            <h2 class="mt-3 text-xl font-semibold">{{ statusSentence }}</h2>
+          </div>
+          <p v-if="estimatedTime" class="mt-1 text-sm text-ios-secondary">
+            {{
+              tWithParams("orderTracking.estimatedMinutes", {
+                minutes: estimatedTime,
+              })
+            }}
+          </p>
+
+          <div v-if="showCallNumber" class="mt-4">
+            <p class="text-xs text-ios-secondary">
+              {{
+                order.pickupNumber
+                  ? t("orderTracking.pickupNumber")
+                  : t("order.orderNumber")
+              }}
+            </p>
+            <p class="break-all text-3xl font-semibold tabular-nums">
+              {{ order.pickupNumber || order.orderNumber }}
             </p>
           </div>
 
-          <!-- 進度條 -->
-          <div class="mb-6">
-            <div class="flex justify-between text-xs text-ios-secondary mb-2">
-              <span>{{ t("orderTracking.orderProgress") }}</span>
-              <span>{{ getProgressPercentage(order.status) }}%</span>
-            </div>
-            <div
-              role="progressbar"
-              :aria-label="t('orderTracking.orderProgress')"
-              aria-valuemin="0"
-              aria-valuemax="100"
-              :aria-valuenow="getProgressPercentage(order.status)"
-              class="w-full bg-gray-200 rounded-full h-1.5"
-            >
-              <div
-                class="bg-ios-blue h-1.5 rounded-full transition-all duration-500"
-                :style="{ width: `${getProgressPercentage(order.status)}%` }"
-              />
-            </div>
-          </div>
-
-          <!-- 預估時間 -->
-          <div v-if="estimatedTime" class="text-center">
-            <div
-              class="inline-flex items-center space-x-2 px-4 py-2 bg-ios-blue/10 rounded-full"
-            >
-              <svg
-                class="w-4 h-4 text-ios-blue"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
-              </svg>
-              <span class="text-sm font-medium text-ios-blue">
-                {{
-                  tWithParams("orderTracking.estimatedMinutes", {
-                    minutes: estimatedTime,
-                  })
-                }}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <!-- 時間軸 -->
-        <div data-testid="order-timeline" class="ui-panel p-6">
-          <h3 class="text-lg font-semibold text-ios-text mb-4">
-            {{ t("orderTracking.orderTimeline") }}
-          </h3>
-
-          <div class="space-y-4">
+          <ol data-testid="order-timeline" class="mt-4">
             <TimelineItem
-              v-for="(step, index) in orderTimeline"
-              :key="index"
+              v-for="step in orderTimeline"
+              :key="step.status"
               :title="step.title"
-              :description="step.description"
-              :status="
-                step.completed
-                  ? 'completed'
-                  : index === 0
-                    ? 'current'
-                    : 'pending'
-              "
-              :timestamp="step.time"
-              :is-last="index === orderTimeline.length - 1"
+              :status="step.completed ? 'completed' : 'pending'"
+              :current="step.current"
+              :timestamp="step.completed ? step.time : null"
             />
-          </div>
-        </div>
+          </ol>
+        </section>
 
-        <!-- 訂單詳情 -->
-        <div class="ui-panel p-6">
-          <h3 class="text-lg font-semibold text-ios-text mb-4">
-            {{ t("orderTracking.orderDetails") }}
-          </h3>
-
-          <!-- 基本資訊 -->
-          <div class="space-y-3 mb-6">
-            <div class="flex justify-between text-sm">
-              <span class="text-ios-secondary">{{
-                t("orderTracking.orderNumber")
-              }}</span>
-              <span class="font-medium text-ios-text">{{
-                order.orderNumber
-              }}</span>
-            </div>
-            <div class="flex justify-between text-sm">
-              <span class="text-ios-secondary">{{
-                t("orderTracking.orderTime")
-              }}</span>
-              <span class="font-medium text-ios-text">{{
-                formatDateTime(order.createdAt)
-              }}</span>
-            </div>
-            <div v-if="order.customerName" class="flex justify-between text-sm">
-              <span class="text-ios-secondary">{{
-                t("orderTracking.customerName")
-              }}</span>
-              <span class="font-medium text-ios-text">{{
-                order.customerName
-              }}</span>
-            </div>
-            <div v-if="tableNumber" class="flex justify-between text-sm">
-              <span class="text-ios-secondary">{{
-                t("orderTracking.tableNumber")
-              }}</span>
-              <span class="font-medium text-ios-text">{{ tableNumber }}</span>
-            </div>
-          </div>
-
-          <!-- 餐點列表 -->
-          <div class="border-t border-ios-separator pt-4">
-            <h4 class="font-medium text-ios-text mb-3">
-              {{ t("orderTracking.orderedItems") }}
-            </h4>
-            <div class="space-y-3">
-              <OrderItemCard
-                v-for="item in order.items"
-                :key="item.id"
-                :item="item"
-                :currency="order.currency"
-              />
-            </div>
-          </div>
-
-          <!-- 訂單備註 -->
-          <div
+        <section class="ui-panel p-4">
+          <h2 class="text-base font-semibold">
+            {{ t("orderTracking.orderedItems") }}
+          </h2>
+          <ul class="divide-y divide-ios-separator">
+            <OrderItemCard
+              v-for="item in order.items"
+              :key="item.id"
+              :item="item"
+              :currency="order.currency"
+            />
+          </ul>
+          <p
             v-if="order.notes"
-            class="border-t border-ios-separator pt-4 mt-4"
+            class="border-t border-ios-separator py-3 text-sm"
           >
-            <h4 class="font-medium text-ios-text mb-2">
-              {{ t("orderTracking.orderNotes") }}
-            </h4>
-            <p class="text-sm text-ios-secondary bg-gray-100 rounded-xl p-3.5">
-              {{ order.notes }}
-            </p>
-          </div>
+            <span class="block text-xs text-ios-secondary">{{
+              t("orderTracking.orderNotes")
+            }}</span>
+            {{ order.notes }}
+          </p>
 
-          <!-- 價格摘要 -->
-          <div class="border-t border-ios-separator pt-4 mt-4">
-            <div class="space-y-2">
-              <div class="flex justify-between text-sm text-ios-secondary">
-                <span>{{ t("common.subtotal") }}</span>
-                <span>{{ formatPrice(order.subtotal ?? 0) }}</span>
-              </div>
-              <div
-                v-if="(order.serviceCharge ?? 0) > 0"
-                class="flex justify-between text-sm text-ios-secondary"
-              >
-                <span>{{ t("cart.serviceCharge") }}</span>
-                <span>{{ formatPrice(order.serviceCharge ?? 0) }}</span>
-              </div>
-              <div
-                v-if="(order.taxAmount ?? 0) > 0"
-                class="flex justify-between text-sm text-ios-secondary"
-              >
-                <span>{{ t("cart.tax") }}</span>
-                <span>{{ formatPrice(order.taxAmount ?? 0) }}</span>
-              </div>
-              <div
-                v-for="coupon in order.appliedCoupons ?? []"
-                :key="coupon.couponId"
-                class="flex justify-between text-sm text-ios-green-deep"
-              >
-                <span>{{ coupon.name }} ({{ coupon.code }})</span>
-                <span>-{{ formatPrice(coupon.discountAmount) }}</span>
-              </div>
-              <div
-                v-if="
-                  !order.appliedCoupons?.length &&
-                  (order.discountAmount ?? 0) > 0
-                "
-                class="flex justify-between text-sm text-ios-green"
-              >
-                <span>{{ t("cart.discount") }}</span>
-                <span>-{{ formatPrice(order.discountAmount ?? 0) }}</span>
-              </div>
-              <div
-                class="flex justify-between text-lg font-semibold text-ios-text pt-2 border-t border-ios-separator"
-              >
-                <span>{{ t("common.total") }}</span>
-                <span data-testid="order-total">{{
-                  formatPrice(order.totalAmount)
-                }}</span>
-              </div>
+          <dl class="space-y-2 border-t border-ios-separator pt-3 text-sm">
+            <div class="flex justify-between gap-3 text-ios-secondary">
+              <dt>{{ t("common.subtotal") }}</dt>
+              <dd class="tabular-nums">
+                {{ formatPrice(order.subtotal ?? 0) }}
+              </dd>
             </div>
-          </div>
-        </div>
+            <div
+              v-if="(order.serviceCharge ?? 0) > 0"
+              class="flex justify-between gap-3 text-ios-secondary"
+            >
+              <dt>{{ t("cart.serviceCharge") }}</dt>
+              <dd class="tabular-nums">
+                {{ formatPrice(order.serviceCharge ?? 0) }}
+              </dd>
+            </div>
+            <div
+              v-if="(order.taxAmount ?? 0) > 0"
+              class="flex justify-between gap-3 text-ios-secondary"
+            >
+              <dt>{{ t("cart.tax") }}</dt>
+              <dd class="tabular-nums">
+                {{ formatPrice(order.taxAmount ?? 0) }}
+              </dd>
+            </div>
+            <div
+              v-for="coupon in order.appliedCoupons ?? []"
+              :key="coupon.couponId"
+              class="flex justify-between gap-3 text-ios-green-deep"
+            >
+              <dt>{{ coupon.name }} ({{ coupon.code }})</dt>
+              <dd class="tabular-nums">
+                -{{ formatPrice(coupon.discountAmount) }}
+              </dd>
+            </div>
+            <div
+              v-if="
+                !order.appliedCoupons?.length && (order.discountAmount ?? 0) > 0
+              "
+              class="flex justify-between gap-3 text-ios-green-deep"
+            >
+              <dt>{{ t("cart.discount") }}</dt>
+              <dd class="tabular-nums">
+                -{{ formatPrice(order.discountAmount ?? 0) }}
+              </dd>
+            </div>
+            <div class="flex justify-between gap-3 text-base font-semibold">
+              <dt>{{ t("common.total") }}</dt>
+              <dd data-testid="order-total" class="tabular-nums">
+                {{ formatPrice(order.totalAmount) }}
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="ui-panel p-4">
+          <h2 class="text-base font-semibold">
+            {{ t("orderTracking.orderDetails") }}
+          </h2>
+          <dl class="mt-2 space-y-2 text-sm">
+            <div
+              v-for="[label, value] in details"
+              :key="label"
+              class="flex justify-between gap-3"
+            >
+              <dt class="shrink-0 text-ios-secondary">{{ label }}</dt>
+              <dd class="min-w-0 break-all text-end">{{ value }}</dd>
+            </div>
+          </dl>
+        </section>
 
         <!--
           評價：放在訂單詳情之後、操作按鈕之前。餐點與金額都讀過了才問感想，
@@ -313,41 +172,28 @@
           variant="card"
         />
 
-        <!-- 操作按鈕 -->
         <div class="space-y-3">
-          <!-- 取消訂單按鈕 (僅在可取消狀態顯示) -->
+          <button
+            v-if="menuRoute"
+            type="button"
+            data-testid="continue-ordering"
+            class="btn-primary btn-lg w-full"
+            @click="router.push(menuRoute)"
+          >
+            {{ t("orderTracking.continueOrdering") }}
+          </button>
           <button
             v-if="canCancelOrder"
-            class="btn-secondary btn-lg text-ios-red w-full"
+            type="button"
+            class="btn-ghost btn-lg w-full text-ios-red"
+            :disabled="isCancelling"
             @click="handleCancelOrder"
           >
             {{ t("orderTracking.cancelOrder") }}
           </button>
-
-          <!-- 繼續點餐按鈕 -->
-          <button
-            data-testid="continue-ordering"
-            class="btn-primary btn-lg w-full"
-            @click="router.push(menuReturnRoute)"
-          >
-            {{ t("orderTracking.continueOrdering") }}
-          </button>
         </div>
-      </div>
+      </template>
     </main>
-
-    <!-- 即時連接狀態指示器 -->
-    <div
-      v-if="shouldUseRealtime && connectionStatus !== 'connected'"
-      class="fixed top-20 left-4 right-4 max-w-md mx-auto z-50"
-    >
-      <div
-        class="bg-ios-orange/15 text-ios-orange px-4 py-2.5 rounded-2xl shadow-card-sm text-sm font-medium flex items-center space-x-2"
-      >
-        <div class="animate-pulse w-2 h-2 bg-ios-orange rounded-full" />
-        <span>{{ getConnectionMessage(connectionStatus) }}</span>
-      </div>
-    </div>
   </div>
 </template>
 
@@ -361,30 +207,28 @@ import { useWebSocket } from "@/composables/useWebSocket";
 import { useI18n } from "@/composables/useI18n";
 import TimelineItem from "@/components/TimelineItem.vue";
 import OrderItemCard from "@/components/OrderItemCard.vue";
+import AppBar from "@/components/AppBar.vue";
+import { orderStatusBadge } from "@makanmasak/shared/utils/order-status";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import OrderReviewSection from "@/components/reviews/OrderReviewSection.vue";
 import { orderApi } from "@/services/orderApi";
 import { hasCustomerAccessToken } from "@/services/customerAccessToken";
 import { formatDateTime } from "@/utils/format";
 import { useCurrency } from "@/composables/useCurrency";
+import { orderFulfillment } from "@/utils/order-fulfillment";
 import { isRecord } from "@/utils/unknown";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
-import {
-  ClockIcon,
-  CheckCircleIcon,
-  FireIcon,
-  TruckIcon,
-  XCircleIcon,
-} from "@heroicons/vue/24/outline";
+import { ExclamationTriangleIcon } from "@heroicons/vue/24/outline";
 import {
   RealtimeEventType,
   type OrderStatus,
   type RealtimeEvent,
 } from "@makanmasak/shared-types";
 
+// /orders/:id (opened from the history) passes only the order id.
 const props = defineProps<{
-  restaurantId: string;
-  tableId: number;
+  restaurantId?: string;
+  tableId?: number;
   orderId: string;
   isShopOrder?: boolean;
 }>();
@@ -397,10 +241,19 @@ const { formatPrice } = useCurrency(() => order.value?.currency);
 const queryClient = useQueryClient();
 
 const { confirm } = useConfirmModal();
-const menuReturnRoute = computed(() =>
-  props.isShopOrder
+const menuRoute = computed(() => {
+  if (!props.restaurantId) {
+    const restaurantId = order.value?.restaurantId;
+    return restaurantId
+      ? `/restaurant/${restaurantId}/shop/order-type`
+      : undefined;
+  }
+  return props.isShopOrder
     ? `/restaurant/${props.restaurantId}/shop/menu`
-    : `/restaurant/${props.restaurantId}/table/${props.tableId}`,
+    : `/restaurant/${props.restaurantId}/table/${props.tableId}`;
+});
+const backRoute = computed(() =>
+  props.restaurantId ? menuRoute.value! : "/orders",
 );
 
 const guestRealtimeCacheKey = `makanmakan_guest_realtime_token:${props.restaurantId}:${props.isShopOrder ? "shop" : props.tableId}:${props.orderId}`;
@@ -462,7 +315,7 @@ const getRealtimeUrl = async () => {
     (!!guestToken && !localStorage.getItem(guestQrCacheKey));
   const response = useGuestToken
     ? await orderApi.getGuestRealtimeToken({
-        restaurantId: props.restaurantId,
+        restaurantId: props.restaurantId!,
         orderId: String(props.orderId),
         guestToken: guestToken ?? undefined,
       })
@@ -487,7 +340,7 @@ const getTableGuestRealtimeToken = async () => {
   }
 
   return orderApi.getGuestRealtimeToken({
-    restaurantId: props.restaurantId,
+    restaurantId: props.restaurantId!,
     tableId: String(props.tableId),
     orderId: String(props.orderId),
     qrCode,
@@ -552,13 +405,8 @@ const handleWebSocketMessage = (message: RealtimeEvent) => {
   // `deliveredAt`) stayed undefined for the whole live session -- the times
   // only appeared if the diner happened to reload. Refetch so the rendered
   // order is the server's, not a locally patched copy of it.
+  // No toast: the status region at the top of the page announces the change.
   void queryClient.invalidateQueries({ queryKey: ["order", props.orderId] });
-
-  toast.info(
-    tWithParams("toast.orderStatusUpdated", {
-      status: getStatusTitle(message.data.status as OrderStatus),
-    }),
-  );
 };
 
 const { connectionStatus, connect, disconnect } = useWebSocket({
@@ -631,8 +479,6 @@ const canCancelOrder = computed(() => {
   );
 });
 
-const tableNumber = computed(() => order.value?.table?.number ?? null);
-
 const statusOrder = [
   "pending",
   "confirmed",
@@ -640,170 +486,159 @@ const statusOrder = [
   "ready",
   "delivered",
   "paid",
-  "refunded",
-] as const;
+];
+const knownStatuses = [...statusOrder, "cancelled", "refunded"];
 
-const estimatedTime = computed(() => {
-  if (
-    !order.value ||
-    statusOrder.indexOf(order.value.status as (typeof statusOrder)[number]) >= 3
-  ) {
-    return null;
+// A shop URL says takeaway even before the order has said anything.
+const fulfillment = computed(() =>
+  orderFulfillment(
+    props.isShopOrder ? { orderType: "shop", ...order.value } : order.value,
+  ),
+);
+const onItsWay = computed(
+  () => fulfillment.value === "delivery" && !!order.value?.deliveryStartTime,
+);
+
+const statusTitle = (status: OrderStatus) => {
+  if (status === "delivered") {
+    return fulfillment.value === "takeaway"
+      ? t("orderTracking.takeaway.servedStatus")
+      : t("orderTracking.status.served");
   }
-  return order.value.estimatedPrepTime || null;
+  if (status === "ready" && onItsWay.value) {
+    return t("orderTracking.delivery.outStatus");
+  }
+  return t(
+    `orderTracking.status.${knownStatuses.includes(status) ? status : "unknown"}`,
+  );
+};
+
+const statusSentence = computed(() => {
+  const status = order.value?.status ?? "";
+  const takeaway = fulfillment.value === "takeaway";
+  if (status === "ready") {
+    if (onItsWay.value) return t("orderTracking.delivery.outDesc");
+    if (takeaway) return t("orderTracking.takeaway.readyDesc");
+  }
+  if (status === "delivered") {
+    if (takeaway) return t("orderTracking.takeaway.servedDesc");
+    if (fulfillment.value === "delivery") {
+      return t("orderTracking.delivery.servedDesc");
+    }
+    return t("orderTracking.statusDesc.served");
+  }
+  return t(
+    `orderTracking.statusDesc.${knownStatuses.includes(status) ? status : "unknown"}`,
+  );
 });
+
+const estimatedTime = computed(() =>
+  ["pending", "confirmed", "preparing"].includes(order.value?.status ?? "")
+    ? order.value?.estimatedPrepTime || null
+    : null,
+);
+
+const showCallNumber = computed(
+  () =>
+    fulfillment.value === "takeaway" &&
+    !["delivered", "paid", "cancelled", "refunded"].includes(
+      order.value?.status ?? "",
+    ),
+);
 
 const orderTimeline = computed(() => {
-  if (!order.value) return [];
+  const current = order.value;
+  if (!current) return [];
+  const calledOff =
+    current.status === "cancelled" || current.status === "refunded";
+  const reached = statusOrder.indexOf(current.status);
+  const takeaway = fulfillment.value === "takeaway";
 
-  const currentStepIndex = statusOrder.indexOf(
-    order.value.status as (typeof statusOrder)[number],
-  );
+  const steps = [
+    ["pending", "orderTracking.timeline.created", current.createdAt],
+    ["confirmed", "orderTracking.timeline.confirmed", current.confirmedAt],
+    ["preparing", "orderTracking.timeline.preparing", current.preparingAt],
+    [
+      "ready",
+      takeaway
+        ? "orderTracking.takeaway.readyStep"
+        : "orderTracking.timeline.ready",
+      current.readyAt,
+    ],
+    [
+      "delivered",
+      takeaway
+        ? "orderTracking.takeaway.servedStatus"
+        : "orderTracking.timeline.served",
+      current.deliveredAt,
+    ],
+  ] as const;
 
-  const timeline = [
+  const timeline = steps.map(([status, key, time], index) => ({
+    status: status as string,
+    title: t(key),
+    time,
+    completed: index === 0 || (calledOff ? !!time : reached >= index),
+    // Handing the food over ends the order, so nothing is current after it.
+    current: !calledOff && reached === index && index < steps.length - 1,
+  }));
+
+  if (!calledOff) return timeline;
+  // A called-off order has no steps ahead of it, only the ones it got to.
+  return [
+    ...timeline.filter((step) => step.completed),
     {
-      status: "pending",
-      title: t("orderTracking.timeline.created"),
-      description: t("orderTracking.timeline.createdDesc"),
-      time: order.value.createdAt,
+      status: current.status as string,
+      title: t(`orderTracking.timeline.${current.status}`),
+      time: current.updatedAt,
       completed: true,
-    },
-    {
-      status: "confirmed",
-      title: t("orderTracking.timeline.confirmed"),
-      description: t("orderTracking.timeline.confirmedDesc"),
-      time: order.value.confirmedAt,
-      completed: currentStepIndex >= 1,
-    },
-    {
-      status: "preparing",
-      title: t("orderTracking.timeline.preparing"),
-      description: t("orderTracking.timeline.preparingDesc"),
-      // The other four steps each read their own `*At`. This one was the only
-      // hardcoded `null`, so 正在製作 never showed a time even though
-      // `orders.preparing_at_ms` is written on every transition into it.
-      time: order.value.preparingAt,
-      completed: currentStepIndex >= 2,
-    },
-    {
-      status: "ready",
-      title: t("orderTracking.timeline.ready"),
-      description: t("orderTracking.timeline.readyDesc"),
-      time: order.value.readyAt,
-      completed: currentStepIndex >= 3,
-    },
-    {
-      status: "delivered",
-      title: t("orderTracking.timeline.served"),
-      description: t("orderTracking.timeline.servedDesc"),
-      time: order.value.deliveredAt,
-      completed: currentStepIndex >= 4,
+      current: true,
     },
   ];
-
-  if (order.value.status === "cancelled" || order.value.status === "refunded") {
-    const terminalStatus = order.value.status;
-    timeline.push({
-      status: terminalStatus,
-      title: t(`orderTracking.timeline.${terminalStatus}`),
-      description: t(`orderTracking.timeline.${terminalStatus}Desc`),
-      time: order.value.updatedAt,
-      completed: true,
-    });
-  }
-
-  return timeline;
 });
 
-const statusTitles = computed(
-  (): Record<string, string> => ({
-    pending: t("orderTracking.status.pending"),
-    confirmed: t("orderTracking.status.confirmed"),
-    preparing: t("orderTracking.status.preparing"),
-    ready: t("orderTracking.status.ready"),
-    delivered: t("orderTracking.status.served"),
-    paid: t("orderTracking.status.paid"),
-    cancelled: t("orderTracking.status.cancelled"),
-    refunded: t("orderTracking.status.refunded"),
-  }),
+const barSubtitle = computed(() => {
+  if (shouldUseRealtime.value) {
+    const key = {
+      disconnected: "orderTracking.reconnecting",
+      error: "orderTracking.connectionError",
+    }[connectionStatus.value as string];
+    if (key) return t(key);
+  }
+  return order.value?.restaurant?.name ?? order.value?.orderNumber;
+});
+
+const loadErrorMessage = computed(
+  () => resolveUserFacingError(error.value, t).message,
 );
 
-const statusDescriptions = computed(
-  (): Record<string, string> => ({
-    pending: t("orderTracking.statusDesc.pending"),
-    confirmed: t("orderTracking.statusDesc.confirmed"),
-    preparing: t("orderTracking.statusDesc.preparing"),
-    ready: t("orderTracking.statusDesc.ready"),
-    delivered: t("orderTracking.statusDesc.served"),
-    paid: t("orderTracking.statusDesc.paid"),
-    cancelled: t("orderTracking.statusDesc.cancelled"),
-    refunded: t("orderTracking.statusDesc.refunded"),
-  }),
-);
-
-const getStatusIcon = (status: OrderStatus) => {
-  const icons: Record<string, unknown> = {
-    pending: ClockIcon,
-    confirmed: CheckCircleIcon,
-    preparing: FireIcon,
-    ready: CheckCircleIcon,
-    delivered: TruckIcon,
-    paid: CheckCircleIcon,
-    cancelled: XCircleIcon,
-    refunded: XCircleIcon,
-  };
-  return icons[status] || ClockIcon;
-};
-
-const getStatusColor = (status: OrderStatus) => {
-  const colors: Record<string, { bg: string; text: string }> = {
-    pending: { bg: "bg-ios-orange/15", text: "text-ios-orange" },
-    confirmed: { bg: "bg-ios-blue/15", text: "text-ios-blue" },
-    preparing: { bg: "bg-ios-orange/15", text: "text-ios-orange" },
-    ready: { bg: "bg-ios-green/15", text: "text-ios-green" },
-    delivered: { bg: "bg-ios-green/15", text: "text-ios-green" },
-    paid: { bg: "bg-ios-green/15", text: "text-ios-green" },
-    cancelled: { bg: "bg-ios-red/15", text: "text-ios-red" },
-    refunded: { bg: "bg-ios-red/15", text: "text-ios-red" },
-  };
-  return colors[status] || colors.pending;
-};
-
-const getStatusTitle = (status: OrderStatus) => {
-  return statusTitles.value[status] || t("orderTracking.status.unknown");
-};
-
-const getStatusDescription = (status: OrderStatus) => {
-  return (
-    statusDescriptions.value[status] || t("orderTracking.statusDesc.unknown")
-  );
-};
-
-const getProgressPercentage = (status: OrderStatus) => {
-  const percentages: Record<string, number> = {
-    pending: 20,
-    confirmed: 40,
-    preparing: 60,
-    ready: 80,
-    delivered: 100,
-    paid: 100,
-    cancelled: 0,
-    refunded: 100,
-  };
-  return percentages[status] ?? 0;
-};
-
-const getConnectionMessage = (status: string) => {
-  const messages: Record<string, string> = {
-    connecting: t("orderTracking.connecting"),
-    disconnected: t("orderTracking.reconnecting"),
-    error: t("orderTracking.connectionError"),
-  };
-  return messages[status] || t("orderTracking.connectionUnknown");
-};
+const details = computed((): Array<[string, string | number]> => {
+  const current = order.value;
+  if (!current) return [];
+  const rows: Array<[string, string | number]> = [
+    [t("order.orderNumber"), current.orderNumber],
+    [t("orderTracking.orderTime"), formatDateTime(current.createdAt)],
+  ];
+  if (current.customerName) {
+    rows.push([t("orderTracking.customerName"), current.customerName]);
+  }
+  if (current.table?.number) {
+    rows.push([t("orderTracking.tableNumber"), current.table.number]);
+  }
+  const unpaid = current.paymentStatus === "pending";
+  // "Not paid yet" on a cancelled order reads as a bill still owed.
+  if (current.paymentStatus && !(unpaid && current.status === "cancelled")) {
+    rows.push([
+      t("orderTracking.paymentState"),
+      t(`orderTracking.payment.${current.paymentStatus}`),
+    ]);
+  }
+  return rows;
+});
 
 const handleCancelOrder = async () => {
   const confirmed = await confirm({
+    type: "danger",
     title: t("orderTracking.confirmCancel"),
     message: t("orderTracking.confirmCancelMessage"),
     confirmLabel: t("orderTracking.confirmCancelBtn"),

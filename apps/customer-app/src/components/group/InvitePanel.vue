@@ -55,55 +55,21 @@ async function copyLink(): Promise<void> {
   <section
     v-if="canShare"
     data-testid="group-order-invite"
-    class="mt-4 rounded-2xl bg-ios-card p-5 shadow-card-sm"
+    class="ui-panel p-4"
   >
-    <div class="flex items-center justify-between gap-3">
-      <div>
-        <h2 class="text-sm font-semibold text-ios-text">
-          {{ t("group.inviteTitle") }}
-        </h2>
-        <p class="mt-1 text-xs text-ios-secondary">
-          {{ t("group.inviteDesc") }}
-        </p>
+    <h2 class="text-base font-semibold">{{ t("group.inviteTitle") }}</h2>
+    <p class="mt-1 text-sm text-ios-secondary">{{ t("group.inviteDesc") }}</p>
+
+    <figure data-testid="invite-qr" class="mt-4 flex flex-col items-center">
+      <div class="ui-qr">
+        <VueQrcode
+          :value="shareLink"
+          tag="svg"
+          :options="{ type: 'svg', width: 176, margin: 1 }"
+          :aria-label="t('group.inviteScanQr')"
+          role="img"
+        />
       </div>
-    </div>
-
-    <div class="mt-4 flex gap-2">
-      <button
-        v-if="canNativeShare"
-        data-testid="native-share-invite"
-        type="button"
-        class="btn-primary flex-1"
-        @click="openShareSheet"
-      >
-        {{ t("group.inviteShare") }}
-      </button>
-      <button
-        data-testid="copy-invite-link"
-        type="button"
-        class="flex-1 rounded-full px-4 py-2.5 text-sm font-semibold transition-all duration-200 active:scale-[0.98]"
-        :class="
-          canNativeShare
-            ? 'bg-ios-blue/10 text-ios-blue'
-            : 'bg-ios-blue text-white'
-        "
-        @click="copyLink"
-      >
-        {{ t("group.inviteCopyLink") }}
-      </button>
-    </div>
-
-    <figure
-      data-testid="invite-qr"
-      class="mt-4 flex flex-col items-center rounded-xl bg-white p-4"
-    >
-      <VueQrcode
-        :value="shareLink"
-        tag="svg"
-        :options="{ type: 'svg', width: 176, margin: 1 }"
-        :aria-label="t('group.inviteScanQr')"
-        role="img"
-      />
       <figcaption class="mt-2 text-xs text-ios-secondary">
         {{ t("group.inviteScanQr") }}
       </figcaption>
@@ -111,29 +77,50 @@ async function copyLink(): Promise<void> {
 
     <p
       data-testid="invite-link-value"
-      class="mt-4 select-all break-all rounded-xl bg-ios-bg p-4 font-mono text-sm text-ios-text"
+      class="mt-4 select-all break-all text-center font-mono text-xs"
     >
       {{ shareLink }}
     </p>
-
-    <p class="mt-2 text-xs text-ios-secondary">
+    <p class="mt-1 text-center text-xs text-ios-secondary">
       {{ t("group.inviteCodeLabel") }}
       <span data-testid="invite-share-code" class="select-all font-mono">{{
         shareCode
       }}</span>
     </p>
 
+    <div class="mt-4 flex gap-2">
+      <button
+        data-testid="copy-invite-link"
+        type="button"
+        class="btn-secondary flex-1"
+        @click="copyLink"
+      >
+        {{ t("group.inviteCopyLink") }}
+      </button>
+      <button
+        v-if="canNativeShare"
+        data-testid="native-share-invite"
+        type="button"
+        class="btn-secondary flex-1"
+        @click="openShareSheet"
+      >
+        {{ t("group.inviteShare") }}
+      </button>
+    </div>
+
     <p
       v-if="feedback === 'copied'"
       data-testid="invite-copied"
-      class="mt-3 rounded-xl bg-ios-green/10 p-3 text-sm text-ios-green"
+      role="status"
+      class="mt-2 text-center text-sm text-ios-green-deep"
     >
       {{ t("group.inviteCopied") }}
     </p>
     <p
       v-else-if="feedback === 'failed'"
       data-testid="invite-copy-failed"
-      class="mt-3 rounded-xl bg-ios-orange/10 p-3 text-sm text-ios-orange"
+      role="alert"
+      class="mt-2 text-center text-sm text-ios-orange"
     >
       {{ t("group.inviteCopyFailed") }}
     </p>
