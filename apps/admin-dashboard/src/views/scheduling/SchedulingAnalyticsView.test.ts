@@ -69,3 +69,24 @@ describe("SchedulingAnalyticsView", () => {
     );
   });
 });
+
+describe("SchedulingAnalyticsView loading errors", () => {
+  it("says what failed and retries on request", async () => {
+    getDailyStats.mockReset().mockRejectedValueOnce(new Error("offline"));
+    getDailyStats.mockResolvedValue({ totalEmployees: 7 });
+    getWeeklySummary.mockReset().mockResolvedValue({ totalSchedules: 0 });
+
+    const wrapper = mount(SchedulingAnalyticsView);
+    await flushPromises();
+
+    expect(wrapper.get('[role="alert"]').text()).toContain(
+      "schedulingAnalytics.loadFailed",
+    );
+
+    await wrapper.get('[data-testid="analytics-retry"]').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain("7");
+  });
+});
