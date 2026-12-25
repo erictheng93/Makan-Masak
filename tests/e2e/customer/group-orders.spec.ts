@@ -246,7 +246,7 @@ test.describe("揪團 (real API + realtime)", () => {
           response.request().method() === "POST",
       );
       await host.page.getByTestId("group-order-submit").click();
-      await host.page.getByTestId("confirmation-confirm").click();
+      await host.page.getByTestId("confirm-modal-confirm").click();
       const lockResponse = await locked;
       const lockBody = (await lockResponse.json()) as {
         data?: { masterOrderId?: string; status?: string };
