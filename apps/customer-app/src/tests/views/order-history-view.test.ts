@@ -8,8 +8,9 @@ import { customerOrderApi } from "@/services/customerOrderApi";
  * currencies must be labelled separately, and the page must actually render
  * the orders the API returned.
  */
+const push = vi.hoisted(() => vi.fn());
 vi.mock("vue-router", () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push }),
 }));
 
 vi.mock("@/composables/useI18n", () => ({
@@ -95,6 +96,26 @@ function mountView() {
 describe("OrderHistoryView", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("leads back home and on to the profile", async () => {
+    vi.mocked(customerOrderApi.getMyOrders).mockResolvedValue({
+      orders: [],
+      pagination: { page: 1, limit: 20, total: 0, totalPages: 0 },
+    } as never);
+    const wrapper = mountView();
+    await flushPromises();
+
+    await wrapper.get('button[aria-label="common.back"]').trigger("click");
+    expect(push).toHaveBeenLastCalledWith("/");
+
+    // The profile's own back button leads here, so this must not lead there.
+    const profile = wrapper
+      .findAllComponents(RouterLinkStub)
+      .find((link) => link.props("to") === "/profile");
+    expect(profile?.attributes("aria-label")).toBe(
+      "orderHistory.personalCenter",
+    );
   });
 
   it("renders the orders the API returned", async () => {

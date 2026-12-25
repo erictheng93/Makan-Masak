@@ -70,6 +70,18 @@
                 aria-hidden="true"
               />
             </router-link>
+            <!-- Asks for the sign-in itself; the only way there from here. -->
+            <router-link
+              to="/orders"
+              class="flex min-h-14 items-center gap-3 px-4 py-3 text-sm font-semibold"
+            >
+              <ClipboardDocumentListIcon class="h-5 w-5" aria-hidden="true" />
+              <span class="flex-1">{{ t("navigation.myOrders") }}</span>
+              <ChevronRightIcon
+                class="h-5 w-5 text-ios-tertiary"
+                aria-hidden="true"
+              />
+            </router-link>
           </nav>
 
           <section v-if="recentRestaurants.length > 0" class="ui-panel">
@@ -154,6 +166,7 @@ import { useI18n } from "@/composables/useI18n";
 import { useAppStore } from "@/stores/app";
 import {
   ChevronRightIcon,
+  ClipboardDocumentListIcon,
   MagnifyingGlassIcon,
   MapIcon,
   PencilSquareIcon,
