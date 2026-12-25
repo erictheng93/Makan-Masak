@@ -138,12 +138,18 @@ describe("ActiveOrderRow", () => {
   it("keeps to one shop when the page is a shop's page", async () => {
     const id = orderId(hour);
     localStorage.setItem(`guest_auth_token:${id}`, "a");
-    vi.mocked(orderApi.getGuestOrder).mockResolvedValue(order(id));
+    vi.mocked(orderApi.getGuestOrder).mockResolvedValue(
+      order(id, { orderNumber: "A7K2-9QXM" }),
+    );
 
-    const wrapper = await mountRow({ restaurantId: "r2" });
-
-    expect(wrapper.find('[data-testid="active-order-row"]').exists()).toBe(
+    const elsewhere = await mountRow({ restaurantId: "r2" });
+    expect(elsewhere.find('[data-testid="active-order-row"]').exists()).toBe(
       false,
     );
+
+    // The page already names the shop, so the row names the order.
+    const here = await mountRow({ restaurantId: "r1" });
+    expect(here.text()).toContain("A7K2-9QXM");
+    expect(here.text()).not.toContain("示範小館");
   });
 });

@@ -1533,8 +1533,8 @@ test.describe("Real system workflows", () => {
       );
 
       await page.getByTestId("submit-order-btn").click();
-      await expect(page.getByTestId("confirmation-modal")).toBeVisible();
-      await page.getByTestId("confirmation-confirm").click();
+      await expect(page.getByTestId("confirm-modal")).toBeVisible();
+      await page.getByTestId("confirm-modal-confirm").click();
 
       const createResponse = await createResponsePromise;
       const createBody = (await createResponse.json()) as GuestOrderResponse;

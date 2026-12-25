@@ -16,7 +16,7 @@
       </template>
     </AppBar>
 
-    <main class="mx-auto w-full max-w-md space-y-4 px-4 py-6">
+    <main class="mx-auto flex w-full max-w-md flex-col gap-4 px-4 py-6">
       <!-- v-show: the video element has to exist before the camera starts -->
       <div v-show="!problem">
         <div

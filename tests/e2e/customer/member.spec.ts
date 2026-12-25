@@ -159,7 +159,7 @@ test.describe("會員入口 (real API)", () => {
           ) && response.request().method() === "POST",
       );
       await page.getByTestId("submit-order-btn").click();
-      await page.getByTestId("confirmation-confirm").click();
+      await page.getByTestId("confirm-modal-confirm").click();
       const response = await created;
       const createdBody = (await response.json()) as {
         data?: { order?: { id: string }; id?: string };
@@ -262,7 +262,7 @@ test.describe("會員入口 (real API)", () => {
           ) && response.request().method() === "POST",
       );
       await page.getByTestId("submit-order-btn").click();
-      await page.getByTestId("confirmation-confirm").click();
+      await page.getByTestId("confirm-modal-confirm").click();
       const response = await created;
       expect(
         new URL(response.url()).pathname,

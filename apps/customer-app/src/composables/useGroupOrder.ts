@@ -727,6 +727,10 @@ export function useGroupOrder(options: {
         } catch {
           qrCode = undefined;
         }
+        if (!qrCode) {
+          error.value = "toast.orderSubmitQrInvalid";
+          return null;
+        }
       }
       const response = await apiClient.post<CreateGroupOrderResponse>(
         "/orders/group/create",
@@ -758,7 +762,10 @@ export function useGroupOrder(options: {
         throw groupOrderError("GROUP_CREATE_FAILED");
       }
     } catch (err) {
-      error.value = getGroupOrderErrorI18nKey(err, "group.createFailed");
+      error.value = getGroupOrderErrorI18nKey(
+        err,
+        getOrderSubmitErrorCodeI18nKey(err) ?? "group.createFailed",
+      );
       return null;
     } finally {
       isLoading.value = false;

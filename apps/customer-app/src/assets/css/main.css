@@ -25,8 +25,10 @@
   }
 }
 
+/* Pages leave room for their own bottom bar (pb-32); this is the phone's. */
 .customer-shell {
   overflow-wrap: anywhere;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .customer-shell :is(h1, h2, h3) {
@@ -71,26 +73,4 @@
 
 .customer-prose section + section {
   padding-top: 0.5rem;
-}
-
-.home-entry {
-  border-radius: 1.5rem;
-  background: var(--ui-paper);
-  padding: clamp(1.5rem, 4vw, 3rem);
-  box-shadow: var(--shadow-sm);
-}
-
-@media (max-width: 640px) {
-  .customer-shell nav .max-w-md {
-    gap: 0.75rem;
-  }
-
-  .customer-shell main {
-    padding-bottom: calc(2rem + env(safe-area-inset-bottom, 0px));
-  }
-
-  .customer-shell .customer-floating-cart ~ main,
-  .customer-shell main:has(+ .customer-floating-cart) {
-    padding-bottom: calc(8rem + env(safe-area-inset-bottom, 0px));
-  }
 }

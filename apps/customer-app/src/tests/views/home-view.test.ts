@@ -40,6 +40,17 @@ vi.mock("@/components/ManualInputModal.vue", () => ({
 }));
 
 describe("HomeView", () => {
+  it("leads diners to their own orders", () => {
+    const wrapper = mount(HomeView, {
+      global: { stubs: { RouterLink: RouterLinkStub, AppBar: true } },
+    });
+
+    const link = wrapper
+      .findAllComponents(RouterLinkStub)
+      .find((routerLink) => routerLink.props("to") === "/orders");
+    expect(link?.text()).toContain("navigation.myOrders");
+  });
+
   it("links customers to the full market directory", () => {
     const wrapper = mount(HomeView, {
       global: {

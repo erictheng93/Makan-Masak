@@ -2,8 +2,8 @@
   <div id="app" class="flex min-h-screen flex-col bg-ios-bg">
     <!-- 錯誤邊界 -->
     <ErrorBoundary>
-      <!-- 主要內容區域 -->
-      <main class="flex-1">
+      <!-- Not a <main>: every view brings its own. -->
+      <div class="flex-1">
         <RouterView v-slot="{ Component, route }">
           <component
             :is="Component"
@@ -14,7 +14,7 @@
             "
           />
         </RouterView>
-      </main>
+      </div>
     </ErrorBoundary>
 
     <!-- 全域通知 -->

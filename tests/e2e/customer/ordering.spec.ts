@@ -582,7 +582,7 @@ test.describe("點餐主流程 (real API)", () => {
           response.url().endsWith("/api/v1/guest-orders") &&
           response.request().method() === "POST",
       );
-      await page.getByTestId("confirmation-confirm").click();
+      await page.getByTestId("confirm-modal-confirm").click();
       const response = await created;
       expect(response.status(), "guest order create").toBe(201);
       const body = (await response.json()) as {
@@ -698,7 +698,7 @@ test.describe("點餐主流程 (real API)", () => {
           response.url().endsWith("/api/v1/guest-orders") &&
           response.request().method() === "POST",
       );
-      await page.getByTestId("confirmation-confirm").click();
+      await page.getByTestId("confirm-modal-confirm").click();
       const response = await created;
       expect(response.status()).toBe(201);
       orderId = ((await response.json()) as { data: { order: { id: string } } })

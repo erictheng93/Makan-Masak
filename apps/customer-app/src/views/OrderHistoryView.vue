@@ -1,6 +1,16 @@
 <template>
   <div class="customer-shell min-h-screen bg-ios-bg">
-    <AppBar :title="t('orderHistory.title')" @back="router.push('/profile')" />
+    <AppBar :title="t('orderHistory.title')" @back="router.push('/')">
+      <template #actions>
+        <router-link
+          to="/profile"
+          class="btn-ghost btn-icon"
+          :aria-label="t('orderHistory.personalCenter')"
+        >
+          <UserCircleIcon aria-hidden="true" />
+        </router-link>
+      </template>
+    </AppBar>
 
     <main class="mx-auto w-full max-w-md space-y-4 px-4 py-6">
       <div
@@ -224,6 +234,7 @@ import {
   ChevronRightIcon,
   ClipboardDocumentListIcon,
   ExclamationTriangleIcon,
+  UserCircleIcon,
 } from "@heroicons/vue/24/outline";
 
 const STATUSES = [
