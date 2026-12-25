@@ -217,7 +217,6 @@ import { formatShopTime } from "@/utils/shop-time";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useI18n } from "@/composables/useI18n";
 import {
-  isTerminalWaitingStatus,
   useWaitingTicket,
   WAITING_LIST_LAST_TICKET_KEY,
 } from "@/composables/useWaitingTicket";
