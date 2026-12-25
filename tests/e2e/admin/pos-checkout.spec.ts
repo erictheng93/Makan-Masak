@@ -166,7 +166,7 @@ test("the counter settles a guest order across origins and makes it refundable",
   expect(paymentHeaders["origin"]).toBe(new URL(ADMIN_URL).origin);
   expect(paymentHeaders["idempotency-key"]).toBeTruthy();
   await expect(page.getByTestId("payment-success")).toBeVisible();
-  await page.getByTestId("payment-success").getByRole("button").nth(1).click();
+  await page.getByTestId("payment-done").click();
 
   await page.getByTestId("cashier-open-refund").click();
   await page.getByTestId("cashier-refund-order-number").fill(orderNumber);

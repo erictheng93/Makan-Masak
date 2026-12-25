@@ -1,540 +1,242 @@
 <template>
   <div class="ui-page">
-    <!-- 送菜員控制台標題 -->
-    <div class="ui-page-heading">
-      <div>
-        <h1>
-          {{ t("serviceView.title") }}
-        </h1>
-        <p>{{ t("serviceView.subtitle") }}</p>
+    <header class="ui-page-heading">
+      <h1>{{ t("serviceView.title") }}</h1>
+      <button type="button" class="btn-secondary" @click="refreshOrders">
+        <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />
+        {{ t("serviceView.refresh") }}
+      </button>
+    </header>
+
+    <dl class="ui-stat-strip">
+      <div class="ui-stat">
+        <dt>{{ t("serviceView.readyForDelivery") }}</dt>
+        <dd
+          class="ui-stat-value"
+          :class="orderStats.readyForDelivery > 0 && 'text-ios-orange'"
+        >
+          {{ orderStats.readyForDelivery }}
+        </dd>
       </div>
-      <div class="ui-toolbar">
-        <!-- 個人績效 -->
-        <div class="bg-green-100 px-4 py-2 rounded-lg">
-          <p class="text-sm text-green-800 font-medium">
-            {{ t("serviceView.todayDelivered") }}: {{ todayDelivered
-            }}{{ t("serviceView.orders") }}
-          </p>
-          <p class="text-xs text-green-700">
-            {{ t("serviceView.efficiency") }}: {{ deliveryEfficiency }}%
-          </p>
-        </div>
+      <div class="ui-stat">
+        <dt>{{ t("serviceView.delivering") }}</dt>
+        <dd class="ui-stat-value">{{ orderStats.delivering }}</dd>
+      </div>
+      <div class="ui-stat">
+        <dt>{{ t("serviceView.delivered") }}</dt>
+        <dd class="ui-stat-value">{{ todayDelivered }}</dd>
+      </div>
+      <div class="ui-stat">
+        <dt>{{ t("serviceView.avgDeliveryTime") }}</dt>
+        <dd class="ui-stat-value">
+          {{ avgDeliveryTime }} {{ t("serviceView.minutes") }}
+        </dd>
+      </div>
+    </dl>
 
-        <!-- 當前時間 -->
-        <div class="text-right">
-          <p class="text-sm text-gray-500">
-            {{ t("serviceView.currentTime") }}
-          </p>
-          <p class="text-lg font-semibold">
-            {{ currentTime }}
-          </p>
-        </div>
+    <section class="ui-panel">
+      <div class="ui-toolbar justify-between p-4">
+        <h2 class="text-base font-semibold">
+          {{ t("serviceView.pendingOrders") }}
+        </h2>
+        <select
+          id="serviceview-selectedTable"
+          v-model="selectedTable"
+          :aria-label="t('orders.columns.tableNumber')"
+        >
+          <option value="">{{ t("serviceView.allTables") }}</option>
+          <option v-for="table in availableTables" :key="table" :value="table">
+            {{ t("serviceView.tableNumber", { number: table }) }}
+          </option>
+        </select>
+      </div>
 
-        <!-- 刷新按鈕 -->
-        <button class="btn-primary" @click="refreshOrders">
-          <ArrowPathIcon class="h-4 w-4" />
-          {{ t("serviceView.refresh") }}
+      <div v-if="!ordersLoaded" class="space-y-3 p-4" aria-busy="true">
+        <div v-for="n in 3" :key="n" class="ui-skeleton h-28" />
+      </div>
+      <div
+        v-else-if="loadFailed && orders.length === 0"
+        class="ui-empty-state"
+        role="alert"
+      >
+        <p>{{ t("serviceView.loadFailed") }}</p>
+        <button type="button" class="btn-secondary" @click="refreshOrders">
+          {{ t("common.retry") }}
         </button>
       </div>
-    </div>
-
-    <!-- 快速狀態總覽 -->
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
-      <div class="bg-orange-100 rounded-lg p-6">
-        <div class="flex items-center">
-          <TruckIcon class="h-8 w-8 text-orange-700 mr-3" />
-          <div>
-            <p class="text-sm font-medium text-orange-800">
-              {{ t("serviceView.readyForDelivery") }}
-            </p>
-            <p class="text-2xl font-bold text-orange-900">
-              {{ orderStats.readyForDelivery }}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div class="bg-blue-100 rounded-lg p-6">
-        <div class="flex items-center">
-          <MapIcon class="h-8 w-8 text-blue-700 mr-3" />
-          <div>
-            <p class="text-sm font-medium text-blue-800">
-              {{ t("serviceView.delivering") }}
-            </p>
-            <p class="text-2xl font-bold text-blue-900">
-              {{ orderStats.delivering }}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div class="bg-green-100 rounded-lg p-6">
-        <div class="flex items-center">
-          <CheckCircleIcon class="h-8 w-8 text-green-700 mr-3" />
-          <div>
-            <p class="text-sm font-medium text-green-800">
-              {{ t("serviceView.delivered") }}
-            </p>
-            <p class="text-2xl font-bold text-green-900">
-              {{ orderStats.delivered }}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div class="bg-teal-100 rounded-lg p-6">
-        <div class="flex items-center">
-          <ClockIcon class="h-8 w-8 text-teal-700 mr-3" />
-          <div>
-            <p class="text-sm font-medium text-teal-800">
-              {{ t("serviceView.avgDeliveryTime") }}
-            </p>
-            <p class="text-2xl font-bold text-teal-900">
-              {{ avgDeliveryTime }}{{ t("serviceView.minutes") }}
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 主要工作區域 -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-      <!-- 左側：待配送訂單 -->
-      <div class="lg:col-span-2">
-        <div class="ui-panel">
-          <div class="p-6 border-b border-gray-200">
-            <div class="ui-toolbar flex items-center justify-between">
-              <h2 class="text-xl font-semibold text-gray-900">
-                {{ t("serviceView.pendingOrders") }}
-              </h2>
-              <div class="flex items-center space-x-3">
-                <!-- 桌台篩選 -->
-                <label class="admin-field" for="serviceview-selectedTable"
-                  ><span>{{ t("orders.columns.tableNumber") }}</span
-                  ><select
-                    id="serviceview-selectedTable"
-                    v-model="selectedTable"
-                  >
-                    <option value="">{{ t("serviceView.allTables") }}</option>
-                    <option
-                      v-for="table in availableTables"
-                      :key="table"
-                      :value="table"
-                    >
-                      {{ t("serviceView.tableNumber", { number: table }) }}
-                    </option>
-                  </select></label
-                >
-
-                <!-- 優先級篩選 -->
-                <label class="admin-field" for="serviceview-selectedPriority"
-                  ><span>{{ t("feedback.allPriorities") }}</span
-                  ><select
-                    id="serviceview-selectedPriority"
-                    v-model="selectedPriority"
-                  >
-                    <option value="">{{ t("serviceView.allPriority") }}</option>
-                    <option value="high">
-                      {{ t("serviceView.priority.high") }}
-                    </option>
-                    <option value="normal">
-                      {{ t("serviceView.priority.normal") }}
-                    </option>
-                  </select></label
-                >
-              </div>
-            </div>
-          </div>
-
-          <div class="divide-y divide-gray-200">
-            <div
-              v-for="order in filteredOrders"
-              :key="order.id"
-              class="p-6 hover:bg-gray-50 transition-colors"
-            >
-              <div class="ui-toolbar flex items-start justify-between">
-                <div class="flex-1">
-                  <!-- 訂單標題 -->
-                  <div class="flex items-center mb-3">
-                    <div class="flex items-center">
-                      <div
-                        :class="
-                          getStatusIconClass(order.localPhase ?? order.status)
-                        "
-                        class="p-2 rounded-full mr-3"
-                      >
-                        <component
-                          :is="getStatusIcon(order.localPhase ?? order.status)"
-                          class="h-5 w-5"
-                        />
-                      </div>
-                      <div>
-                        <h3 class="text-lg font-bold text-gray-900">
-                          {{ order.orderNumber }}
-                        </h3>
-                        <p class="text-sm text-gray-600">
-                          {{
-                            ["table", "seat"].includes(order.orderType)
-                              ? t("serviceView.tableNumber", {
-                                  number: order.tableNumber,
-                                })
-                              : t("serviceView.takeawayDelivery")
-                          }}
-                        </p>
-                      </div>
-                    </div>
-                    <div class="ml-4 flex items-center space-x-2">
-                      <span
-                        :class="getPriorityBadgeClass(order.priority)"
-                        class="px-2 py-1 rounded-full text-xs font-medium"
-                      >
-                        {{ getPriorityText(order.priority) }}
-                      </span>
-                      <span class="text-xs text-gray-500">{{
-                        getTimeElapsed(order.readyAt)
-                      }}</span>
-                    </div>
-                  </div>
-
-                  <!-- 訂單項目 -->
-                  <div class="bg-gray-50 rounded-lg p-3 mb-3">
-                    <div class="space-y-2">
-                      <div
-                        v-for="item in order.items"
-                        :key="item.id"
-                        class="ui-toolbar flex items-center justify-between text-sm"
-                      >
-                        <div class="flex items-center">
-                          <span
-                            class="flex items-center justify-center w-6 h-6 bg-blue-100 text-blue-800 rounded-full font-semibold text-xs mr-2"
-                          >
-                            {{ item.quantity }}
-                          </span>
-                          <span class="font-medium">{{
-                            item.menuItemName
-                          }}</span>
-                          <div
-                            v-if="item.specialInstructions"
-                            class="ml-2 text-orange-700"
-                          >
-                            <ExclamationTriangleIcon
-                              class="w-4 h-4 inline mr-1"
-                            />
-                            <span class="text-xs">{{
-                              item.specialInstructions
-                            }}</span>
-                          </div>
-                        </div>
-                        <div
-                          v-if="
-                            item.customizations &&
-                            Object.keys(item.customizations).length > 0
-                          "
-                          class="flex flex-wrap gap-1"
-                        >
-                          <span
-                            v-for="(value, key) in item.customizations"
-                            :key="key"
-                            class="inline-block px-1 py-0.5 bg-yellow-100 text-yellow-800 text-xs rounded"
-                          >
-                            {{ key }}: {{ value }}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- 客戶信息 -->
-                  <div
-                    v-if="order.customerInfo"
-                    class="text-sm text-gray-600 mb-3"
-                  >
-                    <div class="flex items-center">
-                      <UserIcon class="w-4 h-4 mr-1" />
-                      <span>{{ order.customerInfo.name }}</span>
-                      <span v-if="order.customerInfo.phone" class="ml-2">
-                        | 📱 {{ order.customerInfo.phone }}
-                      </span>
-                    </div>
-                  </div>
-
-                  <!-- 特殊要求 -->
-                  <div
-                    v-if="order.deliveryNotes"
-                    class="bg-yellow-50 border border-yellow-200 rounded p-2 mb-3"
-                  >
-                    <div class="flex items-start">
-                      <ExclamationCircleIcon
-                        class="w-4 h-4 text-yellow-700 mr-2 mt-0.5 flex-shrink-0"
-                      />
-                      <p class="text-sm text-yellow-800">
-                        {{ order.deliveryNotes }}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- 操作按鈕 -->
-                <div class="ml-6 flex flex-col space-y-2">
-                  <button
-                    v-if="order.status === 'ready' && !order.localPhase"
-                    class="btn-primary"
-                    @click="startDelivery(order)"
-                  >
-                    {{ t("serviceView.startDelivery") }}
-                  </button>
-                  <button
-                    v-else-if="
-                      order.localPhase === 'delivering' &&
-                      order.assignedTo === String(authStore.user?.id)
-                    "
-                    class="btn-primary"
-                    @click="completeDelivery(order)"
-                  >
-                    {{ t("serviceView.confirmDelivery") }}
-                  </button>
-
-                  <!-- 輔助按鈕 -->
-                  <button
-                    class="btn-secondary btn-sm"
-                    @click="contactCustomer(order)"
-                  >
-                    {{ t("serviceView.contactCustomer") }}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- 空狀態 -->
-            <div v-if="filteredOrders.length === 0" class="p-12 text-center">
-              <CheckCircleIcon class="mx-auto h-16 w-16 text-gray-400 mb-4" />
-              <h3 class="text-xl font-medium text-gray-900 mb-2">
-                {{ t("serviceView.noOrders") }}
-              </h3>
-              <p class="text-gray-500">{{ t("serviceView.allDelivered") }}</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 右側：今日配送記錄和個人統計 -->
-      <div class="space-y-6">
-        <!-- 配送中的訂單 -->
-        <div class="ui-panel">
-          <div class="p-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">
-              {{ t("serviceView.myDeliveries") }} ({{
-                myActiveDeliveries.length
-              }})
-            </h3>
-
-            <div v-if="myActiveDeliveries.length > 0" class="space-y-3">
-              <div
-                v-for="delivery in myActiveDeliveries"
-                :key="delivery.id"
-                class="ui-toolbar flex items-center justify-between p-3 bg-blue-50 rounded-lg"
-              >
-                <div>
-                  <p class="font-medium text-gray-900">
-                    {{ delivery.orderNumber }}
-                  </p>
-                  <p class="text-sm text-gray-600">
-                    {{
-                      t("serviceView.tableNumber", {
-                        number: delivery.tableNumber,
-                      })
-                    }}
-                  </p>
-                  <p class="text-xs text-blue-700">
-                    {{ t("serviceView.startTime") }}:
-                    {{ formatClockTime(delivery.deliveryStartTime) }}
-                  </p>
-                </div>
-                <div class="text-right">
-                  <p class="text-sm font-medium text-blue-800">
-                    {{ getDeliveryDuration(delivery.deliveryStartTime) }}
-                  </p>
-                  <button
-                    class="btn-primary btn-sm mt-1"
-                    @click="completeDelivery(delivery)"
-                  >
-                    {{ t("serviceView.delivered") }}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div v-else class="text-center py-6">
-              <TruckIcon class="mx-auto h-8 w-8 text-gray-400 mb-2" />
-              <p class="text-gray-500 text-sm">
-                {{ t("serviceView.noActiveDeliveries") }}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <!-- 今日個人績效 -->
-        <div class="ui-panel">
-          <div class="p-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">
-              {{ t("serviceView.todayPerformance") }}
-            </h3>
-
-            <div class="space-y-4">
-              <!-- 績效指標 -->
-              <div class="grid grid-cols-2 gap-4">
-                <div class="text-center p-3 bg-green-50 rounded">
-                  <p class="text-sm text-green-700">
-                    {{ t("serviceView.completedDeliveries") }}
-                  </p>
-                  <p class="text-2xl font-bold text-green-800">
-                    {{ todayStats.completed }}
-                  </p>
-                </div>
-                <div class="text-center p-3 bg-blue-50 rounded">
-                  <p class="text-sm text-blue-700">
-                    {{ t("serviceView.avgTime") }}
-                  </p>
-                  <p class="text-2xl font-bold text-blue-800">
-                    {{ todayStats.avgTime }}{{ t("serviceView.minutes") }}
-                  </p>
-                </div>
-              </div>
-
-              <!-- 效率進度條 -->
-              <div>
-                <div class="ui-toolbar flex justify-between text-sm mb-1">
-                  <span class="text-gray-600">{{
-                    t("serviceView.serviceEfficiency")
-                  }}</span>
-                  <span class="font-medium">{{ deliveryEfficiency }}%</span>
-                </div>
-                <div class="w-full bg-gray-200 rounded-full h-2">
-                  <div
-                    class="h-2 rounded-full transition-all duration-300"
-                    :class="
-                      deliveryEfficiency >= 90
-                        ? 'bg-green-500'
-                        : deliveryEfficiency >= 70
-                          ? 'bg-yellow-500'
-                          : 'bg-red-500'
-                    "
-                    :style="{ width: `${deliveryEfficiency}%` }"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <!-- 今日時間軸 -->
-            <div class="mt-6">
-              <h4 class="text-sm font-medium text-gray-900 mb-3">
-                {{ t("serviceView.todayTimeline") }}
-              </h4>
-              <div class="space-y-2 max-h-48 overflow-y-auto">
-                <div
-                  v-for="record in todayDeliveryRecords"
-                  :key="record.id"
-                  class="flex items-center text-sm"
-                >
-                  <div class="w-2 h-2 bg-green-500 rounded-full mr-3" />
-                  <span class="text-gray-600 text-xs">{{
-                    record.completedAt
-                  }}</span>
-                  <span class="ml-2 font-medium">{{ record.orderNumber }}</span>
-                  <span class="ml-auto text-gray-500 text-xs"
-                    >{{ record.duration }}{{ t("serviceView.minutes") }}</span
-                  >
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 聯絡客戶模態框 -->
-    <div v-if="showContactDialog" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex items-center justify-center min-h-screen px-4">
-        <div
-          class="fixed inset-0 bg-black opacity-30"
-          @click="closeContactDialog"
-        />
-        <div
-          class="ui-panel relative bg-white rounded-lg shadow-xl max-w-md w-full p-6"
+      <div v-else-if="filteredOrders.length === 0" class="ui-empty-state">
+        <CheckCircleIcon aria-hidden="true" />
+        <h3>{{ t("serviceView.noOrders") }}</h3>
+        <p>{{ t("serviceView.allDelivered") }}</p>
+        <button
+          v-if="selectedTable"
+          type="button"
+          class="btn-secondary"
+          @click="selectedTable = ''"
         >
-          <div class="ui-toolbar flex items-center justify-between mb-4">
-            <h3 class="text-lg font-semibold text-gray-900">
-              {{ t("serviceView.contactCustomer") }}
-            </h3>
-            <button
-              :aria-label="t('common.close')"
-              class="btn-ghost btn-icon"
-              @click="closeContactDialog"
+          {{ t("serviceView.allTables") }}
+        </button>
+      </div>
+      <ul v-else class="divide-y divide-ios-separator">
+        <li
+          v-for="order in filteredOrders"
+          :key="order.id"
+          class="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between"
+        >
+          <div class="min-w-0 flex-1 space-y-2">
+            <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <h3 class="text-3xl font-bold tracking-tight break-words">
+                {{
+                  ["table", "seat"].includes(order.orderType)
+                    ? t("serviceView.tableNumber", {
+                        number: order.tableNumber,
+                      })
+                    : t("serviceView.takeawayDelivery")
+                }}
+              </h3>
+              <span
+                class="text-base font-semibold"
+                :class="waitTone(order.readyAt)"
+              >
+                {{ waitingText(order.readyAt) }}
+              </span>
+              <span v-if="order.localPhase" class="badge badge-info">
+                {{ t("serviceView.delivering") }}
+                {{ getDeliveryDuration(order.deliveryStartTime) }}
+              </span>
+              <span class="text-sm text-ios-secondary">
+                {{ order.orderNumber }}
+              </span>
+            </div>
+            <ul class="space-y-1 text-base">
+              <li v-for="item in order.items" :key="item.id">
+                <span class="font-semibold">{{ item.quantity }} ×</span>
+                {{ item.menuItemName }}
+                <span
+                  v-if="customizationText(item)"
+                  class="text-sm text-ios-secondary"
+                >
+                  {{ customizationText(item) }}
+                </span>
+                <p
+                  v-if="item.specialInstructions"
+                  class="text-sm text-ios-orange"
+                >
+                  {{ item.specialInstructions }}
+                </p>
+              </li>
+            </ul>
+            <p v-if="order.deliveryNotes" class="text-sm text-ios-orange">
+              {{ order.deliveryNotes }}
+            </p>
+            <p
+              v-if="order.customerInfo.name || order.customerInfo.phone"
+              class="text-sm text-ios-secondary"
             >
-              <XMarkIcon class="w-5 h-5" />
+              {{ order.customerInfo.name }} {{ order.customerInfo.phone }}
+            </p>
+          </div>
+          <div class="flex flex-col gap-2 sm:w-48">
+            <button
+              v-if="order.status === 'ready' && !order.localPhase"
+              type="button"
+              class="btn-primary btn-lg"
+              :disabled="busyOrderId === order.id"
+              @click="startDelivery(order)"
+            >
+              {{ t("serviceView.startDelivery") }}
+            </button>
+            <button
+              v-else-if="
+                order.localPhase === 'delivering' &&
+                order.assignedTo === String(authStore.user?.id)
+              "
+              type="button"
+              class="btn-primary btn-lg"
+              :disabled="busyOrderId === order.id"
+              @click="completeDelivery(order)"
+            >
+              {{ t("serviceView.confirmDelivery") }}
+            </button>
+            <button
+              v-if="order.customerInfo.phone"
+              type="button"
+              class="btn-ghost"
+              @click="selectedOrderForContact = order"
+            >
+              {{ t("serviceView.contactCustomer") }}
             </button>
           </div>
+        </li>
+      </ul>
+    </section>
 
-          <div v-if="selectedOrderForContact" class="space-y-4">
-            <div>
-              <p class="text-sm text-gray-600">
-                {{ t("serviceView.orderNumber") }}
-              </p>
-              <p class="font-medium">
-                {{ selectedOrderForContact.orderNumber }}
-              </p>
-            </div>
-
-            <div v-if="selectedOrderForContact.customerInfo">
-              <p class="text-sm text-gray-600">
-                {{ t("serviceView.customerInfo") }}
-              </p>
-              <p class="font-medium">
-                {{ selectedOrderForContact.customerInfo.name }}
-              </p>
-              <p
-                v-if="selectedOrderForContact.customerInfo.phone"
-                class="text-sm text-gray-500"
-              >
-                📱 {{ selectedOrderForContact.customerInfo.phone }}
-              </p>
-            </div>
-
-            <div class="flex space-x-2">
-              <button class="btn-primary flex-1" @click="makePhoneCall">
-                {{ t("serviceView.makeCall") }}
-              </button>
-              <button class="btn-primary flex-1" @click="sendMessage">
-                {{ t("serviceView.sendMessage") }}
-              </button>
-            </div>
-          </div>
-        </div>
+    <section class="ui-panel">
+      <div class="ui-toolbar justify-between p-4">
+        <h2 class="text-base font-semibold">
+          {{ t("serviceView.todayTimeline") }}
+        </h2>
+        <p class="text-sm text-ios-secondary">
+          {{ t("serviceView.serviceEfficiency") }}
+          <span class="font-semibold tabular-nums"
+            >{{ deliveryEfficiency }}%</span
+          >
+        </p>
       </div>
-    </div>
+      <ul
+        v-if="todayDeliveryRecords.length"
+        class="max-h-64 divide-y divide-ios-separator overflow-y-auto px-4 pb-2 text-sm"
+      >
+        <li
+          v-for="record in todayDeliveryRecords"
+          :key="record.id"
+          class="flex justify-between gap-3 py-2"
+        >
+          <span>
+            <span class="text-ios-secondary tabular-nums">{{
+              record.completedAt
+            }}</span>
+            {{ record.orderNumber }}
+          </span>
+          <span class="tabular-nums"
+            >{{ record.duration }} {{ t("serviceView.minutes") }}</span
+          >
+        </li>
+      </ul>
+    </section>
+
+    <AppDialog
+      :open="Boolean(selectedOrderForContact)"
+      :title="t('serviceView.contactCustomer')"
+      size="sm"
+      @close="selectedOrderForContact = null"
+    >
+      <template v-if="selectedOrderForContact">
+        <p class="text-sm text-ios-secondary">
+          {{ selectedOrderForContact.orderNumber }}
+        </p>
+        <p class="text-lg font-semibold">
+          {{ selectedOrderForContact.customerInfo.name }}
+          {{ selectedOrderForContact.customerInfo.phone }}
+        </p>
+      </template>
+      <template #footer>
+        <button type="button" class="btn-secondary" @click="contact('sms')">
+          {{ t("serviceView.sendMessage") }}
+        </button>
+        <button type="button" class="btn-primary" @click="contact('tel')">
+          {{ t("serviceView.makeCall") }}
+        </button>
+      </template>
+    </AppDialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import {
-  ref,
-  computed,
-  watch,
-  onMounted,
-  onUnmounted,
-  type Component,
-} from "vue";
-import {
-  ArrowPathIcon,
-  TruckIcon,
-  MapIcon,
-  CheckCircleIcon,
-  ClockIcon,
-  ExclamationTriangleIcon,
-  ExclamationCircleIcon,
-  UserIcon,
-  XMarkIcon,
-} from "@heroicons/vue/24/outline";
+import { ref, computed, watch, onMounted, onUnmounted } from "vue";
+import { ArrowPathIcon, CheckCircleIcon } from "@heroicons/vue/24/outline";
+import { useToast } from "vue-toastification";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import { useI18n } from "@/i18n";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import { useAuthStore } from "@/stores/auth";
@@ -547,7 +249,8 @@ import type {
 } from "@makanmasak/shared-types";
 
 const { t } = useI18n();
-const { formatTime, formatTimeWithSeconds } = useDateFormatter();
+const { formatTime } = useDateFormatter();
+const toast = useToast();
 const authStore = useAuthStore();
 
 // Type definitions
@@ -568,7 +271,6 @@ interface ServiceOrder {
   orderType: NonNullable<ApiOrder["orderType"]>;
   status: ApiOrder["status"];
   localPhase?: "delivering";
-  priority: string;
   readyAt: number;
   deliveryStartTime?: string | number | null;
   customerInfo: ServiceCustomerInfo;
@@ -579,15 +281,16 @@ interface ServiceOrder {
 }
 
 // 響應式數據
-const currentTime = ref("");
+// Waiting times are worked out from this, so they move without a refresh.
+const now = ref(Date.now());
+const ordersLoaded = ref(false);
+const loadFailed = ref(false);
+const busyOrderId = ref<string | null>(null);
 const selectedTable = ref("");
-const selectedPriority = ref("");
 const todayDelivered = ref(0);
 const deliveryEfficiency = ref(0);
 const avgDeliveryTime = ref(0);
 
-// 模態框狀態
-const showContactDialog = ref(false);
 const selectedOrderForContact = ref<ServiceOrder | null>(null);
 
 let timeInterval: NodeJS.Timeout | null = null;
@@ -725,7 +428,6 @@ const orderStats = computed(() => ({
     (o) => o.status === "ready" && !o.localPhase,
   ).length,
   delivering: orders.value.filter((o) => o.localPhase === "delivering").length,
-  delivered: orders.value.filter((o) => o.status === "delivered").length,
 }));
 
 const availableTables = computed(() => {
@@ -744,37 +446,13 @@ const filteredOrders = computed(() => {
     filtered = filtered.filter((o) => o.tableNumber === selectedTable.value);
   }
 
-  if (selectedPriority.value) {
-    filtered = filtered.filter((o) => o.priority === selectedPriority.value);
-  }
-
-  // 按優先級和時間排序
-  return filtered.sort((a, b) => {
-    // 優先級排序
-    if (a.priority === "high" && b.priority !== "high") return -1;
-    if (b.priority === "high" && a.priority !== "high") return 1;
-    // 時間排序
-    return new Date(a.readyAt).getTime() - new Date(b.readyAt).getTime();
-  });
-});
-
-const myActiveDeliveries = computed(() => {
-  const userId = String(authStore.user?.id || "current_user");
-  return orders.value.filter(
-    (o) => o.localPhase === "delivering" && o.assignedTo === userId,
+  // 等最久的排最前面
+  return filtered.sort(
+    (a, b) => new Date(a.readyAt).getTime() - new Date(b.readyAt).getTime(),
   );
 });
 
-const todayStats = computed(() => ({
-  completed: todayDelivered.value,
-  avgTime: avgDeliveryTime.value,
-}));
-
 // 方法
-const updateCurrentTime = () => {
-  currentTime.value = formatTimeWithSeconds(new Date());
-};
-
 const refreshOrders = async () => {
   try {
     // Auth may hydrate after this view is created, or change without a reload.
@@ -806,7 +484,6 @@ const refreshOrders = async () => {
             : undefined,
           deliveryStartTime: order.deliveryStartTime,
           assignedTo: order.deliveryAssignedTo ?? undefined,
-          priority: "normal",
           readyAt: order.readyAt ?? order.updatedAt,
           customerInfo: {
             name: order.customerInfo?.name ?? order.customer?.fullName ?? "",
@@ -877,8 +554,12 @@ const refreshOrders = async () => {
             )
           : 0;
     }
+    loadFailed.value = false;
   } catch (err) {
     console.error("Failed to refresh orders:", err);
+    loadFailed.value = true;
+  } finally {
+    ordersLoaded.value = true;
   }
 };
 
@@ -890,6 +571,8 @@ watch(getDeliveryPhaseStorageKey, (storageKey, previousStorageKey) => {
 });
 
 const startDelivery = async (order: ServiceOrder) => {
+  if (busyOrderId.value) return;
+  busyOrderId.value = order.id;
   try {
     const response = await api.post(`/orders/${order.id}/delivery-claim`);
     const claimed = unwrapApiData<ApiOrder>(response);
@@ -903,11 +586,16 @@ const startDelivery = async (order: ServiceOrder) => {
     }
   } catch (err) {
     console.error("Failed to claim delivery", err);
+    toast.error(t("serviceView.actionFailed"));
     await refreshOrders();
+  } finally {
+    busyOrderId.value = null;
   }
 };
 
 const completeDelivery = async (order: ServiceOrder) => {
+  if (busyOrderId.value) return;
+  busyOrderId.value = order.id;
   try {
     syncDeliveryPhasesWithAuthenticatedSession();
 
@@ -958,90 +646,52 @@ const completeDelivery = async (order: ServiceOrder) => {
     }
   } catch (err) {
     console.error("Complete delivery error:", err);
+    toast.error(t("serviceView.actionFailed"));
     // Refresh from server on error
     await refreshOrders();
+  } finally {
+    busyOrderId.value = null;
   }
 };
 
-const contactCustomer = (order: ServiceOrder) => {
-  selectedOrderForContact.value = order;
-  showContactDialog.value = true;
-};
-
-const closeContactDialog = () => {
-  showContactDialog.value = false;
+const contact = (scheme: "tel" | "sms") => {
+  const phone = selectedOrderForContact.value?.customerInfo.phone;
+  if (phone) window.open(`${scheme}:${phone}`);
   selectedOrderForContact.value = null;
 };
 
-const makePhoneCall = () => {
-  if (selectedOrderForContact.value?.customerInfo?.phone) {
-    const phone = selectedOrderForContact.value.customerInfo.phone;
-    window.open(`tel:${phone}`);
-  }
-  closeContactDialog();
+const minutesSince = (value: string | number) =>
+  Math.floor((now.value - new Date(value).getTime()) / 60_000);
+
+const waitingText = (readyAt: number) => {
+  const minutes = minutesSince(readyAt);
+  if (minutes < 1) return t("serviceView.justReady");
+  return minutes < 60
+    ? t("serviceView.waitingMinutes", { minutes })
+    : t("serviceView.waitingHours", { hours: Math.floor(minutes / 60) });
 };
 
-const sendMessage = () => {
-  if (selectedOrderForContact.value?.customerInfo?.phone) {
-    const phone = selectedOrderForContact.value.customerInfo.phone;
-    window.open(`sms:${phone}`);
-  }
-  closeContactDialog();
+// Ten minutes is the line the on-time share below is measured against.
+const waitTone = (readyAt: number) => {
+  const minutes = minutesSince(readyAt);
+  if (minutes >= 10) return "text-ios-red";
+  return minutes >= 5 ? "text-ios-orange" : "text-ios-secondary";
 };
 
-// 輔助方法
-const getStatusIcon = (status: string) => {
-  const icons: Record<string, Component> = {
-    ready: TruckIcon,
-    delivering: MapIcon,
-    delivered: CheckCircleIcon,
-  };
-  return icons[status] || TruckIcon;
-};
-
-const getStatusIconClass = (status: string) => {
-  const classes: Record<string, string> = {
-    ready: "bg-orange-100 text-orange-700",
-    delivering: "bg-blue-100 text-blue-700",
-    delivered: "bg-green-100 text-green-700",
-  };
-  return classes[status] || "bg-gray-100 text-gray-600";
-};
-
-const getPriorityBadgeClass = (priority: string) => {
-  return priority === "high"
-    ? "bg-red-100 text-red-800"
-    : "bg-gray-100 text-gray-600";
-};
-
-const getPriorityText = (priority: string) => {
-  return priority === "high"
-    ? t("serviceView.priority.high")
-    : t("serviceView.priority.normal");
-};
-
-const getTimeElapsed = (dateTime: string | number) => {
-  const now = new Date();
-  const time = new Date(dateTime);
-  const diffInMinutes = Math.floor(
-    (now.getTime() - time.getTime()) / (1000 * 60),
-  );
-
-  if (diffInMinutes < 1) return t("serviceView.justReady");
-  if (diffInMinutes < 60)
-    return t("serviceView.minutesAgo", { minutes: diffInMinutes });
-  const hours = Math.floor(diffInMinutes / 60);
-  return t("serviceView.hoursAgo", { hours });
+const customizationText = (item: ServiceOrderItem) => {
+  const { size, options, addOns } = item.customizations ?? {};
+  return [
+    size?.name,
+    ...(options ?? []).map((option) => option.choiceName),
+    ...(addOns ?? []).map((addOn) => `${addOn.name} × ${addOn.quantity}`),
+  ]
+    .filter(Boolean)
+    .join("、");
 };
 
 const getDeliveryDuration = (startTime: string | number | null | undefined) => {
-  if (!startTime) return "-";
-  const now = new Date();
-  const start = new Date(startTime);
-  const diffInMinutes = Math.floor(
-    (now.getTime() - start.getTime()) / (1000 * 60),
-  );
-  return `${diffInMinutes} ${t("serviceView.minutes")}`;
+  if (!startTime) return "";
+  return `${minutesSince(startTime)} ${t("serviceView.minutes")}`;
 };
 
 // Keeps the null/empty guard; also converts ISO strings to a Date because
@@ -1056,8 +706,7 @@ const formatClockTime = (
 
 // 生命週期
 onMounted(() => {
-  updateCurrentTime();
-  timeInterval = setInterval(updateCurrentTime, 1000);
+  timeInterval = setInterval(() => (now.value = Date.now()), 30_000);
 
   // Fetch orders from API
   orderPoller.start();
