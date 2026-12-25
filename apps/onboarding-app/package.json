@@ -21,7 +21,6 @@
     "@makanmasak/shared": "workspace:*",
     "@makanmasak/shared-types": "workspace:*",
     "@makanmasak/utils": "workspace:*",
-    "@tailwindcss/forms": "^0.5.0",
     "@vue/devtools-api": "^8.2.1",
     "axios": "^1.22.0",
     "pinia": "^4.1.1",

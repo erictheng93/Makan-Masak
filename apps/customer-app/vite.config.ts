@@ -220,9 +220,6 @@ export default defineConfig({
                 }
 
                 // UI libraries - split into separate chunks
-                if (id.includes("node_modules/@headlessui/vue")) {
-                  return "headlessui";
-                }
                 if (id.includes("node_modules/@heroicons/vue")) {
                   return "heroicons";
                 }
