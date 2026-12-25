@@ -271,7 +271,11 @@
     "browseMenu": "瀏覽菜單",
     "viewRestaurantMenu": "查看餐廳菜單",
     "accountSettings": "帳號設定",
-    "logoutAccount": "登出帳號"
+    "logoutAccount": "登出帳號",
+    "myData": "我的資料",
+    "appearance": "外觀與語言",
+    "darkMode": "深色模式",
+    "waitingNotify": "候位通知"
   },
   "errors": {
     "general": "發生錯誤",
@@ -1448,12 +1452,14 @@
     "quietHoursIncomplete": "免擾時段的開始與結束要一起設定，或一起清除",
     "pushRequiredTitle": "尚未啟用推播",
     "pushRequiredHint": "行銷推播需要先在這台裝置啟用推播通知",
-    "pushPermissionDenied": "推播權限未開啟",
+    "pushPermissionDenied": "瀏覽器已封鎖通知。請到瀏覽器的網站設定中允許通知，再重新整理本頁。",
     "pushEnabled": "推播已啟用",
     "pushFailed": "推播啟用失敗",
     "saved": "設定已儲存",
     "saveFailed": "設定儲存失敗，請稍後再試",
-    "loadFailed": "設定載入失敗，請稍後再試"
+    "loadFailed": "設定載入失敗，請稍後再試",
+    "enablePush": "啟用推播",
+    "pushUnavailable": "尚未開放"
   },
   "demoShop": {
     "bannerTitle": "這是示範店",

@@ -271,7 +271,11 @@
     "browseMenu": "Layari Menu",
     "viewRestaurantMenu": "Lihat menu restoran",
     "accountSettings": "Tetapan Akaun",
-    "logoutAccount": "Log Keluar Akaun"
+    "logoutAccount": "Log Keluar Akaun",
+    "myData": "Maklumat saya",
+    "appearance": "Paparan dan bahasa",
+    "darkMode": "Mod gelap",
+    "waitingNotify": "Pemberitahuan senarai menunggu"
   },
   "errors": {
     "general": "Ralat Berlaku",
@@ -1448,12 +1452,14 @@
     "quietHoursIncomplete": "Tetapkan kedua-dua waktu mula dan tamat, atau kosongkan kedua-duanya",
     "pushRequiredTitle": "Push belum diaktifkan",
     "pushRequiredHint": "Notifikasi pemasaran memerlukan push diaktifkan pada peranti ini dahulu",
-    "pushPermissionDenied": "Kebenaran push tidak diberikan",
+    "pushPermissionDenied": "Pelayar anda menyekat pemberitahuan. Benarkannya dalam tetapan laman, kemudian muat semula halaman ini.",
     "pushEnabled": "Push telah diaktifkan",
     "pushFailed": "Push gagal diaktifkan",
     "saved": "Tetapan disimpan",
     "saveFailed": "Tetapan gagal disimpan. Sila cuba lagi.",
-    "loadFailed": "Tetapan gagal dimuatkan. Sila cuba lagi."
+    "loadFailed": "Tetapan gagal dimuatkan. Sila cuba lagi.",
+    "enablePush": "Hidupkan pemberitahuan",
+    "pushUnavailable": "Belum tersedia"
   },
   "demoShop": {
     "bannerTitle": "Ini ialah restoran demo",

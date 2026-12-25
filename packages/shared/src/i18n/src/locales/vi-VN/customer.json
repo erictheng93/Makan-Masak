@@ -271,7 +271,11 @@
     "browseMenu": "Duyệt thực đơn",
     "viewRestaurantMenu": "Xem thực đơn nhà hàng",
     "accountSettings": "Cài đặt tài khoản",
-    "logoutAccount": "Đăng xuất tài khoản"
+    "logoutAccount": "Đăng xuất tài khoản",
+    "myData": "Thông tin của tôi",
+    "appearance": "Giao diện và ngôn ngữ",
+    "darkMode": "Chế độ tối",
+    "waitingNotify": "Thông báo xếp hàng"
   },
   "errors": {
     "general": "Đã xảy ra lỗi",
@@ -1448,12 +1452,14 @@
     "quietHoursIncomplete": "Hãy đặt cả giờ bắt đầu và giờ kết thúc, hoặc xóa cả hai",
     "pushRequiredTitle": "Chưa bật thông báo đẩy",
     "pushRequiredHint": "Thông báo tiếp thị cần bật thông báo đẩy trên thiết bị này trước",
-    "pushPermissionDenied": "Chưa cấp quyền thông báo đẩy",
+    "pushPermissionDenied": "Trình duyệt đang chặn thông báo. Hãy cho phép trong cài đặt trang web rồi tải lại trang.",
     "pushEnabled": "Đã bật thông báo đẩy",
     "pushFailed": "Không bật được thông báo đẩy",
     "saved": "Đã lưu cài đặt",
     "saveFailed": "Không lưu được cài đặt. Vui lòng thử lại.",
-    "loadFailed": "Không tải được cài đặt. Vui lòng thử lại."
+    "loadFailed": "Không tải được cài đặt. Vui lòng thử lại.",
+    "enablePush": "Bật thông báo đẩy",
+    "pushUnavailable": "Chưa mở"
   },
   "demoShop": {
     "bannerTitle": "Đây là nhà hàng mẫu",

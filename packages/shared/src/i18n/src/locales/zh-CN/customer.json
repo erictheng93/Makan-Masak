@@ -271,7 +271,11 @@
     "browseMenu": "浏览菜单",
     "viewRestaurantMenu": "查看餐厅菜单",
     "accountSettings": "账号设置",
-    "logoutAccount": "退出账号"
+    "logoutAccount": "退出账号",
+    "myData": "我的资料",
+    "appearance": "外观与语言",
+    "darkMode": "深色模式",
+    "waitingNotify": "排队通知"
   },
   "errors": {
     "general": "发生错误",
@@ -1448,12 +1452,14 @@
     "quietHoursIncomplete": "免打扰时段的开始与结束需要一起设置，或一起清除",
     "pushRequiredTitle": "尚未启用推送",
     "pushRequiredHint": "营销推送需要先在这台设备上启用推送通知",
-    "pushPermissionDenied": "推送权限未开启",
+    "pushPermissionDenied": "浏览器已屏蔽通知。请在浏览器的网站设置中允许通知，再刷新本页。",
     "pushEnabled": "推送已启用",
     "pushFailed": "推送启用失败",
     "saved": "设置已保存",
     "saveFailed": "设置保存失败，请稍后再试",
-    "loadFailed": "设置加载失败，请稍后再试"
+    "loadFailed": "设置加载失败，请稍后再试",
+    "enablePush": "启用推送",
+    "pushUnavailable": "尚未开放"
   },
   "demoShop": {
     "bannerTitle": "这是示范店",

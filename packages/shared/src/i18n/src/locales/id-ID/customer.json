@@ -271,7 +271,11 @@
     "browseMenu": "Jelajahi Menu",
     "viewRestaurantMenu": "Lihat menu restoran",
     "accountSettings": "Pengaturan Akun",
-    "logoutAccount": "Keluar Akun"
+    "logoutAccount": "Keluar Akun",
+    "myData": "Data saya",
+    "appearance": "Tampilan dan bahasa",
+    "darkMode": "Mode gelap",
+    "waitingNotify": "Notifikasi daftar tunggu"
   },
   "errors": {
     "general": "Terjadi Kesalahan",
@@ -1448,12 +1452,14 @@
     "quietHoursIncomplete": "Tetapkan jam mulai dan jam selesai bersama-sama, atau hapus keduanya",
     "pushRequiredTitle": "Push belum diaktifkan",
     "pushRequiredHint": "Notifikasi pemasaran memerlukan push aktif di perangkat ini terlebih dahulu",
-    "pushPermissionDenied": "Izin push tidak diberikan",
+    "pushPermissionDenied": "Browser Anda memblokir notifikasi. Izinkan di setelan situs, lalu muat ulang halaman ini.",
     "pushEnabled": "Push telah diaktifkan",
     "pushFailed": "Push gagal diaktifkan",
     "saved": "Pengaturan disimpan",
     "saveFailed": "Pengaturan gagal disimpan. Silakan coba lagi.",
-    "loadFailed": "Pengaturan gagal dimuat. Silakan coba lagi."
+    "loadFailed": "Pengaturan gagal dimuat. Silakan coba lagi.",
+    "enablePush": "Aktifkan notifikasi",
+    "pushUnavailable": "Belum tersedia"
   },
   "demoShop": {
     "bannerTitle": "Ini adalah restoran demo",

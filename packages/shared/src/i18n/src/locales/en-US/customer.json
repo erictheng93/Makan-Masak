@@ -271,7 +271,11 @@
     "browseMenu": "Browse Menu",
     "viewRestaurantMenu": "View restaurant menu",
     "accountSettings": "Account Settings",
-    "logoutAccount": "Sign Out"
+    "logoutAccount": "Sign Out",
+    "myData": "My details",
+    "appearance": "Appearance and language",
+    "darkMode": "Dark mode",
+    "waitingNotify": "Waiting list notifications"
   },
   "errors": {
     "general": "An Error Occurred",
@@ -1448,12 +1452,14 @@
     "quietHoursIncomplete": "Set both the start and the end of quiet hours, or clear both",
     "pushRequiredTitle": "Push not enabled",
     "pushRequiredHint": "Marketing notifications need push enabled on this device first",
-    "pushPermissionDenied": "Push permission was not granted",
+    "pushPermissionDenied": "Your browser is blocking notifications. Allow them in the site settings, then reload this page.",
     "pushEnabled": "Push enabled",
     "pushFailed": "Push could not be enabled",
     "saved": "Settings saved",
     "saveFailed": "Settings could not be saved. Please try again.",
-    "loadFailed": "Settings could not be loaded. Please try again."
+    "loadFailed": "Settings could not be loaded. Please try again.",
+    "enablePush": "Turn on notifications",
+    "pushUnavailable": "Not available yet"
   },
   "demoShop": {
     "bannerTitle": "This is a demo restaurant",
