@@ -2049,6 +2049,68 @@ describe("OrderService changeOrderItemQuantity", () => {
     expect(persisted).toHaveLength(1);
   });
 
+  it("moves the items with an order that staff advance directly", async () => {
+    const order = await service().createOrder({
+      restaurantId,
+      items: [
+        { menuItemId, quantity: 1 },
+        { menuItemId, quantity: 1 },
+        { menuItemId, quantity: 1 },
+      ],
+    });
+    const [, second, third] = order.items!.map((item) => item.id);
+    await testDb.drizzle
+      .update(orderItems)
+      .set({ status: "ready" })
+      .where(eq(orderItems.id, second));
+    await testDb.drizzle
+      .update(orderItems)
+      .set({ status: "cancelled" })
+      .where(eq(orderItems.id, third));
+    const statuses = async () =>
+      (
+        await testDb.drizzle
+          .select()
+          .from(orderItems)
+          .where(eq(orderItems.orderId, order.id))
+          .orderBy(orderItems.id)
+      ).map((line) => [line.status, line.preparedAt !== null]);
+
+    const consoleError = silenceServiceErrors();
+    try {
+      await expect(
+        service().updateOrderStatus(order.id, {
+          status: "preparing",
+          expectedVersion: order.version + 5,
+        }),
+      ).rejects.toThrow("Order version conflict");
+    } finally {
+      consoleError.mockRestore();
+    }
+    expect((await statuses())[0]).toEqual(["pending", false]);
+
+    // The kitchen moving the parent after one dish leaves the others alone.
+    await service().updateOrderStatus(order.id, {
+      status: "preparing",
+      keepItemStatuses: true,
+    });
+    expect((await statuses())[0]).toEqual(["pending", false]);
+
+    await service().updateOrderStatus(order.id, { status: "preparing" });
+    expect(await statuses()).toEqual([
+      ["preparing", false],
+      ["ready", false],
+      ["cancelled", false],
+    ]);
+
+    await service().updateOrderStatus(order.id, { status: "ready" });
+    expect(await statuses()).toEqual([
+      ["ready", true],
+      ["ready", false],
+      ["cancelled", false],
+    ]);
+  });
+
   it("refuses to edit an order the kitchen has already started", async () => {
     const order = await service().createOrder({
       restaurantId,

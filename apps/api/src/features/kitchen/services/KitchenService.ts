@@ -100,11 +100,14 @@ export class KitchenService implements IKitchenService {
       // (see apps/api/src/features/orders/types/index.ts), so we pass string
       // literals matching the orders.status text column. `as const` is needed
       // so TypeScript narrows the literal types instead of widening to string[].
-      const result = await ordersService.getOrders({
-        restaurantId,
-        status: ["confirmed", "preparing", "ready"] as const,
-        limit,
-      });
+      const [result, dailyStats] = await Promise.all([
+        ordersService.getOrders({
+          restaurantId,
+          status: ["confirmed", "preparing", "ready"] as const,
+          limit,
+        }),
+        ordersService.getDailyStats(restaurantId),
+      ]);
 
       // Transform orders to KitchenOrder format
       const kitchenOrders: KitchenOrder[] = result.orders.map((order) => {
@@ -137,7 +140,9 @@ export class KitchenService implements IKitchenService {
               status: itemStatus,
               notes: item.notes || "",
               priority: "normal" as const,
-              estimatedTime: 15,
+              ...(item.menuItem?.preparationTime
+                ? { estimatedTime: item.menuItem.preparationTime }
+                : {}),
             };
           }),
           customerName: order.customerInfo?.name || "Guest",
@@ -153,9 +158,6 @@ export class KitchenService implements IKitchenService {
       const pending = kitchenOrders.filter((o) => o.status === "confirmed");
       const preparing = kitchenOrders.filter((o) => o.status === "preparing");
       const ready = kitchenOrders.filter((o) => o.status === "ready");
-
-      // Get daily stats for completedToday count
-      const dailyStats = await ordersService.getDailyStats(restaurantId);
 
       // Calculate average waiting time from current pending orders
       let totalWaitingTime = 0;
@@ -428,7 +430,9 @@ export class KitchenService implements IKitchenService {
         throw new Error("Order disappeared while updating a kitchen item");
       }
 
-      const items = order.items ?? [];
+      const items = (order.items ?? []).filter(
+        (item) => item.status !== "cancelled",
+      );
       const shouldStartPreparing =
         order.status === "confirmed" &&
         items.some((item) => item.status === "preparing");
@@ -447,7 +451,7 @@ export class KitchenService implements IKitchenService {
       try {
         const updatedOrder = await this.ordersService.updateOrderStatus(
           orderId,
-          { status: nextStatus },
+          { status: nextStatus, keepItemStatuses: true },
           userId,
           // Not the caller's role: this argument enforces the direct status
           // permissions, which service crew working the board do not have.

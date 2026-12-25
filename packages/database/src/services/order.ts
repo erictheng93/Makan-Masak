@@ -154,6 +154,7 @@ export const orderMenuItemSummaryColumns = {
   nameEn: true,
   description: true,
   imageUrl: true,
+  preparationTime: true,
 } as const;
 
 export interface CreateOrderData {
@@ -211,6 +212,8 @@ export interface UpdateOrderStatusData {
   status: string;
   notes?: string;
   expectedVersion?: number;
+  /** Set by the kitchen, which moves the parent after one dish changed. */
+  keepItemStatuses?: boolean;
 }
 
 export interface OrderFilters {
@@ -1118,10 +1121,18 @@ export class OrderService extends BaseService {
         items: items.map((item) => {
           const menu = menuItemMap.get(item.menuItemId);
           if (!menu) return item;
-          const { id, name, nameEn, description, imageUrl } = menu;
+          const { id, name, nameEn, description, imageUrl, preparationTime } =
+            menu;
           return {
             ...item,
-            menuItem: { id, name, nameEn, description, imageUrl },
+            menuItem: {
+              id,
+              name,
+              nameEn,
+              description,
+              imageUrl,
+              preparationTime,
+            },
           };
         }),
       });
@@ -2209,6 +2220,32 @@ export class OrderService extends BaseService {
           throw new Error("Order version conflict");
         }
         throw new Error("Order not found");
+      }
+
+      // Moved directly (not dish by dish), so the dishes follow the order.
+      if (
+        !data.keepItemStatuses &&
+        (data.status === ORDER_STATUS.PREPARING ||
+          data.status === ORDER_STATUS.READY)
+      ) {
+        const now = new Date();
+        const ready = data.status === ORDER_STATUS.READY;
+        await this.db
+          .update(orderItems)
+          .set({
+            status: ready ? "ready" : "preparing",
+            updatedAt: now,
+            ...(ready ? { preparedAt: now } : {}),
+          })
+          .where(
+            and(
+              eq(orderItems.orderId, id),
+              inArray(
+                orderItems.status,
+                ready ? ["pending", "preparing"] : ["pending"],
+              ),
+            ),
+          );
       }
 
       // 如果訂單完成，釋放桌子（僅限有桌號的訂單）。送達不等於吃完：

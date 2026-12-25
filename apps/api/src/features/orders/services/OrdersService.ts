@@ -797,6 +797,7 @@ export class OrdersService implements IOrdersService {
                 status: statusData.status,
                 notes: statusData.notes,
                 expectedVersion: order.version,
+                keepItemStatuses: statusData.keepItemStatuses,
               });
       } catch (error) {
         if (
