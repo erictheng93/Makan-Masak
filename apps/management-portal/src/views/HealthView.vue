@@ -38,19 +38,16 @@ const handleRefresh = async () => {
 </script>
 
 <template>
-  <div
-    class="portal-page ui-page space-y-6"
-    data-testid="management-health-page"
-  >
+  <div class="ui-page" data-testid="management-health-page">
     <!-- 頁面標題 -->
-    <div class="portal-heading ui-page-heading">
+    <div class="ui-page-heading">
       <div>
         <h1>
           {{ t("health.title") }}
         </h1>
-        <p class="mt-1 text-sm text-gray-500">{{ t("health.subtitle") }}</p>
+        <p>{{ t("health.subtitle") }}</p>
       </div>
-      <div class="flex flex-wrap items-center gap-3">
+      <div class="ui-toolbar">
         <p v-if="healthStore.lastUpdated" class="text-sm text-gray-600">
           {{ t("health.lastUpdated") }}
           {{ healthStore.lastUpdated.toLocaleTimeString() }}

@@ -172,15 +172,12 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div
-    class="portal-page ui-page space-y-6"
-    data-testid="management-policies-page"
-  >
-    <div>
-      <h1 class="text-2xl font-bold text-gray-900">
+  <div class="ui-page" data-testid="management-policies-page">
+    <div class="ui-page-heading">
+      <h1>
         {{ t("policies.title") }}
       </h1>
-      <p class="mt-1 text-sm text-gray-500">{{ t("policies.subtitle") }}</p>
+      <p>{{ t("policies.subtitle") }}</p>
     </div>
 
     <div class="card flex flex-wrap items-center gap-3">

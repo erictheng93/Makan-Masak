@@ -1,12 +1,12 @@
 <template>
-  <div class="ui-page min-h-screen bg-ios-bg p-6 space-y-6">
+  <div class="ui-page">
     <!-- Header -->
-    <div class="ui-toolbar flex justify-between items-center">
+    <div class="ui-page-heading">
       <div>
-        <h1 class="ui-page-heading">
+        <h1>
           {{ t("employees.title") }}
         </h1>
-        <p class="text-sm text-ios-text/70 mt-1">
+        <p>
           {{ t("employees.subtitle") }}
         </p>
       </div>

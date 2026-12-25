@@ -1,11 +1,11 @@
 <template>
-  <div class="ui-page space-y-6">
+  <div class="ui-page">
     <!-- Header -->
-    <div>
-      <h1 class="ui-page-heading">
+    <div class="ui-page-heading">
+      <h1>
         {{ t("platform.title") }}
       </h1>
-      <p class="mt-1 text-sm text-gray-500">
+      <p>
         {{ t("platform.description") }}
       </p>
     </div>

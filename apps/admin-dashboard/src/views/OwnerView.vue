@@ -1,5 +1,5 @@
 <template>
-  <div class="ui-page space-y-6">
+  <div class="ui-page">
     <SetupChecklistCard />
 
     <!-- 載入錯誤提示 -->

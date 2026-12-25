@@ -1,5 +1,5 @@
 <template>
-  <div class="ui-page table-detail-view">
+  <div class="ui-page">
     <!-- 桌台資訊卡片 -->
     <div class="ui-panel p-6 mb-6">
       <div class="ui-toolbar flex justify-between items-start">
@@ -489,17 +489,3 @@ onMounted(() => {
 });
 onBeforeUnmount(() => tablePoller.stop());
 </script>
-
-<style scoped>
-.table-detail-view {
-  padding: 1.5rem;
-  max-width: 1400px;
-  margin: 0 auto;
-}
-
-@media (max-width: 640px) {
-  .table-detail-view {
-    padding: 1rem;
-  }
-}
-</style>

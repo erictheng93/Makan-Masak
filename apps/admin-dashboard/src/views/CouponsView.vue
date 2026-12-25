@@ -1,14 +1,14 @@
 <template>
-  <div v-if="hasCouponsModule" class="ui-page coupons-view">
+  <div v-if="hasCouponsModule" class="ui-page">
     <!-- 標題和操作按鈕 -->
-    <div class="ui-toolbar flex justify-between items-center mb-8">
+    <div class="ui-page-heading">
       <div>
-        <h1 class="ui-page-heading">
+        <h1>
           {{ t("coupons.title") }}
         </h1>
-        <p class="text-gray-600">{{ t("coupons.subtitle") }}</p>
+        <p>{{ t("coupons.subtitle") }}</p>
       </div>
-      <div class="flex items-center space-x-4">
+      <div class="ui-toolbar">
         <button
           class="btn-primary"
           data-testid="open-create-coupon"
@@ -21,7 +21,7 @@
     </div>
 
     <!-- 統計卡片 -->
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-6 mb-8">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-6">
       <div class="ui-panel p-6">
         <div class="flex items-center">
           <div class="p-2 bg-blue-100 rounded-lg">
@@ -75,7 +75,7 @@
     </div>
 
     <!-- 篩選和搜索 -->
-    <div class="ui-panel mb-6 p-6">
+    <div class="ui-panel p-6">
       <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-2">{{

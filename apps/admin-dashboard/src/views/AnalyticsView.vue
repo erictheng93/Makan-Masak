@@ -1,16 +1,14 @@
 <template>
-  <div class="ui-page analytics-view">
+  <div class="ui-page">
     <!-- 頁面標題和日期選擇 -->
-    <div
-      class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8"
-    >
+    <div class="ui-page-heading">
       <div>
-        <h1 class="ui-page-heading">
+        <h1>
           {{ t("analytics.title") }}
         </h1>
-        <p class="text-gray-600">{{ t("analytics.subtitle") }}</p>
+        <p>{{ t("analytics.subtitle") }}</p>
       </div>
-      <div class="mt-4 sm:mt-0 flex items-center space-x-4">
+      <div class="ui-toolbar mt-4 sm:mt-0">
         <label class="admin-field" for="analyticsview-selectedPeriod"
           ><span>{{ t("ui.analysisPeriod") }}</span
           ><select id="analyticsview-selectedPeriod" v-model="selectedPeriod">
@@ -37,7 +35,7 @@
     <!-- 載入錯誤提示 -->
     <div
       v-if="error"
-      class="ui-toolbar mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 flex items-center justify-between"
+      class="ui-toolbar p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 flex items-center justify-between"
     >
       <span>{{ error }}</span>
       <button class="btn-ghost text-ios-red" @click="fetchAllData">
@@ -47,7 +45,7 @@
 
     <!-- 關鍵指標卡片 -->
     <div
-      class="admin-stat-strip grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8"
+      class="admin-stat-strip grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"
     >
       <!-- 總營收 -->
       <div class="ui-panel p-6">
@@ -148,7 +146,7 @@
     </div>
 
     <!-- 圖表區域 -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
       <!-- 營收趨勢圖 -->
       <div class="ui-panel p-6">
         <h3 class="text-lg font-semibold text-gray-900 mb-4">
@@ -330,7 +328,7 @@
     </div>
 
     <!-- 詳細報表 -->
-    <div class="ui-panel mt-8">
+    <div class="ui-panel">
       <div class="p-6">
         <h3 class="text-lg font-semibold text-gray-900 mb-4">
           {{ t("analytics.detailedReport.title") }}
@@ -833,15 +831,3 @@ onMounted(() => {
   fetchAllData();
 });
 </script>
-
-<style scoped>
-.analytics-view {
-  padding: 1.5rem;
-}
-
-@media (max-width: 640px) {
-  .analytics-view {
-    padding: 1rem;
-  }
-}
-</style>

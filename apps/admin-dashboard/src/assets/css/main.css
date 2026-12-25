@@ -10,13 +10,11 @@
 }
 .admin-content {
   min-width: 0;
-  padding: 24px;
+  padding: 12px 24px 40px;
 }
-/* Every page starts on the same edge; the shell owns the padding. */
-.admin-content > .ui-page {
-  margin: 0;
-  padding: 0;
-  min-height: 0;
+/* Every page starts on the same edge, and lines stay readable on a wide screen. */
+.admin-content > * {
+  max-width: 90rem;
 }
 .admin-content :where(table) {
   font-variant-numeric: tabular-nums;
@@ -38,7 +36,7 @@
 
   @media (max-width: 640px) {
     .admin-content {
-      padding: 16px;
+      padding: 8px 16px 32px;
     }
     .admin-content .admin-field {
       flex: 1 1 140px;

@@ -1,11 +1,11 @@
 <template>
-  <main class="min-h-full space-y-6 bg-ios-bg p-5">
-    <header class="ui-toolbar flex flex-wrap items-end justify-between gap-4">
+  <div class="ui-page">
+    <header class="ui-page-heading">
       <div>
-        <h1 class="ui-page-heading">
+        <h1>
           {{ t("pages.platformCustomers") }}
         </h1>
-        <p class="mt-1 text-sm text-ios-secondary">
+        <p>
           {{ t("platformCustomers.subtitle") }}
         </p>
       </div>
@@ -499,7 +499,7 @@
         </div>
       </Transition>
     </Teleport>
-  </main>
+  </div>
 </template>
 
 <script setup lang="ts">

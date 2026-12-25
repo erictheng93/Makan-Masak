@@ -1,13 +1,13 @@
 <template>
-  <div class="ui-page forecast-view">
-    <div class="ui-toolbar flex justify-between items-center mb-8">
+  <div class="ui-page">
+    <div class="ui-page-heading">
       <div>
-        <h1 class="ui-page-heading">
+        <h1>
           {{ t("forecast.title") }}
         </h1>
-        <p class="text-gray-600">{{ t("forecast.subtitle") }}</p>
+        <p>{{ t("forecast.subtitle") }}</p>
       </div>
-      <div class="ui-toolbar flex flex-wrap items-center gap-3">
+      <div class="ui-toolbar">
         <button class="btn-secondary" :disabled="loading" @click="loadForecast">
           <ArrowPathIcon class="h-4 w-4" />
           {{ t("common.refresh") }}
@@ -26,14 +26,14 @@
     <!-- Stale data warning -->
     <div
       v-if="isStale"
-      class="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg text-sm text-yellow-800"
+      class="p-3 bg-yellow-50 border border-yellow-200 rounded-lg text-sm text-yellow-800"
     >
       ⚠️ {{ t("forecast.staleWarning") }}
     </div>
 
     <p
       v-if="feedback"
-      class="mb-4 rounded-lg border px-3 py-2 text-sm"
+      class="rounded-lg border px-3 py-2 text-sm"
       :class="
         feedback.kind === 'error'
           ? 'border-red-200 bg-red-50 text-red-800'
@@ -45,7 +45,7 @@
     </p>
 
     <!-- Date Picker -->
-    <div class="mb-6">
+    <div>
       <ForecastDatePicker
         :start-date="startDate"
         :end-date="endDate"
@@ -55,7 +55,7 @@
     </div>
 
     <!-- Tabs -->
-    <div class="border-b border-gray-200 mb-6">
+    <div class="border-b border-gray-200">
       <nav class="flex gap-6">
         <button
           class="pb-3 text-sm font-medium border-b-2 transition-colors"

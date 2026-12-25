@@ -29,11 +29,8 @@
             {{ t("unauthorized.goBack") }}
           </button>
 
-          <button
-            class="flex-1 flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm bg-primary-700 text-sm font-medium text-white hover:bg-primary-800 transition-colors"
-            @click="goToDashboard"
-          >
-            <HomeIcon class="h-4 w-4 mr-2" />
+          <button class="btn-primary flex-1" @click="goToDashboard">
+            <HomeIcon class="h-4 w-4" />
             {{ t("unauthorized.goHome") }}
           </button>
         </div>

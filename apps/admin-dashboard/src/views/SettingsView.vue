@@ -1,14 +1,14 @@
 <template>
-  <div class="ui-page settings-view">
+  <div class="ui-page">
     <!-- 頁面標題 -->
-    <div class="ui-toolbar flex justify-between items-center mb-8">
+    <div class="ui-page-heading">
       <div>
-        <h1 class="ui-page-heading">
+        <h1>
           {{ t("settings.title") }}
         </h1>
-        <p class="text-gray-600">{{ t("settings.subtitle") }}</p>
+        <p>{{ t("settings.subtitle") }}</p>
       </div>
-      <div class="flex items-center space-x-3">
+      <div class="ui-toolbar">
         <button
           class="btn-secondary"
           data-testid="settings-reset"
@@ -32,7 +32,7 @@
     </div>
 
     <!-- 設定分頁 -->
-    <div class="mb-8">
+    <div>
       <nav class="flex space-x-8">
         <button
           v-for="tab in tabs"
@@ -1458,7 +1458,7 @@
               <div class="flex flex-wrap gap-3 pt-2">
                 <button
                   data-testid="shop-qr-download"
-                  class="px-4 py-2 text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors"
+                  class="btn-secondary"
                   @click="downloadQRCode"
                 >
                   <span class="flex items-center">
@@ -3060,16 +3060,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.settings-view {
-  padding: 1.5rem;
-}
-
-@media (max-width: 640px) {
-  .settings-view {
-    padding: 1rem;
-  }
-}
-
 /* 自訂 toggle switch 樣式 */
 .toggle-switch {
   position: relative;

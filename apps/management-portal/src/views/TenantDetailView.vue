@@ -193,10 +193,7 @@ const tabs = computed(() => [
 </script>
 
 <template>
-  <div
-    class="portal-page ui-page space-y-6"
-    data-testid="management-tenant-detail-page"
-  >
+  <div class="ui-page" data-testid="management-tenant-detail-page">
     <!-- 返回按鈕 -->
     <button type="button" class="btn-ghost" @click="router.push('/tenants')">
       <ArrowLeftIcon class="h-5 w-5" />

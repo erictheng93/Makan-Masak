@@ -1,14 +1,14 @@
 <template>
-  <div class="ui-page pos-container">
+  <div class="ui-page">
     <!-- POS 系統標題 -->
-    <div class="ui-toolbar flex justify-between items-center mb-6">
+    <div class="ui-page-heading">
       <div>
-        <h1 class="ui-page-heading">
+        <h1>
           {{ t("pos.systemTitle") }}
         </h1>
-        <p class="text-gray-500 mt-1">{{ t("pos.systemSubtitle") }}</p>
+        <p>{{ t("pos.systemSubtitle") }}</p>
       </div>
-      <div class="flex items-center space-x-4">
+      <div class="ui-toolbar">
         <!-- 現在時間 -->
         <div class="text-right">
           <p class="text-sm text-gray-500">{{ t("cashier.currentTime") }}</p>
@@ -18,9 +18,7 @@
     </div>
 
     <!-- Tab 導航 -->
-    <div
-      class="ui-tabs flex gap-1 bg-white rounded-full p-1 mb-6 shadow-ios-sm"
-    >
+    <div class="ui-tabs flex gap-1 bg-white rounded-full p-1 shadow-ios-sm">
       <router-link
         v-for="tab in tabs"
         :key="tab.name"
@@ -88,17 +86,3 @@ onUnmounted(() => {
   if (timeInterval) clearInterval(timeInterval);
 });
 </script>
-
-<style scoped>
-.pos-container {
-  padding: 1.5rem;
-  min-height: 100vh;
-  background-color: theme("colors.ios-bg");
-}
-
-@media (max-width: 640px) {
-  .pos-container {
-    padding: 1rem;
-  }
-}
-</style>

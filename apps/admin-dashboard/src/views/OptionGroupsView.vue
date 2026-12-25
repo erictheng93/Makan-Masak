@@ -1,187 +1,183 @@
 <template>
-  <div class="ui-page min-h-screen bg-ios-bg p-4 md:p-6">
-    <div class="mx-auto max-w-4xl">
-      <div
-        class="ui-toolbar mb-5 flex flex-wrap items-center justify-between gap-3"
-      >
-        <div>
-          <h1 class="ui-page-heading">
-            {{ t("optionGroups.title") }}
-          </h1>
-          <p class="mt-1 text-sm text-ios-secondary">
-            {{ t("optionGroups.description") }}
-          </p>
-        </div>
-        <button
-          type="button"
-          data-testid="add-group"
-          class="btn-primary"
-          @click="openCreateGroup"
-        >
-          {{ t("optionGroups.addGroup") }}
-        </button>
-      </div>
-
-      <div
-        v-if="isLoading"
-        class="ui-panel p-8 text-center text-sm text-ios-secondary"
-      >
-        {{ t("common.loading") }}
-      </div>
-
-      <div
-        v-else-if="groups.length === 0"
-        data-testid="option-groups-empty"
-        class="ui-panel p-10 text-center"
-      >
-        <p class="text-sm font-semibold text-ios-text">
-          {{ t("optionGroups.emptyTitle") }}
-        </p>
-        <p class="mt-2 text-sm text-ios-secondary">
-          {{ t("optionGroups.emptyHint") }}
+  <div class="ui-page max-w-4xl">
+    <div class="ui-page-heading">
+      <div>
+        <h1>
+          {{ t("optionGroups.title") }}
+        </h1>
+        <p>
+          {{ t("optionGroups.description") }}
         </p>
       </div>
+      <button
+        type="button"
+        data-testid="add-group"
+        class="btn-primary"
+        @click="openCreateGroup"
+      >
+        {{ t("optionGroups.addGroup") }}
+      </button>
+    </div>
 
-      <div v-else class="space-y-4">
-        <section
-          v-for="group in groups"
-          :key="group.id"
-          :data-testid="`option-group-${group.id}`"
-          class="ui-panel p-5"
+    <div
+      v-if="isLoading"
+      class="ui-panel p-8 text-center text-sm text-ios-secondary"
+    >
+      {{ t("common.loading") }}
+    </div>
+
+    <div
+      v-else-if="groups.length === 0"
+      data-testid="option-groups-empty"
+      class="ui-panel p-10 text-center"
+    >
+      <p class="text-sm font-semibold text-ios-text">
+        {{ t("optionGroups.emptyTitle") }}
+      </p>
+      <p class="mt-2 text-sm text-ios-secondary">
+        {{ t("optionGroups.emptyHint") }}
+      </p>
+    </div>
+
+    <div v-else class="space-y-4">
+      <section
+        v-for="group in groups"
+        :key="group.id"
+        :data-testid="`option-group-${group.id}`"
+        class="ui-panel p-5"
+      >
+        <div
+          class="ui-toolbar flex flex-wrap items-start justify-between gap-3"
         >
-          <div
-            class="ui-toolbar flex flex-wrap items-start justify-between gap-3"
-          >
-            <div>
-              <div class="flex items-center gap-2">
-                <h2 class="text-base font-bold text-ios-text">
-                  {{ group.name }}
-                </h2>
-                <span
-                  class="rounded-full bg-ios-bg px-2.5 py-1 text-xs font-semibold text-ios-text"
-                >
-                  {{ t(`optionGroups.kind.${group.kind}`) }}
-                </span>
-              </div>
-              <p class="mt-1 text-xs text-ios-secondary">
-                {{ t(`menu.form.${group.type}Choice`) }}
-                <span v-if="group.required">
-                  · {{ t("menu.form.requiredOption") }}</span
-                >
-                <span v-if="group.maxSelections != null">
-                  · {{ t("menu.form.optionMaxSelections") }}
-                  {{ group.maxSelections }}</span
-                >
-                · <code class="text-xs">{{ group.publicId }}</code>
-                ·
-                <span :data-testid="`usage-${group.id}`">{{
-                  t("optionGroups.usedByItems", {
-                    count: group.usageCount,
-                  })
-                }}</span>
-              </p>
-            </div>
+          <div>
             <div class="flex items-center gap-2">
-              <button
-                type="button"
-                :data-testid="`edit-group-${group.id}`"
-                class="btn-secondary btn-sm"
-                @click="openEditGroup(group)"
+              <h2 class="text-base font-bold text-ios-text">
+                {{ group.name }}
+              </h2>
+              <span
+                class="rounded-full bg-ios-bg px-2.5 py-1 text-xs font-semibold text-ios-text"
               >
-                {{ t("common.edit") }}
-              </button>
-              <button
-                type="button"
-                :data-testid="`delete-group-${group.id}`"
-                :title="
-                  t('optionGroups.deleteAffects', {
-                    count: group.usageCount,
-                  })
-                "
-                class="btn-secondary btn-sm"
-                @click="confirmDeleteGroup(group)"
-              >
-                {{ t("common.delete") }}
-              </button>
+                {{ t(`optionGroups.kind.${group.kind}`) }}
+              </span>
             </div>
-          </div>
-
-          <div class="mt-4 space-y-2">
-            <div
-              v-for="choice in group.choices"
-              :key="choice.id"
-              :data-testid="`choice-${choice.id}`"
-              class="grid grid-cols-1 gap-2 rounded-2xl bg-ios-bg p-3 sm:grid-cols-[1fr_auto_auto_auto] sm:items-center"
-            >
-              <div>
-                <span
-                  class="text-sm font-medium"
-                  :class="
-                    choice.isAvailable ? 'text-ios-text' : 'text-ios-secondary'
-                  "
-                  >{{ choice.name }}</span
-                >
-                <span
-                  v-if="choice.isDefault"
-                  class="ml-2 text-xs text-ios-secondary"
-                  >{{ t("menu.form.defaultOption") }}</span
-                >
-                <span
-                  v-if="!choice.isAvailable"
-                  :data-testid="`choice-soldout-${choice.id}`"
-                  class="ml-2 rounded-full bg-ios-red-soft px-2 py-0.5 text-xs font-semibold text-ios-error"
-                  >{{ t("optionGroups.soldOut") }}</span
-                >
-              </div>
-              <span class="text-sm text-ios-text">{{
-                formatPrice(choice.priceAdjustment)
+            <p class="mt-1 text-xs text-ios-secondary">
+              {{ t(`menu.form.${group.type}Choice`) }}
+              <span v-if="group.required">
+                · {{ t("menu.form.requiredOption") }}</span
+              >
+              <span v-if="group.maxSelections != null">
+                · {{ t("menu.form.optionMaxSelections") }}
+                {{ group.maxSelections }}</span
+              >
+              · <code class="text-xs">{{ group.publicId }}</code>
+              ·
+              <span :data-testid="`usage-${group.id}`">{{
+                t("optionGroups.usedByItems", {
+                  count: group.usageCount,
+                })
               }}</span>
-              <button
-                type="button"
-                :data-testid="`toggle-choice-${choice.id}`"
-                class="rounded-full px-3 py-1.5 text-xs font-semibold"
-                :class="
-                  choice.isAvailable
-                    ? 'bg-ios-orange-soft text-ios-warning'
-                    : 'bg-ios-green-soft text-ios-success'
-                "
-                @click="setChoiceAvailability(choice.id, !choice.isAvailable)"
-              >
-                {{
-                  choice.isAvailable
-                    ? t("optionGroups.markSoldOut")
-                    : t("optionGroups.markInStock")
-                }}
-              </button>
-              <button
-                type="button"
-                :data-testid="`edit-choice-${choice.id}`"
-                class="btn-secondary btn-sm"
-                @click="openEditChoice(group, choice)"
-              >
-                {{ t("common.edit") }}
-              </button>
-              <button
-                type="button"
-                :data-testid="`delete-choice-${choice.id}`"
-                class="btn-secondary btn-sm"
-                @click="confirmDeleteChoice(choice.id)"
-              >
-                {{ t("common.delete") }}
-              </button>
-            </div>
-
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
             <button
               type="button"
-              :data-testid="`add-choice-${group.id}`"
+              :data-testid="`edit-group-${group.id}`"
               class="btn-secondary btn-sm"
-              @click="openCreateChoice(group)"
+              @click="openEditGroup(group)"
             >
-              {{ t("menu.form.addChoice") }}
+              {{ t("common.edit") }}
+            </button>
+            <button
+              type="button"
+              :data-testid="`delete-group-${group.id}`"
+              :title="
+                t('optionGroups.deleteAffects', {
+                  count: group.usageCount,
+                })
+              "
+              class="btn-secondary btn-sm"
+              @click="confirmDeleteGroup(group)"
+            >
+              {{ t("common.delete") }}
             </button>
           </div>
-        </section>
-      </div>
+        </div>
+
+        <div class="mt-4 space-y-2">
+          <div
+            v-for="choice in group.choices"
+            :key="choice.id"
+            :data-testid="`choice-${choice.id}`"
+            class="grid grid-cols-1 gap-2 rounded-2xl bg-ios-bg p-3 sm:grid-cols-[1fr_auto_auto_auto] sm:items-center"
+          >
+            <div>
+              <span
+                class="text-sm font-medium"
+                :class="
+                  choice.isAvailable ? 'text-ios-text' : 'text-ios-secondary'
+                "
+                >{{ choice.name }}</span
+              >
+              <span
+                v-if="choice.isDefault"
+                class="ml-2 text-xs text-ios-secondary"
+                >{{ t("menu.form.defaultOption") }}</span
+              >
+              <span
+                v-if="!choice.isAvailable"
+                :data-testid="`choice-soldout-${choice.id}`"
+                class="ml-2 rounded-full bg-ios-red-soft px-2 py-0.5 text-xs font-semibold text-ios-error"
+                >{{ t("optionGroups.soldOut") }}</span
+              >
+            </div>
+            <span class="text-sm text-ios-text">{{
+              formatPrice(choice.priceAdjustment)
+            }}</span>
+            <button
+              type="button"
+              :data-testid="`toggle-choice-${choice.id}`"
+              class="rounded-full px-3 py-1.5 text-xs font-semibold"
+              :class="
+                choice.isAvailable
+                  ? 'bg-ios-orange-soft text-ios-warning'
+                  : 'bg-ios-green-soft text-ios-success'
+              "
+              @click="setChoiceAvailability(choice.id, !choice.isAvailable)"
+            >
+              {{
+                choice.isAvailable
+                  ? t("optionGroups.markSoldOut")
+                  : t("optionGroups.markInStock")
+              }}
+            </button>
+            <button
+              type="button"
+              :data-testid="`edit-choice-${choice.id}`"
+              class="btn-secondary btn-sm"
+              @click="openEditChoice(group, choice)"
+            >
+              {{ t("common.edit") }}
+            </button>
+            <button
+              type="button"
+              :data-testid="`delete-choice-${choice.id}`"
+              class="btn-secondary btn-sm"
+              @click="confirmDeleteChoice(choice.id)"
+            >
+              {{ t("common.delete") }}
+            </button>
+          </div>
+
+          <button
+            type="button"
+            :data-testid="`add-choice-${group.id}`"
+            class="btn-secondary btn-sm"
+            @click="openCreateChoice(group)"
+          >
+            {{ t("menu.form.addChoice") }}
+          </button>
+        </div>
+      </section>
     </div>
 
     <!-- Group create / edit -->

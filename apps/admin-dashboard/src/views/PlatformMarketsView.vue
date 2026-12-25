@@ -1,15 +1,11 @@
 <template>
-  <div class="ui-page space-y-6">
-    <div
-      class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"
-    >
+  <div class="ui-page">
+    <div class="ui-page-heading">
       <div>
-        <h1 class="ui-page-heading">市場 / 商圈公開品質</h1>
-        <p class="mt-1 text-sm text-gray-500">
-          集中檢查夜市、商圈與活動場域的公開頁資料是否足以上架。
-        </p>
+        <h1>市場 / 商圈公開品質</h1>
+        <p>集中檢查夜市、商圈與活動場域的公開頁資料是否足以上架。</p>
       </div>
-      <div class="flex flex-wrap gap-2">
+      <div class="ui-toolbar">
         <a
           href="#market-operations"
           data-testid="market-operations-link"

@@ -1,18 +1,16 @@
 <template>
-  <div class="ui-page users-view">
+  <div class="ui-page">
     <!-- 頁面標題和操作 -->
-    <div
-      class="mb-8 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between"
-    >
+    <div class="ui-page-heading">
       <div>
-        <h1 class="ui-page-heading">
+        <h1>
           {{ t("scheduling.managementTitle") }}
         </h1>
-        <p class="text-gray-600">
+        <p>
           {{ t("scheduling.managementSubtitle") }}
         </p>
       </div>
-      <div class="flex flex-wrap gap-2">
+      <div class="ui-toolbar">
         <button
           class="btn-secondary"
           :disabled="isRefreshing"
@@ -33,7 +31,7 @@
     </div>
 
     <!-- Quick Stats -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
       <div class="ui-panel p-6">
         <div class="flex items-center">
           <div class="p-2 bg-blue-100 rounded-lg">
@@ -100,7 +98,7 @@
     </div>
 
     <!-- Currently Working Employees -->
-    <div class="ui-panel p-6 mb-6">
+    <div class="ui-panel p-6">
       <div class="ui-toolbar flex items-center justify-between mb-4">
         <h3 class="text-lg font-semibold text-gray-900">
           {{ t("scheduling.currentlyWorking") }}
@@ -161,7 +159,7 @@
     <!-- Error Banner -->
     <div
       v-if="error"
-      class="ui-toolbar bg-red-50 border border-red-200 rounded-lg p-4 mb-6 flex items-center justify-between"
+      class="ui-toolbar bg-red-50 border border-red-200 rounded-lg p-4 flex items-center justify-between"
     >
       <div class="flex items-center">
         <ExclamationCircleIcon class="h-5 w-5 text-red-700 mr-3" />
@@ -177,7 +175,7 @@
     </div>
 
     <!-- Tab Navigation -->
-    <div class="ui-panel mb-6">
+    <div class="ui-panel">
       <div class="border-b border-gray-200">
         <nav
           class="ui-table-scroll -mb-px flex overflow-x-auto space-x-8 px-6"

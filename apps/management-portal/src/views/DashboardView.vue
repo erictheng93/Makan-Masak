@@ -65,13 +65,13 @@ const recentIssues = computed(() => {
 </script>
 
 <template>
-  <div class="portal-page ui-page space-y-6">
+  <div class="ui-page">
     <!-- 頁面標題 -->
-    <div>
-      <h1 class="text-2xl font-bold text-gray-900">
+    <div class="ui-page-heading">
+      <h1>
         {{ t("dashboard.title") }}
       </h1>
-      <p class="mt-1 text-sm text-gray-500">{{ t("dashboard.subtitle") }}</p>
+      <p>{{ t("dashboard.subtitle") }}</p>
     </div>
 
     <!-- 統計卡片 -->

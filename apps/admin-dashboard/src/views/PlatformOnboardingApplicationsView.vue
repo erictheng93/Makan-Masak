@@ -1,17 +1,15 @@
 <template>
-  <div class="ui-page space-y-6">
-    <div
-      class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"
-    >
+  <div class="ui-page">
+    <div class="ui-page-heading">
       <div>
-        <h1 class="ui-page-heading">
+        <h1>
           {{ t("platformOnboarding.title") }}
         </h1>
-        <p class="mt-1 text-sm text-gray-500">
+        <p>
           {{ t("platformOnboarding.subtitle") }}
         </p>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="ui-toolbar">
         <button
           type="button"
           data-testid="open-operator-onboarding"

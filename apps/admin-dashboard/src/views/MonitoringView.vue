@@ -1,829 +1,817 @@
 <template>
-  <div class="ui-page min-h-screen bg-ios-bg py-6">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <!-- Header -->
+  <div class="ui-page">
+    <!-- Header -->
+    <div class="ui-page-heading">
+      <div>
+        <h1>
+          {{ t("monitoring.title") }}
+        </h1>
+        <p>
+          {{ t("monitoring.subtitle") }}
+        </p>
+      </div>
+
+      <div class="ui-toolbar">
+        <!-- Auto refresh toggle -->
+        <button
+          :class="[
+            'inline-flex items-center px-3 py-2 border rounded-md text-sm font-medium transition-colors',
+            autoRefresh
+              ? 'border-green-500 bg-green-50 text-green-700'
+              : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50',
+          ]"
+          :data-active="autoRefresh"
+          @click="toggleAutoRefresh"
+        >
+          <component
+            :is="autoRefresh ? CheckCircleIcon : XCircleIcon"
+            class="w-4 h-4 mr-2"
+          />
+          {{
+            autoRefresh
+              ? t("monitoring.actions.autoRefresh")
+              : t("monitoring.actions.manualRefresh")
+          }}
+        </button>
+
+        <!-- Refresh button -->
+        <button
+          :disabled="loading"
+          class="btn-primary"
+          data-testid="manual-refresh"
+          @click="refreshAllData()"
+        >
+          <ArrowPathIcon
+            :class="['w-4 h-4 mr-2', { 'animate-spin': loading }]"
+          />
+          {{
+            loading
+              ? t("monitoring.actions.refreshing")
+              : t("monitoring.actions.refresh")
+          }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Loading State -->
+    <div v-if="initialLoading" class="flex justify-center items-center py-12">
+      <div class="text-center">
+        <div
+          class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"
+        ></div>
+        <p class="mt-4 text-gray-600">
+          {{ t("monitoring.misc.loadingData") }}
+        </p>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <template v-else>
+      <!-- Overall Health Status -->
       <div class="mb-8">
-        <div class="ui-toolbar flex items-center justify-between">
-          <div>
-            <h1 class="ui-page-heading">
-              {{ t("monitoring.title") }}
-            </h1>
-            <p class="mt-2 text-sm text-gray-600">
-              {{ t("monitoring.subtitle") }}
-            </p>
-          </div>
-
-          <div class="flex items-center space-x-3">
-            <!-- Auto refresh toggle -->
-            <button
-              :class="[
-                'inline-flex items-center px-3 py-2 border rounded-md text-sm font-medium transition-colors',
-                autoRefresh
-                  ? 'border-green-500 bg-green-50 text-green-700'
-                  : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50',
-              ]"
-              :data-active="autoRefresh"
-              @click="toggleAutoRefresh"
+        <div class="ui-panel bg-white overflow-hidden shadow-lg rounded-lg">
+          <div class="px-6 py-8">
+            <div
+              class="flex flex-col items-start gap-6 sm:flex-row sm:items-center sm:gap-0"
             >
-              <component
-                :is="autoRefresh ? CheckCircleIcon : XCircleIcon"
-                class="w-4 h-4 mr-2"
-              />
-              {{
-                autoRefresh
-                  ? t("monitoring.actions.autoRefresh")
-                  : t("monitoring.actions.manualRefresh")
-              }}
-            </button>
+              <div class="flex-shrink-0">
+                <div
+                  :class="[
+                    'w-20 h-20 rounded-full flex items-center justify-center',
+                    getHealthBgColor(overview?.status || 'down'),
+                  ]"
+                >
+                  <component
+                    :is="getHealthIcon(overview?.status || 'down')"
+                    class="w-10 h-10 text-white"
+                  />
+                </div>
+              </div>
 
-            <!-- Refresh button -->
-            <button
-              :disabled="loading"
-              class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-700 hover:bg-primary-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              data-testid="manual-refresh"
-              @click="refreshAllData()"
-            >
-              <ArrowPathIcon
-                :class="['w-4 h-4 mr-2', { 'animate-spin': loading }]"
-              />
-              {{
-                loading
-                  ? t("monitoring.actions.refreshing")
-                  : t("monitoring.actions.refresh")
-              }}
-            </button>
+              <div class="ml-0 min-w-0 w-full flex-1 sm:ml-6 sm:w-auto">
+                <div
+                  class="flex flex-col gap-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
+                >
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-3">
+                      <h2 class="text-2xl font-bold text-gray-900">
+                        {{ t("monitoring.health.overall") }}
+                      </h2>
+                      <span
+                        :class="[
+                          'inline-flex items-center px-3 py-1 rounded-full text-sm font-medium',
+                          getHealthBadgeColor(overview?.status || 'down'),
+                        ]"
+                      >
+                        {{ getHealthStatusText(overview?.status || "down") }}
+                      </span>
+                    </div>
+
+                    <div
+                      class="mt-3 flex flex-wrap items-start gap-x-6 gap-y-4"
+                    >
+                      <div>
+                        <div class="text-sm text-gray-500 mb-1">
+                          {{ t("monitoring.health.score") }}
+                        </div>
+                        <div class="flex items-baseline">
+                          <span class="text-4xl font-bold text-gray-900">
+                            {{ healthScoreDisplay }}
+                          </span>
+                          <span class="text-xl text-gray-500 ml-1">/100</span>
+                        </div>
+                        <!-- The score only covers groups the API measures;
+                               saying which keeps 100 from overclaiming. -->
+                        <div
+                          v-if="healthScoreBasis.length"
+                          class="max-w-full [overflow-wrap:anywhere] text-xs text-gray-500 mt-1"
+                        >
+                          {{
+                            t("monitoring.health.basis", {
+                              groups: healthScoreBasis.join(", "),
+                            })
+                          }}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div class="text-sm text-gray-500 mb-1">
+                          {{ t("monitoring.misc.uptime") }}
+                        </div>
+                        <div
+                          class="[overflow-wrap:anywhere] text-lg font-semibold text-gray-900"
+                        >
+                          {{ formatUptime(overview?.uptime || 0) }}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div class="text-sm text-gray-500 mb-1">
+                          {{ t("monitoring.misc.lastUpdate") }}
+                        </div>
+                        <div
+                          class="[overflow-wrap:anywhere] text-lg font-semibold text-gray-900"
+                        >
+                          {{ formatLastUpdate(lastUpdateTime) }}
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Health Score Progress Bar -->
+                    <div class="mt-4 max-w-md">
+                      <div
+                        class="ui-toolbar flex justify-between text-sm text-gray-600 mb-1"
+                      >
+                        <span>{{ t("monitoring.misc.systemHealth") }}</span>
+                        <span>{{ healthScoreDisplay }}%</span>
+                      </div>
+                      <div class="w-full bg-gray-200 rounded-full h-3">
+                        <div
+                          :class="[
+                            'h-3 rounded-full transition-all duration-500',
+                            getHealthScoreColor(healthScore ?? 0),
+                          ]"
+                          :style="{ width: `${healthScore ?? 0}%` }"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Health Score Gauge Chart -->
+                  <div class="max-w-full shrink-0 self-center sm:self-auto">
+                    <HealthScoreGauge
+                      :score="healthScore ?? 0"
+                      :label="t('monitoring.health.score')"
+                      :size="200"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- Loading State -->
-      <div v-if="initialLoading" class="flex justify-center items-center py-12">
-        <div class="text-center">
+      <!-- Key Metrics Cards -->
+      <div class="mb-8">
+        <h3 class="text-lg font-medium text-gray-900 mb-4">
+          {{ t("monitoring.keyMetrics.title") }}
+        </h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <div
-            class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"
-          ></div>
-          <p class="mt-4 text-gray-600">
-            {{ t("monitoring.misc.loadingData") }}
-          </p>
-        </div>
-      </div>
-
-      <!-- Main Content -->
-      <template v-else>
-        <!-- Overall Health Status -->
-        <div class="mb-8">
-          <div class="ui-panel bg-white overflow-hidden shadow-lg rounded-lg">
-            <div class="px-6 py-8">
-              <div
-                class="flex flex-col items-start gap-6 sm:flex-row sm:items-center sm:gap-0"
-              >
+            v-for="metric in keyMetricsCards"
+            :key="metric.id"
+            class="ui-panel overflow-hidden"
+          >
+            <div class="p-5">
+              <div class="flex items-center">
                 <div class="flex-shrink-0">
                   <div
                     :class="[
-                      'w-20 h-20 rounded-full flex items-center justify-center',
-                      getHealthBgColor(overview?.status || 'down'),
+                      'w-12 h-12 rounded-lg flex items-center justify-center',
+                      metric.bgColor,
                     ]"
                   >
                     <component
-                      :is="getHealthIcon(overview?.status || 'down')"
-                      class="w-10 h-10 text-white"
+                      :is="metric.icon"
+                      :class="['w-6 h-6', metric.iconColor]"
                     />
                   </div>
                 </div>
-
-                <div class="ml-0 min-w-0 w-full flex-1 sm:ml-6 sm:w-auto">
-                  <div
-                    class="flex flex-col gap-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
-                  >
-                    <div class="min-w-0 flex-1">
-                      <div class="flex flex-wrap items-center gap-3">
-                        <h2 class="text-2xl font-bold text-gray-900">
-                          {{ t("monitoring.health.overall") }}
-                        </h2>
-                        <span
-                          :class="[
-                            'inline-flex items-center px-3 py-1 rounded-full text-sm font-medium',
-                            getHealthBadgeColor(overview?.status || 'down'),
-                          ]"
-                        >
-                          {{ getHealthStatusText(overview?.status || "down") }}
-                        </span>
+                <div class="ml-5 w-0 flex-1">
+                  <dl>
+                    <dt class="text-sm font-medium text-gray-500 truncate">
+                      {{ metric.name }}
+                    </dt>
+                    <dd class="flex items-baseline">
+                      <div class="text-2xl font-semibold text-gray-900">
+                        {{ metric.value }}
                       </div>
-
                       <div
-                        class="mt-3 flex flex-wrap items-start gap-x-6 gap-y-4"
+                        :class="[
+                          'ml-2 flex items-baseline text-sm font-semibold',
+                          metric.trendColor,
+                        ]"
                       >
-                        <div>
-                          <div class="text-sm text-gray-500 mb-1">
-                            {{ t("monitoring.health.score") }}
-                          </div>
-                          <div class="flex items-baseline">
-                            <span class="text-4xl font-bold text-gray-900">
-                              {{ healthScoreDisplay }}
-                            </span>
-                            <span class="text-xl text-gray-500 ml-1">/100</span>
-                          </div>
-                          <!-- The score only covers groups the API measures;
-                               saying which keeps 100 from overclaiming. -->
-                          <div
-                            v-if="healthScoreBasis.length"
-                            class="max-w-full [overflow-wrap:anywhere] text-xs text-gray-500 mt-1"
-                          >
-                            {{
-                              t("monitoring.health.basis", {
-                                groups: healthScoreBasis.join(", "),
-                              })
-                            }}
-                          </div>
-                        </div>
-
-                        <div>
-                          <div class="text-sm text-gray-500 mb-1">
-                            {{ t("monitoring.misc.uptime") }}
-                          </div>
-                          <div
-                            class="[overflow-wrap:anywhere] text-lg font-semibold text-gray-900"
-                          >
-                            {{ formatUptime(overview?.uptime || 0) }}
-                          </div>
-                        </div>
-
-                        <div>
-                          <div class="text-sm text-gray-500 mb-1">
-                            {{ t("monitoring.misc.lastUpdate") }}
-                          </div>
-                          <div
-                            class="[overflow-wrap:anywhere] text-lg font-semibold text-gray-900"
-                          >
-                            {{ formatLastUpdate(lastUpdateTime) }}
-                          </div>
-                        </div>
+                        <component
+                          :is="metric.trendIcon"
+                          class="w-4 h-4 mr-1"
+                        />
+                        {{ metric.trend }}
                       </div>
-
-                      <!-- Health Score Progress Bar -->
-                      <div class="mt-4 max-w-md">
-                        <div
-                          class="ui-toolbar flex justify-between text-sm text-gray-600 mb-1"
-                        >
-                          <span>{{ t("monitoring.misc.systemHealth") }}</span>
-                          <span>{{ healthScoreDisplay }}%</span>
-                        </div>
-                        <div class="w-full bg-gray-200 rounded-full h-3">
-                          <div
-                            :class="[
-                              'h-3 rounded-full transition-all duration-500',
-                              getHealthScoreColor(healthScore ?? 0),
-                            ]"
-                            :style="{ width: `${healthScore ?? 0}%` }"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Health Score Gauge Chart -->
-                    <div class="max-w-full shrink-0 self-center sm:self-auto">
-                      <HealthScoreGauge
-                        :score="healthScore ?? 0"
-                        :label="t('monitoring.health.score')"
-                        :size="200"
-                      />
-                    </div>
-                  </div>
+                    </dd>
+                  </dl>
                 </div>
               </div>
             </div>
           </div>
         </div>
+      </div>
 
-        <!-- Key Metrics Cards -->
-        <div class="mb-8">
-          <h3 class="text-lg font-medium text-gray-900 mb-4">
-            {{ t("monitoring.keyMetrics.title") }}
-          </h3>
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div
-              v-for="metric in keyMetricsCards"
-              :key="metric.id"
-              class="ui-panel overflow-hidden"
-            >
-              <div class="p-5">
-                <div class="flex items-center">
-                  <div class="flex-shrink-0">
-                    <div
-                      :class="[
-                        'w-12 h-12 rounded-lg flex items-center justify-center',
-                        metric.bgColor,
-                      ]"
-                    >
-                      <component
-                        :is="metric.icon"
-                        :class="['w-6 h-6', metric.iconColor]"
-                      />
-                    </div>
-                  </div>
-                  <div class="ml-5 w-0 flex-1">
-                    <dl>
-                      <dt class="text-sm font-medium text-gray-500 truncate">
-                        {{ metric.name }}
-                      </dt>
-                      <dd class="flex items-baseline">
-                        <div class="text-2xl font-semibold text-gray-900">
-                          {{ metric.value }}
-                        </div>
-                        <div
-                          :class="[
-                            'ml-2 flex items-baseline text-sm font-semibold',
-                            metric.trendColor,
-                          ]"
-                        >
-                          <component
-                            :is="metric.trendIcon"
-                            class="w-4 h-4 mr-1"
-                          />
-                          {{ metric.trend }}
-                        </div>
-                      </dd>
-                    </dl>
-                  </div>
-                </div>
+      <!-- Real-time Alert Notifications (platform admin only — see canManageAlerts) -->
+      <div v-if="canManageAlerts" class="mb-8">
+        <AlertNotificationPanel
+          :alerts="wsAlerts"
+          :connection-status="wsConnectionStatus"
+          @acknowledge="handleAcknowledgeAlert"
+          @clear-all="handleClearAllAlerts"
+          @reconnect="handleReconnectWebSocket"
+        />
+      </div>
+
+      <!-- Components Status Grid -->
+      <div class="mb-8">
+        <h3 class="text-lg font-medium text-gray-900 mb-4">
+          {{ t("monitoring.components.title") }}
+        </h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div
+            v-for="component in componentsStatus"
+            :key="component.name"
+            class="ui-panel overflow-hidden transition-shadow"
+          >
+            <div class="p-5">
+              <div class="ui-toolbar flex items-center justify-between mb-3">
+                <h4 class="text-sm font-medium text-gray-900">
+                  {{ component.displayName }}
+                </h4>
+                <span
+                  :class="[
+                    'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
+                    getComponentStatusColor(component.status),
+                  ]"
+                >
+                  {{ getComponentStatusText(component.status) }}
+                </span>
               </div>
-            </div>
-          </div>
-        </div>
 
-        <!-- Real-time Alert Notifications (platform admin only — see canManageAlerts) -->
-        <div v-if="canManageAlerts" class="mb-8">
-          <AlertNotificationPanel
-            :alerts="wsAlerts"
-            :connection-status="wsConnectionStatus"
-            @acknowledge="handleAcknowledgeAlert"
-            @clear-all="handleClearAllAlerts"
-            @reconnect="handleReconnectWebSocket"
-          />
-        </div>
-
-        <!-- Components Status Grid -->
-        <div class="mb-8">
-          <h3 class="text-lg font-medium text-gray-900 mb-4">
-            {{ t("monitoring.components.title") }}
-          </h3>
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div
-              v-for="component in componentsStatus"
-              :key="component.name"
-              class="ui-panel overflow-hidden transition-shadow"
-            >
-              <div class="p-5">
-                <div class="ui-toolbar flex items-center justify-between mb-3">
-                  <h4 class="text-sm font-medium text-gray-900">
-                    {{ component.displayName }}
-                  </h4>
-                  <span
+              <!-- Health Indicator -->
+              <div class="mb-3">
+                <div
+                  class="ui-toolbar flex justify-between text-xs text-gray-600 mb-1"
+                >
+                  <span>{{ t("monitoring.components.healthScore") }}</span>
+                  <span>{{ component.healthScore }}/100</span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-2">
+                  <div
                     :class="[
-                      'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
-                      getComponentStatusColor(component.status),
+                      'h-2 rounded-full transition-all duration-300',
+                      getHealthScoreColor(component.healthScore),
+                    ]"
+                    :style="{ width: `${component.healthScore}%` }"
+                  />
+                </div>
+              </div>
+
+              <!-- Component Details -->
+              <div class="text-xs text-gray-500 space-y-1">
+                <div v-if="component.latency !== undefined">
+                  {{ t("monitoring.components.latency") }}:
+                  {{ Math.round(component.latency) }}ms
+                </div>
+                <div v-if="component.errorRate !== undefined">
+                  {{ t("monitoring.components.errorRate") }}:
+                  {{ (component.errorRate * 100).toFixed(2) }}%
+                </div>
+                <div v-if="component.issues.length > 0">
+                  {{
+                    t("monitoring.components.issueCount", {
+                      count: component.issues.length,
+                    })
+                  }}
+                </div>
+                <div>
+                  {{ t("monitoring.components.lastCheck") }}:
+                  {{ formatRelativeTime(component.lastCheck) }}
+                </div>
+              </div>
+
+              <!-- Issues List -->
+              <div
+                v-if="component.issues.length > 0"
+                class="mt-3 pt-3 border-t border-gray-200"
+              >
+                <div class="text-xs font-medium text-red-700 mb-1">
+                  {{ t("monitoring.components.issuesFound") }}
+                </div>
+                <ul class="text-xs text-red-700 space-y-1">
+                  <li
+                    v-for="(issue, idx) in component.issues"
+                    :key="idx"
+                    class="truncate"
+                  >
+                    {{ issue }}
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Alert Rules & Performance Report in Tabs -->
+      <div class="mb-8">
+        <div class="ui-panel">
+          <!-- Tabs -->
+          <div class="border-b border-gray-200">
+            <nav class="-mb-px flex space-x-8 px-6" aria-label="Tabs">
+              <button
+                v-for="tab in tabs"
+                :key="tab.id"
+                :class="[
+                  'py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap',
+                  activeTab === tab.id
+                    ? 'border-blue-500 text-blue-700'
+                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300',
+                ]"
+                @click="activeTab = tab.id as typeof activeTab"
+              >
+                <div class="flex items-center">
+                  <component :is="tab.icon" class="w-5 h-5 mr-2" />
+                  {{ tab.name }}
+                  <span
+                    v-if="tab.badge"
+                    :class="[
+                      'ml-2 py-0.5 px-2 rounded-full text-xs font-medium',
+                      activeTab === tab.id
+                        ? 'bg-blue-100 text-blue-700'
+                        : 'bg-gray-100 text-gray-600',
                     ]"
                   >
-                    {{ getComponentStatusText(component.status) }}
+                    {{ tab.badge }}
                   </span>
                 </div>
+              </button>
+            </nav>
+          </div>
 
-                <!-- Health Indicator -->
-                <div class="mb-3">
-                  <div
-                    class="ui-toolbar flex justify-between text-xs text-gray-600 mb-1"
-                  >
-                    <span>{{ t("monitoring.components.healthScore") }}</span>
-                    <span>{{ component.healthScore }}/100</span>
-                  </div>
-                  <div class="w-full bg-gray-200 rounded-full h-2">
-                    <div
-                      :class="[
-                        'h-2 rounded-full transition-all duration-300',
-                        getHealthScoreColor(component.healthScore),
-                      ]"
-                      :style="{ width: `${component.healthScore}%` }"
-                    />
-                  </div>
-                </div>
-
-                <!-- Component Details -->
-                <div class="text-xs text-gray-500 space-y-1">
-                  <div v-if="component.latency !== undefined">
-                    {{ t("monitoring.components.latency") }}:
-                    {{ Math.round(component.latency) }}ms
-                  </div>
-                  <div v-if="component.errorRate !== undefined">
-                    {{ t("monitoring.components.errorRate") }}:
-                    {{ (component.errorRate * 100).toFixed(2) }}%
-                  </div>
-                  <div v-if="component.issues.length > 0">
-                    {{
-                      t("monitoring.components.issueCount", {
-                        count: component.issues.length,
-                      })
-                    }}
-                  </div>
-                  <div>
-                    {{ t("monitoring.components.lastCheck") }}:
-                    {{ formatRelativeTime(component.lastCheck) }}
-                  </div>
-                </div>
-
-                <!-- Issues List -->
-                <div
-                  v-if="component.issues.length > 0"
-                  class="mt-3 pt-3 border-t border-gray-200"
+          <!-- Tab Content -->
+          <div class="p-6">
+            <!-- Alert Rules Tab -->
+            <div v-if="activeTab === 'alerts'" class="space-y-4">
+              <div class="ui-toolbar flex justify-between items-center mb-4">
+                <h3 class="text-lg font-medium text-gray-900">
+                  {{ t("monitoring.alerts.title") }}
+                </h3>
+                <button
+                  class="btn-primary"
+                  @click="showCreateAlertDialog = true"
                 >
-                  <div class="text-xs font-medium text-red-700 mb-1">
-                    {{ t("monitoring.components.issuesFound") }}
+                  <PlusIcon class="w-4 h-4" />
+                  {{ t("monitoring.misc.createAlertRule") }}
+                </button>
+              </div>
+
+              <!-- Alert Rules List -->
+              <div v-if="alertRules.length > 0" class="space-y-3">
+                <div
+                  v-for="rule in alertRules"
+                  :key="rule.id"
+                  class="border border-gray-200 rounded-lg p-4 hover:border-gray-300 transition-colors"
+                >
+                  <div class="ui-toolbar flex items-center justify-between">
+                    <div class="flex-1">
+                      <div class="flex items-center">
+                        <h4 class="text-sm font-medium text-gray-900">
+                          {{ rule.name }}
+                        </h4>
+                        <span
+                          :class="[
+                            'ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium',
+                            rule.isActive
+                              ? 'bg-green-100 text-green-800'
+                              : 'bg-gray-100 text-gray-800',
+                          ]"
+                        >
+                          {{
+                            rule.isActive
+                              ? t("monitoring.misc.enabled")
+                              : t("monitoring.misc.disabled")
+                          }}
+                        </span>
+                        <span
+                          :class="[
+                            'ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium',
+                            getAlertSeverityBadgeColor(rule.config.severity),
+                          ]"
+                        >
+                          {{ getAlertSeverityText(rule.config.severity) }}
+                        </span>
+                      </div>
+                      <p class="mt-1 text-sm text-gray-500">
+                        {{ rule.condition }}
+                      </p>
+                      <div
+                        class="mt-2 flex items-center text-xs text-gray-500 space-x-4"
+                      >
+                        <span
+                          >{{ t("monitoring.misc.triggerCount") }}:
+                          {{ rule.triggerCount }}</span
+                        >
+                        <span v-if="rule.lastTriggered">
+                          {{ t("monitoring.misc.lastTriggered") }}:
+                          {{ formatRelativeTime(rule.lastTriggered) }}
+                        </span>
+                      </div>
+                    </div>
+                    <div class="ml-4 flex items-center space-x-2">
+                      <button
+                        :aria-label="
+                          rule.isActive
+                            ? t('a11y.pauseRule')
+                            : t('a11y.resumeRule')
+                        "
+                        class="btn-ghost btn-icon"
+                        @click="toggleAlertRule(rule)"
+                      >
+                        <component
+                          :is="rule.isActive ? PauseIcon : PlayIcon"
+                          class="w-5 h-5"
+                        />
+                      </button>
+                      <button
+                        :aria-label="t('common.delete')"
+                        class="btn-ghost btn-icon text-ios-red"
+                        @click="deleteAlert(rule.id)"
+                      >
+                        <TrashIcon class="w-5 h-5" />
+                      </button>
+                    </div>
                   </div>
-                  <ul class="text-xs text-red-700 space-y-1">
-                    <li
-                      v-for="(issue, idx) in component.issues"
-                      :key="idx"
-                      class="truncate"
-                    >
-                      {{ issue }}
-                    </li>
-                  </ul>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
 
-        <!-- Alert Rules & Performance Report in Tabs -->
-        <div class="mb-8">
-          <div class="ui-panel">
-            <!-- Tabs -->
-            <div class="border-b border-gray-200">
-              <nav class="-mb-px flex space-x-8 px-6" aria-label="Tabs">
-                <button
-                  v-for="tab in tabs"
-                  :key="tab.id"
-                  :class="[
-                    'py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap',
-                    activeTab === tab.id
-                      ? 'border-blue-500 text-blue-700'
-                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300',
-                  ]"
-                  @click="activeTab = tab.id as typeof activeTab"
-                >
-                  <div class="flex items-center">
-                    <component :is="tab.icon" class="w-5 h-5 mr-2" />
-                    {{ tab.name }}
-                    <span
-                      v-if="tab.badge"
-                      :class="[
-                        'ml-2 py-0.5 px-2 rounded-full text-xs font-medium',
-                        activeTab === tab.id
-                          ? 'bg-blue-100 text-blue-700'
-                          : 'bg-gray-100 text-gray-600',
-                      ]"
-                    >
-                      {{ tab.badge }}
-                    </span>
-                  </div>
-                </button>
-              </nav>
-            </div>
-
-            <!-- Tab Content -->
-            <div class="p-6">
-              <!-- Alert Rules Tab -->
-              <div v-if="activeTab === 'alerts'" class="space-y-4">
-                <div class="ui-toolbar flex justify-between items-center mb-4">
-                  <h3 class="text-lg font-medium text-gray-900">
-                    {{ t("monitoring.alerts.title") }}
-                  </h3>
+              <div v-else class="text-center py-12">
+                <BellIcon class="mx-auto h-12 w-12 text-gray-400" />
+                <h3 class="mt-2 text-sm font-medium text-gray-900">
+                  {{ t("monitoring.misc.noAlertRules") }}
+                </h3>
+                <p class="mt-1 text-sm text-gray-500">
+                  {{ t("monitoring.misc.createAlertRuleHint") }}
+                </p>
+                <div class="mt-6">
                   <button
-                    class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-700 hover:bg-primary-800"
+                    class="btn-primary"
                     @click="showCreateAlertDialog = true"
                   >
-                    <PlusIcon class="w-4 h-4 mr-2" />
+                    <PlusIcon class="w-4 h-4" />
                     {{ t("monitoring.misc.createAlertRule") }}
                   </button>
                 </div>
-
-                <!-- Alert Rules List -->
-                <div v-if="alertRules.length > 0" class="space-y-3">
-                  <div
-                    v-for="rule in alertRules"
-                    :key="rule.id"
-                    class="border border-gray-200 rounded-lg p-4 hover:border-gray-300 transition-colors"
-                  >
-                    <div class="ui-toolbar flex items-center justify-between">
-                      <div class="flex-1">
-                        <div class="flex items-center">
-                          <h4 class="text-sm font-medium text-gray-900">
-                            {{ rule.name }}
-                          </h4>
-                          <span
-                            :class="[
-                              'ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium',
-                              rule.isActive
-                                ? 'bg-green-100 text-green-800'
-                                : 'bg-gray-100 text-gray-800',
-                            ]"
-                          >
-                            {{
-                              rule.isActive
-                                ? t("monitoring.misc.enabled")
-                                : t("monitoring.misc.disabled")
-                            }}
-                          </span>
-                          <span
-                            :class="[
-                              'ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium',
-                              getAlertSeverityBadgeColor(rule.config.severity),
-                            ]"
-                          >
-                            {{ getAlertSeverityText(rule.config.severity) }}
-                          </span>
-                        </div>
-                        <p class="mt-1 text-sm text-gray-500">
-                          {{ rule.condition }}
-                        </p>
-                        <div
-                          class="mt-2 flex items-center text-xs text-gray-500 space-x-4"
-                        >
-                          <span
-                            >{{ t("monitoring.misc.triggerCount") }}:
-                            {{ rule.triggerCount }}</span
-                          >
-                          <span v-if="rule.lastTriggered">
-                            {{ t("monitoring.misc.lastTriggered") }}:
-                            {{ formatRelativeTime(rule.lastTriggered) }}
-                          </span>
-                        </div>
-                      </div>
-                      <div class="ml-4 flex items-center space-x-2">
-                        <button
-                          :aria-label="
-                            rule.isActive
-                              ? t('a11y.pauseRule')
-                              : t('a11y.resumeRule')
-                          "
-                          class="btn-ghost btn-icon"
-                          @click="toggleAlertRule(rule)"
-                        >
-                          <component
-                            :is="rule.isActive ? PauseIcon : PlayIcon"
-                            class="w-5 h-5"
-                          />
-                        </button>
-                        <button
-                          :aria-label="t('common.delete')"
-                          class="btn-ghost btn-icon text-ios-red"
-                          @click="deleteAlert(rule.id)"
-                        >
-                          <TrashIcon class="w-5 h-5" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div v-else class="text-center py-12">
-                  <BellIcon class="mx-auto h-12 w-12 text-gray-400" />
-                  <h3 class="mt-2 text-sm font-medium text-gray-900">
-                    {{ t("monitoring.misc.noAlertRules") }}
-                  </h3>
-                  <p class="mt-1 text-sm text-gray-500">
-                    {{ t("monitoring.misc.createAlertRuleHint") }}
-                  </p>
-                  <div class="mt-6">
-                    <button
-                      class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-700 hover:bg-primary-800"
-                      @click="showCreateAlertDialog = true"
-                    >
-                      <PlusIcon class="w-4 h-4 mr-2" />
-                      {{ t("monitoring.misc.createAlertRule") }}
-                    </button>
-                  </div>
-                </div>
               </div>
+            </div>
 
-              <!-- Performance Report Tab -->
-              <div v-if="activeTab === 'performance'" class="space-y-6">
-                <div class="ui-toolbar flex justify-between items-center mb-4">
-                  <h3 class="text-lg font-medium text-gray-900">
-                    {{ t("monitoring.performance.title") }}
-                  </h3>
-                  <select
-                    v-model="reportDays"
-                    class="w-40 pr-10"
-                    @change="loadPerformanceReport"
-                  >
-                    <option :value="1">
-                      {{ t("monitoring.performance.last1Day") }}
-                    </option>
-                    <option :value="7">
-                      {{ t("monitoring.performance.last7Days") }}
-                    </option>
-                    <option :value="30">
-                      {{ t("monitoring.performance.last30Days") }}
-                    </option>
-                  </select>
-                </div>
-
-                <div v-if="performanceReport">
-                  <!-- API Performance -->
-                  <div class="bg-gray-50 rounded-lg p-6">
-                    <h4 class="text-md font-medium text-gray-900 mb-4">
-                      {{ t("monitoring.performance.api.title") }}
-                    </h4>
-                    <dl class="grid grid-cols-2 gap-4">
-                      <div>
-                        <dt class="text-sm text-gray-500">
-                          {{ t("monitoring.performance.api.totalRequests") }}
-                        </dt>
-                        <dd class="text-lg font-semibold text-gray-900">
-                          {{
-                            performanceReport.apiPerformance.totalRequests.toLocaleString()
-                          }}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt class="text-sm text-gray-500">
-                          {{
-                            t("monitoring.performance.api.averageResponseTime")
-                          }}
-                        </dt>
-                        <dd class="text-lg font-semibold text-gray-900">
-                          {{
-                            performanceReport.apiPerformance.averageResponseTime.toFixed(
-                              0,
-                            )
-                          }}ms
-                        </dd>
-                      </div>
-                      <div>
-                        <dt class="text-sm text-gray-500">
-                          {{ t("monitoring.performance.api.p95ResponseTime") }}
-                        </dt>
-                        <dd class="text-lg font-semibold text-gray-900">
-                          {{
-                            performanceReport.apiPerformance.p95ResponseTime.toFixed(
-                              0,
-                            )
-                          }}ms
-                        </dd>
-                      </div>
-                      <div>
-                        <dt class="text-sm text-gray-500">
-                          {{ t("monitoring.performance.api.errorRate") }}
-                        </dt>
-                        <dd class="text-lg font-semibold text-gray-900">
-                          {{ performanceReport.apiPerformance.errorRate }}
-                        </dd>
-                      </div>
-                    </dl>
-                  </div>
-
-                  <!-- Database Performance -->
-                  <div class="bg-gray-50 rounded-lg p-6">
-                    <h4 class="text-md font-medium text-gray-900 mb-4">
-                      {{ t("monitoring.performance.database.title") }}
-                    </h4>
-                    <dl class="grid grid-cols-2 gap-4">
-                      <div>
-                        <dt class="text-sm text-gray-500">
-                          {{
-                            t("monitoring.performance.database.totalQueries")
-                          }}
-                        </dt>
-                        <dd class="text-lg font-semibold text-gray-900">
-                          {{
-                            performanceReport.databasePerformance.totalQueries.toLocaleString()
-                          }}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt class="text-sm text-gray-500">
-                          {{
-                            t(
-                              "monitoring.performance.database.averageQueryTime",
-                            )
-                          }}
-                        </dt>
-                        <dd class="text-lg font-semibold text-gray-900">
-                          {{
-                            performanceReport.databasePerformance.averageQueryTime.toFixed(
-                              0,
-                            )
-                          }}ms
-                        </dd>
-                      </div>
-                      <div>
-                        <dt class="text-sm text-gray-500">
-                          {{ t("monitoring.performance.database.slowQueries") }}
-                        </dt>
-                        <dd class="text-lg font-semibold text-gray-900">
-                          {{
-                            performanceReport.databasePerformance.slowQueries
-                          }}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt class="text-sm text-gray-500">
-                          {{
-                            t("monitoring.performance.database.queryErrorRate")
-                          }}
-                        </dt>
-                        <dd class="text-lg font-semibold text-gray-900">
-                          {{
-                            performanceReport.databasePerformance.queryErrorRate
-                          }}
-                        </dd>
-                      </div>
-                    </dl>
-                  </div>
-
-                  <!-- Cache Performance -->
-                  <div class="bg-gray-50 rounded-lg p-6">
-                    <h4 class="text-md font-medium text-gray-900 mb-4">
-                      {{ t("monitoring.performance.cache.title") }}
-                    </h4>
-                    <dl class="grid grid-cols-2 gap-4">
-                      <div>
-                        <dt class="text-sm text-gray-500">
-                          {{ t("monitoring.performance.cache.hitRate") }}
-                        </dt>
-                        <dd class="text-lg font-semibold text-gray-900">
-                          {{ performanceReport.cachePerformance.hitRate }}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt class="text-sm text-gray-500">
-                          {{ t("monitoring.performance.cache.totalKeys") }}
-                        </dt>
-                        <dd class="text-lg font-semibold text-gray-900">
-                          {{ performanceReport.cachePerformance.totalKeys }}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt class="text-sm text-gray-500">
-                          {{ t("monitoring.performance.cache.totalSize") }}
-                        </dt>
-                        <dd class="text-lg font-semibold text-gray-900">
-                          {{ performanceReport.cachePerformance.totalSize }}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt class="text-sm text-gray-500">
-                          {{ t("monitoring.performance.cache.expiringKeys") }}
-                        </dt>
-                        <dd class="text-lg font-semibold text-gray-900">
-                          {{ performanceReport.cachePerformance.expiringKeys }}
-                        </dd>
-                      </div>
-                    </dl>
-                  </div>
-
-                  <!-- Performance Trend Charts -->
-                  <div
-                    v-if="performanceChartData.length > 0"
-                    class="space-y-6 mt-6"
-                  >
-                    <!-- Multi-metric comparison chart -->
-                    <div class="bg-gray-50 rounded-lg p-6">
-                      <h4 class="text-md font-medium text-gray-900 mb-4">
-                        {{ t("monitoring.performance.charts.trendComparison") }}
-                      </h4>
-                      <div class="h-80">
-                        <MultiMetricChart
-                          :series="multiMetricChartSeries"
-                          unit="ms"
-                          :y-axis-label="t('monitoring.misc.responseTimeUnit')"
-                        />
-                      </div>
-                    </div>
-
-                    <!-- Cache hit rate trend -->
-                    <div class="bg-gray-50 rounded-lg p-6">
-                      <h4 class="text-md font-medium text-gray-900 mb-4">
-                        {{ t("monitoring.performance.charts.cacheHitRate") }}
-                      </h4>
-                      <div class="h-64">
-                        <MetricTrendChart
-                          :label="t('monitoring.performance.cache.hitRate')"
-                          color="#30b0c7"
-                          :data="cacheHitRateTrendData"
-                          fill-color="rgba(139, 92, 246, 0.1)"
-                          unit="%"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- Recommendations -->
-                  <div
-                    v-if="performanceReport.recommendations.length > 0"
-                    class="bg-blue-50 p-4 rounded"
-                  >
-                    <div class="flex">
-                      <div class="flex-shrink-0">
-                        <InformationCircleIcon class="h-5 w-5 text-blue-700" />
-                      </div>
-                      <div class="ml-3">
-                        <h3 class="text-sm font-medium text-blue-800">
-                          {{
-                            t("monitoring.performance.recommendations.title")
-                          }}
-                        </h3>
-                        <div class="mt-2 text-sm text-blue-700">
-                          <ul class="list-disc list-inside space-y-1">
-                            <li
-                              v-for="(
-                                recommendation, idx
-                              ) in performanceReport.recommendations"
-                              :key="idx"
-                            >
-                              {{ recommendation }}
-                            </li>
-                          </ul>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div v-else class="text-center py-12">
-                  <ChartBarIcon class="mx-auto h-12 w-12 text-gray-400" />
-                  <h3 class="mt-2 text-sm font-medium text-gray-900">
-                    {{ t("monitoring.performance.recommendations.loading") }}
-                  </h3>
-                </div>
-              </div>
-
-              <!-- Errors Tab -->
-              <div v-if="activeTab === 'errors'" class="space-y-4">
-                <h3 class="text-lg font-medium text-gray-900 mb-4">
-                  {{ t("monitoring.errors.title") }}
+            <!-- Performance Report Tab -->
+            <div v-if="activeTab === 'performance'" class="space-y-6">
+              <div class="ui-toolbar flex justify-between items-center mb-4">
+                <h3 class="text-lg font-medium text-gray-900">
+                  {{ t("monitoring.performance.title") }}
                 </h3>
-
-                <div
-                  v-if="overview?.topErrors && overview.topErrors.length > 0"
-                  class="space-y-6"
+                <select
+                  v-model="reportDays"
+                  class="w-40 pr-10"
+                  @change="loadPerformanceReport"
                 >
-                  <!-- Error bar chart -->
+                  <option :value="1">
+                    {{ t("monitoring.performance.last1Day") }}
+                  </option>
+                  <option :value="7">
+                    {{ t("monitoring.performance.last7Days") }}
+                  </option>
+                  <option :value="30">
+                    {{ t("monitoring.performance.last30Days") }}
+                  </option>
+                </select>
+              </div>
+
+              <div v-if="performanceReport">
+                <!-- API Performance -->
+                <div class="bg-gray-50 rounded-lg p-6">
+                  <h4 class="text-md font-medium text-gray-900 mb-4">
+                    {{ t("monitoring.performance.api.title") }}
+                  </h4>
+                  <dl class="grid grid-cols-2 gap-4">
+                    <div>
+                      <dt class="text-sm text-gray-500">
+                        {{ t("monitoring.performance.api.totalRequests") }}
+                      </dt>
+                      <dd class="text-lg font-semibold text-gray-900">
+                        {{
+                          performanceReport.apiPerformance.totalRequests.toLocaleString()
+                        }}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt class="text-sm text-gray-500">
+                        {{
+                          t("monitoring.performance.api.averageResponseTime")
+                        }}
+                      </dt>
+                      <dd class="text-lg font-semibold text-gray-900">
+                        {{
+                          performanceReport.apiPerformance.averageResponseTime.toFixed(
+                            0,
+                          )
+                        }}ms
+                      </dd>
+                    </div>
+                    <div>
+                      <dt class="text-sm text-gray-500">
+                        {{ t("monitoring.performance.api.p95ResponseTime") }}
+                      </dt>
+                      <dd class="text-lg font-semibold text-gray-900">
+                        {{
+                          performanceReport.apiPerformance.p95ResponseTime.toFixed(
+                            0,
+                          )
+                        }}ms
+                      </dd>
+                    </div>
+                    <div>
+                      <dt class="text-sm text-gray-500">
+                        {{ t("monitoring.performance.api.errorRate") }}
+                      </dt>
+                      <dd class="text-lg font-semibold text-gray-900">
+                        {{ performanceReport.apiPerformance.errorRate }}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+
+                <!-- Database Performance -->
+                <div class="bg-gray-50 rounded-lg p-6">
+                  <h4 class="text-md font-medium text-gray-900 mb-4">
+                    {{ t("monitoring.performance.database.title") }}
+                  </h4>
+                  <dl class="grid grid-cols-2 gap-4">
+                    <div>
+                      <dt class="text-sm text-gray-500">
+                        {{ t("monitoring.performance.database.totalQueries") }}
+                      </dt>
+                      <dd class="text-lg font-semibold text-gray-900">
+                        {{
+                          performanceReport.databasePerformance.totalQueries.toLocaleString()
+                        }}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt class="text-sm text-gray-500">
+                        {{
+                          t("monitoring.performance.database.averageQueryTime")
+                        }}
+                      </dt>
+                      <dd class="text-lg font-semibold text-gray-900">
+                        {{
+                          performanceReport.databasePerformance.averageQueryTime.toFixed(
+                            0,
+                          )
+                        }}ms
+                      </dd>
+                    </div>
+                    <div>
+                      <dt class="text-sm text-gray-500">
+                        {{ t("monitoring.performance.database.slowQueries") }}
+                      </dt>
+                      <dd class="text-lg font-semibold text-gray-900">
+                        {{ performanceReport.databasePerformance.slowQueries }}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt class="text-sm text-gray-500">
+                        {{
+                          t("monitoring.performance.database.queryErrorRate")
+                        }}
+                      </dt>
+                      <dd class="text-lg font-semibold text-gray-900">
+                        {{
+                          performanceReport.databasePerformance.queryErrorRate
+                        }}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+
+                <!-- Cache Performance -->
+                <div class="bg-gray-50 rounded-lg p-6">
+                  <h4 class="text-md font-medium text-gray-900 mb-4">
+                    {{ t("monitoring.performance.cache.title") }}
+                  </h4>
+                  <dl class="grid grid-cols-2 gap-4">
+                    <div>
+                      <dt class="text-sm text-gray-500">
+                        {{ t("monitoring.performance.cache.hitRate") }}
+                      </dt>
+                      <dd class="text-lg font-semibold text-gray-900">
+                        {{ performanceReport.cachePerformance.hitRate }}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt class="text-sm text-gray-500">
+                        {{ t("monitoring.performance.cache.totalKeys") }}
+                      </dt>
+                      <dd class="text-lg font-semibold text-gray-900">
+                        {{ performanceReport.cachePerformance.totalKeys }}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt class="text-sm text-gray-500">
+                        {{ t("monitoring.performance.cache.totalSize") }}
+                      </dt>
+                      <dd class="text-lg font-semibold text-gray-900">
+                        {{ performanceReport.cachePerformance.totalSize }}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt class="text-sm text-gray-500">
+                        {{ t("monitoring.performance.cache.expiringKeys") }}
+                      </dt>
+                      <dd class="text-lg font-semibold text-gray-900">
+                        {{ performanceReport.cachePerformance.expiringKeys }}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+
+                <!-- Performance Trend Charts -->
+                <div
+                  v-if="performanceChartData.length > 0"
+                  class="space-y-6 mt-6"
+                >
+                  <!-- Multi-metric comparison chart -->
                   <div class="bg-gray-50 rounded-lg p-6">
                     <h4 class="text-md font-medium text-gray-900 mb-4">
-                      {{ t("monitoring.errors.statistics") }}
+                      {{ t("monitoring.performance.charts.trendComparison") }}
                     </h4>
                     <div class="h-80">
-                      <MetricBarChart
-                        :data="errorBarChartData"
-                        :title="t('monitoring.errors.errorCount')"
-                        :unit="t('monitoring.misc.chartUnit')"
-                        :horizontal="true"
+                      <MultiMetricChart
+                        :series="multiMetricChartSeries"
+                        unit="ms"
+                        :y-axis-label="t('monitoring.misc.responseTimeUnit')"
                       />
                     </div>
                   </div>
 
-                  <!-- Error list -->
-                  <div class="space-y-3">
-                    <h4 class="text-md font-medium text-gray-900">
-                      {{ t("monitoring.errors.details") }}
+                  <!-- Cache hit rate trend -->
+                  <div class="bg-gray-50 rounded-lg p-6">
+                    <h4 class="text-md font-medium text-gray-900 mb-4">
+                      {{ t("monitoring.performance.charts.cacheHitRate") }}
                     </h4>
-                    <div
-                      v-for="error in overview.topErrors"
-                      :key="error.type"
-                      class="border border-gray-200 rounded-lg p-4"
-                    >
-                      <div class="ui-toolbar flex items-center justify-between">
-                        <div>
-                          <h4 class="text-sm font-medium text-gray-900">
-                            {{ error.type }}
-                          </h4>
-                          <p class="text-sm text-gray-500 mt-1">
-                            {{ t("monitoring.errors.occurredTimes") }}:
-                            {{ error.count }}
-                          </p>
-                        </div>
-                        <ExclamationTriangleIcon class="w-6 h-6 text-red-700" />
-                      </div>
+                    <div class="h-64">
+                      <MetricTrendChart
+                        :label="t('monitoring.performance.cache.hitRate')"
+                        color="#30b0c7"
+                        :data="cacheHitRateTrendData"
+                        fill-color="rgba(139, 92, 246, 0.1)"
+                        unit="%"
+                      />
                     </div>
                   </div>
                 </div>
 
-                <div v-else class="text-center py-12">
-                  <CheckCircleIcon class="mx-auto h-12 w-12 text-green-700" />
-                  <h3 class="mt-2 text-sm font-medium text-gray-900">
-                    {{ t("monitoring.errors.noErrors") }}
-                  </h3>
-                  <p class="mt-1 text-sm text-gray-500">
-                    {{ t("monitoring.errors.systemRunningNormally") }}
-                  </p>
+                <!-- Recommendations -->
+                <div
+                  v-if="performanceReport.recommendations.length > 0"
+                  class="bg-blue-50 p-4 rounded"
+                >
+                  <div class="flex">
+                    <div class="flex-shrink-0">
+                      <InformationCircleIcon class="h-5 w-5 text-blue-700" />
+                    </div>
+                    <div class="ml-3">
+                      <h3 class="text-sm font-medium text-blue-800">
+                        {{ t("monitoring.performance.recommendations.title") }}
+                      </h3>
+                      <div class="mt-2 text-sm text-blue-700">
+                        <ul class="list-disc list-inside space-y-1">
+                          <li
+                            v-for="(
+                              recommendation, idx
+                            ) in performanceReport.recommendations"
+                            :key="idx"
+                          >
+                            {{ recommendation }}
+                          </li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
                 </div>
+              </div>
+
+              <div v-else class="text-center py-12">
+                <ChartBarIcon class="mx-auto h-12 w-12 text-gray-400" />
+                <h3 class="mt-2 text-sm font-medium text-gray-900">
+                  {{ t("monitoring.performance.recommendations.loading") }}
+                </h3>
+              </div>
+            </div>
+
+            <!-- Errors Tab -->
+            <div v-if="activeTab === 'errors'" class="space-y-4">
+              <h3 class="text-lg font-medium text-gray-900 mb-4">
+                {{ t("monitoring.errors.title") }}
+              </h3>
+
+              <div
+                v-if="overview?.topErrors && overview.topErrors.length > 0"
+                class="space-y-6"
+              >
+                <!-- Error bar chart -->
+                <div class="bg-gray-50 rounded-lg p-6">
+                  <h4 class="text-md font-medium text-gray-900 mb-4">
+                    {{ t("monitoring.errors.statistics") }}
+                  </h4>
+                  <div class="h-80">
+                    <MetricBarChart
+                      :data="errorBarChartData"
+                      :title="t('monitoring.errors.errorCount')"
+                      :unit="t('monitoring.misc.chartUnit')"
+                      :horizontal="true"
+                    />
+                  </div>
+                </div>
+
+                <!-- Error list -->
+                <div class="space-y-3">
+                  <h4 class="text-md font-medium text-gray-900">
+                    {{ t("monitoring.errors.details") }}
+                  </h4>
+                  <div
+                    v-for="error in overview.topErrors"
+                    :key="error.type"
+                    class="border border-gray-200 rounded-lg p-4"
+                  >
+                    <div class="ui-toolbar flex items-center justify-between">
+                      <div>
+                        <h4 class="text-sm font-medium text-gray-900">
+                          {{ error.type }}
+                        </h4>
+                        <p class="text-sm text-gray-500 mt-1">
+                          {{ t("monitoring.errors.occurredTimes") }}:
+                          {{ error.count }}
+                        </p>
+                      </div>
+                      <ExclamationTriangleIcon class="w-6 h-6 text-red-700" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div v-else class="text-center py-12">
+                <CheckCircleIcon class="mx-auto h-12 w-12 text-green-700" />
+                <h3 class="mt-2 text-sm font-medium text-gray-900">
+                  {{ t("monitoring.errors.noErrors") }}
+                </h3>
+                <p class="mt-1 text-sm text-gray-500">
+                  {{ t("monitoring.errors.systemRunningNormally") }}
+                </p>
               </div>
             </div>
           </div>
         </div>
-      </template>
-    </div>
+      </div>
+    </template>
 
     <!-- Create Alert Rule Dialog -->
     <CreateAlertRuleModal

@@ -16,11 +16,6 @@ const primary = {
 /** @type {import('tailwindcss').Config} */
 export default {
   presets: [uiPreset({ primary, accent: 700 })],
-  content: [
-    "./index.html",
-    "./src/**/*.{vue,js,ts,jsx,tsx}",
-    "../../packages/shared/components/**/*.vue",
-  ],
   theme: {
     extend: {
       animation: {

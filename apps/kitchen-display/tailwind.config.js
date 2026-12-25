@@ -3,11 +3,6 @@ import { RAMPS, uiPreset } from "../../design-tokens.js";
 /** @type {import('tailwindcss').Config} */
 export default {
   presets: [uiPreset({ primary: RAMPS.blue, accent: 600 })],
-  content: [
-    "./index.html",
-    "./src/**/*.{vue,js,ts,jsx,tsx}",
-    "../../packages/shared/components/**/*.vue",
-  ],
   theme: {
     extend: {
       borderRadius: {

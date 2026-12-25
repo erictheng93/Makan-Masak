@@ -1,5 +1,5 @@
 <template>
-  <div class="ui-page space-y-4">
+  <div class="ui-page">
     <!-- Toolbar -->
     <div class="flex flex-wrap items-center gap-3">
       <!-- Date navigation -->

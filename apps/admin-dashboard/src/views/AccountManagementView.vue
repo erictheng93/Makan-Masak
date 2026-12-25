@@ -335,7 +335,7 @@ function switchTab(tab: TabType) {
 </script>
 
 <template>
-  <div class="ui-page max-w-4xl mx-auto space-y-6">
+  <div class="ui-page max-w-4xl">
     <!-- Page Title -->
     <h1 class="ui-page-heading">
       {{ t("accountManagement.title") }}

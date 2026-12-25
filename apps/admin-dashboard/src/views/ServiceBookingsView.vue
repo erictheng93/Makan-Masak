@@ -1,13 +1,11 @@
 <template>
-  <div class="ui-page space-y-6" data-testid="service-bookings-view">
-    <div
-      class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
-    >
+  <div class="ui-page" data-testid="service-bookings-view">
+    <div class="ui-page-heading">
       <div>
-        <h1 class="ui-page-heading">
+        <h1>
           {{ t("serviceBookings.title") }}
         </h1>
-        <p class="mt-1 text-sm text-gray-500">
+        <p>
           {{ t("serviceBookings.subtitle") }}
         </p>
       </div>

@@ -1,5 +1,5 @@
 <template>
-  <div class="ui-page space-y-6">
+  <div class="ui-page">
     <!-- Quick Stats -->
     <div class="admin-stat-strip grid grid-cols-1 sm:grid-cols-3 gap-4">
       <div class="bg-ios-bg rounded-2xl p-4">

@@ -1,5 +1,5 @@
 <template>
-  <div class="ui-page orders-view" data-testid="admin-orders-page">
+  <div class="ui-page" data-testid="admin-orders-page">
     <!-- 訂單統計卡片：GET /orders/stats 只開給 role 0/1，其他角色只會看到假的 0 -->
     <div
       v-if="canViewStats"
@@ -72,7 +72,7 @@
     </div>
 
     <!-- 訂單篩選和搜索 -->
-    <div class="ui-panel mb-6">
+    <div class="ui-panel">
       <div class="p-4 lg:p-6">
         <div class="flex flex-col gap-3">
           <!-- Search -->
@@ -1148,15 +1148,3 @@ onMounted(() => {
 });
 onBeforeUnmount(() => ordersPoller.stop());
 </script>
-
-<style scoped>
-.orders-view {
-  padding: 1rem;
-}
-
-@media (min-width: 1024px) {
-  .orders-view {
-    padding: 1.5rem;
-  }
-}
-</style>

@@ -139,16 +139,13 @@ const getStatusIcon = (status: DeploymentStatus) => {
 </script>
 
 <template>
-  <div
-    class="portal-page ui-page space-y-6"
-    data-testid="management-deployments-page"
-  >
+  <div class="ui-page" data-testid="management-deployments-page">
     <!-- 頁面標題 -->
-    <div>
-      <h1 class="text-2xl font-bold text-gray-900">
+    <div class="ui-page-heading">
+      <h1>
         {{ t("deployments.title") }}
       </h1>
-      <p class="mt-1 text-sm text-gray-500">{{ t("deployments.subtitle") }}</p>
+      <p>{{ t("deployments.subtitle") }}</p>
     </div>
 
     <!-- 批量部署 -->

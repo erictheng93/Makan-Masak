@@ -1,9 +1,9 @@
 <template>
-  <div class="ui-page cashier-checkout">
+  <div class="ui-page">
     <p v-if="reportError" role="alert">{{ reportError }}</p>
     <!-- 結帳操作列 -->
     <div
-      class="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
+      class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
     >
       <div class="flex flex-wrap items-center gap-3">
         <!-- 班次資訊 -->
@@ -1863,9 +1863,5 @@ onBeforeUnmount(() => ordersPoller.stop());
   .shift-print .fixed {
     display: none;
   }
-}
-
-.cashier-checkout {
-  /* Inherits padding from parent POSView container */
 }
 </style>

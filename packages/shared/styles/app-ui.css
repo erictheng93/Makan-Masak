@@ -414,7 +414,12 @@ html:root :where(button:not([role="switch"])) {
   }
 
   /* Page parts ------------------------------------------------------------- */
+  /* The app shell pads the page; sections space themselves with the gap, which
+     dialogs and other out-of-flow children do not take part in. */
   .ui-page {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
     min-inline-size: 0;
     inline-size: 100%;
   }
@@ -425,7 +430,6 @@ html:root :where(button:not([role="switch"])) {
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem 1.5rem;
-    margin-block-end: 1.5rem;
   }
 
   :where(h1, h2, h3).ui-page-heading {
@@ -435,6 +439,12 @@ html:root :where(button:not([role="switch"])) {
   .ui-page-heading > :where(div, section) {
     min-inline-size: 0;
     max-inline-size: 100%;
+  }
+
+  /* A lone subtitle goes under the title, not across from it. */
+  .ui-page-heading > p {
+    flex-basis: 100%;
+    margin-block-start: -0.5rem;
   }
 
   :where(h1, h2).ui-page-heading,
@@ -703,6 +713,13 @@ html:root :where(button:not([role="switch"])) {
     color: var(--ui-muted);
     font-size: 0.875rem;
     line-height: 1.6;
+  }
+
+  /* Scanners need dark modules on white, so this stays white in dark mode. */
+  .ui-qr {
+    padding: 0.75rem;
+    background: #fff;
+    border-radius: 0.75rem;
   }
 
   .ui-skeleton {

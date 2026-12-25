@@ -55,7 +55,7 @@
             <!-- Batch Actions -->
             <div class="relative">
               <button
-                class="flex items-center gap-2 px-4 py-2 border border-blue-600 text-blue-600 rounded-lg hover:bg-blue-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                class="btn-secondary"
                 :disabled="selectedItems.length === 0"
                 @click="showBatchMenu = !showBatchMenu"
               >

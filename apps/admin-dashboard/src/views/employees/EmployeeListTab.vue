@@ -1,5 +1,5 @@
 <template>
-  <div class="ui-page space-y-4">
+  <div class="ui-page">
     <!-- Current staff vs departed -->
     <div class="inline-flex gap-1 p-1 bg-ios-bg rounded-full">
       <button

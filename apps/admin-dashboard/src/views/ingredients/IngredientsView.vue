@@ -1,13 +1,13 @@
 <template>
-  <div class="ui-page ingredients-view">
-    <div class="ui-toolbar flex justify-between items-center mb-8">
+  <div class="ui-page">
+    <div class="ui-page-heading">
       <div>
-        <h1 class="ui-page-heading">
+        <h1>
           {{ t("ingredients.title") }}
         </h1>
-        <p class="text-gray-600">{{ t("ingredients.subtitle") }}</p>
+        <p>{{ t("ingredients.subtitle") }}</p>
       </div>
-      <div class="ui-toolbar flex flex-wrap items-center gap-3">
+      <div class="ui-toolbar">
         <button class="btn-primary" @click="showForm = true">
           {{ t("ingredients.addIngredient") }}
         </button>
@@ -25,7 +25,7 @@
     </div>
 
     <!-- Search & Filter -->
-    <div class="ui-toolbar flex flex-wrap gap-4 mb-6 items-center">
+    <div class="ui-toolbar flex flex-wrap gap-4 items-center">
       <label
         class="flex items-center gap-2 text-sm text-gray-700 whitespace-nowrap"
       >
@@ -72,7 +72,7 @@
     />
 
     <!-- Pagination -->
-    <div v-if="total > limit" class="flex justify-center mt-6 gap-2">
+    <div v-if="total > limit" class="flex justify-center gap-2">
       <button
         :disabled="page <= 1"
         class="btn-secondary btn-sm"

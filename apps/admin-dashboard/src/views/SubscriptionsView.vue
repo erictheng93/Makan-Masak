@@ -1,14 +1,12 @@
 <template>
-  <div class="ui-page min-h-screen bg-ios-bg p-5 space-y-5">
+  <div class="ui-page">
     <!-- Header -->
-    <div
-      class="ui-toolbar flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-    >
+    <div class="ui-page-heading">
       <div>
-        <h1 class="ui-page-heading">
+        <h1>
           {{ t("subscriptions.title") }}
         </h1>
-        <p class="text-sm text-ios-secondary mt-0.5">
+        <p>
           {{ t("subscriptions.subtitle") }}
         </p>
       </div>

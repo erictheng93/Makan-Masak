@@ -1,5 +1,5 @@
 <template>
-  <div class="ui-page space-y-6">
+  <div class="ui-page">
     <h1 class="ui-page-heading">
       {{ t("marketOpenReport.pageTitle") }}
     </h1>

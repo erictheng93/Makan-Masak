@@ -1,5 +1,5 @@
 <template>
-  <div class="ui-page space-y-6">
+  <div class="ui-page">
     <div class="ui-toolbar flex justify-end">
       <RouterLink
         :to="{ name: 'SchedulingAnalytics' }"

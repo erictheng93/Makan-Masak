@@ -414,16 +414,11 @@ onMounted(loadDashboard);
 </script>
 
 <template>
-  <div
-    class="portal-page ui-page space-y-6"
-    data-testid="management-markets-page"
-  >
-    <div
-      class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
-    >
+  <div class="ui-page" data-testid="management-markets-page">
+    <div class="ui-page-heading">
       <div>
-        <h1 class="text-2xl font-bold text-gray-900">Markets</h1>
-        <p class="mt-1 text-sm text-gray-500">
+        <h1>Markets</h1>
+        <p>
           Curate night markets and commercial districts for customer discovery.
         </p>
       </div>

@@ -1,12 +1,12 @@
 <template>
-  <div class="ui-page min-h-screen bg-ios-bg p-5 space-y-5">
+  <div class="ui-page">
     <!-- Header -->
-    <div class="ui-toolbar flex items-center justify-between">
+    <div class="ui-page-heading">
       <div>
-        <h1 class="ui-page-heading">
+        <h1>
           {{ t("feedback.title") }}
         </h1>
-        <p class="text-sm text-ios-secondary mt-0.5">
+        <p>
           {{
             isAdmin ? t("feedback.adminSubtitle") : t("feedback.ownerSubtitle")
           }}

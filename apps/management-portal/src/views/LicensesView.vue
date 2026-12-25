@@ -139,17 +139,14 @@ const getTierClass = (tier: LicenseTier) => {
 </script>
 
 <template>
-  <div
-    class="portal-page ui-page space-y-6"
-    data-testid="management-licenses-page"
-  >
+  <div class="ui-page" data-testid="management-licenses-page">
     <!-- 頁面標題 -->
-    <div class="portal-heading ui-page-heading">
+    <div class="ui-page-heading">
       <div>
         <h1>
           {{ t("licenses.title") }}
         </h1>
-        <p class="mt-1 text-sm text-gray-500">{{ t("licenses.subtitle") }}</p>
+        <p>{{ t("licenses.subtitle") }}</p>
       </div>
       <button
         type="button"

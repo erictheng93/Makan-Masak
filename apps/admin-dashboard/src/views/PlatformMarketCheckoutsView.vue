@@ -1,15 +1,11 @@
 <template>
-  <div class="ui-page space-y-6">
-    <div
-      class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"
-    >
+  <div class="ui-page">
+    <div class="ui-page-heading">
       <div>
-        <h1 class="ui-page-heading">市場結帳紀錄</h1>
-        <p class="mt-1 text-sm text-gray-500">
-          追蹤跨攤位 checkout、子訂單與聯合付款狀態。
-        </p>
+        <h1>市場結帳紀錄</h1>
+        <p>追蹤跨攤位 checkout、子訂單與聯合付款狀態。</p>
       </div>
-      <div class="flex flex-wrap gap-2">
+      <div class="ui-toolbar">
         <button
           type="button"
           class="btn-secondary w-fit"

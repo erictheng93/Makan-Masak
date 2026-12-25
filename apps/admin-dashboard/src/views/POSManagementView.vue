@@ -1,5 +1,5 @@
 <template>
-  <div class="ui-page pos-management">
+  <div class="ui-page">
     <dialog
       ref="reportDialog"
       class="ui-panel m-auto rounded-lg p-6"
@@ -32,7 +32,7 @@
     </dialog>
     <!-- 收銀櫃管理操作列 -->
     <div
-      class="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
+      class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
     >
       <div class="flex flex-wrap items-center gap-3">
         <!-- 收銀櫃狀態 -->
@@ -101,7 +101,7 @@
     </div>
 
     <!-- 統計卡片 -->
-    <div class="admin-stat-strip grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+    <div class="admin-stat-strip grid grid-cols-1 md:grid-cols-4 gap-6">
       <div class="ui-panel p-6">
         <div class="flex items-center">
           <div class="p-3 rounded-full bg-blue-100">
@@ -1999,9 +1999,3 @@ onMounted(async () => {
   if (firstActive) await selectRegister(firstActive);
 });
 </script>
-
-<style scoped>
-.pos-management {
-  /* Inherits padding from parent POSView container */
-}
-</style>

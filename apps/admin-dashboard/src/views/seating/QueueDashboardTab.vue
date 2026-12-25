@@ -1,7 +1,7 @@
 <template>
   <div>
     <!-- Action Bar -->
-    <div class="ui-toolbar ui-page flex items-center justify-end gap-3 mb-6">
+    <div class="ui-page ui-toolbar flex items-center justify-end gap-3">
       <button class="btn-secondary btn-sm" @click="showSettings = true">
         <Settings class="w-4 h-4" />
         {{ t("queue.queueSettings") }}

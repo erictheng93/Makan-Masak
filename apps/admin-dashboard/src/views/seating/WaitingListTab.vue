@@ -1,5 +1,5 @@
 <template>
-  <div class="ui-page space-y-6">
+  <div class="ui-page">
     <!-- Action Bar -->
     <div class="ui-toolbar flex items-center justify-end gap-3">
       <button

@@ -6,12 +6,12 @@ const { t } = useI18n();
 </script>
 
 <template>
-  <div class="ui-page space-y-6">
-    <header>
-      <h1 class="ui-page-heading">
+  <div class="ui-page">
+    <header class="ui-page-heading">
+      <h1>
         {{ t("nav.kitchen") }}
       </h1>
-      <p class="text-sm text-ios-text/70">{{ t("ui.kitchenDescription") }}</p>
+      <p>{{ t("ui.kitchenDescription") }}</p>
     </header>
     <ModuleGate module="kitchen_display">
       <section class="ui-panel p-6 space-y-4">

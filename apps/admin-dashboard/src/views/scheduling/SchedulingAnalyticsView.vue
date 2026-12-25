@@ -1,5 +1,5 @@
 <template>
-  <div class="ui-page scheduling-analytics-view">
+  <div class="ui-page">
     <!-- 頁面標題 -->
     <div class="page-header">
       <div class="header-content">
@@ -331,12 +331,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.scheduling-analytics-view {
-  padding: 24px;
-  background: #f9fafb;
-  min-height: 100vh;
-}
-
 /* 頁面標題 */
 .page-header {
   display: flex;
@@ -621,10 +615,6 @@ onMounted(() => {
 }
 
 @media (max-width: 768px) {
-  .scheduling-analytics-view {
-    padding: 16px;
-  }
-
   .page-header {
     flex-direction: column;
     gap: 16px;

@@ -414,6 +414,12 @@ export function uiPreset({ primary, accent }) {
 
   return {
     darkMode: "selector",
+    // Relative to the app being built: Tailwind resolves these from the cwd.
+    content: [
+      "./index.html",
+      "./src/**/*.{vue,js,ts,jsx,tsx}",
+      "../../packages/shared/{components,utils}/**/*.{vue,ts}",
+    ],
     theme: {
       extend: {
         colors: { ...iosColors, primary },

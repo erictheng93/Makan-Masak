@@ -1,18 +1,16 @@
 <template>
-  <div class="ui-page menu-view p-6 bg-ios-bg min-h-screen">
+  <div class="ui-page">
     <!-- Page header -->
-    <div
-      class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6"
-    >
+    <div class="ui-page-heading">
       <div>
-        <h1 class="ui-page-heading">
+        <h1>
           {{ t("menu.title") }}
         </h1>
-        <p class="text-sm text-ios-secondary mt-0.5">
+        <p>
           {{ t("menu.subtitle") }}
         </p>
       </div>
-      <div class="flex gap-2.5 items-center">
+      <div class="ui-toolbar">
         <!-- Categories stat chip -->
         <div
           class="ui-panel flex items-center gap-1.5 px-3.5 py-2 rounded-full"
@@ -2830,10 +2828,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.menu-view {
-  min-height: 100vh;
-}
-
 .line-clamp-1 {
   overflow: hidden;
   display: -webkit-box;

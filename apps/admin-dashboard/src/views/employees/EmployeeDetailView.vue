@@ -1,5 +1,5 @@
 <template>
-  <div class="ui-page min-h-screen bg-ios-bg p-6 space-y-6">
+  <div class="ui-page">
     <!-- Back Button -->
     <button class="btn-ghost" @click="router.push('/dashboard/employees')">
       <ChevronLeft class="w-4 h-4" />

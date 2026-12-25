@@ -1,18 +1,16 @@
 <template>
-  <div class="ui-page group-orders-view">
+  <div class="ui-page">
     <!-- 標題區域 -->
-    <div
-      class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-8"
-    >
+    <div class="ui-page-heading">
       <div>
-        <h1 class="ui-page-heading">
+        <h1>
           {{ t("groupOrders.title") }}
         </h1>
-        <p class="text-gray-600 text-sm sm:text-base">
+        <p>
           {{ t("groupOrders.subtitle") }}
         </p>
       </div>
-      <div class="flex flex-wrap items-center gap-3">
+      <div class="ui-toolbar">
         <!-- 即時統計 -->
         <div class="bg-blue-100 px-3 py-2 rounded-lg">
           <p class="text-sm text-blue-800 font-medium whitespace-nowrap">
@@ -39,7 +37,7 @@
     </div>
 
     <!-- 統計卡片 -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 mb-8">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
       <div class="ui-panel p-3 sm:p-6">
         <div class="flex items-center gap-3">
           <div class="p-2 sm:p-3 rounded-full bg-green-100 flex-shrink-0">
@@ -1438,17 +1436,3 @@ onMounted(async () => {
   }
 });
 </script>
-
-<style scoped>
-.group-orders-view {
-  padding: 1.5rem;
-  min-height: 100vh;
-  background-color: theme("colors.ios-bg");
-}
-
-@media (max-width: 640px) {
-  .group-orders-view {
-    padding: 1rem;
-  }
-}
-</style>

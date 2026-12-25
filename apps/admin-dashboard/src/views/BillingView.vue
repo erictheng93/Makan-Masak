@@ -1,13 +1,10 @@
 <template>
-  <div
-    class="ui-page min-h-screen bg-ios-bg p-5 space-y-5"
-    data-testid="billing-page"
-  >
-    <div>
-      <h1 class="ui-page-heading">
+  <div class="ui-page" data-testid="billing-page">
+    <div class="ui-page-heading">
+      <h1>
         {{ t("billing.title") }}
       </h1>
-      <p class="text-sm text-ios-secondary mt-0.5">
+      <p>
         {{ t("billing.subtitle") }}
       </p>
     </div>

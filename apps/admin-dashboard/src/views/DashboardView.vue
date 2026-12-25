@@ -1,16 +1,16 @@
 <template>
-  <div class="ui-page space-y-6">
+  <div class="ui-page">
     <!-- Page Header -->
-    <div class="ui-toolbar flex items-center justify-between">
+    <div class="ui-page-heading">
       <div>
-        <h1 class="ui-page-heading">
+        <h1>
           {{ t("dashboard.title") }}
         </h1>
-        <p class="text-gray-600">
+        <p>
           {{ t("dashboard.welcome", { username: user?.username ?? "" }) }}
         </p>
       </div>
-      <div class="flex items-center space-x-3">
+      <div class="ui-toolbar">
         <div class="text-sm text-gray-500">
           {{ t("dashboard.lastUpdated", { time: lastUpdatedText }) }}
         </div>

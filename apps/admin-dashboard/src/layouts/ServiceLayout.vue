@@ -4,7 +4,7 @@
       no-sidebar
       @toggle-notifications="showNotifications = !showNotifications"
     />
-    <main>
+    <main class="admin-content">
       <router-view />
     </main>
     <NotificationPanel

@@ -1,5 +1,5 @@
 <template>
-  <div class="ui-page space-y-6">
+  <div class="ui-page">
     <!-- Leave Balances -->
     <div>
       <h3 class="text-sm font-semibold text-ios-text mb-3">

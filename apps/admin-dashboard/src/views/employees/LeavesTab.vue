@@ -1,5 +1,5 @@
 <template>
-  <div class="ui-page space-y-4">
+  <div class="ui-page">
     <!-- Sub-tab navigation -->
     <div class="ui-toolbar flex items-center justify-between">
       <div class="flex items-center gap-2">

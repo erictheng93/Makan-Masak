@@ -1,14 +1,14 @@
 <template>
-  <div class="ui-page service-view">
+  <div class="ui-page">
     <!-- 送菜員控制台標題 -->
-    <div class="ui-toolbar flex justify-between items-center mb-8">
+    <div class="ui-page-heading">
       <div>
-        <h1 class="ui-page-heading">
+        <h1>
           {{ t("serviceView.title") }}
         </h1>
-        <p class="text-gray-600">{{ t("serviceView.subtitle") }}</p>
+        <p>{{ t("serviceView.subtitle") }}</p>
       </div>
-      <div class="flex items-center space-x-4">
+      <div class="ui-toolbar">
         <!-- 個人績效 -->
         <div class="bg-green-100 px-4 py-2 rounded-lg">
           <p class="text-sm text-green-800 font-medium">
@@ -39,7 +39,7 @@
     </div>
 
     <!-- 快速狀態總覽 -->
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
       <div class="bg-orange-100 rounded-lg p-6">
         <div class="flex items-center">
           <TruckIcon class="h-8 w-8 text-orange-700 mr-3" />
@@ -1069,17 +1069,3 @@ onUnmounted(() => {
   orderPoller.stop();
 });
 </script>
-
-<style scoped>
-.service-view {
-  padding: 1.5rem;
-  min-height: 100vh;
-  background-color: #f9fafb;
-}
-
-@media (max-width: 640px) {
-  .service-view {
-    padding: 1rem;
-  }
-}
-</style>
