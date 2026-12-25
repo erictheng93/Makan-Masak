@@ -86,6 +86,18 @@ const enUS: Messages = {
     processing: "Processing",
   },
   printAgents: {
+    setup: {
+      title: "Get a printer working",
+      issue: "Issue a credential to get a key.",
+      paste:
+        "On the computer connected to the printer, paste the key into this environment variable:",
+      check:
+        "Restart the print agent. It is ready when it shows as online here.",
+      copyName: "Copy variable name",
+    },
+    copied: "Copied",
+    copyFailed: "Could not copy",
+    retry: "Try again",
     title: "Print agents",
     description:
       "One credential per on-site printer. An agent bound to a till prints that till's receipts; an unbound one prints the kitchen tickets raised when an order is confirmed.",
@@ -113,7 +125,7 @@ const enUS: Messages = {
     },
     empty: {
       title: "No print agents yet",
-      hint: "Issue a credential and set it as PRINT_AGENT_CLOUD_KEY on the shop's print agent to start collecting jobs.",
+      hint: "Issue a credential and the printer can start taking jobs.",
     },
     form: {
       label: "Name",
@@ -125,6 +137,7 @@ const enUS: Messages = {
       submit: "Issue",
     },
     issued: {
+      copy: "Copy key",
       title: "Credential issued",
       warning:
         "The key is shown once. It cannot be retrieved after you close this.",
@@ -3468,7 +3481,117 @@ const enUS: Messages = {
     countedCash: "Cash counted",
   },
   settings: {
+    bookingSlots: {
+      title: "Booking capacity",
+      subtitle:
+        "Set how many bookings each service takes on a given date and time.",
+      noServices:
+        "No service requires booking yet. Create one under shop services first.",
+      service: "Service",
+      selectService: "Choose a service",
+      date: "Date",
+      time: "Time",
+      capacity: "Capacity",
+      open: "Open for booking",
+      save: "Save time slot",
+      batchTitle: "Create in bulk",
+      batchHint:
+        "Creates several slots over a date range with the service and capacity chosen above.",
+      startDate: "Start date",
+      endDate: "End date",
+      times: "Times (comma separated)",
+      filterDate: "Show date",
+      empty: "No time slots yet.",
+      booked: "{booked} of {capacity} booked",
+      available: "Open",
+      blocked: "Blocked",
+      block: "Block",
+      loadFailed: "Booking capacity could not be loaded.",
+      saveFailed: "Booking capacity could not be saved.",
+      saved: "Time slot saved.",
+      created: "{count} time slots created.",
+      blockedDone: "Time slot blocked.",
+      serviceNumber: "Service #{id}",
+    },
+    unsaved: "You have unsaved changes",
+    noChanges: "No unsaved changes",
+    loadFailed:
+      "Settings could not be loaded. Check your connection and try again.",
+    retry: "Try again",
+    sections: "Settings sections",
+    leave: {
+      title: "Changes not saved",
+      message: "If you leave now, what you changed will be lost.",
+      confirm: "Discard and leave",
+      stay: "Keep editing",
+    },
     serviceItems: {
+      title: "Shop services",
+      subtitle:
+        "Booking, delivery, rental or on-site services shown on your shop menu and in night market search.",
+      add: "Add service",
+      edit: "Edit service",
+      update: "Update service",
+      importTitle: "Import services",
+      importHint:
+        "Paste CSV to create several services that appear in market search.",
+      loadExample: "Load example",
+      importAction: "Import",
+      importing: "Importing...",
+      parsed: "{count} services read, ready to import.",
+      imported: "{count} services imported.",
+      importInvalid: "Check the format of the data before importing.",
+      importFailed: "Services could not be imported",
+      gapTitle: "Market search is missing services",
+      gapText:
+        "Once you add public, active services, this shop shows up more fully in {market} service search results.",
+      gapNext:
+        "The services for {market} are filled in. Go back to market public quality and rebuild the search index so customers see them right away.",
+      gapReturn: "Back to market quality",
+      defaultMarket: "the night market",
+      selectRestaurant: "Choose a shop to manage first.",
+      empty: "No services yet.",
+      hidden: "Hidden",
+      inactive: "Inactive",
+      name: "Service name",
+      namePlaceholder: "e.g. Fruit cutting",
+      type: "Type",
+      description: "Description",
+      descriptionPlaceholder:
+        "What the service includes, conditions or how to use it",
+      priceText: "Price text",
+      priceTextPlaceholder: "e.g. Quoted by distance",
+      duration: "Estimated minutes",
+      payment: "Payment",
+      depositAmount: "Deposit amount ({symbol})",
+      depositOf: "Deposit {amount}",
+      tags: "Tags",
+      tagsPlaceholder: "fruit, packing",
+      bookingUrl: "Booking link",
+      requiresBooking: "Booking required",
+      public: "Shown publicly",
+      active: "Active",
+      loadFailed: "Services could not be loaded",
+      saveFailed: "The service could not be saved",
+      deleteTitle: "Delete service",
+      deleteMessage: "Delete “{name}”? Customers will no longer see it.",
+      deleted: "Service deleted",
+      deleteFailed: "The service could not be deleted",
+      types: {
+        general: "General",
+        booking: "Booking",
+        pickup: "Pickup",
+        delivery: "Delivery",
+        consultation: "Consultation",
+        rental: "Rental",
+        activity: "Activity",
+      },
+      payments: {
+        pay_at_venue: "Pay at venue",
+        prepay: "Prepay in full",
+        deposit: "Pay a deposit",
+        none: "No payment",
+      },
       price: "Price ({symbol})",
       noPrice: "No price set",
     },
@@ -3514,6 +3637,8 @@ const enUS: Messages = {
       save: "Save",
     },
     general: {
+      openTime: "Opening time",
+      closeTime: "Closing time",
       restaurantInfo: "Restaurant Information",
       restaurantName: "Restaurant Name",
       contactPhone: "Contact Phone",
@@ -3582,6 +3707,8 @@ const enUS: Messages = {
       retentionDays: "Order Record Retention Period",
     },
     delivery: {
+      prepMin: "Minimum minutes",
+      prepMax: "Maximum minutes",
       title: "Fulfillment Settings",
       subtitle: "Configure dine-in, takeaway and delivery options",
       enableDineIn: "Enable Dine-in",
@@ -3602,6 +3729,7 @@ const enUS: Messages = {
       cleanDelay: "Clean Delay (minutes)",
     },
     qrcode: {
+      payload: "Ordering link",
       shopTitle: "Shop QR Code",
       shopDesc: "Set up shop mode QR Code for table-free ordering",
       enableShopMode: "Enable Shop Mode",
@@ -3634,6 +3762,7 @@ const enUS: Messages = {
         "Regenerating immediately invalidates every QR Code you have already printed — customers scanning an old sticker cannot order. Reprint and replace all of them. Only regenerate if the code has leaked or you have a security concern.",
     },
     markets: {
+      coverage: "{products} searchable products, {services} public services",
       title: "Market Memberships",
       subtitle:
         "View the night markets, districts, or food clusters this shop belongs to.",
@@ -5132,6 +5261,9 @@ const enUS: Messages = {
     },
   },
   shopWallet: {
+    disconnectTitle: "Disconnect {name}",
+    disconnectMessage:
+      "Customers can no longer pay you with this wallet. You will have to enter the credentials again to restore it.",
     title: "E-Wallet Payments",
     subtitle:
       "Connect your own Touch 'n Go eWallet or GrabPay merchant account so customers pay your shop directly.",

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { mount, flushPromises } from "@vue/test-utils";
+import { config, mount, flushPromises } from "@vue/test-utils";
 import { ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import PrintAgentsView from "./PrintAgentsView.vue";
@@ -9,6 +9,14 @@ const getPrintAgents = vi.fn();
 const issuePrintAgent = vi.fn();
 const revokePrintAgent = vi.fn();
 const getRegisters = vi.fn();
+const confirmModal = vi.hoisted(() => vi.fn());
+
+// AppDialog teleports to <body>; keep it inside the wrapper.
+config.global.stubs = { teleport: true };
+
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
+  useConfirmModal: () => ({ confirm: confirmModal }),
+}));
 const authState = {
   restaurantId: "restaurant-1" as string | null,
   // Role 1 = shop owner, 4 = cashier (CLAUDE.md role table).
@@ -132,7 +140,7 @@ describe("PrintAgentsView", () => {
     await flushPromises();
     await wrapper.find('[data-testid="issue-agent"]').trigger("click");
     await wrapper.find('[data-testid="agent-label"]').setValue("廚房出單機");
-    await wrapper.find('[data-testid="issue-form"]').trigger("submit");
+    await wrapper.find('[data-testid="issue-form"] form').trigger("submit");
     await flushPromises();
 
     expect(issuePrintAgent).toHaveBeenCalledWith(
@@ -151,7 +159,7 @@ describe("PrintAgentsView", () => {
     await flushPromises();
     await wrapper.find('[data-testid="issue-agent"]').trigger("click");
     await wrapper.find('[data-testid="agent-label"]').setValue("x");
-    await wrapper.find('[data-testid="issue-form"]').trigger("submit");
+    await wrapper.find('[data-testid="issue-form"] form').trigger("submit");
     await flushPromises();
 
     expect(wrapper.find('[data-testid="issued-key"]').text()).toContain(
@@ -177,7 +185,7 @@ describe("PrintAgentsView", () => {
   it("forwards the selected restaurant when revoking an agent", async () => {
     getPrintAgents.mockResolvedValue([agent()]);
     revokePrintAgent.mockResolvedValue(undefined);
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    confirmModal.mockResolvedValue(true);
 
     const wrapper = mount(PrintAgentsView);
     await flushPromises();
@@ -185,6 +193,33 @@ describe("PrintAgentsView", () => {
     await flushPromises();
 
     expect(revokePrintAgent).toHaveBeenCalledWith("agent-1", "restaurant-1");
+  });
+
+  it("keeps the agent when revoking is not confirmed", async () => {
+    getPrintAgents.mockResolvedValue([agent()]);
+    confirmModal.mockResolvedValue(false);
+
+    const wrapper = mount(PrintAgentsView);
+    await flushPromises();
+    await wrapper.find('[data-testid="revoke-agent"]').trigger("click");
+    await flushPromises();
+
+    expect(confirmModal).toHaveBeenCalledOnce();
+    expect(revokePrintAgent).not.toHaveBeenCalled();
+  });
+
+  it("copies the variable name the printer computer needs", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const wrapper = mount(PrintAgentsView);
+    await flushPromises();
+    await wrapper.find('[data-testid="copy-env-name"]').trigger("click");
+
+    expect(writeText).toHaveBeenCalledWith("PRINT_AGENT_CLOUD_KEY");
   });
 
   it("hides credential actions from cashiers while retaining agent status", async () => {

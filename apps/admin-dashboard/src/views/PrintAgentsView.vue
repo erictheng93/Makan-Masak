@@ -1,35 +1,114 @@
 <template>
-  <div class="ui-page max-w-4xl">
-    <div class="ui-page-heading">
-      <div>
-        <h1>
-          {{ t("printAgents.title") }}
-        </h1>
-        <p>
-          {{ t("printAgents.description") }}
-        </p>
-      </div>
+  <div class="ui-page max-w-3xl">
+    <header class="ui-page-heading">
+      <h1>{{ t("printAgents.title") }}</h1>
       <button
         v-if="canManagePrintAgents"
         type="button"
         data-testid="issue-agent"
         class="btn-primary"
-        @click="isIssuing = !isIssuing"
+        @click="isIssuing = true"
       >
         {{ t("printAgents.issue") }}
       </button>
+      <p>{{ t("printAgents.description") }}</p>
+    </header>
+
+    <section v-if="canManagePrintAgents" class="ui-panel p-4 sm:p-6">
+      <h2 class="text-base font-semibold">
+        {{ t("printAgents.setup.title") }}
+      </h2>
+      <ol class="mt-2 list-decimal space-y-1 ps-5 text-sm leading-6">
+        <li>{{ t("printAgents.setup.issue") }}</li>
+        <li>
+          {{ t("printAgents.setup.paste") }}
+          <span class="flex items-center gap-1">
+            <code class="break-all">{{ ENV_NAME }}</code>
+            <button
+              type="button"
+              class="btn-ghost btn-icon"
+              data-testid="copy-env-name"
+              :aria-label="t('printAgents.setup.copyName')"
+              :title="t('printAgents.setup.copyName')"
+              @click="copy(ENV_NAME)"
+            >
+              <ClipboardIcon class="h-4 w-4" aria-hidden="true" />
+            </button>
+          </span>
+        </li>
+        <li>{{ t("printAgents.setup.check") }}</li>
+      </ol>
+    </section>
+
+    <div v-if="isLoading" class="ui-panel space-y-3 p-4" aria-busy="true">
+      <div v-for="i in 2" :key="i" class="ui-skeleton h-16" />
     </div>
 
-    <form
-      v-if="isIssuing"
-      data-testid="issue-form"
-      class="ui-panel p-4"
-      @submit.prevent="issue"
+    <div
+      v-else-if="error"
+      data-testid="print-agents-error"
+      class="ui-panel ui-empty-state"
+      role="alert"
     >
-      <label
-        for="print-agent-label"
-        class="block text-sm font-semibold text-ios-text"
+      <p>{{ error }}</p>
+      <button type="button" class="btn-secondary" @click="load()">
+        {{ t("printAgents.retry") }}
+      </button>
+    </div>
+
+    <div
+      v-else-if="agents.length === 0"
+      data-testid="print-agents-empty"
+      class="ui-panel ui-empty-state"
+    >
+      <PrinterIcon aria-hidden="true" />
+      <h2>{{ t("printAgents.empty.title") }}</h2>
+      <p>{{ t("printAgents.empty.hint") }}</p>
+    </div>
+
+    <ul v-else class="ui-panel divide-y divide-ios-separator">
+      <li
+        v-for="agent in agents"
+        :key="agent.id"
+        :data-status="agent.status"
+        data-testid="print-agent-row"
+        class="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-6"
       >
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <p class="break-words text-sm font-semibold">{{ agent.label }}</p>
+            <span class="badge" :class="STATUS_BADGE[agent.status]">
+              {{ t(`printAgents.status.${agent.status}`) }}
+            </span>
+          </div>
+          <p class="mt-1 text-xs text-ios-secondary">
+            {{ scopeLabel(agent) }} · {{ printerLabel(agent) }} ·
+            {{ lastSeenLabel(agent) }}
+          </p>
+        </div>
+        <button
+          v-if="canManagePrintAgents"
+          type="button"
+          data-testid="revoke-agent"
+          class="btn-ghost btn-sm text-ios-red"
+          @click="revoke(agent)"
+        >
+          {{ t("printAgents.revoke") }}
+        </button>
+      </li>
+    </ul>
+
+    <AppDialog
+      :open="isIssuing"
+      :title="t('printAgents.issue')"
+      size="sm"
+      form
+      persistent
+      data-testid="issue-form"
+      @close="isIssuing = false"
+      @submit="issue"
+    >
+      <label for="print-agent-label" class="label">
         {{ t("printAgents.form.label") }}
       </label>
       <input
@@ -37,22 +116,20 @@
         v-model="form.label"
         data-testid="agent-label"
         required
+        autofocus
         maxlength="100"
-        class="mt-2 w-full"
+        class="w-full"
         :placeholder="t('printAgents.form.labelPlaceholder')"
       />
 
-      <label
-        for="print-agent-register"
-        class="mt-4 block text-sm font-semibold text-ios-text"
-      >
+      <label for="print-agent-register" class="label mt-4">
         {{ t("printAgents.form.register") }}
       </label>
       <select
         id="print-agent-register"
         v-model="form.registerId"
         data-testid="agent-register"
-        class="mt-2 w-full"
+        class="w-full"
       >
         <!-- 預設不綁：廚房出單機沒有收銀台，而那正是自動出單票的收件人 -->
         <option value="">{{ t("printAgents.form.registerNone") }}</option>
@@ -64,107 +141,59 @@
           {{ register.name }}
         </option>
       </select>
-      <p class="mt-2 text-xs text-ios-secondary">
+      <p class="mt-1 text-xs text-ios-secondary">
         {{ t("printAgents.form.registerHint") }}
       </p>
-
-      <button type="submit" data-testid="issue-submit" class="btn-primary mt-4">
-        {{ t("printAgents.form.submit") }}
-      </button>
-    </form>
-
-    <div
-      v-if="isLoading"
-      class="ui-panel p-8 text-center text-sm text-ios-secondary"
-    >
-      {{ t("common.loading") }}
-    </div>
-
-    <div
-      v-else-if="error"
-      data-testid="print-agents-error"
-      class="ui-panel p-8 text-center text-sm text-ios-error"
-    >
-      {{ error }}
-    </div>
-
-    <div
-      v-else-if="agents.length === 0"
-      data-testid="print-agents-empty"
-      class="ui-panel p-10 text-center"
-    >
-      <p class="text-sm font-semibold text-ios-text">
-        {{ t("printAgents.empty.title") }}
+      <p v-if="issueError" class="mt-3 text-sm text-ios-red" role="alert">
+        {{ issueError }}
       </p>
-      <p class="mt-2 text-sm text-ios-secondary">
-        {{ t("printAgents.empty.hint") }}
-      </p>
-    </div>
 
-    <ul v-else class="space-y-3">
-      <li
-        v-for="agent in agents"
-        :key="agent.id"
-        :data-status="agent.status"
-        data-testid="print-agent-row"
-        class="ui-panel p-4"
-      >
-        <div
-          class="ui-toolbar flex flex-wrap items-center justify-between gap-3"
+      <template #footer>
+        <button type="button" class="btn-secondary" @click="isIssuing = false">
+          {{ t("common.cancel") }}
+        </button>
+        <button
+          type="submit"
+          data-testid="issue-submit"
+          class="btn-primary"
+          :disabled="isSubmitting"
         >
-          <div class="min-w-0">
-            <div class="flex items-center gap-2">
-              <span
-                class="h-2.5 w-2.5 shrink-0 rounded-full"
-                :class="dotClass(agent.status)"
-                aria-hidden="true"
-              />
-              <p class="truncate text-sm font-semibold text-ios-text">
-                {{ agent.label }}
-              </p>
-            </div>
-            <p class="mt-1 text-sm text-ios-secondary">
-              {{ scopeLabel(agent) }} ·
-              {{ t(`printAgents.status.${agent.status}`) }}
-            </p>
-            <p class="mt-0.5 text-xs text-ios-secondary">
-              {{ printerLabel(agent) }} · {{ lastSeenLabel(agent) }}
-            </p>
-          </div>
-          <button
-            v-if="canManagePrintAgents"
-            type="button"
-            data-testid="revoke-agent"
-            class="btn-secondary btn-sm"
-            @click="revoke(agent)"
-          >
-            {{ t("printAgents.revoke") }}
-          </button>
-        </div>
-      </li>
-    </ul>
+          {{ t("printAgents.form.submit") }}
+        </button>
+      </template>
+    </AppDialog>
 
     <!-- 核發結果：明文金鑰只在這一次拿得到，關掉就沒了 -->
-    <div v-if="issuedKey" data-testid="issued-key" class="ui-panel p-4">
-      <p class="text-sm font-semibold text-ios-text">
-        {{ t("printAgents.issued.title") }}
-      </p>
-      <p class="mt-1 text-sm text-ios-warning">
+    <AppDialog
+      :open="issuedKey !== null"
+      :title="t('printAgents.issued.title')"
+      persistent
+      data-testid="issued-key"
+      @close="issuedKey = null"
+    >
+      <p class="text-sm text-ios-orange">
         {{ t("printAgents.issued.warning") }}
       </p>
-      <code
-        class="mt-3 block break-all rounded-xl bg-ios-bg p-3 text-sm text-ios-text"
-        >{{ issuedKey }}</code
-      >
-      <button type="button" class="btn-primary mt-3" @click="issuedKey = null">
-        {{ t("printAgents.issued.done") }}
-      </button>
-    </div>
+      <code class="mt-3 block break-all text-sm">{{ issuedKey }}</code>
+      <template #footer>
+        <button type="button" class="btn-secondary" @click="copy(issuedKey!)">
+          <ClipboardIcon class="h-4 w-4" aria-hidden="true" />
+          {{ t("printAgents.issued.copy") }}
+        </button>
+        <button type="button" class="btn-primary" @click="issuedKey = null">
+          {{ t("printAgents.issued.done") }}
+        </button>
+      </template>
+    </AppDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { useToast } from "vue-toastification";
+import { ClipboardIcon, PrinterIcon } from "@heroicons/vue/24/outline";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useI18n } from "@/i18n";
 import { posService } from "@/services/posService";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
@@ -177,6 +206,16 @@ import type {
 } from "@/services/posService";
 
 const { t } = useI18n();
+const toast = useToast();
+const { confirm } = useConfirmModal();
+const ENV_NAME = "PRINT_AGENT_CLOUD_KEY";
+/** `no_printer` is a warning, not an error: the agent is alive and queueing. */
+const STATUS_BADGE: Record<PrintAgentStatus, string> = {
+  online: "badge-success",
+  no_printer: "badge-warning",
+  offline: "badge-danger",
+  never_seen: "",
+};
 const authStore = useAuthStore();
 const canManagePrintAgents = computed(() =>
   authStore.hasPermission([UserRole.ADMIN, UserRole.OWNER]),
@@ -188,22 +227,16 @@ const isLoading = ref(true);
 const isIssuing = ref(false);
 const error = ref<string | null>(null);
 const issuedKey = ref<string | null>(null);
+const isSubmitting = ref(false);
+const issueError = ref("");
 const form = ref({ label: "", registerId: "" });
 
-/**
- * 狀態顏色只在這裡對應一次。`no_printer` 用警告色而不是錯誤色：代理是活的，
- * 出單佇列還在收工作，只是現在沒有印表機能吐紙。
- */
-function dotClass(status: PrintAgentStatus): string {
-  switch (status) {
-    case "online":
-      return "bg-ios-success";
-    case "no_printer":
-      return "bg-ios-warning";
-    case "offline":
-      return "bg-ios-error";
-    default:
-      return "bg-ios-tertiary";
+async function copy(text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.success(t("printAgents.copied"));
+  } catch {
+    toast.error(t("printAgents.copyFailed"));
   }
 }
 
@@ -269,8 +302,10 @@ const agentsPoller = createVisibilityAwarePoller({
 });
 
 async function issue(): Promise<void> {
-  if (!canManagePrintAgents.value) return;
+  if (!canManagePrintAgents.value || isSubmitting.value) return;
 
+  isSubmitting.value = true;
+  issueError.value = "";
   try {
     const issued = await posService.issuePrintAgent(
       {
@@ -284,17 +319,24 @@ async function issue(): Promise<void> {
     isIssuing.value = false;
     await load();
   } catch (cause) {
-    error.value =
+    // In the dialog, so the typed name and the list both stay.
+    issueError.value =
       cause instanceof Error ? cause.message : t("printAgents.issueFailed");
+  } finally {
+    isSubmitting.value = false;
   }
 }
 
 async function revoke(agent: PrintAgent): Promise<void> {
   if (!canManagePrintAgents.value) return;
 
-  if (!window.confirm(t("printAgents.revokeConfirm", { label: agent.label }))) {
-    return;
-  }
+  const confirmed = await confirm({
+    type: "danger",
+    title: t("printAgents.revoke"),
+    message: t("printAgents.revokeConfirm", { label: agent.label }),
+    confirmLabel: t("printAgents.revoke"),
+  });
+  if (!confirmed) return;
 
   try {
     await posService.revokePrintAgent(
@@ -303,8 +345,9 @@ async function revoke(agent: PrintAgent): Promise<void> {
     );
     await load();
   } catch (cause) {
-    error.value =
-      cause instanceof Error ? cause.message : t("printAgents.revokeFailed");
+    toast.error(
+      cause instanceof Error ? cause.message : t("printAgents.revokeFailed"),
+    );
   }
 }
 
