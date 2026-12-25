@@ -184,10 +184,8 @@ const viVN: Messages = {
     allStatus: "Tất cả trạng thái",
     statusActive: "Đang bán",
     statusInactive: "Ngừng bán",
-    actionUnpublish: "Ngừng bán",
     moreActions: "Thao tác khác",
     manageCategories: "Quản lý danh mục",
-    actionPublish: "Mở bán",
     available: "Còn hàng",
     soldOut: "Hết hàng",
     metrics: {
@@ -201,6 +199,9 @@ const viVN: Messages = {
     empty: {
       title: "Chưa có món ăn",
       subtitle: "Nhấn nút ở trên để thêm món ăn",
+      filteredTitle: "Không có món phù hợp",
+      filteredSubtitle: "Thử từ khóa khác hoặc xóa bộ lọc.",
+      clearFilters: "Xóa bộ lọc",
     },
     form: {
       originalPrice: "Giá gốc",
@@ -278,6 +279,16 @@ const viVN: Messages = {
       categoryVisible: "Hiện trên menu khách hàng",
       categoryVisibleHint: "Khách hàng có thể thấy danh mục này",
       categoryHiddenHint: "Ẩn với khách hàng — bạn vẫn có thể sửa ở đây",
+      sections: {
+        basics: "Thông tin cơ bản",
+        photo: "Ảnh",
+        pricing: "Giá và tình trạng bán",
+        more: "Thêm",
+      },
+      catalogType: "Loại",
+      typeDish: "Món ăn",
+      typeProduct: "Sản phẩm",
+      missingGroup: "Không tìm thấy nhóm tùy chọn",
     },
     upload: {
       selectFile: "Select file",
@@ -325,12 +336,10 @@ const viVN: Messages = {
       title: "Categories",
       add: "Add",
       allItems: "All Items",
-      totalItems: "{count} total",
       noItems: "No items yet",
-      allAvailable: "All available",
-      mixedStatus: "{available} available · {unavailable} unavailable",
       hidden: "Đã ẩn",
       hiddenHint: "Không hiển thị với khách",
+      soldOutCount: "{count} món hết hàng",
     },
     toast: {
       categoryCreated: "Category created",
@@ -340,6 +349,8 @@ const viVN: Messages = {
       itemUpdated: "Item updated",
       itemDeleted: "Item deleted",
       itemsImported: "Imported {count} items",
+      soldOut: "Đã đánh dấu “{name}” là hết hàng",
+      backInStock: "“{name}” đã bán trở lại",
     },
     errors: {
       fetchFailed: "Failed to load menu",
@@ -392,16 +403,22 @@ const viVN: Messages = {
     },
     itemsHeader: {
       filterAll: "All",
-      filterAvailable: "Available",
-      filterUnavailable: "Unavailable",
-      searchPlaceholder: "Search items...",
-      addItem: "Add Item",
       itemCount: "{count} items",
     },
-    stats: {
-      categories: "categories",
-      items: "items",
-      available: "available",
+    outOfStock: "Hết tồn kho",
+    filterLabel: "Lọc theo tình trạng bán",
+    discard: {
+      title: "Bỏ các thay đổi?",
+      message: "Nội dung bạn nhập chưa được lưu.",
+      confirm: "Bỏ thay đổi",
+      keep: "Tiếp tục sửa",
+    },
+    marketGap: {
+      title: "Thiếu sản phẩm trong tìm kiếm chợ",
+      body: "Thêm món hoặc sản phẩm và giữ trạng thái còn hàng để quán dễ xuất hiện khi tìm kiếm tại {market}.",
+      market: "chợ đêm/khu thương mại",
+      next: "Đã bổ sung sản phẩm cho {market}. Quay lại chất lượng công khai của chợ và dựng lại chỉ mục tìm kiếm để khách tìm thấy ngay.",
+      return: "Về chất lượng công khai của chợ",
     },
   },
   orders: {
@@ -5896,6 +5913,26 @@ const viVN: Messages = {
     quantity: "Số lượng",
     optional: "Tùy chọn",
     noRecipeEntries: "Chưa thêm nguyên liệu. Tìm và thêm nguyên liệu ở trên.",
+    empty: {
+      title: "Chưa có nguyên liệu",
+      description:
+        "Thêm nguyên liệu để theo dõi tồn kho, lập công thức và dự báo nhu cầu.",
+      filteredTitle: "Không có nguyên liệu phù hợp",
+      filteredDescription: "Thử từ khóa khác hoặc xóa bộ lọc.",
+      clearFilters: "Xóa bộ lọc",
+    },
+    toast: {
+      saved: "Đã lưu nguyên liệu",
+      deleted: "Đã xóa “{name}”",
+      imported: "Đã nhập {count} nguyên liệu",
+      stockAdjusted: "Đã cập nhật tồn kho",
+    },
+    saveFailed: "Không lưu được nguyên liệu",
+    deleteFailed: "Không xóa được nguyên liệu",
+    unitPlaceholder: "kg, g, ml, phần",
+    categoryPlaceholder: "Thịt, rau, gia vị",
+    bulkImportExample: "Ức gà,kg,Thịt,120,Tiệm thịt Vương,5,10",
+    bulkImportLineError: "Dòng {line}: cần có tên và đơn vị",
   },
   forecast: {
     generating: "Đang tạo…",

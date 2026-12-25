@@ -1,113 +1,128 @@
 <template>
-  <div
-    class="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
-    @click.self="$emit('close')"
+  <AppDialog
+    open
+    :title="
+      isEdit ? t('ingredients.editIngredient') : t('ingredients.addIngredient')
+    "
+    size="md"
+    form
+    persistent
+    style="z-index: 40"
+    @close="close"
+    @submit="handleSubmit"
   >
-    <div class="bg-white rounded-lg shadow-xl w-full max-w-lg p-6">
-      <h3 class="text-lg font-semibold mb-4">
-        {{
-          isEdit
-            ? t("ingredients.editIngredient")
-            : t("ingredients.addIngredient")
-        }}
-      </h3>
-
-      <form class="space-y-4" @submit.prevent="handleSubmit">
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">
-              {{ t("ingredients.name") }} *
-            </label>
-            <input v-model="form.name" type="text" required class="w-full" />
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">
-              {{ t("ingredients.unit") }} *
-            </label>
-            <input
-              v-model="form.unit"
-              type="text"
-              required
-              placeholder="kg, g, ml, 份"
-              class="w-full"
-            />
-          </div>
+    <div class="space-y-4">
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label class="label" for="ingredient-name">
+            {{ t("ingredients.name") }} *
+          </label>
+          <input
+            id="ingredient-name"
+            v-model="form.name"
+            type="text"
+            required
+            autofocus
+            class="w-full"
+          />
         </div>
-
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">
-              {{ t("ingredients.category") }}
-            </label>
-            <input
-              v-model="form.category"
-              type="text"
-              placeholder="肉類、蔬菜、調味料"
-              class="w-full"
-            />
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">
-              {{ t("ingredients.supplier") }}
-            </label>
-            <input v-model="form.supplier" type="text" class="w-full" />
-          </div>
+        <div>
+          <label class="label" for="ingredient-unit">
+            {{ t("ingredients.unit") }} *
+          </label>
+          <input
+            id="ingredient-unit"
+            v-model="form.unit"
+            type="text"
+            required
+            :placeholder="t('ingredients.unitPlaceholder')"
+            class="w-full"
+          />
         </div>
-
-        <div class="grid grid-cols-3 gap-4">
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">
-              {{ t("ingredients.costPerUnit") }}
-            </label>
-            <input
-              v-model.number="form.costPerUnit"
-              type="number"
-              step="0.01"
-              min="0"
-              class="w-full"
-            />
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">
-              {{ t("ingredients.currentStock") }}
-            </label>
-            <input
-              v-model.number="form.currentStock"
-              type="number"
-              step="0.01"
-              min="0"
-              class="w-full"
-            />
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">
-              {{ t("ingredients.minStock") }}
-            </label>
-            <input
-              v-model.number="form.minStockLevel"
-              type="number"
-              step="0.01"
-              min="0"
-              class="w-full"
-            />
-          </div>
+        <div>
+          <label class="label" for="ingredient-category">
+            {{ t("ingredients.category") }}
+          </label>
+          <input
+            id="ingredient-category"
+            v-model="form.category"
+            type="text"
+            :placeholder="t('ingredients.categoryPlaceholder')"
+            class="w-full"
+          />
         </div>
-
-        <div class="flex justify-end gap-3 pt-4 border-t">
-          <button type="button" class="btn-secondary" @click="$emit('close')">
-            {{ t("common.cancel") }}
-          </button>
-          <button type="submit" class="btn-primary" :disabled="submitting">
-            {{ submitting ? t("common.submitting") : t("common.save") }}
-          </button>
+        <div>
+          <label class="label" for="ingredient-supplier">
+            {{ t("ingredients.supplier") }}
+          </label>
+          <input
+            id="ingredient-supplier"
+            v-model="form.supplier"
+            type="text"
+            class="w-full"
+          />
         </div>
-      </form>
+      </div>
+      <div class="grid gap-4 sm:grid-cols-3">
+        <div>
+          <label class="label" for="ingredient-costPerUnit">
+            {{ t("ingredients.costPerUnit") }} ({{ currencySymbol }})
+          </label>
+          <input
+            id="ingredient-costPerUnit"
+            v-model.number="form.costPerUnit"
+            type="number"
+            step="0.01"
+            min="0"
+            class="w-full"
+          />
+        </div>
+        <div>
+          <label class="label" for="ingredient-currentStock">
+            {{ t("ingredients.currentStock") }}
+          </label>
+          <input
+            id="ingredient-currentStock"
+            v-model.number="form.currentStock"
+            type="number"
+            step="0.01"
+            min="0"
+            class="w-full"
+          />
+        </div>
+        <div>
+          <label class="label" for="ingredient-minStock">
+            {{ t("ingredients.minStock") }}
+          </label>
+          <input
+            id="ingredient-minStock"
+            v-model.number="form.minStockLevel"
+            type="number"
+            step="0.01"
+            min="0"
+            class="w-full"
+          />
+        </div>
+      </div>
+      <p v-if="error" class="ui-field-error" role="alert">{{ error }}</p>
     </div>
-  </div>
+
+    <template #footer>
+      <button type="button" class="btn-secondary" @click="close">
+        {{ t("common.cancel") }}
+      </button>
+      <button type="submit" class="btn-primary" :disabled="submitting">
+        {{ submitting ? t("common.submitting") : t("common.save") }}
+      </button>
+    </template>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from "vue";
+import { reactive } from "vue";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import { useDiscardGuard } from "@/components/menu/discardGuard";
+import { useCurrency } from "@/composables/useCurrency";
 import { useI18n } from "@/i18n";
 import type {
   IngredientDefinitionResponse,
@@ -119,6 +134,8 @@ const { t } = useI18n();
 
 const props = defineProps<{
   ingredient?: IngredientDefinitionResponse;
+  submitting?: boolean;
+  error?: string;
 }>();
 
 const emit = defineEmits<{
@@ -127,7 +144,7 @@ const emit = defineEmits<{
 }>();
 
 const isEdit = !!props.ingredient;
-const submitting = ref(false);
+const { currencySymbol } = useCurrency();
 
 // `|| undefined` treated a stored 0 as absent, so an ingredient at zero stock
 // opened with a blank field -- precisely the case the owner is looking at.
@@ -163,17 +180,20 @@ function optionalStock(value: number | string | undefined) {
   return typeof value === "number" ? value : Number(value);
 }
 
-async function handleSubmit() {
-  submitting.value = true;
-  try {
-    emit("save", {
-      ...form,
-      costPerUnit: optionalNumber(form.costPerUnit),
-      minStockLevel: optionalNumber(form.minStockLevel),
-      currentStock: optionalStock(form.currentStock),
-    });
-  } finally {
-    submitting.value = false;
-  }
+function handleSubmit() {
+  if (props.submitting) return;
+  emit("save", {
+    ...form,
+    costPerUnit: optionalNumber(form.costPerUnit),
+    minStockLevel: optionalNumber(form.minStockLevel),
+    currentStock: optionalStock(form.currentStock),
+  });
+}
+
+const opened = JSON.stringify(form);
+const mayDiscard = useDiscardGuard();
+async function close() {
+  if (props.submitting) return;
+  if (await mayDiscard(JSON.stringify(form) !== opened)) emit("close");
 }
 </script>

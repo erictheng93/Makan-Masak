@@ -1,122 +1,123 @@
 <template>
-  <div class="ui-panel overflow-hidden">
-    <table class="min-w-full divide-y divide-gray-200">
-      <thead class="bg-gray-50">
+  <!-- Phones and tablets: one block per ingredient. -->
+  <ul
+    v-if="isCompact"
+    class="divide-y divide-ios-separator border-t border-ios-separator"
+  >
+    <li v-for="item in items" :key="item.id" class="p-4">
+      <div class="flex items-baseline justify-between gap-3">
+        <span class="min-w-0 break-words text-sm font-semibold">{{
+          item.name
+        }}</span>
+        <span
+          class="whitespace-nowrap text-sm font-semibold tabular-nums"
+          :class="isLowStock(item) && 'text-ios-orange'"
+          :data-stock-state="stockState(item)"
+        >
+          {{ item.currentStock ?? "-" }} {{ item.unit }}
+          <span v-if="isLowStock(item)" class="badge badge-warning ms-1">
+            {{ t("ingredients.lowStock") }}
+          </span>
+        </span>
+      </div>
+      <p class="mt-1 text-xs text-ios-secondary">
+        {{ details(item) }}
+      </p>
+      <div class="mt-3 flex gap-2">
+        <button
+          type="button"
+          class="btn-secondary flex-1"
+          :data-testid="`adjust-stock-${item.id}`"
+          @click="$emit('adjust', item)"
+        >
+          {{ t("ingredients.adjustStock") }}
+        </button>
+        <button
+          type="button"
+          class="btn-secondary btn-icon"
+          :aria-label="`${t('common.edit')} ${item.name}`"
+          @click="$emit('edit', item)"
+        >
+          <PencilIcon class="h-4 w-4" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          class="btn-secondary btn-icon text-ios-red"
+          :aria-label="`${t('common.delete')} ${item.name}`"
+          @click="$emit('delete', item)"
+        >
+          <TrashIcon class="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+    </li>
+  </ul>
+
+  <div v-else class="ui-table-scroll">
+    <table>
+      <thead>
         <tr>
-          <th
-            class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase"
-          >
-            {{ t("ingredients.name") }}
-          </th>
-          <th
-            class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase"
-          >
-            {{ t("ingredients.unit") }}
-          </th>
-          <th
-            class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase"
-          >
-            {{ t("ingredients.category") }}
-          </th>
-          <th
-            class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase"
-          >
-            {{ t("ingredients.costPerUnit") }}
-          </th>
-          <th
-            class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase"
-          >
-            {{ t("ingredients.supplier") }}
-          </th>
-          <th
-            class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase"
-          >
-            {{ t("ingredients.currentStock") }}
-          </th>
-          <th
-            class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase"
-          >
-            {{ t("ingredients.minStock") }}
-          </th>
-          <th
-            class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase"
-          >
-            {{ t("common.actions") }}
+          <th>{{ t("ingredients.name") }}</th>
+          <th>{{ t("ingredients.category") }}</th>
+          <th>{{ t("ingredients.supplier") }}</th>
+          <th class="!text-end">{{ t("ingredients.costPerUnit") }}</th>
+          <th class="!text-end">{{ t("ingredients.currentStock") }}</th>
+          <th class="!text-end">{{ t("ingredients.minStock") }}</th>
+          <th>
+            <span class="sr-only">{{ t("common.actions") }}</span>
           </th>
         </tr>
       </thead>
-      <tbody class="bg-white divide-y divide-gray-200">
-        <tr v-for="item in items" :key="item.id" class="hover:bg-gray-50">
-          <td
-            class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900"
-          >
-            {{ item.name }}
-          </td>
-          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-            {{ item.unit }}
-          </td>
-          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-            {{ item.category || "-" }}
-          </td>
-          <td
-            class="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-500"
-          >
-            <!-- Hardcoded "$" with two decimals rendered a NT$60 cost as
-                 $60.00. TWD is a zero-decimal NT$ currency; formatPrice knows
-                 that and every other configured currency. -->
+      <tbody>
+        <tr v-for="item in items" :key="item.id">
+          <td class="font-medium">{{ item.name }}</td>
+          <td class="text-ios-secondary">{{ item.category || "-" }}</td>
+          <td class="text-ios-secondary">{{ item.supplier || "-" }}</td>
+          <td class="whitespace-nowrap !text-end">
             {{ item.costPerUnit != null ? formatPrice(item.costPerUnit) : "-" }}
           </td>
-          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-            {{ item.supplier || "-" }}
-          </td>
           <td
-            class="px-6 py-4 whitespace-nowrap text-sm text-right font-medium"
-            :class="stockColor(item)"
-            :data-stock-state="
-              item.currentStock == null
-                ? 'unknown'
-                : isLowStock(item)
-                  ? 'low'
-                  : 'ok'
-            "
+            class="whitespace-nowrap !text-end font-medium"
+            :class="isLowStock(item) && 'text-ios-orange'"
+            :data-stock-state="stockState(item)"
           >
-            {{ item.currentStock != null ? item.currentStock : "-" }}
-            <!-- Red text was the only signal, which a colour-blind owner
-                 cannot read and a screen reader never announces. -->
-            <span
-              v-if="isLowStock(item)"
-              class="ml-2 inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700"
-            >
+            <!-- Colour alone would say nothing to a colour-blind owner. -->
+            <span v-if="isLowStock(item)" class="badge badge-warning me-2">
               {{ t("ingredients.lowStock") }}
             </span>
+            {{ item.currentStock ?? "-" }} {{ item.unit }}
           </td>
-          <td
-            class="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-500"
-          >
-            {{ item.minStockLevel != null ? item.minStockLevel : "-" }}
+          <td class="whitespace-nowrap !text-end text-ios-secondary">
+            {{ item.minStockLevel ?? "-" }}
           </td>
-          <td class="px-6 py-4 whitespace-nowrap text-center">
-            <button
-              class="btn-ghost mr-3"
-              :data-testid="`adjust-stock-${item.id}`"
-              @click="$emit('adjust', item)"
-            >
-              {{ t("ingredients.adjustStock") }}
-            </button>
-            <button class="btn-ghost mr-3" @click="$emit('edit', item)">
-              {{ t("common.edit") }}
-            </button>
-            <button
-              class="btn-ghost text-ios-red"
-              @click="$emit('delete', item)"
-            >
-              {{ t("common.delete") }}
-            </button>
-          </td>
-        </tr>
-        <tr v-if="items.length === 0">
-          <td colspan="8" class="px-6 py-8 text-center text-gray-500">
-            {{ t("common.noData") }}
+          <td>
+            <div class="flex items-center justify-end gap-1">
+              <button
+                type="button"
+                class="btn-secondary btn-sm"
+                :data-testid="`adjust-stock-${item.id}`"
+                @click="$emit('adjust', item)"
+              >
+                {{ t("ingredients.adjustStock") }}
+              </button>
+              <button
+                type="button"
+                class="btn-ghost btn-icon"
+                :title="t('common.edit')"
+                :aria-label="`${t('common.edit')} ${item.name}`"
+                @click="$emit('edit', item)"
+              >
+                <PencilIcon class="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                class="btn-ghost btn-icon"
+                :title="t('common.delete')"
+                :aria-label="`${t('common.delete')} ${item.name}`"
+                @click="$emit('delete', item)"
+              >
+                <TrashIcon class="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
           </td>
         </tr>
       </tbody>
@@ -125,7 +126,9 @@
 </template>
 
 <script setup lang="ts">
+import { PencilIcon, TrashIcon } from "@heroicons/vue/24/outline";
 import { useI18n } from "@/i18n";
+import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import { useCurrency } from "@/composables/useCurrency";
 import type { IngredientDefinitionResponse } from "@makanmasak/shared-types";
 
@@ -136,6 +139,7 @@ defineProps<{
 }>();
 
 const { formatPrice } = useCurrency();
+const isCompact = useIsCompactViewport();
 
 defineEmits<{
   edit: [item: IngredientDefinitionResponse];
@@ -156,8 +160,24 @@ function isLowStock(item: IngredientDefinitionResponse): boolean {
   );
 }
 
-function stockColor(item: IngredientDefinitionResponse): string {
-  if (item.currentStock == null) return "text-gray-500";
-  return isLowStock(item) ? "text-red-600" : "text-green-600";
+function stockState(item: IngredientDefinitionResponse) {
+  if (item.currentStock == null) return "unknown";
+  return isLowStock(item) ? "low" : "ok";
+}
+
+/** The cost, minimum, category and supplier that exist, on one line. */
+function details(item: IngredientDefinitionResponse): string {
+  return [
+    item.category,
+    item.supplier,
+    item.costPerUnit != null
+      ? `${t("ingredients.costPerUnit")} ${formatPrice(item.costPerUnit)}`
+      : null,
+    item.minStockLevel != null
+      ? `${t("ingredients.minStock")} ${item.minStockLevel}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 </script>

@@ -2,111 +2,148 @@
   <div class="ui-page">
     <div class="ui-page-heading">
       <div>
-        <h1>
-          {{ t("ingredients.title") }}
-        </h1>
+        <h1>{{ t("ingredients.title") }}</h1>
         <p>{{ t("ingredients.subtitle") }}</p>
       </div>
-      <div class="ui-toolbar">
-        <button class="btn-primary" @click="showForm = true">
-          {{ t("ingredients.addIngredient") }}
-        </button>
+      <div class="flex flex-wrap gap-2">
         <button
+          type="button"
           class="btn-secondary"
           data-testid="open-recipes"
           @click="openRecipes"
         >
           {{ t("ingredients.recipes") }}
         </button>
-        <button class="btn-secondary" @click="showBulkImport = true">
+        <button type="button" class="btn-secondary" @click="openBulkImport">
           {{ t("common.import") }}
+        </button>
+        <button type="button" class="btn-primary" @click="showForm = true">
+          <PlusIcon class="h-4 w-4" aria-hidden="true" />
+          {{ t("ingredients.addIngredient") }}
         </button>
       </div>
     </div>
 
-    <!-- Search & Filter -->
-    <div class="ui-toolbar flex flex-wrap gap-4 items-center">
-      <label
-        class="flex items-center gap-2 text-sm text-gray-700 whitespace-nowrap"
-      >
-        <input
-          v-model="lowStockOnly"
-          type="checkbox"
-          data-testid="low-stock-filter"
-          @change="
-            page = 1;
-            loadIngredients();
-          "
-        />
-        {{ t("ingredients.lowStockOnly") }}
-      </label>
-      <input
-        v-model="searchQuery"
-        type="text"
-        :placeholder="t('common.search')"
-        class="flex-1"
-        @input="debouncedLoad"
-      />
-      <select v-model="categoryFilter" @change="loadIngredients">
-        <option value="">{{ t("ingredients.allCategories") }}</option>
-        <option v-for="cat in categories" :key="cat" :value="cat">
-          {{ cat }}
-        </option>
-      </select>
-    </div>
+    <section class="ui-panel">
+      <div class="ui-toolbar p-4">
+        <div class="relative min-w-56 flex-1">
+          <MagnifyingGlassIcon
+            class="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-ios-tertiary"
+            aria-hidden="true"
+          />
+          <input
+            v-model="searchQuery"
+            type="search"
+            :placeholder="t('common.search')"
+            :aria-label="t('common.search')"
+            class="w-full !pl-10"
+            @input="debouncedLoad"
+          />
+        </div>
+        <select
+          v-model="categoryFilter"
+          :aria-label="t('ingredients.category')"
+          @change="reload"
+        >
+          <option value="">{{ t("ingredients.allCategories") }}</option>
+          <option v-for="cat in categories" :key="cat" :value="cat">
+            {{ cat }}
+          </option>
+        </select>
+        <label class="flex min-h-11 items-center gap-2 text-sm">
+          {{ t("ingredients.lowStockOnly") }}
+          <input
+            v-model="lowStockOnly"
+            type="checkbox"
+            role="switch"
+            class="ui-switch"
+            data-testid="low-stock-filter"
+            @change="reload"
+          />
+        </label>
+      </div>
 
-    <!-- Loading -->
-    <div v-if="loading" class="flex justify-center py-16">
+      <div v-if="loadError" class="ui-empty-state" role="alert">
+        <p class="text-sm">{{ loadError }}</p>
+        <button type="button" class="btn-secondary" @click="loadIngredients">
+          {{ t("common.retry") }}
+        </button>
+      </div>
+
       <div
-        class="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600"
-      ></div>
-    </div>
-
-    <!-- Table -->
-    <IngredientTable
-      v-else
-      :items="ingredients"
-      @edit="editIngredient"
-      @delete="confirmDelete"
-      @adjust="openAdjust"
-    />
-
-    <!-- Pagination -->
-    <div v-if="total > limit" class="flex justify-center gap-2">
-      <button
-        :disabled="page <= 1"
-        class="btn-secondary btn-sm"
-        @click="
-          page--;
-          loadIngredients();
-        "
+        v-else-if="loading && !ingredients.length"
+        class="space-y-3 p-4 pt-0"
+        role="status"
+        :aria-label="t('common.loading')"
       >
-        {{ t("common.previous") }}
-      </button>
-      <span class="px-3 py-1 text-sm text-gray-600">
-        {{ page }} / {{ Math.ceil(total / limit) }}
-      </span>
-      <button
-        :disabled="page >= Math.ceil(total / limit)"
-        class="btn-secondary btn-sm"
-        @click="
-          page++;
-          loadIngredients();
-        "
-      >
-        {{ t("common.next") }}
-      </button>
-    </div>
+        <div v-for="n in 6" :key="n" class="ui-skeleton h-12" />
+      </div>
 
-    <!-- Add/Edit Form Modal -->
+      <div v-else-if="!ingredients.length" class="ui-empty-state">
+        <ArchiveBoxIcon aria-hidden="true" />
+        <h2>
+          {{
+            t(
+              hasFilters
+                ? "ingredients.empty.filteredTitle"
+                : "ingredients.empty.title",
+            )
+          }}
+        </h2>
+        <p class="text-sm text-ios-secondary">
+          {{
+            t(
+              hasFilters
+                ? "ingredients.empty.filteredDescription"
+                : "ingredients.empty.description",
+            )
+          }}
+        </p>
+        <button
+          v-if="hasFilters"
+          type="button"
+          class="btn-secondary mt-2"
+          @click="clearFilters"
+        >
+          {{ t("ingredients.empty.clearFilters") }}
+        </button>
+        <button
+          v-else
+          type="button"
+          class="btn-secondary mt-2"
+          @click="showForm = true"
+        >
+          {{ t("ingredients.addIngredient") }}
+        </button>
+      </div>
+
+      <IngredientTable
+        v-else
+        :items="ingredients"
+        @edit="editIngredient"
+        @delete="confirmDelete"
+        @adjust="openAdjust"
+      />
+
+      <ListPagination
+        class="border-t border-ios-separator"
+        :page="page"
+        :pages="Math.ceil(total / limit)"
+        :total="total"
+        test-id="admin-ingredients"
+        @change="goToPage"
+      />
+    </section>
+
     <IngredientForm
       v-if="showForm"
       :ingredient="editingIngredient"
+      :submitting="saving"
+      :error="saveError"
       @close="closeForm"
       @save="handleSave"
     />
 
-    <!-- Bulk Import Modal -->
     <BulkImportDialog
       v-if="showBulkImport"
       :submitting="bulkImporting"
@@ -115,61 +152,56 @@
       @import="handleBulkImport"
     />
 
-    <!-- Dish picker for recipe editing. RecipeEditor was a complete component
-         that nothing imported, so menu_item_ingredients had no writer at all
-         and every ingredient forecast came back empty. -->
-    <div
-      v-if="showRecipes"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
-      @click.self="showRecipes = false"
+    <!-- Dish picker for recipe editing: without it menu_item_ingredients has no
+         writer and every ingredient forecast comes back empty. Below the
+         editor, which opens on top of it. -->
+    <AppDialog
+      :open="showRecipes"
+      :title="t('ingredients.recipes')"
+      style="z-index: 30"
+      @close="showRecipes = false"
     >
-      <div class="ui-panel bg-white rounded-2xl shadow-xl w-full max-w-lg p-6">
-        <div class="ui-toolbar flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-gray-900">
-            {{ t("ingredients.recipes") }}
-          </h3>
-          <button class="btn-ghost" @click="showRecipes = false">✕</button>
-        </div>
-
-        <p
-          v-if="recipeError"
-          data-testid="recipe-error"
-          role="alert"
-          class="text-sm text-red-700 py-3"
-        >
-          {{ recipeError }}
-        </p>
-        <p v-if="recipesLoading" class="text-sm text-gray-500 py-6 text-center">
-          {{ t("common.loading") }}
-        </p>
-        <p
-          v-else-if="menuItems.length === 0 && !recipeError"
-          class="text-sm text-gray-500 py-6 text-center"
-        >
-          {{ t("ingredients.noMenuItems") }}
-        </p>
-        <ul
-          v-else-if="menuItems.length > 0"
-          class="max-h-80 overflow-y-auto divide-y divide-gray-100"
-        >
-          <li v-for="item in menuItems" :key="item.id">
-            <button
-              class="ui-toolbar w-full flex items-center justify-between px-2 py-3 text-left hover:bg-gray-50"
-              :data-testid="`edit-recipe-${item.id}`"
-              @click="editRecipe(item)"
-            >
-              <span class="text-sm text-gray-900">{{ item.name }}</span>
-              <span
-                v-if="missingRecipeIds.has(item.id)"
-                class="ml-2 inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700"
-              >
-                {{ t("ingredients.noRecipe") }}
-              </span>
-            </button>
-          </li>
-        </ul>
+      <p
+        v-if="recipeError"
+        data-testid="recipe-error"
+        role="alert"
+        class="ui-field-error py-2"
+      >
+        {{ recipeError }}
+      </p>
+      <div
+        v-if="recipesLoading"
+        class="space-y-2"
+        role="status"
+        :aria-label="t('common.loading')"
+      >
+        <div v-for="n in 4" :key="n" class="ui-skeleton h-11" />
       </div>
-    </div>
+      <p
+        v-else-if="menuItems.length === 0 && !recipeError"
+        class="py-6 text-center text-sm text-ios-secondary"
+      >
+        {{ t("ingredients.noMenuItems") }}
+      </p>
+      <ul v-else-if="menuItems.length > 0">
+        <li v-for="item in menuItems" :key="item.id">
+          <button
+            type="button"
+            class="ui-menu-item justify-between"
+            :data-testid="`edit-recipe-${item.id}`"
+            @click="editRecipe(item)"
+          >
+            <span>{{ item.name }}</span>
+            <span
+              v-if="missingRecipeIds.has(item.id)"
+              class="badge badge-warning"
+            >
+              {{ t("ingredients.noRecipe") }}
+            </span>
+          </button>
+        </li>
+      </ul>
+    </AppDialog>
 
     <StockAdjustDialog
       v-if="adjustingIngredient"
@@ -197,6 +229,14 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from "vue";
 import { useI18n } from "@/i18n";
+import { useToast } from "vue-toastification";
+import {
+  ArchiveBoxIcon,
+  MagnifyingGlassIcon,
+  PlusIcon,
+} from "@heroicons/vue/24/outline";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import ListPagination from "@/components/common/ListPagination.vue";
 import { useAuthStore } from "@/stores/auth";
 import { ingredientApi } from "@/services/ingredientApi";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
@@ -217,6 +257,7 @@ import type {
 } from "@makanmasak/shared-types";
 
 const { t } = useI18n();
+const toast = useToast();
 const { confirm: confirmModal } = useConfirmModal();
 const authStore = useAuthStore();
 const restaurantId = computed(() => authStore.restaurantId || "");
@@ -234,6 +275,35 @@ const showForm = ref(false);
 const showBulkImport = ref(false);
 const bulkImporting = ref(false);
 const importError = ref("");
+const saving = ref(false);
+const saveError = ref("");
+const loadError = ref("");
+
+function openBulkImport() {
+  importError.value = "";
+  showBulkImport.value = true;
+}
+
+const hasFilters = computed(
+  () => !!(searchQuery.value || categoryFilter.value || lowStockOnly.value),
+);
+
+function reload() {
+  page.value = 1;
+  return loadIngredients();
+}
+
+function clearFilters() {
+  searchQuery.value = "";
+  categoryFilter.value = "";
+  lowStockOnly.value = false;
+  return reload();
+}
+
+function goToPage(next: number) {
+  page.value = next;
+  return loadIngredients();
+}
 
 const adjustingIngredient = ref<IngredientDefinitionResponse | undefined>();
 const adjusting = ref(false);
@@ -259,6 +329,7 @@ async function handleAdjust(input: {
       input,
     );
     adjustingIngredient.value = undefined;
+    toast.success(t("ingredients.toast.stockAdjusted"));
     await loadIngredients();
   } catch (error) {
     console.error("Failed to adjust stock:", error);
@@ -383,6 +454,7 @@ function debouncedLoad() {
 async function loadIngredients() {
   if (!restaurantId.value) return;
   loading.value = true;
+  loadError.value = "";
   try {
     const result = await ingredientApi.list(restaurantId.value, {
       page: page.value,
@@ -395,6 +467,9 @@ async function loadIngredients() {
     total.value = result.total;
   } catch (error) {
     console.error("Failed to load ingredients:", error);
+    loadError.value = resolveUserFacingError(error, t, {
+      fallbackKey: "common.loadFailed",
+    }).message;
   } finally {
     loading.value = false;
   }
@@ -417,10 +492,13 @@ function editIngredient(item: IngredientDefinitionResponse) {
 function closeForm() {
   showForm.value = false;
   editingIngredient.value = undefined;
+  saveError.value = "";
 }
 
 async function handleSave(data: IngredientFormPayload) {
-  if (!restaurantId.value) return;
+  if (!restaurantId.value || saving.value) return;
+  saving.value = true;
+  saveError.value = "";
   try {
     if (editingIngredient.value) {
       // Editing: null is meaningful here, it clears the column.
@@ -439,10 +517,16 @@ async function handleSave(data: IngredientFormPayload) {
       );
     }
     closeForm();
+    toast.success(t("ingredients.toast.saved"));
     await loadIngredients();
     await loadCategories();
   } catch (error) {
     console.error("Failed to save ingredient:", error);
+    saveError.value = resolveUserFacingError(error, t, {
+      fallbackKey: "ingredients.saveFailed",
+    }).message;
+  } finally {
+    saving.value = false;
   }
 }
 
@@ -456,9 +540,15 @@ async function confirmDelete(item: IngredientDefinitionResponse) {
   if (!confirmed) return;
   try {
     await ingredientApi.remove(restaurantId.value, item.id);
+    toast.success(t("ingredients.toast.deleted", { name: item.name }));
     await loadIngredients();
   } catch (error) {
     console.error("Failed to delete ingredient:", error);
+    toast.error(
+      resolveUserFacingError(error, t, {
+        fallbackKey: "ingredients.deleteFailed",
+      }).message,
+    );
   }
 }
 
@@ -469,6 +559,7 @@ async function handleBulkImport(items: CreateIngredientRequest[]) {
   try {
     await ingredientApi.bulkImport(restaurantId.value, items);
     showBulkImport.value = false;
+    toast.success(t("ingredients.toast.imported", { count: items.length }));
     await loadIngredients();
     await loadCategories();
   } catch (error) {

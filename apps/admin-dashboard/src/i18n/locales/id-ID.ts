@@ -185,10 +185,8 @@ const idID: Messages = {
     allStatus: "Semua Status",
     statusActive: "Aktif",
     statusInactive: "Nonaktif",
-    actionUnpublish: "Hentikan penjualan",
     moreActions: "Tindakan lainnya",
     manageCategories: "Kelola kategori",
-    actionPublish: "Jual kembali",
     available: "Tersedia",
     soldOut: "Habis",
     metrics: {
@@ -202,6 +200,9 @@ const idID: Messages = {
     empty: {
       title: "Belum Ada Menu",
       subtitle: "Klik tombol di atas untuk menambahkan menu",
+      filteredTitle: "Tidak ada menu yang cocok",
+      filteredSubtitle: "Coba kata lain atau hapus saringan.",
+      clearFilters: "Hapus saringan",
     },
     form: {
       originalPrice: "Harga Asli",
@@ -280,6 +281,16 @@ const idID: Messages = {
       categoryVisibleHint: "Pelanggan dapat melihat kategori ini",
       categoryHiddenHint:
         "Disembunyikan dari pelanggan — tetap bisa diedit di sini",
+      sections: {
+        basics: "Informasi dasar",
+        photo: "Foto",
+        pricing: "Harga dan ketersediaan",
+        more: "Lainnya",
+      },
+      catalogType: "Jenis",
+      typeDish: "Hidangan",
+      typeProduct: "Produk",
+      missingGroup: "Grup opsi tidak ditemukan",
     },
     upload: {
       selectFile: "Select file",
@@ -329,12 +340,10 @@ const idID: Messages = {
       title: "Categories",
       add: "Add",
       allItems: "All Items",
-      totalItems: "{count} total",
       noItems: "No items yet",
-      allAvailable: "All available",
-      mixedStatus: "{available} available · {unavailable} unavailable",
       hidden: "Disembunyikan",
       hiddenHint: "Tidak ditampilkan ke pelanggan",
+      soldOutCount: "{count} menu habis",
     },
     toast: {
       categoryCreated: "Category created",
@@ -344,6 +353,8 @@ const idID: Messages = {
       itemUpdated: "Item updated",
       itemDeleted: "Item deleted",
       itemsImported: "Imported {count} items",
+      soldOut: "“{name}” ditandai habis",
+      backInStock: "“{name}” tersedia kembali",
     },
     errors: {
       fetchFailed: "Failed to load menu",
@@ -397,16 +408,22 @@ const idID: Messages = {
     },
     itemsHeader: {
       filterAll: "All",
-      filterAvailable: "Available",
-      filterUnavailable: "Unavailable",
-      searchPlaceholder: "Search items...",
-      addItem: "Add Item",
       itemCount: "{count} items",
     },
-    stats: {
-      categories: "categories",
-      items: "items",
-      available: "available",
+    outOfStock: "Stok kosong",
+    filterLabel: "Saring menurut ketersediaan",
+    discard: {
+      title: "Buang perubahan?",
+      message: "Isian Anda belum disimpan.",
+      confirm: "Buang",
+      keep: "Lanjut mengedit",
+    },
+    marketGap: {
+      title: "Produk belum muncul di pencarian pasar",
+      body: "Tambahkan menu atau produk dan biarkan tersedia agar toko lebih mudah muncul di pencarian {market}.",
+      market: "pasar malam/kawasan niaga",
+      next: "Data produk untuk {market} sudah lengkap. Kembali ke kualitas publik pasar dan bangun ulang indeks pencarian agar pelanggan langsung menemukannya.",
+      return: "Kembali ke kualitas publik pasar",
     },
   },
   orders: {
@@ -5929,6 +5946,26 @@ const idID: Messages = {
     quantity: "Jumlah",
     optional: "Opsional",
     noRecipeEntries: "Belum ada bahan. Cari dan tambahkan bahan di atas.",
+    empty: {
+      title: "Belum ada bahan",
+      description:
+        "Tambahkan bahan untuk memantau stok, membuat resep, dan memperkirakan kebutuhan.",
+      filteredTitle: "Tidak ada bahan yang cocok",
+      filteredDescription: "Coba kata lain atau hapus saringan.",
+      clearFilters: "Hapus saringan",
+    },
+    toast: {
+      saved: "Bahan disimpan",
+      deleted: "“{name}” dihapus",
+      imported: "{count} bahan diimpor",
+      stockAdjusted: "Stok diperbarui",
+    },
+    saveFailed: "Bahan gagal disimpan",
+    deleteFailed: "Bahan gagal dihapus",
+    unitPlaceholder: "kg, g, ml, porsi",
+    categoryPlaceholder: "Daging, sayur, bumbu",
+    bulkImportExample: "Dada ayam,kg,Daging,120,Toko Daging Wang,5,10",
+    bulkImportLineError: "Baris {line}: nama dan satuan wajib diisi",
   },
   forecast: {
     generating: "Membuat…",

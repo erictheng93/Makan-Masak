@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 
-import { mount, type VueWrapper } from "@vue/test-utils";
+import { config, mount, type VueWrapper } from "@vue/test-utils";
 import { computed, nextTick, ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MenuView from "./MenuView.vue";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import ImageAssistedMenuImport from "@/components/menu/ImageAssistedMenuImport.vue";
 import type { ImageVariants } from "@/composables/useImageUpload";
 import type { MenuItemData } from "@/composables/useMenuManagement";
@@ -114,7 +115,11 @@ const selectedCategoryId = ref<number | null>(null);
 vi.mock("@/i18n", () => ({
   useI18n: () => ({
     t: (key: string, params?: Record<string, unknown>) =>
-      params?.count ? `${key} ${params.count}` : key,
+      params?.count
+        ? `${key} ${params.count}`
+        : params?.market
+          ? `${key} ${params.market}`
+          : key,
     locale: ref("zh-TW"),
   }),
 }));
@@ -194,6 +199,9 @@ vi.mock("@/utils/authTokenProvider", () => ({
   getAuthToken: () => "test-token",
 }));
 
+// Dialogs teleport to <body>; keep them inside the wrapper.
+config.global.stubs = { teleport: true };
+
 describe("MenuView", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -219,6 +227,80 @@ describe("MenuView", () => {
     clearRestaurantCurrency();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+  });
+
+  describe("closing the dish form", () => {
+    const confirmation = useConfirmModal();
+    const open = (wrapper: ReturnType<typeof mountMenuView>) =>
+      wrapper.find('[data-testid="item-modal"]').exists();
+    const close = async (wrapper: ReturnType<typeof mountMenuView>) => {
+      await wrapper
+        .get('[data-testid="item-modal"] header button')
+        .trigger("click");
+      await flushPromises();
+    };
+
+    afterEach(() => confirmation.close(false));
+
+    it("closes an untouched form without asking", async () => {
+      const wrapper = mountMenuView();
+      await editItem(wrapper, menuItem());
+
+      await close(wrapper);
+
+      expect(confirmation.modalState.value).toBeNull();
+      expect(open(wrapper)).toBe(false);
+    });
+
+    it("ignores a tap on the backdrop", async () => {
+      const wrapper = mountMenuView();
+      await editItem(wrapper, menuItem());
+
+      await wrapper.get("[data-dialog-backdrop]").trigger("click");
+
+      expect(open(wrapper)).toBe(true);
+    });
+
+    it("keeps typed changes unless the owner agrees to lose them", async () => {
+      const wrapper = mountMenuView();
+      await editItem(wrapper, menuItem());
+      await wrapper
+        .get('[data-testid="menu-item-name-input"]')
+        .setValue("新名字");
+
+      await close(wrapper);
+      expect(confirmation.modalState.value?.message).toBe(
+        "menu.discard.message",
+      );
+      confirmation.close(false);
+      await flushPromises();
+      expect(open(wrapper)).toBe(true);
+
+      await close(wrapper);
+      confirmation.close(true);
+      await flushPromises();
+      expect(open(wrapper)).toBe(false);
+    });
+  });
+
+  it("keeps an option edit when merging after a conflict", async () => {
+    const item = menuItem({
+      options: { sizes: [{ id: "size-1", name: "大", priceAdjustment: 10 }] },
+    });
+    menuItems.value = [item];
+    saveMenuItem.mockResolvedValue("conflict");
+    const wrapper = mountMenuView();
+    await editItem(wrapper, item);
+    await wrapper.get('input[id="size-name-size-1"]').setValue("特大");
+    await wrapper.get('[data-testid="item-modal"] form').trigger("submit");
+    await flushPromises();
+
+    await wrapper
+      .get('[data-testid="menu-item-conflict-reload"]')
+      .trigger("click");
+    await flushPromises();
+
+    expect(wrapper.vm.menuItemForm.sizes[0]!.name).toBe("特大");
   });
 
   it("keeps every option label attached to one field after deleting and adding rows", async () => {
@@ -301,7 +383,7 @@ describe("MenuView", () => {
 
     expect(
       wrapper.get('[data-testid="market-product-gap-context"]').text(),
-    ).toContain("市場搜尋缺商品");
+    ).toContain("menu.marketGap.title");
     expect(
       wrapper.get('[data-testid="market-product-gap-context"]').text(),
     ).toContain("逢甲夜市");
@@ -643,7 +725,7 @@ describe("MenuView", () => {
 
     expect(
       wrapper.get('[data-testid="market-product-gap-next-step"]').text(),
-    ).toContain("重建搜尋索引");
+    ).toContain("menu.marketGap.next");
     expect(
       wrapper.get('[data-testid="market-product-gap-next-step"]').text(),
     ).toContain("逢甲夜市");
@@ -686,7 +768,7 @@ describe("MenuView", () => {
     );
     expect(
       wrapper.get('[data-testid="market-product-gap-next-step"]').text(),
-    ).toContain("重建搜尋索引");
+    ).toContain("menu.marketGap.next");
   });
 
   it.each([
