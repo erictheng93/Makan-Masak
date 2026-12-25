@@ -5,7 +5,6 @@ import {
   errorReportingService,
   type ErrorReport,
 } from "@/services/errorReportingService";
-import { performanceService } from "@/services/performanceService";
 import {
   getApiErrorStatus,
   getApiErrorStatusText,
@@ -113,15 +112,6 @@ export function useErrorHandling(options: ErrorHandlingOptions = {}) {
       toast.error(getErrorMessage(errorObj));
     }
 
-    // Log performance impact
-    const startTime = performance.now();
-    performanceService.recordMetric(
-      "error_handling_time",
-      performance.now() - startTime,
-      "ms",
-      "system",
-    );
-
     // For critical errors, could trigger additional actions
     if (critical) {
       console.error(`CRITICAL ERROR in ${component}:`, errorObj);
@@ -134,18 +124,7 @@ export function useErrorHandling(options: ErrorHandlingOptions = {}) {
     context: Record<string, unknown> = {},
   ): Promise<T | null> => {
     try {
-      const startTime = performance.now();
-      const result = await asyncFn();
-
-      // Record successful async operation
-      performanceService.recordMetric(
-        "async_operation_time",
-        performance.now() - startTime,
-        "ms",
-        "system",
-      );
-
-      return result;
+      return await asyncFn();
     } catch (error) {
       handleError(
         error instanceof Error ? error : new Error(describeErrorForLog(error)),
@@ -350,15 +329,6 @@ export function useErrorHandling(options: ErrorHandlingOptions = {}) {
     if (metrics.errorRate > 5) {
       // More than 5 errors per hour
       console.warn("High error rate detected:", metrics.errorRate);
-
-      // Could trigger additional monitoring or alerts
-      performanceService.recordMetric(
-        "high_error_rate_alert",
-        metrics.errorRate,
-        "count",
-        "system",
-        "warning",
-      );
     }
   };
 
