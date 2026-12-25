@@ -2,7 +2,16 @@
   <header
     class="flex shrink-0 flex-wrap items-center gap-1 px-2 pt-2 sm:px-4 sm:pt-3"
   >
+    <router-link
+      v-if="noSidebar"
+      :to="authStore.getDefaultRoute()"
+      class="flex min-h-11 items-center gap-3 px-2 font-bold"
+    >
+      <BrandMark class="h-9 w-9" />
+      <span class="hidden sm:inline">MakanMasak</span>
+    </router-link>
     <button
+      v-else
       type="button"
       :aria-label="t('a11y.toggleSidebar')"
       class="btn-ghost btn-icon"
@@ -100,10 +109,14 @@ import { useNotificationStore } from "@/stores/notification";
 import { useRealtimeConnection } from "@/composables/useRealtimeConnection";
 import { useI18n, type Locale } from "@/i18n";
 import { UserRole } from "@/types";
+import BrandMark from "@makanmasak/shared/components/BrandMark.vue";
 import LanguageSwitcher from "@makanmasak/shared/components/LanguageSwitcher.vue";
 import ThemeToggle from "@makanmasak/shared/components/ThemeToggle.vue";
 import RestaurantSelector from "@/components/layout/RestaurantSelector.vue";
 import { Menu, Bell, CircleUser, ChevronRight, LogOut } from "lucide-vue-next";
+
+/** The service screen has the header but no sidebar to toggle. */
+defineProps<{ noSidebar?: boolean }>();
 
 defineEmits<{
   "toggle-sidebar": [];

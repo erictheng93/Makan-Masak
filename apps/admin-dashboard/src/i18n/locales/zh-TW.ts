@@ -3039,29 +3039,6 @@ const zhTWCore = {
     offline: "離線",
   },
 
-  // 送菜佈局
-  serviceLayout: {
-    roleBadge: "送菜員",
-    pendingDelivery: "待配送: {count}",
-    delivering: "配送中: {count}",
-    todayDelivered: "今日: {count}單",
-    profile: "個人資料",
-    settings: "設定",
-    logout: "登出",
-    notifications: "通知",
-    noNotifications: "沒有新通知",
-    markAllRead: "全部標記為已讀",
-    urgentOrderAlert: "緊急訂單提醒",
-    handleNow: "立即處理",
-    remindLater: "稍後提醒",
-    profileWIP: "個人資料功能開發中...",
-    settingsWIP: "設定功能開發中...",
-    justNow: "剛剛",
-    minutesAgo: "{count}分鐘前",
-    hoursAgo: "{count}小時前",
-    daysAgo: "{count}天前",
-  },
-
   serviceBookings: {
     title: "服務預約管理",
     subtitle: "查看服務預約並處理現金確認、完成、未到與取消。",
