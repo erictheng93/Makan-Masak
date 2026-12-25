@@ -982,7 +982,15 @@
     "searchFailed": "Tìm kiếm thất bại. Vui lòng thử lại.",
     "browseFailed": "Không thể tải danh sách quán. Vui lòng thử lại.",
     "popularFailed": "Không thể tải mục phổ biến. Vui lòng thử lại.",
-    "takeawayUnavailable": "Hiện chưa thể đặt mang đi trực tiếp từ trang Khám phá."
+    "takeawayUnavailable": "Hiện chưa thể đặt mang đi trực tiếp từ trang Khám phá.",
+    "searchResults": "Kết quả tìm kiếm",
+    "viewProduct": "Xem sản phẩm",
+    "takeawayNow": "Đặt mang đi",
+    "atMarket": "Tại {name}",
+    "chooseMarket": "Chọn chợ đêm hoặc khu phố",
+    "serviceType": "Loại dịch vụ",
+    "noResultsFor": "Không có kết quả cho “{query}”",
+    "removeFilter": "Bỏ lọc: {name}"
   },
   "groupJoin": {
     "loading": "Đang tải đơn nhóm...",

@@ -982,7 +982,15 @@
     "searchFailed": "搜尋失敗，請稍後再試。",
     "browseFailed": "無法載入店家列表，請稍後再試。",
     "popularFailed": "無法載入熱門推薦，請稍後再試。",
-    "takeawayUnavailable": "目前無法從探索頁直接外帶。"
+    "takeawayUnavailable": "目前無法從探索頁直接外帶。",
+    "searchResults": "搜尋結果",
+    "viewProduct": "查看商品",
+    "takeawayNow": "立即外帶",
+    "atMarket": "在 {name}",
+    "chooseMarket": "選擇夜市或商圈",
+    "serviceType": "服務類型",
+    "noResultsFor": "找不到「{query}」的結果",
+    "removeFilter": "移除篩選：{name}"
   },
   "groupJoin": {
     "loading": "載入揪團訂單中…",

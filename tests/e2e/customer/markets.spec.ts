@@ -238,6 +238,8 @@ test.describe("夜市市集 (real API)", () => {
     const openNow = page.getByRole("button", { name: "營業中", exact: true });
     await openNow.click();
     await expect(openNow).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "套用" }).click();
+    await expect(page).toHaveURL(/openNow=true/);
     await expect(card).toBeVisible({ timeout: LIVE_TIMEOUT });
     await assertNoOverlayError(page);
   });

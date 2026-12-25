@@ -982,7 +982,15 @@
     "searchFailed": "Search failed. Please try again.",
     "browseFailed": "Unable to load restaurants. Please try again.",
     "popularFailed": "Unable to load popular picks. Please try again.",
-    "takeawayUnavailable": "Takeaway is not available straight from Discovery yet."
+    "takeawayUnavailable": "Takeaway is not available straight from Discovery yet.",
+    "searchResults": "Search results",
+    "viewProduct": "View product",
+    "takeawayNow": "Order takeaway",
+    "atMarket": "At {name}",
+    "chooseMarket": "Choose a market",
+    "serviceType": "Service type",
+    "noResultsFor": "No results for “{query}”",
+    "removeFilter": "Remove filter: {name}"
   },
   "groupJoin": {
     "loading": "Loading group order...",

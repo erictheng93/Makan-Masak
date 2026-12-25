@@ -982,7 +982,15 @@
     "searchFailed": "Pencarian gagal. Silakan coba lagi.",
     "browseFailed": "Tidak dapat memuat daftar restoran. Silakan coba lagi.",
     "popularFailed": "Tidak dapat memuat pilihan populer. Silakan coba lagi.",
-    "takeawayUnavailable": "Bawa pulang belum tersedia langsung dari halaman Jelajah."
+    "takeawayUnavailable": "Bawa pulang belum tersedia langsung dari halaman Jelajah.",
+    "searchResults": "Hasil pencarian",
+    "viewProduct": "Lihat produk",
+    "takeawayNow": "Pesan bawa pulang",
+    "atMarket": "Di {name}",
+    "chooseMarket": "Pilih pasar atau kawasan",
+    "serviceType": "Jenis layanan",
+    "noResultsFor": "Tidak ada hasil untuk “{query}”",
+    "removeFilter": "Hapus filter: {name}"
   },
   "groupJoin": {
     "loading": "Memuat pesanan grup...",

@@ -982,7 +982,15 @@
     "searchFailed": "Carian gagal. Sila cuba lagi.",
     "browseFailed": "Tidak dapat memuatkan senarai restoran. Sila cuba lagi.",
     "popularFailed": "Tidak dapat memuatkan pilihan popular. Sila cuba lagi.",
-    "takeawayUnavailable": "Bungkus belum tersedia terus dari halaman Terokai."
+    "takeawayUnavailable": "Bungkus belum tersedia terus dari halaman Terokai.",
+    "searchResults": "Hasil carian",
+    "viewProduct": "Lihat produk",
+    "takeawayNow": "Pesan bawa pulang",
+    "atMarket": "Di {name}",
+    "chooseMarket": "Pilih pasar atau kawasan",
+    "serviceType": "Jenis perkhidmatan",
+    "noResultsFor": "Tiada hasil untuk “{query}”",
+    "removeFilter": "Buang penapis: {name}"
   },
   "groupJoin": {
     "loading": "Memuatkan pesanan kumpulan...",

@@ -7,30 +7,16 @@
     :aria-pressed="following ? 'true' : 'false'"
     :aria-label="ariaLabel"
     :disabled="busy"
-    class="inline-flex shrink-0 items-center gap-1 rounded-full font-medium transition-colors duration-200 ease-out disabled:opacity-60"
-    :class="[
-      compact ? 'px-2.5 py-1 text-xs' : 'px-4 py-1.5 text-sm',
-      following
-        ? 'bg-ios-blue text-white'
-        : 'bg-ios-blue-soft text-ios-blue-deep',
-    ]"
+    :class="compact ? 'btn-ghost btn-icon shrink-0' : 'btn-secondary btn-sm'"
     @click.stop.prevent="onClick"
   >
-    <svg
-      class="h-3.5 w-3.5"
-      viewBox="0 0 24 24"
-      :fill="following ? 'currentColor' : 'none'"
-      stroke="currentColor"
-      stroke-width="2"
+    <component
+      :is="following ? SolidHeartIcon : HeartIcon"
+      class="h-5 w-5"
+      :class="{ 'text-primary-600': following }"
       aria-hidden="true"
-    >
-      <path
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l8.84 8.84 8.84-8.84a5.5 5.5 0 000-7.78z"
-      />
-    </svg>
-    <span>{{ label }}</span>
+    />
+    <span :class="{ 'sr-only': compact }">{{ label }}</span>
   </button>
 </template>
 
@@ -38,6 +24,8 @@
 import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "vue-toastification";
+import { HeartIcon } from "@heroicons/vue/24/outline";
+import { HeartIcon as SolidHeartIcon } from "@heroicons/vue/24/solid";
 import { useI18n } from "@/composables/useI18n";
 import {
   hasCustomerSession,

@@ -982,7 +982,15 @@
     "searchFailed": "搜索失败，请稍后再试。",
     "browseFailed": "无法加载店家列表，请稍后再试。",
     "popularFailed": "无法加载热门推荐，请稍后再试。",
-    "takeawayUnavailable": "目前无法从探索页直接外带。"
+    "takeawayUnavailable": "目前无法从探索页直接外带。",
+    "searchResults": "搜索结果",
+    "viewProduct": "查看商品",
+    "takeawayNow": "立即外带",
+    "atMarket": "在 {name}",
+    "chooseMarket": "选择夜市或商圈",
+    "serviceType": "服务类型",
+    "noResultsFor": "找不到“{query}”的结果",
+    "removeFilter": "移除筛选：{name}"
   },
   "groupJoin": {
     "loading": "加载组团订单中…",
