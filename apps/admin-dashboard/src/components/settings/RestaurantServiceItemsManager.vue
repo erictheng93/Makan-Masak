@@ -1,74 +1,190 @@
 <template>
-  <section class="ui-panel p-6" data-testid="service-manager">
-    <div
-      class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
-    >
-      <div>
-        <h3 class="text-lg font-semibold text-gray-900">店家服務項目</h3>
-        <p class="mt-1 text-sm text-gray-500">
-          維護會顯示在店鋪菜單與夜市/商圈搜尋裡的預約、外送、租借或現場服務。
+  <section class="ui-panel" data-testid="service-manager">
+    <div class="p-4 sm:px-6 sm:pt-6">
+      <h2 class="text-base font-semibold">
+        {{ t("settings.serviceItems.title") }}
+      </h2>
+      <p class="mt-1 text-sm text-ios-secondary">
+        {{ t("settings.serviceItems.subtitle") }}
+      </p>
+      <div v-if="restaurantId" class="ui-toolbar mt-3">
+        <button
+          type="button"
+          data-testid="service-add"
+          class="btn-secondary"
+          @click="openCreate"
+        >
+          {{ t("settings.serviceItems.add") }}
+        </button>
+        <button
+          type="button"
+          data-testid="service-import-open"
+          class="btn-ghost"
+          @click="showImport = true"
+        >
+          {{ t("settings.serviceItems.importTitle") }}
+        </button>
+      </div>
+    </div>
+
+    <div class="space-y-3 px-4 pb-4 sm:px-6 sm:pb-6">
+      <div
+        v-if="isMarketServiceGapContext"
+        data-testid="market-service-gap-context"
+      >
+        <p class="text-sm font-semibold text-ios-orange">
+          {{ t("settings.serviceItems.gapTitle") }}
+        </p>
+        <p class="text-sm text-ios-secondary">
+          {{ t("settings.serviceItems.gapText", { market: marketName }) }}
         </p>
       </div>
-      <button type="button" class="btn-secondary" @click="resetForm">
-        新增服務
-      </button>
-    </div>
 
-    <div
-      v-if="isMarketServiceGapContext"
-      data-testid="market-service-gap-context"
-      class="mt-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3"
-    >
-      <h4 class="text-sm font-semibold text-amber-900">市場搜尋缺服務</h4>
-      <p class="mt-1 text-sm leading-5 text-amber-800">
-        新增公開且啟用的服務後，這間店鋪會更完整地出現在
-        {{ marketGapName || "夜市/商圈" }} 服務搜尋結果。
+      <p v-if="!restaurantId" class="text-sm text-ios-orange">
+        {{ t("settings.serviceItems.selectRestaurant") }}
       </p>
+
+      <p
+        v-if="serviceImportResult"
+        class="text-sm text-ios-green"
+        role="status"
+      >
+        {{
+          t("settings.serviceItems.imported", { count: serviceImportResult })
+        }}
+      </p>
+      <div
+        v-if="showMarketServiceGapNextStep"
+        data-testid="market-service-gap-next-step"
+      >
+        <p class="text-sm">
+          {{ t("settings.serviceItems.gapNext", { market: marketName }) }}
+        </p>
+        <button
+          type="button"
+          data-testid="market-service-gap-return"
+          class="btn-secondary btn-sm mt-2"
+          @click="returnToMarketReadiness"
+        >
+          {{ t("settings.serviceItems.gapReturn") }}
+        </button>
+      </div>
+
+      <p v-if="error && !showForm" class="text-sm text-ios-red" role="alert">
+        {{ error }}
+      </p>
+
+      <template v-if="restaurantId">
+        <div
+          v-if="isLoading && services.length === 0"
+          class="space-y-3"
+          aria-busy="true"
+        >
+          <div v-for="i in 2" :key="i" class="ui-skeleton h-14" />
+        </div>
+        <p v-else-if="services.length === 0" class="text-sm text-ios-secondary">
+          {{ t("settings.serviceItems.empty") }}
+        </p>
+        <ul v-else class="divide-y divide-ios-separator">
+          <li v-for="service in services" :key="service.id" class="py-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-sm font-medium">{{ service.name }}</h3>
+              <span class="badge">
+                {{ t(`settings.serviceItems.types.${service.serviceType}`) }}
+              </span>
+              <span v-if="!service.isPublic" class="badge">
+                {{ t("settings.serviceItems.hidden") }}
+              </span>
+              <span v-if="!service.isActive" class="badge badge-danger">
+                {{ t("settings.serviceItems.inactive") }}
+              </span>
+            </div>
+            <p
+              v-if="service.description"
+              class="mt-1 text-sm text-ios-secondary"
+            >
+              {{ service.description }}
+            </p>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="text-sm">
+                {{
+                  servicePriceLabel(service) ||
+                  t("settings.serviceItems.noPrice")
+                }}
+                ·
+                {{ paymentRequirementLabel(service) }}
+              </p>
+              <div class="flex gap-1">
+                <button
+                  type="button"
+                  :data-testid="`edit-service-${service.id}`"
+                  class="btn-ghost btn-sm"
+                  @click="editService(service)"
+                >
+                  {{ t("common.edit") }}
+                </button>
+                <button
+                  type="button"
+                  :data-testid="`delete-service-${service.id}`"
+                  class="btn-ghost btn-sm text-ios-red"
+                  @click="deleteService(service)"
+                >
+                  {{ t("common.delete") }}
+                </button>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </template>
     </div>
 
-    <div
-      v-if="!restaurantId"
-      class="mt-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+    <AppDialog
+      :open="showForm"
+      :title="
+        editingServiceId
+          ? t('settings.serviceItems.edit')
+          : t('settings.serviceItems.add')
+      "
+      size="lg"
+      form
+      persistent
+      @close="closeForm"
+      @submit="saveService"
     >
-      請先選擇要管理的店家。
-    </div>
-
-    <template v-else>
-      <form class="mt-5 space-y-4" @submit.prevent="saveService">
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
-          <div class="md:col-span-2">
-            <label class="mb-2 block text-sm font-medium text-gray-700">
-              服務名稱
-            </label>
-            <input
-              v-model="form.name"
-              data-testid="service-name-input"
-              type="text"
-              required
-              maxlength="100"
-              class="w-full"
-              placeholder="例：代客切水果"
-            />
-          </div>
+      <div class="space-y-4">
+        <div>
+          <label class="label" for="service-name">
+            {{ t("settings.serviceItems.name") }}
+          </label>
+          <input
+            id="service-name"
+            v-model="form.name"
+            data-testid="service-name-input"
+            type="text"
+            required
+            autofocus
+            maxlength="100"
+            class="w-full"
+            :placeholder="t('settings.serviceItems.namePlaceholder')"
+          />
+        </div>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label class="mb-2 block text-sm font-medium text-gray-700">
-              類型
+            <label class="label" for="service-type">
+              {{ t("settings.serviceItems.type") }}
             </label>
-            <select v-model="form.serviceType" class="w-full">
-              <option value="general">一般服務</option>
-              <option value="booking">預約</option>
-              <option value="pickup">自取</option>
-              <option value="delivery">外送</option>
-              <option value="consultation">諮詢</option>
-              <option value="rental">租借</option>
-              <option value="activity">活動</option>
+            <select id="service-type" v-model="form.serviceType" class="w-full">
+              <option v-for="type in SERVICE_TYPES" :key="type" :value="type">
+                {{ t(`settings.serviceItems.types.${type}`) }}
+              </option>
             </select>
           </div>
           <div>
-            <label class="mb-2 block text-sm font-medium text-gray-700">
-              排序
+            <label class="label" for="service-sort">
+              {{ t("settings.contact.displayOrder") }}
             </label>
             <input
+              id="service-sort"
               v-model.number="form.sortOrder"
               type="number"
               min="0"
@@ -76,24 +192,24 @@
               class="w-full"
             />
           </div>
-          <div class="md:col-span-4">
-            <label class="mb-2 block text-sm font-medium text-gray-700">
-              說明
-            </label>
-            <textarea
-              v-model="form.description"
-              data-testid="service-description-input"
-              rows="2"
-              maxlength="1000"
-              class="w-full"
-              placeholder="說明服務內容、條件或使用方式"
-            />
-          </div>
+        </div>
+        <div>
+          <label class="label" for="service-description">
+            {{ t("settings.serviceItems.description") }}
+          </label>
+          <textarea
+            id="service-description"
+            v-model="form.description"
+            data-testid="service-description-input"
+            rows="2"
+            maxlength="1000"
+            class="w-full"
+            :placeholder="t('settings.serviceItems.descriptionPlaceholder')"
+          />
+        </div>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label
-              for="service-price-input"
-              class="mb-2 block text-sm font-medium text-gray-700"
-            >
+            <label class="label" for="service-price-input">
               {{ t("settings.serviceItems.price", { symbol: currencySymbol }) }}
             </label>
             <input
@@ -108,23 +224,25 @@
             />
           </div>
           <div>
-            <label class="mb-2 block text-sm font-medium text-gray-700">
-              價格文字
+            <label class="label" for="service-price-label">
+              {{ t("settings.serviceItems.priceText") }}
             </label>
             <input
+              id="service-price-label"
               v-model="form.priceLabel"
               data-testid="service-price-label-input"
               type="text"
               maxlength="80"
               class="w-full"
-              placeholder="例：依距離報價"
+              :placeholder="t('settings.serviceItems.priceTextPlaceholder')"
             />
           </div>
           <div>
-            <label class="mb-2 block text-sm font-medium text-gray-700">
-              預估分鐘
+            <label class="label" for="service-duration">
+              {{ t("settings.serviceItems.duration") }}
             </label>
             <input
+              id="service-duration"
               v-model.number="form.durationMinutes"
               type="number"
               min="1"
@@ -133,25 +251,30 @@
             />
           </div>
           <div>
-            <label class="mb-2 block text-sm font-medium text-gray-700">
-              付款條件
+            <label class="label" for="service-payment">
+              {{ t("settings.serviceItems.payment") }}
             </label>
             <select
+              id="service-payment"
               v-model="form.paymentRequirement"
               data-testid="service-payment-requirement"
               class="w-full"
             >
-              <option value="pay_at_venue">現場付款</option>
-              <option value="prepay">預付全額</option>
-              <option value="deposit">支付訂金</option>
-              <option value="none">免付款</option>
+              <option v-for="item in PAYMENTS" :key="item" :value="item">
+                {{ t(`settings.serviceItems.payments.${item}`) }}
+              </option>
             </select>
           </div>
           <div v-if="form.paymentRequirement === 'deposit'">
-            <label class="mb-2 block text-sm font-medium text-gray-700">
-              訂金金額（{{ currencySymbol }}）
+            <label class="label" for="service-deposit">
+              {{
+                t("settings.serviceItems.depositAmount", {
+                  symbol: currencySymbol,
+                })
+              }}
             </label>
             <input
+              id="service-deposit"
               v-model.number="form.depositAmount"
               data-testid="service-deposit-amount"
               type="number"
@@ -163,245 +286,153 @@
             />
           </div>
           <div>
-            <label class="mb-2 block text-sm font-medium text-gray-700">
-              標籤
+            <label class="label" for="service-tags">
+              {{ t("settings.serviceItems.tags") }}
             </label>
             <input
+              id="service-tags"
               v-model="tagsText"
               type="text"
               class="w-full"
-              placeholder="水果, 分裝"
-            />
-          </div>
-          <div class="md:col-span-4">
-            <label class="mb-2 block text-sm font-medium text-gray-700">
-              預約連結
-            </label>
-            <input
-              v-model="form.bookingUrl"
-              type="url"
-              class="w-full"
-              placeholder="https://..."
+              :placeholder="t('settings.serviceItems.tagsPlaceholder')"
             />
           </div>
         </div>
-
-        <div class="flex flex-wrap items-center gap-4">
-          <label class="inline-flex items-center gap-2 text-sm text-gray-700">
-            <input v-model="form.requiresBooking" type="checkbox" />
-            需預約
+        <div>
+          <label class="label" for="service-booking-url">
+            {{ t("settings.serviceItems.bookingUrl") }}
           </label>
-          <label class="inline-flex items-center gap-2 text-sm text-gray-700">
-            <input v-model="form.isPublic" type="checkbox" />
-            公開顯示
-          </label>
-          <label class="inline-flex items-center gap-2 text-sm text-gray-700">
-            <input v-model="form.isActive" type="checkbox" />
-            啟用
-          </label>
+          <input
+            id="service-booking-url"
+            v-model="form.bookingUrl"
+            type="url"
+            class="w-full"
+            placeholder="https://..."
+          />
         </div>
-
-        <div class="flex items-center justify-end gap-2">
-          <button
-            v-if="editingServiceId"
-            type="button"
-            class="btn-ghost"
-            @click="resetForm"
-          >
-            取消編輯
-          </button>
-          <button
-            type="submit"
-            class="btn-primary"
-            :disabled="isSaving || !form.name.trim()"
-          >
-            {{ editingServiceId ? "更新服務" : "新增服務" }}
-          </button>
+        <div class="divide-y divide-ios-separator">
+          <SettingSwitch
+            v-model="form.requiresBooking"
+            :label="t('settings.serviceItems.requiresBooking')"
+          />
+          <SettingSwitch
+            v-model="form.isPublic"
+            :label="t('settings.serviceItems.public')"
+          />
+          <SettingSwitch
+            v-model="form.isActive"
+            :label="t('settings.serviceItems.active')"
+          />
         </div>
-      </form>
+        <p v-if="error" class="text-sm text-ios-red" role="alert">
+          {{ error }}
+        </p>
+      </div>
+      <template #footer>
+        <button type="button" class="btn-secondary" @click="closeForm">
+          {{ t("common.cancel") }}
+        </button>
+        <button
+          type="submit"
+          class="btn-primary"
+          :disabled="isSaving || !form.name.trim()"
+        >
+          {{
+            isSaving
+              ? t("settings.qrcode.saving")
+              : editingServiceId
+                ? t("settings.serviceItems.update")
+                : t("settings.serviceItems.add")
+          }}
+        </button>
+      </template>
+    </AppDialog>
 
-      <section class="mt-6 border-t border-gray-200 pt-5">
-        <div class="flex flex-col gap-3 sm:flex-row sm:justify-between">
-          <div>
-            <h4 class="text-base font-semibold text-gray-900">批次匯入服務</h4>
-            <p class="mt-1 text-sm text-gray-500">
-              貼上 CSV，一次建立會顯示在市場搜尋裡的服務項目。
-            </p>
-          </div>
+    <AppDialog
+      :open="showImport"
+      :title="t('settings.serviceItems.importTitle')"
+      size="lg"
+      persistent
+      @close="showImport = false"
+    >
+      <div class="space-y-3">
+        <div class="flex items-center justify-between gap-3">
+          <p class="text-sm text-ios-secondary">
+            {{ t("settings.serviceItems.importHint") }}
+          </p>
           <button
             type="button"
-            class="btn-secondary w-fit"
+            class="btn-secondary btn-sm shrink-0"
             @click="loadServiceImportExample"
           >
-            載入範例
+            {{ t("settings.serviceItems.loadExample") }}
           </button>
         </div>
-
         <textarea
           v-model="serviceImportText"
           rows="7"
           data-testid="service-import-csv"
-          class="mt-3 w-full font-mono"
+          class="w-full font-mono"
+          :aria-label="t('settings.serviceItems.importTitle')"
           placeholder="name,serviceType,description,priceCents,priceLabel,durationMinutes,requiresBooking,bookingUrl,tags,sortOrder,isActive,isPublic"
         />
-
-        <div v-if="serviceImportPreview.errors.length" class="mt-3 space-y-1">
-          <p
-            v-for="importError in serviceImportPreview.errors"
-            :key="importError"
-            class="text-sm text-red-600"
-          >
-            {{ importError }}
-          </p>
-        </div>
-        <p v-if="serviceImportError" class="mt-3 text-sm text-red-600">
+        <p
+          v-for="importError in serviceImportPreview.errors"
+          :key="importError"
+          class="text-sm text-ios-red"
+        >
+          {{ importError }}
+        </p>
+        <p v-if="serviceImportError" class="text-sm text-ios-red" role="alert">
           {{ serviceImportError }}
         </p>
-        <div
+        <p
           v-if="
-            serviceImportText.trim() &&
             !serviceImportPreview.errors.length &&
             serviceImportPreview.items.length
           "
-          class="mt-3 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-800"
+          class="text-sm text-ios-secondary"
         >
-          已解析 {{ serviceImportPreview.items.length }} 筆服務，準備匯入。
-        </div>
-        <div
-          v-if="serviceImportResult"
-          class="mt-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800"
+          {{
+            t("settings.serviceItems.parsed", {
+              count: serviceImportPreview.items.length,
+            })
+          }}
+        </p>
+      </div>
+      <template #footer>
+        <button type="button" class="btn-secondary" @click="showImport = false">
+          {{ t("common.cancel") }}
+        </button>
+        <button
+          type="button"
+          data-testid="service-import-submit"
+          class="btn-primary"
+          :disabled="
+            isImportingServices ||
+            serviceImportPreview.errors.length > 0 ||
+            serviceImportPreview.items.length === 0
+          "
+          @click="importServices"
         >
-          已成功匯入 {{ serviceImportResult }} 筆服務。
-        </div>
-        <div
-          v-if="showMarketServiceGapNextStep"
-          data-testid="market-service-gap-next-step"
-          class="mt-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm leading-5 text-blue-800"
-        >
-          已補齊
-          {{ marketGapName || "夜市/商圈" }}
-          的服務資料。請回到市場公開品質並重建搜尋索引，讓顧客搜尋立即包含這批服務。
-          <button
-            type="button"
-            data-testid="market-service-gap-return"
-            class="btn-secondary btn-sm mt-2"
-            @click="returnToMarketReadiness"
-          >
-            回市場公開品質
-          </button>
-        </div>
-
-        <div class="mt-4 flex justify-end">
-          <button
-            type="button"
-            data-testid="service-import-submit"
-            class="btn-primary"
-            :disabled="
-              isImportingServices ||
-              !serviceImportText.trim() ||
-              serviceImportPreview.errors.length > 0 ||
-              serviceImportPreview.items.length === 0
-            "
-            @click="importServices"
-          >
-            {{ isImportingServices ? "匯入中..." : "匯入服務" }}
-          </button>
-        </div>
-      </section>
-
-      <div
-        v-if="error"
-        class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700"
-      >
-        {{ error }}
-      </div>
-
-      <div v-if="isLoading" class="mt-6 text-sm text-gray-500">
-        載入服務中...
-      </div>
-      <div
-        v-else-if="services.length === 0"
-        class="mt-6 rounded-lg border border-dashed border-gray-300 p-5 text-sm text-gray-500"
-      >
-        尚未建立服務項目。
-      </div>
-      <div
-        v-else
-        class="mt-6 divide-y divide-gray-100 rounded-lg border border-gray-200"
-      >
-        <div
-          v-for="service in services"
-          :key="service.id"
-          class="flex flex-col gap-3 p-4 md:flex-row md:items-start md:justify-between"
-        >
-          <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <h4 class="font-medium text-gray-900">{{ service.name }}</h4>
-              <span
-                class="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-600"
-              >
-                {{ serviceTypeLabel(service.serviceType) }}
-              </span>
-              <span
-                class="rounded px-2 py-0.5 text-xs"
-                :class="
-                  service.isPublic
-                    ? 'bg-green-50 text-green-700'
-                    : 'bg-gray-100 text-gray-500'
-                "
-              >
-                {{ service.isPublic ? "公開" : "未公開" }}
-              </span>
-              <span
-                class="rounded px-2 py-0.5 text-xs"
-                :class="
-                  service.isActive
-                    ? 'bg-blue-50 text-blue-700'
-                    : 'bg-red-50 text-red-700'
-                "
-              >
-                {{ service.isActive ? "啟用" : "停用" }}
-              </span>
-            </div>
-            <p v-if="service.description" class="mt-1 text-sm text-gray-500">
-              {{ service.description }}
-            </p>
-            <p class="mt-2 text-sm text-gray-700">
-              {{
-                servicePriceLabel(service) || t("settings.serviceItems.noPrice")
-              }}
-            </p>
-            <p class="mt-1 text-sm text-gray-600">
-              {{ paymentRequirementLabel(service) }}
-            </p>
-          </div>
-          <div class="flex shrink-0 gap-2">
-            <button
-              type="button"
-              :data-testid="`edit-service-${service.id}`"
-              class="btn-secondary"
-              @click="editService(service)"
-            >
-              編輯
-            </button>
-            <button
-              type="button"
-              :data-testid="`delete-service-${service.id}`"
-              class="btn-secondary text-ios-red"
-              @click="deleteService(service.id)"
-            >
-              刪除
-            </button>
-          </div>
-        </div>
-      </div>
-    </template>
+          {{
+            isImportingServices
+              ? t("settings.serviceItems.importing")
+              : t("settings.serviceItems.importAction")
+          }}
+        </button>
+      </template>
+    </AppDialog>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
+import { useToast } from "vue-toastification";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
+import SettingSwitch from "@/components/settings/SettingSwitch.vue";
 import type {
   RestaurantServiceItem,
   RestaurantServiceType,
@@ -425,6 +456,28 @@ const props = defineProps<{
 }>();
 
 const router = useRouter();
+const toast = useToast();
+const { confirm } = useConfirmModal();
+const SERVICE_TYPES: RestaurantServiceType[] = [
+  "general",
+  "booking",
+  "pickup",
+  "delivery",
+  "consultation",
+  "rental",
+  "activity",
+];
+const PAYMENTS: ServiceItemPaymentRequirement[] = [
+  "pay_at_venue",
+  "prepay",
+  "deposit",
+  "none",
+];
+const showForm = ref(false);
+const showImport = ref(false);
+const marketName = computed(
+  () => props.marketGapName || t("settings.serviceItems.defaultMarket"),
+);
 const { t } = useI18n();
 const {
   currencySymbol,
@@ -486,7 +539,9 @@ async function loadServices() {
     );
   } catch (loadError) {
     error.value =
-      loadError instanceof Error ? loadError.message : "載入服務項目失敗";
+      loadError instanceof Error
+        ? loadError.message
+        : t("settings.serviceItems.loadFailed");
   } finally {
     isLoading.value = false;
   }
@@ -496,6 +551,17 @@ function resetForm() {
   Object.assign(form, defaultForm());
   tagsText.value = "";
   editingServiceId.value = null;
+}
+
+function openCreate() {
+  resetForm();
+  error.value = null;
+  showForm.value = true;
+}
+
+function closeForm() {
+  showForm.value = false;
+  resetForm();
 }
 
 function resetServiceImport() {
@@ -561,11 +627,14 @@ async function saveService() {
     if (props.isMarketServiceGapContext) {
       hasCompletedMarketServiceGap.value = true;
     }
-    resetForm();
+    closeForm();
+    toast.success(t("settings.savedSuccess"));
     await loadServices();
   } catch (saveError) {
     error.value =
-      saveError instanceof Error ? saveError.message : "儲存服務項目失敗";
+      saveError instanceof Error
+        ? saveError.message
+        : t("settings.serviceItems.saveFailed");
   } finally {
     isSaving.value = false;
   }
@@ -583,7 +652,7 @@ async function importServices() {
   const parsed = serviceImportPreview.value;
   if (!parsed.items.length || parsed.errors.length) {
     serviceImportError.value =
-      parsed.errors[0] ?? "請確認匯入資料格式後再送出。";
+      parsed.errors[0] ?? t("settings.serviceItems.importInvalid");
     return;
   }
 
@@ -597,10 +666,13 @@ async function importServices() {
     serviceImportResult.value = parsed.items.length;
     hasCompletedMarketServiceGap.value = true;
     serviceImportText.value = "";
+    showImport.value = false;
     await loadServices();
   } catch (importError) {
     serviceImportError.value =
-      importError instanceof Error ? importError.message : "匯入服務項目失敗";
+      importError instanceof Error
+        ? importError.message
+        : t("settings.serviceItems.importFailed");
   } finally {
     isImportingServices.value = false;
   }
@@ -620,6 +692,8 @@ function returnToMarketReadiness() {
 }
 
 function editService(service: RestaurantServiceItem) {
+  error.value = null;
+  showForm.value = true;
   editingServiceId.value = service.id;
   form.name = service.name;
   form.description = service.description ?? "";
@@ -643,47 +717,37 @@ function editService(service: RestaurantServiceItem) {
   tagsText.value = service.tags?.join(", ") ?? "";
 }
 
-async function deleteService(serviceId: number) {
+async function deleteService(service: RestaurantServiceItem) {
   if (!props.restaurantId) return;
+  const confirmed = await confirm({
+    type: "danger",
+    title: t("settings.serviceItems.deleteTitle"),
+    message: t("settings.serviceItems.deleteMessage", { name: service.name }),
+    confirmLabel: t("common.delete"),
+  });
+  if (!confirmed) return;
 
   error.value = null;
   try {
-    await restaurantServiceItemsService.remove(props.restaurantId, serviceId);
-    services.value = services.value.filter(
-      (service) => service.id !== serviceId,
-    );
-    if (editingServiceId.value === serviceId) resetForm();
+    await restaurantServiceItemsService.remove(props.restaurantId, service.id);
+    services.value = services.value.filter((item) => item.id !== service.id);
+    toast.success(t("settings.serviceItems.deleted"));
   } catch (deleteError) {
     error.value =
-      deleteError instanceof Error ? deleteError.message : "刪除服務項目失敗";
+      deleteError instanceof Error
+        ? deleteError.message
+        : t("settings.serviceItems.deleteFailed");
   }
-}
-
-function serviceTypeLabel(type: RestaurantServiceType) {
-  const labels: Record<RestaurantServiceType, string> = {
-    general: "一般服務",
-    booking: "預約",
-    pickup: "自取",
-    delivery: "外送",
-    consultation: "諮詢",
-    rental: "租借",
-    activity: "活動",
-  };
-  return labels[type];
 }
 
 function paymentRequirementLabel(service: RestaurantServiceItem) {
   const requirement = service.paymentRequirement ?? "pay_at_venue";
   if (requirement === "deposit") {
-    return `訂金 ${formatCents(service.depositAmountCents ?? 0)}`;
+    return t("settings.serviceItems.depositOf", {
+      amount: formatCents(service.depositAmountCents ?? 0),
+    });
   }
-  const labels: Record<ServiceItemPaymentRequirement, string> = {
-    none: "免付款",
-    deposit: "支付訂金",
-    prepay: "預付全額",
-    pay_at_venue: "現場付款",
-  };
-  return labels[requirement];
+  return t(`settings.serviceItems.payments.${requirement}`);
 }
 
 function servicePriceLabel(service: RestaurantServiceItem) {

@@ -1,38 +1,38 @@
 <template>
   <section
     v-if="providers.length > 0"
-    class="ui-panel p-6"
+    class="ui-panel p-4 sm:p-6"
     data-testid="signin-methods-card"
     :aria-busy="busy"
   >
-    <h3 class="text-lg font-semibold text-ios-text mb-1">
+    <h2 class="text-base font-semibold">
       {{ t("settings.security.signInMethods.title") }}
-    </h3>
-    <p class="text-sm text-ios-text/60 mb-4">
+    </h2>
+    <p class="mt-1 text-sm text-ios-secondary">
       {{ t("settings.security.signInMethods.description") }}
     </p>
     <p
-      class="text-xs text-ios-text/50 mb-4 -mt-2"
+      class="mt-1 text-xs text-ios-secondary"
       data-testid="signin-methods-multi-shop"
     >
       {{ t("settings.security.signInMethods.multiShopHint") }}
     </p>
 
-    <ul v-if="identities.length > 0" class="space-y-2 mb-4">
+    <ul v-if="identities.length > 0" class="my-2 divide-y divide-ios-separator">
       <li
         v-for="identity in identities"
         :key="identity.id"
         :data-testid="`identity-${identity.id}`"
-        class="flex items-center justify-between gap-3 rounded-xl bg-ios-bg px-4 py-3"
+        class="flex items-center justify-between gap-3 py-3"
       >
         <div class="min-w-0">
           <p class="text-sm font-medium text-ios-text">
             {{ t(`auth.oauth.providers.${identity.provider}`) }}
-            <span class="font-normal text-ios-text/60">
+            <span class="font-normal text-ios-secondary">
               {{ identity.displayName || identity.email }}
             </span>
           </p>
-          <p class="text-xs text-ios-text/50">
+          <p class="text-xs text-ios-secondary">
             {{
               t("settings.security.signInMethods.linkedOn", {
                 date: formatDate(identity.linkedAt),
@@ -51,7 +51,7 @@
         </button>
       </li>
     </ul>
-    <p v-else class="text-sm text-ios-text/50 mb-4">
+    <p v-else class="my-4 text-sm text-ios-secondary">
       {{ t("settings.security.signInMethods.none") }}
     </p>
 
@@ -71,7 +71,7 @@
         type="button"
         :data-testid="`link-${provider}`"
         :disabled="busy"
-        class="btn-primary btn-sm"
+        class="btn-secondary"
         @click="link(provider)"
       >
         {{ t("settings.security.signInMethods.link") }}

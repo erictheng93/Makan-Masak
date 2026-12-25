@@ -1,10 +1,10 @@
 <template>
-  <section class="space-y-5" data-testid="shop-wallet-settings">
-    <header class="space-y-1">
-      <h3 class="text-lg font-semibold text-ios-text">
+  <section class="ui-page" data-testid="shop-wallet-settings">
+    <header>
+      <h2 class="text-base font-semibold">
         {{ t("shopWallet.title") }}
-      </h3>
-      <p class="text-sm leading-6 text-ios-secondary">
+      </h2>
+      <p class="mt-1 text-sm leading-6 text-ios-secondary">
         {{ t("shopWallet.subtitle") }}
       </p>
     </header>
@@ -14,7 +14,7 @@
     <div
       v-if="!isSupportedCurrency"
       data-testid="shop-wallet-unavailable"
-      class="rounded-2xl bg-ios-orange-soft px-5 py-4 text-sm leading-6 text-ios-orange-deep"
+      class="ui-panel p-4 text-sm leading-6 text-ios-orange sm:p-6"
     >
       {{ t("shopWallet.unavailableCurrency", { currency: currencyCode }) }}
     </div>
@@ -22,14 +22,14 @@
     <div
       v-else-if="!restaurantId"
       data-testid="shop-wallet-no-restaurant"
-      class="rounded-2xl bg-ios-orange-soft px-5 py-4 text-sm text-ios-orange-deep"
+      class="ui-panel p-4 text-sm text-ios-orange sm:p-6"
     >
       {{ t("shopWallet.selectRestaurant") }}
     </div>
 
     <template v-else>
       <p
-        class="rounded-2xl bg-ios-blue-soft px-5 py-4 text-sm leading-6 text-ios-blue-deep"
+        class="text-sm leading-6 text-ios-secondary"
         data-testid="shop-wallet-payout-note"
       >
         {{ t("shopWallet.payoutNote", { example: payoutExample }) }}
@@ -38,17 +38,27 @@
       <div
         v-if="loadError"
         data-testid="shop-wallet-error"
-        class="rounded-2xl bg-ios-red-soft px-5 py-4 text-sm text-ios-red-deep"
+        role="alert"
+        class="ui-panel p-4 text-sm text-ios-red sm:p-6"
       >
         {{ loadError }}
       </div>
+      <button
+        v-if="loadError"
+        type="button"
+        class="btn-secondary self-start"
+        @click="load"
+      >
+        {{ t("settings.retry") }}
+      </button>
 
       <div
-        v-if="isLoading"
+        v-if="isLoading && credentials.length === 0"
         data-testid="shop-wallet-loading"
-        class="ui-panel px-5 py-6 text-sm text-ios-secondary"
+        class="ui-panel space-y-3 p-4"
+        aria-busy="true"
       >
-        {{ t("shopWallet.loading") }}
+        <div v-for="i in 3" :key="i" class="ui-skeleton h-11" />
       </div>
 
       <article
@@ -57,23 +67,26 @@
         :key="provider"
         :data-testid="`shop-wallet-card-${provider}`"
         :data-status="statusOf(provider)"
-        class="ui-panel p-6"
+        class="ui-panel p-4 sm:p-6"
       >
         <div
           class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
         >
           <div class="space-y-1">
-            <h4 class="text-base font-semibold text-ios-text">
+            <h3 class="text-base font-semibold">
               {{ t(`shopWallet.providers.${provider}.name`) }}
-            </h4>
+            </h3>
             <p class="text-sm text-ios-secondary">
               {{ t(`shopWallet.providers.${provider}.description`) }}
             </p>
           </div>
           <span
             :data-testid="`shop-wallet-status-${provider}`"
-            class="self-start rounded-full px-3 py-1 text-xs font-semibold"
-            :class="statusBadgeClass(provider)"
+            class="badge self-start"
+            :class="{
+              'badge-success': statusOf(provider) === 'connected',
+              'badge-warning': statusOf(provider) === 'disabled',
+            }"
           >
             {{ t(`shopWallet.status.${statusOf(provider)}`) }}
           </span>
@@ -85,7 +98,7 @@
           :data-testid="`shop-wallet-summary-${provider}`"
         >
           <div>
-            <dt class="text-xs font-medium text-ios-tertiary">
+            <dt class="text-xs font-medium text-ios-secondary">
               {{ t("shopWallet.fields.merchantId") }}
             </dt>
             <dd
@@ -96,7 +109,7 @@
             </dd>
           </div>
           <div>
-            <dt class="text-xs font-medium text-ios-tertiary">
+            <dt class="text-xs font-medium text-ios-secondary">
               {{ t("shopWallet.fields.environment") }}
             </dt>
             <dd class="mt-1 text-sm text-ios-text">
@@ -108,7 +121,7 @@
             </dd>
           </div>
           <div>
-            <dt class="text-xs font-medium text-ios-tertiary">
+            <dt class="text-xs font-medium text-ios-secondary">
               {{ t("shopWallet.fields.secretUpdated") }}
             </dt>
             <dd class="mt-1 text-sm text-ios-text">
@@ -125,7 +138,7 @@
         >
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label class="block">
-              <span class="mb-2 block text-sm font-medium text-ios-text">
+              <span class="label">
                 {{ t("shopWallet.fields.merchantId") }}
               </span>
               <input
@@ -138,7 +151,7 @@
               />
             </label>
             <label class="block">
-              <span class="mb-2 block text-sm font-medium text-ios-text">
+              <span class="label">
                 {{ t("shopWallet.fields.displayName") }}
               </span>
               <input
@@ -149,7 +162,7 @@
               />
             </label>
             <label class="block">
-              <span class="mb-2 block text-sm font-medium text-ios-text">
+              <span class="label">
                 {{ t("shopWallet.fields.merchantKey") }}
               </span>
               <input
@@ -167,7 +180,7 @@
               />
             </label>
             <label class="block">
-              <span class="mb-2 block text-sm font-medium text-ios-text">
+              <span class="label">
                 {{ t("shopWallet.fields.webhookSecret") }}
               </span>
               <input
@@ -179,7 +192,7 @@
               />
             </label>
             <label class="block sm:col-span-2">
-              <span class="mb-2 block text-sm font-medium text-ios-text">
+              <span class="label">
                 {{ t("shopWallet.fields.environment") }}
               </span>
               <select v-model="form.environment" class="w-full">
@@ -193,7 +206,7 @@
             </label>
           </div>
 
-          <p class="text-xs leading-5 text-ios-tertiary">
+          <p class="text-xs leading-5 text-ios-secondary">
             {{ t("shopWallet.secretsNeverShown") }}
           </p>
 
@@ -234,7 +247,7 @@
             type="button"
             :data-testid="`shop-wallet-disconnect-${provider}`"
             :disabled="isSaving"
-            class="btn-secondary text-ios-red"
+            class="btn-ghost text-ios-red"
             @click="disconnect(provider)"
           >
             {{ t("shopWallet.actions.disconnect") }}
@@ -264,6 +277,7 @@ import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
 import { useCurrency } from "@/composables/useCurrency";
 import { useAuthStore } from "@/stores/auth";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import {
   shopPaymentsService,
@@ -274,6 +288,7 @@ import {
 
 const { t } = useI18n();
 const toast = useToast();
+const { confirm } = useConfirmModal();
 const authStore = useAuthStore();
 const { currencyCode, formatCents } = useCurrency();
 
@@ -308,13 +323,6 @@ function credentialOf(
 
 function statusOf(provider: ShopPaymentProvider): string {
   return credentialOf(provider)?.status ?? "notConnected";
-}
-
-function statusBadgeClass(provider: ShopPaymentProvider): string {
-  const status = statusOf(provider);
-  if (status === "connected") return "bg-ios-green-soft text-ios-green-deep";
-  if (status === "disabled") return "bg-ios-orange-soft text-ios-orange-deep";
-  return "bg-ios-bg text-ios-secondary";
 }
 
 function formatDate(ms?: number): string {
@@ -402,6 +410,15 @@ async function submit(provider: ShopPaymentProvider): Promise<void> {
 async function disconnect(provider: ShopPaymentProvider): Promise<void> {
   const id = restaurantId.value;
   if (!id) return;
+  const confirmed = await confirm({
+    type: "danger",
+    title: t("shopWallet.disconnectTitle", {
+      name: t(`shopWallet.providers.${provider}.name`),
+    }),
+    message: t("shopWallet.disconnectMessage"),
+    confirmLabel: t("shopWallet.actions.disconnect"),
+  });
+  if (!confirmed) return;
   isSaving.value = true;
   try {
     await shopPaymentsService.disconnect(id, provider);

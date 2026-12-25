@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { mount } from "@vue/test-utils";
+import { config, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import RestaurantServiceItemsManager from "./RestaurantServiceItemsManager.vue";
 import { restaurantServiceItemsService } from "@/services/restaurantServiceItemsService";
@@ -13,6 +13,10 @@ import {
 const FIXTURE_TIMESTAMP_MS = 1_780_000_000_000;
 
 const push = vi.fn();
+const confirmModal = vi.hoisted(() => vi.fn());
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
+  useConfirmModal: () => ({ confirm: confirmModal }),
+}));
 
 vi.mock("@/services/restaurantServiceItemsService", () => ({
   restaurantServiceItemsService: {
@@ -27,10 +31,19 @@ vi.mock("vue-router", () => ({
   useRouter: () => ({ push }),
 }));
 
+// AppDialog teleports to <body>; keep it inside the wrapper.
+config.global.stubs = { teleport: true };
+
+const openAdd = (wrapper: VueWrapper) =>
+  wrapper.get('[data-testid="service-add"]').trigger("click");
+const openImport = (wrapper: VueWrapper) =>
+  wrapper.get('[data-testid="service-import-open"]').trigger("click");
+
 describe("RestaurantServiceItemsManager", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     clearRestaurantCurrency();
+    confirmModal.mockResolvedValue(true);
     vi.mocked(restaurantServiceItemsService.list).mockResolvedValue([]);
   });
 
@@ -76,6 +89,7 @@ describe("RestaurantServiceItemsManager", () => {
     );
     expect(wrapper.text()).toContain("預約外送");
 
+    await openAdd(wrapper);
     await wrapper
       .get('[data-testid="service-name-input"]')
       .setValue("代客切水果");
@@ -99,6 +113,7 @@ describe("RestaurantServiceItemsManager", () => {
     });
     await flushPromises();
 
+    await openAdd(wrapper);
     await wrapper.get('[data-testid="service-name-input"]').setValue("Facial");
     await wrapper.get('[data-testid="service-price-input"]').setValue("50");
     await wrapper
@@ -149,6 +164,7 @@ describe("RestaurantServiceItemsManager", () => {
       await flushPromises();
 
       expect(wrapper.text()).toContain("NT$350");
+      await openAdd(wrapper);
       const price = wrapper.get('[data-testid="service-price-input"]');
       expect(price.attributes("step")).toBe("1");
       expect(price.attributes("placeholder")).toBe("0");
@@ -252,6 +268,7 @@ describe("RestaurantServiceItemsManager", () => {
     );
 
     await wrapper.get('[data-testid="delete-service-1"]').trigger("click");
+    await flushPromises();
 
     expect(restaurantServiceItemsService.remove).toHaveBeenCalledWith(
       "restaurant-1",
@@ -277,6 +294,7 @@ describe("RestaurantServiceItemsManager", () => {
     });
 
     await flushPromises();
+    await openImport(wrapper);
     await wrapper
       .get('[data-testid="service-import-csv"]')
       .setValue(
@@ -336,6 +354,7 @@ describe("RestaurantServiceItemsManager", () => {
       wrapper.get('[data-testid="market-service-gap-context"]').text(),
     ).toContain("逢甲夜市");
 
+    await openImport(wrapper);
     await wrapper
       .get('[data-testid="service-import-csv"]')
       .setValue(
@@ -377,6 +396,7 @@ describe("RestaurantServiceItemsManager", () => {
     });
 
     await flushPromises();
+    await openAdd(wrapper);
     await wrapper
       .get('[data-testid="service-name-input"]')
       .setValue("代客切水果");
@@ -421,6 +441,7 @@ describe("RestaurantServiceItemsManager", () => {
     });
 
     await flushPromises();
+    await openImport(wrapper);
     await wrapper
       .get('[data-testid="service-import-csv"]')
       .setValue(

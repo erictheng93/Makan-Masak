@@ -56,6 +56,11 @@ vi.mock("@/services/shopPaymentsService", () => ({
   shopPaymentsService: serviceMock,
 }));
 
+const confirmModal = vi.hoisted(() => vi.fn());
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
+  useConfirmModal: () => ({ confirm: confirmModal }),
+}));
+
 const ShopWalletSettings = (await import("./ShopWalletSettings.vue")).default;
 
 function buildCredential(overrides: Record<string, unknown> = {}) {
@@ -95,6 +100,7 @@ beforeEach(() => {
   serviceMock.connect.mockResolvedValue(buildCredential());
   serviceMock.update.mockResolvedValue(buildCredential());
   serviceMock.disconnect.mockResolvedValue(undefined);
+  confirmModal.mockResolvedValue(true);
 });
 
 describe("currency gating", () => {
@@ -307,6 +313,22 @@ describe("disconnecting", () => {
     expect(toastMock.success).toHaveBeenCalledWith(
       "shopWallet.alerts.disconnected",
     );
+  });
+
+  it("keeps the wallet when the owner does not confirm", async () => {
+    serviceMock.list.mockResolvedValue({
+      credentials: [buildCredential()],
+      supportedProviders: ["tng", "grabpay"],
+    });
+    confirmModal.mockResolvedValue(false);
+    const wrapper = await mountComponent();
+    await wrapper
+      .find('[data-testid="shop-wallet-disconnect-tng"]')
+      .trigger("click");
+    await flushPromises();
+
+    expect(confirmModal).toHaveBeenCalledOnce();
+    expect(serviceMock.disconnect).not.toHaveBeenCalled();
   });
 
   it("offers no disconnect for a wallet that was never connected", async () => {
