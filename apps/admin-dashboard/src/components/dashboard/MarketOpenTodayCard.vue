@@ -2,7 +2,7 @@
   <section
     v-if="memberships.length > 0"
     data-testid="market-open-today-card"
-    class="rounded-2xl bg-white p-6 shadow-ios-card"
+    class="ui-panel p-6"
     aria-labelledby="market-open-today-title"
   >
     <div class="flex items-start justify-between gap-4">
@@ -17,10 +17,7 @@
           {{ t("dashboard.marketOpenToday.description") }}
         </p>
       </div>
-      <RouterLink
-        :to="{ name: 'MarketOpenReport' }"
-        class="min-h-11 shrink-0 rounded-full px-3 py-2.5 text-sm font-medium text-ios-blue-deep transition-colors duration-200 ease-out hover:bg-ios-bg"
-      >
+      <RouterLink :to="{ name: 'MarketOpenReport' }" class="ui-link shrink-0">
         {{ t("dashboard.marketOpenToday.report") }}
       </RouterLink>
     </div>
@@ -51,7 +48,7 @@
           :data-testid="`market-open-button-${membership.marketId}`"
           type="button"
           :disabled="pendingMarketId === membership.marketId"
-          class="min-h-11 shrink-0 rounded-full bg-ios-blue px-5 text-sm font-semibold text-white transition-colors duration-200 ease-out hover:bg-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue focus-visible:ring-offset-2 disabled:opacity-60"
+          class="btn-primary shrink-0"
           @click="setOpen(membership, true)"
         >
           {{ t("dashboard.marketOpenToday.open") }}
@@ -61,7 +58,7 @@
           :data-testid="`market-close-button-${membership.marketId}`"
           type="button"
           :disabled="pendingMarketId === membership.marketId"
-          class="min-h-11 shrink-0 rounded-full px-4 text-sm font-medium text-ios-red-deep transition-colors duration-200 ease-out hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-red disabled:opacity-60"
+          class="btn-ghost text-ios-red shrink-0"
           @click="closeEarly(membership)"
         >
           {{ t("dashboard.marketOpenToday.close") }}

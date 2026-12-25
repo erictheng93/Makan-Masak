@@ -40,7 +40,7 @@
             </span>
             <span
               v-if="balance.leaveType?.isPaid"
-              class="ml-auto text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium"
+              class="ml-auto text-xs px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium"
             >
               {{ t("employees.leave.paid") }}
             </span>

@@ -154,7 +154,7 @@ const formatPercent = (value: number) => {
 <template>
   <ModuleGate module="ai_analytics">
     <div
-      class="ui-page min-h-screen bg-gray-50 py-4 sm:py-8 px-4 sm:px-6 lg:px-8"
+      class="ui-page min-h-screen bg-ios-bg py-4 sm:py-8 px-4 sm:px-6 lg:px-8"
     >
       <div class="max-w-7xl mx-auto">
         <!-- Header -->
@@ -165,9 +165,7 @@ const formatPercent = (value: number) => {
                 class="w-6 h-6 sm:w-8 sm:h-8 text-teal-700"
                 aria-hidden="true"
               />
-              <h1
-                class="ui-page-heading text-2xl sm:text-3xl font-bold text-gray-900"
-              >
+              <h1 class="ui-page-heading">
                 {{ t("aiAnalytics.title") }}
               </h1>
             </div>
@@ -231,7 +229,7 @@ const formatPercent = (value: number) => {
               id="time-range-select"
               v-model="selectedTimeRange"
               :aria-label="t('aiAnalytics.selectTimeRange')"
-              class="flex-1 sm:flex-initial px-3 sm:px-4 py-2 text-sm border border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all"
+              class="flex-1 sm:flex-initial"
               @change="handleGenerateReport()"
             >
               <option
@@ -251,7 +249,7 @@ const formatPercent = (value: number) => {
                   ? t('aiAnalytics.regeneratingReport')
                   : t('aiAnalytics.regenerateReport')
               "
-              class="px-3 sm:px-4 py-2 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all focus:ring-2 focus:ring-teal-500"
+              class="btn-secondary"
               @click="handleGenerateReport(true)"
             >
               <ArrowPathIcon
@@ -287,7 +285,7 @@ const formatPercent = (value: number) => {
               </p>
               <router-link
                 to="/dashboard/ai-analytics/config"
-                class="inline-flex px-4 py-2 bg-teal-600 text-white text-sm font-medium rounded-lg hover:bg-teal-700 transition-colors focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2"
+                class="btn-primary"
               >
                 {{ t("aiAnalytics.configureProvider") }}
               </router-link>
@@ -308,10 +306,7 @@ const formatPercent = (value: number) => {
                 {{ t("aiAnalytics.reportError") }}
               </h3>
               <p class="text-red-700 text-sm mb-3">{{ errorMessage }}</p>
-              <button
-                class="px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700 transition-colors"
-                @click="handleGenerateReport(true)"
-              >
+              <button class="btn-danger" @click="handleGenerateReport(true)">
                 {{ t("aiAnalytics.retry") }}
               </button>
             </div>
@@ -696,17 +691,14 @@ const formatPercent = (value: number) => {
           <div class="text-sm text-gray-500 mb-6">
             {{ t("aiAnalytics.noReportHint") }}
           </div>
-          <button
-            class="px-6 py-3 bg-teal-600 text-white font-semibold rounded-xl hover:bg-teal-700 transition-all"
-            @click="handleGenerateReport()"
-          >
+          <button class="btn-primary" @click="handleGenerateReport()">
             {{ t("aiAnalytics.generateNow") }}
           </button>
         </div>
       </div>
     </div>
     <template #fallback>
-      <div class="min-h-screen bg-gray-50 px-4 py-10 sm:px-6 lg:px-8">
+      <div class="min-h-screen bg-ios-bg px-4 py-10 sm:px-6 lg:px-8">
         <div
           class="mx-auto max-w-3xl rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-600"
         >
@@ -715,7 +707,7 @@ const formatPercent = (value: number) => {
       </div>
     </template>
     <template #loading>
-      <div class="min-h-screen bg-gray-50 px-4 py-10 sm:px-6 lg:px-8">
+      <div class="min-h-screen bg-ios-bg px-4 py-10 sm:px-6 lg:px-8">
         <div
           class="mx-auto h-32 max-w-7xl animate-pulse rounded-lg bg-gray-100"
         />

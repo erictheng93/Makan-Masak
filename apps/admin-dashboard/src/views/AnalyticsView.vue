@@ -5,7 +5,7 @@
       class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8"
     >
       <div>
-        <h1 class="ui-page-heading text-2xl font-bold text-gray-900">
+        <h1 class="ui-page-heading">
           {{ t("analytics.title") }}
         </h1>
         <p class="text-gray-600">{{ t("analytics.subtitle") }}</p>
@@ -13,11 +13,7 @@
       <div class="mt-4 sm:mt-0 flex items-center space-x-4">
         <label class="admin-field" for="analyticsview-selectedPeriod"
           ><span>{{ t("ui.analysisPeriod") }}</span
-          ><select
-            id="analyticsview-selectedPeriod"
-            v-model="selectedPeriod"
-            class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-          >
+          ><select id="analyticsview-selectedPeriod" v-model="selectedPeriod">
             <option value="today">{{ t("analytics.period.today") }}</option>
             <option value="week">{{ t("analytics.period.week") }}</option>
             <option value="month">{{ t("analytics.period.month") }}</option>
@@ -26,11 +22,11 @@
           </select></label
         >
         <button
-          class="flex items-center px-4 py-2 bg-primary-600 text-white rounded-full hover:bg-primary-700 transition-colors disabled:opacity-50"
+          class="btn-primary"
           :disabled="isExporting"
           @click="exportReport"
         >
-          <DocumentArrowDownIcon class="h-4 w-4 mr-2" />
+          <DocumentArrowDownIcon class="h-4 w-4" />
           {{
             isExporting ? t("analytics.exporting") : t("analytics.exportReport")
           }}
@@ -44,10 +40,7 @@
       class="ui-toolbar mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 flex items-center justify-between"
     >
       <span>{{ error }}</span>
-      <button
-        class="text-red-700 hover:text-red-800 underline text-sm"
-        @click="fetchAllData"
-      >
+      <button class="btn-ghost text-ios-red" @click="fetchAllData">
         {{ t("analytics.retry") }}
       </button>
     </div>
@@ -57,7 +50,7 @@
       class="admin-stat-strip grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8"
     >
       <!-- 總營收 -->
-      <div class="ui-panel bg-white rounded-2xl shadow-ios-card p-6">
+      <div class="ui-panel p-6">
         <div class="flex items-center">
           <div class="p-3 rounded-full bg-green-100">
             <CurrencyDollarIcon class="h-8 w-8 text-green-700" />
@@ -79,7 +72,7 @@
       </div>
 
       <!-- 訂單數量 -->
-      <div class="ui-panel bg-white rounded-2xl shadow-ios-card p-6">
+      <div class="ui-panel p-6">
         <div class="flex items-center">
           <div class="p-3 rounded-full bg-blue-100">
             <ShoppingBagIcon class="h-8 w-8 text-blue-700" />
@@ -112,7 +105,7 @@
       </div>
 
       <!-- 平均客單價 -->
-      <div class="ui-panel bg-white rounded-2xl shadow-ios-card p-6">
+      <div class="ui-panel p-6">
         <div class="flex items-center">
           <div class="p-3 rounded-full bg-teal-100">
             <CalculatorIcon class="h-8 w-8 text-teal-700" />
@@ -136,7 +129,7 @@
       </div>
 
       <!-- 桌台使用率 -->
-      <div class="ui-panel bg-white rounded-2xl shadow-ios-card p-6">
+      <div class="ui-panel p-6">
         <div class="flex items-center">
           <div class="p-3 rounded-full bg-yellow-100">
             <TableCellsIcon class="h-8 w-8 text-yellow-700" />
@@ -157,7 +150,7 @@
     <!-- 圖表區域 -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
       <!-- 營收趨勢圖 -->
-      <div class="ui-panel bg-white rounded-2xl shadow-ios-card p-6">
+      <div class="ui-panel p-6">
         <h3 class="text-lg font-semibold text-gray-900 mb-4">
           {{ t("analytics.charts.revenueTrend") }}
         </h3>
@@ -198,7 +191,7 @@
       </div>
 
       <!-- 訂單狀態分布 -->
-      <div class="ui-panel bg-white rounded-2xl shadow-ios-card p-6">
+      <div class="ui-panel p-6">
         <h3 class="text-lg font-semibold text-gray-900 mb-4">
           {{ t("analytics.charts.orderStatusDist") }}
         </h3>
@@ -232,7 +225,7 @@
     <!-- 熱門菜品和詳細數據 -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
       <!-- 熱門菜品 -->
-      <div class="ui-panel bg-white rounded-2xl shadow-ios-card">
+      <div class="ui-panel">
         <div class="p-6">
           <h3 class="text-lg font-semibold text-gray-900 mb-4">
             {{ t("analytics.popularItems.title") }}
@@ -292,7 +285,7 @@
       </div>
 
       <!-- 營業時段分析 -->
-      <div class="ui-panel bg-white rounded-2xl shadow-ios-card">
+      <div class="ui-panel">
         <div class="p-6">
           <h3 class="text-lg font-semibold text-gray-900 mb-4">
             {{ t("analytics.businessHours.title") }}
@@ -337,7 +330,7 @@
     </div>
 
     <!-- 詳細報表 -->
-    <div class="ui-panel mt-8 bg-white rounded-2xl shadow-ios-card">
+    <div class="ui-panel mt-8">
       <div class="p-6">
         <h3 class="text-lg font-semibold text-gray-900 mb-4">
           {{ t("analytics.detailedReport.title") }}

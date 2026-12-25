@@ -1,5 +1,5 @@
 <template>
-  <div class="bg-white rounded-lg shadow overflow-hidden">
+  <div class="ui-panel overflow-hidden">
     <table class="min-w-full divide-y divide-gray-200">
       <thead class="bg-gray-50">
         <tr>
@@ -82,10 +82,7 @@
               </div>
             </td>
             <td class="px-6 py-4 whitespace-nowrap text-center">
-              <button
-                class="text-blue-600 hover:text-blue-800 text-xs"
-                @click="toggleExpand(item.ingredientId)"
-              >
+              <button class="ui-link" @click="toggleExpand(item.ingredientId)">
                 {{
                   expandedIds.has(item.ingredientId)
                     ? t("common.hideDetails")

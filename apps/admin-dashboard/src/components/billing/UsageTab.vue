@@ -4,7 +4,7 @@
       <div class="relative sm:w-80">
         <select
           v-model="selectedRestaurantId"
-          class="w-full appearance-none rounded-xl border-0 bg-white px-4 py-3 text-sm text-ios-text shadow-sm focus:ring-2 focus:ring-ios-blue/30"
+          class="w-full"
           @change="loadUsage"
         >
           <option value="">{{ t("usage.selectRestaurant") }}</option>
@@ -21,7 +21,7 @@
         />
       </div>
       <button
-        class="inline-flex items-center justify-center gap-2 rounded-full bg-ios-blue px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-600 disabled:opacity-50"
+        class="btn-primary"
         :disabled="!selectedRestaurantId || isLoading"
         @click="loadUsage"
       >
@@ -32,24 +32,21 @@
 
     <div
       v-if="!selectedRestaurantId"
-      class="rounded-2xl bg-white p-10 text-center text-sm text-ios-secondary shadow-sm"
+      class="ui-panel p-10 text-center text-sm text-ios-secondary"
     >
       {{ t("usage.emptyPrompt") }}
     </div>
 
     <div
       v-else-if="isLoading"
-      class="flex items-center justify-center rounded-2xl bg-white py-16 shadow-sm"
+      class="ui-panel flex items-center justify-center py-16"
     >
       <div
         class="h-8 w-8 animate-spin rounded-full border-2 border-ios-blue border-t-transparent"
       />
     </div>
 
-    <div
-      v-else-if="errorMessage"
-      class="rounded-2xl bg-white p-8 text-center shadow-sm"
-    >
+    <div v-else-if="errorMessage" class="ui-panel p-8 text-center">
       <AlertCircle class="mx-auto mb-3 h-10 w-10 text-ios-red" />
       <p class="text-sm font-medium text-ios-text">{{ errorMessage }}</p>
     </div>
@@ -59,7 +56,7 @@
         <div
           v-for="meter in currentMeters"
           :key="meter.meterKey"
-          class="rounded-2xl bg-white p-4 shadow-sm"
+          class="ui-panel p-4"
         >
           <div class="mb-3 flex items-center justify-between gap-3">
             <div>
@@ -87,7 +84,7 @@
         </div>
       </div>
 
-      <div class="rounded-2xl bg-white p-4 shadow-sm">
+      <div class="ui-panel p-4">
         <div class="mb-3 flex items-center justify-between">
           <h2 class="text-sm font-semibold text-ios-text">
             {{ t("usage.recentEvents") }}

@@ -76,7 +76,7 @@ function recoveryErrorMessage(recoveryError: unknown): string {
         <button
           data-testid="reveal-recovery-code"
           type="button"
-          class="shrink-0 rounded-full bg-ios-blue px-4 py-2 text-sm font-semibold text-white transition-all duration-200 active:scale-[0.98]"
+          class="btn-primary shrink-0"
           @click="isRevealed = !isRevealed"
         >
           {{ isRevealed ? t("group.hideCode") : t("group.showCode") }}
@@ -106,7 +106,7 @@ function recoveryErrorMessage(recoveryError: unknown): string {
           data-testid="recovery-code-input"
           type="text"
           autocomplete="one-time-code"
-          class="mt-2 w-full rounded-xl border-0 bg-ios-bg px-4 py-3 text-sm text-ios-text transition-all duration-200 placeholder:text-ios-tertiary focus:bg-white focus:ring-2 focus:ring-ios-blue/30"
+          class="mt-2 w-full"
           :placeholder="t('group.recoveryCodePlaceholder')"
         />
       </div>
@@ -122,7 +122,7 @@ function recoveryErrorMessage(recoveryError: unknown): string {
       <button
         data-testid="recovery-submit"
         type="button"
-        class="rounded-full bg-ios-blue px-5 py-2.5 text-sm font-semibold text-white transition-all duration-200 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
+        class="btn-primary"
         :disabled="isRecovering"
         @click="submitRecovery"
       >

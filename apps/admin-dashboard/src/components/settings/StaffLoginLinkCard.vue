@@ -1,5 +1,5 @@
 <template>
-  <div class="bg-white rounded-lg shadow p-6" data-testid="staff-login-card">
+  <div class="ui-panel p-6" data-testid="staff-login-card">
     <h3 class="text-lg font-semibold text-gray-900 mb-1">
       {{ t("settings.staffLogin.title") }}
     </h3>

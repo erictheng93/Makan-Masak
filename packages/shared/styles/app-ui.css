@@ -211,7 +211,7 @@ html:root :where(button:not([role="switch"])) {
       background-color 0.2s,
       color 0.2s,
       opacity 0.2s,
-      transform 0.15s ease-out;
+      scale 0.15s ease-out;
   }
 
   .btn-primary {
@@ -251,8 +251,9 @@ html:root :where(button:not([role="switch"])) {
     }
   }
 
+  /* Not `transform`: buttons placed with translate utilities would jump. */
   :is(.btn, .btn-primary, .btn-secondary, .btn-danger, .btn-ghost):active {
-    transform: scale(0.97);
+    scale: 0.97;
   }
 
   :is(.btn, .btn-primary, .btn-secondary, .btn-danger, .btn-ghost):is(
@@ -261,13 +262,16 @@ html:root :where(button:not([role="switch"])) {
   ) {
     opacity: 0.4;
     cursor: not-allowed;
-    transform: none;
+    scale: none;
   }
 
   .btn-icon {
     flex-shrink: 0;
     inline-size: 44px;
     padding: 0;
+  }
+
+  .btn-ghost.btn-icon {
     color: var(--ui-muted);
   }
 

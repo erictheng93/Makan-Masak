@@ -1,5 +1,5 @@
 <template>
-  <section class="rounded-lg bg-white p-6 shadow" data-testid="service-manager">
+  <section class="ui-panel p-6" data-testid="service-manager">
     <div
       class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
     >
@@ -9,11 +9,7 @@
           維護會顯示在店鋪菜單與夜市/商圈搜尋裡的預約、外送、租借或現場服務。
         </p>
       </div>
-      <button
-        type="button"
-        class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-        @click="resetForm"
-      >
+      <button type="button" class="btn-secondary" @click="resetForm">
         新增服務
       </button>
     </div>
@@ -50,7 +46,7 @@
               type="text"
               required
               maxlength="100"
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              class="w-full"
               placeholder="例：代客切水果"
             />
           </div>
@@ -58,10 +54,7 @@
             <label class="mb-2 block text-sm font-medium text-gray-700">
               類型
             </label>
-            <select
-              v-model="form.serviceType"
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-            >
+            <select v-model="form.serviceType" class="w-full">
               <option value="general">一般服務</option>
               <option value="booking">預約</option>
               <option value="pickup">自取</option>
@@ -80,7 +73,7 @@
               type="number"
               min="0"
               max="1000"
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              class="w-full"
             />
           </div>
           <div class="md:col-span-4">
@@ -92,7 +85,7 @@
               data-testid="service-description-input"
               rows="2"
               maxlength="1000"
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              class="w-full"
               placeholder="說明服務內容、條件或使用方式"
             />
           </div>
@@ -111,7 +104,7 @@
               min="0"
               :step="inputStep"
               :placeholder="inputPlaceholder"
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              class="w-full"
             />
           </div>
           <div>
@@ -123,7 +116,7 @@
               data-testid="service-price-label-input"
               type="text"
               maxlength="80"
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              class="w-full"
               placeholder="例：依距離報價"
             />
           </div>
@@ -136,7 +129,7 @@
               type="number"
               min="1"
               max="1440"
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              class="w-full"
             />
           </div>
           <div>
@@ -146,7 +139,7 @@
             <select
               v-model="form.paymentRequirement"
               data-testid="service-payment-requirement"
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              class="w-full"
             >
               <option value="pay_at_venue">現場付款</option>
               <option value="prepay">預付全額</option>
@@ -166,7 +159,7 @@
               :max="form.price"
               :step="inputStep"
               required
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              class="w-full"
             />
           </div>
           <div>
@@ -176,7 +169,7 @@
             <input
               v-model="tagsText"
               type="text"
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              class="w-full"
               placeholder="水果, 分裝"
             />
           </div>
@@ -187,7 +180,7 @@
             <input
               v-model="form.bookingUrl"
               type="url"
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              class="w-full"
               placeholder="https://..."
             />
           </div>
@@ -195,27 +188,15 @@
 
         <div class="flex flex-wrap items-center gap-4">
           <label class="inline-flex items-center gap-2 text-sm text-gray-700">
-            <input
-              v-model="form.requiresBooking"
-              type="checkbox"
-              class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-            />
+            <input v-model="form.requiresBooking" type="checkbox" />
             需預約
           </label>
           <label class="inline-flex items-center gap-2 text-sm text-gray-700">
-            <input
-              v-model="form.isPublic"
-              type="checkbox"
-              class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-            />
+            <input v-model="form.isPublic" type="checkbox" />
             公開顯示
           </label>
           <label class="inline-flex items-center gap-2 text-sm text-gray-700">
-            <input
-              v-model="form.isActive"
-              type="checkbox"
-              class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-            />
+            <input v-model="form.isActive" type="checkbox" />
             啟用
           </label>
         </div>
@@ -224,14 +205,14 @@
           <button
             v-if="editingServiceId"
             type="button"
-            class="rounded-lg px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100"
+            class="btn-ghost"
             @click="resetForm"
           >
             取消編輯
           </button>
           <button
             type="submit"
-            class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            class="btn-primary"
             :disabled="isSaving || !form.name.trim()"
           >
             {{ editingServiceId ? "更新服務" : "新增服務" }}
@@ -249,7 +230,7 @@
           </div>
           <button
             type="button"
-            class="w-fit rounded-lg bg-gray-100 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
+            class="btn-secondary w-fit"
             @click="loadServiceImportExample"
           >
             載入範例
@@ -260,7 +241,7 @@
           v-model="serviceImportText"
           rows="7"
           data-testid="service-import-csv"
-          class="mt-3 w-full rounded-lg border border-gray-300 px-3 py-2 font-mono text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+          class="mt-3 w-full font-mono"
           placeholder="name,serviceType,description,priceCents,priceLabel,durationMinutes,requiresBooking,bookingUrl,tags,sortOrder,isActive,isPublic"
         />
 
@@ -303,7 +284,7 @@
           <button
             type="button"
             data-testid="market-service-gap-return"
-            class="mt-2 block rounded-lg bg-blue-100 px-3 py-1.5 text-xs font-semibold text-blue-900 hover:bg-blue-200"
+            class="btn-secondary btn-sm mt-2"
             @click="returnToMarketReadiness"
           >
             回市場公開品質
@@ -314,7 +295,7 @@
           <button
             type="button"
             data-testid="service-import-submit"
-            class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            class="btn-primary"
             :disabled="
               isImportingServices ||
               !serviceImportText.trim() ||
@@ -398,7 +379,7 @@
             <button
               type="button"
               :data-testid="`edit-service-${service.id}`"
-              class="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
+              class="btn-secondary"
               @click="editService(service)"
             >
               編輯
@@ -406,7 +387,7 @@
             <button
               type="button"
               :data-testid="`delete-service-${service.id}`"
-              class="rounded-lg border border-red-200 px-3 py-2 text-sm text-red-600 hover:bg-red-50"
+              class="btn-secondary text-ios-red"
               @click="deleteService(service.id)"
             >
               刪除

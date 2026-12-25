@@ -46,7 +46,7 @@
       <div
         v-if="isLoading"
         data-testid="shop-wallet-loading"
-        class="rounded-2xl bg-white px-5 py-6 text-sm text-ios-secondary shadow-[0_2px_8px_rgba(0,0,0,0.06)]"
+        class="ui-panel px-5 py-6 text-sm text-ios-secondary"
       >
         {{ t("shopWallet.loading") }}
       </div>
@@ -57,7 +57,7 @@
         :key="provider"
         :data-testid="`shop-wallet-card-${provider}`"
         :data-status="statusOf(provider)"
-        class="rounded-2xl bg-white p-6 shadow-[0_2px_8px_rgba(0,0,0,0.06)]"
+        class="ui-panel p-6"
       >
         <div
           class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
@@ -134,7 +134,7 @@
                 type="text"
                 required
                 maxlength="128"
-                class="w-full rounded-xl bg-ios-bg px-4 py-2.5 text-sm text-ios-text focus:outline-none focus:ring-2 focus:ring-ios-blue/30"
+                class="w-full"
               />
             </label>
             <label class="block">
@@ -145,7 +145,7 @@
                 v-model.trim="form.displayName"
                 type="text"
                 maxlength="128"
-                class="w-full rounded-xl bg-ios-bg px-4 py-2.5 text-sm text-ios-text focus:outline-none focus:ring-2 focus:ring-ios-blue/30"
+                class="w-full"
               />
             </label>
             <label class="block">
@@ -163,7 +163,7 @@
                     ? t('shopWallet.fields.secretKeepPlaceholder')
                     : ''
                 "
-                class="w-full rounded-xl bg-ios-bg px-4 py-2.5 text-sm text-ios-text focus:outline-none focus:ring-2 focus:ring-ios-blue/30"
+                class="w-full"
               />
             </label>
             <label class="block">
@@ -175,17 +175,14 @@
                 type="password"
                 autocomplete="off"
                 maxlength="512"
-                class="w-full rounded-xl bg-ios-bg px-4 py-2.5 text-sm text-ios-text focus:outline-none focus:ring-2 focus:ring-ios-blue/30"
+                class="w-full"
               />
             </label>
             <label class="block sm:col-span-2">
               <span class="mb-2 block text-sm font-medium text-ios-text">
                 {{ t("shopWallet.fields.environment") }}
               </span>
-              <select
-                v-model="form.environment"
-                class="w-full rounded-xl bg-ios-bg px-4 py-2.5 text-sm text-ios-text focus:outline-none focus:ring-2 focus:ring-ios-blue/30"
-              >
+              <select v-model="form.environment" class="w-full">
                 <option value="sandbox">
                   {{ t("shopWallet.environments.sandbox") }}
                 </option>
@@ -205,7 +202,7 @@
               type="submit"
               :disabled="isSaving"
               :data-testid="`shop-wallet-save-${provider}`"
-              class="rounded-full bg-ios-blue px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-200 ease-out hover:bg-ios-blue-deep disabled:opacity-50"
+              class="btn-primary"
             >
               {{
                 isSaving
@@ -213,11 +210,7 @@
                   : t("shopWallet.actions.save")
               }}
             </button>
-            <button
-              type="button"
-              class="rounded-full bg-ios-bg px-5 py-2.5 text-sm font-semibold text-ios-secondary transition-colors duration-200 ease-out hover:bg-ios-separator"
-              @click="closeForm"
-            >
+            <button type="button" class="btn-secondary" @click="closeForm">
               {{ t("shopWallet.actions.cancel") }}
             </button>
           </div>
@@ -227,7 +220,7 @@
           <button
             type="button"
             :data-testid="`shop-wallet-connect-${provider}`"
-            class="rounded-full bg-ios-blue px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-200 ease-out hover:bg-ios-blue-deep"
+            class="btn-primary"
             @click="openFormFor(provider)"
           >
             {{
@@ -241,7 +234,7 @@
             type="button"
             :data-testid="`shop-wallet-disconnect-${provider}`"
             :disabled="isSaving"
-            class="rounded-full bg-ios-red-soft px-5 py-2.5 text-sm font-semibold text-ios-red-deep transition-colors duration-200 ease-out hover:bg-ios-red/20 disabled:opacity-50"
+            class="btn-secondary text-ios-red"
             @click="disconnect(provider)"
           >
             {{ t("shopWallet.actions.disconnect") }}

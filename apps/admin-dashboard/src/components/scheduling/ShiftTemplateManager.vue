@@ -22,10 +22,7 @@
           leave-from-class="opacity-100 scale-100 translate-y-0"
           leave-to-class="opacity-0 scale-95 translate-y-2"
         >
-          <div
-            v-if="isOpen"
-            class="bg-white rounded-3xl shadow-[0_8px_32px_rgba(0,0,0,0.12)] w-full max-w-xl overflow-hidden"
-          >
+          <div v-if="isOpen" class="ui-panel w-full max-w-xl overflow-hidden">
             <!-- Modal header -->
             <div
               class="flex items-center justify-between px-6 pt-6 pb-4 border-b border-ios-bg"
@@ -33,7 +30,7 @@
               <h2 class="text-lg font-bold text-ios-text">管理班次模板</h2>
               <button
                 :aria-label="t('common.close')"
-                class="w-8 h-8 flex items-center justify-center rounded-full bg-ios-bg hover:bg-ios-separator transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                class="btn-secondary btn-icon"
                 @click="$emit('close')"
               >
                 <X class="w-4 h-4 text-ios-text/60" />
@@ -64,7 +61,7 @@
                 <!-- Actions -->
                 <div class="flex items-center gap-1 shrink-0">
                   <button
-                    class="p-1.5 rounded-full hover:bg-ios-blue/10 text-ios-blue transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                    class="btn-ghost btn-icon"
                     title="編輯"
                     aria-label="編輯"
                     @click="startEdit(tpl)"
@@ -72,7 +69,7 @@
                     <Pencil class="w-3.5 h-3.5" />
                   </button>
                   <button
-                    class="p-1.5 rounded-full hover:bg-ios-red/10 text-ios-red transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                    class="btn-ghost btn-icon text-ios-red"
                     title="刪除"
                     aria-label="刪除"
                     @click="handleDelete(tpl.id)"
@@ -109,7 +106,7 @@
                       v-model="form.name"
                       type="text"
                       placeholder="例：早班"
-                      class="w-full px-3 py-2 text-sm bg-ios-bg rounded-xl border-0 outline-none focus:ring-2 focus:ring-ios-blue/30 text-ios-text placeholder-ios-text/30"
+                      class="w-full"
                     />
                   </div>
                   <div class="w-20">
@@ -133,18 +130,14 @@
                     <input
                       v-model="form.startTime"
                       type="time"
-                      class="w-full px-3 py-2 text-sm bg-ios-bg rounded-xl border-0 outline-none focus:ring-2 focus:ring-ios-blue/30 text-ios-text"
+                      class="w-full"
                     />
                   </div>
                   <div class="flex-1">
                     <label class="block text-xs text-ios-text/50 mb-1"
                       >結束時間</label
                     >
-                    <input
-                      v-model="form.endTime"
-                      type="time"
-                      class="w-full px-3 py-2 text-sm bg-ios-bg rounded-xl border-0 outline-none focus:ring-2 focus:ring-ios-blue/30 text-ios-text"
-                    />
+                    <input v-model="form.endTime" type="time" class="w-full" />
                   </div>
                 </div>
 
@@ -157,13 +150,13 @@
                 <div class="flex gap-2 pt-1">
                   <button
                     v-if="editingId"
-                    class="px-3 py-2 text-xs font-medium rounded-full bg-ios-bg text-ios-text/60 hover:bg-ios-separator transition-colors"
+                    class="btn-secondary btn-sm"
                     @click="cancelEdit"
                   >
                     取消
                   </button>
                   <button
-                    class="flex-1 px-4 py-2 text-sm font-semibold rounded-full bg-ios-blue text-white hover:bg-blue-600 transition-colors disabled:opacity-50"
+                    class="btn-primary flex-1"
                     :disabled="saving"
                     @click="handleSave"
                   >

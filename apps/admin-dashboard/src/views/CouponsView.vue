@@ -3,18 +3,18 @@
     <!-- 標題和操作按鈕 -->
     <div class="ui-toolbar flex justify-between items-center mb-8">
       <div>
-        <h1 class="ui-page-heading text-3xl font-bold text-gray-900">
+        <h1 class="ui-page-heading">
           {{ t("coupons.title") }}
         </h1>
         <p class="text-gray-600">{{ t("coupons.subtitle") }}</p>
       </div>
       <div class="flex items-center space-x-4">
         <button
-          class="px-6 py-3 bg-primary-700 text-white font-semibold rounded-full hover:bg-primary-800 transition-colors"
+          class="btn-primary"
           data-testid="open-create-coupon"
           @click="showCreateModal = true"
         >
-          <PlusIcon class="w-5 h-5 inline mr-2" />
+          <PlusIcon class="w-5 h-5 inline" />
           {{ t("coupons.create") }}
         </button>
       </div>
@@ -22,7 +22,7 @@
 
     <!-- 統計卡片 -->
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-6 mb-8">
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
+      <div class="ui-panel p-6">
         <div class="flex items-center">
           <div class="p-2 bg-blue-100 rounded-lg">
             <TicketIcon class="w-6 h-6 text-blue-700" />
@@ -33,7 +33,7 @@
           </div>
         </div>
       </div>
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
+      <div class="ui-panel p-6">
         <div class="flex items-center">
           <div class="p-2 bg-green-100 rounded-lg">
             <CheckCircleIcon class="w-6 h-6 text-green-700" />
@@ -46,7 +46,7 @@
           </div>
         </div>
       </div>
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
+      <div class="ui-panel p-6">
         <div class="flex items-center">
           <div class="p-2 bg-yellow-100 rounded-lg">
             <ClockIcon class="w-6 h-6 text-yellow-700" />
@@ -57,7 +57,7 @@
           </div>
         </div>
       </div>
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
+      <div class="ui-panel p-6">
         <div class="flex items-center">
           <div class="p-2 bg-teal-100 rounded-lg">
             <CurrencyDollarIcon class="w-6 h-6 text-teal-700" />
@@ -75,7 +75,7 @@
     </div>
 
     <!-- 篩選和搜索 -->
-    <div class="ui-panel bg-white rounded-lg shadow mb-6 p-6">
+    <div class="ui-panel mb-6 p-6">
       <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-2">{{
@@ -85,17 +85,14 @@
             v-model="filters.search"
             type="text"
             :placeholder="t('coupons.filters.searchPlaceholder')"
-            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+            class="w-full"
           />
         </div>
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-2">{{
             t("coupons.filters.status")
           }}</label>
-          <select
-            v-model="filters.status"
-            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
-          >
+          <select v-model="filters.status" class="w-full">
             <option value="">{{ t("coupons.filters.allStatus") }}</option>
             <option value="active">{{ t("coupons.filters.active") }}</option>
             <option value="expired">{{ t("coupons.filters.expired") }}</option>
@@ -111,10 +108,7 @@
           <label class="block text-sm font-medium text-gray-700 mb-2">{{
             t("coupons.filters.discountType")
           }}</label>
-          <select
-            v-model="filters.discountType"
-            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
-          >
+          <select v-model="filters.discountType" class="w-full">
             <option value="">{{ t("coupons.filters.allTypes") }}</option>
             <option value="percentage">
               {{ t("coupons.filters.percentage") }}
@@ -123,10 +117,7 @@
           </select>
         </div>
         <div class="flex items-end">
-          <button
-            class="w-full px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors"
-            @click="resetFilters"
-          >
+          <button class="btn-secondary w-full" @click="resetFilters">
             {{ t("coupons.filters.reset") }}
           </button>
         </div>
@@ -134,7 +125,7 @@
     </div>
 
     <!-- 優惠券列表 -->
-    <div class="ui-panel bg-white rounded-lg shadow overflow-hidden">
+    <div class="ui-panel overflow-hidden">
       <div v-if="!compact" class="ui-table-scroll overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200">
           <thead class="bg-gray-50">
@@ -293,20 +284,14 @@
               </td>
               <td class="px-6 py-4 text-right">
                 <div class="ui-toolbar flex items-center justify-end space-x-2">
-                  <button
-                    class="text-teal-700 hover:text-teal-900 text-sm"
-                    @click="viewCouponStats(coupon)"
-                  >
+                  <button class="btn-ghost" @click="viewCouponStats(coupon)">
                     {{ t("coupons.actions.stats") }}
                   </button>
-                  <button
-                    class="text-blue-700 hover:text-blue-900 text-sm"
-                    @click="editCoupon(coupon)"
-                  >
+                  <button class="btn-ghost" @click="editCoupon(coupon)">
                     {{ t("coupons.actions.edit") }}
                   </button>
                   <button
-                    class="text-teal-700 hover:text-teal-900 text-sm"
+                    class="btn-ghost"
                     :data-testid="`distribute-coupon-${coupon.id}`"
                     @click="distributeCoupon(coupon)"
                   >
@@ -314,7 +299,7 @@
                   </button>
                   <button
                     v-if="coupon.isActive"
-                    class="text-yellow-700 hover:text-yellow-900 text-sm disabled:opacity-50"
+                    class="btn-ghost"
                     :disabled="statusAction.pending.value"
                     @click="setCouponActive(coupon, false)"
                   >
@@ -326,7 +311,7 @@
                   </button>
                   <button
                     v-else
-                    class="text-green-700 hover:text-green-900 text-sm disabled:opacity-50"
+                    class="btn-ghost"
                     :disabled="statusAction.pending.value"
                     @click="setCouponActive(coupon, true)"
                   >
@@ -338,7 +323,7 @@
                   </button>
                   <button
                     v-if="isAdmin"
-                    class="text-red-700 hover:text-red-900 text-sm disabled:opacity-50"
+                    class="btn-ghost text-ios-red"
                     :disabled="statusAction.pending.value"
                     @click="deleteCoupon(coupon)"
                   >
@@ -365,7 +350,7 @@
           <li
             v-for="coupon in filteredCoupons"
             :key="coupon.id"
-            class="ui-panel rounded-2xl bg-white p-4 shadow-[0_2px_8px_rgba(0,0,0,0.06)]"
+            class="ui-panel p-4"
             data-testid="coupon-card"
           >
             <div class="ui-toolbar flex items-start justify-between gap-2">
@@ -418,27 +403,21 @@
               </div>
             </dl>
             <div class="mt-3 flex flex-wrap gap-2">
-              <button
-                class="text-teal-700 min-h-11 rounded-full px-4 text-sm font-medium bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 disabled:opacity-50"
-                @click="viewCouponStats(coupon)"
-              >
+              <button class="btn-secondary" @click="viewCouponStats(coupon)">
                 {{ t("coupons.actions.stats") }}
               </button>
-              <button
-                class="text-blue-700 min-h-11 rounded-full px-4 text-sm font-medium bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 disabled:opacity-50"
-                @click="editCoupon(coupon)"
-              >
+              <button class="btn-secondary" @click="editCoupon(coupon)">
                 {{ t("coupons.actions.edit") }}
               </button>
               <button
-                class="text-teal-700 min-h-11 rounded-full px-4 text-sm font-medium bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 disabled:opacity-50"
+                class="btn-secondary"
                 :data-testid="`distribute-coupon-card-${coupon.id}`"
                 @click="distributeCoupon(coupon)"
               >
                 {{ t("coupons.actions.distribute") }}
               </button>
               <button
-                class="min-h-11 rounded-full px-4 text-sm font-medium bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 disabled:opacity-50"
+                class="min-h-11 rounded-full px-4 text-sm font-medium bg-gray-50 disabled:opacity-50"
                 :class="coupon.isActive ? 'text-yellow-700' : 'text-green-700'"
                 :disabled="statusAction.pending.value"
                 @click="setCouponActive(coupon, !coupon.isActive)"
@@ -453,7 +432,7 @@
               </button>
               <button
                 v-if="isAdmin"
-                class="text-red-700 min-h-11 rounded-full px-4 text-sm font-medium bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 disabled:opacity-50"
+                class="btn-secondary text-ios-red"
                 :disabled="statusAction.pending.value"
                 @click="deleteCoupon(coupon)"
               >
@@ -472,7 +451,7 @@
           <button
             :aria-label="t('coupons.pagination.previous')"
             :disabled="currentPage === 1"
-            class="relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
+            class="btn-secondary relative"
             @click="currentPage--"
           >
             {{ t("coupons.pagination.previous") }}
@@ -480,7 +459,7 @@
           <button
             :aria-label="t('coupons.pagination.next')"
             :disabled="currentPage >= totalPages"
-            class="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
+            class="btn-secondary ml-3 relative"
             @click="currentPage++"
           >
             {{ t("coupons.pagination.next") }}
@@ -632,23 +611,20 @@
             >
               <ExclamationTriangleIcon class="h-6 w-6 text-red-700" />
             </div>
-            <h3 class="text-[17px] font-bold text-ios-text mb-2">
+            <h3 class="text-base font-bold text-ios-text mb-2">
               {{ t("coupons.messages.deleteConfirmTitle") }}
             </h3>
-            <p class="text-[14px] text-ios-secondary mb-6">
+            <p class="text-sm text-ios-secondary mb-6">
               {{
                 t("coupons.messages.deleteConfirm", { name: deleteTarget.name })
               }}
             </p>
             <div class="flex gap-2.5 justify-center">
-              <button
-                class="px-5 py-2.5 text-[14px] font-semibold text-ios-text bg-ios-bg rounded-full hover:bg-ios-separator transition-colors"
-                @click="deleteTarget = null"
-              >
+              <button class="btn-secondary" @click="deleteTarget = null">
                 {{ t("common.cancel") }}
               </button>
               <button
-                class="px-5 py-2.5 text-[14px] font-semibold text-white bg-red-500 rounded-full hover:bg-red-600 transition-colors shadow-[0_2px_8px_rgba(255,59,48,0.25)] disabled:opacity-50"
+                class="btn-danger"
                 :disabled="deleteAction.pending.value"
                 @click="confirmDeleteCoupon"
               >
@@ -669,8 +645,8 @@
   </div>
 
   <div v-else class="coupons-view">
-    <div class="ui-panel rounded-2xl bg-white p-6 shadow-sm">
-      <h1 class="ui-page-heading text-xl font-semibold text-gray-900">
+    <div class="ui-panel p-6">
+      <h1 class="ui-page-heading">
         {{ t("coupons.moduleUnavailable.title") }}
       </h1>
       <p class="mt-2 text-sm text-gray-600">

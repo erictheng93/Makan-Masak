@@ -73,7 +73,7 @@ async function copyLink(): Promise<void> {
         v-if="canNativeShare"
         data-testid="native-share-invite"
         type="button"
-        class="flex-1 rounded-full bg-ios-blue px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 active:scale-[0.98]"
+        class="btn-primary flex-1"
         @click="openShareSheet"
       >
         {{ t("group.inviteShare") }}

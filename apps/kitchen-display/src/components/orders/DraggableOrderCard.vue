@@ -10,7 +10,7 @@
   >
     <!-- Drag Handle (visible on hover) -->
     <div
-      class="drag-handle absolute top-2 right-2 z-10 text-ios-label-tertiary hover:text-ios-label-secondary transition-colors"
+      class="drag-handle absolute top-2 right-2 z-10 text-ios-tertiary hover:text-ios-secondary transition-colors"
     >
       <GripVertical class="w-4 h-4" />
     </div>
@@ -20,7 +20,6 @@
       <input
         :checked="isSelected"
         type="checkbox"
-        class="w-4 h-4 accent-ios-blue rounded focus:ring-ios-blue focus:ring-2"
         @change="$emit('toggle-selection', order.id)"
         @click.stop
       />

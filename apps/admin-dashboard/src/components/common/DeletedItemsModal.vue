@@ -20,16 +20,16 @@
         >
           <h3
             id="deleted-items-title"
-            class="text-[17px] font-bold text-ios-text"
+            class="text-base font-bold text-ios-text"
           >
             {{ title }}
           </h3>
-          <p class="mt-1 text-[13px] text-ios-secondary">{{ hint }}</p>
+          <p class="mt-1 text-sm text-ios-secondary">{{ hint }}</p>
 
           <div class="mt-4" aria-live="polite">
             <p
               v-if="isLoading"
-              class="py-10 text-center text-[14px] text-ios-secondary"
+              class="py-10 text-center text-sm text-ios-secondary"
             >
               {{ t("common.loading") }}
             </p>
@@ -37,14 +37,14 @@
               v-else-if="loadError"
               role="alert"
               data-testid="deleted-items-error"
-              class="py-10 text-center text-[14px] text-ios-red-deep"
+              class="py-10 text-center text-sm text-ios-red-deep"
             >
               {{ t("deletedItems.loadFailed") }}
             </p>
             <p
               v-else-if="rows.length === 0"
               data-testid="deleted-items-empty"
-              class="py-10 text-center text-[14px] text-ios-secondary"
+              class="py-10 text-center text-sm text-ios-secondary"
             >
               {{ t("deletedItems.empty") }}
             </p>
@@ -56,15 +56,13 @@
                 class="flex items-center justify-between gap-3 rounded-xl bg-ios-bg px-4 py-3"
               >
                 <div class="min-w-0">
-                  <p
-                    class="break-words text-[15px] font-semibold text-ios-text"
-                  >
+                  <p class="break-words text-sm font-semibold text-ios-text">
                     {{ describe(row).name }}
                   </p>
-                  <p class="text-[13px] text-ios-secondary">
+                  <p class="text-sm text-ios-secondary">
                     {{ describe(row).detail }}
                   </p>
-                  <p class="text-[12px] text-ios-secondary">
+                  <p class="text-xs text-ios-secondary">
                     {{
                       t("deletedItems.deletedOn", {
                         date: formatDate(row.deletedAt),
@@ -77,7 +75,7 @@
                   :data-testid="`restore-item-${row.id}`"
                   :disabled="restoringId !== null"
                   :aria-label="`${t('deletedItems.restore')} ${describe(row).name}`"
-                  class="shrink-0 rounded-full bg-primary-700 px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-primary-800 disabled:opacity-50"
+                  class="btn-primary btn-sm shrink-0"
                   @click="restore(row)"
                 >
                   {{ t("deletedItems.restore") }}
@@ -90,7 +88,7 @@
             <button
               type="button"
               data-testid="deleted-items-close"
-              class="rounded-full bg-ios-bg px-5 py-2.5 text-[14px] font-semibold text-ios-text transition-colors hover:bg-ios-separator"
+              class="btn-secondary"
               @click="emit('close')"
             >
               {{ t("common.close") }}

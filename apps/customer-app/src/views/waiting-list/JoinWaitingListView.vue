@@ -1,7 +1,7 @@
 <template>
   <div class="customer-shell min-h-screen bg-ios-bg text-ios-text">
     <main class="max-w-md mx-auto px-4 py-8 space-y-5">
-      <section class="bg-white rounded-2xl shadow-card p-6 animate-slide-up">
+      <section class="ui-panel p-6 animate-slide-up">
         <div class="flex items-center gap-3 mb-6">
           <div
             class="w-11 h-11 rounded-full bg-ios-blue/10 flex items-center justify-center text-ios-blue"
@@ -63,7 +63,7 @@
             <input
               v-model.trim="customerName"
               data-testid="customer-name-input"
-              class="mt-2 w-full rounded-2xl border-0 bg-ios-bg px-4 py-3 text-ios-text placeholder:text-ios-tertiary focus:ring-2 focus:ring-ios-blue transition-shadow duration-200 ease-out"
+              class="mt-2 w-full"
               autocomplete="name"
               :placeholder="t('waitingList.form.namePlaceholder')"
               required
@@ -77,7 +77,7 @@
             <input
               v-model.trim="customerPhone"
               data-testid="customer-phone-input"
-              class="mt-2 w-full rounded-2xl border-0 bg-ios-bg px-4 py-3 text-ios-text placeholder:text-ios-tertiary focus:ring-2 focus:ring-ios-blue transition-shadow duration-200 ease-out"
+              class="mt-2 w-full"
               inputmode="tel"
               autocomplete="tel"
               :placeholder="t('waitingList.form.phonePlaceholder')"
@@ -92,7 +92,7 @@
             <select
               v-model.number="partySize"
               data-testid="party-size-select"
-              class="mt-2 w-full rounded-2xl border-0 bg-ios-bg px-4 py-3 text-ios-text focus:ring-2 focus:ring-ios-blue transition-shadow duration-200 ease-out"
+              class="mt-2 w-full"
             >
               <option v-for="size in partySizes" :key="size" :value="size">
                 {{ tWithParams("waitingList.form.partySizeOption", { size }) }}
@@ -107,7 +107,7 @@
             <textarea
               v-model.trim="notes"
               data-testid="notes-input"
-              class="mt-2 w-full rounded-2xl border-0 bg-ios-bg px-4 py-3 text-ios-text placeholder:text-ios-tertiary focus:ring-2 focus:ring-ios-blue transition-shadow duration-200 ease-out"
+              class="mt-2 w-full"
               rows="3"
               :placeholder="t('waitingList.form.notesPlaceholder')"
             />
@@ -139,7 +139,7 @@
           <div class="space-y-3 pt-2">
             <button
               data-testid="join-button"
-              class="w-full rounded-full bg-ios-blue px-5 py-3.5 font-semibold text-white active:scale-[0.98] transition-transform duration-200 ease-out disabled:opacity-60"
+              class="btn-primary btn-lg w-full"
               type="submit"
               :disabled="isSubmitting"
             >
@@ -147,7 +147,7 @@
             </button>
             <button
               data-testid="lookup-button"
-              class="w-full rounded-full bg-white px-5 py-3.5 font-semibold text-ios-blue shadow-card-sm active:scale-[0.98] transition-transform duration-200 ease-out disabled:opacity-60"
+              class="btn-secondary btn-lg w-full"
               type="button"
               :disabled="isSubmitting"
               @click="handleLookup"
@@ -156,7 +156,7 @@
             </button>
             <button
               data-testid="history-button"
-              class="w-full rounded-full bg-white px-5 py-3.5 font-semibold text-ios-text shadow-card-sm active:scale-[0.98] transition-transform duration-200 ease-out disabled:opacity-60"
+              class="btn-secondary btn-lg w-full"
               type="button"
               :disabled="isSubmitting"
               @click="handleHistory"

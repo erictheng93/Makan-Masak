@@ -4,12 +4,12 @@
     <div class="kitchen-page-heading ui-page-heading">
       <button
         :aria-label="t('common.back')"
-        class="w-11 h-11 rounded-full bg-white shadow-card-sm flex items-center justify-center flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+        class="btn-secondary btn-icon flex-shrink-0"
         @click="$router.back()"
       >
         <ArrowLeft class="w-5 h-5 text-ios-text" />
       </button>
-      <h1 class="text-2xl font-extrabold text-ios-text flex-1">
+      <h1 class="flex-1">
         {{ t("history.title") }}
       </h1>
 
@@ -96,7 +96,7 @@
     <!-- Order List -->
     <div
       v-else-if="filteredOrders.length > 0"
-      class="bg-white rounded-2xl shadow-card overflow-hidden mt-4"
+      class="ui-panel overflow-hidden mt-4"
     >
       <div
         v-for="order in filteredOrders"

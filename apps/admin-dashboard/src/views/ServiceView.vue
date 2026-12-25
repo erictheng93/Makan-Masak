@@ -3,7 +3,7 @@
     <!-- 送菜員控制台標題 -->
     <div class="ui-toolbar flex justify-between items-center mb-8">
       <div>
-        <h1 class="ui-page-heading text-3xl font-bold text-gray-900">
+        <h1 class="ui-page-heading">
           {{ t("serviceView.title") }}
         </h1>
         <p class="text-gray-600">{{ t("serviceView.subtitle") }}</p>
@@ -31,11 +31,8 @@
         </div>
 
         <!-- 刷新按鈕 -->
-        <button
-          class="flex items-center px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors"
-          @click="refreshOrders"
-        >
-          <ArrowPathIcon class="h-4 w-4 mr-2" />
+        <button class="btn-primary" @click="refreshOrders">
+          <ArrowPathIcon class="h-4 w-4" />
           {{ t("serviceView.refresh") }}
         </button>
       </div>
@@ -43,7 +40,7 @@
 
     <!-- 快速狀態總覽 -->
     <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-      <div class="bg-orange-100 rounded-lg p-6 border-l-4 border-orange-500">
+      <div class="bg-orange-100 rounded-lg p-6">
         <div class="flex items-center">
           <TruckIcon class="h-8 w-8 text-orange-700 mr-3" />
           <div>
@@ -57,7 +54,7 @@
         </div>
       </div>
 
-      <div class="bg-blue-100 rounded-lg p-6 border-l-4 border-blue-500">
+      <div class="bg-blue-100 rounded-lg p-6">
         <div class="flex items-center">
           <MapIcon class="h-8 w-8 text-blue-700 mr-3" />
           <div>
@@ -71,7 +68,7 @@
         </div>
       </div>
 
-      <div class="bg-green-100 rounded-lg p-6 border-l-4 border-green-500">
+      <div class="bg-green-100 rounded-lg p-6">
         <div class="flex items-center">
           <CheckCircleIcon class="h-8 w-8 text-green-700 mr-3" />
           <div>
@@ -85,7 +82,7 @@
         </div>
       </div>
 
-      <div class="bg-teal-100 rounded-lg p-6 border-l-4 border-teal-500">
+      <div class="bg-teal-100 rounded-lg p-6">
         <div class="flex items-center">
           <ClockIcon class="h-8 w-8 text-teal-700 mr-3" />
           <div>
@@ -104,7 +101,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
       <!-- 左側：待配送訂單 -->
       <div class="lg:col-span-2">
-        <div class="ui-panel bg-white rounded-lg shadow">
+        <div class="ui-panel">
           <div class="p-6 border-b border-gray-200">
             <div class="ui-toolbar flex items-center justify-between">
               <h2 class="text-xl font-semibold text-gray-900">
@@ -117,7 +114,6 @@
                   ><select
                     id="serviceview-selectedTable"
                     v-model="selectedTable"
-                    class="text-sm border border-gray-300 rounded px-2 py-1 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   >
                     <option value="">{{ t("serviceView.allTables") }}</option>
                     <option
@@ -136,7 +132,6 @@
                   ><select
                     id="serviceview-selectedPriority"
                     v-model="selectedPriority"
-                    class="text-sm border border-gray-300 rounded px-2 py-1 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   >
                     <option value="">{{ t("serviceView.allPriority") }}</option>
                     <option value="high">
@@ -283,7 +278,7 @@
                 <div class="ml-6 flex flex-col space-y-2">
                   <button
                     v-if="order.status === 'ready' && !order.localPhase"
-                    class="min-h-[44px] px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors font-medium text-sm whitespace-nowrap"
+                    class="btn-primary"
                     @click="startDelivery(order)"
                   >
                     {{ t("serviceView.startDelivery") }}
@@ -293,7 +288,7 @@
                       order.localPhase === 'delivering' &&
                       order.assignedTo === String(authStore.user?.id)
                     "
-                    class="min-h-[44px] px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium text-sm whitespace-nowrap"
+                    class="btn-primary"
                     @click="completeDelivery(order)"
                   >
                     {{ t("serviceView.confirmDelivery") }}
@@ -301,7 +296,7 @@
 
                   <!-- 輔助按鈕 -->
                   <button
-                    class="px-3 py-1 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 transition-colors text-xs"
+                    class="btn-secondary btn-sm"
                     @click="contactCustomer(order)"
                   >
                     {{ t("serviceView.contactCustomer") }}
@@ -325,7 +320,7 @@
       <!-- 右側：今日配送記錄和個人統計 -->
       <div class="space-y-6">
         <!-- 配送中的訂單 -->
-        <div class="ui-panel bg-white rounded-lg shadow">
+        <div class="ui-panel">
           <div class="p-6">
             <h3 class="text-lg font-semibold text-gray-900 mb-4">
               {{ t("serviceView.myDeliveries") }} ({{
@@ -360,7 +355,7 @@
                     {{ getDeliveryDuration(delivery.deliveryStartTime) }}
                   </p>
                   <button
-                    class="mt-1 px-3 py-1 bg-green-600 text-white rounded text-xs hover:bg-green-700 transition-colors"
+                    class="btn-primary btn-sm mt-1"
                     @click="completeDelivery(delivery)"
                   >
                     {{ t("serviceView.delivered") }}
@@ -379,7 +374,7 @@
         </div>
 
         <!-- 今日個人績效 -->
-        <div class="ui-panel bg-white rounded-lg shadow">
+        <div class="ui-panel">
           <div class="p-6">
             <h3 class="text-lg font-semibold text-gray-900 mb-4">
               {{ t("serviceView.todayPerformance") }}
@@ -473,7 +468,7 @@
             </h3>
             <button
               :aria-label="t('common.close')"
-              class="text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+              class="btn-ghost btn-icon"
               @click="closeContactDialog"
             >
               <XMarkIcon class="w-5 h-5" />
@@ -506,16 +501,10 @@
             </div>
 
             <div class="flex space-x-2">
-              <button
-                class="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
-                @click="makePhoneCall"
-              >
+              <button class="btn-primary flex-1" @click="makePhoneCall">
                 {{ t("serviceView.makeCall") }}
               </button>
-              <button
-                class="flex-1 px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors"
-                @click="sendMessage"
-              >
+              <button class="btn-primary flex-1" @click="sendMessage">
                 {{ t("serviceView.sendMessage") }}
               </button>
             </div>

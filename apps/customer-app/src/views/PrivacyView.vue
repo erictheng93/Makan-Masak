@@ -6,25 +6,20 @@
       </h1>
 
       <nav :aria-label="t('privacy.title')" class="ui-toolbar mb-6 flex-wrap">
-        <a
-          href="#dataCollection"
-          class="inline-flex min-h-11 items-center rounded-full bg-white px-4 text-sm text-ios-blue shadow-card-sm"
-          >{{ t("privacy.dataCollection.title") }}</a
-        ><a
-          href="#dataUsage"
-          class="inline-flex min-h-11 items-center rounded-full bg-white px-4 text-sm text-ios-blue shadow-card-sm"
-          >{{ t("privacy.dataUsage.title") }}</a
-        ><a
-          href="#dataProtection"
-          class="inline-flex min-h-11 items-center rounded-full bg-white px-4 text-sm text-ios-blue shadow-card-sm"
-          >{{ t("privacy.dataProtection.title") }}</a
-        ><a
-          href="#contact"
-          class="inline-flex min-h-11 items-center rounded-full bg-white px-4 text-sm text-ios-blue shadow-card-sm"
-          >{{ t("privacy.contact.title") }}</a
-        >
+        <a href="#dataCollection" class="btn-secondary">{{
+          t("privacy.dataCollection.title")
+        }}</a
+        ><a href="#dataUsage" class="btn-secondary">{{
+          t("privacy.dataUsage.title")
+        }}</a
+        ><a href="#dataProtection" class="btn-secondary">{{
+          t("privacy.dataProtection.title")
+        }}</a
+        ><a href="#contact" class="btn-secondary">{{
+          t("privacy.contact.title")
+        }}</a>
       </nav>
-      <div class="customer-prose bg-white rounded-2xl shadow-sm p-6 space-y-6">
+      <div class="ui-panel customer-prose p-6 space-y-6">
         <section id="dataCollection" class="scroll-mt-24">
           <h2 class="text-xl font-semibold text-gray-900 mb-4">
             {{ t("privacy.dataCollection.title") }}

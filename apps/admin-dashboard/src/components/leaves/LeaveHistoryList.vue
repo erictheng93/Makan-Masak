@@ -2,20 +2,14 @@
   <div class="space-y-3">
     <!-- Filter controls -->
     <div class="flex flex-wrap gap-2">
-      <select
-        v-model="statusFilter"
-        class="px-3 py-2 text-sm bg-white border-none rounded-xl shadow-[0_2px_8px_rgba(0,0,0,0.06)] text-ios-text focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:outline-none transition-all"
-      >
+      <select v-model="statusFilter">
         <option value="">全部狀態</option>
         <option value="pending">待審核</option>
         <option value="approved">已批准</option>
         <option value="rejected">已拒絕</option>
         <option value="cancelled">已取消</option>
       </select>
-      <select
-        v-model="typeFilter"
-        class="px-3 py-2 text-sm bg-white border-none rounded-xl shadow-[0_2px_8px_rgba(0,0,0,0.06)] text-ios-text focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:outline-none transition-all"
-      >
+      <select v-model="typeFilter">
         <option value="">全部假別</option>
         <option v-for="lt in leaveTypes" :key="lt.id" :value="lt.id">
           {{ lt.name }}
@@ -39,10 +33,7 @@
     </div>
 
     <!-- List -->
-    <div
-      v-else
-      class="bg-white rounded-2xl shadow-[0_2px_8px_rgba(0,0,0,0.06)] overflow-hidden divide-y divide-ios-bg"
-    >
+    <div v-else class="ui-panel overflow-hidden divide-y divide-ios-bg">
       <div
         v-for="request in filteredRequests"
         :key="request.id"

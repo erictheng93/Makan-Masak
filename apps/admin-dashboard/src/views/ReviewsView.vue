@@ -2,10 +2,10 @@
   <div class="ui-page min-h-screen bg-ios-bg p-4 md:p-6">
     <div class="mx-auto max-w-4xl">
       <header class="mb-5">
-        <h1 class="ui-page-heading text-[22px] font-bold text-ios-text">
+        <h1 class="ui-page-heading">
           {{ t("reviews.title") }}
         </h1>
-        <p class="mt-1 text-[13px] text-ios-secondary">
+        <p class="mt-1 text-sm text-ios-secondary">
           {{ t("reviews.description") }}
         </p>
       </header>
@@ -13,16 +13,16 @@
       <div
         v-if="!restaurantId"
         data-testid="reviews-no-restaurant"
-        class="ui-panel rounded-3xl bg-white p-10 text-center shadow-ios-sm"
+        class="ui-panel p-10 text-center"
       >
-        <p class="text-[15px] font-semibold text-ios-text">
+        <p class="text-sm font-semibold text-ios-text">
           {{ t("reviews.errors.noRestaurant") }}
         </p>
       </div>
 
       <div
         v-else-if="isInitialLoading"
-        class="ui-panel rounded-3xl bg-white p-10 text-center text-[14px] text-ios-secondary shadow-ios-sm"
+        class="ui-panel p-10 text-center text-sm text-ios-secondary"
       >
         {{ t("common.loading") }}
       </div>
@@ -33,24 +33,21 @@
       <div
         v-else-if="summary && summary.count === 0"
         data-testid="reviews-empty"
-        class="ui-panel rounded-3xl bg-white p-10 text-center shadow-ios-sm"
+        class="ui-panel p-10 text-center"
       >
-        <p class="text-[15px] font-semibold text-ios-text">
+        <p class="text-sm font-semibold text-ios-text">
           {{ t("reviews.empty.title") }}
         </p>
-        <p class="mt-2 text-[13px] text-ios-secondary">
+        <p class="mt-2 text-sm text-ios-secondary">
           {{ t("reviews.empty.hint") }}
         </p>
       </div>
 
       <template v-else-if="summary">
-        <section
-          data-testid="reviews-summary"
-          class="ui-panel rounded-3xl bg-white p-5 shadow-ios-card"
-        >
+        <section data-testid="reviews-summary" class="ui-panel p-5">
           <div class="flex flex-wrap items-start gap-6">
             <div class="min-w-[120px]">
-              <p class="text-[12px] font-medium text-ios-secondary">
+              <p class="text-xs font-medium text-ios-secondary">
                 {{ t("reviews.summary.average") }}
               </p>
               <p
@@ -77,12 +74,12 @@
                   aria-hidden="true"
                 />
               </div>
-              <p class="mt-2 text-[13px] text-ios-secondary">
+              <p class="mt-2 text-sm text-ios-secondary">
                 {{ t("reviews.summary.count", { count: summary.count }) }}
               </p>
               <span
                 data-testid="reviews-unreplied"
-                class="mt-2 inline-flex rounded-full px-3 py-1 text-[12px] font-semibold"
+                class="mt-2 inline-flex rounded-full px-3 py-1 text-xs font-semibold"
                 :class="
                   summary.unrepliedCount > 0
                     ? 'bg-ios-orange-soft text-ios-orange-deep'
@@ -100,7 +97,7 @@
             </div>
 
             <div class="min-w-[200px] flex-1">
-              <p class="mb-2 text-[12px] font-medium text-ios-secondary">
+              <p class="mb-2 text-xs font-medium text-ios-secondary">
                 {{ t("reviews.summary.distribution") }}
               </p>
               <div
@@ -109,7 +106,7 @@
                 :data-testid="`reviews-distribution-${row.rating}`"
                 class="mb-1.5 flex items-center gap-2 last:mb-0"
               >
-                <span class="w-12 shrink-0 text-[12px] text-ios-secondary">
+                <span class="w-12 shrink-0 text-xs text-ios-secondary">
                   {{ t("reviews.summary.starLabel", { rating: row.rating }) }}
                 </span>
                 <span class="h-2 flex-1 rounded-full bg-ios-bg">
@@ -119,7 +116,7 @@
                   />
                 </span>
                 <span
-                  class="w-8 shrink-0 text-right text-[12px] font-semibold text-ios-text"
+                  class="w-8 shrink-0 text-right text-xs font-semibold text-ios-text"
                 >
                   {{ row.count }}
                 </span>
@@ -128,15 +125,15 @@
           </div>
         </section>
 
-        <section class="ui-panel mt-4 rounded-2xl bg-white p-4 shadow-ios-sm">
+        <section class="ui-panel mt-4 p-4">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-[12px] font-medium text-ios-secondary">
+            <span class="text-xs font-medium text-ios-secondary">
               {{ t("reviews.filters.rating") }}
             </span>
             <button
               type="button"
               data-testid="reviews-filter-rating-all"
-              class="rounded-full px-3 py-1.5 text-[13px] font-semibold transition-colors duration-200"
+              class="btn-ghost btn-sm"
               :class="chipClass(rating === null)"
               @click="selectRating(null)"
             >
@@ -147,7 +144,7 @@
               :key="value"
               type="button"
               :data-testid="`reviews-filter-rating-${value}`"
-              class="rounded-full px-3 py-1.5 text-[13px] font-semibold transition-colors duration-200"
+              class="btn-ghost btn-sm"
               :class="chipClass(rating === value)"
               @click="selectRating(value)"
             >
@@ -156,7 +153,7 @@
           </div>
 
           <div class="mt-3 flex flex-wrap items-center gap-2">
-            <span class="text-[12px] font-medium text-ios-secondary">
+            <span class="text-xs font-medium text-ios-secondary">
               {{ t("reviews.filters.replied") }}
             </span>
             <button
@@ -164,7 +161,7 @@
               :key="option.key"
               type="button"
               :data-testid="`reviews-filter-replied-${option.key}`"
-              class="rounded-full px-3 py-1.5 text-[13px] font-semibold transition-colors duration-200"
+              class="btn-ghost btn-sm"
               :class="chipClass(replied === option.value)"
               @click="selectReplied(option.value)"
             >
@@ -173,23 +170,23 @@
           </div>
 
           <div class="mt-3 flex flex-wrap items-end gap-3">
-            <label class="text-[12px] font-medium text-ios-secondary">
+            <label class="text-xs font-medium text-ios-secondary">
               {{ t("reviews.filters.from") }}
               <input
                 v-model="fromDate"
                 type="date"
                 data-testid="reviews-filter-from"
-                class="mt-1 block rounded-xl bg-ios-bg px-3 py-2 text-[13px] text-ios-text outline-none"
+                class="mt-1"
                 @change="applyFilters"
               />
             </label>
-            <label class="text-[12px] font-medium text-ios-secondary">
+            <label class="text-xs font-medium text-ios-secondary">
               {{ t("reviews.filters.to") }}
               <input
                 v-model="toDate"
                 type="date"
                 data-testid="reviews-filter-to"
-                class="mt-1 block rounded-xl bg-ios-bg px-3 py-2 text-[13px] text-ios-text outline-none"
+                class="mt-1"
                 @change="applyFilters"
               />
             </label>
@@ -197,7 +194,7 @@
               v-if="hasFilters"
               type="button"
               data-testid="reviews-filter-reset"
-              class="rounded-full bg-ios-bg px-3 py-2 text-[13px] font-semibold text-ios-text transition-transform duration-150 active:scale-95"
+              class="btn-secondary btn-sm"
               @click="resetFilters"
             >
               {{ t("reviews.filters.reset") }}
@@ -207,7 +204,7 @@
 
         <div
           v-if="isListLoading"
-          class="ui-panel mt-4 rounded-2xl bg-white p-8 text-center text-[14px] text-ios-secondary shadow-ios-sm"
+          class="ui-panel mt-4 p-8 text-center text-sm text-ios-secondary"
         >
           {{ t("common.loading") }}
         </div>
@@ -215,12 +212,12 @@
         <div
           v-else-if="reviews.length === 0"
           data-testid="reviews-empty-filtered"
-          class="ui-panel mt-4 rounded-3xl bg-white p-10 text-center shadow-ios-sm"
+          class="ui-panel mt-4 p-10 text-center"
         >
-          <p class="text-[15px] font-semibold text-ios-text">
+          <p class="text-sm font-semibold text-ios-text">
             {{ t("reviews.empty.filteredTitle") }}
           </p>
-          <p class="mt-2 text-[13px] text-ios-secondary">
+          <p class="mt-2 text-sm text-ios-secondary">
             {{ t("reviews.empty.filteredHint") }}
           </p>
         </div>
@@ -232,7 +229,7 @@
             data-testid="review-card"
             :data-rating="item.rating"
             :data-replied="item.reply ? 'yes' : 'no'"
-            class="ui-panel rounded-2xl bg-white p-4 shadow-ios-sm"
+            class="ui-panel p-4"
           >
             <div
               class="ui-toolbar flex flex-wrap items-start justify-between gap-2"
@@ -252,10 +249,10 @@
                     aria-hidden="true"
                   />
                 </div>
-                <p class="mt-1.5 text-[14px] font-semibold text-ios-text">
+                <p class="mt-1.5 text-sm font-semibold text-ios-text">
                   {{ item.customerName || t("reviews.card.guest") }}
                 </p>
-                <p class="mt-0.5 text-[12px] text-ios-secondary">
+                <p class="mt-0.5 text-xs text-ios-secondary">
                   {{
                     item.orderNumber
                       ? t("reviews.card.order", {
@@ -266,7 +263,7 @@
                 </p>
               </div>
               <p
-                class="text-[12px] text-ios-secondary"
+                class="text-xs text-ios-secondary"
                 :title="formatDateTime(item.createdAt)"
               >
                 {{ formatRelativeTime(item.createdAt) }}
@@ -275,23 +272,23 @@
 
             <p
               v-if="item.content"
-              class="mt-3 whitespace-pre-line text-[14px] leading-relaxed text-ios-text"
+              class="mt-3 whitespace-pre-line text-sm leading-relaxed text-ios-text"
             >
               {{ item.content }}
             </p>
-            <p v-else class="mt-3 text-[13px] italic text-ios-secondary">
+            <p v-else class="mt-3 text-sm italic text-ios-secondary">
               {{ t("reviews.card.noContent") }}
             </p>
 
             <div v-if="item.items.length > 0" class="mt-3">
-              <p class="text-[12px] font-medium text-ios-secondary">
+              <p class="text-xs font-medium text-ios-secondary">
                 {{ t("reviews.card.dishRatings") }}
               </p>
               <div class="mt-1.5 flex flex-wrap gap-1.5">
                 <span
                   v-for="dish in item.items"
                   :key="dish.menuItemId"
-                  class="inline-flex items-center gap-1 rounded-full bg-ios-bg px-2.5 py-1 text-[12px] text-ios-text"
+                  class="inline-flex items-center gap-1 rounded-full bg-ios-bg px-2.5 py-1 text-xs text-ios-text"
                 >
                   {{ dish.menuItemName || t("reviews.card.dishUnknown") }}
                   <Star
@@ -312,18 +309,18 @@
               <div
                 class="ui-toolbar flex flex-wrap items-center justify-between gap-2"
               >
-                <p class="text-[12px] font-semibold text-ios-blue-deep">
+                <p class="text-xs font-semibold text-ios-blue-deep">
                   {{ t("reviews.card.replyHeading") }}
                 </p>
                 <p
                   v-if="item.reply.repliedAt"
-                  class="text-[12px] text-ios-secondary"
+                  class="text-xs text-ios-secondary"
                 >
                   {{ formatRelativeTime(item.reply.repliedAt) }}
                 </p>
               </div>
               <p
-                class="mt-1 whitespace-pre-line text-[13px] leading-relaxed text-ios-text"
+                class="mt-1 whitespace-pre-line text-sm leading-relaxed text-ios-text"
               >
                 {{ item.reply.content }}
               </p>
@@ -345,7 +342,7 @@
                 rows="2"
                 maxlength="1000"
                 :placeholder="t('reviews.card.replyPlaceholder')"
-                class="w-full resize-none rounded-xl bg-ios-bg px-3 py-2 text-[13px] text-ios-text outline-none"
+                class="w-full resize-none"
                 @input="onDraftInput(item.id, $event)"
               />
               <div class="ui-toolbar mt-2 flex justify-end">
@@ -353,7 +350,7 @@
                   type="button"
                   data-testid="review-reply-submit"
                   :disabled="!canSubmit(item.id)"
-                  class="rounded-full bg-primary-700 px-4 py-2 text-[13px] font-semibold text-white transition-transform duration-150 active:scale-95 disabled:opacity-40"
+                  class="btn-primary btn-sm"
                   @click="submitReply(item)"
                 >
                   {{
@@ -371,7 +368,7 @@
           v-if="pagination && pagination.totalPages > 1"
           class="ui-panel ui-toolbar mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 shadow-ios-sm"
         >
-          <p class="text-[12px] text-ios-secondary">
+          <p class="text-xs text-ios-secondary">
             {{
               t("reviews.pagination.summary", {
                 page: pagination.page,
@@ -385,7 +382,7 @@
               type="button"
               data-testid="reviews-pagination-prev"
               :disabled="page <= 1 || isListLoading"
-              class="rounded-full bg-ios-bg px-4 py-2 text-[13px] font-semibold text-ios-text transition-transform duration-150 active:scale-95 disabled:opacity-40"
+              class="btn-secondary btn-sm"
               @click="goToPage(page - 1)"
             >
               {{ t("reviews.pagination.prev") }}
@@ -394,7 +391,7 @@
               type="button"
               data-testid="reviews-pagination-next"
               :disabled="page >= pagination.totalPages || isListLoading"
-              class="rounded-full bg-ios-bg px-4 py-2 text-[13px] font-semibold text-ios-text transition-transform duration-150 active:scale-95 disabled:opacity-40"
+              class="btn-secondary btn-sm"
               @click="goToPage(page + 1)"
             >
               {{ t("reviews.pagination.next") }}

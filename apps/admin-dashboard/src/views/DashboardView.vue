@@ -3,7 +3,7 @@
     <!-- Page Header -->
     <div class="ui-toolbar flex items-center justify-between">
       <div>
-        <h1 class="ui-page-heading text-2xl font-bold text-gray-900">
+        <h1 class="ui-page-heading">
           {{ t("dashboard.title") }}
         </h1>
         <p class="text-gray-600">
@@ -157,10 +157,7 @@
             <h3 class="text-lg font-semibold text-gray-900">
               {{ t("dashboard.popularItems") }}
             </h3>
-            <router-link
-              to="/dashboard/menu"
-              class="text-primary-700 hover:text-primary-700 text-sm font-medium"
-            >
+            <router-link to="/dashboard/menu" class="ui-link">
               {{ t("dashboard.viewAll") }}
             </router-link>
           </div>
@@ -184,10 +181,7 @@
           <h3 class="text-lg font-semibold text-gray-900">
             {{ t("dashboard.recentOrders") }}
           </h3>
-          <router-link
-            to="/dashboard/orders"
-            class="text-primary-700 hover:text-primary-700 text-sm font-medium"
-          >
+          <router-link to="/dashboard/orders" class="ui-link">
             {{ t("dashboard.viewAll") }}
           </router-link>
         </div>

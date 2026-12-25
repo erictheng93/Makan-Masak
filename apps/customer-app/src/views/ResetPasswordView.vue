@@ -67,7 +67,7 @@
               required
               autocomplete="new-password"
               data-testid="new-password-input"
-              class="w-full px-4 py-3 bg-ios-bg rounded-2xl text-ios-text placeholder:text-ios-tertiary focus:ring-2 focus:ring-ios-blue focus:bg-white transition"
+              class="w-full"
               :placeholder="t('auth.enterNewPassword')"
             />
             <p v-if="errors.newPassword" class="mt-2 text-sm text-ios-red">
@@ -92,7 +92,7 @@
               required
               autocomplete="new-password"
               data-testid="confirm-password-input"
-              class="w-full px-4 py-3 bg-ios-bg rounded-2xl text-ios-text placeholder:text-ios-tertiary focus:ring-2 focus:ring-ios-blue focus:bg-white transition"
+              class="w-full"
               :placeholder="t('auth.confirmPasswordPlaceholder')"
             />
             <p v-if="errors.confirmPassword" class="mt-2 text-sm text-ios-red">
@@ -112,7 +112,7 @@
             type="submit"
             :disabled="isLoading"
             data-testid="submit"
-            class="w-full bg-ios-blue text-white py-3.5 px-4 rounded-full font-semibold shadow-[0_4px_16px_rgba(0,122,255,0.24)] transition-all duration-200 ease-out hover:bg-ios-blue/90 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="btn-primary btn-lg w-full"
           >
             {{
               isLoading ? t("common.loading") : t("auth.resetPasswordSubmit")
@@ -120,17 +120,14 @@
           </button>
         </form>
 
-        <router-link
-          v-if="!token"
-          to="/forgot-password"
-          class="mt-4 inline-flex min-h-11 items-center text-ios-blue"
-          >{{ t("auth.forgotPasswordTitle") }}</router-link
-        >
+        <router-link v-if="!token" to="/forgot-password" class="ui-link mt-4">{{
+          t("auth.forgotPasswordTitle")
+        }}</router-link>
         <div class="mt-6 text-center">
           <router-link
             to="/login?mode=password"
             data-testid="back-to-login"
-            class="text-sm text-ios-blue"
+            class="ui-link"
           >
             {{ t("auth.backToLogin") }}
           </router-link>

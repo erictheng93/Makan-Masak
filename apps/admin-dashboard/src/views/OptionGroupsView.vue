@@ -5,17 +5,17 @@
         class="ui-toolbar mb-5 flex flex-wrap items-center justify-between gap-3"
       >
         <div>
-          <h1 class="ui-page-heading text-[22px] font-bold text-ios-text">
+          <h1 class="ui-page-heading">
             {{ t("optionGroups.title") }}
           </h1>
-          <p class="mt-1 text-[13px] text-ios-secondary">
+          <p class="mt-1 text-sm text-ios-secondary">
             {{ t("optionGroups.description") }}
           </p>
         </div>
         <button
           type="button"
           data-testid="add-group"
-          class="rounded-full bg-primary-700 px-4 py-2 text-[14px] font-semibold text-white active:scale-95 transition-transform duration-150"
+          class="btn-primary"
           @click="openCreateGroup"
         >
           {{ t("optionGroups.addGroup") }}
@@ -24,7 +24,7 @@
 
       <div
         v-if="isLoading"
-        class="ui-panel rounded-2xl bg-white p-8 text-center text-[14px] text-ios-secondary shadow-sm"
+        class="ui-panel p-8 text-center text-sm text-ios-secondary"
       >
         {{ t("common.loading") }}
       </div>
@@ -32,12 +32,12 @@
       <div
         v-else-if="groups.length === 0"
         data-testid="option-groups-empty"
-        class="ui-panel rounded-3xl bg-white p-10 text-center shadow-sm"
+        class="ui-panel p-10 text-center"
       >
-        <p class="text-[15px] font-semibold text-ios-text">
+        <p class="text-sm font-semibold text-ios-text">
           {{ t("optionGroups.emptyTitle") }}
         </p>
-        <p class="mt-2 text-[13px] text-ios-secondary">
+        <p class="mt-2 text-sm text-ios-secondary">
           {{ t("optionGroups.emptyHint") }}
         </p>
       </div>
@@ -47,23 +47,23 @@
           v-for="group in groups"
           :key="group.id"
           :data-testid="`option-group-${group.id}`"
-          class="ui-panel rounded-3xl bg-white p-5 shadow-sm"
+          class="ui-panel p-5"
         >
           <div
             class="ui-toolbar flex flex-wrap items-start justify-between gap-3"
           >
             <div>
               <div class="flex items-center gap-2">
-                <h2 class="text-[16px] font-bold text-ios-text">
+                <h2 class="text-base font-bold text-ios-text">
                   {{ group.name }}
                 </h2>
                 <span
-                  class="rounded-full bg-ios-bg px-2.5 py-1 text-[11px] font-semibold text-ios-text"
+                  class="rounded-full bg-ios-bg px-2.5 py-1 text-xs font-semibold text-ios-text"
                 >
                   {{ t(`optionGroups.kind.${group.kind}`) }}
                 </span>
               </div>
-              <p class="mt-1 text-[12px] text-ios-secondary">
+              <p class="mt-1 text-xs text-ios-secondary">
                 {{ t(`menu.form.${group.type}Choice`) }}
                 <span v-if="group.required">
                   · {{ t("menu.form.requiredOption") }}</span
@@ -72,7 +72,7 @@
                   · {{ t("menu.form.optionMaxSelections") }}
                   {{ group.maxSelections }}</span
                 >
-                · <code class="text-[11px]">{{ group.publicId }}</code>
+                · <code class="text-xs">{{ group.publicId }}</code>
                 ·
                 <span :data-testid="`usage-${group.id}`">{{
                   t("optionGroups.usedByItems", {
@@ -85,7 +85,7 @@
               <button
                 type="button"
                 :data-testid="`edit-group-${group.id}`"
-                class="rounded-full bg-ios-bg px-3 py-1.5 text-[12px] font-semibold text-ios-text"
+                class="btn-secondary btn-sm"
                 @click="openEditGroup(group)"
               >
                 {{ t("common.edit") }}
@@ -98,7 +98,7 @@
                     count: group.usageCount,
                   })
                 "
-                class="rounded-full bg-ios-red-soft px-3 py-1.5 text-[12px] font-semibold text-ios-error"
+                class="btn-secondary btn-sm"
                 @click="confirmDeleteGroup(group)"
               >
                 {{ t("common.delete") }}
@@ -115,7 +115,7 @@
             >
               <div>
                 <span
-                  class="text-[14px] font-medium"
+                  class="text-sm font-medium"
                   :class="
                     choice.isAvailable ? 'text-ios-text' : 'text-ios-secondary'
                   "
@@ -123,23 +123,23 @@
                 >
                 <span
                   v-if="choice.isDefault"
-                  class="ml-2 text-[11px] text-ios-secondary"
+                  class="ml-2 text-xs text-ios-secondary"
                   >{{ t("menu.form.defaultOption") }}</span
                 >
                 <span
                   v-if="!choice.isAvailable"
                   :data-testid="`choice-soldout-${choice.id}`"
-                  class="ml-2 rounded-full bg-ios-red-soft px-2 py-0.5 text-[11px] font-semibold text-ios-error"
+                  class="ml-2 rounded-full bg-ios-red-soft px-2 py-0.5 text-xs font-semibold text-ios-error"
                   >{{ t("optionGroups.soldOut") }}</span
                 >
               </div>
-              <span class="text-[13px] text-ios-text">{{
+              <span class="text-sm text-ios-text">{{
                 formatPrice(choice.priceAdjustment)
               }}</span>
               <button
                 type="button"
                 :data-testid="`toggle-choice-${choice.id}`"
-                class="rounded-full px-3 py-1.5 text-[12px] font-semibold"
+                class="rounded-full px-3 py-1.5 text-xs font-semibold"
                 :class="
                   choice.isAvailable
                     ? 'bg-ios-orange-soft text-ios-warning'
@@ -156,7 +156,7 @@
               <button
                 type="button"
                 :data-testid="`edit-choice-${choice.id}`"
-                class="rounded-full bg-ios-bg px-3 py-1.5 text-[12px] font-semibold text-ios-text"
+                class="btn-secondary btn-sm"
                 @click="openEditChoice(group, choice)"
               >
                 {{ t("common.edit") }}
@@ -164,7 +164,7 @@
               <button
                 type="button"
                 :data-testid="`delete-choice-${choice.id}`"
-                class="rounded-full bg-ios-red-soft px-3 py-1.5 text-[12px] font-semibold text-ios-error"
+                class="btn-secondary btn-sm"
                 @click="confirmDeleteChoice(choice.id)"
               >
                 {{ t("common.delete") }}
@@ -174,7 +174,7 @@
             <button
               type="button"
               :data-testid="`add-choice-${group.id}`"
-              class="rounded-full bg-ios-bg px-3 py-1.5 text-[12px] font-semibold text-ios-text"
+              class="btn-secondary btn-sm"
               @click="openCreateChoice(group)"
             >
               {{ t("menu.form.addChoice") }}
@@ -203,7 +203,7 @@
       >
         <h3
           id="group-dialog-title"
-          class="mb-4 text-[17px] font-bold text-ios-text"
+          class="mb-4 text-base font-bold text-ios-text"
         >
           {{
             editingGroup
@@ -212,14 +212,14 @@
           }}
         </h3>
         <div class="space-y-3">
-          <label class="block text-[13px] font-semibold text-ios-text">
+          <label class="block text-sm font-semibold text-ios-text">
             {{ t("menu.form.optionGroupName") }}
             <input
               v-model="groupForm.name"
               data-testid="group-name-input"
               type="text"
               required
-              class="mt-1.5 w-full rounded-xl bg-ios-bg px-4 py-2.5 text-[14px] font-normal outline-none focus:ring-2 focus:ring-ios-primary/30"
+              class="mt-1.5 w-full"
             />
           </label>
 
@@ -227,7 +227,7 @@
                refers to publicId, and kind decides the container. -->
           <label
             v-if="!editingGroup"
-            class="block text-[13px] font-semibold text-ios-text"
+            class="block text-sm font-semibold text-ios-text"
           >
             {{ t("optionGroups.publicId") }}
             <input
@@ -236,23 +236,22 @@
               type="text"
               required
               pattern="[A-Za-z0-9_\-]{1,50}"
-              class="mt-1.5 w-full rounded-xl bg-ios-bg px-4 py-2.5 font-mono text-[13px] font-normal outline-none focus:ring-2 focus:ring-ios-primary/30"
+              class="mt-1.5 w-full font-mono"
             />
-            <span
-              class="mt-1 block text-[11px] font-normal text-ios-secondary"
-              >{{ t("optionGroups.publicIdHint") }}</span
-            >
+            <span class="mt-1 block text-xs font-normal text-ios-secondary">{{
+              t("optionGroups.publicIdHint")
+            }}</span>
           </label>
 
           <label
             v-if="!editingGroup"
-            class="block text-[13px] font-semibold text-ios-text"
+            class="block text-sm font-semibold text-ios-text"
           >
             {{ t("optionGroups.kindLabel") }}
             <select
               v-model="groupForm.kind"
               data-testid="group-kind-select"
-              class="mt-1.5 w-full rounded-xl bg-ios-bg px-4 py-2.5 text-[14px] font-normal outline-none focus:ring-2 focus:ring-ios-primary/30"
+              class="mt-1.5 w-full"
             >
               <option value="choice">
                 {{ t("optionGroups.kind.choice") }}
@@ -262,12 +261,12 @@
             </select>
           </label>
 
-          <label class="block text-[13px] font-semibold text-ios-text">
+          <label class="block text-sm font-semibold text-ios-text">
             {{ t("optionGroups.typeLabel") }}
             <select
               v-model="groupForm.type"
               data-testid="group-type-select"
-              class="mt-1.5 w-full rounded-xl bg-ios-bg px-4 py-2.5 text-[14px] font-normal outline-none focus:ring-2 focus:ring-ios-primary/30"
+              class="mt-1.5 w-full"
             >
               <option value="single">{{ t("menu.form.singleChoice") }}</option>
               <option value="multiple">
@@ -276,19 +275,18 @@
             </select>
           </label>
 
-          <label class="flex items-center gap-2 text-[13px] text-ios-text">
+          <label class="flex items-center gap-2 text-sm text-ios-text">
             <input
               v-model="groupForm.required"
               data-testid="group-required-input"
               type="checkbox"
-              class="h-4 w-4 rounded border-ios-tertiary text-ios-primary"
             />
             {{ t("menu.form.requiredOption") }}
           </label>
 
           <label
             v-if="groupForm.type === 'multiple'"
-            class="block text-[13px] font-semibold text-ios-text"
+            class="block text-sm font-semibold text-ios-text"
           >
             {{ t("menu.form.optionMaxSelections") }}
             <input
@@ -297,19 +295,18 @@
               type="number"
               min="1"
               step="1"
-              class="mt-1.5 w-full rounded-xl bg-ios-bg px-4 py-2.5 text-[14px] font-normal outline-none focus:ring-2 focus:ring-ios-primary/30"
+              class="mt-1.5 w-full"
             />
-            <span
-              class="mt-1 block text-[11px] font-normal text-ios-secondary"
-              >{{ t("optionGroups.blankMeansNoCap") }}</span
-            >
+            <span class="mt-1 block text-xs font-normal text-ios-secondary">{{
+              t("optionGroups.blankMeansNoCap")
+            }}</span>
           </label>
         </div>
 
         <div class="ui-toolbar mt-6 flex justify-end gap-2">
           <button
             type="button"
-            class="rounded-full bg-ios-bg px-4 py-2 text-[14px] font-semibold text-ios-text"
+            class="btn-secondary"
             :disabled="isSaving"
             @click="closeEditor('group')"
           >
@@ -319,7 +316,7 @@
             type="submit"
             data-testid="save-group"
             :disabled="isSaving"
-            class="rounded-full bg-primary-700 px-4 py-2 text-[14px] font-semibold text-white"
+            class="btn-primary"
           >
             {{ t("common.save") }}
           </button>
@@ -346,24 +343,24 @@
       >
         <h3
           id="choice-dialog-title"
-          class="mb-4 text-[17px] font-bold text-ios-text"
+          class="mb-4 text-base font-bold text-ios-text"
         >
           {{ editingChoice ? t("common.edit") : t("menu.form.addChoice") }}
         </h3>
         <div class="space-y-3">
-          <label class="block text-[13px] font-semibold text-ios-text">
+          <label class="block text-sm font-semibold text-ios-text">
             {{ t("menu.form.optionChoiceName") }}
             <input
               v-model="choiceForm.name"
               data-testid="choice-name-input"
               type="text"
               required
-              class="mt-1.5 w-full rounded-xl bg-ios-bg px-4 py-2.5 text-[14px] font-normal outline-none focus:ring-2 focus:ring-ios-primary/30"
+              class="mt-1.5 w-full"
             />
           </label>
           <label
             v-if="!editingChoice"
-            class="block text-[13px] font-semibold text-ios-text"
+            class="block text-sm font-semibold text-ios-text"
           >
             {{ t("optionGroups.publicId") }}
             <input
@@ -372,22 +369,22 @@
               type="text"
               required
               pattern="[A-Za-z0-9_\-]{1,50}"
-              class="mt-1.5 w-full rounded-xl bg-ios-bg px-4 py-2.5 font-mono text-[13px] font-normal outline-none focus:ring-2 focus:ring-ios-primary/30"
+              class="mt-1.5 w-full font-mono"
             />
           </label>
-          <label class="block text-[13px] font-semibold text-ios-text">
+          <label class="block text-sm font-semibold text-ios-text">
             {{ t("optionGroups.priceAdjustment") }}
             <input
               v-model="choiceForm.priceAdjustment"
               data-testid="choice-price-input"
               type="number"
               :step="inputStep"
-              class="mt-1.5 w-full rounded-xl bg-ios-bg px-4 py-2.5 text-[14px] font-normal outline-none focus:ring-2 focus:ring-ios-primary/30"
+              class="mt-1.5 w-full"
             />
           </label>
           <label
             v-if="choiceGroupKind === 'addon'"
-            class="block text-[13px] font-semibold text-ios-text"
+            class="block text-sm font-semibold text-ios-text"
           >
             {{ t("menu.form.optionMaxQuantity") }}
             <input
@@ -396,15 +393,14 @@
               type="number"
               min="1"
               step="1"
-              class="mt-1.5 w-full rounded-xl bg-ios-bg px-4 py-2.5 text-[14px] font-normal outline-none focus:ring-2 focus:ring-ios-primary/30"
+              class="mt-1.5 w-full"
             />
           </label>
-          <label class="flex items-center gap-2 text-[13px] text-ios-text">
+          <label class="flex items-center gap-2 text-sm text-ios-text">
             <input
               v-model="choiceForm.isDefault"
               data-testid="choice-default-input"
               type="checkbox"
-              class="h-4 w-4 rounded border-ios-tertiary text-ios-primary"
             />
             {{ t("menu.form.defaultOption") }}
           </label>
@@ -412,7 +408,7 @@
         <div class="ui-toolbar mt-6 flex justify-end gap-2">
           <button
             type="button"
-            class="rounded-full bg-ios-bg px-4 py-2 text-[14px] font-semibold text-ios-text"
+            class="btn-secondary"
             :disabled="isSaving"
             @click="closeEditor('choice')"
           >
@@ -422,7 +418,7 @@
             type="submit"
             data-testid="save-choice"
             :disabled="isSaving"
-            class="rounded-full bg-primary-700 px-4 py-2 text-[14px] font-semibold text-white"
+            class="btn-primary"
           >
             {{ t("common.save") }}
           </button>

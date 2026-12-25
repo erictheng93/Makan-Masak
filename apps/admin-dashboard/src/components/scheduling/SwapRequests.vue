@@ -1,7 +1,7 @@
 <template>
   <div class="w-full">
     <!-- Header with Filters -->
-    <div class="mb-8 p-6 bg-white rounded-lg shadow border border-gray-200">
+    <div class="ui-panel mb-8 p-6">
       <div class="mb-5">
         <div class="flex items-center gap-3 mb-2">
           <div class="p-2 bg-teal-100 rounded-lg">
@@ -64,7 +64,7 @@
     <!-- Empty State -->
     <div
       v-else-if="filteredRequests.length === 0"
-      class="text-center py-20 bg-white rounded-lg shadow"
+      class="ui-panel text-center py-20"
     >
       <div class="flex items-center justify-center mb-6">
         <div class="p-6 bg-gray-100 rounded-full">
@@ -94,7 +94,7 @@
       <div
         v-for="request in filteredRequests"
         :key="request.id"
-        class="bg-white rounded-lg border-2 shadow hover:shadow-lg transition-all duration-200 hover:-translate-y-1 overflow-hidden"
+        class="ui-panel border-2 transition-all duration-200 hover:-translate-y-1 overflow-hidden"
         :class="getStatusBorderClass(request.status)"
       >
         <!-- Card Header -->
@@ -147,9 +147,7 @@
               class="grid grid-cols-1 lg:grid-cols-[1fr,auto,1fr] gap-4 items-center"
             >
               <!-- Original Shift -->
-              <div
-                class="p-4 bg-white rounded-lg border-2 border-yellow-500 shadow-sm"
-              >
+              <div class="ui-panel p-4 border-2 border-yellow-500">
                 <div class="flex justify-between items-center mb-2">
                   <span
                     class="text-xs font-bold text-gray-500 uppercase tracking-wide"
@@ -180,9 +178,7 @@
               </div>
 
               <!-- Target Shift -->
-              <div
-                class="p-4 bg-white rounded-lg border-2 border-blue-500 shadow-sm"
-              >
+              <div class="ui-panel p-4 border-2 border-blue-500">
                 <div class="flex justify-between items-center mb-2">
                   <span
                     class="text-xs font-bold text-gray-500 uppercase tracking-wide"
@@ -289,16 +285,13 @@
           class="flex gap-3 p-4 bg-gray-50 border-t border-gray-200"
         >
           <button
-            class="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-white text-red-600 border-2 border-red-600 rounded-lg hover:bg-red-50 transition-all hover:-translate-y-0.5 hover:shadow text-sm font-bold"
+            class="btn-secondary text-ios-red flex-1"
             @click="handleReject(request)"
           >
             <XMarkIcon class="h-5 w-5" />
             <span>{{ t("swapRequests.reject") }}</span>
           </button>
-          <button
-            class="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-green-600 text-white border-2 border-green-600 rounded-lg hover:bg-green-700 transition-all hover:-translate-y-0.5 hover:shadow text-sm font-bold"
-            @click="handleApprove(request)"
-          >
+          <button class="btn-primary flex-1" @click="handleApprove(request)">
             <CheckIcon class="h-5 w-5" />
             <span>{{ t("swapRequests.approve") }}</span>
           </button>

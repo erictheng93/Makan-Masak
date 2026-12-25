@@ -1,40 +1,37 @@
 <template>
-  <section
-    data-testid="pnl-rates"
-    class="ui-panel pnl-noprint mb-4 rounded-3xl bg-white p-5 shadow-ios-sm"
-  >
+  <section data-testid="pnl-rates" class="ui-panel pnl-noprint mb-4 p-5">
     <div class="flex items-center justify-between gap-3">
-      <h2 class="text-[15px] font-bold text-ios-text">
+      <h2 class="text-sm font-bold text-ios-text">
         {{ t("dailyPnl.rates.title") }}
       </h2>
       <button
         type="button"
         data-testid="pnl-rates-close"
-        class="rounded-full bg-ios-bg px-4 py-1.5 text-[13px] font-semibold text-ios-text transition-colors duration-200"
+        class="btn-secondary btn-sm"
         @click="emit('close')"
       >
         {{ t("dailyPnl.rates.close") }}
       </button>
     </div>
-    <p class="mt-1 text-[12px] text-ios-secondary">
+    <p class="mt-1 text-xs text-ios-secondary">
       {{ t("dailyPnl.rates.appliesFromDate") }}
     </p>
 
     <p
       v-if="loading"
       data-testid="pnl-rates-loading"
-      class="mt-4 text-[13px] text-ios-secondary"
+      class="mt-4 text-sm text-ios-secondary"
     >
       {{ t("common.loading") }}
     </p>
     <div v-else-if="rates === null" role="alert" class="mt-4">
-      <p class="text-[13px] font-semibold text-ios-text">
+      <p class="text-sm font-semibold text-ios-text">
         {{ t("dailyPnl.rates.loadFailed") }}
       </p>
       <button
         type="button"
         data-testid="pnl-rates-retry"
-        class="mt-2 rounded-full bg-ios-blue px-4 py-1.5 text-[13px] font-semibold text-white"
+        class="btn-primary btn-sm mt-2"
         @click="load()"
       >
         {{ t("common.retry") }}
@@ -46,7 +43,7 @@
       class="mt-4"
       @submit.prevent="save"
     >
-      <label class="mb-4 block text-[12px] font-medium text-ios-secondary">
+      <label class="mb-4 block text-xs font-medium text-ios-secondary">
         {{ t("dailyPnl.rates.effectiveFrom") }}
         <input
           v-model="effectiveFrom"
@@ -54,7 +51,7 @@
           :max="today"
           required
           data-testid="pnl-rates-effective-from"
-          class="mt-1 block rounded-xl bg-ios-bg px-3 py-2 text-[14px] text-ios-text outline-none"
+          class="mt-1"
         />
       </label>
       <fieldset
@@ -62,14 +59,14 @@
         :key="group.id"
         class="mb-4 min-w-0 border-0 p-0"
       >
-        <legend class="text-[13px] font-bold text-ios-text">
+        <legend class="text-sm font-bold text-ios-text">
           {{ group.title }}
         </legend>
         <div class="mt-2 grid gap-3 sm:grid-cols-2">
           <label
             v-for="key in group.keys"
             :key="key"
-            class="flex items-center justify-between gap-3 text-[13px] text-ios-text"
+            class="flex items-center justify-between gap-3 text-sm text-ios-text"
           >
             {{ group.label(key) }}
             <span class="flex items-center gap-1">
@@ -81,7 +78,7 @@
                 step="0.01"
                 inputmode="decimal"
                 :data-testid="`pnl-rate-${group.id}-${key}`"
-                class="block w-24 rounded-xl bg-ios-bg px-3 py-2 text-right text-[14px] text-ios-text outline-none"
+                class="w-24 text-right"
               />
               <span class="text-ios-secondary" aria-hidden="true">%</span>
             </span>
@@ -92,7 +89,7 @@
         type="submit"
         data-testid="pnl-rates-save"
         :disabled="saving"
-        class="rounded-full bg-ios-blue px-5 py-2 text-[14px] font-semibold text-white transition-colors duration-200 disabled:opacity-50"
+        class="btn-primary"
       >
         {{ t("dailyPnl.rates.save") }}
       </button>
@@ -103,10 +100,10 @@
       data-testid="pnl-rates-history"
       class="mt-5"
     >
-      <h3 class="text-[13px] font-bold text-ios-text">
+      <h3 class="text-sm font-bold text-ios-text">
         {{ t("dailyPnl.rates.history") }}
       </h3>
-      <p class="mt-0.5 text-[12px] text-ios-secondary">
+      <p class="mt-0.5 text-xs text-ios-secondary">
         {{ t("dailyPnl.rates.historyHint") }}
       </p>
       <ul class="mt-2 space-y-1.5">
@@ -115,7 +112,7 @@
             type="button"
             :data-testid="`pnl-rates-history-${version.effectiveFrom}`"
             :aria-pressed="effectiveFrom === version.effectiveFrom"
-            class="flex w-full flex-wrap items-baseline gap-x-3 rounded-2xl bg-ios-bg px-3 py-2 text-left text-[13px] text-ios-text transition-colors duration-200"
+            class="flex w-full flex-wrap items-baseline gap-x-3 rounded-2xl bg-ios-bg px-3 py-2 text-left text-sm text-ios-text transition-colors duration-200"
             :class="
               effectiveFrom === version.effectiveFrom
                 ? 'ring-2 ring-ios-blue'

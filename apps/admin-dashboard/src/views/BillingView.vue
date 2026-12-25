@@ -4,7 +4,7 @@
     data-testid="billing-page"
   >
     <div>
-      <h1 class="ui-page-heading text-3xl font-bold text-ios-text">
+      <h1 class="ui-page-heading">
         {{ t("billing.title") }}
       </h1>
       <p class="text-sm text-ios-secondary mt-0.5">
@@ -14,7 +14,7 @@
 
     <div
       v-if="plan?.pendingChange"
-      class="ui-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-ios-orange-soft p-5 text-sm text-ios-orange-deep"
+      class="ui-panel flex flex-wrap items-center justify-between gap-3 bg-ios-orange-soft p-5 text-sm text-ios-orange-deep"
       data-testid="billing-pending-change"
       :data-deferred="plan.pendingChange.deferredReason ?? 'none'"
     >
@@ -42,7 +42,7 @@
       </div>
       <button
         type="button"
-        class="rounded-full bg-ios-orange px-5 py-2 font-semibold text-white disabled:opacity-40"
+        class="btn-primary"
         :disabled="busy"
         data-testid="billing-pending-cancel"
         @click="cancelPending"
@@ -54,16 +54,13 @@
     <div
       v-if="error"
       data-testid="billing-error"
-      class="ui-panel bg-white rounded-2xl shadow-sm p-5 text-sm text-ios-red"
+      class="ui-panel p-5 text-sm text-ios-red"
     >
       {{ error }}
     </div>
 
     <!-- Plan -->
-    <section
-      class="ui-panel bg-white rounded-3xl shadow-sm p-6"
-      data-testid="billing-plan"
-    >
+    <section class="ui-panel p-6" data-testid="billing-plan">
       <div class="ui-toolbar flex flex-wrap items-center justify-between gap-3">
         <div>
           <p class="text-xs font-semibold text-ios-secondary uppercase">
@@ -108,10 +105,7 @@
     </section>
 
     <!-- Usage -->
-    <section
-      class="ui-panel bg-white rounded-3xl shadow-sm p-6"
-      data-testid="billing-usage"
-    >
+    <section class="ui-panel p-6" data-testid="billing-usage">
       <div
         class="ui-toolbar flex flex-wrap items-baseline justify-between gap-2"
       >
@@ -164,10 +158,7 @@
     </section>
 
     <!-- Modules -->
-    <section
-      class="ui-panel bg-white rounded-3xl shadow-sm p-6"
-      data-testid="billing-modules"
-    >
+    <section class="ui-panel p-6" data-testid="billing-modules">
       <h2 class="text-lg font-bold text-ios-text">
         {{ t("billing.modulesTitle") }}
       </h2>
@@ -195,7 +186,7 @@
     <!-- Plans: a plain switch, no payment step. -->
     <section
       id="plans"
-      class="ui-panel bg-white rounded-3xl shadow-sm p-6 scroll-mt-4"
+      class="ui-panel p-6 scroll-mt-4"
       data-testid="billing-plans"
     >
       <div class="flex flex-wrap items-baseline justify-between gap-2">
@@ -206,7 +197,7 @@
           :href="guideUrl"
           target="_blank"
           rel="noopener noreferrer"
-          class="text-sm font-semibold text-ios-blue"
+          class="ui-link"
           data-testid="billing-plans-guide"
         >
           {{ t("billing.plans.guide") }}

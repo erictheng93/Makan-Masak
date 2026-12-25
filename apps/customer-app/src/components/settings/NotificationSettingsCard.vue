@@ -23,7 +23,7 @@
         <input
           data-testid="marketing-toggle"
           type="checkbox"
-          class="mt-1 h-5 w-5 shrink-0 rounded text-ios-blue focus:ring-ios-blue"
+          class="mt-1 shrink-0"
           :checked="marketingOn"
           :disabled="saving"
           @change="onMarketingChange"
@@ -42,7 +42,7 @@
         <input
           data-testid="followed-only-toggle"
           type="checkbox"
-          class="mt-1 h-5 w-5 shrink-0 rounded text-ios-blue focus:ring-ios-blue"
+          class="mt-1 shrink-0"
           :checked="preferences.followedOnly"
           :disabled="saving"
           @change="onFollowedOnlyChange"
@@ -63,7 +63,6 @@
               v-model="quietStart"
               data-testid="quiet-hours-start"
               type="time"
-              class="rounded-xl bg-ios-card px-3 py-2 text-sm text-ios-text shadow-ios-sm focus:outline-none focus:ring-2 focus:ring-ios-blue/30"
             />
           </label>
           <label class="flex flex-col gap-1 text-xs text-ios-secondary">
@@ -72,13 +71,12 @@
               v-model="quietEnd"
               data-testid="quiet-hours-end"
               type="time"
-              class="rounded-xl bg-ios-card px-3 py-2 text-sm text-ios-text shadow-ios-sm focus:outline-none focus:ring-2 focus:ring-ios-blue/30"
             />
           </label>
           <button
             type="button"
             data-testid="quiet-hours-save"
-            class="rounded-full bg-ios-blue px-4 py-2 text-sm font-medium text-white transition-colors duration-200 ease-out disabled:opacity-60"
+            class="btn-primary"
             :disabled="saving"
             @click="saveQuietHours"
           >
@@ -87,7 +85,7 @@
           <button
             type="button"
             data-testid="quiet-hours-clear"
-            class="rounded-full bg-ios-blue-soft px-4 py-2 text-sm font-medium text-ios-blue-deep transition-colors duration-200 ease-out disabled:opacity-60"
+            class="btn-secondary"
             :disabled="saving"
             @click="clearQuietHours"
           >

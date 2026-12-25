@@ -3,7 +3,7 @@
     <!-- POS 系統標題 -->
     <div class="ui-toolbar flex justify-between items-center mb-6">
       <div>
-        <h1 class="ui-page-heading text-3xl font-bold text-ios-text">
+        <h1 class="ui-page-heading">
           {{ t("pos.systemTitle") }}
         </h1>
         <p class="text-gray-500 mt-1">{{ t("pos.systemSubtitle") }}</p>

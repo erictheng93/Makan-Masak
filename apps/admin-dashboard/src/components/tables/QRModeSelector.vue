@@ -187,7 +187,7 @@
             :aria-describedby="
               seatCountReadOnly ? 'seat-count-read-only-help' : undefined
             "
-            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+            class="w-full"
             @input="updateSeatCount"
           />
           <p
@@ -208,7 +208,7 @@
           </label>
           <select
             :value="seatConfig.numberingStyle"
-            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+            class="w-full"
             @change="updateNumberingStyle"
           >
             <option value="numeric">{{ t("qrMode.numeric") }}</option>

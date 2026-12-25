@@ -5,7 +5,7 @@
       <div class="max-w-md mx-auto px-5 py-4">
         <div class="flex items-center justify-between">
           <button
-            class="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-ios-text transition-all duration-200"
+            class="btn-secondary btn-icon"
             :aria-label="t('common.back')"
             @click="router.back()"
           >
@@ -70,10 +70,7 @@
         <p class="text-ios-secondary mb-8">
           {{ t("cart.emptyDesc") }}
         </p>
-        <button
-          class="px-6 py-3 bg-ios-blue text-white font-semibold rounded-full active:scale-[0.98] transition-transform duration-150"
-          @click="router.push(menuRoute)"
-        >
+        <button class="btn-primary btn-lg" @click="router.push(menuRoute)">
           {{ t("cart.goToMenu") }}
         </button>
       </div>
@@ -93,7 +90,7 @@
         </div>
 
         <!-- 訂單摘要 -->
-        <div class="bg-white rounded-2xl p-6 shadow-card">
+        <div class="ui-panel p-6">
           <h3 class="text-lg font-semibold text-ios-text mb-4">
             {{ t("order.title") }}
           </h3>
@@ -208,7 +205,7 @@
         </div>
 
         <!-- 優惠券區域 -->
-        <div class="bg-white rounded-2xl p-6 shadow-card">
+        <div class="ui-panel p-6">
           <!-- 區域標題 -->
           <div class="flex items-center justify-between mb-4">
             <h3 class="text-lg font-semibold text-ios-text">
@@ -219,7 +216,7 @@
               data-testid="cart-view-coupons"
               :aria-expanded="showAvailableCoupons"
               aria-controls="available-coupons"
-              class="text-sm text-ios-blue font-medium"
+              class="btn-ghost"
               @click="toggleAvailableCoupons"
             >
               {{ t("cart.viewAvailable") }}
@@ -232,10 +229,7 @@
               <h4 class="text-md font-medium text-ios-text">
                 {{ t("cart.availableCoupons") }}
               </h4>
-              <button
-                class="text-sm text-ios-secondary"
-                @click="toggleAvailableCoupons"
-              >
+              <button class="btn-ghost" @click="toggleAvailableCoupons">
                 {{ t("common.close") }}
               </button>
             </div>
@@ -374,7 +368,7 @@
                 type="text"
                 :placeholder="t('cart.couponPlaceholder')"
                 :disabled="isValidatingCoupon"
-                class="min-w-0 flex-1 px-4 py-2.5 bg-ios-bg rounded-xl border-0 focus:ring-2 focus:ring-ios-blue/30 focus:bg-white text-ios-text placeholder:text-ios-tertiary transition-all duration-200 disabled:opacity-50"
+                class="min-w-0 flex-1"
                 @input="onCouponInput"
                 @keyup.enter="validateCoupon"
               />
@@ -454,7 +448,7 @@
               type="button"
               :aria-label="`${t('cart.removeCoupon')} ${coupon.code}`"
               :disabled="isSubmitting"
-              class="min-h-11 text-sm text-ios-green-deep font-medium"
+              class="btn-ghost"
               @click="removeCoupon(coupon.code)"
             >
               {{ t("cart.removeCoupon") }}
@@ -471,7 +465,7 @@
         />
 
         <!-- 備註欄位 -->
-        <div class="bg-white rounded-2xl p-6 shadow-card">
+        <div class="ui-panel p-6">
           <label
             for="order-notes"
             class="block text-sm font-medium text-ios-text mb-3"
@@ -484,12 +478,12 @@
             data-testid="order-notes"
             rows="3"
             :placeholder="t('menuItem.notesPlaceholder')"
-            class="w-full px-4 py-3 bg-ios-bg rounded-xl border-0 focus:ring-2 focus:ring-ios-blue/30 focus:bg-white text-ios-text placeholder:text-ios-tertiary resize-none transition-all duration-200"
+            class="w-full resize-none"
           />
         </div>
 
         <!-- 顧客資訊 -->
-        <div class="bg-white rounded-2xl p-6 shadow-card">
+        <div class="ui-panel p-6">
           <h3 class="text-lg font-semibold text-ios-text mb-4">
             {{ t("order.details.customerInfo") }}
           </h3>
@@ -509,7 +503,7 @@
                 v-model="customerInfo.name"
                 type="text"
                 :placeholder="t('order.details.customerName')"
-                class="w-full px-4 py-3 bg-ios-bg rounded-xl border-0 focus:ring-2 focus:ring-ios-blue/30 focus:bg-white text-ios-text placeholder:text-ios-tertiary transition-all duration-200"
+                class="w-full"
               />
             </div>
 
@@ -525,7 +519,7 @@
                 v-model="customerInfo.phone"
                 type="tel"
                 :placeholder="t('order.details.phone')"
-                class="w-full px-4 py-3 bg-ios-bg rounded-xl border-0 focus:ring-2 focus:ring-ios-blue/30 focus:bg-white text-ios-text placeholder:text-ios-tertiary transition-all duration-200"
+                class="w-full"
               />
             </div>
           </div>
@@ -589,11 +583,11 @@
                  隱私權政策" — four unrelated words where a sentence saying what
                  the diner is agreeing to should be. -->
             {{ t("cart.legalPrefix") }}
-            <router-link to="/terms" class="text-ios-blue">
+            <router-link to="/terms" class="ui-link">
               {{ t("terms.title") }}
             </router-link>
             {{ t("cart.legalConjunction") }}
-            <router-link to="/privacy" class="text-ios-blue">
+            <router-link to="/privacy" class="ui-link">
               {{ t("privacy.title") }}
             </router-link>
           </p>

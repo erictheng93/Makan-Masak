@@ -1,5 +1,5 @@
 <template>
-  <div class="card p-6 hover:shadow-lg transition-shadow">
+  <div class="card p-6 transition-shadow">
     <div class="flex items-center justify-between">
       <div class="flex-1">
         <p class="text-sm font-medium text-gray-600 mb-1">

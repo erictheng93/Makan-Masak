@@ -87,7 +87,7 @@
         <div
           v-for="conflict in filteredConflicts"
           :key="conflict.id"
-          class="bg-white rounded-lg p-5 shadow hover:shadow-md transition-all duration-200 hover:-translate-y-1 border-l-4"
+          class="ui-panel p-5 transition-all duration-200 hover:-translate-y-1"
           :class="getSeverityCardClass(conflict.severity)"
         >
           <!-- Card Header -->
@@ -152,7 +152,7 @@
           <!-- Card Actions -->
           <div class="flex flex-wrap gap-2">
             <button
-              class="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-all hover:-translate-y-0.5 hover:shadow text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+              class="btn-primary"
               :disabled="conflict.status !== 'unresolved'"
               @click="handleResolve(conflict)"
             >
@@ -160,7 +160,7 @@
               <span>{{ t("schedulingConflicts.markResolved") }}</span>
             </button>
             <button
-              class="flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+              class="btn-secondary"
               :disabled="conflict.status !== 'unresolved'"
               @click="handleIgnore(conflict)"
             >

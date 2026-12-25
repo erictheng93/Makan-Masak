@@ -1,8 +1,5 @@
 <template>
-  <section
-    class="rounded-lg bg-white p-6 shadow"
-    data-testid="service-booking-slots-manager"
-  >
+  <section class="ui-panel p-6" data-testid="service-booking-slots-manager">
     <div
       class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
     >
@@ -14,7 +11,7 @@
       </div>
       <button
         type="button"
-        class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+        class="btn-secondary"
         :disabled="isLoading"
         @click="loadData"
       >
@@ -47,7 +44,7 @@
               v-model.number="form.serviceItemId"
               data-testid="slot-service-select"
               required
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              class="w-full"
             >
               <option :value="0" disabled>選擇服務</option>
               <option
@@ -68,7 +65,7 @@
               data-testid="slot-date-input"
               type="date"
               required
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              class="w-full"
             />
           </div>
           <div>
@@ -80,7 +77,7 @@
               data-testid="slot-time-input"
               type="time"
               required
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              class="w-full"
             />
           </div>
           <div>
@@ -94,24 +91,20 @@
               min="1"
               max="1000"
               required
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              class="w-full"
             />
           </div>
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-3">
           <label class="inline-flex items-center gap-2 text-sm text-gray-700">
-            <input
-              v-model="form.isAvailable"
-              type="checkbox"
-              class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-            />
+            <input v-model="form.isAvailable" type="checkbox" />
             開放預約
           </label>
           <button
             type="submit"
             data-testid="slot-create-submit"
-            class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            class="btn-primary"
             :disabled="isSaving || !canSubmitSingle"
           >
             儲存時段
@@ -126,25 +119,23 @@
             v-model="batch.startDate"
             data-testid="slot-batch-start"
             type="date"
-            class="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
           />
           <input
             v-model="batch.endDate"
             data-testid="slot-batch-end"
             type="date"
-            class="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
           />
           <input
             v-model="batch.timeSlotsText"
             data-testid="slot-batch-times"
             type="text"
-            class="md:col-span-2 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+            class="md:col-span-2"
             placeholder="10:00, 11:00, 14:30"
           />
           <button
             type="button"
             data-testid="slot-batch-submit"
-            class="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+            class="btn-primary"
             :disabled="isSaving || !canSubmitBatch"
             @click="batchCreateSlots"
           >
@@ -170,7 +161,6 @@
               v-model="filters.date"
               data-testid="slot-filter-date"
               type="date"
-              class="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
               @change="loadSlots"
             />
           </div>
@@ -227,7 +217,7 @@
                   <button
                     type="button"
                     :data-testid="`slot-block-${slot.id}`"
-                    class="rounded-lg px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                    class="btn-ghost btn-sm text-ios-red"
                     :disabled="isSaving || !slot.isAvailable"
                     @click="blockSlot(slot)"
                   >

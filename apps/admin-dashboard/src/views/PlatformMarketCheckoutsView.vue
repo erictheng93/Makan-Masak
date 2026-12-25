@@ -4,9 +4,7 @@
       class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"
     >
       <div>
-        <h1 class="ui-page-heading text-2xl font-bold text-gray-900">
-          市場結帳紀錄
-        </h1>
+        <h1 class="ui-page-heading">市場結帳紀錄</h1>
         <p class="mt-1 text-sm text-gray-500">
           追蹤跨攤位 checkout、子訂單與聯合付款狀態。
         </p>
@@ -14,7 +12,7 @@
       <div class="flex flex-wrap gap-2">
         <button
           type="button"
-          class="w-fit rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          class="btn-secondary w-fit"
           :disabled="isExporting"
           data-testid="export-checkouts"
           @click="exportCheckouts"
@@ -23,7 +21,7 @@
         </button>
         <button
           type="button"
-          class="w-fit rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          class="btn-secondary w-fit"
           :disabled="isExportingVendors"
           data-testid="export-vendor-settlements"
           @click="exportVendorSettlements"
@@ -32,7 +30,7 @@
         </button>
         <button
           type="button"
-          class="w-fit rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          class="btn-secondary w-fit"
           :disabled="isExportingAccounting"
           data-testid="export-accounting-ledger"
           @click="exportAccountingLedger"
@@ -41,7 +39,7 @@
         </button>
         <button
           type="button"
-          class="w-fit rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50"
+          class="btn-primary w-fit"
           :disabled="isLoading"
           @click="loadCheckouts()"
         >
@@ -50,7 +48,7 @@
       </div>
     </div>
 
-    <section class="ui-panel rounded-lg bg-white p-4 shadow-ios-card">
+    <section class="ui-panel p-4">
       <div
         class="grid gap-3 md:grid-cols-2 xl:grid-cols-[1fr_12rem_13rem_10rem_10rem_auto]"
       >
@@ -60,7 +58,6 @@
             id="platformmarketcheckoutsview-marketSlug"
             v-model="marketSlug"
             type="search"
-            class="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
             placeholder="市場 slug"
             @keyup.enter="loadCheckouts()"
         /></label>
@@ -71,7 +68,6 @@
           ><select
             id="platformmarketcheckoutsview-paymentStatus"
             v-model="paymentStatus"
-            class="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
           >
             <option value="">全部付款狀態</option>
             <option value="pending">待付款</option>
@@ -90,7 +86,6 @@
             id="platformmarketcheckoutsview-operationAlert"
             v-model="operationAlert"
             data-testid="market-checkout-operation-alert"
-            class="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
           >
             <option value="">全部營運狀態</option>
             <option value="provider_pending_stale">待對帳</option>
@@ -106,21 +101,19 @@
         <input
           v-model="dateFrom"
           type="date"
-          class="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
           aria-label="起始日期"
           data-testid="market-checkout-date-from"
         />
         <input
           v-model="dateTo"
           type="date"
-          class="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
           aria-label="結束日期"
           data-testid="market-checkout-date-to"
         />
         <button
           type="button"
           data-testid="market-checkout-filter"
-          class="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
+          class="btn-secondary"
           @click="loadCheckouts()"
         >
           篩選
@@ -154,7 +147,7 @@
       <button
         type="button"
         data-testid="check-provider-connectivity"
-        class="mt-3 rounded-lg border border-gray-300 bg-white/70 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-white disabled:opacity-50"
+        class="btn-secondary mt-3"
         :disabled="isCheckingProvider"
         @click="checkProviderConnectivity"
       >
@@ -228,7 +221,7 @@
       <div
         v-for="metric in summaryMetrics"
         :key="metric.label"
-        class="ui-panel rounded-lg bg-white p-4 shadow-ios-card"
+        class="ui-panel p-4"
       >
         <div class="text-xs font-medium text-gray-500">{{ metric.label }}</div>
         <div class="mt-2 text-xl font-semibold text-gray-900">
@@ -237,10 +230,7 @@
       </div>
     </section>
 
-    <section
-      v-if="summary?.topMarkets.length"
-      class="ui-panel rounded-lg bg-white p-4 shadow-ios-card"
-    >
+    <section v-if="summary?.topMarkets.length" class="ui-panel p-4">
       <div class="mb-3 text-sm font-semibold text-gray-900">市場排行</div>
       <div class="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
         <article
@@ -281,7 +271,7 @@
     <section
       v-if="vendorSettlements.length"
       data-testid="vendor-settlements"
-      class="ui-panel rounded-lg bg-white p-4 shadow-ios-card"
+      class="ui-panel p-4"
     >
       <div class="mb-3 text-sm font-semibold text-gray-900">攤位對帳</div>
       <div class="ui-table-scroll overflow-x-auto">
@@ -354,7 +344,7 @@
       </div>
     </section>
 
-    <section class="ui-panel rounded-lg bg-white shadow-ios-card">
+    <section class="ui-panel">
       <div v-if="error" class="p-4 text-sm text-red-700">{{ error }}</div>
       <div v-else-if="isLoading" class="p-8 text-center text-sm text-gray-500">
         載入市場結帳中...
@@ -430,7 +420,7 @@
           <button
             type="button"
             :data-testid="`open-checkout-${checkout.id}`"
-            class="h-fit rounded-lg border border-primary-600 px-3 py-2 text-sm font-medium text-primary-700 hover:bg-primary-50"
+            class="btn-secondary"
             @click="openCheckout(checkout.id)"
           >
             查看
@@ -442,7 +432,7 @@
     <section
       v-if="selectedCheckout"
       data-testid="checkout-detail"
-      class="ui-panel rounded-lg bg-white p-4 shadow-ios-card"
+      class="ui-panel p-4"
     >
       <div
         class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
@@ -478,7 +468,7 @@
             v-if="canRefundSelectedCheckout"
             type="button"
             data-testid="refund-checkout"
-            class="rounded-lg border border-red-600 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+            class="btn-secondary text-ios-red"
             :disabled="isRefunding"
             @click="refundSelectedCheckout"
           >
@@ -488,7 +478,7 @@
             v-if="canReconcileSelectedCheckout"
             type="button"
             data-testid="reconcile-checkout"
-            class="rounded-lg border border-amber-600 px-3 py-2 text-sm font-medium text-amber-700 hover:bg-amber-50 disabled:opacity-50"
+            class="btn-secondary"
             :disabled="isReconciling"
             @click="reconcileSelectedCheckout"
           >
@@ -528,7 +518,7 @@
             :max="assignLimitCents(payment) / 100"
             step="any"
             placeholder="0"
-            class="w-28 rounded-lg bg-white px-3 py-2"
+            class="w-28"
           />
           <span class="text-xs text-gray-500">
             最多 {{ formatCheckoutCents(assignLimitCents(payment)) }}
@@ -548,7 +538,7 @@
         <div class="mt-3 flex flex-wrap items-center gap-3">
           <button
             type="submit"
-            class="rounded-full bg-ios-blue px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            class="btn-primary"
             :disabled="isAssigningRefund || remainingToAssignCents !== 0"
           >
             {{ isAssigningRefund ? "送出中..." : "確認負擔攤位" }}

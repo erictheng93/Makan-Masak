@@ -1,18 +1,16 @@
 <template>
-  <section
-    class="mb-4 rounded-2xl bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]"
-  >
+  <section class="ui-panel mb-4 p-5">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h3 class="text-[15px] font-bold text-ios-text">
+        <h3 class="text-sm font-bold text-ios-text">
           {{ t("menu.imageImport.title") }}
         </h3>
-        <p class="mt-1 text-[13px] text-ios-secondary">
+        <p class="mt-1 text-sm text-ios-secondary">
           {{ t("menu.imageImport.temporaryNotice") }}
         </p>
       </div>
       <label
-        class="cursor-pointer rounded-full bg-ios-bg px-3.5 py-2 text-[13px] font-semibold text-ios-text hover:bg-ios-separator"
+        class="cursor-pointer rounded-full bg-ios-bg px-3.5 py-2 text-sm font-semibold text-ios-text hover:bg-ios-separator"
       >
         {{ t("menu.imageImport.selectImages") }}
         <input
@@ -25,12 +23,12 @@
       </label>
     </div>
 
-    <p v-if="uploadError" class="mt-3 text-[13px] text-ios-error">
+    <p v-if="uploadError" class="mt-3 text-sm text-ios-error">
       {{ uploadError }}
     </p>
     <div class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
       <div class="rounded-xl bg-ios-bg p-3">
-        <p class="mb-2 text-[13px] font-semibold text-ios-text">
+        <p class="mb-2 text-sm font-semibold text-ios-text">
           {{ t("menu.imageImport.sourceImages") }}
         </p>
         <div v-if="sourceImages.length" class="grid grid-cols-2 gap-2">
@@ -42,7 +40,7 @@
             class="max-h-72 w-full rounded-lg object-contain bg-white"
           />
         </div>
-        <p v-else class="py-10 text-center text-[13px] text-ios-secondary">
+        <p v-else class="py-10 text-center text-sm text-ios-secondary">
           {{ t("menu.imageImport.emptySource") }}
         </p>
       </div>
@@ -50,13 +48,13 @@
       <div class="min-w-0 space-y-4">
         <div>
           <div class="mb-2 flex items-center justify-between">
-            <h4 class="text-[13px] font-semibold text-ios-text">
+            <h4 class="text-sm font-semibold text-ios-text">
               {{ t("menu.form.category") }}
             </h4>
             <button
               type="button"
               data-testid="image-menu-import-add-category"
-              class="text-[13px] font-semibold text-blue-600"
+              class="ui-link"
               @click="addCategory"
             >
               {{ t("menu.addCategory") }}
@@ -71,18 +69,18 @@
               <input
                 v-model="category.name"
                 aria-label="分類名稱"
-                class="min-w-0 flex-1 rounded-lg bg-ios-bg px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ios-primary/30"
+                class="min-w-0 flex-1"
                 placeholder="分類名稱"
               />
               <span
                 v-if="categoryErrors[category.key]"
-                class="text-[12px] text-ios-error"
+                class="text-xs text-ios-error"
               >
                 {{ errorText(categoryErrors[category.key]) }}
               </span>
               <button
                 type="button"
-                class="rounded-lg px-2 text-[13px] text-ios-error hover:bg-red-50"
+                class="btn-ghost btn-sm"
                 aria-label="刪除分類"
                 @click="removeCategory(category.key)"
               >
@@ -94,13 +92,13 @@
 
         <div>
           <div class="mb-2 flex items-center justify-between">
-            <h4 class="text-[13px] font-semibold text-ios-text">
+            <h4 class="text-sm font-semibold text-ios-text">
               {{ t("menu.title") }}
             </h4>
             <button
               type="button"
               data-testid="image-menu-import-add-item"
-              class="text-[13px] font-semibold text-blue-600"
+              class="ui-link"
               @click="addItem"
             >
               {{ t("menu.addItem") }}
@@ -113,33 +111,32 @@
               class="rounded-xl border border-ios-separator p-3"
             >
               <div class="mb-2 flex justify-between">
-                <span class="text-[12px] font-semibold text-ios-secondary">{{
+                <span class="text-xs font-semibold text-ios-secondary">{{
                   t("menu.imageImport.row", { number: index + 1 })
                 }}</span
                 ><button
                   type="button"
-                  class="text-[12px] text-ios-error"
+                  class="ui-link"
                   @click="removeItem(item.id)"
                 >
                   {{ t("common.delete") }}
                 </button>
               </div>
               <div class="grid gap-2 sm:grid-cols-2">
-                <label class="text-[12px] text-ios-text/70"
-                  >名稱<input
-                    v-model="item.name"
-                    class="mt-1 w-full rounded-lg bg-ios-bg px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ios-primary/30"
-                  /><span v-if="errors[item.id]?.name" class="text-ios-error">{{
-                    errorText(errors[item.id]?.name)
-                  }}</span></label
+                <label class="text-xs text-ios-text/70"
+                  >名稱<input v-model="item.name" class="mt-1 w-full" /><span
+                    v-if="errors[item.id]?.name"
+                    class="text-ios-error"
+                    >{{ errorText(errors[item.id]?.name) }}</span
+                  ></label
                 >
-                <label class="text-[12px] text-ios-text/70"
+                <label class="text-xs text-ios-text/70"
                   >{{ t("menu.imageImport.price", { symbol: currencySymbol })
                   }}<input
                     v-model="item.price"
                     :data-testid="`image-import-price-${item.id}`"
                     :inputmode="decimals > 0 ? 'decimal' : 'numeric'"
-                    class="mt-1 w-full rounded-lg bg-ios-bg px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ios-primary/30"
+                    class="mt-1 w-full"
                   /><span
                     v-if="errors[item.id]?.price"
                     :data-testid="`image-import-price-error-${item.id}`"
@@ -147,12 +144,9 @@
                     >{{ errorText(errors[item.id]?.price) }}</span
                   ></label
                 >
-                <label class="text-[12px] text-ios-text/70"
+                <label class="text-xs text-ios-text/70"
                   >{{ t("menu.form.category")
-                  }}<select
-                    v-model="item.categoryKey"
-                    class="mt-1 w-full rounded-lg bg-ios-bg px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ios-primary/30"
-                  >
+                  }}<select v-model="item.categoryKey" class="mt-1 w-full">
                     <option value="">
                       {{ t("menu.form.selectCategory") }}
                     </option>
@@ -169,12 +163,12 @@
                     >{{ errorText(errors[item.id]?.categoryKey) }}</span
                   ></label
                 >
-                <label class="text-[12px] text-ios-text/70"
+                <label class="text-xs text-ios-text/70"
                   >{{ t("menu.form.sortOrder")
                   }}<input
                     v-model="item.sortOrder"
                     inputmode="numeric"
-                    class="mt-1 w-full rounded-lg bg-ios-bg px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ios-primary/30"
+                    class="mt-1 w-full"
                   /><span
                     v-if="errors[item.id]?.sortOrder"
                     class="text-ios-error"
@@ -182,16 +176,16 @@
                   ></label
                 >
               </div>
-              <label class="mt-2 block text-[12px] text-ios-text/70"
+              <label class="mt-2 block text-xs text-ios-text/70"
                 >{{ t("menu.form.description")
                 }}<textarea
                   v-model="item.description"
                   rows="2"
-                  class="mt-1 w-full rounded-lg bg-ios-bg px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ios-primary/30"
+                  class="mt-1 w-full"
                 />
               </label>
               <label
-                class="mt-2 inline-flex items-center gap-2 text-[13px] text-ios-text"
+                class="mt-2 inline-flex items-center gap-2 text-sm text-ios-text"
                 ><input v-model="item.isAvailable" type="checkbox" />{{
                   t("menu.available")
                 }}</label
@@ -199,13 +193,13 @@
             </div>
           </div>
         </div>
-        <p v-if="publishError" class="text-[13px] text-ios-error">
+        <p v-if="publishError" class="text-sm text-ios-error">
           {{ publishError }}
         </p>
         <button
           type="button"
           data-testid="image-menu-import-publish"
-          class="rounded-full bg-blue-600 px-5 py-2.5 text-[13px] font-semibold text-white disabled:opacity-50"
+          class="btn-primary btn-sm"
           :disabled="isPublishing || !sourceImages.length || !draftItems.length"
           @click="publish"
         >

@@ -24,7 +24,7 @@
           {{ errorMessage }}
         </p>
         <button
-          class="mt-6 w-full rounded-full bg-ios-blue px-6 py-3.5 font-semibold text-white transition-colors hover:bg-ios-blue/90"
+          class="btn-primary btn-lg mt-6 w-full"
           type="button"
           @click="processQrCode"
         >
@@ -32,7 +32,7 @@
         </button>
         <button
           type="button"
-          class="mt-3 w-full rounded-full bg-ios-bg px-6 py-3 text-ios-blue"
+          class="btn-secondary btn-lg mt-3 w-full"
           @click="router.push('/scan')"
         >
           {{ t("home.scanQR") }}

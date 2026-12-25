@@ -58,7 +58,7 @@
                 required
                 autocomplete="one-time-code"
                 data-testid="otp-input"
-                class="w-full px-4 py-3 bg-ios-bg rounded-2xl text-ios-text placeholder:text-ios-tertiary focus:ring-2 focus:ring-ios-blue focus:bg-white transition"
+                class="w-full"
                 :placeholder="t('auth.otpPlaceholder')"
               />
               <p
@@ -84,7 +84,7 @@
               type="submit"
               :disabled="isLoading"
               data-testid="verify-otp-button"
-              class="w-full bg-ios-blue text-white py-3.5 px-4 rounded-full font-semibold shadow-[0_4px_16px_rgba(0,122,255,0.24)] transition-all duration-200 ease-out hover:bg-ios-blue/90 disabled:opacity-50 disabled:cursor-not-allowed"
+              class="btn-primary btn-lg w-full"
             >
               {{
                 isLoading
@@ -140,7 +140,7 @@
               required
               autocomplete="username"
               data-testid="identifier-input"
-              class="w-full px-4 py-3 bg-ios-bg rounded-2xl text-ios-text placeholder:text-ios-tertiary focus:ring-2 focus:ring-ios-blue focus:bg-white transition"
+              class="w-full"
               :placeholder="
                 t(
                   smsEnabled
@@ -172,7 +172,7 @@
             type="submit"
             :disabled="isLoading"
             data-testid="submit"
-            class="w-full bg-ios-blue text-white py-3.5 px-4 rounded-full font-semibold shadow-[0_4px_16px_rgba(0,122,255,0.24)] transition-all duration-200 ease-out hover:bg-ios-blue/90 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="btn-primary btn-lg w-full"
           >
             {{
               isLoading ? t("common.loading") : t("auth.forgotPasswordSubmit")
@@ -184,7 +184,7 @@
           <router-link
             to="/login?mode=password"
             data-testid="back-to-login"
-            class="text-sm text-ios-blue"
+            class="ui-link"
           >
             {{ t("auth.backToLogin") }}
           </router-link>

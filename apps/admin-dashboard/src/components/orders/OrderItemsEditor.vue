@@ -1,9 +1,7 @@
 <template>
   <div class="space-y-4">
     <!-- Existing lines -->
-    <div
-      class="bg-white rounded-2xl shadow-ios-sm divide-y divide-ios-separator"
-    >
+    <div class="ui-panel divide-y divide-ios-separator">
       <div
         v-for="item in order.items"
         :key="item.id"
@@ -23,7 +21,7 @@
         <div class="flex items-center gap-1">
           <button
             type="button"
-            class="w-8 h-8 rounded-full bg-ios-bg text-ios-text disabled:opacity-40 transition-colors hover:bg-ios-separator"
+            class="btn-secondary w-8"
             :disabled="busy || item.quantity <= 1"
             :aria-label="t('orders.edit.decrease')"
             :data-testid="`decrease-${item.id}`"
@@ -39,7 +37,7 @@
           </span>
           <button
             type="button"
-            class="w-8 h-8 rounded-full bg-ios-bg text-ios-text disabled:opacity-40 transition-colors hover:bg-ios-separator"
+            class="btn-secondary w-8"
             :disabled="busy || item.quantity >= 99"
             :aria-label="t('orders.edit.increase')"
             :data-testid="`increase-${item.id}`"
@@ -55,7 +53,7 @@
 
         <button
           type="button"
-          class="p-2 rounded-full text-ios-red hover:bg-ios-red-soft disabled:opacity-40 transition-colors"
+          class="btn-ghost btn-icon text-ios-red"
           :disabled="busy || (order.items?.length ?? 0) <= 1"
           :title="
             (order.items?.length ?? 0) <= 1
@@ -72,7 +70,7 @@
     </div>
 
     <!-- Add an item -->
-    <div class="bg-white rounded-2xl shadow-ios-sm p-3 space-y-3">
+    <div class="ui-panel p-3 space-y-3">
       <div class="flex items-center justify-between">
         <p class="font-medium text-ios-text">{{ t("orders.edit.addItem") }}</p>
         <button

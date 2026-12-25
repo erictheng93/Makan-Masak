@@ -20,7 +20,7 @@
             v-model="searchQuery"
             type="text"
             :placeholder="t('ingredients.searchIngredient')"
-            class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            class="flex-1"
             @input="searchIngredients"
           />
         </div>
@@ -59,7 +59,7 @@
               type="number"
               step="0.01"
               min="0.01"
-              class="w-full border border-gray-300 rounded px-2 py-1 text-sm"
+              class="w-full"
               :placeholder="t('ingredients.quantity')"
             />
           </div>
@@ -67,18 +67,15 @@
             <input
               v-model="entry.unit"
               type="text"
-              class="w-full border border-gray-300 rounded px-2 py-1 text-sm"
+              class="w-full"
               :placeholder="t('ingredients.unit')"
             />
           </div>
           <label class="flex items-center gap-1 text-xs text-gray-500">
-            <input v-model="entry.isOptional" type="checkbox" class="rounded" />
+            <input v-model="entry.isOptional" type="checkbox" />
             {{ t("ingredients.optional") }}
           </label>
-          <button
-            class="text-red-500 hover:text-red-700"
-            @click="removeEntry(index)"
-          >
+          <button class="btn-ghost text-ios-red" @click="removeEntry(index)">
             &times;
           </button>
         </div>
@@ -101,18 +98,10 @@
       </p>
 
       <div class="flex justify-end gap-3 pt-4 mt-4 border-t">
-        <button
-          type="button"
-          class="px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200"
-          @click="$emit('close')"
-        >
+        <button type="button" class="btn-secondary" @click="$emit('close')">
           {{ t("common.cancel") }}
         </button>
-        <button
-          class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-          :disabled="saving"
-          @click="handleSave"
-        >
+        <button class="btn-primary" :disabled="saving" @click="handleSave">
           {{ saving ? t("common.submitting") : t("common.save") }}
         </button>
       </div>

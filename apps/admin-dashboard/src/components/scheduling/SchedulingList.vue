@@ -1,7 +1,7 @@
 <template>
   <div class="w-full">
     <!-- Toolbar -->
-    <div class="bg-white rounded-lg shadow mb-6">
+    <div class="ui-panel mb-6">
       <div class="p-4 space-y-4">
         <!-- Top Row -->
         <div class="flex flex-col md:flex-row gap-4">
@@ -14,12 +14,12 @@
               v-model="searchQuery"
               type="text"
               :placeholder="t('scheduling.filters.searchEmployee')"
-              class="w-full pl-10 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              class="w-full pl-10 pr-10"
             />
             <button
               v-if="searchQuery"
               :aria-label="t('a11y.clearSearch')"
-              class="absolute right-3 top-3 text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+              class="btn-ghost btn-icon absolute right-3 top-3"
               @click="searchQuery = ''"
             >
               <XMarkIcon class="h-4 w-4" />
@@ -31,29 +31,18 @@
             class="flex items-center gap-2 px-3 py-2 border border-gray-300 rounded-lg"
           >
             <CalendarIcon class="h-4 w-4 text-gray-400" />
-            <input
-              v-model="startDate"
-              type="date"
-              class="border-none outline-none text-sm"
-            />
+            <input v-model="startDate" type="date" />
             <span class="text-gray-400 text-sm">{{
               t("scheduling.filters.to")
             }}</span>
-            <input
-              v-model="endDate"
-              type="date"
-              class="border-none outline-none text-sm"
-            />
+            <input v-model="endDate" type="date" />
           </div>
         </div>
 
         <!-- Bottom Row -->
         <div class="flex flex-col md:flex-row justify-between gap-4">
           <!-- Status Filter -->
-          <select
-            v-model="statusFilter"
-            class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-          >
+          <select v-model="statusFilter">
             <option value="">{{ t("scheduling.filters.allStatus") }}</option>
             <option value="scheduled">{{ t("status.scheduled") }}</option>
             <option value="confirmed">{{ t("status.confirmed") }}</option>
@@ -108,10 +97,7 @@
             </div>
 
             <!-- Export Button -->
-            <button
-              class="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
-              @click="handleExport"
-            >
+            <button class="btn-primary" @click="handleExport">
               <ArrowDownTrayIcon class="h-4 w-4" />
               <span>{{ t("scheduling.exportReport") }}</span>
             </button>
@@ -131,7 +117,7 @@
     <!-- Empty State -->
     <div
       v-else-if="filteredSchedules.length === 0"
-      class="text-center py-12 bg-white rounded-lg shadow"
+      class="ui-panel text-center py-12"
     >
       <CalendarIcon class="h-16 w-16 text-gray-400 mx-auto mb-4" />
       <h3 class="text-lg font-semibold text-gray-900 mb-2">
@@ -141,7 +127,7 @@
     </div>
 
     <!-- Schedules Table -->
-    <div v-else class="bg-white rounded-lg shadow overflow-hidden">
+    <div v-else class="ui-panel overflow-hidden">
       <div class="overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200">
           <thead class="bg-gray-50">
@@ -150,7 +136,6 @@
                 <input
                   type="checkbox"
                   :checked="isAllSelected"
-                  class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                   @change="toggleSelectAll"
                 />
               </th>
@@ -240,7 +225,6 @@
                 <input
                   type="checkbox"
                   :checked="isSelected(schedule.id)"
-                  class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                   @change="toggleSelect(schedule.id)"
                 />
               </td>
@@ -310,7 +294,7 @@
               <td class="px-6 py-4 whitespace-nowrap text-sm">
                 <div class="flex gap-2">
                   <button
-                    class="p-1 text-gray-400 hover:text-blue-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                    class="btn-ghost btn-icon"
                     :title="t('common.edit')"
                     :aria-label="t('common.edit')"
                     @click="$emit('edit', schedule)"
@@ -318,7 +302,7 @@
                     <PencilIcon class="h-4 w-4" />
                   </button>
                   <button
-                    class="p-1 text-gray-400 hover:text-red-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                    class="btn-ghost btn-icon"
                     :title="t('common.delete')"
                     :aria-label="t('common.delete')"
                     @click="$emit('delete', schedule)"
@@ -349,7 +333,7 @@
 
         <div class="flex items-center gap-2">
           <button
-            class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="btn-secondary btn-sm"
             :disabled="currentPage === 1"
             :title="t('scheduling.pagination.firstPage')"
             @click="goToPage(1)"
@@ -358,7 +342,7 @@
           </button>
           <button
             :aria-label="t('common.previousPage')"
-            class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+            class="btn-secondary btn-icon"
             :disabled="currentPage === 1"
             @click="goToPage(currentPage - 1)"
           >
@@ -383,14 +367,14 @@
 
           <button
             :aria-label="t('common.nextPage')"
-            class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+            class="btn-secondary btn-icon"
             :disabled="currentPage === totalPages"
             @click="goToPage(currentPage + 1)"
           >
             <ChevronRightIcon class="h-4 w-4" />
           </button>
           <button
-            class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="btn-secondary btn-sm"
             :disabled="currentPage === totalPages"
             :title="t('scheduling.pagination.lastPage')"
             @click="goToPage(totalPages)"
@@ -399,10 +383,7 @@
           </button>
         </div>
 
-        <select
-          v-model.number="pageSize"
-          class="px-3 py-1 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-        >
+        <select v-model.number="pageSize">
           <option :value="10">
             10 / {{ t("scheduling.pagination.page") }}
           </option>

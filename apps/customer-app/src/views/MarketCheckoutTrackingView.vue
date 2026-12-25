@@ -5,7 +5,7 @@
         <button
           type="button"
           data-testid="market-checkout-back"
-          class="text-gray-500 hover:text-gray-700"
+          class="btn-ghost btn-icon"
           :aria-label="t('markets.checkout.back')"
           @click="goToMarket"
         >
@@ -48,20 +48,13 @@
           {{ t("markets.checkout.loadFailedTitle") }}
         </h2>
         <p class="mt-2 text-sm leading-6 text-gray-600">{{ error }}</p>
-        <button
-          type="button"
-          class="mt-4 rounded-lg bg-ios-blue px-4 py-2 text-sm font-semibold text-white"
-          @click="loadCheckout"
-        >
+        <button type="button" class="btn-primary mt-4" @click="loadCheckout">
           {{ t("markets.checkout.reload") }}
         </button>
       </section>
 
       <template v-else-if="checkout">
-        <section
-          data-testid="market-checkout-summary"
-          class="rounded-2xl bg-white p-5 shadow-card-sm"
-        >
+        <section data-testid="market-checkout-summary" class="ui-panel p-5">
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
               <p
@@ -160,7 +153,7 @@
                     ? t('markets.common.checkoutUnavailable')
                     : undefined
                 "
-                class="shrink-0 rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
+                class="btn-secondary btn-sm shrink-0"
                 :disabled="isVoucherRemoving || marketCheckoutsDisabled"
                 @click="removeVoucher"
               >
@@ -177,7 +170,7 @@
                 data-testid="market-checkout-voucher-code"
                 type="text"
                 maxlength="64"
-                class="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-ios-blue focus:ring-2 focus:ring-blue-500/20"
+                class="min-w-0 flex-1"
                 :placeholder="t('markets.checkout.voucherPlaceholder')"
               />
               <button
@@ -190,7 +183,7 @@
                     ? t('markets.common.checkoutUnavailable')
                     : undefined
                 "
-                class="rounded-lg bg-gray-900 px-3 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                class="btn-primary"
                 :disabled="
                   isVoucherApplying ||
                   !voucherCode.trim() ||
@@ -335,7 +328,7 @@
             v-for="order in checkout.childOrders"
             :key="`${order.restaurantId}-${order.orderId}`"
             data-testid="market-checkout-child-order"
-            class="rounded-2xl bg-white p-5 shadow-card-sm"
+            class="ui-panel p-5"
           >
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
@@ -376,7 +369,7 @@
             <button
               type="button"
               data-testid="market-checkout-child-track"
-              class="mt-3 rounded-lg border border-ios-blue px-3 py-2 text-sm font-semibold text-ios-blue"
+              class="btn-secondary mt-3"
               @click="openChildOrder(order)"
             >
               {{ t("markets.checkout.viewStallOrder") }}
@@ -387,7 +380,7 @@
         <button
           type="button"
           data-testid="market-checkout-return"
-          class="mt-5 w-full rounded-lg border border-ios-blue px-4 py-3 text-sm font-semibold text-ios-blue"
+          class="btn-secondary btn-lg mt-5 w-full"
           @click="goToMarket"
         >
           {{ t("markets.checkout.back") }}

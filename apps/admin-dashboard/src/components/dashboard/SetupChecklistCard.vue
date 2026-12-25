@@ -2,7 +2,7 @@
   <section
     v-if="showChecklist"
     data-testid="owner-setup-checklist"
-    class="rounded-2xl bg-white p-6 shadow-ios-card"
+    class="ui-panel p-6"
     aria-labelledby="owner-setup-checklist-title"
   >
     <div class="flex items-start justify-between gap-4">
@@ -20,7 +20,7 @@
       <button
         data-testid="setup-checklist-dismiss"
         type="button"
-        class="min-h-11 rounded-full px-3 text-sm font-medium text-ios-secondary transition-colors hover:bg-ios-bg focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+        class="btn-ghost"
         @click="dismiss"
       >
         {{ t("dashboard.setupChecklist.dismiss") }}
@@ -65,7 +65,7 @@
           v-if="item.state !== 'complete'"
           :data-testid="`setup-checklist-${item.key}-action`"
           type="button"
-          class="min-h-11 shrink-0 rounded-full bg-ios-blue px-4 text-sm font-medium text-white transition-colors hover:bg-ios-blue/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue focus-visible:ring-offset-2"
+          class="btn-primary shrink-0"
           @click="navigate(item.to)"
         >
           {{

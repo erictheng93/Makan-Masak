@@ -494,14 +494,14 @@ onMounted(loadDashboard);
                   <td class="space-x-3 text-right">
                     <button
                       type="button"
-                      class="font-medium text-primary-600 hover:text-primary-700"
+                      class="btn-ghost"
                       @click="editMarket(market)"
                     >
                       Edit
                     </button>
                     <button
                       type="button"
-                      class="font-medium text-red-600 hover:text-red-700"
+                      class="btn-ghost btn-icon text-ios-red"
                       @click="deleteMarket(market)"
                     >
                       <TrashIcon class="inline h-4 w-4" />
@@ -591,7 +591,6 @@ onMounted(loadDashboard);
                   <input
                     v-model="requestIsPrimary[request.id]"
                     type="checkbox"
-                    class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                     :disabled="reviewingRequestId === request.id"
                   />
                   Primary
@@ -795,7 +794,6 @@ onMounted(loadDashboard);
                   <input
                     v-model="openingHoursDraft[day.key].closed"
                     type="checkbox"
-                    class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                   />
                   Closed
                 </label>
@@ -870,7 +868,7 @@ onMounted(loadDashboard);
               v-for="candidate in vendorCandidates"
               :key="candidate.id"
               type="button"
-              class="block w-full px-3 py-3 text-left hover:bg-gray-50 focus:bg-gray-50 focus:outline-none"
+              class="block w-full px-3 py-3 text-left hover:bg-gray-50"
               :class="{
                 'bg-primary-50': selectedVendorCandidate?.id === candidate.id,
               }"
@@ -909,7 +907,6 @@ onMounted(loadDashboard);
             <input
               v-model="vendorIsPrimary"
               type="checkbox"
-              class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
               :disabled="!selectedMarket || !selectedVendorCandidate"
             />
             Primary market for this restaurant
@@ -958,7 +955,7 @@ onMounted(loadDashboard);
             <textarea
               v-model="vendorImportText"
               data-testid="market-vendor-import-text"
-              class="input min-h-40 font-mono text-xs"
+              class="input font-mono"
               placeholder="restaurantId,name,address,district,city,stallNumber,isPrimary,phone,email,latitude,longitude"
             />
             <div class="grid gap-2 sm:grid-cols-3">
@@ -1155,7 +1152,7 @@ onMounted(loadDashboard);
                         target="_blank"
                         rel="noopener noreferrer"
                         :data-testid="`manage-products-${vendor.restaurantId}`"
-                        class="rounded bg-amber-100 px-2 py-1 font-medium text-amber-900 hover:bg-amber-200"
+                        class="btn-secondary btn-sm"
                       >
                         Products
                       </a>
@@ -1168,7 +1165,7 @@ onMounted(loadDashboard);
                         target="_blank"
                         rel="noopener noreferrer"
                         :data-testid="`manage-services-${vendor.restaurantId}`"
-                        class="rounded bg-amber-100 px-2 py-1 font-medium text-amber-900 hover:bg-amber-200"
+                        class="btn-secondary btn-sm"
                       >
                         Services
                       </a>

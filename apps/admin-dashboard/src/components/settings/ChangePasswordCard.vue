@@ -1,8 +1,5 @@
 <template>
-  <section
-    class="rounded-2xl bg-white p-6 shadow-[0_2px_8px_rgba(0,0,0,0.06)]"
-    data-testid="change-password-card"
-  >
+  <section class="ui-panel p-6" data-testid="change-password-card">
     <h3 class="text-lg font-semibold text-ios-text mb-1">
       {{ t("settings.security.changePassword.title") }}
     </h3>
@@ -24,7 +21,7 @@
           type="password"
           autocomplete="current-password"
           required
-          class="w-full px-3.5 py-2.5 bg-ios-bg border-none rounded-xl text-ios-text focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:bg-white transition-all"
+          class="w-full"
         />
       </div>
       <div>
@@ -41,7 +38,7 @@
           type="password"
           autocomplete="new-password"
           required
-          class="w-full px-3.5 py-2.5 bg-ios-bg border-none rounded-xl text-ios-text focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:bg-white transition-all"
+          class="w-full"
         />
         <p class="mt-1 text-xs text-ios-text/50">
           {{ t("accountManagement.passwordStrength") }}
@@ -61,7 +58,7 @@
           type="password"
           autocomplete="new-password"
           required
-          class="w-full px-3.5 py-2.5 bg-ios-bg border-none rounded-xl text-ios-text focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:bg-white transition-all"
+          class="w-full"
         />
       </div>
       <p
@@ -76,7 +73,7 @@
         type="submit"
         data-testid="change-password-submit"
         :disabled="saving"
-        class="px-5 py-2 rounded-full text-[13px] font-semibold bg-ios-blue text-white hover:opacity-90 transition-opacity disabled:opacity-50"
+        class="btn-primary btn-sm"
       >
         {{ t("settings.security.changePassword.submit") }}
       </button>

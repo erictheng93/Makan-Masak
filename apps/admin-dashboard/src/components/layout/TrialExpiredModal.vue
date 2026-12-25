@@ -17,7 +17,7 @@
         :href="plansGuideUrl(locale, 'trial')"
         target="_blank"
         rel="noopener noreferrer"
-        class="mt-3 block text-sm font-semibold text-ios-blue"
+        class="ui-link mt-3"
         data-testid="trial-expired-modal-guide"
       >
         {{ t("billing.plans.guide") }}
@@ -25,7 +25,7 @@
       <div class="mt-6 flex flex-col gap-2">
         <button
           type="button"
-          class="rounded-full bg-ios-bg px-5 py-3 text-sm font-semibold text-ios-text"
+          class="btn-secondary"
           data-testid="trial-expired-modal-continue"
           @click="dialogRef?.close()"
         >
@@ -33,7 +33,7 @@
         </button>
         <router-link
           :to="{ name: 'Billing', hash: '#plans' }"
-          class="rounded-full bg-ios-blue px-5 py-3 text-center text-sm font-semibold text-white"
+          class="btn-primary text-center"
           data-testid="trial-expired-modal-action"
           @click="dialogRef?.close()"
         >

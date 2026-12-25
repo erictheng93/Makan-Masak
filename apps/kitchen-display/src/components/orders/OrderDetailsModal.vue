@@ -61,7 +61,7 @@
               </div>
               <button
                 :aria-label="t('common.close')"
-                class="w-11 h-11 rounded-full bg-ios-bg flex items-center justify-center flex-shrink-0 ml-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                class="btn-secondary btn-icon flex-shrink-0 ml-3"
                 @click="$emit('close')"
               >
                 <XIcon class="w-5 h-5 text-ios-secondary" />
@@ -129,7 +129,7 @@
                     </span>
                     <button
                       v-if="item.status === 'pending'"
-                      class="rounded-full px-3 py-1.5 text-sm font-semibold bg-blue-700 text-white"
+                      class="btn-primary btn-sm"
                       @click="updateItemStatus(item.id, 'preparing')"
                     >
                       {{ t("orders.startItem") }}
@@ -164,7 +164,7 @@
           <div class="px-5 pb-8 pt-3 flex-shrink-0">
             <button
               v-if="hasUncompletedItems"
-              class="w-full rounded-full py-4 font-bold text-white bg-blue-700 text-base"
+              class="btn-primary btn-lg w-full"
               @click="markAllComplete"
             >
               {{

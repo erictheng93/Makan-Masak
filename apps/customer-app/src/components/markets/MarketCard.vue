@@ -1,10 +1,8 @@
 <template>
-  <article
-    class="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm"
-  >
+  <article class="ui-panel overflow-hidden">
     <button
       type="button"
-      class="block w-full text-left focus:outline-none focus:ring-2 focus:ring-ios-blue focus:ring-offset-2"
+      class="block w-full text-left"
       @click="$emit('select', market)"
     >
       <div class="h-32 bg-gray-100">

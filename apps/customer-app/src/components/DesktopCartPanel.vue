@@ -7,7 +7,7 @@
   -->
   <aside class="w-[300px] flex-shrink-0 self-stretch">
     <div class="sticky top-36">
-      <div class="bg-white rounded-2xl shadow-card p-5">
+      <div class="ui-panel p-5">
         <!-- Header -->
         <div class="flex items-center justify-between mb-4">
           <h3 class="text-lg font-semibold text-ios-text">
@@ -38,7 +38,7 @@
                 </p>
               </div>
               <button
-                class="text-ios-secondary hover:text-ios-red transition-colors p-1 -mr-1"
+                class="btn-ghost btn-icon -mr-1"
                 :aria-label="`${t('cart.remove')} ${getLocalizedMenuName(item.menuItem, currentLanguage)}`"
                 @click="$emit('remove-item', item.id)"
               >
@@ -61,7 +61,7 @@
               <!-- Quantity controls -->
               <div class="flex items-center gap-2">
                 <button
-                  class="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center text-ios-text active:scale-95 transition-transform text-sm"
+                  class="btn-secondary w-7"
                   :aria-label="`${t('customizationLimits.decrease')} ${getLocalizedMenuName(item.menuItem, currentLanguage)}`"
                   @click="$emit('update-quantity', item.id, item.quantity - 1)"
                 >
@@ -71,7 +71,7 @@
                   {{ item.quantity }}
                 </span>
                 <button
-                  class="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center text-ios-text active:scale-95 transition-transform text-sm"
+                  class="btn-secondary w-7"
                   :aria-label="`${t('customizationLimits.increase')} ${getLocalizedMenuName(item.menuItem, currentLanguage)}`"
                   @click="$emit('update-quantity', item.id, item.quantity + 1)"
                 >
@@ -95,10 +95,7 @@
               {{ formatPrice(subtotal) }}
             </span>
           </div>
-          <button
-            class="w-full py-3 bg-ios-blue text-white font-semibold rounded-full active:scale-[0.98] transition-transform duration-150 shadow-card-sm"
-            @click="$emit('checkout')"
-          >
+          <button class="btn-primary btn-lg w-full" @click="$emit('checkout')">
             {{ t("shopCart.confirmOrder") }}
           </button>
         </div>

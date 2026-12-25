@@ -109,11 +109,7 @@
                 <div class="form-row">
                   <div class="form-group">
                     <label class="form-label">
-                      <input
-                        v-model="form.isSplitShift"
-                        type="checkbox"
-                        class="form-checkbox"
-                      />
+                      <input v-model="form.isSplitShift" type="checkbox" />
                       <span>{{ t("shiftTemplates.form.includeBreak") }}</span>
                     </label>
                   </div>
@@ -208,7 +204,6 @@
                       v-model="applicableDaysArray"
                       type="checkbox"
                       :value="index"
-                      class="day-checkbox"
                     />
                     <span class="day-name">{{ day }}</span>
                   </label>
@@ -324,11 +319,7 @@
               <div class="form-section">
                 <div class="form-group">
                   <label class="form-label">
-                    <input
-                      v-model="form.isActive"
-                      type="checkbox"
-                      class="form-checkbox"
-                    />
+                    <input v-model="form.isActive" type="checkbox" />
                     <span>{{ t("shiftTemplates.form.isActive") }}</span>
                   </label>
                 </div>

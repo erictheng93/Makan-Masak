@@ -5,9 +5,7 @@
       class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-8"
     >
       <div>
-        <h1
-          class="ui-page-heading text-2xl sm:text-3xl font-bold text-gray-900"
-        >
+        <h1 class="ui-page-heading">
           {{ t("groupOrders.title") }}
         </h1>
         <p class="text-gray-600 text-sm sm:text-base">
@@ -27,17 +25,14 @@
 
         <!-- 功能按鈕 -->
         <button
-          class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-sm whitespace-nowrap"
+          class="btn-primary"
           data-testid="open-create-group-order"
           @click="createGroupOrder"
         >
           {{ t("groupOrders.createOrder") }}
         </button>
 
-        <button
-          class="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors text-sm whitespace-nowrap"
-          @click="generateShareCode"
-        >
+        <button class="btn-primary" @click="generateShareCode">
           {{ t("groupOrders.generateShareCode") }}
         </button>
       </div>
@@ -45,7 +40,7 @@
 
     <!-- 統計卡片 -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 mb-8">
-      <div class="ui-panel bg-white rounded-lg shadow p-3 sm:p-6">
+      <div class="ui-panel p-3 sm:p-6">
         <div class="flex items-center gap-3">
           <div class="p-2 sm:p-3 rounded-full bg-green-100 flex-shrink-0">
             <UserGroupIcon class="h-5 w-5 sm:h-6 sm:w-6 text-green-700" />
@@ -61,7 +56,7 @@
         </div>
       </div>
 
-      <div class="ui-panel bg-white rounded-lg shadow p-3 sm:p-6">
+      <div class="ui-panel p-3 sm:p-6">
         <div class="flex items-center gap-3">
           <div class="p-2 sm:p-3 rounded-full bg-blue-100 flex-shrink-0">
             <CurrencyDollarIcon class="h-5 w-5 sm:h-6 sm:w-6 text-blue-700" />
@@ -77,7 +72,7 @@
         </div>
       </div>
 
-      <div class="ui-panel bg-white rounded-lg shadow p-3 sm:p-6">
+      <div class="ui-panel p-3 sm:p-6">
         <div class="flex items-center gap-3">
           <div class="p-2 sm:p-3 rounded-full bg-yellow-100 flex-shrink-0">
             <UsersIcon class="h-5 w-5 sm:h-6 sm:w-6 text-yellow-700" />
@@ -98,7 +93,7 @@
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-8">
       <!-- 左側：整體團體訂單列表 -->
       <div class="xl:col-span-2">
-        <div class="ui-panel bg-white rounded-lg shadow">
+        <div class="ui-panel">
           <div class="p-4 sm:p-6 border-b border-gray-200">
             <div
               class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
@@ -116,14 +111,11 @@
                     v-model="searchQuery"
                     type="text"
                     :placeholder="t('groupOrders.searchPlaceholder')"
-                    class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+                    class="w-full pl-10"
                   />
                 </div>
 
-                <select
-                  v-model="statusFilter"
-                  class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
-                >
+                <select v-model="statusFilter">
                   <option value="">{{ t("groupOrders.allStatus") }}</option>
                   <option value="active">
                     {{ t("groupOrders.status.active") }}
@@ -146,7 +138,7 @@
                 </select>
 
                 <button
-                  class="p-2 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                  class="btn-secondary btn-icon flex-shrink-0"
                   :aria-label="t('common.refresh')"
                   @click="refreshGroupOrders()"
                 >
@@ -292,7 +284,7 @@
                 <div class="flex flex-col space-y-2 ml-6">
                   <button
                     v-if="groupOrder.status === 'active'"
-                    class="px-3 py-1 bg-primary-700 text-white rounded text-sm hover:bg-primary-800 transition-colors"
+                    class="btn-primary btn-sm"
                     @click.stop="shareGroupOrder(groupOrder)"
                   >
                     {{ t("groupOrders.share") }}
@@ -300,7 +292,7 @@
 
                   <button
                     :data-testid="`group-order-details-${groupOrder.id}`"
-                    class="px-3 py-1 bg-gray-600 text-white rounded text-sm hover:bg-gray-700 transition-colors"
+                    class="btn-secondary btn-sm"
                     @click.stop="selectGroupOrder(groupOrder)"
                   >
                     {{ t("groupOrders.details") }}
@@ -327,7 +319,7 @@
       <!-- 右側：詳細信息面板 -->
       <div class="space-y-6">
         <!-- 選中訂單詳情 -->
-        <div class="ui-panel bg-white rounded-lg shadow">
+        <div class="ui-panel">
           <div class="p-6">
             <h3 class="text-lg font-semibold text-gray-900 mb-4">
               {{
@@ -346,7 +338,7 @@
                   </h4>
                   <div class="flex items-center space-x-2">
                     <button
-                      class="p-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                      class="btn-secondary btn-icon"
                       :title="t('groupOrders.copyShareCode')"
                       :aria-label="t('groupOrders.copyShareCode')"
                       @click="copyShareCode(selectedGroupOrder.shareCode)"
@@ -354,7 +346,7 @@
                       <DocumentDuplicateIcon class="w-4 h-4" />
                     </button>
                     <button
-                      class="p-2 bg-green-100 text-green-700 rounded-lg hover:bg-green-200 transition-colors"
+                      class="btn-secondary"
                       :title="t('groupOrders.share')"
                       @click="shareGroupOrder(selectedGroupOrder!)"
                     >
@@ -405,7 +397,7 @@
                 v-if="selectedGroupOrder.status === 'active'"
                 :data-testid="`staff-finalize-${selectedGroupOrder.id}`"
                 :disabled="isFinalizingAsStaff"
-                class="mb-6 w-full rounded-lg bg-green-700 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-60"
+                class="btn-primary mb-6 w-full"
                 @click="finalizeAsStaff(selectedGroupOrder.id)"
               >
                 {{
@@ -524,7 +516,7 @@
                   :id="`finalization-bearer-${selectedGroupOrder.id}`"
                   v-model="finalizationBearerMemberId"
                   :disabled="isRecoveringFinalization"
-                  class="mt-1 block w-full rounded-lg border border-red-300 bg-white px-3 py-2 text-sm text-gray-900 disabled:cursor-not-allowed disabled:opacity-60"
+                  class="mt-1 w-full"
                   :data-testid="`finalization-bearer-${selectedGroupOrder.id}`"
                 >
                   <option value="">
@@ -544,7 +536,7 @@
                   v-if="selectedGroupOrder.status === 'finalizing_failed'"
                   :data-testid="`recover-finalization-${selectedGroupOrder.id}`"
                   :disabled="isRecoveringFinalization"
-                  class="mt-4 rounded-lg bg-red-700 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  class="btn-danger mt-4"
                   @click="
                     recoverFinalization(
                       selectedGroupOrder.id,
@@ -662,29 +654,23 @@
         </div>
 
         <!-- 快速操作 -->
-        <div class="ui-panel bg-white rounded-lg shadow">
+        <div class="ui-panel">
           <div class="p-6">
             <h3 class="text-lg font-semibold text-gray-900 mb-4">
               {{ t("groupOrders.quickActions") }}
             </h3>
 
             <div class="space-y-3">
-              <button
-                class="w-full py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium"
-                @click="createGroupOrder"
-              >
+              <button class="btn-primary w-full" @click="createGroupOrder">
                 {{ t("groupOrders.createOrder") }}
               </button>
 
-              <button
-                class="w-full py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition-colors"
-                @click="generateShareCode"
-              >
+              <button class="btn-primary w-full" @click="generateShareCode">
                 {{ t("groupOrders.generateShareCode") }}
               </button>
 
               <button
-                class="w-full py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors"
+                class="btn-secondary w-full"
                 @click="exportGroupOrderReport"
               >
                 {{ t("groupOrders.exportReport") }}
@@ -694,7 +680,7 @@
         </div>
 
         <!-- 統計圖表 -->
-        <div class="ui-panel bg-white rounded-lg shadow">
+        <div class="ui-panel">
           <div class="p-6">
             <h3 class="text-lg font-semibold text-gray-900 mb-4">
               {{ t("groupOrders.usageStats") }}
@@ -758,7 +744,7 @@
               {{ t("groupOrders.createOrder") }}
             </h3>
             <button
-              class="text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+              class="btn-ghost btn-icon"
               :aria-label="t('common.close')"
               @click="closeCreateDialog"
             >
@@ -774,7 +760,7 @@
               <input
                 v-model="newGroupOrder.tableNumber"
                 type="text"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                class="w-full"
                 :placeholder="t('groupOrders.tableNumberPlaceholder')"
               />
             </div>
@@ -787,7 +773,7 @@
                 v-model="newGroupOrder.hostName"
                 type="text"
                 data-testid="create-host-name"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                class="w-full"
                 :placeholder="t('groupOrders.hostNamePlaceholder')"
               />
             </div>
@@ -802,7 +788,7 @@
                 min="2"
                 max="20"
                 data-testid="create-expected-members"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                class="w-full"
                 :placeholder="t('groupOrders.expectedMembersPlaceholder')"
               />
             </div>
@@ -814,22 +800,19 @@
               <textarea
                 v-model="newGroupOrder.notes"
                 rows="3"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                class="w-full"
                 :placeholder="t('groupOrders.notesPlaceholder')"
               />
             </div>
           </div>
 
           <div class="ui-toolbar flex justify-end space-x-3 mt-6">
-            <button
-              class="px-4 py-2 bg-gray-100 text-gray-800 rounded-lg hover:bg-gray-200 transition-colors"
-              @click="closeCreateDialog"
-            >
+            <button class="btn-secondary" @click="closeCreateDialog">
               {{ t("groupOrders.cancel") }}
             </button>
             <button
               :disabled="!canCreateGroupOrder"
-              class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              class="btn-primary"
               data-testid="submit-create-group-order"
               @click="submitCreateGroupOrder"
             >
@@ -855,7 +838,7 @@
               {{ t("groupOrders.shareOrder") }}
             </h3>
             <button
-              class="text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+              class="btn-ghost btn-icon"
               :aria-label="t('common.close')"
               @click="closeShareDialog"
             >
@@ -870,13 +853,9 @@
                 {{ t("groupOrders.shareCode") }}
               </p>
               <div class="flex items-center space-x-2">
-                <input
-                  :value="shareData.shareCode"
-                  readonly
-                  class="flex-1 px-3 py-2 border border-gray-300 rounded-lg bg-gray-50"
-                />
+                <input :value="shareData.shareCode" readonly class="flex-1" />
                 <button
-                  class="px-3 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors"
+                  class="btn-primary"
                   @click="copyShareCode(shareData.shareCode)"
                 >
                   {{ t("groupOrders.copy") }}
@@ -897,12 +876,9 @@
                   :value="shareData.recoveryCode"
                   readonly
                   data-testid="host-recovery-code"
-                  class="flex-1 px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 text-xs"
+                  class="flex-1"
                 />
-                <button
-                  class="px-3 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-800 transition-colors"
-                  @click="copyRecoveryCode"
-                >
+                <button class="btn-secondary" @click="copyRecoveryCode">
                   {{ t("groupOrders.copy") }}
                 </button>
               </div>
@@ -914,15 +890,8 @@
                 {{ t("groupOrders.shareLink") }}
               </p>
               <div class="flex items-center space-x-2">
-                <input
-                  :value="shareData.shareUrl"
-                  readonly
-                  class="flex-1 px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 text-xs"
-                />
-                <button
-                  class="px-3 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
-                  @click="copyShareUrl"
-                >
+                <input :value="shareData.shareUrl" readonly class="flex-1" />
+                <button class="btn-primary" @click="copyShareUrl">
                   {{ t("groupOrders.copy") }}
                 </button>
               </div>
@@ -930,16 +899,10 @@
 
             <!-- 分享按鈕 -->
             <div class="grid grid-cols-2 gap-3">
-              <button
-                class="py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors"
-                @click="shareToWhatsApp"
-              >
+              <button class="btn-primary" @click="shareToWhatsApp">
                 WhatsApp
               </button>
-              <button
-                class="py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
-                @click="shareToWechat"
-              >
+              <button class="btn-primary" @click="shareToWechat">
                 {{ t("groupOrders.wechat") }}
               </button>
             </div>

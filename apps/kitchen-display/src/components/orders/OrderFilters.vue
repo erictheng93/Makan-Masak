@@ -1,5 +1,5 @@
 <template>
-  <div class="bg-white rounded-2xl shadow-sm p-4">
+  <div class="ui-panel p-4">
     <!-- Search Bar -->
     <div class="mb-3">
       <div class="relative">
@@ -11,7 +11,7 @@
         <input
           v-model="searchText"
           type="text"
-          class="block w-full pl-9 pr-9 py-2 bg-ios-bg rounded-xl text-sm text-ios-text placeholder-ios-secondary focus:outline-none focus:ring-2 focus:ring-ios-blue/30 transition"
+          class="w-full pl-9 pr-9"
           :placeholder="t('filters.searchPlaceholder')"
           @input="updateSearch"
         />
@@ -21,7 +21,7 @@
         >
           <button
             :aria-label="t('a11y.clearSearch')"
-            class="text-ios-secondary hover:text-ios-text transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+            class="btn-ghost btn-icon"
             @click="clearSearch"
           >
             <X class="w-4 h-4" />
@@ -150,13 +150,13 @@
       <div class="flex items-center gap-2">
         <button
           v-if="hasActiveFilters"
-          class="text-xs text-ios-red font-semibold hover:opacity-70 transition-opacity"
+          class="ui-link text-ios-red"
           @click="clearAllFilters"
         >
           {{ t("common.clearAll") }}
         </button>
         <button
-          class="p-1.5 text-ios-secondary hover:text-ios-text rounded-lg hover:bg-ios-bg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+          class="btn-ghost btn-icon"
           :title="
             showFilters
               ? t('filters.collapseFilters')
@@ -196,7 +196,6 @@
               v-model="selectedStatuses"
               :value="status.value"
               type="checkbox"
-              class="rounded border-ios-separator text-ios-blue focus:ring-ios-blue/30"
             />
             <span class="text-sm text-ios-text">{{ status.label }}</span>
             <span :class="status.badgeClass">{{ status.count || 0 }}</span>
@@ -220,7 +219,6 @@
               v-model="selectedPriorities"
               :value="priority.value"
               type="checkbox"
-              class="rounded border-ios-separator text-ios-blue focus:ring-ios-blue/30"
             />
             <span class="text-sm text-ios-text">{{ priority.label }}</span>
             <span :class="priority.badgeClass">{{ priority.count || 0 }}</span>
@@ -299,7 +297,7 @@
               type="number"
               min="0"
               max="120"
-              class="w-20 px-2 py-1.5 bg-ios-bg border-0 rounded-xl text-sm text-ios-text focus:outline-none focus:ring-2 focus:ring-ios-blue/30"
+              class="w-20"
             />
             <span class="text-sm text-ios-secondary">{{
               t("common.minutes")
@@ -317,7 +315,7 @@
               type="number"
               min="0"
               max="120"
-              class="w-20 px-2 py-1.5 bg-ios-bg border-0 rounded-xl text-sm text-ios-text focus:outline-none focus:ring-2 focus:ring-ios-blue/30"
+              class="w-20"
             />
             <span class="text-sm text-ios-secondary">{{
               t("common.minutes")
@@ -338,12 +336,7 @@
             :key="table.id"
             class="flex items-center gap-2 cursor-pointer"
           >
-            <input
-              v-model="selectedTables"
-              :value="table.id"
-              type="checkbox"
-              class="rounded border-ios-separator text-ios-blue focus:ring-ios-blue/30"
-            />
+            <input v-model="selectedTables" :value="table.id" type="checkbox" />
             <span class="text-sm text-ios-text">{{ table.name }}</span>
             <span
               class="px-2 py-0.5 bg-ios-bg text-ios-secondary rounded-full text-xs font-medium"
@@ -361,21 +354,13 @@
         >
         <div class="space-y-2">
           <label class="flex items-center gap-2 cursor-pointer">
-            <input
-              v-model="hasNotesFilter"
-              type="checkbox"
-              class="rounded border-ios-separator text-ios-blue focus:ring-ios-blue/30"
-            />
+            <input v-model="hasNotesFilter" type="checkbox" />
             <span class="text-sm text-ios-text">{{
               t("filters.hasOrderNotes")
             }}</span>
           </label>
           <label class="flex items-center gap-2 cursor-pointer">
-            <input
-              v-model="hasCustomizationsFilter"
-              type="checkbox"
-              class="rounded border-ios-separator text-ios-blue focus:ring-ios-blue/30"
-            />
+            <input v-model="hasCustomizationsFilter" type="checkbox" />
             <span class="text-sm text-ios-text">{{
               t("filters.hasCustomizationReq")
             }}</span>

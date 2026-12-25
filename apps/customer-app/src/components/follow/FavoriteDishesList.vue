@@ -41,7 +41,7 @@
             path: `/restaurant/${row.dish.restaurantId}/shop/menu`,
             query: { [SHOP_MENU_ITEM_QUERY_KEY]: row.targetId },
           }"
-          class="min-w-0 flex-1 truncate text-sm font-medium text-ios-blue"
+          class="ui-link min-w-0 flex-1 truncate"
         >
           {{ getLocalizedMenuName(row.dish, currentLanguage) }}
         </RouterLink>
@@ -52,7 +52,7 @@
         <button
           type="button"
           :data-testid="`favorite-dish-remove-${row.targetId}`"
-          class="shrink-0 rounded-full bg-ios-red-soft px-3 py-1 text-xs font-medium text-ios-red-deep transition-colors duration-200 ease-out disabled:opacity-60"
+          class="btn-secondary btn-sm text-ios-red shrink-0"
           :disabled="busyIds.has(row.targetId)"
           @click="remove(row.targetId)"
         >

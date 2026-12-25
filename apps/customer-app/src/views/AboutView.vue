@@ -5,7 +5,7 @@
         {{ t("about.title") }}
       </h1>
 
-      <div class="bg-white rounded-2xl shadow-card-sm p-6 space-y-6">
+      <div class="ui-panel p-6 space-y-6">
         <section>
           <h2 class="text-xl font-semibold text-gray-900 mb-4">MakanMasak</h2>
           <p class="text-gray-700 leading-relaxed">

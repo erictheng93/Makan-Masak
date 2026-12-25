@@ -4,9 +4,7 @@
       class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"
     >
       <div>
-        <h1 class="ui-page-heading text-2xl font-bold text-gray-900">
-          市場 / 商圈公開品質
-        </h1>
+        <h1 class="ui-page-heading">市場 / 商圈公開品質</h1>
         <p class="mt-1 text-sm text-gray-500">
           集中檢查夜市、商圈與活動場域的公開頁資料是否足以上架。
         </p>
@@ -15,14 +13,14 @@
         <a
           href="#market-operations"
           data-testid="market-operations-link"
-          class="inline-flex min-h-11 items-center rounded-lg bg-primary-50 px-4 py-2 text-sm font-medium text-primary-700"
+          class="btn-secondary"
         >
           索引與加入申請（{{ pendingJoinRequests.length }}）
         </a>
         <button
           type="button"
           data-testid="export-catalog-gaps"
-          class="w-fit rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-200 disabled:opacity-50"
+          class="btn-secondary w-fit"
           :disabled="isLoading || catalogGapRowCount === 0"
           @click="downloadCatalogGapCsv"
         >
@@ -31,7 +29,7 @@
         <button
           type="button"
           data-testid="export-vendor-import-worklist"
-          class="w-fit rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-200 disabled:opacity-50"
+          class="btn-secondary w-fit"
           :disabled="isLoading || vendorImportWorklistRowCount === 0"
           @click="downloadVendorImportWorklistCsv"
         >
@@ -40,7 +38,7 @@
         <button
           type="button"
           data-testid="export-area-readiness"
-          class="w-fit rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-200 disabled:opacity-50"
+          class="btn-secondary w-fit"
           :disabled="isLoading || areaReadiness.length === 0"
           @click="downloadAreaReadinessCsv"
         >
@@ -48,7 +46,7 @@
         </button>
         <button
           type="button"
-          class="w-fit rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700 disabled:opacity-50"
+          class="btn-primary w-fit"
           :disabled="isLoading"
           @click="loadMarkets"
         >
@@ -58,11 +56,7 @@
     </div>
 
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-11">
-      <div
-        v-for="metric in metrics"
-        :key="metric.label"
-        class="ui-panel rounded-lg bg-white p-4 shadow-ios-card"
-      >
+      <div v-for="metric in metrics" :key="metric.label" class="ui-panel p-4">
         <div class="text-sm font-medium text-gray-500">{{ metric.label }}</div>
         <div class="mt-1 text-2xl font-bold" :class="metric.class">
           {{ metric.value }}
@@ -70,10 +64,7 @@
       </div>
     </div>
 
-    <section
-      v-if="areaReadiness.length > 0"
-      class="ui-panel rounded-lg bg-white p-4 shadow-ios-card"
-    >
+    <section v-if="areaReadiness.length > 0" class="ui-panel p-4">
       <div
         class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between"
       >
@@ -141,7 +132,7 @@
             <button
               type="button"
               data-testid="area-gap-missing-products"
-              class="rounded bg-amber-50 px-2 py-1 font-medium text-amber-800 hover:bg-amber-100"
+              class="btn-secondary btn-sm"
               @click.stop="selectAreaGap(area, 'missingProducts')"
             >
               缺商品 {{ area.vendorsMissingSearchableProducts }}
@@ -149,7 +140,7 @@
             <button
               type="button"
               data-testid="area-gap-missing-services"
-              class="rounded bg-amber-50 px-2 py-1 font-medium text-amber-800 hover:bg-amber-100"
+              class="btn-secondary btn-sm"
               @click.stop="selectAreaGap(area, 'missingServices')"
             >
               缺服務 {{ area.vendorsMissingPublicServices }}
@@ -165,7 +156,7 @@
               v-if="area.marketsWithoutVendors"
               type="button"
               data-testid="area-gap-empty-vendors"
-              class="rounded bg-red-50 px-2 py-1 font-medium text-red-800 hover:bg-red-100"
+              class="btn-secondary btn-sm text-ios-red"
               @click.stop="selectAreaGap(area, 'emptyVendors')"
             >
               無店鋪 {{ area.marketsWithoutVendors }}
@@ -174,7 +165,7 @@
               v-if="area.marketsWithoutSearchableCatalog"
               type="button"
               data-testid="area-gap-empty-catalog"
-              class="rounded bg-red-50 px-2 py-1 font-medium text-red-800 hover:bg-red-100"
+              class="btn-secondary btn-sm text-ios-red"
               @click.stop="selectAreaGap(area, 'emptyCatalog')"
             >
               無搜尋內容 {{ area.marketsWithoutSearchableCatalog }}
@@ -184,13 +175,13 @@
       </div>
     </section>
 
-    <div class="ui-panel rounded-lg bg-white p-4 shadow-ios-card">
+    <div class="ui-panel p-4">
       <div class="grid gap-3 lg:grid-cols-[1fr_auto] lg:items-center">
         <input
           v-model="query"
           type="search"
           data-testid="platform-market-query"
-          class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+          class="w-full"
           placeholder="搜尋市場、slug、城市或區域"
         />
         <div class="flex flex-wrap gap-2">
@@ -221,7 +212,7 @@
         <button
           type="button"
           data-testid="clear-area-filter"
-          class="rounded-lg bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-200"
+          class="btn-secondary btn-sm"
           @click="clearArea"
         >
           清除區域
@@ -231,7 +222,7 @@
 
     <div
       v-if="isLoading"
-      class="ui-panel flex items-center justify-center rounded-lg bg-white py-12 text-gray-500 shadow-ios-card"
+      class="ui-panel flex items-center justify-center py-12 text-gray-500"
     >
       <div
         class="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-600"
@@ -245,10 +236,7 @@
       沒有符合條件的市場或商圈。
     </div>
 
-    <div
-      v-else
-      class="ui-panel overflow-hidden rounded-lg bg-white shadow-ios-card"
-    >
+    <div v-else class="ui-panel overflow-hidden">
       <table class="min-w-full divide-y divide-gray-200">
         <thead class="bg-gray-50">
           <tr>
@@ -404,7 +392,7 @@
                   <button
                     type="button"
                     :data-testid="`import-vendors-${market.id}`"
-                    class="mt-1 rounded bg-red-100 px-2 py-1 text-xs font-medium text-red-800 hover:bg-red-200"
+                    class="btn-secondary btn-sm text-ios-red mt-1"
                     @click="startVendorImport(market)"
                   >
                     匯入店鋪
@@ -418,7 +406,7 @@
                   <button
                     type="button"
                     :data-testid="`reindex-${market.id}`"
-                    class="mt-1 rounded bg-red-100 px-2 py-1 text-xs font-medium text-red-800 hover:bg-red-200 disabled:opacity-50"
+                    class="btn-secondary btn-sm text-ios-red mt-1"
                     :disabled="isReindexingDiscovery"
                     @click="reindexDiscovery"
                   >
@@ -443,7 +431,7 @@
                         .missingProductVendors"
                       :key="`product-${vendor.restaurantId}`"
                       type="button"
-                      class="rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-200"
+                      class="btn-secondary btn-sm"
                       :data-testid="`manage-products-${vendor.restaurantId}`"
                       @click="manageVendorGap(vendor, 'products', market)"
                     >
@@ -464,7 +452,7 @@
                         .missingServiceVendors"
                       :key="`service-${vendor.restaurantId}`"
                       type="button"
-                      class="rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-200"
+                      class="btn-secondary btn-sm"
                       :data-testid="`manage-services-${vendor.restaurantId}`"
                       @click="manageVendorGap(vendor, 'services', market)"
                     >
@@ -489,7 +477,7 @@
                         .missingBookingUrlVendors"
                       :key="`booking-url-${vendor.restaurantId}`"
                       type="button"
-                      class="rounded bg-emerald-100 px-2 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-200"
+                      class="btn-secondary btn-sm"
                       :data-testid="`manage-booking-url-${vendor.restaurantId}`"
                       @click="manageVendorGap(vendor, 'services', market)"
                     >
@@ -514,7 +502,7 @@
                         .missingStallNumberVendors"
                       :key="`stall-${vendor.restaurantId}`"
                       type="button"
-                      class="rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-200"
+                      class="btn-secondary btn-sm"
                       :data-testid="`manage-stall-${vendor.restaurantId}`"
                       @click="startEditing(market)"
                     >
@@ -539,7 +527,7 @@
                         .missingMapPositionVendors"
                       :key="`map-position-${vendor.restaurantId}`"
                       type="button"
-                      class="rounded bg-blue-100 px-2 py-1 text-xs font-medium text-blue-800 hover:bg-blue-200"
+                      class="btn-secondary btn-sm"
                       :data-testid="`manage-map-position-${vendor.restaurantId}`"
                       @click="startEditing(market)"
                     >
@@ -554,7 +542,7 @@
                   缺市場地圖設定
                   <button
                     type="button"
-                    class="ml-2 rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-200"
+                    class="btn-secondary btn-sm ml-2"
                     :data-testid="`manage-map-layout-${market.id}`"
                     @click="startEditing(market)"
                   >
@@ -581,7 +569,7 @@
                     >
                       <button
                         type="button"
-                        class="rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-200"
+                        class="btn-secondary btn-sm"
                         :data-testid="`manage-entrypoint-products-${vendor.restaurantId}`"
                         @click="manageVendorGap(vendor, 'products', market)"
                       >
@@ -589,7 +577,7 @@
                       </button>
                       <button
                         type="button"
-                        class="rounded bg-emerald-100 px-2 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-200"
+                        class="btn-secondary btn-sm"
                         :data-testid="`manage-entrypoint-services-${vendor.restaurantId}`"
                         @click="manageVendorGap(vendor, 'services', market)"
                       >
@@ -615,7 +603,7 @@
                 <button
                   type="button"
                   :data-testid="`download-market-qr-${market.id}`"
-                  class="rounded-lg bg-gray-100 px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-200 disabled:opacity-50"
+                  class="btn-secondary btn-sm"
                   :disabled="generatingMarketQrId === market.id"
                   @click="downloadMarketQr(market)"
                 >
@@ -624,7 +612,7 @@
                 <button
                   type="button"
                   :data-testid="`print-market-qr-poster-${market.id}`"
-                  class="rounded-lg bg-gray-100 px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-200 disabled:opacity-50"
+                  class="btn-secondary btn-sm"
                   :disabled="generatingMarketQrId === market.id"
                   @click="printMarketQrPoster(market)"
                 >
@@ -633,14 +621,14 @@
                 <button
                   type="button"
                   :data-testid="`broadcast-market-${market.id}`"
-                  class="rounded-lg bg-gray-100 px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-200"
+                  class="btn-secondary btn-sm"
                   @click="startBroadcast(market)"
                 >
                   推播
                 </button>
                 <button
                   type="button"
-                  class="rounded-lg bg-gray-100 px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-200"
+                  class="btn-secondary btn-sm"
                   @click="startEditing(market)"
                 >
                   編輯
@@ -663,7 +651,7 @@
     <div
       v-if="broadcastMarket"
       data-testid="market-broadcast-panel"
-      class="ui-panel rounded-lg border border-gray-200 bg-white p-5 shadow-ios-card"
+      class="ui-panel p-5"
     >
       <div
         class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
@@ -680,7 +668,7 @@
         <button
           type="button"
           data-testid="close-market-broadcast"
-          class="text-sm font-medium text-gray-500 hover:text-gray-700"
+          class="btn-ghost"
           @click="closeBroadcast"
         >
           關閉
@@ -691,10 +679,7 @@
       </div>
     </div>
 
-    <div
-      v-if="editingMarket"
-      class="ui-panel rounded-lg border border-gray-200 bg-white p-5 shadow-ios-card"
-    >
+    <div v-if="editingMarket" class="ui-panel p-5">
       <div
         class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
       >
@@ -706,11 +691,7 @@
             這些欄位會影響市場公開頁、SEO 與可上架完整度。
           </p>
         </div>
-        <button
-          type="button"
-          class="text-sm font-medium text-gray-500 hover:text-gray-700"
-          @click="cancelEditing"
-        >
+        <button type="button" class="btn-ghost" @click="cancelEditing">
           關閉
         </button>
       </div>
@@ -721,16 +702,12 @@
           <textarea
             v-model="editForm.description"
             rows="4"
-            class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+            class="mt-1 w-full"
           />
         </label>
         <label class="block">
           <span class="text-sm font-medium text-gray-700">地址</span>
-          <input
-            v-model="editForm.address"
-            type="text"
-            class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
-          />
+          <input v-model="editForm.address" type="text" class="mt-1 w-full" />
         </label>
         <label class="block">
           <span class="text-sm font-medium text-gray-700">緯度</span>
@@ -738,7 +715,7 @@
             v-model="editForm.latitude"
             type="text"
             inputmode="decimal"
-            class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+            class="mt-1 w-full"
           />
         </label>
         <label class="block">
@@ -747,31 +724,23 @@
             v-model="editForm.longitude"
             type="text"
             inputmode="decimal"
-            class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+            class="mt-1 w-full"
           />
         </label>
         <label class="block">
           <span class="text-sm font-medium text-gray-700">主圖 URL</span>
-          <input
-            v-model="editForm.bannerUrl"
-            type="url"
-            class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
-          />
+          <input v-model="editForm.bannerUrl" type="url" class="mt-1 w-full" />
         </label>
         <label class="block">
           <span class="text-sm font-medium text-gray-700">Logo URL</span>
-          <input
-            v-model="editForm.logoUrl"
-            type="url"
-            class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
-          />
+          <input v-model="editForm.logoUrl" type="url" class="mt-1 w-full" />
         </label>
         <label class="block lg:col-span-2">
           <span class="text-sm font-medium text-gray-700">圖庫 URL</span>
           <textarea
             v-model="editForm.imageUrlsText"
             rows="3"
-            class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+            class="mt-1 w-full"
             placeholder="每行一個 URL"
           />
         </label>
@@ -780,7 +749,7 @@
           <input
             v-model="editForm.tagsText"
             type="text"
-            class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+            class="mt-1 w-full"
             placeholder="夜市, 小吃, 親子"
           />
         </label>
@@ -789,7 +758,7 @@
           <textarea
             v-model="editForm.openingHoursText"
             rows="7"
-            class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 font-mono text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+            class="mt-1 w-full font-mono"
             placeholder='{"friday":{"open":"17:00","close":"23:30"}}'
           />
         </label>
@@ -799,7 +768,7 @@
             v-model="editForm.businessDayCutoffTime"
             type="time"
             data-testid="market-business-day-cutoff"
-            class="mt-1 w-full rounded-lg border border-ios-separator px-3 py-2 text-sm focus:border-ios-blue focus:ring-2 focus:ring-ios-blue/20"
+            class="mt-1 w-full"
           />
           <span class="mt-1 block text-xs text-ios-secondary">
             攤位在這個時間之後才算進入新的一天（夜市建議 05:00）
@@ -811,7 +780,7 @@
             v-model="editForm.mapTitle"
             type="text"
             data-testid="market-map-title"
-            class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+            class="mt-1 w-full"
           />
         </label>
         <label class="block">
@@ -820,7 +789,7 @@
             v-model="editForm.mapImageUrl"
             type="url"
             data-testid="market-map-image-url"
-            class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+            class="mt-1 w-full"
           />
         </label>
         <label class="block lg:col-span-2">
@@ -829,7 +798,7 @@
             v-model="editForm.mapDescription"
             rows="2"
             data-testid="market-map-description"
-            class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+            class="mt-1 w-full"
           />
         </label>
         <label class="block">
@@ -841,7 +810,7 @@
             step="1"
             inputmode="numeric"
             data-testid="market-map-width"
-            class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+            class="mt-1 w-full"
           />
         </label>
         <label class="block">
@@ -853,7 +822,7 @@
             step="1"
             inputmode="numeric"
             data-testid="market-map-height"
-            class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+            class="mt-1 w-full"
           />
         </label>
       </div>
@@ -863,16 +832,12 @@
       </p>
 
       <div class="ui-toolbar mt-5 flex justify-end gap-3">
-        <button
-          type="button"
-          class="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
-          @click="cancelEditing"
-        >
+        <button type="button" class="btn-secondary" @click="cancelEditing">
           取消
         </button>
         <button
           type="button"
-          class="rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50"
+          class="btn-primary"
           :disabled="isSaving"
           @click="saveMarketProfile"
         >
@@ -895,7 +860,7 @@
           <button
             type="button"
             data-testid="market-vendor-reindex"
-            class="w-fit rounded-lg bg-primary-700 px-3 py-2 text-sm font-medium text-white hover:bg-primary-800 disabled:opacity-50"
+            class="btn-primary w-fit"
             :disabled="isReindexingDiscovery"
             @click="reindexDiscovery"
           >
@@ -921,7 +886,7 @@
           </div>
           <button
             type="button"
-            class="w-fit rounded-lg bg-gray-100 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
+            class="btn-secondary w-fit"
             @click="loadVendorImportExample"
           >
             載入範例
@@ -950,7 +915,7 @@
           v-model="vendorImportText"
           rows="8"
           data-testid="vendor-import-json"
-          class="mt-3 w-full rounded-lg border border-gray-300 px-3 py-2 font-mono text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+          class="mt-3 w-full font-mono"
           :placeholder="vendorImportPlaceholder"
         />
 
@@ -1031,7 +996,7 @@
                   :key="`import-product-${vendor.restaurantId}`"
                   type="button"
                   :data-testid="`vendor-import-manage-products-${vendor.restaurantId}`"
-                  class="rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-200"
+                  class="btn-secondary btn-sm"
                   @click="manageImportedVendorGap(vendor, 'products')"
                 >
                   補商品
@@ -1057,7 +1022,7 @@
                   :key="`import-service-${vendor.restaurantId}`"
                   type="button"
                   :data-testid="`vendor-import-manage-services-${vendor.restaurantId}`"
-                  class="rounded bg-emerald-100 px-2 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-200"
+                  class="btn-secondary btn-sm"
                   @click="manageImportedVendorGap(vendor, 'services')"
                 >
                   補服務
@@ -1083,7 +1048,7 @@
                   :key="`import-booking-url-${vendor.restaurantId}`"
                   type="button"
                   :data-testid="`vendor-import-manage-booking-url-${vendor.restaurantId}`"
-                  class="rounded bg-emerald-100 px-2 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-200"
+                  class="btn-secondary btn-sm"
                   @click="manageImportedVendorGap(vendor, 'services')"
                 >
                   補預約連結
@@ -1148,7 +1113,7 @@
           <button
             type="button"
             data-testid="vendor-import-dry-run"
-            class="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200 disabled:opacity-50"
+            class="btn-secondary"
             :disabled="
               isDryRunningVendors ||
               isImportingVendors ||
@@ -1163,7 +1128,7 @@
           <button
             type="button"
             data-testid="vendor-import-submit"
-            class="rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50"
+            class="btn-primary"
             :disabled="
               isImportingVendors ||
               !vendorImportText.trim() ||
@@ -1189,7 +1154,7 @@
           </div>
           <button
             type="button"
-            class="w-fit rounded-lg bg-gray-100 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200 disabled:opacity-50"
+            class="btn-secondary w-fit"
             :disabled="isLoadingAttachedVendors"
             @click="loadAttachedVendors()"
           >
@@ -1206,14 +1171,14 @@
             v-model="attachedVendorQuery"
             type="search"
             data-testid="attached-vendor-query"
-            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+            class="w-full"
             placeholder="搜尋已加入店鋪"
             @keyup.enter="searchAttachedVendors"
           />
           <button
             type="button"
             data-testid="attached-vendor-search"
-            class="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200 disabled:opacity-50"
+            class="btn-secondary"
             :disabled="isLoadingAttachedVendors"
             @click="searchAttachedVendors"
           >
@@ -1237,7 +1202,7 @@
               <select
                 v-model="selectedMapVendorId"
                 data-testid="attached-vendor-map-selector"
-                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 sm:w-64"
+                class="w-full sm:w-64"
               >
                 <option value="">選擇要定位的店鋪</option>
                 <option
@@ -1255,7 +1220,7 @@
             <button
               type="button"
               data-testid="attached-vendor-position-map"
-              class="relative mt-3 min-h-[18rem] w-full overflow-hidden rounded-lg border border-dashed border-gray-300 bg-white bg-cover bg-center text-left focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
+              class="relative mt-3 min-h-[18rem] w-full overflow-hidden rounded-lg border border-dashed border-gray-300 bg-white bg-cover bg-center text-left"
               :class="
                 selectedMapVendorId
                   ? 'cursor-crosshair'
@@ -1325,14 +1290,12 @@
                 v-model="vendor.draftStallNumber"
                 type="text"
                 :data-testid="`attached-vendor-stall-${vendor.restaurantId}`"
-                class="h-fit rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
                 placeholder="攤位號"
               />
               <input
                 v-model="vendor.draftLocationLabel"
                 type="text"
                 :data-testid="`attached-vendor-location-${vendor.restaurantId}`"
-                class="h-fit rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
                 placeholder="位置描述"
               />
               <input
@@ -1342,7 +1305,6 @@
                 max="100"
                 step="1"
                 :data-testid="`attached-vendor-map-x-${vendor.restaurantId}`"
-                class="h-fit rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
                 placeholder="X%"
               />
               <input
@@ -1352,7 +1314,6 @@
                 max="100"
                 step="1"
                 :data-testid="`attached-vendor-map-y-${vendor.restaurantId}`"
-                class="h-fit rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
                 placeholder="Y%"
               />
               <label
@@ -1362,14 +1323,13 @@
                   v-model="vendor.draftIsPrimary"
                   type="checkbox"
                   :data-testid="`attached-vendor-primary-${vendor.restaurantId}`"
-                  class="rounded border-gray-300 text-primary-700 focus:ring-primary-500"
                 />
                 主要市場
               </label>
               <button
                 type="button"
                 :data-testid="`attached-vendor-save-${vendor.restaurantId}`"
-                class="h-fit rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50"
+                class="btn-primary"
                 :disabled="vendor.isSaving || vendor.isRemoving"
                 @click="saveAttachedVendor(vendor)"
               >
@@ -1378,7 +1338,7 @@
               <button
                 type="button"
                 :data-testid="`attached-vendor-remove-${vendor.restaurantId}`"
-                class="h-fit rounded-lg bg-red-50 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+                class="btn-secondary text-ios-red"
                 :disabled="vendor.isSaving || vendor.isRemoving"
                 @click="removeAttachedVendor(vendor)"
               >
@@ -1400,7 +1360,7 @@
             <button
               type="button"
               data-testid="attached-vendor-prev-page"
-              class="rounded-lg bg-gray-100 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200 disabled:opacity-50"
+              class="btn-secondary"
               :disabled="isLoadingAttachedVendors || attachedVendorPage <= 1"
               @click="goToAttachedVendorPage(attachedVendorPage - 1)"
             >
@@ -1409,7 +1369,7 @@
             <button
               type="button"
               data-testid="attached-vendor-next-page"
-              class="rounded-lg bg-gray-100 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200 disabled:opacity-50"
+              class="btn-secondary"
               :disabled="
                 isLoadingAttachedVendors ||
                 attachedVendorPage >= attachedVendorPageCount
@@ -1446,14 +1406,14 @@
             v-model="vendorCandidateQuery"
             type="search"
             data-testid="vendor-candidate-query"
-            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+            class="w-full"
             placeholder="搜尋店名、地址、城市或行政區"
             @keyup.enter="loadVendorCandidates"
           />
           <button
             type="button"
             data-testid="vendor-candidate-search"
-            class="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200 disabled:opacity-50"
+            class="btn-secondary"
             :disabled="isLoadingVendorCandidates"
             @click="loadVendorCandidates"
           >
@@ -1496,14 +1456,12 @@
               v-model="vendorCandidateStalls[candidate.id]"
               type="text"
               :data-testid="`vendor-candidate-stall-${candidate.id}`"
-              class="h-fit rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
               placeholder="攤位號"
             />
             <input
               v-model="vendorCandidateLocationLabels[candidate.id]"
               type="text"
               :data-testid="`vendor-candidate-location-${candidate.id}`"
-              class="h-fit rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
               placeholder="位置描述"
             />
             <label
@@ -1513,14 +1471,13 @@
                 v-model="vendorCandidatePrimary[candidate.id]"
                 type="checkbox"
                 :data-testid="`vendor-candidate-primary-${candidate.id}`"
-                class="rounded border-gray-300 text-primary-700 focus:ring-primary-500"
               />
               主要市場
             </label>
             <button
               type="button"
               :data-testid="`vendor-candidate-attach-${candidate.id}`"
-              class="h-fit rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50"
+              class="btn-primary"
               :disabled="attachingVendorId === candidate.id"
               @click="attachVendorCandidate(candidate)"
             >
@@ -1540,12 +1497,12 @@
         :scope="{ kind: 'platform', marketId: editingMarket.id }"
       />
     </div>
-    <section id="market-operations" class="ui-panel bg-white p-4">
+    <section id="market-operations" class="ui-panel p-4">
       <h2 class="text-sm font-semibold text-ios-text">
         索引、加入申請與資料匯入
       </h2>
       <div class="mt-4 space-y-6">
-        <section class="ui-panel rounded-lg bg-white p-4 shadow-ios-card">
+        <section class="ui-panel p-4">
           <div
             v-if="returnedMarket"
             data-testid="returned-market-reindex-notice"
@@ -1562,7 +1519,7 @@
               <button
                 type="button"
                 data-testid="returned-market-reindex"
-                class="w-fit rounded-lg bg-primary-700 px-3 py-2 text-sm font-medium text-white hover:bg-primary-800 disabled:opacity-50"
+                class="btn-primary w-fit"
                 :disabled="isReindexingDiscovery"
                 @click="reindexDiscovery"
               >
@@ -1584,7 +1541,7 @@
             <button
               type="button"
               data-testid="discovery-reindex"
-              class="w-fit rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200 disabled:opacity-50"
+              class="btn-secondary w-fit"
               :disabled="isReindexingDiscovery"
               @click="reindexDiscovery"
             >
@@ -1655,7 +1612,7 @@
           </p>
         </section>
 
-        <section class="ui-panel rounded-lg bg-white p-4 shadow-ios-card">
+        <section class="ui-panel p-4">
           <div
             class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
           >
@@ -1669,7 +1626,7 @@
             </div>
             <button
               type="button"
-              class="w-fit rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200 disabled:opacity-50"
+              class="btn-secondary w-fit"
               :disabled="isLoadingJoinRequests"
               @click="loadJoinRequests"
             >
@@ -1712,14 +1669,12 @@
                 v-model="joinRequestDrafts[request.id].stallNumber"
                 type="text"
                 :data-testid="`join-request-stall-${request.id}`"
-                class="h-fit rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
                 placeholder="攤位號"
               />
               <input
                 v-model="joinRequestDrafts[request.id].locationLabel"
                 type="text"
                 :data-testid="`join-request-location-${request.id}`"
-                class="h-fit rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
                 placeholder="位置描述"
               />
               <label
@@ -1729,14 +1684,13 @@
                   v-model="joinRequestDrafts[request.id].isPrimary"
                   type="checkbox"
                   :data-testid="`join-request-primary-${request.id}`"
-                  class="rounded border-gray-300 text-primary-700 focus:ring-primary-500"
                 />
                 主要市場
               </label>
               <button
                 type="button"
                 :data-testid="`approve-join-request-${request.id}`"
-                class="h-fit rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50"
+                class="btn-primary"
                 :disabled="resolvingJoinRequestId === request.id"
                 @click="approveJoinRequest(request)"
               >
@@ -1747,7 +1701,7 @@
               <button
                 type="button"
                 :data-testid="`reject-join-request-${request.id}`"
-                class="h-fit rounded-lg bg-red-50 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+                class="btn-secondary text-ios-red"
                 :disabled="resolvingJoinRequestId === request.id"
                 @click="rejectJoinRequest(request)"
               >
@@ -1764,7 +1718,7 @@
           </p>
         </section>
 
-        <section class="ui-panel rounded-lg bg-white p-4 shadow-ios-card">
+        <section class="ui-panel p-4">
           <div
             class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
           >
@@ -1778,7 +1732,7 @@
             </div>
             <button
               type="button"
-              class="w-fit rounded-lg bg-gray-100 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
+              class="btn-secondary w-fit"
               @click="loadMarketImportExample"
             >
               載入範例
@@ -1807,7 +1761,7 @@
             v-model="marketImportText"
             rows="6"
             data-testid="market-import-text"
-            class="mt-3 w-full rounded-lg border border-gray-300 px-3 py-2 font-mono text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+            class="mt-3 w-full font-mono"
             :placeholder="marketImportPlaceholder"
           />
 
@@ -1878,7 +1832,7 @@
                   v-if="item.status === 'created' && item.createdMarket"
                   type="button"
                   :data-testid="`market-import-edit-${item.slug}`"
-                  class="w-fit rounded bg-green-100 px-2 py-1 text-xs font-medium text-green-800 hover:bg-green-200"
+                  class="btn-secondary btn-sm w-fit"
                   @click="startEditing(item.createdMarket)"
                 >
                   匯入店鋪
@@ -1891,7 +1845,7 @@
             <button
               type="button"
               data-testid="market-import-submit"
-              class="rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50"
+              class="btn-primary"
               :disabled="
                 isImportingMarkets ||
                 !marketImportText.trim() ||

@@ -46,7 +46,7 @@
 
           <!-- 關閉按鈕 -->
           <button
-            class="absolute top-4 right-4 w-10 h-10 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center text-ios-text shadow-card-sm active:scale-95 transition-transform duration-150"
+            class="btn-secondary btn-icon absolute top-4 right-4"
             @click="$emit('close')"
           >
             <svg
@@ -146,7 +146,7 @@
               <button
                 :disabled="quantity <= 1"
                 data-testid="qty-decrease"
-                class="w-10 h-10 flex items-center justify-center rounded-full bg-gray-100 text-ios-text active:bg-gray-200 transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
+                class="btn-secondary btn-icon"
                 @click="quantity = Math.max(1, quantity - 1)"
               >
                 <svg
@@ -173,7 +173,7 @@
               <button
                 :disabled="quantity >= 99"
                 data-testid="qty-increase"
-                class="w-10 h-10 flex items-center justify-center rounded-full bg-gray-100 text-ios-text active:bg-gray-200 transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
+                class="btn-secondary btn-icon"
                 @click="quantity = Math.min(99, quantity + 1)"
               >
                 <svg
@@ -202,7 +202,7 @@
               v-model="notes"
               rows="3"
               :placeholder="t('menuItemModal.notesPlaceholder')"
-              class="w-full px-4 py-3 bg-gray-100 rounded-xl border-0 focus:ring-2 focus:ring-ios-blue/30 focus:bg-white text-ios-text placeholder:text-ios-tertiary resize-none transition-all duration-200"
+              class="w-full resize-none"
             />
           </div>
         </div>
@@ -215,7 +215,7 @@
         <button
           :disabled="!item.isAvailable || isOutOfStock || orderingDisabled"
           data-testid="menu-item-modal-add"
-          class="w-full bg-ios-blue text-white font-semibold py-4 px-6 rounded-full active:scale-[0.98] transition-transform duration-150 disabled:bg-gray-200 disabled:text-gray-400"
+          class="btn-primary btn-lg w-full"
           @click="handleAddToCart"
         >
           {{ buttonText }}

@@ -17,10 +17,7 @@
           <h3 class="text-lg font-semibold text-ios-text">
             {{ t("customization.title") }}
           </h3>
-          <button
-            class="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-ios-text active:scale-95 transition-transform duration-150"
-            @click="$emit('close')"
-          >
+          <button class="btn-secondary btn-icon" @click="$emit('close')">
             <svg
               class="w-5 h-5"
               fill="none"
@@ -356,7 +353,7 @@
                       :data-testid="`addon-decrease-${addOn.id}`"
                       :aria-label="t('customizationLimits.decrease')"
                       :disabled="addOnQuantity(addOn) <= 1"
-                      class="w-7 h-7 rounded-full bg-white text-ios-text font-semibold disabled:opacity-30"
+                      class="btn-secondary w-7"
                       @click="changeAddOnQuantity(addOn, -1)"
                     >
                       −
@@ -371,7 +368,7 @@
                       :data-testid="`addon-increase-${addOn.id}`"
                       :aria-label="t('customizationLimits.increase')"
                       :disabled="isAddOnAtMaxQuantity(addOn)"
-                      class="w-7 h-7 rounded-full bg-white text-ios-text font-semibold disabled:opacity-30"
+                      class="btn-secondary w-7"
                       @click="changeAddOnQuantity(addOn, 1)"
                     >
                       +
@@ -401,7 +398,7 @@
         </div>
         <button
           :disabled="!isValidSelection"
-          class="w-full bg-ios-blue text-white font-semibold py-4 px-6 rounded-full active:scale-[0.98] transition-transform duration-150 disabled:bg-gray-200 disabled:text-gray-400"
+          class="btn-primary btn-lg w-full"
           @click="handleConfirm"
         >
           {{ t("customization.confirmSelection") }}

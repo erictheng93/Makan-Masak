@@ -103,22 +103,16 @@ const features = computed(() => [
         </p>
 
         <div class="mt-8 flex flex-wrap items-center gap-4">
-          <RouterLink
-            to="/apply"
-            class="inline-flex items-center justify-center rounded-full bg-primary-700 px-8 py-3.5 text-base font-semibold text-white shadow-sm transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-primary-800 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
-          >
+          <RouterLink to="/apply" class="btn-primary btn-lg">
             {{ t("home.hero.ctaApply") }}
-            <ArrowRightIcon class="ml-2 h-4 w-4" />
+            <ArrowRightIcon class="h-4 w-4" />
           </RouterLink>
-          <a
-            href="#how-it-works"
-            class="inline-flex min-h-[44px] items-center text-sm font-medium text-primary-700 transition-colors duration-200 hover:text-primary-800"
-          >
+          <a href="#how-it-works" class="ui-link">
             {{ t("home.hero.ctaTour") }}
           </a>
           <RouterLink
             to="/find-application"
-            class="inline-flex min-h-[44px] items-center text-sm font-medium text-primary-700 transition-colors duration-200 hover:text-primary-800"
+            class="ui-link"
             data-testid="home-find-application"
           >
             {{ t("findApplication.linkLabel") }}
@@ -195,7 +189,7 @@ const features = computed(() => [
           v-for="(step, index) in tourSteps"
           :key="step.key"
           :data-tour-step="step.key"
-          class="overflow-hidden rounded-3xl bg-white p-6 shadow-card sm:p-8"
+          class="ui-panel overflow-hidden p-6 sm:p-8"
           :class="
             step.wide
               ? ''
@@ -241,7 +235,7 @@ const features = computed(() => [
           target="_blank"
           rel="noopener"
           data-testid="try-demo-shop"
-          class="inline-flex items-center justify-center rounded-full bg-white px-6 py-3 text-sm font-semibold text-primary-700 shadow-card transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
+          class="btn-secondary"
         >
           {{ t("home.tour.tryDemo") }}
         </a>
@@ -253,7 +247,7 @@ const features = computed(() => [
 
     <!-- Subtle CTA -->
     <section
-      class="mt-16 flex flex-col items-center justify-between gap-5 rounded-3xl bg-white p-8 shadow-card sm:flex-row sm:gap-6 sm:p-10"
+      class="ui-panel mt-16 flex flex-col items-center justify-between gap-5 p-8 sm:flex-row sm:gap-6 sm:p-10"
     >
       <div class="text-center sm:text-left">
         <h2 class="text-lg font-semibold text-ios-text sm:text-xl">
@@ -263,12 +257,9 @@ const features = computed(() => [
           {{ t("home.cta.subtitle") }}
         </p>
       </div>
-      <RouterLink
-        to="/apply"
-        class="inline-flex shrink-0 items-center justify-center rounded-full bg-primary-700 px-6 py-3 text-sm font-semibold text-white shadow-sm transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-primary-800 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
-      >
+      <RouterLink to="/apply" class="btn-primary shrink-0">
         {{ t("home.cta.button") }}
-        <ArrowRightIcon class="ml-2 h-4 w-4" />
+        <ArrowRightIcon class="h-4 w-4" />
       </RouterLink>
     </section>
   </div>

@@ -253,7 +253,7 @@ const requestDismiss = () => {
             </DialogTitle>
             <button
               type="button"
-              class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-gray-600 hover:text-gray-800"
+              class="btn-ghost btn-icon"
               :aria-label="t('common.cancel')"
               :disabled="submitting || Boolean(result)"
               @click="requestDismiss"
@@ -585,7 +585,7 @@ const requestDismiss = () => {
                     :data-testid="`management-tenant-license-${plan.value}`"
                     type="radio"
                     :value="plan.value"
-                    class="mt-1 h-4 w-4 text-primary-600 focus:ring-primary-500"
+                    class="mt-1"
                   />
                   <div class="ml-3">
                     <div class="text-sm font-medium text-gray-900">
@@ -605,7 +605,7 @@ const requestDismiss = () => {
                 v-model="form.approveImmediately"
                 data-testid="management-tenant-approve-immediately"
                 type="checkbox"
-                class="mt-1 h-4 w-4 rounded text-primary-600 focus:ring-primary-500"
+                class="mt-1"
               />
               <span>
                 <span class="block text-sm font-medium text-gray-900">

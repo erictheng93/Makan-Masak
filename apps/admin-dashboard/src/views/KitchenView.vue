@@ -8,20 +8,20 @@ const { t } = useI18n();
 <template>
   <div class="ui-page space-y-6">
     <header>
-      <h1 class="ui-page-heading text-2xl font-bold text-ios-text">
+      <h1 class="ui-page-heading">
         {{ t("nav.kitchen") }}
       </h1>
       <p class="text-sm text-ios-text/70">{{ t("ui.kitchenDescription") }}</p>
     </header>
     <ModuleGate module="kitchen_display">
-      <section class="ui-panel bg-white p-6 space-y-4">
+      <section class="ui-panel p-6 space-y-4">
         <p class="text-sm text-ios-text/70">{{ t("ui.kitchenEnabled") }}</p>
         <a :href="KITCHEN_DISPLAY_URL" class="btn btn-primary">{{
           t("ui.openKitchen")
         }}</a>
       </section>
       <template #fallback>
-        <section class="ui-panel bg-white p-6 space-y-4">
+        <section class="ui-panel p-6 space-y-4">
           <p class="text-sm text-ios-text/70">
             {{ t("ui.kitchenUnavailable") }}
           </p>
@@ -31,7 +31,7 @@ const { t } = useI18n();
         </section>
       </template>
       <template #loading>
-        <div class="ui-panel h-32 bg-white p-6" role="status">
+        <div class="ui-panel h-32 p-6" role="status">
           {{ t("common.loading") }}
         </div>
       </template>

@@ -4,7 +4,7 @@
       <h1 class="text-2xl font-semibold text-ios-text">
         {{ t("waitingList.ticket.title") }}
       </h1>
-      <section class="bg-white rounded-2xl shadow-card p-6 animate-slide-up">
+      <section class="ui-panel p-6 animate-slide-up">
         <div v-if="isLoading && !ticket" class="py-12 text-center">
           <div
             class="mx-auto mb-4 h-10 w-10 rounded-full border-2 border-ios-blue/20 border-t-ios-blue animate-spin"
@@ -21,7 +21,7 @@
           </p>
           <RouterLink
             :to="`/r/${props.restaurantId}/wait-list`"
-            class="mt-4 inline-block text-ios-blue"
+            class="ui-link mt-4"
           >
             {{ t("waitingList.join.lookup") }}
           </RouterLink>
@@ -120,7 +120,7 @@
             <button
               v-if="canPreOrder"
               data-testid="preorder-button"
-              class="w-full rounded-full bg-ios-blue px-5 py-3.5 font-semibold text-white active:scale-[0.98] transition-transform duration-200 ease-out disabled:opacity-60"
+              class="btn-primary btn-lg w-full"
               type="button"
               :disabled="isActing"
               @click="handlePreOrder"
@@ -130,7 +130,7 @@
             <button
               v-if="canConfirmArrival"
               data-testid="confirm-arrival-button"
-              class="w-full rounded-full bg-green-700 px-5 py-3.5 font-semibold text-white active:scale-[0.98] transition-transform duration-200 ease-out disabled:opacity-60"
+              class="btn-primary btn-lg w-full"
               type="button"
               :disabled="isActing"
               @click="handleConfirmArrival"
@@ -140,7 +140,7 @@
             <button
               v-if="canCancel"
               data-testid="cancel-ticket-button"
-              class="w-full rounded-full bg-ios-red/10 px-5 py-3.5 font-semibold text-ios-red active:scale-[0.98] transition-transform duration-200 ease-out disabled:opacity-60"
+              class="btn-secondary btn-lg text-ios-red w-full"
               type="button"
               :disabled="isActing"
               @click="handleCancel"
@@ -150,7 +150,7 @@
             <template v-if="isTerminal">
               <button
                 data-testid="rejoin-queue-button"
-                class="w-full rounded-full bg-ios-blue px-5 py-3.5 font-semibold text-white active:scale-[0.98] transition-transform duration-200 ease-out"
+                class="btn-primary btn-lg w-full"
                 type="button"
                 @click="handleRejoin"
               >
@@ -158,7 +158,7 @@
               </button>
               <button
                 data-testid="back-home-button"
-                class="w-full rounded-full bg-white px-5 py-3.5 font-semibold text-ios-blue shadow-card-sm active:scale-[0.98] transition-transform duration-200 ease-out"
+                class="btn-secondary btn-lg w-full"
                 type="button"
                 @click="handleBackHome"
               >

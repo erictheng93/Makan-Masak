@@ -35,7 +35,7 @@
         data-testid="manage-categories-btn"
         :aria-label="t('menu.manageCategories')"
         :aria-expanded="managing"
-        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-ios-secondary shadow-[0_1px_6px_rgba(0,0,0,0.06)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-primary"
+        class="btn-secondary btn-icon shrink-0"
         @click="managing = !managing"
       >
         <Cog6ToothIcon class="h-5 w-5" aria-hidden="true" />
@@ -45,15 +45,15 @@
     <!-- Category List Card -->
     <div
       v-if="!compact || managing"
-      class="bg-white rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.04)] overflow-hidden lg:sticky lg:top-7 mb-4 lg:mb-0"
+      class="ui-panel overflow-hidden lg:sticky lg:top-7 mb-4 lg:mb-0"
     >
       <!-- Header -->
       <div class="flex justify-between items-center px-5 pt-5 pb-4">
-        <h2 class="text-[17px] font-bold text-ios-text">
+        <h2 class="text-base font-bold text-ios-text">
           {{ t("menu.categoryPanel.title") }}
         </h2>
         <button
-          class="flex min-h-11 items-center gap-1 px-3.5 py-1.5 lg:min-h-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-primary bg-ios-green-soft text-ios-green-deep rounded-full text-[13px] font-semibold hover:bg-green-200 transition-colors"
+          class="btn-secondary btn-sm"
           data-testid="add-category-btn"
           @click="$emit('add-category')"
         >
@@ -148,7 +148,7 @@
                 {{ category.name }}
               </span>
               <span
-                class="text-[11px] font-medium text-ios-secondary bg-ios-bg px-1.5 py-px rounded-full"
+                class="text-xs font-medium text-ios-secondary bg-ios-bg px-1.5 py-px rounded-full"
               >
                 {{ getItemsInCategory(category.id).length }}
               </span>
@@ -158,7 +158,7 @@
               <span
                 v-if="isHidden(category)"
                 data-testid="category-hidden-badge"
-                class="inline-flex items-center gap-1 text-[11px] font-semibold text-ios-orange-deep bg-ios-orange-soft px-2 py-px rounded-full"
+                class="inline-flex items-center gap-1 text-xs font-semibold text-ios-orange-deep bg-ios-orange-soft px-2 py-px rounded-full"
               >
                 <EyeSlashIcon class="h-3 w-3" />
                 {{ t("menu.categoryPanel.hidden") }}

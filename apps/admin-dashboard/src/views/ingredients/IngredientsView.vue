@@ -2,29 +2,23 @@
   <div class="ui-page ingredients-view">
     <div class="ui-toolbar flex justify-between items-center mb-8">
       <div>
-        <h1 class="ui-page-heading text-2xl font-bold text-gray-900">
+        <h1 class="ui-page-heading">
           {{ t("ingredients.title") }}
         </h1>
         <p class="text-gray-600">{{ t("ingredients.subtitle") }}</p>
       </div>
       <div class="ui-toolbar flex flex-wrap items-center gap-3">
-        <button
-          class="flex items-center px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800"
-          @click="showForm = true"
-        >
+        <button class="btn-primary" @click="showForm = true">
           {{ t("ingredients.addIngredient") }}
         </button>
         <button
-          class="flex items-center px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50"
+          class="btn-secondary"
           data-testid="open-recipes"
           @click="openRecipes"
         >
           {{ t("ingredients.recipes") }}
         </button>
-        <button
-          class="flex items-center px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50"
-          @click="showBulkImport = true"
-        >
+        <button class="btn-secondary" @click="showBulkImport = true">
           {{ t("common.import") }}
         </button>
       </div>
@@ -39,7 +33,6 @@
           v-model="lowStockOnly"
           type="checkbox"
           data-testid="low-stock-filter"
-          class="rounded border-gray-300"
           @change="
             page = 1;
             loadIngredients();
@@ -51,14 +44,10 @@
         v-model="searchQuery"
         type="text"
         :placeholder="t('common.search')"
-        class="flex-1 border border-gray-300 rounded-lg px-4 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+        class="flex-1"
         @input="debouncedLoad"
       />
-      <select
-        v-model="categoryFilter"
-        class="border border-gray-300 rounded-lg px-4 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-        @change="loadIngredients"
-      >
+      <select v-model="categoryFilter" @change="loadIngredients">
         <option value="">{{ t("ingredients.allCategories") }}</option>
         <option v-for="cat in categories" :key="cat" :value="cat">
           {{ cat }}
@@ -86,7 +75,7 @@
     <div v-if="total > limit" class="flex justify-center mt-6 gap-2">
       <button
         :disabled="page <= 1"
-        class="px-3 py-1 border rounded text-sm disabled:opacity-50"
+        class="btn-secondary btn-sm"
         @click="
           page--;
           loadIngredients();
@@ -99,7 +88,7 @@
       </span>
       <button
         :disabled="page >= Math.ceil(total / limit)"
-        class="px-3 py-1 border rounded text-sm disabled:opacity-50"
+        class="btn-secondary btn-sm"
         @click="
           page++;
           loadIngredients();
@@ -139,12 +128,7 @@
           <h3 class="text-lg font-semibold text-gray-900">
             {{ t("ingredients.recipes") }}
           </h3>
-          <button
-            class="text-gray-400 hover:text-gray-600"
-            @click="showRecipes = false"
-          >
-            ✕
-          </button>
+          <button class="btn-ghost" @click="showRecipes = false">✕</button>
         </div>
 
         <p
@@ -177,7 +161,7 @@
               <span class="text-sm text-gray-900">{{ item.name }}</span>
               <span
                 v-if="missingRecipeIds.has(item.id)"
-                class="ml-2 inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700"
+                class="ml-2 inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700"
               >
                 {{ t("ingredients.noRecipe") }}
               </span>

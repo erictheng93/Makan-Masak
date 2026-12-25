@@ -2,7 +2,7 @@
   <div class="ui-page space-y-6">
     <!-- Header -->
     <div>
-      <h1 class="ui-page-heading text-2xl font-bold text-gray-900">
+      <h1 class="ui-page-heading">
         {{ t("platform.title") }}
       </h1>
       <p class="mt-1 text-sm text-gray-500">
@@ -12,7 +12,7 @@
 
     <!-- Stats Row -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <div class="ui-panel bg-white rounded-2xl shadow-ios-card p-4">
+      <div class="ui-panel p-4">
         <div class="text-sm font-medium text-gray-500">
           {{ t("platform.totalRestaurants") }}
         </div>
@@ -20,7 +20,7 @@
           {{ restaurants.length }}
         </div>
       </div>
-      <div class="ui-panel bg-white rounded-2xl shadow-ios-card p-4">
+      <div class="ui-panel p-4">
         <div class="text-sm font-medium text-gray-500">
           {{ t("platform.active") }}
         </div>
@@ -28,7 +28,7 @@
           {{ activeCount }}
         </div>
       </div>
-      <div class="ui-panel bg-white rounded-2xl shadow-ios-card p-4">
+      <div class="ui-panel p-4">
         <div class="text-sm font-medium text-gray-500">
           {{ t("platform.inactive") }}
         </div>
@@ -51,7 +51,7 @@
     <!-- Empty State -->
     <div
       v-else-if="restaurants.length === 0"
-      class="ui-panel text-center py-12 bg-white rounded-2xl shadow-ios-card"
+      class="ui-panel text-center py-12"
     >
       <Store class="mx-auto h-12 w-12 text-gray-400" />
       <h3 class="mt-2 text-sm font-medium text-gray-900">
@@ -67,7 +67,7 @@
       <div
         v-for="restaurant in restaurants"
         :key="restaurant.id"
-        class="ui-panel bg-white rounded-2xl shadow-ios-card p-5 hover:shadow-ios-float transition-shadow"
+        class="ui-panel p-5 transition-shadow"
       >
         <div class="ui-toolbar flex items-start justify-between">
           <div class="min-w-0 flex-1">
@@ -101,7 +101,7 @@
         </div>
 
         <button
-          class="mt-4 w-full px-4 py-2 bg-primary-600 text-white text-sm font-medium rounded-full hover:bg-primary-700 transition-colors"
+          class="btn-primary mt-4 w-full"
           @click="manageRestaurant(restaurant)"
         >
           {{ t("platform.manage") }}

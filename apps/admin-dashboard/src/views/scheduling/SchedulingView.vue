@@ -5,7 +5,7 @@
       class="mb-8 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between"
     >
       <div>
-        <h1 class="ui-page-heading text-2xl font-bold text-gray-900">
+        <h1 class="ui-page-heading">
           {{ t("scheduling.managementTitle") }}
         </h1>
         <p class="text-gray-600">
@@ -14,25 +14,19 @@
       </div>
       <div class="flex flex-wrap gap-2">
         <button
-          class="flex items-center whitespace-nowrap px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+          class="btn-secondary"
           :disabled="isRefreshing"
           @click="refreshData"
         >
-          <ArrowPathIcon class="h-4 w-4 mr-2" />
+          <ArrowPathIcon class="h-4 w-4" />
           {{ t("common.refresh") }}
         </button>
-        <button
-          class="flex items-center whitespace-nowrap px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
-          @click="showCreateTemplateModal"
-        >
-          <PlusIcon class="h-4 w-4 mr-2" />
+        <button class="btn-primary" @click="showCreateTemplateModal">
+          <PlusIcon class="h-4 w-4" />
           {{ t("scheduling.addTemplate") }}
         </button>
-        <button
-          class="flex items-center whitespace-nowrap px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors"
-          @click="showCreateScheduleModal"
-        >
-          <PlusIcon class="h-4 w-4 mr-2" />
+        <button class="btn-primary" @click="showCreateScheduleModal">
+          <PlusIcon class="h-4 w-4" />
           {{ t("scheduling.createSchedule") }}
         </button>
       </div>
@@ -40,7 +34,7 @@
 
     <!-- Quick Stats -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
+      <div class="ui-panel p-6">
         <div class="flex items-center">
           <div class="p-2 bg-blue-100 rounded-lg">
             <CalendarIcon class="h-6 w-6 text-blue-700" />
@@ -56,7 +50,7 @@
         </div>
       </div>
 
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
+      <div class="ui-panel p-6">
         <div class="flex items-center">
           <div class="p-2 bg-green-100 rounded-lg">
             <CalendarIcon class="h-6 w-6 text-green-700" />
@@ -72,10 +66,7 @@
         </div>
       </div>
 
-      <div
-        v-if="conflicts.length > 0"
-        class="ui-panel bg-white rounded-lg shadow p-6"
-      >
+      <div v-if="conflicts.length > 0" class="ui-panel p-6">
         <div class="flex items-center">
           <div class="p-2 bg-yellow-100 rounded-lg">
             <ExclamationTriangleIcon class="h-6 w-6 text-yellow-700" />
@@ -91,10 +82,7 @@
         </div>
       </div>
 
-      <div
-        v-if="swapRequests.length > 0"
-        class="ui-panel bg-white rounded-lg shadow p-6"
-      >
+      <div v-if="swapRequests.length > 0" class="ui-panel p-6">
         <div class="flex items-center">
           <div class="p-2 bg-teal-100 rounded-lg">
             <ArrowPathIcon class="h-6 w-6 text-teal-700" />
@@ -112,9 +100,7 @@
     </div>
 
     <!-- Currently Working Employees -->
-    <div
-      class="ui-panel bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6"
-    >
+    <div class="ui-panel p-6 mb-6">
       <div class="ui-toolbar flex items-center justify-between mb-4">
         <h3 class="text-lg font-semibold text-gray-900">
           {{ t("scheduling.currentlyWorking") }}
@@ -183,7 +169,7 @@
       </div>
       <button
         :aria-label="t('common.close')"
-        class="text-red-700 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+        class="btn-ghost btn-icon text-ios-red"
         @click="error = null"
       >
         <XMarkIcon class="h-5 w-5" />
@@ -191,10 +177,10 @@
     </div>
 
     <!-- Tab Navigation -->
-    <div class="ui-panel bg-white rounded-lg shadow mb-6">
+    <div class="ui-panel mb-6">
       <div class="border-b border-gray-200">
         <nav
-          class="ui-table-scroll -mb-px flex overflow-x-auto space-x-8 px-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
+          class="ui-table-scroll -mb-px flex overflow-x-auto space-x-8 px-6"
           :aria-label="t('scheduling.managementTitle')"
           tabindex="0"
         >
@@ -229,7 +215,7 @@
     </div>
 
     <!-- Tab Content -->
-    <div class="ui-panel bg-white rounded-lg shadow p-6">
+    <div class="ui-panel p-6">
       <!-- Calendar View -->
       <div v-if="activeTab === 'calendar'">
         <SchedulingCalendar

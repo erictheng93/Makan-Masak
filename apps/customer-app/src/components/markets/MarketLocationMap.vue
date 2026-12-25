@@ -21,7 +21,7 @@
         :href="navigationUrl"
         target="_blank"
         rel="noopener noreferrer"
-        class="shrink-0 rounded-lg bg-ios-blue px-3 py-2 text-sm font-semibold text-white"
+        class="btn-primary shrink-0"
       >
         {{ t("markets.map.navigate") }}
       </a>

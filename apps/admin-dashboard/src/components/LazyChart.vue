@@ -62,10 +62,7 @@
         {{ t("common.loadFailed") }}
       </h4>
       <p class="text-xs text-red-600 mb-3">{{ state.error.message }}</p>
-      <button
-        class="text-sm text-red-600 hover:text-red-700 font-medium"
-        @click="reset"
-      >
+      <button class="btn-ghost text-ios-red" @click="reset">
         {{ t("common.retry") }}
       </button>
     </div>

@@ -3,7 +3,7 @@
     <!-- Header -->
     <div class="ui-toolbar flex items-center justify-between">
       <div>
-        <h1 class="ui-page-heading text-3xl font-bold text-ios-text">
+        <h1 class="ui-page-heading">
           {{ t("feedback.title") }}
         </h1>
         <p class="text-sm text-ios-secondary mt-0.5">
@@ -14,7 +14,7 @@
       </div>
       <button
         v-if="!isAdmin && !showForm"
-        class="flex items-center gap-2 px-5 py-2.5 rounded-full bg-primary-700 text-white text-sm font-semibold hover:bg-primary-800 transition-all duration-200 shadow-sm"
+        class="btn-primary"
         data-testid="open-feedback-form"
         @click="showForm = true"
       >
@@ -36,7 +36,7 @@
     <FeedbackStats v-if="stats" :stats="stats" />
 
     <!-- Filters -->
-    <div class="ui-panel bg-white rounded-2xl p-4 shadow-sm">
+    <div class="ui-panel p-4">
       <div class="flex flex-wrap gap-3">
         <label class="admin-field" for="feedbackview-filters-search"
           ><span>{{ t("feedback.searchPlaceholder") }}</span
@@ -45,7 +45,7 @@
             v-model="filters.search"
             type="text"
             :placeholder="t('feedback.searchPlaceholder')"
-            class="flex-1 min-w-48 px-4 py-2 bg-gray-50 border-0 rounded-xl text-sm text-ios-text placeholder-ios-secondary focus:ring-2 focus:ring-ios-blue/30 focus:bg-white transition-all"
+            class="flex-1 min-w-48"
             @input="debouncedFetch"
         /></label>
         <label class="admin-field" for="feedbackview-filters-status"
@@ -53,7 +53,6 @@
           ><select
             id="feedbackview-filters-status"
             v-model="filters.status"
-            class="px-3 py-2 bg-gray-50 border-0 rounded-xl text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30 transition-all"
             @change="applyFilters"
           >
             <option value="">{{ t("feedback.allStatuses") }}</option>
@@ -67,7 +66,6 @@
           ><select
             id="feedbackview-filters-category"
             v-model="filters.category"
-            class="px-3 py-2 bg-gray-50 border-0 rounded-xl text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30 transition-all"
             @change="applyFilters"
           >
             <option value="">{{ t("feedback.allCategories") }}</option>
@@ -81,7 +79,6 @@
           ><select
             id="feedbackview-filters-priority"
             v-model="filters.priority"
-            class="px-3 py-2 bg-gray-50 border-0 rounded-xl text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30 transition-all"
             @change="applyFilters"
           >
             <option value="">{{ t("feedback.allPriorities") }}</option>
@@ -113,7 +110,7 @@
       <button
         type="button"
         data-testid="clear-feedback-filters"
-        class="rounded-full bg-white px-4 py-2 text-sm font-medium text-primary-700"
+        class="btn-secondary"
         @click="clearFilters"
       >
         {{ t("common.reset") }}
@@ -129,13 +126,13 @@
 
     <div
       v-else-if="feedbackList.length === 0"
-      class="ui-panel bg-white rounded-2xl p-12 shadow-sm text-center"
+      class="ui-panel p-12 text-center"
     >
       <MessageSquare class="w-12 h-12 text-ios-tertiary mx-auto mb-3" />
       <p class="text-ios-secondary text-sm">{{ t("feedback.noFeedback") }}</p>
       <button
         v-if="!isAdmin && !showForm"
-        class="mt-4 px-5 py-2.5 rounded-full bg-primary-700 text-white text-sm font-semibold hover:bg-primary-800 transition-all"
+        class="btn-primary mt-4"
         @click="showForm = true"
       >
         {{ t("feedback.submit") }}
@@ -146,7 +143,7 @@
       <div
         v-for="item in feedbackList"
         :key="item.id"
-        class="ui-panel bg-white rounded-2xl p-5 shadow-sm cursor-pointer hover:shadow-md transition-all duration-200 active:scale-[0.99]"
+        class="ui-panel p-5 cursor-pointer transition-all duration-200 active:scale-[0.99]"
         @click="openDetail(item)"
       >
         <div class="flex items-start gap-3">
@@ -235,7 +232,7 @@
               </h2>
               <button
                 :aria-label="t('common.close')"
-                class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-200 text-ios-text/85 hover:bg-gray-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                class="btn-secondary btn-icon"
                 @click="selectedFeedback = null"
               >
                 <X class="w-4 h-4" />

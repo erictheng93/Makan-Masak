@@ -1,15 +1,11 @@
 <template>
   <div class="space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <h4 class="text-[14px] font-bold text-ios-text">
+      <h4 class="text-sm font-bold text-ios-text">
         {{ t("menu.form.sharedOptionGroups") }}
       </h4>
       <div class="flex items-center gap-2">
-        <select
-          v-model="groupToAdd"
-          data-testid="add-group-select"
-          class="rounded-full bg-white px-3 py-1.5 text-[12px] text-ios-text outline-none focus:ring-2 focus:ring-ios-primary/30"
-        >
+        <select v-model="groupToAdd" data-testid="add-group-select">
           <option value="">{{ t("menu.form.pickOptionGroup") }}</option>
           <option
             v-for="group in availableGroups"
@@ -23,7 +19,7 @@
           type="button"
           data-testid="attach-group"
           :disabled="groupToAdd === ''"
-          class="rounded-full bg-ios-primary/10 px-3 py-1.5 text-[12px] font-semibold text-ios-primary disabled:opacity-40"
+          class="btn-secondary btn-sm"
           @click="attachGroup"
         >
           {{ t("common.add") }}
@@ -34,13 +30,13 @@
     <div
       v-if="links.length === 0"
       data-testid="no-groups-hint"
-      class="rounded-xl bg-white p-4 text-[12px] text-ios-secondary"
+      class="rounded-xl bg-white p-4 text-xs text-ios-secondary"
     >
       {{ t("menu.form.noSharedGroupsHint") }}
       <RouterLink
         to="/dashboard/menu/option-groups"
         data-testid="create-option-group-link"
-        class="ml-1 font-semibold text-ios-primary underline"
+        class="ui-link ml-1"
       >
         {{ t("menu.form.createSharedOptionGroup") }}
       </RouterLink>
@@ -54,10 +50,10 @@
     >
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <span class="text-[13px] font-semibold text-ios-text">{{
+          <span class="text-sm font-semibold text-ios-text">{{
             groupById(link.groupId)?.name ?? link.groupId
           }}</span>
-          <span class="ml-2 text-[11px] text-ios-secondary">{{
+          <span class="ml-2 text-xs text-ios-secondary">{{
             t(`optionGroups.kind.${groupById(link.groupId)?.kind ?? "choice"}`)
           }}</span>
         </div>
@@ -67,7 +63,7 @@
             :data-testid="`move-linked-up-${link.groupId}`"
             :aria-label="t('menu.form.moveUp')"
             :disabled="index === 0"
-            class="rounded-full bg-ios-bg px-2.5 py-1.5 text-[12px] font-semibold text-ios-text disabled:opacity-30"
+            class="btn-secondary btn-sm"
             @click="move(index, -1)"
           >
             ↑
@@ -77,7 +73,7 @@
             :data-testid="`move-linked-down-${link.groupId}`"
             :aria-label="t('menu.form.moveDown')"
             :disabled="index === links.length - 1"
-            class="rounded-full bg-ios-bg px-2.5 py-1.5 text-[12px] font-semibold text-ios-text disabled:opacity-30"
+            class="btn-secondary btn-sm"
             @click="move(index, 1)"
           >
             ↓
@@ -85,7 +81,7 @@
           <button
             type="button"
             :data-testid="`detach-group-${link.groupId}`"
-            class="rounded-full bg-ios-red-soft px-3 py-1.5 text-[12px] font-semibold text-ios-error"
+            class="btn-secondary btn-sm"
             @click="detach(index)"
           >
             {{ t("menu.form.detachGroup") }}
@@ -94,12 +90,12 @@
       </div>
 
       <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <label class="text-[12px] text-ios-text">
+        <label class="text-xs text-ios-text">
           {{ t("menu.form.requiredOption") }}
           <select
             :value="requiredSelect(link)"
             :data-testid="`required-override-${link.groupId}`"
-            class="mt-1 w-full rounded-xl bg-ios-bg px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ios-primary/30"
+            class="mt-1 w-full"
             @change="setRequired(index, $event)"
           >
             <option value="inherit">
@@ -112,7 +108,7 @@
 
         <label
           v-if="groupById(link.groupId)?.type === 'multiple'"
-          class="text-[12px] text-ios-text"
+          class="text-xs text-ios-text"
         >
           {{ t("menu.form.optionMaxSelections") }}
           <input
@@ -122,7 +118,7 @@
             type="number"
             min="1"
             step="1"
-            class="mt-1 w-full rounded-xl bg-ios-bg px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ios-primary/30"
+            class="mt-1 w-full"
             @input="setMaxSelections(index, $event)"
           />
         </label>
@@ -136,18 +132,17 @@
           class="grid grid-cols-1 gap-2 rounded-lg bg-ios-bg p-2 sm:grid-cols-[1fr_auto_120px] sm:items-center"
         >
           <span
-            class="text-[13px]"
+            class="text-sm"
             :class="
               isHidden(link, choice.id) ? 'text-ios-tertiary' : 'text-ios-text'
             "
             >{{ choice.name }}</span
           >
-          <label class="flex items-center gap-1.5 text-[12px] text-ios-text">
+          <label class="flex items-center gap-1.5 text-xs text-ios-text">
             <input
               :checked="isHidden(link, choice.id)"
               :data-testid="`hide-choice-${choice.id}`"
               type="checkbox"
-              class="h-4 w-4 rounded border-ios-tertiary text-ios-primary"
               @change="setHidden(index, choice.id, $event)"
             />
             {{ t("menu.form.hideForThisItem") }}
@@ -158,7 +153,6 @@
             :placeholder="String(choice.priceAdjustment)"
             type="number"
             :step="inputStep"
-            class="rounded-lg bg-white px-2 py-1.5 text-[13px] outline-none focus:ring-2 focus:ring-ios-primary/30"
             @input="setPrice(index, choice.id, $event)"
           />
         </div>

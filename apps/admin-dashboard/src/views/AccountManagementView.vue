@@ -337,7 +337,7 @@ function switchTab(tab: TabType) {
 <template>
   <div class="ui-page max-w-4xl mx-auto space-y-6">
     <!-- Page Title -->
-    <h1 class="ui-page-heading text-2xl font-bold text-gray-900">
+    <h1 class="ui-page-heading">
       {{ t("accountManagement.title") }}
     </h1>
 
@@ -389,7 +389,7 @@ function switchTab(tab: TabType) {
       <!-- Owner Registration Form -->
       <form
         data-testid="account-management-owner-form"
-        class="ui-panel bg-white rounded-lg shadow-sm border border-gray-200"
+        class="ui-panel"
         @submit.prevent="handleOwnerSubmit"
       >
         <!-- Section 1: Account Info -->
@@ -421,7 +421,7 @@ function switchTab(tab: TabType) {
                 "
                 data-testid="account-management-owner-username"
                 type="text"
-                class="w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
+                class="w-full"
                 :class="{ 'border-red-300': errors.username }"
                 :placeholder="t('accountManagement.usernamePlaceholder')"
               />
@@ -453,7 +453,7 @@ function switchTab(tab: TabType) {
                 "
                 data-testid="account-management-owner-password"
                 type="password"
-                class="w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
+                class="w-full"
                 :class="{ 'border-red-300': errors.password }"
                 :placeholder="t('accountManagement.passwordPlaceholder')"
               />
@@ -485,7 +485,7 @@ function switchTab(tab: TabType) {
                 "
                 data-testid="account-management-owner-full-name"
                 type="text"
-                class="w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
+                class="w-full"
                 :class="{ 'border-red-300': errors.fullName }"
                 :placeholder="t('accountManagement.fullNamePlaceholder')"
               />
@@ -517,7 +517,7 @@ function switchTab(tab: TabType) {
                 "
                 data-testid="account-management-owner-email"
                 type="email"
-                class="w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
+                class="w-full"
                 :class="{ 'border-red-300': errors.email }"
                 :placeholder="t('accountManagement.emailPlaceholder')"
               />
@@ -561,7 +561,7 @@ function switchTab(tab: TabType) {
                       : undefined
                   "
                   data-testid="account-management-owner-restaurant"
-                  class="w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm appearance-none pr-10"
+                  class="w-full pr-10"
                   :class="{ 'border-red-300': errors.restaurantId }"
                   :value="ownerForm.restaurantId || ''"
                   @change="handleRestaurantChange"
@@ -589,7 +589,7 @@ function switchTab(tab: TabType) {
                 <router-link
                   :to="{ name: 'PlatformOnboardingApplications' }"
                   data-testid="account-management-new-shop-link"
-                  class="text-blue-700 hover:underline"
+                  class="ui-link"
                 >
                   {{ t("accountManagement.newShopLink") }}
                 </router-link>
@@ -609,7 +609,7 @@ function switchTab(tab: TabType) {
                 v-model="ownerForm.phone"
                 data-testid="account-management-owner-phone"
                 type="tel"
-                class="w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
+                class="w-full"
                 :placeholder="t('accountManagement.phonePlaceholder')"
               />
             </div>
@@ -659,7 +659,7 @@ function switchTab(tab: TabType) {
           <button
             data-testid="account-management-owner-submit"
             type="submit"
-            class="w-full sm:w-auto px-6 py-2.5 bg-primary-700 hover:bg-primary-800 disabled:bg-blue-400 text-white font-medium rounded-lg transition-colors flex items-center justify-center gap-2"
+            class="btn-primary w-full sm:w-auto"
             :disabled="submitting"
           >
             <Loader2 v-if="submitting" class="w-4 h-4 animate-spin" />
@@ -673,9 +673,7 @@ function switchTab(tab: TabType) {
       </form>
 
       <!-- Existing Owners Table -->
-      <div
-        class="ui-panel bg-white rounded-lg shadow-sm border border-gray-200"
-      >
+      <div class="ui-panel">
         <div class="px-6 py-4 border-b border-gray-200">
           <h2 class="text-lg font-semibold text-gray-900">
             {{ t("accountManagement.existingOwners") }}
@@ -760,7 +758,7 @@ function switchTab(tab: TabType) {
                   <button
                     type="button"
                     data-testid="account-management-reset-password"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-ios-orange bg-ios-orange/10 hover:bg-ios-orange/20 transition-colors"
+                    class="btn-secondary btn-sm"
                     @click="resetTarget = owner"
                   >
                     <KeyRound class="w-3.5 h-3.5" />
@@ -784,11 +782,7 @@ function switchTab(tab: TabType) {
         {{ t("accountManagement.adminsAdministratorOnly") }}
       </p>
       <!-- Admin Registration Form (simplified — no restaurant binding) -->
-      <form
-        v-else
-        class="ui-panel bg-white rounded-lg shadow-sm border border-gray-200"
-        @submit.prevent="handleAdminSubmit"
-      >
+      <form v-else class="ui-panel" @submit.prevent="handleAdminSubmit">
         <div class="px-6 py-5 border-b border-gray-200">
           <div class="flex items-center gap-2 mb-4">
             <UserPlus class="w-5 h-5 text-blue-700" />
@@ -816,7 +810,7 @@ function switchTab(tab: TabType) {
                     : undefined
                 "
                 type="text"
-                class="w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
+                class="w-full"
                 :class="{ 'border-red-300': errors.username }"
                 :placeholder="t('accountManagement.usernamePlaceholder')"
               />
@@ -847,7 +841,7 @@ function switchTab(tab: TabType) {
                     : undefined
                 "
                 type="password"
-                class="w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
+                class="w-full"
                 :class="{ 'border-red-300': errors.password }"
                 :placeholder="t('accountManagement.passwordPlaceholder')"
               />
@@ -878,7 +872,7 @@ function switchTab(tab: TabType) {
                     : undefined
                 "
                 type="text"
-                class="w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
+                class="w-full"
                 :class="{ 'border-red-300': errors.fullName }"
                 :placeholder="t('accountManagement.fullNamePlaceholder')"
               />
@@ -909,7 +903,7 @@ function switchTab(tab: TabType) {
                     : undefined
                 "
                 type="email"
-                class="w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
+                class="w-full"
                 :class="{ 'border-red-300': errors.email }"
                 :placeholder="t('accountManagement.emailPlaceholder')"
               />
@@ -933,7 +927,7 @@ function switchTab(tab: TabType) {
                 id="accountmanagementview-field-11"
                 v-model="adminForm.adminTier"
                 data-testid="account-management-admin-tier"
-                class="w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
+                class="w-full"
               >
                 <option v-for="tier in ADMIN_TIERS" :key="tier" :value="tier">
                   {{ t(`accountManagement.adminTiers.${tier}`) }}
@@ -958,7 +952,7 @@ function switchTab(tab: TabType) {
           </div>
           <button
             type="submit"
-            class="w-full sm:w-auto px-6 py-2.5 bg-primary-700 hover:bg-primary-800 disabled:bg-blue-400 text-white font-medium rounded-lg transition-colors flex items-center justify-center gap-2"
+            class="btn-primary w-full sm:w-auto"
             :disabled="submitting"
           >
             <Loader2 v-if="submitting" class="w-4 h-4 animate-spin" />
@@ -972,9 +966,7 @@ function switchTab(tab: TabType) {
       </form>
 
       <!-- Existing Admins Table -->
-      <div
-        class="ui-panel bg-white rounded-lg shadow-sm border border-gray-200"
-      >
+      <div class="ui-panel">
         <div class="px-6 py-4 border-b border-gray-200">
           <h2 class="text-lg font-semibold text-gray-900">
             {{ t("accountManagement.existingAdmins") }}
@@ -1047,7 +1039,7 @@ function switchTab(tab: TabType) {
                     :value="admin.adminTier ?? 'operator'"
                     data-testid="account-management-tier-select"
                     :aria-label="t('accountManagement.tierCol')"
-                    class="rounded-full border-0 bg-ios-bg py-1 pl-3 pr-8 text-xs font-medium text-ios-text"
+                    class="pr-8"
                     @change="changeAdminTier(admin, $event)"
                   >
                     <option
@@ -1090,7 +1082,7 @@ function switchTab(tab: TabType) {
                     v-if="canManageAdmin(admin)"
                     type="button"
                     data-testid="account-management-reset-password"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-ios-orange bg-ios-orange/10 hover:bg-ios-orange/20 transition-colors"
+                    class="btn-secondary btn-sm"
                     @click="resetTarget = admin"
                   >
                     <KeyRound class="w-3.5 h-3.5" />

@@ -2,18 +2,12 @@
   <div>
     <!-- Action Bar -->
     <div class="ui-toolbar ui-page flex items-center justify-end gap-3 mb-6">
-      <button
-        class="flex items-center px-4 py-2.5 rounded-full text-[13px] font-semibold bg-white text-ios-text/70 border border-ios-bg hover:bg-ios-bg transition-colors"
-        @click="showSettings = true"
-      >
-        <Settings class="w-4 h-4 mr-1.5" />
+      <button class="btn-secondary btn-sm" @click="showSettings = true">
+        <Settings class="w-4 h-4" />
         {{ t("queue.queueSettings") }}
       </button>
-      <button
-        class="flex items-center px-5 py-2.5 rounded-full text-[13px] font-semibold bg-primary-700 text-white hover:bg-primary-800 transition-colors shadow-sm"
-        @click="callNextCustomer"
-      >
-        <Bell class="w-4 h-4 mr-1.5" />
+      <button class="btn-primary btn-sm" @click="callNextCustomer">
+        <Bell class="w-4 h-4" />
         {{ t("queue.callNext") }}
       </button>
     </div>
@@ -22,7 +16,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
       <!-- 左側：候位列表 -->
       <div class="lg:col-span-2">
-        <div class="ui-panel bg-white rounded-lg shadow">
+        <div class="ui-panel">
           <div class="p-6 border-b border-gray-200">
             <div class="ui-toolbar flex items-center justify-between">
               <h2 class="text-xl font-semibold text-gray-900">
@@ -37,7 +31,6 @@
                   ><select
                     id="queuedashboardtab-queueFilter"
                     v-model="queueFilter"
-                    class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   >
                     <option value="">{{ t("queue.filterAll") }}</option>
                     <option value="waiting">
@@ -54,7 +47,7 @@
 
                 <button
                   :aria-label="t('common.refresh')"
-                  class="p-2 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                  class="btn-secondary btn-icon"
                   @click="refreshQueue"
                 >
                   <ArrowPathIcon class="h-5 w-5" />
@@ -161,7 +154,7 @@
                   <div class="flex flex-col space-y-1">
                     <button
                       v-if="queueItem.status === 'waiting'"
-                      class="px-3 py-1 bg-green-600 text-white rounded text-xs hover:bg-green-700 transition-colors"
+                      class="btn-primary btn-sm"
                       @click.stop="callCustomer(queueItem)"
                     >
                       {{ t("queue.call") }}
@@ -169,14 +162,14 @@
 
                     <button
                       v-if="queueItem.status === 'called'"
-                      class="px-3 py-1 bg-primary-700 text-white rounded text-xs hover:bg-primary-800 transition-colors"
+                      class="btn-primary btn-sm"
                       @click.stop="seatCustomer(queueItem)"
                     >
                       {{ t("queue.assignSeat") }}
                     </button>
 
                     <button
-                      class="px-3 py-1 bg-gray-600 text-white rounded text-xs hover:bg-gray-700 transition-colors"
+                      class="btn-secondary btn-sm"
                       @click.stop="editQueueItem(queueItem)"
                     >
                       {{ t("queue.edit") }}
@@ -220,7 +213,7 @@
 
       <!-- 右側上：桌位狀態 -->
       <div class="lg:col-span-2">
-        <div class="ui-panel bg-white rounded-lg shadow mb-6">
+        <div class="ui-panel mb-6">
           <div class="p-6 border-b border-gray-200">
             <div class="ui-toolbar flex items-center justify-between">
               <h2 class="text-xl font-semibold text-gray-900">
@@ -312,7 +305,7 @@
         </div>
 
         <!-- 快速操作面板 -->
-        <div class="ui-panel bg-white rounded-lg shadow">
+        <div class="ui-panel">
           <div class="p-6">
             <h3 class="text-lg font-semibold text-gray-900 mb-4">
               {{ t("queue.quickActions") }}
@@ -416,7 +409,7 @@
             </h3>
             <button
               :aria-label="t('common.close')"
-              class="text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+              class="btn-ghost btn-icon"
               @click="closeAddDialog"
             >
               <XMarkIcon class="w-6 h-6" />
@@ -431,7 +424,7 @@
               <input
                 v-model="newQueueItem.customerName"
                 type="text"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                class="w-full"
                 :placeholder="t('queue.customerNamePlaceholder')"
               />
             </div>
@@ -443,7 +436,7 @@
               <input
                 v-model="newQueueItem.customerPhone"
                 type="tel"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                class="w-full"
                 :placeholder="t('queue.contactPhonePlaceholder')"
               />
             </div>
@@ -452,10 +445,7 @@
               <label class="block text-sm font-medium text-gray-700 mb-2">{{
                 t("queue.partySize")
               }}</label>
-              <select
-                v-model.number="newQueueItem.partySize"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              >
+              <select v-model.number="newQueueItem.partySize" class="w-full">
                 <option v-for="n in 12" :key="n" :value="n">
                   {{ n }} {{ t("queue.people") }}
                 </option>
@@ -466,10 +456,7 @@
               <label class="block text-sm font-medium text-gray-700 mb-2">{{
                 t("queue.tablePreference")
               }}</label>
-              <select
-                v-model="newQueueItem.tablePreferences"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              >
+              <select v-model="newQueueItem.tablePreferences" class="w-full">
                 <option value="">{{ t("queue.preferences.none") }}</option>
                 <option value="window">
                   {{ t("queue.preferences.window") }}
@@ -493,18 +480,14 @@
               <textarea
                 v-model="newQueueItem.specialRequests"
                 rows="3"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                class="w-full"
                 :placeholder="t('queue.specialRequestsPlaceholder')"
               />
             </div>
 
             <div>
               <label class="flex items-center">
-                <input
-                  v-model="newQueueItem.isVIP"
-                  type="checkbox"
-                  class="rounded border-gray-300 text-yellow-700 shadow-sm focus:border-yellow-300 focus:ring focus:ring-yellow-200 focus:ring-opacity-50"
-                />
+                <input v-model="newQueueItem.isVIP" type="checkbox" />
                 <span class="ml-2 text-sm text-gray-700">{{
                   t("queue.vipCustomer")
                 }}</span>
@@ -513,15 +496,12 @@
           </div>
 
           <div class="ui-toolbar flex justify-end space-x-3 mt-6">
-            <button
-              class="px-4 py-2 bg-gray-100 text-gray-800 rounded-lg hover:bg-gray-200 transition-colors"
-              @click="closeAddDialog"
-            >
+            <button class="btn-secondary" @click="closeAddDialog">
               {{ t("queue.cancel") }}
             </button>
             <button
               :disabled="!canAddToQueue"
-              class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              class="btn-primary"
               @click="submitAddToQueue"
             >
               {{ t("queue.addToQueueBtn") }}
@@ -547,7 +527,7 @@
             </h3>
             <button
               :aria-label="t('common.close')"
-              class="text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+              class="btn-ghost btn-icon"
               @click="closeSeatDialog"
             >
               <XMarkIcon class="w-6 h-6" />
@@ -631,22 +611,19 @@
               <textarea
                 v-model="seatAssignment.notes"
                 rows="3"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                class="w-full"
                 :placeholder="t('queue.seatNotesPlaceholder')"
               />
             </div>
           </div>
 
           <div class="ui-toolbar flex justify-end space-x-3 mt-6">
-            <button
-              class="px-4 py-2 bg-gray-100 text-gray-800 rounded-lg hover:bg-gray-200 transition-colors"
-              @click="closeSeatDialog"
-            >
+            <button class="btn-secondary" @click="closeSeatDialog">
               {{ t("queue.cancel") }}
             </button>
             <button
               :disabled="!seatAssignment.tableId"
-              class="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              class="btn-primary"
               @click="confirmSeatAssignment"
             >
               {{ t("queue.confirmAssignment") }}

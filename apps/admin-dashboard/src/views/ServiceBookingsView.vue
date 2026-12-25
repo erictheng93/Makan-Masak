@@ -4,7 +4,7 @@
       class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
     >
       <div>
-        <h1 class="ui-page-heading text-2xl font-semibold text-gray-900">
+        <h1 class="ui-page-heading">
           {{ t("serviceBookings.title") }}
         </h1>
         <p class="mt-1 text-sm text-gray-500">
@@ -14,7 +14,7 @@
       <button
         type="button"
         data-testid="service-bookings-refresh"
-        class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+        class="btn-secondary"
         :disabled="isLoading"
         @click="loadBookings()"
       >
@@ -22,7 +22,7 @@
       </button>
     </div>
 
-    <section class="ui-panel rounded-lg bg-white p-5 shadow">
+    <section class="ui-panel p-5">
       <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
         <div>
           <label
@@ -36,7 +36,7 @@
             v-model="filters.date"
             data-testid="service-bookings-date"
             type="date"
-            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+            class="w-full"
             @change="loadBookings()"
           />
         </div>
@@ -51,7 +51,7 @@
             id="servicebookingsview-field-2"
             v-model="filters.status"
             data-testid="service-bookings-status"
-            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+            class="w-full"
             @change="loadBookings()"
           >
             <option value="">
@@ -83,7 +83,7 @@
       </p>
     </section>
 
-    <section class="ui-panel overflow-hidden rounded-lg bg-white shadow">
+    <section class="ui-panel overflow-hidden">
       <div class="ui-table-scroll overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200 text-sm">
           <thead class="bg-gray-50 text-left text-xs uppercase text-gray-500">
@@ -180,7 +180,7 @@
                     v-if="booking.status === 'pending'"
                     type="button"
                     :data-testid="`booking-confirm-cash-${booking.id}`"
-                    class="rounded-lg bg-primary-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-800 disabled:opacity-50"
+                    class="btn-primary btn-sm"
                     :disabled="isSaving"
                     @click="runAction(() => confirmCash(booking.id))"
                   >
@@ -190,7 +190,7 @@
                     v-if="booking.status === 'confirmed'"
                     type="button"
                     :data-testid="`booking-complete-${booking.id}`"
-                    class="rounded-lg bg-green-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-green-700 disabled:opacity-50"
+                    class="btn-primary btn-sm"
                     :disabled="isSaving"
                     @click="runAction(() => completeBooking(booking.id))"
                   >
@@ -200,7 +200,7 @@
                     v-if="booking.status === 'confirmed'"
                     type="button"
                     :data-testid="`booking-no-show-${booking.id}`"
-                    class="rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-medium text-amber-700 hover:bg-amber-50 disabled:opacity-50"
+                    class="btn-secondary btn-sm"
                     :disabled="isSaving"
                     @click="runAction(() => markNoShow(booking.id))"
                   >
@@ -214,7 +214,7 @@
                     "
                     type="button"
                     :data-testid="`booking-cancel-${booking.id}`"
-                    class="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                    class="btn-secondary btn-sm text-ios-red"
                     :disabled="isSaving"
                     @click="cancelBooking(booking)"
                   >

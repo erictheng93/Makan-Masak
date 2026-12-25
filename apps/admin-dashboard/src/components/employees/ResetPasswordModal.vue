@@ -45,7 +45,7 @@
                 type="password"
                 autocomplete="new-password"
                 required
-                class="w-full px-3.5 py-2.5 bg-ios-bg border-none rounded-xl text-ios-text focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:bg-white transition-all"
+                class="w-full"
               />
               <p class="mt-1 text-xs text-ios-text/50">
                 {{ t("accountManagement.passwordStrength") }}
@@ -66,7 +66,7 @@
                 type="password"
                 autocomplete="new-password"
                 required
-                class="w-full px-3.5 py-2.5 bg-ios-bg border-none rounded-xl text-ios-text focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:bg-white transition-all"
+                class="w-full"
               />
             </div>
 
@@ -81,18 +81,14 @@
           </div>
 
           <div class="flex justify-end gap-3 mt-6">
-            <button
-              type="button"
-              class="px-5 py-2 rounded-full text-[13px] font-semibold text-ios-text/60 bg-ios-bg hover:bg-ios-separator transition-colors"
-              @click="close"
-            >
+            <button type="button" class="btn-secondary btn-sm" @click="close">
               {{ t("users.modal.cancel") }}
             </button>
             <button
               type="submit"
               data-testid="reset-password-submit"
               :disabled="saving"
-              class="px-5 py-2 rounded-full text-[13px] font-semibold bg-ios-orange text-white hover:opacity-90 transition-opacity disabled:opacity-50"
+              class="btn-primary btn-sm"
             >
               {{
                 saving

@@ -1,14 +1,14 @@
 <template>
   <div class="space-y-4">
     <!-- Compose -->
-    <section class="rounded-3xl bg-white p-5 shadow-ios-card">
+    <section class="ui-panel p-5">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-[17px] font-semibold text-ios-text">
+        <h2 class="text-base font-semibold text-ios-text">
           {{ t("broadcasts.compose.heading") }}
         </h2>
         <span
           data-testid="broadcast-quota"
-          class="inline-flex rounded-full px-3 py-1 text-[12px] font-semibold"
+          class="inline-flex rounded-full px-3 py-1 text-xs font-semibold"
           :class="
             remainingQuota > 0
               ? 'bg-ios-blue-soft text-ios-blue-deep'
@@ -28,12 +28,12 @@
 
       <label class="mt-4 block">
         <span class="flex items-baseline justify-between gap-2">
-          <span class="text-[12px] font-medium text-ios-secondary">
+          <span class="text-xs font-medium text-ios-secondary">
             {{ t("broadcasts.compose.titleLabel") }}
           </span>
           <span
             data-testid="broadcast-title-counter"
-            class="text-[12px] tabular-nums text-ios-tertiary"
+            class="text-xs tabular-nums text-ios-tertiary"
           >
             {{ title.length }} / {{ TITLE_MAX }}
           </span>
@@ -44,18 +44,18 @@
           type="text"
           :maxlength="TITLE_MAX"
           :placeholder="t('broadcasts.compose.titlePlaceholder')"
-          class="mt-1 w-full rounded-2xl bg-ios-bg px-3 py-2.5 text-[14px] text-ios-text outline-none focus:ring-2 focus:ring-ios-blue"
+          class="mt-1 w-full"
         />
       </label>
 
       <label class="mt-3 block">
         <span class="flex items-baseline justify-between gap-2">
-          <span class="text-[12px] font-medium text-ios-secondary">
+          <span class="text-xs font-medium text-ios-secondary">
             {{ t("broadcasts.compose.bodyLabel") }}
           </span>
           <span
             data-testid="broadcast-body-counter"
-            class="text-[12px] tabular-nums text-ios-tertiary"
+            class="text-xs tabular-nums text-ios-tertiary"
           >
             {{ body.length }} / {{ BODY_MAX }}
           </span>
@@ -66,12 +66,12 @@
           rows="3"
           :maxlength="BODY_MAX"
           :placeholder="t('broadcasts.compose.bodyPlaceholder')"
-          class="mt-1 w-full resize-none rounded-2xl bg-ios-bg px-3 py-2.5 text-[14px] leading-relaxed text-ios-text outline-none focus:ring-2 focus:ring-ios-blue"
+          class="mt-1 w-full resize-none"
         />
       </label>
 
       <label class="mt-3 block">
-        <span class="text-[12px] font-medium text-ios-secondary">
+        <span class="text-xs font-medium text-ios-secondary">
           {{ t("broadcasts.compose.urlLabel") }}
         </span>
         <input
@@ -80,9 +80,9 @@
           type="text"
           maxlength="2048"
           :placeholder="t('broadcasts.compose.urlPlaceholder')"
-          class="mt-1 w-full rounded-2xl bg-ios-bg px-3 py-2.5 text-[14px] text-ios-text outline-none focus:ring-2 focus:ring-ios-blue"
+          class="mt-1 w-full"
         />
-        <span class="mt-1 block text-[12px] text-ios-secondary">
+        <span class="mt-1 block text-xs text-ios-secondary">
           {{ t("broadcasts.compose.urlHint") }}
         </span>
       </label>
@@ -98,15 +98,13 @@
           v-model="includeMarketFollowers"
           data-testid="broadcast-include-market"
           type="checkbox"
-          class="mt-0.5 h-4 w-4 shrink-0 rounded accent-ios-blue"
+          class="mt-0.5 shrink-0"
         />
         <span>
-          <span class="block text-[13px] font-semibold text-ios-text">
+          <span class="block text-sm font-semibold text-ios-text">
             {{ t("broadcasts.compose.includeMarket") }}
           </span>
-          <span
-            class="mt-0.5 block text-[12px] leading-relaxed text-ios-secondary"
-          >
+          <span class="mt-0.5 block text-xs leading-relaxed text-ios-secondary">
             {{ t("broadcasts.compose.includeMarketHint") }}
           </span>
         </span>
@@ -115,7 +113,7 @@
       <p
         v-if="rateLimitMessage"
         data-testid="broadcast-rate-limited"
-        class="mt-3 rounded-2xl bg-ios-orange-soft px-3 py-2 text-[13px] text-ios-orange-deep"
+        class="mt-3 rounded-2xl bg-ios-orange-soft px-3 py-2 text-sm text-ios-orange-deep"
       >
         {{ rateLimitMessage }}
       </p>
@@ -125,7 +123,7 @@
           type="button"
           data-testid="broadcast-submit"
           :disabled="!canCompose"
-          class="rounded-full bg-ios-blue px-5 py-2.5 text-[14px] font-semibold text-white transition-transform duration-200 ease-out active:scale-95 disabled:opacity-40"
+          class="btn-primary"
           @click="openConfirm"
         >
           {{ t("broadcasts.compose.submit") }}
@@ -138,23 +136,23 @@
     <section
       v-if="isConfirming"
       data-testid="broadcast-confirm-panel"
-      class="rounded-3xl bg-white p-5 shadow-ios-card"
+      class="ui-panel p-5"
     >
-      <h3 class="text-[15px] font-semibold text-ios-text">
+      <h3 class="text-sm font-semibold text-ios-text">
         {{ t("broadcasts.confirm.heading") }}
       </h3>
-      <p class="mt-2 text-[14px] leading-relaxed text-ios-text">
+      <p class="mt-2 text-sm leading-relaxed text-ios-text">
         {{ confirmAudienceText }}
       </p>
-      <p class="mt-1 text-[13px] text-ios-secondary">
+      <p class="mt-1 text-sm text-ios-secondary">
         {{ t("broadcasts.confirm.irreversible") }}
       </p>
       <div class="mt-3 rounded-2xl bg-ios-bg p-3">
-        <p class="text-[14px] font-semibold text-ios-text">
+        <p class="text-sm font-semibold text-ios-text">
           {{ trimmedTitle }}
         </p>
         <p
-          class="mt-1 whitespace-pre-line text-[13px] leading-relaxed text-ios-secondary"
+          class="mt-1 whitespace-pre-line text-sm leading-relaxed text-ios-secondary"
         >
           {{ trimmedBody }}
         </p>
@@ -163,7 +161,7 @@
         <button
           type="button"
           data-testid="broadcast-cancel"
-          class="rounded-full bg-ios-bg px-4 py-2.5 text-[14px] font-semibold text-ios-text transition-transform duration-200 ease-out active:scale-95"
+          class="btn-secondary"
           @click="isConfirming = false"
         >
           {{ t("broadcasts.confirm.cancel") }}
@@ -172,7 +170,7 @@
           type="button"
           data-testid="broadcast-confirm"
           :disabled="isSending"
-          class="rounded-full bg-ios-blue px-5 py-2.5 text-[14px] font-semibold text-white transition-transform duration-200 ease-out active:scale-95 disabled:opacity-40"
+          class="btn-primary"
           @click="submit"
         >
           {{
@@ -185,12 +183,8 @@
     </section>
 
     <!-- Result -->
-    <section
-      v-if="result"
-      data-testid="broadcast-result"
-      class="rounded-3xl bg-white p-5 shadow-ios-card"
-    >
-      <h3 class="text-[15px] font-semibold text-ios-green-deep">
+    <section v-if="result" data-testid="broadcast-result" class="ui-panel p-5">
+      <h3 class="text-sm font-semibold text-ios-green-deep">
         {{ t("broadcasts.result.heading") }}
       </h3>
       <dl class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -199,36 +193,33 @@
           :key="cell.key"
           class="rounded-2xl bg-ios-bg p-3"
         >
-          <dt class="text-[12px] text-ios-secondary">{{ cell.label }}</dt>
+          <dt class="text-xs text-ios-secondary">{{ cell.label }}</dt>
           <dd
             :data-testid="`broadcast-result-${cell.key}`"
-            class="mt-1 text-[22px] font-bold tabular-nums leading-none text-ios-text"
+            class="mt-1 text-2xl font-bold tabular-nums leading-none text-ios-text"
           >
             {{ cell.value }}
           </dd>
         </div>
       </dl>
-      <p class="mt-3 text-[12px] leading-relaxed text-ios-secondary">
+      <p class="mt-3 text-xs leading-relaxed text-ios-secondary">
         {{ t("broadcasts.result.note") }}
       </p>
     </section>
 
     <!-- History -->
-    <section class="rounded-3xl bg-white p-5 shadow-ios-card">
-      <h2 class="text-[17px] font-semibold text-ios-text">
+    <section class="ui-panel p-5">
+      <h2 class="text-base font-semibold text-ios-text">
         {{ t("broadcasts.history.heading") }}
       </h2>
 
-      <p
-        v-if="isLoading"
-        class="mt-4 text-center text-[14px] text-ios-secondary"
-      >
+      <p v-if="isLoading" class="mt-4 text-center text-sm text-ios-secondary">
         {{ t("common.loading") }}
       </p>
       <p
         v-else-if="history.length === 0"
         data-testid="broadcast-history-empty"
-        class="mt-4 text-center text-[14px] text-ios-secondary"
+        class="mt-4 text-center text-sm text-ios-secondary"
       >
         {{ t("broadcasts.history.empty") }}
       </p>
@@ -241,10 +232,10 @@
           class="rounded-2xl bg-ios-bg p-4"
         >
           <div class="flex flex-wrap items-start justify-between gap-2">
-            <p class="text-[14px] font-semibold text-ios-text">
+            <p class="text-sm font-semibold text-ios-text">
               {{ item.title }}
             </p>
-            <p class="text-[12px] text-ios-secondary">
+            <p class="text-xs text-ios-secondary">
               {{
                 t("broadcasts.history.sentAt", {
                   time: formatDateTime(item.createdAt),
@@ -253,18 +244,18 @@
             </p>
           </div>
           <p
-            class="mt-1 whitespace-pre-line text-[13px] leading-relaxed text-ios-text"
+            class="mt-1 whitespace-pre-line text-sm leading-relaxed text-ios-text"
           >
             {{ item.body }}
           </p>
-          <p v-if="item.url" class="mt-1.5 text-[12px] text-ios-blue-deep">
+          <p v-if="item.url" class="mt-1.5 text-xs text-ios-blue-deep">
             {{ t("broadcasts.history.linkLabel") }}: {{ item.url }}
           </p>
           <div class="mt-2 flex flex-wrap gap-1.5">
             <span
               v-for="cell in historyCells(item)"
               :key="cell.key"
-              class="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[12px] text-ios-text"
+              class="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs text-ios-text"
             >
               {{ cell.label }}
               <span class="font-semibold tabular-nums">{{ cell.value }}</span>
@@ -277,7 +268,7 @@
         v-if="pagination && pagination.totalPages > 1"
         class="mt-4 flex flex-wrap items-center justify-between gap-3"
       >
-        <p class="text-[12px] text-ios-secondary">
+        <p class="text-xs text-ios-secondary">
           {{
             t("broadcasts.history.pagination", {
               page: pagination.page,
@@ -291,7 +282,7 @@
             type="button"
             data-testid="broadcast-history-prev"
             :disabled="page <= 1 || isLoading"
-            class="rounded-full bg-ios-bg px-4 py-2 text-[13px] font-semibold text-ios-text transition-transform duration-200 ease-out active:scale-95 disabled:opacity-40"
+            class="btn-secondary btn-sm"
             @click="goToPage(page - 1)"
           >
             {{ t("broadcasts.history.prev") }}
@@ -300,7 +291,7 @@
             type="button"
             data-testid="broadcast-history-next"
             :disabled="page >= pagination.totalPages || isLoading"
-            class="rounded-full bg-ios-bg px-4 py-2 text-[13px] font-semibold text-ios-text transition-transform duration-200 ease-out active:scale-95 disabled:opacity-40"
+            class="btn-secondary btn-sm"
             @click="goToPage(page + 1)"
           >
             {{ t("broadcasts.history.next") }}

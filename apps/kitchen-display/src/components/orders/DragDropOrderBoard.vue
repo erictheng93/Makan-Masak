@@ -3,7 +3,7 @@
     <div class="grid grid-cols-3 gap-2 md:hidden">
       <button
         type="button"
-        class="min-h-[44px] rounded-xl px-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-orange"
+        class="min-h-[44px] rounded-xl px-2 text-sm font-semibold transition-colors"
         :class="
           selectedStatus === 'pending'
             ? 'bg-orange-700 text-white'
@@ -16,7 +16,7 @@
       </button>
       <button
         type="button"
-        class="min-h-[44px] rounded-xl px-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+        class="min-h-[44px] rounded-xl px-2 text-sm font-semibold transition-colors"
         :class="
           selectedStatus === 'preparing'
             ? 'bg-blue-700 text-white'
@@ -29,7 +29,7 @@
       </button>
       <button
         type="button"
-        class="min-h-[44px] rounded-xl px-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-green"
+        class="min-h-[44px] rounded-xl px-2 text-sm font-semibold transition-colors"
         :class="
           selectedStatus === 'ready'
             ? 'bg-green-700 text-white'
@@ -88,7 +88,7 @@
 
         <div
           v-if="pendingOrders.length === 0"
-          class="empty-state text-center py-8 text-ios-label-secondary"
+          class="empty-state text-center py-8 text-ios-secondary"
         >
           <Clock class="w-10 h-10 mx-auto mb-2 text-ios-orange opacity-30" />
           <p class="text-sm">{{ t("kanban.pendingEmpty") }}</p>
@@ -145,7 +145,7 @@
 
         <div
           v-if="preparingOrders.length === 0"
-          class="empty-state text-center py-8 text-ios-label-secondary"
+          class="empty-state text-center py-8 text-ios-secondary"
         >
           <Flame class="w-10 h-10 mx-auto mb-2 text-ios-blue opacity-30" />
           <p class="text-sm">{{ t("kanban.preparingEmpty") }}</p>
@@ -202,7 +202,7 @@
 
         <div
           v-if="readyOrders.length === 0"
-          class="empty-state text-center py-8 text-ios-label-secondary"
+          class="empty-state text-center py-8 text-ios-secondary"
         >
           <CheckCircle
             class="w-10 h-10 mx-auto mb-2 text-ios-green opacity-30"

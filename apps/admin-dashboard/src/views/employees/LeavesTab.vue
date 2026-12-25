@@ -35,7 +35,7 @@
            never enable and the dialog gave no clue why (#307). -->
       <button
         data-testid="leaves-apply"
-        class="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold bg-primary-700 text-white hover:bg-primary-800 transition-colors shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
+        class="btn-primary"
         :disabled="leaveTypes.length === 0"
         :title="leaveTypes.length === 0 ? t('leaves.manage.noTypesHint') : ''"
         @click="showRequestDialog = true"
@@ -58,10 +58,7 @@
       class="bg-ios-red/10 rounded-2xl px-4 py-3 text-sm text-ios-red"
     >
       {{ error }}
-      <button
-        class="ml-2 underline text-ios-red/70 hover:text-ios-red"
-        @click="loadData"
-      >
+      <button class="btn-ghost text-ios-red ml-2" @click="loadData">
         {{ t("leaves.manage.retry") }}
       </button>
     </div>
@@ -101,7 +98,7 @@
         <div
           v-if="leaveTypes.length === 0"
           data-testid="leaves-no-types"
-          class="ui-panel bg-white rounded-2xl shadow-sm px-5 py-6 text-center"
+          class="ui-panel px-5 py-6 text-center"
         >
           <p class="text-ios-text font-semibold">
             {{ t("leaves.manage.noTypes") }}
@@ -111,10 +108,7 @@
           </p>
         </div>
 
-        <div
-          v-else
-          class="ui-panel bg-white rounded-2xl shadow-sm divide-y divide-ios-separator"
-        >
+        <div v-else class="ui-panel divide-y divide-ios-separator">
           <div
             v-for="type in leaveTypes"
             :key="type.id"
@@ -137,7 +131,7 @@
             </div>
             <button
               :data-testid="`leave-type-delete-${type.id}`"
-              class="text-xs text-ios-red hover:underline"
+              class="ui-link text-ios-red"
               @click="handleDeleteType(type)"
             >
               {{ t("common.delete") }}
@@ -146,7 +140,7 @@
         </div>
 
         <form
-          class="ui-panel bg-white rounded-2xl shadow-sm px-5 py-4 space-y-3"
+          class="ui-panel px-5 py-4 space-y-3"
           @submit.prevent="handleCreateType"
         >
           <p class="text-sm font-semibold text-ios-text">
@@ -165,7 +159,7 @@
                 data-testid="leave-type-code"
                 required
                 maxlength="20"
-                class="w-full px-3 py-2 rounded-xl bg-ios-bg text-sm"
+                class="w-full"
               />
               <p class="text-xs text-ios-text/70 mt-1">
                 {{ t("leaves.manage.codeHint") }}
@@ -183,7 +177,7 @@
                 data-testid="leave-type-name"
                 required
                 maxlength="50"
-                class="w-full px-3 py-2 rounded-xl bg-ios-bg text-sm"
+                class="w-full"
               />
             </div>
             <div>
@@ -196,7 +190,7 @@
                 id="leavestab-field-3"
                 v-model="typeForm.accrualType"
                 data-testid="leave-type-accrual"
-                class="w-full px-3 py-2 rounded-xl bg-ios-bg text-sm"
+                class="w-full"
               >
                 <option value="yearly">
                   {{ t("leaves.manage.accrualYearly") }}
@@ -222,7 +216,7 @@
                 type="number"
                 min="0"
                 step="0.5"
-                class="w-full px-3 py-2 rounded-xl bg-ios-bg text-sm"
+                class="w-full"
               />
             </div>
           </div>
@@ -238,7 +232,7 @@
             type="submit"
             data-testid="leave-type-save"
             :disabled="isSavingType"
-            class="px-4 py-2 rounded-full text-sm font-semibold bg-primary-700 text-white disabled:opacity-40"
+            class="btn-primary"
           >
             {{ t("leaves.manage.save") }}
           </button>

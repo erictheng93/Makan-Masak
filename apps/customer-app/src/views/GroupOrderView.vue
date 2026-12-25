@@ -365,7 +365,7 @@ onUnmounted(() => {
         </p>
         <button
           type="button"
-          class="mt-5 rounded-full bg-ios-blue px-5 py-2.5 text-sm font-semibold text-white transition-all duration-200 active:scale-[0.98]"
+          class="btn-primary mt-5"
           @click="router.push('/')"
         >
           {{ t("common.home") }}
@@ -404,7 +404,7 @@ onUnmounted(() => {
                 type="text"
                 maxlength="50"
                 autocomplete="name"
-                class="mt-2 block w-full rounded-xl border-0 bg-ios-bg px-4 py-3 text-ios-text transition-all duration-200 placeholder:text-ios-tertiary focus:bg-white focus:ring-2 focus:ring-ios-blue/30"
+                class="mt-2 w-full"
                 :placeholder="t('groupJoin.namePlaceholder')"
               />
             </label>
@@ -418,7 +418,7 @@ onUnmounted(() => {
             <div class="flex gap-2">
               <button
                 type="button"
-                class="flex-1 rounded-full bg-ios-bg px-4 py-2.5 text-sm font-semibold text-ios-secondary transition-all duration-200 active:scale-[0.98]"
+                class="btn-secondary flex-1"
                 @click="isRenaming = false"
               >
                 {{ t("common.cancel") }}
@@ -426,7 +426,7 @@ onUnmounted(() => {
               <button
                 data-testid="group-rename-save"
                 type="submit"
-                class="flex-1 rounded-full bg-ios-blue px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 active:scale-[0.98] disabled:opacity-60"
+                class="btn-primary flex-1"
                 :disabled="isSavingName"
               >
                 {{ t("common.save") }}
@@ -445,7 +445,7 @@ onUnmounted(() => {
             <button
               data-testid="group-rename-button"
               type="button"
-              class="flex-shrink-0 rounded-full bg-ios-blue/10 px-4 py-2 text-sm font-semibold text-ios-blue transition-all duration-200 active:scale-[0.98]"
+              class="btn-secondary flex-shrink-0"
               @click="startRename"
             >
               {{ t("group.rename") }}
@@ -481,7 +481,7 @@ onUnmounted(() => {
                   v-if="!member.isHost && confirmingRemoveId !== member.id"
                   :data-testid="`remove-member-${member.id}`"
                   type="button"
-                  class="flex-shrink-0 rounded-full bg-ios-red/10 px-3 py-1.5 text-xs font-semibold text-ios-red transition-all duration-200 active:scale-[0.98]"
+                  class="btn-secondary btn-sm text-ios-red flex-shrink-0"
                   @click="confirmingRemoveId = member.id"
                 >
                   {{ t("group.removeMember") }}
@@ -506,7 +506,7 @@ onUnmounted(() => {
                 <div class="mt-2 flex gap-2">
                   <button
                     type="button"
-                    class="flex-1 rounded-full bg-ios-bg px-3 py-2 text-xs font-semibold text-ios-secondary transition-all duration-200 active:scale-[0.98]"
+                    class="btn-secondary btn-sm flex-1"
                     @click="confirmingRemoveId = null"
                   >
                     {{ t("common.cancel") }}
@@ -514,7 +514,7 @@ onUnmounted(() => {
                   <button
                     :data-testid="`confirm-remove-${member.id}`"
                     type="button"
-                    class="flex-1 rounded-full bg-ios-red px-3 py-2 text-xs font-semibold text-white transition-all duration-200 active:scale-[0.98] disabled:opacity-60"
+                    class="btn-danger btn-sm flex-1"
                     :disabled="removingMemberId === member.id"
                     @click="removeMember(member.id)"
                   >
@@ -570,7 +570,7 @@ onUnmounted(() => {
           <button
             data-testid="group-order-tracking"
             type="button"
-            class="mt-4 w-full rounded-full bg-ios-blue px-4 py-3.5 text-base font-semibold text-white transition-all duration-200 active:scale-[0.98]"
+            class="btn-primary btn-lg mt-4 w-full"
             @click="viewOrderTracking"
           >
             {{ t("group.viewOrderProgress") }}
@@ -581,7 +581,7 @@ onUnmounted(() => {
           v-if="!isLocked && !isCompleted && menuRoute"
           data-testid="group-order-menu-link"
           type="button"
-          class="mt-4 w-full rounded-full border border-ios-blue/25 bg-ios-blue/10 px-4 py-3.5 text-base font-semibold text-ios-blue transition-all duration-200 active:scale-[0.98]"
+          class="btn-secondary btn-lg mt-4 w-full"
           @click="router.push(menuRoute)"
         >
           {{ t("group.orderMore") }}

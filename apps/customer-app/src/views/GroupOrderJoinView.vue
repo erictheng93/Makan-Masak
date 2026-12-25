@@ -231,7 +231,7 @@ onMounted(() => {
         </p>
         <button
           type="button"
-          class="mt-4 rounded-full bg-ios-blue px-5 py-3 text-white"
+          class="btn-primary btn-lg mt-4"
           @click="router.push('/')"
         >
           {{ t("common.home") }}
@@ -250,7 +250,7 @@ onMounted(() => {
         <button
           data-testid="join-retry-button"
           type="button"
-          class="mt-5 rounded-full bg-ios-blue px-5 py-2.5 text-sm font-semibold text-white transition-all duration-200 active:scale-[0.98]"
+          class="btn-primary mt-5"
           @click="start"
         >
           {{ t("groupJoin.retry") }}
@@ -308,7 +308,7 @@ onMounted(() => {
             <input
               v-model="memberName"
               data-testid="join-name-input"
-              class="mt-2 block w-full rounded-xl border-0 bg-ios-bg px-4 py-3 text-ios-text transition-all duration-200 placeholder:text-ios-tertiary focus:bg-white focus:ring-2 focus:ring-ios-blue/30"
+              class="mt-2 w-full"
               autocomplete="name"
               type="text"
               :placeholder="t('groupJoin.namePlaceholder')"
@@ -320,7 +320,7 @@ onMounted(() => {
           <button
             data-testid="join-submit-button"
             type="button"
-            class="w-full rounded-full bg-ios-blue px-4 py-3.5 text-base font-semibold text-white transition-all duration-200 active:scale-[0.98] disabled:opacity-60 disabled:active:scale-100"
+            class="btn-primary btn-lg w-full"
             :disabled="isJoining"
             @click="submitJoin"
           >

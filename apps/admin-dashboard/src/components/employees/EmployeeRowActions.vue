@@ -4,7 +4,7 @@
       v-for="a in actions"
       :key="a.key"
       type="button"
-      class="inline-flex items-center justify-center rounded-lg disabled:opacity-40 disabled:cursor-not-allowed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+      class="btn-ghost btn-icon"
       :class="[compact ? 'w-11 h-11' : 'p-1.5', a.class]"
       :title="a.label"
       :aria-label="a.label"

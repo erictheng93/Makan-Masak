@@ -177,7 +177,7 @@ function handleClose() {
           <button
             :aria-label="t('common.close')"
             :disabled="isExporting"
-            class="text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+            class="btn-ghost btn-icon"
             @click="handleClose"
           >
             <XMarkIcon class="w-6 h-6" />
@@ -261,10 +261,7 @@ function handleClose() {
               <label class="block text-sm font-medium text-gray-700 mb-2">
                 {{ t("exportReport.dataType") }}
               </label>
-              <select
-                v-model="exportOptions.dataType"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-              >
+              <select v-model="exportOptions.dataType" class="w-full">
                 <option
                   v-for="(label, value) in dataTypeLabels"
                   :key="value"
@@ -284,7 +281,7 @@ function handleClose() {
                 <input
                   v-model="exportOptions.startDate"
                   type="date"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  class="w-full"
                 />
               </div>
               <div>
@@ -294,7 +291,7 @@ function handleClose() {
                 <input
                   v-model="exportOptions.endDate"
                   type="date"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  class="w-full"
                 />
               </div>
             </div>
@@ -302,21 +299,13 @@ function handleClose() {
             <!-- 包含選項 -->
             <div class="space-y-2">
               <label class="flex items-center">
-                <input
-                  v-model="exportOptions.includeSummary"
-                  type="checkbox"
-                  class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                />
+                <input v-model="exportOptions.includeSummary" type="checkbox" />
                 <span class="ml-2 text-sm text-gray-700">{{
                   t("exportReport.includeSummary")
                 }}</span>
               </label>
               <label class="flex items-center">
-                <input
-                  v-model="exportOptions.includeDetails"
-                  type="checkbox"
-                  class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                />
+                <input v-model="exportOptions.includeDetails" type="checkbox" />
                 <span class="ml-2 text-sm text-gray-700">{{
                   t("exportReport.includeDetails")
                 }}</span>
@@ -325,7 +314,6 @@ function handleClose() {
                 <input
                   v-model="exportOptions.includeCharts"
                   type="checkbox"
-                  class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                   :disabled="exportOptions.format !== 'pdf'"
                 />
                 <span class="ml-2 text-sm text-gray-700">
@@ -355,7 +343,7 @@ function handleClose() {
                   }}</label>
                   <select
                     v-model="exportOptions.pdfOptions.orientation"
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                    class="w-full"
                   >
                     <option value="portrait">
                       {{ t("exportReport.portrait") }}
@@ -371,7 +359,7 @@ function handleClose() {
                   }}</label>
                   <select
                     v-model="exportOptions.pdfOptions.pageSize"
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                    class="w-full"
                   >
                     <option value="a4">A4</option>
                     <option value="letter">Letter</option>
@@ -384,7 +372,6 @@ function handleClose() {
                   <input
                     v-model="exportOptions.pdfOptions.includePageNumbers"
                     type="checkbox"
-                    class="w-4 h-4 text-blue-600 border-gray-300 rounded"
                   />
                   <span class="ml-2 text-sm text-gray-700">{{
                     t("exportReport.includePageNumbers")
@@ -442,7 +429,7 @@ function handleClose() {
         >
           <button
             :disabled="isExporting"
-            class="px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-lg disabled:opacity-50"
+            class="btn-ghost"
             @click="handleClose"
           >
             {{ t("common.cancel") }}

@@ -1,6 +1,6 @@
 <template>
   <div class="ui-page space-y-6">
-    <h1 class="ui-page-heading text-2xl font-semibold text-ios-text">
+    <h1 class="ui-page-heading">
       {{ t("marketOpenReport.pageTitle") }}
     </h1>
     <label
@@ -11,7 +11,7 @@
       <select
         v-model="marketId"
         data-testid="open-report-market"
-        class="ui-panel mt-1 block rounded-full bg-white px-4 py-2 text-sm text-ios-text shadow-ios-card"
+        class="ui-panel mt-1"
       >
         <option v-for="m in memberships" :key="m.marketId" :value="m.marketId">
           {{ m.market.name }}

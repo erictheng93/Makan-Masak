@@ -97,10 +97,7 @@ const recentIssues = computed(() => {
           <h2 class="text-lg font-semibold text-gray-900">
             {{ t("dashboard.health.title") }}
           </h2>
-          <RouterLink
-            to="/health"
-            class="text-sm text-primary-600 hover:text-primary-700"
-          >
+          <RouterLink to="/health" class="ui-link">
             {{ t("common.viewAll") }}
           </RouterLink>
         </div>
@@ -204,10 +201,7 @@ const recentIssues = computed(() => {
                 {{ t("dashboard.pending.waitingProvision") }}
               </p>
             </div>
-            <RouterLink
-              :to="`/tenants/${tenant.id}`"
-              class="text-sm text-primary-600 hover:text-primary-700"
-            >
+            <RouterLink :to="`/tenants/${tenant.id}`" class="ui-link">
               {{ t("dashboard.pending.handle") }}
             </RouterLink>
           </div>
@@ -242,10 +236,7 @@ const recentIssues = computed(() => {
                 }}
               </p>
             </div>
-            <RouterLink
-              :to="`/tenants/${issue.tenantId}`"
-              class="text-sm text-primary-600 hover:text-primary-700"
-            >
+            <RouterLink :to="`/tenants/${issue.tenantId}`" class="ui-link">
               {{ t("common.view") }}
             </RouterLink>
           </div>
@@ -259,10 +250,7 @@ const recentIssues = computed(() => {
         <h2 class="text-lg font-semibold text-gray-900">
           {{ t("dashboard.recentTenants.title") }}
         </h2>
-        <RouterLink
-          to="/tenants"
-          class="text-sm text-primary-600 hover:text-primary-700"
-        >
+        <RouterLink to="/tenants" class="ui-link">
           {{ t("common.viewAll") }}
         </RouterLink>
       </div>
@@ -278,10 +266,7 @@ const recentIssues = computed(() => {
       >
         <BuildingStorefrontIcon class="mx-auto h-12 w-12 text-gray-400" />
         <p class="mt-2 text-sm text-gray-500">{{ t("tenants.empty.none") }}</p>
-        <RouterLink
-          to="/tenants"
-          class="mt-4 inline-flex items-center text-sm text-primary-600 hover:text-primary-700"
-        >
+        <RouterLink to="/tenants" class="ui-link mt-4">
           <ArrowTrendingUpIcon class="mr-1 h-4 w-4" />
           {{ t("tenants.create") }}
         </RouterLink>
@@ -339,7 +324,7 @@ const recentIssues = computed(() => {
                 <RouterLink
                   :to="`/tenants/${tenant.id}`"
                   :aria-label="`${t('common.view')} ${tenant.businessName}`"
-                  class="text-primary-600 hover:text-primary-700"
+                  class="ui-link"
                 >
                   {{ t("common.view") }}
                 </RouterLink>

@@ -1,11 +1,11 @@
 <template>
-  <div class="ui-page min-h-screen bg-gray-50 py-6">
+  <div class="ui-page min-h-screen bg-ios-bg py-6">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <!-- Header -->
       <div class="mb-8">
         <div class="ui-toolbar flex items-center justify-between">
           <div>
-            <h1 class="ui-page-heading text-3xl font-bold text-gray-900">
+            <h1 class="ui-page-heading">
               {{ t("monitoring.title") }}
             </h1>
             <p class="mt-2 text-sm text-gray-600">
@@ -39,7 +39,7 @@
             <!-- Refresh button -->
             <button
               :disabled="loading"
-              class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-700 hover:bg-primary-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-700 hover:bg-primary-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               data-testid="manual-refresh"
               @click="refreshAllData()"
             >
@@ -204,7 +204,7 @@
             <div
               v-for="metric in keyMetricsCards"
               :key="metric.id"
-              class="ui-panel bg-white overflow-hidden shadow rounded-lg"
+              class="ui-panel overflow-hidden"
             >
               <div class="p-5">
                 <div class="flex items-center">
@@ -271,7 +271,7 @@
             <div
               v-for="component in componentsStatus"
               :key="component.name"
-              class="ui-panel bg-white overflow-hidden shadow rounded-lg hover:shadow-md transition-shadow"
+              class="ui-panel overflow-hidden transition-shadow"
             >
               <div class="p-5">
                 <div class="ui-toolbar flex items-center justify-between mb-3">
@@ -355,7 +355,7 @@
 
         <!-- Alert Rules & Performance Report in Tabs -->
         <div class="mb-8">
-          <div class="ui-panel bg-white shadow rounded-lg">
+          <div class="ui-panel">
             <!-- Tabs -->
             <div class="border-b border-gray-200">
               <nav class="-mb-px flex space-x-8 px-6" aria-label="Tabs">
@@ -465,7 +465,7 @@
                               ? t('a11y.pauseRule')
                               : t('a11y.resumeRule')
                           "
-                          class="p-2 text-gray-400 hover:text-gray-600 rounded-md hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                          class="btn-ghost btn-icon"
                           @click="toggleAlertRule(rule)"
                         >
                           <component
@@ -475,7 +475,7 @@
                         </button>
                         <button
                           :aria-label="t('common.delete')"
-                          class="p-2 text-red-700 hover:text-red-700 rounded-md hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                          class="btn-ghost btn-icon text-ios-red"
                           @click="deleteAlert(rule.id)"
                         >
                           <TrashIcon class="w-5 h-5" />
@@ -513,7 +513,7 @@
                   </h3>
                   <select
                     v-model="reportDays"
-                    class="block w-40 pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md"
+                    class="w-40 pr-10"
                     @change="loadPerformanceReport"
                   >
                     <option :value="1">
@@ -721,7 +721,7 @@
                   <!-- Recommendations -->
                   <div
                     v-if="performanceReport.recommendations.length > 0"
-                    class="bg-blue-50 border-l-4 border-blue-400 p-4 rounded"
+                    class="bg-blue-50 p-4 rounded"
                   >
                     <div class="flex">
                       <div class="flex-shrink-0">

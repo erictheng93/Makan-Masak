@@ -71,7 +71,7 @@
             <span class="text-lg font-bold text-ios-text">{{
               getDay(schedule.workDate)
             }}</span>
-            <span class="text-[10px] text-ios-text/70">{{
+            <span class="text-xs text-ios-text/70">{{
               getMonth(schedule.workDate)
             }}</span>
           </div>

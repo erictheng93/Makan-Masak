@@ -146,7 +146,7 @@ const getTierClass = (tier: LicenseTier) => {
     <!-- 頁面標題 -->
     <div class="portal-heading ui-page-heading">
       <div>
-        <h1 class="text-2xl font-bold text-gray-900">
+        <h1>
           {{ t("licenses.title") }}
         </h1>
         <p class="mt-1 text-sm text-gray-500">{{ t("licenses.subtitle") }}</p>
@@ -240,7 +240,7 @@ const getTierClass = (tier: LicenseTier) => {
               <td>
                 <RouterLink
                   :to="`/tenants/${license.tenantId}`"
-                  class="font-medium text-primary-600 hover:text-primary-700"
+                  class="ui-link"
                 >
                   {{ license.tenantName }}
                 </RouterLink>
@@ -277,9 +277,9 @@ const getTierClass = (tier: LicenseTier) => {
                     upgrade(license.tenantId, license.tenantName, license.tier)
                   "
                   type="button"
-                  class="text-primary-600 hover:text-primary-700 font-medium text-sm"
+                  class="btn-ghost"
                 >
-                  <ArrowUpIcon class="h-4 w-4 inline mr-1" />
+                  <ArrowUpIcon class="h-4 w-4 inline" />
                   {{ t("licenses.upgrade") }}
                 </button>
               </td>

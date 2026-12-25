@@ -1,7 +1,7 @@
 <template>
   <div class="ui-page not-found-view">
     <div
-      class="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8"
+      class="min-h-screen flex items-center justify-center bg-ios-bg py-12 px-4 sm:px-6 lg:px-8"
     >
       <div class="max-w-md w-full space-y-8 text-center">
         <!-- 404 大字 -->
@@ -14,7 +14,7 @@
 
         <!-- 標題和描述 -->
         <div class="space-y-4">
-          <h1 class="ui-page-heading text-3xl font-bold text-gray-900">
+          <h1 class="ui-page-heading">
             {{ t("notFound.title") }}
           </h1>
           <p class="text-lg text-gray-600">
@@ -40,7 +40,7 @@
         <!-- 主要操作按鈕 -->
         <div class="flex flex-col sm:flex-row gap-3">
           <button
-            class="ui-panel flex-1 flex justify-center items-center px-6 py-3 border border-gray-300 rounded-lg shadow-sm bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
+            class="ui-panel flex-1 flex justify-center items-center px-6 py-3 border border-gray-300 rounded-lg shadow-sm bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
             @click="goBack"
           >
             <ArrowLeftIcon class="h-4 w-4 mr-2" />
@@ -48,7 +48,7 @@
           </button>
 
           <button
-            class="flex-1 flex justify-center items-center px-6 py-3 border border-transparent rounded-lg shadow-sm bg-primary-700 text-sm font-medium text-white hover:bg-primary-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
+            class="flex-1 flex justify-center items-center px-6 py-3 border border-transparent rounded-lg shadow-sm bg-primary-700 text-sm font-medium text-white hover:bg-primary-800 transition-colors"
             @click="goHome"
           >
             <HomeIcon class="h-4 w-4 mr-2" />
@@ -101,14 +101,11 @@
                     v-model="searchQuery"
                     type="text"
                     :placeholder="t('notFound.searchPlaceholder')"
-                    class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+                    class="w-full pl-10"
                     @keyup.enter="performSearch"
                   />
                 </div>
-                <button
-                  class="mt-2 w-full px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors text-sm font-medium"
-                  @click="performSearch"
-                >
+                <button class="btn-primary mt-2 w-full" @click="performSearch">
                   {{ t("notFound.search") }}
                 </button>
               </div>
@@ -122,17 +119,11 @@
             {{ t("notFound.persistentIssue") }}
           </p>
           <div class="flex justify-center space-x-6 text-sm">
-            <a
-              href="mailto:support@makanmasak.com"
-              class="text-blue-700 hover:text-blue-800 transition-colors flex items-center"
-            >
+            <a href="mailto:support@makanmasak.com" class="ui-link">
               <EnvelopeIcon class="h-4 w-4 mr-1" />
               {{ t("notFound.techSupport") }}
             </a>
-            <a
-              href="tel:+60123456789"
-              class="text-blue-700 hover:text-blue-800 transition-colors flex items-center"
-            >
+            <a href="tel:+60123456789" class="ui-link">
               <PhoneIcon class="h-4 w-4 mr-1" />
               {{ t("notFound.contactPhone") }}
             </a>

@@ -52,7 +52,7 @@
         rows="3"
         :maxlength="CONTENT_MAX_LENGTH"
         :placeholder="t('review.contentPlaceholder')"
-        class="w-full rounded-2xl border-0 bg-ios-bg px-4 py-3 text-sm text-ios-text placeholder:text-ios-tertiary transition-all duration-200 focus:bg-white focus:ring-2 focus:ring-ios-blue/30"
+        class="w-full"
       />
       <p class="text-right text-xs text-ios-tertiary">
         {{
@@ -116,7 +116,7 @@
         type="submit"
         data-testid="order-review-submit"
         :disabled="!canSubmit"
-        class="flex-1 rounded-full bg-ios-blue px-4 py-3 text-sm font-semibold text-white transition-transform duration-200 ease-out active:scale-[0.98] disabled:opacity-40"
+        class="btn-primary btn-lg flex-1"
         @click.prevent="handleSubmit"
       >
         {{ isSubmitting ? t("review.submitting") : t("review.submit") }}
@@ -124,7 +124,7 @@
       <button
         type="button"
         data-testid="order-review-cancel"
-        class="rounded-full bg-ios-bg px-4 py-3 text-sm font-semibold text-ios-secondary transition-transform duration-200 ease-out active:scale-[0.98]"
+        class="btn-secondary btn-lg"
         @click="emit('cancel')"
       >
         {{ t("review.cancel") }}

@@ -3,14 +3,14 @@
     <!-- 頁面標題 -->
     <div class="ui-toolbar flex justify-between items-center mb-8">
       <div>
-        <h1 class="ui-page-heading text-2xl font-bold text-gray-900">
+        <h1 class="ui-page-heading">
           {{ t("settings.title") }}
         </h1>
         <p class="text-gray-600">{{ t("settings.subtitle") }}</p>
       </div>
       <div class="flex items-center space-x-3">
         <button
-          class="px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+          class="btn-secondary"
           data-testid="settings-reset"
           @click="resetToDefaults"
         >
@@ -18,7 +18,7 @@
         </button>
         <button
           :disabled="isSavingSettings"
-          class="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          class="btn-primary"
           data-testid="settings-save"
           @click="saveSettings"
         >
@@ -55,7 +55,7 @@
     <!-- 基本設定 -->
     <div v-show="activeTab === 'general'" class="space-y-8">
       <!-- 餐廳資訊 -->
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
+      <div class="ui-panel p-6">
         <h3 class="text-lg font-semibold text-gray-900 mb-4">
           {{ t("settings.general.restaurantInfo") }}
         </h3>
@@ -68,7 +68,7 @@
               v-model="settings.restaurant.name"
               data-testid="settings-restaurant-name"
               type="text"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              class="w-full"
             />
           </div>
           <div>
@@ -78,7 +78,7 @@
             <input
               v-model="settings.restaurant.phone"
               type="tel"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              class="w-full"
             />
           </div>
           <div class="md:col-span-2">
@@ -89,7 +89,7 @@
               v-model="settings.restaurant.address"
               rows="3"
               :placeholder="t('settings.general.restaurantAddressPlaceholder')"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              class="w-full"
             />
             <p v-if="hasTemporaryAddress" class="mt-2 text-sm text-amber-700">
               {{ t("settings.general.onboardingPlaceholderHint") }}
@@ -105,7 +105,7 @@
               type="text"
               maxlength="50"
               :placeholder="t('settings.general.cityPlaceholder')"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              class="w-full"
             />
           </div>
           <div>
@@ -119,7 +119,7 @@
               maxlength="50"
               required
               :placeholder="t('settings.general.districtPlaceholder')"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              class="w-full"
             />
             <p v-if="hasTemporaryDistrict" class="mt-2 text-sm text-amber-700">
               {{ t("settings.general.onboardingPlaceholderHint") }}
@@ -130,17 +130,9 @@
               t("settings.general.businessHours")
             }}</label>
             <div class="flex items-center space-x-2">
-              <input
-                v-model="settings.restaurant.openTime"
-                type="time"
-                class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              />
+              <input v-model="settings.restaurant.openTime" type="time" />
               <span class="text-gray-500">{{ t("settings.general.to") }}</span>
-              <input
-                v-model="settings.restaurant.closeTime"
-                type="time"
-                class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              />
+              <input v-model="settings.restaurant.closeTime" type="time" />
             </div>
           </div>
           <div>
@@ -156,7 +148,7 @@
             <select
               v-model="settings.restaurant.timezone"
               data-testid="settings-timezone"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              class="w-full"
             >
               <option value="Asia/Taipei">
                 {{ t("settings.general.timezones.taiwan") }}
@@ -185,7 +177,7 @@
       </div>
 
       <!-- 系統偏好 -->
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
+      <div class="ui-panel p-6">
         <h3 class="text-lg font-semibold text-gray-900 mb-4">
           {{ t("settings.general.systemPreferences") }}
         </h3>
@@ -199,10 +191,7 @@
                 {{ t("settings.general.languageDesc") }}
               </p>
             </div>
-            <select
-              v-model="settings.system.language"
-              class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            >
+            <select v-model="settings.system.language">
               <option value="zh-TW">繁體中文</option>
               <option value="zh-CN">简体中文</option>
               <option value="en-US">English</option>
@@ -224,7 +213,6 @@
             <select
               v-model="settings.system.currency"
               data-testid="settings-currency"
-              class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             >
               <option value="MYR">
                 {{ t("settings.general.currencies.myr") }}
@@ -247,10 +235,7 @@
                 {{ t("settings.general.autoLogoutDesc") }}
               </p>
             </div>
-            <select
-              v-model.number="settings.system.autoLogoutMinutes"
-              class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            >
+            <select v-model.number="settings.system.autoLogoutMinutes">
               <option value="30">{{ t("settings.general.minutes30") }}</option>
               <option value="60">{{ t("settings.general.hour1") }}</option>
               <option value="120">{{ t("settings.general.hours2") }}</option>
@@ -271,7 +256,7 @@
 
     <!-- 市場 / 商圈 -->
     <div v-show="activeTab === 'markets'" class="space-y-8">
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
+      <div class="ui-panel p-6">
         <div
           class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
         >
@@ -347,7 +332,7 @@
         </div>
       </div>
 
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
+      <div class="ui-panel p-6">
         <div
           class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
         >
@@ -360,15 +345,12 @@
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <RouterLink
-              :to="{ name: 'MarketOpenReport' }"
-              class="rounded-full px-3 py-2 text-sm font-medium text-ios-blue-deep hover:bg-ios-bg"
-            >
+            <RouterLink :to="{ name: 'MarketOpenReport' }" class="ui-link">
               {{ t("dashboard.marketOpenToday.report") }}
             </RouterLink>
             <button
               type="button"
-              class="px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors disabled:opacity-50"
+              class="btn-secondary"
               :disabled="isLoadingMarkets"
               @click="loadMarketSettings"
             >
@@ -452,7 +434,7 @@
         </div>
       </div>
 
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
+      <div class="ui-panel p-6">
         <h3 class="text-lg font-semibold text-gray-900">
           {{ t("settings.markets.requestsTitle") }}
         </h3>
@@ -505,7 +487,7 @@
         </div>
       </div>
 
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
+      <div class="ui-panel p-6">
         <h3 class="text-lg font-semibold text-gray-900">
           {{ t("settings.markets.requestTitle") }}
         </h3>
@@ -522,13 +504,13 @@
               v-model="marketJoinSearchQuery"
               type="search"
               data-testid="market-join-search"
-              class="mb-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              class="mb-2 w-full"
               :placeholder="t('settings.markets.searchPlaceholder')"
             />
             <select
               v-model="marketJoinForm.marketId"
               data-testid="market-join-select"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              class="w-full"
             >
               <option value="">
                 {{ t("settings.markets.selectPlaceholder") }}
@@ -602,7 +584,7 @@
               data-testid="market-join-message"
               rows="3"
               maxlength="500"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              class="w-full"
               :placeholder="t('settings.markets.messagePlaceholder')"
             />
           </div>
@@ -610,7 +592,7 @@
             <button
               type="button"
               data-testid="market-join-submit"
-              class="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              class="btn-primary"
               :disabled="isSubmittingMarketRequest || !marketJoinForm.marketId"
               @click="submitMarketJoinRequest"
             >
@@ -627,7 +609,7 @@
 
     <!-- 聯絡與 FAQ -->
     <div v-show="activeTab === 'contact'" class="space-y-8">
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
+      <div class="ui-panel p-6">
         <div class="ui-toolbar flex items-center justify-between gap-3">
           <div>
             <h3 class="text-lg font-semibold text-gray-900">
@@ -639,7 +621,7 @@
           </div>
           <button
             type="button"
-            class="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50"
+            class="btn-primary"
             :disabled="isSavingContactProfile"
             @click="saveContactProfile"
           >
@@ -663,7 +645,7 @@
               <input
                 v-model="contactProfile.messagingChannels[channel.key]"
                 type="url"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                class="w-full"
                 :placeholder="channel.placeholder"
               />
             </div>
@@ -676,7 +658,7 @@
               </h4>
               <button
                 type="button"
-                class="px-3 py-2 text-sm text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200"
+                class="btn-secondary"
                 @click="addContactFaq"
               >
                 {{ t("settings.contact.addFaq") }}
@@ -698,7 +680,7 @@
                 <div class="ui-toolbar flex justify-end">
                   <button
                     type="button"
-                    class="text-sm text-red-700 hover:text-red-700"
+                    class="btn-ghost text-ios-red"
                     @click="removeContactFaq(index)"
                   >
                     {{ t("settings.contact.removeFaq") }}
@@ -713,7 +695,7 @@
                       v-model="faq.question"
                       type="text"
                       maxlength="200"
-                      class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      class="w-full"
                     />
                   </div>
                   <div>
@@ -725,7 +707,7 @@
                       type="number"
                       min="0"
                       max="1000"
-                      class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      class="w-full"
                     />
                   </div>
                   <div class="md:col-span-4">
@@ -736,7 +718,7 @@
                       v-model="faq.answer"
                       rows="3"
                       maxlength="1000"
-                      class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      class="w-full"
                     />
                   </div>
                   <div class="md:col-span-3">
@@ -746,16 +728,12 @@
                     <input
                       v-model="faq.keywordsText"
                       type="text"
-                      class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      class="w-full"
                       :placeholder="t('settings.contact.keywordsPlaceholder')"
                     />
                   </div>
                   <label class="flex items-center gap-2 pt-7 text-sm">
-                    <input
-                      v-model="faq.isActive"
-                      type="checkbox"
-                      class="rounded border-gray-300 text-blue-700 focus:ring-blue-500"
-                    />
+                    <input v-model="faq.isActive" type="checkbox" />
                     {{ t("settings.contact.active") }}
                   </label>
                 </div>
@@ -785,7 +763,7 @@
     <!-- 訂單設定 -->
     <div v-show="activeTab === 'orders'" class="space-y-8">
       <!-- 訂單流程 -->
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
+      <div class="ui-panel p-6">
         <h3 class="text-lg font-semibold text-gray-900 mb-4">
           {{ t("settings.orders.title") }}
         </h3>
@@ -862,7 +840,7 @@
               type="number"
               min="5"
               max="60"
-              class="w-32 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              class="w-32"
             />
           </div>
 
@@ -908,7 +886,7 @@
                     type="number"
                     min="0"
                     :step="formCurrencyStep"
-                    class="w-32 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    class="w-32"
                     :placeholder="formCurrencyPlaceholder"
                   />
                 </div>
@@ -958,7 +936,7 @@
                   min="0"
                   max="100"
                   step="0.1"
-                  class="w-28 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  class="w-28"
                   placeholder="0"
                 />
                 <span class="text-gray-500">%</span>
@@ -980,7 +958,7 @@
                   min="0"
                   max="100"
                   step="0.1"
-                  class="w-28 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  class="w-28"
                   placeholder="0"
                 />
                 <span class="text-gray-500">%</span>
@@ -995,10 +973,7 @@
             <label class="block text-sm font-medium text-gray-700 mb-2">{{
               t("settings.orders.retentionDays")
             }}</label>
-            <select
-              v-model.number="settings.orders.retentionDays"
-              class="w-48 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            >
+            <select v-model.number="settings.orders.retentionDays" class="w-48">
               <option value="30">30 {{ t("settings.days") }}</option>
               <option value="90">90 {{ t("settings.days") }}</option>
               <option value="180">180 {{ t("settings.days") }}</option>
@@ -1009,7 +984,7 @@
       </div>
 
       <!-- 外帶/外送設定 -->
-      <div class="ui-panel bg-white rounded-xl shadow-sm p-6 mb-6">
+      <div class="ui-panel p-6 mb-6">
         <h3 class="text-lg font-bold text-gray-900 mb-1">
           {{ t("settings.delivery.title") }}
         </h3>
@@ -1107,7 +1082,7 @@
               min="0"
               :step="formCurrencyStep"
               :placeholder="formCurrencyPlaceholder"
-              class="w-24 px-3 py-2 border border-gray-300 rounded-lg text-sm text-right focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              class="w-24 text-right"
             />
           </div>
           <p class="text-xs text-gray-400 mt-1">
@@ -1126,7 +1101,7 @@
               type="number"
               min="1"
               max="120"
-              class="w-20 px-3 py-2 border border-gray-300 rounded-lg text-sm text-right focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              class="w-20 text-right"
             />
             <span class="text-gray-500">~</span>
             <input
@@ -1134,7 +1109,7 @@
               type="number"
               min="1"
               max="120"
-              class="w-20 px-3 py-2 border border-gray-300 rounded-lg text-sm text-right focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              class="w-20 text-right"
             />
             <span class="text-gray-500 text-sm">{{
               t("settings.minutes")
@@ -1144,7 +1119,7 @@
       </div>
 
       <!-- 桌台設定 -->
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
+      <div class="ui-panel p-6">
         <h3 class="text-lg font-semibold text-gray-900 mb-4">
           {{ t("settings.tables.title") }}
         </h3>
@@ -1157,7 +1132,7 @@
               v-model="settings.tables.prefix"
               type="text"
               maxlength="5"
-              class="w-32 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              class="w-32"
               placeholder="T"
             />
           </div>
@@ -1192,7 +1167,7 @@
               type="number"
               min="0"
               max="30"
-              class="w-32 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              class="w-32"
             />
           </div>
         </div>
@@ -1202,7 +1177,7 @@
     <!-- QR Code 設定 -->
     <div v-show="activeTab === 'qrcode'" class="space-y-8">
       <!-- 店家模式設定 -->
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
+      <div class="ui-panel p-6">
         <div class="ui-toolbar flex items-center justify-between mb-4">
           <div>
             <h3 class="text-lg font-semibold text-gray-900">
@@ -1250,7 +1225,7 @@
               type="text"
               maxlength="50"
               :placeholder="t('settings.qrcode.displayNameExample')"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              class="w-full"
             />
             <p class="text-xs text-gray-500 mt-1">
               {{ t("settings.qrcode.displayNameHint") }}
@@ -1266,7 +1241,7 @@
               rows="2"
               maxlength="100"
               :placeholder="t('settings.qrcode.instructionsExample')"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              class="w-full"
             />
             <p class="text-xs text-gray-500 mt-1">
               {{ t("settings.qrcode.instructionsHint") }}
@@ -1277,7 +1252,7 @@
           <div class="ui-toolbar flex justify-end pt-4">
             <button
               :disabled="isSavingShopSettings"
-              class="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              class="btn-primary"
               @click="saveShopSettings"
             >
               <span v-if="!isSavingShopSettings">{{
@@ -1312,10 +1287,7 @@
       </div>
 
       <!-- QR Code 管理 -->
-      <div
-        v-if="shopQR.enabled"
-        class="ui-panel bg-white rounded-lg shadow p-6"
-      >
+      <div v-if="shopQR.enabled" class="ui-panel p-6">
         <h3 class="text-lg font-semibold text-gray-900 mb-4">
           {{ t("settings.qrcode.management") }}
         </h3>
@@ -1344,7 +1316,7 @@
           </p>
           <button
             :disabled="isGeneratingQR"
-            class="px-6 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            class="btn-primary"
             @click="generateShopQR"
           >
             <span v-if="!isGeneratingQR">{{
@@ -1427,7 +1399,7 @@
                     {{ shopQrPayload }}
                   </code>
                   <button
-                    class="px-3 py-2 text-gray-700 bg-gray-100 rounded hover:bg-gray-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                    class="btn-secondary btn-icon"
                     :title="t('settings.qrcode.copy')"
                     :aria-label="t('settings.qrcode.copy')"
                     @click="copyQRCode"
@@ -1509,7 +1481,7 @@
 
                 <button
                   data-testid="shop-qr-print"
-                  class="px-4 py-2 text-gray-700 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors"
+                  class="btn-secondary"
                   @click="printShopQRCode"
                 >
                   <span class="flex items-center">
@@ -1532,7 +1504,7 @@
 
                 <button
                   :disabled="isRegeneratingQR"
-                  class="px-4 py-2 text-orange-700 bg-orange-50 border border-orange-200 rounded-lg hover:bg-orange-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="btn-secondary"
                   @click="regenerateShopQR"
                 >
                   <span v-if="!isRegeneratingQR" class="flex items-center">
@@ -1612,7 +1584,7 @@
     <!-- 通知設定 -->
     <div v-show="activeTab === 'notifications'" class="space-y-8">
       <!-- 音效通知 -->
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
+      <div class="ui-panel p-6">
         <h3 class="text-lg font-semibold text-gray-900 mb-4">
           {{ t("settings.notifications.soundTitle") }}
         </h3>
@@ -1666,7 +1638,7 @@
               }}</label>
               <select
                 v-model="settings.notifications.sound.newOrder"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                class="w-full"
               >
                 <option value="bell">
                   {{ t("settings.notifications.sounds.bell") }}
@@ -1689,7 +1661,7 @@
               }}</label>
               <select
                 v-model="settings.notifications.sound.complete"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                class="w-full"
               >
                 <option value="success">
                   {{ t("settings.notifications.sounds.success") }}
@@ -1711,10 +1683,7 @@
     </div>
 
     <!-- 桌面通知 -->
-    <div
-      v-show="activeTab === 'notifications'"
-      class="ui-panel bg-white rounded-lg shadow p-6"
-    >
+    <div v-show="activeTab === 'notifications'" class="ui-panel p-6">
       <h3 class="text-lg font-semibold text-gray-900 mb-4">
         {{ t("settings.notifications.desktopTitle") }}
       </h3>
@@ -1753,7 +1722,7 @@
               type="number"
               min="3"
               max="30"
-              class="w-32 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              class="w-32"
             />
           </div>
         </div>
@@ -1766,7 +1735,7 @@
     <ChangePasswordCard />
     <SignInMethodsCard v-if="authStore.user?.role === UserRole.OWNER" />
     <!-- 密碼政策 -->
-    <div class="ui-panel bg-white rounded-lg shadow p-6">
+    <div class="ui-panel p-6">
       <h3 class="text-lg font-semibold text-gray-900 mb-4">
         {{ t("settings.security.passwordTitle") }}
       </h3>
@@ -1781,7 +1750,7 @@
             min="6"
             max="32"
             data-testid="settings-password-min-length"
-            class="w-32 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            class="w-32"
           />
         </div>
 
@@ -1833,7 +1802,7 @@
           }}</label>
           <select
             v-model.number="settings.security.password.expireDays"
-            class="w-48 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            class="w-48"
           >
             <option value="0">{{ t("settings.security.neverExpire") }}</option>
             <option value="30">30 {{ t("settings.days") }}</option>
@@ -1846,7 +1815,7 @@
     </div>
 
     <!-- 登入安全 -->
-    <div class="ui-panel bg-white rounded-lg shadow p-6">
+    <div class="ui-panel p-6">
       <h3 class="text-lg font-semibold text-gray-900 mb-4">
         {{ t("settings.security.loginTitle") }}
       </h3>
@@ -1860,7 +1829,7 @@
             type="number"
             min="3"
             max="10"
-            class="w-32 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            class="w-32"
           />
         </div>
 
@@ -1873,7 +1842,7 @@
             type="number"
             min="5"
             max="120"
-            class="w-32 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            class="w-32"
           />
         </div>
 

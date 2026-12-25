@@ -9,7 +9,7 @@
       <div class="max-w-md mx-auto px-4 py-4">
         <div class="flex items-center justify-between">
           <button
-            class="w-11 h-11 bg-black bg-opacity-30 rounded-full flex items-center justify-center text-white hover:bg-opacity-50 transition-colors"
+            class="btn-primary btn-icon"
             :aria-label="t('common.back')"
             @click="router.back()"
           >
@@ -32,7 +32,7 @@
           </h1>
           <button
             v-if="flashSupported"
-            class="w-11 h-11 bg-black bg-opacity-30 rounded-full flex items-center justify-center text-white hover:bg-opacity-50 transition-colors"
+            class="btn-primary btn-icon"
             :aria-label="t('customerNavigation.flashlight')"
             :aria-pressed="flashOn"
             @click="toggleFlash"
@@ -164,7 +164,7 @@
           </p>
         </div>
         <button
-          class="w-11 h-11 shrink-0 flex items-center justify-center text-red-200 hover:text-white"
+          class="btn-ghost btn-icon text-ios-red shrink-0"
           :aria-label="t('common.close')"
           @click="clearError"
         >

@@ -65,11 +65,7 @@
           </button>
 
           <!-- Clear all -->
-          <button
-            v-if="alerts.length > 0"
-            class="text-xs text-gray-600 hover:text-gray-900 underline"
-            @click="clearAll"
-          >
+          <button v-if="alerts.length > 0" class="ui-link" @click="clearAll">
             {{ t("monitoring.alertPanel.clearAll") }}
           </button>
         </div>

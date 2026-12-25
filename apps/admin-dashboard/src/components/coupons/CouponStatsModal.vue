@@ -11,10 +11,7 @@
           <h3 class="text-lg font-semibold text-gray-900">
             {{ t("couponStats.title") }} - {{ coupon?.name }}
           </h3>
-          <button
-            class="text-gray-400 hover:text-gray-600"
-            @click="$emit('close')"
-          >
+          <button class="btn-ghost btn-icon" @click="$emit('close')">
             <XMarkIcon class="h-6 w-6" />
           </button>
         </div>
@@ -234,11 +231,7 @@
 
         <!-- Modal Footer -->
         <div class="flex justify-end pt-6 border-t mt-6">
-          <button
-            type="button"
-            class="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 border border-gray-300 rounded-md shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-500"
-            @click="$emit('close')"
-          >
+          <button type="button" class="btn-secondary" @click="$emit('close')">
             {{ t("common.close") }}
           </button>
         </div>

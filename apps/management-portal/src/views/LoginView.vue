@@ -47,9 +47,9 @@ async function submit() {
 
 <template>
   <main
-    class="portal-page ui-page min-h-screen bg-gray-100 flex items-center justify-center px-4 py-12"
+    class="portal-page ui-page min-h-screen bg-ios-bg flex items-center justify-center px-4 py-12"
   >
-    <section class="w-full max-w-md bg-white rounded-3xl shadow-card p-6">
+    <section class="ui-panel w-full max-w-md p-6">
       <div class="mb-6">
         <p class="text-lg font-bold text-green-700">MakanMasak</p>
         <h1 class="mt-2 text-2xl font-semibold text-gray-900">管理平台登入</h1>
@@ -64,7 +64,7 @@ async function submit() {
           <textarea
             id="api-token"
             v-model="apiToken"
-            class="input min-h-28 resize-y font-mono text-xs"
+            class="input min-h-28 resize-y font-mono"
             :class="{ 'input-error': errorMessage }"
             :aria-invalid="errorMessage ? 'true' : undefined"
             :aria-describedby="errorMessage ? 'portal-login-error' : undefined"

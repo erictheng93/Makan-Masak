@@ -30,10 +30,7 @@
                 <h2 class="text-xl font-bold text-ios-text">
                   {{ t("shopCart.title") }}
                 </h2>
-                <button
-                  class="w-8 h-8 flex items-center justify-center text-ios-secondary hover:text-ios-text transition-colors"
-                  @click="emit('close')"
-                >
+                <button class="btn-ghost btn-icon" @click="emit('close')">
                   <svg
                     class="w-6 h-6"
                     fill="none"
@@ -138,7 +135,7 @@
                       v-model="deliveryAddress"
                       type="text"
                       :placeholder="t('shopCart.deliveryAddressPlaceholder')"
-                      class="w-full px-3 py-2.5 bg-gray-100 rounded-xl border-0 text-sm focus:ring-2 focus:ring-ios-blue/30 focus:bg-white transition-all duration-200"
+                      class="w-full"
                     />
                   </div>
                   <div>
@@ -152,7 +149,7 @@
                       v-model="deliveryPhone"
                       type="tel"
                       :placeholder="t('shopCart.contactPhonePlaceholder')"
-                      class="w-full px-3 py-2.5 bg-gray-100 rounded-xl border-0 text-sm focus:ring-2 focus:ring-ios-blue/30 focus:bg-white transition-all duration-200"
+                      class="w-full"
                     />
                   </div>
                   <div>
@@ -166,7 +163,7 @@
                       v-model="deliveryInstructions"
                       type="text"
                       :placeholder="t('shopCart.deliveryNotesPlaceholder')"
-                      class="w-full px-3 py-2.5 bg-gray-100 rounded-xl border-0 text-sm focus:ring-2 focus:ring-ios-blue/30 focus:bg-white transition-all duration-200"
+                      class="w-full"
                     />
                   </div>
                 </div>
@@ -250,7 +247,7 @@
 
                       <button
                         data-testid="remove-item"
-                        class="ml-4 text-red-500 hover:text-red-700 transition-colors"
+                        class="btn-ghost btn-icon text-ios-red ml-4"
                         @click="shopCartStore.removeItem(item.id)"
                       >
                         <svg
@@ -273,7 +270,7 @@
                     <div class="flex items-center justify-between mt-3">
                       <div class="flex items-center space-x-3">
                         <button
-                          class="w-8 h-8 flex items-center justify-center bg-gray-100 rounded-full text-ios-secondary hover:bg-gray-200 transition-colors"
+                          class="btn-secondary btn-icon"
                           @click="
                             shopCartStore.updateQuantity(
                               item.id,
@@ -300,7 +297,7 @@
                           >{{ item.quantity }}</span
                         >
                         <button
-                          class="w-8 h-8 flex items-center justify-center bg-gray-100 rounded-full text-ios-secondary hover:bg-gray-200 transition-colors"
+                          class="btn-secondary btn-icon"
                           @click="
                             shopCartStore.updateQuantity(
                               item.id,
@@ -382,13 +379,13 @@
                 <a
                   :href="ONBOARDING_URL"
                   data-testid="demo-apply-link"
-                  class="mt-4 flex w-full items-center justify-center rounded-full bg-ios-blue px-6 py-3 font-semibold text-white active:scale-[0.98] transition-transform duration-150"
+                  class="btn-primary btn-lg mt-4 w-full"
                 >
                   {{ t("demoShop.applyCta") }}
                 </a>
                 <button
                   type="button"
-                  class="mt-2 w-full rounded-full py-2 text-sm font-medium text-ios-orange-deep"
+                  class="btn-ghost mt-2 w-full"
                   @click="showDemoNotice = false"
                 >
                   {{ t("demoShop.keepBrowsing") }}
@@ -400,7 +397,7 @@
                 v-else
                 :disabled="isSubmitting || orderingDisabled"
                 data-testid="submit-order-btn"
-                class="w-full bg-ios-blue text-white py-4 px-6 rounded-full font-semibold shadow-lg hover:shadow-xl active:scale-[0.98] transition-transform duration-150 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+                class="btn-primary btn-lg w-full"
                 @click="handleCheckout"
               >
                 <span

@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-4">
     <!-- Unassigned employees section -->
-    <div class="bg-white rounded-2xl shadow-[0_2px_8px_rgba(0,0,0,0.06)] p-4">
+    <div class="ui-panel p-4">
       <h3 class="text-sm font-semibold text-ios-text mb-3">未分配員工</h3>
 
       <div
@@ -30,17 +30,14 @@
             <p class="text-xs font-medium text-ios-text truncate">
               {{ emp.fullName || emp.name }}
             </p>
-            <p
-              v-if="emp.statusLabel"
-              class="text-[10px] text-ios-text/40 truncate"
-            >
+            <p v-if="emp.statusLabel" class="text-xs text-ios-text/40 truncate">
               {{ emp.statusLabel }}
             </p>
           </div>
 
           <!-- Role badge -->
           <span
-            class="shrink-0 text-[10px] px-1.5 py-0.5 rounded-full font-medium"
+            class="shrink-0 text-xs px-1.5 py-0.5 rounded-full font-medium"
             :class="roleClass(emp.role)"
           >
             {{ roleLabel(emp.role) }}
@@ -50,7 +47,7 @@
     </div>
 
     <!-- Shift templates legend -->
-    <div class="bg-white rounded-2xl shadow-[0_2px_8px_rgba(0,0,0,0.06)] p-4">
+    <div class="ui-panel p-4">
       <h3 class="text-sm font-semibold text-ios-text mb-3">班次模板</h3>
 
       <div
@@ -72,7 +69,7 @@
           />
           <div class="min-w-0 flex-1">
             <p class="text-xs font-medium text-ios-text">{{ tpl.name }}</p>
-            <p class="text-[10px] text-ios-text/40">
+            <p class="text-xs text-ios-text/40">
               {{ tpl.startTime }}–{{ tpl.endTime }}
             </p>
           </div>

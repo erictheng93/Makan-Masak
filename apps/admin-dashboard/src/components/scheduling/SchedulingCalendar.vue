@@ -4,7 +4,7 @@
     <div class="flex items-center justify-between mb-6">
       <button
         :aria-label="t('a11y.previousMonth')"
-        class="flex items-center px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+        class="btn-secondary btn-icon"
         :disabled="loading"
         @click="previousMonth"
       >
@@ -15,7 +15,7 @@
         <h2 class="text-xl font-bold text-gray-900">{{ currentMonthYear }}</h2>
         <button
           v-if="!isCurrentMonth"
-          class="flex items-center gap-2 px-3 py-1.5 text-sm bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors"
+          class="btn-secondary btn-sm"
           @click="goToToday"
         >
           <CalendarIcon class="h-4 w-4" />
@@ -25,7 +25,7 @@
 
       <button
         :aria-label="t('a11y.nextMonth')"
-        class="flex items-center px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+        class="btn-secondary btn-icon"
         :disabled="loading"
         @click="nextMonth"
       >

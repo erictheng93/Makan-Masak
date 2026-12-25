@@ -18,12 +18,12 @@
           v-model="query"
           data-testid="market-product-search-input"
           type="search"
-          class="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-ios-blue focus:outline-none focus:ring-2 focus:ring-ios-blue/20"
+          class="min-w-0 flex-1"
           :placeholder="t('markets.search.placeholder')"
         />
         <button
           type="submit"
-          class="h-10 shrink-0 rounded-lg bg-ios-blue px-4 text-sm font-medium text-white disabled:bg-gray-300"
+          class="btn-primary shrink-0"
           :disabled="loading || !canSearch"
         >
           {{ t("markets.common.search") }}
@@ -58,7 +58,6 @@
           v-model="takeawayOnly"
           data-testid="market-product-takeaway-filter"
           type="checkbox"
-          class="rounded border-gray-300 text-ios-blue focus:ring-ios-blue"
           @change="onFulfillmentFilterChange"
         />
         {{ t("markets.search.takeawayOnly") }}
@@ -70,7 +69,6 @@
           v-model="deliveryOnly"
           data-testid="market-product-delivery-filter"
           type="checkbox"
-          class="rounded border-gray-300 text-ios-blue focus:ring-ios-blue"
           @change="onFulfillmentFilterChange"
         />
         {{ t("markets.search.deliveryOnly") }}
@@ -78,7 +76,7 @@
       <button
         type="button"
         data-testid="market-product-use-location"
-        class="inline-flex h-9 items-center gap-2 rounded-lg border border-ios-blue px-3 text-sm font-medium text-ios-blue disabled:border-gray-300 disabled:text-gray-400"
+        class="btn-secondary"
         :disabled="locating"
         @click="useCurrentLocation"
       >
@@ -94,7 +92,6 @@
         "
         v-model="selectedCategory"
         data-testid="market-product-category-select"
-        class="h-9 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 focus:border-ios-blue focus:outline-none focus:ring-2 focus:ring-ios-blue/20"
         @change="searchIfReady"
       >
         <option value="">{{ t("markets.search.allCategories") }}</option>
@@ -113,7 +110,6 @@
         "
         v-model="selectedServiceType"
         data-testid="market-service-type-select"
-        class="h-9 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 focus:border-ios-blue focus:outline-none focus:ring-2 focus:ring-ios-blue/20"
         @change="onServiceTypeChange"
       >
         <option value="">{{ t("markets.search.allServices") }}</option>
@@ -129,7 +125,6 @@
         v-if="resultKind !== 'vendor'"
         v-model="sortBy"
         data-testid="market-product-sort-select"
-        class="h-9 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 focus:border-ios-blue focus:outline-none focus:ring-2 focus:ring-ios-blue/20"
         @change="searchIfReady"
       >
         <option value="relevance">
@@ -164,7 +159,7 @@
           v-if="hasActiveFilters"
           type="button"
           data-testid="market-product-clear-filters"
-          class="h-8 shrink-0 rounded-lg border border-gray-300 px-3 text-xs font-medium text-gray-700"
+          class="btn-secondary btn-sm shrink-0"
           @click="clearFilters"
         >
           {{ t("markets.common.clearFilters") }}
@@ -215,7 +210,7 @@
           v-if="resultKind !== 'vendor'"
           type="button"
           data-testid="market-empty-browse-vendors"
-          class="h-10 rounded-lg border border-ios-blue px-3 text-sm font-medium text-ios-blue"
+          class="btn-secondary"
           @click="browseFallback('vendor')"
         >
           {{ t("markets.search.viewVendorList") }}
@@ -224,7 +219,7 @@
           v-if="resultKind !== 'service'"
           type="button"
           data-testid="market-empty-browse-services"
-          class="h-10 rounded-lg border border-emerald-500 px-3 text-sm font-medium text-emerald-700"
+          class="btn-secondary"
           @click="browseFallback('service')"
         >
           {{ t("markets.search.viewAvailableServices") }}
@@ -348,7 +343,7 @@
           <button
             type="button"
             data-testid="vendor-result-open-menu"
-            class="rounded-lg border border-ios-blue px-3 py-2 text-sm font-medium text-ios-blue disabled:border-gray-200 disabled:text-gray-400"
+            class="btn-secondary"
             :disabled="(vendor.availableMenuItemCount ?? 0) <= 0"
             @click="$emit('selectVendor', vendor)"
           >
@@ -357,7 +352,7 @@
           <button
             type="button"
             data-testid="vendor-result-open-services"
-            class="rounded-lg border border-emerald-500 px-3 py-2 text-sm font-medium text-emerald-700 disabled:border-gray-200 disabled:text-gray-400"
+            class="btn-secondary"
             :disabled="(vendor.publicServiceItemCount ?? 0) <= 0"
             @click="$emit('selectVendorServices', vendor)"
           >
@@ -442,7 +437,7 @@
               v-if="service.requiresBooking"
               type="button"
               data-testid="service-result-booking"
-              class="h-9 rounded-lg border border-emerald-500 px-3 text-sm font-medium text-emerald-700"
+              class="btn-secondary"
               @click="openServiceBooking(service)"
             >
               {{ t("markets.search.bookDirect") }}
@@ -453,14 +448,14 @@
               target="_blank"
               rel="noopener noreferrer"
               data-testid="service-result-booking-url"
-              class="inline-flex h-9 items-center rounded-lg border border-emerald-500 px-3 text-sm font-medium text-emerald-700"
+              class="btn-secondary"
             >
               {{ t("markets.search.openBooking") }}
             </a>
             <button
               type="button"
               data-testid="service-result-open"
-              class="h-9 rounded-lg border border-ios-blue px-3 text-sm font-medium text-ios-blue"
+              class="btn-secondary"
               @click="$emit('selectService', service)"
             >
               {{ t("markets.common.viewServices") }}
@@ -478,7 +473,7 @@
         v-if="hasMoreResults"
         type="button"
         data-testid="market-product-load-more"
-        class="h-10 w-full rounded-lg border border-ios-blue px-4 text-sm font-medium text-ios-blue disabled:border-gray-300 disabled:text-gray-400"
+        class="btn-secondary w-full"
         :disabled="loading"
         @click="loadMore"
       >

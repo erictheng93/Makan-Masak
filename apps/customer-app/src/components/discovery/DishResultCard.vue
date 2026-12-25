@@ -4,7 +4,7 @@
   >
     <button
       type="button"
-      class="block w-full text-left focus:outline-none focus:ring-2 focus:ring-ios-blue focus:ring-offset-2"
+      class="block w-full text-left"
       @click="$emit('select', dish)"
     >
       <div class="flex items-start justify-between">
@@ -89,7 +89,7 @@
       v-if="marketContextUrl"
       :to="marketContextUrl"
       data-testid="dish-market-link"
-      class="mt-3 inline-flex max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 rounded-md bg-ios-bg px-2.5 py-1.5 text-xs font-medium text-ios-blue"
+      class="btn-secondary btn-sm mt-3 max-w-full flex-wrap"
     >
       <span>在 {{ dish.marketVendor?.marketName }}</span>
       <span v-if="dish.marketVendor?.stallNumber" class="text-ios-secondary">
@@ -103,7 +103,7 @@
       <button
         type="button"
         data-testid="dish-result-open-menu"
-        class="rounded-lg border border-ios-blue px-3 py-2 text-sm font-medium text-ios-blue"
+        class="btn-secondary"
         @click="$emit('select', dish)"
       >
         {{ openActionLabel }}
@@ -112,7 +112,7 @@
         v-if="canTakeaway"
         type="button"
         data-testid="dish-takeaway-button"
-        class="rounded-lg bg-ios-blue px-3 py-2 text-sm font-medium text-white"
+        class="btn-primary"
         @click="$emit('takeaway', dish)"
       >
         立即外帶

@@ -72,7 +72,7 @@
           v-if="!currentShift"
           data-testid="pos-start-shift"
           :disabled="isSelectingRegister"
-          class="px-4 py-2 disabled:opacity-50 bg-ios-green text-white rounded-full hover:bg-green-600 transition-colors text-sm"
+          class="btn-primary"
           @click="startShift"
         >
           {{ t("pos.startShift") }}
@@ -80,22 +80,19 @@
         <button
           v-else
           data-testid="pos-open-end-shift"
-          class="px-4 py-2 bg-ios-red text-white rounded-full hover:bg-red-600 transition-colors text-sm"
+          class="btn-danger"
           @click="endShift"
         >
           {{ t("pos.endShift") }}
         </button>
 
-        <button
-          class="px-3 py-2 bg-primary-700 text-white rounded-full hover:bg-primary-800 transition-colors text-sm"
-          @click="openRegisterManagement"
-        >
+        <button class="btn-primary" @click="openRegisterManagement">
           {{ t("pos.registerManagement") }}
         </button>
 
         <button
           v-if="canManagePromotions"
-          class="px-3 py-2 bg-ios-orange text-white rounded-full hover:bg-orange-600 transition-colors text-sm"
+          class="btn-primary"
           @click="openPromotionsDialog"
         >
           {{ t("pos.promotionManagement") }}
@@ -105,7 +102,7 @@
 
     <!-- 統計卡片 -->
     <div class="admin-stat-strip grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
+      <div class="ui-panel p-6">
         <div class="flex items-center">
           <div class="p-3 rounded-full bg-blue-100">
             <BanknotesIcon class="h-6 w-6 text-blue-700" />
@@ -121,7 +118,7 @@
         </div>
       </div>
 
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
+      <div class="ui-panel p-6">
         <div class="flex items-center">
           <div class="p-3 rounded-full bg-green-100">
             <ShoppingCartIcon class="h-6 w-6 text-green-700" />
@@ -137,7 +134,7 @@
         </div>
       </div>
 
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
+      <div class="ui-panel p-6">
         <div class="flex items-center">
           <div class="p-3 rounded-full bg-teal-100">
             <UserGroupIcon class="h-6 w-6 text-teal-700" />
@@ -153,7 +150,7 @@
         </div>
       </div>
 
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
+      <div class="ui-panel p-6">
         <div class="flex items-center">
           <div class="p-3 rounded-full bg-yellow-100">
             <ClockIcon class="h-6 w-6 text-yellow-700" />
@@ -175,7 +172,7 @@
       <!-- 左側：現金櫃管理 -->
       <div class="lg:col-span-2 space-y-6">
         <!-- 收銀櫃列表 -->
-        <div class="ui-panel bg-white rounded-lg shadow">
+        <div class="ui-panel">
           <div class="p-6 border-b border-gray-200">
             <div class="ui-toolbar flex items-center justify-between">
               <h2 class="text-xl font-semibold text-gray-900">
@@ -184,7 +181,7 @@
               <!-- Creating a register is owner/admin only on the API. -->
               <button
                 v-if="canManageRegisters"
-                class="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors text-sm"
+                class="btn-primary"
                 data-testid="pos-add-register"
                 @click="createRegister"
               >
@@ -263,7 +260,7 @@
                     v-if="register.status === 'inactive'"
                     :data-testid="`pos-activate-${register.id}`"
                     :disabled="isProcessing"
-                    class="flex-1 py-2 bg-green-600 text-white rounded text-xs hover:bg-green-700 transition-colors disabled:opacity-50"
+                    class="btn-primary btn-sm flex-1"
                     @click.stop="activateRegister(register.id)"
                   >
                     {{ t("pos.activate") }}
@@ -272,14 +269,14 @@
                     v-else
                     :data-testid="`pos-deactivate-${register.id}`"
                     :disabled="isProcessing"
-                    class="flex-1 py-2 bg-gray-600 text-white rounded text-xs hover:bg-gray-700 transition-colors disabled:opacity-50"
+                    class="btn-secondary btn-sm flex-1"
                     @click.stop="deactivateRegister(register.id)"
                   >
                     {{ t("pos.deactivate") }}
                   </button>
 
                   <button
-                    class="flex-1 py-2 bg-primary-700 text-white rounded text-xs hover:bg-primary-800 transition-colors"
+                    class="btn-primary btn-sm flex-1"
                     @click.stop="openCashMovement(register)"
                   >
                     {{ t("pos.cashManagement") }}
@@ -291,7 +288,7 @@
         </div>
 
         <!-- 最近交易 -->
-        <div class="ui-panel bg-white rounded-lg shadow">
+        <div class="ui-panel">
           <div class="p-6 border-b border-gray-200">
             <div class="ui-toolbar flex items-center justify-between">
               <h2 class="text-xl font-semibold text-gray-900">
@@ -301,7 +298,7 @@
                 <button
                   v-if="canExportTransactions"
                   data-testid="pos-export-transactions"
-                  class="px-3 py-1 bg-gray-100 text-gray-600 rounded text-sm hover:bg-gray-200 transition-colors"
+                  class="btn-secondary btn-sm"
                   @click="exportTransactions"
                 >
                   {{ t("pos.export") }}
@@ -310,7 +307,7 @@
                   data-testid="refresh-btn"
                   :aria-label="t('orders.refresh')"
                   :title="t('orders.refresh')"
-                  class="p-2 bg-gray-100 rounded hover:bg-gray-200 transition-colors"
+                  class="btn-secondary btn-icon"
                   @click="refreshTransactions"
                 >
                   <ArrowPathIcon class="h-4 w-4" />
@@ -387,7 +384,7 @@
       <!-- 右側：快速操作 -->
       <div class="space-y-6">
         <!-- 快速收款 -->
-        <div class="ui-panel bg-white rounded-lg shadow">
+        <div class="ui-panel">
           <div class="p-6">
             <h3 class="text-lg font-semibold text-gray-900 mb-4">
               {{ t("pos.quickPayment") }}
@@ -405,7 +402,7 @@
                   v-model="quickPayment.orderNumber"
                   :disabled="quickPaymentAction.pending.value"
                   type="text"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  class="w-full"
                   :placeholder="t('pos.orderNumberPlaceholder')"
                 />
               </div>
@@ -425,7 +422,7 @@
                     type="number"
                     :step="inputStep"
                     min="0"
-                    class="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    class="w-full pl-10"
                     :placeholder="inputPlaceholder"
                   />
                 </div>
@@ -441,7 +438,7 @@
                   id="posmanagementview-field-2"
                   v-model="quickPayment.paymentMethod"
                   :disabled="quickPaymentAction.pending.value"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  class="w-full"
                 >
                   <option value="">{{ t("pos.selectMethod") }}</option>
                   <option value="cash">{{ t("pos.methods.cash") }}</option>
@@ -453,7 +450,7 @@
                 :disabled="
                   !canProcessQuickPayment || quickPaymentAction.pending.value
                 "
-                class="w-full py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+                class="btn-primary w-full"
                 @click="processQuickPayment"
               >
                 {{
@@ -467,10 +464,7 @@
         </div>
 
         <!-- 市場結帳收款 -->
-        <div
-          v-if="!isDisabled('marketCheckouts')"
-          class="ui-panel bg-white rounded-lg shadow"
-        >
+        <div v-if="!isDisabled('marketCheckouts')" class="ui-panel">
           <div class="p-6">
             <h3 class="text-lg font-semibold text-gray-900 mb-4">
               {{ t("pos.marketCheckoutPayment") }}
@@ -488,7 +482,7 @@
                   v-model="marketCheckoutPayment.checkoutId"
                   data-testid="pos-market-checkout-id"
                   type="text"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  class="w-full"
                   :placeholder="t('pos.marketCheckoutIdPlaceholder')"
                 />
               </div>
@@ -503,7 +497,7 @@
                   id="posmanagementview-field-4"
                   v-model="marketCheckoutPayment.paymentMethod"
                   data-testid="pos-market-checkout-payment-method"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  class="w-full"
                 >
                   <option value="cash">{{ t("pos.methods.cash") }}</option>
                   <option value="card">{{ t("pos.methods.card") }}</option>
@@ -520,7 +514,7 @@
                   !canProcessMarketCheckoutPayment ||
                   marketPaymentAction.pending.value
                 "
-                class="w-full py-3 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+                class="btn-primary w-full"
                 @click="processMarketCheckoutPayment"
               >
                 {{
@@ -534,7 +528,7 @@
         </div>
 
         <!-- 促銷活動 -->
-        <div v-if="hasPromotions" class="ui-panel bg-white rounded-lg shadow">
+        <div v-if="hasPromotions" class="ui-panel">
           <div class="p-6">
             <div class="ui-toolbar flex items-center justify-between mb-4">
               <h3 class="text-lg font-semibold text-gray-900">
@@ -542,7 +536,7 @@
               </h3>
               <button
                 v-if="canManagePromotions"
-                class="text-blue-700 hover:text-blue-700 text-sm font-medium"
+                class="btn-ghost"
                 @click="openPromotionsDialog"
               >
                 {{ t("pos.managePromotions") }}
@@ -605,16 +599,13 @@
         </div>
 
         <!-- 今日班次狀況 -->
-        <div class="ui-panel bg-white rounded-lg shadow">
+        <div class="ui-panel">
           <div class="p-6">
             <div class="ui-toolbar flex items-center justify-between mb-4">
               <h3 class="text-lg font-semibold text-gray-900">
                 {{ t("pos.todayShift") }}
               </h3>
-              <button
-                class="text-blue-700 hover:text-blue-700 text-sm font-medium"
-                @click="generateShiftReport"
-              >
+              <button class="btn-ghost" @click="generateShiftReport">
                 {{ t("pos.generateReport") }}
               </button>
             </div>
@@ -650,10 +641,7 @@
 
             <div v-else class="text-center py-4">
               <p class="text-sm text-gray-500 mb-3">{{ t("pos.noShift") }}</p>
-              <button
-                class="w-full py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors text-sm"
-                @click="startShift"
-              >
+              <button class="btn-primary w-full" @click="startShift">
                 {{ t("pos.startShift") }}
               </button>
             </div>
@@ -680,7 +668,7 @@
               {{ t("pos.cashManagement") }}
             </h3>
             <button
-              class="text-gray-400 hover:text-gray-600"
+              class="btn-ghost btn-icon"
               :aria-label="t('common.close')"
               @click="closeCashMovementDialog"
             >
@@ -698,7 +686,7 @@
               <select
                 id="posmanagementview-field-5"
                 v-model="cashMovement.type"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                class="w-full"
               >
                 <option value="">{{ t("pos.selectMethod") }}</option>
                 <option value="cash_in">{{ t("pos.cashIn") }}</option>
@@ -724,7 +712,7 @@
                   type="number"
                   :step="inputStep"
                   min="0"
-                  class="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  class="w-full pl-10"
                   :placeholder="inputPlaceholder"
                 />
               </div>
@@ -740,24 +728,21 @@
                 id="posmanagementview-field-6"
                 v-model="cashMovement.description"
                 rows="3"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                class="w-full"
                 :placeholder="t('pos.descriptionPlaceholder')"
               />
             </div>
           </div>
 
           <div class="ui-toolbar flex justify-end space-x-3 mt-6">
-            <button
-              class="px-4 py-2 bg-gray-100 text-gray-800 rounded-lg hover:bg-gray-200 transition-colors"
-              @click="closeCashMovementDialog"
-            >
+            <button class="btn-secondary" @click="closeCashMovementDialog">
               {{ t("pos.cancel") }}
             </button>
             <button
               :disabled="
                 !canProcessCashMovement || cashMovementAction.pending.value
               "
-              class="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              class="btn-primary"
               @click="processCashMovement"
             >
               {{
@@ -789,7 +774,7 @@
               {{ t("pos.promotionManagementTitle") }}
             </h3>
             <button
-              class="text-gray-400 hover:text-gray-600"
+              class="btn-ghost btn-icon"
               :aria-label="t('common.close')"
               @click="closePromotionsDialog"
             >
@@ -798,10 +783,7 @@
           </div>
 
           <div class="mb-6">
-            <button
-              class="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors"
-              @click="createPromotion"
-            >
+            <button class="btn-primary" @click="createPromotion">
               {{ t("pos.addPromotion") }}
             </button>
           </div>
@@ -840,7 +822,7 @@
 
                 <div class="flex space-x-2">
                   <button
-                    class="px-3 py-1 bg-gray-100 text-gray-600 rounded text-sm hover:bg-gray-200 transition-colors"
+                    class="btn-secondary btn-sm"
                     :disabled="isProcessing"
                     @click="editPromotion(promotion)"
                   >
@@ -859,7 +841,7 @@
                     {{ promotion.isActive ? t("pos.pause") : t("pos.enable") }}
                   </button>
                   <button
-                    class="px-3 py-1 bg-red-100 text-red-700 rounded-full text-sm"
+                    class="btn-secondary btn-sm text-ios-red"
                     :disabled="isProcessing"
                     @click="deletePromotion(promotion)"
                   >
@@ -911,7 +893,7 @@
               {{ t("pos.createRegister") || "新增收銀櫃" }}
             </h3>
             <button
-              class="text-gray-400 hover:text-gray-600"
+              class="btn-ghost btn-icon"
               :aria-label="t('common.close')"
               @click="showCreateRegisterModal = false"
             >
@@ -930,7 +912,7 @@
               v-model="newRegisterName"
               data-testid="pos-register-name"
               type="text"
-              class="w-full px-3 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-ios-blue focus:border-ios-blue"
+              class="w-full"
               :placeholder="
                 t('pos.prompts.registerNamePlaceholder') || '例如: 一號收銀櫃'
               "
@@ -939,7 +921,7 @@
           </div>
           <div class="ui-toolbar flex justify-end space-x-3 mt-6">
             <button
-              class="px-4 py-2 bg-gray-100 text-gray-800 rounded-full hover:bg-gray-200 transition-colors"
+              class="btn-secondary"
               @click="showCreateRegisterModal = false"
             >
               {{ t("common.cancel") || "取消" }}
@@ -949,7 +931,7 @@
               :disabled="
                 !newRegisterName.trim() || createRegisterAction.pending.value
               "
-              class="px-4 py-2 bg-primary-700 text-white rounded-full hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              class="btn-primary"
               @click="confirmCreateRegister"
             >
               {{ t("common.confirm") || "確認" }}
@@ -974,7 +956,7 @@
               {{ t("pos.startShift") || "開始班次" }}
             </h3>
             <button
-              class="text-gray-400 hover:text-gray-600"
+              class="btn-ghost btn-icon"
               :aria-label="t('common.close')"
               @click="showStartShiftModal = false"
             >
@@ -998,17 +980,14 @@
                 type="number"
                 :step="inputStep"
                 min="0"
-                class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-ios-blue focus:border-ios-blue"
+                class="w-full pl-10"
                 :placeholder="inputPlaceholder"
                 @keyup.enter="confirmStartShift"
               />
             </div>
           </div>
           <div class="ui-toolbar flex justify-end space-x-3 mt-6">
-            <button
-              class="px-4 py-2 bg-gray-100 text-gray-800 rounded-full hover:bg-gray-200 transition-colors"
-              @click="showStartShiftModal = false"
-            >
+            <button class="btn-secondary" @click="showStartShiftModal = false">
               {{ t("common.cancel") || "取消" }}
             </button>
             <button
@@ -1016,7 +995,7 @@
               :disabled="
                 startingCashAmount < 0 || startShiftAction.pending.value
               "
-              class="px-4 py-2 bg-ios-green text-white rounded-full hover:bg-green-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              class="btn-primary"
               @click="confirmStartShift"
             >
               {{
@@ -1045,7 +1024,7 @@
               {{ t("pos.endShift") || "結束班次" }}
             </h3>
             <button
-              class="text-gray-400 hover:text-gray-600"
+              class="btn-ghost btn-icon"
               :aria-label="t('common.close')"
               @click="showEndShiftModal = false"
             >
@@ -1069,20 +1048,17 @@
               min="0"
               :step="inputStep"
               :placeholder="inputPlaceholder"
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+              class="w-full"
             />
           </label>
           <div class="ui-toolbar flex justify-end space-x-3">
-            <button
-              class="px-4 py-2 bg-gray-100 text-gray-800 rounded-full hover:bg-gray-200 transition-colors"
-              @click="showEndShiftModal = false"
-            >
+            <button class="btn-secondary" @click="showEndShiftModal = false">
               {{ t("common.cancel") || "取消" }}
             </button>
             <button
               :disabled="!hasValidEndingCash || endShiftAction.pending.value"
               data-testid="pos-confirm-end-shift"
-              class="px-4 py-2 bg-ios-red text-white rounded-full hover:bg-red-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              class="btn-danger"
               @click="confirmEndShift"
             >
               {{

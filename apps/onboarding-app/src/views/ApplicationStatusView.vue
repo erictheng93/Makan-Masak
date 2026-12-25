@@ -140,7 +140,7 @@ watch([applicationId, applicationSecret], refresh, { immediate: true });
         <RouterLink
           v-if="linkBroken"
           to="/find-application"
-          class="mt-2 block font-medium text-primary-700 underline"
+          class="ui-link mt-2"
           data-testid="status-find-application"
         >
           {{ t("findApplication.linkLabel") }}

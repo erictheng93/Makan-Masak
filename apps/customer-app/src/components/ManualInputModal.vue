@@ -20,7 +20,7 @@
               <button
                 type="button"
                 :aria-label="t('common.close')"
-                class="w-11 h-11 rounded-full flex items-center justify-center text-ios-text/70 hover:text-ios-text transition-colors"
+                class="btn-ghost btn-icon"
                 @click="$emit('update:show', false)"
               >
                 <svg
@@ -61,7 +61,7 @@
                 data-testid="restaurant-search-input"
                 type="text"
                 :placeholder="t('manualInput.restaurantNamePlaceholder')"
-                class="w-full px-3 py-2 bg-ios-bg rounded-xl focus:ring-2 focus:ring-ios-blue focus:bg-white transition"
+                class="w-full"
                 :class="{ 'ring-2 ring-ios-red': error }"
                 autocomplete="off"
                 @input="selectedRestaurant = null"
@@ -180,7 +180,7 @@
                 </div>
               </div>
               <button
-                class="text-gray-400 hover:text-gray-600 transition-colors"
+                class="btn-ghost btn-icon"
                 :aria-label="`${t('cart.remove')} ${selectedRestaurant.name}`"
                 @click="resetForm"
               >
@@ -243,7 +243,7 @@
 
             <button
               :disabled="loading"
-              class="w-full bg-ios-bg hover:bg-ios-separator disabled:opacity-50 text-ios-text font-semibold py-3.5 px-4 rounded-full transition-colors"
+              class="btn-secondary btn-lg w-full"
               @click="$emit('update:show', false)"
             >
               {{ t("common.cancel") }}

@@ -2,10 +2,10 @@
   <div class="ui-page min-h-screen bg-ios-bg p-4 md:p-6">
     <div class="mx-auto max-w-4xl">
       <header class="mb-5">
-        <h1 class="ui-page-heading text-[22px] font-bold text-ios-text">
+        <h1 class="ui-page-heading">
           {{ t("auditLog.title") }}
         </h1>
-        <p class="mt-1 text-[13px] text-ios-secondary">
+        <p class="mt-1 text-sm text-ios-secondary">
           {{ t("auditLog.description") }}
         </p>
       </header>
@@ -13,13 +13,13 @@
       <div
         v-if="!restaurantId"
         data-testid="audit-no-restaurant"
-        class="ui-panel rounded-3xl bg-white p-10 text-center text-[15px] font-semibold text-ios-text shadow-ios-sm"
+        class="ui-panel p-10 text-center text-sm font-semibold text-ios-text"
       >
         {{ t("auditLog.noRestaurant") }}
       </div>
 
       <template v-else>
-        <section class="ui-panel rounded-2xl bg-white p-4 shadow-ios-sm">
+        <section class="ui-panel p-4">
           <div class="flex flex-wrap items-center gap-2">
             <button
               v-for="option in CATEGORIES"
@@ -27,7 +27,7 @@
               type="button"
               :data-testid="`audit-filter-${option.value ?? 'all'}`"
               :aria-pressed="category === option.value"
-              class="min-h-11 rounded-full px-4 py-2 text-[13px] font-semibold transition-colors duration-200"
+              class="min-h-11 rounded-full px-4 py-2 text-sm font-semibold transition-colors duration-200"
               :class="
                 category === option.value
                   ? 'bg-primary-700 text-white'
@@ -39,23 +39,23 @@
             </button>
           </div>
           <div class="mt-3 flex flex-wrap items-end gap-3">
-            <label class="text-[12px] font-medium text-ios-secondary">
+            <label class="text-xs font-medium text-ios-secondary">
               {{ t("auditLog.from") }}
               <input
                 v-model="fromDate"
                 type="date"
                 data-testid="audit-filter-from"
-                class="mt-1 block min-h-11 rounded-xl bg-ios-bg px-3 py-2 text-[13px] text-ios-text"
+                class="mt-1 min-h-11"
                 @change="load(1)"
               />
             </label>
-            <label class="text-[12px] font-medium text-ios-secondary">
+            <label class="text-xs font-medium text-ios-secondary">
               {{ t("auditLog.to") }}
               <input
                 v-model="toDate"
                 type="date"
                 data-testid="audit-filter-to"
-                class="mt-1 block min-h-11 rounded-xl bg-ios-bg px-3 py-2 text-[13px] text-ios-text"
+                class="mt-1 min-h-11"
                 @change="load(1)"
               />
             </label>
@@ -63,7 +63,7 @@
               v-if="hasFilters"
               type="button"
               data-testid="audit-filter-reset"
-              class="min-h-11 rounded-full bg-ios-bg px-4 py-2 text-[13px] font-semibold text-ios-text"
+              class="btn-secondary btn-sm"
               @click="resetFilters"
             >
               {{ t("common.reset") }}
@@ -74,7 +74,7 @@
         <div
           v-if="isLoading"
           role="status"
-          class="ui-panel mt-4 rounded-2xl bg-white p-8 text-center text-[14px] text-ios-secondary shadow-ios-sm"
+          class="ui-panel mt-4 p-8 text-center text-sm text-ios-secondary"
         >
           {{ t("common.loading") }}
         </div>
@@ -83,13 +83,13 @@
           v-else-if="errorMessage"
           role="alert"
           data-testid="audit-error"
-          class="ui-panel mt-4 rounded-2xl bg-white p-8 text-center text-[14px] text-ios-text shadow-ios-sm"
+          class="ui-panel mt-4 p-8 text-center text-sm text-ios-text"
         >
           <p>{{ errorMessage }}</p>
           <button
             type="button"
             data-testid="audit-retry"
-            class="mt-4 min-h-11 rounded-full bg-ios-bg px-4 py-2 text-[13px] font-semibold text-ios-text"
+            class="btn-secondary btn-sm mt-4"
             @click="load(page)"
           >
             {{ t("common.refresh") }}
@@ -99,12 +99,12 @@
         <div
           v-else-if="logs.length === 0"
           data-testid="audit-empty"
-          class="ui-panel mt-4 rounded-3xl bg-white p-10 text-center shadow-ios-sm"
+          class="ui-panel mt-4 p-10 text-center"
         >
-          <p class="text-[15px] font-semibold text-ios-text">
+          <p class="text-sm font-semibold text-ios-text">
             {{ hasFilters ? t("auditLog.filteredEmpty") : t("auditLog.empty") }}
           </p>
-          <p v-if="!hasFilters" class="mt-2 text-[13px] text-ios-secondary">
+          <p v-if="!hasFilters" class="mt-2 text-sm text-ios-secondary">
             {{ t("auditLog.emptyHint") }}
           </p>
         </div>
@@ -114,12 +114,12 @@
             v-for="entry in entries"
             :key="entry.id"
             data-testid="audit-entry"
-            class="ui-panel rounded-2xl bg-white p-4 shadow-ios-sm"
+            class="ui-panel p-4"
           >
-            <p class="break-words text-[15px] font-semibold text-ios-text">
+            <p class="break-words text-sm font-semibold text-ios-text">
               {{ entry.headline }}
             </p>
-            <p class="mt-0.5 text-[12px] text-ios-secondary">
+            <p class="mt-0.5 text-xs text-ios-secondary">
               {{ entry.actor }} · {{ formatDateTime(entry.createdAt) }}
             </p>
             <dl v-if="entry.lines.length > 0" class="mt-3 space-y-1.5">
@@ -127,7 +127,7 @@
                 v-for="line in entry.lines"
                 :key="line.field"
                 data-testid="audit-change"
-                class="flex flex-wrap gap-x-3 text-[13px]"
+                class="flex flex-wrap gap-x-3 text-sm"
               >
                 <dt class="text-ios-secondary">{{ line.label }}</dt>
                 <dd class="min-w-0 break-words text-ios-text">
@@ -137,7 +137,7 @@
             </dl>
             <p
               v-if="entry.reason"
-              class="mt-2 break-words text-[13px] text-ios-secondary"
+              class="mt-2 break-words text-sm text-ios-secondary"
             >
               {{ t("auditLog.reason", { reason: entry.reason }) }}
             </p>
@@ -148,7 +148,7 @@
           v-if="!isLoading && !errorMessage && (page > 1 || hasMore)"
           class="ui-panel ui-toolbar mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 shadow-ios-sm"
         >
-          <p class="text-[12px] text-ios-secondary">
+          <p class="text-xs text-ios-secondary">
             {{ t("auditLog.page", { page }) }}
           </p>
           <div class="flex gap-2">
@@ -156,7 +156,7 @@
               type="button"
               data-testid="audit-prev"
               :disabled="page <= 1"
-              class="min-h-11 rounded-full bg-ios-bg px-4 py-2 text-[13px] font-semibold text-ios-text disabled:opacity-40"
+              class="btn-secondary btn-sm"
               @click="load(page - 1)"
             >
               {{ t("common.previousPage") }}
@@ -165,7 +165,7 @@
               type="button"
               data-testid="audit-next"
               :disabled="!hasMore"
-              class="min-h-11 rounded-full bg-ios-bg px-4 py-2 text-[13px] font-semibold text-ios-text disabled:opacity-40"
+              class="btn-secondary btn-sm"
               @click="load(page + 1)"
             >
               {{ t("common.nextPage") }}

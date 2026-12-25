@@ -45,7 +45,7 @@ const handleRefresh = async () => {
     <!-- 頁面標題 -->
     <div class="portal-heading ui-page-heading">
       <div>
-        <h1 class="text-2xl font-bold text-gray-900">
+        <h1>
           {{ t("health.title") }}
         </h1>
         <p class="mt-1 text-sm text-gray-500">{{ t("health.subtitle") }}</p>
@@ -275,10 +275,7 @@ const handleRefresh = async () => {
           <tbody class="divide-y divide-gray-200">
             <tr v-for="check in healthStore.healthChecks" :key="check.id">
               <td>
-                <RouterLink
-                  :to="`/tenants/${check.tenantId}`"
-                  class="font-medium text-primary-600 hover:text-primary-700"
-                >
+                <RouterLink :to="`/tenants/${check.tenantId}`" class="ui-link">
                   {{ check.tenantName || check.tenantId }}
                 </RouterLink>
               </td>

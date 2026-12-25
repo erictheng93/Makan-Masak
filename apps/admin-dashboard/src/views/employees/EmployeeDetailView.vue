@@ -1,18 +1,13 @@
 <template>
   <div class="ui-page min-h-screen bg-ios-bg p-6 space-y-6">
     <!-- Back Button -->
-    <button
-      class="flex items-center gap-1.5 text-sm text-ios-blue hover:text-blue-700 transition-colors"
-      @click="router.push('/dashboard/employees')"
-    >
+    <button class="btn-ghost" @click="router.push('/dashboard/employees')">
       <ChevronLeft class="w-4 h-4" />
       {{ t("employees.detail.back") }}
     </button>
 
     <!-- Employee Header Card -->
-    <div
-      class="ui-panel bg-white rounded-2xl shadow-[0_2px_8px_rgba(0,0,0,0.06)] p-6"
-    >
+    <div class="ui-panel p-6">
       <div v-if="employeeLoading" class="flex items-center justify-center py-8">
         <div
           class="w-8 h-8 border-2 border-ios-blue border-t-transparent rounded-full animate-spin"
@@ -34,7 +29,7 @@
 
         <!-- Info -->
         <div class="flex-1 min-w-0">
-          <h1 class="ui-page-heading text-xl font-bold text-ios-text">
+          <h1 class="ui-page-heading">
             {{ employee.fullName || employee.username }}
           </h1>
           <p class="text-sm text-ios-text/70 mt-0.5">
@@ -92,9 +87,7 @@
     </div>
 
     <!-- Sub-tab Navigation -->
-    <div
-      class="ui-panel bg-white rounded-2xl shadow-[0_2px_8px_rgba(0,0,0,0.06)]"
-    >
+    <div class="ui-panel">
       <nav class="ui-tabs overflow-x-auto flex border-b border-ios-bg px-6">
         <router-link
           v-for="tab in subTabs"

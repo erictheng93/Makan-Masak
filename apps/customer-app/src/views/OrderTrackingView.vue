@@ -5,7 +5,7 @@
       <div class="max-w-md mx-auto px-5 py-4">
         <div class="flex items-center justify-between">
           <button
-            class="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-ios-text active:scale-95 transition-transform duration-150"
+            class="btn-secondary btn-icon"
             data-testid="back-to-menu"
             :aria-label="t('common.back')"
             @click="router.push(menuReturnRoute)"
@@ -75,10 +75,7 @@
         <p class="text-ios-secondary mb-4">
           {{ error }}
         </p>
-        <button
-          class="px-4 py-2 bg-ios-blue text-white rounded-full active:scale-[0.98] transition-transform duration-150"
-          @click="() => refetch()"
-        >
+        <button class="btn-primary" @click="() => refetch()">
           {{ t("orderTracking.reload") }}
         </button>
       </div>
@@ -86,7 +83,7 @@
       <!-- 訂單內容 -->
       <div v-else-if="order" class="px-4 py-6 space-y-6">
         <!-- 訂單狀態卡片 -->
-        <div class="bg-white rounded-2xl p-6 shadow-card">
+        <div class="ui-panel p-6">
           <!-- 狀態圖標和標題 -->
           <div class="text-center mb-6" role="status" aria-live="polite">
             <div
@@ -162,10 +159,7 @@
         </div>
 
         <!-- 時間軸 -->
-        <div
-          data-testid="order-timeline"
-          class="bg-white rounded-2xl p-6 shadow-card"
-        >
+        <div data-testid="order-timeline" class="ui-panel p-6">
           <h3 class="text-lg font-semibold text-ios-text mb-4">
             {{ t("orderTracking.orderTimeline") }}
           </h3>
@@ -190,7 +184,7 @@
         </div>
 
         <!-- 訂單詳情 -->
-        <div class="bg-white rounded-2xl p-6 shadow-card">
+        <div class="ui-panel p-6">
           <h3 class="text-lg font-semibold text-ios-text mb-4">
             {{ t("orderTracking.orderDetails") }}
           </h3>
@@ -324,7 +318,7 @@
           <!-- 取消訂單按鈕 (僅在可取消狀態顯示) -->
           <button
             v-if="canCancelOrder"
-            class="w-full bg-ios-red/10 text-ios-red font-semibold py-3.5 px-4 rounded-full active:bg-ios-red/20 active:scale-[0.98] transition-transform duration-150"
+            class="btn-secondary btn-lg text-ios-red w-full"
             @click="handleCancelOrder"
           >
             {{ t("orderTracking.cancelOrder") }}
@@ -333,7 +327,7 @@
           <!-- 繼續點餐按鈕 -->
           <button
             data-testid="continue-ordering"
-            class="w-full bg-ios-blue text-white font-semibold py-3.5 px-4 rounded-full active:scale-[0.98] transition-transform duration-150"
+            class="btn-primary btn-lg w-full"
             @click="router.push(menuReturnRoute)"
           >
             {{ t("orderTracking.continueOrdering") }}

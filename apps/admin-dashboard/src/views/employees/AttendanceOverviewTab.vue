@@ -4,7 +4,7 @@
       <RouterLink
         :to="{ name: 'SchedulingAnalytics' }"
         data-testid="scheduling-analytics-link"
-        class="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold bg-white text-ios-blue border border-ios-blue/20 hover:bg-ios-blue/10 transition-colors"
+        class="btn-secondary"
       >
         {{ t("pages.schedulingAnalytics") }}
       </RouterLink>
@@ -46,7 +46,7 @@
           id="clock-target-select"
           v-model="clockTargetId"
           data-testid="clock-target-select"
-          class="w-full mb-4 px-3 py-2 rounded-xl bg-ios-bg text-sm text-ios-text focus:outline-none focus:ring-2 focus:ring-ios-blue/30"
+          class="w-full mb-4"
         >
           <option
             v-for="emp in clockableEmployees"

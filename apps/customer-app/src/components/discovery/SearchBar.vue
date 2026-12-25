@@ -5,7 +5,7 @@
         v-model="query"
         type="text"
         :placeholder="t('discovery.searchPlaceholder')"
-        class="w-full pl-10 pr-10 py-3 rounded-xl bg-ios-card focus:ring-2 focus:ring-ios-blue/30 focus:bg-white transition-all text-ios-text shadow-[0_2px_8px_rgb(0,0,0,0.04)]"
+        class="w-full pl-10 pr-10"
         @input="onInput"
         @keyup.enter="onSearch"
       />
@@ -24,7 +24,7 @@
       </svg>
       <button
         v-if="query"
-        class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+        class="btn-ghost btn-icon absolute right-3 top-1/2 -translate-y-1/2"
         @click="clearQuery"
       >
         <svg

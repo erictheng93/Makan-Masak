@@ -5,7 +5,7 @@
         <button
           type="button"
           data-testid="market-detail-back"
-          class="text-gray-500 hover:text-gray-700"
+          class="btn-ghost btn-icon"
           :aria-label="t('markets.common.back')"
           @click="goBack"
         >
@@ -30,7 +30,7 @@
           v-if="store.selectedMarket"
           type="button"
           data-testid="market-favorite-toggle"
-          class="ml-auto rounded-lg border border-ios-blue px-3 py-1.5 text-sm font-medium text-ios-blue"
+          class="btn-secondary btn-sm ml-auto"
           @click="toggleFavorite"
         >
           {{
@@ -64,26 +64,23 @@
           >
             <a
               href="#market-vendors"
-              class="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-ios-blue"
+              class="ui-link"
               @click="navigateSection"
               >{{ t("customerNavigation.vendors") }}</a
             >
             <a
               href="#market-products"
-              class="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-ios-blue"
+              class="ui-link"
               @click="navigateSection"
               >{{ t("markets.detail.exploreTitle") }}</a
             >
-            <a
-              href="#market-maps"
-              class="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-ios-blue"
-              @click="navigateSection"
-              >{{ t("customerNavigation.maps") }}</a
-            >
+            <a href="#market-maps" class="ui-link" @click="navigateSection">{{
+              t("customerNavigation.maps")
+            }}</a>
             <a
               v-if="marketCartItemCount > 0"
               href="#market-basket"
-              class="inline-flex min-h-11 items-center rounded-full bg-ios-blue px-3 text-sm font-medium text-white"
+              class="btn-primary"
               @click="navigateSection"
               >{{ t("cart.title") }} ({{ marketCartItemCount }})</a
             >
@@ -139,11 +136,11 @@
                   :key="facet.categoryName"
                   type="button"
                   :data-testid="`market-dish-facet-${facet.categoryName}`"
-                  class="rounded-full border border-ios-blue/30 bg-ios-blue/5 px-3 py-1.5 text-sm font-medium text-ios-blue"
+                  class="btn-secondary btn-sm"
                   @click="applyDishCategoryShortcut(facet.categoryName)"
                 >
                   {{ facet.categoryName }}
-                  <span class="ml-1 text-xs text-ios-blue/70">
+                  <span class="text-xs text-ios-blue/70">
                     {{ facet.count }}
                   </span>
                 </button>
@@ -160,11 +157,11 @@
                   :key="facet.categoryName"
                   type="button"
                   :data-testid="`market-product-facet-${facet.categoryName}`"
-                  class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-800"
+                  class="btn-secondary btn-sm"
                   @click="applyProductCategoryShortcut(facet.categoryName)"
                 >
                   {{ facet.categoryName }}
-                  <span class="ml-1 text-xs text-amber-700">
+                  <span class="text-xs text-amber-700">
                     {{ facet.count }}
                   </span>
                 </button>
@@ -181,11 +178,11 @@
                   :key="facet.serviceType"
                   type="button"
                   :data-testid="`market-service-facet-${facet.serviceType}`"
-                  class="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700"
+                  class="btn-secondary btn-sm"
                   @click="applyServiceTypeShortcut(facet.serviceType)"
                 >
                   {{ serviceTypeLabel(facet.serviceType) }}
-                  <span class="ml-1 text-xs text-emerald-600">
+                  <span class="text-xs text-emerald-600">
                     {{ facet.count }}
                   </span>
                 </button>
@@ -270,7 +267,7 @@
                   maxlength="3"
                   pattern="[0-9]{3}"
                   data-testid="market-checkout-phone"
-                  class="min-w-0 flex-1 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                  class="min-w-0 flex-1"
                 />
                 <!-- Greyed and inert rather than hidden while the API has
                      market checkouts switched off: hiding the basket's only
@@ -407,7 +404,7 @@
               </div>
               <button
                 type="button"
-                class="text-sm font-medium text-gray-500"
+                class="btn-ghost"
                 @click="closeContactProfile"
               >
                 {{ t("markets.detail.close") }}
@@ -429,7 +426,7 @@
                 <input
                   v-model="faqQuery"
                   type="search"
-                  class="mb-2 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-ios-blue focus:outline-none focus:ring-2 focus:ring-ios-blue/20"
+                  class="mb-2 w-full"
                   :placeholder="t('markets.detail.faqPlaceholder')"
                 />
                 <details
@@ -465,7 +462,7 @@
                   :href="channel.url"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="rounded-lg bg-ios-blue px-3 py-2 text-center text-sm font-medium text-white"
+                  class="btn-primary text-center"
                 >
                   {{ channel.label }}
                 </a>

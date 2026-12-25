@@ -2,11 +2,8 @@
   <div class="ui-page space-y-6">
     <!-- Action Bar -->
     <div class="ui-toolbar flex justify-end mb-0">
-      <button
-        class="flex items-center px-5 py-2.5 rounded-full text-[13px] font-semibold bg-primary-700 text-white hover:bg-primary-800 transition-colors shadow-sm"
-        @click="showCreateDialog = true"
-      >
-        <Plus class="w-4 h-4 mr-1.5" />
+      <button class="btn-primary btn-sm" @click="showCreateDialog = true">
+        <Plus class="w-4 h-4" />
         {{ t("reservation.create") }}
       </button>
     </div>
@@ -212,7 +209,7 @@
                 class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2"
               >
                 <button
-                  class="text-blue-700 hover:text-blue-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                  class="btn-ghost btn-icon"
                   :title="t('reservation.viewDetail')"
                   :aria-label="t('reservation.viewDetail')"
                   @click="viewDetail(reservation)"
@@ -221,7 +218,7 @@
                 </button>
                 <button
                   v-if="reservation.status === 'pending'"
-                  class="text-green-700 hover:text-green-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                  class="btn-ghost btn-icon"
                   :title="t('reservation.confirmReservation')"
                   :aria-label="t('reservation.confirmReservation')"
                   @click="confirmReservation(reservation.id)"
@@ -230,7 +227,7 @@
                 </button>
                 <button
                   v-if="reservation.status === 'confirmed'"
-                  class="text-teal-700 hover:text-teal-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                  class="btn-ghost btn-icon"
                   :title="t('reservation.markArrived')"
                   :aria-label="t('reservation.markArrived')"
                   @click="markArrived(reservation.id)"
@@ -239,7 +236,7 @@
                 </button>
                 <button
                   v-if="reservation.status === 'arrived'"
-                  class="text-teal-700 hover:text-teal-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                  class="btn-ghost btn-icon"
                   :title="t('reservation.markSeated')"
                   :aria-label="t('reservation.markSeated')"
                   @click="markSeated(reservation.id)"
@@ -248,7 +245,7 @@
                 </button>
                 <button
                   v-if="['pending', 'confirmed'].includes(reservation.status)"
-                  class="text-red-700 hover:text-red-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                  class="btn-ghost btn-icon text-ios-red"
                   :title="t('reservation.cancelReservation')"
                   :aria-label="t('reservation.cancelReservation')"
                   @click="cancelReservation(reservation.id)"
@@ -312,7 +309,7 @@
               <button
                 :aria-label="t('common.previousPage')"
                 :disabled="pagination.page === 1"
-                class="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                class="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50"
                 @click="
                   pagination.page--;
                   loadReservations();
@@ -341,7 +338,7 @@
                 :disabled="
                   pagination.page * pagination.limit >= pagination.total
                 "
-                class="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                class="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50"
                 @click="
                   pagination.page++;
                   loadReservations();

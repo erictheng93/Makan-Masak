@@ -11,7 +11,7 @@
             {{ t("couponDistribute.title") }} - {{ coupon.name }}
           </h3>
           <button
-            class="text-gray-400 hover:text-gray-600"
+            class="btn-ghost btn-icon"
             data-testid="distribute-close"
             @click="$emit('close')"
           >
@@ -27,7 +27,7 @@
             <select
               v-model="form.targetType"
               data-testid="distribute-target-type"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg"
+              class="w-full"
             >
               <option value="all">
                 {{ t("couponDistribute.targets.all") }}
@@ -56,7 +56,7 @@
               type="number"
               min="1"
               data-testid="distribute-min-orders"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg"
+              class="w-full"
             />
           </div>
 
@@ -68,7 +68,7 @@
               v-model="form.customerIdsRaw"
               rows="3"
               data-testid="distribute-customer-ids"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs"
+              class="w-full"
             />
           </div>
 
@@ -81,21 +81,18 @@
               type="text"
               maxlength="500"
               data-testid="distribute-notes"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg"
+              class="w-full"
             />
           </div>
         </div>
 
         <div class="mt-6 flex justify-end space-x-3 pb-4 border-b">
-          <button
-            class="px-4 py-2 text-gray-700 border border-gray-300 rounded-lg"
-            @click="$emit('close')"
-          >
+          <button class="btn-secondary" @click="$emit('close')">
             {{ t("common.cancel") }}
           </button>
           <button
             :disabled="!canSubmit || isSubmitting"
-            class="px-4 py-2 bg-blue-600 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
+            class="btn-primary"
             data-testid="distribute-submit"
             @click="submit"
           >

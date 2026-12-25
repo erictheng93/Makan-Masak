@@ -11,11 +11,11 @@
     <div
       data-category-form
       data-testid="admin-category-form"
-      class="relative bg-white rounded-2xl shadow-[0_8px_40px_rgba(0,0,0,0.12)] p-6 w-full max-w-md mx-4"
+      class="ui-panel relative p-6 w-full max-w-md mx-4"
     >
       <div class="flex items-center gap-2 mb-5">
         <span class="w-2 h-2 rounded-full bg-ios-success" />
-        <h3 class="text-[17px] font-bold text-ios-text">
+        <h3 class="text-base font-bold text-ios-text">
           {{ isEditing ? t("menu.editCategory") : t("menu.addCategory") }}
         </h3>
       </div>
@@ -36,7 +36,7 @@
               type="text"
               required
               :placeholder="t('menu.form.categoryNamePlaceholder')"
-              class="w-full px-3.5 py-2.5 bg-ios-bg border-none rounded-xl text-sm text-ios-text outline-none transition-all duration-200 focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:bg-white placeholder:text-ios-tertiary"
+              class="w-full"
             />
           </div>
 
@@ -52,7 +52,7 @@
                 data-testid="admin-category-name-en-input"
                 type="text"
                 placeholder="English name"
-                class="w-full px-3.5 py-2.5 bg-ios-bg border-none rounded-xl text-sm text-ios-text outline-none transition-all duration-200 focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:bg-white placeholder:text-ios-tertiary"
+                class="w-full"
               />
             </div>
             <div>
@@ -66,7 +66,7 @@
                 data-testid="admin-category-sort-order-input"
                 type="number"
                 min="0"
-                class="w-full px-3.5 py-2.5 bg-ios-bg border-none rounded-xl text-sm text-ios-text outline-none transition-all duration-200 focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:bg-white placeholder:text-ios-tertiary"
+                class="w-full"
               />
             </div>
           </div>
@@ -82,7 +82,7 @@
               data-testid="admin-category-description-input"
               type="text"
               :placeholder="t('menu.form.descriptionPlaceholder')"
-              class="w-full px-3.5 py-2.5 bg-ios-bg border-none rounded-xl text-sm text-ios-text outline-none transition-all duration-200 focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:bg-white placeholder:text-ios-tertiary"
+              class="w-full"
             />
           </div>
 
@@ -133,7 +133,7 @@
           <button
             type="button"
             data-testid="admin-category-cancel"
-            class="px-4 py-2 rounded-full text-[13px] font-medium text-ios-secondary hover:bg-black/[0.04] transition-colors"
+            class="btn-ghost btn-sm"
             @click="$emit('cancel')"
           >
             {{ t("common.cancel") }}
@@ -143,7 +143,7 @@
             data-testid="admin-category-submit"
             :disabled="saving"
             :aria-busy="saving"
-            class="px-5 py-2 rounded-full text-[13px] font-semibold bg-ios-primary text-white hover:bg-blue-600 transition-colors disabled:opacity-60"
+            class="btn-primary btn-sm"
           >
             {{
               saving

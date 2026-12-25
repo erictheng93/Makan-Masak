@@ -3,13 +3,11 @@
     <!-- Toolbar -->
     <div class="flex flex-wrap items-center gap-3">
       <!-- Date navigation -->
-      <div
-        class="ui-panel flex items-center gap-1 bg-white rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.06)] px-2 py-1"
-      >
+      <div class="ui-panel flex items-center gap-1 rounded-full px-2 py-1">
         <button
           data-testid="nav-prev"
           :aria-label="t('common.previousPage')"
-          class="w-11 h-11 flex items-center justify-center rounded-full hover:bg-ios-bg transition-colors text-ios-text/70 hover:text-ios-text"
+          class="btn-ghost btn-icon"
           @click="shiftRange(-1)"
         >
           <ChevronLeft class="w-4 h-4" />
@@ -22,7 +20,7 @@
         <button
           data-testid="nav-next"
           :aria-label="t('common.nextPage')"
-          class="w-11 h-11 flex items-center justify-center rounded-full hover:bg-ios-bg transition-colors text-ios-text/70 hover:text-ios-text"
+          class="btn-ghost btn-icon"
           @click="shiftRange(1)"
         >
           <ChevronRight class="w-4 h-4" />
@@ -32,7 +30,7 @@
       <!-- Today shortcut -->
       <button
         v-if="!isCurrentPeriod"
-        class="px-3 py-1.5 text-xs font-medium rounded-full bg-ios-blue/10 text-ios-blue hover:bg-ios-blue/20 transition-colors"
+        class="btn-secondary btn-sm"
         @click="goToToday"
       >
         {{ t("employees.scheduling.today") }}
@@ -63,7 +61,7 @@
       <RouterLink
         :to="{ name: 'AdvancedScheduling' }"
         data-testid="advanced-scheduling-link"
-        class="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold bg-white text-ios-blue border border-ios-blue/20 hover:bg-ios-blue/10 transition-colors"
+        class="btn-secondary"
       >
         {{ t("employees.scheduling.advancedScheduling") }}
       </RouterLink>
@@ -71,16 +69,13 @@
       <RouterLink
         :to="{ name: 'SchedulingAnalytics' }"
         data-testid="scheduling-analytics-link"
-        class="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold bg-white text-ios-blue border border-ios-blue/20 hover:bg-ios-blue/10 transition-colors"
+        class="btn-secondary"
       >
         {{ t("pages.schedulingAnalytics") }}
       </RouterLink>
 
       <!-- Manage templates button -->
-      <button
-        class="ml-auto flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold bg-primary-700 text-white hover:bg-primary-800 transition-colors shadow-sm"
-        @click="showTemplateManager = true"
-      >
+      <button class="btn-primary ml-auto" @click="showTemplateManager = true">
         <Settings class="w-3.5 h-3.5" />
         {{ t("employees.scheduling.manageTemplates") }}
       </button>
@@ -105,10 +100,7 @@
       class="bg-ios-red/5 border border-ios-red/20 rounded-2xl p-6 text-center"
     >
       <p class="text-sm text-ios-red">{{ loadError }}</p>
-      <button
-        class="mt-3 px-4 py-1.5 text-sm font-medium rounded-full bg-ios-red/10 text-ios-red hover:bg-ios-red/20 transition-colors"
-        @click="loadAll"
-      >
+      <button class="btn-secondary text-ios-red mt-3" @click="loadAll">
         {{ t("employees.scheduling.retry") }}
       </button>
     </div>
@@ -162,9 +154,7 @@
           class="fixed inset-0 z-40 flex items-center justify-center bg-black/20 backdrop-blur-sm"
           @click.self="pendingAssignment = null"
         >
-          <div
-            class="ui-panel bg-white rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.12)] p-6 w-72"
-          >
+          <div class="ui-panel p-6 w-72">
             <h3 class="text-base font-bold text-ios-text mb-1">
               {{ t("employees.scheduling.confirmAssign") }}
             </h3>
@@ -179,13 +169,13 @@
             </p>
             <div class="flex gap-2">
               <button
-                class="flex-1 px-3 py-2 text-sm font-medium rounded-full bg-ios-bg text-ios-text/70 hover:bg-ios-separator transition-colors"
+                class="btn-secondary flex-1"
                 @click="pendingAssignment = null"
               >
                 {{ t("employees.scheduling.cancel") }}
               </button>
               <button
-                class="flex-1 px-3 py-2 text-sm font-semibold rounded-full bg-primary-700 text-white hover:bg-primary-800 transition-colors disabled:opacity-50"
+                class="btn-primary flex-1"
                 :disabled="assigning"
                 @click="confirmAssign"
               >
@@ -209,9 +199,7 @@
           class="fixed inset-0 z-40 flex items-center justify-center bg-black/20 backdrop-blur-sm"
           @click.self="cellClickTarget = null"
         >
-          <div
-            class="ui-panel bg-white rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.12)] p-5 w-72 max-h-80 flex flex-col"
-          >
+          <div class="ui-panel p-5 w-72 max-h-80 flex flex-col">
             <h3 class="text-base font-bold text-ios-text mb-3">
               {{ t("employees.scheduling.selectEmployee") }}
             </h3>
@@ -231,10 +219,7 @@
                 <span class="font-medium text-ios-text">{{ emp.name }}</span>
               </button>
             </div>
-            <button
-              class="mt-3 px-3 py-2 text-sm font-medium rounded-full bg-ios-bg text-ios-text/70 hover:bg-ios-separator transition-colors"
-              @click="cellClickTarget = null"
-            >
+            <button class="btn-secondary mt-3" @click="cellClickTarget = null">
               {{ t("employees.scheduling.cancel") }}
             </button>
           </div>

@@ -1,7 +1,5 @@
 <template>
-  <div
-    class="bg-white rounded-2xl shadow-[0_2px_8px_rgba(0,0,0,0.06)] overflow-hidden transition-all duration-300"
-  >
+  <div class="ui-panel overflow-hidden transition-all duration-300">
     <!-- Collapsed header row -->
     <div class="px-4 py-3.5">
       <div class="flex items-start gap-3">
@@ -80,7 +78,7 @@
         <button
           :aria-label="t('a11y.toggleDetails')"
           data-testid="leave-expand-toggle"
-          class="shrink-0 w-7 h-7 flex items-center justify-center rounded-full hover:bg-ios-bg transition-colors text-ios-text/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+          class="btn-ghost btn-icon shrink-0"
           @click="toggleExpanded"
         >
           <ChevronDown
@@ -93,7 +91,7 @@
       <!-- Action buttons -->
       <div v-if="!showRejectInput" class="flex gap-2 mt-3">
         <button
-          class="flex-1 py-2 rounded-full text-sm font-semibold bg-ios-green text-white hover:bg-green-600 transition-colors"
+          class="btn-primary flex-1"
           :disabled="isProcessing"
           data-testid="leave-approve"
           @click="handleApprove"
@@ -110,7 +108,7 @@
           <span v-else>批准</span>
         </button>
         <button
-          class="flex-1 py-2 rounded-full text-sm font-semibold border border-ios-red text-ios-red hover:bg-ios-red/10 transition-colors"
+          class="btn-secondary text-ios-red flex-1"
           :disabled="isProcessing"
           data-testid="leave-reject-open"
           @click="showRejectInput = true"
@@ -126,13 +124,13 @@
           type="text"
           data-testid="leave-reject-reason"
           placeholder="拒絕原因（必填）"
-          class="w-full px-3 py-2 text-sm bg-ios-bg rounded-xl border-none focus:shadow-[0_0_0_2px_rgba(255,59,48,0.25)] focus:bg-white transition-all text-ios-text placeholder-ios-text/30"
+          class="w-full"
           @keydown.enter="rejectReason.trim() && handleReject()"
           @keydown.esc="showRejectInput = false"
         />
         <div class="flex gap-2">
           <button
-            class="flex-1 py-2 rounded-full text-sm font-semibold bg-ios-red text-white hover:bg-red-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            class="btn-danger flex-1"
             :disabled="isProcessing || !rejectReason.trim()"
             data-testid="leave-reject-confirm"
             @click="handleReject"
@@ -149,7 +147,7 @@
             <span v-else>確認拒絕</span>
           </button>
           <button
-            class="px-4 py-2 rounded-full text-sm font-semibold text-ios-text/60 hover:bg-ios-bg transition-colors"
+            class="btn-ghost"
             @click="
               showRejectInput = false;
               rejectReason = '';
@@ -212,7 +210,7 @@
             target="_blank"
             rel="noopener noreferrer"
             data-testid="leave-attachment-link"
-            class="inline-flex items-center gap-1.5 text-sm text-ios-primary rounded-full bg-ios-blue-soft px-3 py-1.5 transition-all duration-300 ease-out hover:bg-ios-blue-soft/70"
+            class="btn-secondary btn-sm"
           >
             <Paperclip class="w-3.5 h-3.5" />
             {{ attachmentLabel }}

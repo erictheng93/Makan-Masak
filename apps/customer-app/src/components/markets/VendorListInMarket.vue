@@ -4,7 +4,7 @@
       <input
         :value="query"
         type="search"
-        class="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-ios-blue focus:outline-none focus:ring-2 focus:ring-ios-blue/20"
+        class="min-w-0 flex-1"
         :placeholder="t('markets.vendors.searchPlaceholder')"
         @input="
           $emit('update:query', ($event.target as HTMLInputElement).value)
@@ -16,7 +16,6 @@
         <input
           :checked="takeawayOnly"
           type="checkbox"
-          class="rounded border-gray-300 text-ios-blue focus:ring-ios-blue"
           @change="
             $emit(
               'update:takeawayOnly',
@@ -33,7 +32,6 @@
           :checked="deliveryOnly"
           data-testid="vendor-delivery-filter"
           type="checkbox"
-          class="rounded border-gray-300 text-ios-blue focus:ring-ios-blue"
           @change="
             $emit(
               'update:deliveryOnly',
@@ -46,7 +44,7 @@
       <button
         type="button"
         data-testid="vendor-use-location"
-        class="h-10 shrink-0 rounded-lg border border-ios-blue px-3 text-sm font-medium text-ios-blue"
+        class="btn-secondary shrink-0"
         @click="$emit('useLocation')"
       >
         {{ t("markets.common.nearest") }}
@@ -160,7 +158,7 @@
         <div class="grid grid-cols-2 gap-2 border-t border-gray-100 px-4 py-3">
           <button
             type="button"
-            class="rounded-lg bg-ios-blue px-3 py-2 text-sm font-medium text-white disabled:bg-gray-200 disabled:text-gray-400"
+            class="btn-primary"
             :data-testid="`open-vendor-menu-${vendor.restaurantId}`"
             :disabled="!vendor.isOpen || vendor.availableMenuItemCount <= 0"
             @click="$emit('selectVendor', vendor)"
@@ -169,7 +167,7 @@
           </button>
           <button
             type="button"
-            class="rounded-lg border border-emerald-500 px-3 py-2 text-sm font-medium text-emerald-700 disabled:border-gray-200 disabled:text-gray-400"
+            class="btn-secondary"
             :data-testid="`open-vendor-services-${vendor.restaurantId}`"
             :disabled="!vendor.isOpen || vendor.publicServiceItemCount <= 0"
             @click="$emit('selectServices', vendor)"
@@ -178,7 +176,7 @@
           </button>
           <button
             type="button"
-            class="col-span-2 rounded-lg border border-ios-blue px-3 py-2 text-sm font-medium text-ios-blue"
+            class="btn-secondary col-span-2"
             @click="$emit('contactVendor', vendor)"
           >
             {{ t("markets.vendors.contactVendor") }}
@@ -189,7 +187,7 @@
         v-if="hasMore"
         type="button"
         data-testid="vendor-list-load-more"
-        class="h-10 w-full rounded-lg border border-ios-blue px-4 text-sm font-medium text-ios-blue disabled:border-gray-300 disabled:text-gray-400"
+        class="btn-secondary w-full"
         :disabled="loading"
         @click="$emit('loadMore')"
       >

@@ -3,18 +3,15 @@
     <!-- Header -->
     <div class="ui-toolbar flex justify-between items-center">
       <div>
-        <h1 class="ui-page-heading text-2xl font-bold text-ios-text">
+        <h1 class="ui-page-heading">
           {{ t("employees.title") }}
         </h1>
         <p class="text-sm text-ios-text/70 mt-1">
           {{ t("employees.subtitle") }}
         </p>
       </div>
-      <button
-        class="shrink-0 whitespace-nowrap flex items-center px-5 py-2.5 rounded-full text-[13px] font-semibold bg-primary-700 text-white hover:bg-primary-800 transition-colors shadow-sm"
-        @click="showModal = true"
-      >
-        <Plus class="w-4 h-4 mr-1.5" />
+      <button class="btn-primary btn-sm shrink-0" @click="showModal = true">
+        <Plus class="w-4 h-4" />
         {{ t("users.addEmployee") }}
       </button>
     </div>
@@ -27,7 +24,7 @@
       <div
         v-for="stat in statCards"
         :key="stat.label"
-        class="ui-panel w-36 shrink-0 snap-start bg-white rounded-2xl p-4 shadow-[0_2px_8px_rgba(0,0,0,0.06)] transition-transform lg:w-auto"
+        class="ui-panel w-36 shrink-0 snap-start p-4 transition-transform lg:w-auto"
       >
         <div class="shrink-0 whitespace-nowrap flex items-center gap-3">
           <div
@@ -51,9 +48,7 @@
     </div>
 
     <!-- Tab Navigation -->
-    <div
-      class="ui-panel bg-white rounded-2xl shadow-[0_2px_8px_rgba(0,0,0,0.06)]"
-    >
+    <div class="ui-panel">
       <nav
         class="ui-table-scroll flex overflow-x-auto border-b border-ios-bg px-3 sm:px-6"
         data-testid="employee-tabs"
@@ -62,7 +57,7 @@
           v-for="tab in tabs"
           :key="tab.name"
           :to="tab.path"
-          class="flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap px-4 py-3.5 text-sm font-medium border-b-2 transition-colors -mb-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ios-blue"
+          class="flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap px-4 py-3.5 text-sm font-medium border-b-2 transition-colors -mb-px"
           :class="
             isActiveTab(tab.path)
               ? 'border-ios-blue text-ios-blue'
@@ -75,7 +70,7 @@
           <span
             v-if="tab.badge !== undefined && tab.badge > 0"
             :data-testid="`tab-badge-${tab.name}`"
-            class="ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-ios-red text-white"
+            class="ml-1 px-1.5 py-0.5 text-xs font-bold rounded-full bg-ios-red text-white"
           >
             {{ tab.badge }}
           </span>

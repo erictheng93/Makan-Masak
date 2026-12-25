@@ -60,7 +60,7 @@
           <!-- 掃描QR碼按鈕 -->
           <button
             data-testid="scan-qr-btn"
-            class="w-full bg-ios-blue text-white font-semibold py-4 px-6 rounded-full active:scale-[0.98] transition-transform duration-150 flex items-center justify-center space-x-3 shadow-card-sm"
+            class="btn-primary btn-lg w-full"
             @click="startQRScan"
           >
             <svg
@@ -82,7 +82,7 @@
           <!-- 手動輸入按鈕 -->
           <button
             data-testid="manual-input-btn"
-            class="w-full bg-white shadow-card-sm text-ios-text font-semibold py-4 px-6 rounded-full active:scale-[0.98] transition-transform duration-150 flex items-center justify-center space-x-3"
+            class="btn-secondary btn-lg w-full"
             @click="showManualInput = true"
           >
             <svg
@@ -102,10 +102,7 @@
           </button>
 
           <!-- 探索美食按鈕 -->
-          <router-link
-            to="/discover"
-            class="w-full bg-white text-ios-text font-semibold py-4 px-6 rounded-full active:scale-[0.98] transition-transform duration-150 flex items-center justify-center space-x-3 shadow-card-sm"
-          >
+          <router-link to="/discover" class="btn-secondary btn-lg w-full">
             <svg
               class="w-6 h-6"
               fill="none"
@@ -125,7 +122,7 @@
           <router-link
             to="/markets"
             data-testid="market-directory-link"
-            class="w-full shadow-card-sm bg-white text-ios-text font-semibold py-4 px-6 rounded-full active:scale-[0.98] transition-transform duration-150 flex items-center justify-center space-x-3"
+            class="btn-secondary btn-lg w-full"
           >
             <svg
               class="w-6 h-6"
@@ -321,10 +318,7 @@
             {{ t("pwa.installDescription") }}
           </p>
         </div>
-        <button
-          class="bg-white text-ios-blue px-4 py-2 rounded-full font-medium text-sm active:scale-[0.98] transition-transform duration-150"
-          @click="appStore.installApp"
-        >
+        <button class="btn-secondary" @click="appStore.installApp">
           {{ t("pwa.installAction") }}
         </button>
       </div>

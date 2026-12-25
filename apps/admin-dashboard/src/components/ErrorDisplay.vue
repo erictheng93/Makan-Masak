@@ -11,7 +11,7 @@
         <span>{{ offlineMessage }}</span>
         <button
           v-if="pendingRequests > 0"
-          class="text-yellow-100 hover:text-white underline"
+          class="btn-ghost"
           @click="showPendingRequests = !showPendingRequests"
         >
           {{
@@ -38,7 +38,7 @@
       <span>{{ connectionStatusText }}</span>
       <button
         v-if="!isConnected && canReconnect"
-        class="text-xs bg-white bg-opacity-20 px-2 py-1 rounded hover:bg-opacity-30"
+        class="btn-secondary btn-sm"
         @click="handleReconnect"
       >
         {{ t("errorDisplay.reconnect") }}
@@ -57,7 +57,7 @@
           </h3>
           <button
             :aria-label="t('common.close')"
-            class="text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+            class="btn-ghost btn-icon"
             @click="showPendingRequests = false"
           >
             <XMarkIcon class="w-5 h-5" />
@@ -108,7 +108,7 @@
           </div>
           <button
             :aria-label="t('common.close')"
-            class="text-red-400 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+            class="btn-ghost btn-icon text-ios-red"
             @click="showRecoveryPanel = false"
           >
             <XMarkIcon class="w-5 h-5" />
@@ -160,7 +160,7 @@
           </h3>
           <button
             :aria-label="t('common.close')"
-            class="text-gray-400 hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+            class="btn-ghost btn-icon"
             @click="showErrorStats = false"
           >
             <XMarkIcon class="w-4 h-4" />
@@ -182,7 +182,7 @@
           <span class="font-mono font-bold">{{ totalErrors }}</span>
         </div>
         <button
-          class="w-full mt-2 py-1 bg-gray-700 hover:bg-gray-600 rounded text-xs"
+          class="btn-secondary btn-sm w-full mt-2"
           @click="clearErrorStats"
         >
           {{ t("errorDisplay.clearStats") }}

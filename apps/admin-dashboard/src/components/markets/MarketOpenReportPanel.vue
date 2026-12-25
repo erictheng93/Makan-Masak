@@ -1,8 +1,5 @@
 <template>
-  <section
-    class="rounded-2xl bg-white p-6 shadow-ios-card"
-    aria-labelledby="open-report-title"
-  >
+  <section class="ui-panel p-6" aria-labelledby="open-report-title">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <h2 id="open-report-title" class="text-lg font-semibold text-ios-text">
         {{ t("marketOpenReport.title") }}
@@ -14,7 +11,7 @@
             v-model="from"
             type="date"
             data-testid="open-report-from"
-            class="mt-1 block rounded-full bg-ios-bg px-4 py-2 text-sm text-ios-text"
+            class="mt-1"
             @change="load"
           />
         </label>
@@ -24,7 +21,7 @@
             v-model="to"
             type="date"
             data-testid="open-report-to"
-            class="mt-1 block rounded-full bg-ios-bg px-4 py-2 text-sm text-ios-text"
+            class="mt-1"
             @change="load"
           />
         </label>
@@ -51,7 +48,7 @@
           type="button"
           data-testid="open-report-export"
           :disabled="!report"
-          class="min-h-11 rounded-full bg-ios-blue px-5 text-sm font-semibold text-white transition-colors duration-200 ease-out hover:bg-ios-blue/90 disabled:opacity-60"
+          class="btn-primary"
           @click="exportCsv"
         >
           {{ t("marketOpenReport.export") }}

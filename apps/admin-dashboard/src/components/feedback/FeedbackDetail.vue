@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-4">
     <!-- Metadata card -->
-    <div class="bg-white rounded-2xl p-5 shadow-sm">
+    <div class="ui-panel p-5">
       <!-- Edit mode -->
       <template v-if="isEditingFeedback">
         <div class="space-y-4">
@@ -13,9 +13,9 @@
               v-model="editForm.subject"
               type="text"
               maxlength="200"
-              class="w-full px-3 py-2 bg-gray-50 border-0 rounded-xl text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30 focus:bg-white transition-all"
+              class="w-full"
             />
-            <span class="text-[10px] text-ios-secondary mt-0.5 block text-right"
+            <span class="text-xs text-ios-secondary mt-0.5 block text-right"
               >{{ editForm.subject.length }}/200</span
             >
           </div>
@@ -25,10 +25,7 @@
                 class="block text-xs font-medium text-ios-secondary mb-1"
                 >{{ t("feedback.typeLabel") }}</label
               >
-              <select
-                v-model="editForm.category"
-                class="w-full px-3 py-2 bg-gray-50 border-0 rounded-xl text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30 transition-all"
-              >
+              <select v-model="editForm.category" class="w-full">
                 <option
                   v-for="cat in feedbackCategories"
                   :key="cat"
@@ -43,10 +40,7 @@
                 class="block text-xs font-medium text-ios-secondary mb-1"
                 >{{ t("feedback.priorityLabel") }}</label
               >
-              <select
-                v-model="editForm.priority"
-                class="w-full px-3 py-2 bg-gray-50 border-0 rounded-xl text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30 transition-all"
-              >
+              <select v-model="editForm.priority" class="w-full">
                 <option v-for="p in feedbackPriorities" :key="p" :value="p">
                   {{ t(`feedback.priorities.${p}`) }}
                 </option>
@@ -57,10 +51,7 @@
                 class="block text-xs font-medium text-ios-secondary mb-1"
                 >{{ t("feedback.moduleLabel") }}</label
               >
-              <select
-                v-model="editForm.relatedModule"
-                class="w-full px-3 py-2 bg-gray-50 border-0 rounded-xl text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30 transition-all"
-              >
+              <select v-model="editForm.relatedModule" class="w-full">
                 <option v-for="m in feedbackModules" :key="m" :value="m">
                   {{ t(`feedback.modules.${m}`) }}
                 </option>
@@ -75,24 +66,21 @@
               v-model="editForm.description"
               rows="4"
               maxlength="5000"
-              class="w-full px-3 py-2 bg-gray-50 border-0 rounded-xl text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30 focus:bg-white transition-all resize-none"
+              class="w-full resize-none"
             />
-            <span class="text-[10px] text-ios-secondary mt-0.5 block text-right"
+            <span class="text-xs text-ios-secondary mt-0.5 block text-right"
               >{{ editForm.description.length }}/5000</span
             >
           </div>
           <div class="flex items-center gap-2">
             <button
               :disabled="!isEditFormValid"
-              class="px-4 py-1.5 rounded-full text-xs font-semibold bg-ios-blue text-white hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+              class="btn-primary btn-sm"
               @click="handleSaveFeedback"
             >
               {{ t("feedback.saveEdit") }}
             </button>
-            <button
-              class="px-4 py-1.5 rounded-full text-xs font-semibold bg-gray-100 text-ios-text/85 hover:bg-gray-200 transition-all"
-              @click="cancelFeedbackEdit"
-            >
+            <button class="btn-secondary btn-sm" @click="cancelFeedbackEdit">
               {{ t("feedback.cancelEdit") }}
             </button>
           </div>
@@ -137,7 +125,7 @@
             <!-- Edit / Delete feedback buttons -->
             <template v-if="canEditFeedback">
               <button
-                class="p-1.5 rounded-xl text-ios-secondary hover:text-ios-blue hover:bg-ios-blue/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                class="btn-ghost btn-icon"
                 :title="t('feedback.editFeedback')"
                 :aria-label="t('feedback.editFeedback')"
                 @click="startFeedbackEdit"
@@ -145,7 +133,7 @@
                 <Pencil class="w-4 h-4" />
               </button>
               <button
-                class="p-1.5 rounded-xl text-ios-secondary hover:text-ios-red hover:bg-ios-red/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                class="btn-ghost btn-icon"
                 :title="t('feedback.deleteFeedback')"
                 :aria-label="t('feedback.deleteFeedback')"
                 @click="isDeletingFeedback = true"
@@ -157,7 +145,6 @@
             <select
               v-if="isAdmin"
               :value="feedback.status"
-              class="px-3 py-1.5 bg-gray-50 border-0 rounded-xl text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30 transition-all"
               @change="handleStatusChange"
             >
               <option value="open">{{ t("feedback.statuses.open") }}</option>
@@ -188,15 +175,12 @@
           </p>
           <div class="flex gap-2 flex-shrink-0">
             <button
-              class="px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-ios-text/85 hover:bg-gray-200 transition-all"
+              class="btn-secondary btn-sm"
               @click="isDeletingFeedback = false"
             >
               {{ t("feedback.cancelEdit") }}
             </button>
-            <button
-              class="px-3 py-1 rounded-full text-xs font-semibold bg-ios-red text-white hover:bg-red-600 transition-all"
-              @click="handleDeleteFeedback"
-            >
+            <button class="btn-danger btn-sm" @click="handleDeleteFeedback">
               {{ t("feedback.confirmDelete") }}
             </button>
           </div>
@@ -231,7 +215,7 @@
           :href="url"
           target="_blank"
           rel="noopener noreferrer"
-          class="flex items-center gap-1.5 px-3 py-1.5 bg-ios-blue/10 text-ios-blue rounded-lg text-xs font-medium hover:bg-ios-blue/20 transition-colors"
+          class="btn-secondary btn-sm"
         >
           <Paperclip class="w-3 h-3" />
           {{ t("feedback.attachment") }} {{ i + 1 }}
@@ -240,7 +224,7 @@
     </div>
 
     <!-- Responses thread -->
-    <div class="bg-white rounded-2xl shadow-sm overflow-hidden">
+    <div class="ui-panel overflow-hidden">
       <div class="px-5 py-4 border-b border-gray-100">
         <h3 class="text-sm font-semibold text-ios-text">
           {{ t("feedback.replies") }}
@@ -279,18 +263,18 @@
                 </span>
                 <span
                   v-if="response.isInternal"
-                  class="px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded text-[10px] font-medium"
+                  class="px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded text-xs font-medium"
                 >
                   {{ t("feedback.internalNote") }}
                 </span>
-                <span class="text-[10px] text-ios-secondary ml-auto">
+                <span class="text-xs text-ios-secondary ml-auto">
                   {{ formatDate(response.createdAt) }}
                 </span>
                 <!-- Edit / Delete actions (own reply or admin) -->
                 <template v-if="canEditResponse(response)">
                   <button
                     v-if="editingResponseId !== response.id"
-                    class="p-1 rounded-lg text-ios-secondary hover:text-ios-blue hover:bg-ios-blue/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                    class="btn-ghost btn-icon"
                     :title="t('feedback.editReply')"
                     :aria-label="t('feedback.editReply')"
                     @click="startEdit(response)"
@@ -298,7 +282,7 @@
                     <Pencil class="w-3.5 h-3.5" />
                   </button>
                   <button
-                    class="p-1 rounded-lg text-ios-secondary hover:text-ios-red hover:bg-ios-red/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                    class="btn-ghost btn-icon"
                     :title="t('feedback.deleteReply')"
                     :aria-label="t('feedback.deleteReply')"
                     @click="handleDeleteResponse(response.id)"
@@ -314,7 +298,7 @@
                   v-model="editingMessage"
                   rows="3"
                   maxlength="2000"
-                  class="w-full px-3 py-2 bg-gray-50 border border-ios-blue/30 rounded-xl text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30 focus:bg-white transition-all resize-none"
+                  class="w-full resize-none"
                 />
                 <div class="flex items-center gap-2 mt-2">
                   <button
@@ -322,15 +306,12 @@
                       !editingMessage.trim() ||
                       editingMessage === response.message
                     "
-                    class="px-3 py-1 rounded-full text-xs font-semibold bg-ios-blue text-white hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                    class="btn-primary btn-sm"
                     @click="handleUpdateResponse(response.id)"
                   >
                     {{ t("feedback.saveEdit") }}
                   </button>
-                  <button
-                    class="px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-ios-text/85 hover:bg-gray-200 transition-all"
-                    @click="cancelEdit"
-                  >
+                  <button class="btn-secondary btn-sm" @click="cancelEdit">
                     {{ t("feedback.cancelEdit") }}
                   </button>
                 </div>
@@ -358,15 +339,11 @@
           :placeholder="t('feedback.replyPlaceholder')"
           rows="3"
           maxlength="2000"
-          class="w-full px-4 py-2.5 bg-gray-50 border-0 rounded-xl text-sm text-ios-text placeholder-ios-secondary focus:ring-2 focus:ring-ios-blue/30 focus:bg-white transition-all resize-none"
+          class="w-full resize-none"
         />
         <div class="flex items-center justify-between gap-3">
           <label v-if="isAdmin" class="flex items-center gap-2 cursor-pointer">
-            <input
-              v-model="replyIsInternal"
-              type="checkbox"
-              class="w-4 h-4 rounded text-amber-500 focus:ring-amber-400"
-            />
+            <input v-model="replyIsInternal" type="checkbox" />
             <span class="text-xs text-ios-text/85">{{
               t("feedback.markInternal")
             }}</span>
@@ -374,7 +351,7 @@
           <div v-else />
           <button
             :disabled="!replyMessage.trim()"
-            class="px-5 py-2 rounded-full text-sm font-semibold bg-ios-blue text-white hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200"
+            class="btn-primary"
             @click="handleReply"
           >
             {{ t("feedback.sendReply") }}

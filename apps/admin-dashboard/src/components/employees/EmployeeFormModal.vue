@@ -25,7 +25,7 @@
                   type="text"
                   required
                   :disabled="!!employee"
-                  class="w-full px-3.5 py-2.5 bg-ios-bg border-none rounded-xl text-ios-text focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:bg-white transition-all disabled:opacity-50"
+                  class="w-full"
                 />
                 <p
                   v-if="errors.username"
@@ -48,7 +48,7 @@
                   required
                   autocomplete="new-password"
                   aria-describedby="employee-password-hint"
-                  class="w-full px-3.5 py-2.5 bg-ios-bg border-none rounded-xl text-ios-text focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:bg-white transition-all"
+                  class="w-full"
                 />
                 <p
                   id="employee-password-hint"
@@ -72,11 +72,7 @@
                 <label class="block text-sm font-medium text-ios-text/70 mb-1">
                   {{ t("users.modal.fullNameLabel") }}
                 </label>
-                <input
-                  v-model="form.fullName"
-                  type="text"
-                  class="w-full px-3.5 py-2.5 bg-ios-bg border-none rounded-xl text-ios-text focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:bg-white transition-all"
-                />
+                <input v-model="form.fullName" type="text" class="w-full" />
                 <p
                   v-if="errors.fullName"
                   data-testid="error-fullName"
@@ -91,11 +87,7 @@
                 <label class="block text-sm font-medium text-ios-text/70 mb-1">
                   {{ t("users.modal.emailLabel") }}
                 </label>
-                <input
-                  v-model="form.email"
-                  type="email"
-                  class="w-full px-3.5 py-2.5 bg-ios-bg border-none rounded-xl text-ios-text focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:bg-white transition-all"
-                />
+                <input v-model="form.email" type="email" class="w-full" />
                 <p
                   v-if="errors.email"
                   data-testid="error-email"
@@ -111,11 +103,7 @@
                   {{ t("users.modal.roleLabel") }}
                   <span class="text-ios-red">*</span>
                 </label>
-                <select
-                  v-model.number="form.role"
-                  required
-                  class="w-full px-3.5 py-2.5 bg-ios-bg border-none rounded-xl text-ios-text focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:bg-white transition-all"
-                >
+                <select v-model.number="form.role" required class="w-full">
                   <option :value="null" disabled>
                     {{ t("users.modal.selectRole") }}
                   </option>
@@ -130,10 +118,7 @@
                 <label class="block text-sm font-medium text-ios-text/70 mb-1">
                   {{ t("users.modal.statusLabel") }}
                 </label>
-                <select
-                  v-model="form.status"
-                  class="w-full px-3.5 py-2.5 bg-ios-bg border-none rounded-xl text-ios-text focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:bg-white transition-all"
-                >
+                <select v-model="form.status" class="w-full">
                   <option value="active">{{ t("users.status.active") }}</option>
                   <option value="inactive">
                     {{ t("users.status.inactive") }}
@@ -160,7 +145,7 @@
                   :placeholder="inputPlaceholder"
                   data-testid="employee-hourly-rate"
                   aria-describedby="employee-hourly-rate-hint"
-                  class="w-full px-3.5 py-2.5 bg-ios-bg border-none rounded-xl text-ios-text focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:bg-white transition-all"
+                  class="w-full"
                 />
                 <p
                   id="employee-hourly-rate-hint"
@@ -174,7 +159,7 @@
             <div class="flex justify-end space-x-3 mt-6">
               <button
                 type="button"
-                class="px-5 py-2 rounded-full text-[13px] font-semibold text-ios-text/60 bg-ios-bg hover:bg-ios-separator transition-colors"
+                class="btn-secondary btn-sm"
                 @click="$emit('close')"
               >
                 {{ t("users.modal.cancel") }}
@@ -182,7 +167,7 @@
               <button
                 type="submit"
                 :disabled="saving"
-                class="px-5 py-2 rounded-full text-[13px] font-semibold bg-ios-blue text-white hover:bg-blue-600 transition-colors disabled:opacity-50"
+                class="btn-primary btn-sm"
               >
                 {{
                   saving

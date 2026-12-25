@@ -14,10 +14,7 @@
                   : t("couponForm.createTitle")
               }}
             </h3>
-            <button
-              class="text-gray-400 hover:text-gray-600 transition-colors"
-              @click="$emit('close')"
-            >
+            <button class="btn-ghost btn-icon" @click="$emit('close')">
               <XMarkIcon class="h-6 w-6" />
             </button>
           </div>
@@ -41,7 +38,7 @@
                   data-testid="coupon-name"
                   type="text"
                   required
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                  class="w-full"
                   :placeholder="t('couponForm.couponNamePlaceholder')"
                 />
               </div>
@@ -56,7 +53,7 @@
                   data-testid="coupon-code"
                   type="text"
                   required
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                  class="w-full"
                   placeholder="NEWUSER10"
                   :class="{ 'bg-gray-100': isEditing }"
                   :readonly="isEditing"
@@ -77,7 +74,7 @@
                   v-model="form.discountType"
                   data-testid="coupon-discount-type"
                   required
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                  class="w-full"
                 >
                   <option value="">{{ t("couponForm.selectType") }}</option>
                   <option value="percentage">
@@ -96,7 +93,7 @@
                 <textarea
                   v-model="form.description"
                   rows="3"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                  class="w-full"
                   :placeholder="t('couponForm.descriptionPlaceholder')"
                 />
               </div>
@@ -124,7 +121,7 @@
                     min="0"
                     :max="form.discountType === 'percentage' ? 100 : undefined"
                     required
-                    class="w-full px-3 py-2 pr-12 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                    class="w-full pr-12"
                     :placeholder="
                       form.discountType === 'percentage'
                         ? '10'
@@ -150,7 +147,7 @@
                     type="number"
                     :step="inputStep"
                     min="0"
-                    class="w-full px-3 py-2 pr-12 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                    class="w-full pr-12"
                     :placeholder="amountPlaceholder(50)"
                   />
                   <div class="absolute right-3 top-2 text-gray-500 text-sm">
@@ -173,7 +170,7 @@
                     type="number"
                     :step="inputStep"
                     min="0"
-                    class="w-full px-3 py-2 pr-12 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                    class="w-full pr-12"
                     :placeholder="inputPlaceholder"
                   />
                   <div class="absolute right-3 top-2 text-gray-500 text-sm">
@@ -200,7 +197,7 @@
                   v-model.number="form.usageLimit"
                   type="number"
                   min="1"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                  class="w-full"
                   :placeholder="t('couponForm.unlimitedPlaceholder')"
                 />
               </div>
@@ -213,7 +210,7 @@
                   v-model.number="form.usageLimitPerUser"
                   type="number"
                   min="1"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                  class="w-full"
                   :placeholder="t('couponForm.unlimitedPlaceholder')"
                 />
               </div>
@@ -228,7 +225,7 @@
                 <button
                   v-if="form.incompatibleCouponIds.length"
                   type="button"
-                  class="text-sm text-teal-700 underline mb-2"
+                  class="btn-ghost mb-2"
                   data-testid="clear-incompatible-coupons"
                   @click="form.incompatibleCouponIds = []"
                 >
@@ -302,7 +299,7 @@
                   data-testid="coupon-valid-from"
                   type="datetime-local"
                   required
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                  class="w-full"
                 />
               </div>
 
@@ -316,7 +313,7 @@
                   data-testid="coupon-valid-to"
                   type="datetime-local"
                   required
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                  class="w-full"
                 />
               </div>
 
@@ -327,21 +324,13 @@
                 </h4>
                 <div class="flex items-center space-x-6">
                   <label class="flex items-center">
-                    <input
-                      v-model="form.isActive"
-                      type="checkbox"
-                      class="rounded border-gray-300 text-teal-600 focus:ring-teal-500 h-4 w-4"
-                    />
+                    <input v-model="form.isActive" type="checkbox" />
                     <span class="ml-2 text-sm text-gray-700">{{
                       t("couponForm.enableCoupon")
                     }}</span>
                   </label>
                   <label class="flex items-center">
-                    <input
-                      v-model="form.isVisible"
-                      type="checkbox"
-                      class="rounded border-gray-300 text-teal-600 focus:ring-teal-500 h-4 w-4"
-                    />
+                    <input v-model="form.isVisible" type="checkbox" />
                     <span class="ml-2 text-sm text-gray-700">{{
                       t("couponForm.visibleToCustomers")
                     }}</span>
@@ -361,9 +350,7 @@
               <h4 class="text-sm font-medium text-gray-900 mb-2">
                 {{ t("couponForm.preview") }}
               </h4>
-              <div
-                class="bg-white rounded-lg p-4 border border-teal-300 shadow-sm"
-              >
+              <div class="ui-panel p-4 border-teal-300">
                 <div class="flex items-start justify-between">
                   <div class="flex-1">
                     <h5 class="font-semibold text-gray-900">{{ form.name }}</h5>
@@ -426,7 +413,7 @@
             <div class="flex justify-end space-x-3 mt-8">
               <button
                 type="button"
-                class="px-6 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+                class="btn-secondary"
                 @click="$emit('close')"
               >
                 {{ t("common.cancel") }}
@@ -434,7 +421,7 @@
               <button
                 type="submit"
                 data-testid="coupon-submit"
-                class="px-6 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                class="btn-primary"
                 :disabled="isSubmitting || saving || !isFormValid"
               >
                 <span v-if="isSubmitting || saving">

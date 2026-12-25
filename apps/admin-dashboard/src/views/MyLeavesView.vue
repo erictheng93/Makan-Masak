@@ -8,7 +8,7 @@
         class="ui-toolbar flex flex-wrap items-start justify-between gap-3"
       >
         <div>
-          <h1 class="ui-page-heading text-2xl font-bold text-ios-text">
+          <h1 class="ui-page-heading">
             {{ t("leaves.myLeaves") }}
           </h1>
           <p class="mt-1 text-sm text-ios-secondary">
@@ -22,7 +22,7 @@
           data-testid="my-leaves-apply"
           :disabled="loading || leaveTypes.length === 0"
           :title="leaveTypes.length === 0 ? t('leaves.manage.noTypesHint') : ''"
-          class="rounded-full bg-primary-700 px-4 py-2 text-sm font-semibold text-white transition-all duration-200 ease-out hover:opacity-90 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+          class="btn-primary"
           @click="showRequestDialog = true"
         >
           {{ t("leaves.request.new") }}
@@ -33,15 +33,12 @@
       <div
         v-if="loadError"
         data-testid="my-leaves-error"
-        class="ui-panel flex items-start gap-3 rounded-2xl bg-white p-5 shadow-ios-card"
+        class="ui-panel flex items-start gap-3 p-5"
       >
         <ExclamationTriangleIcon class="h-5 w-5 shrink-0 text-ios-red" />
         <div class="flex-1">
           <p class="text-sm font-semibold text-ios-text">{{ loadError }}</p>
-          <button
-            class="mt-3 rounded-full bg-primary-700 px-4 py-1.5 text-sm font-semibold text-white transition-all duration-200 ease-out active:scale-95"
-            @click="loadAll"
-          >
+          <button class="btn-primary mt-3" @click="loadAll">
             {{ t("leaves.manage.retry") }}
           </button>
         </div>
@@ -55,10 +52,7 @@
           {{ t("leaves.balance.title") }}
         </h2>
 
-        <div
-          v-if="loading"
-          class="ui-panel rounded-2xl bg-white p-8 shadow-ios-card"
-        >
+        <div v-if="loading" class="ui-panel p-8">
           <p class="text-center text-sm text-ios-secondary">
             {{ t("myShifts.loading") }}
           </p>
@@ -67,7 +61,7 @@
         <div
           v-else-if="balances.length === 0"
           data-testid="my-leaves-no-balances"
-          class="ui-panel rounded-2xl bg-white p-8 text-center shadow-ios-card"
+          class="ui-panel p-8 text-center"
         >
           <CalendarIcon class="mx-auto h-10 w-10 text-ios-tertiary" />
           <p class="mt-3 text-sm font-semibold text-ios-text">
@@ -83,7 +77,7 @@
             v-for="balance in balances"
             :key="balance.id"
             data-testid="my-leave-balance"
-            class="ui-panel rounded-2xl bg-white p-5 shadow-ios-card"
+            class="ui-panel p-5"
           >
             <div class="flex items-center gap-2">
               <span class="text-sm font-semibold text-ios-text">
@@ -91,7 +85,7 @@
               </span>
               <span
                 v-if="balance.leaveType?.isPaid"
-                class="ml-auto rounded-full bg-ios-green-soft px-2 py-0.5 text-[10px] font-semibold text-ios-green-deep"
+                class="ml-auto rounded-full bg-ios-green-soft px-2 py-0.5 text-xs font-semibold text-ios-green-deep"
               >
                 {{ t("employees.leave.paid") }}
               </span>
@@ -129,7 +123,7 @@
         <div
           v-if="!loading && myRequests.length === 0"
           data-testid="my-leaves-empty"
-          class="ui-panel rounded-2xl bg-white p-8 text-center shadow-ios-card"
+          class="ui-panel p-8 text-center"
         >
           <p class="text-sm text-ios-secondary">
             {{ t("leaves.list.noRequests") }}
@@ -142,7 +136,7 @@
             :key="request.id"
             data-testid="my-leave-request"
             :data-status="request.status"
-            class="ui-panel rounded-2xl bg-white p-5 shadow-ios-card"
+            class="ui-panel p-5"
           >
             <div class="flex flex-wrap items-center gap-2">
               <span
@@ -186,7 +180,7 @@
               <button
                 v-if="cancellingId !== request.id"
                 data-testid="my-leave-cancel-open"
-                class="mt-4 rounded-full bg-ios-bg px-4 py-2 text-sm font-semibold text-ios-red transition-all duration-200 ease-out hover:bg-ios-separator active:scale-95"
+                class="btn-secondary text-ios-red mt-4"
                 @click="openCancel(request.id)"
               >
                 {{ t("myLeaves.cancelRequest") }}
@@ -209,7 +203,7 @@
                   maxlength="500"
                   data-testid="my-leave-cancel-reason"
                   :placeholder="t('leaveActions.cancelReasonPrompt')"
-                  class="w-full rounded-xl bg-ios-bg px-4 py-2.5 text-sm text-ios-text placeholder:text-ios-tertiary focus:outline-none focus:ring-2 focus:ring-ios-red"
+                  class="w-full"
                   @keydown.enter="submitCancel"
                   @keydown.esc="closeCancel"
                 />
@@ -225,15 +219,12 @@
                   <button
                     data-testid="my-leave-cancel-confirm"
                     :disabled="submitting || !cancelReason.trim()"
-                    class="flex-1 rounded-full bg-ios-red px-4 py-2 text-sm font-semibold text-white transition-all duration-200 ease-out active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                    class="btn-danger flex-1"
                     @click="submitCancel"
                   >
                     {{ t("myLeaves.confirmCancel") }}
                   </button>
-                  <button
-                    class="rounded-full px-4 py-2 text-sm font-semibold text-ios-secondary transition-all duration-200 ease-out hover:bg-ios-bg active:scale-95"
-                    @click="closeCancel"
-                  >
+                  <button class="btn-ghost" @click="closeCancel">
                     {{ t("myLeaves.dismiss") }}
                   </button>
                 </div>

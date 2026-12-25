@@ -21,22 +21,22 @@
         image-class="h-16 w-16 shrink-0 rounded-xl object-cover"
       />
       <div class="min-w-0 flex-1">
-        <h3 class="text-[15px] font-bold text-ios-text line-clamp-1">
+        <h3 class="text-sm font-bold text-ios-text line-clamp-1">
           {{ item.name }}
         </h3>
         <div class="mt-0.5 flex flex-wrap items-center gap-1.5">
-          <span class="text-[14px] font-bold text-ios-primary">
+          <span class="text-sm font-bold text-ios-primary">
             {{ formatPrice(item.price) }}
           </span>
           <span
             v-if="item.isFeatured"
-            class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-ios-warning/90 text-white"
+            class="px-2 py-0.5 rounded-full text-xs font-semibold bg-ios-warning/90 text-white"
           >
             {{ t("menu.featured") }}
           </span>
           <span
             :class="[
-              'px-2 py-0.5 rounded-full text-[11px] font-semibold text-white',
+              'px-2 py-0.5 rounded-full text-xs font-semibold text-white',
               isAvailable ? 'bg-ios-success/90' : 'bg-ios-error/85',
             ]"
           >
@@ -52,7 +52,7 @@
           item.isAvailable ? t('menu.actionUnpublish') : t('menu.actionPublish')
         "
         :data-testid="`admin-menu-item-toggle-${item.id}`"
-        class="flex h-11 w-14 shrink-0 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-primary"
+        class="btn-ghost btn-icon shrink-0"
         @click.stop="$emit('toggle-status', item)"
       >
         <span
@@ -74,7 +74,7 @@
         :aria-label="t('menu.moreActions')"
         :aria-expanded="actionsOpen"
         :data-testid="`admin-menu-item-more-${item.id}`"
-        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ios-secondary hover:bg-black/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-primary"
+        class="btn-ghost btn-icon shrink-0"
         @click.stop="actionsOpen = !actionsOpen"
       >
         <EllipsisHorizontalIcon class="h-5 w-5" aria-hidden="true" />
@@ -84,7 +84,7 @@
       <button
         type="button"
         :data-testid="`admin-menu-item-edit-${item.id}`"
-        class="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-ios-bg text-[14px] font-semibold text-ios-text focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-primary"
+        class="btn-secondary flex-1"
         @click.stop="$emit('edit', item)"
       >
         <PencilIcon class="h-4 w-4" aria-hidden="true" />
@@ -93,7 +93,7 @@
       <button
         type="button"
         :data-testid="`admin-menu-item-delete-${item.id}`"
-        class="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-ios-red-soft text-[14px] font-semibold text-ios-error focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-error"
+        class="btn-secondary flex-1"
         @click.stop="$emit('delete', item)"
       >
         <TrashIcon class="h-4 w-4" aria-hidden="true" />
@@ -130,14 +130,14 @@
       >
         <span
           v-if="item.isFeatured"
-          class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-ios-warning/90 text-white backdrop-blur-sm"
+          class="px-2.5 py-1 rounded-full text-xs font-semibold bg-ios-warning/90 text-white backdrop-blur-sm"
         >
           {{ t("menu.featured") }}
         </span>
         <span v-else />
         <span
           :class="[
-            'px-2.5 py-1 rounded-full text-[11px] font-semibold backdrop-blur-sm',
+            'px-2.5 py-1 rounded-full text-xs font-semibold backdrop-blur-sm',
             isAvailable
               ? 'bg-ios-success/90 text-white'
               : 'bg-ios-error/85 text-white',
@@ -151,12 +151,10 @@
     <!-- Body -->
     <div class="p-3.5 pb-4">
       <div class="flex justify-between items-start mb-1.5">
-        <h3 class="text-[15px] font-bold text-ios-text line-clamp-1">
+        <h3 class="text-sm font-bold text-ios-text line-clamp-1">
           {{ item.name }}
         </h3>
-        <span
-          class="text-[15px] font-bold text-ios-primary whitespace-nowrap ml-2"
-        >
+        <span class="text-sm font-bold text-ios-primary whitespace-nowrap ml-2">
           {{ formatPrice(item.price) }}
         </span>
       </div>
@@ -167,7 +165,7 @@
       <p
         v-if="item.inventoryCount != null"
         data-testid="inventory-count"
-        class="mb-2.5 text-[11px] text-ios-secondary"
+        class="mb-2.5 text-xs text-ios-secondary"
       >
         {{ t("menu.form.inventoryCount") }}: {{ item.inventoryCount }}
       </p>
@@ -182,7 +180,7 @@
       >
         <span
           v-if="item.orderCount && item.orderCount > 0"
-          class="flex items-center gap-1 text-[11px] text-ios-secondary"
+          class="flex items-center gap-1 text-xs text-ios-secondary"
         >
           <ShoppingBagIcon class="h-3 w-3" />
           {{ item.orderCount }} {{ t("menu.metrics.sold") }}
@@ -190,14 +188,14 @@
         <span
           v-if="item.favoriteCount && item.favoriteCount > 0"
           data-testid="favorite-count"
-          class="flex items-center gap-1 text-[11px] text-ios-secondary"
+          class="flex items-center gap-1 text-xs text-ios-secondary"
         >
           <HeartIcon class="h-3 w-3" />
           {{ item.favoriteCount }} {{ t("menu.metrics.saved") }}
         </span>
         <span
           v-if="item.rating && item.rating > 0"
-          class="flex items-center gap-1 text-[11px] text-ios-orange"
+          class="flex items-center gap-1 text-xs text-ios-orange"
         >
           <StarIcon class="h-3 w-3 fill-current" />
           {{ item.rating.toFixed(1) }}
@@ -208,7 +206,7 @@
         <div class="flex gap-1">
           <span
             v-if="categoryName"
-            class="px-2 py-0.5 bg-ios-bg rounded-full text-[11px] text-ios-secondary font-medium"
+            class="px-2 py-0.5 bg-ios-bg rounded-full text-xs text-ios-secondary font-medium"
           >
             {{ categoryName }}
           </span>
@@ -219,7 +217,7 @@
         >
           <button
             :data-testid="`admin-menu-item-edit-${item.id}`"
-            class="w-[30px] h-[30px] flex items-center justify-center rounded-lg text-ios-secondary hover:bg-black/5 hover:text-ios-text transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+            class="btn-ghost btn-icon"
             :title="t('common.edit')"
             :aria-label="t('common.edit')"
             @click.stop="$emit('edit', item)"
@@ -231,7 +229,7 @@
                item's state rather than as what the click will do. -->
           <button
             :data-testid="`admin-menu-item-toggle-${item.id}`"
-            class="w-[30px] h-[30px] flex items-center justify-center rounded-lg text-ios-secondary hover:bg-black/5 hover:text-ios-text transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+            class="btn-ghost btn-icon"
             :title="
               item.isAvailable
                 ? t('menu.actionUnpublish')
@@ -251,7 +249,7 @@
           </button>
           <button
             :data-testid="`admin-menu-item-delete-${item.id}`"
-            class="w-[30px] h-[30px] flex items-center justify-center rounded-lg text-ios-secondary hover:bg-ios-red-soft hover:text-ios-error transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+            class="btn-ghost btn-icon"
             :title="t('common.delete')"
             :aria-label="t('common.delete')"
             @click.stop="$emit('delete', item)"

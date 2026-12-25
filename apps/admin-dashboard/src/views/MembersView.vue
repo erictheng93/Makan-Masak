@@ -2,7 +2,7 @@
   <main class="min-h-full space-y-6 bg-ios-bg p-5">
     <header class="ui-toolbar flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 class="ui-page-heading text-2xl font-semibold text-ios-text">
+        <h1 class="ui-page-heading">
           {{ t("pages.members") }}
         </h1>
         <p class="mt-1 text-sm text-ios-secondary">
@@ -31,11 +31,7 @@
 
     <!-- 統計卡列 -->
     <section class="grid grid-cols-1 gap-4 md:grid-cols-4">
-      <article
-        v-for="card in statCards"
-        :key="card.key"
-        class="ui-panel rounded-2xl bg-white p-5 shadow-ios-card"
-      >
+      <article v-for="card in statCards" :key="card.key" class="ui-panel p-5">
         <div class="ui-page flex items-center gap-3">
           <span
             class="flex h-10 w-10 items-center justify-center rounded-full"
@@ -75,7 +71,7 @@
     </section>
 
     <!-- 進階篩選 -->
-    <section class="ui-panel rounded-2xl bg-white p-5 shadow-ios-card">
+    <section class="ui-panel p-5">
       <h2 class="mb-4 text-base font-semibold text-ios-text">
         {{ t("members.filters.title") }}
       </h2>
@@ -92,7 +88,7 @@
             v-model="filters.search"
             type="search"
             :placeholder="t('members.search.placeholder')"
-            class="w-full rounded-xl border-0 bg-ios-bg px-3 py-2.5 text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30"
+            class="w-full"
             @input="debouncedReload"
           />
         </div>
@@ -106,7 +102,7 @@
           <select
             id="member-sort"
             v-model="filters.sort"
-            class="w-full rounded-xl border-0 bg-ios-bg px-3 py-2.5 text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30"
+            class="w-full"
             @change="reload"
           >
             <option value="recent">
@@ -133,7 +129,7 @@
           <select
             id="member-blocked"
             v-model="filters.blocked"
-            class="w-full rounded-xl border-0 bg-ios-bg px-3 py-2.5 text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30"
+            class="w-full"
             @change="reload"
           >
             <option value="">
@@ -160,7 +156,7 @@
             data-testid="member-filter-tag"
             type="text"
             :placeholder="t('members.annotations.tagFilterPlaceholder')"
-            class="w-full rounded-xl border-0 bg-ios-bg px-3 py-2.5 text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30"
+            class="w-full"
             @change="reload"
           />
         </div>
@@ -177,7 +173,7 @@
             type="number"
             min="0"
             step="1"
-            class="w-full rounded-xl border-0 bg-ios-bg px-3 py-2.5 text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30"
+            class="w-full"
             @change="reload"
           />
         </div>
@@ -194,7 +190,7 @@
             type="number"
             min="0"
             step="1"
-            class="w-full rounded-xl border-0 bg-ios-bg px-3 py-2.5 text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30"
+            class="w-full"
             @change="reload"
           />
         </div>
@@ -209,7 +205,7 @@
             id="member-last-from"
             v-model="filters.lastOrderFrom"
             type="date"
-            class="w-full rounded-xl border-0 bg-ios-bg px-3 py-2.5 text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30"
+            class="w-full"
             @change="reload"
           />
         </div>
@@ -225,14 +221,14 @@
               id="member-last-to"
               v-model="filters.lastOrderTo"
               type="date"
-              class="w-full rounded-xl border-0 bg-ios-bg px-3 py-2.5 text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30"
+              class="w-full"
               @change="reload"
             />
           </div>
           <button
             type="button"
             data-testid="reset-filters"
-            class="rounded-full bg-ios-bg px-4 py-2.5 text-sm font-medium text-ios-text transition-colors duration-200 hover:bg-gray-200"
+            class="btn-secondary"
             @click="resetFilters"
           >
             {{ t("members.filters.reset") }}
@@ -242,9 +238,7 @@
     </section>
 
     <!-- 會員列表 -->
-    <section
-      class="ui-panel overflow-hidden rounded-2xl bg-white shadow-ios-card"
-    >
+    <section class="ui-panel overflow-hidden">
       <div class="ui-table-scroll overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-100">
           <thead>
@@ -356,7 +350,7 @@
                 <button
                   type="button"
                   :data-testid="`member-detail-${member.memberId}`"
-                  class="rounded-full px-3 py-1.5 text-sm font-medium text-ios-blue transition-colors duration-200 hover:bg-blue-50"
+                  class="btn-ghost btn-sm"
                   @click.stop="openMember(member)"
                 >
                   {{ t("members.actions.detail") }}
@@ -376,7 +370,7 @@
           <button
             type="button"
             :disabled="page === 1"
-            class="rounded-full bg-ios-bg px-4 py-2 text-sm font-medium text-ios-text disabled:opacity-40"
+            class="btn-secondary"
             @click="changePage(page - 1)"
           >
             {{ t("members.pagination.previous") }}
@@ -384,7 +378,7 @@
           <button
             type="button"
             :disabled="page >= pagination.pages"
-            class="rounded-full bg-ios-bg px-4 py-2 text-sm font-medium text-ios-text disabled:opacity-40"
+            class="btn-secondary"
             @click="changePage(page + 1)"
           >
             {{ t("members.pagination.next") }}
@@ -412,7 +406,7 @@
             <button
               type="button"
               :disabled="page === 1"
-              class="flex h-11 w-11 items-center justify-center rounded-full bg-ios-bg text-ios-text disabled:opacity-40"
+              class="btn-secondary btn-icon"
               :aria-label="t('members.pagination.previous')"
               @click="changePage(page - 1)"
             >
@@ -436,7 +430,7 @@
             <button
               type="button"
               :disabled="page >= pagination.pages"
-              class="flex h-11 w-11 items-center justify-center rounded-full bg-ios-bg text-ios-text disabled:opacity-40"
+              class="btn-secondary btn-icon"
               :aria-label="t('members.pagination.next')"
               @click="changePage(page + 1)"
             >
@@ -469,7 +463,7 @@
               <button
                 type="button"
                 data-testid="member-detail-close"
-                class="flex h-11 w-11 items-center justify-center rounded-full bg-gray-200 text-ios-text/85 transition-colors duration-200 hover:bg-gray-300"
+                class="btn-secondary btn-icon"
                 :aria-label="t('members.detail.close')"
                 @click="closeDetail"
               >
@@ -486,7 +480,7 @@
             </p>
 
             <!-- 身分與聯絡方式 -->
-            <article class="ui-panel rounded-2xl bg-white p-4 shadow-ios-card">
+            <article class="ui-panel p-4">
               <div class="flex items-center gap-3">
                 <span
                   class="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-base font-semibold text-ios-blue"
@@ -548,7 +542,7 @@
                   :disabled="
                     revealLoading || selectedMember.status === 'deleted'
                   "
-                  class="inline-flex items-center gap-1.5 rounded-full bg-primary-700 px-4 py-2 text-sm font-medium text-white transition-colors duration-200 hover:bg-primary-800 disabled:opacity-40"
+                  class="btn-primary"
                   @click="revealContact"
                 >
                   <EyeIcon class="h-4 w-4" />
@@ -562,7 +556,7 @@
                   v-else
                   type="button"
                   data-testid="mask-contact"
-                  class="inline-flex items-center gap-1.5 rounded-full bg-ios-bg px-4 py-2 text-sm font-medium text-ios-text transition-colors duration-200 hover:bg-gray-200"
+                  class="btn-secondary"
                   @click="clearReveal"
                 >
                   <EyeSlashIcon class="h-4 w-4" />
@@ -592,7 +586,7 @@
             </article>
 
             <!-- 本店消費摘要 -->
-            <article class="ui-panel rounded-2xl bg-white p-4 shadow-ios-card">
+            <article class="ui-panel p-4">
               <h3 class="text-base font-semibold text-ios-text">
                 {{ t("members.detail.summary") }}
               </h3>
@@ -609,7 +603,7 @@
             </article>
 
             <!-- 本店訂單紀錄 -->
-            <article class="ui-panel rounded-2xl bg-white p-4 shadow-ios-card">
+            <article class="ui-panel p-4">
               <h3 class="text-base font-semibold text-ios-text">
                 {{ t("members.detail.orders") }}
               </h3>
@@ -680,7 +674,7 @@
                     type="button"
                     data-testid="member-orders-prev"
                     :disabled="ordersPage === 1"
-                    class="rounded-full bg-ios-bg px-3 py-1.5 text-sm text-ios-text disabled:opacity-40"
+                    class="btn-secondary btn-sm"
                     @click="changeOrdersPage(ordersPage - 1)"
                   >
                     {{ t("members.pagination.previous") }}
@@ -689,7 +683,7 @@
                     type="button"
                     data-testid="member-orders-next"
                     :disabled="ordersPage >= ordersPagination.pages"
-                    class="rounded-full bg-ios-bg px-3 py-1.5 text-sm text-ios-text disabled:opacity-40"
+                    class="btn-secondary btn-sm"
                     @click="changeOrdersPage(ordersPage + 1)"
                   >
                     {{ t("members.pagination.next") }}
@@ -699,7 +693,7 @@
             </article>
 
             <!-- 本店註記：標籤與備註 -->
-            <article class="ui-panel rounded-2xl bg-white p-4 shadow-ios-card">
+            <article class="ui-panel p-4">
               <h3 class="text-base font-semibold text-ios-text">
                 {{ t("members.annotations.title") }}
               </h3>
@@ -727,7 +721,7 @@
                     type="button"
                     :data-testid="`member-tag-remove-${tag}`"
                     :aria-label="t('members.annotations.tagRemove', { tag })"
-                    class="text-blue-700 transition-opacity duration-200 hover:opacity-60"
+                    class="btn-ghost btn-icon"
                     @click="removeTag(tag)"
                   >
                     <XMarkIcon class="h-3 w-3" />
@@ -740,7 +734,7 @@
                 data-testid="member-tag-input"
                 type="text"
                 :placeholder="t('members.annotations.tagsPlaceholder')"
-                class="mt-2 w-full rounded-xl border-0 bg-ios-bg px-3 py-2 text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30"
+                class="mt-2 w-full"
                 @keydown.enter.prevent="addTag"
               />
               <p class="mt-1 text-xs text-ios-tertiary">
@@ -759,7 +753,7 @@
                 data-testid="member-note-input"
                 rows="3"
                 :placeholder="t('members.annotations.notePlaceholder')"
-                class="mt-1.5 w-full rounded-xl border-0 bg-ios-bg px-3 py-2 text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30"
+                class="mt-1.5 w-full"
               ></textarea>
 
               <div class="mt-3 flex flex-wrap items-center gap-3">
@@ -767,7 +761,7 @@
                   type="button"
                   data-testid="member-annotations-save"
                   :disabled="annotationsSaving"
-                  class="inline-flex h-11 items-center rounded-full bg-blue-500 px-5 text-sm font-medium text-white transition-colors duration-200 hover:bg-primary-800 disabled:opacity-40"
+                  class="btn-primary"
                   @click="saveAnnotations"
                 >
                   {{
@@ -823,7 +817,7 @@
                   data-testid="member-block-reason"
                   type="text"
                   :placeholder="t('members.block.reasonPlaceholder')"
-                  class="mt-1.5 w-full rounded-xl border-0 bg-white px-3 py-2 text-sm text-ios-text focus:ring-2 focus:ring-red-500/30"
+                  class="mt-1.5 w-full"
                 />
               </template>
 
@@ -831,7 +825,7 @@
                 type="button"
                 data-testid="member-block-toggle"
                 :disabled="blockPending || selectedMember.status === 'deleted'"
-                class="mt-3 inline-flex h-11 items-center rounded-full px-5 text-sm font-medium transition-colors duration-200 disabled:opacity-40"
+                class="btn-ghost mt-3"
                 :class="blockButtonTint"
                 @click="toggleBlocked"
               >

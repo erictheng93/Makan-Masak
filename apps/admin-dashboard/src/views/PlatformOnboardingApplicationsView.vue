@@ -4,7 +4,7 @@
       class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"
     >
       <div>
-        <h1 class="ui-page-heading text-2xl font-bold text-gray-900">
+        <h1 class="ui-page-heading">
           {{ t("platformOnboarding.title") }}
         </h1>
         <p class="mt-1 text-sm text-gray-500">
@@ -15,7 +15,7 @@
         <button
           type="button"
           data-testid="open-operator-onboarding"
-          class="w-fit rounded-full bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700"
+          class="btn-primary w-fit"
           @click="isCreateDialogOpen = true"
         >
           {{ t("platformOnboarding.create.open") }}
@@ -23,7 +23,6 @@
         <select
           v-model="statusFilter"
           data-testid="onboarding-status-filter"
-          class="rounded-full bg-gray-100 px-4 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-primary-500/20"
           @change="changeFilter"
         >
           <option value="">{{ t("platformOnboarding.filter.all") }}</option>
@@ -43,7 +42,7 @@
         <button
           type="button"
           data-testid="refresh-onboarding-applications"
-          class="w-fit rounded-full bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200 disabled:opacity-50"
+          class="btn-secondary w-fit"
           :disabled="isLoading"
           @click="loadApplications"
         >
@@ -57,7 +56,7 @@
     </div>
 
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-      <div class="ui-panel rounded-2xl bg-white p-4 shadow-ios-card">
+      <div class="ui-panel p-4">
         <div class="text-sm font-medium text-gray-500">
           {{ t("platformOnboarding.stats.total") }}
         </div>
@@ -68,7 +67,7 @@
           {{ total }}
         </div>
       </div>
-      <div class="ui-panel rounded-2xl bg-white p-4 shadow-ios-card">
+      <div class="ui-panel p-4">
         <div class="text-sm font-medium text-gray-500">
           {{ t("platformOnboarding.stats.pending") }}
         </div>
@@ -79,7 +78,7 @@
           {{ approvableCount }}
         </div>
       </div>
-      <div class="ui-panel rounded-2xl bg-white p-4 shadow-ios-card">
+      <div class="ui-panel p-4">
         <div class="text-sm font-medium text-gray-500">
           {{ t("platformOnboarding.stats.rejected") }}
         </div>
@@ -125,7 +124,7 @@
       <button
         type="button"
         data-testid="retry-market-approval"
-        class="mt-3 min-h-11 rounded-full bg-white px-4 py-2 font-medium disabled:opacity-50"
+        class="btn-secondary mt-3"
         :disabled="Boolean(actionId)"
         @click="approveApplication(pendingMarket.application, true)"
       >
@@ -160,7 +159,7 @@
         <button
           type="button"
           data-testid="dismiss-approved-owner-account"
-          class="shrink-0 rounded-full bg-white px-4 py-1.5 text-sm font-medium text-emerald-800 hover:bg-emerald-100"
+          class="btn-secondary shrink-0"
           @click="closeOwnerHandoff"
         >
           {{ t("platformOnboarding.handoff.dismiss") }}
@@ -220,7 +219,7 @@
               <button
                 type="button"
                 data-testid="copy-owner-username"
-                class="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
+                class="btn-secondary btn-sm shrink-0"
                 @click="copyField('username', ownerHandoff.account.username)"
               >
                 {{
@@ -256,7 +255,7 @@
               <button
                 type="button"
                 data-testid="copy-owner-setup-link"
-                class="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                class="btn-secondary btn-sm shrink-0"
                 :disabled="isLinkExpired"
                 @click="
                   copyField('link', ownerHandoff.account.setupPasswordLink)
@@ -291,7 +290,7 @@
         <button
           type="button"
           data-testid="regenerate-setup-link"
-          class="rounded-full bg-white px-4 py-1.5 text-sm font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+          class="btn-secondary"
           :disabled="actionId === ownerHandoff.applicationId"
           @click="openRegenerateDialog"
         >
@@ -306,7 +305,7 @@
 
     <div
       v-if="isLoading"
-      class="ui-panel flex items-center justify-center rounded-2xl bg-white py-12 text-gray-500 shadow-ios-card"
+      class="ui-panel flex items-center justify-center py-12 text-gray-500"
     >
       <div
         class="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-600"
@@ -316,15 +315,12 @@
     <div
       v-else-if="applications.length === 0"
       data-testid="onboarding-empty"
-      class="ui-panel rounded-2xl bg-white p-8 text-center text-sm text-gray-500 shadow-ios-card"
+      class="ui-panel p-8 text-center text-sm text-gray-500"
     >
       {{ t("platformOnboarding.empty") }}
     </div>
 
-    <div
-      v-else
-      class="ui-panel overflow-hidden rounded-2xl bg-white shadow-ios-card"
-    >
+    <div v-else class="ui-panel overflow-hidden">
       <div
         class="ui-table-scroll overflow-x-auto"
         tabindex="0"
@@ -454,7 +450,7 @@
                   <button
                     type="button"
                     :data-testid="`audit-events-${application.id}`"
-                    class="rounded-full bg-gray-100 px-4 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-200 disabled:opacity-50"
+                    class="btn-secondary"
                     :disabled="isLoadingAuditEvents"
                     @click="showAuditEvents(application)"
                   >
@@ -466,7 +462,7 @@
                     "
                     type="button"
                     :data-testid="`approve-completed-market-${application.id}`"
-                    class="min-h-11 rounded-full bg-orange-50 px-4 py-2 text-sm font-medium text-orange-800 disabled:opacity-50"
+                    class="btn-secondary"
                     :disabled="Boolean(actionId)"
                     @click="approveApplication(application, true)"
                   >
@@ -476,7 +472,7 @@
                     v-if="application.status === 'completed'"
                     type="button"
                     :data-testid="`owner-handoff-${application.id}`"
-                    class="rounded-full bg-gray-100 px-4 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-200 disabled:opacity-50"
+                    class="btn-secondary"
                     :disabled="actionId === application.id"
                     @click="showOwnerHandoff(application)"
                   >
@@ -485,7 +481,7 @@
                   <button
                     type="button"
                     :data-testid="`approve-onboarding-${application.id}`"
-                    class="rounded-full bg-emerald-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                    class="btn-primary"
                     :disabled="
                       actionId === application.id ||
                       !isApprovableStatus(application.status)
@@ -497,7 +493,7 @@
                   <button
                     type="button"
                     :data-testid="`reject-onboarding-${application.id}`"
-                    class="rounded-full bg-red-50 px-4 py-1.5 text-sm font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+                    class="btn-secondary text-ios-red"
                     :disabled="
                       actionId === application.id ||
                       ['completed', 'provisioning', 'rejected'].includes(
@@ -512,7 +508,7 @@
                     v-if="application.status !== 'provisioning'"
                     type="button"
                     :data-testid="`purge-onboarding-${application.id}`"
-                    class="rounded-full bg-red-50 px-4 py-1.5 text-sm font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+                    class="btn-secondary text-ios-red"
                     :disabled="actionId === application.id"
                     @click="openPurgeDialog(application)"
                   >
@@ -532,7 +528,7 @@
         <button
           type="button"
           data-testid="onboarding-previous-page"
-          class="rounded-full bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 disabled:opacity-40"
+          class="btn-secondary"
           :disabled="page === 1 || isLoading"
           @click="changePage(page - 1)"
         >
@@ -542,7 +538,7 @@
         <button
           type="button"
           data-testid="onboarding-next-page"
-          class="rounded-full bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 disabled:opacity-40"
+          class="btn-secondary"
           :disabled="page >= pageCount || isLoading"
           @click="changePage(page + 1)"
         >
@@ -560,7 +556,7 @@
       data-testid="onboarding-audit-dialog"
     >
       <section
-        class="ui-panel max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-ios-card"
+        class="ui-panel max-h-[85vh] w-full max-w-2xl overflow-y-auto p-6"
       >
         <div class="ui-toolbar flex items-start justify-between gap-4">
           <div>
@@ -577,7 +573,7 @@
           <button
             type="button"
             data-testid="close-onboarding-audit"
-            class="rounded-full bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
+            class="btn-secondary"
             @click="auditApplication = null"
           >
             {{ t("platformOnboarding.audit.close") }}
@@ -655,7 +651,7 @@
       aria-labelledby="reject-application-title"
     >
       <form
-        class="ui-panel w-full max-w-md rounded-2xl bg-white p-6 shadow-ios-card"
+        class="ui-panel w-full max-w-md p-6"
         @submit.prevent="rejectApplication"
       >
         <h2
@@ -681,12 +677,12 @@
           minlength="2"
           maxlength="500"
           rows="3"
-          class="mt-1 w-full rounded-2xl bg-gray-50 px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500/20"
+          class="mt-1 w-full"
         />
         <div class="ui-toolbar mt-5 flex justify-end gap-2">
           <button
             type="button"
-            class="rounded-full bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
+            class="btn-secondary"
             @click="closeRejectDialog"
           >
             {{ t("common.cancel") }}
@@ -694,7 +690,7 @@
           <button
             type="submit"
             data-testid="confirm-reject-onboarding"
-            class="rounded-full bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+            class="btn-danger"
             :disabled="rejectionReason.trim().length < 2 || Boolean(actionId)"
           >
             {{ t("platformOnboarding.reject.confirm") }}
@@ -713,7 +709,7 @@
       @keydown.esc="closeApproveDialog"
     >
       <form
-        class="ui-panel w-full max-w-md rounded-2xl bg-white p-6 shadow-ios-card"
+        class="ui-panel w-full max-w-md p-6"
         @submit.prevent="confirmApprove"
       >
         <h2
@@ -734,7 +730,7 @@
           <button
             ref="approveCancelButton"
             type="button"
-            class="rounded-full bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
+            class="btn-secondary"
             @click="closeApproveDialog"
           >
             {{ t("common.cancel") }}
@@ -742,7 +738,7 @@
           <button
             type="submit"
             data-testid="confirm-approve-onboarding"
-            class="rounded-full bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+            class="btn-primary"
             :disabled="Boolean(actionId)"
           >
             {{ t("platformOnboarding.approve.confirm") }}
@@ -760,7 +756,7 @@
       data-testid="purge-onboarding-dialog"
     >
       <form
-        class="ui-panel w-full max-w-md rounded-2xl bg-white p-6 shadow-ios-card"
+        class="ui-panel w-full max-w-md p-6"
         @submit.prevent="purgeApplication"
       >
         <h2
@@ -789,7 +785,7 @@
           autocomplete="off"
           :placeholder="purgeTarget.businessName"
           :aria-describedby="purgeError ? 'onboarding-purge-error' : undefined"
-          class="mt-1 w-full rounded-2xl bg-gray-50 px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500/20"
+          class="mt-1 w-full"
         />
         <p
           v-if="purgeError"
@@ -800,17 +796,13 @@
           {{ purgeError }}
         </p>
         <div class="ui-toolbar mt-5 flex justify-end gap-2">
-          <button
-            type="button"
-            class="rounded-full bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
-            @click="closePurgeDialog"
-          >
+          <button type="button" class="btn-secondary" @click="closePurgeDialog">
             {{ t("common.cancel") }}
           </button>
           <button
             type="submit"
             data-testid="confirm-purge-onboarding"
-            class="rounded-full bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+            class="btn-danger"
             :disabled="
               purgeConfirmation.trim() !== purgeTarget.businessName ||
               Boolean(actionId)
@@ -835,9 +827,7 @@
       aria-modal="true"
       aria-labelledby="regenerate-setup-link-title"
     >
-      <div
-        class="ui-panel w-full max-w-md rounded-2xl bg-white p-6 shadow-ios-card"
-      >
+      <div class="ui-panel w-full max-w-md p-6">
         <h2
           id="regenerate-setup-link-title"
           class="text-lg font-semibold text-gray-900"
@@ -850,7 +840,7 @@
         <div class="ui-toolbar mt-5 flex justify-end gap-2">
           <button
             type="button"
-            class="rounded-full bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
+            class="btn-secondary"
             @click="closeRegenerateDialog"
           >
             {{ t("common.cancel") }}
@@ -858,7 +848,7 @@
           <button
             type="button"
             data-testid="confirm-regenerate-setup-link"
-            class="rounded-full bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50"
+            class="btn-primary"
             :disabled="Boolean(actionId)"
             @click="regenerateSetupLink"
           >

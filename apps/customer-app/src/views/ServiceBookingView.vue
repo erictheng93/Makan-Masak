@@ -4,7 +4,7 @@
       <div class="mx-auto flex max-w-md items-center gap-3 px-4 py-3">
         <button
           type="button"
-          class="text-gray-500 hover:text-gray-700"
+          class="btn-ghost btn-icon"
           :aria-label="t('serviceBooking.back')"
           @click="goBack"
         >
@@ -98,7 +98,7 @@
                 v-model="bookingDate"
                 data-testid="service-booking-date"
                 type="date"
-                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-ios-blue focus:ring-2 focus:ring-blue-500/20"
+                class="w-full"
                 @change="
                   messageContext = 'availability';
                   loadAvailability();
@@ -108,7 +108,7 @@
             <button
               type="button"
               data-testid="service-booking-load-slots"
-              class="rounded-lg border border-ios-blue px-3 py-2 text-sm font-semibold text-ios-blue disabled:opacity-50"
+              class="btn-secondary"
               :disabled="isLoadingSlots"
               @click="
                 messageContext = 'availability';
@@ -205,7 +205,7 @@
                 type="text"
                 required
                 maxlength="100"
-                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-ios-blue focus:ring-2 focus:ring-blue-500/20"
+                class="w-full"
               />
             </div>
             <div>
@@ -226,7 +226,7 @@
                 data-testid="service-booking-phone"
                 type="tel"
                 required
-                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-ios-blue focus:ring-2 focus:ring-blue-500/20"
+                class="w-full"
               />
             </div>
             <div>
@@ -246,7 +246,7 @@
                 "
                 data-testid="service-booking-email"
                 type="email"
-                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-ios-blue focus:ring-2 focus:ring-blue-500/20"
+                class="w-full"
               />
             </div>
             <div class="grid grid-cols-2 gap-3">
@@ -269,7 +269,7 @@
                   type="number"
                   min="1"
                   max="100"
-                  class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-ios-blue focus:ring-2 focus:ring-blue-500/20"
+                  class="w-full"
                 />
               </div>
               <div>
@@ -290,7 +290,7 @@
                   data-testid="service-booking-voucher"
                   type="text"
                   maxlength="64"
-                  class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-ios-blue focus:ring-2 focus:ring-blue-500/20"
+                  class="w-full"
                 />
               </div>
             </div>
@@ -312,13 +312,13 @@
                 data-testid="service-booking-requests"
                 rows="2"
                 maxlength="500"
-                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-ios-blue focus:ring-2 focus:ring-blue-500/20"
+                class="w-full"
               />
             </div>
             <button
               type="submit"
               data-testid="service-booking-create"
-              class="w-full rounded-lg bg-ios-blue px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
+              class="btn-primary btn-lg w-full"
               :disabled="isCreating || !selectedTime"
             >
               {{ t("serviceBooking.create") }}
@@ -397,7 +397,7 @@
               v-model="creditCardPublicId"
               data-testid="service-booking-credit-id"
               type="text"
-              class="w-full rounded-lg border border-emerald-200 px-3 py-2 text-sm"
+              class="w-full"
               :placeholder="t('serviceBooking.creditCardPlaceholder')"
             />
             <label
@@ -410,13 +410,13 @@
               v-model="creditPin"
               data-testid="service-booking-credit-pin"
               type="password"
-              class="w-full rounded-lg border border-emerald-200 px-3 py-2 text-sm"
+              class="w-full"
               :placeholder="t('serviceBooking.creditPinPlaceholder')"
             />
             <button
               type="button"
               data-testid="service-booking-pay"
-              class="w-full rounded-lg bg-emerald-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
+              class="btn-primary btn-lg w-full"
               :disabled="isPaying || !creditCardPublicId.trim()"
               @click="
                 messageContext = 'payment';
@@ -477,7 +477,7 @@
               v-model="verifyCode"
               data-testid="service-booking-verify-code"
               type="text"
-              class="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              class="min-w-0 flex-1"
               :placeholder="t('serviceBooking.confirmationCodePlaceholder')"
             />
             <label
@@ -490,13 +490,13 @@
               v-model="verifyContact"
               data-testid="service-booking-verify-contact"
               type="text"
-              class="min-w-0 rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              class="min-w-0"
               :placeholder="t('serviceBooking.contactPlaceholder')"
             />
             <button
               type="button"
               data-testid="service-booking-verify"
-              class="rounded-lg border border-ios-blue px-3 py-2 text-sm font-semibold text-ios-blue"
+              class="btn-secondary"
               @click="
                 messageContext = 'lookup';
                 verifyBooking();
@@ -525,7 +525,7 @@
               "
               type="button"
               data-testid="service-booking-cancel"
-              class="mt-2 block rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-600"
+              class="btn-secondary text-ios-red mt-2"
               @click="
                 messageContext = 'lookup';
                 cancelVerifiedBooking();

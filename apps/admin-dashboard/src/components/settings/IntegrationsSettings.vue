@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-6">
     <!-- Header -->
-    <div v-if="!limited" class="bg-white rounded-lg shadow p-6">
+    <div v-if="!limited" class="ui-panel p-6">
       <h3 class="text-lg font-semibold text-gray-900 mb-2">
         {{ t("integrations.title") }}
       </h3>
@@ -24,7 +24,7 @@
       <!-- Uber Eats Card -->
       <div
         v-if="!limited || uberEats.enabled"
-        class="bg-white rounded-lg shadow p-6"
+        class="ui-panel p-6"
         data-testid="integration-uber-eats"
       >
         <div class="flex items-center justify-between mb-4">
@@ -61,10 +61,7 @@
             <p class="text-sm text-gray-500 mb-4">
               {{ t("integrations.connectDescription") }}
             </p>
-            <button
-              class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
-              @click="showConnectForm = true"
-            >
+            <button class="btn-primary" @click="showConnectForm = true">
               {{ t("integrations.connectUberEats") }}
             </button>
           </div>
@@ -78,7 +75,7 @@
               <input
                 v-model="connectForm.clientId"
                 type="text"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                class="w-full"
                 placeholder="Uber Eats API Client ID"
               />
             </div>
@@ -89,7 +86,7 @@
               <input
                 v-model="connectForm.clientSecret"
                 type="password"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                class="w-full"
                 placeholder="Uber Eats API Client Secret"
               />
             </div>
@@ -100,14 +97,14 @@
               <input
                 v-model="connectForm.storeId"
                 type="text"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                class="w-full"
                 placeholder="Uber Eats Store ID"
               />
             </div>
             <div class="flex items-center space-x-3">
               <button
                 :disabled="isConnecting"
-                class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50"
+                class="btn-primary"
                 @click="connectUberEats"
               >
                 {{
@@ -116,10 +113,7 @@
                     : t("integrations.confirmConnect")
                 }}
               </button>
-              <button
-                class="px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
-                @click="showConnectForm = false"
-              >
+              <button class="btn-secondary" @click="showConnectForm = false">
                 {{ t("common.cancel") }}
               </button>
             </div>
@@ -223,7 +217,7 @@
             </div>
             <button
               :disabled="isSyncing"
-              class="px-3 py-1.5 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50"
+              class="btn-primary btn-sm"
               @click="syncMenu"
             >
               {{
@@ -236,7 +230,7 @@
 
           <div class="pt-4 border-t border-gray-200">
             <button
-              class="text-sm text-red-600 hover:text-red-700 font-medium"
+              class="btn-ghost text-ios-red"
               @click="confirmDisconnect = true"
             >
               {{ t("integrations.disconnect") }}
@@ -246,7 +240,7 @@
       </div>
 
       <!-- Foodpanda Card (Coming Soon) -->
-      <div v-if="!limited" class="bg-white rounded-lg shadow p-6 opacity-60">
+      <div v-if="!limited" class="ui-panel p-6 opacity-60">
         <div class="flex items-center justify-between mb-4">
           <div class="flex items-center space-x-3">
             <div
@@ -276,13 +270,13 @@
     </div>
 
     <!-- Webhook Logs -->
-    <div v-if="!limited" class="bg-white rounded-lg shadow p-6">
+    <div v-if="!limited" class="ui-panel p-6">
       <div class="flex items-center justify-between mb-4">
         <h4 class="font-semibold text-gray-900">
           {{ t("integrations.webhookLogs") }}
         </h4>
         <button
-          class="text-sm text-blue-600 hover:text-blue-700"
+          class="btn-ghost"
           @click="
             showLogs = !showLogs;
             if (showLogs) loadWebhookLogs();
@@ -371,15 +365,12 @@
           {{ t("integrations.confirmDisconnectDesc") }}
         </p>
         <div class="flex items-center justify-end space-x-3">
-          <button
-            class="px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
-            @click="confirmDisconnect = false"
-          >
+          <button class="btn-secondary" @click="confirmDisconnect = false">
             {{ t("common.cancel") }}
           </button>
           <button
             :disabled="isDisconnecting"
-            class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50"
+            class="btn-danger"
             @click="disconnectUberEats"
           >
             {{

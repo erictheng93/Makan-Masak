@@ -1,7 +1,7 @@
 <template>
   <div class="ui-page unauthorized-view">
     <div
-      class="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8"
+      class="min-h-screen flex items-center justify-center bg-ios-bg py-12 px-4 sm:px-6 lg:px-8"
     >
       <div class="max-w-md w-full space-y-8 text-center">
         <!-- 圖標 -->
@@ -11,7 +11,7 @@
 
         <!-- 標題和描述 -->
         <div>
-          <h1 class="ui-page-heading mt-6 text-3xl font-bold text-gray-900">
+          <h1 class="ui-page-heading mt-6">
             {{ t("unauthorized.title") }}
           </h1>
           <p class="mt-2 text-sm text-gray-600">
@@ -22,7 +22,7 @@
         <!-- 操作按鈕 -->
         <div class="flex flex-col sm:flex-row gap-3">
           <button
-            class="ui-panel flex-1 flex justify-center items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
+            class="ui-panel flex-1 flex justify-center items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
             @click="goBack"
           >
             <ArrowLeftIcon class="h-4 w-4 mr-2" />
@@ -30,7 +30,7 @@
           </button>
 
           <button
-            class="flex-1 flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm bg-primary-700 text-sm font-medium text-white hover:bg-primary-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
+            class="flex-1 flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm bg-primary-700 text-sm font-medium text-white hover:bg-primary-800 transition-colors"
             @click="goToDashboard"
           >
             <HomeIcon class="h-4 w-4 mr-2" />

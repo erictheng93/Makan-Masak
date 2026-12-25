@@ -1,6 +1,6 @@
 <template>
   <div
-    class="ui-page min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8"
+    class="ui-page min-h-screen flex items-center justify-center bg-ios-bg py-12 px-4 sm:px-6 lg:px-8"
   >
     <div class="max-w-md w-full space-y-8">
       <!-- Header -->
@@ -11,7 +11,7 @@
           <span class="text-white font-bold text-2xl">M</span>
         </div>
         <p class="text-sm font-semibold text-primary-700">MakanMasak</p>
-        <h1 class="ui-page-heading mt-3 text-2xl font-bold text-ios-text">
+        <h1 class="ui-page-heading mt-3">
           {{ isSetup ? t("auth.setupTitle") : t("pages.resetPassword") }}
         </h1>
         <p class="mt-2 text-sm text-gray-600">
@@ -78,10 +78,7 @@
           >
             {{ t("auth.resendResetEmail") }}
           </router-link>
-          <router-link
-            :to="loginTo"
-            class="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 text-center"
-          >
+          <router-link :to="loginTo" class="btn-secondary flex-1 text-center">
             {{ t("auth.returnToLogin") }}
           </router-link>
         </div>
@@ -171,7 +168,7 @@
                   showPassword ? t('a11y.hidePassword') : t('a11y.showPassword')
                 "
                 type="button"
-                class="absolute inset-y-0 right-0 pr-3 flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                class="btn-ghost btn-icon absolute inset-y-0 right-0"
                 tabindex="-1"
                 @click="showPassword = !showPassword"
               >
@@ -253,7 +250,7 @@
                     : t('a11y.showPassword')
                 "
                 type="button"
-                class="absolute inset-y-0 right-0 pr-3 flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                class="btn-ghost btn-icon absolute inset-y-0 right-0"
                 tabindex="-1"
                 @click="showConfirmPassword = !showConfirmPassword"
               >

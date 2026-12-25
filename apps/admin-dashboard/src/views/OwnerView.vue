@@ -8,10 +8,7 @@
       class="ui-toolbar p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 flex items-center justify-between"
     >
       <span>{{ error }}</span>
-      <button
-        class="text-red-700 hover:text-red-800 underline text-sm"
-        @click="fetchAllData"
-      >
+      <button class="btn-ghost text-ios-red" @click="fetchAllData">
         {{ t("owner.retry") }}
       </button>
     </div>
@@ -23,7 +20,7 @@
       <div
         v-for="kpi in kpiMetrics"
         :key="kpi.key"
-        class="ui-panel bg-white rounded-lg shadow-sm p-6 border-l-4"
+        class="ui-panel p-6"
         :class="kpi.borderColor"
       >
         <div class="ui-toolbar flex items-center justify-between">
@@ -61,7 +58,7 @@
     </div>
 
     <!-- 快速操作面板 -->
-    <div class="ui-panel bg-white rounded-lg shadow-sm p-6">
+    <div class="ui-panel p-6">
       <h2 class="text-lg font-semibold text-gray-900 mb-4">
         {{ t("owner.quickActions") }}
       </h2>
@@ -83,7 +80,7 @@
     <!-- 實時監控儀表板 -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <!-- 實時訂單狀態 -->
-      <div class="ui-panel bg-white rounded-lg shadow-sm p-6">
+      <div class="ui-panel p-6">
         <div class="ui-toolbar flex items-center justify-between mb-4">
           <h3 class="text-lg font-semibold text-gray-900">
             {{ t("owner.realtimeOrders") }}
@@ -138,7 +135,7 @@
       </div>
 
       <!-- 員工動態 -->
-      <div class="ui-panel bg-white rounded-lg shadow-sm p-6">
+      <div class="ui-panel p-6">
         <h3 class="text-lg font-semibold text-gray-900 mb-4">
           {{ t("owner.staffActivity") }}
         </h3>
@@ -198,7 +195,7 @@
       </div>
 
       <!-- 財務摘要 -->
-      <div class="ui-panel bg-white rounded-lg shadow-sm p-6">
+      <div class="ui-panel p-6">
         <h3 class="text-lg font-semibold text-gray-900 mb-4">
           {{ t("owner.todayFinance") }}
         </h3>
@@ -236,18 +233,14 @@
     <!-- 營運分析圖表 -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <!-- 營業額趨勢 -->
-      <div class="ui-panel bg-white rounded-lg shadow-sm p-6">
+      <div class="ui-panel p-6">
         <div class="ui-toolbar flex items-center justify-between mb-4">
           <h3 class="text-lg font-semibold text-gray-900">
             {{ t("owner.revenueTrend") }}
           </h3>
           <label class="admin-field" for="ownerview-revenueTimeRange"
             ><span>{{ t("ui.revenuePeriod") }}</span
-            ><select
-              id="ownerview-revenueTimeRange"
-              v-model="revenueTimeRange"
-              class="text-sm border border-gray-300 rounded-md px-3 py-1"
-            >
+            ><select id="ownerview-revenueTimeRange" v-model="revenueTimeRange">
               <option value="7d">{{ t("owner.timeRange.7d") }}</option>
               <option value="30d">{{ t("owner.timeRange.30d") }}</option>
               <option value="3m">{{ t("owner.timeRange.3m") }}</option>
@@ -261,7 +254,7 @@
       </div>
 
       <!-- 熱門商品 -->
-      <div class="ui-panel bg-white rounded-lg shadow-sm p-6">
+      <div class="ui-panel p-6">
         <h3 class="text-lg font-semibold text-gray-900 mb-4">
           {{ t("owner.popularItems") }}
         </h3>
@@ -311,7 +304,7 @@
     </div>
 
     <!-- 系統健康狀態 -->
-    <div class="ui-panel bg-white rounded-lg shadow-sm p-6">
+    <div class="ui-panel p-6">
       <h3 class="text-lg font-semibold text-gray-900 mb-4">
         {{ t("owner.systemHealth") }}
       </h3>
@@ -393,13 +386,13 @@
           </div>
           <div class="flex space-x-2">
             <button
-              class="px-3 py-1 bg-green-600 text-white rounded-md text-sm hover:bg-green-700"
+              class="btn-primary btn-sm"
               @click="handleEmergencyAlert(alert.id, 'resolve')"
             >
               {{ t("owner.resolve") }}
             </button>
             <button
-              class="px-3 py-1 bg-red-600 text-white rounded-md text-sm hover:bg-red-700"
+              class="btn-danger btn-sm"
               @click="handleEmergencyAlert(alert.id, 'escalate')"
             >
               {{ t("owner.escalate") }}

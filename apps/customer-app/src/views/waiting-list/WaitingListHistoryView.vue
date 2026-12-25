@@ -1,10 +1,10 @@
 <template>
   <div class="customer-shell min-h-screen bg-ios-bg text-ios-text">
     <main class="max-w-md mx-auto px-4 py-8 space-y-5">
-      <section class="bg-white rounded-2xl shadow-card p-6 animate-slide-up">
+      <section class="ui-panel p-6 animate-slide-up">
         <div class="flex items-center gap-3 mb-6">
           <button
-            class="w-11 h-11 rounded-full bg-ios-bg flex items-center justify-center text-ios-text active:scale-95 transition-transform duration-150"
+            class="btn-secondary btn-icon"
             type="button"
             :aria-label="t('common.back')"
             @click="router.back()"
@@ -29,7 +29,7 @@
             <input
               v-model.trim="customerPhone"
               data-testid="history-phone-input"
-              class="mt-2 w-full rounded-2xl border-0 bg-ios-bg px-4 py-3 text-ios-text placeholder:text-ios-tertiary focus:ring-2 focus:ring-ios-blue transition-shadow duration-200 ease-out"
+              class="mt-2 w-full"
               inputmode="tel"
               autocomplete="tel"
               :placeholder="t('waitingList.form.phonePlaceholder')"
@@ -47,7 +47,7 @@
 
           <button
             data-testid="load-history-button"
-            class="w-full rounded-full bg-ios-blue px-5 py-3.5 font-semibold text-white active:scale-[0.98] transition-transform duration-200 ease-out disabled:opacity-60"
+            class="btn-primary btn-lg w-full"
             type="submit"
             :disabled="isLoading"
           >
@@ -62,7 +62,7 @@
 
       <section
         v-if="history.length > 0"
-        class="bg-white rounded-2xl shadow-card overflow-hidden animate-slide-up"
+        class="ui-panel overflow-hidden animate-slide-up"
       >
         <div
           v-for="ticket in history"
@@ -94,7 +94,7 @@
             <span class="text-ios-secondary">{{ formatDate(ticket) }}</span>
             <button
               v-if="!isTerminalWaitingStatus(ticket.status)"
-              class="inline-flex min-h-11 items-center px-3 font-semibold text-ios-blue"
+              class="btn-ghost"
               type="button"
               @click="openTicket(ticket.id)"
             >
@@ -106,7 +106,7 @@
 
       <section
         v-else-if="hasSearched && !isLoading"
-        class="bg-white rounded-2xl shadow-card p-8 text-center animate-slide-up"
+        class="ui-panel p-8 text-center animate-slide-up"
       >
         <ClockIcon class="mx-auto h-10 w-10 text-ios-tertiary" />
         <p class="mt-4 font-semibold text-ios-text">

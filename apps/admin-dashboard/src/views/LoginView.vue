@@ -10,7 +10,7 @@
           <span class="text-white font-bold text-2xl">M</span>
         </div>
         <p class="text-sm font-semibold text-primary-700">MakanMasak</p>
-        <h1 class="ui-page-heading mt-3 text-2xl font-bold text-ios-text">
+        <h1 class="ui-page-heading mt-3">
           {{ t("auth.adminLogin") }}
         </h1>
 
@@ -32,7 +32,7 @@
             v-if="!isShopRoute"
             type="button"
             data-testid="login-shop-clear"
-            class="text-sm font-medium text-primary-700 hover:text-primary-700"
+            class="btn-ghost"
             @click="clearShop"
           >
             {{ t("auth.shopNotYours") }}
@@ -44,10 +44,7 @@
           class="mt-4 rounded-2xl bg-orange-50 p-4 text-sm text-orange-800"
         >
           <p>{{ t("auth.shopInvalidLink") }}</p>
-          <router-link
-            to="/login"
-            class="mt-2 inline-block font-medium text-primary-700 hover:text-primary-700"
-          >
+          <router-link to="/login" class="ui-link mt-2">
             {{ t("auth.shopPlainLogin") }}
           </router-link>
         </div>
@@ -94,7 +91,7 @@
                   showPassword ? t('a11y.hidePassword') : t('a11y.showPassword')
                 "
                 type="button"
-                class="absolute inset-y-0 right-0 pr-3 flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                class="btn-ghost btn-icon absolute inset-y-0 right-0"
                 @click="showPassword = !showPassword"
               >
                 <Eye v-if="showPassword" class="w-4 h-4 text-gray-400" />
@@ -105,10 +102,7 @@
               {{ errors.password }}
             </p>
             <div class="ui-toolbar flex items-center justify-end mt-2">
-              <router-link
-                :to="forgotPasswordTo"
-                class="text-sm font-medium text-primary-700 hover:text-primary-700"
-              >
+              <router-link :to="forgotPasswordTo" class="ui-link">
                 {{ t("auth.forgotPasswordLink") }}
               </router-link>
             </div>
@@ -163,7 +157,7 @@
       <section
         v-if="shopChoice"
         data-testid="oauth-shop-picker"
-        class="rounded-3xl bg-white p-6 shadow-[0_2px_8px_rgba(0,0,0,0.06)] space-y-3"
+        class="ui-panel p-6 space-y-3"
         :aria-busy="oauthBusy"
         aria-labelledby="oauth-shop-picker-title"
       >
@@ -179,7 +173,7 @@
           type="button"
           :data-testid="`oauth-shop-${shop.userId}`"
           :disabled="oauthBusy"
-          class="w-full rounded-full bg-ios-bg px-4 py-3 text-sm font-semibold text-ios-text transition-colors duration-200 ease-out hover:bg-ios-bg/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue disabled:opacity-50"
+          class="btn-secondary w-full"
           @click="completeOAuth(shopChoice.code, shop.userId)"
         >
           {{ shop.restaurantName || t("auth.oauth.unnamedShop") }}
@@ -189,7 +183,7 @@
       <section
         v-else-if="providers.length > 0"
         data-testid="oauth-section"
-        class="rounded-3xl bg-white p-6 shadow-[0_2px_8px_rgba(0,0,0,0.06)] space-y-3"
+        class="ui-panel p-6 space-y-3"
         :aria-busy="oauthBusy"
       >
         <p class="text-center text-sm text-ios-text/60">
@@ -201,7 +195,7 @@
           type="button"
           :data-testid="`oauth-${provider}`"
           :disabled="oauthBusy"
-          class="w-full rounded-full bg-ios-bg px-4 py-3 text-sm font-semibold text-ios-text transition-colors duration-200 ease-out hover:bg-ios-bg/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue disabled:opacity-50"
+          class="btn-secondary w-full"
           @click="startOAuth(provider)"
         >
           {{ t(`auth.oauth.${provider}`) }}
@@ -218,10 +212,7 @@
         <p class="text-sm text-emerald-700">
           此管理後台不適用於廚師角色，請前往專用的廚房看板系統。
         </p>
-        <a
-          :href="KITCHEN_DISPLAY_URL"
-          class="inline-block w-full py-3 px-4 rounded-full bg-emerald-600 text-white font-medium hover:bg-emerald-700 transition-colors"
-        >
+        <a :href="KITCHEN_DISPLAY_URL" class="btn-primary w-full">
           前往廚房顯示系統 →
         </a>
       </div>

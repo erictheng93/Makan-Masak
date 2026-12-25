@@ -16,10 +16,7 @@
             >
               {{ t("orderHistory.personalCenter") }}
             </router-link>
-            <button
-              class="text-sm text-gray-600 hover:text-red-600"
-              @click="handleLogout"
-            >
+            <button class="btn-ghost" @click="handleLogout">
               {{ t("orderHistory.logout") }}
             </button>
           </div>
@@ -40,7 +37,7 @@
             </label>
             <select
               v-model="filters.status"
-              class="w-full px-3 py-2 bg-ios-bg rounded-xl focus:ring-2 focus:ring-orange-500 focus:bg-white transition"
+              class="w-full"
               @change="loadOrders"
             >
               <option value="">{{ t("orderHistory.allStatus") }}</option>
@@ -62,7 +59,7 @@
             <input
               v-model="filters.dateFrom"
               type="date"
-              class="w-full px-3 py-2 bg-ios-bg rounded-xl focus:ring-2 focus:ring-orange-500 focus:bg-white transition"
+              class="w-full"
               @change="loadOrders"
             />
           </div>
@@ -75,7 +72,7 @@
             <input
               v-model="filters.dateTo"
               type="date"
-              class="w-full px-3 py-2 bg-ios-bg rounded-xl focus:ring-2 focus:ring-orange-500 focus:bg-white transition"
+              class="w-full"
               @change="loadOrders"
             />
           </div>
@@ -83,10 +80,7 @@
 
         <!-- Reset Button -->
         <div class="mt-4 flex justify-end">
-          <button
-            class="px-4 py-2 text-sm text-ios-secondary hover:text-ios-text bg-ios-bg hover:bg-ios-separator rounded-full transition"
-            @click="resetFilters"
-          >
+          <button class="btn-secondary" @click="resetFilters">
             {{ t("orderHistory.resetFilter") }}
           </button>
         </div>
@@ -124,10 +118,7 @@
           {{ t("orderHistory.noOrdersDesc") }}
         </p>
         <div class="mt-6">
-          <router-link
-            to="/menu"
-            class="inline-flex items-center px-5 py-2.5 shadow-md text-sm font-semibold rounded-full text-white bg-ios-blue hover:bg-blue-700 transition"
-          >
+          <router-link to="/menu" class="btn-primary">
             {{ t("orderHistory.startOrdering") }}
           </router-link>
         </div>
@@ -148,7 +139,7 @@
                   <h3 class="text-lg font-semibold text-gray-900">
                     <router-link
                       :to="`/orders/${order.id}`"
-                      class="inline-flex min-h-11 items-center text-ios-blue underline-offset-4 hover:underline after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-ios-blue"
+                      class="ui-link underline-offset-4 after:absolute after:inset-0 after:rounded-2xl"
                       >{{ order.orderNumber }}</router-link
                     >
                   </h3>
@@ -210,15 +201,12 @@
             <div
               class="relative z-10 mt-4 pt-4 border-t border-ios-separator flex justify-end space-x-2"
             >
-              <router-link
-                :to="`/orders/${order.id}`"
-                class="inline-flex min-h-11 items-center px-4 py-2 text-sm font-semibold text-ios-blue hover:bg-blue-50 rounded-full transition"
-              >
+              <router-link :to="`/orders/${order.id}`" class="ui-link">
                 {{ t("orderHistory.viewDetails") }}
               </router-link>
               <button
                 v-if="order.status === 'pending'"
-                class="px-4 py-2 text-sm font-semibold text-ios-red hover:bg-ios-red/10 rounded-full transition"
+                class="btn-ghost text-ios-red"
                 @click.stop="cancelOrder(order.id)"
               >
                 {{ t("orderTracking.cancelOrder") }}
@@ -245,7 +233,7 @@
       >
         <button
           :disabled="pagination.page === 1"
-          class="px-4 py-2 text-sm font-semibold text-ios-text bg-ios-bg hover:bg-ios-separator rounded-full disabled:opacity-50 disabled:cursor-not-allowed transition"
+          class="btn-secondary"
           @click="changePage(pagination.page - 1)"
         >
           {{ t("orderHistory.prevPage") }}
@@ -263,7 +251,7 @@
 
         <button
           :disabled="pagination.page === pagination.totalPages"
-          class="px-4 py-2 text-sm font-semibold text-ios-text bg-ios-bg hover:bg-ios-separator rounded-full disabled:opacity-50 disabled:cursor-not-allowed transition"
+          class="btn-secondary"
           @click="changePage(pagination.page + 1)"
         >
           {{ t("orderHistory.nextPage") }}

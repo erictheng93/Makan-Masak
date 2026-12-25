@@ -203,11 +203,7 @@ const getStatusIcon = (status: DeploymentStatus) => {
               {{ t("deployments.batch.selectTenants") }}
             </label>
             <label class="flex items-center text-sm">
-              <input
-                v-model="allSelected"
-                type="checkbox"
-                class="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
-              />
+              <input v-model="allSelected" type="checkbox" />
               <span class="ml-2 text-gray-600">{{
                 t("common.selectAll")
               }}</span>
@@ -224,7 +220,6 @@ const getStatusIcon = (status: DeploymentStatus) => {
                 v-model="selectedTenants"
                 type="checkbox"
                 :value="tenant.id"
-                class="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
               />
               <label :for="tenant.id" class="ml-3 flex-1 cursor-pointer">
                 <div class="font-medium text-gray-900">
@@ -274,7 +269,7 @@ const getStatusIcon = (status: DeploymentStatus) => {
             <div>
               <RouterLink
                 :to="`/tenants/${deployment.tenantId}`"
-                class="font-medium text-primary-600 hover:text-primary-700"
+                class="ui-link"
               >
                 {{ deployment.tenantName }}
               </RouterLink>

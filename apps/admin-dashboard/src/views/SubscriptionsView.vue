@@ -5,23 +5,20 @@
       class="ui-toolbar flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
     >
       <div>
-        <h1 class="ui-page-heading text-3xl font-bold text-ios-text">
+        <h1 class="ui-page-heading">
           {{ t("subscriptions.title") }}
         </h1>
         <p class="text-sm text-ios-secondary mt-0.5">
           {{ t("subscriptions.subtitle") }}
         </p>
       </div>
-      <button
-        class="flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-primary-700 text-white text-sm font-semibold hover:bg-primary-800 transition-all duration-200 shadow-sm"
-        @click="showCreateModal = true"
-      >
+      <button class="btn-primary" @click="showCreateModal = true">
         <Plus class="w-4 h-4" />
         {{ t("subscriptions.addSubscription") }}
       </button>
     </div>
 
-    <div class="ui-panel inline-flex rounded-full bg-white p-1 shadow-sm">
+    <div class="ui-panel inline-flex rounded-full p-1">
       <button
         class="rounded-full px-4 py-2 text-sm font-semibold transition"
         :class="
@@ -56,16 +53,10 @@
     </div>
 
     <!-- Error state -->
-    <div
-      v-else-if="errorMessage"
-      class="ui-panel bg-white rounded-2xl p-8 shadow-sm text-center"
-    >
+    <div v-else-if="errorMessage" class="ui-panel p-8 text-center">
       <AlertCircle class="w-10 h-10 text-ios-red mx-auto mb-3" />
       <p class="text-ios-text font-medium">{{ errorMessage }}</p>
-      <button
-        class="mt-4 px-5 py-2.5 rounded-full bg-primary-700 text-white text-sm font-semibold hover:bg-primary-800 transition-all"
-        @click="loadSubscriptions"
-      >
+      <button class="btn-primary mt-4" @click="loadSubscriptions">
         {{ t("common.retry") }}
       </button>
     </div>
@@ -73,7 +64,7 @@
     <!-- Empty state -->
     <div
       v-else-if="subscriptions.length === 0"
-      class="ui-panel bg-white rounded-2xl p-12 shadow-sm text-center"
+      class="ui-panel p-12 text-center"
     >
       <CreditCard class="w-12 h-12 text-ios-tertiary mx-auto mb-3" />
       <p class="text-ios-secondary text-sm">{{ t("subscriptions.empty") }}</p>
@@ -86,7 +77,7 @@
         <div
           v-for="stat in stats"
           :key="stat.key"
-          class="ui-panel rounded-2xl bg-white p-4 shadow-sm"
+          class="ui-panel p-4"
           :data-testid="`subscription-stat-${stat.key}`"
         >
           <dt class="text-xs font-medium text-ios-secondary">
@@ -106,20 +97,18 @@
       </dl>
 
       <!-- Search and filters -->
-      <div
-        class="ui-panel grid grid-cols-1 gap-3 rounded-2xl bg-white p-4 shadow-sm md:grid-cols-4"
-      >
+      <div class="ui-panel grid grid-cols-1 gap-3 p-4 md:grid-cols-4">
         <input
           v-model="filters.search"
           type="search"
           :aria-label="t('subscriptions.searchPlaceholder')"
           :placeholder="t('subscriptions.searchPlaceholder')"
-          class="w-full rounded-xl border-0 bg-ios-bg px-4 py-2.5 text-sm text-ios-text placeholder-ios-secondary focus:ring-2 focus:ring-ios-blue/30 md:col-span-2"
+          class="w-full md:col-span-2"
         />
         <select
           v-model="filters.plan"
           :aria-label="t('subscriptions.form.planTier')"
-          class="w-full rounded-xl border-0 bg-ios-bg px-3 py-2.5 text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30"
+          class="w-full"
         >
           <option value="">{{ t("subscriptions.filters.allPlans") }}</option>
           <option v-for="tier in planTiers" :key="tier" :value="tier">
@@ -129,7 +118,7 @@
         <select
           v-model="filters.status"
           :aria-label="t('subscriptions.filters.status')"
-          class="w-full rounded-xl border-0 bg-ios-bg px-3 py-2.5 text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30"
+          class="w-full"
         >
           <option value="">{{ t("subscriptions.filters.allStatuses") }}</option>
           <option value="active">{{ t("subscriptions.active") }}</option>
@@ -148,7 +137,7 @@
         v-for="sub in filteredSubscriptions"
         :key="sub.id"
         data-testid="subscription-row"
-        class="ui-panel bg-white rounded-2xl shadow-sm overflow-hidden transition-all duration-200"
+        class="ui-panel overflow-hidden transition-all duration-200"
         :class="{ 'opacity-60': !sub.isActive }"
       >
         <!-- Card header -->
@@ -226,7 +215,7 @@
                 <select
                   :aria-label="`${shopLabel(sub.restaurantId)} / ${t('subscriptions.form.planTier')}`"
                   :value="sub.planTier"
-                  class="appearance-none pl-3 pr-8 py-2 bg-ios-bg border-0 rounded-xl text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30 transition-all cursor-pointer"
+                  class="pr-8"
                   :disabled="updatingPlan[sub.restaurantId]"
                   @change="onPlanChange(sub, $event)"
                 >
@@ -286,7 +275,7 @@
             <button
               v-for="moduleKey in allModules"
               :key="moduleKey"
-              class="px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-200"
+              class="btn-ghost btn-sm"
               :class="moduleToggleClass(sub, moduleKey)"
               :disabled="!!updatingModules[sub.restaurantId]"
               :title="moduleKey"
@@ -294,7 +283,7 @@
             >
               <span
                 v-if="updatingModules[sub.restaurantId] === moduleKey"
-                class="inline-block w-2.5 h-2.5 border border-current border-t-transparent rounded-full animate-spin mr-1"
+                class="inline-block w-2.5 h-2.5 border border-current border-t-transparent rounded-full animate-spin"
               />
               {{ t(`subscriptions.moduleNames.${moduleKey}`) }}
             </button>
@@ -324,7 +313,7 @@
               </h2>
               <button
                 :aria-label="t('common.close')"
-                class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-200 text-ios-text/85 hover:bg-gray-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                class="btn-secondary btn-icon"
                 @click="closeCreateModal"
               >
                 <X class="w-4 h-4" />
@@ -332,7 +321,7 @@
             </div>
 
             <!-- Form -->
-            <div class="ui-panel bg-white rounded-2xl p-4 shadow-sm space-y-4">
+            <div class="ui-panel p-4 space-y-4">
               <!-- Restaurant ID -->
               <div>
                 <label
@@ -345,7 +334,7 @@
                   v-model="createForm.restaurantId"
                   type="text"
                   :placeholder="t('subscriptions.form.restaurantIdPlaceholder')"
-                  class="w-full px-4 py-2.5 bg-ios-bg border-0 rounded-xl text-sm text-ios-text placeholder-ios-secondary focus:ring-2 focus:ring-ios-blue/30 focus:bg-white transition-all"
+                  class="w-full"
                 />
               </div>
 
@@ -358,10 +347,7 @@
                   <span class="text-ios-red">*</span>
                 </label>
                 <div class="relative">
-                  <select
-                    v-model="createForm.planTier"
-                    class="w-full appearance-none pl-4 pr-8 py-2.5 bg-ios-bg border-0 rounded-xl text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30 transition-all"
-                  >
+                  <select v-model="createForm.planTier" class="w-full pr-8">
                     <option v-for="tier in planTiers" :key="tier" :value="tier">
                       {{ t(`subscriptions.plans.${tier}`) }}
                     </option>
@@ -383,7 +369,7 @@
                   <input
                     v-model="createForm.trialEndsAt"
                     type="date"
-                    class="w-full px-4 py-2.5 bg-ios-bg border-0 rounded-xl text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30 focus:bg-white transition-all"
+                    class="w-full"
                   />
                 </div>
               </Transition>
@@ -396,14 +382,11 @@
 
             <!-- Actions -->
             <div class="flex gap-3">
-              <button
-                class="flex-1 py-3 rounded-full bg-ios-bg text-ios-text text-sm font-semibold hover:bg-gray-200 transition-all duration-200"
-                @click="closeCreateModal"
-              >
+              <button class="btn-secondary flex-1" @click="closeCreateModal">
                 {{ t("common.cancel") }}
               </button>
               <button
-                class="flex-1 py-3 rounded-full bg-primary-700 text-white text-sm font-semibold hover:bg-primary-800 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="btn-primary flex-1"
                 :disabled="isCreating"
                 @click="onCreateSubscription"
               >
@@ -451,15 +434,12 @@
             </div>
             <div class="flex gap-3">
               <button
-                class="flex-1 py-3 rounded-full bg-ios-bg text-ios-text text-sm font-semibold hover:bg-gray-200 transition-all duration-200"
+                class="btn-secondary flex-1"
                 @click="confirmDeactivate = null"
               >
                 {{ t("common.cancel") }}
               </button>
-              <button
-                class="flex-1 py-3 rounded-full bg-ios-red text-white text-sm font-semibold hover:bg-red-600 transition-all duration-200"
-                @click="executeDeactivate"
-              >
+              <button class="btn-danger flex-1" @click="executeDeactivate">
                 {{ t("subscriptions.deactivate") }}
               </button>
             </div>

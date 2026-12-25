@@ -12,7 +12,7 @@
 
       <div v-else-if="error" class="text-center py-12">
         <p class="text-red-500 mb-4">{{ error }}</p>
-        <button class="text-ios-blue underline" @click="loadEntry">
+        <button class="btn-ghost" @click="loadEntry">
           {{ t("common.retry") }}
         </button>
       </div>
@@ -227,7 +227,7 @@
           <button
             data-testid="continue-btn"
             :disabled="!selectedType"
-            class="w-full mt-6 py-3.5 bg-ios-blue text-white font-semibold rounded-xl hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            class="btn-primary btn-lg w-full mt-6"
             @click="handleContinue"
           >
             {{ t("orderTypeLanding.continue") }}

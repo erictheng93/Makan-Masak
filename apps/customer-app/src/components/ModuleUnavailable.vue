@@ -1,6 +1,6 @@
 <template>
   <section
-    class="rounded-2xl bg-white p-6 text-center shadow-card-sm"
+    class="ui-panel p-6 text-center"
     data-testid="module-unavailable"
     role="status"
   >

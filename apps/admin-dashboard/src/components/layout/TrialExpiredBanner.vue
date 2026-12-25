@@ -17,13 +17,13 @@
       </a>
       <router-link
         :to="{ name: 'Billing', hash: '#plans' }"
-        class="rounded-full bg-ios-orange px-4 py-1.5 font-medium text-white"
+        class="btn-primary"
       >
         {{ t("billing.trialExpiredAction") }}
       </router-link>
       <button
         type="button"
-        class="rounded-full px-3 py-1.5 font-medium"
+        class="btn-ghost btn-icon"
         :aria-label="t('common.close')"
         @click="dismissed = true"
       >

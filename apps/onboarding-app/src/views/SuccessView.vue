@@ -105,7 +105,7 @@ const handleStartNew = () => {
               <button
                 v-if="store.applicationId"
                 type="button"
-                class="ml-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-full bg-white text-gray-700 hover:bg-gray-100"
+                class="btn-secondary btn-icon ml-2"
                 :aria-label="t('success.summary.copyApplicationId')"
                 @click="copyToClipboard(store.applicationId!)"
               >
@@ -190,10 +190,7 @@ const handleStartNew = () => {
         data-testid="onboarding-status-link-emailed"
       >
         {{ t("success.statusLink.emailed") }}
-        <RouterLink
-          to="/find-application"
-          class="mt-2 block font-medium text-primary-700 underline"
-        >
+        <RouterLink to="/find-application" class="ui-link mt-2">
           {{ t("findApplication.linkLabel") }}
         </RouterLink>
       </p>
@@ -236,10 +233,7 @@ const handleStartNew = () => {
     <!-- 聯絡資訊 -->
     <div class="mt-6 text-sm text-gray-500">
       {{ t("success.contact.prompt") }}
-      <a
-        href="mailto:support@makanmasak.com"
-        class="text-primary-700 hover:underline"
-      >
+      <a href="mailto:support@makanmasak.com" class="ui-link">
         support@makanmasak.com
       </a>
     </div>

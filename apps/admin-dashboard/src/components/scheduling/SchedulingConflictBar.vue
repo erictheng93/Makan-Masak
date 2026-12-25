@@ -7,21 +7,13 @@
     leave-from-class="opacity-100 translate-y-0"
     leave-to-class="opacity-0 translate-y-2"
   >
-    <div
-      v-if="visibleConflicts.length > 0"
-      class="bg-white rounded-2xl shadow-[0_2px_8px_rgba(0,0,0,0.06)] overflow-hidden"
-    >
+    <div v-if="visibleConflicts.length > 0" class="ui-panel overflow-hidden">
       <div class="flex items-center gap-2 px-4 py-2.5 border-b border-ios-bg">
         <AlertTriangle class="w-4 h-4 text-ios-orange shrink-0" />
         <span class="text-xs font-semibold text-ios-text">
           排班警告 ({{ visibleConflicts.length }})
         </span>
-        <button
-          class="ml-auto text-xs text-ios-text/40 hover:text-ios-text/70 transition-colors"
-          @click="dismissAll"
-        >
-          全部關閉
-        </button>
+        <button class="ui-link ml-auto" @click="dismissAll">全部關閉</button>
       </div>
 
       <div class="flex flex-wrap gap-2 px-4 py-3">
@@ -41,7 +33,7 @@
           />
           <span>{{ conflict.message }}</span>
           <button
-            class="ml-1 hover:opacity-70 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+            class="btn-ghost btn-icon ml-1"
             :title="'關閉'"
             :aria-label="'關閉'"
             @click="dismiss(idx)"

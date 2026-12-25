@@ -242,7 +242,7 @@ function memberBarClass(memberId: string): string {
                 >
                   <!-- Quantity Controls -->
                   <button
-                    class="w-6 h-6 flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded"
+                    class="btn-ghost btn-icon"
                     :disabled="item.quantity <= 1"
                     @click="emit('update-quantity', item.id, item.quantity - 1)"
                   >
@@ -264,7 +264,7 @@ function memberBarClass(memberId: string): string {
                     item.quantity
                   }}</span>
                   <button
-                    class="w-6 h-6 flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded"
+                    class="btn-ghost btn-icon"
                     @click="emit('update-quantity', item.id, item.quantity + 1)"
                   >
                     <svg
@@ -284,7 +284,7 @@ function memberBarClass(memberId: string): string {
 
                   <!-- Remove -->
                   <button
-                    class="w-6 h-6 flex items-center justify-center text-red-400 hover:text-red-600 hover:bg-red-50 rounded ml-1"
+                    class="btn-ghost btn-icon text-ios-red ml-1"
                     @click="emit('remove-item', item.id)"
                   >
                     <svg
@@ -467,7 +467,7 @@ function memberBarClass(memberId: string): string {
                 <span
                   v-if="bill.isSettled"
                   :data-testid="`settled-${bill.memberId}`"
-                  class="rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-semibold text-green-700"
+                  class="rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-700"
                   >{{ t("group.settled") }}</span
                 >
               </span>
@@ -480,7 +480,7 @@ function memberBarClass(memberId: string): string {
             v-if="mySplitBill && !mySplitBill.isSettled"
             type="button"
             data-testid="settle-my-share"
-            class="mt-3 w-full rounded-full bg-ios-blue py-3 text-sm font-semibold text-white active:scale-95 transition-transform duration-150"
+            class="btn-primary btn-lg mt-3 w-full"
             @click="emit('settle-my-share')"
           >
             {{ t("group.settleMyShare") }}

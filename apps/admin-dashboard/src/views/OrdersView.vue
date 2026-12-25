@@ -6,7 +6,7 @@
       class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6"
       data-testid="admin-orders-stats"
     >
-      <div class="ui-panel bg-white rounded-lg shadow p-4 lg:p-6">
+      <div class="ui-panel p-4 lg:p-6">
         <div class="flex items-center">
           <div class="p-2 bg-yellow-100 rounded-lg">
             <ClockIcon class="h-5 w-5 lg:h-6 lg:w-6 text-yellow-700" />
@@ -22,7 +22,7 @@
         </div>
       </div>
 
-      <div class="ui-panel bg-white rounded-lg shadow p-4 lg:p-6">
+      <div class="ui-panel p-4 lg:p-6">
         <div class="flex items-center">
           <div class="p-2 bg-blue-100 rounded-lg">
             <ShoppingBagIcon class="h-5 w-5 lg:h-6 lg:w-6 text-blue-700" />
@@ -38,7 +38,7 @@
         </div>
       </div>
 
-      <div class="ui-panel bg-white rounded-lg shadow p-4 lg:p-6">
+      <div class="ui-panel p-4 lg:p-6">
         <div class="flex items-center">
           <div class="p-2 bg-green-100 rounded-lg">
             <CheckCircleIcon class="h-5 w-5 lg:h-6 lg:w-6 text-green-700" />
@@ -54,7 +54,7 @@
         </div>
       </div>
 
-      <div class="ui-panel bg-white rounded-lg shadow p-4 lg:p-6">
+      <div class="ui-panel p-4 lg:p-6">
         <div class="flex items-center">
           <div class="p-2 bg-red-100 rounded-lg">
             <XCircleIcon class="h-5 w-5 lg:h-6 lg:w-6 text-red-700" />
@@ -72,7 +72,7 @@
     </div>
 
     <!-- 訂單篩選和搜索 -->
-    <div class="ui-panel bg-white rounded-lg shadow mb-6">
+    <div class="ui-panel mb-6">
       <div class="p-4 lg:p-6">
         <div class="flex flex-col gap-3">
           <!-- Search -->
@@ -85,7 +85,7 @@
               type="text"
               data-testid="admin-orders-search"
               :placeholder="t('orders.searchPlaceholder')"
-              class="ui-panel w-full pl-10 pr-4 py-2 bg-white border-0 rounded-xl shadow-ios-sm focus:ring-2 focus:ring-ios-blue focus:ring-opacity-30 transition-colors"
+              class="ui-panel w-full pl-10"
             />
           </div>
 
@@ -97,7 +97,7 @@
                 id="ordersview-statusFilter"
                 v-model="statusFilter"
                 data-testid="admin-orders-status-filter"
-                class="ui-panel flex-1 min-w-[120px] px-3 py-2 bg-white border-0 rounded-xl shadow-ios-sm text-sm focus:ring-2 focus:ring-ios-blue focus:ring-opacity-30 transition-colors"
+                class="ui-panel flex-1 min-w-[120px]"
               >
                 <option value="">{{ t("orders.filter.allStatus") }}</option>
                 <option value="pending">
@@ -129,7 +129,7 @@
                 id="ordersview-typeFilter"
                 v-model="typeFilter"
                 data-testid="admin-orders-type-filter"
-                class="ui-panel flex-1 min-w-[120px] px-3 py-2 bg-white border-0 rounded-xl shadow-ios-sm text-sm focus:ring-2 focus:ring-ios-blue focus:ring-opacity-30 transition-colors"
+                class="ui-panel flex-1 min-w-[120px]"
               >
                 <option value="">{{ t("orders.filter.allTypes") }}</option>
                 <option value="dine_in">{{ t("orders.type.dineIn") }}</option>
@@ -148,7 +148,7 @@
                 id="ordersview-sourceFilter"
                 v-model="sourceFilter"
                 data-testid="admin-orders-source-filter"
-                class="ui-panel flex-1 min-w-[120px] px-3 py-2 bg-white border-0 rounded-xl shadow-ios-sm text-sm focus:ring-2 focus:ring-ios-blue focus:ring-opacity-30 transition-colors"
+                class="ui-panel flex-1 min-w-[120px]"
               >
                 <option value="">{{ t("orders.filter.allSources") }}</option>
                 <option value="direct">{{ t("orders.source.direct") }}</option>
@@ -161,11 +161,8 @@
               </select></label
             >
 
-            <button
-              class="flex items-center justify-center px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors text-sm whitespace-nowrap"
-              @click="refreshOrders"
-            >
-              <ArrowPathIcon class="h-4 w-4 mr-1.5" />
+            <button class="btn-primary" @click="refreshOrders">
+              <ArrowPathIcon class="h-4 w-4" />
               {{ t("orders.refresh") }}
             </button>
           </div>
@@ -174,7 +171,7 @@
     </div>
 
     <!-- 訂單列表 -->
-    <div class="ui-panel bg-white rounded-lg shadow">
+    <div class="ui-panel">
       <div class="p-4 lg:p-6">
         <h2 class="text-lg lg:text-xl font-semibold text-gray-900 mb-4 lg:mb-6">
           {{ t("orders.orderList") }}
@@ -272,7 +269,7 @@
                     class="ui-toolbar flex flex-nowrap items-center justify-end gap-1"
                   >
                     <button
-                      class="p-1.5 text-blue-700 hover:bg-blue-50 rounded-md transition-colors"
+                      class="btn-ghost btn-icon"
                       :data-testid="`admin-order-view-${order.id}`"
                       :title="t('orders.actions.view')"
                       :aria-label="t('orders.actions.view')"
@@ -282,7 +279,7 @@
                     </button>
                     <button
                       v-if="canUpdateStatus(order.status)"
-                      class="p-1.5 text-green-700 hover:bg-green-50 rounded-md transition-colors"
+                      class="btn-ghost btn-icon"
                       :data-testid="`admin-order-update-${order.id}`"
                       :title="t('orders.actions.update')"
                       :aria-label="t('orders.actions.update')"
@@ -292,7 +289,7 @@
                     </button>
                     <button
                       v-if="canCancel(order.status)"
-                      class="p-1.5 text-red-700 hover:bg-red-50 rounded-md transition-colors"
+                      class="btn-ghost btn-icon text-ios-red"
                       :data-testid="`admin-order-cancel-${order.id}`"
                       :title="t('orders.actions.cancel')"
                       :aria-label="t('orders.actions.cancel')"
@@ -302,7 +299,7 @@
                     </button>
                     <button
                       v-if="canRefund(order)"
-                      class="p-1.5 text-orange-700 hover:bg-orange-50 rounded-md transition-colors"
+                      class="btn-ghost"
                       :data-testid="`admin-order-refund-${order.id}`"
                       :title="t('orders.actions.refund')"
                       @click="refundOrder(order)"
@@ -386,7 +383,7 @@
                 class="flex items-center gap-2 pt-3 border-t border-gray-100"
               >
                 <button
-                  class="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-sm font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"
+                  class="btn-secondary flex-1"
                   :data-testid="`admin-order-view-${order.id}`"
                   @click="viewOrderDetails(order)"
                 >
@@ -395,7 +392,7 @@
                 </button>
                 <button
                   v-if="canUpdateStatus(order.status)"
-                  class="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-sm font-medium text-green-700 bg-green-50 hover:bg-green-100 rounded-lg transition-colors"
+                  class="btn-secondary flex-1"
                   :data-testid="`admin-order-update-${order.id}`"
                   @click="updateOrderStatus(order)"
                 >
@@ -404,7 +401,7 @@
                 </button>
                 <button
                   v-if="canCancel(order.status)"
-                  class="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-sm font-medium text-red-700 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"
+                  class="btn-secondary text-ios-red flex-1"
                   :data-testid="`admin-order-cancel-${order.id}`"
                   @click="cancelOrder(order)"
                 >
@@ -413,7 +410,7 @@
                 </button>
                 <button
                   v-if="canRefund(order)"
-                  class="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-sm font-medium text-orange-700 bg-orange-50 hover:bg-orange-100 rounded-lg transition-colors"
+                  class="btn-secondary flex-1"
                   :data-testid="`admin-order-refund-${order.id}`"
                   @click="refundOrder(order)"
                 >
@@ -433,7 +430,7 @@
             <button
               :disabled="orderStore.pagination.page <= 1"
               data-testid="admin-orders-previous-page"
-              class="rounded border px-3 py-1 disabled:opacity-50"
+              class="btn-secondary btn-sm"
               @click="goToPage(orderStore.pagination.page - 1)"
             >
               {{ t("common.previousPage") }}
@@ -443,7 +440,7 @@
                 orderStore.pagination.page >= orderStore.pagination.totalPages
               "
               data-testid="admin-orders-next-page"
-              class="rounded border px-3 py-1 disabled:opacity-50"
+              class="btn-secondary btn-sm"
               @click="goToPage(orderStore.pagination.page + 1)"
             >
               {{ t("common.nextPage") }}
@@ -515,10 +512,7 @@
                   }}
                 </span>
               </div>
-              <button
-                class="text-gray-400 hover:text-gray-600"
-                @click="selectedOrder = null"
-              >
+              <button class="btn-ghost btn-icon" @click="selectedOrder = null">
                 <XMarkIcon class="h-6 w-6" />
               </button>
             </div>
@@ -622,7 +616,7 @@
                   <button
                     v-if="canEditItems(selectedOrder)"
                     type="button"
-                    class="text-sm font-medium text-ios-blue hover:underline"
+                    class="btn-ghost"
                     data-testid="toggle-item-edit"
                     @click="isEditingItems = !isEditingItems"
                   >

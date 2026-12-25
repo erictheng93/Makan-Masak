@@ -2,26 +2,22 @@
   <div class="ui-page forecast-view">
     <div class="ui-toolbar flex justify-between items-center mb-8">
       <div>
-        <h1 class="ui-page-heading text-2xl font-bold text-gray-900">
+        <h1 class="ui-page-heading">
           {{ t("forecast.title") }}
         </h1>
         <p class="text-gray-600">{{ t("forecast.subtitle") }}</p>
       </div>
       <div class="ui-toolbar flex flex-wrap items-center gap-3">
-        <button
-          class="flex items-center px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
-          :disabled="loading"
-          @click="loadForecast"
-        >
-          <ArrowPathIcon class="h-4 w-4 mr-2" />
+        <button class="btn-secondary" :disabled="loading" @click="loadForecast">
+          <ArrowPathIcon class="h-4 w-4" />
           {{ t("common.refresh") }}
         </button>
         <button
-          class="flex items-center px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors"
+          class="btn-primary"
           :disabled="generating"
           @click="generateForecast"
         >
-          <span v-if="generating" class="animate-spin mr-2">⏳</span>
+          <span v-if="generating" class="animate-spin">⏳</span>
           {{ t("forecast.generate") }}
         </button>
       </div>

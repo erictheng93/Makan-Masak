@@ -3,7 +3,7 @@
     <span>{{ message }}</span>
     <button
       type="button"
-      class="shrink-0 rounded-full bg-white/20 px-3 py-1 text-[13px] font-semibold hover:bg-white/30 transition-colors"
+      class="btn-secondary btn-sm shrink-0"
       data-testid="undo-toast-action"
       @click="$emit('undo')"
     >

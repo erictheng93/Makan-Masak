@@ -4,7 +4,7 @@
   >
     <button
       type="button"
-      class="block w-full text-left focus:outline-none focus:ring-2 focus:ring-ios-blue focus:ring-offset-2"
+      class="block w-full text-left"
       @click="$emit('select', restaurant)"
     >
       <div class="flex items-center gap-3">
@@ -90,7 +90,7 @@
       v-if="marketContextUrl"
       :to="marketContextUrl"
       data-testid="restaurant-market-link"
-      class="mt-3 inline-flex max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 rounded-md bg-ios-bg px-2.5 py-1.5 text-xs font-medium text-ios-blue"
+      class="btn-secondary btn-sm mt-3 max-w-full flex-wrap"
     >
       <span>在 {{ restaurant.marketVendor?.marketName }}</span>
       <span
@@ -120,7 +120,7 @@
         v-if="canTakeaway"
         type="button"
         data-testid="restaurant-takeaway-button"
-        class="flex-1 rounded-lg bg-ios-blue px-3 py-2 text-sm font-medium text-white"
+        class="btn-primary flex-1"
         @click="$emit('takeaway', restaurant)"
       >
         立即外帶
@@ -128,7 +128,7 @@
       <button
         type="button"
         data-testid="restaurant-reservation-button"
-        class="rounded-full bg-ios-blue-soft px-3 py-2 text-sm font-medium text-ios-blue-deep transition-colors hover:bg-ios-bg"
+        class="btn-secondary"
         @click="$emit('reserve', restaurant)"
       >
         {{ t("reservationBooking.title") }}

@@ -1,5 +1,5 @@
 <template>
-  <div class="bg-white rounded-lg shadow overflow-hidden">
+  <div class="ui-panel overflow-hidden">
     <table class="min-w-full divide-y divide-gray-200">
       <thead class="bg-gray-50">
         <tr>
@@ -85,7 +85,7 @@
                  cannot read and a screen reader never announces. -->
             <span
               v-if="isLowStock(item)"
-              class="ml-2 inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700"
+              class="ml-2 inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700"
             >
               {{ t("ingredients.lowStock") }}
             </span>
@@ -97,20 +97,17 @@
           </td>
           <td class="px-6 py-4 whitespace-nowrap text-center">
             <button
-              class="text-blue-600 hover:text-blue-800 text-sm mr-3"
+              class="btn-ghost mr-3"
               :data-testid="`adjust-stock-${item.id}`"
               @click="$emit('adjust', item)"
             >
               {{ t("ingredients.adjustStock") }}
             </button>
-            <button
-              class="text-blue-600 hover:text-blue-800 text-sm mr-3"
-              @click="$emit('edit', item)"
-            >
+            <button class="btn-ghost mr-3" @click="$emit('edit', item)">
               {{ t("common.edit") }}
             </button>
             <button
-              class="text-red-600 hover:text-red-800 text-sm"
+              class="btn-ghost text-ios-red"
               @click="$emit('delete', item)"
             >
               {{ t("common.delete") }}

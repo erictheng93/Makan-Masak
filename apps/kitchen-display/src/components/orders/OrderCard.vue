@@ -120,7 +120,7 @@
 
               <button
                 v-if="statusType !== 'ready' && item.status === 'pending'"
-                class="min-h-[56px] px-3 py-1 rounded-full bg-blue-700 text-white text-sm font-semibold"
+                class="btn-primary btn-sm"
                 :data-testid="`kitchen-item-start-${order.id}-${item.id}`"
                 :title="t('orders.startPreparing')"
                 @click.stop="handleStartCooking(item.id)"
@@ -221,7 +221,7 @@
         <!-- Primary action button (full-width pill) -->
         <button
           v-if="statusType === 'pending'"
-          class="flex-1 min-h-[56px] rounded-full py-3 font-bold text-white bg-blue-700 flex items-center justify-center gap-2"
+          class="btn-primary btn-lg flex-1"
           :data-testid="`kitchen-order-start-${order.id}`"
           @click="handleStartAll"
         >
@@ -249,7 +249,7 @@
         <!-- Secondary: view details -->
         <div class="flex items-center gap-2 shrink-0">
           <button
-            class="w-11 h-11 rounded-full bg-ios-bg flex items-center justify-center text-ios-secondary hover:text-ios-text transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+            class="btn-secondary btn-icon"
             :title="t('orders.viewDetails')"
             :aria-label="t('orders.viewDetails')"
             @click="$emit('view-details', order)"

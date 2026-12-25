@@ -1,7 +1,5 @@
 <template>
-  <div
-    class="bg-white rounded-2xl shadow-[0_2px_8px_rgba(0,0,0,0.06)] overflow-hidden"
-  >
+  <div class="ui-panel overflow-hidden">
     <!-- Empty state -->
     <div
       v-if="balances.length === 0"
@@ -13,10 +11,7 @@
         <BarChart3 class="w-6 h-6 text-ios-blue" />
       </div>
       <p class="text-sm font-semibold text-ios-text/60">暫無假期餘額資料</p>
-      <button
-        class="mt-3 px-4 py-2 rounded-full text-sm font-semibold bg-ios-blue text-white hover:bg-blue-600 transition-colors"
-        @click="$emit('accrue')"
-      >
+      <button class="btn-primary mt-3" @click="$emit('accrue')">
         初始化假期餘額
       </button>
     </div>

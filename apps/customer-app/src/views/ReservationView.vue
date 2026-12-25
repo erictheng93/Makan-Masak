@@ -4,7 +4,7 @@
       <div class="mx-auto flex max-w-md items-center gap-3 px-4 py-3">
         <button
           type="button"
-          class="flex h-11 w-11 items-center justify-center rounded-full bg-ios-bg text-ios-text transition-colors hover:bg-ios-separator"
+          class="btn-secondary btn-icon"
           :aria-label="t('reservationBooking.back')"
           @click="goBack"
         >
@@ -80,7 +80,7 @@
                 data-testid="reservation-date"
                 :min="today"
                 type="date"
-                class="min-h-11 w-full rounded-xl border border-ios-separator px-3 py-2 text-sm text-ios-text focus:border-ios-blue focus:ring-2 focus:ring-ios-blue/20"
+                class="min-h-11 w-full"
                 @change="
                   messageContext = 'availability';
                   loadAvailability();
@@ -101,7 +101,7 @@
                 type="number"
                 min="1"
                 max="20"
-                class="min-h-11 w-full rounded-xl border border-ios-separator px-3 py-2 text-sm text-ios-text focus:border-ios-blue focus:ring-2 focus:ring-ios-blue/20"
+                class="min-h-11 w-full"
                 @change="
                   messageContext = 'availability';
                   loadAvailability();
@@ -112,7 +112,7 @@
           <button
             type="button"
             data-testid="reservation-load-slots"
-            class="mt-3 min-h-11 w-full rounded-full bg-ios-blue-soft px-3 py-2 text-sm font-semibold text-ios-blue-deep transition-colors hover:bg-ios-bg disabled:opacity-50"
+            class="btn-secondary mt-3 w-full"
             :disabled="isLoadingSlots"
             @click="
               messageContext = 'availability';
@@ -204,7 +204,7 @@
               type="text"
               required
               maxlength="100"
-              class="min-h-11 w-full rounded-xl border border-ios-separator px-3 py-2 text-sm text-ios-text focus:border-ios-blue focus:ring-2 focus:ring-ios-blue/20"
+              class="min-h-11 w-full"
             />
           </div>
           <div>
@@ -226,7 +226,7 @@
               type="tel"
               required
               maxlength="30"
-              class="min-h-11 w-full rounded-xl border border-ios-separator px-3 py-2 text-sm text-ios-text focus:border-ios-blue focus:ring-2 focus:ring-ios-blue/20"
+              class="min-h-11 w-full"
             />
           </div>
           <div>
@@ -247,7 +247,7 @@
               data-testid="reservation-email"
               type="email"
               maxlength="254"
-              class="min-h-11 w-full rounded-xl border border-ios-separator px-3 py-2 text-sm text-ios-text focus:border-ios-blue focus:ring-2 focus:ring-ios-blue/20"
+              class="min-h-11 w-full"
             />
           </div>
           <div>
@@ -268,13 +268,13 @@
               data-testid="reservation-requests"
               rows="2"
               maxlength="500"
-              class="w-full rounded-xl border border-ios-separator px-3 py-2 text-sm text-ios-text focus:border-ios-blue focus:ring-2 focus:ring-ios-blue/20"
+              class="w-full"
             />
           </div>
           <button
             type="submit"
             data-testid="reservation-create"
-            class="min-h-11 w-full rounded-full bg-ios-blue px-4 py-3 text-sm font-semibold text-white shadow-card-sm transition-transform active:scale-[0.98] disabled:opacity-50"
+            class="btn-primary btn-lg w-full"
             :disabled="isCreating || !selectedTime"
           >
             {{ t("serviceBooking.create") }}
@@ -353,13 +353,13 @@
               v-model="verifyCode"
               data-testid="reservation-verify-code"
               type="text"
-              class="min-h-11 min-w-0 flex-1 rounded-xl border border-ios-separator px-3 py-2 text-sm text-ios-text focus:border-ios-blue focus:ring-2 focus:ring-ios-blue/20"
+              class="min-h-11 min-w-0 flex-1"
               :placeholder="t('serviceBooking.confirmationCodePlaceholder')"
             />
             <button
               type="button"
               data-testid="reservation-verify"
-              class="min-h-11 rounded-full bg-ios-blue-soft px-3 py-2 text-sm font-semibold text-ios-blue-deep transition-colors hover:bg-ios-bg"
+              class="btn-secondary"
               @click="
                 messageContext = 'lookup';
                 verifyReservation();
@@ -384,7 +384,7 @@
               v-if="canCancel(verifiedReservation.status)"
               type="button"
               data-testid="reservation-cancel"
-              class="mt-2 block min-h-11 rounded-full bg-ios-red-soft px-3 py-2 text-sm font-semibold text-ios-red-deep transition-colors hover:bg-ios-bg"
+              class="btn-secondary text-ios-red mt-2"
               :disabled="isCancelling"
               @click="
                 messageContext = 'lookup';

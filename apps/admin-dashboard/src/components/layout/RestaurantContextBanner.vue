@@ -13,11 +13,7 @@
         }}
       </span>
     </span>
-    <button
-      type="button"
-      class="shrink-0 rounded-full px-4 font-semibold"
-      @click="exitRestaurant"
-    >
+    <button type="button" class="btn-ghost shrink-0" @click="exitRestaurant">
       {{ t("nav.exitRestaurant") }}
     </button>
   </div>

@@ -74,7 +74,7 @@
           v-if="state !== 'pending'"
           to="/login?mode=password"
           data-testid="go-to-login"
-          class="mt-6 block w-full bg-ios-blue text-white py-3.5 px-4 rounded-full font-semibold shadow-[0_4px_16px_rgba(0,122,255,0.24)] transition-all duration-200 ease-out hover:bg-ios-blue/90"
+          class="btn-primary btn-lg mt-6 w-full"
         >
           {{ t("auth.goToLogin") }}
         </router-link>

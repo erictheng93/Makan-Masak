@@ -23,14 +23,14 @@
         >
           <h3
             id="permanent-delete-title"
-            class="text-[17px] font-bold text-ios-text mb-2"
+            class="text-base font-bold text-ios-text mb-2"
           >
             {{ t("shopManagement.delete.title", { name: shop.name }) }}
           </h3>
           <p
             id="permanent-delete-warning"
             role="alert"
-            class="text-[14px] text-ios-red-deep bg-ios-red-soft rounded-xl px-3.5 py-2.5 mb-4"
+            class="text-sm text-ios-red-deep bg-ios-red-soft rounded-xl px-3.5 py-2.5 mb-4"
           >
             {{ t("shopManagement.delete.warning") }}
           </p>
@@ -102,7 +102,7 @@
               data-testid="permanent-delete-name"
               type="text"
               autocomplete="off"
-              class="w-full px-3.5 py-2.5 bg-ios-bg border-none rounded-xl text-ios-text focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:bg-white transition-all"
+              class="w-full"
             />
           </template>
 
@@ -119,7 +119,7 @@
             <button
               type="button"
               data-testid="permanent-delete-cancel"
-              class="px-5 py-2.5 text-[14px] font-semibold text-ios-text bg-ios-bg rounded-full hover:bg-ios-separator transition-colors"
+              class="btn-secondary"
               @click="close"
             >
               {{ t("common.cancel") }}
@@ -128,7 +128,7 @@
               type="submit"
               data-testid="permanent-delete-confirm"
               :disabled="!canConfirm"
-              class="px-5 py-2.5 text-[14px] font-semibold text-white bg-ios-red rounded-full hover:bg-ios-red/90 transition-colors disabled:opacity-40"
+              class="btn-danger"
             >
               {{
                 deleting

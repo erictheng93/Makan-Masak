@@ -1,5 +1,5 @@
 <template>
-  <div class="bg-white rounded-2xl p-6 shadow-sm">
+  <div class="ui-panel p-6">
     <h3 class="text-lg font-semibold text-ios-text mb-5">
       {{ t("feedback.form.title") }}
     </h3>
@@ -58,7 +58,7 @@
                 }"
               />
               <span
-                class="text-[10px] font-medium transition-colors duration-200"
+                class="text-xs font-medium transition-colors duration-200"
                 :class="
                   form.priority === p.value
                     ? 'text-ios-text'
@@ -78,7 +78,7 @@
           <select
             v-model="form.relatedModule"
             data-testid="feedback-module"
-            class="w-full px-3 py-2 bg-gray-50 border-0 rounded-xl text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30 focus:bg-white transition-all"
+            class="w-full"
           >
             <option v-for="mod in modules" :key="mod" :value="mod">
               {{ t(`feedback.modules.${mod}`) }}
@@ -99,7 +99,7 @@
           type="text"
           :placeholder="t('feedback.form.subjectPlaceholder')"
           maxlength="200"
-          class="w-full px-4 py-2.5 bg-gray-50 border-0 rounded-xl text-sm text-ios-text placeholder-ios-secondary focus:ring-2 focus:ring-ios-blue/30 focus:bg-white transition-all"
+          class="w-full"
         />
         <p class="mt-1 text-xs text-ios-secondary text-right">
           {{ form.subject.length }}/200
@@ -118,7 +118,7 @@
           :placeholder="t('feedback.form.descriptionPlaceholder')"
           rows="5"
           maxlength="5000"
-          class="w-full px-4 py-2.5 bg-gray-50 border-0 rounded-xl text-sm text-ios-text placeholder-ios-secondary focus:ring-2 focus:ring-ios-blue/30 focus:bg-white transition-all resize-none"
+          class="w-full resize-none"
         />
         <p class="mt-1 text-xs text-ios-secondary text-right">
           {{ form.description.length }}/5000
@@ -129,7 +129,7 @@
       <div class="flex gap-3 pt-1">
         <button
           type="button"
-          class="flex-1 py-2.5 rounded-full text-sm font-medium bg-gray-100 text-ios-text/85 hover:bg-gray-200 transition-all duration-200"
+          class="btn-secondary flex-1"
           @click="$emit('cancel')"
         >
           {{ t("common.cancel") }}
@@ -138,7 +138,7 @@
           type="submit"
           data-testid="feedback-submit"
           :disabled="isSubmitting || !isValid"
-          class="flex-1 py-2.5 rounded-full text-sm font-semibold bg-ios-blue text-white hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
+          class="btn-primary flex-1"
         >
           <span v-if="isSubmitting">{{ t("common.submitting") }}</span>
           <span v-else>{{ t("feedback.form.submit") }}</span>

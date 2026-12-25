@@ -26,7 +26,7 @@
         <button
           v-if="alert.meter.state === 'warning'"
           type="button"
-          class="rounded-full px-3 py-1.5 font-medium"
+          class="btn-ghost btn-icon"
           :aria-label="t('common.close')"
           data-testid="quota-banner-dismiss"
           @click="dismiss(alert.meter.meterKey)"

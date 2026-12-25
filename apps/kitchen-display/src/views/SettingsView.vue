@@ -4,19 +4,16 @@
     <div class="kitchen-page-heading ui-page-heading px-4 pt-6 pb-4">
       <button
         :aria-label="t('common.back')"
-        class="w-11 h-11 rounded-full bg-white shadow-card-sm flex items-center justify-center flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+        class="btn-secondary btn-icon flex-shrink-0"
         @click="$router.back()"
       >
         <ArrowLeft class="w-5 h-5 text-ios-text" />
       </button>
-      <h1 class="text-2xl font-extrabold text-ios-text">
+      <h1>
         {{ t("settings.title") }}
       </h1>
       <div class="flex-1" />
-      <button
-        class="text-ios-red text-sm font-semibold"
-        @click="resetToDefaults"
-      >
+      <button class="btn-ghost text-ios-red" @click="resetToDefaults">
         {{ t("settings.restoreDefaults") }}
       </button>
     </div>
@@ -29,12 +26,12 @@
       >
         {{ t("settings.display") }}
       </div>
-      <div class="bg-white rounded-2xl shadow-card-sm overflow-hidden">
+      <div class="ui-panel overflow-hidden">
         <!-- Font Size Segmented Control -->
         <div
           class="flex items-center justify-between py-3.5 px-4 border-b border-ios-bg"
         >
-          <span class="text-[15px] font-medium text-ios-text">{{
+          <span class="text-sm font-medium text-ios-text">{{
             t("settings.fontSize")
           }}</span>
           <div class="bg-ios-bg rounded-full p-0.5 inline-flex gap-0.5">
@@ -58,14 +55,14 @@
         <div
           class="flex items-center justify-between py-3.5 px-4 border-b border-ios-bg"
         >
-          <span class="text-[15px] font-medium text-ios-text">{{
+          <span class="text-sm font-medium text-ios-text">{{
             t("settings.showCustomerName")
           }}</span>
           <button
             :aria-label="t('settings.showCustomerName')"
             role="switch"
             :aria-checked="settings.showCustomerNames"
-            class="kitchen-switch w-[44px] h-11 rounded-full relative cursor-pointer transition-colors duration-200 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+            class="kitchen-switch w-[44px] h-11 rounded-full relative cursor-pointer transition-colors duration-200 flex-shrink-0"
             :class="settings.showCustomerNames ? 'bg-green-700' : 'bg-ios-bg'"
             @click="toggleCustomerNames"
           >
@@ -82,14 +79,14 @@
 
         <!-- Show Estimated Time -->
         <div class="flex items-center justify-between py-3.5 px-4">
-          <span class="text-[15px] font-medium text-ios-text">{{
+          <span class="text-sm font-medium text-ios-text">{{
             t("settings.showEstimatedTime")
           }}</span>
           <button
             :aria-label="t('settings.showEstimatedTime')"
             role="switch"
             :aria-checked="settings.showEstimatedTime"
-            class="kitchen-switch w-[44px] h-11 rounded-full relative cursor-pointer transition-colors duration-200 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+            class="kitchen-switch w-[44px] h-11 rounded-full relative cursor-pointer transition-colors duration-200 flex-shrink-0"
             :class="settings.showEstimatedTime ? 'bg-green-700' : 'bg-ios-bg'"
             @click="toggleEstimatedTime"
           >
@@ -111,19 +108,19 @@
       >
         {{ t("settings.audio") }}
       </div>
-      <div class="bg-white rounded-2xl shadow-card-sm overflow-hidden">
+      <div class="ui-panel overflow-hidden">
         <!-- Sound Notifications Toggle -->
         <div
           class="flex items-center justify-between py-3.5 px-4 border-b border-ios-bg"
         >
-          <span class="text-[15px] font-medium text-ios-text">{{
+          <span class="text-sm font-medium text-ios-text">{{
             t("settings.audioNotifications")
           }}</span>
           <button
             :aria-label="t('settings.audioNotifications')"
             role="switch"
             :aria-checked="settings.audioEnabled"
-            class="kitchen-switch w-[44px] h-11 rounded-full relative cursor-pointer transition-colors duration-200 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+            class="kitchen-switch w-[44px] h-11 rounded-full relative cursor-pointer transition-colors duration-200 flex-shrink-0"
             :class="settings.audioEnabled ? 'bg-green-700' : 'bg-ios-bg'"
             @click="toggleAudio"
           >
@@ -141,10 +138,10 @@
         <!-- Volume Slider -->
         <div class="py-3.5 px-4 border-b border-ios-bg">
           <div class="flex items-center justify-between mb-2.5">
-            <span class="text-[15px] font-medium text-ios-text">{{
+            <span class="text-sm font-medium text-ios-text">{{
               t("settings.volume")
             }}</span>
-            <span class="text-[15px] font-medium text-ios-secondary"
+            <span class="text-sm font-medium text-ios-secondary"
               >{{ settings.soundVolume }}%</span
             >
           </div>
@@ -179,11 +176,11 @@
           class="w-full text-left flex items-center justify-between py-3.5 px-4 cursor-pointer active:bg-ios-bg transition-colors"
           @click="showSoundPicker = true"
         >
-          <span class="text-[15px] font-medium text-ios-text">{{
+          <span class="text-sm font-medium text-ios-text">{{
             t("settings.notificationSound")
           }}</span>
           <div class="flex items-center gap-1.5 text-ios-secondary">
-            <span class="text-[15px]">{{ t("settings.soundDefault") }}</span>
+            <span class="text-sm">{{ t("settings.soundDefault") }}</span>
             <ChevronRight class="w-4 h-4" />
           </div>
         </button>
@@ -195,18 +192,18 @@
       >
         {{ t("settings.timeThresholds") }}
       </div>
-      <div class="bg-white rounded-2xl shadow-card-sm overflow-hidden">
+      <div class="ui-panel overflow-hidden">
         <!-- Urgent Threshold Disclosure -->
         <button
           type="button"
           class="w-full text-left flex items-center justify-between py-3.5 px-4 border-b border-ios-bg cursor-pointer active:bg-ios-bg transition-colors"
           @click="showUrgentPicker = true"
         >
-          <span class="text-[15px] font-medium text-ios-text">{{
+          <span class="text-sm font-medium text-ios-text">{{
             t("settings.urgentTime")
           }}</span>
           <div class="flex items-center gap-1.5">
-            <span class="text-[15px] font-medium text-ios-red"
+            <span class="text-sm font-medium text-ios-red"
               >{{ settings.urgentThreshold }} {{ t("common.minutes") }}</span
             >
             <ChevronRight class="w-4 h-4 text-ios-secondary" />
@@ -219,11 +216,11 @@
           class="w-full text-left flex items-center justify-between py-3.5 px-4 cursor-pointer active:bg-ios-bg transition-colors"
           @click="showRefreshPicker = true"
         >
-          <span class="text-[15px] font-medium text-ios-text">{{
+          <span class="text-sm font-medium text-ios-text">{{
             t("settings.autoRefreshInterval")
           }}</span>
           <div class="flex items-center gap-1.5">
-            <span class="text-[15px] font-medium text-ios-blue"
+            <span class="text-sm font-medium text-ios-blue"
               >{{ settings.refreshInterval }} {{ t("common.seconds") }}</span
             >
             <ChevronRight class="w-4 h-4 text-ios-secondary" />
@@ -273,10 +270,7 @@
               <DialogTitle as="h2" class="text-lg font-bold text-ios-text">{{
                 t("settings.urgentTime")
               }}</DialogTitle>
-              <button
-                class="text-ios-blue font-semibold text-[15px]"
-                @click="showUrgentPicker = false"
-              >
+              <button class="btn-ghost" @click="showUrgentPicker = false">
                 {{ t("common.done") }}
               </button>
             </div>
@@ -341,10 +335,7 @@
               <DialogTitle as="h2" class="text-lg font-bold text-ios-text">{{
                 t("settings.autoRefreshInterval")
               }}</DialogTitle>
-              <button
-                class="text-ios-blue font-semibold text-[15px]"
-                @click="showRefreshPicker = false"
-              >
+              <button class="btn-ghost" @click="showRefreshPicker = false">
                 {{ t("common.done") }}
               </button>
             </div>
@@ -409,10 +400,7 @@
               <DialogTitle as="h2" class="text-lg font-bold text-ios-text">{{
                 t("settings.notificationSound")
               }}</DialogTitle>
-              <button
-                class="text-ios-blue font-semibold text-[15px]"
-                @click="showSoundPicker = false"
-              >
+              <button class="btn-ghost" @click="showSoundPicker = false">
                 {{ t("common.done") }}
               </button>
             </div>
@@ -430,7 +418,7 @@
                 :aria-pressed="selectedSound === sound.value"
                 @click="selectedSound = sound.value"
               >
-                <span class="text-[15px] font-medium text-ios-text">{{
+                <span class="text-sm font-medium text-ios-text">{{
                   sound.label
                 }}</span>
                 <Check

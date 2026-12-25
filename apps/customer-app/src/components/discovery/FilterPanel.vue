@@ -72,7 +72,7 @@
         <select
           :value="filters.city || ''"
           data-testid="discovery-city-select"
-          class="w-full text-sm bg-ios-bg rounded-xl px-3 py-2 focus:ring-2 focus:ring-ios-blue focus:bg-white transition"
+          class="w-full"
           @change="onCityChange"
         >
           <option value="">{{ t("discovery.allCities") }}</option>
@@ -87,7 +87,7 @@
         </label>
         <select
           :value="filters.district || ''"
-          class="w-full text-sm bg-ios-bg rounded-xl px-3 py-2 focus:ring-2 focus:ring-ios-blue focus:bg-white transition"
+          class="w-full"
           @change="onDistrictChange"
         >
           <option value="">{{ t("discovery.allDistricts") }}</option>
@@ -101,7 +101,7 @@
         <select
           :value="filters.categoryName || ''"
           data-testid="discovery-category-select"
-          class="w-full text-sm bg-ios-bg rounded-xl px-3 py-2 focus:ring-2 focus:ring-ios-blue focus:bg-white transition"
+          class="w-full"
           @change="onCategoryChange"
         >
           <option value="">{{ t("discovery.allCategories") }}</option>
@@ -121,7 +121,7 @@
         <select
           :value="filters.serviceType || ''"
           data-testid="discovery-service-type-select"
-          class="w-full text-sm bg-ios-bg rounded-xl px-3 py-2 focus:ring-2 focus:ring-ios-blue focus:bg-white transition"
+          class="w-full"
           @change="onServiceTypeChange"
         >
           <option value="">全部服務</option>

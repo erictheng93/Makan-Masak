@@ -1,13 +1,10 @@
 <template>
-  <div class="bg-white rounded-lg shadow p-6">
+  <div class="ui-panel p-6">
     <div class="flex justify-between items-center mb-4">
       <h3 class="text-lg font-semibold text-gray-900">
         {{ t("forecast.procurementList") }}
       </h3>
-      <button
-        class="flex items-center px-3 py-1.5 text-sm bg-green-600 text-white rounded-lg hover:bg-green-700"
-        @click="exportCSV"
-      >
+      <button class="btn-primary btn-sm" @click="exportCSV">
         {{ t("forecast.exportCSV") }}
       </button>
     </div>

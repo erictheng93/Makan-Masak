@@ -12,7 +12,7 @@ const { hasModule, isLoaded } = useModuleAccess();
 <template>
   <slot v-if="isLoaded && hasModule(module)" />
   <slot v-else-if="!isLoaded" name="loading">
-    <div class="h-32 animate-pulse rounded-2xl bg-ios-gray-100" />
+    <div class="h-32 animate-pulse rounded-2xl ui-skeleton" />
   </slot>
   <slot v-else name="fallback" />
 </template>

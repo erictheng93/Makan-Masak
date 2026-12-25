@@ -3,18 +3,15 @@
     <!-- Action Bar -->
     <div class="ui-toolbar flex items-center justify-end gap-3">
       <button
-        class="flex items-center px-4 py-2.5 rounded-full text-[13px] font-semibold bg-ios-orange-soft text-ios-orange-deep hover:bg-orange-100 transition-colors shadow-sm"
+        class="btn-secondary btn-sm"
         :disabled="batchCalling"
         @click="batchCallNext"
       >
-        <Bell class="w-4 h-4 mr-1.5" />
+        <Bell class="w-4 h-4" />
         {{ t("waitingList.callNext") }}
       </button>
-      <button
-        class="flex items-center px-5 py-2.5 rounded-full text-[13px] font-semibold bg-primary-700 text-white hover:bg-primary-800 transition-colors shadow-sm"
-        @click="showAddDialog = true"
-      >
-        <Plus class="w-4 h-4 mr-1.5" />
+      <button class="btn-primary btn-sm" @click="showAddDialog = true">
+        <Plus class="w-4 h-4" />
         {{ t("waitingList.addCustomer") }}
       </button>
     </div>
@@ -358,7 +355,7 @@
               >
                 <button
                   v-if="entry.status === 'waiting'"
-                  class="text-blue-700 hover:text-blue-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                  class="btn-ghost btn-icon"
                   :title="t('waitingList.call')"
                   :aria-label="t('waitingList.call')"
                   @click="callCustomer(entry)"
@@ -369,7 +366,7 @@
                   v-if="
                     entry.status === 'called' || entry.status === 'confirmed'
                   "
-                  class="text-green-700 hover:text-green-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                  class="btn-ghost btn-icon"
                   :title="t('waitingList.seat')"
                   :aria-label="t('waitingList.seat')"
                   @click="markSeated(entry.id)"
@@ -378,7 +375,7 @@
                 </button>
                 <button
                   v-if="entry.status === 'called'"
-                  class="text-red-700 hover:text-red-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                  class="btn-ghost btn-icon text-ios-red"
                   :title="t('waitingList.expire')"
                   :aria-label="t('waitingList.expire')"
                   @click="markExpired(entry)"
@@ -387,7 +384,7 @@
                 </button>
                 <button
                   v-if="['waiting', 'called'].includes(entry.status)"
-                  class="text-gray-600 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                  class="btn-ghost btn-icon"
                   :title="t('waitingList.cancel')"
                   :aria-label="t('waitingList.cancel')"
                   @click="cancelEntry(entry)"
@@ -423,7 +420,7 @@
               <button
                 :aria-label="t('common.previousPage')"
                 :disabled="pagination.page === 1"
-                class="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                class="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50"
                 @click="
                   pagination.page--;
                   loadWaitingList();
@@ -436,7 +433,7 @@
                 :disabled="
                   pagination.page * pagination.limit >= pagination.total
                 "
-                class="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                class="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50"
                 @click="
                   pagination.page++;
                   loadWaitingList();

@@ -1,8 +1,5 @@
 <template>
-  <div
-    class="ui-panel bg-white rounded-2xl shadow-[0_1px_8px_rgba(0,0,0,0.06)]"
-    data-testid="shop-management-panel"
-  >
+  <div class="ui-panel" data-testid="shop-management-panel">
     <div class="px-6 py-4">
       <h2 class="text-lg font-semibold text-ios-text">
         {{ t("shopManagement.title") }}
@@ -79,7 +76,7 @@
                   v-if="shop.isActive !== false"
                   type="button"
                   :data-testid="`shop-deactivate-${shop.id}`"
-                  class="px-4 py-1.5 rounded-full text-[13px] font-semibold text-ios-orange-deep bg-ios-orange-soft hover:opacity-80 transition-opacity"
+                  class="btn-secondary btn-sm"
                   @click="deactivate(shop)"
                 >
                   {{ t("shopManagement.deactivate") }}
@@ -88,7 +85,7 @@
                   v-else
                   type="button"
                   :data-testid="`shop-delete-${shop.id}`"
-                  class="px-4 py-1.5 rounded-full text-[13px] font-semibold text-ios-red-deep bg-ios-red-soft hover:opacity-80 transition-opacity"
+                  class="btn-secondary btn-sm text-ios-red"
                   @click="deleteTarget = shop"
                 >
                   {{ t("shopManagement.deletePermanently") }}

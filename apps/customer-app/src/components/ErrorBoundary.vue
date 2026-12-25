@@ -37,17 +37,11 @@
 
       <!-- 操作按鈕 -->
       <div class="space-y-3">
-        <button
-          class="w-full bg-ios-blue hover:bg-ios-blue/90 text-white font-semibold py-3.5 px-4 rounded-full transition-colors"
-          @click="handleRetry"
-        >
+        <button class="btn-primary btn-lg w-full" @click="handleRetry">
           {{ t("errorBoundary.reload") }}
         </button>
 
-        <button
-          class="w-full bg-ios-bg hover:bg-ios-separator text-ios-text font-semibold py-3.5 px-4 rounded-full transition-colors"
-          @click="handleGoHome"
-        >
+        <button class="btn-secondary btn-lg w-full" @click="handleGoHome">
           {{ t("errorBoundary.goHome") }}
         </button>
       </div>
@@ -72,10 +66,7 @@
         <p class="text-sm text-gray-500 mb-2">
           {{ t("errorBoundary.persistentIssue") }}
         </p>
-        <button
-          class="text-sm text-ios-blue hover:text-ios-blue/80 font-semibold"
-          @click="handleReportError"
-        >
+        <button class="btn-ghost" @click="handleReportError">
           {{ t("errorBoundary.reportIssue") }}
         </button>
       </div>

@@ -30,16 +30,12 @@
             v-model="searchQuery"
             type="text"
             :placeholder="t('users.search.placeholder')"
-            class="w-full pl-10 pr-4 py-2.5 bg-ios-bg border-none rounded-xl text-sm text-ios-text placeholder-ios-text/30 focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:bg-white transition-all"
+            class="w-full pl-10"
         /></label>
       </div>
       <label class="admin-field" for="employeelisttab-roleFilter"
         ><span>{{ t("users.search.allRoles") }}</span
-        ><select
-          id="employeelisttab-roleFilter"
-          v-model="roleFilter"
-          class="px-3.5 py-2.5 bg-ios-bg border-none rounded-xl text-sm text-ios-text focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:bg-white transition-all"
-        >
+        ><select id="employeelisttab-roleFilter" v-model="roleFilter">
           <option value="">{{ t("users.search.allRoles") }}</option>
           <option value="1">{{ t("users.search.ownerRole") }}</option>
           <option value="2">{{ t("users.search.chefRole") }}</option>
@@ -49,11 +45,7 @@
       >
       <label class="admin-field" for="employeelisttab-statusFilter"
         ><span>{{ t("users.search.allStatuses") }}</span
-        ><select
-          id="employeelisttab-statusFilter"
-          v-model="statusFilter"
-          class="px-3.5 py-2.5 bg-ios-bg border-none rounded-xl text-sm text-ios-text focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:bg-white transition-all"
-        >
+        ><select id="employeelisttab-statusFilter" v-model="statusFilter">
           <option value="">{{ t("users.search.allStatuses") }}</option>
           <option value="active">{{ t("users.status.active") }}</option>
           <option value="inactive">{{ t("users.status.inactive") }}</option>
@@ -238,12 +230,12 @@
         <li
           v-for="user in paginatedUsers"
           :key="user.id"
-          class="ui-panel rounded-2xl bg-white p-4 shadow-[0_2px_8px_rgba(0,0,0,0.06)]"
+          class="ui-panel p-4"
           data-testid="employee-card"
         >
           <button
             type="button"
-            class="flex w-full items-center gap-3 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+            class="flex w-full items-center gap-3 rounded-xl text-left"
             @click="navigateToDetail(user.id)"
           >
             <span

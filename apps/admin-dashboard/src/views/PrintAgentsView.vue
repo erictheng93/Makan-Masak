@@ -5,10 +5,10 @@
         class="ui-toolbar mb-5 flex flex-wrap items-center justify-between gap-3"
       >
         <div>
-          <h1 class="ui-page-heading text-[22px] font-bold text-ios-text">
+          <h1 class="ui-page-heading">
             {{ t("printAgents.title") }}
           </h1>
-          <p class="mt-1 text-[13px] text-ios-secondary">
+          <p class="mt-1 text-sm text-ios-secondary">
             {{ t("printAgents.description") }}
           </p>
         </div>
@@ -16,7 +16,7 @@
           v-if="canManagePrintAgents"
           type="button"
           data-testid="issue-agent"
-          class="rounded-full bg-primary-700 px-4 py-2 text-[14px] font-semibold text-white transition-transform duration-150 active:scale-95"
+          class="btn-primary"
           @click="isIssuing = !isIssuing"
         >
           {{ t("printAgents.issue") }}
@@ -26,12 +26,12 @@
       <form
         v-if="isIssuing"
         data-testid="issue-form"
-        class="ui-panel mb-4 rounded-2xl bg-white p-4 shadow-ios-sm"
+        class="ui-panel mb-4 p-4"
         @submit.prevent="issue"
       >
         <label
           for="print-agent-label"
-          class="block text-[13px] font-semibold text-ios-text"
+          class="block text-sm font-semibold text-ios-text"
         >
           {{ t("printAgents.form.label") }}
         </label>
@@ -41,13 +41,13 @@
           data-testid="agent-label"
           required
           maxlength="100"
-          class="mt-2 w-full rounded-xl bg-ios-bg px-3 py-2 text-[14px] text-ios-text outline-none"
+          class="mt-2 w-full"
           :placeholder="t('printAgents.form.labelPlaceholder')"
         />
 
         <label
           for="print-agent-register"
-          class="mt-4 block text-[13px] font-semibold text-ios-text"
+          class="mt-4 block text-sm font-semibold text-ios-text"
         >
           {{ t("printAgents.form.register") }}
         </label>
@@ -55,7 +55,7 @@
           id="print-agent-register"
           v-model="form.registerId"
           data-testid="agent-register"
-          class="mt-2 w-full rounded-xl bg-ios-bg px-3 py-2 text-[14px] text-ios-text outline-none"
+          class="mt-2 w-full"
         >
           <!-- 預設不綁：廚房出單機沒有收銀台，而那正是自動出單票的收件人 -->
           <option value="">{{ t("printAgents.form.registerNone") }}</option>
@@ -67,14 +67,14 @@
             {{ register.name }}
           </option>
         </select>
-        <p class="mt-2 text-[12px] text-ios-secondary">
+        <p class="mt-2 text-xs text-ios-secondary">
           {{ t("printAgents.form.registerHint") }}
         </p>
 
         <button
           type="submit"
           data-testid="issue-submit"
-          class="mt-4 rounded-full bg-primary-700 px-4 py-2 text-[14px] font-semibold text-white transition-transform duration-150 active:scale-95"
+          class="btn-primary mt-4"
         >
           {{ t("printAgents.form.submit") }}
         </button>
@@ -82,7 +82,7 @@
 
       <div
         v-if="isLoading"
-        class="ui-panel rounded-2xl bg-white p-8 text-center text-[14px] text-ios-secondary shadow-ios-sm"
+        class="ui-panel p-8 text-center text-sm text-ios-secondary"
       >
         {{ t("common.loading") }}
       </div>
@@ -90,7 +90,7 @@
       <div
         v-else-if="error"
         data-testid="print-agents-error"
-        class="ui-panel rounded-2xl bg-white p-8 text-center text-[14px] text-ios-error shadow-ios-sm"
+        class="ui-panel p-8 text-center text-sm text-ios-error"
       >
         {{ error }}
       </div>
@@ -98,12 +98,12 @@
       <div
         v-else-if="agents.length === 0"
         data-testid="print-agents-empty"
-        class="ui-panel rounded-3xl bg-white p-10 text-center shadow-ios-sm"
+        class="ui-panel p-10 text-center"
       >
-        <p class="text-[15px] font-semibold text-ios-text">
+        <p class="text-sm font-semibold text-ios-text">
           {{ t("printAgents.empty.title") }}
         </p>
-        <p class="mt-2 text-[13px] text-ios-secondary">
+        <p class="mt-2 text-sm text-ios-secondary">
           {{ t("printAgents.empty.hint") }}
         </p>
       </div>
@@ -114,7 +114,7 @@
           :key="agent.id"
           :data-status="agent.status"
           data-testid="print-agent-row"
-          class="ui-panel rounded-2xl bg-white p-4 shadow-ios-sm"
+          class="ui-panel p-4"
         >
           <div
             class="ui-toolbar flex flex-wrap items-center justify-between gap-3"
@@ -126,15 +126,15 @@
                   :class="dotClass(agent.status)"
                   aria-hidden="true"
                 />
-                <p class="truncate text-[15px] font-semibold text-ios-text">
+                <p class="truncate text-sm font-semibold text-ios-text">
                   {{ agent.label }}
                 </p>
               </div>
-              <p class="mt-1 text-[13px] text-ios-secondary">
+              <p class="mt-1 text-sm text-ios-secondary">
                 {{ scopeLabel(agent) }} ·
                 {{ t(`printAgents.status.${agent.status}`) }}
               </p>
-              <p class="mt-0.5 text-[12px] text-ios-secondary">
+              <p class="mt-0.5 text-xs text-ios-secondary">
                 {{ printerLabel(agent) }} · {{ lastSeenLabel(agent) }}
               </p>
             </div>
@@ -142,7 +142,7 @@
               v-if="canManagePrintAgents"
               type="button"
               data-testid="revoke-agent"
-              class="rounded-full bg-ios-bg px-4 py-2 text-[13px] font-semibold text-ios-error transition-transform duration-150 active:scale-95"
+              class="btn-secondary btn-sm"
               @click="revoke(agent)"
             >
               {{ t("printAgents.revoke") }}
@@ -152,24 +152,20 @@
       </ul>
 
       <!-- 核發結果：明文金鑰只在這一次拿得到，關掉就沒了 -->
-      <div
-        v-if="issuedKey"
-        data-testid="issued-key"
-        class="ui-panel mt-4 rounded-2xl bg-white p-4 shadow-ios-card"
-      >
-        <p class="text-[15px] font-semibold text-ios-text">
+      <div v-if="issuedKey" data-testid="issued-key" class="ui-panel mt-4 p-4">
+        <p class="text-sm font-semibold text-ios-text">
           {{ t("printAgents.issued.title") }}
         </p>
-        <p class="mt-1 text-[13px] text-ios-warning">
+        <p class="mt-1 text-sm text-ios-warning">
           {{ t("printAgents.issued.warning") }}
         </p>
         <code
-          class="mt-3 block break-all rounded-xl bg-ios-bg p-3 text-[13px] text-ios-text"
+          class="mt-3 block break-all rounded-xl bg-ios-bg p-3 text-sm text-ios-text"
           >{{ issuedKey }}</code
         >
         <button
           type="button"
-          class="mt-3 rounded-full bg-primary-700 px-4 py-2 text-[14px] font-semibold text-white transition-transform duration-150 active:scale-95"
+          class="btn-primary mt-3"
           @click="issuedKey = null"
         >
           {{ t("printAgents.issued.done") }}

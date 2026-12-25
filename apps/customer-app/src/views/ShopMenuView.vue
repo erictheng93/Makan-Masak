@@ -11,7 +11,7 @@
             <button
               data-testid="shop-menu-back"
               :aria-label="t('common.back')"
-              class="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-ios-text active:scale-95 transition-transform duration-150"
+              class="btn-secondary btn-icon"
               @click="goBack"
             >
               <svg
@@ -56,7 +56,7 @@
               type="button"
               data-testid="shop-menu-reservation"
               :aria-label="t('reservationBooking.title')"
-              class="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-ios-text active:scale-95 transition-transform duration-150"
+              class="btn-secondary btn-icon"
               @click="openReservation"
             >
               <svg
@@ -196,10 +196,7 @@
         <p class="text-ios-secondary mb-4">
           {{ error }}
         </p>
-        <button
-          class="px-6 py-2.5 bg-ios-blue text-white rounded-full active:scale-[0.98] transition-transform duration-150"
-          @click="() => refetch()"
-        >
+        <button class="btn-primary" @click="() => refetch()">
           {{ t("shopMenu.reload") }}
         </button>
       </div>
@@ -213,7 +210,7 @@
               v-model="searchQuery"
               type="text"
               :placeholder="t('shopMenu.searchPlaceholder')"
-              class="w-full pl-10 pr-4 py-3 bg-gray-100 rounded-xl text-ios-text placeholder:text-ios-tertiary border-0 focus:ring-2 focus:ring-ios-blue/30 focus:bg-white transition-all duration-200"
+              class="w-full pl-10"
             />
             <svg
               class="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-ios-secondary"
@@ -283,7 +280,7 @@
               v-if="returnContext"
               type="button"
               data-testid="shop-menu-return-context"
-              class="mt-2 inline-flex text-sm font-medium text-ios-blue"
+              class="btn-ghost mt-2"
               @click="goToReturnContext"
             >
               返回{{ returnContext.label }}
@@ -312,19 +309,19 @@
                 :key="membership.marketId"
                 type="button"
                 :data-testid="`shop-market-link-${membership.market.slug}`"
-                class="rounded-full border border-ios-blue/20 bg-ios-blue/5 px-3 py-1.5 text-sm font-medium text-ios-blue"
+                class="btn-secondary btn-sm"
                 @click="openMarketPage(membership.marketUrl)"
               >
                 {{ membership.market.name }}
                 <span
                   :data-testid="`shop-market-type-${membership.market.slug}`"
-                  class="ml-1 text-xs text-ios-blue/70"
+                  class="text-xs text-ios-blue/70"
                 >
                   {{ t(marketTypeLabelKey(membership.market.type)) }}
                 </span>
                 <span
                   v-if="membership.stallNumber"
-                  class="ml-1 text-xs text-ios-blue/70"
+                  class="text-xs text-ios-blue/70"
                 >
                   {{ membership.stallNumber }}
                 </span>
@@ -413,7 +410,7 @@
                   v-if="service.requiresBooking"
                   type="button"
                   data-testid="shop-service-booking"
-                  class="mt-3 inline-flex text-sm font-medium text-ios-blue"
+                  class="btn-ghost mt-3"
                   @click="openServiceBooking(service)"
                 >
                   站內預約
@@ -423,7 +420,7 @@
                   :href="safeExternalHref(service.bookingUrl)!"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="mt-3 inline-flex text-sm font-medium text-ios-blue"
+                  class="ui-link mt-3"
                 >
                   開啟預約
                 </a>

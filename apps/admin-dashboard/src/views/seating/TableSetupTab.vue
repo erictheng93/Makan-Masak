@@ -2,31 +2,25 @@
   <div class="ui-page space-y-6">
     <!-- Action Bar -->
     <div class="ui-toolbar flex flex-wrap justify-end gap-3 mb-0">
-      <button
-        class="flex items-center px-5 py-2.5 rounded-full text-[13px] font-semibold bg-ios-bg text-ios-text hover:bg-ios-separator transition-colors shadow-sm"
-        @click="generateAllQRCodes"
-      >
-        <QrCode class="w-4 h-4 mr-1.5" />
+      <button class="btn-secondary btn-sm" @click="generateAllQRCodes">
+        <QrCode class="w-4 h-4" />
         {{ t("tables.batchGenerateQR") }}
       </button>
-      <button
-        class="flex items-center px-5 py-2.5 rounded-full text-[13px] font-semibold bg-primary-700 text-white hover:bg-primary-800 transition-colors shadow-sm"
-        @click="prepareFilteredTableQRCodes"
-      >
-        <QrCode class="w-4 h-4 mr-1.5" />
+      <button class="btn-primary btn-sm" @click="prepareFilteredTableQRCodes">
+        <QrCode class="w-4 h-4" />
         {{ t("qrRotation.prepareShown") }}
       </button>
       <button
         v-if="pendingTableCount > 0"
-        class="flex items-center px-5 py-2.5 rounded-full text-[13px] font-semibold bg-ios-orange-soft text-ios-orange-deep hover:bg-orange-100 transition-colors shadow-sm"
+        class="btn-secondary btn-sm"
         @click="discardAllPreparedTableQRCodes"
       >
-        <XCircle class="w-4 h-4 mr-1.5" />
+        <XCircle class="w-4 h-4" />
         {{ t("qrRotation.discardAll") }}
       </button>
       <button
         v-if="selectedPrintableCount > 0"
-        class="flex items-center px-5 py-2.5 rounded-full text-[13px] font-semibold bg-ios-text text-white hover:bg-ios-text/85 transition-colors shadow-sm"
+        class="flex items-center px-5 py-2.5 rounded-full text-sm font-semibold bg-ios-text text-white hover:bg-ios-text/85 transition-colors shadow-sm"
         @click="printSelectedTableQRCodes"
       >
         <QrCode class="w-4 h-4 mr-1.5" />
@@ -34,27 +28,24 @@
           t("tables.qrModal.printSelected", { count: selectedPrintableCount })
         }}
       </button>
-      <button
-        class="flex items-center px-5 py-2.5 rounded-full text-[13px] font-semibold bg-ios-text/10 text-ios-text hover:bg-ios-text/20 transition-colors"
-        @click="printAllTableQRCodes"
-      >
-        <QrCode class="w-4 h-4 mr-1.5" />
+      <button class="btn-secondary btn-sm" @click="printAllTableQRCodes">
+        <QrCode class="w-4 h-4" />
         {{ t("tables.qrModal.printAll") }}
       </button>
       <button
-        class="flex items-center px-5 py-2.5 rounded-full text-[13px] font-semibold bg-ios-text/10 text-ios-text hover:bg-ios-text/20 transition-colors"
+        class="btn-secondary btn-sm"
         data-testid="open-deleted-tables"
         @click="showDeletedTables = true"
       >
-        <Trash2 class="w-4 h-4 mr-1.5" />
+        <Trash2 class="w-4 h-4" />
         {{ t("deletedItems.open") }}
       </button>
       <button
-        class="flex items-center px-5 py-2.5 rounded-full text-[13px] font-semibold bg-primary-700 text-white hover:bg-primary-800 transition-colors shadow-sm"
+        class="btn-primary btn-sm"
         data-testid="open-create-table"
         @click="showTableModal = true"
       >
-        <Plus class="w-4 h-4 mr-1.5" />
+        <Plus class="w-4 h-4" />
         {{ t("tables.addTable") }}
       </button>
     </div>
@@ -79,13 +70,10 @@
             v-model="searchQuery"
             type="text"
             :placeholder="t('tables.searchPlaceholder')"
-            class="w-full pl-10 pr-4 py-2 border border-ios-separator rounded-xl focus:ring-2 focus:ring-ios-blue/30 focus:border-ios-blue bg-ios-bg/50 text-sm"
+            class="w-full pl-10"
           />
         </div>
-        <select
-          v-model="statusFilter"
-          class="px-3 py-2 border border-ios-separator rounded-xl focus:ring-2 focus:ring-ios-blue/30 focus:border-ios-blue bg-ios-bg/50 text-sm"
-        >
+        <select v-model="statusFilter">
           <option value="">{{ t("tables.filter.allStatus") }}</option>
           <option value="available">{{ t("tables.status.available") }}</option>
           <option value="occupied">{{ t("tables.status.occupied") }}</option>
@@ -99,16 +87,13 @@
         >
           <input
             type="checkbox"
-            class="h-4 w-4 mr-2 rounded border-ios-separator text-ios-blue focus:ring-ios-blue/30"
+            class="mr-2"
             :checked="allFilteredSelected"
             @change="toggleSelectAllFiltered"
           />
           {{ t("tables.qrModal.selectAllFiltered") }}
         </label>
-        <select
-          v-model="capacityFilter"
-          class="px-3 py-2 border border-ios-separator rounded-xl focus:ring-2 focus:ring-ios-blue/30 focus:border-ios-blue bg-ios-bg/50 text-sm"
-        >
+        <select v-model="capacityFilter">
           <option value="">{{ t("tables.filter.allCapacity") }}</option>
           <option value="2">{{ t("tables.filter.seats2") }}</option>
           <option value="4">{{ t("tables.filter.seats4") }}</option>
@@ -134,14 +119,14 @@
       <div
         v-for="table in filteredTables"
         :key="table.id"
-        class="ui-panel bg-white rounded-2xl shadow-[0_2px_8px_rgba(0,0,0,0.06)] hover:shadow-[0_4px_16px_rgba(0,0,0,0.1)] transition-all"
+        class="ui-panel transition-all"
       >
         <div class="p-6">
           <div class="ui-toolbar flex items-center justify-between mb-4">
             <div class="flex items-center">
               <input
                 type="checkbox"
-                class="h-4 w-4 mr-3 rounded border-ios-separator text-ios-blue focus:ring-ios-blue/30 cursor-pointer"
+                class="mr-3"
                 :checked="isTableSelected(table.id)"
                 :aria-label="
                   t('tables.qrModal.selectForPrint', {
@@ -205,7 +190,7 @@
           <div class="mb-4 flex flex-col items-center">
             <button
               type="button"
-              class="group relative rounded-2xl bg-ios-bg p-2 transition-all duration-200 hover:bg-ios-separator hover:scale-[1.03] active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue/40"
+              class="group relative rounded-2xl bg-ios-bg p-2 transition-all duration-200 hover:bg-ios-separator hover:scale-[1.03] active:scale-[0.98]"
               :aria-label="
                 t('tables.qrPreview.enlarge', { number: table.tableNumber })
               "
@@ -242,7 +227,7 @@
             >
               {{ t("qrReadiness.notReady") }}
             </div>
-            <div v-else class="mt-2 text-[11px] text-ios-text/70">
+            <div v-else class="mt-2 text-xs text-ios-text/70">
               {{ t("tables.qrPreview.hint") }}
             </div>
           </div>
@@ -348,11 +333,11 @@
           {{ t("tables.empty.subtitle") }}
         </p>
         <button
-          class="mt-4 inline-flex items-center px-5 py-2.5 bg-primary-700 text-white rounded-full hover:bg-primary-800 transition-colors text-sm font-semibold"
+          class="btn-primary mt-4"
           data-testid="open-create-table-empty"
           @click="showTableModal = true"
         >
-          <Plus class="h-4 w-4 mr-1.5" />
+          <Plus class="h-4 w-4" />
           {{ t("tables.addTable") }}
         </button>
       </div>
@@ -384,7 +369,7 @@
                     data-testid="table-number"
                     type="text"
                     required
-                    class="w-full px-3 py-2 border border-ios-separator rounded-xl focus:ring-2 focus:ring-ios-blue/30 focus:border-ios-blue text-sm"
+                    class="w-full"
                   />
                 </div>
 
@@ -397,7 +382,7 @@
                     v-model="tableForm.tableName"
                     data-testid="table-name"
                     type="text"
-                    class="w-full px-3 py-2 border border-ios-separator rounded-xl focus:ring-2 focus:ring-ios-blue/30 focus:border-ios-blue text-sm"
+                    class="w-full"
                   />
                 </div>
 
@@ -412,7 +397,7 @@
                     v-model.number="tableForm.capacity"
                     data-testid="table-capacity"
                     required
-                    class="w-full px-3 py-2 border border-ios-separator rounded-xl focus:ring-2 focus:ring-ios-blue/30 focus:border-ios-blue text-sm"
+                    class="w-full"
                   >
                     <option value="2">
                       {{ t("tables.form.persons", { count: 2 }) }}
@@ -442,7 +427,7 @@
                     data-testid="table-location"
                     type="text"
                     :placeholder="t('tables.form.locationPlaceholder')"
-                    class="w-full px-3 py-2 border border-ios-separator rounded-xl focus:ring-2 focus:ring-ios-blue/30 focus:border-ios-blue text-sm"
+                    class="w-full"
                   />
                 </div>
 
@@ -451,10 +436,7 @@
                     class="block text-sm font-medium text-ios-text/70 mb-1"
                     >{{ t("tables.form.status") }}</label
                   >
-                  <select
-                    v-model="tableForm.status"
-                    class="w-full px-3 py-2 border border-ios-separator rounded-xl focus:ring-2 focus:ring-ios-blue/30 focus:border-ios-blue text-sm"
-                  >
+                  <select v-model="tableForm.status" class="w-full">
                     <option value="available">
                       {{ t("tables.status.available") }}
                     </option>
@@ -487,7 +469,7 @@
               <div class="ui-toolbar flex justify-end space-x-3 mt-6">
                 <button
                   type="button"
-                  class="px-5 py-2.5 text-ios-text bg-ios-bg rounded-full hover:bg-ios-separator transition-colors text-sm font-semibold"
+                  class="btn-secondary"
                   @click="closeTableModal"
                 >
                   {{ t("common.cancel") }}
@@ -496,7 +478,7 @@
                   type="submit"
                   data-testid="table-submit"
                   :disabled="isSavingTable"
-                  class="px-5 py-2.5 bg-primary-700 text-white rounded-full hover:bg-primary-800 transition-colors text-sm font-semibold disabled:opacity-60"
+                  class="btn-primary"
                 >
                   {{
                     isSavingTable
@@ -564,14 +546,14 @@
 
             <div class="flex justify-center space-x-3">
               <button
-                class="px-5 py-2.5 bg-ios-green text-white rounded-full hover:bg-green-600 transition-colors text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                class="btn-primary"
                 :disabled="!selectedTable || !tableQrIsReady(selectedTable)"
                 @click="downloadQRCode"
               >
                 {{ t("tables.qrModal.download") }}
               </button>
               <button
-                class="px-5 py-2.5 bg-primary-700 text-white rounded-full hover:bg-primary-800 transition-colors text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                class="btn-primary"
                 :disabled="!selectedTable || !tableQrIsReady(selectedTable)"
                 @click="printQRCode"
               >
@@ -579,15 +561,12 @@
               </button>
               <button
                 v-if="selectedTable && !tableQrIsReady(selectedTable)"
-                class="px-5 py-2.5 bg-ios-green text-white rounded-full hover:bg-green-600 transition-colors text-sm font-semibold"
+                class="btn-primary"
                 @click="regenerateTableQRCode(selectedTable)"
               >
                 {{ t("tableDetail.qrCode.regenerate") }}
               </button>
-              <button
-                class="px-5 py-2.5 text-ios-text bg-ios-bg rounded-full hover:bg-ios-separator transition-colors text-sm font-semibold"
-                @click="showQRModal = false"
-              >
+              <button class="btn-secondary" @click="showQRModal = false">
                 {{ t("common.close") }}
               </button>
             </div>

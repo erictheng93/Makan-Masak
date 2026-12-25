@@ -19,7 +19,6 @@
       <input
         type="date"
         :value="startDate"
-        class="px-3 py-2 border border-gray-300 rounded-lg text-sm"
         @input="
           $emit('update:startDate', ($event.target as HTMLInputElement).value)
         "
@@ -28,7 +27,6 @@
       <input
         type="date"
         :value="endDate"
-        class="px-3 py-2 border border-gray-300 rounded-lg text-sm"
         @input="
           $emit('update:endDate', ($event.target as HTMLInputElement).value)
         "

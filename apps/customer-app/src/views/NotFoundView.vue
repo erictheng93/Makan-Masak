@@ -34,17 +34,11 @@
       </p>
 
       <div class="space-y-3">
-        <button
-          class="w-full bg-ios-blue hover:bg-ios-blue/90 text-white font-semibold py-3.5 px-6 rounded-full transition-colors"
-          @click="goBack"
-        >
+        <button class="btn-primary btn-lg w-full" @click="goBack">
           {{ t("common.back") }}
         </button>
 
-        <button
-          class="w-full bg-ios-bg hover:bg-ios-separator text-ios-text font-semibold py-3.5 px-6 rounded-full transition-colors"
-          @click="goHome"
-        >
+        <button class="btn-secondary btn-lg w-full" @click="goHome">
           {{ t("common.home") }}
         </button>
       </div>

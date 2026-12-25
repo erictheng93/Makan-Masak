@@ -20,7 +20,7 @@
             v-if="!routeSlug"
             type="button"
             data-testid="login-shop-clear"
-            class="text-sm text-ios-blue min-h-[44px]"
+            class="btn-ghost"
             @click="clearShop"
           >
             {{ t("login.notYourShop") }}
@@ -29,7 +29,7 @@
       </div>
 
       <!-- Login Form Card -->
-      <div class="bg-white rounded-2xl p-6 shadow-card">
+      <div class="ui-panel p-6">
         <form class="space-y-4" @submit.prevent="handleLogin">
           <!-- Username Field -->
           <div>
@@ -53,7 +53,7 @@
                 autocomplete="username"
                 :placeholder="t('login.usernamePlaceholder')"
                 :disabled="isLoading"
-                class="w-full bg-ios-bg rounded-xl py-3.5 pl-10 pr-4 text-base text-ios-text placeholder-ios-tertiary outline-none focus:ring-2 focus:ring-ios-blue/30 transition-all"
+                class="w-full pl-10"
               />
             </div>
           </div>
@@ -80,7 +80,7 @@
                 autocomplete="current-password"
                 :placeholder="t('login.passwordPlaceholder')"
                 :disabled="isLoading"
-                class="w-full bg-ios-bg rounded-xl py-3.5 pl-10 pr-10 text-base text-ios-text placeholder-ios-tertiary outline-none focus:ring-2 focus:ring-ios-blue/30 transition-all"
+                class="w-full pl-10 pr-10"
               />
               <button
                 :aria-label="
@@ -88,7 +88,7 @@
                 "
                 type="button"
                 :disabled="isLoading"
-                class="min-w-[44px] min-h-[44px] absolute inset-y-0 right-0 pr-3.5 flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                class="btn-ghost btn-icon absolute inset-y-0 right-0"
                 @click="showPassword = !showPassword"
               >
                 <Eye

@@ -153,7 +153,7 @@
             <p class="text-xs text-ios-text/70">{{ item.subtitle }}</p>
           </div>
           <span
-            class="px-2 py-0.5 rounded-full text-[10px] font-medium flex-shrink-0"
+            class="px-2 py-0.5 rounded-full text-xs font-medium flex-shrink-0"
             :class="item.badgeClass"
           >
             {{ item.badge }}

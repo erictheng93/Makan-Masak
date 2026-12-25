@@ -1,7 +1,7 @@
 <template>
   <section
     v-if="providers.length > 0"
-    class="rounded-2xl bg-white p-6 shadow-[0_2px_8px_rgba(0,0,0,0.06)]"
+    class="ui-panel p-6"
     data-testid="signin-methods-card"
     :aria-busy="busy"
   >
@@ -44,7 +44,7 @@
           type="button"
           :data-testid="`unlink-${identity.id}`"
           :disabled="busy"
-          class="shrink-0 rounded-full px-4 py-1.5 text-[13px] font-semibold text-ios-red transition-opacity duration-200 ease-out hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue disabled:opacity-50"
+          class="btn-ghost btn-sm text-ios-red shrink-0"
           @click="unlink(identity)"
         >
           {{ t("settings.security.signInMethods.unlink") }}
@@ -71,7 +71,7 @@
         type="button"
         :data-testid="`link-${provider}`"
         :disabled="busy"
-        class="rounded-full bg-ios-blue px-5 py-2 text-[13px] font-semibold text-white transition-opacity duration-200 ease-out hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue focus-visible:ring-offset-2 disabled:opacity-50"
+        class="btn-primary btn-sm"
         @click="link(provider)"
       >
         {{ t("settings.security.signInMethods.link") }}

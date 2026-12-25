@@ -30,7 +30,7 @@
       <button
         type="button"
         data-testid="order-review-cta"
-        class="shrink-0 rounded-full bg-ios-blue/10 px-4 py-2 text-sm font-semibold text-ios-blue transition-transform duration-200 ease-out active:scale-[0.98]"
+        class="btn-secondary shrink-0"
         @click="showForm = true"
       >
         {{ t("review.cta") }}

@@ -4,7 +4,7 @@
       <div class="mx-auto flex max-w-md items-center gap-3 px-4 py-3">
         <button
           type="button"
-          class="text-gray-500 hover:text-gray-700"
+          class="btn-ghost btn-icon"
           :aria-label="t('markets.common.back')"
           @click="$router.back()"
         >
@@ -40,13 +40,10 @@
             :aria-label="t('markets.common.search')"
             data-testid="markets-search-input"
             type="search"
-            class="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-ios-blue focus:outline-none focus:ring-2 focus:ring-ios-blue/20"
+            class="min-w-0 flex-1"
             :placeholder="t('markets.directory.searchPlaceholder')"
           />
-          <button
-            type="submit"
-            class="h-10 shrink-0 rounded-lg bg-ios-blue px-4 text-sm font-medium text-white"
-          >
+          <button type="submit" class="btn-primary shrink-0">
             {{ t("markets.common.search") }}
           </button>
         </form>
@@ -55,7 +52,7 @@
             v-model="city"
             :aria-label="t('markets.directory.allCities')"
             data-testid="markets-city-select"
-            class="h-10 flex-1 rounded-lg border border-gray-300 px-3 text-sm focus:border-ios-blue focus:outline-none focus:ring-2 focus:ring-ios-blue/20"
+            class="flex-1"
             @change="onCityChange"
           >
             <option value="">{{ t("markets.directory.allCities") }}</option>
@@ -71,7 +68,7 @@
             v-model="district"
             :aria-label="t('markets.directory.allDistricts')"
             data-testid="markets-district-select"
-            class="h-10 flex-1 rounded-lg border border-gray-300 px-3 text-sm focus:border-ios-blue focus:outline-none focus:ring-2 focus:ring-ios-blue/20"
+            class="flex-1"
             @change="reloadList"
           >
             <option value="">{{ t("markets.directory.allDistricts") }}</option>
@@ -84,7 +81,7 @@
           v-model="marketType"
           :aria-label="t('markets.directory.allTypes')"
           data-testid="markets-type-select"
-          class="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm focus:border-ios-blue focus:outline-none focus:ring-2 focus:ring-ios-blue/20"
+          class="w-full"
           @change="reloadList"
         >
           <option value="">{{ t("markets.directory.allTypes") }}</option>
@@ -98,7 +95,7 @@
         </select>
         <button
           type="button"
-          class="w-full rounded-lg border border-ios-blue px-3 py-2 text-sm font-medium text-ios-blue disabled:border-gray-300 disabled:text-gray-400"
+          class="btn-secondary w-full"
           :disabled="locating"
           @click="loadNearby"
         >
@@ -251,7 +248,7 @@
               v-if="hasDirectoryFilters"
               type="button"
               data-testid="markets-clear-filters"
-              class="mt-4 h-9 rounded-lg border border-ios-blue px-3 text-sm font-medium text-ios-blue"
+              class="btn-secondary mt-4"
               @click="clearFilters"
             >
               {{ t("markets.common.clearFilters") }}
@@ -261,7 +258,7 @@
             v-if="store.hasMoreMarkets"
             type="button"
             data-testid="markets-load-more"
-            class="h-10 w-full rounded-lg border border-ios-blue px-4 text-sm font-medium text-ios-blue disabled:border-gray-300 disabled:text-gray-400"
+            class="btn-secondary w-full"
             :disabled="store.loading"
             @click="loadMoreMarkets"
           >

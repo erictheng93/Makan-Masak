@@ -1,17 +1,14 @@
 <template>
   <div class="ui-page table-detail-view">
     <!-- 桌台資訊卡片 -->
-    <div class="ui-panel bg-white rounded-lg shadow p-6 mb-6">
+    <div class="ui-panel p-6 mb-6">
       <div class="ui-toolbar flex justify-between items-start">
-        <button
-          class="flex items-center text-gray-600 hover:text-gray-900"
-          @click="goBack"
-        >
-          <ArrowLeftIcon class="h-5 w-5 mr-2" />
+        <button class="btn-ghost" @click="goBack">
+          <ArrowLeftIcon class="h-5 w-5" />
           {{ t("tableDetail.backToList") }}
         </button>
         <div>
-          <h1 class="ui-page-heading text-2xl font-bold text-gray-900 mb-2">
+          <h1 class="ui-page-heading mb-2">
             {{ t("tableDetail.tableNumber", { number: table.tableNumber }) }}
           </h1>
           <div class="flex items-center space-x-4">
@@ -34,14 +31,11 @@
         </div>
 
         <div class="flex space-x-2">
-          <button
-            class="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors"
-            @click="editTable"
-          >
+          <button class="btn-primary" @click="editTable">
             {{ t("tableDetail.editTable") }}
           </button>
           <button
-            class="px-4 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 transition-colors"
+            class="btn-primary"
             data-testid="table-detail-switch-mode"
             @click="showModeSwitchModal = true"
           >
@@ -102,7 +96,7 @@
     </div>
 
     <!-- 桌子 QR 碼（桌子模式） -->
-    <div v-else class="ui-panel bg-white rounded-lg shadow p-6">
+    <div v-else class="ui-panel p-6">
       <h2 class="text-xl font-bold text-gray-900 mb-4">
         {{ t("tableDetail.qrCode.title") }}
       </h2>
@@ -139,23 +133,20 @@
 
         <div class="mt-6 flex space-x-3">
           <button
-            class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+            class="btn-primary"
             :disabled="!isTableQrReady"
             @click="downloadQRCode"
           >
             {{ t("tableDetail.qrCode.download") }}
           </button>
           <button
-            class="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+            class="btn-primary"
             :disabled="!isTableQrReady"
             @click="printQRCode"
           >
             {{ t("tableDetail.qrCode.print") }}
           </button>
-          <button
-            class="px-4 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 transition-colors"
-            @click="regenerateQRCode"
-          >
+          <button class="btn-primary" @click="regenerateQRCode">
             {{ t("tableDetail.qrCode.regenerate") }}
           </button>
         </div>
@@ -179,7 +170,7 @@
               </h3>
               <button
                 :aria-label="t('common.close')"
-                class="text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                class="btn-ghost btn-icon"
                 @click="showModeSwitchModal = false"
               >
                 <XMarkIcon class="h-6 w-6" />
@@ -206,16 +197,12 @@
             <div class="ui-toolbar flex justify-end space-x-3 mt-6">
               <button
                 type="button"
-                class="px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+                class="btn-secondary"
                 @click="showModeSwitchModal = false"
               >
                 {{ t("tableDetail.modeSwitch.cancel") }}
               </button>
-              <button
-                type="button"
-                class="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors"
-                @click="switchQRMode"
-              >
+              <button type="button" class="btn-primary" @click="switchQRMode">
                 {{ t("tableDetail.modeSwitch.confirm") }}
               </button>
             </div>

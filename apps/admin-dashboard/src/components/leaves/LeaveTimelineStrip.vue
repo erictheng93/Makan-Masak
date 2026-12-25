@@ -13,7 +13,7 @@
         ]"
       >
         <!-- Day abbreviation -->
-        <span class="text-[10px] font-medium text-ios-text/50 leading-none">
+        <span class="text-xs font-medium text-ios-text/50 leading-none">
           {{ day.dayAbbr }}
         </span>
         <!-- Date number -->
@@ -32,7 +32,7 @@
         <!-- Staffing count -->
         <span
           v-if="scheduleCount && scheduleCount[day.dateStr] !== undefined"
-          class="text-[9px] font-medium leading-none mt-0.5"
+          class="text-xs font-medium leading-none mt-0.5"
           :class="
             staffingThreshold && scheduleCount[day.dateStr] < staffingThreshold
               ? 'text-ios-red'

@@ -1,6 +1,6 @@
 <template>
   <div
-    class="ui-page min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8"
+    class="ui-page min-h-screen flex items-center justify-center bg-ios-bg py-12 px-4 sm:px-6 lg:px-8"
   >
     <div class="max-w-md w-full space-y-8">
       <!-- Header -->
@@ -11,7 +11,7 @@
           <span class="text-white font-bold text-2xl">M</span>
         </div>
         <p class="text-sm font-semibold text-primary-700">MakanMasak</p>
-        <h1 class="ui-page-heading mt-3 text-2xl font-bold text-ios-text">
+        <h1 class="ui-page-heading mt-3">
           {{ t("pages.forgotPassword") }}
         </h1>
         <p class="mt-2 text-sm text-gray-600">
@@ -51,10 +51,7 @@
         </div>
 
         <div class="text-center">
-          <router-link
-            :to="loginTo"
-            class="text-sm font-medium text-primary-700 hover:text-primary-700"
-          >
+          <router-link :to="loginTo" class="ui-link">
             {{ t("auth.backToLogin") }}
           </router-link>
         </div>

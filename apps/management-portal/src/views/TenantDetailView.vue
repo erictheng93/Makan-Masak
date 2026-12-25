@@ -198,12 +198,8 @@ const tabs = computed(() => [
     data-testid="management-tenant-detail-page"
   >
     <!-- 返回按鈕 -->
-    <button
-      type="button"
-      class="flex items-center text-gray-500 hover:text-gray-700"
-      @click="router.push('/tenants')"
-    >
-      <ArrowLeftIcon class="h-5 w-5 mr-2" />
+    <button type="button" class="btn-ghost" @click="router.push('/tenants')">
+      <ArrowLeftIcon class="h-5 w-5" />
       {{ t("tenantDetail.backToList") }}
     </button>
 

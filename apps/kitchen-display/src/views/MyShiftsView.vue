@@ -3,13 +3,13 @@
     <!-- Header -->
     <div class="kitchen-page-heading ui-page-heading px-4 pt-6 pb-4">
       <button
-        class="w-11 h-11 rounded-full bg-white shadow-card-sm flex items-center justify-center flex-shrink-0"
+        class="btn-secondary btn-icon flex-shrink-0"
         :aria-label="t('common.back')"
         @click="$router.back()"
       >
         <ArrowLeft class="w-5 h-5 text-ios-text" />
       </button>
-      <h1 class="text-2xl font-extrabold text-ios-text">
+      <h1>
         {{ t("myShifts.title") }}
       </h1>
     </div>
@@ -20,16 +20,9 @@
       </p>
 
       <!-- Page-level error (module gate, session, network) -->
-      <div
-        v-if="loadError"
-        data-testid="my-shifts-error"
-        class="bg-white rounded-2xl shadow-card-sm p-5"
-      >
-        <p class="text-[15px] font-semibold text-ios-text">{{ loadError }}</p>
-        <button
-          class="mt-3 rounded-full bg-blue-700 px-4 py-2 text-sm font-semibold text-white active:scale-95 transition-all duration-200"
-          @click="loadAll"
-        >
+      <div v-if="loadError" data-testid="my-shifts-error" class="ui-panel p-5">
+        <p class="text-sm font-semibold text-ios-text">{{ loadError }}</p>
+        <button class="btn-primary mt-3" @click="loadAll">
           {{ t("myShifts.retry") }}
         </button>
       </div>
@@ -42,19 +35,16 @@
           {{ t("myShifts.upcomingTitle") }}
         </div>
 
-        <div
-          v-if="loading"
-          class="bg-white rounded-2xl shadow-card-sm p-8 text-center"
-        >
+        <div v-if="loading" class="ui-panel p-8 text-center">
           <p class="text-sm text-ios-secondary">{{ t("myShifts.loading") }}</p>
         </div>
 
         <div
           v-else-if="eligibleShifts.length === 0"
           data-testid="my-shifts-empty"
-          class="bg-white rounded-2xl shadow-card-sm p-8 text-center"
+          class="ui-panel p-8 text-center"
         >
-          <p class="text-[15px] font-semibold text-ios-text">
+          <p class="text-sm font-semibold text-ios-text">
             {{ t("myShifts.noShifts") }}
           </p>
           <p class="mt-1 text-sm text-ios-secondary">
@@ -67,10 +57,10 @@
             v-for="shift in eligibleShifts"
             :key="shift.id"
             data-testid="my-shift-row"
-            class="bg-white rounded-2xl shadow-card-sm p-5 flex items-center justify-between gap-3"
+            class="ui-panel p-5 flex items-center justify-between gap-3"
           >
             <div class="min-w-0">
-              <p class="text-[15px] font-semibold text-ios-text">
+              <p class="text-sm font-semibold text-ios-text">
                 {{ shift.workDate }}
               </p>
               <p class="mt-0.5 text-sm text-ios-secondary font-mono">
@@ -87,7 +77,7 @@
             <button
               v-else
               data-testid="request-swap-button"
-              class="rounded-full bg-blue-700 px-4 py-2 text-sm font-semibold text-white flex-shrink-0 active:scale-95 transition-all duration-200"
+              class="btn-primary flex-shrink-0"
               @click="openForm(shift)"
             >
               {{ t("myShifts.requestSwap") }}
@@ -107,7 +97,7 @@
         <div
           v-if="!loading && myRequests.length === 0"
           data-testid="my-requests-empty"
-          class="bg-white rounded-2xl shadow-card-sm p-8 text-center"
+          class="ui-panel p-8 text-center"
         >
           <p class="text-sm text-ios-secondary">
             {{ t("myShifts.noRequests") }}
@@ -120,7 +110,7 @@
             :key="request.id"
             data-testid="my-request-row"
             :data-status="request.status"
-            class="bg-white rounded-2xl shadow-card-sm p-5"
+            class="ui-panel p-5"
           >
             <div class="flex flex-wrap items-center gap-2">
               <span
@@ -152,7 +142,7 @@
             <button
               v-if="request.status === 'pending'"
               data-testid="cancel-request-button"
-              class="mt-4 rounded-full bg-ios-bg px-4 py-2 text-sm font-semibold text-ios-red active:scale-95 transition-all duration-200"
+              class="btn-secondary text-ios-red mt-4"
               @click="cancelRequest(request)"
             >
               {{ t("myShifts.cancelRequest") }}
@@ -243,7 +233,7 @@
           rows="3"
           maxlength="500"
           :placeholder="t('myShifts.reasonPlaceholder')"
-          class="mt-2 w-full rounded-2xl bg-ios-bg px-4 py-3 text-sm text-ios-text placeholder:text-ios-tertiary focus:outline-none focus:ring-2 focus:ring-ios-blue"
+          class="mt-2 w-full"
         />
 
         <p
@@ -255,16 +245,13 @@
         </p>
 
         <div class="mt-6 flex gap-3">
-          <button
-            class="flex-1 rounded-full bg-ios-bg px-4 py-3 text-sm font-semibold text-ios-secondary active:scale-95 transition-all duration-200"
-            @click="closeForm"
-          >
+          <button class="btn-secondary btn-lg flex-1" @click="closeForm">
             {{ t("myShifts.cancel") }}
           </button>
           <button
             data-testid="swap-submit"
             :disabled="submitting"
-            class="flex-1 rounded-full bg-blue-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50 active:scale-95 transition-all duration-200"
+            class="btn-primary btn-lg flex-1"
             @click="submit"
           >
             {{ submitting ? t("myShifts.submitting") : t("myShifts.submit") }}

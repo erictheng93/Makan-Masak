@@ -17,7 +17,7 @@
       <button
         type="button"
         data-testid="shop-reviews-toggle"
-        class="shrink-0 rounded-full bg-ios-blue/10 px-3 py-1.5 text-sm font-semibold text-ios-blue transition-transform duration-200 ease-out active:scale-[0.98]"
+        class="btn-secondary btn-sm shrink-0"
         @click="toggle"
       >
         {{ isOpen ? t("review.hide") : t("review.viewAll") }}
@@ -95,7 +95,7 @@
         type="button"
         data-testid="shop-reviews-load-more"
         :disabled="isLoading"
-        class="w-full rounded-full bg-ios-bg py-2.5 text-sm font-semibold text-ios-blue transition-transform duration-200 ease-out active:scale-[0.98] disabled:opacity-40"
+        class="btn-secondary w-full"
         @click="loadPage(page + 1)"
       >
         {{ isLoading ? t("review.loading") : t("review.loadMore") }}

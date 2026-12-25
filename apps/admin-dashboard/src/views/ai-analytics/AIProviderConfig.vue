@@ -169,13 +169,13 @@ const handleSaveConfig = async () => {
 </script>
 
 <template>
-  <div class="ui-page min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8">
+  <div class="ui-page min-h-screen bg-ios-bg py-8 px-4 sm:px-6 lg:px-8">
     <div class="max-w-3xl mx-auto">
       <!-- Header -->
       <div class="mb-8">
         <div class="flex items-center space-x-3 mb-2">
           <SparklesIcon class="w-8 h-8 text-teal-700" />
-          <h1 class="ui-page-heading text-3xl font-bold text-gray-900">
+          <h1 class="ui-page-heading">
             {{ t("aiConfig.title") }}
           </h1>
         </div>
@@ -197,19 +197,14 @@ const handleSaveConfig = async () => {
           >
             {{ t("aiAnalytics.navProducts") }}
           </router-link>
-          <router-link
-            to="/dashboard/ai-analytics/config"
-            class="px-4 py-2 rounded-lg text-sm font-medium transition-all bg-teal-600 text-white"
-          >
+          <router-link to="/dashboard/ai-analytics/config" class="btn-primary">
             {{ t("aiAnalytics.navConfig") }}
           </router-link>
         </div>
       </div>
 
       <!-- Main Config Card -->
-      <div
-        class="ui-panel bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden"
-      >
+      <div class="ui-panel overflow-hidden">
         <!-- Provider Selection -->
         <div class="p-8 border-b border-gray-100">
           <label class="block text-sm font-semibold text-gray-900 mb-4">
@@ -283,7 +278,7 @@ const handleSaveConfig = async () => {
                 "
                 type="password"
                 :placeholder="t('aiConfig.enterApiKey')"
-                class="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all"
+                class="w-full pl-10"
               />
             </div>
             <p class="text-xs text-gray-500 mt-2">
@@ -308,7 +303,7 @@ const handleSaveConfig = async () => {
               type="text"
               :list="`models-${form.provider}`"
               :placeholder="t('aiConfig.modelPlaceholder')"
-              class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all"
+              class="w-full"
             />
             <datalist :id="`models-${form.provider}`">
               <option
@@ -338,7 +333,7 @@ const handleSaveConfig = async () => {
               "
               type="url"
               placeholder="https://your-api-endpoint.com"
-              class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all"
+              class="w-full"
             />
           </div>
 
@@ -414,11 +409,11 @@ const handleSaveConfig = async () => {
           <div class="flex space-x-3 pt-4">
             <button
               :disabled="isTesting || !form.apiKey"
-              class="flex-1 px-6 py-3 border-2 border-gray-300 text-gray-700 font-semibold rounded-xl hover:border-gray-400 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
+              class="btn-secondary flex-1"
               @click="handleTestConnection"
             >
               <ArrowPathIcon
-                class="w-5 h-5 inline mr-2"
+                class="w-5 h-5 inline"
                 :class="{ 'animate-spin': isTesting }"
               />
               {{
@@ -428,7 +423,7 @@ const handleSaveConfig = async () => {
 
             <button
               :disabled="isSaving || !form.apiKey"
-              class="flex-1 px-6 py-3 bg-teal-600 text-white font-semibold rounded-xl hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg shadow-teal-500/30"
+              class="btn-primary flex-1"
               @click="handleSaveConfig"
             >
               {{ isSaving ? t("aiConfig.saving") : t("aiConfig.saveConfig") }}

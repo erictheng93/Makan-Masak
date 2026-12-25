@@ -7,7 +7,7 @@
     data-testid="operator-onboarding-dialog"
   >
     <form
-      class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-ios-card"
+      class="ui-panel max-h-[90vh] w-full max-w-2xl overflow-y-auto p-6"
       @submit.prevent="submit"
     >
       <h2
@@ -221,17 +221,13 @@
       </p>
 
       <div class="mt-5 flex justify-end gap-2">
-        <button
-          type="button"
-          class="rounded-full bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
-          @click="emit('close')"
-        >
+        <button type="button" class="btn-secondary" @click="emit('close')">
           {{ t("common.cancel") }}
         </button>
         <button
           type="submit"
           data-testid="submit-operator-onboarding"
-          class="rounded-full bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50"
+          class="btn-primary"
           :disabled="isSubmitting"
         >
           {{

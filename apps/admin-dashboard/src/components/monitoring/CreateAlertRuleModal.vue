@@ -247,7 +247,7 @@ watch(
               <button
                 :aria-label="t('common.close')"
                 :disabled="submitting"
-                class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                class="btn-ghost btn-icon"
                 @click="handleClose"
               >
                 <XMarkIcon class="w-5 h-5 text-gray-400" />
@@ -266,7 +266,7 @@ watch(
                   type="text"
                   maxlength="100"
                   :placeholder="t('monitoring.createRule.namePlaceholder')"
-                  class="w-full rounded-xl border-0 ring-1 ring-gray-200 focus:ring-2 focus:ring-ios-blue bg-white px-4 py-2.5 text-sm text-ios-text placeholder-gray-400 outline-none transition-shadow duration-200"
+                  class="w-full"
                 />
               </div>
 
@@ -277,10 +277,7 @@ watch(
                   <label class="block text-sm font-medium text-gray-500 mb-1.5">
                     {{ t("monitoring.createRule.metric") }}
                   </label>
-                  <select
-                    v-model="form.metric"
-                    class="w-full rounded-xl border-0 ring-1 ring-gray-200 focus:ring-2 focus:ring-ios-blue bg-white px-4 py-2.5 text-sm text-ios-text outline-none transition-shadow duration-200 appearance-none"
-                  >
+                  <select v-model="form.metric" class="w-full">
                     <option value="" disabled>
                       {{ t("monitoring.createRule.selectMetric") }}
                     </option>
@@ -307,10 +304,7 @@ watch(
                   <label class="block text-sm font-medium text-gray-500 mb-1.5">
                     {{ t("monitoring.createRule.operator") }}
                   </label>
-                  <select
-                    v-model="form.operator"
-                    class="w-full rounded-xl border-0 ring-1 ring-gray-200 focus:ring-2 focus:ring-ios-blue bg-white px-4 py-2.5 text-sm text-ios-text outline-none transition-shadow duration-200 appearance-none"
-                  >
+                  <select v-model="form.operator" class="w-full">
                     <option
                       v-for="op in OPERATOR_OPTIONS"
                       :key="op.value"
@@ -332,7 +326,7 @@ watch(
                     :placeholder="
                       t('monitoring.createRule.thresholdPlaceholder')
                     "
-                    class="w-full rounded-xl border-0 ring-1 ring-gray-200 focus:ring-2 focus:ring-ios-blue bg-white px-4 py-2.5 text-sm text-ios-text placeholder-gray-400 outline-none transition-shadow duration-200"
+                    class="w-full"
                   />
                 </div>
               </div>
@@ -358,7 +352,7 @@ watch(
                   min="1"
                   max="3600"
                   step="1"
-                  class="w-full rounded-xl border-0 ring-1 ring-gray-200 focus:ring-2 focus:ring-ios-blue bg-white px-4 py-2.5 text-sm text-ios-text outline-none transition-shadow duration-200"
+                  class="w-full"
                 />
                 <p class="mt-1 text-xs text-gray-400">
                   {{ t("monitoring.createRule.durationHint") }}
@@ -372,10 +366,7 @@ watch(
                   <label class="block text-sm font-medium text-gray-500 mb-1.5">
                     {{ t("monitoring.createRule.alertType") }}
                   </label>
-                  <select
-                    v-model="form.configType"
-                    class="w-full rounded-xl border-0 ring-1 ring-gray-200 focus:ring-2 focus:ring-ios-blue bg-white px-4 py-2.5 text-sm text-ios-text outline-none transition-shadow duration-200 appearance-none"
-                  >
+                  <select v-model="form.configType" class="w-full">
                     <option value="email">
                       {{ t("monitoring.createRule.alertTypes.email") }}
                     </option>
@@ -396,10 +387,7 @@ watch(
                   <label class="block text-sm font-medium text-gray-500 mb-1.5">
                     {{ t("monitoring.createRule.severity") }}
                   </label>
-                  <select
-                    v-model="form.configSeverity"
-                    class="w-full rounded-xl border-0 ring-1 ring-gray-200 focus:ring-2 focus:ring-ios-blue bg-white px-4 py-2.5 text-sm text-ios-text outline-none transition-shadow duration-200 appearance-none"
-                  >
+                  <select v-model="form.configSeverity" class="w-full">
                     <option
                       v-for="sev in SEVERITY_OPTIONS"
                       :key="sev.value"
@@ -428,7 +416,7 @@ watch(
                     v-model="form.configWebhookUrl"
                     type="url"
                     placeholder="https://hooks.slack.com/services/..."
-                    class="w-full rounded-xl border-0 ring-1 ring-gray-200 focus:ring-2 focus:ring-ios-blue bg-white px-4 py-2.5 text-sm text-ios-text placeholder-gray-400 outline-none transition-shadow duration-200"
+                    class="w-full"
                   />
                 </div>
               </Transition>
@@ -474,7 +462,7 @@ watch(
             >
               <button
                 :disabled="submitting"
-                class="rounded-full bg-gray-100 hover:bg-gray-200 text-ios-text px-6 py-2.5 text-sm font-medium transition-colors duration-200 disabled:opacity-50"
+                class="btn-secondary"
                 @click="handleClose"
               >
                 {{ t("monitoring.createRule.cancel") }}

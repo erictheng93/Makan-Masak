@@ -169,7 +169,7 @@ const getTrendColor = (trend: number) => {
 </script>
 
 <template>
-  <div class="ui-page min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8">
+  <div class="ui-page min-h-screen bg-ios-bg py-8 px-4 sm:px-6 lg:px-8">
     <div class="max-w-7xl mx-auto">
       <!-- Header -->
       <div class="mb-8">
@@ -177,7 +177,7 @@ const getTrendColor = (trend: number) => {
           <div>
             <div class="flex items-center space-x-3 mb-2">
               <ChartBarIcon class="w-8 h-8 text-teal-700" />
-              <h1 class="ui-page-heading text-3xl font-bold text-gray-900">
+              <h1 class="ui-page-heading">
                 {{ t("productAnalytics.title") }}
               </h1>
             </div>
@@ -198,7 +198,7 @@ const getTrendColor = (trend: number) => {
             </router-link>
             <router-link
               to="/dashboard/ai-analytics/products"
-              class="px-4 py-2 rounded-lg text-sm font-medium transition-all bg-teal-600 text-white"
+              class="btn-primary"
             >
               {{ t("aiAnalytics.navProducts") }}
             </router-link>
@@ -219,7 +219,6 @@ const getTrendColor = (trend: number) => {
               ><select
                 id="productanalyticsview-selectedTimeRange"
                 v-model="selectedTimeRange"
-                class="px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-transparent"
               >
                 <option
                   v-for="option in timeRangeOptions"
@@ -234,7 +233,7 @@ const getTrendColor = (trend: number) => {
             <button
               :aria-label="t('common.refresh')"
               :disabled="isRefreshing"
-              class="px-4 py-2 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 disabled:opacity-50 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+              class="btn-secondary btn-icon"
               @click="loadData()"
             >
               <ArrowPathIcon
@@ -302,10 +301,7 @@ const getTrendColor = (trend: number) => {
               {{ t("productAnalytics.loadError") }}
             </h3>
             <p class="text-red-700 text-sm mb-3">{{ errorMessage }}</p>
-            <button
-              class="px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700 transition-colors"
-              @click="loadData()"
-            >
+            <button class="btn-danger" @click="loadData()">
               {{ t("aiAnalytics.retry") }}
             </button>
           </div>

@@ -52,7 +52,7 @@
           </p>
           <router-link
             to="/login?mode=password"
-            class="mt-6 block w-full bg-ios-blue text-white py-3.5 px-4 rounded-full font-semibold text-center shadow-[0_4px_16px_rgba(0,122,255,0.24)] transition-all duration-200 ease-out hover:bg-ios-blue/90"
+            class="btn-primary btn-lg mt-6 w-full text-center"
           >
             {{ t("auth.goToLogin") }}
           </router-link>
@@ -104,7 +104,7 @@
             type="button"
             data-testid="resend-verification"
             :disabled="isResending"
-            class="mt-6 w-full bg-ios-blue text-white py-3.5 px-4 rounded-full font-semibold shadow-[0_4px_16px_rgba(0,122,255,0.24)] transition-all duration-200 ease-out hover:bg-ios-blue/90 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="btn-primary btn-lg mt-6 w-full"
             @click="handleResend"
           >
             {{
@@ -135,7 +135,7 @@
               required
               autocomplete="username"
               data-testid="identifier-input"
-              class="w-full px-4 py-3 bg-ios-bg rounded-2xl text-ios-text placeholder:text-ios-tertiary focus:ring-2 focus:ring-ios-blue focus:bg-white transition"
+              class="w-full"
               :placeholder="
                 t(
                   smsEnabled
@@ -172,7 +172,7 @@
               required
               autocomplete="name"
               data-testid="display-name-input"
-              class="w-full px-4 py-3 bg-ios-bg rounded-2xl text-ios-text placeholder:text-ios-tertiary focus:ring-2 focus:ring-ios-blue focus:bg-white transition"
+              class="w-full"
               :placeholder="t('auth.displayNamePlaceholder')"
             />
             <p
@@ -203,7 +203,7 @@
               required
               autocomplete="new-password"
               data-testid="password-input"
-              class="w-full px-4 py-3 bg-ios-bg rounded-2xl text-ios-text placeholder:text-ios-tertiary focus:ring-2 focus:ring-ios-blue focus:bg-white transition"
+              class="w-full"
               :placeholder="t('auth.passwordPlaceholder')"
             />
             <p
@@ -236,7 +236,7 @@
             type="submit"
             :disabled="isLoading"
             data-testid="submit"
-            class="w-full bg-ios-blue text-white py-3.5 px-4 rounded-full font-semibold shadow-[0_4px_16px_rgba(0,122,255,0.24)] transition-all duration-200 ease-out hover:bg-ios-blue/90 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="btn-primary btn-lg w-full"
           >
             <span v-if="isLoading" class="flex items-center justify-center">
               <span
@@ -251,11 +251,7 @@
         <div v-if="outcome === 'form'" class="mt-6 text-center">
           <p class="text-sm text-ios-secondary">
             {{ t("auth.hasAccount") }}
-            <router-link
-              to="/login"
-              data-testid="login-link"
-              class="font-medium text-ios-blue"
-            >
+            <router-link to="/login" data-testid="login-link" class="ui-link">
               {{ t("auth.loginNow") }}
             </router-link>
           </p>

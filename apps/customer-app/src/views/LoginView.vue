@@ -60,7 +60,7 @@
                 required
                 autocomplete="tel"
                 data-testid="phone-input"
-                class="w-full px-4 py-3 bg-ios-bg rounded-2xl text-ios-text placeholder:text-ios-tertiary focus:ring-2 focus:ring-ios-blue focus:bg-white transition"
+                class="w-full"
                 placeholder="0912 345 678"
               />
               <p
@@ -91,7 +91,7 @@
                 required
                 autocomplete="one-time-code"
                 data-testid="otp-input"
-                class="w-full px-4 py-3 bg-ios-bg rounded-2xl text-ios-text placeholder:text-ios-tertiary focus:ring-2 focus:ring-ios-blue focus:bg-white transition"
+                class="w-full"
                 placeholder="123456"
               />
               <p
@@ -137,7 +137,7 @@
                 required
                 autocomplete="username"
                 data-testid="identifier-input"
-                class="w-full px-4 py-3 bg-ios-bg rounded-2xl text-ios-text placeholder:text-ios-tertiary focus:ring-2 focus:ring-ios-blue focus:bg-white transition"
+                class="w-full"
                 :placeholder="t('auth.identifierPlaceholder')"
               />
               <p
@@ -168,7 +168,7 @@
                 required
                 autocomplete="current-password"
                 data-testid="password-input"
-                class="w-full px-4 py-3 bg-ios-bg rounded-2xl text-ios-text placeholder:text-ios-tertiary focus:ring-2 focus:ring-ios-blue focus:bg-white transition"
+                class="w-full"
                 :placeholder="t('auth.passwordPlaceholder')"
               />
               <p
@@ -196,7 +196,7 @@
             type="submit"
             :disabled="isLoading"
             data-testid="submit"
-            class="w-full bg-ios-blue text-white py-3.5 px-4 rounded-full font-semibold shadow-[0_4px_16px_rgba(0,122,255,0.24)] transition-all duration-200 ease-out hover:bg-ios-blue/90 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="btn-primary btn-lg w-full"
           >
             <span v-if="isLoading" class="flex items-center justify-center">
               <span
@@ -212,7 +212,7 @@
           <router-link
             to="/forgot-password"
             data-testid="forgot-password-link"
-            class="text-sm text-ios-blue"
+            class="ui-link"
           >
             {{ t("auth.forgotPassword") }}
           </router-link>
@@ -224,7 +224,7 @@
             <router-link
               to="/register"
               data-testid="register-link"
-              class="font-medium text-ios-blue"
+              class="ui-link"
             >
               {{ t("auth.registerNow") }}
             </router-link>

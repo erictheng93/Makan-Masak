@@ -3,7 +3,7 @@
     <!-- Header -->
     <div class="ui-toolbar flex justify-between items-center">
       <div>
-        <h1 class="ui-page-heading text-2xl font-bold text-ios-text">
+        <h1 class="ui-page-heading">
           {{ t("seating.title") }}
         </h1>
         <p class="text-sm text-ios-text/70 mt-1">
@@ -20,7 +20,7 @@
       <div
         v-for="stat in statCards"
         :key="stat.label"
-        class="ui-panel bg-white rounded-2xl p-4 shadow-[0_2px_8px_rgba(0,0,0,0.06)] transition-transform"
+        class="ui-panel p-4 transition-transform"
       >
         <div class="shrink-0 whitespace-nowrap flex items-center gap-3">
           <div
@@ -44,9 +44,7 @@
     </div>
 
     <!-- Tab Navigation -->
-    <div
-      class="ui-panel bg-white rounded-2xl shadow-[0_2px_8px_rgba(0,0,0,0.06)]"
-    >
+    <div class="ui-panel">
       <nav
         class="ui-tabs overflow-x-auto ui-table-scroll flex overflow-x-auto border-b border-ios-bg px-4 sm:px-6"
       >
@@ -66,7 +64,7 @@
           {{ tab.label }}
           <span
             v-if="tab.badge !== undefined && tab.badge > 0"
-            class="ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-ios-red text-white"
+            class="ml-1 px-1.5 py-0.5 text-xs font-bold rounded-full bg-ios-red text-white"
           >
             {{ tab.badge }}
           </span>

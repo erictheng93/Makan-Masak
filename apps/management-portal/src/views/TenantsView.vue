@@ -94,7 +94,7 @@ const getStatusClass = (status: TenantStatus) => {
     <!-- 頁面標題 -->
     <div class="portal-heading ui-page-heading">
       <div>
-        <h1 class="text-2xl font-bold text-gray-900">
+        <h1>
           {{ t("tenants.title") }}
         </h1>
         <p class="mt-1 text-sm text-gray-500">{{ t("tenants.subtitle") }}</p>
@@ -263,10 +263,7 @@ const getStatusClass = (status: TenantStatus) => {
                 {{ new Date(tenant.createdAt).toLocaleDateString() }}
               </td>
               <td class="text-right">
-                <RouterLink
-                  :to="`/tenants/${tenant.id}`"
-                  class="text-primary-600 hover:text-primary-700 font-medium"
-                >
+                <RouterLink :to="`/tenants/${tenant.id}`" class="ui-link">
                   {{ t("common.manage") }}
                 </RouterLink>
               </td>

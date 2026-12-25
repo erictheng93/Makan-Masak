@@ -93,10 +93,7 @@
     </div>
 
     <div v-if="orders && orders.length > maxOrders" class="pt-2 text-center">
-      <button
-        class="text-sm text-primary-600 hover:text-primary-700 font-medium"
-        @click="$emit('showMore')"
-      >
+      <button class="btn-ghost" @click="$emit('showMore')">
         {{
           t("dashboard.recentOrdersPanel.showMore", {
             count: orders.length - maxOrders,

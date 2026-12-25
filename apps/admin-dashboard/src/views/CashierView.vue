@@ -38,7 +38,7 @@
         <button
           data-testid="cashier-open-shift-report"
           :disabled="isProcessing || !currentShift.id"
-          class="px-3 py-2 bg-primary-700 text-white rounded-full hover:bg-primary-800 transition-colors text-sm"
+          class="btn-primary"
           @click="openShiftReport"
         >
           {{ t("cashier.shiftReport") }}
@@ -46,7 +46,7 @@
         <button
           data-testid="cashier-open-refund"
           :disabled="isProcessing"
-          class="px-3 py-2 bg-ios-orange-soft text-ios-orange-deep rounded-full hover:bg-orange-100 transition-colors text-sm"
+          class="btn-secondary"
           @click="openRefundDialog"
         >
           {{ t("cashier.refundProcess") }}
@@ -57,7 +57,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
       <!-- 左側：待結帳訂單列表 -->
       <div class="lg:col-span-2">
-        <div class="ui-panel bg-white rounded-lg shadow">
+        <div class="ui-panel">
           <div class="p-6 border-b border-gray-200">
             <div
               class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
@@ -74,12 +74,12 @@
                     v-model="searchQuery"
                     type="text"
                     :placeholder="t('cashier.searchPlaceholder')"
-                    class="w-full rounded-lg border border-gray-300 py-2 pl-10 pr-4 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 sm:w-56"
+                    class="w-full pl-10 sm:w-56"
                   />
                 </div>
                 <button
                   :aria-label="t('common.refresh')"
-                  class="p-2 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                  class="btn-secondary btn-icon"
                   @click="refreshOrders"
                 >
                   <ArrowPathIcon class="h-5 w-5" />
@@ -166,7 +166,7 @@
       <!-- 右側：結帳區域 -->
       <div class="space-y-6">
         <!-- 選中的訂單詳情 -->
-        <div class="ui-panel bg-white rounded-lg shadow">
+        <div class="ui-panel">
           <div class="p-6">
             <h3 class="text-lg font-semibold text-gray-900 mb-4">
               {{
@@ -296,7 +296,7 @@
         </div>
 
         <!-- 付款方式選擇 -->
-        <div v-if="selectedOrder" class="ui-panel bg-white rounded-lg shadow">
+        <div v-if="selectedOrder" class="ui-panel">
           <div class="p-6">
             <h3 class="text-lg font-semibold text-gray-900 mb-4">
               {{ t("cashier.paymentMethod") }}
@@ -340,7 +340,7 @@
                   type="number"
                   :step="inputStep"
                   min="0"
-                  class="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-lg"
+                  class="w-full pl-10"
                   :placeholder="inputPlaceholder"
                 />
               </div>
@@ -429,7 +429,7 @@
               <button
                 :disabled="!canProcessPayment || isProcessing"
                 data-testid="pay-btn"
-                class="w-full py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium text-lg"
+                class="btn-primary btn-lg w-full"
                 @click="processPayment"
               >
                 {{ t("cashier.confirmPayment") }}
@@ -438,14 +438,14 @@
               <div class="grid grid-cols-2 gap-3">
                 <button
                   :disabled="isProcessing"
-                  class="py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 transition-colors text-sm disabled:opacity-50"
+                  class="btn-primary"
                   @click="applyDiscount"
                 >
                   {{ t("cashier.applyDiscount") }}
                 </button>
                 <button
                   :disabled="isProcessing"
-                  class="py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors text-sm disabled:opacity-50"
+                  class="btn-secondary"
                   @click="printReceipt"
                 >
                   {{ t("cashier.printReceipt") }}
@@ -476,7 +476,7 @@
             </h3>
             <button
               :aria-label="t('common.close')"
-              class="text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+              class="btn-ghost btn-icon"
               @click="closeShiftReport"
             >
               <XMarkIcon class="w-6 h-6" />
@@ -584,7 +584,7 @@
                     v-model.number="actualCashAmount"
                     type="number"
                     :step="inputStep"
-                    class="w-full px-3 py-2 border border-yellow-300 rounded-lg focus:ring-2 focus:ring-yellow-500 focus:border-yellow-500"
+                    class="w-full"
                     :placeholder="inputPlaceholder"
                   />
                 </div>
@@ -616,21 +616,15 @@
           </div>
 
           <div class="ui-toolbar flex justify-end space-x-3 mt-6">
-            <button
-              class="px-4 py-2 bg-gray-100 text-gray-800 rounded-lg hover:bg-gray-200 transition-colors"
-              @click="closeShiftReport"
-            >
+            <button class="btn-secondary" @click="closeShiftReport">
               {{ t("common.close") }}
             </button>
-            <button
-              class="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors"
-              @click="printShiftReport"
-            >
+            <button class="btn-primary" @click="printShiftReport">
               {{ t("cashier.printReport") }}
             </button>
             <button
               data-testid="cashier-open-end-shift"
-              class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+              class="btn-danger"
               @click="endShift"
             >
               {{ t("cashier.endShift") }}
@@ -656,7 +650,7 @@
             </h3>
             <button
               :aria-label="t('common.close')"
-              class="text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+              class="btn-ghost btn-icon"
               @click="closeRefundDialog"
             >
               <XMarkIcon class="w-6 h-6" />
@@ -694,7 +688,7 @@
                 v-model="refundData.orderNumber"
                 data-testid="cashier-refund-order-number"
                 type="text"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                class="w-full"
                 :placeholder="t('cashier.enterOrderNumber')"
               />
             </div>
@@ -713,7 +707,7 @@
                   type="number"
                   :step="inputStep"
                   min="0"
-                  class="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  class="w-full pl-10"
                   :placeholder="inputPlaceholder"
                 />
               </div>
@@ -723,10 +717,7 @@
               <label class="block text-sm font-medium text-gray-700 mb-2">{{
                 t("cashier.refundType") || "退款類型"
               }}</label>
-              <select
-                v-model="refundData.refundType"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              >
+              <select v-model="refundData.refundType" class="w-full">
                 <option value="full">
                   {{ t("cashier.refundTypes.full") || "全額退款" }}
                 </option>
@@ -746,10 +737,7 @@
               <label class="block text-sm font-medium text-gray-700 mb-2">{{
                 t("cashier.refundMethod") || "退款方式"
               }}</label>
-              <select
-                v-model="refundData.refundMethod"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              >
+              <select v-model="refundData.refundMethod" class="w-full">
                 <option value="cash">
                   {{ t("cashier.paymentMethods.cash") }}
                 </option>
@@ -772,7 +760,7 @@
               <select
                 v-model="refundData.reason"
                 data-testid="cashier-refund-reason"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                class="w-full"
               >
                 <option value="">{{ t("cashier.selectReason") }}</option>
                 <option value="quality_issue">
@@ -798,23 +786,20 @@
               <textarea
                 v-model="refundData.notes"
                 rows="3"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                class="w-full"
                 :placeholder="t('cashier.optionalNotes')"
               />
             </div>
           </div>
 
           <div class="ui-toolbar flex justify-end space-x-3 mt-6">
-            <button
-              class="px-4 py-2 bg-gray-100 text-gray-800 rounded-lg hover:bg-gray-200 transition-colors"
-              @click="closeRefundDialog"
-            >
+            <button class="btn-secondary" @click="closeRefundDialog">
               {{ t("common.cancel") }}
             </button>
             <button
               :disabled="!canProcessRefund || refundAction.pending.value"
               data-testid="cashier-confirm-refund"
-              class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              class="btn-danger"
               @click="processRefund"
             >
               {{
@@ -861,16 +846,13 @@
           <div class="space-y-3">
             <button
               data-testid="print-final-receipt"
-              class="w-full py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors"
+              class="btn-primary w-full"
               :disabled="isProcessing"
               @click="printFinalReceipt"
             >
               {{ t("cashier.printReceipt") }}
             </button>
-            <button
-              class="w-full py-2 bg-gray-100 text-gray-800 rounded-lg hover:bg-gray-200 transition-colors"
-              @click="closePaymentSuccess"
-            >
+            <button class="btn-secondary w-full" @click="closePaymentSuccess">
               {{ t("cashier.done") }}
             </button>
           </div>
@@ -894,7 +876,7 @@
             </h3>
             <button
               :aria-label="t('common.close')"
-              class="text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+              class="btn-ghost btn-icon"
               @click="showDiscountModal = false"
             >
               <XMarkIcon class="w-6 h-6" />
@@ -911,7 +893,7 @@
                 step="1"
                 min="0"
                 max="100"
-                class="w-full pr-10 pl-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-ios-blue focus:border-ios-blue"
+                class="w-full pr-10"
                 placeholder="0"
                 @keyup.enter="confirmApplyDiscount"
               />
@@ -919,10 +901,7 @@
             </div>
           </div>
           <div class="ui-toolbar flex justify-end space-x-3 mt-6">
-            <button
-              class="px-4 py-2 bg-gray-100 text-gray-800 rounded-full hover:bg-gray-200 transition-colors"
-              @click="showDiscountModal = false"
-            >
+            <button class="btn-secondary" @click="showDiscountModal = false">
               {{ t("common.cancel") || "取消" }}
             </button>
             <button
@@ -931,7 +910,7 @@
                 discountPercentInput <= 0 ||
                 discountPercentInput > 100
               "
-              class="px-4 py-2 bg-primary-700 text-white rounded-full hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              class="btn-primary"
               @click="confirmApplyDiscount"
             >
               {{ t("common.confirm") || "確認" }}
@@ -957,7 +936,7 @@
             </h3>
             <button
               :aria-label="t('common.close')"
-              class="text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+              class="btn-ghost btn-icon"
               @click="showEndShiftModal = false"
             >
               <XMarkIcon class="w-6 h-6" />
@@ -977,14 +956,11 @@
               min="0"
               :step="inputStep"
               :placeholder="inputPlaceholder"
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+              class="w-full"
             />
           </label>
           <div class="ui-toolbar flex justify-end space-x-3">
-            <button
-              class="px-4 py-2 bg-gray-100 text-gray-800 rounded-full hover:bg-gray-200 transition-colors"
-              @click="showEndShiftModal = false"
-            >
+            <button class="btn-secondary" @click="showEndShiftModal = false">
               {{ t("common.cancel") || "取消" }}
             </button>
             <button
@@ -992,7 +968,7 @@
                 !hasValidActualCashAmount || endShiftAction.pending.value
               "
               data-testid="cashier-confirm-end-shift"
-              class="px-4 py-2 bg-ios-red text-white rounded-full hover:bg-red-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              class="btn-danger"
               @click="confirmEndShift"
             >
               {{

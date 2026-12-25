@@ -1,6 +1,6 @@
 <template>
   <div
-    class="bg-white rounded-2xl p-4 shadow-card"
+    class="ui-panel p-4"
     data-testid="cart-item"
     :data-menu-item-id="item.menuItem.id"
   >
@@ -61,7 +61,7 @@
           <button
             data-testid="remove-item"
             :aria-label="`${t('cart.remove')} ${getLocalizedMenuName(item.menuItem, currentLanguage)}`"
-            class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-ios-secondary active:bg-ios-red/10 active:text-ios-red transition-all duration-200"
+            class="btn-secondary btn-icon"
             @click="$emit('remove', item.id)"
           >
             <svg
@@ -96,7 +96,7 @@
             <button
               :data-testid="`qty-decrease-${item.id}`"
               :disabled="item.quantity <= 1"
-              class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 text-ios-text active:bg-gray-200 transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
+              class="btn-secondary btn-icon"
               :aria-label="`${t('customizationLimits.decrease')} ${getLocalizedMenuName(item.menuItem, currentLanguage)}`"
               @click="updateQuantity(item.quantity - 1)"
             >
@@ -125,7 +125,7 @@
             <button
               :disabled="item.quantity >= 99"
               :data-testid="`qty-increase-${item.id}`"
-              class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 text-ios-text active:bg-gray-200 transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
+              class="btn-secondary btn-icon"
               :aria-label="`${t('customizationLimits.increase')} ${getLocalizedMenuName(item.menuItem, currentLanguage)}`"
               @click="updateQuantity(item.quantity + 1)"
             >
@@ -154,7 +154,7 @@
             :value="item.notes || ''"
             :placeholder="t('cart.notes')"
             rows="2"
-            class="w-full px-4 py-3 text-sm bg-gray-100 rounded-xl border-0 focus:ring-2 focus:ring-ios-blue/30 focus:bg-white text-ios-text placeholder:text-ios-tertiary resize-none transition-all duration-200"
+            class="w-full resize-none"
             @input="updateNotes(($event.target as HTMLTextAreaElement).value)"
           />
         </div>
@@ -162,7 +162,7 @@
         <!-- 備註切換按鈕 -->
         <button
           :data-testid="`cart-item-notes-toggle-${item.id}`"
-          class="mt-2 text-sm text-ios-blue active:opacity-70 transition-opacity duration-200 flex items-center space-x-1"
+          class="btn-ghost mt-2"
           @click="showNotesInput = !showNotesInput"
         >
           <svg

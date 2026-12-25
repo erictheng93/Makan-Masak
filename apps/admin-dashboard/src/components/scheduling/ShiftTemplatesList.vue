@@ -2,7 +2,7 @@
   <div class="w-full">
     <!-- Header -->
     <div
-      class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8 p-6 bg-white rounded-lg shadow"
+      class="ui-panel flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8 p-6"
     >
       <div class="flex-1">
         <div class="flex items-center gap-3 mb-2">
@@ -17,10 +17,7 @@
           {{ t("shiftTemplates.totalCount", { count: templates.length }) }}
         </p>
       </div>
-      <button
-        class="flex items-center justify-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-semibold"
-        @click="$emit('add')"
-      >
+      <button class="btn-primary" @click="$emit('add')">
         <PlusIcon class="h-5 w-5" />
         <span>{{ t("shiftTemplates.addTemplate") }}</span>
       </button>
@@ -35,10 +32,7 @@
     </div>
 
     <!-- Empty State -->
-    <div
-      v-else-if="templates.length === 0"
-      class="text-center py-20 bg-white rounded-lg shadow"
-    >
+    <div v-else-if="templates.length === 0" class="ui-panel text-center py-20">
       <div class="flex items-center justify-center mb-6">
         <div class="p-6 bg-gray-100 rounded-full">
           <QueueListIcon class="h-16 w-16 text-gray-400" />
@@ -48,10 +42,7 @@
         {{ t("shiftTemplates.empty.title") }}
       </h3>
       <p class="text-gray-600 mb-8">{{ t("shiftTemplates.empty.subtitle") }}</p>
-      <button
-        class="inline-flex items-center gap-2 px-8 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-semibold"
-        @click="$emit('add')"
-      >
+      <button class="btn-primary" @click="$emit('add')">
         <PlusIcon class="h-5 w-5" />
         <span>{{ t("shiftTemplates.addFirstTemplate") }}</span>
       </button>
@@ -62,7 +53,7 @@
       <div
         v-for="template in templates"
         :key="template.id"
-        class="bg-white rounded-lg border-2 border-l-4 border-gray-200 shadow hover:shadow-lg transition-all duration-200 hover:-translate-y-1 flex flex-col"
+        class="ui-panel border-2 transition-all duration-200 hover:-translate-y-1 flex flex-col"
         :style="{ borderLeftColor: template.colorCode }"
       >
         <!-- Card Header -->
@@ -85,7 +76,7 @@
           </div>
           <div class="flex items-center gap-2">
             <button
-              class="p-2 rounded-lg hover:bg-blue-50 transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+              class="btn-ghost btn-icon group"
               :title="t('shiftTemplates.editTemplate')"
               :aria-label="t('shiftTemplates.editTemplate')"
               @click="$emit('edit', template)"
@@ -95,7 +86,7 @@
               />
             </button>
             <button
-              class="p-2 rounded-lg hover:bg-red-50 transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+              class="btn-ghost btn-icon group"
               :title="t('shiftTemplates.deleteTemplate')"
               :aria-label="t('shiftTemplates.deleteTemplate')"
               @click="handleDelete(template)"
@@ -199,7 +190,7 @@
         <!-- Card Footer -->
         <div class="p-4 bg-gray-50 border-t border-gray-200">
           <button
-            class="flex items-center justify-center gap-2 w-full px-4 py-3 border-2 rounded-lg font-bold transition-all hover:-translate-y-0.5 hover:shadow"
+            class="btn-secondary w-full"
             :style="{
               backgroundColor: template.colorCode + '15',
               color: template.colorCode,

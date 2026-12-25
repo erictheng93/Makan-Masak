@@ -47,7 +47,7 @@
               {{ calculatePotentialSaving(coupon) }}
             </div>
           </div>
-          <button class="text-ios-blue text-sm font-medium">
+          <button class="btn-ghost">
             {{ t("cart.use") }}
           </button>
         </div>

@@ -13,41 +13,32 @@
         </p>
       </div>
       <div class="flex flex-wrap gap-3">
-        <button
-          class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center"
-          @click="showBatchCreateModal = true"
-        >
-          <PlusIcon class="h-4 w-4 mr-2" />
+        <button class="btn-primary" @click="showBatchCreateModal = true">
+          <PlusIcon class="h-4 w-4" />
           {{ t("seatManagement.batchCreate") }}
         </button>
-        <button
-          class="px-4 py-2 bg-sky-600 text-white rounded-lg hover:bg-sky-700 transition-colors flex items-center"
-          @click="prepareAllSeatQR"
-        >
-          <QRCodeIcon class="h-4 w-4 mr-2" />
+        <button class="btn-primary" @click="prepareAllSeatQR">
+          <QRCodeIcon class="h-4 w-4" />
           {{ t("qrRotation.prepareAll") }}
         </button>
         <button
           v-if="pendingSeatCount > 0"
-          class="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors flex items-center"
+          class="btn-primary"
           @click="discardAllSeatQR"
         >
-          <XMarkIcon class="h-4 w-4 mr-2" />
+          <XMarkIcon class="h-4 w-4" />
           {{ t("qrRotation.discardAll") }}
         </button>
-        <button
-          class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center"
-          @click="regenerateAllQR"
-        >
-          <QRCodeIcon class="h-4 w-4 mr-2" />
+        <button class="btn-primary" @click="regenerateAllQR">
+          <QRCodeIcon class="h-4 w-4" />
           {{ t("seatManagement.regenerateQR") }}
         </button>
         <button
-          class="px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-800 transition-colors flex items-center disabled:cursor-not-allowed disabled:opacity-50"
+          class="btn-secondary"
           :disabled="printableSeats.length === 0"
           @click="printAllSeatQRCodes"
         >
-          <PrinterIcon class="h-4 w-4 mr-2" />
+          <PrinterIcon class="h-4 w-4" />
           {{ t("seatManagement.printAllQR") }}
         </button>
       </div>
@@ -77,7 +68,7 @@
               </h3>
               <button
                 :aria-label="t('common.close')"
-                class="text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+                class="btn-ghost btn-icon"
                 @click="closeSeatModal"
               >
                 <XMarkIcon class="h-6 w-6" />
@@ -94,7 +85,7 @@
                   <input
                     v-model="seatForm.seatNumber"
                     type="text"
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                    class="w-full"
                   />
                 </div>
                 <div>
@@ -104,7 +95,7 @@
                   <input
                     v-model="seatForm.seatName"
                     type="text"
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                    class="w-full"
                   />
                 </div>
               </div>
@@ -117,7 +108,7 @@
                   v-model="seatForm.position"
                   type="text"
                   :placeholder="t('seatManagement.positionPlaceholder')"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  class="w-full"
                 />
               </div>
 
@@ -126,7 +117,6 @@
                   id="isActive"
                   v-model="seatForm.isActive"
                   type="checkbox"
-                  class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                 />
                 <label for="isActive" class="ml-2 text-sm text-gray-700">
                   {{ t("seatManagement.enableSeat") }}
@@ -226,14 +216,14 @@
                 </div>
                 <div class="flex justify-center gap-2 mt-3">
                   <button
-                    class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
+                    class="btn-primary"
                     :disabled="!selectedSeat || !seatQrIsReady(selectedSeat)"
                     @click="downloadSeatQRCode"
                   >
                     {{ t("tables.qrModal.download") }}
                   </button>
                   <button
-                    class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
+                    class="btn-primary"
                     :disabled="!selectedSeat || !seatQrIsReady(selectedSeat)"
                     @click="printSeatQRCode"
                   >
@@ -248,50 +238,41 @@
               <div class="space-x-2">
                 <button
                   v-if="selectedSeat?.isOccupied"
-                  class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                  class="btn-primary"
                   @click="releaseSeat"
                 >
                   {{ t("seatManagement.releaseSeat") }}
                 </button>
-                <button
-                  class="px-4 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 transition-colors"
-                  @click="regenerateSeatQR"
-                >
+                <button class="btn-primary" @click="regenerateSeatQR">
                   {{ t("seatManagement.regenerateQR") }}
                 </button>
                 <button
                   v-if="selectedSeat && !seatHasPendingQr(selectedSeat)"
-                  class="px-4 py-2 bg-sky-600 text-white rounded-lg hover:bg-sky-700 transition-colors"
+                  class="btn-primary"
                   @click="prepareSeatQR"
                 >
                   {{ t("qrRotation.prepare") }}
                 </button>
                 <button
                   v-if="selectedSeat && seatHasPendingQr(selectedSeat)"
-                  class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                  class="btn-primary"
                   @click="activateSeatQR"
                 >
                   {{ t("qrRotation.activate") }}
                 </button>
                 <button
                   v-if="selectedSeat && seatHasPendingQr(selectedSeat)"
-                  class="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors"
+                  class="btn-primary"
                   @click="discardSeatQR"
                 >
                   {{ t("qrRotation.discard") }}
                 </button>
               </div>
               <div class="space-x-2">
-                <button
-                  class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-                  @click="deleteSeat"
-                >
+                <button class="btn-danger" @click="deleteSeat">
                   {{ t("seatManagement.deleteSeat") }}
                 </button>
-                <button
-                  class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-                  @click="updateSeat"
-                >
+                <button class="btn-primary" @click="updateSeat">
                   {{ t("seatManagement.updateSeat") }}
                 </button>
               </div>
@@ -339,7 +320,7 @@
                     :max="batchSeatLimit"
                     :disabled="atSeatCapacity"
                     required
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-400"
+                    class="w-full"
                   />
                 </div>
 
@@ -348,10 +329,7 @@
                     {{ t("seatManagement.numberingStyle") }}
                     <span class="text-red-500">*</span>
                   </label>
-                  <select
-                    v-model="batchForm.numberingStyle"
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  >
+                  <select v-model="batchForm.numberingStyle" class="w-full">
                     <option value="numeric">
                       {{ t("seatManagement.numeric") }}
                     </option>
@@ -370,7 +348,7 @@
                     type="text"
                     :placeholder="t('seatManagement.prefixPlaceholder')"
                     maxlength="10"
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                    class="w-full"
                   />
                   <p class="text-xs text-gray-500 mt-1">
                     {{ t("seatManagement.preview") }}: {{ batchForm.prefix }}01,
@@ -382,7 +360,7 @@
               <div class="flex justify-end space-x-3 mt-6">
                 <button
                   type="button"
-                  class="px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+                  class="btn-secondary"
                   @click="showBatchCreateModal = false"
                 >
                   {{ t("common.cancel") }}
@@ -390,7 +368,7 @@
                 <button
                   type="submit"
                   :disabled="atSeatCapacity"
-                  class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed"
+                  class="btn-primary"
                 >
                   {{ t("seatManagement.create") }}
                 </button>

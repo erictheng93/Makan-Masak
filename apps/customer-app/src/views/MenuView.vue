@@ -9,7 +9,7 @@
         <div class="py-3">
           <div class="flex items-center justify-between">
             <button
-              class="w-11 h-11 shrink-0 rounded-full bg-gray-100 flex items-center justify-center text-ios-text active:scale-95 transition-transform duration-150"
+              class="btn-secondary btn-icon shrink-0"
               :aria-label="t('common.back')"
               @click="router.push('/')"
             >
@@ -43,7 +43,7 @@
               type="button"
               data-testid="menu-reservation"
               :aria-label="t('reservationBooking.title')"
-              class="flex h-11 w-11 items-center justify-center rounded-full bg-ios-bg text-ios-text transition-transform duration-150 active:scale-95"
+              class="btn-secondary btn-icon"
               @click="openReservation"
             >
               <svg
@@ -161,10 +161,7 @@
         <p class="text-ios-secondary mb-4">
           {{ error }}
         </p>
-        <button
-          class="px-6 py-2.5 bg-ios-blue text-white rounded-full active:scale-[0.98] transition-transform duration-150"
-          @click="() => refetch()"
-        >
+        <button class="btn-primary" @click="() => refetch()">
           {{ t("shopMenu.reload") }}
         </button>
       </div>
@@ -210,7 +207,7 @@
                     data-testid="group-invite-toggle"
                     type="button"
                     :aria-expanded="showGroupInvite ? 'true' : 'false'"
-                    class="rounded-full bg-ios-blue/10 px-4 py-2.5 text-sm font-semibold text-ios-blue transition-all duration-200 active:scale-[0.98]"
+                    class="btn-secondary"
                     @click="showGroupInvite = !showGroupInvite"
                   >
                     {{ t("group.inviteButton") }}
@@ -218,7 +215,7 @@
                   <button
                     data-testid="group-cart-link"
                     type="button"
-                    class="rounded-full bg-ios-blue px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 active:scale-[0.98]"
+                    class="btn-primary"
                     @click="router.push(groupCartRoute)"
                   >
                     {{ t("group.viewSharedCart") }}
@@ -226,7 +223,7 @@
                   <button
                     data-testid="leave-group-mode"
                     type="button"
-                    class="rounded-full border border-ios-gray-4 px-4 py-2.5 text-sm font-semibold text-ios-secondary transition-all duration-200 active:scale-[0.98]"
+                    class="btn-secondary"
                     @click="leaveGroupMode"
                   >
                     {{ t("group.leaveGroupMode") }}
@@ -281,7 +278,7 @@
                 <button
                   data-testid="start-group-order-button"
                   type="button"
-                  class="rounded-full border border-ios-blue/25 bg-ios-blue/10 px-4 py-2.5 text-sm font-semibold text-ios-blue transition-all duration-200 active:scale-[0.98]"
+                  class="btn-secondary"
                   @click="showGroupStartForm = !showGroupStartForm"
                 >
                   {{ t("group.startGroupOrder") }}
@@ -299,7 +296,7 @@
                   <input
                     v-model="groupHostName"
                     data-testid="group-host-name-input"
-                    class="mt-2 block w-full rounded-xl border-0 bg-ios-bg px-4 py-3 text-ios-text transition-all duration-200 placeholder:text-ios-tertiary focus:bg-white focus:ring-2 focus:ring-ios-blue/30"
+                    class="mt-2 w-full"
                     autocomplete="name"
                     type="text"
                     :placeholder="t('group.hostNamePlaceholder')"
@@ -315,7 +312,7 @@
                 <button
                   data-testid="group-create-submit"
                   type="submit"
-                  class="w-full rounded-full bg-ios-blue px-4 py-3 text-sm font-semibold text-white transition-all duration-200 active:scale-[0.98] disabled:opacity-60 disabled:active:scale-100"
+                  class="btn-primary btn-lg w-full"
                   :disabled="isCreatingGroupOrder"
                 >
                   {{
@@ -338,7 +335,7 @@
               v-model="searchQuery"
               type="text"
               :placeholder="t('menu.searchPlaceholder')"
-              class="w-full pl-10 pr-4 py-3 bg-gray-100 rounded-xl text-ios-text placeholder:text-ios-tertiary border-0 focus:ring-2 focus:ring-ios-blue/30 focus:bg-white transition-all duration-200"
+              class="w-full pl-10"
             />
             <svg
               class="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-ios-secondary"

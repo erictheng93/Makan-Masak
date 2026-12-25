@@ -4,9 +4,7 @@
     v-if="hasError"
     class="min-h-screen flex items-center justify-center bg-ios-bg py-12 px-4"
   >
-    <div
-      class="bg-white rounded-2xl shadow-card p-6 text-center max-w-md mx-auto mt-20 w-full"
-    >
+    <div class="ui-panel p-6 text-center max-w-md mx-auto mt-20 w-full">
       <!-- Icon -->
       <AlertTriangle class="w-12 h-12 text-ios-red mx-auto" />
 
@@ -32,7 +30,7 @@
       <!-- Retry Button -->
       <button
         :disabled="retrying"
-        class="bg-ios-blue text-white rounded-full px-6 py-3 font-bold mt-6 min-h-[44px] w-full disabled:opacity-50 transition-opacity duration-200"
+        class="btn-primary btn-lg mt-6 w-full"
         @click="retryOperation"
       >
         <span class="flex items-center justify-center gap-2">
@@ -47,18 +45,12 @@
 
       <!-- Secondary Actions -->
       <div class="flex flex-col gap-3 mt-3">
-        <button
-          class="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-full border border-gray-200 text-sm font-medium text-ios-text bg-white hover:bg-gray-50 min-h-[44px] transition-colors duration-200"
-          @click="reloadApplication"
-        >
+        <button class="btn-secondary btn-lg w-full" @click="reloadApplication">
           <RefreshCw class="w-4 h-4" />
           {{ t("errorBoundary.reloadApp") }}
         </button>
 
-        <button
-          class="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-full border border-gray-200 text-sm font-medium text-ios-text bg-white hover:bg-gray-50 min-h-[44px] transition-colors duration-200"
-          @click="reportError"
-        >
+        <button class="btn-secondary btn-lg w-full" @click="reportError">
           <Bug class="w-4 h-4" />
           {{ t("errorBoundary.reportIssue") }}
         </button>
@@ -122,11 +114,7 @@
       <!-- Recovery Mode Toggle -->
       <div class="mt-4 pt-4 border-t border-gray-100">
         <label class="flex items-center gap-2 cursor-pointer">
-          <input
-            v-model="safeMode"
-            type="checkbox"
-            class="rounded border-gray-300 text-ios-blue focus:ring-ios-blue"
-          />
+          <input v-model="safeMode" type="checkbox" />
           <span class="text-sm text-ios-secondary">{{
             t("errorBoundary.safeModeLabel")
           }}</span>

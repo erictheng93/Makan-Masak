@@ -2,10 +2,10 @@
   <div class="ui-page min-h-screen bg-ios-bg p-4 md:p-6">
     <div class="mx-auto max-w-4xl">
       <header class="mb-5">
-        <h1 class="ui-page-heading text-[22px] font-bold text-ios-text">
+        <h1 class="ui-page-heading">
           {{ t("broadcasts.title") }}
         </h1>
-        <p class="mt-1 text-[13px] text-ios-secondary">
+        <p class="mt-1 text-sm text-ios-secondary">
           {{ t("broadcasts.description") }}
         </p>
       </header>
@@ -13,9 +13,9 @@
       <div
         v-if="!restaurantId"
         data-testid="broadcast-no-restaurant"
-        class="ui-panel rounded-3xl bg-white p-10 text-center shadow-ios-sm"
+        class="ui-panel p-10 text-center"
       >
-        <p class="text-[15px] font-semibold text-ios-text">
+        <p class="text-sm font-semibold text-ios-text">
           {{ t("broadcasts.errors.noRestaurant") }}
         </p>
         <p class="mt-2 text-sm text-ios-text/70">

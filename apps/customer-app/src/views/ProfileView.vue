@@ -8,7 +8,7 @@
             <router-link
               to="/orders"
               :aria-label="t('common.back')"
-              class="mr-4 text-gray-600 hover:text-ios-blue"
+              class="btn-ghost btn-icon mr-4"
             >
               <svg
                 class="w-6 h-6"
@@ -28,10 +28,7 @@
               {{ t("profile.pageTitle") }}
             </h1>
           </div>
-          <button
-            class="text-sm text-gray-600 hover:text-red-600"
-            @click="handleLogout"
-          >
+          <button class="btn-ghost" @click="handleLogout">
             {{ t("profile.logout") }}
           </button>
         </div>
@@ -48,7 +45,7 @@
 
       <div v-else class="space-y-6">
         <!-- Profile Card -->
-        <div class="bg-white rounded-2xl shadow-card-sm overflow-hidden">
+        <div class="ui-panel overflow-hidden">
           <!-- Header with Gradient -->
           <div class="bg-white px-6 py-8">
             <div class="flex items-center space-x-4">
@@ -186,18 +183,14 @@
           </div>
         </div>
 
-        <div class="bg-white rounded-2xl shadow-card-sm p-6">
+        <div class="ui-panel p-6">
           <h3 class="text-lg font-semibold text-gray-900 mb-4">
             通知與同意設定
           </h3>
           <div class="space-y-4">
             <label class="flex items-center justify-between gap-4">
               <span class="text-sm font-medium text-gray-700">候位通知</span>
-              <input
-                v-model="preferences.waitingListOptIn"
-                type="checkbox"
-                class="h-5 w-5 rounded border-gray-300 text-ios-blue focus:ring-orange-500"
-              />
+              <input v-model="preferences.waitingListOptIn" type="checkbox" />
             </label>
             <!-- The marketing switches that used to sit here wrote
                  customer_preferences.marketing_opt_in /
@@ -207,7 +200,7 @@
                  stays here: CustomerWebPushService does read it. -->
             <div class="flex flex-col sm:flex-row gap-3">
               <button
-                class="flex-1 px-4 py-3 bg-ios-blue text-white rounded-lg hover:bg-blue-700 transition"
+                class="btn-primary btn-lg flex-1"
                 @click="savePreferences"
               >
                 儲存設定
@@ -226,7 +219,7 @@
         <FavoriteDishesList />
 
         <!-- Quick Actions -->
-        <div class="bg-white rounded-2xl shadow-card-sm p-6">
+        <div class="ui-panel p-6">
           <h3 class="text-lg font-semibold text-gray-900 mb-4">
             {{ t("profile.quickActions") }}
           </h3>
@@ -288,17 +281,17 @@
         </div>
 
         <!-- Account Actions -->
-        <div class="bg-white rounded-2xl shadow-card-sm p-6">
+        <div class="ui-panel p-6">
           <h3 class="text-lg font-semibold text-gray-900 mb-4">
             {{ t("profile.accountSettings") }}
           </h3>
           <div class="space-y-2">
             <button
-              class="w-full flex items-center justify-center px-4 py-3 border border-red-300 text-red-600 rounded-lg hover:bg-red-50 transition"
+              class="btn-secondary btn-lg text-ios-red w-full"
               @click="handleLogout"
             >
               <svg
-                class="w-5 h-5 mr-2"
+                class="w-5 h-5"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"

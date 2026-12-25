@@ -3,7 +3,7 @@
     <nav class="bg-white shadow-sm border-b border-gray-100 sticky top-0 z-10">
       <div class="max-w-md mx-auto px-4 py-3 flex items-center gap-3">
         <button
-          class="text-gray-500 hover:text-gray-700"
+          class="btn-ghost btn-icon"
           :aria-label="t('common.back')"
           @click="$router.back()"
         >
@@ -41,7 +41,7 @@
           <router-link
             to="/markets"
             data-testid="discovery-market-directory-link"
-            class="shrink-0 text-xs font-medium text-ios-blue"
+            class="ui-link shrink-0"
           >
             查看全部夜市與商圈
           </router-link>
@@ -85,7 +85,7 @@
         <p role="alert" class="text-red-700 text-sm">{{ t(store.error) }}</p>
         <button
           type="button"
-          class="mt-4 rounded-full bg-ios-blue px-5 py-3 text-white"
+          class="btn-primary btn-lg mt-4"
           @click="retryDiscovery"
         >
           {{ t("common.retry") }}
@@ -149,7 +149,7 @@
               v-if="serviceMarketContextUrl(service)"
               :to="serviceMarketContextUrl(service)"
               data-testid="service-market-link"
-              class="mt-3 inline-flex max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 rounded-md bg-ios-bg px-2.5 py-1.5 text-xs font-medium text-ios-blue"
+              class="btn-secondary btn-sm mt-3 max-w-full flex-wrap"
             >
               <span>在 {{ service.marketVendor?.marketName }}</span>
               <span
@@ -200,7 +200,7 @@
                   v-if="service.requiresBooking"
                   type="button"
                   data-testid="discovery-service-booking"
-                  class="min-h-11 rounded-lg border border-emerald-500 px-3 text-sm font-medium text-emerald-700"
+                  class="btn-secondary"
                   @click="onServiceBooking(service)"
                 >
                   直接預約
@@ -211,14 +211,14 @@
                   target="_blank"
                   rel="noopener noreferrer"
                   data-testid="discovery-service-booking-url"
-                  class="inline-flex min-h-11 items-center rounded-lg border border-emerald-500 px-3 text-sm font-medium text-emerald-700"
+                  class="btn-secondary"
                 >
                   開啟預約
                 </a>
                 <button
                   type="button"
                   data-testid="select-service"
-                  class="min-h-11 rounded-lg border border-ios-blue px-3 text-sm font-medium text-ios-blue"
+                  class="btn-secondary"
                   @click="onServiceSelect(service)"
                 >
                   查看服務
@@ -296,7 +296,7 @@
           <p class="text-gray-500">{{ t("discovery.noResults") }}</p>
           <button
             type="button"
-            class="mt-4 rounded-full bg-white px-5 py-3 text-ios-blue shadow-card-sm"
+            class="btn-secondary btn-lg mt-4"
             data-testid="discovery-clear-filters"
             @click="clearDiscoveryFilters"
           >

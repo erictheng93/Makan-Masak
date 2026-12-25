@@ -44,7 +44,7 @@
             <RouterLink
               v-if="marketOf(row.targetId)"
               :to="`/markets/${marketOf(row.targetId)?.slug}`"
-              class="min-w-0 flex-1 truncate text-sm font-medium text-ios-blue"
+              class="ui-link min-w-0 flex-1 truncate"
             >
               {{ marketOf(row.targetId)?.name }}
             </RouterLink>
@@ -57,7 +57,7 @@
             <button
               type="button"
               :data-testid="`following-unfollow-market-${row.targetId}`"
-              class="shrink-0 rounded-full bg-ios-red-soft px-3 py-1 text-xs font-medium text-ios-red-deep transition-colors duration-200 ease-out disabled:opacity-60"
+              class="btn-secondary btn-sm text-ios-red shrink-0"
               :disabled="busyKeys.has(`market:${row.targetId}`)"
               @click="unfollowTarget('market', row.targetId)"
             >
@@ -81,7 +81,7 @@
             <RouterLink
               v-if="restaurantNames[row.targetId]"
               :to="`/restaurant/${row.targetId}/shop/order-type`"
-              class="min-w-0 flex-1 truncate text-sm font-medium text-ios-blue"
+              class="ui-link min-w-0 flex-1 truncate"
             >
               {{ restaurantNames[row.targetId] }}
             </RouterLink>
@@ -94,7 +94,7 @@
             <button
               type="button"
               :data-testid="`following-unfollow-restaurant-${row.targetId}`"
-              class="shrink-0 rounded-full bg-ios-red-soft px-3 py-1 text-xs font-medium text-ios-red-deep transition-colors duration-200 ease-out disabled:opacity-60"
+              class="btn-secondary btn-sm text-ios-red shrink-0"
               :disabled="busyKeys.has(`restaurant:${row.targetId}`)"
               @click="unfollowTarget('restaurant', row.targetId)"
             >

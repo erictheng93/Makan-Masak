@@ -9,7 +9,7 @@
           </h2>
           <button
             :aria-label="t('common.close')"
-            class="btn-close focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+            class="btn-close"
             @click="handleClose"
           >
             <svg class="icon" viewBox="0 0 20 20" fill="currentColor">

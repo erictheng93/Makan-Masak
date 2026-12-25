@@ -2,7 +2,7 @@
   <main class="min-h-full space-y-6 bg-ios-bg p-5">
     <header class="ui-toolbar flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 class="ui-page-heading text-2xl font-semibold text-ios-text">
+        <h1 class="ui-page-heading">
           {{ t("pages.platformCustomers") }}
         </h1>
         <p class="mt-1 text-sm text-ios-secondary">
@@ -12,7 +12,7 @@
     </header>
 
     <!-- 篩選 -->
-    <section class="ui-panel rounded-2xl bg-white p-5 shadow-ios-card">
+    <section class="ui-panel p-5">
       <h2 class="mb-4 text-base font-semibold text-ios-text">
         {{ t("platformCustomers.filters.title") }}
       </h2>
@@ -29,7 +29,7 @@
             v-model="filters.search"
             type="search"
             :placeholder="t('platformCustomers.search.placeholder')"
-            class="w-full rounded-xl border-0 bg-ios-bg px-3 py-2.5 text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30"
+            class="w-full"
             @input="debouncedReload"
           />
         </div>
@@ -43,7 +43,7 @@
           <select
             id="platform-customer-status"
             v-model="filters.status"
-            class="w-full rounded-xl border-0 bg-ios-bg px-3 py-2.5 text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30"
+            class="w-full"
             @change="reload"
           >
             <option value="">
@@ -68,7 +68,7 @@
             <select
               id="platform-customer-sort"
               v-model="filters.sort"
-              class="w-full rounded-xl border-0 bg-ios-bg px-3 py-2.5 text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30"
+              class="w-full"
               @change="reload"
             >
               <option value="recent">
@@ -88,7 +88,7 @@
           <button
             type="button"
             data-testid="platform-reset-filters"
-            class="rounded-full bg-ios-bg px-4 py-2.5 text-sm font-medium text-ios-text transition-colors duration-200 hover:bg-gray-200"
+            class="btn-secondary"
             @click="resetFilters"
           >
             {{ t("platformCustomers.filters.reset") }}
@@ -98,9 +98,7 @@
     </section>
 
     <!-- 顧客列表 -->
-    <section
-      class="ui-panel overflow-hidden rounded-2xl bg-white shadow-ios-card"
-    >
+    <section class="ui-panel overflow-hidden">
       <div class="ui-table-scroll overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-100">
           <thead>
@@ -220,7 +218,7 @@
               <td class="px-6 py-4 text-right">
                 <button
                   type="button"
-                  class="text-sm font-medium text-ios-blue"
+                  class="btn-ghost"
                   @click.stop="openCustomer(customer)"
                 >
                   {{ t("platformCustomers.actions.detail") }}
@@ -239,7 +237,7 @@
           <button
             type="button"
             :disabled="page === 1"
-            class="rounded-full bg-ios-bg px-4 py-2 text-sm font-medium text-ios-text disabled:opacity-40"
+            class="btn-secondary"
             @click="changePage(page - 1)"
           >
             {{ t("platformCustomers.pagination.previous") }}
@@ -247,7 +245,7 @@
           <button
             type="button"
             :disabled="page >= pagination.pages"
-            class="rounded-full bg-ios-bg px-4 py-2 text-sm font-medium text-ios-text disabled:opacity-40"
+            class="btn-secondary"
             @click="changePage(page + 1)"
           >
             {{ t("platformCustomers.pagination.next") }}
@@ -275,7 +273,7 @@
             <button
               type="button"
               :disabled="page === 1"
-              class="flex h-11 w-11 items-center justify-center rounded-full bg-ios-bg text-ios-text disabled:opacity-40"
+              class="btn-secondary btn-icon"
               :aria-label="t('platformCustomers.pagination.previous')"
               @click="changePage(page - 1)"
             >
@@ -299,7 +297,7 @@
             <button
               type="button"
               :disabled="page >= pagination.pages"
-              class="flex h-11 w-11 items-center justify-center rounded-full bg-ios-bg text-ios-text disabled:opacity-40"
+              class="btn-secondary btn-icon"
               :aria-label="t('platformCustomers.pagination.next')"
               @click="changePage(page + 1)"
             >
@@ -332,7 +330,7 @@
               <button
                 type="button"
                 data-testid="platform-customer-detail-close"
-                class="flex h-11 w-11 items-center justify-center rounded-full bg-gray-200 text-ios-text/85 transition-colors duration-200 hover:bg-gray-300"
+                class="btn-secondary btn-icon"
                 :aria-label="t('platformCustomers.detail.close')"
                 @click="closeDetail"
               >
@@ -341,7 +339,7 @@
             </div>
 
             <!-- 身分與聯絡方式 -->
-            <article class="ui-panel rounded-2xl bg-white p-4 shadow-ios-card">
+            <article class="ui-panel p-4">
               <h3 class="text-sm font-semibold text-ios-text">
                 {{ t("platformCustomers.detail.identity") }}
               </h3>
@@ -401,7 +399,7 @@
                   type="button"
                   data-testid="platform-customer-reveal"
                   :disabled="revealLoading"
-                  class="flex items-center gap-2 rounded-full bg-ios-bg px-4 py-2 text-sm font-medium text-ios-text transition-colors duration-200 hover:bg-gray-200 disabled:opacity-50"
+                  class="btn-secondary"
                   @click="revealContact"
                 >
                   <EyeIcon class="h-4 w-4" />
@@ -415,7 +413,7 @@
                   <button
                     type="button"
                     data-testid="platform-customer-hide"
-                    class="flex items-center gap-2 rounded-full bg-ios-bg px-4 py-2 text-sm font-medium text-ios-text transition-colors duration-200 hover:bg-gray-200"
+                    class="btn-secondary"
                     @click="clearReveal"
                   >
                     <EyeSlashIcon class="h-4 w-4" />
@@ -441,7 +439,7 @@
             </article>
 
             <!-- 各店消費 -->
-            <article class="ui-panel rounded-2xl bg-white p-4 shadow-ios-card">
+            <article class="ui-panel p-4">
               <h3 class="text-sm font-semibold text-ios-text">
                 {{ t("platformCustomers.detail.perRestaurant") }}
               </h3>
