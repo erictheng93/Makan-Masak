@@ -8,7 +8,7 @@
       <dt>{{ t("feedback.stats.open") }}</dt>
       <dd
         class="ui-stat-value"
-        :class="stats.byStatus.open && 'text-ios-orange'"
+        :class="{ 'text-ios-orange': stats.byStatus.open }"
       >
         {{ stats.byStatus.open ?? 0 }}
       </dd>
