@@ -636,7 +636,10 @@
     "pageInfo": "Page {current} / {total} ({count} records)",
     "confirmCancelOrder": "Are you sure you want to cancel this order?",
     "confirmLogout": "Are you sure you want to logout?",
-    "customerCancelled": "Customer cancelled"
+    "customerCancelled": "Customer cancelled",
+    "loadFailed": "Could not load your orders",
+    "loadFailedDesc": "Check your connection and try again.",
+    "noMatches": "No orders match these filters"
   },
   "shopCart": {
     "title": "Shopping Cart",

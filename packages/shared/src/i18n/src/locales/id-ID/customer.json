@@ -636,7 +636,10 @@
     "pageInfo": "Halaman {current} / {total} ({count} catatan)",
     "confirmCancelOrder": "Apakah Anda yakin ingin membatalkan pesanan ini?",
     "confirmLogout": "Apakah Anda yakin ingin keluar?",
-    "customerCancelled": "Pelanggan membatalkan"
+    "customerCancelled": "Pelanggan membatalkan",
+    "loadFailed": "Pesanan tidak bisa dimuat",
+    "loadFailedDesc": "Periksa koneksi lalu coba lagi.",
+    "noMatches": "Tidak ada pesanan yang cocok dengan filter"
   },
   "shopCart": {
     "title": "Keranjang Belanja",

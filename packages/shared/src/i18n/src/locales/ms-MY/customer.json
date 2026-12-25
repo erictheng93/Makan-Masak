@@ -636,7 +636,10 @@
     "pageInfo": "Halaman {current} / {total} ({count} rekod)",
     "confirmCancelOrder": "Adakah anda pasti mahu membatalkan pesanan ini?",
     "confirmLogout": "Adakah anda pasti mahu log keluar?",
-    "customerCancelled": "Pelanggan membatalkan"
+    "customerCancelled": "Pelanggan membatalkan",
+    "loadFailed": "Pesanan tidak dapat dimuatkan",
+    "loadFailedDesc": "Semak sambungan anda dan cuba lagi.",
+    "noMatches": "Tiada pesanan sepadan dengan tapisan"
   },
   "shopCart": {
     "title": "Troli Beli-belah",

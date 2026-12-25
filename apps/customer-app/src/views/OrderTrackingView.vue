@@ -215,6 +215,7 @@ import { orderApi } from "@/services/orderApi";
 import { hasCustomerAccessToken } from "@/services/customerAccessToken";
 import { formatDateTime } from "@/utils/format";
 import { useCurrency } from "@/composables/useCurrency";
+import { orderFulfillment } from "@/utils/order-fulfillment";
 import { isRecord } from "@/utils/unknown";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import { ExclamationTriangleIcon } from "@heroicons/vue/24/outline";
@@ -488,17 +489,12 @@ const statusOrder = [
 ];
 const knownStatuses = [...statusOrder, "cancelled", "refunded"];
 
-/** How the food reaches the diner; the last steps are worded by it. */
-const fulfillment = computed(() => {
-  const type: string | undefined =
-    order.value?.fulfillmentType ?? order.value?.deliveryInfo?.type;
-  if (type === "delivery") return "delivery";
-  if (type === "takeaway" || type === "pickup") return "takeaway";
-  if (type) return "dineIn";
-  return props.isShopOrder || order.value?.orderType === "shop"
-    ? "takeaway"
-    : "dineIn";
-});
+// A shop URL says takeaway even before the order has said anything.
+const fulfillment = computed(() =>
+  orderFulfillment(
+    props.isShopOrder ? { orderType: "shop", ...order.value } : order.value,
+  ),
+);
 const onItsWay = computed(
   () => fulfillment.value === "delivery" && !!order.value?.deliveryStartTime,
 );

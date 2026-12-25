@@ -636,7 +636,10 @@
     "pageInfo": "Trang {current} / {total} ({count} bản ghi)",
     "confirmCancelOrder": "Bạn có chắc chắn muốn hủy đơn hàng này?",
     "confirmLogout": "Bạn có chắc chắn muốn đăng xuất?",
-    "customerCancelled": "Khách hàng chủ động hủy"
+    "customerCancelled": "Khách hàng chủ động hủy",
+    "loadFailed": "Không tải được đơn hàng",
+    "loadFailedDesc": "Kiểm tra kết nối rồi thử lại.",
+    "noMatches": "Không có đơn nào khớp bộ lọc"
   },
   "shopCart": {
     "title": "Giỏ hàng",

@@ -611,7 +611,7 @@
     "allStatus": "全部状态",
     "statusPending": "待确认",
     "statusConfirmed": "已确认",
-    "statusPreparing": "准备中",
+    "statusPreparing": "制作中",
     "statusCompleted": "已完成",
     "statusServed": "已送达",
     "statusPaid": "已付款",
@@ -636,7 +636,10 @@
     "pageInfo": "第 {current} / {total} 页（共 {count} 笔）",
     "confirmCancelOrder": "确定要取消这个订单吗？",
     "confirmLogout": "确定要退出登录吗？",
-    "customerCancelled": "客户主动取消"
+    "customerCancelled": "客户主动取消",
+    "loadFailed": "无法载入订单",
+    "loadFailedDesc": "请检查网络后再试一次。",
+    "noMatches": "没有符合条件的订单"
   },
   "shopCart": {
     "title": "购物车",
