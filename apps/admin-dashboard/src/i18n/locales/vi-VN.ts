@@ -6509,7 +6509,6 @@ const viVN: Messages = {
   subscriptions: {
     active: "Đang hoạt động",
     billingUntil: "Thanh toán cho đến khi",
-    confirmDeactivateMessage: "Cửa hàng sau sẽ mất quyền truy cập hệ thống.",
     addSubscription: "Thêm đăng ký",
     empty: "Trống",
     deactivate: "Vô hiệu hóa",
@@ -6522,6 +6521,7 @@ const viVN: Messages = {
       restaurantIdPlaceholder: "Nhập id nhà hàng",
       trialEndsAt: "Thử nghiệm kết thúc lúc",
       restaurantIdRequired: "Yêu cầu ID nhà hàng",
+      creating: "Đang tạo…",
     },
     inactive: "Không hoạt động",
     moduleNames: {
@@ -6541,7 +6541,6 @@ const viVN: Messages = {
       staff_management: "Quản lý nhân sự",
     },
     loadError: "Lỗi tải",
-    modules: "Mô-đun",
     tabs: { subscriptions: "Gói đăng ký", usage: "Mức sử dụng" },
     searchPlaceholder: "Tìm theo tên hoặc ID cửa hàng",
     noMatches: "Không có gói đăng ký nào phù hợp",
@@ -6575,6 +6574,25 @@ const viVN: Messages = {
     title: "Quản lý đăng ký",
     trialEndsAt: "Thử nghiệm kết thúc lúc",
     subtitle: "Quản lý gói dịch vụ và quyền sử dụng mô-đun của từng cửa hàng.",
+    deactivateMessage:
+      "Sau khi tạm ngưng, {shop} sẽ không thể sử dụng hệ thống.",
+    clearFilters: "Xóa bộ lọc",
+    moduleCount: "Mô-đun {count} / {total}",
+    modulesTitle: "Mô-đun của {shop}",
+    moduleSource: {
+      included: "Có trong gói",
+      notIncluded: "Không có trong gói",
+      manualOn: "Được bật thủ công",
+      manualOff: "Đã tắt thủ công",
+    },
+    enableModule: {
+      title: "Bật mô-đun",
+      message: "{shop} sẽ dùng được {module}.",
+    },
+    disableModule: {
+      title: "Tắt mô-đun",
+      message: "{shop} sẽ không dùng được {module} nữa.",
+    },
   },
   usage: {
     selectRestaurant: "Chọn nhà hàng",

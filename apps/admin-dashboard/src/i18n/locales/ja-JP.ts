@@ -6514,7 +6514,6 @@ const jaJP: Messages = {
     addSubscription: "サブスクリプションの追加",
     active: "アクティブ",
     billingUntil: "請求期限",
-    confirmDeactivateMessage: "以下の店舗はシステムを利用できなくなります。",
     form: {
       createError: "登録に失敗しました。もう一度お試しください。",
       restaurantId: "レストランID",
@@ -6523,6 +6522,7 @@ const jaJP: Messages = {
       planTier: "プラン階層",
       restaurantIdRequired: "レストランIDが必要です",
       trialEndsAt: "トライアル終了日",
+      creating: "作成中…",
     },
     confirmDeactivateTitle: "サブスクリプションを無効にしますか？",
     empty: "空の",
@@ -6577,8 +6577,26 @@ const jaJP: Messages = {
     },
     title: "サブスクリプション管理",
     subtitle: "各店舗のプランとモジュールの利用権限を管理します。",
-    modules: "モジュール",
     trialEndsAt: "トライアル終了日",
+    deactivateMessage:
+      "停止すると、「{shop}」はシステムを利用できなくなります。",
+    clearFilters: "絞り込みを解除",
+    moduleCount: "モジュール {count} / {total}",
+    modulesTitle: "「{shop}」の機能モジュール",
+    moduleSource: {
+      included: "プランに含まれています",
+      notIncluded: "プラン対象外",
+      manualOn: "手動でオン",
+      manualOff: "手動でオフ",
+    },
+    enableModule: {
+      title: "モジュールをオンにする",
+      message: "「{shop}」で「{module}」が使えるようになります。",
+    },
+    disableModule: {
+      title: "モジュールをオフにする",
+      message: "「{shop}」で「{module}」が使えなくなります。",
+    },
   },
   usage: {
     selectRestaurant: "店舗を選択",

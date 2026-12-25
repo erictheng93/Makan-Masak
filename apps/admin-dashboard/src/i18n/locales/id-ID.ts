@@ -6552,7 +6552,6 @@ const idID: Messages = {
     addSubscription: "Tambahkan Langganan",
     billingUntil: "Penagihan Sampai",
     confirmDeactivateTitle: "Nonaktifkan langganan?",
-    confirmDeactivateMessage: "Toko berikut akan kehilangan akses ke sistem.",
     empty: "Kosong",
     form: {
       planTier: "Tingkat Paket",
@@ -6562,6 +6561,7 @@ const idID: Messages = {
       restaurantIdPlaceholder: "Masukkan id restoran",
       trialEndsAt: "Uji Coba Berakhir Pada",
       restaurantIdRequired: "ID Restoran Diperlukan",
+      creating: "Membuat…",
     },
     deactivate: "Menonaktifkan",
     inactive: "Tidak aktif",
@@ -6582,7 +6582,6 @@ const idID: Messages = {
       inventory: "Inventaris",
       staff_management: "Manajemen Staf",
     },
-    modules: "Modul",
     tabs: { subscriptions: "Langganan", usage: "Pemakaian" },
     searchPlaceholder: "Cari nama atau ID toko",
     noMatches: "Tidak ada langganan yang cocok",
@@ -6617,6 +6616,25 @@ const idID: Messages = {
     title: "Kelola langganan",
     subtitle: "Kelola paket dan akses modul setiap toko.",
     trialEndsAt: "Uji Coba Berakhir Pada",
+    deactivateMessage:
+      "Setelah dinonaktifkan, {shop} tidak bisa lagi memakai sistem.",
+    clearFilters: "Hapus filter",
+    moduleCount: "Modul {count} / {total}",
+    modulesTitle: "Modul untuk {shop}",
+    moduleSource: {
+      included: "Termasuk dalam paket",
+      notIncluded: "Tidak termasuk paket",
+      manualOn: "Diaktifkan manual",
+      manualOff: "Dimatikan manual",
+    },
+    enableModule: {
+      title: "Aktifkan modul",
+      message: "{shop} akan bisa memakai {module}.",
+    },
+    disableModule: {
+      title: "Matikan modul",
+      message: "{shop} tidak akan bisa memakai {module} lagi.",
+    },
   },
   usage: {
     selectRestaurant: "Pilih restoran",

@@ -6515,7 +6515,6 @@ const enUS: Messages = {
     active: "Active",
     addSubscription: "Add Subscription",
     billingUntil: "Billing Until",
-    confirmDeactivateMessage: "Deactivation blocks access to the system for",
     form: {
       createError: "Could not create the subscription. Please try again.",
       planTier: "Plan Tier",
@@ -6524,6 +6523,7 @@ const enUS: Messages = {
       restaurantId: "Restaurant ID",
       trialEndsAt: "Trial Ends At",
       restaurantIdPlaceholder: "Enter restaurant id",
+      creating: "Creating…",
     },
     confirmDeactivateTitle: "Deactivate subscription?",
     empty: "Empty",
@@ -6579,7 +6579,24 @@ const enUS: Messages = {
     title: "Subscriptions",
     subtitle: "Manage plans and module access for all shops.",
     trialEndsAt: "Trial Ends At",
-    modules: "Modules",
+    deactivateMessage: "Once deactivated, {shop} can no longer use the system.",
+    clearFilters: "Clear filters",
+    moduleCount: "Modules {count} / {total}",
+    modulesTitle: "Modules for {shop}",
+    moduleSource: {
+      included: "Included in the plan",
+      notIncluded: "Not in the plan",
+      manualOn: "Switched on by hand",
+      manualOff: "Switched off by hand",
+    },
+    enableModule: {
+      title: "Switch on module",
+      message: "{shop} will be able to use {module}.",
+    },
+    disableModule: {
+      title: "Switch off module",
+      message: "{shop} will no longer be able to use {module}.",
+    },
   },
   usage: {
     selectRestaurant: "Select a restaurant",
