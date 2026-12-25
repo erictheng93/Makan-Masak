@@ -1886,6 +1886,7 @@ const idID: Messages = {
     noBalancesHint:
       "Akan muncul setelah manajer menyiapkan jenis cuti dan memberikan jatah tahunan",
     cancellationReason: "Alasan pembatalan",
+    noTypes: "Belum bisa mengajukan cuti sampai manajer membuat jenis cuti.",
   },
   myShifts: {
     title: "Shift Saya",

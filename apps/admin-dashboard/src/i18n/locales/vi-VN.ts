@@ -1769,6 +1769,7 @@ const viVN: Messages = {
     noBalancesHint:
       "Sẽ hiển thị sau khi quản lý thiết lập loại phép và cấp phép năm",
     cancellationReason: "Lý do huỷ",
+    noTypes: "Chưa thể xin nghỉ cho đến khi quản lý tạo loại nghỉ.",
   },
   myShifts: {
     title: "Ca của tôi",

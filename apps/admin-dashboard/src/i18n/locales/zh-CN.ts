@@ -1739,6 +1739,7 @@ const zhCN: Messages = {
     noBalances: "尚未有假期余额",
     noBalancesHint: "店长设置假别并发放年度假期后会显示在这里",
     cancellationReason: "取消原因",
+    noTypes: "店长尚未建立假别，暂时不能申请请假。",
   },
   myShifts: {
     title: "我的班表",

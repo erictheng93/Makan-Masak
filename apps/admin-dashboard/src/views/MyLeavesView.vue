@@ -1,106 +1,94 @@
 <template>
   <div class="ui-page max-w-3xl">
-    <!-- Page header -->
     <header class="ui-page-heading">
-      <div>
-        <h1>
-          {{ t("leaves.myLeaves") }}
-        </h1>
-        <p>
-          {{ t("myLeaves.subtitle") }}
-        </p>
-      </div>
+      <h1>{{ t("leaves.myLeaves") }}</h1>
       <!-- Disabled rather than opening a dialog whose type selector would be
-             empty: leave type is required there, so the submit button could
-             never enable and the dialog gave no clue why (#307). -->
+           empty: leave type is required there, so the submit button could
+           never enable and the dialog gave no clue why (#307). -->
       <button
+        type="button"
         data-testid="my-leaves-apply"
         :disabled="loading || leaveTypes.length === 0"
-        :title="leaveTypes.length === 0 ? t('leaves.manage.noTypesHint') : ''"
+        :aria-describedby="noTypes ? 'my-leaves-apply-reason' : undefined"
         class="btn-primary"
         @click="showRequestDialog = true"
       >
         {{ t("leaves.request.new") }}
       </button>
+      <p>{{ t("myLeaves.subtitle") }}</p>
+      <p v-if="noTypes" id="my-leaves-apply-reason">
+        {{ t("myLeaves.noTypes") }}
+      </p>
     </header>
 
     <!-- Page-level error (module gate, session, network) -->
     <div
       v-if="loadError"
       data-testid="my-leaves-error"
-      class="ui-panel flex items-start gap-3 p-5"
+      role="alert"
+      class="ui-panel flex flex-wrap items-center justify-between gap-3 p-4"
     >
-      <ExclamationTriangleIcon class="h-5 w-5 shrink-0 text-ios-red" />
-      <div class="flex-1">
-        <p class="text-sm font-semibold text-ios-text">{{ loadError }}</p>
-        <button class="btn-primary mt-3" @click="loadAll">
-          {{ t("leaves.manage.retry") }}
-        </button>
-      </div>
+      <p class="text-sm text-ios-red">{{ loadError }}</p>
+      <button type="button" class="btn-secondary" @click="loadAll">
+        {{ t("leaves.manage.retry") }}
+      </button>
     </div>
 
     <!-- ── My leave balances ────────────────────────────── -->
-    <section>
-      <h2
-        class="mb-2 px-1 text-xs font-semibold uppercase tracking-wide text-ios-secondary"
-      >
+    <section class="ui-panel">
+      <h2 class="p-4 text-base font-semibold">
         {{ t("leaves.balance.title") }}
       </h2>
 
-      <div v-if="loading" class="ui-panel p-8">
-        <p class="text-center text-sm text-ios-secondary">
-          {{ t("myShifts.loading") }}
-        </p>
+      <div
+        v-if="loading && !balances.length"
+        class="space-y-3 p-4 pt-0"
+        role="status"
+        :aria-label="t('common.loading')"
+      >
+        <div v-for="n in 2" :key="n" class="ui-skeleton h-12" />
       </div>
 
       <div
         v-else-if="balances.length === 0"
         data-testid="my-leaves-no-balances"
-        class="ui-panel p-8 text-center"
+        class="ui-empty-state"
       >
-        <CalendarIcon class="mx-auto h-10 w-10 text-ios-tertiary" />
-        <p class="mt-3 text-sm font-semibold text-ios-text">
-          {{ t("myLeaves.noBalances") }}
-        </p>
-        <p class="mt-1 text-sm text-ios-secondary">
-          {{ t("myLeaves.noBalancesHint") }}
-        </p>
+        <CalendarIcon aria-hidden="true" />
+        <h3>{{ t("myLeaves.noBalances") }}</h3>
+        <p>{{ t("myLeaves.noBalancesHint") }}</p>
       </div>
 
-      <ul v-else class="grid gap-3 sm:grid-cols-2">
+      <ul v-else class="divide-y divide-ios-separator">
         <li
           v-for="balance in balances"
           :key="balance.id"
           data-testid="my-leave-balance"
-          class="ui-panel p-5"
+          class="flex items-center justify-between gap-3 p-4"
         >
-          <div class="flex items-center gap-2">
-            <span class="text-sm font-semibold text-ios-text">
+          <div class="min-w-0">
+            <p class="text-sm font-semibold">
               {{ balance.leaveType?.name || t("leaves.balance.unknownType") }}
-            </span>
-            <span
-              v-if="balance.leaveType?.isPaid"
-              class="ml-auto rounded-full bg-ios-green-soft px-2 py-0.5 text-xs font-semibold text-ios-green-deep"
-            >
-              {{ t("employees.leave.paid") }}
-            </span>
+              <span
+                v-if="balance.leaveType?.isPaid"
+                class="badge ms-1 align-middle"
+              >
+                {{ t("employees.leave.paid") }}
+              </span>
+            </p>
+            <p class="text-xs text-ios-secondary">
+              {{ t("leaves.balance.used") }}: {{ balance.usedDays }}
+              <span v-if="balance.pendingDays > 0" class="text-ios-orange">
+                · {{ t("leaves.balance.pending") }}: {{ balance.pendingDays }}
+              </span>
+            </p>
           </div>
-
-          <p class="mt-3 flex items-baseline gap-1">
-            <span class="text-2xl font-bold text-ios-blue">
+          <p class="shrink-0 tabular-nums">
+            <span class="text-2xl font-semibold">
               {{ balance.remainingDays }}
             </span>
             <span class="text-sm text-ios-secondary">
               / {{ balance.totalDays }} {{ t("leaves.balance.days") }}
-            </span>
-          </p>
-
-          <p class="mt-2 flex gap-3 text-xs text-ios-secondary">
-            <span>
-              {{ t("leaves.balance.used") }}: {{ balance.usedDays }}
-            </span>
-            <span v-if="balance.pendingDays > 0" class="text-ios-orange-deep">
-              {{ t("leaves.balance.pending") }}: {{ balance.pendingDays }}
             </span>
           </p>
         </li>
@@ -108,85 +96,70 @@
     </section>
 
     <!-- ── My leave requests ────────────────────────────── -->
-    <section>
-      <h2
-        class="mb-2 px-1 text-xs font-semibold uppercase tracking-wide text-ios-secondary"
-      >
+    <section class="ui-panel">
+      <h2 class="p-4 text-base font-semibold">
         {{ t("leaves.request.myRequests") }}
       </h2>
 
-      <div
+      <p
         v-if="!loading && myRequests.length === 0"
         data-testid="my-leaves-empty"
-        class="ui-panel p-8 text-center"
+        class="p-4 pt-0 text-sm text-ios-secondary"
       >
-        <p class="text-sm text-ios-secondary">
-          {{ t("leaves.list.noRequests") }}
-        </p>
-      </div>
+        {{ t("leaves.list.noRequests") }}
+      </p>
 
-      <ul v-else-if="!loading" class="space-y-3">
+      <ul v-else class="divide-y divide-ios-separator">
         <li
           v-for="request in myRequests"
           :key="request.id"
           data-testid="my-leave-request"
           :data-status="request.status"
-          class="ui-panel p-5"
+          class="p-4"
         >
-          <div class="flex flex-wrap items-center gap-2">
-            <span
-              class="rounded-full bg-ios-blue-soft px-3 py-1 text-xs font-semibold text-ios-blue-deep"
-            >
+          <div class="flex items-center justify-between gap-3">
+            <span class="min-w-0 text-sm font-semibold">
               {{ request.leaveType?.name || t("leaves.balance.unknownType") }}
             </span>
-            <span
-              class="rounded-full px-3 py-1 text-xs font-semibold"
-              :class="statusPillClass(request.status)"
-            >
+            <span :class="leaveStatusBadge(request.status)">
               {{ t(`leaves.status.${request.status}`) }}
             </span>
-            <span class="ml-auto text-xs text-ios-secondary">
-              {{ formatDateRange(request.startDate, request.endDate) }} ·
-              {{ request.totalDays }} {{ t("leaves.balance.days") }}
-            </span>
           </div>
-
-          <p class="mt-3 text-sm leading-relaxed text-ios-text">
+          <p class="text-xs text-ios-secondary">
+            {{ formatDateRange(request.startDate, request.endDate) }} ·
+            {{ request.totalDays }} {{ t("leaves.balance.days") }}
+          </p>
+          <p class="mt-1 text-sm [overflow-wrap:anywhere]">
             {{ request.reason }}
           </p>
-
-          <p
-            v-if="request.rejectionReason"
-            class="mt-2 text-sm text-ios-red-deep"
-          >
+          <p v-if="request.rejectionReason" class="mt-1 text-sm text-ios-red">
             {{ t("myShifts.rejectionReason") }}: {{ request.rejectionReason }}
           </p>
           <p
             v-if="request.cancellationReason"
-            class="mt-2 text-sm text-ios-secondary"
+            class="mt-1 text-sm text-ios-secondary"
           >
             {{ t("myLeaves.cancellationReason") }}:
             {{ request.cancellationReason }}
           </p>
 
           <!-- Cancel: a reason is mandatory (cancelLeaveRequestSchema), so
-                 the input is the action rather than a follow-up prompt. -->
+               the input is the action rather than a follow-up prompt. -->
           <template v-if="canCancel(request)">
             <button
               v-if="cancellingId !== request.id"
+              type="button"
               data-testid="my-leave-cancel-open"
-              class="btn-secondary text-ios-red mt-4"
+              class="btn-ghost btn-sm -ms-3.5 mt-1 text-ios-red"
               @click="openCancel(request.id)"
             >
               {{ t("myLeaves.cancelRequest") }}
             </button>
 
-            <div v-else class="mt-4 space-y-2">
-              <label
-                :for="`cancel-reason-${request.id}`"
-                class="block text-sm font-medium text-ios-text"
-                >{{ t("leaveActions.cancelReasonPrompt") }}</label
-              >
+            <div v-else class="mt-3">
+              <label :for="`cancel-reason-${request.id}`" class="label">
+                {{ t("leaveActions.cancelReasonPrompt") }}
+              </label>
               <input
                 :id="`cancel-reason-${request.id}`"
                 v-model="cancelReason"
@@ -197,7 +170,6 @@
                 type="text"
                 maxlength="500"
                 data-testid="my-leave-cancel-reason"
-                :placeholder="t('leaveActions.cancelReasonPrompt')"
                 class="w-full"
                 @keydown.enter="submitCancel"
                 @keydown.esc="closeCancel"
@@ -206,21 +178,26 @@
                 v-if="cancelError"
                 :id="`cancel-error-${request.id}`"
                 role="alert"
-                class="text-sm text-ios-red-deep"
+                class="ui-field-error"
               >
                 {{ cancelError }}
               </p>
-              <div class="flex gap-2">
+              <div class="mt-2 flex justify-end gap-2">
                 <button
+                  type="button"
+                  class="btn-ghost btn-sm"
+                  @click="closeCancel"
+                >
+                  {{ t("myLeaves.dismiss") }}
+                </button>
+                <button
+                  type="button"
                   data-testid="my-leave-cancel-confirm"
                   :disabled="submitting || !cancelReason.trim()"
-                  class="btn-danger flex-1"
+                  class="btn-danger btn-sm"
                   @click="submitCancel"
                 >
                   {{ t("myLeaves.confirmCancel") }}
-                </button>
-                <button class="btn-ghost" @click="closeCancel">
-                  {{ t("myLeaves.dismiss") }}
                 </button>
               </div>
             </div>
@@ -233,6 +210,7 @@
       :is-open="showRequestDialog"
       :leave-types="leaveTypes"
       :balances="balances"
+      :submitting="filing"
       @close="showRequestDialog = false"
       @submit="submitRequest"
     />
@@ -259,10 +237,8 @@
 import { fetchAllPages } from "@/utils/fetchAllPages";
 import { computed, onMounted, ref } from "vue";
 import { useToast } from "vue-toastification";
-import {
-  CalendarIcon,
-  ExclamationTriangleIcon,
-} from "@heroicons/vue/24/outline";
+import { CalendarIcon } from "@heroicons/vue/24/outline";
+import { leaveStatusBadge } from "@/components/leaves/leaveStatus";
 import { useI18n } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
 import { useDateFormatter } from "@/composables/useDateFormatter";
@@ -281,6 +257,7 @@ const loading = ref(true);
 const loadError = ref("");
 const submitting = ref(false);
 const showRequestDialog = ref(false);
+const filing = ref(false);
 
 const leaveTypes = ref<Awaited<ReturnType<typeof leavesService.getLeaveTypes>>>(
   [],
@@ -292,6 +269,7 @@ const cancellingId = ref<number | null>(null);
 const cancelReason = ref("");
 const cancelError = ref("");
 
+const noTypes = computed(() => !loading.value && !leaveTypes.value.length);
 const restaurantId = computed(() => authStore.restaurantId || "");
 const employeeId = computed(() => authStore.user?.id ?? "");
 
@@ -312,19 +290,6 @@ function today(): string {
 function canCancel(request: LeaveRequest): boolean {
   if (request.status === "pending") return true;
   return request.status === "approved" && request.startDate > today();
-}
-
-function statusPillClass(status: LeaveRequest["status"]): string {
-  switch (status) {
-    case "approved":
-      return "bg-ios-green-soft text-ios-green-deep";
-    case "rejected":
-      return "bg-ios-red-soft text-ios-red-deep";
-    case "cancelled":
-      return "bg-ios-bg text-ios-secondary";
-    default:
-      return "bg-ios-orange-soft text-ios-orange-deep";
-  }
 }
 
 async function loadAll() {
@@ -371,12 +336,14 @@ async function loadAll() {
 }
 
 async function submitRequest(formData: LeaveRequestFormData) {
+  if (filing.value) return;
   const leaveTypeId = Number(formData.leaveTypeId);
   if (!Number.isFinite(leaveTypeId)) {
     toast.error(t("leaves.manage.selectValidType"));
     return;
   }
 
+  filing.value = true;
   try {
     await leavesService.createRequest(restaurantId.value, {
       leaveTypeId,
@@ -401,6 +368,8 @@ async function submitRequest(formData: LeaveRequestFormData) {
         fallbackKey: "leaves.messages.submitFailed",
       }).message,
     );
+  } finally {
+    filing.value = false;
   }
 }
 

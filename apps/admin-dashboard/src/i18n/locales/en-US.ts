@@ -1870,6 +1870,7 @@ const enUS: Messages = {
     noBalancesHint:
       "Balances appear here once your manager sets up leave types and grants the year's allowance",
     cancellationReason: "Cancellation reason",
+    noTypes: "You cannot request leave until a manager sets up leave types.",
   },
   myShifts: {
     title: "My Shifts",

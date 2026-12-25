@@ -1767,6 +1767,7 @@ const jaJP: Messages = {
     noBalances: "休暇残日数がまだありません",
     noBalancesHint: "店長が休暇種別を設定し、年度分を付与すると表示されます",
     cancellationReason: "取消理由",
+    noTypes: "管理者が休暇種別を作成するまで申請できません。",
   },
   myShifts: {
     title: "マイシフト",

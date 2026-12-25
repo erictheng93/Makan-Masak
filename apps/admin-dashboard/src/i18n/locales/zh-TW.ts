@@ -1920,6 +1920,7 @@ const zhTWCore = {
     noBalances: "尚未有假期餘額",
     noBalancesHint: "店長設定假別並發放年度假期後會顯示在這裡",
     cancellationReason: "取消原因",
+    noTypes: "店長尚未建立假別，暫時不能申請請假。",
   },
   myShifts: {
     title: "我的班表",
