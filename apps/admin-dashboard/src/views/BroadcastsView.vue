@@ -1,25 +1,17 @@
 <template>
-  <div class="ui-page max-w-4xl">
+  <div class="ui-page">
     <header class="ui-page-heading">
-      <h1>
-        {{ t("broadcasts.title") }}
-      </h1>
-      <p>
-        {{ t("broadcasts.description") }}
-      </p>
+      <h1>{{ t("broadcasts.title") }}</h1>
+      <p>{{ t("broadcasts.description") }}</p>
     </header>
 
     <div
       v-if="!restaurantId"
       data-testid="broadcast-no-restaurant"
-      class="ui-panel p-10 text-center"
+      class="ui-panel ui-empty-state"
     >
-      <p class="text-sm font-semibold text-ios-text">
-        {{ t("broadcasts.errors.noRestaurant") }}
-      </p>
-      <p class="mt-2 text-sm text-ios-text/70">
-        {{ t("nav.restaurantContextHint") }}
-      </p>
+      <h2>{{ t("broadcasts.errors.noRestaurant") }}</h2>
+      <p>{{ t("nav.restaurantContextHint") }}</p>
     </div>
 
     <BroadcastComposer

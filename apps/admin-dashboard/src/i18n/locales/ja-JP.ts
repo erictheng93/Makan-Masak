@@ -2079,9 +2079,6 @@ const jaJP: Messages = {
       empty: "まだ送信したプッシュ通知はありません。",
       sentAt: "送信日時 {time}",
       linkLabel: "リンク",
-      pagination: "{page} / {totalPages} ページ · 全 {total} 件",
-      prev: "前へ",
-      next: "次へ",
     },
     errors: {
       noRestaurant: "先に送信する店舗を選択してください。",

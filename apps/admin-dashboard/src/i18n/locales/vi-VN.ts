@@ -2080,9 +2080,6 @@ const viVN: Messages = {
       empty: "Chưa gửi tin đẩy nào.",
       sentAt: "Gửi lúc {time}",
       linkLabel: "Liên kết",
-      pagination: "Trang {page} / {totalPages} · tổng {total} tin",
-      prev: "Trước",
-      next: "Sau",
     },
     errors: {
       noRestaurant: "Hãy chọn cửa hàng để gửi trước.",

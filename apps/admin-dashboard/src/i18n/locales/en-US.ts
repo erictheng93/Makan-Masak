@@ -2182,9 +2182,6 @@ const enUS: Messages = {
       empty: "No push has been sent yet.",
       sentAt: "Sent {time}",
       linkLabel: "Link",
-      pagination: "Page {page} of {totalPages} · {total} in total",
-      prev: "Previous",
-      next: "Next",
     },
     errors: {
       noRestaurant: "Pick a shop to send from first.",

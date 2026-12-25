@@ -2039,9 +2039,6 @@ const zhCN: Messages = {
       empty: "还没有发送过推送。",
       sentAt: "发送时间 {time}",
       linkLabel: "链接",
-      pagination: "第 {page} / {totalPages} 页 · 共 {total} 条",
-      prev: "上一页",
-      next: "下一页",
     },
     errors: {
       noRestaurant: "请先选择要推送的店铺。",

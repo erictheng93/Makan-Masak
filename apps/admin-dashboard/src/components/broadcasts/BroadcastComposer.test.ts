@@ -66,6 +66,7 @@ function listResult(rows: BroadcastHistoryItem[] = []): BroadcastListResult {
 async function mountMarket(scopeId = "market-1"): Promise<VueWrapper> {
   const wrapper = mount(BroadcastComposer, {
     props: { scopeType: "market", scopeId },
+    global: { stubs: { teleport: true } },
   });
   await flushPromises();
   return wrapper;

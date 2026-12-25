@@ -2221,9 +2221,6 @@ const zhTWCore = {
       empty: "還沒有發送過推播。",
       sentAt: "發送時間 {time}",
       linkLabel: "連結",
-      pagination: "第 {page} / {totalPages} 頁 · 共 {total} 則",
-      prev: "上一頁",
-      next: "下一頁",
     },
     errors: {
       noRestaurant: "請先選擇要推播的店家。",

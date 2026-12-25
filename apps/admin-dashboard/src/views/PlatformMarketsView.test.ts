@@ -2203,7 +2203,10 @@ describe("PlatformMarketsView", () => {
   // per-market action column, and market broadcasts are role 0 like the rest of
   // it — a second page would duplicate the list to host one button.
   it("opens a per-market broadcast composer and sends as that market", async () => {
-    const wrapper = mount(PlatformMarketsView);
+    const wrapper = mount(PlatformMarketsView, {
+      // The composer's confirm step is an AppDialog, which teleports.
+      global: { stubs: { teleport: true } },
+    });
     await flushPromises();
 
     expect(

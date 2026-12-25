@@ -2200,9 +2200,6 @@ const idID: Messages = {
       empty: "Belum ada pesan dorong yang dikirim.",
       sentAt: "Dikirim {time}",
       linkLabel: "Tautan",
-      pagination: "Halaman {page} dari {totalPages} · total {total}",
-      prev: "Sebelumnya",
-      next: "Berikutnya",
     },
     errors: {
       noRestaurant: "Pilih dulu toko yang akan mengirim.",
