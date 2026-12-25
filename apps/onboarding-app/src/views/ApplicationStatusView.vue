@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import {
   ArrowPathIcon,
+  CheckIcon,
   CheckCircleIcon,
   ClockIcon,
   XCircleIcon,
@@ -25,17 +26,11 @@ const error = ref<string | null>(null);
 const linkBroken = ref(false);
 const isLoading = ref(false);
 
-const statusIcon = computed(() =>
-  isLoading.value
-    ? "loading"
-    : error.value
-      ? "error"
-      : ["approved", "completed"].includes(application.value?.status || "")
-        ? "success"
-        : application.value?.status === "rejected"
-          ? "rejected"
-          : "clock",
-);
+const outcome = computed(() => {
+  const status = application.value?.status || "";
+  if (["approved", "completed"].includes(status)) return "success";
+  return status === "rejected" ? "rejected" : "clock";
+});
 const applicationId = computed(() => String(route.params.applicationId || ""));
 const applicationSecret = computed(() =>
   getApplicationSecretFromHash(route.hash),
@@ -43,6 +38,25 @@ const applicationSecret = computed(() =>
 const statusLabel = computed(() => {
   const status = application.value?.status || "submitted";
   return t(`status.labels.${status}`);
+});
+
+const STATUS_ICONS = {
+  success: CheckCircleIcon,
+  rejected: XCircleIcon,
+  clock: ClockIcon,
+} as const;
+const BADGES = {
+  success: "badge-success",
+  rejected: "badge-danger",
+  clock: "badge-warning",
+} as const;
+
+// 已送出 → 平台審核 → 開通帳號；`current` 之前的步驟算完成
+const STEPS = ["submitted", "review", "activation"] as const;
+const current = computed(() => {
+  const status = application.value?.status;
+  if (status === "completed") return STEPS.length;
+  return status === "approved" || status === "provisioning" ? 2 : 1;
 });
 
 let requestId = 0;
@@ -79,128 +93,156 @@ async function refresh() {
   }
 }
 
-watch([applicationId, applicationSecret], refresh, { immediate: true });
+watch(
+  [applicationId, applicationSecret],
+  () => {
+    // 換了連結就不能留著上一筆資料
+    application.value = null;
+    refresh();
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
   <div
-    class="onboarding-page ui-page mx-auto max-w-2xl"
+    class="ui-page mx-auto max-w-2xl"
     data-testid="onboarding-application-status"
   >
-    <div class="card text-center">
-      <div
-        :data-status-icon="statusIcon"
-        class="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full"
-        :class="
-          statusIcon === 'success'
-            ? 'bg-green-100'
-            : statusIcon === 'error' || statusIcon === 'rejected'
-              ? 'bg-red-100'
-              : 'bg-primary-100'
-        "
-      >
-        <component
-          :is="
-            statusIcon === 'loading'
-              ? ArrowPathIcon
-              : statusIcon === 'error'
-                ? ExclamationTriangleIcon
-                : statusIcon === 'success'
-                  ? CheckCircleIcon
-                  : statusIcon === 'rejected'
-                    ? XCircleIcon
-                    : ClockIcon
-          "
-          class="h-10 w-10"
-          :class="
-            statusIcon === 'success'
-              ? 'text-green-700'
-              : statusIcon === 'error' || statusIcon === 'rejected'
-                ? 'text-red-700'
-                : 'text-primary-700'
-          "
+    <header class="ui-page-heading">
+      <h1>{{ t("status.title") }}</h1>
+      <p>{{ t("status.subtitle") }}</p>
+    </header>
+
+    <div
+      v-if="isLoading && !application"
+      data-status-icon="loading"
+      role="status"
+      class="space-y-3"
+    >
+      <span class="sr-only">{{ t("status.loading") }}</span>
+      <div class="ui-skeleton h-24" />
+      <div class="ui-skeleton h-32" />
+    </div>
+
+    <div
+      v-else-if="error"
+      data-status-icon="error"
+      class="ui-panel p-4 sm:p-6"
+      role="alert"
+    >
+      <p class="flex items-start gap-2 text-sm">
+        <ExclamationTriangleIcon
+          class="h-5 w-5 shrink-0 text-ios-red"
           aria-hidden="true"
         />
-      </div>
-      <h1 class="mb-2 text-2xl font-bold text-gray-900">
-        {{ t("status.title") }}
-      </h1>
-      <p class="mb-8 text-gray-600">{{ t("status.subtitle") }}</p>
-
-      <div v-if="isLoading" role="status" class="py-8 text-sm text-gray-500">
-        {{ t("status.loading") }}
-      </div>
-
-      <div
-        v-else-if="error"
-        class="rounded-lg border border-red-200 bg-red-50 p-4 text-left text-sm text-red-700"
-        role="alert"
-      >
         {{ error }}
-        <RouterLink
-          v-if="linkBroken"
-          to="/find-application"
-          class="ui-link mt-2"
-          data-testid="status-find-application"
-        >
-          {{ t("findApplication.linkLabel") }}
-        </RouterLink>
-      </div>
+      </p>
+      <RouterLink
+        v-if="linkBroken"
+        to="/find-application"
+        class="ui-link mt-2 inline-flex min-h-11 items-center"
+        data-testid="status-find-application"
+      >
+        {{ t("findApplication.linkLabel") }}
+      </RouterLink>
+    </div>
 
-      <template v-else-if="application">
-        <dl
-          role="status"
-          class="mb-8 space-y-4 rounded-lg bg-gray-50 p-6 text-left text-sm"
-        >
-          <div class="flex justify-between gap-4">
-            <dt class="text-gray-500">{{ t("status.businessName") }}</dt>
-            <dd class="font-medium text-gray-900">
+    <template v-else-if="application">
+      <section class="ui-panel">
+        <dl role="status" class="divide-y divide-ios-separator text-sm">
+          <div class="flex justify-between gap-4 px-4 py-3 sm:px-6">
+            <dt class="shrink-0 text-ios-secondary">
+              {{ t("status.businessName") }}
+            </dt>
+            <dd class="min-w-0 text-end font-medium [overflow-wrap:anywhere]">
               {{ application.businessName }}
             </dd>
           </div>
-          <div class="flex justify-between gap-4">
-            <dt class="text-gray-500">{{ t("status.currentStatus") }}</dt>
-            <dd class="font-medium text-primary-800">{{ statusLabel }}</dd>
+          <div
+            class="flex items-center justify-between gap-4 px-4 py-3 sm:px-6"
+          >
+            <dt class="text-ios-secondary">{{ t("status.currentStatus") }}</dt>
+            <dd
+              class="badge"
+              :class="BADGES[outcome]"
+              :data-status-icon="outcome"
+            >
+              <component
+                :is="STATUS_ICONS[outcome]"
+                class="h-4 w-4"
+                aria-hidden="true"
+              />
+              {{ statusLabel }}
+            </dd>
           </div>
           <div
             v-if="
               application.status === 'rejected' && application.rejectionReason
             "
-            class="space-y-1"
+            class="space-y-1 px-4 py-3 sm:px-6"
           >
-            <dt class="text-gray-500">{{ t("status.rejectionReason") }}</dt>
-            <dd class="text-gray-900">{{ application.rejectionReason }}</dd>
+            <dt class="text-ios-secondary">
+              {{ t("status.rejectionReason") }}
+            </dt>
+            <dd>{{ application.rejectionReason }}</dd>
           </div>
         </dl>
+      </section>
 
-        <p
-          v-if="application.status === 'completed'"
-          class="mb-6 text-left text-sm text-gray-700"
-          data-testid="onboarding-status-completed-hint"
+      <ol
+        v-if="application.status !== 'rejected'"
+        class="ui-panel divide-y divide-ios-separator text-sm"
+      >
+        <li
+          v-for="(step, index) in STEPS"
+          :key="step"
+          class="flex items-center gap-3 px-4 py-3 sm:px-6"
+          :class="index > current && 'text-ios-secondary'"
+          :aria-current="index === current ? 'step' : undefined"
         >
-          {{ t("status.completedHint") }}
-        </p>
-
-        <p class="mb-6 text-sm text-gray-500">{{ t("status.lastUpdated") }}</p>
-      </template>
-
-      <div class="flex flex-col justify-center gap-4 sm:flex-row">
-        <button
-          type="button"
-          class="btn btn-secondary"
-          :disabled="isLoading"
-          @click="refresh"
-        >
-          <ArrowPathIcon
-            class="mr-2 h-4 w-4"
-            :class="{ 'animate-spin': isLoading }"
+          <CheckIcon
+            v-if="index < current"
+            class="h-5 w-5 shrink-0 text-ios-green"
+            aria-hidden="true"
           />
-          {{ t("status.refresh") }}
-        </button>
-        <button type="button" class="btn btn-primary" @click="router.push('/')">
-          {{ t("status.backHome") }}
-        </button>
-      </div>
+          <span v-else class="w-5 shrink-0 text-center tabular-nums">
+            {{ index + 1 }}
+          </span>
+          <span :class="index === current && 'font-semibold'">
+            {{ t(`status.steps.${step}`) }}
+          </span>
+        </li>
+      </ol>
+
+      <p
+        v-if="application.status === 'completed'"
+        class="text-sm"
+        data-testid="onboarding-status-completed-hint"
+      >
+        {{ t("status.completedHint") }}
+      </p>
+
+      <p class="text-xs text-ios-secondary">{{ t("status.lastUpdated") }}</p>
+    </template>
+
+    <div class="flex flex-col gap-3 sm:flex-row">
+      <button
+        type="button"
+        class="btn-secondary"
+        :disabled="isLoading"
+        @click="refresh"
+      >
+        <ArrowPathIcon
+          class="h-4 w-4"
+          :class="{ 'animate-spin': isLoading }"
+          aria-hidden="true"
+        />
+        {{ t("status.refresh") }}
+      </button>
+      <button type="button" class="btn-primary" @click="router.push('/')">
+        {{ t("status.backHome") }}
+      </button>
     </div>
   </div>
 </template>
