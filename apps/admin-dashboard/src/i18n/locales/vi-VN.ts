@@ -6024,6 +6024,7 @@ const viVN: Messages = {
     editSuccess: "Phản hồi đã được cập nhật",
     deleteSuccess: "Phản hồi đã được xóa",
     deleteConfirm: "Xóa phản hồi này và tất cả các trả lời?",
+    deleteReplyConfirm: "Xoá phản hồi này? Không thể khôi phục.",
     confirmDelete: "Xóa",
     subjectLabel: "Tiêu đề",
     typeLabel: "Loại phản hồi",

@@ -6138,6 +6138,7 @@ const zhTWCore = {
     editSuccess: "反饋已更新",
     deleteSuccess: "反饋已刪除",
     deleteConfirm: "確定刪除此反饋及所有回覆？",
+    deleteReplyConfirm: "確定刪除這則回覆？刪除後無法復原。",
     confirmDelete: "刪除",
     subjectLabel: "主旨",
     typeLabel: "反饋類型",

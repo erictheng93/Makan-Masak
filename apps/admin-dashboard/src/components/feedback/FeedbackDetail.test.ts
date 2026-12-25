@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { ref } from "vue";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import FeedbackDetail from "./FeedbackDetail.vue";
 import type { FeedbackItem } from "@/composables/useFeedback";
 
@@ -19,15 +19,19 @@ vi.mock("@/stores/auth", () => ({
   }),
 }));
 
-vi.mock("@/composables/useFeedback", () => ({
-  useFeedback: () => ({
-    addResponse: vi.fn(),
-    updateStatus: vi.fn(),
-    updateResponse: vi.fn(),
-    deleteResponse: vi.fn(),
-    updateFeedback: vi.fn(),
-    deleteFeedback: vi.fn(),
-  }),
+const actions = vi.hoisted(() => ({
+  addResponse: vi.fn(),
+  updateStatus: vi.fn(),
+  updateResponse: vi.fn(),
+  deleteResponse: vi.fn(),
+  updateFeedback: vi.fn(),
+  deleteFeedback: vi.fn(),
+}));
+vi.mock("@/composables/useFeedback", () => ({ useFeedback: () => actions }));
+
+const confirm = vi.hoisted(() => vi.fn());
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
+  useConfirmModal: () => ({ confirm }),
 }));
 
 const baseFeedback: FeedbackItem = {
@@ -79,5 +83,43 @@ describe("FeedbackDetail", () => {
       "https://cdn.example.test/feedback.png",
       "http://cdn.example.test/log.txt",
     ]);
+  });
+
+  beforeEach(() => vi.clearAllMocks());
+
+  it.each([
+    ["feedback.deleteFeedback", "deleteFeedback", [5]],
+    ["feedback.deleteReply", "deleteResponse", [5, 31]],
+  ] as const)("asks before %s", async (label, action, args) => {
+    const wrapper = mount(FeedbackDetail, {
+      props: {
+        feedback: {
+          ...baseFeedback,
+          responses: [
+            {
+              id: 31,
+              feedbackId: 5,
+              userId: baseFeedback.userId,
+              message: "Looking at it",
+              isInternal: false,
+              createdAt: baseFeedback.createdAt,
+            },
+          ],
+        },
+      },
+    });
+    const button = wrapper.get(`button[aria-label="${label}"]`);
+
+    confirm.mockResolvedValueOnce(false);
+    await button.trigger("click");
+    await flushPromises();
+    expect(actions[action]).not.toHaveBeenCalled();
+
+    confirm.mockResolvedValueOnce(true);
+    await button.trigger("click");
+    await flushPromises();
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(actions[action]).toHaveBeenCalledOnce();
+    expect(actions[action]).toHaveBeenCalledWith(...args);
   });
 });

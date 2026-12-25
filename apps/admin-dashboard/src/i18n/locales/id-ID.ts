@@ -6064,6 +6064,7 @@ const idID: Messages = {
     editSuccess: "Umpan balik diperbarui",
     deleteSuccess: "Umpan balik dihapus",
     deleteConfirm: "Hapus umpan balik ini dan semua balasannya?",
+    deleteReplyConfirm: "Hapus balasan ini? Tidak bisa dikembalikan.",
     confirmDelete: "Hapus",
     subjectLabel: "Subjek",
     typeLabel: "Jenis umpan balik",

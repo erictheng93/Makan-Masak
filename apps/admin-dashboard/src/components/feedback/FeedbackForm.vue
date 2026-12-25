@@ -1,81 +1,58 @@
 <template>
-  <div class="ui-panel p-6">
-    <h3 class="text-lg font-semibold text-ios-text mb-5">
-      {{ t("feedback.form.title") }}
-    </h3>
-
-    <form class="space-y-5" @submit.prevent="handleSubmit">
-      <!-- Category -->
-      <div>
-        <label class="block text-sm font-medium text-ios-text mb-2">
-          {{ t("feedback.form.category") }}
-          <span class="text-ios-red">*</span>
-        </label>
+  <AppDialog
+    open
+    :title="t('feedback.form.title')"
+    size="lg"
+    form
+    persistent
+    @close="$emit('cancel')"
+    @submit="handleSubmit"
+  >
+    <div class="space-y-5">
+      <fieldset>
+        <legend class="label">{{ t("feedback.form.category") }}</legend>
         <div class="flex flex-wrap gap-2">
           <button
             v-for="cat in categories"
             :key="cat.value"
             type="button"
-            class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all duration-200"
+            class="btn-secondary btn-sm"
             :class="
-              form.category === cat.value
-                ? 'bg-ios-blue text-white shadow-sm'
-                : 'bg-gray-100 text-ios-text/85 hover:bg-gray-200'
+              form.category === cat.value &&
+              'ring-2 ring-primary-600 text-primary-600'
             "
+            :aria-pressed="form.category === cat.value"
             :data-testid="`feedback-category-${cat.value}`"
             @click="form.category = cat.value"
           >
-            <component :is="cat.icon" class="w-3.5 h-3.5" />
+            <component :is="cat.icon" class="h-4 w-4" aria-hidden="true" />
             {{ t(`feedback.categories.${cat.value}`) }}
           </button>
         </div>
-      </div>
+      </fieldset>
 
-      <!-- Priority & Module row -->
-      <div class="grid grid-cols-2 gap-4">
-        <div>
-          <label class="block text-sm font-medium text-ios-text mb-2">
-            {{ t("feedback.form.priority") }}
-          </label>
-          <div class="flex items-center gap-5">
+      <div class="grid gap-5 sm:grid-cols-2">
+        <fieldset class="min-w-0">
+          <legend class="label">{{ t("feedback.form.priority") }}</legend>
+          <div class="ui-tabs">
             <button
               v-for="p in priorities"
-              :key="p.value"
+              :key="p"
               type="button"
-              class="flex flex-col items-center gap-1.5 group"
-              @click="selectPriority(p.value)"
+              :aria-pressed="form.priority === p"
+              @click="selectPriority(p)"
             >
-              <span
-                class="w-9 h-9 rounded-full transition-all duration-200"
-                :class="
-                  form.priority === p.value
-                    ? 'ring-2 ring-offset-2 shadow-md scale-110'
-                    : 'opacity-40 group-hover:opacity-70 group-hover:scale-105'
-                "
-                :style="{
-                  backgroundColor: p.color,
-                  '--tw-ring-color': p.color,
-                }"
-              />
-              <span
-                class="text-xs font-medium transition-colors duration-200"
-                :class="
-                  form.priority === p.value
-                    ? 'text-ios-text'
-                    : 'text-ios-secondary'
-                "
-              >
-                {{ t(`feedback.priorities.${p.value}`) }}
-              </span>
+              {{ t(`feedback.priorities.${p}`) }}
             </button>
           </div>
-        </div>
+        </fieldset>
 
         <div>
-          <label class="block text-sm font-medium text-ios-text mb-2">
+          <label class="label" for="feedback-form-module">
             {{ t("feedback.form.relatedModule") }}
           </label>
           <select
+            id="feedback-form-module"
             v-model="form.relatedModule"
             data-testid="feedback-module"
             class="w-full"
@@ -87,65 +64,63 @@
         </div>
       </div>
 
-      <!-- Subject -->
       <div>
-        <label class="block text-sm font-medium text-ios-text mb-2">
+        <label class="label" for="feedback-form-subject">
           {{ t("feedback.form.subject") }}
-          <span class="text-ios-red">*</span>
         </label>
         <input
+          id="feedback-form-subject"
           v-model="form.subject"
           data-testid="feedback-subject"
           type="text"
-          :placeholder="t('feedback.form.subjectPlaceholder')"
           maxlength="200"
           class="w-full"
+          aria-describedby="feedback-form-subject-help"
         />
-        <p class="mt-1 text-xs text-ios-secondary text-right">
-          {{ form.subject.length }}/200
+        <p
+          id="feedback-form-subject-help"
+          class="mt-1 text-xs text-ios-secondary"
+        >
+          {{ t("feedback.form.subjectPlaceholder") }}
         </p>
       </div>
 
-      <!-- Description -->
       <div>
-        <label class="block text-sm font-medium text-ios-text mb-2">
+        <label class="label" for="feedback-form-description">
           {{ t("feedback.form.description") }}
-          <span class="text-ios-red">*</span>
         </label>
         <textarea
+          id="feedback-form-description"
           v-model="form.description"
           data-testid="feedback-description"
-          :placeholder="t('feedback.form.descriptionPlaceholder')"
           rows="5"
           maxlength="5000"
           class="w-full resize-none"
+          aria-describedby="feedback-form-description-help"
         />
-        <p class="mt-1 text-xs text-ios-secondary text-right">
-          {{ form.description.length }}/5000
+        <p
+          id="feedback-form-description-help"
+          class="mt-1 text-xs text-ios-secondary"
+        >
+          {{ t("feedback.form.descriptionPlaceholder") }}
         </p>
       </div>
+    </div>
 
-      <!-- Actions -->
-      <div class="flex gap-3 pt-1">
-        <button
-          type="button"
-          class="btn-secondary flex-1"
-          @click="$emit('cancel')"
-        >
-          {{ t("common.cancel") }}
-        </button>
-        <button
-          type="submit"
-          data-testid="feedback-submit"
-          :disabled="isSubmitting || !isValid"
-          class="btn-primary flex-1"
-        >
-          <span v-if="isSubmitting">{{ t("common.submitting") }}</span>
-          <span v-else>{{ t("feedback.form.submit") }}</span>
-        </button>
-      </div>
-    </form>
-  </div>
+    <template #footer>
+      <button type="button" class="btn-secondary" @click="$emit('cancel')">
+        {{ t("common.cancel") }}
+      </button>
+      <button
+        type="submit"
+        data-testid="feedback-submit"
+        :disabled="isSubmitting || !isValid"
+        class="btn-primary"
+      >
+        {{ isSubmitting ? t("common.submitting") : t("feedback.form.submit") }}
+      </button>
+    </template>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
@@ -158,6 +133,7 @@ import {
   CreditCard,
   HelpCircle,
 } from "lucide-vue-next";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import { useI18n } from "@/i18n";
 import { useFeedback, type FeedbackItem } from "@/composables/useFeedback";
 
@@ -186,12 +162,7 @@ const categories = [
   { value: "other", icon: HelpCircle },
 ];
 
-const priorities = [
-  { value: "low", color: "#34C759" },
-  { value: "medium", color: "#FFD60A" },
-  { value: "high", color: "#FF9500" },
-  { value: "urgent", color: "#FF3B30" },
-];
+const priorities = ["low", "medium", "high", "urgent"];
 
 const categoryPriorityDefaults: Record<string, string> = {
   bug_report: "high",
@@ -239,7 +210,7 @@ const isValid = computed(
 );
 
 async function handleSubmit() {
-  if (!isValid.value) return;
+  if (!isValid.value || isSubmitting.value) return;
   const result = await submitFeedback({
     subject: form.subject.trim(),
     description: form.description.trim(),

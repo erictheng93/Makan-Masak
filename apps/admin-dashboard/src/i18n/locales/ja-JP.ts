@@ -6029,6 +6029,7 @@ const jaJP: Messages = {
     editSuccess: "フィードバックが更新されました",
     deleteSuccess: "フィードバックが削除されました",
     deleteConfirm: "このフィードバックとすべての返信を削除しますか？",
+    deleteReplyConfirm: "この返信を削除しますか？元に戻せません。",
     confirmDelete: "削除",
     subjectLabel: "件名",
     typeLabel: "フィードバック種類",

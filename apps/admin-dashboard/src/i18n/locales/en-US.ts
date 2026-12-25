@@ -6152,6 +6152,7 @@ const enUS: Messages = {
     editSuccess: "Feedback updated",
     deleteSuccess: "Feedback deleted",
     deleteConfirm: "Delete this feedback and all its replies?",
+    deleteReplyConfirm: "Delete this reply? It cannot be brought back.",
     confirmDelete: "Delete",
     subjectLabel: "Subject",
     typeLabel: "Feedback type",

@@ -5856,6 +5856,7 @@ const zhCN: Messages = {
     editSuccess: "反馈已更新",
     deleteSuccess: "反馈已删除",
     deleteConfirm: "确定删除此反馈及所有回复？",
+    deleteReplyConfirm: "确定删除这条回复？删除后无法恢复。",
     confirmDelete: "删除",
     subjectLabel: "主旨",
     typeLabel: "反馈类型",
