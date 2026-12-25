@@ -463,6 +463,7 @@
                 :ordering-disabled="orderingBlocked"
                 :item="item"
                 :is-featured="true"
+                :screen-position="index"
                 :anchor-id="null"
                 class="animate-slide-up w-[80%] max-w-[300px] md:w-[42%] md:max-w-none snap-start flex-shrink-0 lg:w-auto"
                 :style="{
@@ -489,7 +490,7 @@
             </div>
 
             <section
-              v-for="category in filteredCategories"
+              v-for="(category, categoryIndex) in filteredCategories"
               :id="menuCategoryElementId(category.id)"
               :key="category.id"
               class="scroll-mt-32"
@@ -515,6 +516,11 @@
               >
                 <MenuItemCard
                   v-for="(item, index) in getItemsByCategory(category.id)"
+                  :screen-position="
+                    categoryIndex === 0
+                      ? index + Math.min(featuredItems.length, 1)
+                      : undefined
+                  "
                   :key="item.id"
                   :ordering-disabled="orderingBlocked"
                   :item="item"
@@ -557,6 +563,11 @@
             >
               <MenuItemCard
                 v-for="(item, index) in filteredProductItems"
+                :screen-position="
+                  filteredCategories.length || featuredItems.length
+                    ? undefined
+                    : index
+                "
                 :key="item.id"
                 :ordering-disabled="orderingBlocked"
                 :item="item"

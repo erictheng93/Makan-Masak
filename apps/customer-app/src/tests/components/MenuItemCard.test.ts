@@ -49,6 +49,25 @@ function menuItem(overrides: Partial<MenuItem> = {}): MenuItem {
 provideRouterInjection();
 
 describe("MenuItemCard", () => {
+  it.each([
+    [0, "eager", "high"],
+    [3, "eager", undefined],
+    [4, "lazy", undefined],
+    [undefined, "lazy", undefined],
+  ])(
+    "loads the image at screen position %s as %s",
+    (screenPosition, loading, priority) => {
+      for (const isFeatured of [false, true]) {
+        const img = mount(MenuItemCard, {
+          props: { item: menuItem(), isFeatured, screenPosition },
+        }).get("img");
+
+        expect(img.attributes("loading")).toBe(loading);
+        expect(img.attributes("fetchpriority")).toBe(priority);
+      }
+    },
+  );
+
   // The standard list thumbnail sits in a 70px box: DPR 2 needs ~140 device px
   // and DPR 3 needs ~210, so a single hardcoded size is wrong on one of them
   // (#65). The candidates below let the browser resolve it per device.

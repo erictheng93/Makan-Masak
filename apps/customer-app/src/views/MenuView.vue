@@ -374,6 +374,7 @@
                 :key="item.id"
                 :item="item"
                 :is-featured="true"
+                :screen-position="index"
                 class="animate-slide-up w-[80%] max-w-[300px] md:w-[42%] md:max-w-none snap-start flex-shrink-0 lg:w-auto"
                 :style="{
                   animationDelay: `${index * 50}ms`,
@@ -387,7 +388,7 @@
 
           <!-- 分類菜單 -->
           <section
-            v-for="category in filteredCategories"
+            v-for="(category, categoryIndex) in filteredCategories"
             :id="`category-${category.id}`"
             :key="category.id"
             class="scroll-mt-32"
@@ -410,6 +411,11 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
               <MenuItemCard
                 v-for="(item, index) in getItemsByCategory(category.id)"
+                :screen-position="
+                  categoryIndex === 0
+                    ? index + Math.min(featuredItems.length, 1)
+                    : undefined
+                "
                 :key="item.id"
                 :item="item"
                 class="animate-slide-up"
