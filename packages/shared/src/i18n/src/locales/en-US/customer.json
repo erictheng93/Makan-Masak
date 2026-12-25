@@ -1036,7 +1036,7 @@
     "notes": "Notes",
     "create": "Create booking",
     "created": "Booking created",
-    "confirmationCode": "Confirmation code:",
+    "confirmationCode": "Confirmation code",
     "amountDue": "Amount due",
     "status": "Status",
     "paymentStatusLabel": "Payment",
@@ -1101,7 +1101,22 @@
       "CREDIT_CARD_NOT_FOUND": "Credit card not found. Check the card ID.",
       "CREDIT_CARD_LOCKED": "This card is locked. Please contact the shop.",
       "CREDIT_CARD_INACTIVE": "This card is not active. Please contact the shop."
-    }
+    },
+    "when": "When",
+    "who": "Your details",
+    "slotFull": "Full",
+    "summary": "{date} {time}, party of {count}",
+    "summaryPending": "Choose a time first",
+    "emailOptional": "Email (optional)",
+    "nameRequired": "Enter your name.",
+    "phoneInvalid": "Enter a phone number we can reach you on.",
+    "emailInvalid": "This email address is not valid.",
+    "creating": "Sending...",
+    "newBooking": "Make another booking",
+    "howToCancel": "To cancel, look it up below with your confirmation code.",
+    "venueRule": "Pay at the shop.",
+    "prepayRule": "Payment is required in advance.",
+    "depositRule": "A deposit of {amount} is required."
   },
   "markets": {
     "loadListFailed": "Unable to load markets. Please try again.",

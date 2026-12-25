@@ -1036,7 +1036,7 @@
     "notes": "Ghi chú",
     "create": "Tạo đặt chỗ",
     "created": "Đã tạo đặt chỗ",
-    "confirmationCode": "Mã xác nhận:",
+    "confirmationCode": "Mã xác nhận",
     "amountDue": "Số tiền phải trả",
     "status": "Trạng thái",
     "paymentStatusLabel": "Trạng thái thanh toán",
@@ -1101,7 +1101,22 @@
       "CREDIT_CARD_NOT_FOUND": "Không tìm thấy thẻ. Hãy kiểm tra mã thẻ.",
       "CREDIT_CARD_LOCKED": "Thẻ này đã bị khóa. Vui lòng liên hệ cửa hàng.",
       "CREDIT_CARD_INACTIVE": "Thẻ này không còn hoạt động. Vui lòng liên hệ cửa hàng."
-    }
+    },
+    "when": "Thời gian",
+    "who": "Thông tin liên hệ",
+    "slotFull": "Đã đầy",
+    "summary": "{date} {time}, {count} khách",
+    "summaryPending": "Vui lòng chọn giờ trước",
+    "emailOptional": "Email (không bắt buộc)",
+    "nameRequired": "Vui lòng nhập tên.",
+    "phoneInvalid": "Nhập số điện thoại để chúng tôi liên hệ.",
+    "emailInvalid": "Email không hợp lệ.",
+    "creating": "Đang gửi...",
+    "newBooking": "Đặt thêm",
+    "howToCancel": "Để hủy, hãy tra cứu bên dưới bằng mã xác nhận.",
+    "venueRule": "Thanh toán tại quán.",
+    "prepayRule": "Cần thanh toán trước.",
+    "depositRule": "Cần đặt cọc {amount}."
   },
   "markets": {
     "loadListFailed": "Không thể tải danh sách chợ. Vui lòng thử lại.",

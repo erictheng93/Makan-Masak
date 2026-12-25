@@ -1,51 +1,24 @@
 <template>
   <div class="customer-shell min-h-screen bg-ios-bg">
-    <nav class="sticky top-0 z-10 bg-white/80 shadow-card-sm backdrop-blur-xl">
-      <div class="mx-auto flex max-w-md items-center gap-3 px-4 py-3">
-        <button
-          type="button"
-          class="btn-secondary btn-icon"
-          :aria-label="t('reservationBooking.back')"
-          @click="goBack"
-        >
-          <svg
-            class="h-6 w-6"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M15 19l-7-7 7-7"
-            />
-          </svg>
-        </button>
-        <div class="min-w-0">
-          <h1 class="truncate text-lg font-semibold text-ios-text">
-            {{ t("reservationBooking.title") }}
-          </h1>
-          <p class="truncate text-xs text-ios-secondary">
-            {{ restaurant?.name || t("serviceBooking.loading") }}
-          </p>
-        </div>
-      </div>
-    </nav>
+    <AppBar
+      :title="t('reservationBooking.title')"
+      :subtitle="restaurant?.name"
+      @back="goBack"
+    />
 
-    <main class="mx-auto max-w-md px-4 py-5">
-      <p
-        v-if="isLoadingRestaurant"
-        class="py-12 text-center text-sm text-ios-secondary"
-      >
-        {{ t("serviceBooking.loading") }}
-      </p>
-      <section
-        v-else-if="loadError"
-        class="rounded-2xl bg-ios-red-soft p-4 text-sm text-ios-red-deep shadow-card-sm"
-      >
-        {{ loadError }}
-      </section>
+    <main class="mx-auto w-full max-w-md space-y-6 px-4 py-6">
+      <div v-if="isLoadingRestaurant" class="space-y-6" aria-busy="true">
+        <p class="sr-only">{{ t("serviceBooking.loading") }}</p>
+        <div class="ui-skeleton h-56" />
+        <div class="ui-skeleton h-72" />
+      </div>
+      <div v-else-if="loadError" class="ui-panel ui-empty-state" role="alert">
+        <ExclamationTriangleIcon aria-hidden="true" />
+        <h2>{{ loadError }}</h2>
+        <button type="button" class="btn-primary" @click="start">
+          {{ t("common.retry") }}
+        </button>
+      </div>
 
       <ModuleUnavailable
         v-else-if="moduleUnavailable"
@@ -53,343 +26,314 @@
       />
 
       <template v-else-if="restaurant">
-        <section
-          class="rounded-2xl bg-ios-card p-4 shadow-card-sm"
+        <p
+          class="px-1 text-sm text-ios-secondary"
           data-testid="reservation-restaurant-summary"
         >
-          <h2 class="text-xl font-semibold text-ios-text">
-            {{ restaurant.name }}
-          </h2>
-          <p v-if="restaurant.address" class="mt-1 text-sm text-ios-secondary">
-            {{ restaurant.address }}
-          </p>
-        </section>
-
-        <section class="mt-4 rounded-2xl bg-ios-card p-4 shadow-card-sm">
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label
-                for="reservation-field-1"
-                class="mb-2 block text-sm font-medium text-ios-text/70"
-              >
-                {{ t("serviceBooking.bookingDate") }}
-              </label>
-              <input
-                id="reservation-field-1"
-                v-model="bookingDate"
-                data-testid="reservation-date"
-                :min="today"
-                type="date"
-                class="min-h-11 w-full"
-                @change="
-                  messageContext = 'availability';
-                  loadAvailability();
-                "
-              />
-            </div>
-            <div>
-              <label
-                for="reservation-field-2"
-                class="mb-2 block text-sm font-medium text-ios-text/70"
-              >
-                {{ t("serviceBooking.partySize") }}
-              </label>
-              <input
-                id="reservation-field-2"
-                v-model.number="form.partySize"
-                data-testid="reservation-party-size"
-                type="number"
-                min="1"
-                max="20"
-                class="min-h-11 w-full"
-                @change="
-                  messageContext = 'availability';
-                  loadAvailability();
-                "
-              />
-            </div>
-          </div>
-          <button
-            type="button"
-            data-testid="reservation-load-slots"
-            class="btn-secondary mt-3 w-full"
-            :disabled="isLoadingSlots"
-            @click="
-              messageContext = 'availability';
-              loadAvailability();
-            "
-          >
-            {{ t("serviceBooking.checkSlots") }}
-          </button>
-          <div v-if="messageContext === 'availability'" class="space-y-2">
-            <p
-              v-if="errorMessage"
-              id="booking-error"
-              role="alert"
-              class="mt-3 text-sm text-ios-red-deep"
-            >
-              {{ errorMessage }}
-            </p>
-            <p
-              v-if="successMessage"
-              role="status"
-              class="mt-3 text-sm text-ios-green-deep"
-            >
-              {{ successMessage }}
-            </p>
-          </div>
-
-          <div class="mt-4 grid grid-cols-2 gap-2">
-            <button
-              v-for="slot in slots"
-              :key="slot.time"
-              type="button"
-              data-testid="reservation-slot"
-              class="min-h-11 rounded-full px-3 py-2 text-sm font-medium shadow-card-sm"
-              :class="
-                selectedTime === slot.time
-                  ? 'bg-ios-blue text-white'
-                  : slot.available
-                    ? 'bg-ios-bg text-ios-text'
-                    : 'bg-ios-bg text-ios-tertiary'
-              "
-              :disabled="!slot.available"
-              :aria-pressed="selectedTime === slot.time"
-              @click="selectedTime = slot.time"
-            >
-              <span>{{ slot.time }}</span>
-              <span class="ml-1 text-xs">
-                {{
-                  slot.available
-                    ? tWithParams("serviceBooking.slotRemaining", {
-                        count: slot.remainingTables,
-                      })
-                    : t("discovery.closed")
-                }}
-              </span>
-            </button>
-          </div>
-          <p
-            v-if="slots.length === 0 && !isLoadingSlots"
-            data-testid="reservation-empty-slots"
-            class="mt-3 text-sm text-ios-secondary"
-          >
-            {{ t("serviceBooking.noSlots") }}
-          </p>
-        </section>
+          {{ restaurant.address || restaurant.name }}
+        </p>
 
         <form
-          class="mt-4 space-y-3 rounded-2xl bg-ios-card p-4 shadow-card-sm"
-          @submit.prevent="
-            messageContext = 'create';
-            createReservation();
-          "
+          v-if="!createdReservation"
+          class="space-y-6"
+          novalidate
+          @submit.prevent="submit"
         >
-          <div>
-            <label
-              for="reservation-field-3"
-              class="mb-2 block text-sm font-medium text-ios-text/70"
-            >
-              {{ t("serviceBooking.name") }}
-            </label>
-            <input
-              id="reservation-field-3"
-              v-model="form.customerName"
-              :aria-describedby="
-                errorMessage && messageContext === 'create'
-                  ? 'booking-error'
-                  : undefined
-              "
-              data-testid="reservation-name"
-              type="text"
-              required
-              maxlength="100"
-              class="min-h-11 w-full"
+          <section class="ui-panel space-y-4 p-4">
+            <h2 class="text-base font-semibold">
+              {{ t("serviceBooking.when") }}
+            </h2>
+            <div class="grid gap-4">
+              <FormField
+                id="reservation-date"
+                v-model="bookingDate"
+                data-testid="reservation-date"
+                :label="t('serviceBooking.bookingDate')"
+                type="date"
+                :min="today"
+                @change="reload"
+              />
+              <div class="flex items-center justify-between gap-3">
+                <label class="text-sm font-medium" for="reservation-party">
+                  {{ t("serviceBooking.partySize") }}
+                </label>
+                <div class="ui-stepper">
+                  <button
+                    type="button"
+                    :aria-label="t('customizationLimits.decrease')"
+                    :disabled="form.partySize <= 1"
+                    @click="changeParty(-1)"
+                  >
+                    <MinusIcon aria-hidden="true" />
+                  </button>
+                  <input
+                    id="reservation-party"
+                    v-model.number="form.partySize"
+                    data-testid="reservation-party-size"
+                    type="number"
+                    inputmode="numeric"
+                    min="1"
+                    max="20"
+                    class="w-14 !border-0 !bg-transparent !px-0 text-center font-semibold"
+                    @change="reload"
+                  />
+                  <button
+                    type="button"
+                    :aria-label="t('customizationLimits.increase')"
+                    :disabled="form.partySize >= 20"
+                    @click="changeParty(1)"
+                  >
+                    <PlusIcon aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div
+              v-if="isLoadingSlots && !slots.length"
+              class="ui-skeleton h-24"
             />
-          </div>
-          <div>
-            <label
-              for="reservation-field-4"
-              class="mb-2 block text-sm font-medium text-ios-text/70"
-            >
-              {{ t("serviceBooking.phone") }}
-            </label>
-            <input
-              id="reservation-field-4"
-              v-model="form.customerPhone"
-              :aria-describedby="
-                errorMessage && messageContext === 'create'
-                  ? 'booking-error'
-                  : undefined
-              "
-              data-testid="reservation-phone"
-              type="tel"
-              required
-              maxlength="30"
-              class="min-h-11 w-full"
-            />
-          </div>
-          <div>
-            <label
-              for="reservation-field-5"
-              class="mb-2 block text-sm font-medium text-ios-text/70"
-            >
-              {{ t("serviceBooking.email") }}
-            </label>
-            <input
-              id="reservation-field-5"
-              v-model="form.customerEmail"
-              :aria-describedby="
-                errorMessage && messageContext === 'create'
-                  ? 'booking-error'
-                  : undefined
-              "
-              data-testid="reservation-email"
-              type="email"
-              maxlength="254"
-              class="min-h-11 w-full"
-            />
-          </div>
-          <div>
-            <label
-              for="reservation-field-6"
-              class="mb-2 block text-sm font-medium text-ios-text/70"
-            >
-              {{ t("serviceBooking.notes") }}
-            </label>
-            <textarea
-              id="reservation-field-6"
-              v-model="form.specialRequests"
-              :aria-describedby="
-                errorMessage && messageContext === 'create'
-                  ? 'booking-error'
-                  : undefined
-              "
-              data-testid="reservation-requests"
-              rows="2"
-              maxlength="500"
-              class="w-full"
-            />
-          </div>
-          <button
-            type="submit"
-            data-testid="reservation-create"
-            class="btn-primary btn-lg w-full"
-            :disabled="isCreating || !selectedTime"
-          >
-            {{ t("serviceBooking.create") }}
-          </button>
-          <div v-if="messageContext === 'create'" class="space-y-2">
+            <div v-else class="grid grid-cols-3 gap-2">
+              <button
+                v-for="slot in slots"
+                :key="slot.time"
+                type="button"
+                data-testid="reservation-slot"
+                class="flex-col !gap-0 !px-2"
+                :class="
+                  selectedTime === slot.time ? 'btn-primary' : 'btn-secondary'
+                "
+                :disabled="!slot.available"
+                :aria-pressed="selectedTime === slot.time"
+                @click="selectedTime = slot.time"
+              >
+                <span class="text-base tabular-nums">{{ slot.time }}</span>
+                <span class="text-xs font-normal">
+                  {{
+                    slot.available
+                      ? tWithParams("serviceBooking.slotRemaining", {
+                          count: slot.remainingTables,
+                        })
+                      : t("serviceBooking.slotFull")
+                  }}
+                </span>
+              </button>
+            </div>
             <p
-              v-if="errorMessage"
-              id="booking-error"
+              v-if="!slots.length && !isLoadingSlots && !errorMessage"
+              data-testid="reservation-empty-slots"
+              class="text-sm text-ios-secondary"
+            >
+              {{ t("serviceBooking.noSlots") }}
+            </p>
+            <p
+              v-if="errorMessage && messageContext === 'availability'"
+              class="ui-field-error"
               role="alert"
-              class="mt-3 text-sm text-ios-red-deep"
             >
               {{ errorMessage }}
             </p>
-            <p
-              v-if="successMessage"
-              role="status"
-              class="mt-3 text-sm text-ios-green-deep"
+            <button
+              type="button"
+              data-testid="reservation-load-slots"
+              class="btn-ghost -ml-3"
+              :disabled="isLoadingSlots"
+              @click="reload"
             >
-              {{ successMessage }}
+              <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />
+              {{ t("serviceBooking.checkSlots") }}
+            </button>
+          </section>
+
+          <section class="ui-panel space-y-4 p-4">
+            <h2 class="text-base font-semibold">
+              {{ t("serviceBooking.who") }}
+            </h2>
+            <FormField
+              id="reservation-name"
+              v-model="form.customerName"
+              data-testid="reservation-name"
+              :label="t('serviceBooking.name')"
+              :error="fieldErrors.name"
+              autocomplete="name"
+              maxlength="100"
+              required
+            />
+            <FormField
+              id="reservation-phone"
+              v-model="form.customerPhone"
+              data-testid="reservation-phone"
+              :label="t('serviceBooking.phone')"
+              :error="fieldErrors.phone"
+              type="tel"
+              autocomplete="tel"
+              maxlength="30"
+              required
+            />
+            <FormField
+              id="reservation-email"
+              v-model="form.customerEmail"
+              data-testid="reservation-email"
+              :label="t('serviceBooking.emailOptional')"
+              :error="fieldErrors.email"
+              type="email"
+              autocomplete="email"
+              maxlength="254"
+            />
+            <FormField
+              id="reservation-requests"
+              v-model="form.specialRequests"
+              data-testid="reservation-requests"
+              :label="t('serviceBooking.notes')"
+              multiline
+              rows="2"
+              maxlength="500"
+            />
+          </section>
+
+          <div class="space-y-3">
+            <p
+              data-testid="booking-summary"
+              class="text-center text-base font-semibold"
+              aria-live="polite"
+            >
+              {{ summary }}
             </p>
+            <p
+              v-if="errorMessage && messageContext === 'create'"
+              class="ui-field-error text-center"
+              role="alert"
+            >
+              {{ errorMessage }}
+            </p>
+            <button
+              type="submit"
+              data-testid="reservation-create"
+              class="btn-primary btn-lg w-full"
+              :disabled="isCreating || !selectedTime"
+            >
+              {{
+                isCreating
+                  ? t("serviceBooking.creating")
+                  : t("serviceBooking.create")
+              }}
+            </button>
           </div>
         </form>
 
         <section
-          v-if="createdReservation"
-          class="mt-4 rounded-2xl bg-ios-green-soft p-4 shadow-card-sm"
+          v-else
+          class="ui-panel space-y-3 p-4"
           data-testid="reservation-confirmation"
           tabindex="-1"
           role="status"
         >
-          <h2 class="text-base font-semibold text-ios-green-deep">
+          <CheckCircleIcon
+            class="h-10 w-10 text-ios-green"
+            aria-hidden="true"
+          />
+          <h2 class="text-xl font-semibold">
             {{ t("serviceBooking.created") }}
           </h2>
-          <p class="mt-1 text-sm text-ios-green-deep">
-            {{ t("serviceBooking.confirmationCode") }}
-            <span class="font-mono font-semibold">{{
-              createdReservation.confirmationCode
-            }}</span>
-          </p>
-          <p class="mt-2 text-sm text-ios-green-deep">
-            {{ createdReservation.reservationDate }}
-            {{ createdReservation.reservationTime }} ·
-            {{ reservationStatusLabel(createdReservation.status) }}
-          </p>
-        </section>
-
-        <section class="mt-4 rounded-2xl bg-ios-card p-4 shadow-card-sm">
-          <h2 class="text-base font-semibold text-ios-text">
-            {{ t("serviceBooking.lookupTitle") }}
-          </h2>
-          <div v-if="messageContext === 'lookup'" class="space-y-2">
-            <p
-              v-if="errorMessage"
-              id="booking-error"
-              role="alert"
-              class="mt-3 text-sm text-ios-red-deep"
-            >
-              {{ errorMessage }}
+          <div>
+            <p class="text-xs text-ios-secondary">
+              {{ t("serviceBooking.confirmationCode") }}
             </p>
-            <p
-              v-if="successMessage"
-              role="status"
-              class="mt-3 text-sm text-ios-green-deep"
-            >
-              {{ successMessage }}
+            <p class="break-all text-3xl font-semibold tabular-nums">
+              {{ createdReservation.confirmationCode }}
             </p>
           </div>
-          <div class="mt-3 flex flex-wrap gap-2">
-            <label
-              for="reservation-verify-code"
-              class="block w-full text-sm font-medium"
-              >{{ t("serviceBooking.confirmationCode") }}</label
-            >
-            <input
+          <p class="text-base font-semibold">
+            {{
+              summaryOf(
+                createdReservation.reservationDate,
+                createdReservation.reservationTime,
+                createdReservation.partySize,
+              )
+            }}
+            <span :class="statusBadge(createdReservation.status)">
+              {{ reservationStatusLabel(createdReservation.status) }}
+            </span>
+          </p>
+          <p v-if="restaurant.address" class="text-sm">
+            {{ restaurant.name }} · {{ restaurant.address }}
+          </p>
+          <p class="text-sm text-ios-secondary">
+            {{ t("serviceBooking.howToCancel") }}
+          </p>
+          <button
+            type="button"
+            data-testid="reservation-new"
+            class="btn-secondary w-full"
+            @click="startAnother"
+          >
+            {{ t("serviceBooking.newBooking") }}
+          </button>
+        </section>
+
+        <section class="ui-panel space-y-3 p-4">
+          <h2 class="text-base font-semibold">
+            {{ t("serviceBooking.lookupTitle") }}
+          </h2>
+          <form class="space-y-3" novalidate @submit.prevent="lookUp">
+            <FormField
               id="reservation-verify-code"
               v-model="verifyCode"
               data-testid="reservation-verify-code"
-              type="text"
-              class="min-h-11 min-w-0 flex-1"
+              :label="t('serviceBooking.confirmationCode')"
               :placeholder="t('serviceBooking.confirmationCodePlaceholder')"
+              autocapitalize="characters"
+              spellcheck="false"
             />
             <button
               type="button"
               data-testid="reservation-verify"
-              class="btn-secondary"
-              @click="
-                messageContext = 'lookup';
-                verifyReservation();
-              "
+              class="btn-secondary w-full"
+              @click="lookUp"
             >
               {{ t("serviceBooking.lookup") }}
             </button>
-          </div>
+          </form>
+          <p
+            v-if="errorMessage && messageContext === 'lookup'"
+            class="ui-field-error"
+            role="alert"
+          >
+            {{ errorMessage }}
+          </p>
+          <p
+            v-if="successMessage && messageContext === 'lookup'"
+            class="text-sm text-ios-green"
+            role="status"
+          >
+            {{ successMessage }}
+          </p>
           <div
             v-if="verifiedReservation"
             data-testid="reservation-verified"
             tabindex="-1"
             role="status"
-            class="mt-3 rounded-xl bg-ios-bg px-3 py-2 text-sm text-ios-text/70"
+            class="space-y-2 border-t border-ios-separator pt-3 text-sm"
           >
-            {{ verifiedReservation.reservationDate }}
-            {{ verifiedReservation.reservationTime }} ·
-            {{ verifiedReservation.partySize }}
-            {{ t("serviceBooking.partySize") }} ·
-            {{ reservationStatusLabel(verifiedReservation.status) }}
+            <p>
+              {{ verifiedReservation.reservationDate }}
+              {{ verifiedReservation.reservationTime }} ·
+              {{
+                tWithParams("waitingList.form.partySizeOption", {
+                  size: verifiedReservation.partySize,
+                })
+              }}
+              <span :class="statusBadge(verifiedReservation.status)">
+                {{ reservationStatusLabel(verifiedReservation.status) }}
+              </span>
+            </p>
             <button
               v-if="canCancel(verifiedReservation.status)"
               type="button"
               data-testid="reservation-cancel"
-              class="btn-secondary text-ios-red mt-2"
+              class="btn-ghost text-ios-red -ml-3"
               :disabled="isCancelling"
-              @click="
-                messageContext = 'lookup';
-                cancelVerifiedReservation();
-              "
+              @click="cancel"
             >
               {{ t("serviceBooking.cancel") }}
             </button>
@@ -399,14 +343,24 @@
     </main>
   </div>
 </template>
-
 <script setup lang="ts">
+import {
+  ArrowPathIcon,
+  CheckCircleIcon,
+  ExclamationTriangleIcon,
+  MinusIcon,
+  PlusIcon,
+} from "@heroicons/vue/24/outline";
+import AppBar from "@/components/AppBar.vue";
+import FormField from "@/components/FormField.vue";
+import { formatShopDay, shopDay } from "@/utils/shop-time";
+import { bookingFieldErrors, focusFirstInvalid } from "@/utils/booking-form";
 import ModuleUnavailable from "@/components/ModuleUnavailable.vue";
 import {
   isModuleNotEnabled,
   moduleUnavailableI18nKey,
 } from "@/utils/module-unavailable";
-import { onMounted, reactive, ref, nextTick } from "vue";
+import { computed, onMounted, reactive, ref, nextTick } from "vue";
 import { useRouter } from "vue-router";
 import type {
   ReservationResponse,
@@ -421,14 +375,7 @@ import { reservationsApi } from "@/services/reservationsApi";
 const props = defineProps<{ restaurantId: string }>();
 
 const router = useRouter();
-const { t, tWithParams } = useI18n();
-const now = new Date();
-const today = [
-  now.getFullYear(),
-  String(now.getMonth() + 1).padStart(2, "0"),
-  String(now.getDate()).padStart(2, "0"),
-].join("-");
-
+const { t, tWithParams, currentLanguage } = useI18n();
 const restaurant = ref<Restaurant | null>(null);
 const slots = ref<TimeSlotAvailability[]>([]);
 const createdReservation = ref<ReservationResponse | null>(null);
@@ -443,7 +390,10 @@ const errorMessage = ref("");
 // The shop no longer offers this feature: a calm state, never a retry prompt.
 const moduleUnavailable = ref(false);
 const successMessage = ref("");
-const bookingDate = ref(today);
+// The shop's day, once the restaurant has told us its time zone.
+const today = ref("");
+const bookingDate = ref("");
+const fieldErrors = ref({ name: "", phone: "", email: "" });
 const selectedTime = ref("");
 let availabilityRequest = 0;
 const verifyCode = ref("");
@@ -459,16 +409,69 @@ const form = reactive({
   specialRequests: "",
 });
 
-onMounted(async () => {
+const summaryOf = (date: string, time: string, count: number) =>
+  tWithParams("serviceBooking.summary", {
+    date: formatShopDay(date, currentLanguage?.value ?? "zh-TW"),
+    time,
+    count,
+  });
+
+const summary = computed(() =>
+  selectedTime.value
+    ? summaryOf(bookingDate.value, selectedTime.value, form.partySize)
+    : t("serviceBooking.summaryPending"),
+);
+
+async function start() {
   await loadRestaurant();
   await loadAvailability();
-});
+}
+
+onMounted(start);
+
+function reload() {
+  messageContext.value = "availability";
+  void loadAvailability();
+}
+
+function changeParty(delta: number) {
+  form.partySize = Math.min(20, Math.max(1, form.partySize + delta));
+  reload();
+}
+
+async function submit(event: Event) {
+  messageContext.value = "create";
+  errorMessage.value = "";
+  fieldErrors.value = bookingFieldErrors(form, t);
+  if (Object.values(fieldErrors.value).some(Boolean)) {
+    await focusFirstInvalid(event.currentTarget as HTMLElement);
+    return;
+  }
+  await createReservation();
+}
+
+function startAnother() {
+  createdReservation.value = null;
+  form.specialRequests = "";
+}
+
+function lookUp() {
+  messageContext.value = "lookup";
+  void verifyReservation();
+}
+
+function cancel() {
+  messageContext.value = "lookup";
+  void cancelVerifiedReservation();
+}
 
 async function loadRestaurant() {
   isLoadingRestaurant.value = true;
   loadError.value = "";
   try {
     restaurant.value = await menuApi.getRestaurant(props.restaurantId);
+    today.value = shopDay(restaurant.value?.timezone);
+    bookingDate.value ||= today.value;
   } catch (error) {
     console.error("Load reservation restaurant failed:", error);
     loadError.value = t("serviceBooking.loadFailed");
@@ -512,7 +515,7 @@ async function loadAvailability() {
 }
 
 async function createReservation() {
-  if (!selectedTime.value) return;
+  if (!selectedTime.value || isCreating.value) return;
   isCreating.value = true;
   errorMessage.value = "";
   successMessage.value = "";
@@ -542,7 +545,6 @@ async function createReservation() {
     // not reuse a completed operation's key for a separate reservation.
     createIdempotencyKey.value = crypto.randomUUID();
     lastCreatePayload.value = null;
-    successMessage.value = t("serviceBooking.createSuccess");
     await loadAvailability();
     await nextTick();
     const confirmation = document.querySelector<HTMLElement>(
@@ -630,6 +632,12 @@ function reservationStatusLabel(status: ReservationStatus) {
   return supported.includes(status)
     ? t(`serviceBooking.bookingStatus.${status}`)
     : status;
+}
+
+function statusBadge(status: ReservationStatus) {
+  if (status === "confirmed") return "badge badge-success";
+  if (status === "pending") return "badge badge-warning";
+  return "badge";
 }
 
 function goBack() {
