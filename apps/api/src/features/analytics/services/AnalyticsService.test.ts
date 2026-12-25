@@ -69,6 +69,31 @@ function createService() {
   );
 }
 
+describe("AnalyticsService cache writes", () => {
+  it("answers without waiting for the KV write when the request can defer it", async () => {
+    mocks.cache.get.mockResolvedValue(null);
+    mocks.databaseService.getDashboardData.mockResolvedValue({
+      summary: { todayRevenue: 0, todayOrders: 0 },
+    });
+    mocks.cache.set.mockReturnValueOnce(new Promise<void>(() => undefined));
+    const defer = vi.fn();
+    const service = new AnalyticsService(
+      {} as D1Database,
+      { DB: {} as D1Database } as Env,
+      {} as KVNamespace,
+      defer,
+    );
+
+    await expect(service.getDashboardData("rest-1")).resolves.toMatchObject({
+      summary: { todayOrders: 0 },
+    });
+
+    expect(mocks.cache.set).toHaveBeenCalledOnce();
+    expect(defer).toHaveBeenCalledOnce();
+    expect(defer).toHaveBeenCalledWith(expect.any(Promise));
+  });
+});
+
 const dashboardSummary = {
   todayRevenue: 1250,
   todayOrders: 25,

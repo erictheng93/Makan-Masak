@@ -184,7 +184,12 @@ export class AnalyticsService implements IAnalyticsService {
   private logger: ConsoleLogger;
   private env: Env;
 
-  constructor(db: Env["DB"], env: Env, kv?: Env["CACHE_KV"]) {
+  constructor(
+    db: Env["DB"],
+    env: Env,
+    kv?: Env["CACHE_KV"],
+    private readonly defer?: (work: Promise<unknown>) => void,
+  ) {
     // Every route that builds this service is a read-only dashboard or report,
     // and the service it wraps issues no writes at all, so its queries can be
     // served by a regional read replica rather than crossing to the APAC
@@ -200,6 +205,18 @@ export class AnalyticsService implements IAnalyticsService {
     this.cache = kv ? new KVCacheService(kv) : new NoopCacheService();
     this.logger = new ConsoleLogger("AnalyticsService");
     this.env = env;
+  }
+
+  /** A KV write costs ~420ms, so a request passes `defer` and answers first. */
+  private async cacheReport<T>(
+    key: string,
+    value: T,
+    ttl: number,
+  ): Promise<void> {
+    // cache.set logs and swallows its own failures.
+    const work = this.cache.set(key, value, ttl);
+    if (this.defer) this.defer(work);
+    else await work;
   }
 
   /**
@@ -232,7 +249,7 @@ export class AnalyticsService implements IAnalyticsService {
       const summary: DashboardSummary = dashboardData.summary;
 
       // Cache the result
-      await this.cache.set(cacheKey, dashboardData, CACHE_TTL.SHORT);
+      await this.cacheReport(cacheKey, dashboardData, CACHE_TTL.SHORT);
 
       this.logger.info("Dashboard data retrieved successfully", {
         restaurantId,
@@ -276,7 +293,7 @@ export class AnalyticsService implements IAnalyticsService {
       }
 
       // Cache the result
-      await this.cache.set(cacheKey, revenueData, CACHE_TTL.MEDIUM);
+      await this.cacheReport(cacheKey, revenueData, CACHE_TTL.MEDIUM);
 
       this.logger.info("Revenue analytics retrieved successfully", {
         restaurantId: filters.restaurantId,
@@ -324,7 +341,7 @@ export class AnalyticsService implements IAnalyticsService {
       }
 
       // Cache the result
-      await this.cache.set(cacheKey, productData, CACHE_TTL.MEDIUM);
+      await this.cacheReport(cacheKey, productData, CACHE_TTL.MEDIUM);
 
       this.logger.info("Product analytics retrieved successfully", {
         restaurantId: filters.restaurantId,
@@ -373,7 +390,7 @@ export class AnalyticsService implements IAnalyticsService {
       }
 
       // Cache the result
-      await this.cache.set(cacheKey, customerData, CACHE_TTL.MEDIUM);
+      await this.cacheReport(cacheKey, customerData, CACHE_TTL.MEDIUM);
 
       this.logger.info("Customer analytics retrieved successfully", {
         restaurantId: filters.restaurantId,
@@ -422,7 +439,7 @@ export class AnalyticsService implements IAnalyticsService {
       }
 
       // Cache the result
-      await this.cache.set(cacheKey, performanceData, CACHE_TTL.MEDIUM);
+      await this.cacheReport(cacheKey, performanceData, CACHE_TTL.MEDIUM);
 
       this.logger.info("Performance analytics retrieved successfully", {
         restaurantId: filters.restaurantId,
@@ -669,7 +686,7 @@ export class AnalyticsService implements IAnalyticsService {
       };
 
       // Cache the result
-      await this.cache.set(cacheKey, financialData, CACHE_TTL.LONG);
+      await this.cacheReport(cacheKey, financialData, CACHE_TTL.LONG);
 
       this.logger.info("Financial report retrieved successfully", {
         restaurantId: filters.restaurantId,
