@@ -4,6 +4,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ServiceBookingView from "./ServiceBookingView.vue";
 import { serviceBookingsApi } from "@/services/serviceBookingsApi";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/composables/useI18n", () => ({
@@ -61,7 +62,7 @@ async function lookUp(booking: Record<string, unknown>) {
   await wrapper
     .get('[data-testid="service-booking-verify-code"]')
     .setValue("ABC123");
-  await wrapper.get('[data-testid="service-booking-verify"]').trigger("click");
+  await wrapper.get('[data-testid="service-booking-verify"]').trigger("submit");
   await flushPromises();
   return wrapper;
 }
@@ -91,6 +92,7 @@ describe("ServiceBookingView cancellation", () => {
     const wrapper = await lookUp(paidBooking);
 
     await wrapper.get(cancelButton).trigger("click");
+    useConfirmModal().close(true);
     await flushPromises();
 
     expect(wrapper.text()).toContain(message);

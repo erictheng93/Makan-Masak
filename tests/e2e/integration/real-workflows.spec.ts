@@ -1757,6 +1757,7 @@ test.describe("Real system workflows", () => {
             ) && response.request().method() === "POST",
       );
       await page.getByTestId("service-booking-cancel").click();
+      await page.getByTestId("confirm-modal-confirm").click();
       const cancelResponse = await cancelResponsePromise;
       expect(
         cancelResponse.ok(),
