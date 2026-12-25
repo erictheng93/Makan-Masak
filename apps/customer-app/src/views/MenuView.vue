@@ -411,12 +411,12 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
               <MenuItemCard
                 v-for="(item, index) in getItemsByCategory(category.id)"
+                :key="item.id"
                 :screen-position="
                   categoryIndex === 0
                     ? index + Math.min(featuredItems.length, 1)
                     : undefined
                 "
-                :key="item.id"
                 :item="item"
                 class="animate-slide-up"
                 :style="{

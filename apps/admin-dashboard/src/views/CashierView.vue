@@ -1849,7 +1849,7 @@ const processRefund = () =>
 // mid-load or mid-payment so a settled order does not flicker back in.
 // Order events drive the refetch while the socket is up; the slow poll then is
 // only a safety net, since a payment taken elsewhere may not broadcast.
-const { isLive, load, waiting } = useLiveOrderRefresh(() => {
+const { isLive, load } = useLiveOrderRefresh(() => {
   if (!isProcessing.value) return loadOrders();
 });
 const ordersPoller = createVisibilityAwarePoller({

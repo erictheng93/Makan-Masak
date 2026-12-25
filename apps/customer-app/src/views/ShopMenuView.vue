@@ -516,12 +516,12 @@
               >
                 <MenuItemCard
                   v-for="(item, index) in getItemsByCategory(category.id)"
+                  :key="item.id"
                   :screen-position="
                     categoryIndex === 0
                       ? index + Math.min(featuredItems.length, 1)
                       : undefined
                   "
-                  :key="item.id"
                   :ordering-disabled="orderingBlocked"
                   :item="item"
                   :anchor-id="menuItemElementId(item.id)"
@@ -563,12 +563,12 @@
             >
               <MenuItemCard
                 v-for="(item, index) in filteredProductItems"
+                :key="item.id"
                 :screen-position="
                   filteredCategories.length || featuredItems.length
                     ? undefined
                     : index
                 "
-                :key="item.id"
                 :ordering-disabled="orderingBlocked"
                 :item="item"
                 :anchor-id="menuItemElementId(item.id)"
