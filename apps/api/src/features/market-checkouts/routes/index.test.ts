@@ -100,13 +100,29 @@ function setSelectFixtures(fixtures: SelectFixtures) {
   }
 }
 
+/** Nobody has paid these yet, so the admin reads ask the vendors' settings. */
+function vendorCurrencyFixtures(sessions: { all: unknown[] }) {
+  const unpaid = (
+    sessions.all as Array<{ id: string; paymentSummary?: unknown }>
+  ).filter((session) => !session.paymentSummary);
+  return unpaid.length
+    ? [
+        unpaid.map(({ id }) => ({
+          checkoutId: id,
+          settings: { currency: "TWD" },
+        })),
+      ]
+    : [];
+}
+
 function setMarketCheckoutSessionFixtures(
   ...fixtures: Array<{ all: unknown[] }>
 ) {
   setSelectFixtures({
-    // Administrative endpoints only query this table; repeated rows model
-    // repeated queries to the same table, never cross-table ordering.
+    // Repeated rows model repeated queries to the same table, never
+    // cross-table ordering.
     marketCheckoutSessions: fixtures.map((fixture) => fixture.all),
+    marketCheckoutChildOrders: fixtures.flatMap(vendorCurrencyFixtures),
   });
 }
 
@@ -116,7 +132,10 @@ function setSettlementFixtures(
 ) {
   setSelectFixtures({
     marketCheckoutSessions: [sessions.all],
-    marketCheckoutChildOrders: [children.all],
+    marketCheckoutChildOrders: [
+      children.all,
+      ...vendorCurrencyFixtures(sessions),
+    ],
   });
 }
 
@@ -303,6 +322,7 @@ function createMockDb() {
         selectedTable = table;
         return chain;
       }),
+      innerJoin: vi.fn(() => chain),
       where: vi.fn(() => chain),
       orderBy: vi.fn(() => chain),
       limit: vi.fn(() => chain),
