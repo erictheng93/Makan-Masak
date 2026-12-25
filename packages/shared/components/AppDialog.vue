@@ -217,6 +217,12 @@ h2 {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* The dialog is the card, so a page's panel shown in one is only its content. */
+.ui-dialog-body :deep(.ui-panel) {
+  margin-inline: -1rem;
+  background: none;
+  box-shadow: none;
+}
 footer {
   display: flex;
   flex-wrap: wrap;
