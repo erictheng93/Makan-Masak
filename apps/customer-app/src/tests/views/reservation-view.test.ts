@@ -74,6 +74,8 @@ describe("ReservationView", () => {
       name: "Demo Noodles",
       status: 1,
       planType: 0,
+      address: "1 Zhongshan Rd",
+      timezone: "Asia/Taipei",
     } as never);
     vi.mocked(reservationsApi.getAvailability).mockResolvedValue({
       date: "2026-09-23",
@@ -198,6 +200,7 @@ describe("ReservationView", () => {
       .setValue("0912345678");
     await wrapper.get('[data-testid="reservation-create"]').trigger("submit");
     await flushPromises();
+    await wrapper.get('[data-testid="reservation-new"]').trigger("click");
     await wrapper.get('[data-testid="reservation-create"]').trigger("submit");
     await flushPromises();
 
@@ -215,7 +218,7 @@ describe("ReservationView", () => {
   it("keeps a failed write retry-safe but rotates the key for changed input", async () => {
     vi.mocked(reservationsApi.create)
       .mockRejectedValueOnce(new Error("Network unavailable"))
-      .mockResolvedValueOnce(reservation as never)
+      .mockRejectedValueOnce(new Error("Network unavailable"))
       .mockResolvedValueOnce(reservation as never);
     const wrapper = mountView();
     await flushPromises();
@@ -316,6 +319,65 @@ describe("ReservationView", () => {
     expect(reservationsApi.create).toHaveBeenCalledWith(
       expect.objectContaining({ reservationTime: "19:30" }),
       expect.any(String),
+    );
+  });
+
+  it("says exactly what is booked and marks a full time as taken", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="booking-summary"]').text()).toContain(
+      "serviceBooking.summary",
+    );
+    expect(
+      wrapper.findAll('[data-testid="reservation-slot"]')[1].text(),
+    ).toContain("serviceBooking.slotFull");
+  });
+
+  it("marks wrong fields, focuses the first and keeps what was typed", async () => {
+    const wrapper = mountView(document.body);
+    try {
+      await flushPromises();
+      await wrapper.get('[data-testid="reservation-phone"]').setValue("12");
+      await wrapper
+        .get('[data-testid="reservation-requests"]')
+        .setValue("Window");
+      await wrapper.get("form").trigger("submit");
+      await flushPromises();
+
+      const name = wrapper.get('[data-testid="reservation-name"]');
+      expect(name.attributes("aria-invalid")).toBe("true");
+      expect(document.activeElement).toBe(name.element);
+      expect(wrapper.text()).toContain("serviceBooking.phoneInvalid");
+      expect(reservationsApi.create).not.toHaveBeenCalled();
+
+      await wrapper
+        .get('[data-testid="reservation-date"]')
+        .setValue("2027-01-05");
+      await flushPromises();
+      expect(
+        (
+          wrapper.get('[data-testid="reservation-requests"]')
+            .element as HTMLTextAreaElement
+        ).value,
+      ).toBe("Window");
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("starts on the shop's day, not the phone's", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // 17:30 UTC on 17 Sep is 18 Sep in Taipei.
+    vi.setSystemTime(new Date("2026-09-17T17:30:00.000Z"));
+    try {
+      mountView();
+      await flushPromises();
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(reservationsApi.getAvailability).toHaveBeenCalledWith(
+      expect.objectContaining({ date: "2026-09-18" }),
     );
   });
 

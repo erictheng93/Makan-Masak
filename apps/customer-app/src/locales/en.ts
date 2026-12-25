@@ -45,15 +45,21 @@ export const waitingListEn = {
       partySizeOption: "{size} guests",
       notes: "Notes",
       notesPlaceholder: "Optional requests",
+      addNotes: "Add a note",
     },
     join: {
       title: "Join wait list",
       subtitle: "Take a number and track your table status.",
-      submit: "Join queue",
-      lookup: "Look up my ticket",
-      history: "View history",
+      submit: "Take a number",
+      lookup: "Already have a number? Look it up by phone",
+      history: "My earlier numbers",
       nowWaiting: "Now waiting",
       estimatedWait: "Estimated wait",
+      partiesWaiting: "{count} parties waiting",
+      waitAbout: "About {minutes} min",
+      submitting: "Taking a number...",
+      pushUnavailable:
+        "Push notifications are not available yet. Stay on this page or look up your number by phone.",
     },
     history: {
       title: "Waiting history",
@@ -64,6 +70,7 @@ export const waitingListEn = {
       loadFailed: "Unable to load waiting history.",
       partySummary: "{size} guests",
       openTicket: "Open ticket",
+      emptyHint: "Numbers taken with this phone number appear here.",
     },
     ticket: {
       title: "My waiting ticket",
@@ -74,11 +81,30 @@ export const waitingListEn = {
       confirmArrival: "Confirm arrival",
       preOrder: "Order ahead",
       cancel: "Cancel ticket",
+      keep: "Keep my number",
       cancelAnyway: "Cancel anyway",
       paidPreOrderNotice:
         "You have already paid for your pre-order. Cancelling the ticket does not cancel the food or refund you. Please ask the staff.",
       rejoin: "Take a new number",
       backHome: "Back to home",
+      aheadCount: "{count} parties ahead",
+      nextUp: "You are next",
+      smsHint:
+        "When it is your turn we will text {phone}. This page also updates by itself.",
+      calledTitle: "It is your turn",
+      calledTable: "Go to table {table}",
+      calledUntil: "Confirm your arrival by {time}",
+      confirmedHint: "Arrival confirmed. Show your number to the staff.",
+      cancelMessage:
+        "Your number will be given up. To queue again you need a new one.",
+      ended: {
+        seated: "You have been seated. Enjoy your meal.",
+        cancelled: "This number was cancelled. Take a new one to queue again.",
+        expired:
+          "The holding time passed, so this number has expired. Take a new one.",
+        no_show:
+          "You were not there when called, so this number is void. Take a new one.",
+      },
     },
     errors: {
       invalidPhone: "Enter a Taiwan mobile number starting with 09.",
@@ -90,6 +116,9 @@ export const waitingListEn = {
       cancelFailed: "Unable to cancel this ticket.",
       confirmFailed: "Unable to confirm arrival.",
       estimateFailed: "Unable to refresh the wait estimate.",
+      nameRequired: "Enter your name.",
+      ticketLoadHint: "Check your connection and try again.",
+      refreshFailed: "Cannot update right now. We will try again shortly.",
     },
   },
 };

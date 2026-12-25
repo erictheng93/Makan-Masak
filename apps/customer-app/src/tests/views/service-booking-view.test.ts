@@ -726,4 +726,42 @@ describe("ServiceBookingView", () => {
       "serviceBooking.errors.BOOKING_DATE_IN_PAST",
     );
   });
+
+  it("marks wrong fields, focuses the first and sends nothing", async () => {
+    const wrapper = mountView(document.body);
+    try {
+      await flushPromises();
+      await wrapper
+        .get('[data-testid="service-booking-email"]')
+        .setValue("nope");
+      await wrapper
+        .get('[data-testid="service-booking-create"]')
+        .trigger("submit");
+      await flushPromises();
+
+      expect(document.activeElement).toBe(
+        wrapper.get('[data-testid="service-booking-name"]').element,
+      );
+      expect(wrapper.text()).toContain("serviceBooking.emailInvalid");
+      expect(serviceBookingsApi.createBooking).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("states the deposit before the button", async () => {
+    vi.mocked(restaurantContactApi.listServiceItems).mockResolvedValue([
+      {
+        ...serviceItem,
+        paymentRequirement: "deposit",
+        depositAmountCents: 5000,
+      },
+    ] as never);
+    const wrapper = mountView();
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="service-booking-terms"]').text()).toBe(
+      "serviceBooking.depositRule:NT$50",
+    );
+  });
 });

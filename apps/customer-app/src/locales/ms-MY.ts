@@ -44,15 +44,21 @@ export const waitingListMsMy = {
       partySizeOption: "{size} orang",
       notes: "Catatan",
       notesPlaceholder: "Permintaan tambahan (pilihan)",
+      addNotes: "Tambah nota",
     },
     join: {
       title: "Sertai senarai menunggu",
       subtitle: "Ambil nombor dan jejaki status meja anda.",
-      submit: "Sertai giliran",
-      lookup: "Cari tiket saya",
-      history: "Lihat sejarah",
+      submit: "Ambil nombor",
+      lookup: "Sudah ada nombor? Cari dengan telefon",
+      history: "Nombor saya sebelum ini",
       nowWaiting: "Sedang menunggu",
       estimatedWait: "Anggaran menunggu",
+      partiesWaiting: "{count} kumpulan menunggu",
+      waitAbout: "Kira-kira {minutes} minit",
+      submitting: "Mengambil nombor...",
+      pushUnavailable:
+        "Pemberitahuan tolak belum tersedia. Kekal di halaman ini atau cari nombor anda dengan telefon.",
     },
     history: {
       title: "Sejarah giliran",
@@ -63,6 +69,7 @@ export const waitingListMsMy = {
       loadFailed: "Tidak dapat memuatkan sejarah giliran.",
       partySummary: "{size} tetamu",
       openTicket: "Buka tiket",
+      emptyHint: "Nombor yang diambil dengan telefon ini dipaparkan di sini.",
     },
     ticket: {
       title: "Tiket menunggu saya",
@@ -73,11 +80,31 @@ export const waitingListMsMy = {
       confirmArrival: "Sahkan ketibaan",
       preOrder: "Pesan awal",
       cancel: "Batal tiket",
+      keep: "Kekalkan nombor",
       cancelAnyway: "Tetap batalkan",
       paidPreOrderNotice:
         "Pesanan awal anda sudah dibayar. Membatalkan tiket tidak membatalkan makanan dan wang tidak dipulangkan secara automatik. Sila hubungi staf.",
       rejoin: "Ambil nombor baru",
       backHome: "Kembali ke laman utama",
+      aheadCount: "{count} kumpulan di hadapan",
+      nextUp: "Anda seterusnya",
+      smsHint:
+        "Apabila giliran anda, kami akan hantar SMS ke {phone}. Halaman ini juga dikemas kini sendiri.",
+      calledTitle: "Giliran anda",
+      calledTable: "Sila ke meja {table}",
+      calledUntil: "Sahkan ketibaan sebelum {time}",
+      confirmedHint:
+        "Ketibaan disahkan. Tunjukkan nombor anda kepada kakitangan.",
+      cancelMessage:
+        "Nombor ini akan dilepaskan. Untuk beratur semula anda perlu nombor baharu.",
+      ended: {
+        seated: "Anda sudah duduk. Selamat menjamu selera.",
+        cancelled:
+          "Nombor ini telah dibatalkan. Ambil nombor baharu untuk beratur semula.",
+        expired: "Masa simpanan tamat, nombor tidak sah. Ambil nombor baharu.",
+        no_show:
+          "Anda tiada semasa dipanggil, nombor dibatalkan. Ambil nombor baharu.",
+      },
     },
     errors: {
       invalidPhone: "Masukkan nombor mudah alih Taiwan bermula dengan 09.",
@@ -89,6 +116,9 @@ export const waitingListMsMy = {
       cancelFailed: "Tidak dapat membatalkan tiket ini.",
       confirmFailed: "Tidak dapat mengesahkan ketibaan.",
       estimateFailed: "Tidak dapat mengemas kini anggaran masa menunggu.",
+      nameRequired: "Masukkan nama anda.",
+      ticketLoadHint: "Semak sambungan dan cuba lagi.",
+      refreshFailed: "Tidak dapat kemas kini sekarang. Kami akan cuba lagi.",
     },
   },
 };

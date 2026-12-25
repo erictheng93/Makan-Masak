@@ -313,7 +313,7 @@ describe("web push shown as unavailable", () => {
 
       expect(note.exists()).toBe(true);
       expect(note.attributes("data-disabled")).toBe("true");
-      expect(note.text()).toContain("尚未開放");
+      expect(note.text()).toContain("waitingList.join.pushUnavailable");
 
       await submitJoinForm(wrapper);
 

@@ -1036,7 +1036,7 @@
     "notes": "备注",
     "create": "创建预约",
     "created": "预约已创建",
-    "confirmationCode": "确认码：",
+    "confirmationCode": "确认码",
     "amountDue": "应付",
     "status": "状态",
     "paymentStatusLabel": "付款状态",
@@ -1101,7 +1101,22 @@
       "CREDIT_CARD_NOT_FOUND": "找不到这张代币卡，请确认卡号。",
       "CREDIT_CARD_LOCKED": "此代币卡已锁定，请联系店家。",
       "CREDIT_CARD_INACTIVE": "此代币卡已停用，请联系店家。"
-    }
+    },
+    "when": "什么时候",
+    "who": "联系资料",
+    "slotFull": "已满",
+    "summary": "{date} {time}，{count} 位",
+    "summaryPending": "请先选一个时间",
+    "emailOptional": "Email（选填）",
+    "nameRequired": "请输入姓名。",
+    "phoneInvalid": "请输入能联系到您的电话号码。",
+    "emailInvalid": "Email 格式不正确。",
+    "creating": "提交中…",
+    "newBooking": "再订一笔",
+    "howToCancel": "要取消时，用下方的确认码查询后即可取消。",
+    "venueRule": "费用到店支付。",
+    "prepayRule": "需先完成付款。",
+    "depositRule": "需支付订金 {amount}。"
   },
   "markets": {
     "loadListFailed": "无法加载夜市列表，请稍后再试。",

@@ -1036,7 +1036,7 @@
     "notes": "Catatan",
     "create": "Buat pemesanan",
     "created": "Pemesanan dibuat",
-    "confirmationCode": "Kode konfirmasi:",
+    "confirmationCode": "Kode konfirmasi",
     "amountDue": "Jumlah tagihan",
     "status": "Status",
     "paymentStatusLabel": "Status pembayaran",
@@ -1101,7 +1101,22 @@
       "CREDIT_CARD_NOT_FOUND": "Kartu kredit toko tidak ditemukan. Periksa ID kartu.",
       "CREDIT_CARD_LOCKED": "Kartu ini terkunci. Hubungi toko.",
       "CREDIT_CARD_INACTIVE": "Kartu ini tidak aktif. Hubungi toko."
-    }
+    },
+    "when": "Waktu",
+    "who": "Data Anda",
+    "slotFull": "Penuh",
+    "summary": "{date} {time}, {count} orang",
+    "summaryPending": "Pilih waktu dulu",
+    "emailOptional": "Email (opsional)",
+    "nameRequired": "Masukkan nama Anda.",
+    "phoneInvalid": "Masukkan nomor telepon yang bisa dihubungi.",
+    "emailInvalid": "Alamat email tidak valid.",
+    "creating": "Mengirim...",
+    "newBooking": "Buat pemesanan lain",
+    "howToCancel": "Untuk membatalkan, cari di bawah dengan kode konfirmasi.",
+    "venueRule": "Bayar di tempat.",
+    "prepayRule": "Pembayaran harus dilakukan di muka.",
+    "depositRule": "Diperlukan uang muka {amount}."
   },
   "markets": {
     "loadListFailed": "Tidak dapat memuat daftar pasar. Silakan coba lagi.",

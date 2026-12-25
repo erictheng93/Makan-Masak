@@ -40,15 +40,21 @@ export const waitingListIdId = {
       partySizeOption: "{size} orang",
       notes: "Catatan",
       notesPlaceholder: "Permintaan tambahan (opsional)",
+      addNotes: "Tambah catatan",
     },
     join: {
       title: "Gabung daftar tunggu",
       subtitle: "Ambil nomor dan pantau status meja Anda.",
-      submit: "Gabung antrian",
-      lookup: "Cari tiket saya",
-      history: "Lihat riwayat",
+      submit: "Ambil nomor",
+      lookup: "Sudah punya nomor? Cari dengan telepon",
+      history: "Nomor saya sebelumnya",
       nowWaiting: "Sedang menunggu",
       estimatedWait: "Perkiraan tunggu",
+      partiesWaiting: "{count} rombongan menunggu",
+      waitAbout: "Sekitar {minutes} menit",
+      submitting: "Mengambil nomor...",
+      pushUnavailable:
+        "Notifikasi push belum tersedia. Tetap di halaman ini atau cari nomor Anda dengan telepon.",
     },
     history: {
       title: "Riwayat antrian",
@@ -59,6 +65,7 @@ export const waitingListIdId = {
       loadFailed: "Tidak dapat memuat riwayat antrian.",
       partySummary: "{size} tamu",
       openTicket: "Buka tiket",
+      emptyHint: "Nomor yang diambil dengan telepon ini muncul di sini.",
     },
     ticket: {
       title: "Tiket tunggu saya",
@@ -69,11 +76,30 @@ export const waitingListIdId = {
       confirmArrival: "Konfirmasi kedatangan",
       preOrder: "Pesan lebih dulu",
       cancel: "Batalkan tiket",
+      keep: "Simpan nomor",
       cancelAnyway: "Tetap batalkan",
       paidPreOrderNotice:
         "Pesanan awalmu sudah dibayar. Membatalkan tiket tidak membatalkan makanan dan uang tidak otomatis dikembalikan. Hubungi staf.",
       rejoin: "Ambil nomor baru",
       backHome: "Kembali ke beranda",
+      aheadCount: "{count} rombongan di depan",
+      nextUp: "Anda berikutnya",
+      smsHint:
+        "Saat giliran Anda, kami kirim SMS ke {phone}. Halaman ini juga diperbarui sendiri.",
+      calledTitle: "Giliran Anda",
+      calledTable: "Silakan ke meja {table}",
+      calledUntil: "Konfirmasi kedatangan sebelum {time}",
+      confirmedHint: "Kedatangan dikonfirmasi. Tunjukkan nomor Anda ke staf.",
+      cancelMessage:
+        "Nomor ini akan dilepas. Untuk antre lagi Anda perlu nomor baru.",
+      ended: {
+        seated: "Anda sudah duduk. Selamat menikmati.",
+        cancelled:
+          "Nomor ini sudah dibatalkan. Ambil nomor baru untuk antre lagi.",
+        expired: "Waktu tahan habis, nomor tidak berlaku. Ambil nomor baru.",
+        no_show:
+          "Anda tidak ada saat dipanggil, nomor hangus. Ambil nomor baru.",
+      },
     },
     errors: {
       invalidPhone: "Masukkan nomor ponsel Taiwan yang diawali 09.",
@@ -85,6 +111,9 @@ export const waitingListIdId = {
       cancelFailed: "Tidak dapat membatalkan tiket ini.",
       confirmFailed: "Tidak dapat mengonfirmasi kedatangan.",
       estimateFailed: "Tidak dapat memperbarui estimasi waktu tunggu.",
+      nameRequired: "Masukkan nama Anda.",
+      ticketLoadHint: "Periksa koneksi lalu coba lagi.",
+      refreshFailed: "Belum bisa diperbarui. Kami akan coba lagi.",
     },
   },
 };

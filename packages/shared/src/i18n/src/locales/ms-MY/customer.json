@@ -1036,7 +1036,7 @@
     "notes": "Nota",
     "create": "Buat tempahan",
     "created": "Tempahan dibuat",
-    "confirmationCode": "Kod pengesahan:",
+    "confirmationCode": "Kod pengesahan",
     "amountDue": "Jumlah perlu dibayar",
     "status": "Status",
     "paymentStatusLabel": "Status bayaran",
@@ -1101,7 +1101,22 @@
       "CREDIT_CARD_NOT_FOUND": "Kad kredit tidak dijumpai. Semak ID kad.",
       "CREDIT_CARD_LOCKED": "Kad ini dikunci. Sila hubungi kedai.",
       "CREDIT_CARD_INACTIVE": "Kad ini tidak aktif. Sila hubungi kedai."
-    }
+    },
+    "when": "Bila",
+    "who": "Butiran anda",
+    "slotFull": "Penuh",
+    "summary": "{date} {time}, {count} orang",
+    "summaryPending": "Pilih masa dahulu",
+    "emailOptional": "E-mel (pilihan)",
+    "nameRequired": "Masukkan nama anda.",
+    "phoneInvalid": "Masukkan nombor telefon yang boleh dihubungi.",
+    "emailInvalid": "Alamat e-mel tidak sah.",
+    "creating": "Menghantar...",
+    "newBooking": "Buat tempahan lain",
+    "howToCancel": "Untuk membatalkan, cari di bawah dengan kod pengesahan.",
+    "venueRule": "Bayar di kedai.",
+    "prepayRule": "Bayaran diperlukan terlebih dahulu.",
+    "depositRule": "Deposit {amount} diperlukan."
   },
   "markets": {
     "loadListFailed": "Tidak dapat memuatkan senarai pasar. Sila cuba lagi.",
