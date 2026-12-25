@@ -13,7 +13,6 @@ import { useSettingsStore } from "./settings";
 beforeEach(() => {
   localStorage.clear();
   setActivePinia(createPinia());
-  document.documentElement.removeAttribute("data-theme");
   document.documentElement.className = "";
 });
 
@@ -35,7 +34,6 @@ describe("useSettingsStore", () => {
     expect(store.settings).toMatchObject({
       audioEnabled: false,
       refreshInterval: 45,
-      theme: "dark",
       autoRefresh: true,
       warningThreshold: 10,
       urgentThreshold: 15,
@@ -90,16 +88,17 @@ describe("useSettingsStore", () => {
     expect(store.settings.warningThreshold).toBe(1);
   });
 
-  it("applies theme and font size to the document root", () => {
+  it("applies the font size without wiping other root classes", () => {
     const store = useSettingsStore();
+    document.documentElement.classList.add("dark");
 
-    store.setTheme("high-contrast");
     store.setFontSize("extra-large");
+    store.setFontSize("large");
 
-    expect(document.documentElement.getAttribute("data-theme")).toBe(
-      "high-contrast",
-    );
-    expect(document.documentElement.className).toBe("text-xl");
+    expect([...document.documentElement.classList]).toEqual([
+      "dark",
+      "text-lg",
+    ]);
   });
 });
 

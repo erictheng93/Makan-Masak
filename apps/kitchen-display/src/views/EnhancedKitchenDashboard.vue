@@ -38,12 +38,11 @@
         :pending-orders="filteredPendingOrders"
         :preparing-orders="filteredPreparingOrders"
         :ready-orders="filteredReadyOrders"
+        :start-order="handleBatchStartOrder"
+        :complete-order="handleBatchCompleteOrder"
         @start-cooking="handleStartCooking"
         @mark-ready="handleMarkReady"
         @view-details="handleViewDetails"
-        @order-status-changed="handleOrderStatusChanged"
-        @batch-start-order="handleBatchStartOrder"
-        @batch-complete-order="handleBatchCompleteOrder"
       />
 
       <!-- Grid Mode: Filters + Responsive Card Grid -->
@@ -160,6 +159,7 @@ import ConnectionStatus from "@/components/common/ConnectionStatus.vue";
 import OfflineStatus from "@/components/offline/OfflineStatus.vue";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import { sameOrderId } from "@/utils/orderId";
+import { itemIdsToFinish, itemIdsToStart } from "@/utils/items";
 import { loginPath } from "@/utils/login-shop";
 
 // Props
@@ -213,14 +213,9 @@ const isInitialLoading = computed(
   () => isLoading.value && lastUpdated.value === null,
 );
 
-const { filterOrders, sortOrders, updateOrderPriorities } =
-  orderManagementStore;
+const { filterOrders, sortOrders } = orderManagementStore;
 
-const filteredOrders = computed(() => {
-  let filtered = filterOrders(orders.value);
-  filtered = sortOrders(filtered);
-  return updateOrderPriorities(filtered);
-});
+const filteredOrders = computed(() => sortOrders(filterOrders(orders.value)));
 
 const filteredPendingOrders = computed(() =>
   filteredOrders.value.filter((order) => order.status === "confirmed"),
@@ -334,50 +329,30 @@ const handleViewDetails = (order: KitchenOrder) => {
   showDetailsModal.value = true;
 };
 
-const handleOrderStatusChanged = async (
-  _orderId: string | number,
-  _newStatus: "pending" | "preparing" | "ready",
-) => {
-  try {
-    await fetchOrders();
-  } catch (error: unknown) {
-    toast.error(
-      `${t("kitchen.statusUpdateFailed")}：${resolveUserFacingError(error, t).message}`,
-    );
-  }
-};
-
+// Both reject when nothing was sent or a request failed; the board reports it.
 const handleBatchStartOrder = async (orderId: string | number) => {
+  const order = orders.value.find((o) => sameOrderId(o.id, orderId));
+  const itemIds = itemIdsToStart(order?.items ?? []);
+  if (itemIds.length === 0) throw new Error("No items to start");
   try {
-    const order = orders.value.find((o) => sameOrderId(o.id, orderId));
-    if (!order) return;
-    for (const item of order.items) {
-      if (item.status === "pending") {
-        await ordersStore.startCooking(restaurantIdNum.value, orderId, item.id);
-      }
+    for (const itemId of itemIds) {
+      await ordersStore.startCooking(restaurantIdNum.value, orderId, itemId);
     }
+  } finally {
     await fetchOrders();
-  } catch (error: unknown) {
-    toast.error(
-      `${t("kitchen.batchStartFailed")}：${resolveUserFacingError(error, t).message}`,
-    );
   }
 };
 
 const handleBatchCompleteOrder = async (orderId: string | number) => {
+  const order = orders.value.find((o) => sameOrderId(o.id, orderId));
+  const itemIds = itemIdsToFinish(order?.items ?? []);
+  if (itemIds.length === 0) throw new Error("No items to finish");
   try {
-    const order = orders.value.find((o) => sameOrderId(o.id, orderId));
-    if (!order) return;
-    for (const item of order.items) {
-      if (item.status === "preparing") {
-        await ordersStore.markReady(restaurantIdNum.value, orderId, item.id);
-      }
+    for (const itemId of itemIds) {
+      await ordersStore.markReady(restaurantIdNum.value, orderId, itemId);
     }
+  } finally {
     await fetchOrders();
-  } catch (error: unknown) {
-    toast.error(
-      `${t("kitchen.batchCompleteFailed")}：${resolveUserFacingError(error, t).message}`,
-    );
   }
 };
 

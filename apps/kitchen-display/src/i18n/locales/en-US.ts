@@ -202,8 +202,8 @@ const enUS: Messages = {
     itemCompleted: "Completed",
     startPreparing: "Start Preparing",
     markComplete: "Mark Complete",
-    markCompleteBtn: "✓ Mark Complete",
-    served: "Served",
+    markCompleteBtn: "Mark Complete",
+    awaitingPickup: "Waiting for pickup",
     viewDetails: "View Details",
     deliveryInfo: "🛵 Delivery Info",
     takeawayNote: "🛍️ Takeaway — Please prepare packaging",
@@ -423,8 +423,6 @@ const enUS: Messages = {
 
   shortcuts: {
     title: "Keyboard Shortcuts",
-    markComplete: "Mark Complete",
-    startPreparing: "Start Preparing",
     audioToggle: "Toggle Audio",
     audioToggleOn: "Enable Audio",
     audioToggleOff: "Mute Audio",

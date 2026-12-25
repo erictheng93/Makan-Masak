@@ -352,10 +352,10 @@ const idID: Messages = {
     itemCompleted: "Selesai",
     loadMore: "Memuat lebih banyak pesanan...",
     markComplete: "Tandai Selesai",
-    markCompleteBtn: "✓ Tandai Selesai",
+    markCompleteBtn: "Tandai Selesai",
     notes: "Catatan:",
     progress: "Kemajuan",
-    served: "Disajikan",
+    awaitingPickup: "Menunggu diambil",
     startAll: "Mulai Semua",
     startItem: "Mulai",
     startPreparing: "Mulai Mempersiapkan",
@@ -518,7 +518,6 @@ const idID: Messages = {
     learningMode: "Modus Pembelajaran",
     lunchHint:
       "Ini waktu makan siang! Tekan Spasi untuk menyelesaikan pesanan dengan cepat",
-    markComplete: "Tandai Selesai",
     mostUsed: "Pintasan yang Paling Banyak Digunakan",
     noMatch: "Tidak ditemukan pintasan yang cocok",
     none: "Tidak ada",
@@ -530,7 +529,6 @@ const idID: Messages = {
     recordingInstruction:
       "Tekan kombinasi tombol yang diinginkan, lalu klik Stop",
     shortcutLabel: "Pintasan:",
-    startPreparing: "Mulai Mempersiapkan",
     stopRecording: "Berhenti Merekam",
     successRate: "Tingkat Keberhasilan",
     testError: "Pintasan pengujian kesalahan",

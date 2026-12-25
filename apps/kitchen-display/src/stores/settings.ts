@@ -8,7 +8,6 @@ const defaultSettings: KitchenSettings = {
   refreshInterval: 30,
   showEstimatedTime: true,
   showCustomerNames: true,
-  theme: "light",
   fontSize: "normal",
   urgentThreshold: 15, // 15分鐘後標記為緊急
   warningThreshold: 10, // 10分鐘後標記為警告
@@ -62,7 +61,6 @@ export const useSettingsStore = defineStore("settings", () => {
   const refreshInterval = ref(settings.value.refreshInterval);
   const showEstimatedTime = ref(settings.value.showEstimatedTime);
   const showCustomerNames = ref(settings.value.showCustomerNames);
-  const theme = ref(settings.value.theme);
   const fontSize = ref(settings.value.fontSize);
   const urgentThreshold = ref(settings.value.urgentThreshold);
   const warningThreshold = ref(settings.value.warningThreshold);
@@ -78,7 +76,6 @@ export const useSettingsStore = defineStore("settings", () => {
       refreshInterval.value = newSettings.refreshInterval;
       showEstimatedTime.value = newSettings.showEstimatedTime;
       showCustomerNames.value = newSettings.showCustomerNames;
-      theme.value = newSettings.theme;
       fontSize.value = newSettings.fontSize;
       urgentThreshold.value = newSettings.urgentThreshold;
       warningThreshold.value = newSettings.warningThreshold;
@@ -109,12 +106,6 @@ export const useSettingsStore = defineStore("settings", () => {
     updateSetting("keyboardShortcuts", !settings.value.keyboardShortcuts);
   };
 
-  const setTheme = (newTheme: "light" | "dark" | "high-contrast") => {
-    updateSetting("theme", newTheme);
-    // Apply theme to document
-    document.documentElement.setAttribute("data-theme", newTheme);
-  };
-
   const setFontSize = (newSize: "normal" | "large" | "extra-large") => {
     updateSetting("fontSize", newSize);
     // Apply font size to document
@@ -123,7 +114,9 @@ export const useSettingsStore = defineStore("settings", () => {
       large: "text-lg",
       "extra-large": "text-xl",
     };
-    document.documentElement.className = sizeClasses[newSize];
+    const root = document.documentElement.classList;
+    root.remove(...Object.values(sizeClasses));
+    root.add(sizeClasses[newSize]);
   };
 
   const setSoundVolume = (volume: number) => {
@@ -149,8 +142,7 @@ export const useSettingsStore = defineStore("settings", () => {
   // Initialize
   const initialize = () => {
     loadSettings();
-    // Apply initial theme and font size
-    setTheme(settings.value.theme);
+    // Apply the saved font size
     setFontSize(settings.value.fontSize);
   };
 
@@ -164,7 +156,6 @@ export const useSettingsStore = defineStore("settings", () => {
     refreshInterval,
     showEstimatedTime,
     showCustomerNames,
-    theme,
     fontSize,
     urgentThreshold,
     warningThreshold,
@@ -186,7 +177,6 @@ export const useSettingsStore = defineStore("settings", () => {
     toggleKeyboardShortcuts,
 
     // Setter methods
-    setTheme,
     setFontSize,
     setSoundVolume,
     setRefreshInterval,

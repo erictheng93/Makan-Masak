@@ -226,42 +226,6 @@ export const useOrderManagementStore = defineStore("orderManagement", () => {
     return sorted;
   };
 
-  // Priority Management
-  const calculateOrderPriority = (
-    order: KitchenOrder,
-  ): "normal" | "high" | "urgent" => {
-    const { urgentThreshold, warningThreshold } = settingsStore.settings;
-
-    if (order.elapsedTime >= urgentThreshold) {
-      return "urgent";
-    } else if (order.elapsedTime >= warningThreshold) {
-      return "high";
-    } else {
-      return "normal";
-    }
-  };
-
-  const updateOrderPriorities = (orders: KitchenOrder[]): KitchenOrder[] => {
-    return orders.map((order) => ({
-      ...order,
-      priority: calculateOrderPriority(order),
-    }));
-  };
-
-  // Time Management
-  const calculateElapsedTime = (order: KitchenOrder): number => {
-    const createdTime = new Date(order.createdAt).getTime();
-    const now = Date.now();
-    return Math.floor((now - createdTime) / (1000 * 60)); // Minutes
-  };
-
-  const updateElapsedTimes = (orders: KitchenOrder[]): KitchenOrder[] => {
-    return orders.map((order) => ({
-      ...order,
-      elapsedTime: calculateElapsedTime(order),
-    }));
-  };
-
   // Item Status Management
   const getNextItemStatus = (currentStatus: ItemStatus): ItemStatus => {
     const statusFlow: Record<ItemStatus, ItemStatus> = {
@@ -660,10 +624,6 @@ export const useOrderManagementStore = defineStore("orderManagement", () => {
     // Processing methods
     filterOrders,
     sortOrders,
-    calculateOrderPriority,
-    updateOrderPriorities,
-    calculateElapsedTime,
-    updateElapsedTimes,
 
     // Item management
     getNextItemStatus,

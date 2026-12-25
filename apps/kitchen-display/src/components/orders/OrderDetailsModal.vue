@@ -53,7 +53,7 @@
                   <span class="mx-1.5">·</span>
                   {{ formatTime(order.createdAt) }}
                   <span class="mx-1.5">·</span>
-                  <span :class="getTimeClass(order.elapsedTime)">
+                  <span :class="getTimeClass(order.priority)">
                     {{ t("orders.waiting") }}
                     {{ formatElapsedTime(order.elapsedTime) }}
                   </span>
@@ -249,12 +249,9 @@ const formatElapsedTime = (minutes: number) => {
   return `${hours}${t("time.hour")}${remainingMinutes}${t("time.min")}`;
 };
 
-const getTimeClass = (elapsedMinutes: number) => {
-  if (elapsedMinutes >= 15) {
-    return "font-bold text-ios-red";
-  } else if (elapsedMinutes >= 10) {
-    return "font-bold text-ios-orange";
-  }
+const getTimeClass = (priority: KitchenOrder["priority"]) => {
+  if (priority === "urgent") return "font-bold text-ios-red";
+  if (priority === "high") return "font-bold text-ios-orange";
   return "font-medium text-ios-text";
 };
 

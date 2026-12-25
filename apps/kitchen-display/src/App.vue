@@ -38,14 +38,6 @@
           <h3 class="text-lg font-semibold mb-4">{{ t("shortcuts.title") }}</h3>
           <div class="space-y-2 text-sm">
             <div class="flex justify-between">
-              <span>{{ t("shortcuts.markComplete") }}</span>
-              <span class="keyboard-hint">Space</span>
-            </div>
-            <div class="flex justify-between">
-              <span>{{ t("shortcuts.startPreparing") }}</span>
-              <span class="keyboard-hint">Enter</span>
-            </div>
-            <div class="flex justify-between">
               <span>{{ t("shortcuts.audioToggle") }}</span>
               <span class="keyboard-hint">M</span>
             </div>

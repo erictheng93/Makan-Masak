@@ -138,10 +138,6 @@ describe("useOrderManagementStore", () => {
     expect(store.sortOrders(orders).map((entry) => entry.id)).toEqual([
       1, 3, 2,
     ]);
-
-    expect(
-      store.updateOrderPriorities(orders).map((entry) => entry.priority),
-    ).toEqual(["normal", "urgent", "high"]);
   });
 
   it("computes item status flow, progress, and batch summaries", () => {
@@ -260,16 +256,6 @@ describe("useOrderManagementStore", () => {
         .map((entry) => entry.id),
     ).toEqual([1, 2]);
 
-    expect(
-      store.calculateElapsedTime(
-        order({ createdAt: "2026-06-07T01:00:00.000Z" }),
-      ),
-    ).toBe(20);
-    expect(
-      store.updateElapsedTimes([
-        order({ id: 1, createdAt: "2026-06-07T01:10:00.000Z" }),
-      ]),
-    ).toMatchObject([{ id: 1, elapsedTime: 10 }]);
     expect(store.moveOrderToStatus(1001, "ready")).toEqual({
       orderId: 1001,
       newStatus: "ready",

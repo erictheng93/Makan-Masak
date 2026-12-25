@@ -15,7 +15,7 @@
       v-if="isUrgent"
       class="absolute top-0 right-0 bg-red-700 text-white text-xs font-extrabold px-2.5 py-1 rounded-bl-xl tracking-wide"
     >
-      URGENT
+      {{ t("orders.urgent") }}
     </div>
 
     <div class="ticket-content p-5">
@@ -119,7 +119,7 @@
               </div>
 
               <button
-                v-if="item.status === 'pending'"
+                v-if="statusType !== 'ready' && item.status === 'pending'"
                 class="min-h-[56px] px-3 py-1 rounded-full bg-blue-700 text-white text-sm font-semibold"
                 :data-testid="`kitchen-item-start-${order.id}-${item.id}`"
                 :title="t('orders.startPreparing')"
@@ -128,7 +128,9 @@
                 {{ t("orders.startItem") }}
               </button>
               <button
-                v-else-if="item.status === 'preparing'"
+                v-else-if="
+                  statusType !== 'ready' && item.status === 'preparing'
+                "
                 class="min-h-[56px] px-3 py-1 rounded-full bg-green-700 text-white text-sm font-semibold"
                 :data-testid="`kitchen-item-ready-${order.id}-${item.id}`"
                 :title="t('orders.markComplete')"
@@ -235,14 +237,16 @@
           <CheckIcon class="w-4 h-4" />
           {{ t("orders.markCompleteBtn") }}
         </button>
-        <div
+        <p
           v-else-if="statusType === 'ready'"
-          class="flex-1 min-h-[56px] rounded-full py-3 font-bold text-ios-secondary bg-ios-bg flex items-center justify-center"
+          data-status="awaiting-pickup"
+          class="flex-1 flex items-center gap-2 font-semibold text-green-800"
         >
-          {{ t("orders.served") }}
-        </div>
+          <ClockIcon class="w-4 h-4" aria-hidden="true" />
+          {{ t("orders.awaitingPickup") }}
+        </p>
 
-        <!-- Secondary: view details + keyboard hint -->
+        <!-- Secondary: view details -->
         <div class="flex items-center gap-2 shrink-0">
           <button
             class="w-11 h-11 rounded-full bg-ios-bg flex items-center justify-center text-ios-secondary hover:text-ios-text transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
@@ -252,12 +256,6 @@
           >
             <EyeIcon class="w-5 h-5" />
           </button>
-          <div v-if="keyboardShortcuts" class="text-xs text-ios-tertiary">
-            <span
-              class="px-1.5 py-0.5 bg-ios-bg rounded text-ios-secondary font-mono"
-              >Space</span
-            >
-          </div>
         </div>
       </div>
     </div>
@@ -279,6 +277,7 @@ import { computed } from "vue";
 import { useI18n } from "@/i18n";
 import { useSettingsStore } from "@/stores/settings";
 import type { KitchenOrder } from "@/types";
+import { itemIdsToFinish, itemIdsToStart } from "@/utils/items";
 import { storeToRefs } from "pinia";
 
 // Props
@@ -300,12 +299,7 @@ const emit = defineEmits<{
 
 // Settings
 const settingsStore = useSettingsStore();
-const {
-  showEstimatedTime,
-  showCustomerNames,
-  keyboardShortcuts,
-  urgentThreshold,
-} = storeToRefs(settingsStore);
+const { showEstimatedTime, showCustomerNames } = storeToRefs(settingsStore);
 
 // Derived state
 const isUrgent = computed(() => props.order.priority === "urgent");
@@ -384,7 +378,7 @@ const platformBadge = computed(() => {
 
 // Elapsed time class
 const elapsedTimeClass = computed(() => {
-  if (isUrgent.value || props.order.elapsedTime >= urgentThreshold.value) {
+  if (isUrgent.value) {
     return "text-red-700 font-extrabold text-lg";
   }
   if (props.statusType === "preparing") {
@@ -450,18 +444,14 @@ const handleMarkReady = (itemId: number) => {
 };
 
 const handleStartAll = () => {
-  props.order.items
-    .filter((item) => item.status === "pending")
-    .forEach((item) => {
-      emit("start-cooking", props.order.id, item.id);
-    });
+  itemIdsToStart(props.order.items).forEach((itemId) => {
+    emit("start-cooking", props.order.id, itemId);
+  });
 };
 
 const handleMarkAllReady = () => {
-  props.order.items
-    .filter((item) => item.status === "preparing")
-    .forEach((item) => {
-      emit("mark-ready", props.order.id, item.id);
-    });
+  itemIdsToFinish(props.order.items).forEach((itemId) => {
+    emit("mark-ready", props.order.id, itemId);
+  });
 };
 </script>

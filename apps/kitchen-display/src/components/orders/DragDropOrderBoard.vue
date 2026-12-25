@@ -239,6 +239,9 @@ interface Props {
   pendingOrders: KitchenOrder[];
   preparingOrders: KitchenOrder[];
   readyOrders: KitchenOrder[];
+  // Resolve only once the move really happened.
+  startOrder: (orderId: string | number) => Promise<void>;
+  completeOrder: (orderId: string | number) => Promise<void>;
 }
 
 const props = defineProps<Props>();
@@ -260,12 +263,6 @@ const emit = defineEmits<{
   "start-cooking": [orderId: string | number, itemId: number];
   "mark-ready": [orderId: string | number, itemId: number];
   "view-details": [order: KitchenOrder];
-  "order-status-changed": [
-    orderId: string | number,
-    newStatus: BoardOrderStatus,
-  ];
-  "batch-start-order": [orderId: string | number];
-  "batch-complete-order": [orderId: string | number];
   "toggle-selection": [orderId: string | number];
 }>();
 
@@ -306,6 +303,10 @@ const setupSortable = () => {
       ghostClass: "sortable-ghost",
       dragClass: "sortable-drag",
       chosenClass: "sortable-chosen",
+      // A short press before a touch drag, so swiping still scrolls.
+      delay: 200,
+      delayOnTouchOnly: true,
+      touchStartThreshold: 5,
       forceFallback: true,
       fallbackClass: "sortable-fallback",
 
@@ -336,16 +337,22 @@ const setupSortable = () => {
           | "ready";
 
         if (newStatus !== oldStatus && orderId) {
-          if (NEXT_STATUS[oldStatus] === newStatus) {
-            handleStatusChange(orderId, newStatus, oldStatus);
-          } else {
-            // Items never move backwards or skip a step, so put the card back.
+          const sibling = nextSiblingBeforeDrag;
+          const putBack = () => {
             evt.from.insertBefore(
               evt.item,
-              nextSiblingBeforeDrag?.parentNode === evt.from
-                ? nextSiblingBeforeDrag
-                : null,
+              sibling?.parentNode === evt.from ? sibling : null,
             );
+          };
+          if (NEXT_STATUS[oldStatus] === newStatus) {
+            void handleStatusChange(orderId, newStatus).then(async () => {
+              // Still where it was dropped means the order did not move.
+              await nextTick();
+              if (evt.item.parentNode === evt.to) putBack();
+            });
+          } else {
+            // Items never move backwards or skip a step, so put the card back.
+            putBack();
             toast.warning(t("kanban.moveNotAllowed"));
           }
         }
@@ -364,22 +371,17 @@ const setupSortable = () => {
 const handleStatusChange = async (
   orderId: string | number,
   newStatus: BoardOrderStatus,
-  oldStatus: BoardOrderStatus,
 ) => {
+  const starting = newStatus === "preparing";
   try {
-    emit("order-status-changed", orderId, newStatus);
-
-    if (oldStatus === "pending" && newStatus === "preparing") {
-      emit("batch-start-order", orderId);
-      toast.success(t("kanban.orderStarted"));
-    } else if (oldStatus === "preparing" && newStatus === "ready") {
-      emit("batch-complete-order", orderId);
-      toast.success(t("kanban.orderCompleted"));
-    }
+    await (starting ? props.startOrder : props.completeOrder)(orderId);
+    toast.success(
+      t(starting ? "kanban.orderStarted" : "kanban.orderCompleted"),
+    );
   } catch (error: unknown) {
     console.error("Status change failed:", error);
     toast.error(
-      `${t("kanban.statusUpdateFailed")}：${resolveUserFacingError(error, t).message}`,
+      `${t(starting ? "kitchen.batchStartFailed" : "kitchen.batchCompleteFailed")}：${resolveUserFacingError(error, t).message}`,
     );
   }
 };

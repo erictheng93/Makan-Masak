@@ -156,7 +156,6 @@ import {
   AlertTriangle,
 } from "lucide-vue-next";
 import { useAuthStore } from "@/stores/auth";
-import { useSettingsStore } from "@/stores/settings";
 import { useI18n } from "@/i18n";
 import { resolveKitchenLoginError } from "@/utils/login-error";
 import { authApi } from "@/services/authApi";
@@ -167,7 +166,6 @@ const router = useRouter();
 const route = useRoute();
 const toast = useToast();
 const authStore = useAuthStore();
-const settingsStore = useSettingsStore();
 const { t } = useI18n();
 
 // State
@@ -268,7 +266,6 @@ let focusTimer: ReturnType<typeof setTimeout> | undefined;
 
 onMounted(async () => {
   // 初始化設定
-  settingsStore.initialize();
   void loadShop();
 
   // 檢查是否已登入

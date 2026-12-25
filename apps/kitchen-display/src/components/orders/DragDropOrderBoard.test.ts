@@ -1,4 +1,4 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
@@ -36,6 +36,9 @@ vi.mock("@vueuse/integrations/useSortable", () => ({
 vi.mock("vue-toastification", () => ({
   useToast: () => toast,
 }));
+
+const startOrder = vi.fn();
+const completeOrder = vi.fn();
 
 const pendingOrder = makeOrder({
   id: 1001,
@@ -88,6 +91,8 @@ function mountBoard(props = {}) {
       pendingOrders: [pendingOrder],
       preparingOrders: [preparingOrder],
       readyOrders: [],
+      startOrder,
+      completeOrder,
       ...props,
     },
     global: {
@@ -136,6 +141,8 @@ describe("DragDropOrderBoard", () => {
     toast.success.mockClear();
     toast.info.mockClear();
     toast.error.mockClear();
+    startOrder.mockReset();
+    completeOrder.mockReset();
     document.body.className = "";
   });
 
@@ -187,7 +194,7 @@ describe("DragDropOrderBoard", () => {
     ).toBe("true");
   });
 
-  it("emits batch status events and toast feedback after drag transitions", async () => {
+  it("reports a drag as done only after the parent finished it", async () => {
     const wrapper = mountBoard();
     await nextTick();
 
@@ -215,13 +222,19 @@ describe("DragDropOrderBoard", () => {
         .attributes("data-drag-over"),
     ).toBe("true");
 
+    let finish!: () => void;
+    startOrder.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
     sortableHandlers[0].onEnd?.({ item: dragged, from, to });
     await nextTick();
 
-    expect(wrapper.emitted("order-status-changed")).toEqual([
-      [1001, "preparing"],
-    ]);
-    expect(wrapper.emitted("batch-start-order")).toEqual([[1001]]);
+    expect(startOrder).toHaveBeenCalledExactlyOnceWith(1001);
+    expect(toast.success).not.toHaveBeenCalled();
+    finish();
+    await flushPromises();
     expect(toast.success).toHaveBeenCalledWith("訂單已開始製作！");
     expect(document.body.classList.contains("dragging-order")).toBe(false);
     expect(
@@ -229,12 +242,50 @@ describe("DragDropOrderBoard", () => {
     ).toBe("false");
   });
 
+  it("puts the card back and says so when the move fails", async () => {
+    mountBoard();
+    await nextTick();
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+
+    const dragged = document.createElement("article");
+    dragged.dataset.orderId = "1002";
+    const from = document.createElement("section");
+    from.dataset.status = "preparing";
+    const to = document.createElement("section");
+    to.dataset.status = "ready";
+    from.append(dragged);
+    completeOrder.mockRejectedValue(new Error("offline"));
+
+    sortableHandlers[0].onChoose?.({ item: dragged });
+    to.append(dragged);
+    sortableHandlers[0].onEnd?.({ item: dragged, from, to });
+    await flushPromises();
+
+    expect(dragged.parentElement).toBe(from);
+    expect(toast.error).toHaveBeenCalledOnce();
+    expect(toast.success).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
+  it("asks for a short press before a touch drag", async () => {
+    mountBoard();
+    await nextTick();
+
+    expect(sortableHandlers[0]).toMatchObject({
+      delay: 200,
+      delayOnTouchOnly: true,
+      touchStartThreshold: 5,
+    });
+  });
+
   it.each([
     ["preparing", "pending"],
     ["ready", "preparing"],
     ["pending", "ready"],
   ])("puts the card back on a %s to %s drag", async (source, target) => {
-    const wrapper = mountBoard();
+    mountBoard();
     await nextTick();
 
     const dragged = document.createElement("article");
@@ -253,7 +304,8 @@ describe("DragDropOrderBoard", () => {
     expect(Array.from(from.children)).toEqual([dragged, sibling]);
     expect(toast.warning).toHaveBeenCalledOnce();
     expect(toast.success).not.toHaveBeenCalled();
-    expect(wrapper.emitted("order-status-changed")).toBeUndefined();
+    expect(startOrder).not.toHaveBeenCalled();
+    expect(completeOrder).not.toHaveBeenCalled();
     toast.warning.mockClear();
   });
 });

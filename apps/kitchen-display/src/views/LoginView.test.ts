@@ -16,9 +16,6 @@ vi.mock("vue-toastification", () => ({
   useToast: () => ({ success: vi.fn(), error: vi.fn() }),
 }));
 vi.mock("@/i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
-vi.mock("@/stores/settings", () => ({
-  useSettingsStore: () => ({ initialize: vi.fn() }),
-}));
 vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({
     isAuthenticated: false,

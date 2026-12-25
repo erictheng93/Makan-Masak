@@ -88,7 +88,6 @@ vi.mock("@/stores/orderManagement", () => ({
   useOrderManagementStore: () => ({
     filterOrders: (orders: unknown[]) => orders,
     sortOrders: (orders: unknown[]) => orders,
-    updateOrderPriorities: (orders: unknown[]) => orders,
   }),
 }));
 vi.mock("@/composables/useAudioNotifications", () => ({

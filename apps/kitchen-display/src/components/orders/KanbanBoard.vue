@@ -8,6 +8,8 @@ interface Props {
   pendingOrders: KitchenOrder[];
   preparingOrders: KitchenOrder[];
   readyOrders: KitchenOrder[];
+  startOrder: (orderId: string | number) => Promise<void>;
+  completeOrder: (orderId: string | number) => Promise<void>;
 }
 
 defineProps<Props>();
@@ -16,12 +18,6 @@ const emit = defineEmits<{
   "start-cooking": [orderId: string | number, itemId: number];
   "mark-ready": [orderId: string | number, itemId: number];
   "view-details": [order: KitchenOrder];
-  "order-status-changed": [
-    orderId: string | number,
-    newStatus: "pending" | "preparing" | "ready",
-  ];
-  "batch-start-order": [orderId: string | number];
-  "batch-complete-order": [orderId: string | number];
   "toggle-selection": [orderId: string | number];
 }>();
 </script>
@@ -33,16 +29,13 @@ const emit = defineEmits<{
       :pending-orders="pendingOrders"
       :preparing-orders="preparingOrders"
       :ready-orders="readyOrders"
+      :start-order="startOrder"
+      :complete-order="completeOrder"
       @start-cooking="
         (orderId, itemId) => emit('start-cooking', orderId, itemId)
       "
       @mark-ready="(orderId, itemId) => emit('mark-ready', orderId, itemId)"
       @view-details="(order) => emit('view-details', order)"
-      @order-status-changed="
-        (orderId, newStatus) => emit('order-status-changed', orderId, newStatus)
-      "
-      @batch-start-order="(orderId) => emit('batch-start-order', orderId)"
-      @batch-complete-order="(orderId) => emit('batch-complete-order', orderId)"
       @toggle-selection="(orderId) => emit('toggle-selection', orderId)"
     />
   </div>

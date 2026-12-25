@@ -352,10 +352,10 @@ const msMY: Messages = {
     itemCompleted: "Selesai",
     loadMore: "Memuatkan lebih banyak pesanan...",
     markComplete: "Tandakan Selesai",
-    markCompleteBtn: "✓ Tandakan Selesai",
+    markCompleteBtn: "Tandakan Selesai",
     notes: "Nota:",
     progress: "Kemajuan",
-    served: "Dihidangkan",
+    awaitingPickup: "Menunggu diambil",
     startAll: "Mulakan Semua",
     startItem: "Mulakan",
     startPreparing: "Mula Bersedia",
@@ -518,7 +518,6 @@ const msMY: Messages = {
     learningMode: "Mod Pembelajaran",
     lunchHint:
       "Sudah waktu makan tengah hari! Tekan Space untuk menyelesaikan pesanan dengan cepat",
-    markComplete: "Tandakan Selesai",
     mostUsed: "Pintasan Paling Banyak Digunakan",
     noMatch: "Tiada pintasan sepadan ditemui",
     none: "tiada",
@@ -530,7 +529,6 @@ const msMY: Messages = {
     recordingInstruction:
       "Tekan kombinasi kekunci yang dikehendaki, kemudian klik Berhenti",
     shortcutLabel: "Pintasan:",
-    startPreparing: "Mula Bersedia",
     stopRecording: "Hentikan Rakaman",
     successRate: "Kadar Kejayaan",
     testError: "Jalan pintas ujian ralat",

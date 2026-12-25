@@ -188,7 +188,7 @@ const zhTW = {
   },
 
   orders: {
-    urgent: "URGENT",
+    urgent: "緊急",
     table: "桌",
     customization: "客製：",
     progress: "進度",
@@ -197,8 +197,8 @@ const zhTW = {
     itemCompleted: "已完成",
     startPreparing: "開始製作",
     markComplete: "標記完成",
-    markCompleteBtn: "✓ 標記完成",
-    served: "已出餐",
+    markCompleteBtn: "標記完成",
+    awaitingPickup: "待取餐",
     viewDetails: "查看詳情",
     deliveryInfo: "🛵 外送資訊",
     takeawayNote: "🛍️ 外帶訂單 — 請準備打包",
@@ -417,8 +417,6 @@ const zhTW = {
 
   shortcuts: {
     title: "鍵盤快捷鍵",
-    markComplete: "標記完成",
-    startPreparing: "開始製作",
     audioToggle: "音效開關",
     audioToggleOn: "開啟音效",
     audioToggleOff: "關閉音效",

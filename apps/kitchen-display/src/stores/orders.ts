@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { ref, computed } from "vue";
+import { ref, computed, watchEffect, onScopeDispose } from "vue";
 import { kitchenApi } from "@/services/kitchenApi";
 import { offlineService } from "@/services/offlineService";
 import type {
@@ -11,6 +11,8 @@ import type {
 } from "@/types";
 import { t } from "@/i18n";
 import { sameOrderId, toOrderId } from "@/utils/orderId";
+import { itemIdsToFinish, itemIdsToStart } from "@/utils/items";
+import { useSettingsStore } from "@/stores/settings";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -217,6 +219,44 @@ export const useOrdersStore = defineStore("orders", () => {
   );
 
   const totalOrders = computed(() => orders.value.length);
+
+  // One clock for waiting time and urgency: every card and the urgent tile.
+  const settingsStore = useSettingsStore();
+  const clock = ref(0);
+  let clockTimer: ReturnType<typeof setInterval> | undefined;
+  const syncClock = () => {
+    clearInterval(clockTimer);
+    if (document.hidden) return;
+    clock.value++;
+    clockTimer = setInterval(() => clock.value++, 30_000);
+  };
+  syncClock();
+  document.addEventListener("visibilitychange", syncClock);
+  onScopeDispose(() => {
+    clearInterval(clockTimer);
+    document.removeEventListener("visibilitychange", syncClock);
+  });
+
+  watchEffect(() => {
+    void clock.value;
+    const now = Date.now();
+    const { urgentThreshold, warningThreshold } = settingsStore.settings;
+    let urgent = 0;
+    for (const order of orders.value) {
+      const age = now - new Date(order.createdAt).getTime();
+      if (Number.isNaN(age)) continue;
+      const minutes = Math.max(0, Math.floor(age / 60_000));
+      order.elapsedTime = minutes;
+      order.priority =
+        order.status === "ready" || minutes < warningThreshold
+          ? "normal"
+          : minutes < urgentThreshold
+            ? "high"
+            : "urgent";
+      if (order.status !== "ready" && minutes >= urgentThreshold) urgent++;
+    }
+    stats.value.urgentOrders = urgent;
+  });
 
   /**
    * 從 API 獲取訂單資料
@@ -428,9 +468,19 @@ export const useOrdersStore = defineStore("orders", () => {
         orders.value[orderIndex] = { ...order };
       }
 
+      if (itemId) return false;
       // The event carries no items, so an order that just entered the board
       // (a pending order being confirmed) has to be fetched.
-      return orderIndex === -1 && !itemId && isKitchenBoardStatus(status);
+      if (orderIndex === -1) return isKitchenBoardStatus(status);
+      // So does one whose items disagree with the new status (staff moved it).
+      const statuses = orders.value[orderIndex].items.map((i) => i.status);
+      if (status === "preparing") {
+        return statuses.every((s) => s === "pending");
+      }
+      return (
+        status === "ready" &&
+        statuses.some((s) => s === "pending" || s === "preparing")
+      );
     }
     return false;
   };
@@ -663,9 +713,7 @@ export const useOrdersStore = defineStore("orders", () => {
     const order = orders.value.find((o) => sameOrderId(o.id, orderId));
     if (!order) return;
 
-    const pendingItemIds = order.items
-      .filter((item) => item.status === "pending")
-      .map((item) => item.id);
+    const pendingItemIds = itemIdsToStart(order.items);
 
     if (pendingItemIds.length === 0) return;
 
@@ -709,15 +757,13 @@ export const useOrdersStore = defineStore("orders", () => {
     const order = orders.value.find((o) => sameOrderId(o.id, orderId));
     if (!order) return;
 
-    const preparingItemIds = order.items
-      .filter((item) => item.status === "preparing")
-      .map((item) => item.id);
+    const unfinishedItemIds = itemIdsToFinish(order.items);
 
-    if (preparingItemIds.length === 0) return;
+    if (unfinishedItemIds.length === 0) return;
 
     try {
       if (shouldQueueOfflineAction()) {
-        preparingItemIds.forEach((itemId) => {
+        unfinishedItemIds.forEach((itemId) => {
           offlineService.queueAction(
             "mark_ready",
             orderId,
@@ -732,7 +778,7 @@ export const useOrdersStore = defineStore("orders", () => {
       const response = await kitchenApi.markAllItemsReady(
         restaurantId,
         orderId,
-        preparingItemIds,
+        unfinishedItemIds,
       );
 
       if (!response.success) {
