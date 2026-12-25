@@ -22,20 +22,17 @@
     </header>
 
     <!-- Page-level error (module gate, session, network) -->
-    <div
+    <LoadError
       v-if="loadError"
+      class="ui-panel"
       data-testid="my-leaves-error"
-      role="alert"
-      class="ui-panel flex flex-wrap items-center justify-between gap-3 p-4"
-    >
-      <p class="text-sm text-ios-red">{{ loadError }}</p>
-      <button type="button" class="btn-secondary" @click="loadAll">
-        {{ t("leaves.manage.retry") }}
-      </button>
-    </div>
+      :title="t('leaves.messages.loadFailed')"
+      :hint="loadError"
+      @retry="loadAll"
+    />
 
     <!-- ── My leave balances ────────────────────────────── -->
-    <section class="ui-panel">
+    <section v-if="isKnown" class="ui-panel">
       <h2 class="p-4 text-base font-semibold">
         {{ t("leaves.balance.title") }}
       </h2>
@@ -96,7 +93,7 @@
     </section>
 
     <!-- ── My leave requests ────────────────────────────── -->
-    <section class="ui-panel">
+    <section v-if="isKnown" class="ui-panel">
       <h2 class="p-4 text-base font-semibold">
         {{ t("leaves.request.myRequests") }}
       </h2>
@@ -244,6 +241,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import { leavesService } from "@/services/leavesService";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import LeaveRequestDialog from "@/components/leaves/LeaveRequestDialog.vue";
 import type { LeaveRequestFormData } from "@/components/leaves/LeaveRequestDialog.vue";
 import type { LeaveBalance, LeaveRequest } from "@/services/leavesService";
@@ -269,7 +267,13 @@ const cancellingId = ref<number | null>(null);
 const cancelReason = ref("");
 const cancelError = ref("");
 
-const noTypes = computed(() => !loading.value && !leaveTypes.value.length);
+/** After a failed first load, "none" would be a guess. */
+const isKnown = computed(
+  () => !loadError.value || balances.value.length + myRequests.value.length > 0,
+);
+const noTypes = computed(
+  () => !loading.value && isKnown.value && !leaveTypes.value.length,
+);
 const restaurantId = computed(() => authStore.restaurantId || "");
 const employeeId = computed(() => authStore.user?.id ?? "");
 

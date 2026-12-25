@@ -105,7 +105,7 @@
           v-else-if="!realtimeOrders.length"
           class="px-4 pb-4 text-sm text-ios-secondary"
         >
-          {{ t("owner.noData") }}
+          {{ emptyText(known.orders) }}
         </p>
         <ul v-else class="divide-y divide-ios-separator px-4 pb-2">
           <li
@@ -144,7 +144,7 @@
           v-else-if="!staffActivity.length"
           class="px-4 pb-4 text-sm text-ios-secondary"
         >
-          {{ t("owner.noData") }}
+          {{ emptyText(known.users) }}
         </p>
         <ul v-else class="divide-y divide-ios-separator px-4 pb-2">
           <li
@@ -157,6 +157,7 @@
               <p class="text-xs text-ios-secondary">{{ staff.role }}</p>
             </div>
             <span
+              v-if="known.onShift"
               class="badge"
               :class="staff.status === 'online' && 'badge-success'"
             >
@@ -203,7 +204,7 @@
         v-else-if="!popularItems.length"
         class="px-4 pb-4 text-sm text-ios-secondary"
       >
-        {{ t("owner.noData") }}
+        {{ emptyText(known.dashboard) }}
       </p>
       <ol v-else class="divide-y divide-ios-separator px-4 pb-2">
         <li
@@ -231,7 +232,13 @@
       <h2 class="p-4 text-base font-semibold">
         {{ t("owner.systemHealth") }}
       </h2>
-      <ul class="divide-y divide-ios-separator px-4 pb-2">
+      <p
+        v-if="healthFailed && !healthData"
+        class="px-4 pb-4 text-sm text-ios-secondary"
+      >
+        {{ t("common.loadFailed") }}
+      </p>
+      <ul v-else class="divide-y divide-ios-separator px-4 pb-2">
         <li
           v-for="system in systemHealth"
           :key="system.name"
@@ -241,9 +248,13 @@
             <p class="font-medium">{{ system.name }}</p>
             <p class="text-xs text-ios-secondary">{{ system.description }}</p>
           </div>
-          <span :class="healthBadges[system.status] ?? healthBadges.error">
+          <span
+            v-if="healthData"
+            :class="healthBadges[system.status] ?? healthBadges.error"
+          >
             {{ healthLabel(system.status) }}
           </span>
+          <span v-else class="text-ios-secondary">–</span>
         </li>
       </ul>
     </section>
@@ -252,7 +263,7 @@
 
 <script setup lang="ts">
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
-import { ref, computed, onMounted, onUnmounted } from "vue";
+import { ref, reactive, computed, onMounted, onUnmounted } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
@@ -297,6 +308,18 @@ const error = ref<string | null>(null);
 // Skeletons only until the first answer; the 30s poll keeps what is on screen.
 const hasLoaded = ref(false);
 const showSkeleton = computed(() => isLoading.value && !hasLoaded.value);
+// What has been answered at least once. Until then a figure is a dash, not a
+// zero; from then on a failed refresh keeps the last one.
+const known = reactive({
+  dashboard: false,
+  orders: false,
+  userStats: false,
+  users: false,
+  onShift: false,
+});
+const figure = (isKnown: boolean, value: string) => (isKnown ? value : "–");
+const emptyText = (isKnown: boolean) =>
+  isKnown ? t("owner.noData") : t("common.loadFailed");
 
 // --- Raw API data refs ---
 const dashboardSummary = ref<{
@@ -358,6 +381,7 @@ const staffListData = ref<
 const healthData = ref<OwnerHealthStatusPayload | { status: string } | null>(
   null,
 );
+const healthFailed = ref(false);
 
 // --- Quick actions (static UI config, not data) ---
 const quickActions = [
@@ -388,21 +412,20 @@ const kpiMetrics = computed(() => {
   const revenueGrowth = summary.growthRates?.revenueGrowth ?? 0;
   const orderGrowth = summary.growthRates?.orderGrowth ?? 0;
   const table = dashboardTableStatus.value;
-  const known = (value: string) => (showSkeleton.value ? "–" : value);
 
   return [
     {
       key: "revenue",
       label: t("owner.kpi.todayRevenue"),
-      value: known(formatPrice(summary.todayRevenue)),
-      change: percent(revenueGrowth),
+      value: figure(known.dashboard, formatPrice(summary.todayRevenue)),
+      change: known.dashboard && percent(revenueGrowth),
       down: revenueGrowth < 0,
     },
     {
       key: "orders",
       label: t("owner.kpi.todayOrders"),
-      value: known(String(summary.todayOrders)),
-      change: percent(orderGrowth),
+      value: figure(known.dashboard, String(summary.todayOrders)),
+      change: known.dashboard && percent(orderGrowth),
       down: orderGrowth < 0,
     },
     {
@@ -410,15 +433,17 @@ const kpiMetrics = computed(() => {
       // the two cannot disagree.
       key: "staff",
       label: t("owner.kpi.onShift"),
-      value: known(
+      value: figure(
+        known.onShift && known.userStats,
         `${onShiftIds.value.size}/${userStatsData.value.summary.active_users}`,
       ),
     },
     {
       key: "tables",
       label: t("owner.kpi.tableUtilization"),
-      value: known(`${table.occupied}/${table.total}`),
-      change: `${table.available} ${t("owner.kpi.available")}`,
+      value: figure(known.dashboard, `${table.occupied}/${table.total}`),
+      change:
+        known.dashboard && `${table.available} ${t("owner.kpi.available")}`,
     },
   ];
 });
@@ -457,15 +482,20 @@ const avgOrderValue = computed(() =>
     : 0,
 );
 
-const financeRows = computed(() => [
-  { label: t("owner.revenue"), value: formatPrice(todayRevenue.value) },
-  { label: t("owner.orderCount"), value: todayOrders.value },
-  { label: t("owner.avgOrderValue"), value: formatPrice(avgOrderValue.value) },
-  {
-    label: t("owner.estimatedMonthly"),
-    value: formatPrice(todayRevenue.value * 30),
-  },
-]);
+const financeRows = computed(() =>
+  [
+    { label: t("owner.revenue"), value: formatPrice(todayRevenue.value) },
+    { label: t("owner.orderCount"), value: String(todayOrders.value) },
+    {
+      label: t("owner.avgOrderValue"),
+      value: formatPrice(avgOrderValue.value),
+    },
+    {
+      label: t("owner.estimatedMonthly"),
+      value: formatPrice(todayRevenue.value * 30),
+    },
+  ].map((row) => ({ ...row, value: figure(known.dashboard, row.value) })),
+);
 
 // --- Computed: Popular items from dashboard top-selling items ---
 const popularItems = computed(() => {
@@ -570,8 +600,10 @@ async function fetchHealth() {
     healthData.value = (
       payload?.success ? payload.data : payload
     ) as typeof healthData.value;
+    healthFailed.value = false;
   } catch {
-    // Left as-is: the panel keeps its last reading rather than claiming health.
+    // The panel keeps its last reading; without one it says the check failed.
+    healthFailed.value = true;
   }
 }
 
@@ -640,6 +672,7 @@ async function fetchAllData() {
         available: 0,
         total: 0,
       };
+      known.dashboard = true;
     }
 
     // Active orders
@@ -649,6 +682,7 @@ async function fetchAllData() {
     ) {
       activeOrdersData.value = (activeOrdersRes.value.data.data ??
         []) as typeof activeOrdersData.value;
+      known.orders = true;
     }
 
     // User stats
@@ -658,6 +692,7 @@ async function fetchAllData() {
     ) {
       userStatsData.value = userStatsRes.value.data
         .data as typeof userStatsData.value;
+      known.userStats = true;
     }
 
     // Users list (for staff activity)
@@ -667,11 +702,13 @@ async function fetchAllData() {
         | { data: typeof staffListData.value };
       staffListData.value =
         unwrapApiList<(typeof staffListData.value)[number]>(usersPayload);
+      known.users = true;
     }
 
     // On shift now
     if (onShiftRes.status === "fulfilled") {
       onShiftIds.value = toOnShiftIds(onShiftRes.value);
+      known.onShift = true;
     }
 
     // Emergency alerts (#285). Left untouched on failure so a transient error
@@ -690,8 +727,8 @@ async function fetchAllData() {
     if (requestFailed) {
       error.value = t("owner.fetchError");
     }
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : t("owner.fetchError");
+  } catch {
+    error.value = t("owner.fetchError");
   } finally {
     hasLoaded.value = true;
     isLoading.value = false;

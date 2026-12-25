@@ -13,26 +13,40 @@ import { tenantStatusBadge, tenantStatusLabel } from "@/utils/status";
 const { t, locale } = useI18n();
 const tenantsStore = useTenantsStore();
 const healthStore = useHealthStore();
-const failed = ref(false);
+const tenantsFailed = ref(false);
+const healthFailed = ref(false);
 
 const load = async () => {
-  failed.value = false;
-  try {
-    await Promise.all([
-      tenantsStore.fetchTenants(),
-      healthStore.fetchAllHealthChecks(),
-    ]);
-  } catch {
-    failed.value = true;
-  }
+  const [tenants, health] = await Promise.allSettled([
+    tenantsStore.fetchTenants(),
+    healthStore.fetchAllHealthChecks(),
+  ]);
+  tenantsFailed.value = tenants.status === "rejected";
+  healthFailed.value = health.status === "rejected";
 };
 onMounted(load);
+// Never loaded is not the same as none: a dash, not a zero.
+const tenantsUnknown = computed(
+  () =>
+    !tenantsStore.tenants.length &&
+    (tenantsFailed.value || tenantsStore.loading),
+);
+const healthUnknown = computed(() => healthStore.lastUpdated === null);
 
 const stats = computed(() => [
-  { key: "totalTenants", value: tenantsStore.totalTenants },
-  { key: "active", value: tenantsStore.statusCounts.active },
+  {
+    key: "totalTenants",
+    value: tenantsStore.totalTenants,
+    unknown: tenantsUnknown.value,
+  },
+  {
+    key: "active",
+    value: tenantsStore.statusCounts.active,
+    unknown: tenantsUnknown.value,
+  },
   {
     key: "pending",
+    unknown: tenantsUnknown.value,
     value:
       tenantsStore.statusCounts.pending +
       tenantsStore.statusCounts.provisioning,
@@ -40,6 +54,7 @@ const stats = computed(() => [
   },
   {
     key: "unhealthy",
+    unknown: healthUnknown.value,
     value: healthStore.degradedCount + healthStore.downCount,
     tone: "text-ios-red",
   },
@@ -67,7 +82,7 @@ const healthRows = computed(() => [
     </header>
 
     <div
-      v-if="failed || tenantsStore.error"
+      v-if="tenantsFailed || healthFailed"
       class="ui-panel flex flex-wrap items-center justify-between gap-3 p-4"
       role="alert"
     >
@@ -81,7 +96,7 @@ const healthRows = computed(() => [
       <div v-for="stat in stats" :key="stat.key" class="ui-stat">
         <dt>{{ t(`dashboard.stats.${stat.key}`) }}</dt>
         <dd class="ui-stat-value" :class="stat.value > 0 && stat.tone">
-          {{ stat.value }}
+          {{ stat.unknown ? "–" : stat.value }}
         </dd>
       </div>
     </dl>
@@ -169,6 +184,12 @@ const healthRows = computed(() => [
         >
           <div v-for="n in 3" :key="n" class="ui-skeleton h-11" />
         </div>
+        <p
+          v-else-if="tenantsUnknown"
+          class="px-4 pb-4 text-sm text-ios-secondary"
+        >
+          {{ t("common.loadFailed") }}
+        </p>
         <div v-else-if="!tenantsStore.tenants.length" class="ui-empty-state">
           <BuildingStorefrontIcon aria-hidden="true" />
           <h3>{{ t("tenants.empty.none") }}</h3>
@@ -216,11 +237,17 @@ const healthRows = computed(() => [
             {{ t("common.viewAll") }}
           </RouterLink>
         </div>
+        <div
+          v-if="healthUnknown && !healthFailed"
+          class="ui-skeleton mx-4 mb-4 h-11"
+          role="status"
+          :aria-label="t('common.loading')"
+        />
         <p
-          v-if="!healthRows.some((row) => row.count)"
+          v-else-if="!healthRows.some((row) => row.count)"
           class="px-4 pb-4 text-sm text-ios-secondary"
         >
-          {{ t("common.noData") }}
+          {{ healthUnknown ? t("common.loadFailed") : t("common.noData") }}
         </p>
         <dl
           v-else

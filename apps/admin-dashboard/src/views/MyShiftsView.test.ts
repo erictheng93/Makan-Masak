@@ -346,6 +346,13 @@ describe("MyShiftsView (admin dashboard)", () => {
     expect(wrapper.find('[data-testid="my-shifts-error"]').text()).toContain(
       "errorPresentation.permissionDenied",
     );
+    // Nothing is known yet, so nothing may claim to be empty.
+    expect(wrapper.find('[data-testid="my-shifts-empty"]').exists()).toBe(
+      false,
+    );
+    expect(wrapper.find('[data-testid="my-requests-empty"]').exists()).toBe(
+      false,
+    );
   });
 
   it("cancels a pending request the employee raised", async () => {

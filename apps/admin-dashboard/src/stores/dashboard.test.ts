@@ -197,6 +197,30 @@ describe("dashboard analytics charts", () => {
     expect(store.ordersChart[0].value).toBe(1);
   });
 
+  it("reports a chart that could not be read and never leaves another period's points under the new one", async () => {
+    const store = useDashboardStore();
+    vi.mocked(api.get).mockResolvedValueOnce(
+      axiosResponse({ success: true, data: [{ value: 1 }] }),
+    );
+    await store.fetchRevenueAnalytics("daily");
+    expect(store.failedCharts.revenue).toBe(false);
+
+    vi.mocked(api.get).mockRejectedValueOnce(new Error("offline"));
+    await store.fetchRevenueAnalytics("daily");
+    expect(store.failedCharts).toEqual({ revenue: true, orders: false });
+    expect(store.revenueChart).toHaveLength(1);
+
+    vi.mocked(api.get).mockRejectedValueOnce(new Error("offline"));
+    await store.fetchRevenueAnalytics("monthly");
+    expect(store.revenueChart).toEqual([]);
+
+    vi.mocked(api.get).mockResolvedValueOnce(
+      axiosResponse({ success: true, data: [] }),
+    );
+    await store.fetchRevenueAnalytics("monthly");
+    expect(store.failedCharts.revenue).toBe(false);
+  });
+
   it("bounds revenue and order chart requests to the selected Taipei period", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-08-28T10:30:00.000Z"));

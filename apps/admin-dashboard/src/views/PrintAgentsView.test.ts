@@ -17,6 +17,10 @@ config.global.stubs = { teleport: true };
 vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
   useConfirmModal: () => ({ confirm: confirmModal }),
 }));
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock("vue-toastification", () => ({
+  useToast: () => ({ success: vi.fn(), error: toastError }),
+}));
 const authState = {
   restaurantId: "restaurant-1" as string | null,
   // Role 1 = shop owner, 4 = cashier (CLAUDE.md role table).
@@ -193,6 +197,39 @@ describe("PrintAgentsView", () => {
     await flushPromises();
 
     expect(revokePrintAgent).toHaveBeenCalledWith("agent-1", "restaurant-1");
+  });
+
+  it("explains a refusal in the reader's language, never as an HTTP status", async () => {
+    const refused = Object.assign(
+      new Error("Request failed with status code 403"),
+      { response: { status: 403 } },
+    );
+    getPrintAgents.mockRejectedValueOnce(refused);
+    getPrintAgents.mockResolvedValue([agent()]);
+    const wrapper = mount(PrintAgentsView);
+    await flushPromises();
+    const problem = wrapper.get('[data-testid="print-agents-error"]');
+    expect(problem.text()).toContain("printAgents.loadFailed");
+    expect(problem.text()).toContain("errorPresentation.permissionDenied");
+
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
+    await flushPromises();
+    confirmModal.mockResolvedValue(true);
+    revokePrintAgent.mockRejectedValueOnce(refused);
+    await wrapper.get('[data-testid="revoke-agent"]').trigger("click");
+    await flushPromises();
+    expect(toastError).toHaveBeenCalledWith(
+      "errorPresentation.permissionDenied",
+    );
+
+    issuePrintAgent.mockRejectedValueOnce(refused);
+    await wrapper.get('[data-testid="issue-agent"]').trigger("click");
+    await wrapper.get('[data-testid="agent-label"]').setValue("x");
+    await wrapper.get('[data-testid="issue-form"] form').trigger("submit");
+    await flushPromises();
+    expect(wrapper.get('[data-testid="issue-form"]').text()).toContain(
+      "errorPresentation.permissionDenied",
+    );
   });
 
   it("keeps the agent when revoking is not confirmed", async () => {

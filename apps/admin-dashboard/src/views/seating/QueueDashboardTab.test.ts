@@ -39,8 +39,12 @@ vi.mock("@/composables/useDateFormatter", () => ({
   useDateFormatter: () => ({ formatTime: () => "" }),
 }));
 
+// A platform admin at work in a selected shop: no restaurant of their own.
 vi.mock("@/stores/auth", () => ({
-  useAuthStore: () => ({ user: { restaurantId: "restaurant-1" } }),
+  useAuthStore: () => ({
+    restaurantId: "restaurant-1",
+    user: { restaurantId: null },
+  }),
 }));
 
 vi.mock("@/i18n", () => ({
@@ -86,6 +90,38 @@ describe("QueueDashboardTab", () => {
 
     await vi.advanceTimersByTimeAsync(90_000);
     expect(queueService.getQueue).toHaveBeenCalledTimes(4);
+  });
+
+  it("shows no table counts, and says so, when the tables did not load", async () => {
+    vi.mocked(api.get).mockRejectedValueOnce(new Error("offline"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const wrapper = mount(QueueDashboardTab);
+    await flushPromises();
+    expect(wrapper.text()).not.toContain("queue.available 0");
+    expect(wrapper.text()).toContain("common.loadFailed");
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(wrapper.text()).toContain("queue.available 0");
+    expect(wrapper.text()).not.toContain("common.loadFailed");
+    logged.mockRestore();
+    wrapper.unmount();
+  });
+
+  it("does not call an unanswered queue an empty one", async () => {
+    vi.mocked(queueService.getQueue).mockRejectedValueOnce(
+      new Error("offline"),
+    );
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const wrapper = mount(QueueDashboardTab);
+    await flushPromises();
+    expect(wrapper.text()).toContain("queue.alerts.refreshFailed");
+    expect(wrapper.text()).not.toContain("queue.noCustomers");
+
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("queue.noCustomers");
+    logged.mockRestore();
+    wrapper.unmount();
   });
 
   const waiting = {

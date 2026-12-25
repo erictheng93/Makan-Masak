@@ -6,20 +6,17 @@
     </header>
 
     <!-- Page-level error (module gate, session, network) -->
-    <div
+    <LoadError
       v-if="loadError"
+      class="ui-panel"
       data-testid="my-shifts-error"
-      role="alert"
-      class="ui-panel flex flex-wrap items-center justify-between gap-3 p-4"
-    >
-      <p class="text-sm text-ios-red">{{ loadError }}</p>
-      <button type="button" class="btn-secondary" @click="loadAll">
-        {{ t("myShifts.retry") }}
-      </button>
-    </div>
+      :title="t('myShifts.loadFailed')"
+      :hint="loadError"
+      @retry="loadAll"
+    />
 
     <!-- ── My upcoming shifts ───────────────────────────── -->
-    <section class="ui-panel">
+    <section v-if="isKnown" class="ui-panel">
       <h2 class="p-4 text-base font-semibold">
         {{ t("myShifts.upcomingTitle") }}
       </h2>
@@ -80,7 +77,7 @@
     </section>
 
     <!-- ── My swap requests ─────────────────────────────── -->
-    <section class="ui-panel">
+    <section v-if="isKnown" class="ui-panel">
       <h2 class="p-4 text-base font-semibold">
         {{ t("myShifts.requestsTitle") }}
       </h2>
@@ -244,6 +241,7 @@
  * page can reach are the caller's own within their own restaurant.
  */
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { computed, onMounted, reactive, ref } from "vue";
 import { useToast } from "vue-toastification";
 import { CalendarIcon } from "@heroicons/vue/24/outline";
@@ -272,6 +270,11 @@ const formError = ref("");
 const schedules = ref<EmployeeSchedule[]>([]);
 const myRequests = ref<SwapRequest[]>([]);
 const formShift = ref<EmployeeSchedule | null>(null);
+/** After a failed first load, "none" would be a guess. */
+const isKnown = computed(
+  () =>
+    !loadError.value || schedules.value.length + myRequests.value.length > 0,
+);
 
 const form = reactive({
   requestType: "swap" as (typeof requestTypes)[number],

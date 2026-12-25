@@ -257,7 +257,7 @@ export function useRealtimeQueue() {
 
   // 開始監聽候位相關事件
   const startListening = () => {
-    if (!authStore.user?.restaurantId) {
+    if (!authStore.restaurantId) {
       console.warn(
         "No restaurant ID found, cannot start realtime queue listening",
       );
@@ -275,7 +275,7 @@ export function useRealtimeQueue() {
     const queueSubId = subscribe(
       queueEventTypes,
       handleQueueUpdate,
-      authStore.user.restaurantId.toString(),
+      authStore.restaurantId.toString(),
     );
 
     // 訂閱桌位相關事件
@@ -284,7 +284,7 @@ export function useRealtimeQueue() {
     const tableSubId = subscribe(
       tableEventTypes,
       handleTableUpdate,
-      authStore.user.restaurantId.toString(),
+      authStore.restaurantId.toString(),
     );
 
     subscriptionIds.value = [queueSubId, tableSubId];
@@ -392,7 +392,7 @@ export function useRealtimeQueue() {
   onMounted(async () => {
     // 確保已連接到實時服務
     if (connectionStatus.value !== "connected") {
-      await connect(authStore.user?.restaurantId?.toString());
+      await connect(authStore.restaurantId?.toString());
     }
 
     // 請求通知權限

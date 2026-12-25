@@ -4818,6 +4818,7 @@ const viVN: Messages = {
       absent: "Vắng mặt",
       rate: "Tỷ lệ chấm công",
       working: "Đang làm việc",
+      loadFailed: "Không tải được dữ liệu chấm công hôm nay",
       noOneWorking: "Hiện không có ai đang làm việc",
       noOneOnLeave: "Hôm nay không có ai nghỉ phép",
       clockPanel: "Chấm công",
@@ -5885,6 +5886,7 @@ const viVN: Messages = {
     lowStock: "Sắp hết",
     lowStockOnly: "Chỉ sắp hết",
     adjustStock: "Điều chỉnh kho",
+    loadFailed: "Không tải được nguyên liệu",
     adjustFailed: "Điều chỉnh kho thất bại",
     stockConflict: "Kho đã thay đổi nơi khác. Hãy tải lại và thử lại.",
     movementDirection: "Chiều",
@@ -6055,6 +6057,7 @@ const viVN: Messages = {
   aiConfig: {
     title: "Cấu hình dịch vụ AI",
     subtitle: "Cấu hình nhà cung cấp AI và API key",
+    loadFailed: "Không tải được cài đặt AI",
     selectProvider: "Chọn nhà cung cấp AI",
     providerAnthropicDesc: "Claude AI — Khả năng phân tích và suy luận mạnh mẽ",
     providerOpenaiDesc: "GPT Series — Hiểu ngôn ngữ rộng rãi",

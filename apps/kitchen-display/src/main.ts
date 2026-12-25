@@ -2,6 +2,7 @@ import { createApp } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
 import { createPinia } from "pinia";
 import Toast from "vue-toastification";
+import { skipRepeatedToast } from "@makanmasak/shared/utils/toast";
 import App from "./App.vue";
 import routes from "./router";
 import { performanceOptimizationService } from "./services/performanceOptimizationService";
@@ -31,6 +32,7 @@ const pinia = createPinia();
 
 // Toast notifications
 app.use(Toast, {
+  filterBeforeCreate: skipRepeatedToast,
   position: "top-right",
   timeout: 3000,
   closeOnClick: true,

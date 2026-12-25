@@ -1618,6 +1618,28 @@ describe("PlatformMarketsView", () => {
     expect(wrapper.text()).toContain("既有雞排");
   });
 
+  it("keeps the pasted markets and says why when the import is refused", async () => {
+    vi.mocked(marketsService.importMarkets).mockRejectedValueOnce({
+      response: { status: 403 },
+    });
+    const wrapper = mount(PlatformMarketsView);
+    await flushPromises();
+    const text = wrapper.get<HTMLTextAreaElement>(
+      '[data-testid="market-import-text"]',
+    );
+    await text.setValue(
+      [
+        "slug,name,type,city,district,address,latitude,longitude,tags",
+        '"miaokou","基隆廟口夜市","night_market","基隆市","仁愛區","仁三路",25.128,121.743,"夜市"',
+      ].join("\n"),
+    );
+    await wrapper.get('[data-testid="market-import-submit"]').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("你沒有執行此操作的權限。");
+    expect(text.element.value).toContain("miaokou");
+  });
+
   it("imports markets from CSV and refreshes platform readiness", async () => {
     vi.mocked(marketsService.importMarkets).mockResolvedValue({
       createdMarkets: 1,

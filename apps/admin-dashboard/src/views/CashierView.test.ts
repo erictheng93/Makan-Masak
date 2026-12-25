@@ -868,6 +868,17 @@ describe("CashierView", () => {
     wrapper.unmount();
   });
 
+  it("names a failed payment instead of showing the network error", async () => {
+    vi.mocked(api.post).mockRejectedValueOnce(new Error("Network Error"));
+    const wrapper = mount(CashierView, { global });
+    await flushPromises();
+
+    await checkout(wrapper);
+
+    expect(wrapper.text()).toContain("cashier.paymentFailed");
+    expect(wrapper.text()).not.toContain("Network Error");
+  });
+
   it("reuses one idempotency key across an unchanged retry", async () => {
     vi.mocked(api.post).mockRejectedValueOnce(new Error("network"));
     vi.mocked(api.post).mockResolvedValue({

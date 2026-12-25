@@ -6,6 +6,7 @@ import { useToast } from "vue-toastification";
 import { RouterLink } from "vue-router";
 import { RocketLaunchIcon } from "@heroicons/vue/24/outline";
 import type { DeploymentLog } from "@/types";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useI18n } from "@/i18n";
 import { deploymentStatusBadge, deploymentStatusLabel } from "@/utils/status";
 
@@ -21,6 +22,11 @@ const recentDeployments = ref<(DeploymentLog & { tenantName?: string })[]>([]);
 
 // 載入資料；租戶清單失敗時由 store.error 顯示重試
 const loadingHistory = ref(true);
+const historyFailed = ref(false);
+/** 租戶清單從未載入：沒有清單就不能部署，也不能說「沒有」 */
+const tenantsUnknown = computed(
+  () => !!tenantsStore.error && !tenantsStore.tenants.length,
+);
 const load = async () => {
   loadingHistory.value = true;
   try {
@@ -37,6 +43,7 @@ onMounted(load);
 // 載入最近部署
 const loadRecentDeployments = async () => {
   const deployments: (DeploymentLog & { tenantName?: string })[] = [];
+  let failed = false;
   for (const tenant of tenantsStore.activeTenants.slice(0, 10)) {
     try {
       const history = await deploymentsApi.getHistory(tenant.id);
@@ -47,9 +54,10 @@ const loadRecentDeployments = async () => {
         });
       }
     } catch {
-      // 忽略錯誤
+      failed = true;
     }
   }
+  historyFailed.value = failed;
   recentDeployments.value = deployments.sort(
     (a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime(),
   );
@@ -111,8 +119,15 @@ const handleBatchDeploy = async () => {
       <p>{{ t("deployments.subtitle") }}</p>
     </header>
 
+    <LoadError
+      v-if="tenantsUnknown"
+      class="ui-panel"
+      :title="t('common.loadFailed')"
+      :busy="loadingHistory"
+      @retry="load"
+    />
     <div
-      v-if="tenantsStore.error"
+      v-else-if="tenantsStore.error || historyFailed"
       class="ui-panel flex flex-wrap items-center justify-between gap-3 p-4"
       role="alert"
     >
@@ -122,7 +137,11 @@ const handleBatchDeploy = async () => {
       </button>
     </div>
 
-    <form class="ui-panel" @submit.prevent="handleBatchDeploy">
+    <form
+      v-if="!tenantsUnknown"
+      class="ui-panel"
+      @submit.prevent="handleBatchDeploy"
+    >
       <div class="p-4">
         <h2 class="text-base font-semibold">
           {{ t("deployments.batch.title") }}
@@ -205,7 +224,10 @@ const handleBatchDeploy = async () => {
       </div>
     </form>
 
-    <section class="ui-panel">
+    <section
+      v-if="!tenantsUnknown && (recentDeployments.length || !historyFailed)"
+      class="ui-panel"
+    >
       <h2 class="p-4 text-base font-semibold">
         {{ t("deployments.recent.title") }}
       </h2>

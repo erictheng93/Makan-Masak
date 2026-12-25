@@ -19,7 +19,10 @@ vi.mock("@/services/realtimeService", () => ({
   }),
 }));
 vi.mock("@/stores/auth", () => ({
-  useAuthStore: () => ({ user: { restaurantId: "restaurant-1" } }),
+  useAuthStore: () => ({
+    restaurantId: "restaurant-1",
+    user: { restaurantId: null },
+  }),
 }));
 
 describe("useRealtimeQueue", () => {

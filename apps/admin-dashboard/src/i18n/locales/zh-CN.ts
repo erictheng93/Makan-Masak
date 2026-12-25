@@ -4688,6 +4688,7 @@ const zhCN: Messages = {
       absent: "缺席",
       rate: "出勤率",
       working: "当前在班",
+      loadFailed: "无法加载今日出勤数据",
       noOneWorking: "当前没有员工在班",
       noOneOnLeave: "今日无人请假",
       clockPanel: "打卡",
@@ -5724,6 +5725,7 @@ const zhCN: Messages = {
     lowStock: "低量",
     lowStockOnly: "只看低量",
     adjustStock: "进出料",
+    loadFailed: "无法加载食材",
     adjustFailed: "库存异动失败",
     stockConflict: "库存已被其他人变更，请刷新后再试一次。",
     movementDirection: "方向",
@@ -5891,6 +5893,7 @@ const zhCN: Messages = {
   aiConfig: {
     title: "AI 服务设定",
     subtitle: "设定 AI 分析服务的供应商与 API 密钥",
+    loadFailed: "无法加载 AI 设置",
     selectProvider: "选择 AI 供应商",
     providerAnthropicDesc: "Claude AI — 强大的分析与推理能力",
     providerOpenaiDesc: "GPT 系列 — 广泛的语言理解能力",

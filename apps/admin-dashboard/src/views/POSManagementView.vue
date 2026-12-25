@@ -18,16 +18,20 @@
           <dt class="text-xs text-ios-secondary">{{ t("pos.shift") }}</dt>
           <dd class="text-base font-semibold">
             {{
-              currentShift?.name ||
-              (currentShift ? t("pos.shiftActive") : t("pos.notStarted"))
+              shiftUnknown
+                ? "–"
+                : currentShift?.name ||
+                  (currentShift ? t("pos.shiftActive") : t("pos.notStarted"))
             }}
             <span class="text-sm font-normal text-ios-secondary">
               {{
-                !currentShift
-                  ? t("pos.pleaseStartShift")
-                  : currentShift.endTime
-                    ? `${formatClockTime(currentShift.startTime)} - ${formatClockTime(currentShift.endTime)}`
-                    : `${t("cashier.shiftStarted")} ${formatClockTime(currentShift.startTime)}`
+                shiftUnknown
+                  ? t("cashier.shiftLoadFailed")
+                  : !currentShift
+                    ? t("pos.pleaseStartShift")
+                    : currentShift.endTime
+                      ? `${formatClockTime(currentShift.startTime)} - ${formatClockTime(currentShift.endTime)}`
+                      : `${t("cashier.shiftStarted")} ${formatClockTime(currentShift.startTime)}`
               }}
             </span>
           </dd>
@@ -35,7 +39,7 @@
       </dl>
       <div class="flex flex-wrap items-center gap-2">
         <button
-          v-if="!currentShift"
+          v-if="!currentShift && !shiftUnknown"
           type="button"
           data-testid="pos-start-shift"
           :disabled="isSelectingRegister"
@@ -45,7 +49,7 @@
           {{ t("pos.startShift") }}
         </button>
         <button
-          v-else
+          v-else-if="currentShift"
           type="button"
           data-testid="pos-open-end-shift"
           class="btn-secondary text-ios-red"
@@ -65,7 +69,7 @@
           type="button"
           class="btn-secondary"
           data-testid="pos-reload"
-          @click="loadRegisters"
+          @click="reload"
         >
           <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />
           {{ t("common.refresh") }}
@@ -76,22 +80,30 @@
     <dl class="ui-stat-strip">
       <div class="ui-stat">
         <dt>{{ t("pos.todayRevenue") }}</dt>
-        <dd class="ui-stat-value">{{ formatPrice(todayStats.revenue) }}</dd>
+        <dd class="ui-stat-value">
+          {{ todayStats ? formatPrice(todayStats.revenue) : "–" }}
+        </dd>
       </div>
       <div class="ui-stat">
         <dt>{{ t("pos.orderCount") }}</dt>
-        <dd class="ui-stat-value">{{ todayStats.orders }}</dd>
+        <dd class="ui-stat-value">
+          {{ todayStats ? todayStats.orders : "–" }}
+        </dd>
       </div>
       <div class="ui-stat">
         <dt>{{ t("dashboard.averageOrderValue") }}</dt>
         <dd class="ui-stat-value">
-          {{ formatPrice(todayStats.avgOrderValue) }}
+          {{ todayStats ? formatPrice(todayStats.avgOrderValue) : "–" }}
         </dd>
       </div>
       <div class="ui-stat">
         <dt>{{ t("pos.activeRegisters") }}</dt>
         <dd class="ui-stat-value">
-          {{ registers.filter((r) => r.status === "active").length }}
+          {{
+            registersUnknown
+              ? "–"
+              : registers.filter((r) => r.status === "active").length
+          }}
         </dd>
       </div>
     </dl>
@@ -117,9 +129,9 @@
             <div class="ui-skeleton h-16" />
           </div>
           <LoadError
-            v-else-if="registersFailed && registers.length === 0"
+            v-else-if="registersUnknown"
             :title="t('pos.registersLoadFailed')"
-            @retry="loadRegisters"
+            @retry="reload"
           />
           <p
             v-else-if="registers.length === 0 && !canManageRegisters"
@@ -265,6 +277,12 @@
               </p>
             </li>
           </ul>
+          <p
+            v-else-if="transactionsFailed || registersUnknown"
+            class="px-4 pb-4 text-sm text-ios-secondary"
+          >
+            {{ t("common.loadFailed") }}
+          </p>
           <div v-else class="ui-empty-state">
             <DocumentTextIcon aria-hidden="true" />
             <h3>{{ t("pos.noTransactions") }}</h3>
@@ -434,7 +452,7 @@
             </div>
           </dl>
           <p v-else class="px-4 pb-4 text-sm text-ios-secondary">
-            {{ t("pos.noShift") }}
+            {{ shiftUnknown ? t("common.loadFailed") : t("pos.noShift") }}
           </p>
         </section>
 
@@ -472,7 +490,11 @@
               v-if="activePromotions.length === 0"
               class="py-2 text-sm text-ios-secondary"
             >
-              {{ t("pos.noPromotions") }}
+              {{
+                promotionsFailed
+                  ? t("common.loadFailed")
+                  : t("pos.noPromotions")
+              }}
             </li>
           </ul>
           <div
@@ -977,14 +999,24 @@ const showCashMovementDialog = ref(false);
 const showPromotionsDialog = ref(false);
 
 // 統計數據
-const todayStats = ref({
-  revenue: 0,
-  orders: 0,
-  avgOrderValue: 0,
-});
+/** Null until the daily report of the selected register has loaded. */
+const todayStats = ref<{
+  revenue: number;
+  orders: number;
+  avgOrderValue: number;
+} | null>(null);
+const shiftFailed = ref(false);
+const transactionsFailed = ref(false);
+const promotionsFailed = ref(false);
 
 // 收銀櫃列表
 const registers = ref<CashRegister[]>([]);
+const registersUnknown = computed(
+  () => registersFailed.value && !registers.value.length,
+);
+const shiftUnknown = computed(
+  () => shiftFailed.value || registersUnknown.value,
+);
 
 // 最近交易
 const recentTransactions = ref<CashMovement[]>([]);
@@ -1168,7 +1200,9 @@ const selectRegister = async (register: CashRegister) => {
   recentTransactions.value = [];
   latestShiftId.value = undefined;
   register.currentBalance = undefined;
-  todayStats.value = { revenue: 0, orders: 0, avgOrderValue: 0 };
+  todayStats.value = null;
+  shiftFailed.value = false;
+  transactionsFailed.value = false;
   selectingRegisterId.value = register.id;
   try {
     await Promise.all([loadCurrentShift(register.id), loadDailyStats()]);
@@ -1559,6 +1593,8 @@ const refreshTransactions = async () => {
   const shiftId = currentShift.value?.id ?? latestShiftId.value;
   if (!registerId || !shiftId) {
     recentTransactions.value = [];
+    // Only a shift and a daily report that did load prove there are none.
+    transactionsFailed.value = shiftFailed.value || !todayStats.value;
     return;
   }
   try {
@@ -1568,9 +1604,11 @@ const refreshTransactions = async () => {
       (currentShift.value?.id ?? latestShiftId.value) === shiftId
     ) {
       recentTransactions.value = movements;
+      transactionsFailed.value = false;
     }
   } catch (error) {
     console.error("Failed to load transactions:", error);
+    transactionsFailed.value = true;
   }
 };
 
@@ -1707,7 +1745,9 @@ const loadCurrentShift = async (registerId: string) => {
       currentShift.value = null;
     }
   } catch {
-    if (currentRegister.value?.id === registerId) currentShift.value = null;
+    if (currentRegister.value?.id !== registerId) return;
+    currentShift.value = null;
+    shiftFailed.value = true;
   }
 };
 
@@ -1748,12 +1788,27 @@ const loadPromotions = async () => {
       return;
     }
     allPromotions.value = result.promotions;
+    promotionsFailed.value = false;
   } catch (error) {
     console.error("Failed to load promotions:", error);
+    promotionsFailed.value = true;
   } finally {
     isLoadingPromotions.value = false;
   }
 };
+
+const loadRegister = async () => {
+  await loadRegisters();
+  // The list is made of fresh objects, so the selected one is matched by id.
+  // A deactivated register must not become the default: Start Shift would then
+  // offer to open a shift on a register the owner turned off.
+  const selected =
+    registers.value.find((r) => r.id === currentRegister.value?.id) ??
+    registers.value.find((r) => r.status === "active");
+  if (selected) await selectRegister(selected);
+};
+
+const reload = () => Promise.all([loadRegister(), loadPromotions()]);
 
 // 生命週期
 onMounted(async () => {
@@ -1766,11 +1821,6 @@ onMounted(async () => {
     },
     { immediate: true },
   );
-  await loadRegisters();
-
-  // A deactivated register must not become the default: Start Shift would then
-  // offer to open a shift on a register the owner turned off.
-  const firstActive = registers.value.find((r) => r.status === "active");
-  if (firstActive) await selectRegister(firstActive);
+  await loadRegister();
 });
 </script>

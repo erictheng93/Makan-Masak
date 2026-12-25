@@ -2,6 +2,7 @@ import { createApp } from "vue";
 import { createPinia } from "pinia";
 import { VueQueryPlugin } from "@tanstack/vue-query";
 import Toast from "vue-toastification";
+import { skipRepeatedToast } from "@makanmasak/shared/utils/toast";
 import { registerSW } from "virtual:pwa-register";
 import "vue-toastification/dist/index.css";
 
@@ -44,6 +45,7 @@ app.use(VueQueryPlugin, {
 
 // Toast notifications
 app.use(Toast, {
+  filterBeforeCreate: skipRepeatedToast,
   position: "top-center",
   timeout: 3000,
   closeOnClick: true,

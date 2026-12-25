@@ -4819,6 +4819,7 @@ const enUS: Messages = {
       absent: "Absent",
       rate: "Attendance Rate",
       working: "Currently Working",
+      loadFailed: "Could not load today's attendance",
       noOneWorking: "No one is working right now",
       noOneOnLeave: "No one is on leave today",
       clockPanel: "Clock in / out",
@@ -6000,6 +6001,7 @@ const enUS: Messages = {
     lowStock: "Low",
     lowStockOnly: "Low stock only",
     adjustStock: "Adjust stock",
+    loadFailed: "Could not load the ingredients",
     adjustFailed: "Stock adjustment failed",
     stockConflict: "Stock changed elsewhere. Refresh and try again.",
     movementDirection: "Direction",
@@ -6172,6 +6174,7 @@ const enUS: Messages = {
   aiConfig: {
     title: "AI Service Configuration",
     subtitle: "Configure AI analytics provider and API keys",
+    loadFailed: "Could not load the AI settings",
     selectProvider: "Select AI Provider",
     providerAnthropicDesc: "Claude AI — Powerful analysis and reasoning",
     providerOpenaiDesc: "GPT Series — Broad language understanding",

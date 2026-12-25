@@ -63,7 +63,12 @@
         </label>
       </div>
 
-      <LoadError v-if="loadError" :title="loadError" @retry="loadIngredients" />
+      <LoadError
+        v-if="loadError"
+        :title="t('ingredients.loadFailed')"
+        :hint="loadError"
+        @retry="loadIngredients"
+      />
 
       <div
         v-else-if="loading && !ingredients.length"

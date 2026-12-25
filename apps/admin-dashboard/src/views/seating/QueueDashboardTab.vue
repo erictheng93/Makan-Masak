@@ -1,7 +1,7 @@
 <template>
   <div class="ui-page">
     <div
-      v-if="error"
+      v-if="error && queueItems.length"
       class="ui-panel ui-toolbar justify-between p-4"
       role="alert"
     >
@@ -57,6 +57,13 @@
         >
           <div v-for="n in 3" :key="n" class="ui-skeleton h-16" />
         </div>
+
+        <LoadError
+          v-else-if="error && !queueItems.length"
+          :title="error"
+          :busy="loading"
+          @retry="refreshQueue"
+        />
 
         <div v-else-if="!sortedQueue.length" class="ui-empty-state">
           <UsersIcon aria-hidden="true" />
@@ -163,7 +170,14 @@
             </button>
           </div>
         </div>
+        <p
+          v-if="tablesFailed && !tablesKnown"
+          class="px-4 pb-4 text-sm text-ios-secondary"
+        >
+          {{ t("common.loadFailed") }}
+        </p>
         <div
+          v-else
           class="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2 p-4 pt-0"
         >
           <component
@@ -295,6 +309,7 @@ import {
   BellIcon,
 } from "@heroicons/vue/24/outline";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { queueService, type QueueItem } from "@/services/queueService";
 import { WaitingListService } from "@/services/waitingListService";
@@ -351,8 +366,13 @@ const hasWaiting = computed(() =>
   queueItems.value.some((item) => item.status === "waiting"),
 );
 
+const tablesKnown = ref(false);
+const tablesFailed = ref(false);
+/** No figure until the tables have loaded: "0 free" would be a claim. */
 const countTables = (status: Table["status"]) =>
-  tables.value.filter((table) => table.status === status).length;
+  tablesKnown.value
+    ? tables.value.filter((table) => table.status === status).length
+    : "";
 const tableViews = computed(() => [
   {
     value: "available",
@@ -393,11 +413,11 @@ const getStatusText = (status: string) =>
   t(`queue.status.${STATUS_KEYS[status] ?? status}`);
 
 const fetchTables = async () => {
-  if (!authStore.user?.restaurantId) return;
+  if (!authStore.restaurantId) return;
 
   try {
     const response = await api.get("/tables", {
-      restaurantId: authStore.user.restaurantId,
+      restaurantId: authStore.restaurantId,
       limit: 100,
     });
     const data = unwrapApiData<Array<Record<string, unknown>>>(response);
@@ -417,18 +437,21 @@ const fetchTables = async () => {
           : null,
       }))
       .sort((a, b) => a.number.localeCompare(b.number));
+    tablesKnown.value = true;
+    tablesFailed.value = false;
   } catch (err) {
     console.error("Failed to fetch tables:", err);
+    tablesFailed.value = true;
   }
 };
 
 const refreshQueue = async () => {
-  if (!authStore.user?.restaurantId) return;
+  if (!authStore.restaurantId) return;
 
   loading.value = true;
   try {
     const [queueData] = await Promise.all([
-      queueService.getQueue(authStore.user.restaurantId),
+      queueService.getQueue(authStore.restaurantId),
       fetchTables(),
     ]);
     queueItems.value = queueData;
@@ -456,11 +479,11 @@ const markCalled = (called: QueueItem) => {
 };
 
 const call = async (specificQueueId?: string, name?: string) => {
-  if (!authStore.user?.restaurantId || calling.value) return;
+  if (!authStore.restaurantId || calling.value) return;
 
   calling.value = true;
   try {
-    const result = await queueService.callNext(authStore.user.restaurantId, {
+    const result = await queueService.callNext(authStore.restaurantId, {
       specificQueueId,
     });
     if (result.success && result.data) {
@@ -574,7 +597,7 @@ const addToQueue = () => {
 
 const submitAddToQueue = async () => {
   const form = newQueueItem.value;
-  const restaurantId = authStore.user?.restaurantId;
+  const restaurantId = authStore.restaurantId;
   if (!restaurantId || submitting.value) return;
   if (!form.customerName || !form.customerPhone) return;
 

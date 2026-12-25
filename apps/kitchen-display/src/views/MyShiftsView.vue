@@ -10,11 +10,12 @@
       v-if="loadError"
       class="ui-panel"
       data-testid="my-shifts-error"
-      :title="loadError"
+      :title="t('myShifts.loadFailed')"
+      :hint="loadError"
       @retry="loadAll"
     />
 
-    <section class="ui-panel">
+    <section v-if="isKnown" class="ui-panel">
       <h2 class="p-4 text-base font-semibold">
         {{ t("myShifts.upcomingTitle") }}
       </h2>
@@ -65,7 +66,7 @@
       </ul>
     </section>
 
-    <section v-if="!loading" class="ui-panel">
+    <section v-if="isKnown && !loading" class="ui-panel">
       <h2 class="p-4 text-base font-semibold">
         {{ t("myShifts.requestsTitle") }}
       </h2>
@@ -235,6 +236,10 @@ const formError = ref("");
 const shifts = ref<MyShift[]>([]);
 const myRequests = ref<MySwapRequest[]>([]);
 const formShift = ref<MyShift | null>(null);
+/** After a failed first load, "none" would be a guess. */
+const isKnown = computed(
+  () => !loadError.value || shifts.value.length + myRequests.value.length > 0,
+);
 
 const form = reactive({
   requestType: "swap" as SwapRequestType,

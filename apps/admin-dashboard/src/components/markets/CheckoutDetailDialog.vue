@@ -424,6 +424,7 @@ import {
   type MarketCheckoutProviderPayloadSummary,
 } from "@/services/marketCheckoutsService";
 import { extractApiErrorCode } from "@/utils/errorHandler";
+import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import { useI18n } from "@/i18n";
 import { paymentBadge, useCheckoutFormat } from "./checkoutFormat";
 
@@ -624,9 +625,9 @@ const remainingCents = computed(
 );
 
 const message = (failure: unknown, key: string) =>
-  failure instanceof Error
-    ? failure.message
-    : t(`platformCheckouts.errors.${key}`);
+  resolveUserFacingError(failure, t, {
+    fallbackKey: `platformCheckouts.errors.${key}`,
+  }).message;
 
 async function assignRefund() {
   if (!props.checkout || remainingCents.value !== 0) return;

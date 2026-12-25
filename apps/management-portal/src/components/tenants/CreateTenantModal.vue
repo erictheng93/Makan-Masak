@@ -179,10 +179,7 @@ const handleSubmit = async () => {
   } catch (e) {
     console.error("創建租戶失敗:", e);
     submitError.value =
-      apiErrorMessage(e) ??
-      (e instanceof Error
-        ? e.message
-        : t("tenants.createModal.error.createFailed"));
+      apiErrorMessage(e) ?? t("tenants.createModal.error.createFailed");
   } finally {
     submitting.value = false;
   }

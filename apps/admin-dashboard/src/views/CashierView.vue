@@ -950,6 +950,7 @@ import { useCurrency } from "@/composables/useCurrency";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import { api, unwrapApiList, unwrapApiPayload } from "@/services/api";
 import { extractApiErrorCode } from "@/utils/errorHandler";
+import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import { toLocalDateStr } from "@/utils/dateUtils";
 import { useAuthStore } from "@/stores/auth";
 import { useAsyncAction } from "@/composables/useAsyncAction";
@@ -1534,9 +1535,9 @@ const processPayment = async () => {
       code === "PAYMENT_AMOUNT_MISMATCH" || code === "PAYMENT_TOTAL_MISMATCH"
         ? t("cashier.amountMismatch")
         : (apiErrorMessage(error) ??
-          (error instanceof Error
-            ? error.message
-            : t("cashier.paymentFailed") || "Payment failed"));
+          resolveUserFacingError(error, t, {
+            fallbackKey: "cashier.paymentFailed",
+          }).message);
   } finally {
     isProcessing.value = false;
   }

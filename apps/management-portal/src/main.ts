@@ -3,6 +3,7 @@ import { createPinia } from "pinia";
 import { router } from "./router";
 import App from "./App.vue";
 import Toast, { type PluginOptions, POSITION } from "vue-toastification";
+import { skipRepeatedToast } from "@makanmasak/shared/utils/toast";
 import "vue-toastification/dist/index.css";
 import "./assets/css/main.css";
 import { initI18n } from "./i18n";
@@ -15,6 +16,7 @@ const pinia = createPinia();
 
 // Toast 配置
 const toastOptions: PluginOptions = {
+  filterBeforeCreate: skipRepeatedToast,
   position: POSITION.TOP_RIGHT,
   timeout: 5000,
   closeOnClick: true,

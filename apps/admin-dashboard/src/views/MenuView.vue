@@ -45,7 +45,7 @@
     >
       <CategoryPanel
         :categories="categories"
-        :menu-items="menuItems"
+        :menu-items="menuUnknown ? null : menuItems"
         :selected-category-id="selectedCategoryId"
         :compact="isCompact"
         @select="selectedCategoryId = $event"
@@ -286,7 +286,10 @@
         <div class="ui-toolbar">
           <h2 class="text-base font-semibold">
             {{ currentCategoryName }}
-            <span class="ms-1 text-sm font-normal text-ios-secondary">
+            <span
+              v-if="!menuUnknown"
+              class="ms-1 text-sm font-normal text-ios-secondary"
+            >
               {{
                 t("menu.itemsHeader.itemCount", { count: filteredItems.length })
               }}
@@ -378,6 +381,13 @@
         >
           <div v-for="n in 6" :key="n" class="ui-skeleton h-40" />
         </div>
+
+        <LoadError
+          v-else-if="loadFailed && !menuItems.length"
+          class="ui-panel"
+          :title="t('menu.errors.fetchFailed')"
+          @retry="fetchMenu"
+        />
 
         <div v-else-if="hasFilters" class="ui-panel ui-empty-state">
           <MagnifyingGlassIcon aria-hidden="true" />
@@ -1334,6 +1344,7 @@ import {
   TrashIcon,
 } from "@heroicons/vue/24/outline";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useToast } from "vue-toastification";
 import RowActions from "@/components/menu/RowActions.vue";
@@ -1392,6 +1403,7 @@ const {
   categories,
   menuItems,
   isLoading,
+  loadFailed,
   selectedCategoryId,
   filteredItemsByCategory,
   getCategoryName,
@@ -1704,6 +1716,9 @@ const statusFilters = computed(() => [
   },
 ]);
 
+const menuUnknown = computed(
+  () => !menuItems.value.length && (isLoading.value || loadFailed.value),
+);
 const filteredItems = computed(() => {
   let items = filteredItemsByCategory.value;
 

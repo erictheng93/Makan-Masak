@@ -289,7 +289,7 @@ Vue components from `@makanmasak/shared/components`:
 
 ## States
 
-Every screen that loads something has four states: loading (skeleton), empty (what will appear here and how to make it appear), failed (what happened, with a retry button) and filled. A failed refresh keeps what was already on screen.
+Every screen that loads something has four states: loading (skeleton), empty (what will appear here and how to make it appear), failed (what happened, with a retry button) and filled. A failed refresh keeps what was already on screen. A figure that never loaded is a dash (–), never 0.
 
 - A button that sends something says so while it sends, and cannot be pressed twice.
 - Wrong fields are marked in place, the first one gets the focus, and nothing typed is lost.

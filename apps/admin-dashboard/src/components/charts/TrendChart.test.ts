@@ -3,7 +3,9 @@
 import { mount, flushPromises } from "@vue/test-utils";
 import { ref } from "vue";
 import { describe, expect, it, vi } from "vitest";
+import BaseChart from "./BaseChart.vue";
 import TrendChart from "./TrendChart.vue";
+import { toLocalDateStr } from "@/utils/dateUtils";
 import { schedulingService } from "@/services/schedulingService";
 import type { DailyStats } from "@/types/scheduling";
 
@@ -91,5 +93,47 @@ describe("TrendChart change rate", () => {
     await flushPromises();
 
     expect(wrapper.text()).not.toMatch(/Infinity|NaN/);
+  });
+});
+
+describe("TrendChart loading", () => {
+  const yesterday = () => {
+    const date = new Date();
+    date.setDate(date.getDate() - 1);
+    return toLocalDateStr(date);
+  };
+  const mountChart = async () => {
+    const wrapper = mount(TrendChart, {
+      props: { autoFetch: true },
+      global: { stubs: { BaseChart: true } },
+    });
+    await flushPromises();
+    return wrapper;
+  };
+
+  it("reports a failed load instead of a flat line at zero", async () => {
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    vi.mocked(schedulingService.getDailyStats).mockImplementation(async () => {
+      throw new Error("offline");
+    });
+    const wrapper = await mountChart();
+    expect(wrapper.getComponent(BaseChart).props("error")).toBe(
+      "charts.trend.loadFailed",
+    );
+    expect(wrapper.text()).not.toContain("0.0");
+    expect(wrapper.text()).not.toContain("charts.trend.stable");
+  });
+
+  it("leaves out a day that did not load instead of counting it as zero hours", async () => {
+    vi.mocked(schedulingService.getDailyStats).mockImplementation(
+      async (_restaurant, date) => {
+        if (date === yesterday()) throw new Error("offline");
+        return dayStats;
+      },
+    );
+    const wrapper = await mountChart();
+    expect(
+      wrapper.getComponent(BaseChart).props("data").datasets[0].data,
+    ).toEqual([16, 16, 16, 16, 16, 16]);
   });
 });

@@ -101,6 +101,9 @@ describe("EmployeeListTab when a roster does not load", () => {
     const wrapper = mount(EmployeeListTab, {
       props: { usersWithStatus: [], loadError: "no connection" },
     });
+    expect(wrapper.get('[role="alert"] h2').text()).toBe(
+      "errors.loadUsersFailed",
+    );
     expect(wrapper.get('[role="alert"]').text()).toContain("no connection");
     expect(wrapper.text()).not.toContain("users.empty.title");
     await wrapper.get('[data-testid="load-error-retry"]').trigger("click");

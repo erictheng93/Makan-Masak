@@ -24,7 +24,7 @@ const label = useUiLabels();
       />
     </svg>
     <h2>{{ title }}</h2>
-    <p v-if="hint">{{ hint }}</p>
+    <p v-if="hint && hint !== title">{{ hint }}</p>
     <button
       type="button"
       class="btn-secondary mt-2"

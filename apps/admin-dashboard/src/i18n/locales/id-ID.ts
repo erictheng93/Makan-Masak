@@ -4844,6 +4844,7 @@ const idID: Messages = {
       absent: "Tidak Hadir",
       rate: "Tingkat Kehadiran",
       working: "Sedang Bekerja",
+      loadFailed: "Gagal memuat data kehadiran hari ini",
       noOneWorking: "Tidak ada yang sedang bekerja saat ini",
       noOneOnLeave: "Tidak ada yang cuti hari ini",
       clockPanel: "Absensi",
@@ -5920,6 +5921,7 @@ const idID: Messages = {
     lowStock: "Rendah",
     lowStockOnly: "Hanya stok rendah",
     adjustStock: "Sesuaikan stok",
+    loadFailed: "Gagal memuat bahan",
     adjustFailed: "Penyesuaian stok gagal",
     stockConflict: "Stok diubah di tempat lain. Muat ulang lalu coba lagi.",
     movementDirection: "Arah",
@@ -6093,6 +6095,7 @@ const idID: Messages = {
   aiConfig: {
     title: "Konfigurasi Layanan AI",
     subtitle: "Atur penyedia AI dan API key untuk layanan analisis",
+    loadFailed: "Gagal memuat pengaturan AI",
     selectProvider: "Pilih Penyedia AI",
     providerAnthropicDesc:
       "Claude AI — Kemampuan analisis dan penalaran yang kuat",

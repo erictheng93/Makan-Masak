@@ -33,7 +33,7 @@
           {{ t("charts.workHours.totalHours") }}
         </dt>
         <dd class="text-2xl font-semibold tabular-nums">
-          {{ totalHours.toFixed(1) }}{{ t("charts.workHours.hoursUnit") }}
+          {{ figure(totalHours.toFixed(1) + t("charts.workHours.hoursUnit")) }}
         </dd>
       </div>
       <div>
@@ -41,14 +41,18 @@
           {{ t("charts.workHours.averageHours") }}
         </dt>
         <dd class="text-2xl font-semibold tabular-nums">
-          {{ averageHours.toFixed(1) }}{{ t("charts.workHours.hoursUnit") }}
+          {{
+            figure(averageHours.toFixed(1) + t("charts.workHours.hoursUnit"))
+          }}
         </dd>
       </div>
       <div>
         <dt class="text-xs text-ios-secondary">
           {{ t("charts.workHours.employeeCount") }}
         </dt>
-        <dd class="text-2xl font-semibold tabular-nums">{{ employeeCount }}</dd>
+        <dd class="text-2xl font-semibold tabular-nums">
+          {{ figure(String(employeeCount)) }}
+        </dd>
       </div>
     </dl>
 
@@ -105,6 +109,10 @@ const chartType = ref<"bar" | "line">("bar");
 const isLoading = ref(false);
 const error = ref("");
 const workHoursData = ref<EmployeeHours[]>(props.data);
+
+/** A dash until the report has loaded: zero hours would be a claim. */
+const figure = (value: string) =>
+  error.value || (isLoading.value && !workHoursData.value.length) ? "—" : value;
 
 // 統計數據
 const totalHours = computed(() => {

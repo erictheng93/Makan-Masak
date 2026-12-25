@@ -20,6 +20,7 @@ const LABELS = {
   popularItems: /Popular Items/i,
   systemHealth: /System Health/i,
   noData: /No data available/i,
+  loadFailed: /Load Failed/i,
   retry: /Retry/i,
 };
 
@@ -569,10 +570,12 @@ test.describe("Smoke: owner overview workflows (owner role)", () => {
     ).toBeVisible();
     await expect(firstText(page, /NT\$1,250/)).toBeVisible();
     await expect(page.getByText(/Owner Main/)).toBeVisible();
-    await expect(page.getByText(LABELS.noData).first()).toBeVisible();
+    const realtimeSection = sectionByHeading(page, LABELS.realtimeOrders);
+    await expect(realtimeSection.getByText(LABELS.loadFailed)).toBeVisible();
+    await expect(realtimeSection.getByText(LABELS.noData)).toHaveCount(0);
   });
 
-  test("17) Single API failure degrades to warning health while keeping ownership surface", async ({
+  test("17) Single API failure leaves health without a verdict while keeping ownership surface", async ({
     page,
   }) => {
     const session = await getSmokeOwnerSession();
@@ -588,8 +591,10 @@ test.describe("Smoke: owner overview workflows (owner role)", () => {
       page.getByRole("heading", { name: LABELS.quickActions }),
     ).toBeVisible();
     const healthSection = sectionByHeading(page, LABELS.systemHealth);
-    await expect(healthSection.getByText(/Warning/)).toHaveCount(2);
-    await expect(healthSection.getByText(/Error/)).toHaveCount(0);
+    await expect(healthSection.getByText(LABELS.loadFailed)).toBeVisible();
+    await expect(healthSection.getByText(/Healthy|Warning|Error/)).toHaveCount(
+      0,
+    );
   });
 
   test("18) All APIs fail: owner overview degrades without blocking navigation", async ({
@@ -609,12 +614,14 @@ test.describe("Smoke: owner overview workflows (owner role)", () => {
     await expect(
       page.getByRole("button", { name: LABELS.retry }),
     ).toBeVisible();
-    await expect(page.getByText("NT$0", { exact: true }).first()).toBeVisible();
-    expect(await page.getByText(LABELS.noData).count()).toBeGreaterThanOrEqual(
-      2,
-    );
-    const healthSection = sectionByHeading(page, LABELS.systemHealth);
-    await expect(healthSection.getByText(/Warning/)).toHaveCount(3);
+    // Nothing loaded, so no figure or "no data" may claim that it did.
+    await expect(page.getByText("NT$0", { exact: true })).toHaveCount(0);
+    await expect(page.getByText(LABELS.noData)).toHaveCount(0);
+    for (const heading of [LABELS.realtimeOrders, LABELS.systemHealth]) {
+      await expect(
+        sectionByHeading(page, heading).getByText(LABELS.loadFailed),
+      ).toBeVisible();
+    }
   });
 
   test("19) Polling refresh is attached to a 30-second interval", async ({

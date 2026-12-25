@@ -44,6 +44,13 @@ describe("LanguageSwitcher", () => {
 });
 
 describe("LoadError", () => {
+  it("says a reason once when it only repeats the title", () => {
+    const wrapper = mount(LoadError, {
+      props: { title: "Could not load", hint: "Could not load" },
+    });
+    expect(wrapper.text().match(/Could not load/g)).toHaveLength(1);
+  });
+
   it("says what did not load and asks for it again", async () => {
     const wrapper = mount(LoadError, {
       props: { title: "Orders did not load", hint: "Check the connection." },

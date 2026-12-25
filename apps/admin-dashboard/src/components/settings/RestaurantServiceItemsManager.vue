@@ -432,6 +432,7 @@ import { useRouter } from "vue-router";
 import { useToast } from "vue-toastification";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
+import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import SettingSwitch from "@/components/settings/SettingSwitch.vue";
 import type {
   RestaurantServiceItem,
@@ -538,10 +539,9 @@ async function loadServices() {
       props.restaurantId,
     );
   } catch (loadError) {
-    error.value =
-      loadError instanceof Error
-        ? loadError.message
-        : t("settings.serviceItems.loadFailed");
+    error.value = resolveUserFacingError(loadError, t, {
+      fallbackKey: "settings.serviceItems.loadFailed",
+    }).message;
   } finally {
     isLoading.value = false;
   }
@@ -631,10 +631,9 @@ async function saveService() {
     toast.success(t("settings.savedSuccess"));
     await loadServices();
   } catch (saveError) {
-    error.value =
-      saveError instanceof Error
-        ? saveError.message
-        : t("settings.serviceItems.saveFailed");
+    error.value = resolveUserFacingError(saveError, t, {
+      fallbackKey: "settings.serviceItems.saveFailed",
+    }).message;
   } finally {
     isSaving.value = false;
   }
@@ -669,10 +668,9 @@ async function importServices() {
     showImport.value = false;
     await loadServices();
   } catch (importError) {
-    serviceImportError.value =
-      importError instanceof Error
-        ? importError.message
-        : t("settings.serviceItems.importFailed");
+    serviceImportError.value = resolveUserFacingError(importError, t, {
+      fallbackKey: "settings.serviceItems.importFailed",
+    }).message;
   } finally {
     isImportingServices.value = false;
   }
@@ -733,10 +731,9 @@ async function deleteService(service: RestaurantServiceItem) {
     services.value = services.value.filter((item) => item.id !== service.id);
     toast.success(t("settings.serviceItems.deleted"));
   } catch (deleteError) {
-    error.value =
-      deleteError instanceof Error
-        ? deleteError.message
-        : t("settings.serviceItems.deleteFailed");
+    error.value = resolveUserFacingError(deleteError, t, {
+      fallbackKey: "settings.serviceItems.deleteFailed",
+    }).message;
   }
 }
 

@@ -5,10 +5,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import DashboardView from "./DashboardView.vue";
 import OrdersChart from "@/components/dashboard/OrdersChart.vue";
 import RecentOrders from "@/components/dashboard/RecentOrders.vue";
+import RevenueChart from "@/components/dashboard/RevenueChart.vue";
+import TopMenuItems from "@/components/dashboard/TopMenuItems.vue";
 
 const router = vi.hoisted(() => ({ push: vi.fn() }));
 const dashboardStore = vi.hoisted(() => ({
   isLoading: false,
+  error: null as string | null,
+  failedCharts: { revenue: false, orders: false },
   lastUpdated: null,
   todayOrders: 2,
   todayRevenue: 500,
@@ -129,6 +133,26 @@ describe("DashboardView", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("says which panel did not load instead of calling it empty", async () => {
+    const before = { ...dashboardStore };
+    Object.assign(dashboardStore, {
+      error: "offline",
+      failedCharts: { revenue: true, orders: false },
+      recentOrders: [],
+    });
+    const wrapper = shallowMount(DashboardView, {
+      global: { renderStubDefaultSlot: true },
+    });
+    await flushPromises();
+
+    expect(wrapper.findComponent(RevenueChart).exists()).toBe(false);
+    expect(wrapper.findComponent(OrdersChart).exists()).toBe(true);
+    expect(wrapper.findComponent(RecentOrders).exists()).toBe(false);
+    expect(wrapper.findComponent(TopMenuItems).exists()).toBe(false);
+    expect(wrapper.text().match(/common\.loadFailed/g)).toHaveLength(3);
+    Object.assign(dashboardStore, before);
   });
 
   it("leads with the orders waiting to be confirmed", async () => {

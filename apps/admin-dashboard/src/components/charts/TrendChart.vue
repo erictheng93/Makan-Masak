@@ -99,7 +99,7 @@ const trendData = ref<TrendData[]>(props.data);
 
 // 當前值
 const currentValue = computed(() => {
-  if (trendData.value.length === 0) return "0";
+  if (trendData.value.length === 0) return "—";
   const latest = trendData.value[trendData.value.length - 1];
 
   if (selectedMetric.value === "schedules") {
@@ -129,6 +129,7 @@ const trendCalculation = computed(() => {
 });
 
 const trendText = computed(() => {
+  if (trendData.value.length < 2) return "—";
   const { trend } = trendCalculation.value;
   if (trend === "up") return t("charts.trend.upTrend");
   if (trend === "down") return t("charts.trend.downTrend");
@@ -216,15 +217,20 @@ const fetchData = async () => {
                     : 0
                   : (stats.totalHours ?? 0),
           }))
-          .catch(() => ({ date: dateStr, value: 0 })),
+          .catch(() => null),
       );
     }
 
-    const results = await Promise.all(fetchPromises);
+    // A day that did not load is left out: zero hours would be a claim.
+    const results = (await Promise.all(fetchPromises)).filter(
+      (day) => day !== null,
+    );
+    if (!results.length) throw new Error("No day of the trend could be loaded");
     trendData.value = results.sort(
       (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
     );
   } catch (err) {
+    trendData.value = [];
     error.value = t("charts.trend.loadFailed");
     console.error(err);
   } finally {

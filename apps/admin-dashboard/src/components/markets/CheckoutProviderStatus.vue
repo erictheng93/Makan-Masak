@@ -101,6 +101,7 @@ import {
   type MarketCheckoutPaymentProviderStatus,
 } from "@/services/marketCheckoutsService";
 import { useCheckoutFormat } from "./checkoutFormat";
+import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 
 const props = defineProps<{ status: MarketCheckoutPaymentProviderStatus }>();
 const { t, date } = useCheckoutFormat();
@@ -142,10 +143,9 @@ async function check() {
   try {
     result.value = await marketCheckoutsService.checkProviderConnectivity();
   } catch (checkError) {
-    error.value =
-      checkError instanceof Error
-        ? checkError.message
-        : t("platformCheckouts.errors.connectivity");
+    error.value = resolveUserFacingError(checkError, t, {
+      fallbackKey: "platformCheckouts.errors.connectivity",
+    }).message;
   } finally {
     isChecking.value = false;
   }

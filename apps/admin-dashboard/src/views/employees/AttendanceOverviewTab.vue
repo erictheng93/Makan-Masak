@@ -13,7 +13,15 @@
       </RouterLink>
     </div>
 
+    <LoadError
+      v-if="loadFailed"
+      class="ui-panel"
+      :title="t('employees.attendance.loadFailed')"
+      :hint="employeeList.error.value ?? undefined"
+      @retry="employeeList.fetchAll()"
+    />
     <dl
+      v-else
       class="ui-stat-strip -mt-3 grid-cols-2 sm:grid-cols-3 xl:grid-cols-6"
       data-testid="attendance-stats"
     >
@@ -56,12 +64,12 @@
           </select>
         </div>
       </ClockInOutPanel>
-      <div v-else class="ui-panel ui-empty-state">
+      <div v-else-if="!loadFailed" class="ui-panel ui-empty-state">
         <Clock aria-hidden="true" />
         <p>{{ t("employees.attendance.noClockableStaff") }}</p>
       </div>
 
-      <div class="space-y-6">
+      <div v-if="!loadFailed" class="space-y-6">
         <section class="ui-panel p-4">
           <h2 class="text-base font-semibold">
             {{ t("employees.attendance.working") }}
@@ -154,6 +162,7 @@ import { useRouter } from "vue-router";
 import { useI18n } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
 import { useEmployeeList } from "@/composables/useEmployeeList";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import ClockInOutPanel from "@/components/scheduling/ClockInOutPanel.vue";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import { Clock } from "lucide-vue-next";
@@ -172,6 +181,9 @@ const authStore = useAuthStore();
 const employeeList = useEmployeeList();
 
 const restaurantId = computed(() => authStore.restaurantId);
+const loadFailed = computed(
+  () => Boolean(employeeList.error.value) || employeeList.todayFailed.value,
+);
 
 const clockableEmployees = computed(() =>
   employeeList.users.value.filter((u) => u.isActive),

@@ -24,7 +24,11 @@
     <UsageTab v-if="activeTab === 'usage'" :subscriptions="subscriptions" />
 
     <section v-else-if="errorMessage" class="ui-panel">
-      <LoadError :title="errorMessage" @retry="loadSubscriptions" />
+      <LoadError
+        :title="t('subscriptions.loadError')"
+        :hint="errorMessage"
+        @retry="loadSubscriptions"
+      />
     </section>
 
     <div

@@ -132,10 +132,26 @@ describe("OrdersView", () => {
     wrapper.unmount();
   });
 
-  it("says the orders did not load, not that there are none", async () => {
-    orderStore.error = "無法載入訂單";
+  it("shows dashes, not zeros, while nobody knows the totals", async () => {
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    vi.mocked(api.get).mockRejectedValueOnce(new Error("offline"));
     const wrapper = mount(OrdersView);
-    expect(wrapper.get('[role="alert"]').text()).toContain("無法載入訂單");
+    await flushPromises();
+    expect(
+      wrapper
+        .get('[data-testid="admin-orders-stats"]')
+        .findAll("dd")
+        .map((dd) => dd.text()),
+    ).toEqual(["–", "–", "–", "–"]);
+    wrapper.unmount();
+  });
+
+  it("says the orders did not load, not that there are none", async () => {
+    orderStore.error = "no connection";
+    const wrapper = mount(OrdersView);
+    const problem = wrapper.get('[role="alert"]').text();
+    expect(problem).toContain("orderStore.fetchFailed");
+    expect(problem).toContain("no connection");
     expect(wrapper.text()).not.toContain("orders.empty.title");
 
     orderStore.fetchOrders.mockClear();

@@ -8,6 +8,7 @@ import type { LLMProvider } from "@makanmasak/ai-analytics";
 import { useToast } from "vue-toastification";
 import { CheckCircleIcon, XCircleIcon } from "@heroicons/vue/24/outline";
 import AiHeader from "./AiHeader.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 const { t } = useI18n();
 const toast = useToast();
@@ -65,17 +66,24 @@ const providers = computed(() => [
   },
 ]);
 
-// Load configuration on mount
-onMounted(async () => {
+const isLoading = ref(true);
+const loadFailed = ref(false);
+
+const load = async () => {
+  isLoading.value = true;
   const config = await getConfig(restaurantId.value);
+  // null is a failed read; a shop without a provider answers with no config.
+  loadFailed.value = config === null;
   if (config?.config) {
     form.value.provider = config.config.provider;
     form.value.model = config.config.model || "";
     form.value.customBaseUrl = config.config.custom_base_url || "";
     // Don't load API key for security
   }
-  await loadAvailableModels();
-});
+  isLoading.value = false;
+  if (config) await loadAvailableModels();
+};
+onMounted(load);
 
 // Load available models when provider changes
 const onProviderChange = async () => {
@@ -141,8 +149,7 @@ const handleSaveConfig = async () => {
     }
   } catch (err) {
     console.error("Save config error:", err);
-    saveError.value =
-      err instanceof Error ? err.message : t("aiConfig.saveError");
+    saveError.value = t("aiConfig.saveError");
   } finally {
     isSaving.value = false;
   }
@@ -153,7 +160,20 @@ const handleSaveConfig = async () => {
   <div class="ui-page">
     <AiHeader :subtitle="t('aiConfig.subtitle')" />
 
+    <div
+      v-if="isLoading"
+      class="ui-skeleton h-96 max-w-3xl"
+      role="status"
+      :aria-label="t('common.loading')"
+    />
+    <LoadError
+      v-else-if="loadFailed"
+      class="ui-panel max-w-3xl"
+      :title="t('aiConfig.loadFailed')"
+      @retry="load"
+    />
     <form
+      v-else
       class="ui-panel max-w-3xl p-4 sm:p-6"
       @submit.prevent="handleSaveConfig"
     >

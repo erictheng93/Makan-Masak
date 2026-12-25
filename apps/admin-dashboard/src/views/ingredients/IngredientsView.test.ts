@@ -103,6 +103,17 @@ async function openDish(wrapper: ReturnType<typeof mountView>) {
   await flushPromises();
 }
 
+it("names what did not load above the reason", async () => {
+  ingredientApi.list.mockRejectedValueOnce({ response: { status: 500 } });
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  const wrapper = mountView();
+  await flushPromises();
+  const problem = wrapper.get('[role="alert"]');
+  expect(problem.get("h2").text()).toBe("ingredients.loadFailed");
+  expect(problem.text()).toContain("common.loadFailed");
+  logged.mockRestore();
+});
+
 describe("IngredientsView recipe editing", () => {
   beforeEach(() => {
     vi.clearAllMocks();

@@ -957,6 +957,57 @@ describe("PlatformMarketCheckoutsView", () => {
     expect(text).not.toContain("多幣別");
   });
 
+  it("never shows an operator the HTTP status line", async () => {
+    const down = Object.assign(
+      new Error("Request failed with status code 500"),
+      { response: { status: 500 } },
+    );
+    vi.mocked(marketCheckoutsService.list).mockRejectedValueOnce(down);
+    const wrapper = await mountView();
+    const click = async (testId: string) => {
+      await wrapper.get(`[data-testid="${testId}"]`).trigger("click");
+      await flushPromises();
+    };
+    const problems = () =>
+      wrapper.findAll('[role="alert"]').map((alert) => alert.text());
+    const told = expect.arrayContaining([
+      expect.stringContaining("系統暫時無法處理"),
+    ]);
+    expect(problems()).toEqual(told);
+
+    await click("market-checkout-filter");
+    expect(problems()).not.toEqual(told);
+    vi.mocked(marketCheckoutsService.exportCsv).mockRejectedValueOnce(down);
+    await click("export-checkouts");
+    expect(problems()).toEqual(told);
+
+    await click("market-checkout-filter");
+    vi.mocked(
+      marketCheckoutsService.checkProviderConnectivity,
+    ).mockRejectedValueOnce(down);
+    await click("check-provider-connectivity");
+    expect(wrapper.text()).toContain("系統暫時無法處理");
+    expect(wrapper.text()).not.toContain("status code");
+  });
+
+  it("explains a refused refund or lookup inside the open checkout", async () => {
+    const refused = Object.assign(
+      new Error("Request failed with status code 403"),
+      { response: { status: 403 } },
+    );
+    vi.mocked(marketCheckoutsService.refund).mockRejectedValueOnce(refused);
+    vi.mocked(marketCheckoutsService.reconcile).mockRejectedValueOnce(refused);
+    const wrapper = await mountView();
+    await openCheckoutDetail(wrapper);
+    for (const testId of ["refund-checkout", "reconcile-checkout"]) {
+      await wrapper.get(`[data-testid="${testId}"]`).trigger("click");
+      await flushPromises();
+      expect(
+        wrapper.get('[data-testid="checkout-detail"] [role="alert"]').text(),
+      ).toBe("你沒有執行此操作的權限。");
+    }
+  });
+
   it("sends an unassigned refund only to the vendor the admin names", async () => {
     const detail = await marketCheckoutsService.get("checkout-1");
     const [first] = detail.payment!.childPayments;

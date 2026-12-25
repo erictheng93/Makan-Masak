@@ -43,13 +43,13 @@
       <div class="ui-stat">
         <dt>{{ t("scheduling.monthlySchedules") }}</dt>
         <dd class="ui-stat-value">
-          {{ schedulesLoading ? "—" : schedules.length }}
+          {{ isUnknown("schedules") ? "—" : schedules.length }}
         </dd>
       </div>
       <div class="ui-stat">
         <dt>{{ t("shiftTemplates.title") }}</dt>
         <dd class="ui-stat-value">
-          {{ templatesLoading ? "—" : shiftTemplates.length }}
+          {{ isUnknown("templates") ? "—" : shiftTemplates.length }}
         </dd>
       </div>
       <div v-if="conflicts.length" class="ui-stat">
@@ -69,7 +69,7 @@
         </h2>
         <span class="badge">
           {{
-            clockedInLoading
+            isUnknown("clockedIn")
               ? "—"
               : t("scheduling.peopleCount", {
                   count: clockedInEmployees.length,
@@ -82,7 +82,11 @@
         v-else-if="!clockedInEmployees.length"
         class="px-4 pb-4 text-sm text-ios-secondary"
       >
-        {{ t("scheduling.noEmployeesWorking") }}
+        {{
+          failed.has("clockedIn")
+            ? t("common.loadFailed")
+            : t("scheduling.noEmployeesWorking")
+        }}
       </p>
       <ul v-else class="flex flex-wrap gap-x-8 gap-y-2 px-4 pb-4 text-sm">
         <li v-for="emp in clockedInEmployees" :key="emp.id">
@@ -120,8 +124,15 @@
       </button>
     </nav>
 
+    <p
+      v-if="tabFailed"
+      class="ui-panel p-4 text-sm text-ios-secondary"
+      data-testid="scheduling-tab-failed"
+    >
+      {{ t("common.loadFailed") }}
+    </p>
     <SchedulingCalendar
-      v-if="activeTab === 'calendar'"
+      v-else-if="activeTab === 'calendar'"
       :schedules="schedules"
       :loading="schedulesLoading"
     />
@@ -274,6 +285,9 @@ const isRefreshing = computed(
     clockedInLoading.value,
 );
 const error = ref<string | null>(null);
+/** Lists whose last load failed: unknown, which is not the same as empty. */
+type Section = "schedules" | "templates" | "conflicts" | "swaps" | "clockedIn";
+const failed = ref(new Set<Section>());
 const activeTab = ref("calendar");
 const schedules = ref<EmployeeSchedule[]>([]);
 const shiftTemplates = ref<ShiftTemplate[]>([]);
@@ -333,8 +347,27 @@ async function change(
   return true;
 }
 
-function loadFailed(err: unknown) {
+const isUnknown = (section: "schedules" | "templates" | "clockedIn") =>
+  failed.value.has(section) ||
+  {
+    schedules: schedulesLoading,
+    templates: templatesLoading,
+    clockedIn: clockedInLoading,
+  }[section].value;
+const TAB_SECTIONS: Record<string, Section> = {
+  calendar: "schedules",
+  list: "schedules",
+  templates: "templates",
+  conflicts: "conflicts",
+  swaps: "swaps",
+};
+const tabFailed = computed(() =>
+  failed.value.has(TAB_SECTIONS[activeTab.value]),
+);
+
+function loadFailed(section: Section, err: unknown) {
   console.error(err);
+  failed.value.add(section);
   error.value = resolveUserFacingError(err, t, {
     fallbackKey: "employees.scheduling.loadFailed",
   }).message;
@@ -364,6 +397,7 @@ const tabs = computed(() => [
 // Methods
 const refreshData = async () => {
   error.value = null;
+  failed.value.clear();
   await Promise.all([
     fetchSchedules(),
     fetchShiftTemplates(),
@@ -392,7 +426,7 @@ const fetchSchedules = async () => {
       ),
     );
   } catch (err) {
-    loadFailed(err);
+    loadFailed("schedules", err);
   } finally {
     schedulesLoading.value = false;
   }
@@ -405,7 +439,7 @@ const fetchShiftTemplates = async () => {
       restaurantId.value,
     );
   } catch (err) {
-    loadFailed(err);
+    loadFailed("templates", err);
   } finally {
     templatesLoading.value = false;
   }
@@ -421,7 +455,7 @@ const fetchConflicts = async () => {
     });
     conflicts.value = unwrapApiList<SchedulingConflict>(response);
   } catch (err) {
-    loadFailed(err);
+    loadFailed("conflicts", err);
   } finally {
     conflictsLoading.value = false;
   }
@@ -437,7 +471,7 @@ const fetchSwapRequests = async () => {
     });
     swapRequests.value = unwrapApiList<SwapRequest>(response);
   } catch (err) {
-    loadFailed(err);
+    loadFailed("swaps", err);
   } finally {
     swapsLoading.value = false;
   }
@@ -451,7 +485,7 @@ const fetchClockedIn = async () => {
     );
     clockedInEmployees.value = response;
   } catch (err) {
-    loadFailed(err);
+    loadFailed("clockedIn", err);
   } finally {
     clockedInLoading.value = false;
   }

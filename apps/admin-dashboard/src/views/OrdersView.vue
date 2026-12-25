@@ -18,9 +18,9 @@
         <dt>{{ t(`orders.stats.${key}`) }}</dt>
         <dd
           class="ui-stat-value"
-          :class="key === 'pending' && count > 0 && 'text-ios-orange'"
+          :class="{ 'text-ios-orange': key === 'pending' && count }"
         >
-          {{ count }}
+          {{ count ?? "–" }}
         </dd>
       </div>
     </dl>
@@ -83,7 +83,8 @@
 
       <LoadError
         v-else-if="!filteredOrders.length && orderStore.error"
-        :title="orderStore.error"
+        :title="t('orderStore.fetchFailed')"
+        :hint="orderStore.error"
         @retry="refreshOrders"
       />
 
@@ -585,7 +586,14 @@ const navigateToMenuItem = (item: OrderItem) => {
 };
 
 // 計算屬性
-const stats = ref({ pending: 0, preparing: 0, completed: 0, cancelled: 0 });
+type OrderCount = "pending" | "preparing" | "completed" | "cancelled";
+const unknownStats = (): Record<OrderCount, number | null> => ({
+  pending: null,
+  preparing: null,
+  completed: null,
+  cancelled: null,
+});
+const stats = ref(unknownStats());
 
 const selectedFulfillmentType = () =>
   typeFilter.value
@@ -867,7 +875,7 @@ watch(
   () => authStore.restaurantId,
   (restaurantId) => {
     statsRequestVersion++;
-    stats.value = { pending: 0, preparing: 0, completed: 0, cancelled: 0 };
+    stats.value = unknownStats();
     if (restaurantId) void refreshOrders();
   },
 );

@@ -4808,6 +4808,7 @@ const zhTWCore = {
       absent: "缺席",
       rate: "出勤率",
       working: "目前在班",
+      loadFailed: "無法載入今日出勤資料",
       noOneWorking: "目前沒有員工在班",
       noOneOnLeave: "今日無人請假",
       clockPanel: "打卡",
@@ -5988,6 +5989,7 @@ const zhTWCore = {
     lowStock: "低量",
     lowStockOnly: "只看低量",
     adjustStock: "進出料",
+    loadFailed: "無法載入食材",
     adjustFailed: "庫存異動失敗",
     stockConflict: "庫存已被其他人變更，請重新整理後再試一次。",
     movementDirection: "方向",
@@ -6156,6 +6158,7 @@ const zhTWCore = {
   aiConfig: {
     title: "AI 服務設定",
     subtitle: "設定 AI 分析服務的供應商與 API 金鑰",
+    loadFailed: "無法載入 AI 設定",
     selectProvider: "選擇 AI 供應商",
     providerAnthropicDesc: "Claude AI — 強大的分析與推理能力",
     providerOpenaiDesc: "GPT 系列 — 廣泛的語言理解能力",

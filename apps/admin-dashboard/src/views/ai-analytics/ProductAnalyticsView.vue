@@ -18,8 +18,12 @@ import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 const { t } = useI18n();
 const authStore = useAuthStore();
-const { getTrafficDrivers, getBestsellers, getProfitLeaders } =
-  useAIAnalytics();
+const {
+  getTrafficDrivers,
+  getBestsellers,
+  getProfitLeaders,
+  error: errorMessage,
+} = useAIAnalytics();
 const { formatPrice } = useCurrency();
 
 type ProductAnalyticsTabId = "traffic" | "bestsellers" | "profit";
@@ -27,7 +31,6 @@ type ProductAnalyticsTabId = "traffic" | "bestsellers" | "profit";
 const activeTab = ref<ProductAnalyticsTabId>("traffic");
 const selectedTimeRange = ref("30d");
 const isRefreshing = ref(false);
-const errorMessage = ref<string | null>(null);
 
 const restaurantId = computed(() => authStore.restaurantId || "");
 
@@ -77,25 +80,16 @@ const currentProducts = computed(() => {
 // Load data
 const loadData = async () => {
   isRefreshing.value = true;
-  errorMessage.value = null;
-
-  try {
-    const [traffic, best, profit] = await Promise.all([
-      getTrafficDrivers(restaurantId.value, selectedTimeRange.value, 10),
-      getBestsellers(restaurantId.value, selectedTimeRange.value, 10),
-      getProfitLeaders(restaurantId.value, selectedTimeRange.value, 10),
-    ]);
-
-    trafficDrivers.value = traffic;
-    bestsellers.value = best;
-    profitLeaders.value = profit;
-  } catch (err) {
-    console.error("Failed to load product analytics:", err);
-    errorMessage.value =
-      err instanceof Error ? err.message : t("productAnalytics.loadFailed");
-  } finally {
-    isRefreshing.value = false;
-  }
+  // A failed read answers with an empty list and sets errorMessage.
+  const [traffic, best, profit] = await Promise.all([
+    getTrafficDrivers(restaurantId.value, selectedTimeRange.value, 10),
+    getBestsellers(restaurantId.value, selectedTimeRange.value, 10),
+    getProfitLeaders(restaurantId.value, selectedTimeRange.value, 10),
+  ]);
+  trafficDrivers.value = traffic;
+  bestsellers.value = best;
+  profitLeaders.value = profit;
+  isRefreshing.value = false;
 };
 
 // Watch time range changes
@@ -210,8 +204,8 @@ function figures(product: ProductAnalysis): [string, string | number][] {
       </div>
 
       <LoadError
-        v-if="errorMessage && !isRefreshing"
-        :title="t('productAnalytics.loadError')"
+        v-if="errorMessage && !isRefreshing && !currentProducts.length"
+        :title="t('productAnalytics.loadFailed')"
         :hint="errorMessage"
         @retry="loadData()"
       />

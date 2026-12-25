@@ -1164,7 +1164,8 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     await openPOSManagement(page, session);
     await waitForManagementReady(page);
     await expect(registerHeading(page, "Front Counter")).toBeVisible();
-    await expect(page.getByText(/No active promotions/i)).toBeVisible();
+    await expect(page.getByText(/Load Failed/i)).toBeVisible();
+    await expect(page.getByText(/No active promotions/i)).toHaveCount(0);
   });
 
   test("27) All POS APIs fail in one state, then recover after reload+re-mock", async ({

@@ -17,7 +17,7 @@
         <button
           type="button"
           class="btn-secondary"
-          :disabled="isExporting"
+          :disabled="isExporting || isLoading || failed.has('revenue')"
           @click="exportReport"
         >
           <DocumentArrowDownIcon class="h-4 w-4" aria-hidden="true" />
@@ -43,9 +43,11 @@
     <dl class="ui-stat-strip">
       <div v-for="stat in stats" :key="stat.label" class="ui-stat">
         <dt>{{ stat.label }}</dt>
-        <dd class="ui-stat-value">{{ isLoading ? "–" : stat.value }}</dd>
+        <dd class="ui-stat-value">
+          {{ isLoading || failed.has(stat.from) ? "–" : stat.value }}
+        </dd>
         <dd
-          v-if="stat.change && !isLoading"
+          v-if="stat.change && !isLoading && !failed.has(stat.from)"
           :class="stat.down && 'text-ios-red'"
         >
           {{ stat.change }} {{ t("analytics.metrics.vsPrevious") }}
@@ -66,6 +68,12 @@
         >
           <div v-for="n in 4" :key="n" class="ui-skeleton h-6" />
         </div>
+        <p
+          v-else-if="failed.has('revenue')"
+          class="px-4 pb-4 text-sm text-ios-secondary"
+        >
+          {{ t("common.loadFailed") }}
+        </p>
         <p
           v-else-if="!revenueChartData.length"
           class="px-4 pb-4 text-sm text-ios-secondary"
@@ -109,6 +117,12 @@
         >
           <div v-for="n in 3" :key="n" class="ui-skeleton h-8" />
         </div>
+        <p
+          v-else-if="failed.has('performance')"
+          class="px-4 pb-4 text-sm text-ios-secondary"
+        >
+          {{ t("common.loadFailed") }}
+        </p>
         <dl v-else class="divide-y divide-ios-separator px-4 pb-2 text-sm">
           <div
             v-for="status in orderStatusData"
@@ -133,6 +147,12 @@
         >
           <div v-for="n in 5" :key="n" class="ui-skeleton h-11" />
         </div>
+        <p
+          v-else-if="failed.has('products')"
+          class="px-4 pb-4 text-sm text-ios-secondary"
+        >
+          {{ t("common.loadFailed") }}
+        </p>
         <p
           v-else-if="!popularItems.length"
           class="px-4 pb-4 text-sm text-ios-secondary"
@@ -186,6 +206,12 @@
           <div v-for="n in 5" :key="n" class="ui-skeleton h-6" />
         </div>
         <p
+          v-else-if="failed.has('performance')"
+          class="px-4 pb-4 text-sm text-ios-secondary"
+        >
+          {{ t("common.loadFailed") }}
+        </p>
+        <p
           v-else-if="!businessHours.length"
           class="px-4 pb-4 text-sm text-ios-secondary"
         >
@@ -230,6 +256,12 @@
       >
         <div v-for="n in 3" :key="n" class="ui-skeleton h-11" />
       </div>
+      <p
+        v-else-if="failed.has('revenue')"
+        class="px-4 pb-4 text-sm text-ios-secondary"
+      >
+        {{ t("common.loadFailed") }}
+      </p>
       <p
         v-else-if="!dailyData.length"
         class="px-4 pb-4 text-sm text-ios-secondary"
@@ -297,22 +329,11 @@ const selectedPeriod = ref("today");
 const isLoading = ref(false);
 const isExporting = ref(false);
 const error = ref<string | null>(null);
+/** The requests that failed for the selected period; their panels say so. */
+type Source = "performance" | "products" | "revenue" | "realtime-dashboard";
+const failed = ref(new Set<Source>());
 
 // Raw API data
-const dashboardSummary = ref<{
-  todayRevenue: number;
-  todayOrders: number;
-  monthRevenue: number;
-  monthOrders: number;
-  growthRates: { revenueGrowth: number; orderGrowth: number };
-}>({
-  todayRevenue: 0,
-  todayOrders: 0,
-  monthRevenue: 0,
-  monthOrders: 0,
-  growthRates: { revenueGrowth: 0, orderGrowth: 0 },
-});
-
 const performanceData = ref<{
   totalOrders: number;
   completedOrders: number;
@@ -373,18 +394,6 @@ function getDateRange() {
   return analyticsDateRange(selectedPeriod.value as AnalyticsPeriod);
 }
 
-// Map period to dashboard API param
-function getDashboardPeriod(): string {
-  const map: Record<string, string> = {
-    today: "today",
-    week: "week",
-    month: "month",
-    quarter: "month",
-    year: "year",
-  };
-  return map[selectedPeriod.value] || "today";
-}
-
 function buildAnalyticsUrl(
   endpoint: string,
   params: Record<string, string | number | boolean> = {},
@@ -435,21 +444,32 @@ const orderStatusData = computed(() => {
   ];
 });
 
-const stats = computed(() => [
+const stats = computed<
+  Array<{
+    label: string;
+    from: Source;
+    value: string | number;
+    change?: string;
+    down?: boolean;
+  }>
+>(() => [
   {
     label: t("analytics.metrics.totalRevenue"),
+    from: "performance",
     value: formatMoneyByCurrency(revenueTotals.value),
     change: formatGrowthByCurrency(performanceData.value.revenueGrowth),
     down: performanceData.value.revenueGrowth.some((g) => g.percentage < 0),
   },
   {
     label: t("analytics.metrics.totalOrders"),
+    from: "performance",
     value: metrics.value.totalOrders,
     change: `${metrics.value.ordersChange >= 0 ? "+" : ""}${metrics.value.ordersChange.toFixed(1)}%`,
     down: metrics.value.ordersChange < 0,
   },
   {
     label: t("analytics.metrics.averageOrderValue"),
+    from: "performance",
     value: formatMoneyByCurrency(metrics.value.averageOrderValue),
     change: formatGrowthByCurrency(
       performanceData.value.averageOrderValueGrowth,
@@ -460,6 +480,7 @@ const stats = computed(() => [
   },
   {
     label: t("analytics.metrics.tableUtilization"),
+    from: "realtime-dashboard",
     value: `${metrics.value.tableUtilization}%`,
   },
 ]);
@@ -561,88 +582,56 @@ function formatGrowthByCurrency(
 }
 
 // Fetch all analytics data
+let latestRequest = 0;
 async function fetchAllData() {
+  const request = ++latestRequest;
   isLoading.value = true;
   error.value = null;
 
   const { dateFrom, dateTo } = getDateRange();
-  const dashboardPeriod = getDashboardPeriod();
-
-  try {
-    const [dashboardRes, perfRes, productsRes, revenueRes, realtimeRes] =
-      await Promise.allSettled([
-        api.get(buildAnalyticsUrl("dashboard", { period: dashboardPeriod })),
-        api.get(
-          buildAnalyticsUrl("performance", {
-            dateFrom,
-            dateTo,
-            groupBy: "day",
-          }),
-        ),
-        api.get(
-          buildAnalyticsUrl("products", {
-            dateFrom,
-            dateTo,
-            limit: 5,
-          }),
-        ),
-        api.get(
-          buildAnalyticsUrl("revenue", {
-            dateFrom,
-            dateTo,
-            groupBy: "day",
-            includeComparison: true,
-          }),
-        ),
-        api.get(buildAnalyticsUrl("realtime-dashboard")),
-      ]);
-
-    if (
-      dashboardRes.status === "fulfilled" &&
-      dashboardRes.value.data?.success
-    ) {
-      dashboardSummary.value = dashboardRes.value.data
-        .data as typeof dashboardSummary.value;
+  const failures = new Set<Source>();
+  // Nothing of an answer for a period no longer selected may reach the page.
+  const read = async <T,>(
+    source: Source,
+    params: Record<string, string | number | boolean>,
+    apply: (data: T) => void,
+  ) => {
+    try {
+      const { data } = await api.get(buildAnalyticsUrl(source, params));
+      if (!data?.success) throw new Error(`${source} refused`);
+      if (request === latestRequest) apply(data.data as T);
+    } catch {
+      failures.add(source);
     }
+  };
 
-    if (perfRes.status === "fulfilled" && perfRes.value.data?.success) {
-      performanceData.value = perfRes.value.data
-        .data as typeof performanceData.value;
-    }
+  await Promise.all([
+    read<typeof performanceData.value>(
+      "performance",
+      { dateFrom, dateTo, groupBy: "day" },
+      (data) => (performanceData.value = data),
+    ),
+    read<typeof productAnalytics.value>(
+      "products",
+      { dateFrom, dateTo, limit: 5 },
+      (data) => (productAnalytics.value = data),
+    ),
+    read<typeof revenueDataRaw.value | null>(
+      "revenue",
+      { dateFrom, dateTo, groupBy: "day", includeComparison: true },
+      (data) => (revenueDataRaw.value = data ?? []),
+    ),
+    read<{ tableUtilization?: number } | null>(
+      "realtime-dashboard",
+      {},
+      (data) => (currentTableUtilization.value = data?.tableUtilization ?? 0),
+    ),
+  ]);
+  if (request !== latestRequest) return;
 
-    if (productsRes.status === "fulfilled" && productsRes.value.data?.success) {
-      productAnalytics.value = productsRes.value.data
-        .data as typeof productAnalytics.value;
-    }
-
-    if (revenueRes.status === "fulfilled" && revenueRes.value.data?.success) {
-      revenueDataRaw.value = (revenueRes.value.data.data ||
-        []) as typeof revenueDataRaw.value;
-    }
-
-    if (realtimeRes.status === "fulfilled" && realtimeRes.value.data?.success) {
-      const realtimeData = realtimeRes.value.data.data as {
-        tableUtilization?: number;
-      };
-      currentTableUtilization.value = realtimeData?.tableUtilization || 0;
-    }
-
-    // Check if all failed
-    const allFailed = [
-      dashboardRes,
-      perfRes,
-      productsRes,
-      revenueRes,
-      realtimeRes,
-    ].every((r) => r.status === "rejected");
-    if (allFailed) {
-      error.value = t("analytics.fetchError");
-    }
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : t("analytics.fetchError");
-  } finally {
-    isLoading.value = false;
-  }
+  failed.value = failures;
+  if (failures.size) error.value = t("analytics.fetchError");
+  isLoading.value = false;
 }
 
 /**

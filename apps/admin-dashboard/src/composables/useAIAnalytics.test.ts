@@ -7,6 +7,8 @@ vi.mock("@/services/api", () => ({
   },
 }));
 
+vi.mock("@/i18n", () => ({ t: (key: string) => key }));
+
 import { api } from "@/services/api";
 import { useAIAnalytics } from "./useAIAnalytics";
 
@@ -41,7 +43,21 @@ describe("useAIAnalytics", () => {
     await expect(
       generateReport("restaurant-1", { range: "30d" }),
     ).resolves.toBeNull();
-    expect(error.value).toBe("AI provider not configured.");
+    expect(error.value).toBe("aiAnalytics.providerNotConfiguredTitle");
     expect(errorCode.value).toBe("AI_PROVIDER_NOT_CONFIGURED");
+  });
+
+  it("explains a refused save or test in the reader's language", async () => {
+    vi.mocked(api.post).mockRejectedValue({ response: { status: 403 } });
+    const { saveConfig, testProvider } = useAIAnalytics();
+
+    await expect(saveConfig({} as never)).resolves.toEqual({
+      success: false,
+      message: "errorPresentation.permissionDenied",
+    });
+    await expect(testProvider({} as never)).resolves.toEqual({
+      success: false,
+      error: "errorPresentation.permissionDenied",
+    });
   });
 });

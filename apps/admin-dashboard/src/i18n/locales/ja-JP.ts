@@ -4824,6 +4824,7 @@ const jaJP: Messages = {
       absent: "欠勤",
       rate: "出勤率",
       working: "勤務中",
+      loadFailed: "本日の勤怠データを読み込めませんでした",
       noOneWorking: "現在勤務中のスタッフはいません",
       noOneOnLeave: "本日休暇のスタッフはいません",
       clockPanel: "打刻",
@@ -5895,6 +5896,7 @@ const jaJP: Messages = {
     lowStock: "残少",
     lowStockOnly: "残少のみ",
     adjustStock: "入出庫",
+    loadFailed: "食材を読み込めませんでした",
     adjustFailed: "在庫の変更に失敗しました",
     stockConflict: "在庫が他で変更されました。再読み込みしてください。",
     movementDirection: "区分",
@@ -6069,6 +6071,7 @@ const jaJP: Messages = {
   aiConfig: {
     title: "AIサービス設定",
     subtitle: "AI分析サービスのプロバイダーとAPIキーを設定",
+    loadFailed: "AI設定を読み込めませんでした",
     selectProvider: "AIプロバイダーを選択",
     providerAnthropicDesc: "Claude AI — 強力な分析・推論能力",
     providerOpenaiDesc: "GPTシリーズ — 幅広い言語理解能力",

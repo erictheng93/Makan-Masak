@@ -72,7 +72,8 @@
 
       <LoadError
         v-else-if="!filteredUsers.length && rosterError"
-        :title="rosterError"
+        :title="t('errors.loadUsersFailed')"
+        :hint="rosterError"
         @retry="isArchivedRoster ? $emit('loadArchived') : $emit('refresh')"
       />
 

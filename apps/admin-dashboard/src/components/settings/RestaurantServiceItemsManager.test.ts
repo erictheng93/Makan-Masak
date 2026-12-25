@@ -276,6 +276,31 @@ describe("RestaurantServiceItemsManager", () => {
     );
   });
 
+  it("explains a refused load, save or delete, never as an HTTP status", async () => {
+    const refused = Object.assign(
+      new Error("Request failed with status code 403"),
+      { response: { status: 403 } },
+    );
+    vi.mocked(restaurantServiceItemsService.list).mockRejectedValueOnce(
+      refused,
+    );
+    const wrapper = mount(RestaurantServiceItemsManager, {
+      props: { restaurantId: "restaurant-1" },
+    });
+    await flushPromises();
+    expect(wrapper.text()).toContain("你沒有執行此操作的權限。");
+
+    vi.mocked(restaurantServiceItemsService.create).mockRejectedValue(refused);
+    await openAdd(wrapper);
+    await wrapper.get('[data-testid="service-name-input"]').setValue("外送");
+    await wrapper.get("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(wrapper.get('[role="dialog"]').text()).toContain(
+      "你沒有執行此操作的權限。",
+    );
+    expect(wrapper.text()).not.toContain("status code");
+  });
+
   it("imports service items from CSV", async () => {
     vi.mocked(restaurantServiceItemsService.create).mockResolvedValue({
       id: 2,

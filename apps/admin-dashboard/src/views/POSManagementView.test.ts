@@ -622,11 +622,52 @@ describe("POSManagementView", () => {
     const wrapper = mount(POSManagementView);
     await flushPromises();
     expect(wrapper.text()).toContain("pos.registersLoadFailed");
+    expect(wrapper.findAll(".ui-stat-value").map((v) => v.text())).toEqual([
+      "–",
+      "–",
+      "–",
+      "–",
+    ]);
+    expect(wrapper.text()).not.toContain("pos.noTransactions");
+    expect(wrapper.text()).not.toContain("pos.notStarted");
 
     vi.mocked(api.get).mockImplementation(get);
     await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
     await flushPromises();
     expect(wrapper.text()).not.toContain("pos.registersLoadFailed");
+    // As on a first load that works: the active register is picked.
+    expect(wrapper.text()).toContain("$120.00");
+    wrapper.unmount();
+  });
+
+  it("does not offer a new shift, zero sales or 'no transactions' while those did not load", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const get = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (...args) => {
+      if (/shifts|reports|promotions/.test(args[0])) throw new Error("offline");
+      return get(...args);
+    });
+    const wrapper = mount(POSManagementView);
+    await flushPromises();
+    expect(wrapper.text()).toContain("cashier.shiftLoadFailed");
+    expect(wrapper.find('[data-testid="pos-start-shift"]').exists()).toBe(
+      false,
+    );
+    expect(wrapper.text()).not.toContain("pos.noShift");
+    expect(wrapper.text()).not.toContain("$0.00");
+    expect(wrapper.text()).not.toContain("pos.noTransactions");
+    expect(wrapper.text()).not.toContain("pos.noPromotions");
+
+    // The page's refresh reads the register again, not only the list of them.
+    vi.mocked(api.get).mockImplementation(get);
+    await wrapper.get('[data-testid="pos-reload"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("$120.00");
+    expect(wrapper.text()).toContain("Drawer withdrawal");
+    expect(wrapper.text()).toContain("LUNCH10");
+    expect(wrapper.find('[data-testid="pos-open-end-shift"]').exists()).toBe(
+      true,
+    );
     wrapper.unmount();
   });
 

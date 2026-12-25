@@ -4,7 +4,6 @@
  */
 
 import { ref, type Ref } from "vue";
-import { isAxiosError } from "axios";
 import type {
   LLMProvider,
   AIAnalyticsReport,
@@ -14,14 +13,8 @@ import type {
   TestAIProviderRequest,
 } from "@makanmasak/ai-analytics";
 import { api } from "@/services/api";
-
-interface AIAnalyticsErrorResponse {
-  error?: {
-    code?: string;
-    message?: string;
-  };
-  message?: string;
-}
+import { t } from "@/i18n";
+import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 
 interface AIAnalyticsConfigResponse {
   config?: {
@@ -29,25 +22,6 @@ interface AIAnalyticsConfigResponse {
     model?: string;
     custom_base_url?: string;
   };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function getAIAnalyticsErrorResponse(
-  err: unknown,
-): AIAnalyticsErrorResponse | undefined {
-  if (isAxiosError<AIAnalyticsErrorResponse>(err)) {
-    return err.response?.data;
-  }
-
-  if (!isRecord(err) || !isRecord(err.response)) {
-    return undefined;
-  }
-
-  const { data } = err.response;
-  return isRecord(data) ? data : undefined;
 }
 
 interface UseAIAnalyticsReturn {
@@ -135,18 +109,14 @@ export function useAIAnalytics(): UseAIAnalyticsReturn {
 
       return response.data as T;
     } catch (err) {
-      const responseData = getAIAnalyticsErrorResponse(err);
-      const errorMessage =
-        responseData?.error?.message ||
-        responseData?.message ||
-        (err instanceof Error ? err.message : "Unknown error occurred");
-      error.value = errorMessage;
-      errorCode.value = responseData?.error?.code || null;
-      console.error("AI Analytics API Error:", {
-        endpoint,
-        error: err,
-        message: errorMessage,
+      const { message, code } = resolveUserFacingError(err, t, {
+        codeKeys: {
+          AI_PROVIDER_NOT_CONFIGURED: "aiAnalytics.providerNotConfiguredTitle",
+        },
       });
+      error.value = message;
+      errorCode.value = code ?? null;
+      console.error("AI Analytics API Error:", { endpoint, error: err });
       return null;
     } finally {
       loading.value = false;
@@ -178,7 +148,7 @@ export function useAIAnalytics(): UseAIAnalyticsReturn {
       "/config",
       { data: configData },
     );
-    return data || { success: false, message: "Failed to save configuration" };
+    return data || { success: false, message: error.value ?? undefined };
   };
 
   const testProvider = async (testData: TestAIProviderRequest) => {
@@ -187,7 +157,7 @@ export function useAIAnalytics(): UseAIAnalyticsReturn {
       latency?: number;
       error?: string;
     }>("POST", "/test-provider", { data: testData });
-    return data || { success: false, error: "Test failed" };
+    return data || { success: false, error: error.value ?? undefined };
   };
 
   const getAvailableModels = async (provider: LLMProvider) => {

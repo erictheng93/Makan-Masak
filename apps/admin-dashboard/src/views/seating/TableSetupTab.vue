@@ -4,7 +4,7 @@
       <div class="ui-toolbar justify-between p-4">
         <div>
           <h2 class="text-base font-semibold">{{ t("seating.tableList") }}</h2>
-          <p class="text-xs text-ios-secondary" role="status">
+          <p v-if="!isUnknown" class="text-xs text-ios-secondary" role="status">
             {{ t("tables.totalCount", { count: tablePagination.total }) }}
             <span
               v-if="tablePagination.total > TABLE_FETCH_LIMIT"
@@ -154,6 +154,12 @@
       >
         <div v-for="n in 6" :key="n" class="ui-skeleton h-12" />
       </div>
+
+      <LoadError
+        v-else-if="isUnknown"
+        :title="t('tables.alert.loadFailed')"
+        @retry="fetchTables()"
+      />
 
       <div v-else-if="!filteredTables.length" class="ui-empty-state">
         <TableProperties aria-hidden="true" />
@@ -505,6 +511,7 @@ import {
   Armchair,
 } from "lucide-vue-next";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import DeletedItemsModal from "@/components/common/DeletedItemsModal.vue";
 import QRModeSelector from "@/components/tables/QRModeSelector.vue";
 import QRCodeRenderer from "@/components/tables/QRCodeRenderer.vue";
@@ -574,6 +581,11 @@ interface TableViewModel {
 
 const STATUSES = ["available", "occupied", "maintenance"] as const;
 const loaded = ref(false);
+const loadFailed = ref(false);
+/** No list yet: nothing here may claim "no tables" or "0 free". */
+const isUnknown = computed(
+  () => !tables.value.length && (!loaded.value || loadFailed.value),
+);
 const editingTable = ref<TableViewModel | null>(null);
 const selectedTable = ref<TableViewModel | null>(null);
 
@@ -674,7 +686,7 @@ const statusOptions = computed(() =>
       (table) => !value || table.status === value,
     ).length;
     const label = value ? getStatusText(value) : t("queue.all");
-    return { value, label: `${label} ${count}` };
+    return { value, label: isUnknown.value ? label : `${label} ${count}` };
   }),
 );
 
@@ -1190,6 +1202,7 @@ const fetchTables = async ({ background = false } = {}) => {
       limit: TABLE_FETCH_LIMIT,
     });
     if (response.data.success && response.data.data) {
+      loadFailed.value = false;
       tables.value = unwrapApiList<ApiTable>(response.data.data).map(mapTable);
       // The open QR dialog must show what the server holds now.
       selectedTable.value =
@@ -1222,7 +1235,10 @@ const fetchTables = async ({ background = false } = {}) => {
     }
   } catch (error) {
     console.error("Failed to fetch tables:", error);
-    if (!background) toast.error(t("tables.alert.loadFailed"));
+    loadFailed.value = true;
+    if (!background && tables.value.length) {
+      toast.error(t("tables.alert.loadFailed"));
+    }
   } finally {
     loaded.value = true;
   }

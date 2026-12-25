@@ -477,6 +477,7 @@ import {
 } from "@/services/marketCheckoutsService";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
 import { toLocalDateStr } from "@/utils/dateUtils";
+import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 
 const ALERT_TYPES: MarketCheckoutOperationAlertType[] = [
   "provider_pending_stale",
@@ -603,10 +604,9 @@ async function loadCheckouts({ background = false } = {}) {
       console.error("Background market checkout refresh failed:", loadError);
       return;
     }
-    error.value =
-      loadError instanceof Error
-        ? loadError.message
-        : t("platformCheckouts.errors.load");
+    error.value = resolveUserFacingError(loadError, t, {
+      fallbackKey: "platformCheckouts.errors.load",
+    }).message;
   } finally {
     if (!background) isLoading.value = false;
   }
@@ -680,10 +680,9 @@ async function exportCsv(item: (typeof exports)[number]) {
     link.remove();
     URL.revokeObjectURL(url);
   } catch (exportError) {
-    error.value =
-      exportError instanceof Error
-        ? exportError.message
-        : t(`platformCheckouts.errors.${item.failure}`);
+    error.value = resolveUserFacingError(exportError, t, {
+      fallbackKey: `platformCheckouts.errors.${item.failure}`,
+    }).message;
   } finally {
     exporting.value = "";
   }

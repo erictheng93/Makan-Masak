@@ -992,7 +992,8 @@ test.describe("Smoke: owner menu management usage state", () => {
     ).toBeVisible();
     await expect(addItemButton(page)).toBeVisible();
     await expect(addCategoryButton(page)).toBeVisible();
-    await expect(page.getByText(LABELS.noDataTitle)).toBeVisible();
+    await expect(page.getByTestId("load-error-retry")).toBeVisible();
+    await expect(page.getByText(LABELS.noDataTitle)).toHaveCount(0);
     await expect(page.getByPlaceholder(LABELS.searchPlaceholder)).toBeVisible();
   });
 
@@ -1023,7 +1024,7 @@ test.describe("Smoke: owner menu management usage state", () => {
     });
 
     await openOwnerMenu(page, session);
-    await expect(page.getByText(LABELS.noDataTitle)).toBeVisible();
+    await expect(page.getByTestId("load-error-retry")).toBeVisible();
 
     await page.reload({ waitUntil: "networkidle" });
     await expect(menuItemByName(page, "Spring Rolls")).toBeVisible();

@@ -116,6 +116,14 @@ describe("SubscriptionsView", () => {
     expect(wrapper.text()).toContain("剩 3 天");
   });
 
+  it("names what did not load above the reason", async () => {
+    getAll.mockRejectedValueOnce({ response: { status: 500 } });
+    const wrapper = await mountView();
+    const problem = wrapper.get('[role="alert"]');
+    expect(problem.get("h2").text()).toBe("載入訂閱資料失敗");
+    expect(problem.text()).toContain("系統暫時無法處理");
+  });
+
   it("filters by shop name, plan and status", async () => {
     const wrapper = await mountView();
     const rows = () => wrapper.findAll('[data-testid="subscription-row"]');

@@ -48,7 +48,8 @@
       v-else-if="error"
       class="ui-panel"
       data-testid="print-agents-error"
-      :title="error"
+      :title="t('printAgents.loadFailed')"
+      :hint="error"
       @retry="load()"
     />
 
@@ -190,6 +191,7 @@ import { useToast } from "vue-toastification";
 import { ClipboardIcon, PrinterIcon } from "@heroicons/vue/24/outline";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import LoadError from "@makanmasak/shared/components/LoadError.vue";
+import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useI18n } from "@/i18n";
 import { posService } from "@/services/posService";
@@ -281,8 +283,9 @@ async function load({ background = false } = {}): Promise<void> {
       console.error("Background print agent refresh failed:", cause);
       return;
     }
-    error.value =
-      cause instanceof Error ? cause.message : t("printAgents.loadFailed");
+    error.value = resolveUserFacingError(cause, t, {
+      fallbackKey: "printAgents.loadFailed",
+    }).message;
   } finally {
     if (!background) isLoading.value = false;
   }
@@ -317,8 +320,9 @@ async function issue(): Promise<void> {
     await load();
   } catch (cause) {
     // In the dialog, so the typed name and the list both stay.
-    issueError.value =
-      cause instanceof Error ? cause.message : t("printAgents.issueFailed");
+    issueError.value = resolveUserFacingError(cause, t, {
+      fallbackKey: "printAgents.issueFailed",
+    }).message;
   } finally {
     isSubmitting.value = false;
   }
@@ -343,7 +347,9 @@ async function revoke(agent: PrintAgent): Promise<void> {
     await load();
   } catch (cause) {
     toast.error(
-      cause instanceof Error ? cause.message : t("printAgents.revokeFailed"),
+      resolveUserFacingError(cause, t, {
+        fallbackKey: "printAgents.revokeFailed",
+      }).message,
     );
   }
 }

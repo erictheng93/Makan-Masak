@@ -174,7 +174,8 @@ const { t } = useI18n();
 
 const props = defineProps<{
   categories: CategoryData[];
-  menuItems: MenuItemData[];
+  /** Null while the menu is unknown: a count of 0 would be a claim. */
+  menuItems: MenuItemData[] | null;
   selectedCategoryId: number | null;
   compact?: boolean;
 }>();
@@ -199,10 +200,12 @@ watch(
   { immediate: true, deep: true },
 );
 
-const totalItems = computed(() => props.menuItems.length);
+const totalItems = computed(() => props.menuItems?.length);
 
 const getItemsInCategory = (categoryId: number) => {
-  return props.menuItems.filter((item) => item.categoryId === categoryId);
+  return (props.menuItems ?? []).filter(
+    (item) => item.categoryId === categoryId,
+  );
 };
 
 /**

@@ -180,7 +180,7 @@ const { t } = useI18n();
 
 // Auth
 const authStore = useAuthStore();
-const restaurantId = computed(() => authStore.user?.restaurantId || "");
+const restaurantId = computed(() => authStore.restaurantId || "");
 
 // State
 const loading = ref(false);

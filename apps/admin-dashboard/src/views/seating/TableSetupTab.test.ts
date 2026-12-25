@@ -150,6 +150,19 @@ describe("TableSetupTab", () => {
     }
   });
 
+  it("offers a retry, not a first table, when the tables did not load", async () => {
+    vi.mocked(api.get).mockRejectedValueOnce(new Error("offline"));
+    const wrapper = await mountTab([buildTable()]);
+    expect(
+      wrapper.find('[data-testid="open-create-table-empty"]').exists(),
+    ).toBe(false);
+    expect(wrapper.text()).not.toMatch(/queue\.all 0/);
+
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="select-table-11"]').exists()).toBe(true);
+  });
+
   it("sends restaurantId as a string when creating a table", async () => {
     const wrapper = await mountTab();
     vi.mocked(api.post).mockResolvedValue({ data: { success: true } } as never);

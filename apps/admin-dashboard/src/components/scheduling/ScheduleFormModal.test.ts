@@ -7,7 +7,10 @@ import type { EmployeeSchedule } from "@/types/scheduling";
 
 vi.mock("@/i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock("@/stores/auth", () => ({
-  useAuthStore: () => ({ user: { restaurantId: "rest-1" } }),
+  useAuthStore: () => ({
+    restaurantId: "rest-1",
+    user: { restaurantId: null },
+  }),
 }));
 
 // Someone already on a shift that day is not "available" for another one.
@@ -40,6 +43,11 @@ describe("ScheduleFormModal editing", () => {
     await flushPromises();
 
     expect(getAvailableEmployees).toHaveBeenCalledOnce();
+    expect(getAvailableEmployees).toHaveBeenCalledWith(
+      "rest-1",
+      "2026-09-02",
+      undefined,
+    );
     expect(wrapper.text()).toContain("Lin");
 
     await wrapper.get("form").trigger("submit");

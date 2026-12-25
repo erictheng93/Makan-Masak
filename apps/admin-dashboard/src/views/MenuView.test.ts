@@ -4,6 +4,7 @@ import { config, mount, type VueWrapper } from "@vue/test-utils";
 import { computed, nextTick, ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MenuView from "./MenuView.vue";
+import CategoryPanel from "@/components/menu/CategoryPanel.vue";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import ImageAssistedMenuImport from "@/components/menu/ImageAssistedMenuImport.vue";
 import type { ImageVariants } from "@/composables/useImageUpload";
@@ -111,6 +112,7 @@ const categories = ref([
 ]);
 const menuItems = ref<MenuItemData[]>([]);
 const selectedCategoryId = ref<number | null>(null);
+const loadFailed = ref(false);
 
 vi.mock("@/i18n", () => ({
   useI18n: () => ({
@@ -156,6 +158,7 @@ vi.mock("@/composables/useMenuManagement", () => ({
     categories,
     menuItems,
     isLoading: ref(false),
+    loadFailed,
     selectedCategoryId,
     filteredItemsByCategory: computed(() => menuItems.value),
     getCategoryName: (id: number) =>
@@ -281,6 +284,22 @@ describe("MenuView", () => {
       await flushPromises();
       expect(open(wrapper)).toBe(false);
     });
+  });
+
+  it("offers a retry, not a first dish, when the menu did not load", async () => {
+    loadFailed.value = true;
+    const wrapper = mountMenuView();
+    await flushPromises();
+    fetchMenu.mockClear();
+
+    expect(wrapper.text()).not.toContain("menu.itemsHeader.itemCount");
+    expect(wrapper.getComponent(CategoryPanel).props("menuItems")).toBeNull();
+    expect(
+      wrapper.find('[data-testid="admin-menu-add-item-empty"]').exists(),
+    ).toBe(false);
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
+    expect(fetchMenu).toHaveBeenCalledOnce();
+    loadFailed.value = false;
   });
 
   it("keeps an option edit when merging after a conflict", async () => {

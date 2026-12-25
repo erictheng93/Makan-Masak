@@ -116,8 +116,11 @@ function getApiErrorPayload(error: unknown): ApiErrorPayload | undefined {
 const categories = ref<CategoryData[]>([]);
 const menuItems = ref<MenuItemData[]>([]);
 const isLoading = ref(false);
+// The last read failed, so an empty list says nothing about the menu.
+const loadFailed = ref(false);
 const selectedCategoryId = ref<number | null>(null);
 let menuRequest = 0;
+let listedRestaurantId: string | number | null = null;
 // Own writes in flight / just finished: the realtime echo of our own write must
 // not refetch on top of the save. Events in this window are deferred to one
 // background refetch after it, so another device's change is not lost.
@@ -211,6 +214,12 @@ export function useMenuManagement() {
     const restaurantId = authStore.restaurantId;
     const request = ++menuRequest;
     const epoch = ownWriteEpoch;
+    // These lists outlive the page; another shop's dishes must not stand in.
+    if (listedRestaurantId !== restaurantId) {
+      listedRestaurantId = restaurantId;
+      categories.value = [];
+      menuItems.value = [];
+    }
     isLoading.value = true;
     try {
       const response = await api.get<{
@@ -228,6 +237,7 @@ export function useMenuManagement() {
       // An own write landed mid-flight; this snapshot may predate it.
       if (epoch !== ownWriteEpoch) return void (await fetchMenu());
       const payload = response.data?.success ? response.data.data : undefined;
+      loadFailed.value = !payload;
       if (payload) {
         categories.value = payload.categories.map((c) => ({
           ...c,
@@ -256,7 +266,9 @@ export function useMenuManagement() {
       )
         return;
       console.error("Failed to fetch menu:", error);
-      toast.error(t("menu.errors.fetchFailed"));
+      loadFailed.value = true;
+      // With nothing listed, the page says it in place of the dishes.
+      if (menuItems.value.length) toast.error(t("menu.errors.fetchFailed"));
     } finally {
       if (
         !disposed &&
@@ -654,6 +666,7 @@ export function useMenuManagement() {
     categories,
     menuItems,
     isLoading,
+    loadFailed,
     selectedCategoryId,
     // The restaurant currently being managed — for a platform admin this is the
     // one picked in the header selector, not anything carried in their token.

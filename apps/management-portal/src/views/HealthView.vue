@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from "vue";
 import { useHealthStore } from "@/stores/health";
 import { RouterLink } from "vue-router";
 import { ArrowPathIcon, HeartIcon } from "@heroicons/vue/24/outline";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useI18n } from "@/i18n";
 import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import { healthStatusBadge, healthStatusLabel } from "@/utils/status";
@@ -18,9 +19,9 @@ const COMPONENTS = ["api", "database", "cache", "storage"] as const;
 
 const load = async () => {
   refreshing.value = true;
-  failed.value = false;
   try {
     await healthStore.fetchAllHealthChecks();
+    failed.value = false;
   } catch {
     failed.value = true;
   } finally {
@@ -28,6 +29,9 @@ const load = async () => {
   }
 };
 onMounted(load);
+
+/** Something has been measured; until then a figure is a dash, not a zero. */
+const known = computed(() => healthStore.lastUpdated !== null);
 
 /** Problems first, so nobody has to look for them. */
 const rank = { down: 0, degraded: 1, unknown: 2, healthy: 3 };
@@ -90,8 +94,15 @@ const checkedAt = (check: HealthCheck) =>
       </p>
     </header>
 
+    <LoadError
+      v-if="failed && !known"
+      class="ui-panel"
+      :title="t('common.loadFailed')"
+      :busy="refreshing"
+      @retry="load"
+    />
     <div
-      v-if="failed"
+      v-else-if="failed"
       class="ui-panel flex flex-wrap items-center justify-between gap-3 p-4"
       role="alert"
     >
@@ -101,11 +112,11 @@ const checkedAt = (check: HealthCheck) =>
       </button>
     </div>
 
-    <dl class="ui-stat-strip">
+    <dl v-if="!failed || known" class="ui-stat-strip">
       <div v-for="count in counts" :key="count.status" class="ui-stat">
         <dt>{{ t(`health.status.${count.status}`) }}</dt>
         <dd class="ui-stat-value" :class="count.value > 0 && count.tone">
-          {{ count.value }}
+          {{ known ? count.value : "–" }}
         </dd>
       </div>
       <div class="ui-stat">
@@ -114,12 +125,12 @@ const checkedAt = (check: HealthCheck) =>
           {{ healthStore.averageResponseTime }} ms
         </dd>
         <dd v-else class="ui-stat-value text-ios-secondary">
-          {{ t("common.noData") }}
+          {{ known ? t("common.noData") : "–" }}
         </dd>
       </div>
     </dl>
 
-    <section class="ui-panel">
+    <section v-if="!failed || known" class="ui-panel">
       <h2 class="p-4 text-base font-semibold">{{ t("health.all.title") }}</h2>
 
       <div

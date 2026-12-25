@@ -57,9 +57,8 @@ const toastMocks = vi.hoisted(() => ({
 
 vi.mock("@/services/api", () => ({ api: apiMocks }));
 
-vi.mock("@/stores/auth", () => ({
-  useAuthStore: () => ({ restaurantId: "rest-1" }),
-}));
+const auth = vi.hoisted(() => ({ restaurantId: "rest-1" }));
+vi.mock("@/stores/auth", () => ({ useAuthStore: () => auth }));
 
 vi.mock("vue-toastification", () => ({
   useToast: () => toastMocks,
@@ -228,6 +227,32 @@ describe("useMenuManagement", () => {
     });
     wrapper.unmount();
   });
+  it("says the menu did not load until it does", async () => {
+    const menu = useMenuManagement();
+    apiMocks.get.mockRejectedValueOnce(new Error("offline"));
+    await menu.fetchMenu();
+    expect(menu.loadFailed.value).toBe(true);
+
+    apiMocks.get.mockResolvedValueOnce(buildMenuResponse([buildApiMenuItem()]));
+    await menu.fetchMenu();
+    expect(menu.loadFailed.value).toBe(false);
+  });
+
+  it("drops another shop's dishes before asking for this shop's", async () => {
+    const menu = useMenuManagement();
+    apiMocks.get.mockResolvedValueOnce(buildMenuResponse([buildApiMenuItem()]));
+    await menu.fetchMenu();
+    expect(menu.menuItems.value).toHaveLength(1);
+
+    auth.restaurantId = "rest-2";
+    apiMocks.get.mockRejectedValueOnce(new Error("offline"));
+    await menu.fetchMenu();
+    auth.restaurantId = "rest-1";
+
+    expect(menu.menuItems.value).toEqual([]);
+    expect(menu.categories.value).toEqual([]);
+  });
+
   it("ignores a late older fetch and a fetch completing after unmount", async () => {
     let old!: (value: ReturnType<typeof buildMenuResponse>) => void;
     apiMocks.get.mockImplementationOnce(

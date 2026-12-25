@@ -352,6 +352,7 @@ import {
 } from "@/utils/marketImport";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import { useI18n } from "@/i18n";
+import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 
 type MarketImportItemResult = {
   slug: string;
@@ -608,6 +609,10 @@ async function importMarkets() {
           .map((item) => item.market),
       );
     }
+  } catch (error) {
+    marketImportError.value = resolveUserFacingError(error, t, {
+      fallbackKey: "platformMarkets.marketImport.failed",
+    }).message;
   } finally {
     isImportingMarkets.value = false;
   }
@@ -620,8 +625,6 @@ function marketImportFailureMessage(reason: unknown) {
   if (reason === "slug_exists") {
     return t("platformMarkets.marketImport.exists");
   }
-  return reason instanceof Error && reason.message
-    ? reason.message
-    : t("platformMarkets.marketImport.failed");
+  return t("platformMarkets.marketImport.failed");
 }
 </script>

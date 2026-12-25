@@ -184,6 +184,32 @@ it.each([
   expect(wrapper.find('[role="alert"]').exists()).toBe(false);
 });
 
+it("leaves the count and the names open when nobody knows who is working", async () => {
+  vi.spyOn(console, "error").mockImplementationOnce(() => {});
+  getClockedInEmployees.mockRejectedValueOnce(new Error("offline"));
+  const wrapper = mount(SchedulingView);
+  await flushPromises();
+  expect(wrapper.text()).not.toContain("scheduling.noEmployeesWorking");
+  expect(wrapper.text()).not.toContain("scheduling.peopleCount");
+  expect(wrapper.text()).toContain("common.loadFailed");
+});
+
+it.each([
+  ["scheduling.calendar", getSchedules],
+  ["scheduling.list", getSchedules],
+  ["shiftTemplates.title", getShiftTemplates],
+  ["scheduling.conflictWarnings", getConflicts],
+  ["swapRequests.title", getSwapRequests],
+])(
+  "says the %s tab did not load instead of calling it empty",
+  async (tab, call) => {
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    call.mockRejectedValueOnce(new Error("offline"));
+    const wrapper = await openTab(tab);
+    expect(wrapper.text()).toContain("common.loadFailed");
+  },
+);
+
 async function openTab(label: string) {
   const wrapper = mount(SchedulingView, {
     global: { stubs: { teleport: true } },

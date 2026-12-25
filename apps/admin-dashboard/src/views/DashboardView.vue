@@ -68,7 +68,13 @@
           </select>
         </div>
         <div class="px-4 pb-4">
-          <LazyChart min-height="14rem">
+          <p
+            v-if="dashboardStore.failedCharts.revenue && !revenueChart.length"
+            class="text-sm text-ios-secondary"
+          >
+            {{ t("common.loadFailed") }}
+          </p>
+          <LazyChart v-else min-height="14rem">
             <RevenueChart
               :data="revenueChart"
               :loading="isLoading && !revenueChart.length"
@@ -95,7 +101,13 @@
           </select>
         </div>
         <div class="px-4 pb-4">
-          <LazyChart min-height="14rem">
+          <p
+            v-if="dashboardStore.failedCharts.orders && !ordersChart.length"
+            class="text-sm text-ios-secondary"
+          >
+            {{ t("common.loadFailed") }}
+          </p>
+          <LazyChart v-else min-height="14rem">
             <OrdersChart
               :data="ordersChart"
               :loading="isLoading && !ordersChart.length"
@@ -116,7 +128,11 @@
             {{ t("dashboard.viewAll") }}
           </RouterLink>
         </div>
+        <p v-if="statsUnknown" class="px-4 pb-4 text-sm text-ios-secondary">
+          {{ t("common.loadFailed") }}
+        </p>
         <RecentOrders
+          v-else
           :orders="recentOrders"
           :loading="isLoading && !recentOrders.length"
           @order-click="navigateToOrder"
@@ -132,7 +148,11 @@
             {{ t("dashboard.viewAll") }}
           </RouterLink>
         </div>
+        <p v-if="statsUnknown" class="px-4 pb-4 text-sm text-ios-secondary">
+          {{ t("common.loadFailed") }}
+        </p>
         <TopMenuItems
+          v-else
           :items="topMenuItems"
           :loading="isLoading && !topMenuItems.length"
           @item-click="navigateToMenuItem"
@@ -247,6 +267,9 @@ const ordersChart = computed<OrdersChartPoint[]>(() =>
 );
 
 const recentOrders = computed(() => dashboardStore.recentOrders);
+const statsUnknown = computed(
+  () => !!dashboardStore.error && !dashboardStore.lastUpdated,
+);
 
 const lastUpdatedText = computed(() => {
   if (!dashboardStore.lastUpdated) return t("dashboard.neverUpdated");

@@ -247,11 +247,10 @@ export const useDashboardStore = defineStore("dashboard", () => {
 
   // Both charts use the revenue endpoint. Share just the pending read, so
   // refreshing after it settles still fetches current totals.
-  let pendingCharts = new Map<
-    string,
-    Promise<RevenueAnalyticsPoint[] | null>
-  >();
+  let pendingCharts = new Map<string, Promise<RevenueAnalyticsPoint[]>>();
   const latestChartRequest = { revenue: 0, orders: 0 };
+  const failedCharts = ref({ revenue: false, orders: false });
+  const shownPeriod: Record<string, AnalyticsPeriod> = {};
   const fetchChart = async (
     chart: "revenue" | "orders",
     period: AnalyticsPeriod,
@@ -260,6 +259,10 @@ export const useDashboardStore = defineStore("dashboard", () => {
     const restaurantId = authStore.restaurantId;
     if (!restaurantId) return [];
 
+    const target = chart === "orders" ? ordersChartData : revenueChartData;
+    const isCurrent = () =>
+      requestId === latestChartRequest[chart] &&
+      authStore.restaurantId === restaurantId;
     const range = getAnalyticsDateRange(period);
     const key = JSON.stringify([restaurantId, period, range.dateFrom]);
     const pending = pendingCharts;
@@ -274,14 +277,15 @@ export const useDashboardStore = defineStore("dashboard", () => {
               ...range,
             }),
           )
-          .then(({ data }) => (data.success ? (data.data ?? null) : null))
+          .then(({ data }) => {
+            if (!data.success) throw new Error("Chart analytics refused");
+            return data.data ?? [];
+          })
           .finally(() => pending.delete(key));
         pending.set(key, request);
       }
-      const data = await request;
-      if (!data) return [];
       const points = mapRevenuePoints(
-        data,
+        await request,
         chart === "orders"
           ? (point) => point.orderCount ?? point.orders
           : (point) =>
@@ -289,16 +293,20 @@ export const useDashboardStore = defineStore("dashboard", () => {
                 ? point.revenue[0].amountCents / 100
                 : undefined,
       );
-      if (
-        requestId === latestChartRequest[chart] &&
-        authStore.restaurantId === restaurantId
-      ) {
-        const target = chart === "orders" ? ordersChartData : revenueChartData;
+      if (isCurrent()) {
         target.value = points;
+        shownPeriod[chart] = period;
+        failedCharts.value[chart] = false;
       }
       return points;
     } catch (err) {
       console.error("Chart analytics fetch error:", err);
+      if (isCurrent()) {
+        failedCharts.value[chart] = true;
+        // A refresh keeps what is on screen; another period's points must not
+        // stay under the new label.
+        if (shownPeriod[chart] !== period) target.value = [];
+      }
       return [];
     }
   };
@@ -367,6 +375,7 @@ export const useDashboardStore = defineStore("dashboard", () => {
     stats.value = null;
     revenueChartData.value = [];
     ordersChartData.value = [];
+    failedCharts.value = { revenue: false, orders: false };
     recentOrdersData.value = [];
     waitingOrders.value = null;
     error.value = null;
@@ -404,6 +413,7 @@ export const useDashboardStore = defineStore("dashboard", () => {
     topMenuItems,
     revenueChart,
     ordersChart,
+    failedCharts: readonly(failedCharts),
     recentOrders,
     waitingOrders,
     fetchWaitingOrders,

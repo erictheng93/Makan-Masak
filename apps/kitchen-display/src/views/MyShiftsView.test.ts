@@ -211,6 +211,11 @@ describe("MyShiftsView (kitchen display)", () => {
     expect(failed.find('[data-testid="my-shifts-error"]').text()).toContain(
       "errorPresentation.permissionDenied",
     );
+    // Nothing is known yet, so nothing may claim to be empty.
+    expect(failed.find('[data-testid="my-shifts-empty"]').exists()).toBe(false);
+    expect(failed.find('[data-testid="my-requests-empty"]').exists()).toBe(
+      false,
+    );
   });
 
   it("hides the button on a shift that already has a pending request", async () => {

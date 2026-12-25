@@ -45,7 +45,8 @@
     <LoadError
       v-else-if="errorMessage"
       class="ui-panel"
-      :title="errorMessage"
+      :title="t('usage.loadError')"
+      :hint="errorMessage"
       @retry="loadUsage"
     />
 

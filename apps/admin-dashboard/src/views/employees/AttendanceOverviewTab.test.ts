@@ -36,6 +36,9 @@ const usersWithStatus = ref<Array<Record<string, unknown>>>([]);
 const todaySchedules = ref<Array<Record<string, unknown>>>([]);
 const fetchClockedIn = vi.fn();
 const fetchTodaySchedules = vi.fn();
+const fetchAll = vi.fn();
+const error = ref<string | null>(null);
+const todayFailed = ref(false);
 
 vi.mock("@/composables/useEmployeeList", () => ({
   useEmployeeList: () => ({
@@ -50,6 +53,9 @@ vi.mock("@/composables/useEmployeeList", () => ({
     fetchClockedIn,
     fetchTodaySchedules,
     fetchTodayLeaves: vi.fn(),
+    fetchAll,
+    error,
+    todayFailed,
   }),
 }));
 
@@ -118,6 +124,24 @@ describe("AttendanceOverviewTab clock-in mount", () => {
     vi.clearAllMocks();
     usersWithStatus.value = [];
     todaySchedules.value = [];
+    todayFailed.value = false;
+  });
+
+  it("does not count an unanswered day as nobody at work", async () => {
+    todayFailed.value = true;
+    const wrapper = mountTab();
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="attendance-stats"]').exists()).toBe(
+      false,
+    );
+    expect(wrapper.text()).not.toContain("employees.attendance.noOneWorking");
+    // Clocking in needs only the staff list, which did arrive.
+    expect(wrapper.find('[data-testid="clock-panel-stub"]').exists()).toBe(
+      true,
+    );
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
+    expect(fetchAll).toHaveBeenCalledOnce();
   });
 
   it("gives the attendance tab a clock-in entry point", async () => {
