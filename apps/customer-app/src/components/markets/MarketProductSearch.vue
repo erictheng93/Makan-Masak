@@ -1,216 +1,220 @@
 <template>
   <section class="space-y-3">
-    <div>
-      <h2
-        data-testid="market-product-search-title"
-        class="text-base font-semibold text-gray-900"
-      >
-        {{ t("markets.search.title") }}
-      </h2>
-      <p class="mt-1 text-sm text-gray-500">
-        {{ t("markets.search.subtitle") }}
-      </p>
-    </div>
+    <h2
+      data-testid="market-product-search-title"
+      class="text-base font-semibold"
+    >
+      {{ t("markets.search.title") }}
+    </h2>
+    <!-- The market page's shortcuts into this search. -->
+    <slot />
 
-    <form class="space-y-3" @submit.prevent="submitSearch">
-      <div class="flex items-center gap-2">
+    <form class="space-y-2" @submit.prevent="submitSearch">
+      <div class="relative">
         <input
           v-model="query"
           data-testid="market-product-search-input"
           type="search"
-          class="min-w-0 flex-1"
+          class="w-full !pr-12"
+          :aria-label="t('markets.search.placeholder')"
           :placeholder="t('markets.search.placeholder')"
         />
         <button
           type="submit"
-          class="btn-primary shrink-0"
-          :disabled="loading || !canSearch"
+          class="btn-ghost btn-icon absolute right-0 top-1/2 -translate-y-1/2"
+          :aria-label="t('markets.common.search')"
+          :disabled="!canSearch"
         >
-          {{ t("markets.common.search") }}
+          <MagnifyingGlassIcon aria-hidden="true" />
         </button>
       </div>
 
-      <div
-        data-testid="market-result-kind-control"
-        class="grid grid-cols-5 gap-1 rounded-lg bg-gray-100 p-1"
-      >
+      <div data-testid="market-result-kind-control" class="ui-tabs">
         <button
           v-for="option in resultKindOptions"
           :key="option.value"
           type="button"
           :data-testid="`market-result-kind-${option.value}`"
-          class="h-9 rounded-md px-1 text-sm font-medium transition-colors"
-          :class="
-            resultKind === option.value
-              ? 'bg-white text-ios-blue shadow-sm'
-              : 'text-gray-600'
-          "
+          :aria-pressed="resultKind === option.value"
           @click="selectResultKind(option.value)"
         >
           {{ option.label }}
         </button>
       </div>
 
-      <label
-        class="inline-flex h-9 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700"
-      >
-        <input
-          v-model="takeawayOnly"
-          data-testid="market-product-takeaway-filter"
-          type="checkbox"
-          @change="onFulfillmentFilterChange"
-        />
-        {{ t("markets.search.takeawayOnly") }}
-      </label>
-      <label
-        class="inline-flex h-9 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700"
-      >
-        <input
-          v-model="deliveryOnly"
-          data-testid="market-product-delivery-filter"
-          type="checkbox"
-          @change="onFulfillmentFilterChange"
-        />
-        {{ t("markets.search.deliveryOnly") }}
-      </label>
-      <button
-        type="button"
-        data-testid="market-product-use-location"
-        class="btn-secondary"
-        :disabled="locating"
-        @click="useCurrentLocation"
-      >
-        {{
-          locating ? t("markets.common.locating") : t("markets.common.nearest")
-        }}
-      </button>
-      <select
-        v-if="
-          resultKind !== 'service' &&
-          resultKind !== 'vendor' &&
-          categoryOptions.length > 0
-        "
-        v-model="selectedCategory"
-        data-testid="market-product-category-select"
-        @change="searchIfReady"
-      >
-        <option value="">{{ t("markets.search.allCategories") }}</option>
-        <option
-          v-for="category in categoryOptions"
-          :key="category"
-          :value="category"
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          class="btn-secondary btn-sm"
+          data-testid="market-product-filter-toggle"
+          :aria-expanded="filtersOpen"
+          aria-controls="market-product-filters"
+          @click="filtersOpen = !filtersOpen"
         >
-          {{ category }}
-        </option>
-      </select>
-      <select
-        v-if="
-          (resultKind === 'all' || resultKind === 'service') &&
-          serviceTypeOptions.length > 0
-        "
-        v-model="selectedServiceType"
-        data-testid="market-service-type-select"
-        @change="onServiceTypeChange"
-      >
-        <option value="">{{ t("markets.search.allServices") }}</option>
-        <option
-          v-for="option in serviceTypeOptions"
-          :key="option.value"
-          :value="option.value"
+          <AdjustmentsHorizontalIcon class="h-4 w-4" aria-hidden="true" />
+          {{ t("discovery.filters") }}
+        </button>
+        <select
+          v-if="resultKind !== 'vendor'"
+          v-model="sortBy"
+          data-testid="market-product-sort-select"
+          :aria-label="
+            tWithParams('markets.search.filterSort', { value: '' }).trim()
+          "
+          @change="searchIfReady"
         >
-          {{ option.label }} {{ option.count }}
-        </option>
-      </select>
-      <select
-        v-if="resultKind !== 'vendor'"
-        v-model="sortBy"
-        data-testid="market-product-sort-select"
-        @change="searchIfReady"
+          <option value="relevance">
+            {{ t("markets.search.sort.relevance") }}
+          </option>
+          <option value="price_asc">
+            {{ t("markets.search.sort.price_asc") }}
+          </option>
+          <option value="price_desc">
+            {{ t("markets.search.sort.price_desc") }}
+          </option>
+          <option value="popular">
+            {{ t("markets.search.sort.popular") }}
+          </option>
+          <option value="open_now">
+            {{ t("markets.search.sort.open_now") }}
+          </option>
+          <option v-if="userLocation" value="distance">
+            {{ t("markets.search.sort.distance") }}
+          </option>
+        </select>
+      </div>
+
+      <div
+        v-show="filtersOpen"
+        id="market-product-filters"
+        class="flex flex-wrap items-center gap-2"
       >
-        <option value="relevance">
-          {{ t("markets.search.sort.relevance") }}
-        </option>
-        <option value="price_asc">
-          {{ t("markets.search.sort.price_asc") }}
-        </option>
-        <option value="price_desc">
-          {{ t("markets.search.sort.price_desc") }}
-        </option>
-        <option value="popular">{{ t("markets.search.sort.popular") }}</option>
-        <option value="open_now">
-          {{ t("markets.search.sort.open_now") }}
-        </option>
-        <option v-if="userLocation" value="distance">
-          {{ t("markets.search.sort.distance") }}
-        </option>
-      </select>
+        <label class="btn-secondary btn-sm">
+          <input
+            v-model="takeawayOnly"
+            data-testid="market-product-takeaway-filter"
+            type="checkbox"
+            @change="onFulfillmentFilterChange"
+          />
+          {{ t("markets.search.takeawayOnly") }}
+        </label>
+        <label class="btn-secondary btn-sm">
+          <input
+            v-model="deliveryOnly"
+            data-testid="market-product-delivery-filter"
+            type="checkbox"
+            @change="onFulfillmentFilterChange"
+          />
+          {{ t("markets.search.deliveryOnly") }}
+        </label>
+        <button
+          type="button"
+          data-testid="market-product-use-location"
+          class="btn-secondary btn-sm"
+          :disabled="locating"
+          @click="useCurrentLocation"
+        >
+          <MapPinIcon class="h-4 w-4" aria-hidden="true" />
+          {{
+            locating
+              ? t("markets.common.locating")
+              : t("markets.common.nearest")
+          }}
+        </button>
+        <select
+          v-if="
+            resultKind !== 'service' &&
+            resultKind !== 'vendor' &&
+            categoryOptions.length > 0
+          "
+          v-model="selectedCategory"
+          data-testid="market-product-category-select"
+          :aria-label="t('markets.search.allCategories')"
+          @change="searchIfReady"
+        >
+          <option value="">{{ t("markets.search.allCategories") }}</option>
+          <option
+            v-for="category in categoryOptions"
+            :key="category"
+            :value="category"
+          >
+            {{ category }}
+          </option>
+        </select>
+        <select
+          v-if="
+            (resultKind === 'all' || resultKind === 'service') &&
+            serviceTypeOptions.length > 0
+          "
+          v-model="selectedServiceType"
+          data-testid="market-service-type-select"
+          :aria-label="t('markets.search.allServices')"
+          @change="onServiceTypeChange"
+        >
+          <option value="">{{ t("markets.search.allServices") }}</option>
+          <option
+            v-for="option in serviceTypeOptions"
+            :key="option.value"
+            :value="option.value"
+          >
+            {{ option.label }} {{ option.count }}
+          </option>
+        </select>
+      </div>
     </form>
 
-    <section
-      v-if="hasSearched || hasActiveFilters"
+    <div
+      v-if="hasActiveFilters"
       data-testid="market-product-search-summary"
-      class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2"
+      class="flex flex-wrap items-center gap-2"
     >
-      <div class="flex items-center justify-between gap-3">
-        <p class="text-xs font-medium text-gray-500">
-          {{ t("markets.search.activeFilters") }}
-        </p>
-        <button
-          v-if="hasActiveFilters"
-          type="button"
-          data-testid="market-product-clear-filters"
-          class="btn-secondary btn-sm shrink-0"
-          @click="clearFilters"
-        >
-          {{ t("markets.common.clearFilters") }}
-        </button>
-      </div>
-      <div
-        v-if="activeFilterLabels.length > 0"
-        class="mt-2 flex flex-wrap gap-1.5"
+      <span v-for="label in activeFilterLabels" :key="label" class="badge">
+        {{ label }}
+      </span>
+      <button
+        type="button"
+        data-testid="market-product-clear-filters"
+        class="btn-ghost btn-sm"
+        @click="clearFilters"
       >
-        <span
-          v-for="label in activeFilterLabels"
-          :key="label"
-          class="rounded-full bg-white px-2 py-1 text-xs text-gray-700 ring-1 ring-gray-200"
-        >
-          {{ label }}
-        </span>
-      </div>
-      <p v-else class="mt-1 text-sm text-gray-600">
-        {{ t("markets.search.browseAll") }}
-      </p>
-    </section>
+        {{ t("markets.common.clearFilters") }}
+      </button>
+    </div>
 
     <div
+      v-if="error"
+      role="alert"
+      class="ui-panel flex flex-wrap items-center justify-between gap-3 p-4"
+    >
+      <p class="text-sm text-ios-red">{{ error }}</p>
+      <button type="button" class="btn-secondary" @click="submitSearch">
+        {{ t("common.retry") }}
+      </button>
+    </div>
+
+    <!-- Results stay on screen while the next ones load. -->
+    <div
       v-if="loading && combinedResultCount === 0"
-      class="py-8 text-center text-sm text-gray-500"
+      aria-busy="true"
+      :aria-label="t('markets.search.searching')"
+      class="space-y-3"
     >
-      {{ t("markets.search.searching") }}
+      <div v-for="n in 3" :key="n" class="ui-skeleton h-24"></div>
     </div>
     <div
-      v-else-if="error && combinedResultCount === 0"
-      class="py-6 text-center text-sm text-red-500"
-    >
-      {{ error }}
-    </div>
-    <div
-      v-else-if="hasSearched && combinedResultCount === 0"
+      v-else-if="hasSearched && combinedResultCount === 0 && !error"
       data-testid="market-product-empty-state"
-      class="space-y-3 py-8 text-center text-sm text-gray-500"
+      class="ui-panel ui-empty-state"
     >
-      <p class="font-medium text-gray-700">
-        {{ emptyStateTitle }}
-      </p>
-      <p class="text-xs text-gray-400">
-        {{ emptyStateDescription }}
-      </p>
-      <div class="grid gap-2 sm:grid-cols-2">
+      <MagnifyingGlassIcon aria-hidden="true" />
+      <h3>{{ emptyStateTitle }}</h3>
+      <p>{{ emptyStateDescription }}</p>
+      <div class="mt-2 flex flex-wrap justify-center gap-2">
         <button
           v-if="resultKind !== 'vendor'"
           type="button"
           data-testid="market-empty-browse-vendors"
-          class="btn-secondary"
+          class="btn-secondary btn-sm"
           @click="browseFallback('vendor')"
         >
           {{ t("markets.search.viewVendorList") }}
@@ -219,15 +223,15 @@
           v-if="resultKind !== 'service'"
           type="button"
           data-testid="market-empty-browse-services"
-          class="btn-secondary"
+          class="btn-secondary btn-sm"
           @click="browseFallback('service')"
         >
           {{ t("markets.search.viewAvailableServices") }}
         </button>
       </div>
     </div>
-    <div v-else-if="combinedResultCount > 0" class="space-y-2">
-      <p class="text-sm text-gray-500">
+    <template v-else-if="combinedResultCount > 0">
+      <p class="text-sm text-ios-secondary" role="status">
         {{
           tWithParams("markets.search.resultCount", {
             shown: combinedResultCount,
@@ -235,209 +239,142 @@
           })
         }}
       </p>
-      <article
-        v-for="vendor in vendorResults"
-        :key="vendor.restaurantId"
-        class="rounded-lg border border-gray-200 bg-white p-3"
-      >
-        <div class="flex items-start justify-between gap-3">
-          <div class="min-w-0">
-            <div class="flex items-center gap-2">
-              <h3 class="truncate text-sm font-semibold text-gray-900">
-                {{ vendor.name }}
-              </h3>
-              <span
-                class="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600"
-              >
-                {{ t("markets.search.vendorTag") }}
-              </span>
-            </div>
-            <p class="mt-1 truncate text-sm text-gray-500">
-              {{ vendor.district || t("markets.common.unzoned") }}
-              <span
-                v-if="vendor.marketVendor?.stallNumber"
-                class="text-gray-400"
-              >
-                ·
-                {{
-                  tWithParams("markets.common.stallWithNumber", {
-                    number: vendor.marketVendor.stallNumber,
-                  })
-                }}
-              </span>
-              <span v-if="distanceLabel(vendor)" class="text-gray-400">
-                · {{ distanceLabel(vendor) }}
-              </span>
+      <ResultList>
+        <article
+          v-for="vendor in vendorResults"
+          :key="vendor.restaurantId"
+          class="flex flex-col gap-2 p-4"
+        >
+          <div>
+            <h3 class="font-semibold leading-snug">{{ vendor.name }}</h3>
+            <p class="text-sm text-ios-secondary">
+              {{ vendorMeta(vendor) }}
             </p>
           </div>
-          <span
-            class="shrink-0 rounded px-2 py-0.5 text-xs font-medium"
-            :class="
-              vendor.isOpen
-                ? 'bg-green-100 text-green-700'
-                : 'bg-gray-100 text-gray-500'
-            "
-          >
-            {{
-              vendor.isOpen
-                ? t("markets.common.open")
-                : t("markets.common.closed")
-            }}
-          </span>
-        </div>
-        <div
-          class="mt-2 flex flex-wrap gap-1"
-          :data-testid="`vendor-result-services-${vendor.restaurantId}`"
-        >
-          <span
-            v-if="vendor.supportsTakeaway"
-            class="rounded bg-ios-bg px-2 py-0.5 text-xs text-ios-secondary"
-          >
-            {{ t("markets.common.takeawayAvailable") }}
-          </span>
-          <span
-            v-if="vendor.supportsDelivery"
-            class="rounded bg-ios-bg px-2 py-0.5 text-xs text-ios-secondary"
-          >
-            {{ t("markets.common.deliveryAvailable") }}
-          </span>
-        </div>
-        <div
-          data-testid="vendor-result-access"
-          class="mt-2 flex flex-wrap gap-1"
-        >
-          <span
-            class="rounded px-2 py-0.5 text-xs font-medium"
-            :class="
-              (vendor.availableMenuItemCount ?? 0) > 0
-                ? 'bg-ios-blue/10 text-ios-blue'
-                : 'bg-gray-50 text-gray-500'
-            "
-          >
-            {{
-              (vendor.availableMenuItemCount ?? 0) > 0
-                ? tWithParams("markets.common.menuItemCount", {
-                    count: vendor.availableMenuItemCount,
-                  })
-                : t("markets.common.noMenuItems")
-            }}
-          </span>
-          <span
-            class="rounded px-2 py-0.5 text-xs font-medium"
-            :class="
-              (vendor.publicServiceItemCount ?? 0) > 0
-                ? 'bg-emerald-50 text-emerald-700'
-                : 'bg-gray-50 text-gray-500'
-            "
-          >
-            {{
-              (vendor.publicServiceItemCount ?? 0) > 0
-                ? tWithParams("markets.common.serviceCount", {
-                    count: vendor.publicServiceItemCount,
-                  })
-                : t("markets.common.noServices")
-            }}
-          </span>
-        </div>
-        <div class="mt-3 grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            data-testid="vendor-result-open-menu"
-            class="btn-secondary"
-            :disabled="(vendor.availableMenuItemCount ?? 0) <= 0"
-            @click="$emit('selectVendor', vendor)"
-          >
-            {{ t("markets.common.viewMenu") }}
-          </button>
-          <button
-            type="button"
-            data-testid="vendor-result-open-services"
-            class="btn-secondary"
-            :disabled="(vendor.publicServiceItemCount ?? 0) <= 0"
-            @click="$emit('selectVendorServices', vendor)"
-          >
-            {{ t("markets.common.viewServices") }}
-          </button>
-        </div>
-      </article>
-      <DishResultCard
-        v-for="dish in results"
-        :key="dish.menuItemId"
-        :dish="dish"
-        @select="$emit('select', dish)"
-        @takeaway="$emit('takeaway', dish)"
-      />
-      <article
-        v-for="service in serviceResults"
-        :key="service.serviceItemId"
-        class="rounded-lg border border-gray-200 bg-white p-3"
-      >
-        <div class="flex items-start justify-between gap-3">
-          <div class="min-w-0">
-            <div class="flex items-center gap-2">
-              <h3 class="truncate text-sm font-semibold text-gray-900">
-                {{ service.name }}
-              </h3>
-              <span
-                class="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600"
-              >
-                {{ t("markets.search.serviceTag") }}
-              </span>
-            </div>
-            <p class="mt-1 truncate text-sm text-gray-500">
-              {{ service.restaurantName }}
-              <span
-                v-if="service.marketVendor?.stallNumber"
-                class="text-gray-400"
-              >
-                ·
-                {{
-                  tWithParams("markets.common.stallWithNumber", {
-                    number: service.marketVendor.stallNumber,
-                  })
-                }}
-              </span>
-              <span v-if="distanceLabel(service)" class="text-gray-400">
-                · {{ distanceLabel(service) }}
-              </span>
-            </p>
-          </div>
-          <span
-            v-if="servicePriceLabel(service)"
-            class="shrink-0 text-sm font-semibold text-gray-900"
-          >
-            {{ servicePriceLabel(service) }}
-          </span>
-        </div>
-        <p
-          v-if="service.description"
-          class="mt-2 line-clamp-2 text-sm leading-5 text-gray-600"
-        >
-          {{ service.description }}
-        </p>
-        <div v-if="service.tags.length > 0" class="mt-2 flex flex-wrap gap-1">
-          <span
-            v-for="tag in service.tags.slice(0, 4)"
-            :key="tag"
-            class="rounded-full bg-ios-blue/10 px-2 py-0.5 text-xs text-ios-blue"
-          >
-            {{ tag }}
-          </span>
-        </div>
-        <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <p class="text-xs text-gray-500">
-            {{
-              service.isOpen
-                ? t("markets.search.openNow")
-                : t("markets.search.closedNow")
-            }}
+          <p class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="badge">{{ t("markets.search.vendorTag") }}</span>
+            <span class="badge" :class="{ 'badge-success': vendor.isOpen }">
+              {{
+                vendor.isOpen
+                  ? t("markets.common.open")
+                  : t("markets.common.closed")
+              }}
+            </span>
+            <span
+              class="flex flex-wrap gap-x-2 text-xs text-ios-secondary"
+              :data-testid="`vendor-result-services-${vendor.restaurantId}`"
+            >
+              <span v-if="vendor.supportsTakeaway">{{
+                t("markets.common.takeawayAvailable")
+              }}</span>
+              <span v-if="vendor.supportsDelivery">{{
+                t("markets.common.deliveryAvailable")
+              }}</span>
+            </span>
+            <span
+              data-testid="vendor-result-access"
+              class="flex flex-wrap gap-x-2 text-xs text-ios-secondary"
+            >
+              <span>{{
+                (vendor.availableMenuItemCount ?? 0) > 0
+                  ? tWithParams("markets.common.menuItemCount", {
+                      count: vendor.availableMenuItemCount,
+                    })
+                  : t("markets.common.noMenuItems")
+              }}</span>
+              <span>{{
+                (vendor.publicServiceItemCount ?? 0) > 0
+                  ? tWithParams("markets.common.serviceCount", {
+                      count: vendor.publicServiceItemCount,
+                    })
+                  : t("markets.common.noServices")
+              }}</span>
+            </span>
           </p>
-          <div class="flex flex-wrap justify-end gap-2">
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              data-testid="vendor-result-open-menu"
+              class="btn-secondary btn-sm"
+              :disabled="(vendor.availableMenuItemCount ?? 0) <= 0"
+              @click="$emit('selectVendor', vendor)"
+            >
+              {{ t("markets.common.viewMenu") }}
+            </button>
+            <button
+              type="button"
+              data-testid="vendor-result-open-services"
+              class="btn-ghost btn-sm"
+              :disabled="(vendor.publicServiceItemCount ?? 0) <= 0"
+              @click="$emit('selectVendorServices', vendor)"
+            >
+              {{ t("markets.common.viewServices") }}
+            </button>
+          </div>
+        </article>
+        <DishResultCard
+          v-for="dish in results"
+          :key="dish.menuItemId"
+          :dish="dish"
+          hide-market
+          @select="$emit('select', dish)"
+          @takeaway="$emit('takeaway', dish)"
+        />
+        <article
+          v-for="service in serviceResults"
+          :key="service.serviceItemId"
+          class="flex flex-col gap-2 p-4"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h3 class="font-semibold leading-snug">{{ service.name }}</h3>
+              <p class="text-sm text-ios-secondary">
+                {{ serviceMeta(service) }}
+              </p>
+            </div>
+            <span
+              v-if="servicePriceLabel(service)"
+              class="shrink-0 font-semibold tabular-nums"
+            >
+              {{ servicePriceLabel(service) }}
+            </span>
+          </div>
+          <p
+            v-if="service.description"
+            class="line-clamp-2 text-sm text-ios-secondary"
+          >
+            {{ service.description }}
+          </p>
+          <p class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="badge">{{ t("markets.search.serviceTag") }}</span>
+            <span class="text-xs text-ios-secondary">
+              {{
+                service.isOpen
+                  ? t("markets.search.openNow")
+                  : t("markets.search.closedNow")
+              }}
+            </span>
+            <span
+              v-if="service.tags.length > 0"
+              class="text-xs text-ios-secondary"
+            >
+              {{ service.tags.slice(0, 4).join(" · ") }}
+            </span>
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              data-testid="service-result-open"
+              class="btn-secondary btn-sm"
+              @click="$emit('selectService', service)"
+            >
+              {{ t("markets.common.viewServices") }}
+            </button>
             <button
               v-if="service.requiresBooking"
               type="button"
               data-testid="service-result-booking"
-              class="btn-secondary"
+              class="btn-ghost btn-sm"
               @click="openServiceBooking(service)"
             >
               {{ t("markets.search.bookDirect") }}
@@ -448,27 +385,13 @@
               target="_blank"
               rel="noopener noreferrer"
               data-testid="service-result-booking-url"
-              class="btn-secondary"
+              class="btn-ghost btn-sm"
             >
               {{ t("markets.search.openBooking") }}
             </a>
-            <button
-              type="button"
-              data-testid="service-result-open"
-              class="btn-secondary"
-              @click="$emit('selectService', service)"
-            >
-              {{ t("markets.common.viewServices") }}
-            </button>
           </div>
-        </div>
-      </article>
-      <p
-        v-if="error"
-        class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600"
-      >
-        {{ error }}
-      </p>
+        </article>
+      </ResultList>
       <button
         v-if="hasMoreResults"
         type="button"
@@ -481,13 +404,19 @@
           loading ? t("markets.common.loading") : t("markets.common.loadMore")
         }}
       </button>
-    </div>
+    </template>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
+import {
+  AdjustmentsHorizontalIcon,
+  MagnifyingGlassIcon,
+  MapPinIcon,
+} from "@heroicons/vue/24/outline";
+import ResultList from "@/components/discovery/ResultList.vue";
 import DishResultCard from "@/components/discovery/DishResultCard.vue";
 import { useCurrency } from "@/composables/useCurrency";
 import { useI18n } from "@/composables/useI18n";
@@ -586,6 +515,7 @@ const sortBy = ref<MarketProductSort>(
 const userLocation = ref<{ lat: number; lng: number } | null>(initialLocation);
 const radiusKm = ref(props.initialRadiusKm ?? 2);
 const locating = ref(false);
+const filtersOpen = ref(false);
 const loadedCategories = ref<string[]>([]);
 const loadedServiceTypes = ref<ServiceTypeFacet[]>([]);
 const results = ref<DishSearchResult[]>([]);
@@ -677,8 +607,12 @@ const shouldSearchCatalog = computed(
 const shouldSearchServices = computed(
   () => resultKind.value === "all" || resultKind.value === "service",
 );
+// Before anything is asked for, the stall list below already shows them all.
 const shouldSearchVendors = computed(
-  () => resultKind.value === "all" || resultKind.value === "vendor",
+  () =>
+    resultKind.value === "vendor" ||
+    (resultKind.value === "all" &&
+      (query.value.trim().length > 0 || sortBy.value === "distance")),
 );
 const selectedCatalogType = computed<"menu_item" | "product" | undefined>(() =>
   resultKind.value === "menu_item" || resultKind.value === "product"
@@ -761,13 +695,6 @@ async function submitSearch() {
   if (!canSearch.value) return;
 
   page.value = 1;
-  results.value = [];
-  serviceResults.value = [];
-  vendorResults.value = [];
-  total.value = 0;
-  serviceTotal.value = 0;
-  vendorTotal.value = 0;
-  marketSearchScope.value = null;
   emitSearchState();
   await fetchResults({ append: false });
 }
@@ -779,10 +706,13 @@ async function loadMore() {
   await fetchResults({ append: true });
 }
 
+let latestRequest = 0;
+
 async function fetchResults({ append }: { append: boolean }) {
   const trimmed = query.value.trim();
   if (!canSearch.value) return;
 
+  const request = ++latestRequest;
   loading.value = true;
   error.value = null;
   hasSearched.value = true;
@@ -839,6 +769,7 @@ async function fetchResults({ append }: { append: boolean }) {
           })
         : Promise.resolve({ results: [], total: 0 }),
     ]);
+    if (request !== latestRequest) return;
     results.value = append
       ? [...results.value, ...response.results]
       : response.results;
@@ -857,6 +788,7 @@ async function fetchResults({ append }: { append: boolean }) {
       "scope" in serviceResponse ? serviceResponse.scope?.market : null;
     marketSearchScope.value = responseMarketScope ?? serviceMarketScope ?? null;
   } catch (searchError) {
+    if (request !== latestRequest) return;
     // The server detail no longer reaches the page, so keep it in the console.
     console.error("Market product search failed:", searchError);
     error.value = t("markets.search.searchFailed");
@@ -872,7 +804,7 @@ async function fetchResults({ append }: { append: boolean }) {
       marketSearchScope.value = null;
     }
   } finally {
-    loading.value = false;
+    if (request === latestRequest) loading.value = false;
   }
 }
 
@@ -1040,6 +972,32 @@ function openServiceBooking(service: ServiceSearchResult) {
 function distanceLabel(result: { distanceKm?: number }) {
   if (typeof result.distanceKm !== "number") return "";
   return `${result.distanceKm.toFixed(1)} km`;
+}
+
+function stallLabel(number?: string | null) {
+  return number
+    ? tWithParams("markets.common.stallWithNumber", { number })
+    : "";
+}
+
+function vendorMeta(vendor: RestaurantListItem) {
+  return [
+    vendor.district || t("markets.common.unzoned"),
+    stallLabel(vendor.marketVendor?.stallNumber),
+    distanceLabel(vendor),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function serviceMeta(service: ServiceSearchResult) {
+  return [
+    service.restaurantName,
+    stallLabel(service.marketVendor?.stallNumber),
+    distanceLabel(service),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 function apiSortBy() {

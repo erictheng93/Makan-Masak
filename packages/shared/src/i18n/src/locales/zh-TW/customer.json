@@ -1215,7 +1215,8 @@
     "hero": {
       "gallery": "市場圖片",
       "galleryAlt": "{name} 圖片",
-      "openingHours": "營業時間"
+      "openingHours": "營業時間",
+      "about": "營業時間與介紹"
     },
     "map": {
       "title": "市場位置",
@@ -1247,18 +1248,17 @@
       "primaryVendor": "主要店鋪",
       "contactVendor": "聯絡店家",
       "notOpenToday": "今日未營業",
-      "loadMoreVendors": "載入更多店鋪"
+      "loadMoreVendors": "載入更多店鋪",
+      "title": "攤位",
+      "emptyQuery": "找不到符合「{query}」的攤位"
     },
     "search": {
-      "title": "搜尋商品、服務與店鋪",
-      "subtitle": "可輸入商品、服務、店名或攤位號，在這個市場內查找。",
+      "title": "找餐點",
       "placeholder": "搜尋商品、服務、店名或攤位號",
       "takeawayOnly": "只看可外帶",
       "deliveryOnly": "只看可外送",
       "allCategories": "全部分類",
       "allServices": "全部服務",
-      "activeFilters": "目前條件",
-      "browseAll": "瀏覽此市場所有商品與服務",
       "searching": "搜尋商品中…",
       "viewVendorList": "查看店鋪列表",
       "viewAvailableServices": "查看可用服務",
@@ -1317,9 +1317,6 @@
       "coverageProducts": "{count} 項商品",
       "coverageServices": "{count} 項服務",
       "exploreTitle": "探索這個市場",
-      "popularDishes": "熱門餐點",
-      "popularProducts": "熱門商品",
-      "stallServices": "店家服務",
       "cartTitle": "市場購物籃",
       "cartSummary": "{vendors} 個攤位，{items} 項",
       "vendorItemCount": "{count} 項",
@@ -1328,10 +1325,7 @@
       "submit": "送出",
       "checkoutDisabledHint": "多攤位結帳尚未開放，可先到各攤位分別下單。",
       "checkoutMinVendors": "多攤位結帳需至少選擇 2 個攤位。",
-      "checkoutSubmitted": "已送出 {count} 筆攤位訂單。",
       "contactTitle": "常見問題與聯絡方式",
-      "close": "關閉",
-      "contactLoading": "載入聯絡資訊中…",
       "faqPlaceholder": "搜尋常見問題",
       "faqEmpty": "沒有符合的常見問題。",
       "faqNone": "尚未提供常見問題。",
@@ -1340,7 +1334,8 @@
       "favoriteSyncFailed": "無法同步市場追蹤狀態，請稍後再試。",
       "checkoutSuccess": "市場訂單已送出",
       "vendorNotOpenToday": "有攤位今天還沒開店，已從購物車移除，請確認後再結帳",
-      "checkoutFailed": "市場訂單送出失敗"
+      "checkoutFailed": "市場訂單送出失敗",
+      "findFood": "找餐點"
     },
     "checkout": {
       "back": "返回市場",

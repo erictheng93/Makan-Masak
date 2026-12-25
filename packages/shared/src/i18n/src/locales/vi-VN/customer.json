@@ -1215,7 +1215,8 @@
     "hero": {
       "gallery": "Ảnh chợ",
       "galleryAlt": "Ảnh {name}",
-      "openingHours": "Giờ mở cửa"
+      "openingHours": "Giờ mở cửa",
+      "about": "Giờ mở cửa và giới thiệu"
     },
     "map": {
       "title": "Vị trí chợ",
@@ -1247,18 +1248,17 @@
       "primaryVendor": "Quầy chính",
       "contactVendor": "Liên hệ quầy",
       "notOpenToday": "Not open today",
-      "loadMoreVendors": "Tải thêm quầy"
+      "loadMoreVendors": "Tải thêm quầy",
+      "title": "Gian hàng",
+      "emptyQuery": "Không có gian hàng nào khớp với “{query}”"
     },
     "search": {
-      "title": "Tìm sản phẩm, dịch vụ và quầy",
-      "subtitle": "Tìm trong chợ này theo sản phẩm, dịch vụ, tên quầy hoặc số quầy.",
+      "title": "Tìm món",
       "placeholder": "Sản phẩm, dịch vụ, tên hoặc số quầy",
       "takeawayOnly": "Chỉ mang đi",
       "deliveryOnly": "Chỉ giao hàng",
       "allCategories": "Tất cả danh mục",
       "allServices": "Tất cả dịch vụ",
-      "activeFilters": "Bộ lọc hiện tại",
-      "browseAll": "Đang xem mọi sản phẩm và dịch vụ trong chợ này",
       "searching": "Đang tìm...",
       "viewVendorList": "Xem danh sách quầy",
       "viewAvailableServices": "Xem dịch vụ có sẵn",
@@ -1317,9 +1317,6 @@
       "coverageProducts": "{count} sản phẩm",
       "coverageServices": "{count} dịch vụ",
       "exploreTitle": "Khám phá chợ này",
-      "popularDishes": "Món phổ biến",
-      "popularProducts": "Sản phẩm phổ biến",
-      "stallServices": "Dịch vụ của quầy",
       "cartTitle": "Giỏ chợ",
       "cartSummary": "{vendors} quầy, {items} món",
       "vendorItemCount": "{count} món",
@@ -1328,10 +1325,7 @@
       "submit": "Gửi",
       "checkoutDisabledHint": "Thanh toán nhiều quầy chưa mở. Hãy đặt riêng tại từng quầy.",
       "checkoutMinVendors": "Thanh toán nhiều quầy cần ít nhất 2 quầy.",
-      "checkoutSubmitted": "Đã gửi {count} đơn quầy.",
       "contactTitle": "Câu hỏi thường gặp & liên hệ",
-      "close": "Đóng",
-      "contactLoading": "Đang tải thông tin liên hệ...",
       "faqPlaceholder": "Tìm câu hỏi thường gặp",
       "faqEmpty": "Không có câu hỏi nào khớp.",
       "faqNone": "Chưa có câu hỏi thường gặp.",
@@ -1340,7 +1334,8 @@
       "favoriteSyncFailed": "Không thể đồng bộ trạng thái theo dõi chợ. Vui lòng thử lại.",
       "checkoutSuccess": "Đã gửi đơn chợ",
       "vendorNotOpenToday": "A stall in your cart is not open today and was removed. Please review and check out again.",
-      "checkoutFailed": "Không thể gửi đơn chợ"
+      "checkoutFailed": "Không thể gửi đơn chợ",
+      "findFood": "Món ăn"
     },
     "checkout": {
       "back": "Quay lại chợ",

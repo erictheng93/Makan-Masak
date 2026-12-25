@@ -1,18 +1,24 @@
 <template>
   <section class="space-y-3">
-    <div class="flex items-center gap-2">
+    <h2 class="text-base font-semibold">{{ t("markets.vendors.title") }}</h2>
+    <div class="relative">
+      <MagnifyingGlassIcon
+        class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-ios-secondary"
+        aria-hidden="true"
+      />
       <input
         :value="query"
         type="search"
-        class="min-w-0 flex-1"
+        class="w-full !pl-10"
+        :aria-label="t('markets.vendors.searchPlaceholder')"
         :placeholder="t('markets.vendors.searchPlaceholder')"
         @input="
           $emit('update:query', ($event.target as HTMLInputElement).value)
         "
       />
-      <label
-        class="flex h-10 shrink-0 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700"
-      >
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <label class="btn-secondary btn-sm">
         <input
           :checked="takeawayOnly"
           type="checkbox"
@@ -25,9 +31,7 @@
         />
         {{ t("markets.common.takeaway") }}
       </label>
-      <label
-        class="flex h-10 shrink-0 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700"
-      >
+      <label class="btn-secondary btn-sm">
         <input
           :checked="deliveryOnly"
           data-testid="vendor-delivery-filter"
@@ -44,164 +48,171 @@
       <button
         type="button"
         data-testid="vendor-use-location"
-        class="btn-secondary shrink-0"
+        class="btn-secondary btn-sm"
         @click="$emit('useLocation')"
       >
+        <MapPinIcon class="h-4 w-4" aria-hidden="true" />
         {{ t("markets.common.nearest") }}
       </button>
     </div>
 
-    <p v-if="error" role="alert" class="text-sm text-red-500">
-      {{ t(error) }}
-    </p>
-    <div v-if="loading" class="py-8 text-center text-sm text-gray-500">
-      {{ t("markets.vendors.loading") }}
+    <div
+      v-if="error"
+      role="alert"
+      class="ui-panel flex flex-wrap items-center justify-between gap-3 p-4"
+    >
+      <p class="text-sm text-ios-red">{{ t(error) }}</p>
+      <button type="button" class="btn-secondary" @click="$emit('retry')">
+        {{ t("common.retry") }}
+      </button>
+    </div>
+    <!-- The list stays while the next one loads. -->
+    <div
+      v-if="loading && vendors.length === 0"
+      aria-busy="true"
+      :aria-label="t('markets.vendors.loading')"
+      class="space-y-3"
+    >
+      <div v-for="n in 3" :key="n" class="ui-skeleton h-32"></div>
     </div>
     <div
       v-else-if="vendors.length === 0 && !error"
-      class="py-8 text-center text-sm text-gray-500"
+      class="ui-panel ui-empty-state"
     >
-      {{ t("markets.vendors.empty") }}
+      <BuildingStorefrontIcon aria-hidden="true" />
+      <p>
+        {{
+          query
+            ? tWithParams("markets.vendors.emptyQuery", { query })
+            : t("markets.vendors.empty")
+        }}
+      </p>
+      <button
+        v-if="query"
+        type="button"
+        class="btn-secondary mt-2"
+        @click="$emit('update:query', '')"
+      >
+        {{ t("markets.common.clearFilters") }}
+      </button>
     </div>
-    <div v-else class="space-y-2">
+    <ResultList v-else>
       <div
         v-for="vendor in vendors"
         :key="vendor.restaurantId"
-        class="rounded-xl border border-gray-200 bg-white"
-        :class="{ 'opacity-60': !vendor.isOpen }"
         :data-testid="`market-vendor-${vendor.restaurantId}`"
         :data-status="vendor.isOpen ? 'open' : 'closed-today'"
       >
         <RestaurantCard
           :restaurant="vendor"
-          class="border-0"
+          :status-label="
+            vendor.isOpen ? undefined : t('markets.vendors.notOpenToday')
+          "
           @select="selectPrimaryVendorEntry(vendor)"
           @takeaway="vendor.isOpen && $emit('takeaway', vendor)"
-        />
-        <div
-          class="flex items-center justify-between gap-3 border-t border-gray-100 px-4 py-3 text-sm"
         >
-          <div class="min-w-0 text-gray-500">
-            <span v-if="vendor.stallNumber">
-              {{
-                tWithParams("markets.common.stallWithNumber", {
-                  number: vendor.stallNumber,
-                })
-              }}
-            </span>
-            <span v-else>{{ t("markets.vendors.noStallNumber") }}</span>
-            <span
-              v-if="!vendor.isOpen"
-              class="mt-1 inline-block rounded-full bg-ios-bg px-2 py-0.5 text-xs font-medium text-ios-secondary"
+          <div class="space-y-1 text-xs text-ios-secondary">
+            <p class="flex flex-wrap items-center gap-x-2">
+              <span class="text-sm font-semibold text-ios-text">
+                {{
+                  vendor.stallNumber
+                    ? tWithParams("markets.common.stallWithNumber", {
+                        number: vendor.stallNumber,
+                      })
+                    : t("markets.vendors.noStallNumber")
+                }}
+              </span>
+              <span v-if="vendor.locationLabel">{{
+                vendor.locationLabel
+              }}</span>
+              <span v-if="vendor.isPrimary" class="badge">
+                {{ t("markets.vendors.primaryVendor") }}
+              </span>
+            </p>
+            <p
+              class="flex flex-wrap gap-x-3"
+              :data-testid="`vendor-availability-${vendor.restaurantId}`"
             >
-              {{ t("markets.vendors.notOpenToday") }}
-            </span>
-            <span v-if="vendor.locationLabel">
-              · {{ vendor.locationLabel }}
-            </span>
-            <span
+              <span>{{
+                vendor.availableMenuItemCount > 0
+                  ? tWithParams("markets.common.menuItemCount", {
+                      count: vendor.availableMenuItemCount,
+                    })
+                  : t("markets.common.noMenuItems")
+              }}</span>
+              <span>{{
+                vendor.publicServiceItemCount > 0
+                  ? tWithParams("markets.common.serviceCount", {
+                      count: vendor.publicServiceItemCount,
+                    })
+                  : t("markets.common.noServices")
+              }}</span>
+            </p>
+            <p
               v-if="vendorMarketHoursLabel(vendor)"
               data-testid="vendor-market-hours"
-              class="block text-xs text-gray-400"
             >
               {{
                 tWithParams("markets.vendors.marketHours", {
                   hours: vendorMarketHoursLabel(vendor),
                 })
               }}
-            </span>
+            </p>
           </div>
-          <span
-            v-if="vendor.isPrimary"
-            class="shrink-0 rounded bg-ios-blue/10 px-2 py-0.5 text-xs font-medium text-ios-blue"
-          >
-            {{ t("markets.vendors.primaryVendor") }}
-          </span>
-        </div>
-        <div
-          class="flex flex-wrap gap-2 border-t border-gray-100 px-4 py-3"
-          :data-testid="`vendor-availability-${vendor.restaurantId}`"
-        >
-          <span
-            class="rounded px-2 py-0.5 text-xs font-medium"
-            :class="
-              vendor.availableMenuItemCount > 0
-                ? 'bg-ios-blue/10 text-ios-blue'
-                : 'bg-gray-50 text-gray-500'
-            "
-          >
-            {{
-              vendor.availableMenuItemCount > 0
-                ? tWithParams("markets.common.menuItemCount", {
-                    count: vendor.availableMenuItemCount,
-                  })
-                : t("markets.common.noMenuItems")
-            }}
-          </span>
-          <span
-            class="rounded px-2 py-0.5 text-xs font-medium"
-            :class="
-              vendor.publicServiceItemCount > 0
-                ? 'bg-emerald-50 text-emerald-700'
-                : 'bg-gray-50 text-gray-500'
-            "
-          >
-            {{
-              vendor.publicServiceItemCount > 0
-                ? tWithParams("markets.common.serviceCount", {
-                    count: vendor.publicServiceItemCount,
-                  })
-                : t("markets.common.noServices")
-            }}
-          </span>
-        </div>
-        <div class="grid grid-cols-2 gap-2 border-t border-gray-100 px-4 py-3">
-          <button
-            type="button"
-            class="btn-primary"
-            :data-testid="`open-vendor-menu-${vendor.restaurantId}`"
-            :disabled="!vendor.isOpen || vendor.availableMenuItemCount <= 0"
-            @click="$emit('selectVendor', vendor)"
-          >
-            {{ t("markets.common.viewMenu") }}
-          </button>
-          <button
-            type="button"
-            class="btn-secondary"
-            :data-testid="`open-vendor-services-${vendor.restaurantId}`"
-            :disabled="!vendor.isOpen || vendor.publicServiceItemCount <= 0"
-            @click="$emit('selectServices', vendor)"
-          >
-            {{ t("markets.common.viewServices") }}
-          </button>
-          <button
-            type="button"
-            class="btn-secondary col-span-2"
-            @click="$emit('contactVendor', vendor)"
-          >
-            {{ t("markets.vendors.contactVendor") }}
-          </button>
-        </div>
+          <template #actions>
+            <button
+              type="button"
+              class="btn-primary btn-sm"
+              :data-testid="`open-vendor-menu-${vendor.restaurantId}`"
+              :disabled="!vendor.isOpen || vendor.availableMenuItemCount <= 0"
+              @click="$emit('selectVendor', vendor)"
+            >
+              {{ t("markets.common.viewMenu") }}
+            </button>
+            <button
+              type="button"
+              class="btn-secondary btn-sm"
+              :data-testid="`open-vendor-services-${vendor.restaurantId}`"
+              :disabled="!vendor.isOpen || vendor.publicServiceItemCount <= 0"
+              @click="$emit('selectServices', vendor)"
+            >
+              {{ t("markets.common.viewServices") }}
+            </button>
+            <button
+              type="button"
+              class="btn-ghost btn-sm"
+              @click="$emit('contactVendor', vendor)"
+            >
+              {{ t("markets.vendors.contactVendor") }}
+            </button>
+          </template>
+        </RestaurantCard>
       </div>
-      <button
-        v-if="hasMore"
-        type="button"
-        data-testid="vendor-list-load-more"
-        class="btn-secondary w-full"
-        :disabled="loading"
-        @click="$emit('loadMore')"
-      >
-        {{
-          loading
-            ? t("markets.common.loading")
-            : t("markets.vendors.loadMoreVendors")
-        }}
-      </button>
-    </div>
+    </ResultList>
+    <button
+      v-if="hasMore && vendors.length > 0"
+      type="button"
+      data-testid="vendor-list-load-more"
+      class="btn-secondary w-full"
+      :disabled="loading"
+      @click="$emit('loadMore')"
+    >
+      {{
+        loading
+          ? t("markets.common.loading")
+          : t("markets.vendors.loadMoreVendors")
+      }}
+    </button>
   </section>
 </template>
 
 <script setup lang="ts">
+import {
+  BuildingStorefrontIcon,
+  MagnifyingGlassIcon,
+  MapPinIcon,
+} from "@heroicons/vue/24/outline";
+import ResultList from "@/components/discovery/ResultList.vue";
 import RestaurantCard from "@/components/discovery/RestaurantCard.vue";
 import type { MarketVendor } from "@/services/marketsApi";
 import { useI18n } from "@/composables/useI18n";
@@ -228,6 +239,7 @@ const emit = defineEmits<{
   contactVendor: [vendor: MarketVendor];
   useLocation: [];
   loadMore: [];
+  retry: [];
 }>();
 
 function vendorMarketHoursLabel(vendor: MarketVendor) {

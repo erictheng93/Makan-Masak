@@ -1,6 +1,6 @@
 import { ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import MarketProductSearch from "@/components/markets/MarketProductSearch.vue";
 import {
   discoveryApi,
@@ -59,6 +59,9 @@ vi.mock("@/services/discoveryApi", () => ({
     listServiceTypes: vi.fn(),
   },
 }));
+
+const mountSearch = () =>
+  mount(MarketProductSearch, { props: { marketId: "market-1" } });
 
 describe("MarketProductSearch", () => {
   beforeEach(() => {
@@ -228,7 +231,9 @@ describe("MarketProductSearch", () => {
     });
 
     const openMenuButton = wrapper.get('[data-testid="dish-result-open-menu"]');
-    expect(openMenuButton.text()).toContain("查看菜單");
+    expect(openMenuButton.attributes("aria-label")).toContain(
+      "markets.common.viewMenu",
+    );
 
     await openMenuButton.trigger("click");
 
@@ -304,7 +309,7 @@ describe("MarketProductSearch", () => {
       }),
     );
     expect(wrapper.text()).toContain("甜點攤");
-    expect(wrapper.text()).toContain("攤位 D-22");
+    expect(wrapper.text()).toContain("markets.common.stallWithNumber:D-22");
     expect(wrapper.text()).toContain("水果攤");
     expect(wrapper.text()).toContain("markets.common.stallWithNumber:S-12");
   });
@@ -1653,5 +1658,66 @@ describe("MarketProductSearch", () => {
       restaurantId: "r2",
       dishName: "地瓜球",
     });
+  });
+
+  it("keeps the last results until the new ones arrive", async () => {
+    vi.mocked(discoveryApi.searchDishes).mockResolvedValueOnce({
+      results: [dish({ menuItemId: 901, dishName: "舊結果" })],
+      total: 1,
+    });
+    const wrapper = mountSearch();
+    await flushPromises();
+    let finish!: (value: never) => void;
+    vi.mocked(discoveryApi.searchDishes).mockReturnValueOnce(
+      new Promise((resolve) => (finish = resolve)),
+    );
+
+    await wrapper
+      .get('[data-testid="market-product-search-input"]')
+      .setValue("新");
+    await wrapper.get("form").trigger("submit");
+    expect(wrapper.text()).toContain("舊結果");
+
+    finish({
+      results: [dish({ menuItemId: 902, dishName: "新結果" })],
+      total: 1,
+    } as never);
+    await flushPromises();
+    expect(wrapper.text()).toContain("新結果");
+    expect(wrapper.text()).not.toContain("舊結果");
+  });
+
+  it("ignores an earlier search that answers late", async () => {
+    const wrapper = mountSearch();
+    await flushPromises();
+    let finishFirst!: (value: never) => void;
+    vi.mocked(discoveryApi.searchDishes)
+      .mockReturnValueOnce(new Promise((resolve) => (finishFirst = resolve)))
+      .mockResolvedValueOnce({
+        results: [dish({ menuItemId: 903, dishName: "後來的" })],
+        total: 1,
+      });
+
+    const input = wrapper.get('[data-testid="market-product-search-input"]');
+    await input.setValue("一");
+    await wrapper.get("form").trigger("submit");
+    await input.setValue("二");
+    await wrapper.get("form").trigger("submit");
+    finishFirst({
+      results: [dish({ menuItemId: 904, dishName: "先前的" })],
+      total: 1,
+    } as never);
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("後來的");
+    expect(wrapper.text()).not.toContain("先前的");
+  });
+
+  it("does not repeat the stall list below before anything is searched", async () => {
+    mountSearch();
+    await flushPromises();
+
+    expect(discoveryApi.searchDishes).toHaveBeenCalledOnce();
+    expect(discoveryApi.browseRestaurants).not.toHaveBeenCalled();
   });
 });

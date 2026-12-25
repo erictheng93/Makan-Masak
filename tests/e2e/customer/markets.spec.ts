@@ -273,6 +273,7 @@ test.describe("夜市市集 (real API)", () => {
     await addFromStall(page, ownerRestaurantId, menu.plainItem.id, 1);
     await addFromStall(page, stall.restaurantId, stall.dish.id, 2);
 
+    await page.getByTestId("market-cart-open").getByRole("button").click();
     const basket = page.getByTestId("market-cart-summary");
     await expect(basket).toContainText(ownerRestaurantName);
     await expect(basket).toContainText(stall.name);

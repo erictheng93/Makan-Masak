@@ -90,6 +90,7 @@ import { ChevronRightIcon } from "@heroicons/vue/24/outline";
 import type { MarketListItem } from "@/services/marketsApi";
 import { marketTypeLabelKey } from "@/utils/marketTypes";
 import { useI18n } from "@/composables/useI18n";
+import { marketToday } from "@/utils/marketHours";
 
 const props = defineProps<{
   market: MarketListItem & { distanceKm?: number };
@@ -140,49 +141,19 @@ const place = computed(() =>
   [props.market.city, props.market.district].filter(Boolean).join(" · "),
 );
 
-const weekdayKeys = [
-  "sunday",
-  "monday",
-  "tuesday",
-  "wednesday",
-  "thursday",
-  "friday",
-  "saturday",
-] as const;
-
-const todayHours = computed(() => {
-  const key = weekdayKeys[new Date().getDay()];
-  return props.market.openingHours?.[key] ?? null;
-});
-
-const isOpenToday = computed(() => {
-  const hours = todayHours.value;
-  if (!hours || hours.closed) return false;
-
-  const now = new Date();
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
-  const [openHour, openMinute] = hours.open.split(":").map(Number);
-  const [closeHour, closeMinute] = hours.close.split(":").map(Number);
-  const openMinutes = openHour * 60 + openMinute;
-  const closeMinutes = closeHour * 60 + closeMinute;
-
-  if (closeMinutes < openMinutes) {
-    return nowMinutes >= openMinutes || nowMinutes <= closeMinutes;
-  }
-  return nowMinutes >= openMinutes && nowMinutes <= closeMinutes;
-});
+const today = computed(() => marketToday(props.market.openingHours));
+const isOpenToday = computed(() => today.value?.open ?? false);
 
 const todayStatusLabel = computed(() => {
-  const hours = todayHours.value;
-  if (!hours) return "";
-  if (hours.closed) return t("markets.common.closedToday");
+  if (!today.value) return "";
+  if (today.value.hours.closed) return t("markets.common.closedToday");
   return isOpenToday.value
     ? t("markets.common.open")
     : t("markets.common.closed");
 });
 
 const todayHoursLabel = computed(() => {
-  const hours = todayHours.value;
+  const hours = today.value?.hours;
   if (!hours || hours.closed) return "";
   return isOpenToday.value
     ? tWithParams("markets.card.until", { time: hours.close })
