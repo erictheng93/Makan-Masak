@@ -620,6 +620,7 @@
   "shopCart": {
     "title": "Shopping Cart",
     "empty": "Cart is empty",
+    "emptyHint": "The dishes you add will show up here",
     "pickupMethod": "Pickup Method",
     "takeaway": "🛍️ Takeaway",
     "delivery": "🛵 Delivery",

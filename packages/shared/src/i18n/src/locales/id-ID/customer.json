@@ -620,6 +620,7 @@
   "shopCart": {
     "title": "Keranjang Belanja",
     "empty": "Keranjang kosong",
+    "emptyHint": "Menu yang Anda tambahkan akan muncul di sini",
     "pickupMethod": "Metode Pengambilan",
     "takeaway": "🛍️ Bawa Pulang",
     "delivery": "🛵 Pengiriman",

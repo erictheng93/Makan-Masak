@@ -447,7 +447,7 @@ const zhTWCore = {
     status: {
       pending: "待確認",
       confirmed: "已確認",
-      preparing: "準備中",
+      preparing: "製作中",
       ready: "待取餐",
       delivered: "已出餐",
       paid: "已付款",
@@ -514,7 +514,7 @@ const zhTWCore = {
     },
     advance: {
       confirmed: "確認訂單",
-      preparing: "開始準備",
+      preparing: "開始製作",
       ready: "餐點完成",
       delivered: "標記出餐",
     },
@@ -3070,7 +3070,7 @@ const zhTWCore = {
     efficiency: "效率",
     status: {
       new: "新訂單",
-      preparing: "準備中",
+      preparing: "製作中",
       ready: "已完成",
       delivered: "已送達",
     },

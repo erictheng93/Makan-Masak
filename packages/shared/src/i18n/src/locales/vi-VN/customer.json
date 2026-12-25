@@ -620,6 +620,7 @@
   "shopCart": {
     "title": "Giỏ hàng",
     "empty": "Giỏ hàng trống",
+    "emptyHint": "Món bạn thêm sẽ hiện ở đây",
     "pickupMethod": "Phương thức nhận hàng",
     "takeaway": "🛍️ Mang đi",
     "delivery": "🛵 Giao hàng",

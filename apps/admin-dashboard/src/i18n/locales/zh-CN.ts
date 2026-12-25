@@ -443,7 +443,7 @@ const zhCN: Messages = {
     status: {
       pending: "待确认",
       confirmed: "已确认",
-      preparing: "准备中",
+      preparing: "制作中",
       ready: "待取餐",
       delivered: "已出餐",
       paid: "已付款",
@@ -510,7 +510,7 @@ const zhCN: Messages = {
     },
     advance: {
       confirmed: "确认订单",
-      preparing: "开始准备",
+      preparing: "开始制作",
       ready: "餐点完成",
       delivered: "标记出餐",
     },
@@ -2868,7 +2868,7 @@ const zhCN: Messages = {
     efficiency: "效率",
     status: {
       new: "新订单",
-      preparing: "准备中",
+      preparing: "制作中",
       ready: "已完成",
       delivered: "已送达",
     },

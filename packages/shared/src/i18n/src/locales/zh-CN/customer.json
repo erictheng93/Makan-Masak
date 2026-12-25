@@ -620,6 +620,7 @@
   "shopCart": {
     "title": "购物车",
     "empty": "购物车是空的",
+    "emptyHint": "添加的餐品会显示在这里",
     "pickupMethod": "取餐方式",
     "takeaway": "🛍️ 外带",
     "delivery": "🛵 外送",

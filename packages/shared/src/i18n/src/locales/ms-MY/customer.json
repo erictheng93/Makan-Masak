@@ -620,6 +620,7 @@
   "shopCart": {
     "title": "Troli Beli-belah",
     "empty": "Troli kosong",
+    "emptyHint": "Hidangan yang anda tambah akan muncul di sini",
     "pickupMethod": "Kaedah Pengambilan",
     "takeaway": "🛍️ Bungkus",
     "delivery": "🛵 Penghantaran",
