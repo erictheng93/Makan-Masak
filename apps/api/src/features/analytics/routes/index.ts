@@ -3,6 +3,7 @@
  * All analytics endpoints including dashboard, revenue, performance, and real-time data
  */
 
+import { deferAfterResponse } from "../../../shared/utils/defer-after-response";
 import { Hono } from "hono";
 import { validateQuery } from "../../../middleware/validation";
 import {
@@ -206,6 +207,7 @@ routes.get(
       c.env.DB,
       c.env,
       c.env.CACHE_KV,
+      deferAfterResponse(c),
     );
 
     const targetRestaurantId = scopedAnalyticsRestaurantId(user, restaurantId);
@@ -240,6 +242,7 @@ routes.get(
       c.env.DB,
       c.env,
       c.env.CACHE_KV,
+      deferAfterResponse(c),
     );
 
     const filters = {
@@ -273,6 +276,7 @@ routes.get(
       c.env.DB,
       c.env,
       c.env.CACHE_KV,
+      deferAfterResponse(c),
     );
 
     const filters = {
@@ -306,6 +310,7 @@ routes.get(
       c.env.DB,
       c.env,
       c.env.CACHE_KV,
+      deferAfterResponse(c),
     );
 
     const filters = {
@@ -339,6 +344,7 @@ routes.get(
       c.env.DB,
       c.env,
       c.env.CACHE_KV,
+      deferAfterResponse(c),
     );
 
     const filters = {
@@ -373,6 +379,7 @@ routes.get(
       c.env.DB,
       c.env,
       c.env.CACHE_KV,
+      deferAfterResponse(c),
     );
 
     const exportRequest = {
@@ -403,6 +410,7 @@ routes.get(
       c.env.DB,
       c.env,
       c.env.CACHE_KV,
+      deferAfterResponse(c),
     );
 
     const targetRestaurantId = scopedAnalyticsRestaurantId(user, restaurantId);
@@ -435,6 +443,7 @@ routes.get(
       c.env.DB,
       c.env,
       c.env.CACHE_KV,
+      deferAfterResponse(c),
     );
 
     const targetRestaurantId = scopedAnalyticsRestaurantId(user, restaurantId);
@@ -467,6 +476,7 @@ routes.get(
       c.env.DB,
       c.env,
       c.env.CACHE_KV,
+      deferAfterResponse(c),
     );
 
     const filters = {

@@ -58,6 +58,38 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("mapDashboardPayload", () => {
+  it("computes the completion rate as a fraction of today's orders", () => {
+    const summary = {
+      todayRevenue: 0,
+      todayOrders: 4,
+      completedOrders: 3,
+      monthRevenue: 0,
+      monthOrders: 4,
+      growthRates: { revenueGrowth: 0, orderGrowth: 0 },
+    };
+    const payload = {
+      summary,
+      recentOrders: [],
+      topSellingItems: [],
+      tableStatus: { occupied: 0, available: 0, total: 0 },
+    };
+
+    expect(mapDashboardPayload(payload).completionRate).toBe(0.75);
+    // No orders yet, or an API deployed before the count: 0, never NaN.
+    expect(
+      mapDashboardPayload({
+        ...payload,
+        summary: { ...summary, todayOrders: 0, completedOrders: 0 },
+      }).completionRate,
+    ).toBe(0);
+    expect(
+      mapDashboardPayload({
+        ...payload,
+        summary: { ...summary, completedOrders: undefined },
+      }).completionRate,
+    ).toBe(0);
+  });
+
   it("maps the complete analytics dashboard payload for the legacy dashboard", () => {
     expect(
       mapDashboardPayload({

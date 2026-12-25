@@ -80,6 +80,8 @@ const cancellableOrderStatuses = CANCELLABLE_ORDER_STATUSES;
 // A diner may back out only until the kitchen starts.
 const dinerCancellableOrderStatuses = ["pending", "confirmed"];
 const preOrderStatuses = ["waiting", "called", "confirmed"];
+// Statuses an order passes through, so only ever a small part of the history.
+const openOrderStatuses = ["pending", "confirmed", "preparing", "ready"];
 
 // `status` is a workflow state, not proof that no money has moved. The POS
 // intentionally supports collecting payment without closing the ticket, so a
@@ -2121,6 +2123,15 @@ export class OrderService extends BaseService {
       const sortDirection = filters.sortOrder === "asc" ? asc : desc;
       const sortColumn =
         ORDER_SORT_COLUMNS[filters.sortBy ?? "createdAt"] ?? orders.createdAt;
+      // Unary + hides the sort column from the planner, which would otherwise
+      // walk all history in date order to find a few open rows. Listing several
+      // statuses is the only case that does; one status reads them in order.
+      const openOnly =
+        !!filters.restaurantId &&
+        Array.isArray(filters.status) &&
+        filters.status.length > 1 &&
+        filters.status.every((status) => openOrderStatuses.includes(status));
+      const sortKey = openOnly ? sql`+${sortColumn}` : sortColumn;
 
       const [orderList, countResult] = await this.db.batch([
         this.db.query.orders.findMany({
@@ -2140,7 +2151,7 @@ export class OrderService extends BaseService {
               },
             },
           },
-          orderBy: sortDirection(sortColumn),
+          orderBy: sortDirection(sortKey),
           limit,
           offset,
         }),

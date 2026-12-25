@@ -5,6 +5,7 @@
 
 import { assertDineInQr } from "../../qr-codes/services/assert-dine-in-qr";
 import { requireWaitingPreorderAccess } from "../../../shared/services/waiting-ticket-access";
+import { deferAfterResponse } from "../../../shared/utils/defer-after-response";
 import { Hono } from "hono";
 import { z } from "zod";
 import {
@@ -460,7 +461,9 @@ app.post(
 
     let order;
     try {
-      order = await ordersService.createOrder(createOrderData, user.id);
+      order = await ordersService.createOrder(createOrderData, user.id, {
+        defer: deferAfterResponse(c),
+      });
     } catch (error) {
       // A first attempt still in flight can commit between the lookup above
       // and this insert.

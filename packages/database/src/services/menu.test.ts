@@ -595,18 +595,6 @@ describe("MenuService category visibility", () => {
     );
   });
 
-  it("reads the database directly when menu freshness is requested", async () => {
-    const { service, db } = buildMenuService([categoryRow()]);
-    const cache = vi.spyOn(
-      service as unknown as {
-        cachedQuery: (...args: unknown[]) => Promise<unknown>;
-      },
-      "cachedQuery",
-    );
-    await service.getMenu("restaurant-1", { skipCache: true });
-    expect(db.query.restaurants.findFirst).toHaveBeenCalledOnce();
-    expect(cache).not.toHaveBeenCalled();
-  });
   it("only excludes soft-deleted categories for the admin read", async () => {
     const { service, capturedConfigs } = buildMenuService([categoryRow()]);
 
@@ -688,13 +676,11 @@ describe("MenuService bulk create", () => {
     });
     const db = { insert: vi.fn(() => insertBuilder), batch };
     const service = createServiceWithDb(db);
-    const invalidateCache = vi
-      .spyOn(
-        service as unknown as { invalidateCache: () => void },
-        "invalidateCache",
-      )
-      .mockResolvedValue(undefined);
-    return { service, db, batch, statements, insertedValues, invalidateCache };
+    const menuChanged = vi.spyOn(
+      service as unknown as { menuChanged: () => void },
+      "menuChanged",
+    );
+    return { service, db, batch, statements, insertedValues, menuChanged };
   }
 
   function row(index: number) {
@@ -707,7 +693,7 @@ describe("MenuService bulk create", () => {
   }
 
   it("sends every row through a single batch and maps the returned items", async () => {
-    const { service, batch, statements, insertedValues, invalidateCache } =
+    const { service, batch, statements, insertedValues, menuChanged } =
       buildBulkService([
         [
           {
@@ -764,25 +750,22 @@ describe("MenuService bulk create", () => {
       }),
     );
     expect(insertedValues[0]).not.toHaveProperty("price");
-    // One invalidation for the one restaurant in the batch, not one per row.
-    expect(invalidateCache).toHaveBeenCalledOnce();
-    expect(invalidateCache).toHaveBeenCalledWith(
-      ["menu:restaurant-1", "restaurant:restaurant-1"],
-      "tag",
-    );
+    // One report for the one restaurant in the batch, not one per row.
+    expect(menuChanged).toHaveBeenCalledOnce();
+    expect(menuChanged).toHaveBeenCalledWith("restaurant-1");
   });
 
   it("touches nothing for an empty batch", async () => {
-    const { service, db, batch, invalidateCache } = buildBulkService([]);
+    const { service, db, batch, menuChanged } = buildBulkService([]);
 
     await expect(service.bulkCreateMenuItems([])).resolves.toEqual([]);
     expect(db.insert).not.toHaveBeenCalled();
     expect(batch).not.toHaveBeenCalled();
-    expect(invalidateCache).not.toHaveBeenCalled();
+    expect(menuChanged).not.toHaveBeenCalled();
   });
 
   it("rejects a batch result with the wrong statement count", async () => {
-    const { service, invalidateCache } = buildBulkService([
+    const { service, menuChanged } = buildBulkService([
       [
         {
           id: 300,
@@ -797,11 +780,11 @@ describe("MenuService bulk create", () => {
     await expect(service.bulkCreateMenuItems([row(0), row(1)])).rejects.toThrow(
       "Unexpected db.batch returning shape for bulkCreateMenuItems",
     );
-    expect(invalidateCache).not.toHaveBeenCalled();
+    expect(menuChanged).not.toHaveBeenCalled();
   });
 
   it("rejects a batch result whose statement output is not a row array", async () => {
-    const { service, invalidateCache } = buildBulkService([
+    const { service, menuChanged } = buildBulkService([
       {
         id: 300,
         restaurantId: "restaurant-1",
@@ -814,16 +797,16 @@ describe("MenuService bulk create", () => {
     await expect(service.bulkCreateMenuItems([row(0)])).rejects.toThrow(
       "Unexpected db.batch returning shape for bulkCreateMenuItems",
     );
-    expect(invalidateCache).not.toHaveBeenCalled();
+    expect(menuChanged).not.toHaveBeenCalled();
   });
 
   it("rejects a batch result with an empty returning row set", async () => {
-    const { service, invalidateCache } = buildBulkService([[]]);
+    const { service, menuChanged } = buildBulkService([[]]);
 
     await expect(service.bulkCreateMenuItems([row(0)])).rejects.toThrow(
       "Unexpected db.batch returning shape for bulkCreateMenuItems",
     );
-    expect(invalidateCache).not.toHaveBeenCalled();
+    expect(menuChanged).not.toHaveBeenCalled();
   });
 
   it("scopes the category ownership lookup to the restaurant and excludes deleted rows", async () => {
@@ -879,17 +862,15 @@ describe("MenuService soft delete", () => {
       batch: vi.fn(async (statements: unknown[]) => Promise.all(statements)),
     };
     const service = createServiceWithDb(db);
-    const invalidateCache = vi
-      .spyOn(
-        service as unknown as { invalidateCache: () => void },
-        "invalidateCache",
-      )
-      .mockResolvedValue(undefined);
-    return { service, capturedSet, capturedWhere, invalidateCache };
+    const menuChanged = vi.spyOn(
+      service as unknown as { menuChanged: () => void },
+      "menuChanged",
+    );
+    return { service, capturedSet, capturedWhere, menuChanged };
   }
 
-  it("writes deletedAt (not sortOrder) and invalidates the menu cache", async () => {
-    const { service, capturedSet, capturedWhere, invalidateCache } =
+  it("writes deletedAt (not sortOrder) and reports the menu change", async () => {
+    const { service, capturedSet, capturedWhere, menuChanged } =
       buildDeleteService([{ id: 101, restaurantId: "restaurant-1" }]);
 
     await expect(service.softDeleteMenuItem(101)).resolves.toBe(true);
@@ -907,17 +888,14 @@ describe("MenuService soft delete", () => {
     expect(collectSqlMetadata(capturedWhere[0]).columns).toEqual(
       expect.arrayContaining(["id", "deleted_at_ms"]),
     );
-    expect(invalidateCache).toHaveBeenCalledWith(
-      ["menu:restaurant-1", "restaurant:restaurant-1"],
-      "tag",
-    );
+    expect(menuChanged).toHaveBeenCalledWith("restaurant-1");
   });
 
   it("returns false when the row is missing or already deleted", async () => {
-    const { service, invalidateCache } = buildDeleteService([]);
+    const { service, menuChanged } = buildDeleteService([]);
 
     await expect(service.softDeleteMenuItem(404)).resolves.toBe(false);
-    expect(invalidateCache).not.toHaveBeenCalled();
+    expect(menuChanged).not.toHaveBeenCalled();
   });
 
   it("excludes soft-deleted items from item reads", async () => {
@@ -1034,10 +1012,7 @@ describe("MenuService image ownership", () => {
     const service = createServiceWithDb(db);
     // createMenuItem used to also write categories.item_count here. That column
     // is gone (#84) — counts are derived live — so there is nothing to stub.
-    vi.spyOn(
-      service as unknown as { invalidateCache: () => void },
-      "invalidateCache",
-    ).mockResolvedValue(undefined);
+    vi.spyOn(service as unknown as { menuChanged: () => void }, "menuChanged");
 
     await expect(
       service.createMenuItem({
@@ -1112,10 +1087,7 @@ describe("MenuService menu item metadata", () => {
       ]),
     };
     const service = createServiceWithDb({ update: vi.fn(() => updateBuilder) });
-    vi.spyOn(
-      service as unknown as { invalidateCache: () => Promise<void> },
-      "invalidateCache",
-    ).mockResolvedValue(undefined);
+    vi.spyOn(service as unknown as { menuChanged: () => void }, "menuChanged");
 
     await service.updateMenuItem(1, {
       restaurantId: "restaurant-1",
@@ -1159,10 +1131,7 @@ describe("menu item cost price", () => {
       ]),
     };
     const service = createServiceWithDb({ update: vi.fn(() => updateBuilder) });
-    vi.spyOn(
-      service as unknown as { invalidateCache: () => Promise<void> },
-      "invalidateCache",
-    ).mockResolvedValue(undefined);
+    vi.spyOn(service as unknown as { menuChanged: () => void }, "menuChanged");
     // Currency alignment needs a restaurant lookup; it has its own coverage.
     vi.spyOn(
       service as unknown as {

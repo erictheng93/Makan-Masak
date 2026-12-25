@@ -38,6 +38,8 @@ export type AnalyticsDashboardPayload = {
   summary: {
     todayRevenue: number;
     todayOrders: number;
+    /** Absent from an API older than this dashboard. */
+    completedOrders?: number;
     monthRevenue: number;
     monthOrders: number;
     growthRates: { revenueGrowth: number; orderGrowth: number };
@@ -78,7 +80,12 @@ export function mapDashboardPayload(
     todayRevenue: summary.todayRevenue,
     averageOrderValue:
       summary.todayOrders > 0 ? summary.todayRevenue / summary.todayOrders : 0,
-    completionRate: 0,
+    // A fraction, as formatPercentage expects. Cancelled orders are in neither
+    // figure.
+    completionRate:
+      summary.todayOrders > 0
+        ? (summary.completedOrders ?? 0) / summary.todayOrders
+        : 0,
     topMenuItems: payload.topSellingItems.map((item) => ({
       id: item.itemId,
       name: item.itemName,

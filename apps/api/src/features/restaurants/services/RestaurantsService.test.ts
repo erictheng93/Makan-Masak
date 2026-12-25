@@ -199,7 +199,7 @@ describe("RestaurantsService", () => {
     expect(mocks.dbService.getRestaurants).not.toHaveBeenCalled();
   });
 
-  it("loads restaurant list and detail misses through database service and caches them", async () => {
+  it("loads restaurant list and detail misses through database service, caching only the list", async () => {
     const list = {
       restaurants: [restaurant],
       pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
@@ -227,14 +227,9 @@ describe("RestaurantsService", () => {
       list,
       expect.any(Number),
     );
-    expect(mocks.cache.set).toHaveBeenCalledWith(
-      "restaurant:restaurant-1",
-      restaurant,
-      expect.any(Number),
-    );
   });
 
-  it("updates restaurants and clears detail plus list caches", async () => {
+  it("updates restaurants and clears list caches", async () => {
     mocks.dbService.updateRestaurant.mockResolvedValue({
       ...restaurant,
       name: "Updated Makan",
@@ -246,7 +241,6 @@ describe("RestaurantsService", () => {
       }),
     ).resolves.toMatchObject({ name: "Updated Makan" });
 
-    expect(mocks.cache.delete).toHaveBeenCalledWith("restaurant:restaurant-1");
     expect(mocks.cache.clear).toHaveBeenCalledWith("restaurants:list*");
     expect(mocks.cache.clear).toHaveBeenCalledWith("restaurants:nearby*");
     expect(mocks.cache.clear).toHaveBeenCalledWith("restaurants:popular*");
@@ -266,7 +260,6 @@ describe("RestaurantsService", () => {
       createService(waitUntil).updateRestaurant("restaurant-1", { name: "x" }),
     ).resolves.toBe(restaurant);
 
-    expect(mocks.cache.delete).toHaveBeenCalledWith("restaurant:restaurant-1");
     expect(waitUntil).toHaveBeenCalledOnce();
     expect(waitUntil).toHaveBeenCalledWith(expect.any(Promise));
     expect(mocks.cache.clear).toHaveBeenCalledTimes(3);
@@ -862,7 +855,6 @@ describe("RestaurantsService", () => {
       restaurant,
     ]);
 
-    expect(mocks.cache.delete).toHaveBeenCalledWith("restaurant:restaurant-1");
     expect(mocks.cache.delete).toHaveBeenCalledWith(
       "restaurant:restaurant-1:stats",
     );
@@ -983,7 +975,6 @@ describe("RestaurantsService", () => {
       restaurant,
     });
 
-    expect(mocks.cache.delete).toHaveBeenCalledWith("restaurant:restaurant-1");
     expect(mocks.cache.delete).toHaveBeenCalledWith(
       "restaurant:restaurant-1:shop-qr",
     );

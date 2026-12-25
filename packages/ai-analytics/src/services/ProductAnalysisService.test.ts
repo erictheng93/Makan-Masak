@@ -122,3 +122,27 @@ describe("ProductAnalysisService money reads", () => {
     );
   });
 });
+
+describe("ProductAnalysisService query fan-out", () => {
+  it("starts the daily series without waiting for the metrics query", async () => {
+    let releaseMetrics!: (rows: unknown[]) => void;
+    const metrics = createQuery([]);
+    metrics.then = (resolve) =>
+      new Promise<unknown[]>((release) => (releaseMetrics = release)).then(
+        resolve,
+      );
+    const results = [createQuery([{ timezone: "Asia/Taipei" }]), metrics];
+    const db = { select: vi.fn(() => results.shift() ?? createQuery([])) };
+    const service = new ProductAnalysisService(db as never);
+
+    const pending = service.analyzeProducts("restaurant-1", {
+      range: "custom",
+      startDate: "2026-06-01",
+      endDate: "2026-06-02",
+    });
+
+    await vi.waitFor(() => expect(db.select).toHaveBeenCalledTimes(3));
+    releaseMetrics([]);
+    await expect(pending).resolves.toEqual([]);
+  });
+});

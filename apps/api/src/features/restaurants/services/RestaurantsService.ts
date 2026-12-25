@@ -268,20 +268,10 @@ export class RestaurantsService {
     try {
       this.logger.debug("Getting restaurant by ID", { id });
 
-      // Try cache first
-      const cacheKey = `restaurant:${id}`;
-      const cached = await this.cache.get<Restaurant>(cacheKey);
-      if (cached) {
-        this.logger.debug("Returning cached restaurant");
-        return cached;
-      }
-
       // Get from database
       const restaurant = await this.dbService.getRestaurant(id);
 
       if (restaurant) {
-        // Cache the result
-        await this.cache.set(cacheKey, restaurant, CACHE_TTL.MEDIUM);
         this.logger.info("Retrieved restaurant", { id, name: restaurant.name });
       } else {
         this.logger.warn("Restaurant not found", { id });
@@ -418,9 +408,7 @@ export class RestaurantsService {
       const restaurant = await this.dbService.updateRestaurant(id, data);
 
       if (restaurant) {
-        // The detail key is read straight back by the settings page, so it
-        // goes before the response; the list sweep (3 KV lists) can trail it.
-        await this.cache.delete(`restaurant:${id}`);
+        // The list sweep (3 KV lists) can trail the response.
         await this.inBackground(this.invalidateListCaches());
 
         // Emit event
@@ -519,7 +507,6 @@ export class RestaurantsService {
       throw error;
     }
 
-    await this.cache.delete(`restaurant:${id}`);
     return loginSlug;
   }
 
@@ -617,7 +604,6 @@ export class RestaurantsService {
       ),
     ]);
 
-    await this.cache.delete(`restaurant:${id}`);
     await this.cache.delete(`restaurant:${id}:contact-profile`);
     await this.invalidateListCaches();
 
@@ -949,7 +935,6 @@ export class RestaurantsService {
       await this.dbService.deactivateRestaurant(id);
 
       // Invalidate caches
-      await this.cache.delete(`restaurant:${id}`);
       await this.cache.delete(`restaurant:${id}:stats`);
       await this.invalidateListCaches();
 
@@ -1129,8 +1114,8 @@ export class RestaurantsService {
   }
 
   /**
-   * District only, from D1 — for callers that need the pre-update value and
-   * should not pay getRestaurant()'s cache read/fill to get it.
+   * District only — for callers that need the pre-update value and not the
+   * whole row with its relations.
    */
   async getRestaurantDistrict(id: string): Promise<string | null> {
     const [row] = await this.db
@@ -1185,7 +1170,6 @@ export class RestaurantsService {
       const result = await this.dbService.generateShopQrCode(id);
 
       // Invalidate caches
-      await this.cache.delete(`restaurant:${id}`);
       await this.cache.delete(`restaurant:${id}:shop-qr`);
 
       this.logger.info("Shop QR code generated successfully", {
@@ -1217,7 +1201,6 @@ export class RestaurantsService {
       const result = await this.dbService.regenerateShopQrCode(id);
 
       // Invalidate caches
-      await this.cache.delete(`restaurant:${id}`);
       await this.cache.delete(`restaurant:${id}:shop-qr`);
 
       this.logger.info("Shop QR code regenerated successfully", {
@@ -1276,7 +1259,6 @@ export class RestaurantsService {
       await this.dbService.updateShopQrCodeImage(id, imageUrl);
 
       // Invalidate caches
-      await this.cache.delete(`restaurant:${id}`);
       await this.cache.delete(`restaurant:${id}:shop-qr`);
 
       this.logger.info("Shop QR code image updated successfully", { id });
@@ -1301,8 +1283,6 @@ export class RestaurantsService {
       this.logger.debug("Updating shop mode", { id, enabled, settings });
 
       if (enabled) {
-        // Straight from D1: the cached getRestaurant() misses right after any
-        // save and would spend a KV write on a key deleted a few lines below.
         const restaurant = (await this.dbService.getRestaurant(
           id,
         )) as Restaurant | null;
@@ -1319,10 +1299,7 @@ export class RestaurantsService {
 
       await this.dbService.updateShopMode(id, enabled, settings);
 
-      await Promise.all([
-        this.cache.delete(`restaurant:${id}`),
-        this.cache.delete(`restaurant:${id}:shop-qr`),
-      ]);
+      await this.cache.delete(`restaurant:${id}:shop-qr`);
       await this.inBackground(this.invalidateListCaches());
 
       this.logger.info("Shop mode updated successfully", { id, enabled });

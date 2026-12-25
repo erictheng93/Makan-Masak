@@ -463,7 +463,6 @@ describe("coupons routes", () => {
 
   it("records the coupon's restaurant on the deferred sink only after the write lands", async () => {
     const sink = {
-      pending: [],
       after: [],
       replay: [],
       cleared: [] as string[],

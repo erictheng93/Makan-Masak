@@ -370,13 +370,15 @@ export class MenuService extends BaseService {
     );
   }
 
-  private async invalidateRestaurantMenuCache(
-    restaurantId: string,
-  ): Promise<void> {
-    await this.invalidateCache(
-      [`menu:${restaurantId}`, `restaurant:${restaurantId}`],
-      "tag",
-    );
+  private changedRestaurants?: string[];
+
+  /** Menu writes name their restaurant here, for the API's edge-cache sweep. */
+  reportMenuChangesTo(sink: string[]): void {
+    this.changedRestaurants = sink;
+  }
+
+  private menuChanged(restaurantId: string): void {
+    this.changedRestaurants?.push(`restaurant:${restaurantId}`);
   }
 
   private async restaurantIdForOptionGroup(groupId: string): Promise<string> {
@@ -417,74 +419,52 @@ export class MenuService extends BaseService {
   // 獲取完整菜單結構
   async getMenu(
     restaurantId: string,
-    options?: { includeUnavailable?: boolean; skipCache?: boolean },
+    options?: { includeUnavailable?: boolean },
   ): Promise<MenuStructure> {
     try {
       const includeAll = options?.includeUnavailable ?? false;
-      // Use query cache with 1 hour TTL for menu data
-      const cacheKey = this.buildCacheKey(
-        "menu",
-        restaurantId,
-        includeAll ? "admin" : "full",
-      );
-
-      const readMenu = async () => {
-        const restaurant = await this.db.query.restaurants.findFirst({
-          where: eq(restaurants.id, restaurantId),
-          with: {
-            categories: {
-              // `includeAll` used to relax only item visibility, so hidden
-              // categories were dropped even for the owner (#83). The cache
-              // key above already discriminates "admin" from "full", so the
-              // relaxed result cannot be served to a public reader.
-              where: and(
-                ...(includeAll
-                  ? adminCategoryConditions
-                  : publicCategoryConditions),
-              ),
-              orderBy: asc(categories.sortOrder),
-              with: {
-                menuItems: {
-                  // Soft-deleted items are invisible to BOTH audiences —
-                  // includeAll widens to unavailable items, never to deleted
-                  // ones (#80).
-                  where: includeAll
-                    ? notDeletedItem
-                    : and(eq(menuItems.isAvailable, true), notDeletedItem),
-                  orderBy: [asc(menuItems.sortOrder), asc(menuItems.name)],
-                },
+      const restaurant = await this.db.query.restaurants.findFirst({
+        where: eq(restaurants.id, restaurantId),
+        with: {
+          categories: {
+            // `includeAll` used to relax only item visibility, so hidden
+            // categories were dropped even for the owner (#83).
+            where: and(
+              ...(includeAll
+                ? adminCategoryConditions
+                : publicCategoryConditions),
+            ),
+            orderBy: asc(categories.sortOrder),
+            with: {
+              menuItems: {
+                // Soft-deleted items are invisible to BOTH audiences —
+                // includeAll widens to unavailable items, never to deleted
+                // ones (#80).
+                where: includeAll
+                  ? notDeletedItem
+                  : and(eq(menuItems.isAvailable, true), notDeletedItem),
+                orderBy: [asc(menuItems.sortOrder), asc(menuItems.name)],
               },
             },
           },
-        });
-
-        if (!restaurant) {
-          throw new Error("Restaurant not found");
-        }
-
-        const flatItems = restaurant.categories.flatMap((cat) => cat.menuItems);
-        const menuItemsWithOptions =
-          await this.mapToMenuItemsWithAssembledOptions(flatItems);
-
-        // Item counts are derived live from the loaded rows. There is no
-        // stored categories.item_count any more — it only ever tracked
-        // creates, so deletes/toggles/moves left it stale (#84).
-        return {
-          categories: restaurant.categories.map((cat) =>
-            mapMenuCategoryRow(cat),
-          ),
-          menuItems: menuItemsWithOptions,
-        };
-      };
-      if (options?.skipCache) return await readMenu();
-      return await this.cachedQuery(cacheKey, readMenu, {
-        // 5 minutes, not the old hour: tag invalidation is the primary
-        // freshness mechanism, but when it misses (concurrent write races,
-        // lost tag mappings) the TTL is the ceiling on how long a customer
-        // sees a menu the owner already changed (#82).
-        ttl: 300,
-        tags: [`menu:${restaurantId}`, `restaurant:${restaurantId}`],
+        },
       });
+
+      if (!restaurant) {
+        throw new Error("Restaurant not found");
+      }
+
+      const flatItems = restaurant.categories.flatMap((cat) => cat.menuItems);
+      const menuItemsWithOptions =
+        await this.mapToMenuItemsWithAssembledOptions(flatItems);
+
+      // Item counts are derived live from the loaded rows. There is no
+      // stored categories.item_count any more — it only ever tracked
+      // creates, so deletes/toggles/moves left it stale (#84).
+      return {
+        categories: restaurant.categories.map((cat) => mapMenuCategoryRow(cat)),
+        menuItems: menuItemsWithOptions,
+      };
     } catch (error) {
       this.handleError(error, "getMenu");
     }
@@ -798,14 +778,8 @@ export class MenuService extends BaseService {
         items.length,
       );
 
-      const restaurantIds = new Set(items.map((item) => item.restaurantId));
-      await Promise.all(
-        [...restaurantIds].map((restaurantId) =>
-          this.invalidateCache(
-            [`menu:${restaurantId}`, `restaurant:${restaurantId}`],
-            "tag",
-          ),
-        ),
+      new Set(items.map((item) => item.restaurantId)).forEach((restaurantId) =>
+        this.menuChanged(restaurantId),
       );
 
       return results.flatMap((rows) =>
@@ -867,10 +841,7 @@ export class MenuService extends BaseService {
       // is exactly why the stored column drifted on every other mutation (#84).
 
       // Invalidate menu cache for this restaurant
-      await this.invalidateCache(
-        [`menu:${data.restaurantId}`, `restaurant:${data.restaurantId}`],
-        "tag",
-      );
+      this.menuChanged(data.restaurantId);
 
       return this.mapToMenuItem(item);
     } catch (error) {
@@ -955,10 +926,7 @@ export class MenuService extends BaseService {
       }
 
       // Invalidate menu cache for this restaurant
-      await this.invalidateCache(
-        [`menu:${item.restaurantId}`, `restaurant:${item.restaurantId}`],
-        "tag",
-      );
+      this.menuChanged(item.restaurantId);
 
       return { ...this.mapToMenuItem(item), availabilityChanged };
     } catch (error) {
@@ -1010,10 +978,7 @@ export class MenuService extends BaseService {
         return false;
       }
 
-      await this.invalidateCache(
-        [`menu:${item.restaurantId}`, `restaurant:${item.restaurantId}`],
-        "tag",
-      );
+      this.menuChanged(item.restaurantId);
 
       return true;
     } catch (error) {
@@ -1092,7 +1057,7 @@ export class MenuService extends BaseService {
       ]);
       if (!item) return false;
 
-      await this.invalidateRestaurantMenuCache(item.restaurantId);
+      this.menuChanged(item.restaurantId);
       return true;
     } catch (error) {
       this.handleError(error, "restoreMenuItem");
@@ -1157,10 +1122,7 @@ export class MenuService extends BaseService {
       const rows = (
         await this.db.batch([queries[0], ...queries.slice(1)])
       ).flat();
-      await this.invalidateCache(
-        [`menu:${restaurantId}`, `restaurant:${restaurantId}`],
-        "tag",
-      );
+      this.menuChanged(restaurantId);
       return rows.map((row) => this.mapToMenuItem(row));
     } catch (error) {
       this.handleError(error, "batchUpdateAvailability");
@@ -1471,7 +1433,7 @@ export class MenuService extends BaseService {
         .insert(optionGroups)
         .values(data)
         .returning();
-      await this.invalidateRestaurantMenuCache(group.restaurantId);
+      this.menuChanged(group.restaurantId);
       return group;
     } catch (error) {
       this.handleError(error, "createOptionGroup");
@@ -1491,7 +1453,7 @@ export class MenuService extends BaseService {
         .where(eq(optionGroups.id, id))
         .returning();
       if (!group) throw new Error("Option group not found");
-      await this.invalidateRestaurantMenuCache(group.restaurantId);
+      this.menuChanged(group.restaurantId);
       return group;
     } catch (error) {
       this.handleError(error, "updateOptionGroup");
@@ -1510,9 +1472,7 @@ export class MenuService extends BaseService {
         .insert(optionChoices)
         .values(data)
         .returning();
-      await this.invalidateRestaurantMenuCache(
-        await this.restaurantIdForOptionGroup(choice.groupId),
-      );
+      this.menuChanged(await this.restaurantIdForOptionGroup(choice.groupId));
       return choice;
     } catch (error) {
       if (isUniqueConstraintError(error)) {
@@ -1544,9 +1504,7 @@ export class MenuService extends BaseService {
         .where(eq(optionChoices.id, id))
         .returning();
       if (!choice) throw new Error("Option choice not found");
-      await this.invalidateRestaurantMenuCache(
-        await this.restaurantIdForOptionGroup(choice.groupId),
-      );
+      this.menuChanged(await this.restaurantIdForOptionGroup(choice.groupId));
       return choice;
     } catch (error) {
       this.handleError(error, "updateOptionChoice");
@@ -1609,9 +1567,7 @@ export class MenuService extends BaseService {
         .insert(menuItemOptionGroups)
         .values(data)
         .returning();
-      await this.invalidateRestaurantMenuCache(
-        await this.restaurantIdForMenuItem(link.menuItemId),
-      );
+      this.menuChanged(await this.restaurantIdForMenuItem(link.menuItemId));
       return link;
     } catch (error) {
       this.handleError(error, "linkMenuItemOptionGroup");
@@ -1637,9 +1593,7 @@ export class MenuService extends BaseService {
         )
         .returning();
       if (!link) throw new Error("Menu item option group link not found");
-      await this.invalidateRestaurantMenuCache(
-        await this.restaurantIdForMenuItem(link.menuItemId),
-      );
+      this.menuChanged(await this.restaurantIdForMenuItem(link.menuItemId));
       return link;
     } catch (error) {
       this.handleError(error, "updateMenuItemOptionGroup");
@@ -1683,7 +1637,7 @@ export class MenuService extends BaseService {
           )`,
           ),
         );
-      await this.invalidateRestaurantMenuCache(group.restaurantId);
+      this.menuChanged(group.restaurantId);
       return true;
     } catch (error) {
       this.handleError(error, "softDeleteOptionGroup");
@@ -1708,7 +1662,7 @@ export class MenuService extends BaseService {
         )
         .returning({ groupId: menuItemOptionGroups.groupId });
       if (removed.length === 0) return false;
-      await this.invalidateRestaurantMenuCache(restaurantId);
+      this.menuChanged(restaurantId);
       return true;
     } catch (error) {
       this.handleError(error, "unlinkMenuItemOptionGroup");
@@ -1834,7 +1788,7 @@ export class MenuService extends BaseService {
             .where(eq(menuItems.id, menuItemId)),
         );
       await this.db.batch(writes);
-      await this.invalidateRestaurantMenuCache(restaurantId);
+      this.menuChanged(restaurantId);
     } catch (error) {
       this.handleError(error, "replaceMenuItemOptionGroups");
     }
@@ -1856,7 +1810,7 @@ export class MenuService extends BaseService {
       );
 
       await this.db.delete(optionChoices).where(eq(optionChoices.id, id));
-      await this.invalidateRestaurantMenuCache(restaurantId);
+      this.menuChanged(restaurantId);
       return true;
     } catch (error) {
       this.handleError(error, "deleteOptionChoice");
@@ -1880,7 +1834,7 @@ export class MenuService extends BaseService {
         )
         .returning({ choiceId: menuItemOptionChoiceOverrides.choiceId });
       if (removed.length === 0) return false;
-      await this.invalidateRestaurantMenuCache(restaurantId);
+      this.menuChanged(restaurantId);
       return true;
     } catch (error) {
       this.handleError(error, "deleteMenuItemOptionChoiceOverride");
@@ -1912,9 +1866,7 @@ export class MenuService extends BaseService {
           },
         })
         .returning();
-      await this.invalidateRestaurantMenuCache(
-        await this.restaurantIdForMenuItem(override.menuItemId),
-      );
+      this.menuChanged(await this.restaurantIdForMenuItem(override.menuItemId));
       return override;
     } catch (error) {
       this.handleError(error, "upsertMenuItemOptionChoiceOverride");
@@ -2097,10 +2049,7 @@ export class MenuService extends BaseService {
 
       await this.db.batch(statements);
 
-      await this.invalidateCache(
-        [`menu:${restaurantId}`, `restaurant:${restaurantId}`],
-        "tag",
-      );
+      this.menuChanged(restaurantId);
     } catch (error) {
       this.handleError(error, "batchUpdatePricesScoped");
     }
@@ -2138,10 +2087,7 @@ export class MenuService extends BaseService {
 
       await this.db.batch(statements);
 
-      await this.invalidateCache(
-        [`menu:${restaurantId}`, `restaurant:${restaurantId}`],
-        "tag",
-      );
+      this.menuChanged(restaurantId);
     } catch (error) {
       this.handleError(error, "batchMoveItemsScoped");
     }
@@ -2222,10 +2168,7 @@ export class MenuService extends BaseService {
         .returning();
 
       // Invalidate menu cache for this restaurant
-      await this.invalidateCache(
-        [`menu:${data.restaurantId}`, `restaurant:${data.restaurantId}`],
-        "tag",
-      );
+      this.menuChanged(data.restaurantId);
 
       return category;
     } catch (error) {
@@ -2252,10 +2195,7 @@ export class MenuService extends BaseService {
       );
       if (writes.length) await this.db.batch([writes[0], ...writes.slice(1)]);
 
-      await this.invalidateCache(
-        [`menu:${restaurantId}`, `restaurant:${restaurantId}`],
-        "tag",
-      );
+      this.menuChanged(restaurantId);
     } catch (error) {
       this.handleError(error, "reorderCategories");
     }
@@ -2286,10 +2226,7 @@ export class MenuService extends BaseService {
       }
 
       // Invalidate menu cache for this restaurant
-      await this.invalidateCache(
-        [`menu:${updated.restaurantId}`, `restaurant:${updated.restaurantId}`],
-        "tag",
-      );
+      this.menuChanged(updated.restaurantId);
 
       return updated;
     } catch (error) {
@@ -2352,13 +2289,7 @@ export class MenuService extends BaseService {
         return false;
       }
 
-      await this.invalidateCache(
-        [
-          `menu:${category.restaurantId}`,
-          `restaurant:${category.restaurantId}`,
-        ],
-        "tag",
-      );
+      this.menuChanged(category.restaurantId);
 
       return true;
     } catch (error) {

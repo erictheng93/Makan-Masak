@@ -28,7 +28,6 @@ class MenuModule implements FeatureModule {
     this.logger = new ConsoleLogger(FEATURE_NAME);
     this.routes = new Hono<{ Bindings: Env }>();
     this.setupRoutes();
-    this.setupMiddleware();
     this.logger.info(`${FEATURE_NAME} module initialized`, {
       version: FEATURE_VERSION,
     });
@@ -37,73 +36,6 @@ class MenuModule implements FeatureModule {
   private setupRoutes() {
     // Mount feature routes
     this.routes.route("/", routes);
-  }
-
-  private setupMiddleware() {
-    // Feature-specific middleware for performance monitoring
-    this.routes.use("*", async (c, next) => {
-      const start = Date.now();
-      const method = c.req.method;
-      const path = c.req.path;
-
-      this.logger.debug(`${method} ${path} - starting`);
-
-      try {
-        await next();
-        const duration = Date.now() - start;
-        const status = c.res.status;
-
-        // Log slow requests (> 1 second)
-        if (duration > 1000) {
-          this.logger.warn(`Slow request detected`, {
-            method,
-            path,
-            duration,
-            status,
-          });
-        } else {
-          this.logger.debug(`${method} ${path} - completed`, {
-            duration,
-            status,
-          });
-        }
-      } catch (error) {
-        const duration = Date.now() - start;
-        this.logger.error(
-          `${method} ${path} - error`,
-          error instanceof Error ? error : undefined,
-          {
-            duration,
-            method,
-            path,
-          },
-        );
-        throw error;
-      }
-    });
-
-    // Cache headers for public endpoints
-    this.routes.use("/*/featured", async (c, next) => {
-      await next();
-      if (c.res.status === 200) {
-        c.res.headers.set("Cache-Control", "public, max-age=300"); // 5 minutes
-      }
-    });
-
-    this.routes.use("/*/popular", async (c, next) => {
-      await next();
-      if (c.res.status === 200) {
-        c.res.headers.set("Cache-Control", "public, max-age=600"); // 10 minutes
-      }
-    });
-
-    // Public menu cache headers
-    this.routes.use("/:restaurantId", async (c, next) => {
-      await next();
-      if (c.res.status === 200) {
-        c.res.headers.set("Cache-Control", "public, max-age=1800"); // 30 minutes
-      }
-    });
   }
 
   // Health check endpoint with feature-specific status

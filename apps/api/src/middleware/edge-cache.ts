@@ -546,18 +546,17 @@ export function smartCacheMiddleware(
 
     const isMutation = ["POST", "PUT", "DELETE", "PATCH"].includes(method);
     // Menu writes answer before their cache clears land (an owner's add-dish
-    // took 4–6s on KV round trips). Order is what keeps that safe: query-cache
-    // clears settle first, then the edge tier, and only then the realtime
-    // pushes queued in `after` — a client told "menu changed" must not refetch
-    // into a copy that is still cached. The admin's own refetch sends
-    // `Cache-Control: no-cache` and bypasses both tiers (see freshMenu).
+    // took 4–6s on KV round trips). Order is what keeps that safe: the edge
+    // tier clears first, and only then the realtime pushes queued in `after` —
+    // a client told "menu changed" must not refetch into a copy that is still
+    // cached. The admin's own refetch sends `Cache-Control: no-cache` and
+    // bypasses the cache (see freshMenu).
     // A concurrent public read can still write a pre-write copy back while
-    // the first clear runs (stale query cache into the edge tier, or a D1 read
-    // from before the commit into the query cache); `replay` sweeps both tiers
-    // again REPLAY_DELAY_MS later to remove it.
+    // the first clear runs; `replay` and a second edge sweep REPLAY_DELAY_MS
+    // later remove it.
     const deferred: DeferredCacheWork | undefined =
       isMutation && defersCacheClears(path)
-        ? { pending: [], after: [], replay: [], cleared: [] }
+        ? { after: [], replay: [], cleared: [] }
         : undefined;
     if (deferred) c.set("deferredCache", deferred);
 
@@ -565,8 +564,7 @@ export function smartCacheMiddleware(
     await next();
 
     // Routes like PUT /menu/items/:id carry no restaurant in the URL; the
-    // query-cache clears they queued name it (`restaurant:{id}` tags), so the
-    // edge tier follows whatever the query cache cleared.
+    // write reports it in `cleared` (`restaurant:{id}`).
     const scopes = () =>
       new Set(
         [
@@ -632,22 +630,20 @@ export function smartCacheMiddleware(
       }
     };
 
-    // A failed request that still cleared the query cache wrote something.
+    // A failed request that still reported a change wrote something.
     const succeeded =
       (c.res.status >= 200 && c.res.status < 300) ||
       (deferred?.cleared.length ?? 0) > 0;
     if (deferred) {
-      // A failed request may still have written and queued clears; settle them.
+      // A failed request may still have written; settle what it queued.
       c.executionCtx.waitUntil(
         (async () => {
-          await Promise.allSettled(deferred.pending);
           if (succeeded) await invalidateEdge().catch(logDeferredError);
           for (const step of deferred.after)
             await step().catch(logDeferredError);
           if (!succeeded && deferred.replay.length === 0) return;
           await new Promise((resolve) => setTimeout(resolve, REPLAY_DELAY_MS));
-          // Query-cache replays were queued first, so they run before any edge
-          // replay; the middleware's own edge sweep goes last.
+          // The middleware's own edge sweep goes last.
           for (const step of deferred.replay)
             await step().catch(logDeferredError);
           if (succeeded) await invalidateEdge().catch(logDeferredError);
@@ -697,16 +693,14 @@ export function smartCacheMiddleware(
 // which is the same warm-up one request later and costs nothing extra.
 
 /**
- * Cache clears a menu write defers past its response. `pending` holds
- * query-cache invalidations already in flight; `after` runs once those and the
- * edge tier have settled (realtime pushes go here).
+ * Cache clears a menu write defers past its response. `after` runs once the
+ * edge tier has been cleared (realtime pushes go here).
  */
 export interface DeferredCacheWork {
-  pending: Promise<void>[];
   after: Array<() => Promise<unknown>>;
   /** Re-runs of each clear for the delayed second sweep, in queue order. */
   replay: Array<() => Promise<unknown>>;
-  /** Keys and tags the query cache cleared; `restaurant:{id}` scopes the edge sweep. */
+  /** `restaurant:{id}` for each restaurant written; scopes the edge sweep. */
   cleared: string[];
 }
 

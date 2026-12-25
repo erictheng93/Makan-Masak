@@ -357,6 +357,7 @@ describe("orders routes", () => {
           ],
         }),
         "user-42",
+        expect.anything(),
       );
       expect(gateMocks.meterEmit).toHaveBeenCalledWith(
         expect.anything(),
@@ -365,6 +366,26 @@ describe("orders routes", () => {
       );
     },
   );
+
+  it("lets the order answer before its realtime and audit work", async () => {
+    serviceMocks.createOrder.mockResolvedValue({ id: 1005 });
+    const waitUntil = vi.fn();
+
+    await routes.fetch(
+      jsonRequest("/", {
+        restaurantId: "restaurant-1",
+        items: [{ menuItemId: 7, quantity: 1, price: 120 }],
+        tableId: 3,
+      }),
+      createEnv() as never,
+      { waitUntil, passThroughOnException: vi.fn() } as never,
+    );
+
+    const options = serviceMocks.createOrder.mock.lastCall?.[2];
+    const work = Promise.resolve();
+    options.defer(work);
+    expect(waitUntil).toHaveBeenCalledWith(work);
+  });
 
   it("carries the idempotency key all the way to the service", async () => {
     // Two layers have to hold for this to pass, and each fails silently on its
@@ -388,6 +409,7 @@ describe("orders routes", () => {
     expect(serviceMocks.createOrder).toHaveBeenCalledWith(
       expect.objectContaining({ clientMutationId: "cart-9f2c-1" }),
       "user-42",
+      expect.anything(),
     );
   });
 
@@ -536,6 +558,7 @@ describe("orders routes", () => {
     expect(serviceMocks.createOrder).toHaveBeenCalledWith(
       expect.objectContaining({ tableId: 3, orderType: "table" }),
       "user-42",
+      expect.anything(),
     );
   });
 
@@ -567,6 +590,7 @@ describe("orders routes", () => {
     expect(serviceMocks.createOrder).toHaveBeenCalledWith(
       expect.objectContaining({ tableId: 3, seatId: 11 }),
       "user-42",
+      expect.anything(),
     );
   });
 
