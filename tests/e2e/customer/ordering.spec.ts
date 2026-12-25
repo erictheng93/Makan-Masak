@@ -90,6 +90,37 @@ test.describe("點餐主流程 (real API)", () => {
     }
   });
 
+  test("瀏覽菜單: the shop is asked for before the page's code has arrived, and once", async ({
+    browser,
+  }) => {
+    const { context, page } = await newDinerContext(browser);
+    try {
+      const owner = await getOwner();
+      let log: string[] = [];
+      page.on("request", (request) => {
+        // A dev server may reload the page once it has bundled its packages.
+        if (request.isNavigationRequest()) log = [];
+        log.push(`asked ${new URL(request.url()).pathname}`);
+      });
+      page.on("requestfinished", (request) =>
+        log.push(`got ${new URL(request.url()).pathname}`),
+      );
+
+      await page.goto(
+        `/restaurant/${owner.restaurantId}/shop/menu?fulfillmentType=takeaway`,
+      );
+      await expectMenuLoaded(page, menu.customItem.id);
+
+      const shop = `asked /api/v1/restaurants/${owner.restaurantId}`;
+      expect(log.filter((entry) => entry === shop)).toHaveLength(1);
+      expect(log.indexOf(shop)).toBeLessThan(
+        log.findIndex((entry) => /^got .*ShopMenuView/.test(entry)),
+      );
+    } finally {
+      await context.close();
+    }
+  });
+
   test("語言切換 on the scanned menu: a QR diner can change language, and it sticks (#387)", async ({
     browser,
   }) => {

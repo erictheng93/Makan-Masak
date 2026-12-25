@@ -482,7 +482,9 @@ const {
     return menuApi.validateTable(props.restaurantId, props.tableId);
   },
   retry: false,
-  staleTime: 0,
+  // Checked on every visit; long enough to use the answer prefetchMenu asked
+  // for while this page was downloading.
+  staleTime: 10 * 1000,
 });
 
 const isTableValid = computed(() => tableValidation.value?.isValid === true);

@@ -1,7 +1,10 @@
+import { onlineManager } from "@tanstack/vue-query";
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import OrderTypeLandingView from "@/views/OrderTypeLandingView.vue";
 import { menuApi } from "@/services/menuApi";
+import { prepareMenu } from "@/services/prefetchMenu";
+import { queryClient } from "@/services/queryClient";
 import { shopQrApi } from "@/services/shopQrApi";
 
 const routerPush = vi.hoisted(() => vi.fn());
@@ -46,9 +49,16 @@ vi.mock("@/services/shopQrApi", () => ({
   },
 }));
 
+vi.mock("@/services/prefetchMenu", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/prefetchMenu")>()),
+  prepareMenu: vi.fn(),
+}));
+
 describe("OrderTypeLandingView", () => {
   beforeEach(() => {
     routerPush.mockReset();
+    vi.mocked(prepareMenu).mockReset();
+    queryClient.clear();
     vi.mocked(shopQrApi.verify).mockReset();
     vi.mocked(shopQrApi.verify).mockResolvedValue({
       valid: true,
@@ -76,6 +86,32 @@ describe("OrderTypeLandingView", () => {
         enableDelivery: true,
       },
     } as never);
+  });
+
+  it("gets the menu ready while the diner chooses", async () => {
+    const wrapper = mount(OrderTypeLandingView, {
+      props: { restaurantId: "restaurant-1" },
+    });
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="order-type-dine-in"]').exists()).toBe(
+      true,
+    );
+    expect(prepareMenu).toHaveBeenCalledExactlyOnceWith("restaurant-1");
+  });
+
+  it("says the shop did not load when the diner is offline", async () => {
+    onlineManager.setOnline(false);
+    vi.mocked(menuApi.getRestaurant).mockRejectedValue(new Error("offline"));
+
+    const wrapper = mount(OrderTypeLandingView, {
+      props: { restaurantId: "restaurant-1" },
+    });
+    await flushPromises();
+    onlineManager.setOnline(true);
+
+    expect(wrapper.text()).toContain("toast.restaurantLoadFailed");
+    expect(prepareMenu).not.toHaveBeenCalled();
   });
 
   it("preserves market item deep-link query when dine-in opens the shop menu", async () => {
@@ -209,6 +245,7 @@ describe("OrderTypeLandingView", () => {
       expect(wrapper.find('[data-testid="shop-entry-blocked"]').exists()).toBe(
         true,
       );
+      expect(prepareMenu).not.toHaveBeenCalled();
       return wrapper;
     }
 

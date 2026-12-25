@@ -123,8 +123,7 @@ import { ref, computed, onMounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useI18n } from "@/composables/useI18n";
 import { useShopCartStore } from "@/stores/shopCart";
-import { menuApi } from "@/services/menuApi";
-import { shopQrApi } from "@/services/shopQrApi";
+import { loadShopEntry, prepareMenu } from "@/services/prefetchMenu";
 import { safeRedirectPath } from "@/utils/login-recovery";
 import AppBar from "@/components/AppBar.vue";
 import {
@@ -189,12 +188,6 @@ const isLoading = ref(true);
 const error = ref<string | null>(null);
 const blockedReason = ref<BlockedReason | null>(null);
 
-const scannedQrCode = computed(() => {
-  const qr = route.query.qr;
-  const value = Array.isArray(qr) ? qr[0] : qr;
-  return typeof value === "string" && value.length > 0 ? value : null;
-});
-
 const methods = computed(() => {
   const settings = restaurant.value?.settings;
   return [
@@ -255,11 +248,10 @@ async function loadEntry() {
   error.value = null;
   blockedReason.value = null;
   try {
-    const qrCode = scannedQrCode.value;
-    const [res, verification] = await Promise.all([
-      menuApi.getRestaurant(props.restaurantId),
-      qrCode ? shopQrApi.verify(qrCode) : Promise.resolve(null),
-    ]);
+    const [res, verification] = await loadShopEntry(
+      props.restaurantId,
+      route.query.qr,
+    );
 
     restaurant.value = res;
 
@@ -283,6 +275,9 @@ async function loadEntry() {
       blockedReason.value = "qrRevoked";
       return;
     }
+
+    // Every choice leads to the menu: get it ready while the diner decides.
+    prepareMenu(props.restaurantId);
   } catch {
     error.value = t("toast.restaurantLoadFailed");
   } finally {

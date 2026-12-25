@@ -45,6 +45,7 @@ import { onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AppBar from "@/components/AppBar.vue";
 import { useI18n } from "@/composables/useI18n";
+import { prepareMenu } from "@/services/prefetchMenu";
 import { signedQrApi } from "@/services/signedQrApi";
 import { parseQRContent, validateQRData } from "@/utils/qr-parser";
 
@@ -68,6 +69,8 @@ async function processQrCode() {
       throw new Error(t("toast.qrValidationFailed"));
     }
 
+    // A menu is public, so it can load while the server checks the code.
+    prepareMenu(qrData.restaurantId, qrData.tableId);
     const verified = await signedQrApi.verify(qrData.type, qrCode);
     localStorage.setItem(
       `makanmakan_table_qr:${verified.restaurantId}:${verified.tableId}`,

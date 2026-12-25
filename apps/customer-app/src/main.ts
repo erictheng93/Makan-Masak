@@ -9,6 +9,8 @@ import "vue-toastification/dist/index.css";
 import App from "./App.vue";
 import router from "./router";
 import { setupI18n } from "./i18n";
+import { prefetchMenuOnNavigation } from "./services/prefetchMenu";
+import { queryClient } from "./services/queryClient";
 import "./assets/css/main.css";
 import { initTheme } from "@makanmasak/shared/composables/useTheme";
 import { cleanupLegacyPWAStorage } from "./utils/legacy-pwa-storage-cleanup";
@@ -24,24 +26,15 @@ const app = createApp(App);
 // Pinia store
 app.use(createPinia());
 
-// Vue Router
+// Vue Router. The guard goes first: installing starts the first navigation.
+prefetchMenuOnNavigation(router);
 app.use(router);
 
 // Vue I18n for internationalization
 const localeReady = setupI18n(app);
 
 // Vue Query for API state management
-app.use(VueQueryPlugin, {
-  queryClientConfig: {
-    defaultOptions: {
-      queries: {
-        refetchOnWindowFocus: false,
-        retry: 1,
-        staleTime: 5 * 60 * 1000, // 5 minutes
-      },
-    },
-  },
-});
+app.use(VueQueryPlugin, { queryClient });
 
 // Toast notifications
 app.use(Toast, {

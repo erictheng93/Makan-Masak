@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import SignedOrderEntryView from "@/views/SignedOrderEntryView.vue";
+import { prepareMenu } from "@/services/prefetchMenu";
 import { signedQrApi } from "@/services/signedQrApi";
 
 const routerReplace = vi.hoisted(() => vi.fn());
@@ -28,6 +29,8 @@ vi.mock("@/services/signedQrApi", () => ({
     verify: vi.fn(),
   },
 }));
+
+vi.mock("@/services/prefetchMenu", () => ({ prepareMenu: vi.fn() }));
 
 describe("SignedOrderEntryView", () => {
   beforeEach(() => {
@@ -72,6 +75,29 @@ describe("SignedOrderEntryView", () => {
         seatNumber: "VIP-1",
       },
     });
+  });
+
+  it("gets the table's menu ready while the server checks the code", async () => {
+    vi.mocked(signedQrApi.verify).mockReturnValue(new Promise(() => {}));
+
+    mount(SignedOrderEntryView);
+    await flushPromises();
+
+    expect(prepareMenu).toHaveBeenCalledExactlyOnceWith("restaurant-1", 10);
+    expect(routerReplace).not.toHaveBeenCalled();
+  });
+
+  it("asks for no menu when the link is not a table code", async () => {
+    const signedLink = route.fullPath;
+    route.fullPath = "/order?t=seat&r=restaurant-1";
+
+    const wrapper = mount(SignedOrderEntryView);
+    await flushPromises();
+    route.fullPath = signedLink;
+
+    expect(wrapper.text()).toContain("toast.qrProcessError");
+    expect(prepareMenu).not.toHaveBeenCalled();
+    expect(signedQrApi.verify).not.toHaveBeenCalled();
   });
 
   it("blocks a tampered signed QR link and shows the error screen", async () => {
