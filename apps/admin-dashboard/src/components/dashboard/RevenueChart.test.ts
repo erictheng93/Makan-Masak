@@ -16,9 +16,9 @@ type TooltipCallback = (context: {
 
 const chartConfigs = vi.hoisted(() => [] as unknown[]);
 
+vi.mock("@/utils/chartRegistry", () => ({}));
 vi.mock("chart.js", () => {
   class Chart {
-    static register = vi.fn();
     update = vi.fn();
     constructor(ctx: CanvasRenderingContext2D, config: object) {
       Object.assign(this, config, { canvas: ctx.canvas });
@@ -26,20 +26,7 @@ vi.mock("chart.js", () => {
     }
     destroy() {}
   }
-  return {
-    Chart,
-    BarController: {},
-    LineController: {},
-    BarElement: {},
-    CategoryScale: {},
-    LinearScale: {},
-    PointElement: {},
-    LineElement: {},
-    Title: {},
-    Tooltip: {},
-    Legend: {},
-    Filler: {},
-  };
+  return { Chart };
 });
 
 vi.mock("@/i18n", () => ({
