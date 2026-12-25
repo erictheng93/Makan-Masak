@@ -1,224 +1,69 @@
 <template>
-  <div class="drag-drop-board grid grid-cols-1 gap-3 md:grid-cols-3 h-full">
-    <div class="grid grid-cols-3 gap-2 md:hidden">
+  <div class="drag-drop-board grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-0">
+    <div class="ui-tabs !w-full md:hidden" role="group">
       <button
+        v-for="column in columns"
+        :key="column.status"
         type="button"
-        class="min-h-[44px] rounded-xl px-2 text-sm font-semibold transition-colors"
-        :class="
-          selectedStatus === 'pending'
-            ? 'bg-orange-700 text-white'
-            : 'bg-white text-ios-text shadow-card-sm'
-        "
-        :aria-pressed="selectedStatus === 'pending'"
-        @click="selectedStatus = 'pending'"
+        class="flex-1"
+        :aria-pressed="selectedStatus === column.status"
+        @click="selectedStatus = column.status"
       >
-        {{ t("kanban.pendingColumn") }} {{ pendingOrders.length }}
-      </button>
-      <button
-        type="button"
-        class="min-h-[44px] rounded-xl px-2 text-sm font-semibold transition-colors"
-        :class="
-          selectedStatus === 'preparing'
-            ? 'bg-blue-700 text-white'
-            : 'bg-white text-ios-text shadow-card-sm'
-        "
-        :aria-pressed="selectedStatus === 'preparing'"
-        @click="selectedStatus = 'preparing'"
-      >
-        {{ t("kanban.preparingColumn") }} {{ preparingOrders.length }}
-      </button>
-      <button
-        type="button"
-        class="min-h-[44px] rounded-xl px-2 text-sm font-semibold transition-colors"
-        :class="
-          selectedStatus === 'ready'
-            ? 'bg-green-700 text-white'
-            : 'bg-white text-ios-text shadow-card-sm'
-        "
-        :aria-pressed="selectedStatus === 'ready'"
-        @click="selectedStatus = 'ready'"
-      >
-        {{ t("kanban.readyColumn") }} {{ readyOrders.length }}
+        {{ t(column.title) }}
+        <span class="tabular-nums">{{ column.orders.length }}</span>
       </button>
     </div>
 
-    <!-- Pending Orders Column -->
-    <div
-      :class="selectedStatus !== 'pending' && 'hidden md:flex'"
-      class="order-column flex flex-col rounded-2xl p-3 bg-[rgba(255,149,0,0.06)]"
+    <section
+      v-for="column in columns"
+      :key="column.status"
+      :class="selectedStatus !== column.status && 'hidden md:flex'"
+      class="flex min-w-0 flex-col md:border-ios-separator md:px-3 md:first-of-type:pl-0 md:last-of-type:pr-0 md:[&:not(:first-of-type)]:border-l"
     >
-      <div class="column-header flex items-center justify-between mb-3">
-        <div class="flex items-center gap-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-ios-orange" />
-          <span class="text-lg font-bold text-ios-text">{{
-            t("kanban.pendingColumn")
-          }}</span>
-        </div>
-        <span
-          class="min-w-6 h-6 rounded-full bg-orange-700 text-white text-xs font-bold flex items-center justify-center px-1.5"
-        >
-          {{ pendingOrders.length }}
+      <h2
+        class="hidden items-baseline gap-2 border-b border-ios-separator pb-2 text-xl font-bold md:flex"
+      >
+        {{ t(column.title) }}
+        <span class="ml-auto text-2xl tabular-nums">
+          {{ column.orders.length }}
         </span>
-      </div>
+      </h2>
 
       <div
-        ref="pendingColumn"
+        :ref="(el) => (columnElements[column.status] = el as HTMLElement)"
         :class="[
-          'order-list flex-1 space-y-4 min-h-24 p-1 rounded-xl transition-colors overflow-y-auto',
+          'order-list min-h-24 flex-1 space-y-3 overflow-y-auto rounded-2xl py-3',
           {
-            'ring-2 ring-ios-orange ring-opacity-40 bg-[rgba(255,149,0,0.04)]':
-              dragOverColumn === 'pending',
+            'ring-2 ring-inset ring-primary-600':
+              dragOverColumn === column.status,
           },
         ]"
-        data-status="pending"
+        :data-status="column.status"
       >
         <DraggableOrderCard
-          v-for="order in pendingOrders"
-          :key="`pending-${order.id}`"
+          v-for="order in column.orders"
+          :key="`${column.status}-${order.id}`"
           :order="order"
-          status-type="pending"
+          :status-type="column.status"
           :is-dragging="sameOrderId(draggedOrderId, order.id)"
-          :is-drag-over="dragOverColumn === 'pending'"
-          :is-selected="isOrderSelected(order.id)"
+          :is-drag-over="dragOverColumn === column.status"
           @start-cooking="handleStartCooking"
           @mark-ready="handleMarkReady"
           @view-details="handleViewDetails"
-          @toggle-selection="handleToggleSelection"
         />
 
-        <div
-          v-if="pendingOrders.length === 0"
-          class="empty-state text-center py-8 text-ios-secondary"
-        >
-          <Clock class="w-10 h-10 mx-auto mb-2 text-ios-orange opacity-30" />
-          <p class="text-sm">{{ t("kanban.pendingEmpty") }}</p>
-          <p class="text-xs mt-1 opacity-60">
-            {{ t("kanban.pendingEmptyHint") }}
-          </p>
+        <div v-if="column.orders.length === 0" class="ui-empty-state">
+          <component :is="column.icon" aria-hidden="true" />
+          <p>{{ t(column.empty) }}</p>
+          <p>{{ t(column.hint) }}</p>
         </div>
       </div>
-    </div>
-
-    <!-- Preparing Orders Column -->
-    <div
-      :class="selectedStatus !== 'preparing' && 'hidden md:flex'"
-      class="order-column flex flex-col rounded-2xl p-3 bg-[rgba(0,122,255,0.04)]"
-    >
-      <div class="column-header flex items-center justify-between mb-3">
-        <div class="flex items-center gap-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-ios-blue" />
-          <span class="text-lg font-bold text-ios-text">{{
-            t("kanban.preparingColumn")
-          }}</span>
-        </div>
-        <span
-          class="min-w-6 h-6 rounded-full bg-blue-700 text-white text-xs font-bold flex items-center justify-center px-1.5"
-        >
-          {{ preparingOrders.length }}
-        </span>
-      </div>
-
-      <div
-        ref="preparingColumn"
-        :class="[
-          'order-list flex-1 space-y-4 min-h-24 p-1 rounded-xl transition-colors overflow-y-auto',
-          {
-            'ring-2 ring-ios-blue ring-opacity-40 bg-[rgba(0,122,255,0.04)]':
-              dragOverColumn === 'preparing',
-          },
-        ]"
-        data-status="preparing"
-      >
-        <DraggableOrderCard
-          v-for="order in preparingOrders"
-          :key="`preparing-${order.id}`"
-          :order="order"
-          status-type="preparing"
-          :is-dragging="sameOrderId(draggedOrderId, order.id)"
-          :is-drag-over="dragOverColumn === 'preparing'"
-          :is-selected="isOrderSelected(order.id)"
-          @start-cooking="handleStartCooking"
-          @mark-ready="handleMarkReady"
-          @view-details="handleViewDetails"
-          @toggle-selection="handleToggleSelection"
-        />
-
-        <div
-          v-if="preparingOrders.length === 0"
-          class="empty-state text-center py-8 text-ios-secondary"
-        >
-          <Flame class="w-10 h-10 mx-auto mb-2 text-ios-blue opacity-30" />
-          <p class="text-sm">{{ t("kanban.preparingEmpty") }}</p>
-          <p class="text-xs mt-1 opacity-60">
-            {{ t("kanban.preparingEmptyHint") }}
-          </p>
-        </div>
-      </div>
-    </div>
-
-    <!-- Ready Orders Column -->
-    <div
-      :class="selectedStatus !== 'ready' && 'hidden md:flex'"
-      class="order-column flex flex-col rounded-2xl p-3 bg-[rgba(52,199,89,0.04)]"
-    >
-      <div class="column-header flex items-center justify-between mb-3">
-        <div class="flex items-center gap-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-ios-green" />
-          <span class="text-lg font-bold text-ios-text">{{
-            t("kanban.readyColumn")
-          }}</span>
-        </div>
-        <span
-          class="min-w-6 h-6 rounded-full bg-green-700 text-white text-xs font-bold flex items-center justify-center px-1.5"
-        >
-          {{ readyOrders.length }}
-        </span>
-      </div>
-
-      <div
-        ref="readyColumn"
-        :class="[
-          'order-list flex-1 space-y-4 min-h-24 p-1 rounded-xl transition-colors overflow-y-auto',
-          {
-            'ring-2 ring-ios-green ring-opacity-40 bg-[rgba(52,199,89,0.04)]':
-              dragOverColumn === 'ready',
-          },
-        ]"
-        data-status="ready"
-      >
-        <DraggableOrderCard
-          v-for="order in readyOrders"
-          :key="`ready-${order.id}`"
-          :order="order"
-          status-type="ready"
-          :is-dragging="sameOrderId(draggedOrderId, order.id)"
-          :is-drag-over="dragOverColumn === 'ready'"
-          :is-selected="isOrderSelected(order.id)"
-          @start-cooking="handleStartCooking"
-          @mark-ready="handleMarkReady"
-          @view-details="handleViewDetails"
-          @toggle-selection="handleToggleSelection"
-        />
-
-        <div
-          v-if="readyOrders.length === 0"
-          class="empty-state text-center py-8 text-ios-secondary"
-        >
-          <CheckCircle
-            class="w-10 h-10 mx-auto mb-2 text-ios-green opacity-30"
-          />
-          <p class="text-sm">{{ t("kanban.readyEmpty") }}</p>
-          <p class="text-xs mt-1 opacity-60">
-            {{ t("kanban.readyEmptyHint") }}
-          </p>
-        </div>
-      </div>
-    </div>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, nextTick } from "vue";
+import { computed, ref, onMounted, nextTick } from "vue";
 import { useSortable } from "@vueuse/integrations/useSortable";
 import type { MoveEvent, SortableEvent } from "sortablejs";
 import { useToast } from "vue-toastification";
@@ -227,7 +72,6 @@ import { useI18n } from "@/i18n";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 
 const { t } = useI18n();
-import { useOrderManagementStore } from "@/stores/orderManagement";
 import type { KitchenOrder } from "@/types";
 import { sameOrderId } from "@/utils/orderId";
 import DraggableOrderCard from "./DraggableOrderCard.vue";
@@ -239,9 +83,9 @@ interface Props {
   pendingOrders: KitchenOrder[];
   preparingOrders: KitchenOrder[];
   readyOrders: KitchenOrder[];
-  // Resolve only once the move really happened.
-  startOrder: (orderId: string | number) => Promise<void>;
-  completeOrder: (orderId: string | number) => Promise<void>;
+  // Resolve only once the move happened, or with true when it is only queued.
+  startOrder: (orderId: string | number) => Promise<boolean | void>;
+  completeOrder: (orderId: string | number) => Promise<boolean | void>;
 }
 
 const props = defineProps<Props>();
@@ -263,20 +107,40 @@ const emit = defineEmits<{
   "start-cooking": [orderId: string | number, itemId: number];
   "mark-ready": [orderId: string | number, itemId: number];
   "view-details": [order: KitchenOrder];
-  "toggle-selection": [orderId: string | number];
 }>();
 
 const toast = useToast();
 const selectedStatus = ref<BoardOrderStatus>("pending");
 
-// Order Management Store
-const orderManagementStore = useOrderManagementStore();
-const { isOrderSelected, toggleOrderSelection } = orderManagementStore;
+const columns = computed(() => [
+  {
+    status: "pending" as const,
+    title: "kanban.pendingColumn",
+    empty: "kanban.pendingEmpty",
+    hint: "kanban.pendingEmptyHint",
+    icon: Clock,
+    orders: props.pendingOrders,
+  },
+  {
+    status: "preparing" as const,
+    title: "kanban.preparingColumn",
+    empty: "kanban.preparingEmpty",
+    hint: "kanban.preparingEmptyHint",
+    icon: Flame,
+    orders: props.preparingOrders,
+  },
+  {
+    status: "ready" as const,
+    title: "kanban.readyColumn",
+    empty: "kanban.readyEmpty",
+    hint: "kanban.readyEmptyHint",
+    icon: CheckCircle,
+    orders: props.readyOrders,
+  },
+]);
 
 // State
-const pendingColumn = ref<HTMLElement>();
-const preparingColumn = ref<HTMLElement>();
-const readyColumn = ref<HTMLElement>();
+const columnElements: Partial<Record<BoardOrderStatus, HTMLElement>> = {};
 const draggedOrderId = ref<string | number | null>(null);
 const dragOverColumn = ref<string | null>(null);
 let nextSiblingBeforeDrag: SortableEvent["item"]["nextSibling"] = null;
@@ -287,16 +151,7 @@ const NEXT_STATUS: Partial<Record<BoardOrderStatus, BoardOrderStatus>> = {
 
 // Drag and Drop Setup
 const setupSortable = () => {
-  if (!pendingColumn.value || !preparingColumn.value || !readyColumn.value)
-    return;
-
-  const columns = [
-    { element: pendingColumn.value, status: "pending" },
-    { element: preparingColumn.value, status: "preparing" },
-    { element: readyColumn.value, status: "ready" },
-  ];
-
-  columns.forEach(({ element, status: _status }) => {
+  Object.values(columnElements).forEach((element) => {
     useSortable(element, [], {
       group: "kitchen-orders",
       animation: 200,
@@ -374,7 +229,10 @@ const handleStatusChange = async (
 ) => {
   const starting = newStatus === "preparing";
   try {
-    await (starting ? props.startOrder : props.completeOrder)(orderId);
+    if (await (starting ? props.startOrder : props.completeOrder)(orderId)) {
+      toast.info(t("kitchen.queuedOffline"));
+      return;
+    }
     toast.success(
       t(starting ? "kanban.orderStarted" : "kanban.orderCompleted"),
     );
@@ -398,11 +256,6 @@ const handleViewDetails = (order: KitchenOrder) => {
   emit("view-details", order);
 };
 
-const handleToggleSelection = (orderId: string | number) => {
-  toggleOrderSelection(orderId);
-  emit("toggle-selection", orderId);
-};
-
 // Lifecycle
 onMounted(async () => {
   await nextTick();
@@ -411,74 +264,24 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.drag-drop-board {
-  min-height: 600px;
-}
-
-.order-column {
-  min-width: 0;
-}
-
-.order-list {
-  max-height: 70vh;
-}
-
-@media (max-width: 767px) {
-  .drag-drop-board {
-    min-height: 0;
-  }
-
+@media (min-width: 768px) {
+  /* Each column scrolls by itself, so its heading and count stay put. */
   .order-list {
-    max-height: none;
+    max-height: calc(100dvh - 9rem);
   }
 }
 
-/* Custom scrollbar */
-.order-list::-webkit-scrollbar {
-  width: 4px;
-}
-
-.order-list::-webkit-scrollbar-track {
-  background: transparent;
-  border-radius: 2px;
-}
-
-.order-list::-webkit-scrollbar-thumb {
-  background: rgba(156, 163, 175, 0.4);
-  border-radius: 2px;
-}
-
-.order-list::-webkit-scrollbar-thumb:hover {
-  background: rgba(156, 163, 175, 0.6);
-}
-
-/* Global drag styles */
-:global(body.dragging-order) {
-  cursor: grabbing !important;
-}
-
+:global(body.dragging-order),
 :global(body.dragging-order *) {
   cursor: grabbing !important;
 }
 
-/* Sortable styles */
 :global(.sortable-ghost) {
   opacity: 0.4;
-  background: rgba(0, 122, 255, 0.08);
-  border: 2px dashed rgba(0, 122, 255, 0.4);
-  border-radius: 16px;
 }
 
 :global(.sortable-drag) {
-  opacity: 1;
-  transform: rotate(2deg) scale(1.02);
-  box-shadow:
-    0 20px 40px rgba(0, 0, 0, 0.12),
-    0 8px 16px rgba(0, 0, 0, 0.06);
-}
-
-:global(.sortable-chosen) {
-  cursor: grabbing;
+  box-shadow: var(--shadow-float);
 }
 
 :global(.sortable-fallback) {

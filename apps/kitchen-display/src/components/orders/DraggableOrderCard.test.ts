@@ -50,18 +50,11 @@ function mountDraggableOrderCard(props = {}) {
 }
 
 describe("DraggableOrderCard", () => {
-  it("renders drag metadata and selected/dragging visual states", () => {
-    const wrapper = mountDraggableOrderCard({
-      isDragging: true,
-      isSelected: true,
-    });
+  it("renders drag metadata", () => {
+    const wrapper = mountDraggableOrderCard({ isDragging: true });
 
     expect(wrapper.attributes("data-order-id")).toBe("1001");
     expect(wrapper.attributes("data-status")).toBe("pending");
-    expect(
-      (wrapper.get('input[type="checkbox"]').element as HTMLInputElement)
-        .checked,
-    ).toBe(true);
   });
 
   it("forwards order action events from the wrapped order card", async () => {
@@ -74,18 +67,5 @@ describe("DraggableOrderCard", () => {
     expect(wrapper.emitted("start-cooking")).toEqual([[1001, 501]]);
     expect(wrapper.emitted("mark-ready")).toEqual([[1001, 501]]);
     expect(wrapper.emitted("view-details")).toEqual([[order]]);
-  });
-
-  it("emits toggle-selection without forwarding the checkbox click", async () => {
-    const wrapper = mountDraggableOrderCard({ isSelected: true });
-    const checkbox = wrapper.get('input[type="checkbox"]');
-
-    expect((checkbox.element as HTMLInputElement).checked).toBe(true);
-
-    await checkbox.trigger("change");
-    await checkbox.trigger("click");
-
-    expect(wrapper.emitted("toggle-selection")).toEqual([[1001]]);
-    expect(wrapper.emitted("view-details")).toBeUndefined();
   });
 });

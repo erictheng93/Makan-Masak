@@ -1,11 +1,13 @@
 <template>
   <div
-    class="kitchen-page ui-page bg-ios-bg min-h-screen"
+    class="kitchen-page min-h-screen bg-ios-bg"
     data-testid="kitchen-dashboard"
   >
     <!-- Kitchen Header (fixed top) -->
     <KitchenHeader
       :is-connected="isRealtimeConnected"
+      :connection-status="realtimeConnectionStatus"
+      :urgent-count="stats.urgentOrders"
       :view-mode="viewMode"
       @logout="handleLogout"
       @refresh="handleRefresh"
@@ -16,22 +18,49 @@
       @update:view-mode="setViewMode"
     />
 
-    <!-- Main Content -->
-    <main class="px-5 py-6">
-      <OfflineStatus class="mb-4" />
+    <main class="px-4 pb-6 pt-2 sm:px-5">
+      <OfflineStatus class="mb-3" />
 
-      <!-- Stats Bar -->
-      <div class="mb-5">
-        <OrderStats
-          :stats="stats"
-          :loading="isLoading"
-          @refresh="handleRefresh"
-        />
+      <p
+        v-if="viewMode === 'kanban' && orderManagementStore.hasActiveFilters"
+        class="mb-2 flex flex-wrap items-center gap-x-3 text-sm font-semibold text-ios-orange"
+      >
+        {{ t("filters.matchCount") }} {{ filteredOrders.length }}
+        {{ t("filters.matchUnit") }}
+        <button
+          type="button"
+          class="btn-ghost btn-sm"
+          data-testid="board-clear-filters"
+          @click="orderManagementStore.clearFilters()"
+        >
+          {{ t("common.clearAll") }}
+        </button>
+      </p>
+
+      <div
+        v-if="ordersError && lastUpdated === null"
+        role="alert"
+        class="ui-panel ui-empty-state"
+      >
+        <AlertTriangle aria-hidden="true" />
+        <h2>{{ t("kitchen.loadOrdersFailed") }}{{ ordersError }}</h2>
+        <button type="button" class="btn-primary" @click="handleRefresh">
+          {{ t("common.retry") }}
+        </button>
+      </div>
+
+      <div
+        v-else-if="isInitialLoading && orders.length === 0"
+        role="status"
+        class="grid grid-cols-1 gap-3 md:grid-cols-3"
+      >
+        <span class="sr-only">{{ t("kitchen.loadingOrders") }}</span>
+        <div v-for="n in 3" :key="n" class="ui-skeleton h-80" />
       </div>
 
       <!-- Kanban Mode: KanbanBoard -->
       <KanbanBoard
-        v-if="viewMode === 'kanban'"
+        v-else-if="viewMode === 'kanban'"
         :pending-orders="filteredPendingOrders"
         :preparing-orders="filteredPreparingOrders"
         :ready-orders="filteredReadyOrders"
@@ -51,28 +80,16 @@
           />
         </div>
 
-        <!-- Empty State -->
-        <div
-          v-if="filteredOrders.length === 0 && !isInitialLoading"
-          class="flex flex-col items-center justify-center py-20 text-center"
-        >
-          <div
-            class="w-16 h-16 bg-white rounded-full shadow-card flex items-center justify-center mb-4"
-          >
-            <ClipboardList class="w-8 h-8 text-ios-secondary" />
-          </div>
-          <p class="text-ios-text font-semibold text-lg mb-1">
-            {{ t("kitchen.noOrders") }}
-          </p>
-          <p class="text-ios-secondary text-sm">
-            {{ t("kitchen.newOrdersHint") }}
-          </p>
+        <div v-if="filteredOrders.length === 0" class="ui-empty-state">
+          <ClipboardList aria-hidden="true" />
+          <h2>{{ t("kitchen.noOrders") }}</h2>
+          <p>{{ t("kitchen.newOrdersHint") }}</p>
         </div>
 
         <!-- Order Cards Grid -->
         <div
           v-else
-          class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"
+          class="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3"
         >
           <OrderCard
             v-for="order in filteredOrders"
@@ -85,40 +102,15 @@
           />
         </div>
       </template>
-
-      <!-- Loading Overlay -->
-      <div
-        v-if="isInitialLoading && orders.length === 0"
-        role="status"
-        :aria-label="t('kitchen.loadingOrders')"
-        class="fixed inset-0 bg-ios-bg/95 flex items-center justify-center z-50"
-      >
-        <div class="text-center">
-          <div class="loading-spinner w-12 h-12 mx-auto mb-4" />
-          <p class="text-base font-medium text-ios-secondary">
-            {{ t("kitchen.loadingOrders") }}
-          </p>
-        </div>
-      </div>
     </main>
 
     <!-- Order Details Modal -->
     <OrderDetailsModal
       v-if="selectedOrder"
       :order="selectedOrder"
-      :show="showDetailsModal"
-      @close="showDetailsModal = false"
+      show
+      @close="selectedOrderId = null"
       @update-status="handleUpdateOrderStatus"
-    />
-
-    <!-- Connection Status Monitor -->
-    <ConnectionStatus
-      :connection-status="realtimeConnectionStatus"
-      :is-connected="isRealtimeConnected"
-      :reconnect-attempts="0"
-      :last-heartbeat="null"
-      @reconnect="reconnectRealtime"
-      @refresh="handleRefresh"
     />
   </div>
 </template>
@@ -128,7 +120,7 @@ import { ref, computed, watch, onMounted, onUnmounted } from "vue";
 import { storeToRefs } from "pinia";
 import { useRouter } from "vue-router";
 import { useToast } from "vue-toastification";
-import { ClipboardList } from "lucide-vue-next";
+import { ClipboardList, AlertTriangle } from "lucide-vue-next";
 import { RealtimeEventType } from "@makanmasak/shared-types";
 import type { RealtimeEvent } from "@makanmasak/shared-types";
 import { useAuthStore } from "@/stores/auth";
@@ -147,12 +139,10 @@ import type {
 
 // Components
 import KitchenHeader from "@/components/layout/KitchenHeader.vue";
-import OrderStats from "@/components/stats/OrderStats.vue";
 import OrderCard from "@/components/orders/OrderCard.vue";
 import OrderFilters from "@/components/orders/OrderFilters.vue";
 import KanbanBoard from "@/components/orders/KanbanBoard.vue";
 import OrderDetailsModal from "@/components/orders/OrderDetailsModal.vue";
-import ConnectionStatus from "@/components/common/ConnectionStatus.vue";
 import OfflineStatus from "@/components/offline/OfflineStatus.vue";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import { sameOrderId } from "@/utils/orderId";
@@ -185,8 +175,8 @@ const handleRealtimeOrderEvent = (event: KitchenSSEEvent) => {
 };
 
 // State
-const selectedOrder = ref<KitchenOrder | null>(null);
-const showDetailsModal = ref(false);
+// The id, not the order: the store replaces the object on every update.
+const selectedOrderId = ref<KitchenOrder["id"] | null>(null);
 const viewMode = ref<"kanban" | "grid">("kanban");
 
 // Computed
@@ -205,6 +195,14 @@ const {
 const isInitialLoading = computed(
   () => isLoading.value && lastUpdated.value === null,
 );
+
+const selectedOrder = computed(() =>
+  orders.value.find((order) => sameOrderId(order.id, selectedOrderId.value)),
+);
+// An order that left the board must not reopen the dialog if it comes back.
+watch(selectedOrder, (order) => {
+  if (!order) selectedOrderId.value = null;
+});
 
 const { filterOrders, sortOrders } = orderManagementStore;
 
@@ -282,7 +280,8 @@ const setViewMode = (mode: "kanban" | "grid") => {
 const fetchOrders = async () => {
   try {
     await ordersStore.fetchOrders(restaurantIdNum.value);
-    if (ordersError.value) {
+    // With nothing on the board yet, the page itself shows the error.
+    if (ordersError.value && lastUpdated.value) {
       toast.error(t("kitchen.loadOrdersFailed") + ordersError.value);
     }
   } catch (error: unknown) {
@@ -295,9 +294,14 @@ const fetchOrders = async () => {
 
 const handleStartCooking = async (orderId: string | number, itemId: number) => {
   try {
-    await ordersStore.startCooking(restaurantIdNum.value, orderId, itemId);
+    const queued = await ordersStore.startCooking(
+      restaurantIdNum.value,
+      orderId,
+      itemId,
+    );
     await audioNotifications.handleOrderStartCooking();
-    toast.success(t("kitchen.startedPreparing"));
+    if (queued) toast.info(t("kitchen.queuedOffline"));
+    else toast.success(t("kitchen.startedPreparing"));
   } catch (error: unknown) {
     toast.error(
       `${t("kitchen.operationFailed")}：${resolveUserFacingError(error, t).message}`,
@@ -307,9 +311,14 @@ const handleStartCooking = async (orderId: string | number, itemId: number) => {
 
 const handleMarkReady = async (orderId: string | number, itemId: number) => {
   try {
-    await ordersStore.markReady(restaurantIdNum.value, orderId, itemId);
+    const queued = await ordersStore.markReady(
+      restaurantIdNum.value,
+      orderId,
+      itemId,
+    );
     await audioNotifications.handleOrderMarkReady();
-    toast.success(t("kitchen.orderCompleted"));
+    if (queued) toast.info(t("kitchen.queuedOffline"));
+    else toast.success(t("kitchen.orderCompleted"));
   } catch (error: unknown) {
     toast.error(
       `${t("kitchen.operationFailed")}：${resolveUserFacingError(error, t).message}`,
@@ -318,8 +327,7 @@ const handleMarkReady = async (orderId: string | number, itemId: number) => {
 };
 
 const handleViewDetails = (order: KitchenOrder) => {
-  selectedOrder.value = order;
-  showDetailsModal.value = true;
+  selectedOrderId.value = order.id;
 };
 
 // Both reject when nothing was sent or a request failed; the board reports it.
@@ -327,10 +335,15 @@ const handleBatchStartOrder = async (orderId: string | number) => {
   const order = orders.value.find((o) => sameOrderId(o.id, orderId));
   const itemIds = itemIdsToStart(order?.items ?? []);
   if (itemIds.length === 0) throw new Error("No items to start");
+  let queued = false;
   try {
     for (const itemId of itemIds) {
-      await ordersStore.startCooking(restaurantIdNum.value, orderId, itemId);
+      if (
+        await ordersStore.startCooking(restaurantIdNum.value, orderId, itemId)
+      )
+        queued = true;
     }
+    return queued;
   } finally {
     await fetchOrders();
   }
@@ -340,10 +353,13 @@ const handleBatchCompleteOrder = async (orderId: string | number) => {
   const order = orders.value.find((o) => sameOrderId(o.id, orderId));
   const itemIds = itemIdsToFinish(order?.items ?? []);
   if (itemIds.length === 0) throw new Error("No items to finish");
+  let queued = false;
   try {
     for (const itemId of itemIds) {
-      await ordersStore.markReady(restaurantIdNum.value, orderId, itemId);
+      if (await ordersStore.markReady(restaurantIdNum.value, orderId, itemId))
+        queued = true;
     }
+    return queued;
   } finally {
     await fetchOrders();
   }
@@ -355,11 +371,14 @@ const handleUpdateOrderStatus = async (
   status: ItemStatus,
 ) => {
   try {
-    if (status === "preparing") {
-      await ordersStore.startCooking(restaurantIdNum.value, orderId, itemId);
-    } else if (status === "ready") {
-      await ordersStore.markReady(restaurantIdNum.value, orderId, itemId);
-    }
+    const move =
+      status === "preparing"
+        ? ordersStore.startCooking
+        : status === "ready"
+          ? ordersStore.markReady
+          : undefined;
+    if (await move?.(restaurantIdNum.value, orderId, itemId))
+      toast.info(t("kitchen.queuedOffline"));
 
     await fetchOrders();
   } catch (error: unknown) {
@@ -543,20 +562,3 @@ onUnmounted(() => {
   kitchenRealtime.disconnect();
 });
 </script>
-
-<style scoped>
-.loading-spinner {
-  @apply border-[3px] border-ios-bg border-t-ios-blue;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
-}
-</style>

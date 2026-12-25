@@ -103,27 +103,16 @@ describe("useSettingsStore", () => {
 });
 
 enableAutoUnmount(afterEach);
-it("exposes current switches and keyboard-operable named setting dialogs", async () => {
+it("exposes named switches and time selects that write to the store", async () => {
   const wrapper = mount(SettingsView, { attachTo: document.body });
-  const switches = wrapper.findAll('[role="switch"]');
+  const store = useSettingsStore();
+  const switches = wrapper.findAll('input[role="switch"]');
   expect(switches).toHaveLength(3);
-  const oldValue = switches[0].attributes("aria-checked");
-  await switches[0].trigger("click");
-  expect(switches[0].attributes("aria-checked")).not.toBe(oldValue);
-  const trigger = wrapper
-    .findAll("button")
-    .find((button) => button.text().includes("緊急時間"));
-  expect(trigger).toBeDefined();
-  (trigger!.element as HTMLElement).focus();
-  await trigger!.trigger("click");
-  await flushPromises();
-  const body = new DOMWrapper(document.body);
-  const dialog = body.get('[role="dialog"]');
-  expect(dialog.attributes("aria-modal")).toBe("true");
-  expect(dialog.attributes("aria-labelledby")).toBeTruthy();
-  await dialog.trigger("keydown", { key: "Escape" });
-  await vi.waitFor(() => {
-    expect(body.find('[role="dialog"]').exists()).toBe(false);
-    expect(document.activeElement).toBe(trigger!.element);
-  });
+  const before = store.settings.showCustomerNames;
+  await switches[0].setValue(!before);
+  expect(store.settings.showCustomerNames).toBe(!before);
+
+  expect(wrapper.get('label[for="urgent-threshold"]').text()).toBe("緊急時間");
+  await wrapper.get("#urgent-threshold").setValue("30");
+  expect(store.settings.urgentThreshold).toBe(30);
 });

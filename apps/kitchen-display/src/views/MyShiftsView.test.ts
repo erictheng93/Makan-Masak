@@ -252,7 +252,7 @@ describe("KitchenHeader entry point", () => {
   });
 });
 
-it("names the swap dialog, focuses a non-input heading, dismisses with Escape and restores focus", async () => {
+it("names the swap dialog, focuses no text field (no tablet keyboard), dismisses with Escape and restores focus", async () => {
   const wrapper = mount(MyShiftsView, { attachTo: document.body });
   await flushPromises();
   const trigger = wrapper.get('[data-testid="request-swap-button"]');
@@ -263,7 +263,9 @@ it("names the swap dialog, focuses a non-input heading, dismisses with Escape an
   const dialog = body.get('[role="dialog"]');
   expect(dialog.attributes("aria-modal")).toBe("true");
   expect(dialog.attributes("aria-labelledby")).toBeTruthy();
-  expect(document.activeElement).toBe(dialog.get("h2").element);
+  // AppDialog starts on the first control, which here is a choice button.
+  expect(dialog.element.contains(document.activeElement)).toBe(true);
+  expect(document.activeElement?.tagName).toBe("BUTTON");
   await dialog.trigger("keydown", { key: "Escape" });
   await flushPromises();
   expect(body.find('[role="dialog"]').exists()).toBe(false);

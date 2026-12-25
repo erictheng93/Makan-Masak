@@ -99,19 +99,8 @@ function mountBoard(props = {}) {
       plugins: [createPinia()],
       stubs: {
         DraggableOrderCard: {
-          props: [
-            "order",
-            "statusType",
-            "isDragging",
-            "isDragOver",
-            "isSelected",
-          ],
-          emits: [
-            "start-cooking",
-            "mark-ready",
-            "view-details",
-            "toggle-selection",
-          ],
+          props: ["order", "statusType", "isDragging", "isDragOver"],
+          emits: ["start-cooking", "mark-ready", "view-details"],
           template: `
             <article
               :data-testid="'draggable-' + order.id"
@@ -119,13 +108,11 @@ function mountBoard(props = {}) {
               :data-status-type="statusType"
               :data-dragging="String(isDragging)"
               :data-drag-over="String(isDragOver)"
-              :data-selected="String(isSelected)"
             >
               {{ order.orderNumber }}
               <button :data-testid="'start-' + order.id" @click="$emit('start-cooking', order.id, order.items[0].id)" />
               <button :data-testid="'ready-' + order.id" @click="$emit('mark-ready', order.id, order.items[0].id)" />
               <button :data-testid="'details-' + order.id" @click="$emit('view-details', order)" />
-              <button :data-testid="'select-' + order.id" @click="$emit('toggle-selection', order.id)" />
             </article>
           `,
         },
@@ -176,22 +163,17 @@ describe("DragDropOrderBoard", () => {
     ).toEqual(["false", "true", "false"]);
   });
 
-  it("forwards card action events and records selected state in the store", async () => {
+  it("forwards card action events", async () => {
     const wrapper = mountBoard();
 
     await wrapper.get('[data-testid="start-1001"]').trigger("click");
     await wrapper.get('[data-testid="ready-1002"]').trigger("click");
     await wrapper.get('[data-testid="details-1001"]').trigger("click");
-    await wrapper.get('[data-testid="select-1001"]').trigger("click");
     await nextTick();
 
     expect(wrapper.emitted("start-cooking")).toEqual([[1001, 501]]);
     expect(wrapper.emitted("mark-ready")).toEqual([[1002, 601]]);
     expect(wrapper.emitted("view-details")).toEqual([[pendingOrder]]);
-    expect(wrapper.emitted("toggle-selection")).toEqual([[1001]]);
-    expect(
-      wrapper.get('[data-testid="draggable-1001"]').attributes("data-selected"),
-    ).toBe("true");
   });
 
   it("reports a drag as done only after the parent finished it", async () => {
@@ -240,6 +222,27 @@ describe("DragDropOrderBoard", () => {
     expect(
       wrapper.get('[data-testid="draggable-1001"]').attributes("data-dragging"),
     ).toBe("false");
+  });
+
+  it("says a move made offline is queued, not done", async () => {
+    mountBoard();
+    await nextTick();
+    startOrder.mockResolvedValue(true);
+
+    const dragged = document.createElement("article");
+    dragged.dataset.orderId = "1001";
+    const from = document.createElement("section");
+    from.dataset.status = "pending";
+    const to = document.createElement("section");
+    to.dataset.status = "preparing";
+
+    sortableHandlers[0].onEnd?.({ item: dragged, from, to });
+    await flushPromises();
+
+    expect(toast.info).toHaveBeenCalledExactlyOnceWith(
+      "已排入佇列，連線後送出",
+    );
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("puts the card back and says so when the move fails", async () => {
