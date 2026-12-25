@@ -494,6 +494,7 @@ html:root :where(button:not([role="switch"])) {
   /* A lone subtitle goes under the title, not across from it. */
   .ui-page-heading > p {
     flex-basis: 100%;
+    max-inline-size: 100%;
     margin-block-start: -0.5rem;
   }
 
