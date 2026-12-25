@@ -121,6 +121,23 @@ describe("AppDialog", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it("puts the one opened last on top, whichever was created first", async () => {
+    // The app's ConfirmDialog is created with the app, before any page dialog.
+    const confirm = render({ open: false, title: "Sure?" });
+    render({ title: "Edit item" });
+    await confirm.setProps({ open: true });
+    await nextTick();
+    const layer = (title: string) => {
+      const all = [
+        ...document.querySelectorAll<HTMLElement>('[role="dialog"]'),
+      ];
+      return Number(
+        all.find((el) => el.textContent?.includes(title))!.style.zIndex,
+      );
+    };
+    expect(layer("Sure?")).toBeGreaterThan(layer("Edit item"));
+  });
+
   it("only closes the top one when two are open", async () => {
     const closed: string[] = [];
     const inner = ref(false);

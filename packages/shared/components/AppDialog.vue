@@ -29,6 +29,8 @@ const titleId = useId();
 const root = ref<HTMLElement>();
 const body = ref<HTMLElement>();
 const self = {};
+/** Place in the pile: a dialog opened later lies above, whatever the DOM order. */
+const layer = ref(0);
 let opener: HTMLElement | null = null;
 
 const controls = (within = root.value) =>
@@ -63,7 +65,7 @@ watch(
   async (open) => {
     if (!open) return release();
     opener = document.activeElement as HTMLElement | null;
-    openDialogs.push(self);
+    layer.value = openDialogs.push(self);
     document.addEventListener("keydown", onKeydown);
     await nextTick();
     const start =
@@ -88,6 +90,7 @@ onBeforeUnmount(release);
         aria-modal="true"
         :aria-labelledby="titleId"
         tabindex="-1"
+        :style="{ zIndex: 50 + layer }"
         v-bind="$attrs"
       >
         <div
@@ -136,7 +139,6 @@ onBeforeUnmount(release);
 .ui-dialog {
   position: fixed;
   inset: 0;
-  z-index: 50;
   display: flex;
   align-items: flex-end;
   justify-content: center;
