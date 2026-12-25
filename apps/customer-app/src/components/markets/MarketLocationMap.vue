@@ -2,16 +2,16 @@
   <section
     v-if="hasMarketCoordinates"
     data-testid="market-location-map"
-    class="space-y-4 rounded-xl border border-gray-200 bg-white p-4"
+    class="ui-panel space-y-3 p-4"
   >
     <div class="flex items-start justify-between gap-3">
       <div>
-        <h2 class="text-base font-semibold text-gray-900">
+        <h2 class="text-base font-semibold">
           {{ t("markets.map.title") }}
         </h2>
         <p
           data-testid="market-location-address"
-          class="mt-1 text-sm leading-5 text-gray-500"
+          class="text-sm text-ios-secondary"
         >
           {{ market.address || `${market.city}${market.district}` }}
         </p>
@@ -21,8 +21,9 @@
         :href="navigationUrl"
         target="_blank"
         rel="noopener noreferrer"
-        class="btn-primary shrink-0"
+        class="btn-secondary btn-sm shrink-0"
       >
+        <MapPinIcon class="h-4 w-4" aria-hidden="true" />
         {{ t("markets.map.navigate") }}
       </a>
     </div>
@@ -31,22 +32,22 @@
       v-if="mapConfigured"
       ref="mapContainer"
       data-testid="market-location-map-canvas"
-      class="h-72 overflow-hidden rounded-lg border border-gray-200 bg-gray-100"
+      class="h-72 overflow-hidden rounded-xl bg-ios-bg"
       :aria-label="t('markets.map.canvasLabel')"
     ></div>
-    <p v-if="mapLoadError" class="text-sm text-gray-500">
+    <p v-if="mapLoadError" class="text-sm text-ios-secondary">
       {{ t("markets.map.loadError") }}
     </p>
 
-    <div class="flex flex-wrap gap-2 text-xs text-gray-500">
-      <span class="rounded bg-gray-50 px-2 py-1">
+    <div class="flex flex-wrap gap-x-3 text-xs text-ios-secondary">
+      <span v-if="plottedVendorCount > 0">
         {{
           tWithParams("markets.map.vendorCoords", {
             count: plottedVendorCount,
           })
         }}
       </span>
-      <span v-if="market.boundaryGeojson" class="rounded bg-gray-50 px-2 py-1">
+      <span v-if="market.boundaryGeojson">
         {{ t("markets.map.boundaryMarked") }}
       </span>
     </div>
@@ -56,6 +57,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import "maplibre-gl/dist/maplibre-gl.css";
+import { MapPinIcon } from "@heroicons/vue/24/outline";
 import type * as MapLibreGL from "maplibre-gl";
 import type {
   LngLatLike,
@@ -351,3 +353,11 @@ function boundaryCoordinates(boundary?: MarketGeoJsonBoundary | null) {
   return positions;
 }
 </script>
+
+<style scoped>
+/* The map stays light in both themes, so its popups must too. */
+:deep(.maplibregl-popup-content) {
+  color: CanvasText;
+  color-scheme: light;
+}
+</style>

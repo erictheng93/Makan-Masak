@@ -309,7 +309,18 @@ describe("market checkout availability", () => {
   describe("MarketDetailView checkout submit", () => {
     async function mountDetailView() {
       seedTwoVendorCart();
-      const wrapper = mount(MarketDetailView, { shallow: true });
+      const wrapper = mount(MarketDetailView, {
+        shallow: true,
+        global: {
+          // The bar and the basket dialog hold the controls under test.
+          stubs: {
+            AppBar: false,
+            AppDialog: {
+              template: '<div><slot /><slot name="footer" /></div>',
+            },
+          },
+        },
+      });
       await flushPromises();
       return wrapper;
     }

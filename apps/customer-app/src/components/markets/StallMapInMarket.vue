@@ -2,73 +2,36 @@
   <section
     v-if="mappedVendors.length > 0"
     data-testid="stall-map"
-    class="space-y-4 rounded-xl border border-gray-200 bg-white p-4"
+    class="ui-panel space-y-4 p-4"
   >
-    <div class="flex items-start justify-between gap-3">
-      <div>
-        <h2 class="text-base font-semibold text-gray-900">
-          {{ mapTitle }}
-        </h2>
-        <p class="mt-1 text-sm leading-5 text-gray-500">
-          {{ mapDescription }}
-        </p>
-      </div>
-      <div class="shrink-0 text-right">
-        <span
-          class="inline-flex rounded bg-gray-50 px-2 py-1 text-xs font-medium text-gray-600"
-        >
-          {{
-            tWithParams("markets.common.stallCount", {
-              count: mappedVendors.length,
-            })
-          }}
-        </span>
-        <p class="mt-1 text-xs text-gray-500">
-          {{
-            tWithParams("markets.stallMap.openCount", {
-              count: openVendorCount,
-            })
-          }}
-        </p>
-      </div>
-    </div>
-
-    <div class="rounded-lg border border-dashed border-gray-200 bg-gray-50 p-3">
-      <div class="flex items-center justify-between text-xs text-gray-500">
-        <span>{{ t("markets.stallMap.entrance") }}</span>
-        <span>{{ t("markets.stallMap.aisle") }}</span>
-        <span>{{ t("markets.stallMap.exit") }}</span>
-      </div>
-      <div class="mt-2 h-1 rounded-full bg-gray-200">
-        <div class="h-1 w-2/3 rounded-full bg-ios-blue/60"></div>
-      </div>
+    <div>
+      <h2 class="text-base font-semibold">{{ mapTitle }}</h2>
+      <p class="text-sm text-ios-secondary">{{ mapDescription }}</p>
+      <p class="text-xs text-ios-secondary">
+        {{
+          tWithParams("markets.common.stallCount", {
+            count: mappedVendors.length,
+          })
+        }}
+        ·
+        {{
+          tWithParams("markets.stallMap.openCount", { count: openVendorCount })
+        }}
+      </p>
     </div>
 
     <div
       v-if="positionedVendors.length > 0"
       data-testid="stall-position-map"
-      class="relative min-h-[18rem] overflow-hidden rounded-lg border border-gray-200 bg-white bg-cover bg-center"
+      class="relative min-h-[18rem] overflow-hidden rounded-xl bg-ios-bg bg-cover bg-center"
       :aria-label="t('markets.stallMap.positionMapLabel')"
       :style="positionMapStyle"
     >
-      <template v-if="!layout?.imageUrl">
-        <div
-          class="absolute inset-x-4 top-1/2 h-px -translate-y-1/2 bg-gray-200"
-          aria-hidden="true"
-        ></div>
-        <div
-          class="absolute inset-y-4 left-1/2 w-px -translate-x-1/2 bg-gray-200"
-          aria-hidden="true"
-        ></div>
-      </template>
       <button
         v-for="vendor in positionedVendors"
         :key="vendor.restaurantId"
         type="button"
-        class="absolute min-h-[4.5rem] w-32 max-w-[42%] -translate-x-1/2 -translate-y-1/2 rounded-lg border bg-white px-2 py-2 text-left shadow-sm"
-        :class="
-          vendor.isOpen ? 'border-ios-blue/40' : 'border-gray-200 opacity-80'
-        "
+        class="absolute min-h-[4.5rem] w-32 max-w-[42%] -translate-x-1/2 -translate-y-1/2 rounded-xl bg-white p-2 text-left shadow-card"
         :style="{
           left: `${mapAxis(vendor, 'x')}%`,
           top: `${mapAxis(vendor, 'y')}%`,
@@ -78,139 +41,91 @@
         :disabled="!vendor.isOpen"
         @click="$emit('selectVendor', vendor)"
       >
-        <span class="block text-xs font-semibold text-ios-blue">
+        <span class="block truncate text-sm font-semibold">
+          {{ vendor.name }}
+        </span>
+        <span class="block text-xs text-ios-secondary">
           {{
             tWithParams("markets.common.stallWithNumber", {
               number: vendor.stallNumber,
             })
           }}
+          · {{ vendor.locationLabel || t("markets.common.unzoned") }}
         </span>
-        <span class="mt-1 block truncate text-xs font-semibold text-gray-900">
-          {{ vendor.name }}
-        </span>
-        <span class="mt-1 block text-xs text-gray-500">
-          {{ vendor.locationLabel || t("markets.common.unzoned") }}
-        </span>
-        <span
-          v-if="!vendor.isOpen"
-          class="mt-1 block text-xs font-medium text-ios-secondary"
-        >
+        <span v-if="!vendor.isOpen" class="block text-xs text-ios-secondary">
           {{ t("markets.vendors.notOpenToday") }}
         </span>
       </button>
     </div>
 
-    <div v-if="groupedVendors.length > 0" class="space-y-4">
+    <div
+      v-for="group in groupedVendors"
+      :key="group.locationLabel"
+      data-testid="stall-map-lane"
+    >
+      <h3 class="text-sm font-semibold">
+        {{ group.locationLabel }}
+        <span class="font-normal text-ios-secondary">
+          {{
+            tWithParams("markets.common.stallCount", {
+              count: group.vendors.length,
+            })
+          }}
+        </span>
+      </h3>
       <div
-        v-for="group in groupedVendors"
-        :key="group.locationLabel"
-        class="space-y-2"
-        data-testid="stall-map-lane"
+        class="divide-y divide-ios-separator sm:grid sm:grid-cols-2 sm:gap-x-4 sm:divide-y-0"
+        :aria-label="
+          tWithParams('markets.stallMap.laneLabel', {
+            zone: group.locationLabel,
+          })
+        "
       >
-        <div class="flex items-center justify-between gap-3">
-          <h3 class="text-sm font-semibold text-gray-800">
-            {{ group.locationLabel }}
-          </h3>
-          <span class="text-xs text-gray-500">
+        <button
+          v-for="vendor in group.vendors"
+          :key="vendor.restaurantId"
+          type="button"
+          class="flex w-full items-start justify-between gap-3 rounded-lg py-2 text-left transition-colors hover:bg-gray-500/5"
+          :data-testid="`stall-map-vendor-${vendor.restaurantId}`"
+          :data-status="vendor.isOpen ? 'open' : 'closed-today'"
+          :disabled="!vendor.isOpen"
+          @click="$emit('selectVendor', vendor)"
+        >
+          <span class="min-w-0">
+            <span class="block text-sm font-semibold">{{ vendor.name }}</span>
+            <span class="flex flex-wrap gap-x-2 text-xs text-ios-secondary">
+              <span>{{
+                tWithParams("markets.common.stallWithNumber", {
+                  number: vendor.stallNumber,
+                })
+              }}</span>
+              <span v-if="vendor.availableMenuItemCount > 0">{{
+                tWithParams("markets.stallMap.menuCount", {
+                  count: vendor.availableMenuItemCount,
+                })
+              }}</span>
+              <span v-if="vendor.publicServiceItemCount > 0">{{
+                tWithParams("markets.stallMap.serviceCount", {
+                  count: vendor.publicServiceItemCount,
+                })
+              }}</span>
+              <span
+                v-if="
+                  vendor.availableMenuItemCount <= 0 &&
+                  vendor.publicServiceItemCount <= 0
+                "
+                >{{ t("markets.common.dataPending") }}</span
+              >
+            </span>
+          </span>
+          <span class="badge" :class="{ 'badge-success': vendor.isOpen }">
             {{
-              tWithParams("markets.common.stallCount", {
-                count: group.vendors.length,
-              })
+              vendor.isOpen
+                ? t("markets.common.openShort")
+                : t("markets.vendors.notOpenToday")
             }}
           </span>
-        </div>
-
-        <div
-          class="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-2"
-          :aria-label="
-            tWithParams('markets.stallMap.laneLabel', {
-              zone: group.locationLabel,
-            })
-          "
-        >
-          <div class="relative flex justify-center" aria-hidden="true">
-            <div class="absolute inset-y-3 w-px bg-ios-blue/20"></div>
-            <div class="mt-3 h-3 w-3 rounded-full bg-ios-blue"></div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <button
-              v-for="vendor in group.vendors"
-              :key="vendor.restaurantId"
-              type="button"
-              class="min-h-[6.5rem] rounded-lg border bg-white px-3 py-2 text-left shadow-sm"
-              :class="
-                vendor.isOpen
-                  ? 'border-ios-blue/30'
-                  : 'border-gray-200 opacity-80'
-              "
-              :data-testid="`stall-map-vendor-${vendor.restaurantId}`"
-              :data-status="vendor.isOpen ? 'open' : 'closed-today'"
-              :disabled="!vendor.isOpen"
-              @click="$emit('selectVendor', vendor)"
-            >
-              <span class="flex items-center justify-between gap-2">
-                <span class="text-xs font-semibold text-ios-blue">
-                  {{
-                    tWithParams("markets.common.stallWithNumber", {
-                      number: vendor.stallNumber,
-                    })
-                  }}
-                </span>
-                <span
-                  class="rounded px-1.5 py-0.5 text-xs font-medium"
-                  :class="
-                    vendor.isOpen
-                      ? 'bg-emerald-50 text-emerald-700'
-                      : 'bg-gray-100 text-gray-500'
-                  "
-                >
-                  {{
-                    vendor.isOpen
-                      ? t("markets.common.openShort")
-                      : t("markets.vendors.notOpenToday")
-                  }}
-                </span>
-              </span>
-              <span
-                class="mt-2 block min-h-[2.5rem] text-sm font-semibold leading-5 text-gray-900"
-              >
-                {{ vendor.name }}
-              </span>
-              <span class="mt-2 flex flex-wrap gap-1">
-                <span
-                  v-if="vendor.availableMenuItemCount > 0"
-                  class="rounded bg-ios-blue/10 px-1.5 py-0.5 text-xs font-medium text-ios-blue"
-                >
-                  {{
-                    tWithParams("markets.stallMap.menuCount", {
-                      count: vendor.availableMenuItemCount,
-                    })
-                  }}
-                </span>
-                <span
-                  v-if="vendor.publicServiceItemCount > 0"
-                  class="rounded bg-emerald-50 px-1.5 py-0.5 text-xs font-medium text-emerald-700"
-                >
-                  {{
-                    tWithParams("markets.stallMap.serviceCount", {
-                      count: vendor.publicServiceItemCount,
-                    })
-                  }}
-                </span>
-                <span
-                  v-if="
-                    vendor.availableMenuItemCount <= 0 &&
-                    vendor.publicServiceItemCount <= 0
-                  "
-                  class="rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-500"
-                >
-                  {{ t("markets.common.dataPending") }}
-                </span>
-              </span>
-            </button>
-          </div>
-        </div>
+        </button>
       </div>
     </div>
   </section>

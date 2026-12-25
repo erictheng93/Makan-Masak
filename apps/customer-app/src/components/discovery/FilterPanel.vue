@@ -1,149 +1,164 @@
 <template>
-  <div
-    class="bg-ios-card rounded-2xl shadow-[0_2px_8px_rgb(0,0,0,0.04)] overflow-hidden"
-  >
+  <!-- No box of its own: the button joins the caller's row, the words go under it. -->
+  <div class="contents">
     <button
+      type="button"
       data-testid="discovery-filter-toggle"
-      class="w-full px-4 py-3 flex items-center justify-between text-sm font-medium text-gray-700"
-      @click="isOpen = !isOpen"
+      class="btn-secondary shrink-0"
+      aria-haspopup="dialog"
+      @click="open"
     >
-      <span>{{ t("discovery.filters") }}</span>
-      <svg
-        class="w-4 h-4 transition-transform"
-        :class="{ 'rotate-180': isOpen }"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
+      <AdjustmentsHorizontalIcon class="h-4 w-4" aria-hidden="true" />
+      {{ t("discovery.filters") }}
+      <span v-if="active.length" class="tabular-nums"
+        >({{ active.length }})</span
       >
-        <path
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          d="M19 9l-7 7-7-7"
-        />
-      </svg>
     </button>
-    <div
-      v-if="isOpen"
-      class="px-4 pb-4 space-y-4 border-t border-ios-separator"
+
+    <ul v-if="active.length" class="order-last flex w-full flex-wrap gap-2">
+      <li v-for="item in active" :key="item.key">
+        <button
+          type="button"
+          class="btn-secondary btn-sm"
+          :data-testid="`discovery-active-${item.key}`"
+          :aria-label="
+            tWithParams('discovery.removeFilter', { name: item.label })
+          "
+          @click="remove(item.key)"
+        >
+          {{ item.label }}
+          <XMarkIcon class="h-4 w-4" aria-hidden="true" />
+        </button>
+      </li>
+    </ul>
+
+    <AppDialog
+      :open="isOpen"
+      :title="t('discovery.filters')"
+      size="sm"
+      form
+      @close="isOpen = false"
+      @submit="apply"
     >
-      <div class="pt-3 flex flex-wrap gap-2">
-        <button
-          class="px-3 py-1.5 text-xs rounded-full transition-colors"
-          :class="
-            filters.openNow
-              ? 'bg-ios-green/15 text-ios-green font-semibold'
-              : 'bg-ios-bg text-ios-secondary hover:bg-ios-separator'
-          "
-          :aria-pressed="filters.openNow"
-          @click="toggle('openNow')"
-        >
-          {{ t("discovery.openNow") }}
-        </button>
-        <button
-          class="px-3 py-1.5 text-xs rounded-full transition-colors"
-          :class="
-            filters.takeaway
-              ? 'bg-ios-blue/15 text-ios-blue font-semibold'
-              : 'bg-ios-bg text-ios-secondary hover:bg-ios-separator'
-          "
-          :aria-pressed="filters.takeaway"
-          @click="toggle('takeaway')"
-        >
-          {{ t("discovery.takeaway") }}
-        </button>
-        <button
-          class="px-3 py-1.5 text-xs rounded-full transition-colors"
-          :class="
-            filters.delivery
-              ? 'bg-ios-orange/15 text-ios-orange font-semibold'
-              : 'bg-ios-bg text-ios-secondary hover:bg-ios-separator'
-          "
-          :aria-pressed="filters.delivery"
-          @click="toggle('delivery')"
-        >
-          {{ t("discovery.delivery") }}
-        </button>
-      </div>
-      <div v-if="cities.length > 0">
-        <label class="text-xs font-medium text-gray-500 mb-1 block">
-          {{ t("discovery.city") }}
-        </label>
-        <select
-          :value="filters.city || ''"
-          data-testid="discovery-city-select"
-          class="w-full"
-          @change="onCityChange"
-        >
-          <option value="">{{ t("discovery.allCities") }}</option>
-          <option v-for="city in cities" :key="city" :value="city">
-            {{ city }}
-          </option>
-        </select>
-      </div>
-      <div v-if="districts.length > 0">
-        <label class="text-xs font-medium text-gray-500 mb-1 block">
-          {{ t("discovery.district") }}
-        </label>
-        <select
-          :value="filters.district || ''"
-          class="w-full"
-          @change="onDistrictChange"
-        >
-          <option value="">{{ t("discovery.allDistricts") }}</option>
-          <option v-for="d in districts" :key="d" :value="d">{{ d }}</option>
-        </select>
-      </div>
-      <div v-if="categories.length > 0">
-        <label class="text-xs font-medium text-gray-500 mb-1 block">
-          {{ t("discovery.category") }}
-        </label>
-        <select
-          :value="filters.categoryName || ''"
-          data-testid="discovery-category-select"
-          class="w-full"
-          @change="onCategoryChange"
-        >
-          <option value="">{{ t("discovery.allCategories") }}</option>
-          <option
-            v-for="category in categories"
-            :key="category"
-            :value="category"
+      <div class="space-y-4">
+        <div class="flex flex-wrap gap-2">
+          <button
+            v-for="key in TOGGLES"
+            :key="key"
+            type="button"
+            :class="draft[key] ? 'btn-primary' : 'btn-secondary'"
+            :aria-pressed="Boolean(draft[key])"
+            @click="draft[key] = draft[key] ? undefined : true"
           >
-            {{ category }}
-          </option>
-        </select>
-      </div>
-      <div v-if="serviceTypeOptions.length > 0">
-        <label class="text-xs font-medium text-gray-500 mb-1 block">
-          服務類型
-        </label>
-        <select
-          :value="filters.serviceType || ''"
-          data-testid="discovery-service-type-select"
-          class="w-full"
-          @change="onServiceTypeChange"
-        >
-          <option value="">全部服務</option>
-          <option
-            v-for="option in serviceTypeOptions"
-            :key="option.value"
-            :value="option.value"
+            <CheckIcon v-if="draft[key]" class="h-4 w-4" aria-hidden="true" />
+            {{ t(`discovery.${key}`) }}
+          </button>
+        </div>
+        <div v-if="cities.length > 0">
+          <label class="label" for="discovery-city">{{
+            t("discovery.city")
+          }}</label>
+          <select
+            id="discovery-city"
+            :value="draft.city || ''"
+            data-testid="discovery-city-select"
+            class="w-full"
+            @change="onCityChange"
           >
-            {{ option.label }} {{ option.count }}
-          </option>
-        </select>
+            <option value="">{{ t("discovery.allCities") }}</option>
+            <option v-for="city in cities" :key="city" :value="city">
+              {{ city }}
+            </option>
+          </select>
+        </div>
+        <div v-if="districts.length > 0">
+          <label class="label" for="discovery-district">{{
+            t("discovery.district")
+          }}</label>
+          <select
+            id="discovery-district"
+            :value="draft.district || ''"
+            class="w-full"
+            @change="pick('district', $event)"
+          >
+            <option value="">{{ t("discovery.allDistricts") }}</option>
+            <option v-for="d in districts" :key="d" :value="d">{{ d }}</option>
+          </select>
+        </div>
+        <div v-if="categories.length > 0">
+          <label class="label" for="discovery-category">{{
+            t("discovery.category")
+          }}</label>
+          <select
+            id="discovery-category"
+            :value="draft.categoryName || ''"
+            data-testid="discovery-category-select"
+            class="w-full"
+            @change="pick('categoryName', $event)"
+          >
+            <option value="">{{ t("discovery.allCategories") }}</option>
+            <option
+              v-for="category in categories"
+              :key="category"
+              :value="category"
+            >
+              {{ category }}
+            </option>
+          </select>
+        </div>
+        <div v-if="serviceTypes.length > 0">
+          <label class="label" for="discovery-service-type">{{
+            t("discovery.serviceType")
+          }}</label>
+          <select
+            id="discovery-service-type"
+            :value="draft.serviceType || ''"
+            data-testid="discovery-service-type-select"
+            class="w-full"
+            @change="pick('serviceType', $event)"
+          >
+            <option value="">{{ t("markets.search.allServices") }}</option>
+            <option
+              v-for="facet in serviceTypes"
+              :key="facet.serviceType"
+              :value="facet.serviceType"
+            >
+              {{ t(`markets.serviceType.${facet.serviceType}`) }} ({{
+                facet.count
+              }})
+            </option>
+          </select>
+        </div>
       </div>
-    </div>
+      <template #footer>
+        <button
+          type="button"
+          class="btn-secondary"
+          data-testid="discovery-filter-reset"
+          @click="reset"
+        >
+          {{ t("markets.common.clearFilters") }}
+        </button>
+        <button type="submit" class="btn-primary">
+          {{ t("common.apply") }}
+        </button>
+      </template>
+    </AppDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import {
+  AdjustmentsHorizontalIcon,
+  CheckIcon,
+  XMarkIcon,
+} from "@heroicons/vue/24/outline";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import { useI18n } from "@/composables/useI18n";
 import type { SearchFilters, ServiceTypeFacet } from "@/services/discoveryApi";
 
-const { t } = useI18n();
+const { t, tWithParams } = useI18n();
 
 const props = defineProps<{
   filters: SearchFilters;
@@ -157,64 +172,62 @@ const emit = defineEmits<{
   "update:filters": [filters: SearchFilters];
 }>();
 
+const TOGGLES = ["openNow", "takeaway", "delivery"] as const;
+const KEYS = [
+  ...TOGGLES,
+  "city",
+  "district",
+  "categoryName",
+  "serviceType",
+] as const;
+type Key = (typeof KEYS)[number];
+
 const isOpen = ref(false);
-const serviceTypeLabels = new Map<
-  NonNullable<SearchFilters["serviceType"]>,
-  string
->([
-  ["general", "一般服務"],
-  ["booking", "預約"],
-  ["pickup", "自取"],
-  ["delivery", "外送"],
-  ["consultation", "諮詢"],
-  ["rental", "租借"],
-  ["activity", "活動"],
-]);
-const serviceTypeOptions = computed(() =>
-  props.serviceTypes.map((facet) => ({
-    value: facet.serviceType,
-    label: serviceTypeLabels.get(facet.serviceType) ?? facet.serviceType,
-    count: facet.count,
+const draft = ref<SearchFilters>({});
+
+const active = computed(() =>
+  KEYS.filter((key) => props.filters[key]).map((key) => ({
+    key,
+    label:
+      key === "openNow" || key === "takeaway" || key === "delivery"
+        ? t(`discovery.${key}`)
+        : key === "serviceType"
+          ? t(`markets.serviceType.${props.filters[key]}`)
+          : String(props.filters[key]),
   })),
 );
 
-function toggle(key: "openNow" | "takeaway" | "delivery") {
-  emit("update:filters", {
-    ...props.filters,
-    [key]: !props.filters[key],
-  });
+function open() {
+  draft.value = { ...props.filters };
+  isOpen.value = true;
 }
 
-function onDistrictChange(e: Event) {
-  const target = e.target as HTMLSelectElement;
-  emit("update:filters", {
-    ...props.filters,
-    district: target.value || undefined,
-  });
+function apply() {
+  isOpen.value = false;
+  emit("update:filters", draft.value);
 }
 
-function onCityChange(e: Event) {
-  const target = e.target as HTMLSelectElement;
-  emit("update:filters", {
-    ...props.filters,
-    city: target.value || undefined,
-    district: undefined,
-  });
+// A removed filter stays as a key set to undefined: the store merges.
+function remove(key: Key) {
+  emit("update:filters", { ...props.filters, [key]: undefined });
 }
 
-function onCategoryChange(e: Event) {
-  const target = e.target as HTMLSelectElement;
-  emit("update:filters", {
-    ...props.filters,
-    categoryName: target.value || undefined,
-  });
+function reset() {
+  for (const key of KEYS) {
+    if (draft.value[key]) draft.value[key] = undefined;
+  }
 }
 
-function onServiceTypeChange(e: Event) {
-  const target = e.target as HTMLSelectElement;
-  emit("update:filters", {
-    ...props.filters,
-    serviceType: (target.value || undefined) as SearchFilters["serviceType"],
-  });
+function onCityChange(event: Event) {
+  pick("city", event);
+  draft.value.district = undefined;
+}
+
+function pick(
+  key: "city" | "district" | "categoryName" | "serviceType",
+  event: Event,
+) {
+  const { value } = event.target as HTMLSelectElement;
+  draft.value = { ...draft.value, [key]: value || undefined };
 }
 </script>

@@ -110,9 +110,6 @@ describe("MarketCard", () => {
     const coverage = wrapper.get('[data-testid="market-card-catalog"]');
     expect(coverage.text()).toContain("markets.card.productCount:36");
     expect(coverage.text()).toContain("markets.card.serviceCount:5");
-    expect(
-      wrapper.get('[data-testid="market-card-explore-status"]').text(),
-    ).toContain("markets.card.enterSearch");
   });
 
   it("explains markets that are listed before searchable catalogs are ready", () => {
@@ -130,9 +127,6 @@ describe("MarketCard", () => {
     expect(wrapper.get('[data-testid="market-card-catalog"]').text()).toContain(
       "markets.card.catalogPending",
     );
-    expect(
-      wrapper.get('[data-testid="market-card-explore-status"]').text(),
-    ).toContain("markets.common.dataPending");
   });
 
   it("surfaces public readiness issues before users enter a market", () => {

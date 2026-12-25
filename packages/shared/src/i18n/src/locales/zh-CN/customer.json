@@ -982,7 +982,15 @@
     "searchFailed": "搜索失败，请稍后再试。",
     "browseFailed": "无法加载店家列表，请稍后再试。",
     "popularFailed": "无法加载热门推荐，请稍后再试。",
-    "takeawayUnavailable": "目前无法从探索页直接外带。"
+    "takeawayUnavailable": "目前无法从探索页直接外带。",
+    "searchResults": "搜索结果",
+    "viewProduct": "查看商品",
+    "takeawayNow": "立即外带",
+    "atMarket": "在 {name}",
+    "chooseMarket": "选择夜市或商圈",
+    "serviceType": "服务类型",
+    "noResultsFor": "找不到“{query}”的结果",
+    "removeFilter": "移除筛选：{name}"
   },
   "groupJoin": {
     "loading": "加载组团订单中…",
@@ -1200,7 +1208,9 @@
       "emptyFilteredDesc": "可清除搜索条件，或改用城市、行政区重新查找。",
       "emptyNoDataDesc": "资料上架后会在这里显示可搜索的夜市、商圈与店铺。",
       "loadMoreMarkets": "加载更多市场",
-      "checkoutStallCount": "{count} 摊 ·"
+      "checkoutStallCount": "{count} 摊 ·",
+      "emptyQuery": "找不到符合“{query}”的夜市或商圈",
+      "locationFailed": "无法获取你的位置，请检查定位权限。"
     },
     "checkoutStatus": {
       "pending": "待付款",
@@ -1223,7 +1233,8 @@
     "hero": {
       "gallery": "市场图片",
       "galleryAlt": "{name} 图片",
-      "openingHours": "营业时间"
+      "openingHours": "营业时间",
+      "about": "营业时间与介绍"
     },
     "map": {
       "title": "市场位置",
@@ -1255,18 +1266,17 @@
       "primaryVendor": "主要店铺",
       "contactVendor": "联系店家",
       "notOpenToday": "今日未营业",
-      "loadMoreVendors": "加载更多店铺"
+      "loadMoreVendors": "加载更多店铺",
+      "title": "摊位",
+      "emptyQuery": "找不到符合“{query}”的摊位"
     },
     "search": {
-      "title": "搜索商品、服务与店铺",
-      "subtitle": "可输入商品、服务、店名或摊位号，在这个市场内查找。",
+      "title": "找餐点",
       "placeholder": "搜索商品、服务、店名或摊位号",
       "takeawayOnly": "只看可外带",
       "deliveryOnly": "只看可外送",
       "allCategories": "全部分类",
       "allServices": "全部服务",
-      "activeFilters": "当前条件",
-      "browseAll": "浏览此市场所有商品与服务",
       "searching": "搜索商品中…",
       "viewVendorList": "查看店铺列表",
       "viewAvailableServices": "查看可用服务",
@@ -1325,9 +1335,6 @@
       "coverageProducts": "{count} 项商品",
       "coverageServices": "{count} 项服务",
       "exploreTitle": "探索这个市场",
-      "popularDishes": "热门餐点",
-      "popularProducts": "热门商品",
-      "stallServices": "店家服务",
       "cartTitle": "市场购物篮",
       "cartSummary": "{vendors} 个摊位，{items} 项",
       "vendorItemCount": "{count} 项",
@@ -1336,10 +1343,7 @@
       "submit": "提交",
       "checkoutDisabledHint": "多摊位结账尚未开放，可先到各摊位分别下单。",
       "checkoutMinVendors": "多摊位结账需至少选择 2 个摊位。",
-      "checkoutSubmitted": "已提交 {count} 笔摊位订单。",
       "contactTitle": "常见问题与联系方式",
-      "close": "关闭",
-      "contactLoading": "加载联系信息中…",
       "faqPlaceholder": "搜索常见问题",
       "faqEmpty": "没有符合的常见问题。",
       "faqNone": "尚未提供常见问题。",
@@ -1348,7 +1352,8 @@
       "favoriteSyncFailed": "无法同步市场关注状态，请稍后再试。",
       "checkoutSuccess": "市场订单已提交",
       "vendorNotOpenToday": "有摊位今天还没开店，已从购物车移除，请确认后再结账",
-      "checkoutFailed": "市场订单提交失败"
+      "checkoutFailed": "市场订单提交失败",
+      "findFood": "找餐点"
     },
     "checkout": {
       "back": "返回市场",

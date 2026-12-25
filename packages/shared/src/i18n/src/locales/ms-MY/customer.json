@@ -982,7 +982,15 @@
     "searchFailed": "Carian gagal. Sila cuba lagi.",
     "browseFailed": "Tidak dapat memuatkan senarai restoran. Sila cuba lagi.",
     "popularFailed": "Tidak dapat memuatkan pilihan popular. Sila cuba lagi.",
-    "takeawayUnavailable": "Bungkus belum tersedia terus dari halaman Terokai."
+    "takeawayUnavailable": "Bungkus belum tersedia terus dari halaman Terokai.",
+    "searchResults": "Hasil carian",
+    "viewProduct": "Lihat produk",
+    "takeawayNow": "Pesan bawa pulang",
+    "atMarket": "Di {name}",
+    "chooseMarket": "Pilih pasar atau kawasan",
+    "serviceType": "Jenis perkhidmatan",
+    "noResultsFor": "Tiada hasil untuk “{query}”",
+    "removeFilter": "Buang penapis: {name}"
   },
   "groupJoin": {
     "loading": "Memuatkan pesanan kumpulan...",
@@ -1200,7 +1208,9 @@
       "emptyFilteredDesc": "Kosongkan penapis, atau cari mengikut bandar atau daerah.",
       "emptyNoDataDesc": "Pasar, kawasan dan gerai akan muncul di sini selepas diterbitkan.",
       "loadMoreMarkets": "Muat lebih banyak pasar",
-      "checkoutStallCount": "{count} gerai ·"
+      "checkoutStallCount": "{count} gerai ·",
+      "emptyQuery": "Tiada pasar sepadan dengan “{query}”",
+      "locationFailed": "Lokasi anda tidak dapat dibaca. Semak kebenaran lokasi."
     },
     "checkoutStatus": {
       "pending": "Menunggu bayaran",
@@ -1223,7 +1233,8 @@
     "hero": {
       "gallery": "Gambar pasar",
       "galleryAlt": "Gambar {name}",
-      "openingHours": "Waktu operasi"
+      "openingHours": "Waktu operasi",
+      "about": "Waktu dan maklumat"
     },
     "map": {
       "title": "Lokasi pasar",
@@ -1255,18 +1266,17 @@
       "primaryVendor": "Gerai utama",
       "contactVendor": "Hubungi gerai",
       "notOpenToday": "Not open today",
-      "loadMoreVendors": "Muat lebih banyak gerai"
+      "loadMoreVendors": "Muat lebih banyak gerai",
+      "title": "Gerai",
+      "emptyQuery": "Tiada gerai sepadan dengan “{query}”"
     },
     "search": {
-      "title": "Cari produk, perkhidmatan dan gerai",
-      "subtitle": "Cari dalam pasar ini mengikut produk, perkhidmatan, nama gerai atau nombor gerai.",
+      "title": "Cari makanan",
       "placeholder": "Produk, perkhidmatan, nama atau nombor gerai",
       "takeawayOnly": "Bungkus sahaja",
       "deliveryOnly": "Penghantaran sahaja",
       "allCategories": "Semua kategori",
       "allServices": "Semua perkhidmatan",
-      "activeFilters": "Penapis semasa",
-      "browseAll": "Melihat semua produk dan perkhidmatan dalam pasar ini",
       "searching": "Mencari...",
       "viewVendorList": "Lihat senarai gerai",
       "viewAvailableServices": "Lihat perkhidmatan tersedia",
@@ -1325,9 +1335,6 @@
       "coverageProducts": "{count} produk",
       "coverageServices": "{count} perkhidmatan",
       "exploreTitle": "Terokai pasar ini",
-      "popularDishes": "Hidangan popular",
-      "popularProducts": "Produk popular",
-      "stallServices": "Perkhidmatan gerai",
       "cartTitle": "Bakul pasar",
       "cartSummary": "{vendors} gerai, {items} item",
       "vendorItemCount": "{count} item",
@@ -1336,10 +1343,7 @@
       "submit": "Hantar",
       "checkoutDisabledHint": "Pembayaran pelbagai gerai belum dibuka. Pesan di setiap gerai secara berasingan buat masa ini.",
       "checkoutMinVendors": "Pembayaran pelbagai gerai memerlukan sekurang-kurangnya 2 gerai.",
-      "checkoutSubmitted": "{count} pesanan gerai dihantar.",
       "contactTitle": "Soalan lazim & hubungi",
-      "close": "Tutup",
-      "contactLoading": "Memuatkan maklumat hubungan...",
       "faqPlaceholder": "Cari soalan lazim",
       "faqEmpty": "Tiada soalan lazim yang sepadan.",
       "faqNone": "Tiada soalan lazim lagi.",
@@ -1348,7 +1352,8 @@
       "favoriteSyncFailed": "Tidak dapat menyegerakkan status ikutan pasar. Sila cuba lagi.",
       "checkoutSuccess": "Pesanan pasar dihantar",
       "vendorNotOpenToday": "A stall in your cart is not open today and was removed. Please review and check out again.",
-      "checkoutFailed": "Tidak dapat menghantar pesanan pasar"
+      "checkoutFailed": "Tidak dapat menghantar pesanan pasar",
+      "findFood": "Makanan"
     },
     "checkout": {
       "back": "Kembali ke pasar",

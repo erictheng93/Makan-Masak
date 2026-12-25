@@ -1,134 +1,105 @@
 <template>
-  <article
-    class="rounded-xl border border-gray-200 bg-white p-4 transition-shadow hover:shadow-md"
-  >
+  <article class="relative flex flex-col gap-2 p-4">
+    <!-- The whole row opens the shop; the other controls lie above it. -->
     <button
       type="button"
-      class="block w-full text-left"
+      data-testid="restaurant-open"
+      class="absolute inset-0 rounded-2xl transition-colors hover:bg-gray-500/5 active:bg-gray-500/10"
+      :aria-label="restaurant.name"
       @click="$emit('select', restaurant)"
-    >
-      <div class="flex items-center gap-3">
-        <div
-          class="flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100"
-        >
-          <img
-            v-if="restaurant.imageUrl"
-            width="56"
-            height="56"
-            loading="lazy"
-            decoding="async"
-            :src="restaurant.imageUrl"
-            :alt="restaurant.name"
-            class="h-full w-full object-cover"
-          />
-          <svg
-            v-else
-            class="h-7 w-7 text-gray-400"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
+    />
+    <div class="flex items-start gap-3">
+      <img
+        v-if="restaurant.imageUrl"
+        width="64"
+        height="64"
+        loading="lazy"
+        decoding="async"
+        :src="restaurant.imageUrl"
+        :alt="restaurant.name"
+        class="h-16 w-16 shrink-0 rounded-xl object-cover"
+      />
+      <div class="min-w-0 flex-1">
+        <h3 class="font-semibold leading-snug [overflow-wrap:anywhere]">
+          {{ restaurant.name }}
+        </h3>
+        <p v-if="meta" class="text-sm text-ios-secondary">{{ meta }}</p>
+        <p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span v-if="statusLabel" class="badge">{{ statusLabel }}</span>
+          <span
+            v-else-if="openingHoursStatus === 'unavailable'"
+            data-testid="restaurant-hours-unavailable"
+            class="badge"
           >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-4m-5 0H9m0 0H7m2 0v-9m10 9v-9M9 8h6m-6 4h6"
-            />
-          </svg>
-        </div>
-        <div class="min-w-0 flex-1">
-          <h4 class="truncate font-medium text-gray-900">
-            {{ restaurant.name }}
-          </h4>
-          <p class="truncate text-sm text-gray-500">
-            <span v-if="locationLabel">{{ locationLabel }}</span>
-            <span v-if="distanceLabel" class="text-gray-400">
-              {{ locationLabel ? " · " : "" }}{{ distanceLabel }}
-            </span>
-          </p>
-          <div class="mt-1 flex items-center gap-2">
-            <span
-              v-if="openingHoursStatus === 'unavailable'"
-              data-testid="restaurant-hours-unavailable"
-              class="rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-700"
-            >
-              {{ t("discovery.hoursUnavailable") }}
-            </span>
-            <span
-              v-else-if="restaurant.isOpen"
-              class="rounded bg-green-100 px-1.5 py-0.5 text-xs text-green-700"
-            >
-              {{ t("discovery.open") }}
-            </span>
-            <span
-              v-else
-              class="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500"
-            >
-              {{ t("discovery.closed") }}
-            </span>
-            <span v-if="restaurant.rating" class="text-xs text-yellow-600">
-              {{ restaurant.rating.toFixed(1) }}
-            </span>
-          </div>
-          <div
+            {{ t("discovery.hoursUnavailable") }}
+          </span>
+          <span v-else-if="restaurant.isOpen" class="badge badge-success">
+            {{ t("discovery.open") }}
+          </span>
+          <span v-else class="badge">{{ t("discovery.closed") }}</span>
+          <span
+            v-if="restaurant.rating"
+            class="inline-flex items-center gap-1 text-xs tabular-nums text-ios-secondary"
+          >
+            <StarIcon class="h-4 w-4" aria-hidden="true" />
+            {{ restaurant.rating.toFixed(1) }}
+          </span>
+          <span
             v-if="serviceLabels.length > 0"
             data-testid="restaurant-service-labels"
-            class="mt-2 flex flex-wrap gap-1"
+            class="text-xs text-ios-secondary"
           >
-            <span
-              v-for="label in serviceLabels"
-              :key="label"
-              class="rounded bg-gray-50 px-2 py-0.5 text-xs text-gray-500"
-            >
-              {{ label }}
-            </span>
-          </div>
-        </div>
+            {{ serviceLabels.join(" · ") }}
+          </span>
+        </p>
       </div>
-    </button>
-    <RouterLink
-      v-if="marketContextUrl"
-      :to="marketContextUrl"
-      data-testid="restaurant-market-link"
-      class="btn-secondary btn-sm mt-3 max-w-full flex-wrap"
-    >
-      <span>在 {{ restaurant.marketVendor?.marketName }}</span>
-      <span
-        v-if="restaurant.marketVendor?.stallNumber"
-        class="text-ios-secondary"
-      >
-        · 攤位 {{ restaurant.marketVendor.stallNumber }}
-      </span>
-      <span
-        v-if="restaurant.marketVendor?.locationLabel"
-        class="text-ios-secondary"
-      >
-        · {{ restaurant.marketVendor.locationLabel }}
-      </span>
-    </RouterLink>
-    <!-- Outside the card-wide <button> above on purpose: a button inside a
-         button is invalid, and the browser would swallow one of the two
-         clicks. -->
-    <div class="mt-3 flex items-center gap-2">
       <FollowButton
         target-type="restaurant"
         :target-id="restaurant.restaurantId"
         :name="restaurant.name"
         compact
+        class="relative -mr-2 -mt-2"
       />
+    </div>
+    <slot />
+    <RouterLink
+      v-if="marketContextUrl"
+      :to="marketContextUrl"
+      data-testid="restaurant-market-link"
+      class="ui-link relative -my-1.5 inline-flex min-h-11 flex-wrap items-center gap-x-1 self-start"
+    >
+      <span>{{
+        tWithParams("discovery.atMarket", {
+          name: restaurant.marketVendor?.marketName ?? "",
+        })
+      }}</span>
+      <span v-if="restaurant.marketVendor?.stallNumber">
+        ·
+        {{
+          tWithParams("markets.common.stallWithNumber", {
+            number: restaurant.marketVendor.stallNumber,
+          })
+        }}
+      </span>
+      <span v-if="restaurant.marketVendor?.locationLabel">
+        · {{ restaurant.marketVendor.locationLabel }}
+      </span>
+    </RouterLink>
+    <div class="relative flex flex-wrap items-center gap-2 self-start">
+      <slot name="actions" />
       <button
         v-if="canTakeaway"
         type="button"
         data-testid="restaurant-takeaway-button"
-        class="btn-primary flex-1"
+        class="btn-secondary btn-sm"
         @click="$emit('takeaway', restaurant)"
       >
-        立即外帶
+        {{ t("discovery.takeawayNow") }}
       </button>
       <button
         type="button"
         data-testid="restaurant-reservation-button"
-        class="btn-secondary"
+        class="btn-secondary btn-sm"
         @click="$emit('reserve', restaurant)"
       >
         {{ t("reservationBooking.title") }}
@@ -140,14 +111,17 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
-import { useI18n } from "vue-i18n";
+import { StarIcon } from "@heroicons/vue/24/outline";
+import { useI18n } from "@/composables/useI18n";
 import type { RestaurantListItem } from "@/services/discoveryApi";
 import FollowButton from "@/components/follow/FollowButton.vue";
 
-const { t } = useI18n();
+const { t, tWithParams } = useI18n();
 
 const props = defineProps<{
   restaurant: RestaurantListItem;
+  /** Says more than open/closed, e.g. a stall that has not opened today. */
+  statusLabel?: string;
 }>();
 
 defineEmits<{
@@ -168,26 +142,30 @@ const openingHoursStatus = computed(
 
 const serviceLabels = computed(() => {
   const labels: string[] = [];
-  if (props.restaurant.supportsTakeaway) labels.push("可外帶");
-  if (props.restaurant.supportsDelivery) labels.push("可外送");
+  if (props.restaurant.supportsTakeaway) {
+    labels.push(t("markets.common.takeawayAvailable"));
+  }
+  if (props.restaurant.supportsDelivery) {
+    labels.push(t("markets.common.deliveryAvailable"));
+  }
   return labels;
 });
 
-const distanceLabel = computed(() =>
-  typeof props.restaurant.distanceKm === "number"
-    ? `${props.restaurant.distanceKm.toFixed(1)} km`
-    : "",
-);
-
-const locationLabel = computed(() => {
+const meta = computed(() => {
   const district = props.restaurant.district?.trim();
   // Defend the rendering boundary too: a stale cache or third-party payload
   // must not turn the onboarding subdomain into a customer-facing location.
   const publicDistrict = district?.toLowerCase().startsWith("onboarding-")
     ? undefined
     : district;
-  return [props.restaurant.city?.trim(), publicDistrict]
-    .filter((part): part is string => Boolean(part))
+  return [
+    props.restaurant.city?.trim(),
+    publicDistrict,
+    typeof props.restaurant.distanceKm === "number"
+      ? `${props.restaurant.distanceKm.toFixed(1)} km`
+      : "",
+  ]
+    .filter(Boolean)
     .join(" · ");
 });
 

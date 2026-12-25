@@ -34,6 +34,8 @@ vi.mock("@/i18n", () => ({
 vi.mock("@/composables/useI18n", () => ({
   useI18n: () => ({
     t: (key: string) => key,
+    tWithParams: (key: string, params: Record<string, unknown>) =>
+      `${key}:${Object.values(params).join(",")}`,
   }),
 }));
 
@@ -159,10 +161,10 @@ describe("discovery takeaway buttons", () => {
     });
 
     expect(wrapper.get('[data-testid="dish-service-labels"]').text()).toContain(
-      "可外帶",
+      "markets.common.takeawayAvailable",
     );
     expect(wrapper.get('[data-testid="dish-service-labels"]').text()).toContain(
-      "可外送",
+      "markets.common.deliveryAvailable",
     );
   });
 
@@ -190,11 +192,13 @@ describe("discovery takeaway buttons", () => {
     });
 
     expect(wrapper.get('[data-testid="dish-result-type"]').text()).toContain(
-      "商品",
+      "markets.search.resultKind.product",
     );
-    expect(wrapper.get('[data-testid="dish-result-open-menu"]').text()).toBe(
-      "查看商品",
-    );
+    expect(
+      wrapper
+        .get('[data-testid="dish-result-open-menu"]')
+        .attributes("aria-label"),
+    ).toContain("discovery.viewProduct");
   });
 
   it("keeps menu item result labels distinct from products", () => {
@@ -221,11 +225,13 @@ describe("discovery takeaway buttons", () => {
     });
 
     expect(wrapper.get('[data-testid="dish-result-type"]').text()).toContain(
-      "餐點",
+      "markets.search.resultKind.menu_item",
     );
-    expect(wrapper.get('[data-testid="dish-result-open-menu"]').text()).toBe(
-      "查看菜單",
-    );
+    expect(
+      wrapper
+        .get('[data-testid="dish-result-open-menu"]')
+        .attributes("aria-label"),
+    ).toContain("markets.common.viewMenu");
   });
 
   it("uses explicit product price labels when provided", () => {
@@ -429,10 +435,10 @@ describe("discovery takeaway buttons", () => {
 
     expect(
       wrapper.get('[data-testid="restaurant-service-labels"]').text(),
-    ).toContain("可外帶");
+    ).toContain("markets.common.takeawayAvailable");
     expect(
       wrapper.get('[data-testid="restaurant-service-labels"]').text(),
-    ).toContain("可外送");
+    ).toContain("markets.common.deliveryAvailable");
   });
 
   it("shows distance metadata on restaurant results", () => {

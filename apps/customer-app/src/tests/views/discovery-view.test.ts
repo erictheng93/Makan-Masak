@@ -1,4 +1,4 @@
-import { mount, RouterLinkStub } from "@vue/test-utils";
+import { flushPromises, mount, RouterLinkStub } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import DiscoveryView from "@/views/DiscoveryView.vue";
 import { discoveryApi } from "@/services/discoveryApi";
@@ -8,6 +8,12 @@ import { useDiscoveryStore } from "@/stores/discovery";
 const routerPush = vi.hoisted(() => vi.fn());
 const routerReplace = vi.hoisted(() => vi.fn());
 const routeQuery = vi.hoisted(() => ({}) as Record<string, unknown>);
+
+const toastError = vi.hoisted(() => vi.fn());
+
+vi.mock("vue-toastification", () => ({
+  useToast: () => ({ error: toastError }),
+}));
 
 vi.mock("vue-router", () => ({
   useRoute: () => ({
@@ -24,7 +30,7 @@ vi.mock("@/composables/useI18n", () => ({
   useI18n: () => ({
     t: (key: string) => key,
     tWithParams: (key: string, params: Record<string, unknown>) =>
-      `${key}:${params.count}`,
+      `${key}:${Object.values(params).join(",")}`,
   }),
 }));
 
@@ -153,6 +159,7 @@ describe("DiscoveryView", () => {
   beforeEach(() => {
     routerPush.mockReset();
     routerReplace.mockReset();
+    toastError.mockReset();
     for (const key of Object.keys(routeQuery)) {
       delete routeQuery[key];
     }
@@ -301,7 +308,7 @@ describe("DiscoveryView", () => {
         itemId: "42",
         categoryName: "小吃",
         returnPath: "/discover?q=%E5%A4%96%E9%80%81",
-        returnLabel: "搜尋結果",
+        returnLabel: "discovery.searchResults",
       },
     });
   });
@@ -503,9 +510,9 @@ describe("DiscoveryView", () => {
     const wrapper = mountView();
 
     expect(wrapper.text()).toContain("代客切水果");
-    expect(wrapper.text()).toContain("攤位 S-12");
+    expect(wrapper.text()).toContain("markets.common.stallWithNumber:S-12");
     expect(wrapper.get('[data-testid="select-service"]').text()).toContain(
-      "查看服務",
+      "markets.common.viewServices",
     );
     await wrapper.get('[data-testid="select-service"]').trigger("click");
 
@@ -516,7 +523,7 @@ describe("DiscoveryView", () => {
         serviceItemId: "7",
         services: "true",
         returnPath: "/discover?q=%E5%A4%96%E9%80%81",
-        returnLabel: "搜尋結果",
+        returnLabel: "discovery.searchResults",
       },
     });
   });
@@ -630,7 +637,7 @@ describe("DiscoveryView", () => {
     const bookingButton = wrapper.get(
       '[data-testid="discovery-service-booking"]',
     );
-    expect(bookingButton.text()).toContain("直接預約");
+    expect(bookingButton.text()).toContain("markets.search.bookDirect");
     await bookingButton.trigger("click");
 
     expect(routerPush).toHaveBeenCalledWith({
@@ -641,7 +648,7 @@ describe("DiscoveryView", () => {
       },
     });
     expect(wrapper.get('[data-testid="select-service"]').text()).toContain(
-      "查看服務",
+      "markets.common.viewServices",
     );
   });
 
@@ -676,7 +683,7 @@ describe("DiscoveryView", () => {
     const bookingLink = wrapper.get(
       '[data-testid="discovery-service-booking-url"]',
     );
-    expect(bookingLink.text()).toContain("開啟預約");
+    expect(bookingLink.text()).toContain("markets.search.openBooking");
     expect(bookingLink.attributes("href")).toBe(
       "https://booking.example/service-7",
     );
@@ -796,7 +803,7 @@ describe("DiscoveryView", () => {
     });
 
     const link = wrapper.get('[data-testid="discovery-market-directory-link"]');
-    expect(link.text()).toContain("查看全部夜市與商圈");
+    expect(link.text()).toContain("markets.directory.title");
     expect(
       wrapper
         .findAllComponents(RouterLinkStub)
@@ -1031,5 +1038,77 @@ describe("DiscoveryView", () => {
         delivery: true,
       });
     });
+  });
+
+  it("keeps the last results on screen while new ones are loading", () => {
+    vi.mocked(useDiscoveryStore).mockReturnValue(
+      discoveryStore({ loading: true }) as never,
+    );
+    const wrapper = mountView();
+
+    expect(wrapper.find('[data-testid="select-dish"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="discovery-skeleton"]').exists()).toBe(
+      false,
+    );
+  });
+
+  it("outlines the list only while there is nothing to show", () => {
+    vi.mocked(useDiscoveryStore).mockReturnValue(
+      discoveryStore({ loading: true, dishResults: [] }) as never,
+    );
+    const wrapper = mountView();
+
+    expect(wrapper.find('[data-testid="discovery-skeleton"]').exists()).toBe(
+      true,
+    );
+    expect(
+      wrapper.find('[data-testid="discovery-clear-filters"]').exists(),
+    ).toBe(false);
+  });
+
+  it("says takeaway is unavailable without losing the list", async () => {
+    vi.mocked(discoveryApi.getTakeawayEligibility).mockResolvedValueOnce({
+      eligible: false,
+    } as never);
+    const store = discoveryStore();
+    vi.mocked(useDiscoveryStore).mockReturnValue(store as never);
+    const wrapper = mountView();
+
+    await wrapper.get('[data-testid="takeaway-dish"]').trigger("click");
+    await flushPromises();
+
+    expect(toastError).toHaveBeenCalledWith("discovery.takeawayUnavailable");
+    expect(store.error).toBeNull();
+    expect(routerPush).not.toHaveBeenCalled();
+  });
+
+  it("does not offer unfiltered popular shops when filters leave nothing", () => {
+    vi.mocked(useDiscoveryStore).mockReturnValue(
+      discoveryStore({
+        isSearchMode: false,
+        searchQuery: "",
+        filters: { delivery: true },
+        dishResults: [],
+        hasResults: false,
+        popularRestaurants: [{ restaurantId: "r9", name: "熱門店" }],
+      }) as never,
+    );
+    const wrapper = mountView();
+
+    expect(wrapper.find('[data-testid="reserve-restaurant"]').exists()).toBe(
+      false,
+    );
+    expect(
+      wrapper.find('[data-testid="discovery-clear-filters"]').exists(),
+    ).toBe(true);
+  });
+
+  it("keeps the open-now filter in the address", () => {
+    routeQuery.openNow = "true";
+    const store = discoveryStore({ searchQuery: "" });
+    vi.mocked(useDiscoveryStore).mockReturnValue(store as never);
+    mountView();
+
+    expect(store.filters).toMatchObject({ openNow: true });
   });
 });

@@ -56,9 +56,6 @@ describe("StallMapInMarket", () => {
     });
 
     expect(wrapper.text()).toContain("markets.stallMap.defaultTitle");
-    expect(wrapper.text()).toContain("入口");
-    expect(wrapper.text()).toContain("markets.stallMap.aisle");
-    expect(wrapper.text()).toContain("markets.stallMap.exit");
     expect(wrapper.text()).toContain("markets.common.stallCount:3");
     expect(wrapper.text()).toContain("markets.stallMap.openCount:3");
     expect(wrapper.text()).toContain("入口第一排");

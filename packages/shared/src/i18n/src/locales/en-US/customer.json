@@ -982,7 +982,15 @@
     "searchFailed": "Search failed. Please try again.",
     "browseFailed": "Unable to load restaurants. Please try again.",
     "popularFailed": "Unable to load popular picks. Please try again.",
-    "takeawayUnavailable": "Takeaway is not available straight from Discovery yet."
+    "takeawayUnavailable": "Takeaway is not available straight from Discovery yet.",
+    "searchResults": "Search results",
+    "viewProduct": "View product",
+    "takeawayNow": "Order takeaway",
+    "atMarket": "At {name}",
+    "chooseMarket": "Choose a market",
+    "serviceType": "Service type",
+    "noResultsFor": "No results for “{query}”",
+    "removeFilter": "Remove filter: {name}"
   },
   "groupJoin": {
     "loading": "Loading group order...",
@@ -1200,7 +1208,9 @@
       "emptyFilteredDesc": "Clear the filters, or search by city or district instead.",
       "emptyNoDataDesc": "Markets, districts and stalls appear here once they are published.",
       "loadMoreMarkets": "Load more markets",
-      "checkoutStallCount": "{count} stalls ·"
+      "checkoutStallCount": "{count} stalls ·",
+      "emptyQuery": "No markets match “{query}”",
+      "locationFailed": "Your location could not be read. Check the location permission."
     },
     "checkoutStatus": {
       "pending": "Awaiting payment",
@@ -1223,7 +1233,8 @@
     "hero": {
       "gallery": "Market photos",
       "galleryAlt": "{name} photo",
-      "openingHours": "Opening hours"
+      "openingHours": "Opening hours",
+      "about": "Hours and about"
     },
     "map": {
       "title": "Market location",
@@ -1255,18 +1266,17 @@
       "primaryVendor": "Main stall",
       "contactVendor": "Contact stall",
       "notOpenToday": "Not open today",
-      "loadMoreVendors": "Load more stalls"
+      "loadMoreVendors": "Load more stalls",
+      "title": "Stalls",
+      "emptyQuery": "No stalls match “{query}”"
     },
     "search": {
-      "title": "Search products, services and stalls",
-      "subtitle": "Search this market by product, service, stall name or stall number.",
+      "title": "Find food",
       "placeholder": "Product, service, stall name or number",
       "takeawayOnly": "Takeaway only",
       "deliveryOnly": "Delivery only",
       "allCategories": "All categories",
       "allServices": "All services",
-      "activeFilters": "Current filters",
-      "browseAll": "Browsing every product and service in this market",
       "searching": "Searching...",
       "viewVendorList": "View stall list",
       "viewAvailableServices": "View available services",
@@ -1325,9 +1335,6 @@
       "coverageProducts": "{count} products",
       "coverageServices": "{count} services",
       "exploreTitle": "Explore this market",
-      "popularDishes": "Popular dishes",
-      "popularProducts": "Popular products",
-      "stallServices": "Stall services",
       "cartTitle": "Market basket",
       "cartSummary": "{vendors} stalls, {items} items",
       "vendorItemCount": "{count} items",
@@ -1336,10 +1343,7 @@
       "submit": "Submit",
       "checkoutDisabledHint": "Multi-stall checkout is not open yet. Order from each stall separately for now.",
       "checkoutMinVendors": "Multi-stall checkout needs at least 2 stalls.",
-      "checkoutSubmitted": "Sent {count} stall orders.",
       "contactTitle": "FAQs and contact",
-      "close": "Close",
-      "contactLoading": "Loading contact details...",
       "faqPlaceholder": "Search FAQs",
       "faqEmpty": "No FAQs match.",
       "faqNone": "No FAQs yet.",
@@ -1348,7 +1352,8 @@
       "favoriteSyncFailed": "Unable to sync whether you follow this market. Please try again.",
       "checkoutSuccess": "Market order sent",
       "vendorNotOpenToday": "A stall in your cart is not open today and was removed. Please review and check out again.",
-      "checkoutFailed": "Unable to send the market order"
+      "checkoutFailed": "Unable to send the market order",
+      "findFood": "Food"
     },
     "checkout": {
       "back": "Back to market",
