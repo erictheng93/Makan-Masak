@@ -4618,8 +4618,10 @@ const idID: Messages = {
     subtitle: "Lihat pelanggan yang pernah berbelanja di toko ini",
     deletedCustomer: "Pelanggan yang dihapus",
     unnamedCustomer: "Tanpa nama",
+    loadFailed: "Gagal memuat data anggota",
     cancelledCount: "Batal {count}",
     empty: {
+      filteredTitle: "Tidak ada anggota yang cocok",
       title: "Belum ada data anggota",
       description:
         "Pelanggan akan muncul di sini setelah menyelesaikan pesanan pertamanya di toko ini.",
@@ -4648,7 +4650,7 @@ const idID: Messages = {
       blocked: "Diblokir",
     },
     filters: {
-      title: "Filter lanjutan",
+      more: "Filter lainnya",
       sort: "Urutkan menurut",
       minOrders: "Pesanan minimum",
       minSpent: "Belanja minimum",
@@ -4724,12 +4726,6 @@ const idID: Messages = {
     },
     actions: {
       detail: "Detail",
-    },
-    pagination: {
-      previous: "Sebelumnya",
-      next: "Berikutnya",
-      showing: "Menampilkan {start} sampai {end} dari {total}",
-      label: "Penomoran halaman",
     },
     detail: {
       title: "Detail anggota",

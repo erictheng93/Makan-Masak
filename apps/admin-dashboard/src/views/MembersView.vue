@@ -1,129 +1,165 @@
 <template>
   <div class="ui-page">
     <header class="ui-page-heading">
-      <div>
-        <h1>
-          {{ t("pages.members") }}
-        </h1>
-        <p>
-          {{ t("members.subtitle") }}
-        </p>
-      </div>
+      <h1>{{ t("pages.members") }}</h1>
       <button
         type="button"
         data-testid="member-export"
         :disabled="exporting || !restaurantId"
-        class="ui-panel rounded-full bg-white px-5 py-2.5 text-sm font-medium text-ios-text shadow-ios-sm transition-all duration-200 hover:shadow-ios-card disabled:opacity-50"
+        class="btn-secondary"
         @click="exportCsv"
       >
+        <ArrowDownTrayIcon class="h-4 w-4" aria-hidden="true" />
         {{ exporting ? t("members.export.busy") : t("members.export.action") }}
       </button>
+      <p>{{ t("members.subtitle") }}</p>
     </header>
 
     <p
       v-if="exportError"
       data-testid="member-export-error"
-      class="ui-panel rounded-2xl bg-white px-4 py-3 text-sm text-red-700 shadow-ios-sm"
+      class="ui-field-error"
       role="alert"
     >
       {{ exportError }}
     </p>
 
-    <!-- 統計卡列 -->
-    <section class="grid grid-cols-1 gap-4 md:grid-cols-4">
-      <article v-for="card in statCards" :key="card.key" class="ui-panel p-5">
-        <div class="ui-page flex items-center gap-3">
-          <span
-            class="flex h-10 w-10 items-center justify-center rounded-full"
-            :class="card.tint"
+    <dl class="ui-stat-strip">
+      <div v-for="card in statCards" :key="card.key" class="ui-stat">
+        <dt>{{ card.label }}</dt>
+        <dd class="ui-stat-value">{{ card.value }}</dd>
+      </div>
+    </dl>
+
+    <section class="ui-panel">
+      <div class="ui-toolbar p-4">
+        <div class="ui-tabs">
+          <button
+            v-for="pill in quickFilterPills"
+            :key="pill.key"
+            type="button"
+            :data-testid="`quick-filter-${pill.key}`"
+            :data-active="activeQuickFilter === pill.key ? 'true' : 'false'"
+            :aria-pressed="activeQuickFilter === pill.key"
+            @click="applyQuickFilter(pill.key)"
           >
-            <component :is="card.icon" class="h-5 w-5" />
-          </span>
-          <div>
-            <p class="text-xs text-ios-secondary">{{ card.label }}</p>
-            <p class="mt-0.5 text-2xl font-semibold tabular-nums text-ios-text">
-              {{ card.value }}
-            </p>
-          </div>
+            {{ pill.label }}
+          </button>
         </div>
-      </article>
-    </section>
-
-    <!-- 快速篩選膠囊 -->
-    <section class="flex flex-wrap gap-2">
-      <button
-        v-for="pill in quickFilterPills"
-        :key="pill.key"
-        type="button"
-        :data-testid="`quick-filter-${pill.key}`"
-        :data-active="activeQuickFilter === pill.key ? 'true' : 'false'"
-        :aria-pressed="activeQuickFilter === pill.key"
-        class="rounded-full px-4 py-2 text-sm font-medium transition-all duration-200"
-        :class="
-          activeQuickFilter === pill.key
-            ? 'bg-primary-700 text-white'
-            : 'bg-white text-ios-secondary shadow-ios-sm hover:text-ios-text'
-        "
-        @click="applyQuickFilter(pill.key)"
-      >
-        {{ pill.label }}
-      </button>
-    </section>
-
-    <!-- 進階篩選 -->
-    <section class="ui-panel p-5">
-      <h2 class="mb-4 text-base font-semibold text-ios-text">
-        {{ t("members.filters.title") }}
-      </h2>
-      <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
-        <div class="md:col-span-2">
-          <label
-            class="mb-2 block text-xs font-medium text-ios-secondary"
-            for="member-search"
-          >
-            {{ t("members.search.label") }}
-          </label>
+        <div class="relative min-w-60 flex-1">
+          <MagnifyingGlassIcon
+            class="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-ios-tertiary"
+            aria-hidden="true"
+          />
           <input
             id="member-search"
             v-model="filters.search"
             type="search"
             :placeholder="t('members.search.placeholder')"
-            class="w-full"
+            :aria-label="t('members.search.label')"
+            class="w-full pl-10"
             @input="debouncedReload"
           />
         </div>
+        <select
+          id="member-sort"
+          v-model="filters.sort"
+          :aria-label="t('members.filters.sort')"
+          @change="reload"
+        >
+          <option v-for="sort in SORTS" :key="sort" :value="sort">
+            {{ t(`members.filters.sortOptions.${sort}`) }}
+          </option>
+        </select>
+        <button
+          type="button"
+          class="btn-secondary"
+          data-testid="member-more-filters"
+          :aria-expanded="showMoreFilters"
+          aria-controls="member-filters"
+          @click="showMoreFilters = !showMoreFilters"
+        >
+          <AdjustmentsHorizontalIcon class="h-4 w-4" aria-hidden="true" />
+          {{ t("members.filters.more") }}
+          <span v-if="activeFilterCount" class="badge badge-info">
+            {{ activeFilterCount }}
+          </span>
+        </button>
+      </div>
+
+      <div
+        v-show="showMoreFilters"
+        id="member-filters"
+        class="grid gap-4 border-t border-ios-separator p-4 sm:grid-cols-2 lg:grid-cols-3"
+      >
         <div>
-          <label
-            class="mb-2 block text-xs font-medium text-ios-secondary"
-            for="member-sort"
-          >
-            {{ t("members.filters.sort") }}
+          <label class="label" for="member-filter-tag">
+            {{ t("members.annotations.tagFilter") }}
           </label>
-          <select
-            id="member-sort"
-            v-model="filters.sort"
+          <input
+            id="member-filter-tag"
+            v-model="filters.tag"
+            data-testid="member-filter-tag"
+            type="text"
+            :placeholder="t('members.annotations.tagFilterPlaceholder')"
             class="w-full"
             @change="reload"
-          >
-            <option value="recent">
-              {{ t("members.filters.sortOptions.recent") }}
-            </option>
-            <option value="spent">
-              {{ t("members.filters.sortOptions.spent") }}
-            </option>
-            <option value="orders">
-              {{ t("members.filters.sortOptions.orders") }}
-            </option>
-            <option value="name">
-              {{ t("members.filters.sortOptions.name") }}
-            </option>
-          </select>
+          />
         </div>
         <div>
-          <label
-            class="mb-2 block text-xs font-medium text-ios-secondary"
-            for="member-blocked"
-          >
+          <label class="label" for="member-min-orders">
+            {{ t("members.filters.minOrders") }}
+          </label>
+          <input
+            id="member-min-orders"
+            v-model="filters.minOrders"
+            type="number"
+            min="0"
+            step="1"
+            class="w-full"
+            @change="reload"
+          />
+        </div>
+        <div>
+          <label class="label" for="member-min-spent">
+            {{ t("members.filters.minSpent") }}
+          </label>
+          <input
+            id="member-min-spent"
+            v-model="filters.minSpent"
+            type="number"
+            min="0"
+            step="1"
+            class="w-full"
+            @change="reload"
+          />
+        </div>
+        <div>
+          <label class="label" for="member-last-from">
+            {{ t("members.filters.lastOrderFrom") }}
+          </label>
+          <input
+            id="member-last-from"
+            v-model="filters.lastOrderFrom"
+            type="date"
+            class="w-full"
+            @change="reload"
+          />
+        </div>
+        <div>
+          <label class="label" for="member-last-to">
+            {{ t("members.filters.lastOrderTo") }}
+          </label>
+          <input
+            id="member-last-to"
+            v-model="filters.lastOrderTo"
+            type="date"
+            class="w-full"
+            @change="reload"
+          />
+        </div>
+        <div>
+          <label class="label" for="member-blocked">
             {{ t("members.filters.blocked") }}
           </label>
           <select
@@ -144,87 +180,6 @@
           </select>
         </div>
         <div>
-          <label
-            class="mb-2 block text-xs font-medium text-ios-secondary"
-            for="member-filter-tag"
-          >
-            {{ t("members.annotations.tagFilter") }}
-          </label>
-          <input
-            id="member-filter-tag"
-            v-model="filters.tag"
-            data-testid="member-filter-tag"
-            type="text"
-            :placeholder="t('members.annotations.tagFilterPlaceholder')"
-            class="w-full"
-            @change="reload"
-          />
-        </div>
-        <div>
-          <label
-            class="mb-2 block text-xs font-medium text-ios-secondary"
-            for="member-min-orders"
-          >
-            {{ t("members.filters.minOrders") }}
-          </label>
-          <input
-            id="member-min-orders"
-            v-model="filters.minOrders"
-            type="number"
-            min="0"
-            step="1"
-            class="w-full"
-            @change="reload"
-          />
-        </div>
-        <div>
-          <label
-            class="mb-2 block text-xs font-medium text-ios-secondary"
-            for="member-min-spent"
-          >
-            {{ t("members.filters.minSpent") }}
-          </label>
-          <input
-            id="member-min-spent"
-            v-model="filters.minSpent"
-            type="number"
-            min="0"
-            step="1"
-            class="w-full"
-            @change="reload"
-          />
-        </div>
-        <div>
-          <label
-            class="mb-2 block text-xs font-medium text-ios-secondary"
-            for="member-last-from"
-          >
-            {{ t("members.filters.lastOrderFrom") }}
-          </label>
-          <input
-            id="member-last-from"
-            v-model="filters.lastOrderFrom"
-            type="date"
-            class="w-full"
-            @change="reload"
-          />
-        </div>
-        <div class="flex items-end gap-3">
-          <div class="flex-1">
-            <label
-              class="mb-2 block text-xs font-medium text-ios-secondary"
-              for="member-last-to"
-            >
-              {{ t("members.filters.lastOrderTo") }}
-            </label>
-            <input
-              id="member-last-to"
-              v-model="filters.lastOrderTo"
-              type="date"
-              class="w-full"
-              @change="reload"
-            />
-          </div>
           <button
             type="button"
             data-testid="reset-filters"
@@ -235,93 +190,134 @@
           </button>
         </div>
       </div>
-    </section>
 
-    <!-- 會員列表 -->
-    <section class="ui-panel overflow-hidden">
-      <div class="ui-table-scroll overflow-x-auto">
-        <table class="min-w-full divide-y divide-gray-100">
-          <thead>
-            <tr
-              class="text-left text-xs font-medium uppercase tracking-wider text-ios-secondary"
+      <div
+        v-if="loadError"
+        class="ui-empty-state"
+        role="alert"
+        data-testid="members-load-error"
+      >
+        <ExclamationTriangleIcon aria-hidden="true" />
+        <h2>{{ t("members.loadFailed") }}</h2>
+        <button type="button" class="btn-secondary mt-2" @click="load">
+          {{ t("common.retry") }}
+        </button>
+      </div>
+
+      <div
+        v-else-if="loading && !members.length"
+        class="space-y-3 p-4 pt-0"
+        role="status"
+        :aria-label="t('common.loading')"
+      >
+        <div v-for="n in 6" :key="n" class="ui-skeleton h-12" />
+      </div>
+
+      <div v-else-if="!members.length" class="ui-empty-state">
+        <UsersIcon aria-hidden="true" />
+        <template v-if="hasFilters">
+          <h2>{{ t("members.empty.filteredTitle") }}</h2>
+          <button
+            type="button"
+            class="btn-secondary mt-2"
+            @click="resetFilters"
+          >
+            {{ t("members.filters.reset") }}
+          </button>
+        </template>
+        <template v-else>
+          <h2>{{ t("members.empty.title") }}</h2>
+          <p>{{ t("members.empty.description") }}</p>
+        </template>
+      </div>
+
+      <ul
+        v-else-if="isCompact"
+        class="divide-y divide-ios-separator border-t border-ios-separator"
+      >
+        <li
+          v-for="member in members"
+          :key="member.memberId"
+          :data-testid="`member-row-${member.memberId}`"
+          :data-status="member.status"
+          class="p-4 text-sm"
+        >
+          <div class="flex items-center justify-between gap-3">
+            <button
+              type="button"
+              class="ui-link min-w-0 truncate text-start"
+              :data-testid="`member-detail-${member.memberId}`"
+              @click="openMember(member)"
             >
-              <th class="px-6 py-3">{{ t("members.table.member") }}</th>
-              <th class="px-6 py-3">{{ t("members.table.contact") }}</th>
-              <th class="px-6 py-3">{{ t("members.table.orders") }}</th>
-              <th class="px-6 py-3">{{ t("members.table.spent") }}</th>
-              <th class="px-6 py-3">{{ t("members.table.lastOrder") }}</th>
-              <th class="px-6 py-3">{{ t("members.table.firstOrder") }}</th>
-              <th class="px-6 py-3">{{ t("members.table.status") }}</th>
-              <th class="px-6 py-3 text-right">
-                {{ t("members.table.actions") }}
+              {{ memberName(member) }}
+            </button>
+            <span :class="statusBadge(member)">{{ statusLabel(member) }}</span>
+          </div>
+          <div class="flex items-baseline justify-between gap-3">
+            <p class="min-w-0 truncate text-ios-secondary">
+              {{ member.maskedPhone ?? member.maskedEmail ?? "—" }}
+            </p>
+            <span class="font-semibold tabular-nums">
+              {{ formatCents(member.totalSpentCents) }}
+            </span>
+          </div>
+          <p class="mt-1 text-xs text-ios-secondary">
+            {{ t("members.table.orders") }} {{ member.orderCount }} ·
+            {{ t("members.table.lastOrder") }}
+            {{ formatRelative(member.lastOrderAt) }}
+          </p>
+          <p
+            v-if="!member.marketingReachable"
+            data-testid="marketing-unreachable"
+            class="badge badge-warning mt-2"
+          >
+            {{ t("members.badges.marketingUnreachable") }}
+          </p>
+        </li>
+      </ul>
+
+      <div v-else class="ui-table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ t("members.table.member") }}</th>
+              <th>{{ t("members.table.contact") }}</th>
+              <th class="text-end">{{ t("members.table.orders") }}</th>
+              <th class="text-end">{{ t("members.table.spent") }}</th>
+              <th>{{ t("members.table.lastOrder") }}</th>
+              <th>{{ t("members.table.firstOrder") }}</th>
+              <th>{{ t("members.table.status") }}</th>
+              <th>
+                <span class="sr-only">{{ t("members.table.actions") }}</span>
               </th>
             </tr>
           </thead>
-          <tbody v-if="loading" class="divide-y divide-gray-100">
-            <tr>
-              <td
-                colspan="8"
-                class="px-6 py-12 text-center text-sm text-ios-secondary"
-                aria-busy="true"
-              >
-                {{ t("common.loading") }}
-              </td>
-            </tr>
-          </tbody>
-          <tbody
-            v-else-if="members.length === 0"
-            class="divide-y divide-gray-100"
-          >
-            <tr>
-              <td colspan="8" class="px-6 py-12 text-center">
-                <UsersIcon class="mx-auto h-10 w-10 text-ios-tertiary" />
-                <p class="mt-3 text-sm font-medium text-ios-text">
-                  {{ t("members.empty.title") }}
-                </p>
-                <p class="mt-1 text-sm text-ios-secondary">
-                  {{ t("members.empty.description") }}
-                </p>
-              </td>
-            </tr>
-          </tbody>
-          <tbody v-else class="divide-y divide-gray-100">
+          <tbody>
             <tr
               v-for="member in members"
               :key="member.memberId"
               :data-testid="`member-row-${member.memberId}`"
               :data-status="member.status"
-              class="cursor-pointer transition-colors duration-200 hover:bg-ios-bg"
+              class="cursor-pointer"
               @click="openMember(member)"
             >
-              <td class="px-6 py-4">
-                <div class="flex items-center gap-3">
-                  <span
-                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-semibold text-ios-blue"
-                    aria-hidden="true"
-                  >
-                    {{ memberInitial(member) }}
-                  </span>
-                  <div>
-                    <p class="text-sm font-medium text-ios-text">
-                      {{ memberName(member) }}
-                    </p>
-                    <p
-                      v-if="!member.marketingReachable"
-                      data-testid="marketing-unreachable"
-                      class="mt-1 inline-block rounded-full bg-orange-50 px-2 py-0.5 text-xs text-ios-orange"
-                    >
-                      {{ t("members.badges.marketingUnreachable") }}
-                    </p>
-                  </div>
-                </div>
+              <td>
+                <p class="font-medium">{{ memberName(member) }}</p>
+                <p
+                  v-if="!member.marketingReachable"
+                  data-testid="marketing-unreachable"
+                  class="badge badge-warning mt-1"
+                >
+                  {{ t("members.badges.marketingUnreachable") }}
+                </p>
               </td>
-              <td class="px-6 py-4 text-sm text-ios-secondary">
+              <td class="text-ios-secondary">
                 <div>{{ member.maskedPhone ?? "—" }}</div>
                 <div>{{ member.maskedEmail ?? "—" }}</div>
               </td>
-              <td class="px-6 py-4 text-sm text-ios-text">
+              <td class="whitespace-nowrap text-end">
                 {{ member.orderCount }}
-                <span class="ml-1 text-xs text-ios-secondary">
+                <span class="block text-xs text-ios-secondary">
                   {{
                     t("members.cancelledCount", {
                       count: member.cancelledOrderCount,
@@ -329,24 +325,21 @@
                   }}
                 </span>
               </td>
-              <td class="px-6 py-4 text-sm tabular-nums text-ios-text">
+              <td class="text-end font-medium">
                 {{ formatCents(member.totalSpentCents) }}
               </td>
-              <td class="px-6 py-4 text-sm text-ios-secondary">
+              <td class="whitespace-nowrap text-ios-secondary">
                 {{ formatRelative(member.lastOrderAt) }}
               </td>
-              <td class="px-6 py-4 text-sm text-ios-secondary">
+              <td class="whitespace-nowrap text-ios-secondary">
                 {{ formatDay(member.firstOrderAt) }}
               </td>
-              <td class="px-6 py-4">
-                <span
-                  class="rounded-full px-2.5 py-0.5 text-xs font-medium"
-                  :class="statusTint(member)"
-                >
+              <td>
+                <span :class="statusBadge(member)">
                   {{ statusLabel(member) }}
                 </span>
               </td>
-              <td class="px-6 py-4 text-right">
+              <td class="text-end">
                 <button
                   type="button"
                   :data-testid="`member-detail-${member.memberId}`"
@@ -361,490 +354,348 @@
         </table>
       </div>
 
-      <!-- 分頁 -->
-      <footer
-        v-if="pagination.total > 0"
-        class="ui-toolbar flex items-center justify-between px-4 py-3 sm:px-6"
+      <ListPagination
+        class="border-t border-ios-separator"
+        :page="page"
+        :pages="pagination.pages"
+        :total="pagination.total"
+        test-id="members"
+        @change="changePage"
+      />
+    </section>
+
+    <AppDialog
+      :open="selectedMember !== null"
+      :title="t('members.detail.title')"
+      size="lg"
+      persistent
+      @close="closeDetail"
+    >
+      <div
+        v-if="selectedMember"
+        data-testid="member-detail-panel"
+        class="divide-y divide-ios-separator [&>*]:py-5 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0"
       >
-        <div class="ui-toolbar flex flex-1 justify-between sm:hidden">
-          <button
-            type="button"
-            :disabled="page === 1"
-            class="btn-secondary"
-            @click="changePage(page - 1)"
-          >
-            {{ t("members.pagination.previous") }}
-          </button>
-          <button
-            type="button"
-            :disabled="page >= pagination.pages"
-            class="btn-secondary"
-            @click="changePage(page + 1)"
-          >
-            {{ t("members.pagination.next") }}
-          </button>
-        </div>
-        <div
-          class="ui-toolbar hidden sm:flex sm:flex-1 sm:items-center sm:justify-between"
+        <p
+          v-if="detailError"
+          data-testid="member-detail-error"
+          class="text-sm text-ios-red"
+          role="alert"
         >
+          {{ detailError }}
+        </p>
+
+        <section>
+          <div class="flex flex-wrap items-center gap-2">
+            <p
+              data-testid="member-detail-name"
+              class="text-base font-semibold [overflow-wrap:anywhere]"
+            >
+              {{ memberName(selectedMember) }}
+            </p>
+            <span :class="statusBadge(selectedMember)">
+              {{ statusLabel(selectedMember) }}
+            </span>
+            <span
+              v-if="!selectedMember.marketingReachable"
+              class="badge badge-warning"
+            >
+              {{ t("members.badges.marketingUnreachable") }}
+            </span>
+          </div>
+
+          <dl class="mt-3 space-y-1 text-sm">
+            <div class="flex gap-3">
+              <dt class="w-16 shrink-0 text-ios-secondary">
+                {{ t("members.reveal.phone") }}
+              </dt>
+              <dd data-testid="member-phone" class="min-w-0 break-all">
+                {{ displayedPhone }}
+              </dd>
+            </div>
+            <div class="flex gap-3">
+              <dt class="w-16 shrink-0 text-ios-secondary">
+                {{ t("members.reveal.email") }}
+              </dt>
+              <dd data-testid="member-email" class="min-w-0 break-all">
+                {{ displayedEmail }}
+              </dd>
+            </div>
+          </dl>
+
+          <div class="mt-3 flex flex-wrap items-center gap-3">
+            <button
+              v-if="!isRevealed"
+              type="button"
+              data-testid="reveal-contact"
+              :disabled="revealLoading || selectedMember.status === 'deleted'"
+              class="btn-secondary"
+              @click="revealContact"
+            >
+              <EyeIcon class="h-4 w-4" aria-hidden="true" />
+              {{
+                revealLoading
+                  ? t("members.reveal.revealing")
+                  : t("members.reveal.action")
+              }}
+            </button>
+            <button
+              v-else
+              type="button"
+              data-testid="mask-contact"
+              class="btn-secondary"
+              @click="clearReveal"
+            >
+              <EyeSlashIcon class="h-4 w-4" aria-hidden="true" />
+              {{ t("members.reveal.hide") }}
+            </button>
+            <p
+              v-if="isRevealed"
+              data-testid="reveal-auto-mask-notice"
+              class="text-xs text-ios-secondary"
+            >
+              {{
+                t("members.reveal.autoMaskNotice", {
+                  minutes: REVEAL_TTL_MINUTES,
+                })
+              }}
+            </p>
+          </div>
+
           <p
-            class="text-sm text-ios-secondary"
-            data-testid="members-pagination-summary"
+            v-if="revealError"
+            data-testid="reveal-error"
+            class="ui-field-error"
+            role="alert"
+          >
+            {{ revealError }}
+          </p>
+        </section>
+
+        <section>
+          <h3 class="text-base font-semibold">
+            {{ t("members.detail.summary") }}
+          </h3>
+          <dl class="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <div v-for="entry in summaryEntries" :key="entry.key">
+              <dt class="text-xs text-ios-secondary">{{ entry.label }}</dt>
+              <dd class="mt-0.5 text-sm font-medium tabular-nums">
+                {{ entry.value }}
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <section>
+          <h3 class="text-base font-semibold">
+            {{ t("members.detail.orders") }}
+          </h3>
+          <p
+            v-if="ordersError"
+            data-testid="member-orders-error"
+            class="ui-field-error"
+            role="alert"
+          >
+            {{ ordersError }}
+          </p>
+          <div
+            v-else-if="ordersLoading && !memberOrders.length"
+            class="mt-3 space-y-2"
+            role="status"
+            :aria-label="t('common.loading')"
+          >
+            <div v-for="n in 3" :key="n" class="ui-skeleton h-10" />
+          </div>
+          <p
+            v-else-if="memberOrders.length === 0"
+            class="mt-3 text-sm text-ios-secondary"
+          >
+            {{ t("members.detail.ordersEmpty") }}
+          </p>
+          <ul v-else class="mt-2 divide-y divide-ios-separator">
+            <li
+              v-for="order in memberOrders"
+              :key="order.orderId"
+              :data-testid="`member-order-${order.orderId}`"
+              class="flex items-center justify-between gap-3 py-2.5"
+            >
+              <div class="min-w-0">
+                <p class="truncate text-sm font-medium">
+                  {{ order.orderNumber }}
+                </p>
+                <p class="text-xs text-ios-secondary">
+                  {{ formatDay(order.createdAt) }}
+                </p>
+              </div>
+              <div class="flex items-center gap-3">
+                <span :class="orderStatusBadge(order.status)">
+                  {{ orderStatusLabel(order.status) }}
+                </span>
+                <span class="text-sm font-medium tabular-nums">
+                  {{ formatCents(order.totalAmountCents) }}
+                </span>
+              </div>
+            </li>
+          </ul>
+          <ListPagination
+            class="!px-0"
+            :page="ordersPage"
+            :pages="ordersPagination.pages"
+            :total="ordersPagination.total"
+            test-id="member-orders"
+            @change="changeOrdersPage"
+          />
+        </section>
+
+        <section>
+          <h3 class="text-base font-semibold">
+            {{ t("members.annotations.title") }}
+          </h3>
+          <p class="mt-1 text-xs text-ios-secondary">
+            {{ t("members.annotations.description") }}
+          </p>
+
+          <label class="label mt-4" for="member-tag-input">
+            {{ t("members.annotations.tagsLabel") }}
+          </label>
+          <div
+            class="flex flex-wrap items-center gap-2"
+            data-testid="member-tag-list"
+          >
+            <span v-for="tag in draft.tags" :key="tag" class="badge !pe-0">
+              {{ tag }}
+              <button
+                type="button"
+                :data-testid="`member-tag-remove-${tag}`"
+                :aria-label="t('members.annotations.tagRemove', { tag })"
+                class="btn-ghost btn-icon"
+                @click="removeTag(tag)"
+              >
+                <XMarkIcon class="h-4 w-4" aria-hidden="true" />
+              </button>
+            </span>
+          </div>
+          <input
+            id="member-tag-input"
+            v-model="tagDraft"
+            data-testid="member-tag-input"
+            type="text"
+            :placeholder="t('members.annotations.tagsPlaceholder')"
+            class="mt-2 w-full"
+            aria-describedby="member-tag-hint"
+            @keydown.enter.prevent="addTag"
+          />
+          <p id="member-tag-hint" class="mt-1 text-xs text-ios-secondary">
+            {{ t("members.annotations.tagsHint") }}
+          </p>
+
+          <label class="label mt-4" for="member-note-input">
+            {{ t("members.annotations.noteLabel") }}
+          </label>
+          <textarea
+            id="member-note-input"
+            v-model="draft.note"
+            data-testid="member-note-input"
+            rows="3"
+            :placeholder="t('members.annotations.notePlaceholder')"
+            class="w-full"
+          ></textarea>
+
+          <div class="mt-3 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              data-testid="member-annotations-save"
+              :disabled="annotationsSaving"
+              class="btn-primary"
+              @click="saveAnnotations"
+            >
+              {{
+                annotationsSaving
+                  ? t("members.annotations.saving")
+                  : t("members.annotations.save")
+              }}
+            </button>
+            <span
+              v-if="annotationsSaved"
+              data-testid="member-annotations-saved"
+              class="text-xs text-ios-green"
+              role="status"
+            >
+              {{ t("members.annotations.saved") }}
+            </span>
+          </div>
+        </section>
+
+        <section>
+          <h3 class="text-base font-semibold">
+            {{ t("members.block.title") }}
+          </h3>
+          <p
+            data-testid="member-block-explain"
+            class="mt-1 text-xs text-ios-secondary"
+          >
+            {{ t("members.block.explain") }}
+          </p>
+
+          <p
+            v-if="selectedMember.isBlocked && selectedMember.blockedReason"
+            data-testid="member-block-current-reason"
+            class="mt-3 text-sm"
           >
             {{
-              t("members.pagination.showing", {
-                start: rangeStart,
-                end: rangeEnd,
-                total: pagination.total,
+              t("members.block.currentReason", {
+                reason: selectedMember.blockedReason,
               })
             }}
           </p>
-          <nav
-            class="flex items-center gap-1"
-            :aria-label="t('members.pagination.label')"
-          >
-            <button
-              type="button"
-              :disabled="page === 1"
-              class="btn-secondary btn-icon"
-              :aria-label="t('members.pagination.previous')"
-              @click="changePage(page - 1)"
-            >
-              <ChevronLeftIcon class="h-4 w-4" />
-            </button>
-            <button
-              v-for="visiblePage in visiblePages"
-              :key="visiblePage"
-              :aria-current="visiblePage === page ? 'page' : undefined"
-              type="button"
-              class="min-w-11 rounded-full px-3 py-1.5 text-sm font-medium transition-colors duration-200"
-              :class="
-                visiblePage === page
-                  ? 'bg-primary-700 text-white'
-                  : 'bg-ios-bg text-ios-text hover:bg-gray-200'
-              "
-              @click="changePage(visiblePage)"
-            >
-              {{ visiblePage }}
-            </button>
-            <button
-              type="button"
-              :disabled="page >= pagination.pages"
-              class="btn-secondary btn-icon"
-              :aria-label="t('members.pagination.next')"
-              @click="changePage(page + 1)"
-            >
-              <ChevronRightIcon class="h-4 w-4" />
-            </button>
-          </nav>
-        </div>
-      </footer>
-    </section>
 
-    <!-- 詳情抽屜 -->
-    <Teleport to="body">
-      <Transition name="sheet">
-        <div
-          v-if="selectedMember"
-          class="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
+          <template v-if="!selectedMember.isBlocked">
+            <label class="label mt-3" for="member-block-reason">
+              {{ t("members.block.reasonLabel") }}
+            </label>
+            <input
+              id="member-block-reason"
+              v-model="blockReasonDraft"
+              data-testid="member-block-reason"
+              type="text"
+              :placeholder="t('members.block.reasonPlaceholder')"
+              class="w-full"
+            />
+          </template>
+
+          <button
+            type="button"
+            data-testid="member-block-toggle"
+            :disabled="blockPending || selectedMember.status === 'deleted'"
+            class="btn-secondary mt-3"
+            :class="selectedMember.isBlocked || 'text-ios-red'"
+            @click="toggleBlocked"
+          >
+            {{ blockButtonLabel }}
+          </button>
+
+          <p
+            v-if="blockError"
+            data-testid="member-block-error"
+            class="ui-field-error"
+            role="alert"
+          >
+            {{ blockError }}
+          </p>
+        </section>
+      </div>
+
+      <template #footer>
+        <button
+          type="button"
+          class="btn-secondary"
+          data-testid="member-detail-close"
+          @click="closeDetail"
         >
-          <div
-            class="absolute inset-0 bg-black/30 backdrop-blur-sm"
-            @click="closeDetail"
-          />
-          <div
-            data-testid="member-detail-panel"
-            class="relative max-h-[90vh] w-full space-y-4 overflow-y-auto rounded-t-3xl bg-ios-bg p-5 sm:max-w-2xl sm:rounded-3xl"
-          >
-            <div class="ui-toolbar flex items-center justify-between">
-              <h2 class="text-base font-semibold text-ios-text">
-                {{ t("members.detail.title") }}
-              </h2>
-              <button
-                type="button"
-                data-testid="member-detail-close"
-                class="btn-secondary btn-icon"
-                :aria-label="t('members.detail.close')"
-                @click="closeDetail"
-              >
-                <XMarkIcon class="h-4 w-4" />
-              </button>
-            </div>
-
-            <p
-              v-if="detailError"
-              data-testid="member-detail-error"
-              class="rounded-2xl bg-ios-red/10 px-4 py-3 text-sm text-ios-red"
-            >
-              {{ detailError }}
-            </p>
-
-            <!-- 身分與聯絡方式 -->
-            <article class="ui-panel p-4">
-              <div class="flex items-center gap-3">
-                <span
-                  class="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-base font-semibold text-ios-blue"
-                  aria-hidden="true"
-                >
-                  {{ memberInitial(selectedMember) }}
-                </span>
-                <div>
-                  <p
-                    data-testid="member-detail-name"
-                    class="text-base font-semibold text-ios-text"
-                  >
-                    {{ memberName(selectedMember) }}
-                  </p>
-                  <div class="mt-1 flex flex-wrap gap-1.5">
-                    <span
-                      class="rounded-full px-2.5 py-0.5 text-xs font-medium"
-                      :class="statusTint(selectedMember)"
-                    >
-                      {{ statusLabel(selectedMember) }}
-                    </span>
-                    <span
-                      v-if="!selectedMember.marketingReachable"
-                      class="rounded-full bg-orange-50 px-2.5 py-0.5 text-xs font-medium text-ios-orange"
-                    >
-                      {{ t("members.badges.marketingUnreachable") }}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <h3 class="mt-4 text-xs font-medium text-ios-secondary">
-                {{ t("members.detail.contact") }}
-              </h3>
-              <dl class="mt-2 space-y-1 text-sm">
-                <div class="flex gap-2">
-                  <dt class="w-16 shrink-0 text-ios-secondary">
-                    {{ t("members.reveal.phone") }}
-                  </dt>
-                  <dd data-testid="member-phone" class="text-ios-text">
-                    {{ displayedPhone }}
-                  </dd>
-                </div>
-                <div class="flex gap-2">
-                  <dt class="w-16 shrink-0 text-ios-secondary">
-                    {{ t("members.reveal.email") }}
-                  </dt>
-                  <dd data-testid="member-email" class="text-ios-text">
-                    {{ displayedEmail }}
-                  </dd>
-                </div>
-              </dl>
-
-              <div class="mt-3 flex flex-wrap items-center gap-3">
-                <button
-                  v-if="!isRevealed"
-                  type="button"
-                  data-testid="reveal-contact"
-                  :disabled="
-                    revealLoading || selectedMember.status === 'deleted'
-                  "
-                  class="btn-primary"
-                  @click="revealContact"
-                >
-                  <EyeIcon class="h-4 w-4" />
-                  {{
-                    revealLoading
-                      ? t("members.reveal.revealing")
-                      : t("members.reveal.action")
-                  }}
-                </button>
-                <button
-                  v-else
-                  type="button"
-                  data-testid="mask-contact"
-                  class="btn-secondary"
-                  @click="clearReveal"
-                >
-                  <EyeSlashIcon class="h-4 w-4" />
-                  {{ t("members.reveal.hide") }}
-                </button>
-                <p
-                  v-if="isRevealed"
-                  data-testid="reveal-auto-mask-notice"
-                  class="text-xs text-ios-secondary"
-                >
-                  {{
-                    t("members.reveal.autoMaskNotice", {
-                      minutes: REVEAL_TTL_MINUTES,
-                    })
-                  }}
-                </p>
-              </div>
-
-              <p
-                v-if="revealError"
-                data-testid="reveal-error"
-                class="mt-3 rounded-xl bg-ios-red/10 px-3 py-2 text-sm text-ios-red"
-                role="alert"
-              >
-                {{ revealError }}
-              </p>
-            </article>
-
-            <!-- 本店消費摘要 -->
-            <article class="ui-panel p-4">
-              <h3 class="text-base font-semibold text-ios-text">
-                {{ t("members.detail.summary") }}
-              </h3>
-              <dl class="mt-3 grid grid-cols-2 gap-4 md:grid-cols-3">
-                <div v-for="entry in summaryEntries" :key="entry.key">
-                  <dt class="text-xs text-ios-secondary">{{ entry.label }}</dt>
-                  <dd
-                    class="mt-0.5 text-sm font-medium tabular-nums text-ios-text"
-                  >
-                    {{ entry.value }}
-                  </dd>
-                </div>
-              </dl>
-            </article>
-
-            <!-- 本店訂單紀錄 -->
-            <article class="ui-panel p-4">
-              <h3 class="text-base font-semibold text-ios-text">
-                {{ t("members.detail.orders") }}
-              </h3>
-              <p
-                v-if="ordersError"
-                data-testid="member-orders-error"
-                class="mt-3 rounded-xl bg-ios-red/10 px-3 py-2 text-sm text-ios-red"
-              >
-                {{ ordersError }}
-              </p>
-              <p
-                v-else-if="ordersLoading"
-                class="mt-3 text-sm text-ios-secondary"
-                aria-busy="true"
-              >
-                {{ t("common.loading") }}
-              </p>
-              <p
-                v-else-if="memberOrders.length === 0"
-                class="mt-3 text-sm text-ios-secondary"
-              >
-                {{ t("members.detail.ordersEmpty") }}
-              </p>
-              <ul v-else class="mt-3 divide-y divide-gray-100">
-                <li
-                  v-for="order in memberOrders"
-                  :key="order.orderId"
-                  :data-testid="`member-order-${order.orderId}`"
-                  class="ui-toolbar flex items-center justify-between gap-3 py-2.5"
-                >
-                  <div>
-                    <p class="text-sm font-medium text-ios-text">
-                      {{ order.orderNumber }}
-                    </p>
-                    <p class="text-xs text-ios-secondary">
-                      {{ formatDay(order.createdAt) }}
-                    </p>
-                  </div>
-                  <div class="flex items-center gap-3">
-                    <span
-                      class="rounded-full bg-ios-bg px-2.5 py-0.5 text-xs font-medium text-ios-secondary"
-                    >
-                      {{ orderStatusLabel(order.status) }}
-                    </span>
-                    <span
-                      class="text-sm font-medium tabular-nums text-ios-text"
-                    >
-                      {{ formatCents(order.totalAmountCents) }}
-                    </span>
-                  </div>
-                </li>
-              </ul>
-              <div
-                v-if="ordersPagination.pages > 1"
-                class="ui-toolbar mt-3 flex items-center justify-between"
-              >
-                <span class="text-xs text-ios-secondary">
-                  {{
-                    t("members.pagination.showing", {
-                      start: ordersRangeStart,
-                      end: ordersRangeEnd,
-                      total: ordersPagination.total,
-                    })
-                  }}
-                </span>
-                <div class="flex gap-2">
-                  <button
-                    type="button"
-                    data-testid="member-orders-prev"
-                    :disabled="ordersPage === 1"
-                    class="btn-secondary btn-sm"
-                    @click="changeOrdersPage(ordersPage - 1)"
-                  >
-                    {{ t("members.pagination.previous") }}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="member-orders-next"
-                    :disabled="ordersPage >= ordersPagination.pages"
-                    class="btn-secondary btn-sm"
-                    @click="changeOrdersPage(ordersPage + 1)"
-                  >
-                    {{ t("members.pagination.next") }}
-                  </button>
-                </div>
-              </div>
-            </article>
-
-            <!-- 本店註記：標籤與備註 -->
-            <article class="ui-panel p-4">
-              <h3 class="text-base font-semibold text-ios-text">
-                {{ t("members.annotations.title") }}
-              </h3>
-              <p class="mt-1 text-xs text-ios-secondary">
-                {{ t("members.annotations.description") }}
-              </p>
-
-              <label
-                class="mt-4 block text-xs font-medium text-ios-secondary"
-                for="member-tag-input"
-              >
-                {{ t("members.annotations.tagsLabel") }}
-              </label>
-              <div
-                class="mt-1.5 flex flex-wrap items-center gap-1.5"
-                data-testid="member-tag-list"
-              >
-                <span
-                  v-for="tag in draft.tags"
-                  :key="tag"
-                  class="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700"
-                >
-                  {{ tag }}
-                  <button
-                    type="button"
-                    :data-testid="`member-tag-remove-${tag}`"
-                    :aria-label="t('members.annotations.tagRemove', { tag })"
-                    class="btn-ghost btn-icon"
-                    @click="removeTag(tag)"
-                  >
-                    <XMarkIcon class="h-3 w-3" />
-                  </button>
-                </span>
-              </div>
-              <input
-                id="member-tag-input"
-                v-model="tagDraft"
-                data-testid="member-tag-input"
-                type="text"
-                :placeholder="t('members.annotations.tagsPlaceholder')"
-                class="mt-2 w-full"
-                @keydown.enter.prevent="addTag"
-              />
-              <p class="mt-1 text-xs text-ios-tertiary">
-                {{ t("members.annotations.tagsHint") }}
-              </p>
-
-              <label
-                class="mt-4 block text-xs font-medium text-ios-secondary"
-                for="member-note-input"
-              >
-                {{ t("members.annotations.noteLabel") }}
-              </label>
-              <textarea
-                id="member-note-input"
-                v-model="draft.note"
-                data-testid="member-note-input"
-                rows="3"
-                :placeholder="t('members.annotations.notePlaceholder')"
-                class="mt-1.5 w-full"
-              ></textarea>
-
-              <div class="mt-3 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  data-testid="member-annotations-save"
-                  :disabled="annotationsSaving"
-                  class="btn-primary"
-                  @click="saveAnnotations"
-                >
-                  {{
-                    annotationsSaving
-                      ? t("members.annotations.saving")
-                      : t("members.annotations.save")
-                  }}
-                </button>
-                <span
-                  v-if="annotationsSaved"
-                  data-testid="member-annotations-saved"
-                  class="text-xs text-green-700"
-                >
-                  {{ t("members.annotations.saved") }}
-                </span>
-              </div>
-            </article>
-
-            <!-- 封鎖標記（危險區） -->
-            <article class="rounded-2xl bg-red-50 p-4">
-              <h3 class="text-base font-semibold text-red-700">
-                {{ t("members.block.title") }}
-              </h3>
-              <p
-                data-testid="member-block-explain"
-                class="mt-1 text-xs text-red-700"
-              >
-                {{ t("members.block.explain") }}
-              </p>
-
-              <p
-                v-if="selectedMember.isBlocked && selectedMember.blockedReason"
-                data-testid="member-block-current-reason"
-                class="mt-3 text-sm text-red-700"
-              >
-                {{
-                  t("members.block.currentReason", {
-                    reason: selectedMember.blockedReason,
-                  })
-                }}
-              </p>
-
-              <template v-if="!selectedMember.isBlocked">
-                <label
-                  class="mt-3 block text-xs font-medium text-red-700"
-                  for="member-block-reason"
-                >
-                  {{ t("members.block.reasonLabel") }}
-                </label>
-                <input
-                  id="member-block-reason"
-                  v-model="blockReasonDraft"
-                  data-testid="member-block-reason"
-                  type="text"
-                  :placeholder="t('members.block.reasonPlaceholder')"
-                  class="mt-1.5 w-full"
-                />
-              </template>
-
-              <button
-                type="button"
-                data-testid="member-block-toggle"
-                :disabled="blockPending || selectedMember.status === 'deleted'"
-                class="btn-ghost mt-3"
-                :class="blockButtonTint"
-                @click="toggleBlocked"
-              >
-                {{ blockButtonLabel }}
-              </button>
-
-              <p
-                v-if="blockError"
-                data-testid="member-block-error"
-                class="mt-3 rounded-xl bg-white px-3 py-2 text-sm text-red-700"
-                role="alert"
-              >
-                {{ blockError }}
-              </p>
-            </article>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
+          {{ t("members.detail.close") }}
+        </button>
+      </template>
+    </AppDialog>
   </div>
 </template>
 
@@ -852,16 +703,19 @@
 import { toLocalDateStr } from "@/utils/dateUtils";
 import { computed, onUnmounted, onMounted, reactive, ref } from "vue";
 import {
-  ArrowPathIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  CurrencyDollarIcon,
+  AdjustmentsHorizontalIcon,
+  ArrowDownTrayIcon,
+  ExclamationTriangleIcon,
   EyeIcon,
   EyeSlashIcon,
-  UserPlusIcon,
+  MagnifyingGlassIcon,
   UsersIcon,
   XMarkIcon,
 } from "@heroicons/vue/24/outline";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import { orderStatusBadge } from "@makanmasak/shared/utils/order-status";
+import ListPagination from "@/components/common/ListPagination.vue";
+import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import { useI18n } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
 import { useCurrency } from "@/composables/useCurrency";
@@ -907,6 +761,8 @@ const KNOWN_ORDER_STATUSES = [
   "cancelled",
 ] as const;
 
+const SORTS: MemberSort[] = ["recent", "spent", "orders", "name"];
+
 type QuickFilter = "all" | "frequent" | "new" | "dormant" | "blocked";
 
 const { t } = useI18n();
@@ -930,6 +786,9 @@ const pagination = ref<Pagination>({
 });
 const page = ref(1);
 const loading = ref(false);
+const loadError = ref(false);
+const showMoreFilters = ref(false);
+const isCompact = useIsCompactViewport();
 
 const filters = reactive({
   search: "",
@@ -939,8 +798,8 @@ const filters = reactive({
   // v-model on <input type="number"> applies the .number modifier implicitly,
   // so these arrive as numbers once typed into and as "" while empty.
   minOrders: "" as string | number,
-  // Written only by the "first-time customer" pill; the advanced filter card
-  // has no input for it (spec §12.2 does not list one).
+  // Written only by the "first-time customer" pill; the filter fields
+  // have no input for it (spec §12.2 does not list one).
   maxOrders: "" as string | number,
   minSpent: "" as string | number,
   lastOrderFrom: "",
@@ -996,29 +855,21 @@ const statCards = computed(() => [
     key: "total",
     label: t("members.stats.total"),
     value: String(stats.value.totalMembers),
-    icon: UsersIcon,
-    tint: "bg-blue-50 text-ios-blue",
   },
   {
     key: "newThisMonth",
     label: t("members.stats.newThisMonth"),
     value: String(stats.value.newThisMonth),
-    icon: UserPlusIcon,
-    tint: "bg-green-50 text-ios-green",
   },
   {
     key: "repeatRate",
     label: t("members.stats.repeatRate"),
     value: `${Math.round(stats.value.repeatRate * 100)}%`,
-    icon: ArrowPathIcon,
-    tint: "bg-orange-50 text-ios-orange",
   },
   {
     key: "avgOrderValue",
     label: t("members.stats.avgOrderValue"),
     value: formatCents(stats.value.avgOrderValueCents),
-    icon: CurrencyDollarIcon,
-    tint: "bg-teal-50 text-teal-700",
   },
 ]);
 
@@ -1030,8 +881,8 @@ const quickFilterPills = computed<{ key: QuickFilter; label: string }[]>(() => [
   { key: "blocked", label: t("members.quickFilters.blocked") },
 ]);
 
-// Derived rather than stored, so the pills can never disagree with the advanced
-// filter card they write into.
+// Derived rather than stored, so the pills can never disagree with the filter
+// fields they write into.
 const activeQuickFilter = computed<QuickFilter>(() => {
   if (filters.blocked === "true") return "blocked";
   if (toOptionalNumber(filters.minOrders) === FREQUENT_MIN_ORDERS)
@@ -1042,38 +893,22 @@ const activeQuickFilter = computed<QuickFilter>(() => {
   return "all";
 });
 
-const rangeStart = computed(() =>
-  pagination.value.total === 0
-    ? 0
-    : (pagination.value.page - 1) * pagination.value.limit + 1,
+// The filters behind the "more" button; a quick filter sets some of them too.
+const activeFilterCount = computed(
+  () =>
+    [
+      filters.tag.trim(),
+      filters.minOrders,
+      filters.maxOrders,
+      filters.minSpent,
+      filters.lastOrderFrom,
+      filters.lastOrderTo,
+      filters.blocked,
+    ].filter((value) => value !== "").length,
 );
-const rangeEnd = computed(() =>
-  Math.min(
-    pagination.value.page * pagination.value.limit,
-    pagination.value.total,
-  ),
+const hasFilters = computed(
+  () => activeFilterCount.value > 0 || filters.search.trim() !== "",
 );
-const ordersRangeStart = computed(() =>
-  ordersPagination.value.total === 0
-    ? 0
-    : (ordersPagination.value.page - 1) * ordersPagination.value.limit + 1,
-);
-const ordersRangeEnd = computed(() =>
-  Math.min(
-    ordersPagination.value.page * ordersPagination.value.limit,
-    ordersPagination.value.total,
-  ),
-);
-
-const visiblePages = computed(() => {
-  const pages: number[] = [];
-  const first = Math.max(1, page.value - 2);
-  const last = Math.min(pagination.value.pages, page.value + 2);
-  for (let candidate = first; candidate <= last; candidate += 1) {
-    pages.push(candidate);
-  }
-  return pages;
-});
 
 const isRevealed = computed(
   () =>
@@ -1168,10 +1003,10 @@ function statusLabel(member: MemberListItem): string {
   return t("members.status.active");
 }
 
-function statusTint(member: MemberListItem): string {
-  if (member.status === "deleted") return "bg-gray-100 text-ios-secondary";
-  if (member.isBlocked) return "bg-red-50 text-ios-red";
-  return "bg-green-50 text-ios-green";
+function statusBadge(member: MemberListItem): string {
+  return member.isBlocked && member.status !== "deleted"
+    ? "badge badge-danger"
+    : "badge";
 }
 
 function dormantCutoff(): string {
@@ -1218,6 +1053,7 @@ async function load(): Promise<void> {
   if (!id) return;
   const request = ++latestLoad;
   loading.value = true;
+  loadError.value = false;
   try {
     const [list, memberStats] = await Promise.all([
       membersService.list(id, buildListParams()),
@@ -1227,6 +1063,8 @@ async function load(): Promise<void> {
     members.value = list.data;
     pagination.value = list.pagination;
     stats.value = memberStats;
+  } catch {
+    if (request === latestLoad) loadError.value = true;
   } finally {
     if (request === latestLoad) loading.value = false;
   }
@@ -1460,22 +1298,6 @@ function clearReveal(): void {
   revealError.value = null;
 }
 
-/**
- * Class names are looked up from a static map, never assembled from a state
- * value. Tailwind's scanner cannot follow `bg-${x}-50`, so a concatenated
- * class is simply never generated and the styling silently does not render.
- */
-const BLOCK_BUTTON_TINT: Record<"block" | "unblock", string> = {
-  block: "bg-red-500 text-white hover:bg-red-700",
-  unblock: "bg-white text-red-700 hover:bg-red-100",
-};
-
-const blockButtonTint = computed(() =>
-  selectedMember.value?.isBlocked
-    ? BLOCK_BUTTON_TINT.unblock
-    : BLOCK_BUTTON_TINT.block,
-);
-
 const blockButtonLabel = computed(() => {
   if (blockPending.value) return t("members.block.blocking");
   return selectedMember.value?.isBlocked
@@ -1531,6 +1353,7 @@ async function saveAnnotations(): Promise<void> {
   annotationsSaving.value = true;
   annotationsSaved.value = false;
   blockError.value = null;
+  addTag(); // a tag typed but not yet entered is part of the save
   try {
     const updated = await membersService.update(id, member.memberId, {
       tags: draft.tags.length > 0 ? [...draft.tags] : null,
@@ -1604,17 +1427,3 @@ onUnmounted(() => {
   clearReveal();
 });
 </script>
-
-<style scoped>
-.sheet-enter-active,
-.sheet-leave-active {
-  transition: all 0.3s ease-out;
-}
-.sheet-enter-from,
-.sheet-leave-to {
-  opacity: 0;
-}
-.sheet-enter-from > div:last-child {
-  transform: translateY(100%);
-}
-</style>

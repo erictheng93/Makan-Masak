@@ -4597,8 +4597,10 @@ const viVN: Messages = {
     subtitle: "Xem những khách hàng đã mua tại cửa hàng này",
     deletedCustomer: "Khách hàng đã xoá",
     unnamedCustomer: "Chưa có tên",
+    loadFailed: "Không tải được danh sách thành viên",
     cancelledCount: "Đã huỷ {count}",
     empty: {
+      filteredTitle: "Không có thành viên phù hợp",
       title: "Chưa có dữ liệu thành viên",
       description:
         "Khách hàng sẽ xuất hiện ở đây sau khi hoàn tất đơn đầu tiên tại cửa hàng này.",
@@ -4627,7 +4629,7 @@ const viVN: Messages = {
       blocked: "Đã chặn",
     },
     filters: {
-      title: "Bộ lọc nâng cao",
+      more: "Thêm bộ lọc",
       sort: "Sắp xếp theo",
       minOrders: "Số đơn tối thiểu",
       minSpent: "Chi tiêu tối thiểu",
@@ -4703,12 +4705,6 @@ const viVN: Messages = {
     },
     actions: {
       detail: "Chi tiết",
-    },
-    pagination: {
-      previous: "Trang trước",
-      next: "Trang sau",
-      showing: "Hiển thị {start} đến {end} trong tổng số {total}",
-      label: "Phân trang",
     },
     detail: {
       title: "Chi tiết thành viên",

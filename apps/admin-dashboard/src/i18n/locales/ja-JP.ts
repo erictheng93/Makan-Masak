@@ -4599,8 +4599,10 @@ const jaJP: Messages = {
     subtitle: "当店で購入履歴のあるお客様を確認できます",
     deletedCustomer: "削除された顧客",
     unnamedCustomer: "氏名の登録なし",
+    loadFailed: "会員データを読み込めませんでした",
     cancelledCount: "キャンセル {count}",
     empty: {
+      filteredTitle: "条件に一致する会員はいません",
       title: "会員データはまだありません",
       description: "お客様が当店で最初の注文を完了すると、ここに表示されます。",
     },
@@ -4627,7 +4629,7 @@ const jaJP: Messages = {
       blocked: "ブロック中",
     },
     filters: {
-      title: "詳細絞り込み",
+      more: "詳細フィルター",
       sort: "並び替え",
       minOrders: "最小注文数",
       minSpent: "最低利用金額",
@@ -4702,12 +4704,6 @@ const jaJP: Messages = {
     },
     actions: {
       detail: "詳細",
-    },
-    pagination: {
-      previous: "前のページ",
-      next: "次のページ",
-      showing: "{total} 件中 {start} 〜 {end} 件を表示",
-      label: "ページ送り",
     },
     detail: {
       title: "会員詳細",

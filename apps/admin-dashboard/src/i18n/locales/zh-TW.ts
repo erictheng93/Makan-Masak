@@ -4590,8 +4590,10 @@ const zhTWCore = {
     subtitle: "查看在本店有消費紀錄的顧客",
     deletedCustomer: "已刪除的顧客",
     unnamedCustomer: "未留姓名",
+    loadFailed: "無法載入會員資料",
     cancelledCount: "取消 {count}",
     empty: {
+      filteredTitle: "沒有符合條件的會員",
       title: "尚無會員資料",
       description: "顧客在本店完成第一筆訂單後就會出現在這裡。",
     },
@@ -4618,7 +4620,7 @@ const zhTWCore = {
       blocked: "已封鎖",
     },
     filters: {
-      title: "進階篩選",
+      more: "更多篩選",
       sort: "排序方式",
       minOrders: "最少訂單數",
       minSpent: "最低消費金額",
@@ -4693,12 +4695,6 @@ const zhTWCore = {
     },
     actions: {
       detail: "詳情",
-    },
-    pagination: {
-      previous: "上一頁",
-      next: "下一頁",
-      showing: "顯示第 {start} 到 {end} 筆，共 {total} 筆",
-      label: "分頁",
     },
     detail: {
       title: "會員詳情",

@@ -4591,8 +4591,10 @@ const enUS: Messages = {
     subtitle: "Customers who have ordered at this restaurant",
     deletedCustomer: "Deleted customer",
     unnamedCustomer: "No name on file",
+    loadFailed: "Could not load members",
     cancelledCount: "{count} cancelled",
     empty: {
+      filteredTitle: "No members match these filters",
       title: "No members yet",
       description:
         "A customer appears here once they complete their first order at this restaurant.",
@@ -4620,7 +4622,7 @@ const enUS: Messages = {
       blocked: "Blocked",
     },
     filters: {
-      title: "Advanced filters",
+      more: "More filters",
       sort: "Sort by",
       minOrders: "Minimum orders",
       minSpent: "Minimum spend",
@@ -4696,12 +4698,6 @@ const enUS: Messages = {
     },
     actions: {
       detail: "Details",
-    },
-    pagination: {
-      previous: "Previous",
-      next: "Next",
-      showing: "Showing {start} to {end} of {total}",
-      label: "Pagination",
     },
     detail: {
       title: "Member details",

@@ -4470,8 +4470,10 @@ const zhCN: Messages = {
     subtitle: "查看在本店有消费记录的顾客",
     deletedCustomer: "已删除的顾客",
     unnamedCustomer: "未留姓名",
+    loadFailed: "无法加载会员资料",
     cancelledCount: "取消 {count}",
     empty: {
+      filteredTitle: "没有符合条件的会员",
       title: "暂无会员数据",
       description: "顾客在本店完成第一笔订单后就会出现在这里。",
     },
@@ -4498,7 +4500,7 @@ const zhCN: Messages = {
       blocked: "已屏蔽",
     },
     filters: {
-      title: "高级筛选",
+      more: "更多筛选",
       sort: "排序方式",
       minOrders: "最少订单数",
       minSpent: "最低消费金额",
@@ -4573,12 +4575,6 @@ const zhCN: Messages = {
     },
     actions: {
       detail: "详情",
-    },
-    pagination: {
-      previous: "上一页",
-      next: "下一页",
-      showing: "显示第 {start} 到 {end} 条，共 {total} 条",
-      label: "分页",
     },
     detail: {
       title: "会员详情",
