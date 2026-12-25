@@ -1,126 +1,168 @@
 <template>
-  <div class="customer-shell min-h-screen bg-ios-bg text-ios-text">
-    <main class="max-w-md mx-auto px-4 py-8 space-y-5">
-      <h1 class="text-2xl font-semibold text-ios-text">
-        {{ t("waitingList.ticket.title") }}
-      </h1>
-      <section class="ui-panel p-6 animate-slide-up">
-        <div v-if="isLoading && !ticket" class="py-12 text-center">
-          <div
-            class="mx-auto mb-4 h-10 w-10 rounded-full border-2 border-ios-blue/20 border-t-ios-blue animate-spin"
-          />
-          <p class="text-ios-secondary">
-            {{ t("waitingList.ticket.loading") }}
-          </p>
-        </div>
+  <div class="customer-shell min-h-screen bg-ios-bg">
+    <AppBar
+      :title="t('waitingList.ticket.title')"
+      :subtitle="shop?.name"
+      @back="goToShop"
+    />
 
-        <div v-else-if="error && !ticket" class="py-12 text-center">
-          <XCircleIcon class="mx-auto mb-4 h-12 w-12 text-ios-red" />
-          <p class="font-medium text-ios-text">
-            {{ t("waitingList.errors.ticketLoadFailed") }}
-          </p>
-          <RouterLink
-            :to="`/r/${props.restaurantId}/wait-list`"
-            class="ui-link mt-4"
-          >
-            {{ t("waitingList.join.lookup") }}
-          </RouterLink>
-        </div>
+    <main class="mx-auto w-full max-w-md space-y-6 px-4 py-6">
+      <div v-if="!ticket && !error" aria-busy="true">
+        <p class="sr-only">{{ t("waitingList.ticket.loading") }}</p>
+        <div class="ui-skeleton h-72" />
+      </div>
 
-        <div v-else-if="ticket" class="space-y-6">
-          <div class="text-center">
-            <p class="text-sm text-ios-secondary">
-              {{ t("waitingList.ticket.queueNumber") }}
-            </p>
-            <p
-              data-testid="queue-number"
-              class="mt-2 text-7xl font-bold tracking-wider text-ios-text"
+      <div v-else-if="!ticket" class="ui-panel ui-empty-state" role="alert">
+        <ExclamationTriangleIcon aria-hidden="true" />
+        <h2>{{ t("waitingList.errors.ticketLoadFailed") }}</h2>
+        <p>{{ t("waitingList.errors.ticketLoadHint") }}</p>
+        <button
+          type="button"
+          class="btn-primary"
+          :disabled="isLoading"
+          @click="retry"
+        >
+          {{ t("common.retry") }}
+        </button>
+        <RouterLink
+          :to="`/r/${props.restaurantId}/wait-list`"
+          class="ui-link inline-flex min-h-11 items-center"
+        >
+          {{ t("waitingList.join.lookup") }}
+        </RouterLink>
+      </div>
+
+      <template v-else>
+        <section class="ui-panel overflow-hidden text-center">
+          <div aria-live="polite">
+            <div
+              v-if="isCalled"
+              data-testid="called-notice"
+              class="bg-primary-600 px-4 py-6 text-white"
             >
-              {{ ticket.queueDisplay }}
-            </p>
-            <p
-              data-testid="ticket-status"
-              role="status"
-              aria-live="polite"
-              :class="[
-                'mt-4 text-lg font-semibold transition-colors duration-200 ease-out',
-                statusColorClass,
-              ]"
-            >
-              {{ statusLabel }}
-            </p>
-          </div>
-
-          <div class="grid grid-cols-2 gap-3">
-            <div class="rounded-2xl bg-ios-bg p-4">
-              <p class="text-xs text-ios-secondary">
-                {{ t("waitingList.ticket.partiesAhead") }}
-              </p>
-              <p
-                data-testid="parties-ahead"
-                aria-live="polite"
-                class="mt-1 text-2xl font-semibold text-ios-text"
-              >
-                {{ ticket.partiesAhead }}
-              </p>
-            </div>
-            <div class="rounded-2xl bg-ios-bg p-4">
-              <p class="text-xs text-ios-secondary">
-                {{ t("waitingList.ticket.estimatedWait") }}
-              </p>
-              <p class="mt-1 text-2xl font-semibold text-ios-text">
+              <BellAlertIcon class="mx-auto h-10 w-10" aria-hidden="true" />
+              <h2 class="mt-2 text-4xl font-bold">
+                {{ t("waitingList.ticket.calledTitle") }}
+              </h2>
+              <p v-if="ticket.table" class="mt-2 text-2xl font-semibold">
                 {{
-                  tWithParams("waitingList.minutesShort", {
-                    minutes: ticket.estimatedWaitMinutes ?? "-",
+                  tWithParams("waitingList.ticket.calledTable", {
+                    table: ticket.table.number,
+                  })
+                }}
+              </p>
+              <p v-if="calledUntil" class="mt-1 text-base">
+                {{
+                  tWithParams("waitingList.ticket.calledUntil", {
+                    time: calledUntil,
                   })
                 }}
               </p>
             </div>
           </div>
 
-          <div class="space-y-3 text-sm">
-            <div class="flex justify-between gap-4">
-              <span class="text-ios-secondary">{{
-                t("waitingList.form.name")
-              }}</span>
-              <span class="font-medium text-ios-text">{{
-                ticket.customerName
-              }}</span>
+          <div class="space-y-4 p-4 sm:p-6">
+            <span
+              data-testid="ticket-status"
+              role="status"
+              :class="statusBadge"
+              >{{ statusLabel }}</span
+            >
+            <div>
+              <p class="text-sm text-ios-secondary">
+                {{ t("waitingList.ticket.queueNumber") }}
+              </p>
+              <p
+                data-testid="queue-number"
+                class="text-7xl font-bold tabular-nums"
+              >
+                {{ ticket.queueDisplay }}
+              </p>
             </div>
-            <div class="flex justify-between gap-4">
-              <span class="text-ios-secondary">{{
-                t("waitingList.form.partySize")
-              }}</span>
-              <span class="font-medium text-ios-text">{{
+
+            <div v-if="isWaiting" aria-live="polite">
+              <p data-testid="parties-ahead" class="text-3xl font-semibold">
+                {{
+                  ticket.partiesAhead > 0
+                    ? tWithParams("waitingList.ticket.aheadCount", {
+                        count: ticket.partiesAhead,
+                      })
+                    : t("waitingList.ticket.nextUp")
+                }}
+              </p>
+              <p
+                v-if="ticket.estimatedWaitMinutes != null"
+                class="mt-1 text-lg text-ios-secondary"
+              >
+                {{
+                  tWithParams("waitingList.join.waitAbout", {
+                    minutes: ticket.estimatedWaitMinutes,
+                  })
+                }}
+              </p>
+            </div>
+
+            <p
+              v-if="isConfirmed && ticket.table"
+              class="text-3xl font-semibold"
+            >
+              {{
+                tWithParams("waitingList.ticket.calledTable", {
+                  table: ticket.table.number,
+                })
+              }}
+            </p>
+
+            <p v-if="sentence" class="text-base">{{ sentence }}</p>
+
+            <p class="text-sm text-ios-secondary">
+              {{ ticket.customerName }} ·
+              {{
                 tWithParams("waitingList.form.partySizeOption", {
                   size: ticket.partySize,
                 })
-              }}</span>
-            </div>
+              }}
+            </p>
           </div>
+        </section>
 
-          <p
-            v-if="showPaidPreOrderNotice"
-            data-testid="paid-preorder-notice"
-            role="status"
-            class="rounded-2xl bg-ios-orange-soft p-4 text-sm text-ios-orange-deep"
+        <p v-if="error" role="status" class="text-sm text-ios-orange">
+          {{ t("waitingList.errors.refreshFailed") }}
+        </p>
+
+        <p
+          v-if="showPaidPreOrderNotice"
+          data-testid="paid-preorder-notice"
+          role="status"
+          class="rounded-2xl bg-ios-orange-soft p-4 text-sm text-ios-orange-deep"
+        >
+          {{ t("waitingList.ticket.paidPreOrderNotice") }}
+        </p>
+
+        <p
+          v-if="actionMessage"
+          data-testid="action-message"
+          role="alert"
+          class="ui-field-error text-center"
+        >
+          {{ actionMessage }}
+        </p>
+
+        <div class="flex flex-col gap-3">
+          <button
+            v-if="isCalled"
+            data-testid="confirm-arrival-button"
+            class="btn-primary btn-lg w-full"
+            type="button"
+            :disabled="isActing"
+            @click="handleConfirmArrival"
           >
-            {{ t("waitingList.ticket.paidPreOrderNotice") }}
-          </p>
-
-          <p
-            v-if="actionMessage"
-            data-testid="action-message"
-            class="text-sm text-ios-red"
-          >
-            {{ actionMessage }}
-          </p>
-
-          <div class="space-y-3">
+            {{ t("waitingList.ticket.confirmArrival") }}
+          </button>
+          <template v-if="!isTerminal">
             <button
-              v-if="canPreOrder"
               data-testid="preorder-button"
-              class="btn-primary btn-lg w-full"
+              class="btn-secondary btn-lg w-full"
               type="button"
               :disabled="isActing"
               @click="handlePreOrder"
@@ -128,54 +170,50 @@
               {{ t("waitingList.ticket.preOrder") }}
             </button>
             <button
-              v-if="canConfirmArrival"
-              data-testid="confirm-arrival-button"
-              class="btn-primary btn-lg w-full"
-              type="button"
-              :disabled="isActing"
-              @click="handleConfirmArrival"
-            >
-              {{ t("waitingList.ticket.confirmArrival") }}
-            </button>
-            <button
-              v-if="canCancel"
               data-testid="cancel-ticket-button"
-              class="btn-secondary btn-lg text-ios-red w-full"
+              class="btn-ghost text-ios-red self-center"
               type="button"
               :disabled="isActing"
               @click="handleCancel"
             >
               {{ t("waitingList.ticket.cancel") }}
             </button>
-            <template v-if="isTerminal">
-              <button
-                data-testid="rejoin-queue-button"
-                class="btn-primary btn-lg w-full"
-                type="button"
-                @click="handleRejoin"
-              >
-                {{ t("waitingList.ticket.rejoin") }}
-              </button>
-              <button
-                data-testid="back-home-button"
-                class="btn-secondary btn-lg w-full"
-                type="button"
-                @click="handleBackHome"
-              >
-                {{ t("waitingList.ticket.backHome") }}
-              </button>
-            </template>
-          </div>
+          </template>
+          <template v-else>
+            <button
+              data-testid="rejoin-queue-button"
+              class="btn-lg w-full"
+              :class="isSeated ? 'btn-secondary' : 'btn-primary'"
+              type="button"
+              @click="handleRejoin"
+            >
+              {{ t("waitingList.ticket.rejoin") }}
+            </button>
+            <button
+              data-testid="back-home-button"
+              class="btn-lg w-full"
+              :class="isSeated ? 'btn-primary' : 'btn-secondary'"
+              type="button"
+              @click="handleBackHome"
+            >
+              {{ t("waitingList.ticket.backHome") }}
+            </button>
+          </template>
         </div>
-      </section>
+      </template>
     </main>
   </div>
 </template>
-
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
-import { XCircleIcon } from "@heroicons/vue/24/outline";
+import {
+  BellAlertIcon,
+  ExclamationTriangleIcon,
+} from "@heroicons/vue/24/outline";
+import AppBar from "@/components/AppBar.vue";
+import { useShopInfo } from "@/composables/useShopInfo";
+import { formatShopTime } from "@/utils/shop-time";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useI18n } from "@/composables/useI18n";
 import {
@@ -192,7 +230,8 @@ const props = defineProps<{
 }>();
 
 const router = useRouter();
-const { t, tWithParams } = useI18n();
+const { t, tWithParams, currentLanguage } = useI18n();
+const shop = useShopInfo(props.restaurantId);
 const { confirm: confirmModal } = useConfirmModal();
 const { ticket, isLoading, error, isTerminal, refetch } = useWaitingTicket(
   props.ticketId,
@@ -206,32 +245,51 @@ const statusLabel = computed(() =>
     : t("waitingList.status.unknown"),
 );
 
-const statusColorClass = computed(() => {
-  switch (ticket.value?.status) {
+const status = computed(() => ticket.value?.status);
+const isWaiting = computed(() => status.value === WaitingStatus.WAITING);
+const isCalled = computed(() => status.value === WaitingStatus.CALLED);
+const isConfirmed = computed(() => status.value === WaitingStatus.CONFIRMED);
+const isSeated = computed(() => status.value === WaitingStatus.SEATED);
+
+const statusBadge = computed(() => {
+  switch (status.value) {
     case WaitingStatus.CALLED:
-      return "text-ios-green animate-pulse";
-    case WaitingStatus.EXPIRED:
-      return "text-ios-red";
+    case WaitingStatus.CONFIRMED:
+      return "badge badge-info";
     case WaitingStatus.SEATED:
-      return "text-ios-green";
-    case WaitingStatus.CANCELLED:
-      return "text-ios-secondary";
+      return "badge badge-success";
+    case WaitingStatus.EXPIRED:
+    case WaitingStatus.NO_SHOW:
+      return "badge badge-danger";
     default:
-      return "text-ios-secondary";
+      return "badge";
   }
 });
 
-const canCancel = computed(
-  () => !!ticket.value && !isTerminalWaitingStatus(ticket.value.status),
+// What happens next, or what the ended ticket means.
+const sentence = computed(() => {
+  if (isWaiting.value) {
+    return tWithParams("waitingList.ticket.smsHint", {
+      phone: ticket.value?.customerPhone,
+    });
+  }
+  if (status.value === WaitingStatus.CONFIRMED) {
+    return t("waitingList.ticket.confirmedHint");
+  }
+  return isTerminal.value ? t(`waitingList.ticket.ended.${status.value}`) : "";
+});
+
+const calledUntil = computed(() =>
+  ticket.value?.timeoutAt
+    ? formatShopTime(
+        ticket.value.timeoutAt,
+        currentLanguage?.value ?? "zh-TW",
+        shop.value?.timezone,
+      )
+    : "",
 );
 
-const canConfirmArrival = computed(
-  () => ticket.value?.status === WaitingStatus.CALLED,
-);
-
-const canPreOrder = computed(
-  () => !!ticket.value && !isTerminalWaitingStatus(ticket.value.status),
-);
+const retry = () => void refetch().catch(() => undefined);
 
 // The ticket ended but the paid pre-order did not.
 const showPaidPreOrderNotice = computed(
@@ -246,15 +304,16 @@ const handleCancel = async () => {
     return;
   }
 
-  if (
-    ticket.value.hasPaidPreOrder &&
-    !(await confirmModal({
-      type: "warning",
-      title: t("waitingList.ticket.cancel"),
-      message: t("waitingList.ticket.paidPreOrderNotice"),
-      confirmLabel: t("waitingList.ticket.cancelAnyway"),
-    }))
-  ) {
+  const confirmed = await confirmModal({
+    type: "danger",
+    title: t("waitingList.ticket.cancel"),
+    message: ticket.value.hasPaidPreOrder
+      ? t("waitingList.ticket.paidPreOrderNotice")
+      : t("waitingList.ticket.cancelMessage"),
+    confirmLabel: t("waitingList.ticket.cancelAnyway"),
+    cancelLabel: t("waitingList.ticket.keep"),
+  });
+  if (!confirmed) {
     return;
   }
 
@@ -297,6 +356,13 @@ const handleConfirmArrival = async () => {
 
 const handleRejoin = () => {
   void router.push(`/r/${props.restaurantId}/wait-list`);
+};
+
+const goToShop = () => {
+  void router.push({
+    name: "ShopMenu",
+    params: { restaurantId: props.restaurantId },
+  });
 };
 
 const handleBackHome = () => {
