@@ -1,139 +1,134 @@
 <template>
-  <div class="space-y-4">
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-      <div class="relative sm:w-80">
-        <select
-          v-model="selectedRestaurantId"
-          class="w-full"
-          @change="loadUsage"
+  <div class="space-y-6">
+    <div class="ui-toolbar">
+      <select
+        v-model="selectedRestaurantId"
+        class="min-w-0 flex-1 sm:max-w-80"
+        :aria-label="t('usage.selectRestaurant')"
+        @change="loadUsage"
+      >
+        <option value="">{{ t("usage.selectRestaurant") }}</option>
+        <option
+          v-for="sub in subscriptions"
+          :key="sub.restaurantId"
+          :value="sub.restaurantId"
         >
-          <option value="">{{ t("usage.selectRestaurant") }}</option>
-          <option
-            v-for="sub in subscriptions"
-            :key="sub.restaurantId"
-            :value="sub.restaurantId"
-          >
-            {{ sub.restaurantId }} · {{ sub.planTier }}
-          </option>
-        </select>
-        <ChevronDown
-          class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ios-secondary"
-        />
-      </div>
+          {{ sub.restaurantName || sub.restaurantId }} ·
+          {{ t(`billing.tier.${sub.planTier}`) }}
+        </option>
+      </select>
       <button
-        class="btn-primary"
+        type="button"
+        class="btn-secondary"
         :disabled="!selectedRestaurantId || isLoading"
         @click="loadUsage"
       >
-        <RefreshCw class="h-4 w-4" :class="{ 'animate-spin': isLoading }" />
+        <RefreshCw class="h-4 w-4" aria-hidden="true" />
         {{ t("usage.refresh") }}
       </button>
     </div>
 
-    <div
-      v-if="!selectedRestaurantId"
-      class="ui-panel p-10 text-center text-sm text-ios-secondary"
-    >
-      {{ t("usage.emptyPrompt") }}
+    <div v-if="!selectedRestaurantId" class="ui-panel ui-empty-state">
+      <Gauge aria-hidden="true" />
+      <p>{{ t("usage.emptyPrompt") }}</p>
     </div>
 
     <div
       v-else-if="isLoading"
-      class="ui-panel flex items-center justify-center py-16"
+      class="space-y-3"
+      role="status"
+      :aria-label="t('common.loading')"
     >
-      <div
-        class="h-8 w-8 animate-spin rounded-full border-2 border-ios-blue border-t-transparent"
-      />
+      <div v-for="n in 4" :key="n" class="ui-skeleton h-16" />
     </div>
 
-    <div v-else-if="errorMessage" class="ui-panel p-8 text-center">
-      <AlertCircle class="mx-auto mb-3 h-10 w-10 text-ios-red" />
-      <p class="text-sm font-medium text-ios-text">{{ errorMessage }}</p>
+    <div v-else-if="errorMessage" role="alert" class="ui-panel ui-empty-state">
+      <AlertCircle aria-hidden="true" />
+      <p>{{ errorMessage }}</p>
+      <button type="button" class="btn-secondary" @click="loadUsage">
+        {{ t("common.retry") }}
+      </button>
     </div>
 
     <template v-else>
-      <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        <div
+      <ul class="ui-panel divide-y divide-ios-separator">
+        <li
           v-for="meter in currentMeters"
           :key="meter.meterKey"
-          class="ui-panel p-4"
+          class="px-4 py-3"
         >
-          <div class="mb-3 flex items-center justify-between gap-3">
-            <div>
-              <p class="text-sm font-semibold text-ios-text">
-                {{ meterLabel(meter.meterKey) }}
-              </p>
-              <p class="font-mono text-xs text-ios-secondary">
-                {{ meter.meterKey }}
-              </p>
-            </div>
-            <span class="text-sm font-semibold text-ios-text">
-              {{ formatQuantity(meter.meterKey, meter.total) }}
+          <div class="flex items-baseline justify-between gap-3 text-sm">
+            <span class="font-medium">{{ meterLabel(meter.meterKey) }}</span>
+            <span
+              class="tabular-nums"
+              :class="
+                (meter.percentage ?? 0) >= 1
+                  ? 'font-semibold text-ios-red'
+                  : 'text-ios-secondary'
+              "
+            >
+              {{
+                meter.hardLimit
+                  ? limitLabel(meter)
+                  : formatQuantity(meter.meterKey, meter.total)
+              }}
             </span>
           </div>
-          <div class="h-2 overflow-hidden rounded-full bg-ios-separator">
+          <div
+            v-if="meter.hardLimit"
+            class="mt-2 h-1.5 overflow-hidden rounded-full bg-ios-bg"
+          >
             <div
-              class="h-full rounded-full transition-all"
-              :class="barClass(meter.percentage)"
+              class="h-full rounded-full bg-ios-blue"
               :style="{ width: barWidth(meter.percentage) }"
             />
           </div>
-          <p class="mt-2 text-xs text-ios-secondary">
-            {{ limitLabel(meter) }}
+          <p v-else class="mt-1 text-xs text-ios-secondary">
+            {{ t("usage.noLimit") }}
           </p>
-        </div>
-      </div>
+        </li>
+      </ul>
 
-      <div class="ui-panel p-4">
-        <div class="mb-3 flex items-center justify-between">
-          <h2 class="text-sm font-semibold text-ios-text">
-            {{ t("usage.recentEvents") }}
-          </h2>
+      <section class="ui-panel">
+        <div class="ui-toolbar justify-between p-4">
+          <h2 class="text-base font-semibold">{{ t("usage.recentEvents") }}</h2>
           <span class="text-xs text-ios-secondary">
             {{ t("usage.eventsCount", { count: eventsTotal }) }}
           </span>
         </div>
-        <div class="overflow-x-auto">
-          <table class="min-w-full text-left text-sm">
+        <p
+          v-if="events.length === 0"
+          class="px-4 pb-4 text-sm text-ios-secondary"
+        >
+          {{ t("usage.noEvents") }}
+        </p>
+        <div v-else class="ui-table-scroll">
+          <table>
             <thead>
-              <tr
-                class="border-b border-ios-separator text-xs text-ios-secondary"
-              >
-                <th class="py-2 pr-4 font-medium">
-                  {{ t("usage.columnTime") }}
-                </th>
-                <th class="py-2 pr-4 font-medium">
-                  {{ t("usage.columnMeter") }}
-                </th>
-                <th class="py-2 pr-4 font-medium">
-                  {{ t("usage.columnQuantity") }}
-                </th>
-                <th class="py-2 font-medium">{{ t("usage.columnStatus") }}</th>
+              <tr>
+                <th>{{ t("usage.columnTime") }}</th>
+                <th>{{ t("usage.columnMeter") }}</th>
+                <th class="text-end">{{ t("usage.columnQuantity") }}</th>
+                <th>{{ t("usage.columnStatus") }}</th>
               </tr>
             </thead>
             <tbody>
-              <tr
-                v-for="event in events"
-                :key="event.id"
-                class="border-b border-ios-bg text-ios-text"
-              >
-                <td class="py-2 pr-4 whitespace-nowrap">
+              <tr v-for="event in events" :key="event.id">
+                <td class="whitespace-nowrap">
                   {{ formatDate(event.occurredAt) }}
                 </td>
-                <td class="py-2 pr-4 font-mono text-xs">
-                  {{ event.meterKey }}
+                <td class="whitespace-nowrap">
+                  {{ meterLabel(event.meterKey) }}
                 </td>
-                <td class="py-2 pr-4">
+                <td class="text-end">
                   {{ formatQuantity(event.meterKey, event.quantity) }}
                 </td>
-                <td class="py-2">
+                <td>
                   <span
-                    class="rounded-full px-2 py-1 text-xs"
-                    :class="
-                      event.aggregatedAt
-                        ? 'bg-ios-green/10 text-ios-green'
-                        : 'bg-ios-orange/10 text-ios-orange'
-                    "
+                    :class="[
+                      'badge',
+                      event.aggregatedAt ? 'badge-success' : 'badge-warning',
+                    ]"
                   >
                     {{
                       event.aggregatedAt
@@ -143,22 +138,17 @@
                   </span>
                 </td>
               </tr>
-              <tr v-if="events.length === 0">
-                <td class="py-8 text-center text-ios-secondary" colspan="4">
-                  {{ t("usage.noEvents") }}
-                </td>
-              </tr>
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import { AlertCircle, ChevronDown, RefreshCw } from "lucide-vue-next";
+import { AlertCircle, Gauge, RefreshCw } from "lucide-vue-next";
 import {
   subscriptionService,
   type MeterKey,
@@ -242,22 +232,15 @@ function formatQuantity(meterKey: MeterKey, value: number) {
 }
 
 function limitLabel(meter: UsageMeterProgress) {
-  if (!meter.hardLimit) return t("usage.noLimit");
   return `${formatQuantity(meter.meterKey, meter.total)} / ${formatQuantity(
     meter.meterKey,
-    meter.hardLimit,
+    meter.hardLimit ?? 0,
   )}`;
 }
 
 function barWidth(percentage: number | null) {
   if (percentage === null) return "0%";
   return `${Math.min(100, Math.round(percentage * 100))}%`;
-}
-
-function barClass(percentage: number | null) {
-  if (percentage !== null && percentage >= 1) return "bg-ios-red";
-  if (percentage !== null && percentage >= 0.8) return "bg-ios-orange";
-  return "bg-ios-green";
 }
 
 function formatDate(ms: number) {

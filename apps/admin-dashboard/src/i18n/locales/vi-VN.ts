@@ -6539,7 +6539,9 @@ const viVN: Messages = {
         "Đã lên lịch hạ cấp xuống gói {plan}, nhưng vẫn còn ca thu ngân chưa đóng. Việc hạ cấp chỉ có hiệu lực sau khi đóng ca.",
       cancel: "Hủy hạ cấp",
       cancelTitle: "Hủy việc hạ cấp đã lên lịch?",
-      cancelMessage: "Bạn sẽ tiếp tục dùng gói hiện tại.",
+      keep: "Giữ lịch hạ gói",
+      cancelMessage:
+        "Việc chuyển sang {plan} đã hẹn vào {date} sẽ bị huỷ, bạn tiếp tục dùng gói hiện tại.",
       cancelled: "Đã hủy hạ cấp",
       badge: "Có hiệu lực vào {date}",
     },
