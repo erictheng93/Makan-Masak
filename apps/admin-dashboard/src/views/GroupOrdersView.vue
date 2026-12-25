@@ -1,913 +1,638 @@
 <template>
   <div class="ui-page">
-    <!-- 標題區域 -->
-    <div class="ui-page-heading">
-      <div>
-        <h1>
-          {{ t("groupOrders.title") }}
-        </h1>
-        <p>
-          {{ t("groupOrders.subtitle") }}
-        </p>
-      </div>
-      <div class="ui-toolbar">
-        <!-- 即時統計 -->
-        <div class="bg-blue-100 px-3 py-2 rounded-lg">
-          <p class="text-sm text-blue-800 font-medium whitespace-nowrap">
-            {{ t("groupOrders.activeOrders") }}: {{ activeGroupOrders }}
-          </p>
-          <p class="text-xs text-blue-700 whitespace-nowrap">
-            {{ t("groupOrders.totalOrders") }}: {{ totalGroupOrders }}
-          </p>
-        </div>
-
-        <!-- 功能按鈕 -->
+    <header class="ui-page-heading">
+      <h1>{{ t("groupOrders.title") }}</h1>
+      <div class="flex flex-wrap gap-2">
         <button
+          type="button"
+          class="btn-secondary"
+          @click="exportGroupOrderReport"
+        >
+          <ArrowDownTrayIcon class="h-4 w-4" aria-hidden="true" />
+          {{ t("groupOrders.exportReport") }}
+        </button>
+        <button type="button" class="btn-secondary" @click="generateShareCode">
+          {{ t("groupOrders.generateShareCode") }}
+        </button>
+        <button
+          type="button"
           class="btn-primary"
           data-testid="open-create-group-order"
           @click="createGroupOrder"
         >
           {{ t("groupOrders.createOrder") }}
         </button>
-
-        <button class="btn-primary" @click="generateShareCode">
-          {{ t("groupOrders.generateShareCode") }}
-        </button>
       </div>
-    </div>
+      <p>{{ t("groupOrders.subtitle") }}</p>
+    </header>
 
-    <!-- 統計卡片 -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-      <div class="ui-panel p-3 sm:p-6">
-        <div class="flex items-center gap-3">
-          <div class="p-2 sm:p-3 rounded-full bg-green-100 flex-shrink-0">
-            <UserGroupIcon class="h-5 w-5 sm:h-6 sm:w-6 text-green-700" />
-          </div>
-          <div class="min-w-0">
-            <p class="text-xs sm:text-sm font-medium text-gray-500 truncate">
-              {{ t("groupOrders.activeOrders") }}
-            </p>
-            <p class="text-xl sm:text-2xl font-semibold text-gray-900">
-              {{ activeGroupOrders }}
-            </p>
-          </div>
-        </div>
+    <dl class="ui-stat-strip">
+      <div v-for="stat in statCells" :key="stat.label" class="ui-stat">
+        <dt>{{ stat.label }}</dt>
+        <dd class="ui-stat-value">{{ stat.value }}</dd>
       </div>
+    </dl>
 
-      <div class="ui-panel p-3 sm:p-6">
-        <div class="flex items-center gap-3">
-          <div class="p-2 sm:p-3 rounded-full bg-blue-100 flex-shrink-0">
-            <CurrencyDollarIcon class="h-5 w-5 sm:h-6 sm:w-6 text-blue-700" />
+    <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-3">
+      <section class="ui-panel xl:col-span-2">
+        <h2 class="px-4 pt-4 text-base font-semibold">
+          {{ t("groupOrders.orderList") }}
+        </h2>
+        <div class="ui-toolbar p-4">
+          <div class="relative min-w-48 flex-1">
+            <MagnifyingGlassIcon
+              class="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-ios-tertiary"
+              aria-hidden="true"
+            />
+            <input
+              v-model="searchQuery"
+              type="search"
+              :placeholder="t('groupOrders.searchPlaceholder')"
+              :aria-label="t('groupOrders.searchPlaceholder')"
+              class="w-full pl-10"
+            />
           </div>
-          <div class="min-w-0">
-            <p class="text-xs sm:text-sm font-medium text-gray-500 truncate">
-              {{ t("groupOrders.avgOrderValue") }}
-            </p>
-            <p class="text-xl sm:text-2xl font-semibold text-gray-900">
-              {{ formatPrice(averageOrderValue) }}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div class="ui-panel p-3 sm:p-6">
-        <div class="flex items-center gap-3">
-          <div class="p-2 sm:p-3 rounded-full bg-yellow-100 flex-shrink-0">
-            <UsersIcon class="h-5 w-5 sm:h-6 sm:w-6 text-yellow-700" />
-          </div>
-          <div class="min-w-0">
-            <p class="text-xs sm:text-sm font-medium text-gray-500 truncate">
-              {{ t("groupOrders.avgMembers") }}
-            </p>
-            <p class="text-xl sm:text-2xl font-semibold text-gray-900">
-              {{ avgGroupSize.toFixed(1) }} {{ t("groupOrders.people") }}
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 主要內容區域 -->
-    <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-8">
-      <!-- 左側：整體團體訂單列表 -->
-      <div class="xl:col-span-2">
-        <div class="ui-panel">
-          <div class="p-4 sm:p-6 border-b border-gray-200">
-            <div
-              class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+          <select
+            v-model="statusFilter"
+            :aria-label="t('groupOrders.statusLabel')"
+          >
+            <option value="">{{ t("groupOrders.allStatus") }}</option>
+            <option
+              v-for="status in Object.keys(STATUS_KEYS)"
+              :key="status"
+              :value="status"
             >
-              <h2 class="text-lg sm:text-xl font-semibold text-gray-900">
-                {{ t("groupOrders.orderList") }}
-              </h2>
-              <div class="flex flex-wrap items-center gap-2 sm:gap-4">
-                <!-- 搜尋篩選 -->
-                <div class="relative flex-1 min-w-[160px]">
-                  <MagnifyingGlassIcon
-                    class="absolute left-3 top-3 h-4 w-4 text-gray-400"
-                  />
-                  <input
-                    v-model="searchQuery"
-                    type="text"
-                    :placeholder="t('groupOrders.searchPlaceholder')"
-                    class="w-full pl-10"
-                  />
-                </div>
-
-                <select v-model="statusFilter">
-                  <option value="">{{ t("groupOrders.allStatus") }}</option>
-                  <option value="active">
-                    {{ t("groupOrders.status.active") }}
-                  </option>
-                  <option value="finalizing">
-                    {{ t("groupOrders.status.finalizing") }}
-                  </option>
-                  <option value="finalizing_failed">
-                    {{ t("groupOrders.status.finalizingFailed") }}
-                  </option>
-                  <option value="checkout">
-                    {{ t("groupOrders.status.checkout") }}
-                  </option>
-                  <option value="completed">
-                    {{ t("groupOrders.status.completed") }}
-                  </option>
-                  <option value="cancelled">
-                    {{ t("groupOrders.status.cancelled") }}
-                  </option>
-                </select>
-
-                <button
-                  class="btn-secondary btn-icon flex-shrink-0"
-                  :aria-label="t('common.refresh')"
-                  @click="refreshGroupOrders()"
-                >
-                  <ArrowPathIcon class="h-5 w-5" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div class="divide-y divide-gray-200">
-            <div
-              v-for="groupOrder in filteredGroupOrders"
-              :key="groupOrder.id"
-              class="p-4 sm:p-6 hover:bg-gray-50 cursor-pointer transition-colors"
-              @click="selectGroupOrder(groupOrder)"
-            >
-              <div class="ui-toolbar flex items-start justify-between">
-                <div class="flex-1">
-                  <!-- 訂單基本信息 -->
-                  <div class="flex items-center mb-3">
-                    <div class="flex-shrink-0">
-                      <div
-                        class="w-12 h-12 bg-gradient-to-r from-blue-500 to-teal-600 rounded-lg flex items-center justify-center"
-                      >
-                        <UserGroupIcon class="w-6 h-6 text-white" />
-                      </div>
-                    </div>
-                    <div class="ml-4">
-                      <div class="flex items-center">
-                        <h3 class="text-lg font-medium text-gray-900">
-                          {{ groupOrder.shareCode }}
-                        </h3>
-                        <span
-                          :class="getStatusClass(groupOrder.status)"
-                          class="ml-2 px-2 py-1 text-xs font-medium rounded-full"
-                        >
-                          {{ getStatusText(groupOrder.status) }}
-                        </span>
-                      </div>
-                      <div class="flex items-center mt-1 text-sm text-gray-500">
-                        <MapPinIcon class="w-4 h-4 mr-1" />
-                        <span>{{
-                          groupOrder.tableNumber
-                            ? t("groupOrders.tableNumber", {
-                                number: groupOrder.tableNumber,
-                              })
-                            : t("groupOrders.takeaway")
-                        }}</span>
-                        <span class="mx-2">·</span>
-                        <ClockIcon class="w-4 h-4 mr-1" />
-                        <span>{{ formatDateTime(groupOrder.createdAt) }}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- 成員與金額信息 -->
-                  <div class="grid grid-cols-2 gap-4 mb-4">
-                    <div class="bg-blue-50 p-3 rounded-lg">
-                      <p class="text-sm text-blue-800 font-medium">
-                        {{ t("groupOrders.members") }}
-                      </p>
-                      <div class="flex items-center mt-1">
-                        <span class="text-2xl font-bold text-blue-900">{{
-                          groupOrder.memberCount
-                        }}</span>
-                        <span class="text-sm text-blue-700 ml-2">{{
-                          t("groupOrders.people")
-                        }}</span>
-                      </div>
-                      <div class="text-xs text-blue-700 mt-1">
-                        {{ t("groupOrders.host") }}: {{ groupOrder.hostName }}
-                      </div>
-                    </div>
-
-                    <div class="bg-green-50 p-3 rounded-lg">
-                      <p class="text-sm text-green-800 font-medium">
-                        {{ t("groupOrders.orderTotal") }}
-                      </p>
-                      <div class="flex items-center mt-1">
-                        <span class="text-2xl font-bold text-green-900">{{
-                          formatPrice(groupOrder.totalAmount)
-                        }}</span>
-                      </div>
-                      <div class="text-xs text-green-700 mt-1">
-                        {{ groupOrder.itemCount }} {{ t("groupOrders.items") }}
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- 付款狀態 -->
-                  <div class="ui-toolbar flex items-center justify-between">
-                    <div class="flex items-center">
-                      <!-- 成員頭像 -->
-                      <div class="flex -space-x-2">
-                        <div
-                          v-for="(member, index) in groupOrder.members.slice(
-                            0,
-                            4,
-                          )"
-                          :key="member.id"
-                          :class="[
-                            'w-8 h-8 rounded-full flex items-center justify-center text-xs font-medium border-2 border-white',
-                            getMemberColor(index),
-                          ]"
-                          :title="member.name || ''"
-                        >
-                          {{ (member.name || "?").charAt(0) }}
-                        </div>
-                        <div
-                          v-if="groupOrder.members.length > 4"
-                          class="w-8 h-8 rounded-full bg-gray-100 border-2 border-white flex items-center justify-center text-xs font-medium text-gray-600"
-                        >
-                          +{{ groupOrder.members.length - 4 }}
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- 付款信息 -->
-                    <div class="text-right">
-                      <div class="flex items-center text-sm">
-                        <span class="text-gray-500">{{
-                          t("groupOrders.paid")
-                        }}</span>
-                        <span class="ml-1 font-medium"
-                          >{{ groupOrder.paidMembers }}/{{
-                            groupOrder.memberCount
-                          }}</span
-                        >
-                      </div>
-                      <div class="w-32 bg-gray-200 rounded-full h-2 mt-1">
-                        <div
-                          class="bg-green-600 h-2 rounded-full transition-all duration-300"
-                          :style="{
-                            width: `${(groupOrder.paidMembers / groupOrder.memberCount) * 100}%`,
-                          }"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- 操作按鈕 -->
-                <div class="flex flex-col space-y-2 ml-6">
-                  <button
-                    v-if="groupOrder.status === 'active'"
-                    class="btn-primary btn-sm"
-                    @click.stop="shareGroupOrder(groupOrder)"
-                  >
-                    {{ t("groupOrders.share") }}
-                  </button>
-
-                  <button
-                    :data-testid="`group-order-details-${groupOrder.id}`"
-                    class="btn-secondary btn-sm"
-                    @click.stop="selectGroupOrder(groupOrder)"
-                  >
-                    {{ t("groupOrders.details") }}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- 空狀態 -->
-            <div
-              v-if="filteredGroupOrders.length === 0"
-              class="p-12 text-center"
-            >
-              <UserGroupIcon class="mx-auto h-12 w-12 text-gray-400 mb-4" />
-              <h3 class="text-lg font-medium text-gray-900 mb-2">
-                {{ t("groupOrders.noOrders") }}
-              </h3>
-              <p class="text-gray-500">{{ t("groupOrders.noOrdersHint") }}</p>
-            </div>
-          </div>
+              {{ getStatusText(status) }}
+            </option>
+          </select>
+          <button
+            type="button"
+            class="btn-secondary btn-icon"
+            :aria-label="t('common.refresh')"
+            @click="refreshGroupOrders()"
+          >
+            <ArrowPathIcon class="h-5 w-5" aria-hidden="true" />
+          </button>
         </div>
-      </div>
 
-      <!-- 右側：詳細信息面板 -->
-      <div class="space-y-6">
-        <!-- 選中訂單詳情 -->
-        <div class="ui-panel">
-          <div class="p-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">
-              {{
-                selectedGroupOrder
-                  ? t("groupOrders.orderDetails")
-                  : t("groupOrders.selectOrder")
-              }}
-            </h3>
-
-            <div v-if="selectedGroupOrder">
-              <!-- 基本信息 -->
-              <div class="mb-6">
-                <div class="ui-toolbar flex items-center justify-between mb-4">
-                  <h4 class="font-medium text-gray-900">
-                    {{ selectedGroupOrder.shareCode }}
-                  </h4>
-                  <div class="flex items-center space-x-2">
-                    <button
-                      class="btn-secondary btn-icon"
-                      :title="t('groupOrders.copyShareCode')"
-                      :aria-label="t('groupOrders.copyShareCode')"
-                      @click="copyShareCode(selectedGroupOrder.shareCode)"
-                    >
-                      <DocumentDuplicateIcon class="w-4 h-4" />
-                    </button>
-                    <button
-                      class="btn-secondary"
-                      :title="t('groupOrders.share')"
-                      @click="shareGroupOrder(selectedGroupOrder!)"
-                    >
-                      {{ t("groupOrders.share") }}
-                    </button>
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-3 text-sm">
-                  <div class="ui-toolbar flex justify-between">
-                    <span class="text-gray-600"
-                      >{{ t("groupOrders.statusLabel") }}:</span
-                    >
-                    <span
-                      :class="getStatusClass(selectedGroupOrder.status)"
-                      class="px-2 py-1 text-xs font-medium rounded-full"
-                    >
-                      {{ getStatusText(selectedGroupOrder.status) }}
-                    </span>
-                  </div>
-                  <div class="ui-toolbar flex justify-between">
-                    <span class="text-gray-600"
-                      >{{ t("groupOrders.tableLabel") }}:</span
-                    >
-                    <span>{{
-                      selectedGroupOrder.tableNumber ||
-                      t("groupOrders.takeaway")
-                    }}</span>
-                  </div>
-                  <div class="ui-toolbar flex justify-between">
-                    <span class="text-gray-600"
-                      >{{ t("groupOrders.createdTime") }}:</span
-                    >
-                    <span>{{
-                      formatClockTime(selectedGroupOrder.createdAt)
-                    }}</span>
-                  </div>
-                  <div class="ui-toolbar flex justify-between">
-                    <span class="text-gray-600"
-                      >{{ t("groupOrders.hostLabel") }}:</span
-                    >
-                    <span>{{ selectedGroupOrder.hostName }}</span>
-                  </div>
-                </div>
+        <div v-if="loadFailed" class="ui-empty-state" role="alert">
+          <p>{{ t("groupOrders.alerts.loadFailed") }}</p>
+          <button
+            type="button"
+            class="btn-secondary mt-2"
+            @click="refreshGroupOrders()"
+          >
+            {{ t("common.retry") }}
+          </button>
+        </div>
+        <div
+          v-else-if="!isLoaded"
+          class="space-y-3 p-4 pt-0"
+          role="status"
+          :aria-label="t('common.loading')"
+        >
+          <div v-for="n in 3" :key="n" class="ui-skeleton h-16" />
+        </div>
+        <div v-else-if="!groupOrders.length" class="ui-empty-state">
+          <UserGroupIcon aria-hidden="true" />
+          <h2>{{ t("groupOrders.noOrders") }}</h2>
+          <p>{{ t("groupOrders.noOrdersHint") }}</p>
+          <button
+            type="button"
+            class="btn-secondary mt-2"
+            @click="createGroupOrder"
+          >
+            {{ t("groupOrders.createOrder") }}
+          </button>
+        </div>
+        <div v-else-if="!filteredGroupOrders.length" class="ui-empty-state">
+          <MagnifyingGlassIcon aria-hidden="true" />
+          <h2>{{ t("groupOrders.noMatches") }}</h2>
+          <button
+            type="button"
+            data-testid="group-orders-clear-filters"
+            class="btn-secondary mt-2"
+            @click="clearFilters"
+          >
+            {{ t("groupOrders.clearFilters") }}
+          </button>
+        </div>
+        <ul
+          v-else
+          class="divide-y divide-ios-separator border-t border-ios-separator"
+        >
+          <li
+            v-for="groupOrder in filteredGroupOrders"
+            :key="groupOrder.id"
+            class="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 p-4"
+            :class="
+              selectedGroupOrder?.id === groupOrder.id
+                ? 'bg-ios-bg'
+                : 'hover:bg-ios-bg'
+            "
+            :aria-current="selectedGroupOrder?.id === groupOrder.id"
+            @click="selectGroupOrder(groupOrder)"
+          >
+            <div class="min-w-0 flex-1 basis-52">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-sm font-semibold">
+                  {{ groupOrder.shareCode }}
+                </h3>
+                <span class="badge" :class="statusBadge(groupOrder.status)">
+                  {{ getStatusText(groupOrder.status) }}
+                </span>
               </div>
-
+              <p class="mt-1 text-xs text-ios-secondary">
+                {{ tableText(groupOrder) }} ·
+                {{ formatDateTime(groupOrder.createdAt) }} ·
+                {{ t("groupOrders.host") }} {{ groupOrder.hostName }}
+              </p>
+            </div>
+            <div class="tabular-nums sm:text-end">
+              <p class="text-sm font-semibold">
+                {{ formatPrice(groupOrder.totalAmount) }}
+              </p>
+              <p class="mt-1 text-xs text-ios-secondary">
+                {{ groupOrder.memberCount }} {{ t("groupOrders.people") }} ·
+                {{ groupOrder.itemCount }} {{ t("groupOrders.items") }} ·
+                {{ t("groupOrders.paid") }}
+                {{ groupOrder.paidMembers }}/{{ groupOrder.memberCount }}
+              </p>
+            </div>
+            <div class="ms-auto flex gap-1">
               <button
-                v-if="selectedGroupOrder.status === 'active'"
-                :data-testid="`staff-finalize-${selectedGroupOrder.id}`"
-                :disabled="isFinalizingAsStaff"
-                class="btn-primary mb-6 w-full"
-                @click="finalizeAsStaff(selectedGroupOrder.id)"
+                v-if="groupOrder.status === 'active'"
+                type="button"
+                class="btn-ghost btn-sm"
+                @click.stop="shareGroupOrder(groupOrder)"
+              >
+                {{ t("groupOrders.share") }}
+              </button>
+              <button
+                type="button"
+                :data-testid="`group-order-details-${groupOrder.id}`"
+                class="btn-ghost btn-sm"
+                @click.stop="selectGroupOrder(groupOrder)"
+              >
+                {{ t("groupOrders.details") }}
+              </button>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <section
+        ref="detailsPanel"
+        class="ui-panel p-4 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto"
+      >
+        <h2 class="text-base font-semibold">
+          {{
+            selectedGroupOrder
+              ? t("groupOrders.orderDetails")
+              : t("groupOrders.selectOrder")
+          }}
+        </h2>
+
+        <div v-if="selectedGroupOrder" class="mt-3 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-lg font-semibold">
+              {{ selectedGroupOrder.shareCode }}
+            </h3>
+            <div class="flex gap-2">
+              <button
+                type="button"
+                class="btn-secondary btn-icon"
+                :title="t('groupOrders.copyShareCode')"
+                :aria-label="t('groupOrders.copyShareCode')"
+                @click="copyShareCode(selectedGroupOrder.shareCode)"
+              >
+                <DocumentDuplicateIcon class="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                class="btn-secondary"
+                @click="shareGroupOrder(selectedGroupOrder!)"
+              >
+                {{ t("groupOrders.share") }}
+              </button>
+            </div>
+          </div>
+
+          <dl class="space-y-2 text-sm">
+            <div class="flex justify-between gap-4">
+              <dt class="text-ios-secondary">
+                {{ t("groupOrders.statusLabel") }}
+              </dt>
+              <dd>
+                <span
+                  class="badge"
+                  :class="statusBadge(selectedGroupOrder.status)"
+                >
+                  {{ getStatusText(selectedGroupOrder.status) }}
+                </span>
+              </dd>
+            </div>
+            <div class="flex justify-between gap-4">
+              <dt class="text-ios-secondary">
+                {{ t("groupOrders.tableLabel") }}
+              </dt>
+              <dd>
+                {{
+                  selectedGroupOrder.tableNumber || t("groupOrders.takeaway")
+                }}
+              </dd>
+            </div>
+            <div class="flex justify-between gap-4">
+              <dt class="text-ios-secondary">
+                {{ t("groupOrders.createdTime") }}
+              </dt>
+              <dd>{{ formatClockTime(selectedGroupOrder.createdAt) }}</dd>
+            </div>
+            <div class="flex justify-between gap-4">
+              <dt class="text-ios-secondary">
+                {{ t("groupOrders.hostLabel") }}
+              </dt>
+              <dd>{{ selectedGroupOrder.hostName }}</dd>
+            </div>
+          </dl>
+
+          <button
+            v-if="selectedGroupOrder.status === 'active'"
+            type="button"
+            :data-testid="`staff-finalize-${selectedGroupOrder.id}`"
+            :disabled="isFinalizingAsStaff"
+            class="btn-secondary w-full"
+            @click="finalizeAsStaff(selectedGroupOrder.id)"
+          >
+            {{
+              isFinalizingAsStaff
+                ? t("groupOrders.alerts.finalizing")
+                : t("groupOrders.alerts.finalize")
+            }}
+          </button>
+
+          <!-- 最終結帳失敗診斷與復原 -->
+          <div
+            v-if="selectedGroupOrder.finalizeFailure"
+            class="border-t border-ios-separator pt-4 text-sm"
+          >
+            <h3 class="mb-2 font-semibold text-ios-red">
+              {{ t("groupOrders.finalizeFailure.title") }}
+            </h3>
+            <dl class="space-y-1">
+              <div class="flex justify-between gap-4">
+                <dt class="text-ios-secondary">
+                  {{ t("groupOrders.finalizeFailure.code") }}
+                </dt>
+                <dd class="min-w-0 font-mono [overflow-wrap:anywhere]">
+                  {{ selectedGroupOrder.finalizeFailure.code }}
+                </dd>
+              </div>
+              <div class="flex justify-between gap-4">
+                <dt class="text-ios-secondary">
+                  {{ t("groupOrders.finalizeFailure.failedAt") }}
+                </dt>
+                <dd>
+                  {{
+                    formatDateTime(selectedGroupOrder.finalizeFailure.failedAt)
+                  }}
+                </dd>
+              </div>
+              <div>
+                <dt class="text-ios-secondary">
+                  {{ t("groupOrders.finalizeFailure.error") }}
+                </dt>
+                <dd class="[overflow-wrap:anywhere]">
+                  {{ selectedGroupOrder.finalizeFailure.splitError }}
+                </dd>
+              </div>
+              <div
+                v-if="
+                  selectedGroupOrder.finalizeFailure.expectedTotalCents !==
+                    undefined &&
+                  selectedGroupOrder.finalizeFailure.roundedTotalCents !==
+                    undefined
+                "
+                class="flex justify-between gap-4"
+              >
+                <dt class="text-ios-secondary">
+                  {{ t("groupOrders.finalizeFailure.totalMismatch") }}
+                </dt>
+                <dd class="tabular-nums">
+                  {{
+                    formatCents(
+                      selectedGroupOrder.finalizeFailure.expectedTotalCents,
+                    )
+                  }}
+                  /
+                  {{
+                    formatCents(
+                      selectedGroupOrder.finalizeFailure.roundedTotalCents,
+                    )
+                  }}
+                </dd>
+              </div>
+            </dl>
+            <div
+              v-if="
+                selectedGroupOrder.finalizeFailure.recoveryErrorDetails?.length
+              "
+              class="mt-3"
+            >
+              <h4 class="font-semibold">
+                {{ t("groupOrders.finalizeFailure.recoveryHistory") }}
+              </h4>
+              <p class="mt-1">
+                {{ t("groupOrders.finalizeFailure.recoveryAttempts") }}:
+                {{
+                  selectedGroupOrder.finalizeFailure.recoveryErrorDetails.length
+                }}
+              </p>
+              <ul class="mt-2 space-y-1 text-ios-secondary">
+                <li
+                  v-for="recoveryError in selectedGroupOrder.finalizeFailure
+                    .recoveryErrorDetails"
+                  :key="`${recoveryError.code}-${recoveryError.attemptedAt}`"
+                >
+                  <span class="font-mono">{{ recoveryError.code }}</span>
+                  ·
+                  {{ t("groupOrders.finalizeFailure.recoveryAttemptedAt") }}:
+                  {{ formatDateTime(recoveryError.attemptedAt) }}
+                </li>
+              </ul>
+            </div>
+            <p
+              v-if="finalizationRecoveryError"
+              data-testid="finalization-recovery-error"
+              role="alert"
+              class="ui-field-error mt-3"
+            >
+              {{ t("groupOrders.finalizeFailure.recoveryFailed") }}:
+              {{ finalizationRecoveryError }}
+            </p>
+            <template v-if="selectedGroupOrder.status === 'finalizing_failed'">
+              <label
+                :for="`finalization-bearer-${selectedGroupOrder.id}`"
+                class="label mt-3 block"
+              >
+                {{ t("groupOrders.finalizeFailure.bearerMember") }}
+              </label>
+              <select
+                :id="`finalization-bearer-${selectedGroupOrder.id}`"
+                v-model="finalizationBearerMemberId"
+                :disabled="isRecoveringFinalization"
+                class="w-full"
+                :data-testid="`finalization-bearer-${selectedGroupOrder.id}`"
+              >
+                <option value="">
+                  {{ t("groupOrders.finalizeFailure.bearerMemberPlaceholder") }}
+                </option>
+                <option
+                  v-for="member in selectedGroupOrder.members"
+                  :key="member.id"
+                  :value="member.id"
+                >
+                  {{ member.name || member.memberName || member.id }}
+                </option>
+              </select>
+              <button
+                type="button"
+                :data-testid="`recover-finalization-${selectedGroupOrder.id}`"
+                :disabled="isRecoveringFinalization"
+                class="btn-primary mt-3 w-full"
+                @click="
+                  recoverFinalization(
+                    selectedGroupOrder.id,
+                    finalizationBearerMemberId || undefined,
+                  )
+                "
               >
                 {{
-                  isFinalizingAsStaff
-                    ? t("groupOrders.alerts.finalizing")
-                    : t("groupOrders.alerts.finalize")
+                  isRecoveringFinalization
+                    ? t("groupOrders.finalizeFailure.recovering")
+                    : t("groupOrders.finalizeFailure.recover")
                 }}
               </button>
+            </template>
+          </div>
 
-              <!-- 最終結帳失敗診斷與復原 -->
-              <div
-                v-if="selectedGroupOrder.finalizeFailure"
-                class="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-sm"
+          <div class="border-t border-ios-separator pt-4">
+            <h3 class="text-sm font-semibold">
+              {{ t("groupOrders.members") }} ({{
+                selectedGroupOrder.members.length
+              }})
+            </h3>
+            <ul class="divide-y divide-ios-separator">
+              <li
+                v-for="member in selectedGroupOrder.members"
+                :key="member.id"
+                class="flex items-center justify-between gap-3 py-2"
               >
-                <h5 class="mb-2 font-medium text-red-900">
-                  {{ t("groupOrders.finalizeFailure.title") }}
-                </h5>
-                <dl class="space-y-1 text-red-800">
-                  <div class="ui-toolbar flex justify-between gap-4">
-                    <dt>{{ t("groupOrders.finalizeFailure.code") }}</dt>
-                    <dd class="font-mono">
-                      {{ selectedGroupOrder.finalizeFailure.code }}
-                    </dd>
-                  </div>
-                  <div class="ui-toolbar flex justify-between gap-4">
-                    <dt>{{ t("groupOrders.finalizeFailure.failedAt") }}</dt>
-                    <dd>
-                      {{
-                        formatDateTime(
-                          selectedGroupOrder.finalizeFailure.failedAt,
-                        )
-                      }}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>{{ t("groupOrders.finalizeFailure.error") }}</dt>
-                    <dd>{{ selectedGroupOrder.finalizeFailure.splitError }}</dd>
-                  </div>
-                  <div
-                    v-if="
-                      selectedGroupOrder.finalizeFailure.expectedTotalCents !==
-                        undefined &&
-                      selectedGroupOrder.finalizeFailure.roundedTotalCents !==
-                        undefined
-                    "
-                    class="ui-toolbar flex justify-between gap-4"
-                  >
-                    <dt>
-                      {{ t("groupOrders.finalizeFailure.totalMismatch") }}
-                    </dt>
-                    <dd>
-                      {{
-                        formatCents(
-                          selectedGroupOrder.finalizeFailure.expectedTotalCents,
-                        )
-                      }}
-                      /
-                      {{
-                        formatCents(
-                          selectedGroupOrder.finalizeFailure.roundedTotalCents,
-                        )
-                      }}
-                    </dd>
-                  </div>
-                </dl>
-                <div
-                  v-if="
-                    selectedGroupOrder.finalizeFailure.recoveryErrorDetails
-                      ?.length
-                  "
-                  class="mt-3 border-t border-red-200 pt-3"
-                >
-                  <h6 class="font-medium text-red-900">
-                    {{ t("groupOrders.finalizeFailure.recoveryHistory") }}
-                  </h6>
-                  <p class="mt-1 text-red-800">
-                    {{ t("groupOrders.finalizeFailure.recoveryAttempts") }}:
-                    {{
-                      selectedGroupOrder.finalizeFailure.recoveryErrorDetails
-                        .length
-                    }}
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-medium">
+                    {{ member.name || "" }}
                   </p>
-                  <ul class="mt-2 space-y-1 text-red-800">
-                    <li
-                      v-for="recoveryError in selectedGroupOrder.finalizeFailure
-                        .recoveryErrorDetails"
-                      :key="`${recoveryError.code}-${recoveryError.attemptedAt}`"
-                    >
-                      <span class="font-mono">{{ recoveryError.code }}</span>
-                      ·
-                      {{
-                        t("groupOrders.finalizeFailure.recoveryAttemptedAt")
-                      }}:
-                      {{ formatDateTime(recoveryError.attemptedAt) }}
-                    </li>
-                  </ul>
+                  <p class="text-xs tabular-nums text-ios-secondary">
+                    {{ member.itemCount }} {{ t("groupOrders.items") }} ·
+                    {{ formatPrice(member.totalAmount) }}
+                  </p>
                 </div>
-                <p
-                  v-if="finalizationRecoveryError"
-                  data-testid="finalization-recovery-error"
-                  role="alert"
-                  class="mt-3 rounded-lg border border-red-300 bg-white p-3 text-red-900"
-                >
-                  {{ t("groupOrders.finalizeFailure.recoveryFailed") }}:
-                  {{ finalizationRecoveryError }}
-                </p>
-                <label
-                  v-if="selectedGroupOrder.status === 'finalizing_failed'"
-                  :for="`finalization-bearer-${selectedGroupOrder.id}`"
-                  class="mt-3 block text-sm font-medium text-red-900"
-                >
-                  {{ t("groupOrders.finalizeFailure.bearerMember") }}
-                </label>
-                <select
-                  v-if="selectedGroupOrder.status === 'finalizing_failed'"
-                  :id="`finalization-bearer-${selectedGroupOrder.id}`"
-                  v-model="finalizationBearerMemberId"
-                  :disabled="isRecoveringFinalization"
-                  class="mt-1 w-full"
-                  :data-testid="`finalization-bearer-${selectedGroupOrder.id}`"
-                >
-                  <option value="">
-                    {{
-                      t("groupOrders.finalizeFailure.bearerMemberPlaceholder")
-                    }}
-                  </option>
-                  <option
-                    v-for="member in selectedGroupOrder.members"
-                    :key="member.id"
-                    :value="member.id"
-                  >
-                    {{ member.name || member.memberName || member.id }}
-                  </option>
-                </select>
-                <button
-                  v-if="selectedGroupOrder.status === 'finalizing_failed'"
-                  :data-testid="`recover-finalization-${selectedGroupOrder.id}`"
-                  :disabled="isRecoveringFinalization"
-                  class="btn-danger mt-4"
-                  @click="
-                    recoverFinalization(
-                      selectedGroupOrder.id,
-                      finalizationBearerMemberId || undefined,
-                    )
-                  "
-                >
-                  {{
-                    isRecoveringFinalization
-                      ? t("groupOrders.finalizeFailure.recovering")
-                      : t("groupOrders.finalizeFailure.recover")
-                  }}
-                </button>
-              </div>
-
-              <!-- 成員列表 -->
-              <div class="mb-6">
-                <h5 class="font-medium text-gray-900 mb-3">
-                  {{ t("groupOrders.members") }} ({{
-                    selectedGroupOrder.members.length
-                  }})
-                </h5>
-                <div class="space-y-2">
-                  <div
-                    v-for="(member, index) in selectedGroupOrder.members"
-                    :key="member.id"
-                    class="ui-toolbar flex items-center justify-between p-3 bg-gray-50 rounded-lg"
-                  >
-                    <div class="flex items-center">
-                      <div
-                        :class="[
-                          'w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium',
-                          getMemberColor(index),
-                        ]"
-                      >
-                        {{ (member.name || "?").charAt(0) }}
-                      </div>
-                      <div class="ml-3">
-                        <p class="text-sm font-medium text-gray-900">
-                          {{ member.name || "" }}
-                        </p>
-                        <p class="text-xs text-gray-500">
-                          {{ member.itemCount }}
-                          {{ t("groupOrders.items") }}・{{
-                            formatPrice(member.totalAmount)
-                          }}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div class="flex items-center">
-                      <span
-                        :class="[
-                          'px-2 py-1 text-xs font-medium rounded-full',
-                          member.revenueRecognised
-                            ? 'bg-green-100 text-green-800'
-                            : member.paymentStatus === 'paid'
-                              ? 'bg-gray-100 text-gray-700'
-                              : member.paymentStatus === 'pending'
-                                ? 'bg-yellow-100 text-yellow-800'
-                                : 'bg-red-100 text-red-800',
-                        ]"
-                      >
-                        {{ getMemberPaymentStatusText(member) }}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- 訂單金額 -->
-              <div class="border-t border-gray-200 pt-4">
-                <div class="space-y-2 text-sm">
-                  <div class="ui-toolbar flex justify-between">
-                    <span class="text-gray-600"
-                      >{{ t("groupOrders.subtotal") }}:</span
-                    >
-                    <span>{{ formatPrice(selectedGroupOrder.subtotal) }}</span>
-                  </div>
-                  <div class="ui-toolbar flex justify-between">
-                    <span class="text-gray-600"
-                      >{{ t("groupOrders.serviceCharge") }}:</span
-                    >
-                    <span>{{
-                      formatPrice(selectedGroupOrder.serviceCharge)
-                    }}</span>
-                  </div>
-                  <div class="ui-toolbar flex justify-between">
-                    <span class="text-gray-600"
-                      >{{ t("groupOrders.tax") }}:</span
-                    >
-                    <span>{{ formatPrice(selectedGroupOrder.taxAmount) }}</span>
-                  </div>
-                  <div
-                    class="ui-toolbar flex justify-between font-bold text-lg pt-2 border-t border-gray-200"
-                  >
-                    <span>{{ t("groupOrders.total") }}:</span>
-                    <span class="text-green-700">{{
-                      formatPrice(selectedGroupOrder.totalAmount)
-                    }}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div v-else class="text-center py-8">
-              <CursorArrowRaysIcon
-                class="mx-auto h-12 w-12 text-gray-400 mb-2"
-              />
-              <p class="text-gray-500">
-                {{ t("groupOrders.selectOrderHint") }}
-              </p>
-            </div>
+                <span class="badge" :class="memberBadge(member)">
+                  {{ getMemberPaymentStatusText(member) }}
+                </span>
+              </li>
+            </ul>
           </div>
+
+          <dl
+            class="space-y-2 border-t border-ios-separator pt-4 text-sm tabular-nums"
+          >
+            <div
+              v-for="line in amountLines"
+              :key="line.label"
+              class="flex justify-between gap-4"
+            >
+              <dt class="text-ios-secondary">{{ line.label }}</dt>
+              <dd>{{ formatPrice(line.amount) }}</dd>
+            </div>
+            <div class="flex justify-between gap-4 text-base font-semibold">
+              <dt>{{ t("groupOrders.total") }}</dt>
+              <dd>{{ formatPrice(selectedGroupOrder.totalAmount) }}</dd>
+            </div>
+          </dl>
         </div>
 
-        <!-- 快速操作 -->
-        <div class="ui-panel">
-          <div class="p-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">
-              {{ t("groupOrders.quickActions") }}
-            </h3>
-
-            <div class="space-y-3">
-              <button class="btn-primary w-full" @click="createGroupOrder">
-                {{ t("groupOrders.createOrder") }}
-              </button>
-
-              <button class="btn-primary w-full" @click="generateShareCode">
-                {{ t("groupOrders.generateShareCode") }}
-              </button>
-
-              <button
-                class="btn-secondary w-full"
-                @click="exportGroupOrderReport"
-              >
-                {{ t("groupOrders.exportReport") }}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- 統計圖表 -->
-        <div class="ui-panel">
-          <div class="p-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">
-              {{ t("groupOrders.usageStats") }}
-            </h3>
-
-            <div class="space-y-4">
-              <!-- 訂單總數 -->
-              <div>
-                <div class="ui-toolbar flex justify-between text-sm mb-2">
-                  <span class="text-gray-600">{{
-                    t("groupOrders.totalOrders")
-                  }}</span>
-                  <span class="font-medium">{{ totalGroupOrders }}</span>
-                </div>
-                <div class="w-full bg-gray-200 rounded-full h-2">
-                  <div
-                    class="bg-blue-600 h-2 rounded-full"
-                    :style="{
-                      width: `${Math.min(totalGroupOrders * 5, 100)}%`,
-                    }"
-                  />
-                </div>
-              </div>
-
-              <!-- 平均成員數 -->
-              <div>
-                <div class="ui-toolbar flex justify-between text-sm mb-2">
-                  <span class="text-gray-600">{{
-                    t("groupOrders.avgMembers")
-                  }}</span>
-                  <span class="font-medium"
-                    >{{ avgGroupSize.toFixed(1) }}
-                    {{ t("groupOrders.people") }}</span
-                  >
-                </div>
-                <div class="w-full bg-gray-200 rounded-full h-2">
-                  <div
-                    class="bg-green-600 h-2 rounded-full"
-                    :style="{ width: `${Math.min(avgGroupSize * 10, 100)}%` }"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+        <p v-else class="mt-2 text-sm text-ios-secondary">
+          {{ t("groupOrders.selectOrderHint") }}
+        </p>
+      </section>
     </div>
 
-    <!-- 建立訂單模態框 -->
-    <div v-if="showCreateDialog" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex items-center justify-center min-h-screen px-4">
-        <div
-          class="fixed inset-0 bg-black opacity-30"
-          @click="closeCreateDialog"
-        />
-        <div
-          class="ui-panel relative bg-white rounded-lg shadow-xl max-w-md w-full p-6"
+    <AppDialog
+      :open="showCreateDialog"
+      :title="t('groupOrders.createOrder')"
+      form
+      persistent
+      @close="closeCreateDialog"
+      @submit="submitCreateGroupOrder"
+    >
+      <div class="space-y-4">
+        <div>
+          <label class="label" for="group-host-name">
+            {{ t("groupOrders.hostNameLabel") }}
+          </label>
+          <input
+            id="group-host-name"
+            v-model="newGroupOrder.hostName"
+            type="text"
+            required
+            autofocus
+            data-testid="create-host-name"
+            class="w-full"
+            :placeholder="t('groupOrders.hostNamePlaceholder')"
+          />
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="label" for="group-expected-members">
+              {{ t("groupOrders.expectedMembers") }}
+            </label>
+            <input
+              id="group-expected-members"
+              v-model.number="newGroupOrder.expectedMembers"
+              type="number"
+              min="2"
+              max="20"
+              data-testid="create-expected-members"
+              class="w-full"
+              :placeholder="t('groupOrders.expectedMembersPlaceholder')"
+            />
+          </div>
+          <div>
+            <label class="label" for="group-table-number">
+              {{ t("groupOrders.tableNumberLabel") }}
+            </label>
+            <input
+              id="group-table-number"
+              v-model="newGroupOrder.tableNumber"
+              type="text"
+              class="w-full"
+              :placeholder="t('groupOrders.tableNumberPlaceholder')"
+            />
+          </div>
+        </div>
+        <div>
+          <label class="label" for="group-notes">
+            {{ t("groupOrders.notesLabel") }}
+          </label>
+          <textarea
+            id="group-notes"
+            v-model="newGroupOrder.notes"
+            rows="3"
+            class="w-full"
+            :placeholder="t('groupOrders.notesPlaceholder')"
+          />
+        </div>
+      </div>
+      <template #footer>
+        <button type="button" class="btn-secondary" @click="closeCreateDialog">
+          {{ t("groupOrders.cancel") }}
+        </button>
+        <button
+          type="submit"
+          :disabled="!canCreateGroupOrder || isCreating"
+          class="btn-primary"
+          data-testid="submit-create-group-order"
         >
-          <div class="ui-toolbar flex items-center justify-between mb-6">
-            <h3 class="text-xl font-semibold text-gray-900">
-              {{ t("groupOrders.createOrder") }}
-            </h3>
+          {{
+            isCreating
+              ? t("groupOrders.creating")
+              : t("groupOrders.createOrderBtn")
+          }}
+        </button>
+      </template>
+    </AppDialog>
+
+    <AppDialog
+      :open="showShareDialog"
+      :title="t('groupOrders.shareOrder')"
+      @close="closeShareDialog"
+    >
+      <div class="space-y-4">
+        <div>
+          <label class="label" for="group-share-code">
+            {{ t("groupOrders.shareCode") }}
+          </label>
+          <div class="flex gap-2">
+            <input
+              id="group-share-code"
+              :value="shareData.shareCode"
+              readonly
+              class="min-w-0 flex-1"
+            />
             <button
-              class="btn-ghost btn-icon"
-              :aria-label="t('common.close')"
-              @click="closeCreateDialog"
+              type="button"
+              class="btn-secondary"
+              @click="copyShareCode(shareData.shareCode)"
             >
-              <XMarkIcon class="w-6 h-6" />
+              {{ t("groupOrders.copy") }}
             </button>
           </div>
+        </div>
 
-          <div class="space-y-4">
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">{{
-                t("groupOrders.tableNumberLabel")
-              }}</label>
-              <input
-                v-model="newGroupOrder.tableNumber"
-                type="text"
-                class="w-full"
-                :placeholder="t('groupOrders.tableNumberPlaceholder')"
-              />
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">{{
-                t("groupOrders.hostNameLabel")
-              }}</label>
-              <input
-                v-model="newGroupOrder.hostName"
-                type="text"
-                data-testid="create-host-name"
-                class="w-full"
-                :placeholder="t('groupOrders.hostNamePlaceholder')"
-              />
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">{{
-                t("groupOrders.expectedMembers")
-              }}</label>
-              <input
-                v-model.number="newGroupOrder.expectedMembers"
-                type="number"
-                min="2"
-                max="20"
-                data-testid="create-expected-members"
-                class="w-full"
-                :placeholder="t('groupOrders.expectedMembersPlaceholder')"
-              />
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">{{
-                t("groupOrders.notesLabel")
-              }}</label>
-              <textarea
-                v-model="newGroupOrder.notes"
-                rows="3"
-                class="w-full"
-                :placeholder="t('groupOrders.notesPlaceholder')"
-              />
-            </div>
-          </div>
-
-          <div class="ui-toolbar flex justify-end space-x-3 mt-6">
-            <button class="btn-secondary" @click="closeCreateDialog">
-              {{ t("groupOrders.cancel") }}
-            </button>
+        <!-- 團主接手碼：僅建立當下回傳一次 -->
+        <div v-if="shareData.recoveryCode">
+          <label class="label" for="group-recovery-code">
+            {{ t("groupOrders.hostRecoveryCode") }}
+          </label>
+          <div class="flex gap-2">
+            <input
+              id="group-recovery-code"
+              :value="shareData.recoveryCode"
+              readonly
+              data-testid="host-recovery-code"
+              aria-describedby="group-recovery-hint"
+              class="min-w-0 flex-1"
+            />
             <button
-              :disabled="!canCreateGroupOrder"
-              class="btn-primary"
-              data-testid="submit-create-group-order"
-              @click="submitCreateGroupOrder"
+              type="button"
+              class="btn-secondary"
+              @click="copyRecoveryCode"
             >
-              {{ t("groupOrders.createOrderBtn") }}
+              {{ t("groupOrders.copy") }}
+            </button>
+          </div>
+          <p id="group-recovery-hint" class="mt-1 text-xs text-ios-secondary">
+            {{ t("groupOrders.hostRecoveryHint") }}
+          </p>
+        </div>
+
+        <div>
+          <label class="label" for="group-share-link">
+            {{ t("groupOrders.shareLink") }}
+          </label>
+          <div class="flex gap-2">
+            <input
+              id="group-share-link"
+              :value="shareData.shareUrl"
+              readonly
+              class="min-w-0 flex-1"
+            />
+            <button type="button" class="btn-secondary" @click="copyShareUrl">
+              {{ t("groupOrders.copy") }}
             </button>
           </div>
         </div>
       </div>
-    </div>
-
-    <!-- 分享模態框 -->
-    <div v-if="showShareDialog" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex items-center justify-center min-h-screen px-4">
-        <div
-          class="fixed inset-0 bg-black opacity-30"
-          @click="closeShareDialog"
-        />
-        <div
-          class="ui-panel relative bg-white rounded-lg shadow-xl max-w-md w-full p-6"
-        >
-          <div class="ui-toolbar flex items-center justify-between mb-6">
-            <h3 class="text-xl font-semibold text-gray-900">
-              {{ t("groupOrders.shareOrder") }}
-            </h3>
-            <button
-              class="btn-ghost btn-icon"
-              :aria-label="t('common.close')"
-              @click="closeShareDialog"
-            >
-              <XMarkIcon class="w-6 h-6" />
-            </button>
-          </div>
-
-          <div class="text-center space-y-6">
-            <!-- 分享資訊 -->
-            <div>
-              <p class="text-sm text-gray-600 mb-2">
-                {{ t("groupOrders.shareCode") }}
-              </p>
-              <div class="flex items-center space-x-2">
-                <input :value="shareData.shareCode" readonly class="flex-1" />
-                <button
-                  class="btn-primary"
-                  @click="copyShareCode(shareData.shareCode)"
-                >
-                  {{ t("groupOrders.copy") }}
-                </button>
-              </div>
-            </div>
-
-            <!-- 團主接手碼：僅建立當下回傳一次 -->
-            <div v-if="shareData.recoveryCode">
-              <p class="text-sm text-gray-600 mb-1">
-                {{ t("groupOrders.hostRecoveryCode") }}
-              </p>
-              <p class="text-xs text-gray-500 mb-2">
-                {{ t("groupOrders.hostRecoveryHint") }}
-              </p>
-              <div class="flex items-center space-x-2">
-                <input
-                  :value="shareData.recoveryCode"
-                  readonly
-                  data-testid="host-recovery-code"
-                  class="flex-1"
-                />
-                <button class="btn-secondary" @click="copyRecoveryCode">
-                  {{ t("groupOrders.copy") }}
-                </button>
-              </div>
-            </div>
-
-            <!-- 分享連結 -->
-            <div>
-              <p class="text-sm text-gray-600 mb-2">
-                {{ t("groupOrders.shareLink") }}
-              </p>
-              <div class="flex items-center space-x-2">
-                <input :value="shareData.shareUrl" readonly class="flex-1" />
-                <button class="btn-primary" @click="copyShareUrl">
-                  {{ t("groupOrders.copy") }}
-                </button>
-              </div>
-            </div>
-
-            <!-- 分享按鈕 -->
-            <div class="grid grid-cols-2 gap-3">
-              <button class="btn-primary" @click="shareToWhatsApp">
-                WhatsApp
-              </button>
-              <button class="btn-primary" @click="shareToWechat">
-                {{ t("groupOrders.wechat") }}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+      <template #footer>
+        <button type="button" class="btn-secondary" @click="shareToWhatsApp">
+          WhatsApp
+        </button>
+        <button type="button" class="btn-secondary" @click="shareToWechat">
+          {{ t("groupOrders.wechat") }}
+        </button>
+      </template>
+    </AppDialog>
   </div>
 </template>
 
@@ -917,18 +642,15 @@ import { ref, computed, onBeforeUnmount, onMounted } from "vue";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
 import {
   UserGroupIcon,
-  UsersIcon,
-  ClockIcon,
-  CurrencyDollarIcon,
   MagnifyingGlassIcon,
   ArrowPathIcon,
-  MapPinIcon,
+  ArrowDownTrayIcon,
   DocumentDuplicateIcon,
-  CursorArrowRaysIcon,
-  XMarkIcon,
 } from "@heroicons/vue/24/outline";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useCurrency } from "@/composables/useCurrency";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import { useAuthStore } from "@/stores/auth";
@@ -944,6 +666,7 @@ const { formatPrice } = useCurrency();
 const { formatDateTime, formatTime } = useDateFormatter();
 const authStore = useAuthStore();
 const toast = useToast();
+const { confirm } = useConfirmModal();
 
 // 類別定義
 type ApiGroupOrderMemberPayload = Omit<ApiGroupOrderMember, "name"> & {
@@ -975,6 +698,10 @@ const isRecoveringFinalization = ref(false);
 const isFinalizingAsStaff = ref(false);
 const finalizationRecoveryError = ref<string | null>(null);
 const finalizationBearerMemberId = ref("");
+const isCreating = ref(false);
+const isLoaded = ref(false);
+const loadFailed = ref(false);
+const detailsPanel = ref<HTMLElement | null>(null);
 
 // 統計數據 - populated from API
 const activeGroupOrders = ref(0);
@@ -1035,28 +762,64 @@ const canCreateGroupOrder = computed(() => {
 const formatClockTime = (dateTime: string) => formatTime(new Date(dateTime));
 const formatCents = (amountCents: number) => formatPrice(amountCents / 100);
 
-const getStatusClass = (status: string) => {
-  const classes: Record<string, string> = {
-    active: "bg-blue-100 text-blue-800",
-    finalizing: "bg-yellow-100 text-yellow-800",
-    finalizing_failed: "bg-red-100 text-red-800",
-    checkout: "bg-green-100 text-green-800",
-    completed: "bg-gray-100 text-gray-800",
-    cancelled: "bg-gray-100 text-gray-800",
-  };
-  return classes[status] || "bg-gray-100 text-gray-800";
+const STATUS_KEYS: Record<string, string> = {
+  active: "groupOrders.status.active",
+  finalizing: "groupOrders.status.finalizing",
+  finalizing_failed: "groupOrders.status.finalizingFailed",
+  checkout: "groupOrders.status.checkout",
+  completed: "groupOrders.status.completed",
+  cancelled: "groupOrders.status.cancelled",
 };
 
-const getStatusText = (status: string) => {
-  const texts: Record<string, string> = {
-    active: t("groupOrders.status.active"),
-    finalizing: t("groupOrders.status.finalizing"),
-    finalizing_failed: t("groupOrders.status.finalizingFailed"),
-    checkout: t("groupOrders.status.checkout"),
-    completed: t("groupOrders.status.completed"),
-    cancelled: t("groupOrders.status.cancelled"),
-  };
-  return texts[status] || status;
+const statusBadge = (status: string) =>
+  ({
+    active: "badge-info",
+    finalizing: "badge-warning",
+    finalizing_failed: "badge-danger",
+    checkout: "badge-warning",
+    completed: "badge-success",
+  })[status] ?? "";
+
+const getStatusText = (status: string) =>
+  STATUS_KEYS[status] ? t(STATUS_KEYS[status]) : status;
+
+const memberBadge = (member: GroupOrderMember) => {
+  if (member.revenueRecognised) return "badge-success";
+  if (member.paymentStatus === "paid") return "";
+  return member.paymentStatus === "pending" ? "badge-warning" : "badge-danger";
+};
+
+const tableText = (order: GroupOrder) =>
+  order.tableNumber
+    ? t("groupOrders.tableNumber", { number: order.tableNumber })
+    : t("groupOrders.takeaway");
+
+const statCells = computed(() => [
+  { label: t("groupOrders.activeOrders"), value: activeGroupOrders.value },
+  { label: t("groupOrders.totalOrders"), value: totalGroupOrders.value },
+  {
+    label: t("groupOrders.avgOrderValue"),
+    value: formatPrice(averageOrderValue.value),
+  },
+  {
+    label: t("groupOrders.avgMembers"),
+    value: `${avgGroupSize.value.toFixed(1)} ${t("groupOrders.people")}`,
+  },
+]);
+
+const amountLines = computed(() => {
+  const order = selectedGroupOrder.value;
+  if (!order) return [];
+  return [
+    { label: t("groupOrders.subtotal"), amount: order.subtotal },
+    { label: t("groupOrders.serviceCharge"), amount: order.serviceCharge },
+    { label: t("groupOrders.tax"), amount: order.taxAmount },
+  ];
+});
+
+const clearFilters = () => {
+  searchQuery.value = "";
+  statusFilter.value = "";
 };
 
 const getPaymentStatusText = (status: string) => {
@@ -1073,18 +836,6 @@ const getMemberPaymentStatusText = (member: GroupOrderMember) => {
     return t("groupOrders.paymentStatus.selfSettled");
   }
   return getPaymentStatusText(member.paymentStatus);
-};
-
-const getMemberColor = (index: number) => {
-  const colors = [
-    "bg-blue-500 text-white",
-    "bg-green-500 text-white",
-    "bg-teal-500 text-white",
-    "bg-orange-500 text-white",
-    "bg-teal-500 text-white",
-    "bg-teal-500 text-white",
-  ];
-  return colors[index % colors.length];
 };
 
 const normalizeGroupOrderMember = (
@@ -1112,9 +863,17 @@ const selectGroupOrder = (groupOrder: GroupOrder) => {
   selectedGroupOrder.value = groupOrder;
   finalizationRecoveryError.value = null;
   finalizationBearerMemberId.value = "";
+  // Below the list on narrow screens, so bring it into view.
+  if (window.matchMedia?.("(max-width: 1279px)").matches) {
+    detailsPanel.value?.scrollIntoView({ behavior: "smooth" });
+  }
 };
 
 const refreshGroupOrders = async ({ silent = false } = {}) => {
+  if (loadFailed.value) {
+    loadFailed.value = false;
+    isLoaded.value = false;
+  }
   try {
     const restaurantId = authStore.restaurantId ?? undefined;
     const [ordersData, statsData] = await Promise.all([
@@ -1123,6 +882,7 @@ const refreshGroupOrders = async ({ silent = false } = {}) => {
     ]);
 
     groupOrders.value = ordersData.map(normalizeGroupOrder);
+    isLoaded.value = true;
 
     activeGroupOrders.value = statsData.activeGroupOrders ?? 0;
     totalGroupOrders.value = statsData.totalGroupOrders ?? 0;
@@ -1139,6 +899,7 @@ const refreshGroupOrders = async ({ silent = false } = {}) => {
       }
     }
   } catch (err) {
+    if (!isLoaded.value) loadFailed.value = true;
     if (!silent) {
       toast.error(
         resolveUserFacingError(err, t, {
@@ -1186,10 +947,16 @@ const recoverFinalization = async (
 
 const finalizeAsStaff = async (groupOrderId: string) => {
   if (isFinalizingAsStaff.value) return;
-  if (!window.confirm(t("groupOrders.alerts.finalizeConfirm"))) return;
-
+  // Claimed before asking, so a second click cannot open a second request.
   isFinalizingAsStaff.value = true;
   try {
+    const confirmed = await confirm({
+      type: "warning",
+      title: t("groupOrders.alerts.finalize"),
+      message: t("groupOrders.alerts.finalizeConfirm"),
+      confirmLabel: t("groupOrders.alerts.finalize"),
+    });
+    if (!confirmed) return;
     await groupOrdersService.finalizeAsStaff(groupOrderId);
     toast.success(t("groupOrders.alerts.finalized"));
     await refreshGroupOrders({ silent: true });
@@ -1219,12 +986,13 @@ const closeCreateDialog = () => {
 };
 
 const submitCreateGroupOrder = async () => {
-  if (!canCreateGroupOrder.value) return;
+  if (!canCreateGroupOrder.value || isCreating.value) return;
 
+  const restaurantId = authStore.restaurantId;
+  if (!restaurantId) return;
+
+  isCreating.value = true;
   try {
-    const restaurantId = authStore.restaurantId;
-    if (!restaurantId) return;
-
     const created = await groupOrdersService.createGroupOrder({
       tableNumber: newGroupOrder.value.tableNumber || undefined,
       hostName: newGroupOrder.value.hostName,
@@ -1259,6 +1027,8 @@ const submitCreateGroupOrder = async () => {
         fallbackKey: "groupOrders.alerts.createFailed",
       }).message,
     );
+  } finally {
+    isCreating.value = false;
   }
 };
 
