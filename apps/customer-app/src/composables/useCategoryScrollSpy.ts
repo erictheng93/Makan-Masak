@@ -39,13 +39,16 @@ export function useCategoryScrollSpy(
       return;
     }
 
-    for (let i = sections.length - 1; i >= 0; i--) {
+    // Above the first section, none has crossed the line: the first one it is.
+    let current = 0;
+    for (let i = sections.length - 1; i > 0; i--) {
       const rect = sections[i].element!.getBoundingClientRect();
       if (rect.top <= window.innerHeight / 3) {
-        activeCategoryId.value = sections[i].id;
-        return;
+        current = i;
+        break;
       }
     }
+    activeCategoryId.value = sections[current].id;
   };
 
   const scrollToCategory = (categoryId: number) => {

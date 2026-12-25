@@ -605,7 +605,13 @@ const barSubtitle = computed(() => {
     }[connectionStatus.value as string];
     if (key) return t(key);
   }
-  return order.value?.restaurant?.name ?? order.value?.orderNumber;
+  // The number is what the diner quotes at the counter.
+  return [
+    !showCallNumber.value && order.value?.orderNumber,
+    order.value?.restaurant?.name,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 });
 
 const loadErrorMessage = computed(

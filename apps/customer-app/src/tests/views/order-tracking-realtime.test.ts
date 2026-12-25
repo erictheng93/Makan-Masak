@@ -556,6 +556,23 @@ describe("OrderTrackingView wording by how the food is handed over", () => {
     wrapper.unmount();
   });
 
+  // Diners quote it at the counter when they pay.
+  it.each([
+    ["dine_in", "preparing", "ORD-1001 · 示範小館"],
+    // Already large on the page while the food is on its way out.
+    ["takeaway", "ready", "示範小館"],
+    ["takeaway", "delivered", "ORD-1001 · 示範小館"],
+  ])("%s order that is %s has %s in the bar", (type, status, subtitle) => {
+    orderQueryData.value = order({
+      status,
+      deliveryInfo: { type },
+      restaurant: { name: "示範小館" },
+    });
+    const wrapper = mountView();
+    expect(wrapper.get("nav p").text()).toBe(subtitle);
+    wrapper.unmount();
+  });
+
   it("marks the step the order is at as the current one", () => {
     orderQueryData.value = order({ status: "preparing" });
     const wrapper = mountView();
