@@ -36,7 +36,7 @@ const enUS: Messages = {
       subtitle:
         "Platform-Hosted · Secure Data · Reviewed and Activated by Our Team",
       ctaApply: "Apply Now",
-      ctaTour: "See how it works ↓",
+      ctaTour: "See how it works",
     },
     features: {
       hosted: {
@@ -59,7 +59,7 @@ const enUS: Messages = {
       title: "From order to table, at a glance",
       subtitle:
         "These are real screens from the system, shown with a sample restaurant and sample orders.",
-      tryDemo: "Try the demo restaurant →",
+      tryDemo: "Try the demo restaurant",
       tryDemoHint:
         "Open it on your phone, just like a guest scanning the code. No order is actually sent.",
       steps: {
@@ -145,6 +145,7 @@ const enUS: Messages = {
           "Unable to get your current location. Check location permission or enter coordinates manually.",
         latitudePlaceholder: "Latitude, e.g. 24.147736",
         longitudePlaceholder: "Longitude, e.g. 120.673648",
+        manual: "Enter coordinates by hand",
       },
       subdomain: {
         label: "Desired URL (Optional)",
@@ -194,6 +195,7 @@ const enUS: Messages = {
       submitSuccess: "Application submitted",
       submitFailureFallback: "Submission failed. Please try again later.",
     },
+    hint: "Everything is required unless marked optional.",
   },
 
   success: {
@@ -285,6 +287,11 @@ const enUS: Messages = {
       provisioning: "Being Set Up",
       completed: "Activated",
       rejected: "Not Approved",
+    },
+    steps: {
+      submitted: "Application sent",
+      review: "Platform review",
+      activation: "Account activation",
     },
   },
 

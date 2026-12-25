@@ -2,10 +2,9 @@
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import {
-  CloudIcon,
-  ShieldCheckIcon,
-  RocketLaunchIcon,
+  ArrowDownIcon,
   ArrowRightIcon,
+  ArrowTopRightOnSquareIcon,
 } from "@heroicons/vue/24/outline";
 import { useI18n } from "@/i18n";
 
@@ -64,132 +63,90 @@ const demoShopUrl = (() => {
     : null;
 })();
 
-const features = computed(() => [
-  {
-    icon: CloudIcon,
-    title: t("home.features.hosted.title"),
-    description: t("home.features.hosted.description"),
-  },
-  {
-    icon: ShieldCheckIcon,
-    title: t("home.features.secure.title"),
-    description: t("home.features.secure.description"),
-  },
-  {
-    icon: RocketLaunchIcon,
-    title: t("home.features.assisted.title"),
-    description: t("home.features.assisted.description"),
-  },
-]);
+const features = ["hosted", "secure", "assisted"] as const;
 </script>
 
 <template>
-  <div class="onboarding-page ui-page">
-    <!-- Hero Section -->
+  <div class="ui-page">
     <section
-      class="onboarding-hero grid items-center gap-10 py-10 lg:grid-cols-[1fr_1.15fr] lg:py-16"
+      class="grid items-center gap-8 py-4 lg:grid-cols-[1fr_1.15fr] lg:gap-10 lg:py-12"
     >
       <div class="min-w-0">
-        <h1
-          class="text-4xl font-semibold tracking-tight text-ios-text sm:text-5xl"
-        >
-          {{ t("home.hero.titleLine1") }}<br />
-          <span class="text-primary-700">{{ t("home.hero.titleLine2") }}</span>
+        <h1 class="text-4xl font-bold tracking-tight [text-wrap:balance]">
+          {{ t("home.hero.titleLine1") }}<br />{{ t("home.hero.titleLine2") }}
         </h1>
-        <p
-          class="mt-5 max-w-xl text-base leading-relaxed text-gray-500 sm:text-lg"
-        >
+        <p class="mt-4 max-w-xl text-base text-ios-secondary">
           {{ t("home.hero.subtitle") }}
         </p>
 
-        <div class="mt-8 flex flex-wrap items-center gap-4">
-          <RouterLink to="/apply" class="btn-primary btn-lg">
-            {{ t("home.hero.ctaApply") }}
-            <ArrowRightIcon class="h-4 w-4" />
-          </RouterLink>
-          <a href="#how-it-works" class="ui-link">
+        <RouterLink
+          to="/apply"
+          class="btn-primary btn-lg mt-8 w-full sm:w-auto"
+        >
+          {{ t("home.hero.ctaApply") }}
+          <ArrowRightIcon class="h-4 w-4" aria-hidden="true" />
+        </RouterLink>
+        <div class="mt-3 flex flex-wrap items-center gap-x-6">
+          <a
+            href="#how-it-works"
+            class="ui-link inline-flex min-h-11 items-center gap-1"
+          >
             {{ t("home.hero.ctaTour") }}
+            <ArrowDownIcon class="h-4 w-4" aria-hidden="true" />
           </a>
           <RouterLink
             to="/find-application"
-            class="ui-link"
+            class="ui-link inline-flex min-h-11 items-center"
             data-testid="home-find-application"
           >
             {{ t("findApplication.linkLabel") }}
           </RouterLink>
         </div>
       </div>
-      <figure class="min-w-0 rounded-3xl bg-white p-3 shadow-card-lg sm:p-4">
-        <!--
-          Bound, not a static src: plugin-vue turns a static root-relative src
-          into an import, and vitest's module runner then calls createRequire on
-          file:///tour/..., which Windows rejects as not absolute.
-        -->
-        <img
-          :src="tourSteps[3].src"
-          :alt="tourSteps[3].alt"
-          data-testid="home-hero-image"
-          width="2880"
-          height="1800"
-          fetchpriority="high"
-          class="w-full rounded-2xl"
-        />
-        <figcaption
-          class="px-2 pt-3 pb-1 text-sm leading-relaxed text-gray-600"
-        >
-          {{ t("home.tour.subtitle") }}
-        </figcaption>
-      </figure>
+      <!--
+        Bound, not a static src: plugin-vue turns a static root-relative src
+        into an import, and vitest's module runner then calls createRequire on
+        file:///tour/..., which Windows rejects as not absolute.
+      -->
+      <img
+        :src="tourSteps[3].src"
+        :alt="tourSteps[3].alt"
+        data-testid="home-hero-image"
+        width="2880"
+        height="1800"
+        fetchpriority="high"
+        class="h-auto w-full min-w-0 rounded-2xl shadow-card-lg"
+      />
     </section>
 
-    <!-- Features -->
     <section
-      class="grid grid-cols-1 gap-6 border-y border-ios-separator py-8 md:grid-cols-3 md:gap-8"
+      class="grid gap-6 border-y border-ios-separator py-8 md:grid-cols-3 md:gap-8"
     >
-      <div
-        v-for="feature in features"
-        :key="feature.title"
-        class="flex flex-col min-w-0"
-      >
-        <div
-          class="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-50"
-        >
-          <component
-            :is="feature.icon"
-            class="h-6 w-6 text-primary-700"
-            aria-hidden="true"
-          />
-        </div>
-        <h3 class="mt-4 text-lg font-semibold text-ios-text">
-          {{ feature.title }}
-        </h3>
-        <p class="mt-2 text-sm leading-relaxed text-gray-500">
-          {{ feature.description }}
+      <div v-for="feature in features" :key="feature" class="min-w-0">
+        <h2 class="text-base font-semibold">
+          {{ t(`home.features.${feature}.title`) }}
+        </h2>
+        <p class="mt-1 text-sm text-ios-secondary">
+          {{ t(`home.features.${feature}.description`) }}
         </p>
       </div>
     </section>
 
     <!-- How it works: real screens from the customer, kitchen and admin apps -->
-    <section id="how-it-works" class="mt-20 scroll-mt-24">
-      <div class="text-center">
-        <h2
-          class="text-2xl font-semibold tracking-tight text-ios-text sm:text-3xl"
-        >
-          {{ t("home.tour.title") }}
-        </h2>
-        <p
-          class="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-gray-500 sm:text-base"
-        >
-          {{ t("home.tour.subtitle") }}
-        </p>
-      </div>
+    <section id="how-it-works" class="mt-6 scroll-mt-6">
+      <h2 class="text-2xl font-bold tracking-tight">
+        {{ t("home.tour.title") }}
+      </h2>
+      <p class="mt-2 text-sm text-ios-secondary">
+        {{ t("home.tour.subtitle") }}
+      </p>
 
-      <ol class="mt-10 space-y-6">
+      <ol class="mt-6 space-y-4">
         <li
           v-for="(step, index) in tourSteps"
           :key="step.key"
           :data-tour-step="step.key"
-          class="ui-panel overflow-hidden p-6 sm:p-8"
+          class="ui-panel overflow-hidden p-4 sm:p-8"
           :class="
             step.wide
               ? ''
@@ -197,18 +154,10 @@ const features = computed(() => [
           "
         >
           <div>
-            <span
-              class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary-50 text-sm font-semibold text-primary-700"
-              aria-hidden="true"
-            >
-              {{ index + 1 }}
-            </span>
-            <h3 class="mt-4 text-lg font-semibold text-ios-text sm:text-xl">
-              {{ step.title }}
+            <h3 class="text-base font-semibold">
+              {{ index + 1 }}. {{ step.title }}
             </h3>
-            <p
-              class="mt-2 max-w-md text-sm leading-relaxed text-gray-500 sm:text-base"
-            >
+            <p class="mt-1 max-w-md text-sm text-ios-secondary">
               {{ step.description }}
             </p>
           </div>
@@ -222,14 +171,14 @@ const features = computed(() => [
             class="h-auto bg-ios-bg shadow-card"
             :class="
               step.wide
-                ? 'mt-6 w-full rounded-2xl'
+                ? 'mt-4 w-full rounded-xl'
                 : 'mx-auto w-full max-w-[240px] rounded-[1.75rem]'
             "
           />
         </li>
       </ol>
 
-      <div v-if="demoShopUrl" class="mt-8 text-center">
+      <div v-if="demoShopUrl" class="mt-6">
         <a
           :href="demoShopUrl"
           target="_blank"
@@ -238,28 +187,26 @@ const features = computed(() => [
           class="btn-secondary"
         >
           {{ t("home.tour.tryDemo") }}
+          <ArrowTopRightOnSquareIcon class="h-4 w-4" aria-hidden="true" />
         </a>
-        <p class="mt-2 text-xs text-gray-500">
+        <p class="mt-2 text-xs text-ios-secondary">
           {{ t("home.tour.tryDemoHint") }}
         </p>
       </div>
     </section>
 
-    <!-- Subtle CTA -->
     <section
-      class="ui-panel mt-16 flex flex-col items-center justify-between gap-5 p-8 sm:flex-row sm:gap-6 sm:p-10"
+      class="ui-panel mt-6 flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-8"
     >
-      <div class="text-center sm:text-left">
-        <h2 class="text-lg font-semibold text-ios-text sm:text-xl">
-          {{ t("home.cta.title") }}
-        </h2>
-        <p class="mt-1 text-sm text-gray-500">
+      <div>
+        <h2 class="text-base font-semibold">{{ t("home.cta.title") }}</h2>
+        <p class="mt-1 text-sm text-ios-secondary">
           {{ t("home.cta.subtitle") }}
         </p>
       </div>
       <RouterLink to="/apply" class="btn-primary shrink-0">
         {{ t("home.cta.button") }}
-        <ArrowRightIcon class="h-4 w-4" />
+        <ArrowRightIcon class="h-4 w-4" aria-hidden="true" />
       </RouterLink>
     </section>
   </div>

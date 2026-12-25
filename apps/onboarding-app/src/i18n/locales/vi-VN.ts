@@ -56,6 +56,7 @@ const viVN: Messages = {
         unsupported:
           "Trình duyệt này không hỗ trợ định vị địa lý. Nhập tọa độ bằng tay.",
         useCurrent: "Sử dụng vị trí hiện tại",
+        manual: "Nhập tọa độ thủ công",
       },
       submit: "Gửi đơn đăng ký",
       subdomain: {
@@ -106,6 +107,7 @@ const viVN: Messages = {
       phoneInvalid: "Số điện thoại phải từ 8 đến 20 ký tự",
       subdomainTooShort: "Phải có ít nhất 3 ký tự",
     },
+    hint: "Mọi mục đều bắt buộc, trừ mục ghi là không bắt buộc.",
   },
   common: {
     back: "Quay lại",
@@ -130,7 +132,7 @@ const viVN: Messages = {
       title: "Từ lúc gọi món đến khi lên bàn, nhìn là hiểu",
       subtitle:
         "Đây là màn hình thật của hệ thống, dùng cửa hàng và đơn hàng mẫu.",
-      tryDemo: "Thử nhà hàng mẫu →",
+      tryDemo: "Thử nhà hàng mẫu",
       tryDemoHint:
         "Mở trên điện thoại của bạn, giống như khách quét mã. Đơn hàng sẽ không thật sự được gửi đi.",
       steps: {
@@ -185,7 +187,7 @@ const viVN: Messages = {
     },
     hero: {
       ctaApply: "Đăng ký ngay",
-      ctaTour: "Xem cách hoạt động ↓",
+      ctaTour: "Xem cách hoạt động",
       subtitle:
         "Nền tảng vận hành · Dữ liệu an toàn · Được đội ngũ xét duyệt và kích hoạt",
       titleLine1: "Xây dựng nhà hàng của bạn",
@@ -286,6 +288,11 @@ const viVN: Messages = {
       provisioning: "Đang thiết lập",
       completed: "Đã kích hoạt",
       rejected: "Không được phê duyệt",
+    },
+    steps: {
+      submitted: "Đã gửi đơn",
+      review: "Nền tảng xét duyệt",
+      activation: "Kích hoạt tài khoản",
     },
   },
 };

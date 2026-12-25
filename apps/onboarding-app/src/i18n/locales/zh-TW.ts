@@ -33,7 +33,7 @@ const zhTW = {
       titleLine2: "專屬管理系統",
       subtitle: "平台代管 · 資料安全 · 專人審核開通",
       ctaApply: "立即申請",
-      ctaTour: "看看怎麼運作 ↓",
+      ctaTour: "看看怎麼運作",
     },
     features: {
       hosted: {
@@ -52,7 +52,7 @@ const zhTW = {
     tour: {
       title: "從點餐到出餐，一次看懂",
       subtitle: "以下都是系統的實際畫面，店家與訂單是示範資料。",
-      tryDemo: "親自試試示範店 →",
+      tryDemo: "親自試試示範店",
       tryDemoHint: "用手機打開，就像客人掃碼一樣。訂單不會真的送出。",
       steps: {
         order: {
@@ -133,6 +133,7 @@ const zhTW = {
         failure: "無法取得目前位置，請確認定位權限或手動輸入座標",
         latitudePlaceholder: "緯度，例如 24.147736",
         longitudePlaceholder: "經度，例如 120.673648",
+        manual: "手動輸入座標",
       },
       subdomain: {
         label: "期望的網址 (選填)",
@@ -178,6 +179,7 @@ const zhTW = {
       submitSuccess: "申請資料已提交",
       submitFailureFallback: "提交失敗，請稍後再試",
     },
+    hint: "除了標示「選填」的欄位，其他都需要填寫。",
   },
 
   success: {
@@ -263,6 +265,11 @@ const zhTW = {
       provisioning: "設定中",
       completed: "已啟用",
       rejected: "未核准",
+    },
+    steps: {
+      submitted: "已送出申請",
+      review: "平台審核",
+      activation: "開通帳號",
     },
   },
 
