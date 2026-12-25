@@ -285,6 +285,11 @@ html:root :where(button:not([role="switch"])) {
     padding: 0;
   }
 
+  .btn-icon > :where(svg) {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
+
   .btn-ghost.btn-icon {
     color: var(--ui-muted);
   }

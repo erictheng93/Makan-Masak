@@ -1,674 +1,443 @@
 <template>
-  <div class="customer-shell min-h-screen bg-ios-bg">
-    <!-- 頂部固定導航 -->
-    <nav class="sticky top-0 z-40 bg-white shadow-card-sm">
-      <div
-        class="max-w-lg md:max-w-3xl lg:max-w-6xl mx-auto px-4 md:px-6 lg:px-8"
-      >
-        <!-- 餐廳資訊區域 -->
-        <div class="px-5 py-3">
-          <div class="flex items-center justify-between">
-            <button
-              data-testid="shop-menu-back"
-              :aria-label="t('common.back')"
-              class="btn-secondary btn-icon"
-              @click="goBack"
-            >
-              <svg
-                class="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M15 19l-7-7 7-7"
-                />
-              </svg>
-            </button>
-
-            <div class="min-w-0 flex-1 text-center">
-              <div class="flex min-w-0 items-center justify-center">
-                <h1 class="truncate font-semibold text-ios-text">
-                  {{ restaurant?.name || t("common.loading") }}
-                </h1>
-                <span
-                  v-if="shopCartStore.fulfillmentType"
-                  :class="[
-                    'ml-2 px-2 py-0.5 rounded-full text-xs font-medium',
-                    fulfillmentBadgeClass,
-                  ]"
-                >
-                  {{ fulfillmentBadgeLabel }}
-                </span>
-              </div>
-              <p class="truncate text-sm text-ios-secondary">
-                {{ t("shopMenu.shopOrdering") }}
-              </p>
-            </div>
-
-            <LanguageSwitcher compact />
-
-            <button
-              v-if="!isDemo"
-              type="button"
-              data-testid="shop-menu-reservation"
-              :aria-label="t('reservationBooking.title')"
-              class="btn-secondary btn-icon"
-              @click="openReservation"
-            >
-              <svg
-                class="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M8 7V3m8 4V3M5 11h14M5 5h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2z"
-                />
-              </svg>
-            </button>
-
-            <button
-              data-testid="cart-btn"
-              :aria-label="`${t('cart.title')} (${shopCartStore.itemCount})`"
-              class="relative w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-ios-text active:scale-95 transition-transform duration-150"
-              @click="showCart = true"
-            >
-              <svg
-                class="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M3 3h2l.4 2M7 13h10l4-8H5.4m2.6 8L6 2H3m4 11a3 3 0 100 6 3 3 0 000-6zm10 0a3 3 0 100 6 3 3 0 000-6z"
-                />
-              </svg>
-              <!-- 購物車數量徽章 -->
-              <div
-                v-if="shopCartStore.itemCount > 0"
-                data-testid="cart-count"
-                class="absolute -top-1 -right-1 w-5 h-5 bg-ios-red text-white text-xs rounded-full flex items-center justify-center font-medium"
-              >
-                {{ shopCartStore.itemCount }}
-              </div>
-            </button>
-          </div>
-        </div>
-
-        <!-- 分類導航 -->
-        <div v-if="visibleCategories.length > 0" class="px-4 py-3">
-          <div
-            class="flex space-x-2 overflow-x-auto scrollbar-hide md:flex-wrap md:overflow-x-visible md:gap-2 md:space-x-0"
-          >
-            <button
-              v-for="category in visibleCategories"
-              :key="category.id"
-              :class="[
-                'flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium transition-colors',
-                activeCategoryId === category.id
-                  ? 'bg-ios-blue text-white shadow-card-sm'
-                  : 'bg-gray-100 text-ios-secondary active:bg-gray-200',
-              ]"
-              @click="scrollToCategory(category.id)"
-            >
-              {{ getLocalizedMenuName(category, currentLanguage) }}
-            </button>
-          </div>
-        </div>
-
-        <div
-          v-if="marketEntryContext && currentMarketCartItemCount > 0"
-          data-testid="shop-market-cart-summary"
-          class="px-5 pb-3"
-        >
-          <button
-            type="button"
-            class="flex w-full items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-left text-sm text-emerald-900"
-            @click="goToReturnContext"
-          >
-            <span>
-              市場購物籃
-              <span class="font-semibold">
-                {{ currentMarketCartItemCount }}
-              </span>
-              項
-            </span>
-            <span class="font-semibold">
-              {{ formatPrice(currentMarketCartSubtotal) }}
-            </span>
-          </button>
-        </div>
-      </div>
-    </nav>
-
-    <!-- 主要內容區域 -->
-    <main
-      class="max-w-lg md:max-w-3xl lg:max-w-6xl mx-auto pb-20 px-4 md:px-6 lg:px-8"
-      :style="
-        isDesktop
-          ? undefined
-          : {
-              paddingBottom: `calc(${cartBarHeight}px + 2rem + env(safe-area-inset-bottom, 0px))`,
-            }
+  <div
+    class="customer-shell min-h-screen bg-ios-bg"
+    :style="{ '--app-bar': showMarketCart ? '11.5rem' : '8rem' }"
+  >
+    <AppBar
+      wide
+      :title="
+        restaurant?.name ??
+        t(isLoadingRestaurant ? 'common.loading' : 'common.menu')
       "
+      :subtitle="fulfillmentLabel"
+      back-testid="shop-menu-back"
+      @back="goBack"
     >
-      <!-- 載入狀態 -->
-      <div v-if="isLoading" class="p-8 text-center">
-        <div
-          class="animate-spin rounded-full h-12 w-12 border-2 border-ios-blue/20 border-t-ios-blue mx-auto mb-4"
-        />
-        <p class="text-ios-secondary">{{ t("shopMenu.loadingMenu") }}</p>
-      </div>
-
-      <!-- 錯誤狀態 -->
-      <div v-else-if="error" class="p-8 text-center">
-        <div
-          class="w-16 h-16 bg-ios-red/15 rounded-full flex items-center justify-center mx-auto mb-4"
+      <template #actions>
+        <LanguageSwitcher compact />
+        <button
+          v-if="!isDemo"
+          type="button"
+          data-testid="shop-menu-reservation"
+          class="btn-ghost btn-icon"
+          :aria-label="t('reservationBooking.title')"
+          @click="openReservation"
         >
-          <svg
-            class="w-8 h-8 text-ios-red"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-            />
-          </svg>
-        </div>
-        <h3 class="text-lg font-medium text-ios-text mb-2">
-          {{ t("shopMenu.loadFailed") }}
-        </h3>
-        <p class="text-ios-secondary mb-4">
-          {{ error }}
-        </p>
-        <button class="btn-primary" @click="() => refetch()">
+          <CalendarDaysIcon aria-hidden="true" />
+        </button>
+        <CartButton :count="shopCartStore.itemCount" @click="showCart = true" />
+      </template>
+
+      <CategoryTabs
+        v-if="categoryTabs.length > 0"
+        :categories="categoryTabs"
+        :active-id="activeCategoryId"
+        @select="scrollToCategory"
+      />
+      <div
+        v-else-if="isLoading"
+        class="ui-skeleton mb-2 h-[50px] w-64 rounded-full"
+      />
+      <div
+        v-if="showMarketCart"
+        data-testid="shop-market-cart-summary"
+        class="border-t border-ios-separator"
+      >
+        <button
+          type="button"
+          class="flex w-full items-center gap-2 py-2 text-left text-sm"
+          @click="goToReturnContext"
+        >
+          {{ t("markets.detail.cartTitle") }}
+          <span class="badge tabular-nums">{{ marketCartItemCount }}</span>
+          <span class="ml-auto font-semibold tabular-nums">
+            {{ formatPrice(marketCartSubtotal) }}
+          </span>
+          <ChevronRightIcon
+            class="h-4 w-4 shrink-0 text-ios-tertiary"
+            aria-hidden="true"
+          />
+        </button>
+      </div>
+    </AppBar>
+
+    <main
+      class="mx-auto max-w-lg px-4 pb-32 pt-4 md:max-w-3xl md:px-6 lg:flex lg:max-w-6xl lg:items-start lg:gap-8 lg:px-8 lg:pb-12 lg:pt-6"
+    >
+      <MenuSkeleton v-if="isLoading" />
+
+      <div v-else-if="menuError" role="alert" class="ui-empty-state flex-1">
+        <ExclamationTriangleIcon aria-hidden="true" />
+        <h2>{{ t("shopMenu.loadFailed") }}</h2>
+        <p>{{ t("shopMenu.loadFailedDesc") }}</p>
+        <button type="button" class="btn-primary mt-2" @click="() => refetch()">
           {{ t("shopMenu.reload") }}
         </button>
       </div>
 
-      <!-- 菜單內容 -->
-      <div v-else-if="menuStructure" class="lg:flex lg:gap-6 lg:items-start">
-        <div class="flex-1 min-w-0 px-5 space-y-6">
-          <!-- 搜尋框 -->
-          <div class="relative">
-            <input
-              v-model="searchQuery"
-              type="text"
-              :placeholder="t('shopMenu.searchPlaceholder')"
-              class="w-full pl-10"
-            />
-            <svg
-              class="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-ios-secondary"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
+      <template v-else-if="menuStructure">
+        <div class="min-w-0 flex-1 space-y-8">
+          <div class="space-y-4">
+            <!-- The menu stays readable; only ordering is off. -->
+            <section
+              v-if="orderingBlockedReason"
+              data-testid="shop-ordering-blocked"
+              :data-block-reason="orderingBlockedReason"
+              class="ui-panel flex gap-3 p-4"
             >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+              <ExclamationTriangleIcon
+                class="h-5 w-5 shrink-0 text-ios-orange"
+                aria-hidden="true"
               />
-            </svg>
-          </div>
+              <div class="min-w-0">
+                <h2 class="text-sm font-semibold">
+                  {{ t(BLOCKED_COPY[orderingBlockedReason].title) }}
+                </h2>
+                <p class="mt-1 text-sm text-ios-secondary">
+                  {{ t(BLOCKED_COPY[orderingBlockedReason].description) }}
+                </p>
+              </div>
+            </section>
 
-          <!--
-            The menu below stays fully browsable; only the buttons that would
-            put something in a cart are gone. Placed above the entry context so
-            it is the first thing read after the search box.
-          -->
-          <section
-            v-if="orderingBlockedReason"
-            data-testid="shop-ordering-blocked"
-            :data-block-reason="orderingBlockedReason"
-            class="bg-ios-card rounded-2xl shadow-card-sm px-4 py-3"
-          >
-            <p class="text-sm font-semibold text-ios-text">
-              {{ t(BLOCKED_COPY[orderingBlockedReason].title) }}
-            </p>
-            <p class="mt-1 text-sm text-ios-secondary">
-              {{ t(BLOCKED_COPY[orderingBlockedReason].description) }}
-            </p>
-          </section>
-
-          <!-- Platform showcase shop: browsable end to end, never ordered from. -->
-          <section
-            v-if="isDemo"
-            data-testid="shop-demo-banner"
-            class="bg-ios-orange-soft rounded-2xl px-4 py-3"
-          >
-            <p class="text-sm font-semibold text-ios-orange-deep">
-              {{ t("demoShop.bannerTitle") }}
-            </p>
-            <p class="mt-1 text-sm text-ios-orange-deep">
-              {{ t("demoShop.bannerBody") }}
-            </p>
-          </section>
-
-          <section
-            v-if="linkedTargetLabel || returnContext"
-            data-testid="shop-menu-entry-context"
-            class="rounded-xl border border-ios-blue/20 bg-ios-blue/5 px-4 py-3"
-          >
-            <p
-              v-if="linkedTargetLabel"
-              class="text-sm font-medium text-ios-text"
+            <!-- Platform showcase shop: browsable end to end, never ordered from. -->
+            <section
+              v-if="isDemo"
+              data-testid="shop-demo-banner"
+              class="ui-panel flex gap-3 p-4"
             >
-              {{
-                tWithParams("shopMenu.locatedTo", { target: linkedTargetLabel })
-              }}
-            </p>
-            <p v-else class="text-sm font-medium text-ios-text">
-              {{ t("shopMenu.viewingShop") }}
-            </p>
-            <button
-              v-if="returnContext"
-              type="button"
-              data-testid="shop-menu-return-context"
-              class="btn-ghost mt-2"
-              @click="goToReturnContext"
+              <InformationCircleIcon
+                class="h-5 w-5 shrink-0 text-primary-600"
+                aria-hidden="true"
+              />
+              <div class="min-w-0">
+                <h2 class="text-sm font-semibold">
+                  {{ t("demoShop.bannerTitle") }}
+                </h2>
+                <p class="mt-1 text-sm text-ios-secondary">
+                  {{ t("demoShop.bannerBody") }}
+                </p>
+              </div>
+            </section>
+
+            <section
+              v-if="cameForMissingServices"
+              data-testid="shop-empty-services"
+              class="ui-panel flex gap-3 p-4"
             >
-              返回{{ returnContext.label }}
-            </button>
-          </section>
+              <InformationCircleIcon
+                class="h-5 w-5 shrink-0 text-ios-secondary"
+                aria-hidden="true"
+              />
+              <div class="min-w-0">
+                <h2 class="text-sm font-semibold">
+                  {{ t("shopMenu.noServicesTitle") }}
+                </h2>
+                <p class="mt-1 text-sm text-ios-secondary">
+                  {{ t("shopMenu.noServicesDescription") }}
+                </p>
+              </div>
+            </section>
 
-          <!--
-            店家評分與評價：跟著搜尋框與狀態提示之後、菜單之前，讓人在點餐前
-            先看得到別人怎麼說。沒有任何評價時整塊不出現。
-          -->
-          <ShopReviewsSection
-            :restaurant-id="restaurantId"
-            :rating="restaurant?.rating"
-            :review-count="restaurant?.reviewCount"
-          />
-
-          <section
-            v-if="marketMemberships.length > 0"
-            data-testid="shop-market-context"
-            class="rounded-xl border border-gray-200 bg-white px-4 py-3"
-          >
-            <h2 class="text-sm font-semibold text-ios-text">所屬夜市與商圈</h2>
-            <div class="mt-2 flex flex-wrap gap-2">
+            <div
+              v-if="linkedTargetLabel || returnContext"
+              data-testid="shop-menu-entry-context"
+              class="flex flex-wrap items-center gap-x-4 text-sm text-ios-secondary"
+            >
+              <p v-if="linkedTargetLabel" class="min-w-0">
+                {{
+                  tWithParams("shopMenu.locatedTo", {
+                    target: linkedTargetLabel,
+                  })
+                }}
+              </p>
               <button
-                v-for="membership in marketMemberships"
-                :key="membership.marketId"
+                v-if="returnContext"
                 type="button"
-                :data-testid="`shop-market-link-${membership.market.slug}`"
-                class="btn-secondary btn-sm"
-                @click="openMarketPage(membership.marketUrl)"
+                data-testid="shop-menu-return-context"
+                class="ui-link text-left"
+                @click="goToReturnContext"
               >
-                {{ membership.market.name }}
-                <span
-                  :data-testid="`shop-market-type-${membership.market.slug}`"
-                  class="text-xs text-ios-blue/70"
-                >
-                  {{ t(marketTypeLabelKey(membership.market.type)) }}
-                </span>
-                <span
-                  v-if="membership.stallNumber"
-                  class="text-xs text-ios-blue/70"
-                >
-                  {{ membership.stallNumber }}
-                </span>
+                {{
+                  tWithParams("shopMenu.returnTo", {
+                    place: returnContext.label,
+                  })
+                }}
               </button>
             </div>
+
+            <div v-if="hasAvailableCatalogItems" class="relative">
+              <MagnifyingGlassIcon
+                class="pointer-events-none absolute inset-y-0 left-3.5 my-auto h-4 w-4 text-ios-tertiary"
+                aria-hidden="true"
+              />
+              <input
+                v-model="searchQuery"
+                type="search"
+                class="w-full pl-10"
+                :placeholder="t('shopMenu.searchPlaceholder')"
+                :aria-label="t('shopMenu.searchPlaceholder')"
+              />
+            </div>
+
+            <!-- Nothing at all while the shop has no reviews. -->
+            <ShopReviewsSection
+              :restaurant-id="restaurantId"
+              :rating="restaurant?.rating"
+              :review-count="restaurant?.reviewCount"
+            />
+          </div>
+
+          <section v-if="featuredItems.length > 0">
+            <h2 class="text-lg font-semibold">
+              {{ t("shopMenu.recommended") }}
+            </h2>
+            <DishList
+              data-testid="featured-items"
+              class="mt-3"
+              featured
+              :items="featuredItems"
+              :first-position="0"
+              :ordering-disabled="orderingBlocked"
+              @add-to-cart="handleAddToCart"
+              @view-details="handleViewDetails"
+            />
           </section>
 
-          <!-- 店家服務 -->
+          <div
+            v-if="visibleCategories.length > 0"
+            data-testid="shop-dish-items"
+            class="space-y-8"
+          >
+            <section
+              v-for="(category, index) in visibleCategories"
+              :id="menuCategoryElementId(category.id)"
+              :key="category.id"
+              class="scroll-mt-[var(--app-bar)]"
+            >
+              <h2 class="text-lg font-semibold">
+                {{ getLocalizedMenuName(category, currentLanguage) }}
+              </h2>
+              <p
+                v-if="category.description"
+                class="mt-0.5 text-sm text-ios-secondary"
+              >
+                {{ category.description }}
+              </p>
+              <DishList
+                class="mt-3"
+                :items="getItemsByCategory(category.id)"
+                :first-position="
+                  index === 0 ? Math.min(featuredItems.length, 1) : undefined
+                "
+                :ordering-disabled="orderingBlocked"
+                @add-to-cart="handleAddToCart"
+                @view-details="handleViewDetails"
+              />
+            </section>
+          </div>
+
+          <section
+            v-if="filteredProductItems.length > 0"
+            data-testid="shop-product-items"
+          >
+            <h2 class="text-lg font-semibold">
+              {{ t("markets.search.resultKind.product") }}
+            </h2>
+            <DishList
+              class="mt-3"
+              :items="filteredProductItems"
+              :first-position="
+                visibleCategories.length || featuredItems.length ? undefined : 0
+              "
+              :ordering-disabled="orderingBlocked"
+              @add-to-cart="handleAddToCart"
+              @view-details="handleViewDetails"
+            />
+          </section>
+
+          <div
+            v-if="
+              isSearching &&
+              visibleCategories.length === 0 &&
+              filteredProductItems.length === 0
+            "
+            class="ui-empty-state"
+          >
+            <MagnifyingGlassIcon aria-hidden="true" />
+            <h2>{{ t("shopMenu.noResults") }}</h2>
+            <p>{{ t("shopMenu.tryOtherKeywords") }}</p>
+            <button
+              type="button"
+              class="btn-secondary mt-2"
+              @click="searchQuery = ''"
+            >
+              {{ t("shopMenu.clearSearch") }}
+            </button>
+          </div>
+
           <section
             v-if="serviceItems.length > 0"
             :id="SHOP_MENU_SERVICES_ELEMENT_ID"
             data-testid="shop-service-items"
-            class="scroll-mt-32 space-y-3"
+            class="scroll-mt-[var(--app-bar)] space-y-3"
           >
-            <div>
-              <h2 class="text-xl font-semibold text-ios-text">店家服務</h2>
-              <p class="mt-0.5 text-sm text-ios-secondary">
-                查看此店鋪提供的預約、外送或其他現場服務
-              </p>
-            </div>
-            <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <article
+            <h2 class="text-lg font-semibold">
+              {{ t("shopMenu.servicesTitle") }}
+            </h2>
+            <ul class="ui-panel divide-y divide-ios-separator overflow-hidden">
+              <li
                 v-for="service in serviceItems"
                 :id="serviceItemElementId(service.id)"
                 :key="service.id"
-                class="rounded-xl border bg-white p-4 shadow-[0_1px_4px_rgb(0,0,0,0.03)]"
-                :class="
-                  linkedServiceId === service.id
-                    ? 'border-ios-blue ring-2 ring-ios-blue/20'
-                    : 'border-gray-100'
-                "
+                class="flex flex-wrap items-center gap-x-4 gap-y-3 p-4"
+                :class="{ 'bg-primary-50': linkedServiceId === service.id }"
               >
-                <div class="flex items-start justify-between gap-3">
-                  <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <h3 class="font-medium text-ios-text">
-                        {{ service.name }}
-                      </h3>
-                      <span
-                        class="rounded bg-ios-blue/10 px-2 py-0.5 text-xs font-medium text-ios-blue"
-                      >
-                        {{ serviceTypeLabel(service.serviceType) }}
-                      </span>
-                    </div>
-                    <p
-                      v-if="service.description"
-                      class="mt-1 text-sm text-ios-secondary"
-                    >
-                      {{ service.description }}
-                    </p>
+                <div class="min-w-0 flex-1 basis-56">
+                  <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <h3 class="font-semibold">{{ service.name }}</h3>
+                    <span class="badge">
+                      {{
+                        t(`serviceBooking.serviceType.${service.serviceType}`)
+                      }}
+                    </span>
                   </div>
-                  <span
-                    v-if="service.requiresBooking"
-                    class="shrink-0 rounded bg-ios-orange/15 px-2 py-0.5 text-xs font-medium text-ios-orange"
+                  <p
+                    v-if="service.description"
+                    class="mt-1 text-sm text-ios-secondary"
                   >
-                    需預約
-                  </span>
-                </div>
-                <div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
-                  <span
-                    v-if="servicePriceLabel(service)"
-                    class="font-semibold text-ios-text"
+                    {{ service.description }}
+                  </p>
+                  <p
+                    v-if="servicePriceLabel(service) || service.durationMinutes"
+                    class="mt-1.5 flex flex-wrap items-baseline gap-x-3 text-sm"
                   >
-                    {{ servicePriceLabel(service) }}
-                  </span>
-                  <span
-                    v-if="service.durationMinutes"
-                    class="text-ios-secondary"
+                    <span
+                      v-if="servicePriceLabel(service)"
+                      class="font-semibold tabular-nums"
+                    >
+                      {{ servicePriceLabel(service) }}
+                    </span>
+                    <span
+                      v-if="service.durationMinutes"
+                      class="text-ios-secondary"
+                    >
+                      {{
+                        tWithParams("serviceBooking.durationMinutes", {
+                          minutes: service.durationMinutes,
+                        })
+                      }}
+                    </span>
+                  </p>
+                  <p
+                    v-if="service.tags?.length"
+                    class="mt-1 text-xs text-ios-secondary"
                   >
-                    約 {{ service.durationMinutes }} 分鐘
-                  </span>
-                </div>
-                <div
-                  v-if="service.tags?.length"
-                  class="mt-3 flex flex-wrap gap-1"
-                >
-                  <span
-                    v-for="tag in service.tags.slice(0, 4)"
-                    :key="tag"
-                    class="rounded bg-gray-50 px-2 py-0.5 text-xs text-gray-500"
-                  >
-                    {{ tag }}
-                  </span>
+                    {{ service.tags.slice(0, 4).join(" · ") }}
+                  </p>
                 </div>
                 <button
                   v-if="service.requiresBooking"
                   type="button"
                   data-testid="shop-service-booking"
-                  class="btn-ghost mt-3"
+                  class="btn-secondary btn-sm"
                   @click="openServiceBooking(service)"
                 >
-                  站內預約
+                  {{ t("markets.search.bookDirect") }}
                 </button>
                 <a
                   v-else-if="safeExternalHref(service.bookingUrl)"
                   :href="safeExternalHref(service.bookingUrl)!"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="ui-link mt-3"
+                  class="btn-secondary btn-sm"
                 >
-                  開啟預約
+                  {{ t("markets.search.openBooking") }}
                 </a>
-              </article>
-            </div>
+              </li>
+            </ul>
           </section>
-          <details
-            v-else
-            data-testid="shop-empty-services"
-            class="rounded-xl border border-dashed border-gray-200 bg-white px-4 py-5"
+
+          <div
+            v-if="!hasAvailableCatalogItems"
+            data-testid="shop-empty-menu"
+            class="ui-empty-state"
           >
-            <summary class="text-base font-semibold text-ios-text">
-              尚未提供公開服務
-            </summary>
-            <p class="mt-1 text-sm leading-6 text-ios-secondary">
-              這間店目前沒有公開的預約、外送或現場服務，仍可查看可點選的菜單商品。
-            </p>
-          </details>
+            <BookOpenIcon aria-hidden="true" />
+            <h2>{{ t("shopMenu.noDishesTitle") }}</h2>
+            <p>{{ t("shopMenu.noDishesDescription") }}</p>
+          </div>
 
-          <!-- 推薦菜品 -->
-          <section v-if="featuredItems.length > 0" class="mb-8">
-            <h2 class="text-xl font-semibold text-ios-text mb-4">
-              {{ t("shopMenu.recommended") }}
-            </h2>
-            <!--
-              Phone and iPad: a swipeable row whose first card snaps in line
-              with the column (scroll-px matches the -mx/px bleed). PC: the
-              same grid as the dish list below, since a mouse cannot swipe.
-            -->
-            <div
-              data-testid="featured-items"
-              class="flex gap-3 md:gap-4 overflow-x-auto snap-x snap-mandatory scroll-px-5 scrollbar-hide -mx-5 px-5 lg:grid lg:grid-cols-3 lg:overflow-visible lg:mx-0 lg:px-0"
-            >
-              <MenuItemCard
-                v-for="(item, index) in featuredItems"
-                :key="item.id"
-                :ordering-disabled="orderingBlocked"
-                :item="item"
-                :is-featured="true"
-                :screen-position="index"
-                :anchor-id="null"
-                class="animate-slide-up w-[80%] max-w-[300px] md:w-[42%] md:max-w-none snap-start flex-shrink-0 lg:w-auto"
-                :style="{
-                  animationDelay: `${index * 50}ms`,
-                  animationFillMode: 'both',
-                }"
-                @add-to-cart="handleAddToCart"
-                @view-details="handleViewDetails"
-              />
-            </div>
-          </section>
-
-          <!-- 分類餐點 -->
           <section
-            v-if="filteredCategories.length > 0"
-            data-testid="shop-dish-items"
-            class="space-y-6"
-          >
-            <div>
-              <h2 class="text-xl font-semibold text-ios-text">餐點</h2>
-              <p class="mt-0.5 text-sm text-ios-secondary">
-                可直接加入購物車的現點餐點
-              </p>
-            </div>
-
-            <section
-              v-for="(category, categoryIndex) in filteredCategories"
-              :id="menuCategoryElementId(category.id)"
-              :key="category.id"
-              class="scroll-mt-32"
-            >
-              <div
-                class="sticky bg-ios-bg py-3 z-10 -mx-5 px-5"
-                :class="visibleCategories.length > 0 ? 'top-32' : 'top-16'"
-              >
-                <h3 class="text-lg font-semibold text-ios-text">
-                  {{ getLocalizedMenuName(category, currentLanguage) }}
-                </h3>
-                <p
-                  v-if="category.description"
-                  class="text-sm text-ios-secondary mt-0.5"
-                >
-                  {{ category.description }}
-                </p>
-              </div>
-
-              <div
-                class="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4"
-                :class="dishGridColumns"
-              >
-                <MenuItemCard
-                  v-for="(item, index) in getItemsByCategory(category.id)"
-                  :key="item.id"
-                  :screen-position="
-                    categoryIndex === 0
-                      ? index + Math.min(featuredItems.length, 1)
-                      : undefined
-                  "
-                  :ordering-disabled="orderingBlocked"
-                  :item="item"
-                  :anchor-id="menuItemElementId(item.id)"
-                  class="animate-slide-up"
-                  :style="{
-                    animationDelay: `${index * 50}ms`,
-                    animationFillMode: 'both',
-                  }"
-                  @add-to-cart="handleAddToCart"
-                  @view-details="handleViewDetails"
-                />
-              </div>
-
-              <!-- 分類內無菜品提示 -->
-              <div
-                v-if="getItemsByCategory(category.id).length === 0"
-                class="py-8 text-center text-gray-500"
-              >
-                <p>{{ t("shopMenu.noItemsInCategory") }}</p>
-              </div>
-            </section>
-          </section>
-
-          <!-- 商品型錄 -->
-          <section
-            v-if="filteredProductItems.length > 0"
-            data-testid="shop-product-items"
+            v-if="marketMemberships.length > 0"
+            data-testid="shop-market-context"
             class="space-y-3"
           >
-            <div>
-              <h2 class="text-xl font-semibold text-ios-text">商品</h2>
-              <p class="mt-0.5 text-sm text-ios-secondary">
-                店家販售的伴手禮、周邊或非現點商品
-              </p>
-            </div>
-            <div
-              class="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4"
-              :class="dishGridColumns"
-            >
-              <MenuItemCard
-                v-for="(item, index) in filteredProductItems"
-                :key="item.id"
-                :screen-position="
-                  filteredCategories.length || featuredItems.length
-                    ? undefined
-                    : index
-                "
-                :ordering-disabled="orderingBlocked"
-                :item="item"
-                :anchor-id="menuItemElementId(item.id)"
-                class="animate-slide-up"
-                :style="{
-                  animationDelay: `${index * 50}ms`,
-                  animationFillMode: 'both',
-                }"
-                @add-to-cart="handleAddToCart"
-                @view-details="handleViewDetails"
-              />
-            </div>
-          </section>
-          <section
-            v-if="!hasAvailableCatalogItems && !searchQuery"
-            data-testid="shop-empty-menu"
-            class="rounded-xl border border-dashed border-gray-200 bg-white px-4 py-5"
-          >
-            <h2 class="text-base font-semibold text-ios-text">
-              尚未提供可點選的菜單商品
+            <h2 class="text-lg font-semibold">
+              {{ t("shopMenu.marketsTitle") }}
             </h2>
-            <p class="mt-1 text-sm leading-6 text-ios-secondary">
-              這間店目前沒有上架中的商品，仍可查看店家服務或從所屬夜市與商圈返回探索其他店鋪。
-            </p>
-          </section>
-
-          <!-- 搜尋無結果 -->
-          <div
-            v-if="
-              searchQuery &&
-              filteredCategories.length === 0 &&
-              filteredProductItems.length === 0
-            "
-            class="py-12 text-center"
-          >
-            <div
-              class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4"
-            >
-              <svg
-                class="w-8 h-8 text-gray-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
+            <ul class="ui-panel divide-y divide-ios-separator">
+              <li
+                v-for="membership in marketMemberships"
+                :key="membership.marketId"
               >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                />
-              </svg>
-            </div>
-            <h3 class="text-lg font-medium text-ios-text mb-2">
-              {{ t("shopMenu.noResults") }}
-            </h3>
-            <p class="text-ios-secondary">
-              {{ t("shopMenu.tryOtherKeywords") }}
-            </p>
-          </div>
+                <button
+                  type="button"
+                  :data-testid="`shop-market-link-${membership.market.slug}`"
+                  class="flex w-full items-center gap-3 rounded-2xl p-4 text-left transition-colors hover:bg-gray-500/5 active:bg-gray-500/10"
+                  @click="openMarketPage(membership.marketUrl)"
+                >
+                  <span class="min-w-0 flex-1">
+                    <span class="block font-semibold">
+                      {{ membership.market.name }}
+                    </span>
+                    <span
+                      class="mt-0.5 flex flex-wrap gap-x-3 text-sm text-ios-secondary"
+                    >
+                      <span
+                        :data-testid="`shop-market-type-${membership.market.slug}`"
+                      >
+                        {{ t(marketTypeLabelKey(membership.market.type)) }}
+                      </span>
+                      <span v-if="membership.stallNumber">
+                        {{ membership.stallNumber }}
+                      </span>
+                    </span>
+                  </span>
+                  <ChevronRightIcon
+                    class="h-5 w-5 shrink-0 text-ios-tertiary"
+                    aria-hidden="true"
+                  />
+                </button>
+              </li>
+            </ul>
+          </section>
         </div>
 
-        <!-- Right: Desktop cart panel -->
-        <Transition name="slide-in-right">
-          <DesktopCartPanel
-            v-if="isDesktop && shopCartStore.itemCount > 0"
-            :items="shopCartStore.items"
-            :item-count="shopCartStore.itemCount"
-            :subtotal="shopCartStore.subtotal"
-            @checkout="showCart = true"
-            @remove-item="shopCartStore.removeItem($event)"
-            @update-quantity="
-              (id, qty) => shopCartStore.updateQuantity(id, qty)
-            "
-          />
-        </Transition>
-      </div>
+        <DesktopCartPanel
+          v-if="isDesktop && !orderingBlocked"
+          :items="shopCartStore.items"
+          :item-count="shopCartStore.itemCount"
+          :subtotal="shopCartStore.subtotal"
+          @checkout="showCart = true"
+          @remove-item="shopCartStore.removeItem($event)"
+          @update-quantity="(id, qty) => shopCartStore.updateQuantity(id, qty)"
+        />
+      </template>
     </main>
 
-    <!-- 底部固定購物車按鈕 -->
-    <div
-      v-if="shopCartStore.itemCount > 0"
-      ref="cartBar"
-      class="customer-floating-cart fixed bottom-4 left-4 right-4 z-50 max-w-lg mx-auto lg:hidden"
-    >
-      <button
-        class="w-full bg-ios-blue text-white font-semibold py-4 px-6 rounded-full shadow-card-lg active:scale-[0.98] transition-transform duration-150 flex items-center justify-between"
-        @click="showCart = true"
-      >
-        <div class="flex items-center space-x-3">
-          <div
-            class="w-8 h-8 bg-white bg-opacity-20 rounded-full flex items-center justify-center"
-          >
-            <span class="text-sm font-bold">{{ shopCartStore.itemCount }}</span>
-          </div>
-          <span>{{ t("shopMenu.viewCart") }}</span>
-        </div>
-        <div class="text-lg font-bold">
-          {{ formatPrice(shopCartStore.subtotal) }}
-        </div>
-      </button>
-    </div>
+    <!-- The cart shows a new dish by itself; this says it to a screen reader. -->
+    <p class="sr-only" role="status" data-testid="cart-announcement">
+      {{ announcement }}
+    </p>
 
-    <!-- 菜品詳情彈窗 -->
+    <CartBar
+      v-if="shopCartStore.itemCount > 0"
+      :label="t('shopMenu.viewCart')"
+      :count="shopCartStore.itemCount"
+      :amount="formatPrice(shopCartStore.subtotal)"
+      @open="showCart = true"
+    />
+
     <MenuItemModal
       v-if="selectedItem"
       :item="selectedItem"
@@ -678,16 +447,6 @@
       @add-to-cart="handleAddToCart"
     />
 
-    <!-- 客製化選項彈窗 -->
-    <CustomizationModal
-      v-if="customizingItem"
-      :item="customizingItem"
-      :show="showCustomizationModal"
-      @close="showCustomizationModal = false"
-      @add-to-cart="handleAddToCart"
-    />
-
-    <!-- 購物車彈窗 -->
     <ShopCartModal
       :show="showCart"
       :restaurant-id="restaurantId"
@@ -702,21 +461,32 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted, onUnmounted, watch } from "vue";
+import { ref, computed, nextTick, onMounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { useElementSize } from "@vueuse/core";
+import {
+  BookOpenIcon,
+  CalendarDaysIcon,
+  ChevronRightIcon,
+  ExclamationTriangleIcon,
+  InformationCircleIcon,
+  MagnifyingGlassIcon,
+} from "@heroicons/vue/24/outline";
 import { useQuery } from "@tanstack/vue-query";
 import { useToast } from "vue-toastification";
 import { useI18n } from "@/composables/useI18n";
 import { useAppStore } from "@/stores/app";
 import { useMarketCartStore } from "@/stores/marketCart";
 import { useShopCartStore } from "@/stores/shopCart";
-import MenuItemCard from "@/components/MenuItemCard.vue";
-import MenuItemModal from "@/components/MenuItemModal.vue";
-import CustomizationModal from "@/components/CustomizationModal.vue";
-import ShopCartModal from "@/components/ShopCartModal.vue";
+import AppBar from "@/components/AppBar.vue";
+import CartBar from "@/components/CartBar.vue";
+import CartButton from "@/components/CartButton.vue";
+import CategoryTabs from "@/components/CategoryTabs.vue";
 import DesktopCartPanel from "@/components/DesktopCartPanel.vue";
+import DishList from "@/components/DishList.vue";
 import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
+import MenuItemModal from "@/components/MenuItemModal.vue";
+import MenuSkeleton from "@/components/MenuSkeleton.vue";
+import ShopCartModal from "@/components/ShopCartModal.vue";
 import { useIsDesktop } from "@/composables/useBreakpoint";
 import ShopReviewsSection from "@/components/reviews/ShopReviewsSection.vue";
 import { useMenuRealtime } from "@/composables/useMenuRealtime";
@@ -772,18 +542,6 @@ const appStore = useAppStore();
 const marketCartStore = useMarketCartStore();
 const shopCartStore = useShopCartStore();
 const isDesktop = useIsDesktop();
-const cartBar = ref<HTMLElement | null>(null);
-const { height: cartBarHeight } = useElementSize(cartBar, undefined, {
-  box: "border-box",
-});
-// List cards put the photo beside the text and need ~320px a column. The
-// desktop cart panel takes ~320px of the row, so three columns next to it
-// wrap dish names mid-word; drop to two while it is open.
-const dishGridColumns = computed(() =>
-  isDesktop.value && shopCartStore.itemCount > 0
-    ? "lg:grid-cols-2"
-    : "lg:grid-cols-3",
-);
 const { formatPrice } = useCurrency();
 
 // State
@@ -793,9 +551,8 @@ const { activeCategoryId, scrollToCategory } = useCategoryScrollSpy(
   menuCategoryElementId,
 );
 const selectedItem = ref<MenuItem | null>(null);
-const customizingItem = ref<MenuItem | null>(null);
 const showItemModal = ref(false);
-const showCustomizationModal = ref(false);
+const announcement = ref("");
 const showCart = ref(false);
 const openedLinkedItemId = ref<number | null>(null);
 const openedLinkedCategoryId = ref<number | null>(null);
@@ -833,10 +590,7 @@ const { data: restaurant, isLoading: isLoadingRestaurant } = useQuery({
 // (DEMO_RESTAURANT), so say so up front instead of at checkout.
 const isDemo = computed(() => restaurant.value?.isDemo === true);
 
-// The badge used to be a two-way ternary (`delivery ? 外送 : 外帶`) over a
-// three-valued store, so a diner who picked 內用 on the order-type landing page
-// was told 外帶 on every menu screen.
-const fulfillmentBadgeLabel = computed(() => {
+const fulfillmentLabel = computed(() => {
   switch (shopCartStore.fulfillmentType) {
     case "delivery":
       return t("shopCart.delivery");
@@ -854,12 +608,6 @@ const shopFulfillment = computed(() => ({
   takeaway: restaurant.value?.settings?.enableTakeaway ?? false,
   delivery: restaurant.value?.settings?.enableDelivery ?? false,
 }));
-
-const fulfillmentBadgeClass = computed(() =>
-  shopCartStore.fulfillmentType === "delivery"
-    ? "bg-ios-orange/15 text-ios-orange"
-    : "bg-ios-green/15 text-ios-green",
-);
 
 let freshMenuRead = false;
 const {
@@ -925,7 +673,6 @@ const { data: shopQrVerification } = useQuery({
 const isLoading = computed(
   () => isLoadingRestaurant.value || isLoadingMenu.value,
 );
-const error = computed(() => menuError.value?.message || null);
 
 /**
  * Why ordering is off, or null when it is on. Mirrors `OrderTypeLandingView`'s
@@ -977,6 +724,11 @@ const categories = computed(() => menuStructure.value?.categories || []);
 const menuItems = computed(() => menuStructure.value?.menuItems || []);
 
 const serviceItems = computed(() => serviceItemsData.value || []);
+const cameForMissingServices = computed(
+  () =>
+    (linkedServicesSection.value || !!props.linkedServiceItemId) &&
+    serviceItemsData.value?.length === 0,
+);
 const isProductCatalogItem = (item: MenuItem) => item.catalogType === "product";
 const isDishMenuItem = (item: MenuItem) =>
   !item.catalogType || item.catalogType === "menu_item";
@@ -987,6 +739,12 @@ const visibleCategories = computed(() =>
   categories.value.filter(
     (category) => getItemsByCategory(category.id).length > 0,
   ),
+);
+const categoryTabs = computed(() =>
+  visibleCategories.value.map((category) => ({
+    id: category.id,
+    label: getLocalizedMenuName(category, currentLanguage?.value),
+  })),
 );
 const marketMemberships = computed(
   () => restaurantMarketsData.value?.memberships ?? [],
@@ -1005,7 +763,7 @@ const returnContext = computed(() => {
   const path = props.returnPath?.trim();
   if (!path || !path.startsWith("/") || path.startsWith("//")) return null;
 
-  const label = props.returnLabel?.trim() || "上一頁";
+  const label = props.returnLabel?.trim() || t("shopMenu.previousPage");
   return { path, label };
 });
 const marketEntryContext = computed(() => {
@@ -1022,7 +780,7 @@ const marketEntryContext = computed(() => {
 
   return {
     slug: marketSlug,
-    name: membership?.market.name ?? context.label ?? marketSlug,
+    name: membership?.market.name ?? (props.returnLabel?.trim() || marketSlug),
   };
 });
 const currentMarketCart = computed(() =>
@@ -1030,12 +788,13 @@ const currentMarketCart = computed(() =>
     ? marketCartStore.cartForMarket(marketEntryContext.value.slug)
     : null,
 );
-const currentMarketCartItemCount = computed(() =>
+const marketCartItemCount = computed(() =>
   currentMarketCart.value
     ? marketCartStore.itemCountForCart(currentMarketCart.value)
     : 0,
 );
-const currentMarketCartSubtotal = computed(() =>
+const showMarketCart = computed(() => marketCartItemCount.value > 0);
+const marketCartSubtotal = computed(() =>
   currentMarketCart.value
     ? marketCartStore.subtotalForCart(currentMarketCart.value)
     : 0,
@@ -1062,11 +821,15 @@ const linkedTargetLabel = computed(() => {
   return "";
 });
 
+const isSearching = computed(() => searchQuery.value.trim() !== "");
+/** Not while searching: the results come first then. */
 const featuredItems = computed(() =>
-  menuItems.value.filter(
-    (item: MenuItem) =>
-      isDishMenuItem(item) && item.isFeatured && item.isAvailable,
-  ),
+  isSearching.value
+    ? []
+    : menuItems.value.filter(
+        (item: MenuItem) =>
+          isDishMenuItem(item) && item.isFeatured && item.isAvailable,
+      ),
 );
 
 const productItems = computed(() =>
@@ -1076,7 +839,7 @@ const productItems = computed(() =>
 );
 
 const filteredProductItems = computed(() => {
-  if (!searchQuery.value.trim()) return productItems.value;
+  if (!isSearching.value) return productItems.value;
 
   const query = searchQuery.value.toLowerCase().trim();
   return productItems.value.filter((item: MenuItem) =>
@@ -1084,25 +847,11 @@ const filteredProductItems = computed(() => {
   );
 });
 
-const filteredCategories = visibleCategories;
 const itemsByCategory = computed(() =>
   groupMenuItems(menuItems.value, searchQuery.value, isDishMenuItem),
 );
 const getItemsByCategory = (categoryId: number) => {
   return itemsByCategory.value.get(categoryId) ?? [];
-};
-
-const serviceTypeLabel = (type: RestaurantServiceItem["serviceType"]) => {
-  const labels: Record<RestaurantServiceItem["serviceType"], string> = {
-    general: "一般服務",
-    booking: "預約",
-    pickup: "自取",
-    delivery: "外送",
-    consultation: "諮詢",
-    rental: "租借",
-    activity: "活動",
-  };
-  return labels[type] ?? "服務";
 };
 
 const servicePriceLabel = (service: RestaurantServiceItem) => {
@@ -1129,7 +878,10 @@ const currentShopPath = () => {
 const openMarketPage = (marketUrl: string) => {
   const url = new URL(marketUrl, "https://makan.local");
   url.searchParams.set("returnPath", currentShopPath());
-  url.searchParams.set("returnLabel", restaurant.value?.name ?? "店鋪");
+  url.searchParams.set(
+    "returnLabel",
+    restaurant.value?.name ?? t("shopMenu.shop"),
+  );
 
   router.push(`${url.pathname}${url.search}${url.hash}`);
 };
@@ -1165,7 +917,7 @@ const handleAddToCart = (data: {
   customizations?: SelectedCustomizations;
   notes?: string;
 }) => {
-  // Every add — card, detail modal, customization modal — arrives here, which
+  // Every add, from a card or from the dish sheet, arrives here, which
   // is why the check lives at this one point rather than at each button. The
   // buttons are disabled too; this is what holds if one is ever missed.
   const blocked = orderingBlockedReason.value;
@@ -1186,7 +938,7 @@ const handleAddToCart = (data: {
       marketSlug: marketEntryContext.value.slug,
       marketName: marketEntryContext.value.name,
       restaurantId: props.restaurantId,
-      restaurantName: restaurant.value?.name ?? "店鋪",
+      restaurantName: restaurant.value?.name ?? t("shopMenu.shop"),
       currency: (
         restaurant.value?.settings as { currency?: string } | undefined
       )?.currency,
@@ -1197,18 +949,12 @@ const handleAddToCart = (data: {
     });
   }
 
-  toast.success(
-    tWithParams("toast.itemAdded", {
-      name: getLocalizedMenuName(data.item, currentLanguage?.value),
-      quantity: data.quantity,
-    }),
-  );
+  announcement.value = `${tWithParams("toast.itemAdded", {
+    name: getLocalizedMenuName(data.item, currentLanguage?.value),
+    quantity: data.quantity,
+  })} · ${t("cart.title")} (${shopCartStore.itemCount})`;
 
-  // 關閉彈窗
   showItemModal.value = false;
-  showCustomizationModal.value = false;
-  selectedItem.value = null;
-  customizingItem.value = null;
 };
 
 const handleViewDetails = (item: MenuItem) => {
@@ -1287,16 +1033,11 @@ const scrollToLinkedServicesSection = async () => {
 };
 
 onMounted(() => {
-  scrollToLinkedServiceItem();
-  scrollToLinkedServicesSection();
-
   // 設定餐廳上下文（店家模式）
   if (restaurant.value) {
     appStore.setRestaurantContext(restaurant.value, 0); // 0 表示店家模式無桌號
   }
 });
-
-onUnmounted(() => {});
 
 // 監聽餐廳資料變化
 watch(restaurant, (newRestaurant) => {
@@ -1320,46 +1061,32 @@ watch(
   { immediate: true },
 );
 
+// Nothing to scroll to until the page is drawn, whichever answer comes first.
 watch(
-  [menuStructure, () => props.linkedItemId, () => props.linkedCategoryName],
+  [
+    isLoading,
+    menuStructure,
+    () => props.linkedItemId,
+    () => props.linkedCategoryName,
+  ],
   () => {
-    openLinkedMenuItem();
+    if (!isLoading.value) openLinkedMenuItem();
   },
   { immediate: true },
 );
 
 watch(
-  [serviceItems, () => props.linkedServiceItemId, () => props.linkedServices],
+  [
+    isLoading,
+    serviceItems,
+    () => props.linkedServiceItemId,
+    () => props.linkedServices,
+  ],
   () => {
+    if (isLoading.value) return;
     scrollToLinkedServiceItem();
     scrollToLinkedServicesSection();
   },
   { immediate: true },
 );
 </script>
-
-<style scoped>
-.scrollbar-hide {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;
-}
-
-.slide-in-right-enter-active {
-  transition: all 300ms ease-out;
-}
-.slide-in-right-leave-active {
-  transition: all 200ms ease-in;
-}
-.slide-in-right-enter-from {
-  opacity: 0;
-  transform: translateX(20px);
-}
-.slide-in-right-leave-to {
-  opacity: 0;
-  transform: translateX(20px);
-}
-</style>

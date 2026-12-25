@@ -6,16 +6,17 @@
   <div
     :class="
       featured
-        ? 'scrollbar-hide -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-4 md:-mx-6 md:scroll-px-6 md:px-6 lg:mx-0 lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible lg:p-0'
+        ? 'scrollbar-hide -mx-4 -mb-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-4 md:-mx-6 md:scroll-px-6 md:px-6 lg:m-0 lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible lg:p-0'
         : 'divide-y divide-ios-separator rounded-2xl bg-white shadow-card md:grid md:grid-cols-2 md:gap-4 md:divide-y-0 md:rounded-none md:bg-transparent md:shadow-none'
     "
   >
+    <!-- Links lead to the dish in its category, not to its copy up here. -->
     <MenuItemCard
       v-for="(item, index) in items"
+      :id="featured ? undefined : menuItemElementId(item.id)"
       :key="item.id"
       :item="item"
       :is-featured="featured"
-      :anchor-id="featured ? null : undefined"
       :screen-position="
         firstPosition === undefined ? undefined : firstPosition + index
       "
@@ -33,6 +34,7 @@
 
 <script setup lang="ts">
 import MenuItemCard from "@/components/MenuItemCard.vue";
+import { menuItemElementId } from "@/utils/shopMenuDeepLink";
 import type { MenuItem } from "@makanmasak/shared-types";
 
 defineProps<{

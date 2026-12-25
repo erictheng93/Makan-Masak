@@ -507,11 +507,19 @@ describe("i18n Integration Tests", () => {
       "shopMenu.reload",
       "shopMenu.searchPlaceholder",
       "shopMenu.recommended",
-      "shopMenu.noItemsInCategory",
       "shopMenu.noResults",
       "shopMenu.tryOtherKeywords",
       "shopMenu.viewCart",
-      "shopMenu.shopOrdering",
+      "shopMenu.returnTo",
+      "shopMenu.clearSearch",
+      "shopMenu.loadFailedDesc",
+      "shopMenu.servicesTitle",
+      "shopMenu.marketsTitle",
+      "shopMenu.noDishesTitle",
+      "shopMenu.noDishesDescription",
+      "shopMenu.noServicesTitle",
+      "shopMenu.noServicesDescription",
+      "shopMenu.invalidTable",
       "shopMenu.qrRevokedTitle",
       "shopMenu.qrRevokedDescription",
       "shopMenu.shopDisabledTitle",
@@ -528,7 +536,6 @@ describe("i18n Integration Tests", () => {
   // ---------------------------------------------------------------
   describe("MenuItemCard Section", () => {
     const menuItemCardKeys = [
-      "menuItemCard.featured",
       "menuItemCard.unavailable",
       "menuItemCard.soldOut",
       "menuItemCard.addToCart",
@@ -551,7 +558,6 @@ describe("i18n Integration Tests", () => {
 
   describe("MenuItemModal Section", () => {
     const menuItemModalKeys = [
-      "menuItemModal.featured",
       "menuItemModal.quantity",
       "menuItemModal.notesLabel",
       "menuItemModal.notesPlaceholder",
@@ -1072,8 +1078,8 @@ describe("i18n Integration Tests", () => {
         "manualInput.title",
         "qrScanView.title",
         "shopMenu.loadingMenu",
-        "menuItemCard.featured",
-        "menuItemModal.featured",
+        "menuItemCard.soldOut",
+        "menuItemModal.soldOut",
         "orderItem.unknownItem",
         "group.sharedCart",
         "format.monday",
