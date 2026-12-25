@@ -183,10 +183,9 @@ async function shopCodeOrder(qrUrl, itemId, fulfilment) {
   const page = await dinerPage();
   await page.goto(onCustomerApp(qrUrl), { waitUntil: "networkidle" });
   await page
-    .locator("label")
-    .filter({ has: page.getByRole("radio", { name: fulfilment }) })
+    .locator("main")
+    .getByRole("button", { name: fulfilment })
     .click({ timeout: LIVE_MS });
-  await page.getByTestId("continue-btn").click();
   await page.getByTestId(`menu-item-add-${itemId}`).click({ timeout: LIVE_MS });
   await page.getByTestId("cart-btn").click();
   const cart = page.getByTestId("shop-cart-modal");

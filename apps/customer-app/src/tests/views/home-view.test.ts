@@ -31,6 +31,10 @@ vi.mock("@/components/LanguageSwitcher.vue", () => ({
   default: { template: "<div />" },
 }));
 
+vi.mock("@/components/ActiveOrderRow.vue", () => ({
+  default: { template: "<div />" },
+}));
+
 vi.mock("@/components/ManualInputModal.vue", () => ({
   default: { template: "<div />" },
 }));
@@ -43,13 +47,14 @@ describe("HomeView", () => {
           RouterLink: RouterLinkStub,
           LanguageSwitcher: true,
           ManualInputModal: true,
+          AppBar: true,
         },
       },
     });
 
     const link = wrapper.get('[data-testid="market-directory-link"]');
 
-    expect(link.text()).toContain("夜市與商圈");
+    expect(link.text()).toContain("navigation.markets");
     expect(
       wrapper
         .findAllComponents(RouterLinkStub)

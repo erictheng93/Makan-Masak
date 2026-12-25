@@ -1,50 +1,49 @@
 <template>
-  <main
-    class="customer-shell min-h-screen bg-ios-bg flex items-center justify-center px-5"
-    aria-live="polite"
-  >
-    <section
-      class="w-full max-w-md bg-ios-card rounded-3xl p-8 text-center shadow-[0_4px_16px_rgb(0,0,0,0.06)]"
+  <div class="customer-shell min-h-screen bg-ios-bg">
+    <AppBar
+      :title="
+        t(errorMessage ? 'toast.qrValidationFailed' : 'qrScanView.processing')
+      "
+      @back="router.push('/')"
+    />
+    <main
+      class="mx-auto w-full max-w-md space-y-6 px-4 py-6"
+      aria-live="polite"
     >
-      <template v-if="!errorMessage">
-        <div
-          class="mx-auto mb-5 h-9 w-9 animate-spin rounded-full border-2 border-ios-separator border-t-ios-blue"
-          aria-hidden="true"
-        ></div>
-        <h1 class="text-xl font-semibold text-ios-text">
-          {{ t("qrScanView.processing") }}
-        </h1>
-      </template>
+      <div v-if="!errorMessage" class="space-y-3" aria-busy="true">
+        <div class="ui-skeleton h-24 w-full" />
+        <div class="ui-skeleton h-24 w-full" />
+      </div>
 
       <template v-else>
-        <h1 class="text-xl font-semibold text-ios-text">
-          {{ t("toast.qrValidationFailed") }}
-        </h1>
-        <p class="mt-3 text-ios-secondary" role="alert">
+        <p class="text-sm text-ios-secondary" role="alert">
           {{ errorMessage }}
         </p>
-        <button
-          class="btn-primary btn-lg mt-6 w-full"
-          type="button"
-          @click="processQrCode"
-        >
-          {{ t("common.retry") }}
-        </button>
-        <button
-          type="button"
-          class="btn-secondary btn-lg mt-3 w-full"
-          @click="router.push('/scan')"
-        >
-          {{ t("home.scanQR") }}
-        </button>
+        <div class="space-y-3">
+          <button
+            class="btn-primary btn-lg w-full"
+            type="button"
+            @click="processQrCode"
+          >
+            {{ t("common.retry") }}
+          </button>
+          <button
+            type="button"
+            class="btn-secondary btn-lg w-full"
+            @click="router.push('/scan')"
+          >
+            {{ t("home.scanQR") }}
+          </button>
+        </div>
       </template>
-    </section>
-  </main>
+    </main>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import AppBar from "@/components/AppBar.vue";
 import { useI18n } from "@/composables/useI18n";
 import { signedQrApi } from "@/services/signedQrApi";
 import { parseQRContent, validateQRData } from "@/utils/qr-parser";

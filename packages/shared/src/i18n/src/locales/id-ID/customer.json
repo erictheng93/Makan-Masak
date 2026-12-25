@@ -49,7 +49,8 @@
       "realtimeDesc": "Lacak status pesanan Anda secara real-time",
       "payment": "Berbagai Pembayaran",
       "paymentDesc": "Mendukung tunai, kartu kredit, dan berbagai metode pembayaran"
-    }
+    },
+    "activeOrder": "Pesanan sedang berlangsung"
   },
   "qrScan": {
     "title": "Pindai Kode QR",
@@ -270,7 +271,11 @@
     "browseMenu": "Jelajahi Menu",
     "viewRestaurantMenu": "Lihat menu restoran",
     "accountSettings": "Pengaturan Akun",
-    "logoutAccount": "Keluar Akun"
+    "logoutAccount": "Keluar Akun",
+    "myData": "Data saya",
+    "appearance": "Tampilan dan bahasa",
+    "darkMode": "Mode gelap",
+    "waitingNotify": "Notifikasi daftar tunggu"
   },
   "errors": {
     "general": "Terjadi Kesalahan",
@@ -451,7 +456,9 @@
     "otpRecoverySwitchedAccount": "Nomor telepon ini milik akun lain, jadi Anda sekarang masuk ke akun tersebut.",
     "forgotPasswordHint": "Masukkan ponsel atau email yang Anda daftarkan dan kami akan mengirim tautan atur ulang.",
     "resetPasswordHint": "Pilih kata sandi baru.",
-    "enterNewPassword": "Masukkan kata sandi baru"
+    "enterNewPassword": "Masukkan kata sandi baru",
+    "showPassword": "Tampilkan kata sandi",
+    "hidePassword": "Sembunyikan kata sandi"
   },
   "toast": {
     "orderSubmitSuccess": "Pesanan berhasil dikirim!",
@@ -670,11 +677,37 @@
   "qrScanView": {
     "title": "Pindai Kode QR",
     "instruction": "Silakan sejajarkan kode QR dalam bingkai pemindaian",
-    "manualInputLink": "Tidak bisa memindai? Klik di sini untuk input manual",
     "scanFailed": "Pemindaian Gagal",
     "processing": "Memproses...",
     "startingCamera": "Memulai kamera...",
-    "aimAtQR": "Silakan arahkan ke kode QR"
+    "type": {
+      "market": "Kode QR pasar malam",
+      "shop": "Kode QR toko",
+      "table": "Kode QR meja",
+      "seat": "Kode QR kursi"
+    },
+    "camera": {
+      "denied": {
+        "title": "Akses kamera diblokir",
+        "help": "Izinkan kamera di setelan situs browser Anda lalu coba lagi, atau masukkan secara manual."
+      },
+      "notFound": {
+        "title": "Kamera tidak ditemukan",
+        "help": "Perangkat ini tidak memiliki kamera. Masukkan secara manual."
+      },
+      "inUse": {
+        "title": "Kamera sedang dipakai",
+        "help": "Tutup aplikasi atau tab lain yang memakai kamera, lalu coba lagi."
+      },
+      "unsupported": {
+        "title": "Browser ini tidak mendukung kamera",
+        "help": "Coba browser lain, atau masukkan secara manual."
+      },
+      "failed": {
+        "title": "Kamera gagal dimulai",
+        "help": "Coba lagi. Jika masih gagal, masukkan secara manual."
+      }
+    }
   },
   "shopMenu": {
     "loadingMenu": "Memuat menu...",
@@ -735,19 +768,19 @@
   },
   "orderTypeLanding": {
     "selectMethod": "Pilih jenis pesanan",
-    "dineIn": "Makan di tempat Dine-in",
+    "dineIn": "Makan di tempat",
     "dineInDesc": "Makan di restoran",
-    "takeaway": "Bawa Pulang Takeaway",
+    "takeaway": "Bawa Pulang",
     "takeawayDesc": "Ambil di toko",
-    "delivery": "Pengiriman Delivery",
+    "delivery": "Pengiriman",
     "deliveryDesc": "Kirim ke alamat Anda",
     "noMethodsTitle": "Pemesanan belum tersedia",
     "noMethodsDescription": "Restoran ini masih menyiapkan jenis pesanan yang tersedia. Silakan coba lagi nanti atau hubungi restoran.",
-    "continue": "Lanjutkan",
     "qrRevokedTitle": "Kode QR ini sudah tidak berlaku",
     "qrRevokedDescription": "Toko telah menerbitkan kode QR baru. Mintalah stiker atau tautan terbaru kepada staf.",
     "shopDisabledTitle": "Pemesanan lewat QR sedang dimatikan",
-    "shopDisabledDescription": "Toko ini menghentikan sementara pemesanan online. Silakan pesan langsung ke staf."
+    "shopDisabledDescription": "Toko ini menghentikan sementara pemesanan online. Silakan pesan langsung ke staf.",
+    "methodUnavailable": "Belum tersedia di toko ini"
   },
   "group": {
     "sharedCart": "Keranjang Grup",
@@ -1426,12 +1459,14 @@
     "quietHoursIncomplete": "Tetapkan jam mulai dan jam selesai bersama-sama, atau hapus keduanya",
     "pushRequiredTitle": "Push belum diaktifkan",
     "pushRequiredHint": "Notifikasi pemasaran memerlukan push aktif di perangkat ini terlebih dahulu",
-    "pushPermissionDenied": "Izin push tidak diberikan",
+    "pushPermissionDenied": "Browser Anda memblokir notifikasi. Izinkan di setelan situs, lalu muat ulang halaman ini.",
     "pushEnabled": "Push telah diaktifkan",
     "pushFailed": "Push gagal diaktifkan",
     "saved": "Pengaturan disimpan",
     "saveFailed": "Pengaturan gagal disimpan. Silakan coba lagi.",
-    "loadFailed": "Pengaturan gagal dimuat. Silakan coba lagi."
+    "loadFailed": "Pengaturan gagal dimuat. Silakan coba lagi.",
+    "enablePush": "Aktifkan notifikasi",
+    "pushUnavailable": "Belum tersedia"
   },
   "demoShop": {
     "bannerTitle": "Ini adalah restoran demo",

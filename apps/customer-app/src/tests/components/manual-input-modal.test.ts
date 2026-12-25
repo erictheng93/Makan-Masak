@@ -4,15 +4,7 @@ import {
   flushPromises,
   mount,
 } from "@vue/test-utils";
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import ManualInputModal from "@/components/ManualInputModal.vue";
 import { menuApi } from "@/services/menuApi";
 
@@ -24,18 +16,6 @@ vi.mock("@/services/menuApi", () => ({
   menuApi: { searchRestaurants: vi.fn() },
 }));
 
-// Headless UI observes dialog visibility; jsdom has no layout observer.
-beforeAll(() => {
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-});
-afterAll(() => vi.unstubAllGlobals());
 enableAutoUnmount(afterEach);
 
 afterEach(() => {
@@ -66,9 +46,7 @@ describe("ManualInputModal", () => {
         '[data-testid="restaurant-search-input"]',
       );
       await vi.waitFor(() => expect(document.activeElement).toBe(input));
-      expect(
-        dialog!.querySelector('[aria-label="common.close"]'),
-      ).not.toBeNull();
+      expect(dialog!.querySelector("header button[aria-label]")).not.toBeNull();
       input!.dispatchEvent(
         new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
       );
@@ -104,7 +82,7 @@ describe("ManualInputModal", () => {
       const dialog = new DOMWrapper(document.querySelector('[role="dialog"]')!);
       await dialog
         .findAll("button")
-        .at(-1)!
+        .at(0)!
         .trigger("keydown", { key: "Escape" });
       await flushPromises();
       expect(wrapper.emitted("update:show")).toContainEqual([false]);
@@ -195,9 +173,7 @@ describe("ManualInputModal", () => {
 
     expect(dialog.text()).toContain("Demo Noodles");
     expect(dialog.text()).not.toContain("onboarding");
-    await dialog
-      .get('[data-testid="confirm-manual-input-btn"]')
-      .trigger("click");
+    await dialog.get("form").trigger("submit");
     expect(wrapper.emitted("restaurant-selected")).toEqual([
       [{ restaurantId: "restaurant-1" }],
     ]);

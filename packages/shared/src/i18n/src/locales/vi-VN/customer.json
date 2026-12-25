@@ -49,7 +49,8 @@
       "realtimeDesc": "Theo dõi tình trạng đơn hàng theo thời gian thực",
       "payment": "Nhiều hình thức thanh toán",
       "paymentDesc": "Hỗ trợ tiền mặt, thẻ tín dụng và nhiều phương thức thanh toán khác"
-    }
+    },
+    "activeOrder": "Đơn đang xử lý"
   },
   "qrScan": {
     "title": "Quét mã QR",
@@ -270,7 +271,11 @@
     "browseMenu": "Duyệt thực đơn",
     "viewRestaurantMenu": "Xem thực đơn nhà hàng",
     "accountSettings": "Cài đặt tài khoản",
-    "logoutAccount": "Đăng xuất tài khoản"
+    "logoutAccount": "Đăng xuất tài khoản",
+    "myData": "Thông tin của tôi",
+    "appearance": "Giao diện và ngôn ngữ",
+    "darkMode": "Chế độ tối",
+    "waitingNotify": "Thông báo xếp hàng"
   },
   "errors": {
     "general": "Đã xảy ra lỗi",
@@ -451,7 +456,9 @@
     "otpRecoverySwitchedAccount": "Số điện thoại này thuộc về một tài khoản khác, nên bạn hiện đã đăng nhập vào tài khoản đó.",
     "forgotPasswordHint": "Nhập số điện thoại hoặc email bạn đã đăng ký, chúng tôi sẽ gửi liên kết đặt lại.",
     "resetPasswordHint": "Hãy chọn mật khẩu mới.",
-    "enterNewPassword": "Nhập mật khẩu mới"
+    "enterNewPassword": "Nhập mật khẩu mới",
+    "showPassword": "Hiện mật khẩu",
+    "hidePassword": "Ẩn mật khẩu"
   },
   "toast": {
     "orderSubmitSuccess": "Đặt hàng thành công!",
@@ -670,11 +677,37 @@
   "qrScanView": {
     "title": "Quét mã QR",
     "instruction": "Vui lòng căn chỉnh mã QR trong khung quét",
-    "manualInputLink": "Không quét được? Nhấn vào đây để nhập thủ công",
     "scanFailed": "Quét thất bại",
     "processing": "Đang xử lý...",
     "startingCamera": "Đang khởi động camera...",
-    "aimAtQR": "Vui lòng hướng vào mã QR"
+    "type": {
+      "market": "Mã QR chợ đêm",
+      "shop": "Mã QR của quán",
+      "table": "Mã QR của bàn",
+      "seat": "Mã QR chỗ ngồi"
+    },
+    "camera": {
+      "denied": {
+        "title": "Không được dùng camera",
+        "help": "Hãy cho phép camera trong cài đặt trang web của trình duyệt rồi thử lại, hoặc nhập thủ công."
+      },
+      "notFound": {
+        "title": "Không tìm thấy camera",
+        "help": "Thiết bị này không có camera. Hãy nhập thủ công."
+      },
+      "inUse": {
+        "title": "Camera đang được sử dụng",
+        "help": "Đóng ứng dụng hoặc tab khác đang dùng camera rồi thử lại."
+      },
+      "unsupported": {
+        "title": "Trình duyệt không hỗ trợ camera",
+        "help": "Hãy dùng trình duyệt khác hoặc nhập thủ công."
+      },
+      "failed": {
+        "title": "Không khởi động được camera",
+        "help": "Hãy thử lại. Nếu vẫn không được, hãy nhập thủ công."
+      }
+    }
   },
   "shopMenu": {
     "loadingMenu": "Đang tải thực đơn...",
@@ -735,19 +768,19 @@
   },
   "orderTypeLanding": {
     "selectMethod": "Chọn loại đơn hàng",
-    "dineIn": "Ăn tại chỗ Dine-in",
+    "dineIn": "Ăn tại chỗ",
     "dineInDesc": "Dùng bữa tại nhà hàng",
-    "takeaway": "Mang đi Takeaway",
+    "takeaway": "Mang đi",
     "takeawayDesc": "Nhận tại cửa hàng",
-    "delivery": "Giao hàng Delivery",
+    "delivery": "Giao hàng",
     "deliveryDesc": "Giao đến địa chỉ của bạn",
     "noMethodsTitle": "Chưa thể đặt món",
     "noMethodsDescription": "Nhà hàng đang thiết lập các hình thức đặt món. Vui lòng thử lại sau hoặc liên hệ nhà hàng.",
-    "continue": "Tiếp tục",
     "qrRevokedTitle": "Mã QR này không còn hiệu lực",
     "qrRevokedDescription": "Cửa hàng đã phát hành mã QR mới. Vui lòng hỏi nhân viên để lấy nhãn dán hoặc liên kết mới nhất.",
     "shopDisabledTitle": "Đặt món bằng QR đang tắt",
-    "shopDisabledDescription": "Cửa hàng đã tạm dừng đặt món trực tuyến. Vui lòng đặt trực tiếp với nhân viên."
+    "shopDisabledDescription": "Cửa hàng đã tạm dừng đặt món trực tuyến. Vui lòng đặt trực tiếp với nhân viên.",
+    "methodUnavailable": "Quán hiện chưa hỗ trợ"
   },
   "group": {
     "sharedCart": "Giỏ hàng nhóm",
@@ -1426,12 +1459,14 @@
     "quietHoursIncomplete": "Hãy đặt cả giờ bắt đầu và giờ kết thúc, hoặc xóa cả hai",
     "pushRequiredTitle": "Chưa bật thông báo đẩy",
     "pushRequiredHint": "Thông báo tiếp thị cần bật thông báo đẩy trên thiết bị này trước",
-    "pushPermissionDenied": "Chưa cấp quyền thông báo đẩy",
+    "pushPermissionDenied": "Trình duyệt đang chặn thông báo. Hãy cho phép trong cài đặt trang web rồi tải lại trang.",
     "pushEnabled": "Đã bật thông báo đẩy",
     "pushFailed": "Không bật được thông báo đẩy",
     "saved": "Đã lưu cài đặt",
     "saveFailed": "Không lưu được cài đặt. Vui lòng thử lại.",
-    "loadFailed": "Không tải được cài đặt. Vui lòng thử lại."
+    "loadFailed": "Không tải được cài đặt. Vui lòng thử lại.",
+    "enablePush": "Bật thông báo đẩy",
+    "pushUnavailable": "Chưa mở"
   },
   "demoShop": {
     "bannerTitle": "Đây là nhà hàng mẫu",

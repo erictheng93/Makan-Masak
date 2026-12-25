@@ -54,12 +54,10 @@ async function expectMenuLoaded(page: Page, itemId: number): Promise<void> {
   ).toBeVisible({ timeout: NAV_TIMEOUT });
 }
 
-// The landing page offers fulfilment types as visually hidden radios inside
-// their label cards, so the card is what a customer sees and taps.
+// The landing page offers each fulfilment type as one row; tapping it goes on
+// to the menu, and a type the shop does not offer is disabled.
 function fulfillmentOption(page: Page, name: RegExp) {
-  return page
-    .locator("label")
-    .filter({ has: page.getByRole("radio", { name }) });
+  return page.locator("main").getByRole("button", { name });
 }
 
 test.describe("點餐主流程 (real API)", () => {
@@ -219,19 +217,18 @@ test.describe("點餐主流程 (real API)", () => {
       );
 
       // --- 選擇取餐: the landing page offers what the shop enabled ----------
-      const dineIn = fulfillmentOption(page, /內用 Dine-in/);
+      const dineIn = fulfillmentOption(page, /內用/);
       await expect(dineIn).toBeVisible({ timeout: NAV_TIMEOUT });
-      await expect(fulfillmentOption(page, /外帶 Takeaway/)).toHaveCount(0);
-      await expect(fulfillmentOption(page, /外送 Delivery/)).toHaveCount(0);
+      await expect(fulfillmentOption(page, /外帶/)).toBeDisabled();
+      await expect(fulfillmentOption(page, /外送/)).toBeDisabled();
 
       await dineIn.click();
-      await page.getByTestId("continue-btn").click();
       await expect(page).toHaveURL(/\/shop\/menu\?.*fulfillmentType=dine-in/);
 
       // C5 (09-15), first half: the header badge was a two-way ternary and
       // told a dine-in diner 外帶.
       const header = page.locator("nav").first();
-      await expect(header).toContainText("內用 Dine-in", {
+      await expect(header).toContainText("內用", {
         timeout: NAV_TIMEOUT,
       });
       await expect(header).not.toContainText("外帶");
@@ -243,9 +240,7 @@ test.describe("點餐主流程 (real API)", () => {
 
       // C5, second half: the cart offered 外帶 unguarded and 外送 behind a
       // `deliveryFee >= 0` check that was always true, and never 內用.
-      await expect(
-        cart.getByRole("button", { name: "內用 Dine-in" }),
-      ).toBeVisible();
+      await expect(cart.getByRole("button", { name: "內用" })).toBeVisible();
       await expect(cart.getByRole("button", { name: "🛍️ 外帶" })).toHaveCount(
         0,
       );
@@ -349,13 +344,12 @@ test.describe("點餐主流程 (real API)", () => {
       await page.goto(
         `/restaurant/${rid}/shop/order-type?qr=${encodeURIComponent(shopQrCode)}`,
       );
-      const delivery = fulfillmentOption(page, /外送 Delivery/);
+      const delivery = fulfillmentOption(page, /外送/);
       await expect(delivery).toBeVisible({ timeout: NAV_TIMEOUT });
-      await expect(fulfillmentOption(page, /外帶 Takeaway/)).toBeVisible();
-      await expect(fulfillmentOption(page, /內用 Dine-in/)).toHaveCount(0);
+      await expect(fulfillmentOption(page, /外帶/)).toBeVisible();
+      await expect(fulfillmentOption(page, /內用/)).toBeDisabled();
 
       await delivery.click();
-      await page.getByTestId("continue-btn").click();
       await expect(page).toHaveURL(/\/shop\/menu\?.*fulfillmentType=delivery/);
 
       await page.getByTestId(`menu-item-add-${menu.plainItem.id}`).click();
@@ -363,9 +357,7 @@ test.describe("點餐主流程 (real API)", () => {
       const cart = page.getByTestId("shop-cart-modal");
       await expect(cart.getByRole("button", { name: "🛵 外送" })).toBeVisible();
       await expect(cart.getByRole("button", { name: "🛍️ 外帶" })).toBeVisible();
-      await expect(
-        cart.getByRole("button", { name: "內用 Dine-in" }),
-      ).toHaveCount(0);
+      await expect(cart.getByRole("button", { name: "內用" })).toHaveCount(0);
 
       const address = `E2E 路 ${suffix()} 號`;
       await cart.getByLabel("外送地址").fill(address);
@@ -431,10 +423,9 @@ test.describe("點餐主流程 (real API)", () => {
       await page.goto(
         `/restaurant/${shop.restaurantId}/shop/order-type?qr=${encodeURIComponent(shopQr.qrCode)}`,
       );
-      await fulfillmentOption(page, /外帶 Takeaway/).click({
+      await fulfillmentOption(page, /外帶/).click({
         timeout: NAV_TIMEOUT,
       });
-      await page.getByTestId("continue-btn").click();
 
       const card = page.getByTestId(`menu-item-card-${shop.dish.id}`);
       await expect(card).toContainText("RM 12.50", { timeout: NAV_TIMEOUT });

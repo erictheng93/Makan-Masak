@@ -485,11 +485,13 @@ describe("i18n Integration Tests", () => {
     const qrScanViewKeys = [
       "qrScanView.title",
       "qrScanView.instruction",
-      "qrScanView.manualInputLink",
       "qrScanView.scanFailed",
       "qrScanView.processing",
       "qrScanView.startingCamera",
-      "qrScanView.aimAtQR",
+      ...["market", "shop", "table", "seat"].map((k) => `qrScanView.type.${k}`),
+      ...["denied", "notFound", "inUse", "unsupported", "failed"].flatMap(
+        (k) => [`qrScanView.camera.${k}.title`, `qrScanView.camera.${k}.help`],
+      ),
     ];
 
     it("should have all qrScanView keys in all 6 locales", () => {
@@ -1120,7 +1122,7 @@ describe("i18n Integration Tests", () => {
       "orderTypeLanding.deliveryDesc",
       "orderTypeLanding.noMethodsTitle",
       "orderTypeLanding.noMethodsDescription",
-      "orderTypeLanding.continue",
+      "orderTypeLanding.methodUnavailable",
       "orderTypeLanding.qrRevokedTitle",
       "orderTypeLanding.qrRevokedDescription",
       "orderTypeLanding.shopDisabledTitle",

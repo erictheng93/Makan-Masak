@@ -1,10 +1,10 @@
 <template>
   <section
-    class="ui-panel p-6 text-center"
+    class="ui-panel p-4 text-center"
     data-testid="module-unavailable"
     role="status"
   >
-    <p class="text-base font-semibold text-ios-text">{{ message }}</p>
+    <p class="text-sm font-semibold">{{ message }}</p>
   </section>
 </template>
 

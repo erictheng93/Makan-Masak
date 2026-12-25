@@ -49,7 +49,8 @@
       "realtimeDesc": "Track your order status in real-time",
       "payment": "Multiple Payment",
       "paymentDesc": "Support cash, credit card and various payment methods"
-    }
+    },
+    "activeOrder": "Order in progress"
   },
   "qrScan": {
     "title": "Scan QR Code",
@@ -270,7 +271,11 @@
     "browseMenu": "Browse Menu",
     "viewRestaurantMenu": "View restaurant menu",
     "accountSettings": "Account Settings",
-    "logoutAccount": "Sign Out"
+    "logoutAccount": "Sign Out",
+    "myData": "My details",
+    "appearance": "Appearance and language",
+    "darkMode": "Dark mode",
+    "waitingNotify": "Waiting list notifications"
   },
   "errors": {
     "general": "An Error Occurred",
@@ -451,7 +456,9 @@
     "otpRecoverySwitchedAccount": "This phone number belongs to another account, so you are now signed in to that account.",
     "forgotPasswordHint": "Enter the phone or email you signed up with and we will send a reset link.",
     "resetPasswordHint": "Choose a new password.",
-    "enterNewPassword": "Enter a new password"
+    "enterNewPassword": "Enter a new password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "toast": {
     "orderSubmitSuccess": "Order submitted successfully!",
@@ -670,11 +677,37 @@
   "qrScanView": {
     "title": "Scan QR Code",
     "instruction": "Please align the QR code within the scanning frame",
-    "manualInputLink": "Can't scan? Click here to enter manually",
     "scanFailed": "Scan Failed",
     "processing": "Processing...",
     "startingCamera": "Starting camera...",
-    "aimAtQR": "Please aim at the QR code"
+    "type": {
+      "market": "Night market QR code",
+      "shop": "Shop QR code",
+      "table": "Table QR code",
+      "seat": "Seat QR code"
+    },
+    "camera": {
+      "denied": {
+        "title": "Camera access is blocked",
+        "help": "Allow the camera in your browser’s site settings, then retry, or enter the details by hand."
+      },
+      "notFound": {
+        "title": "No camera found",
+        "help": "This device has no camera to use. Enter the details by hand."
+      },
+      "inUse": {
+        "title": "Camera is in use",
+        "help": "Close other apps or tabs that are using the camera, then retry."
+      },
+      "unsupported": {
+        "title": "This browser cannot use the camera",
+        "help": "Try another browser, or enter the details by hand."
+      },
+      "failed": {
+        "title": "The camera did not start",
+        "help": "Retry. If it still fails, enter the details by hand."
+      }
+    }
   },
   "shopMenu": {
     "loadingMenu": "Loading menu...",
@@ -743,11 +776,11 @@
     "deliveryDesc": "Deliver to your address",
     "noMethodsTitle": "Ordering is not available yet",
     "noMethodsDescription": "This restaurant is still setting up its available order types. Please try again later or contact the restaurant.",
-    "continue": "Continue",
     "qrRevokedTitle": "This QR code is no longer valid",
     "qrRevokedDescription": "The shop has issued a new QR code. Ask staff for the current sticker or link.",
     "shopDisabledTitle": "QR ordering is turned off",
-    "shopDisabledDescription": "This shop has paused online ordering. Please order with staff directly."
+    "shopDisabledDescription": "This shop has paused online ordering. Please order with staff directly.",
+    "methodUnavailable": "Not offered by this shop right now"
   },
   "group": {
     "sharedCart": "Group Cart",
@@ -1426,12 +1459,14 @@
     "quietHoursIncomplete": "Set both the start and the end of quiet hours, or clear both",
     "pushRequiredTitle": "Push not enabled",
     "pushRequiredHint": "Marketing notifications need push enabled on this device first",
-    "pushPermissionDenied": "Push permission was not granted",
+    "pushPermissionDenied": "Your browser is blocking notifications. Allow them in the site settings, then reload this page.",
     "pushEnabled": "Push enabled",
     "pushFailed": "Push could not be enabled",
     "saved": "Settings saved",
     "saveFailed": "Settings could not be saved. Please try again.",
-    "loadFailed": "Settings could not be loaded. Please try again."
+    "loadFailed": "Settings could not be loaded. Please try again.",
+    "enablePush": "Turn on notifications",
+    "pushUnavailable": "Not available yet"
   },
   "demoShop": {
     "bannerTitle": "This is a demo restaurant",

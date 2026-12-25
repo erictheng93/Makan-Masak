@@ -49,7 +49,8 @@
       "realtimeDesc": "即時查看訂單製作進度",
       "payment": "多種付款",
       "paymentDesc": "支援現金、信用卡等多種付款方式"
-    }
+    },
+    "activeOrder": "進行中的訂單"
   },
   "qrScan": {
     "title": "掃描 QR Code",
@@ -270,7 +271,11 @@
     "browseMenu": "瀏覽菜單",
     "viewRestaurantMenu": "查看餐廳菜單",
     "accountSettings": "帳號設定",
-    "logoutAccount": "登出帳號"
+    "logoutAccount": "登出帳號",
+    "myData": "我的資料",
+    "appearance": "外觀與語言",
+    "darkMode": "深色模式",
+    "waitingNotify": "候位通知"
   },
   "errors": {
     "general": "發生錯誤",
@@ -451,7 +456,9 @@
     "otpRecoverySwitchedAccount": "這支手機已綁定另一個帳號，已為你切換到該帳號。",
     "forgotPasswordHint": "輸入註冊時使用的手機號碼或 Email，我們會寄出重設連結。",
     "resetPasswordHint": "請設定新的密碼。",
-    "enterNewPassword": "請輸入新密碼"
+    "enterNewPassword": "請輸入新密碼",
+    "showPassword": "顯示密碼",
+    "hidePassword": "隱藏密碼"
   },
   "toast": {
     "orderSubmitSuccess": "訂單提交成功！",
@@ -670,11 +677,37 @@
   "qrScanView": {
     "title": "掃描QR碼",
     "instruction": "請將QR碼對準掃描框內",
-    "manualInputLink": "無法掃描？點此手動輸入",
     "scanFailed": "掃描失敗",
     "processing": "正在處理...",
     "startingCamera": "正在啟動相機...",
-    "aimAtQR": "請對準QR碼"
+    "type": {
+      "market": "夜市與商圈 QR Code",
+      "shop": "店家 QR Code",
+      "table": "桌台 QR Code",
+      "seat": "座位 QR Code"
+    },
+    "camera": {
+      "denied": {
+        "title": "無法使用相機",
+        "help": "請在瀏覽器的網站設定中允許相機，再按重試；或改用手動輸入。"
+      },
+      "notFound": {
+        "title": "找不到相機",
+        "help": "這部裝置沒有可用的相機，請改用手動輸入。"
+      },
+      "inUse": {
+        "title": "相機正被使用中",
+        "help": "請關閉其他正在使用相機的程式或分頁，再按重試。"
+      },
+      "unsupported": {
+        "title": "瀏覽器不支援相機",
+        "help": "請改用其他瀏覽器，或使用手動輸入。"
+      },
+      "failed": {
+        "title": "相機啟動失敗",
+        "help": "請按重試；仍然不行時，請改用手動輸入。"
+      }
+    }
   },
   "shopMenu": {
     "loadingMenu": "正在載入菜單...",
@@ -735,19 +768,19 @@
   },
   "orderTypeLanding": {
     "selectMethod": "請選擇用餐方式",
-    "dineIn": "內用 Dine-in",
+    "dineIn": "內用",
     "dineInDesc": "在店內用餐",
-    "takeaway": "外帶 Takeaway",
+    "takeaway": "外帶",
     "takeawayDesc": "到店自取",
-    "delivery": "外送 Delivery",
+    "delivery": "外送",
     "deliveryDesc": "送到指定地址",
     "noMethodsTitle": "目前尚未開放點餐",
     "noMethodsDescription": "店家正在設定可用的用餐方式，請稍後再試或洽詢店家。",
-    "continue": "繼續",
     "qrRevokedTitle": "此 QR Code 已失效",
     "qrRevokedDescription": "店家已更換新的 QR Code，請向店家索取最新的貼紙或連結。",
     "shopDisabledTitle": "店家目前未開放掃碼點餐",
-    "shopDisabledDescription": "店家已暫停線上點餐，請直接向店員點餐。"
+    "shopDisabledDescription": "店家已暫停線上點餐，請直接向店員點餐。",
+    "methodUnavailable": "本店目前未提供"
   },
   "group": {
     "sharedCart": "揪團購物車",
@@ -1426,12 +1459,14 @@
     "quietHoursIncomplete": "免擾時段的開始與結束要一起設定，或一起清除",
     "pushRequiredTitle": "尚未啟用推播",
     "pushRequiredHint": "行銷推播需要先在這台裝置啟用推播通知",
-    "pushPermissionDenied": "推播權限未開啟",
+    "pushPermissionDenied": "瀏覽器已封鎖通知。請到瀏覽器的網站設定中允許通知，再重新整理本頁。",
     "pushEnabled": "推播已啟用",
     "pushFailed": "推播啟用失敗",
     "saved": "設定已儲存",
     "saveFailed": "設定儲存失敗，請稍後再試",
-    "loadFailed": "設定載入失敗，請稍後再試"
+    "loadFailed": "設定載入失敗，請稍後再試",
+    "enablePush": "啟用推播",
+    "pushUnavailable": "尚未開放"
   },
   "demoShop": {
     "bannerTitle": "這是示範店",

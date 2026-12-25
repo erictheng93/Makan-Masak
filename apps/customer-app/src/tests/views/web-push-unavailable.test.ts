@@ -120,6 +120,10 @@ vi.mock("vue-router", () => ({
   RouterLink: { template: "<a><slot /></a>" },
 }));
 
+vi.mock("@/components/LanguageSwitcher.vue", () => ({
+  default: { template: "<div />" },
+}));
+
 function buildProfile(overrides: Record<string, unknown> = {}) {
   return {
     id: "customer-1",
@@ -261,7 +265,7 @@ describe("web push shown as unavailable", () => {
       expect(button.attributes("data-disabled")).toBe("true");
       expect(button.attributes("aria-disabled")).toBe("true");
       expect(button.attributes("disabled")).toBeDefined();
-      expect(button.text()).toContain("尚未開放");
+      expect(button.text()).toContain("notifications.pushUnavailable");
     });
 
     it("sends no subscribe request when the disabled button is clicked", async () => {
@@ -279,7 +283,7 @@ describe("web push shown as unavailable", () => {
       expect(customerPushService.requestPermission).not.toHaveBeenCalled();
       expect(customerPushService.subscribe).not.toHaveBeenCalled();
       expect(customerIdentityApi.addPushSubscription).not.toHaveBeenCalled();
-      expect(wrapper.text()).toContain("尚未開放");
+      expect(wrapper.text()).toContain("notifications.pushUnavailable");
     });
 
     it("subscribes normally when web push is enabled", async () => {
