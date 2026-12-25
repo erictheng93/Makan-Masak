@@ -157,6 +157,17 @@ export const useShopCartStore = defineStore("shopCart", () => {
     }
   };
 
+  /** Undo of removeItem: the same line, back where it was. */
+  const restoreItem = (line: CartItem, index: number) => {
+    const again = getItemById(line.id);
+    if (again) {
+      updateQuantity(line.id, Math.min(99, again.quantity + line.quantity));
+      return;
+    }
+    items.value.splice(index, 0, line);
+    saveCart();
+  };
+
   const clearCart = () => {
     const storageKey = getCartStorageKey();
     items.value = [];
@@ -294,6 +305,7 @@ export const useShopCartStore = defineStore("shopCart", () => {
     addItem,
     updateQuantity,
     removeItem,
+    restoreItem,
     clearCart,
     updateItemNotes,
     setFulfillmentType,
