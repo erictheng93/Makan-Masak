@@ -83,9 +83,9 @@ interface Props {
   pendingOrders: KitchenOrder[];
   preparingOrders: KitchenOrder[];
   readyOrders: KitchenOrder[];
-  // Resolve only once the move really happened.
-  startOrder: (orderId: string | number) => Promise<void>;
-  completeOrder: (orderId: string | number) => Promise<void>;
+  // Resolve only once the move happened, or with true when it is only queued.
+  startOrder: (orderId: string | number) => Promise<boolean | void>;
+  completeOrder: (orderId: string | number) => Promise<boolean | void>;
 }
 
 const props = defineProps<Props>();
@@ -229,7 +229,10 @@ const handleStatusChange = async (
 ) => {
   const starting = newStatus === "preparing";
   try {
-    await (starting ? props.startOrder : props.completeOrder)(orderId);
+    if (await (starting ? props.startOrder : props.completeOrder)(orderId)) {
+      toast.info(t("kitchen.queuedOffline"));
+      return;
+    }
     toast.success(
       t(starting ? "kanban.orderStarted" : "kanban.orderCompleted"),
     );

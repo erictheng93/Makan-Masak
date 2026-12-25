@@ -268,6 +268,7 @@ const msMY: Messages = {
     statusUpdateFailed: "Kemas kini status gagal:",
   },
   kitchen: {
+    queuedOffline: "Dalam giliran, akan dihantar apabila kembali dalam talian",
     batchCompleteFailed: "Kumpulan gagal lengkap:",
     batchStartFailed: "Permulaan kelompok gagal:",
     kitchenConnected: "Sistem dapur disambungkan",

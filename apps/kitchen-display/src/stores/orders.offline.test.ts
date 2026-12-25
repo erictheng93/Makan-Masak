@@ -194,7 +194,9 @@ describe("orders store offline workflow", () => {
     const store = useOrdersStore();
     store.orders = [order("pending")];
 
-    await store.startCooking("restaurant-1", 1001, 501);
+    await expect(store.startCooking("restaurant-1", 1001, 501)).resolves.toBe(
+      true,
+    );
 
     expect(kitchenApi.startCooking).not.toHaveBeenCalled();
     expect(offlineService.queueAction).toHaveBeenCalledWith(
@@ -212,7 +214,9 @@ describe("orders store offline workflow", () => {
     const store = useOrdersStore();
     store.orders = [order("preparing")];
 
-    await store.markReady("restaurant-1", 1001, 501);
+    await expect(store.markReady("restaurant-1", 1001, 501)).resolves.toBe(
+      true,
+    );
 
     expect(kitchenApi.markItemReady).not.toHaveBeenCalled();
     expect(offlineService.queueAction).toHaveBeenCalledWith(

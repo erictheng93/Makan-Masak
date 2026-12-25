@@ -170,6 +170,7 @@ const enUS: Messages = {
   },
 
   kitchen: {
+    queuedOffline: "Queued. It will be sent when you are back online.",
     systemName: "Kitchen System",
     noOrders: "No orders at the moment",
     newOrdersHint: "New orders will appear here",

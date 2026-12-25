@@ -269,6 +269,7 @@ const viVN: Messages = {
     statusUpdateFailed: "Cập nhật trạng thái không thành công:",
   },
   kitchen: {
+    queuedOffline: "Đã xếp hàng chờ, sẽ gửi khi có mạng lại",
     batchCompleteFailed: "Hoàn tất lô không thành công:",
     batchStartFailed: "Bắt đầu hàng loạt không thành công:",
     kitchenConnected: "Hệ thống bếp được kết nối",

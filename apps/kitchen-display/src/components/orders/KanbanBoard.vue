@@ -8,8 +8,8 @@ interface Props {
   pendingOrders: KitchenOrder[];
   preparingOrders: KitchenOrder[];
   readyOrders: KitchenOrder[];
-  startOrder: (orderId: string | number) => Promise<void>;
-  completeOrder: (orderId: string | number) => Promise<void>;
+  startOrder: (orderId: string | number) => Promise<boolean | void>;
+  completeOrder: (orderId: string | number) => Promise<boolean | void>;
 }
 
 defineProps<Props>();

@@ -641,7 +641,7 @@ export const useOrdersStore = defineStore("orders", () => {
           itemId,
         );
         applyItemStatus(orderId, itemId, "preparing");
-        return;
+        return true; // queued, not done
       }
 
       const response = await kitchenApi.startCooking(
@@ -683,7 +683,7 @@ export const useOrdersStore = defineStore("orders", () => {
           itemId,
         );
         applyItemStatus(orderId, itemId, "ready");
-        return;
+        return true; // queued, not done
       }
 
       const response = await kitchenApi.markItemReady(

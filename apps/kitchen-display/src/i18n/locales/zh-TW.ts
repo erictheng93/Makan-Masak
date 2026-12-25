@@ -165,6 +165,7 @@ const zhTW = {
   },
 
   kitchen: {
+    queuedOffline: "已排入佇列，連線後送出",
     systemName: "廚房系統",
     noOrders: "目前沒有訂單",
     newOrdersHint: "新訂單將在這裡顯示",

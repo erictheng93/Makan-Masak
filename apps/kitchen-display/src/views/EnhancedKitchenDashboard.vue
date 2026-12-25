@@ -277,9 +277,14 @@ const fetchOrders = async () => {
 
 const handleStartCooking = async (orderId: string | number, itemId: number) => {
   try {
-    await ordersStore.startCooking(restaurantIdNum.value, orderId, itemId);
+    const queued = await ordersStore.startCooking(
+      restaurantIdNum.value,
+      orderId,
+      itemId,
+    );
     await audioNotifications.handleOrderStartCooking();
-    toast.success(t("kitchen.startedPreparing"));
+    if (queued) toast.info(t("kitchen.queuedOffline"));
+    else toast.success(t("kitchen.startedPreparing"));
   } catch (error: unknown) {
     toast.error(
       `${t("kitchen.operationFailed")}：${resolveUserFacingError(error, t).message}`,
@@ -289,9 +294,14 @@ const handleStartCooking = async (orderId: string | number, itemId: number) => {
 
 const handleMarkReady = async (orderId: string | number, itemId: number) => {
   try {
-    await ordersStore.markReady(restaurantIdNum.value, orderId, itemId);
+    const queued = await ordersStore.markReady(
+      restaurantIdNum.value,
+      orderId,
+      itemId,
+    );
     await audioNotifications.handleOrderMarkReady();
-    toast.success(t("kitchen.orderCompleted"));
+    if (queued) toast.info(t("kitchen.queuedOffline"));
+    else toast.success(t("kitchen.orderCompleted"));
   } catch (error: unknown) {
     toast.error(
       `${t("kitchen.operationFailed")}：${resolveUserFacingError(error, t).message}`,
@@ -308,10 +318,15 @@ const handleBatchStartOrder = async (orderId: string | number) => {
   const order = orders.value.find((o) => sameOrderId(o.id, orderId));
   const itemIds = itemIdsToStart(order?.items ?? []);
   if (itemIds.length === 0) throw new Error("No items to start");
+  let queued = false;
   try {
     for (const itemId of itemIds) {
-      await ordersStore.startCooking(restaurantIdNum.value, orderId, itemId);
+      if (
+        await ordersStore.startCooking(restaurantIdNum.value, orderId, itemId)
+      )
+        queued = true;
     }
+    return queued;
   } finally {
     await fetchOrders();
   }
@@ -321,10 +336,13 @@ const handleBatchCompleteOrder = async (orderId: string | number) => {
   const order = orders.value.find((o) => sameOrderId(o.id, orderId));
   const itemIds = itemIdsToFinish(order?.items ?? []);
   if (itemIds.length === 0) throw new Error("No items to finish");
+  let queued = false;
   try {
     for (const itemId of itemIds) {
-      await ordersStore.markReady(restaurantIdNum.value, orderId, itemId);
+      if (await ordersStore.markReady(restaurantIdNum.value, orderId, itemId))
+        queued = true;
     }
+    return queued;
   } finally {
     await fetchOrders();
   }
@@ -336,11 +354,14 @@ const handleUpdateOrderStatus = async (
   status: ItemStatus,
 ) => {
   try {
-    if (status === "preparing") {
-      await ordersStore.startCooking(restaurantIdNum.value, orderId, itemId);
-    } else if (status === "ready") {
-      await ordersStore.markReady(restaurantIdNum.value, orderId, itemId);
-    }
+    const move =
+      status === "preparing"
+        ? ordersStore.startCooking
+        : status === "ready"
+          ? ordersStore.markReady
+          : undefined;
+    if (await move?.(restaurantIdNum.value, orderId, itemId))
+      toast.info(t("kitchen.queuedOffline"));
 
     await fetchOrders();
   } catch (error: unknown) {

@@ -265,6 +265,7 @@ const zhCN: Messages = {
     statusUpdateFailed: "状态更新失败：",
   },
   kitchen: {
+    queuedOffline: "已加入队列，联网后发送",
     batchCompleteFailed: "批量完成制作失败：",
     batchStartFailed: "批量开始制作失败：",
     kitchenConnected: "厨房系统已连线",

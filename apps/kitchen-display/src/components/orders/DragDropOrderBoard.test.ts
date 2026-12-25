@@ -224,6 +224,27 @@ describe("DragDropOrderBoard", () => {
     ).toBe("false");
   });
 
+  it("says a move made offline is queued, not done", async () => {
+    mountBoard();
+    await nextTick();
+    startOrder.mockResolvedValue(true);
+
+    const dragged = document.createElement("article");
+    dragged.dataset.orderId = "1001";
+    const from = document.createElement("section");
+    from.dataset.status = "pending";
+    const to = document.createElement("section");
+    to.dataset.status = "preparing";
+
+    sortableHandlers[0].onEnd?.({ item: dragged, from, to });
+    await flushPromises();
+
+    expect(toast.info).toHaveBeenCalledExactlyOnceWith(
+      "已排入佇列，連線後送出",
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
   it("puts the card back and says so when the move fails", async () => {
     mountBoard();
     await nextTick();

@@ -268,6 +268,7 @@ const idID: Messages = {
     statusUpdateFailed: "Pembaruan status gagal:",
   },
   kitchen: {
+    queuedOffline: "Masuk antrean, akan dikirim saat kembali daring",
     batchCompleteFailed: "Penyelesaian batch gagal:",
     batchStartFailed: "Gagal memulai batch:",
     kitchenConnected: "Sistem dapur terhubung",
