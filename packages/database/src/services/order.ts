@@ -480,19 +480,21 @@ function resolveCatalogCustomizations(
 
   if (selected?.options?.length) {
     const groups = catalogOptions.customizations ?? [];
-    const seenChoiceIds = new Set<string>();
+    // Keyed with the group: the menu form reuses "choice-1" in every group.
+    const seenChoices = new Set<string>();
     customizations.options = selected.options.map((selectedOption) => {
       const { group, choice } = findCatalogChoice(
         groups,
         selectedOption,
         menuItem.id,
       );
-      if (seenChoiceIds.has(choice.id)) {
+      const choiceKey = `${group.id}/${choice.id}`;
+      if (seenChoices.has(choiceKey)) {
         throw new Error(
           `Duplicate customization choice ${choice.id} for menu item ${menuItem.id}`,
         );
       }
-      seenChoiceIds.add(choice.id);
+      seenChoices.add(choiceKey);
 
       assertChoiceAvailable(choice, `choice ${choice.id}`, menuItem.id);
 

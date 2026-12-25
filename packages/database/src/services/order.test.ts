@@ -362,6 +362,45 @@ describe("OrderService order pricing", () => {
 
       expect(order.items?.[0].customizations?.options).toHaveLength(2);
     });
+
+    // The menu form numbers choices from "choice-1" in every group, so a drink
+    // with sugar and ice levels carries each id twice.
+    it("tells the same choice id in two groups apart", async () => {
+      const level = (id: string, name: string, priceAdjustment: number) => ({
+        id,
+        name,
+        type: "single" as const,
+        required: true,
+        choices: [{ id: "choice-1", name: `${name} low`, priceAdjustment }],
+      });
+      await seedGroups([
+        level("group-1", "Sugar", 0),
+        level("group-2", "Ice", 5),
+      ]);
+
+      const order = await service().createOrder({
+        restaurantId,
+        items: [
+          {
+            menuItemId,
+            quantity: 1,
+            customizations: {
+              options: ["group-1", "group-2"].map((id) => ({
+                id,
+                optionName: id,
+                choiceId: "choice-1",
+                choiceName: "low",
+              })),
+            },
+          },
+        ],
+      });
+
+      expect(order.items?.[0].customizations?.options).toMatchObject([
+        { id: "group-1", choiceName: "Sugar low", priceAdjustment: 0 },
+        { id: "group-2", choiceName: "Ice low", priceAdjustment: 5 },
+      ]);
+    });
   });
 
   it("prices selected customizations from the catalog instead of client prices", async () => {
