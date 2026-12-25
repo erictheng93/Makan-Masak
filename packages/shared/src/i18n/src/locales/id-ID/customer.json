@@ -452,7 +452,9 @@
     "otpRecoverySwitchedAccount": "Nomor telepon ini milik akun lain, jadi Anda sekarang masuk ke akun tersebut.",
     "forgotPasswordHint": "Masukkan ponsel atau email yang Anda daftarkan dan kami akan mengirim tautan atur ulang.",
     "resetPasswordHint": "Pilih kata sandi baru.",
-    "enterNewPassword": "Masukkan kata sandi baru"
+    "enterNewPassword": "Masukkan kata sandi baru",
+    "showPassword": "Tampilkan kata sandi",
+    "hidePassword": "Sembunyikan kata sandi"
   },
   "toast": {
     "orderSubmitSuccess": "Pesanan berhasil dikirim!",

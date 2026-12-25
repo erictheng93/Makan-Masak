@@ -452,7 +452,9 @@
     "otpRecoverySwitchedAccount": "Số điện thoại này thuộc về một tài khoản khác, nên bạn hiện đã đăng nhập vào tài khoản đó.",
     "forgotPasswordHint": "Nhập số điện thoại hoặc email bạn đã đăng ký, chúng tôi sẽ gửi liên kết đặt lại.",
     "resetPasswordHint": "Hãy chọn mật khẩu mới.",
-    "enterNewPassword": "Nhập mật khẩu mới"
+    "enterNewPassword": "Nhập mật khẩu mới",
+    "showPassword": "Hiện mật khẩu",
+    "hidePassword": "Ẩn mật khẩu"
   },
   "toast": {
     "orderSubmitSuccess": "Đặt hàng thành công!",

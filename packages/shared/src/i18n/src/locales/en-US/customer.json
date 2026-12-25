@@ -452,7 +452,9 @@
     "otpRecoverySwitchedAccount": "This phone number belongs to another account, so you are now signed in to that account.",
     "forgotPasswordHint": "Enter the phone or email you signed up with and we will send a reset link.",
     "resetPasswordHint": "Choose a new password.",
-    "enterNewPassword": "Enter a new password"
+    "enterNewPassword": "Enter a new password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "toast": {
     "orderSubmitSuccess": "Order submitted successfully!",

@@ -1,49 +1,18 @@
 <template>
-  <div class="customer-shell min-h-screen bg-ios-bg py-12 px-4 sm:px-6 lg:px-8">
-    <div class="max-w-md w-full mx-auto space-y-8">
-      <!-- Logo 和標題 -->
-      <div class="text-center">
-        <div
-          class="mx-auto w-16 h-16 bg-ios-blue rounded-2xl flex items-center justify-center mb-4 shadow-[0_4px_16px_rgba(0,122,255,0.24)]"
-        >
-          <span class="text-white font-bold text-2xl">M</span>
-        </div>
-        <h2 class="text-3xl font-bold text-ios-text">MakanMasak</h2>
-        <p class="mt-2 text-sm text-ios-secondary">
-          {{ t("auth.memberRegister") }}
-        </p>
-      </div>
-
-      <div
-        class="bg-ios-card rounded-3xl shadow-[0_4px_16px_rgba(0,0,0,0.06)] p-8"
-      >
+  <div class="customer-shell min-h-screen bg-ios-bg">
+    <AppBar :title="t('auth.memberRegister')" @back="router.push('/login')" />
+    <main class="mx-auto w-full max-w-md space-y-6 px-4 py-6">
+      <div class="ui-panel p-4 sm:p-6">
         <!-- 驗證信已寄出 -->
         <div
           v-if="outcome === 'email_sent'"
           data-testid="email-sent-panel"
           role="status"
         >
-          <div
-            class="w-12 h-12 rounded-full bg-ios-green/10 flex items-center justify-center mb-4"
-          >
-            <svg
-              class="w-6 h-6 text-ios-green"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-              />
-            </svg>
-          </div>
-          <h3 class="text-xl font-semibold text-ios-text">
+          <h2 class="text-base font-semibold">
             {{ t("auth.verificationEmailSentTitle") }}
-          </h3>
-          <p class="mt-2 text-sm text-ios-secondary">
+          </h2>
+          <p class="mt-1 text-sm text-ios-secondary">
             {{
               tWithParams("auth.verificationEmailSentDesc", {
                 identifier: submittedIdentifier,
@@ -52,7 +21,7 @@
           </p>
           <router-link
             to="/login?mode=password"
-            class="btn-primary btn-lg mt-6 w-full text-center"
+            class="btn-primary btn-lg mt-6 w-full"
           >
             {{ t("auth.goToLogin") }}
           </router-link>
@@ -63,43 +32,21 @@
           v-else-if="outcome === 'email_failed'"
           data-testid="email-failed-panel"
         >
-          <div
-            class="w-12 h-12 rounded-full bg-ios-orange/10 flex items-center justify-center mb-4"
-          >
-            <svg
-              class="w-6 h-6 text-ios-orange"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"
-              />
-            </svg>
-          </div>
-          <h3 class="text-xl font-semibold text-ios-text">
+          <h2 class="text-base font-semibold">
             {{ t("auth.verificationEmailFailedTitle") }}
-          </h3>
-          <p class="mt-2 text-sm text-ios-secondary">
+          </h2>
+          <p class="mt-1 text-sm text-ios-secondary">
             {{ t("auth.verificationEmailFailedDesc") }}
           </p>
-
           <p
             v-if="resendNotice"
             data-testid="resend-notice"
-            class="mt-4 text-sm rounded-2xl px-4 py-3"
-            :class="
-              resendFailed
-                ? 'bg-ios-red/10 text-ios-red'
-                : 'bg-ios-green/10 text-ios-green'
-            "
+            role="status"
+            class="mt-3 text-sm"
+            :class="resendFailed ? 'text-ios-red' : 'text-ios-green'"
           >
             {{ resendNotice }}
           </p>
-
           <button
             type="button"
             data-testid="resend-verification"
@@ -116,12 +63,9 @@
         </div>
 
         <!-- 註冊表單 -->
-        <form v-else class="space-y-5" @submit.prevent="handleSubmit">
+        <form v-else class="space-y-4" @submit.prevent="handleSubmit">
           <div>
-            <label
-              for="identifier"
-              class="block text-sm font-medium text-ios-text mb-2"
-            >
+            <label for="identifier" class="label">
               {{ t(smsEnabled ? "auth.identifier" : "auth.email") }}
             </label>
             <input
@@ -134,6 +78,8 @@
               :type="smsEnabled ? 'text' : 'email'"
               required
               autocomplete="username"
+              autocapitalize="none"
+              spellcheck="false"
               data-testid="identifier-input"
               class="w-full"
               :placeholder="
@@ -148,17 +94,14 @@
               v-if="errors.identifier"
               id="identifier-error"
               role="alert"
-              class="mt-2 text-sm text-ios-red"
+              class="ui-field-error"
             >
               {{ errors.identifier }}
             </p>
           </div>
 
           <div>
-            <label
-              for="displayName"
-              class="block text-sm font-medium text-ios-text mb-2"
-            >
+            <label for="displayName" class="label">
               {{ t("auth.displayName") }}
             </label>
             <input
@@ -179,58 +122,31 @@
               v-if="errors.displayName"
               id="displayName-error"
               role="alert"
-              class="mt-2 text-sm text-ios-red"
+              class="ui-field-error"
             >
               {{ errors.displayName }}
             </p>
           </div>
 
-          <div>
-            <label
-              for="password"
-              class="block text-sm font-medium text-ios-text mb-2"
-            >
-              {{ t("auth.password") }}
-            </label>
-            <input
-              id="password"
-              v-model="form.password"
-              :aria-invalid="!!errors.password"
-              :aria-describedby="
-                errors.password ? 'password-error' : 'password-rule'
-              "
-              type="password"
-              required
-              autocomplete="new-password"
-              data-testid="password-input"
-              class="w-full"
-              :placeholder="t('auth.passwordPlaceholder')"
-            />
-            <p
-              v-if="errors.password"
-              id="password-error"
-              role="alert"
-              class="mt-2 text-sm text-ios-red"
-            >
-              {{ errors.password }}
-            </p>
-            <p
-              v-else
-              id="password-rule"
-              class="mt-2 text-sm text-ios-secondary"
-            >
-              {{ passwordRule }}
-            </p>
-          </div>
+          <PasswordField
+            id="password"
+            v-model="form.password"
+            :label="t('auth.password')"
+            testid="password-input"
+            autocomplete="new-password"
+            :placeholder="t('auth.passwordPlaceholder')"
+            :error="errors.password"
+            :hint="passwordRule"
+          />
 
-          <div
+          <p
             v-if="error"
             data-testid="auth-error"
             role="alert"
-            class="bg-ios-red/10 rounded-2xl px-4 py-3"
+            class="ui-field-error"
           >
-            <p class="text-sm text-ios-red">{{ error }}</p>
-          </div>
+            {{ error }}
+          </p>
 
           <button
             type="submit"
@@ -238,46 +154,39 @@
             data-testid="submit"
             class="btn-primary btn-lg w-full"
           >
-            <span v-if="isLoading" class="flex items-center justify-center">
-              <span
-                class="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent mr-2"
-              />
-              {{ t("auth.registering") }}
-            </span>
-            <span v-else>{{ t("auth.register") }}</span>
+            {{ isLoading ? t("auth.registering") : t("auth.register") }}
           </button>
         </form>
-
-        <div v-if="outcome === 'form'" class="mt-6 text-center">
-          <p class="text-sm text-ios-secondary">
-            {{ t("auth.hasAccount") }}
-            <router-link to="/login" data-testid="login-link" class="ui-link">
-              {{ t("auth.loginNow") }}
-            </router-link>
-          </p>
-        </div>
-
-        <!-- 訪客繼續 -->
-        <div v-if="outcome === 'form'" class="mt-4 text-center">
-          <router-link to="/menu" class="text-sm text-ios-secondary">
-            {{ t("auth.guestBrowse") }}
-          </router-link>
-        </div>
       </div>
 
-      <div class="text-center">
-        <p class="text-xs text-ios-tertiary">
+      <div v-if="outcome === 'form'" class="space-y-3 text-center">
+        <p class="text-sm text-ios-secondary">
+          {{ t("auth.hasAccount") }}
+          <router-link
+            to="/login"
+            data-testid="login-link"
+            class="ui-link inline-flex min-h-11 items-center"
+          >
+            {{ t("auth.loginNow") }}
+          </router-link>
+        </p>
+        <router-link to="/menu" class="btn-secondary w-full">
+          {{ t("auth.guestBrowse") }}
+        </router-link>
+        <p class="text-xs text-ios-secondary">
           {{ tWithParams("footer.copyright", { year: currentYear }) }}
         </p>
       </div>
-    </div>
+    </main>
   </div>
 </template>
 
 <script setup lang="ts">
 import { smsEnabled } from "@/utils/sms";
-import { ref, reactive, computed, onMounted } from "vue";
+import { ref, reactive, computed, nextTick, onMounted } from "vue";
 import { useRouter } from "vue-router";
+import AppBar from "@/components/AppBar.vue";
+import PasswordField from "@/components/PasswordField.vue";
 import { useAuthStore } from "@/stores/auth";
 import { customerIdentityApi } from "@/services/customerIdentityApi";
 import { useI18n } from "@/composables/useI18n";
@@ -344,7 +253,14 @@ const validateForm = () => {
 };
 
 const handleSubmit = async () => {
-  if (!validateForm()) return;
+  if (!validateForm()) {
+    await nextTick();
+    const first = (["identifier", "displayName", "password"] as const).find(
+      (key) => errors[key],
+    );
+    document.getElementById(first ?? "")?.focus();
+    return;
+  }
 
   isLoading.value = true;
   error.value = "";

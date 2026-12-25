@@ -452,7 +452,9 @@
     "otpRecoverySwitchedAccount": "这个手机号已绑定另一个账号，已为你切换到该账号。",
     "forgotPasswordHint": "输入注册时使用的手机号码或 Email，我们会发送重设链接。",
     "resetPasswordHint": "请设置新的密码。",
-    "enterNewPassword": "请输入新密码"
+    "enterNewPassword": "请输入新密码",
+    "showPassword": "显示密码",
+    "hidePassword": "隐藏密码"
   },
   "toast": {
     "orderSubmitSuccess": "订单提交成功！",

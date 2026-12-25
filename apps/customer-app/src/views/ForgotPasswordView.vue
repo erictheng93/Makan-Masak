@@ -1,52 +1,21 @@
 <template>
-  <div class="customer-shell min-h-screen bg-ios-bg py-12 px-4 sm:px-6 lg:px-8">
-    <div class="max-w-md w-full mx-auto space-y-8">
-      <div class="text-center">
-        <div
-          class="mx-auto w-16 h-16 bg-ios-blue rounded-2xl flex items-center justify-center mb-4 shadow-[0_4px_16px_rgba(0,122,255,0.24)]"
-        >
-          <span class="text-white font-bold text-2xl">M</span>
-        </div>
-        <h2 class="text-3xl font-bold text-ios-text">
-          {{ t("auth.forgotPasswordTitle") }}
-        </h2>
-      </div>
-
-      <div
-        class="bg-ios-card rounded-3xl shadow-[0_4px_16px_rgba(0,0,0,0.06)] p-8"
-      >
+  <div class="customer-shell min-h-screen bg-ios-bg">
+    <AppBar
+      :title="t('auth.forgotPasswordTitle')"
+      @back="router.push('/login?mode=password')"
+    />
+    <main class="mx-auto w-full max-w-md space-y-6 px-4 py-6">
+      <div class="ui-panel p-4 sm:p-6">
         <!-- 手機門號沒有信箱可查，改在原地收驗證碼 -->
-        <div v-if="otpPhone" data-testid="otp-panel" class="space-y-5">
-          <div
-            class="w-12 h-12 rounded-full bg-ios-blue/10 flex items-center justify-center"
-          >
-            <svg
-              class="w-6 h-6 text-ios-blue"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M8 10h.01M12 10h.01M16 10h.01M21 12a8 8 0 01-11.6 7.15L3 21l1.85-6.4A8 8 0 1121 12z"
-              />
-            </svg>
-          </div>
+        <div v-if="otpPhone" data-testid="otp-panel" class="space-y-4">
           <!-- 與 Email 版同樣是「若該帳號存在」句型，不透露門號是否註冊過 -->
           <p class="text-sm text-ios-secondary">
             {{ t("auth.forgotPasswordOtpSent") }}
           </p>
 
-          <form class="space-y-5" @submit.prevent="handleVerifyOtp">
+          <form class="space-y-4" @submit.prevent="handleVerifyOtp">
             <div>
-              <label
-                for="otp"
-                class="block text-sm font-medium text-ios-text mb-2"
-              >
-                {{ t("auth.otp") }}
-              </label>
+              <label for="otp" class="label">{{ t("auth.otp") }}</label>
               <input
                 id="otp"
                 v-model="otp"
@@ -66,11 +35,11 @@
                 id="otp-error"
                 data-testid="otp-error"
                 role="alert"
-                class="mt-2 text-sm text-ios-red"
+                class="ui-field-error"
               >
                 {{ otpError }}
               </p>
-              <p v-else class="mt-2 text-sm text-ios-secondary">
+              <p v-else class="mt-1.5 text-xs text-ios-secondary">
                 {{ t("auth.forgotPasswordOtpHint") }}
               </p>
               <component
@@ -97,38 +66,16 @@
 
         <!-- 送出後的答覆對「帳號存在」與否完全一致，前端不得再細分 -->
         <div v-else-if="sent" data-testid="sent-panel" role="status">
-          <div
-            class="w-12 h-12 rounded-full bg-ios-green/10 flex items-center justify-center mb-4"
-          >
-            <svg
-              class="w-6 h-6 text-ios-green"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-              />
-            </svg>
-          </div>
-          <p class="text-sm text-ios-secondary">
-            {{ t("auth.forgotPasswordSent") }}
-          </p>
+          <p class="text-sm">{{ t("auth.forgotPasswordSent") }}</p>
         </div>
 
-        <form v-else class="space-y-5" @submit.prevent="handleSubmit">
+        <form v-else class="space-y-4" @submit.prevent="handleSubmit">
           <p class="text-sm text-ios-secondary">
             {{ t("auth.forgotPasswordHint") }}
           </p>
 
           <div>
-            <label
-              for="identifier"
-              class="block text-sm font-medium text-ios-text mb-2"
-            >
+            <label for="identifier" class="label">
               {{ t(smsEnabled ? "auth.identifier" : "auth.email") }}
             </label>
             <input
@@ -139,6 +86,8 @@
               :type="smsEnabled ? 'text' : 'email'"
               required
               autocomplete="username"
+              autocapitalize="none"
+              spellcheck="false"
               data-testid="identifier-input"
               class="w-full"
               :placeholder="
@@ -153,20 +102,20 @@
               v-if="fieldError"
               id="identifier-error"
               role="alert"
-              class="mt-2 text-sm text-ios-red"
+              class="ui-field-error"
             >
               {{ fieldError }}
             </p>
           </div>
 
-          <div
+          <p
             v-if="error"
             data-testid="auth-error"
             role="alert"
-            class="bg-ios-red/10 rounded-2xl px-4 py-3"
+            class="ui-field-error"
           >
-            <p class="text-sm text-ios-red">{{ error }}</p>
-          </div>
+            {{ error }}
+          </p>
 
           <button
             type="submit"
@@ -179,18 +128,18 @@
             }}
           </button>
         </form>
-
-        <div class="mt-6 text-center">
-          <router-link
-            to="/login?mode=password"
-            data-testid="back-to-login"
-            class="ui-link"
-          >
-            {{ t("auth.backToLogin") }}
-          </router-link>
-        </div>
       </div>
-    </div>
+
+      <div class="text-center">
+        <router-link
+          to="/login?mode=password"
+          data-testid="back-to-login"
+          class="ui-link inline-flex min-h-11 items-center"
+        >
+          {{ t("auth.backToLogin") }}
+        </router-link>
+      </div>
+    </main>
   </div>
 </template>
 
@@ -198,6 +147,7 @@
 import { smsEnabled } from "@/utils/sms";
 import { defineAsyncComponent, ref } from "vue";
 import { useRouter } from "vue-router";
+import AppBar from "@/components/AppBar.vue";
 import { customerIdentityApi } from "@/services/customerIdentityApi";
 import { useI18n } from "@/composables/useI18n";
 
