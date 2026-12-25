@@ -236,13 +236,14 @@ const defaultPromotions = [
   },
 ];
 
+// Same shape as GET /pos/shifts/:id/report; the page rejects anything else.
 const defaultShiftReport = {
-  shift: { id: "shift-001", name: "Morning Shift" },
-  sales: 600,
-  orders: 12,
-  refunds: 0,
-  cashMovements: [],
-  receipts: [],
+  reportData: {
+    shift: { id: "shift-001" },
+    summary: { totalSales: 600, totalRefunds: 0, expectedCashAmount: 1600 },
+    breakdown: { cashSales: 600, cardSales: 0, digitalSales: 0 },
+    orderStats: { totalOrders: 12, avgOrderValue: 50 },
+  },
 };
 
 function successResponse(body: unknown): MockRouteResult {
@@ -553,7 +554,9 @@ function installOwnerPOSMocks(
 }
 
 async function waitForCheckoutReady(page: Page) {
-  await expect(page.getByRole("heading", { name: /POS/ })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "POS", exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Pending Orders", exact: true }),
   ).toBeVisible();
@@ -564,7 +567,9 @@ async function waitForCheckoutReady(page: Page) {
 }
 
 async function waitForManagementReady(page: Page) {
-  await expect(page.getByRole("heading", { name: /POS/ })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "POS", exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: /Register List/i }),
   ).toBeVisible();
@@ -1355,6 +1360,8 @@ async function waitUntilCheckoutAndSelect(page: Page, orderNumber: string) {
   await expect(pendingOrder(page, orderNumber)).toBeVisible();
   await pendingOrder(page, orderNumber).click();
   await expect(
-    page.getByRole("heading", { name: /Order Details/i }),
+    page
+      .getByTestId("cashier-order-details")
+      .getByRole("heading", { name: orderNumber, exact: true }),
   ).toBeVisible();
 }

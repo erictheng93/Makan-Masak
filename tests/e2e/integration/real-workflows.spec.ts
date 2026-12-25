@@ -1810,6 +1810,7 @@ test.describe("Real system workflows", () => {
         }),
       ]);
 
+      await page.getByTestId("cart-btn").click();
       await expect(page.getByTestId("market-cart-summary")).toBeVisible();
       await expect(page.getByTestId("market-cart-summary")).toContainText(
         /2 個攤位|2 stalls/,
@@ -1945,7 +1946,7 @@ test.describe("Real system workflows", () => {
       await expect(page.getByTestId("order-timeline")).toBeVisible();
       if (orderNumber) {
         await expect(
-          page.getByText(orderNumber, { exact: true }),
+          page.getByText(orderNumber, { exact: true }).first(),
         ).toBeVisible();
       }
       await expect(page.locator("vite-error-overlay")).toHaveCount(0);
@@ -2410,7 +2411,7 @@ test.describe("Real system workflows", () => {
             .includes(`/api/v1/menu/categories/${createdCategoryId}`) &&
           response.request().method() === "DELETE",
       );
-      await page.getByTestId("admin-delete-confirm").click();
+      await page.getByTestId("confirm-modal-confirm").click();
       const deleteResponse = await deleteResponsePromise;
       expect(
         deleteResponse.ok(),

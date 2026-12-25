@@ -589,7 +589,7 @@ test.describe("點餐主流程 (real API)", () => {
       await expect(page).toHaveURL(new RegExp(`/order/${orderId}$`));
       // The order number is what the diner quotes at the counter.
       await expect(page.locator("nav")).toContainText(
-        `訂單編號: ${body.data.order.orderNumber}`,
+        body.data.order.orderNumber,
         { timeout: NAV_TIMEOUT },
       );
       expect(await toasts(page)).toContain("訂單提交成功！");
