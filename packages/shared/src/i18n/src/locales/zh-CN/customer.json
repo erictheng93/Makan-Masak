@@ -878,7 +878,12 @@
     "removedTitle": "你已被移出这个组团",
     "removedDesc": "发起人把你移出了这个组团，你点的菜也一并删除了。如需加入，请再扫一次邀请二维码。",
     "removedMenuHint": "现在加入的菜会放进你自己的购物车，不会算进组团。",
-    "cartFull": "拼单购物车已满（最多 100 项），请先移除部分餐点。"
+    "cartFull": "拼单购物车已满（最多 100 项），请先移除部分餐点。",
+    "pageTitle": "{name} 的组团单",
+    "submitConfirm": "提交后大家就不能再改餐点了。",
+    "removeItem": "删除",
+    "decreaseItem": "减少",
+    "increaseItem": "增加"
   },
   "messages": {
     "networkError": "网络连接失败，请检查您的网络连接",
@@ -962,7 +967,8 @@
     "fulfillmentDelivery": "外送",
     "fulfillmentPickup": "外带",
     "defaultMemberName": "成员 {n}",
-    "nameTaken": "这个名字已经有人用了，换一个吧。"
+    "nameTaken": "这个名字已经有人用了，换一个吧。",
+    "restaurant": "店家"
   },
   "footer": {
     "copyright": "© {year} MakanMasak. 版权所有。"

@@ -878,7 +878,12 @@
     "removedTitle": "Anda telah dikeluarkan daripada pesanan kumpulan ini",
     "removedDesc": "Hos telah mengeluarkan anda, dan hidangan anda turut dibuang. Untuk menyertai semula, imbas kod QR jemputan sekali lagi.",
     "removedMenuHint": "Hidangan yang anda tambah sekarang masuk ke troli anda sendiri, bukan troli kumpulan.",
-    "cartFull": "Troli kumpulan sudah penuh (maksimum 100 baris). Buang beberapa item dahulu."
+    "cartFull": "Troli kumpulan sudah penuh (maksimum 100 baris). Buang beberapa item dahulu.",
+    "pageTitle": "Pesanan kumpulan {name}",
+    "submitConfirm": "Selepas dihantar, tiada siapa boleh ubah hidangan.",
+    "removeItem": "Buang",
+    "decreaseItem": "Kurangkan",
+    "increaseItem": "Tambah"
   },
   "messages": {
     "networkError": "Sambungan rangkaian gagal, sila semak sambungan anda",
@@ -962,7 +967,8 @@
     "fulfillmentDelivery": "Penghantaran",
     "fulfillmentPickup": "Bungkus",
     "defaultMemberName": "Ahli {n}",
-    "nameTaken": "Nama itu sudah digunakan dalam kumpulan ini. Cuba nama lain."
+    "nameTaken": "Nama itu sudah digunakan dalam kumpulan ini. Cuba nama lain.",
+    "restaurant": "Kedai"
   },
   "footer": {
     "copyright": "© {year} MakanMasak. Hak cipta terpelihara."

@@ -878,7 +878,12 @@
     "removedTitle": "You were removed from this group order",
     "removedDesc": "The host removed you from this group order, and your dishes were removed with you. To join again, scan the invite QR code again.",
     "removedMenuHint": "Anything you add now goes to your own cart, not the group's.",
-    "cartFull": "The group cart is full (100 items at most). Remove something before adding more."
+    "cartFull": "The group cart is full (100 items at most). Remove something before adding more.",
+    "pageTitle": "{name}'s group order",
+    "submitConfirm": "Nobody can change their dishes after this.",
+    "removeItem": "Remove",
+    "decreaseItem": "Fewer",
+    "increaseItem": "More"
   },
   "messages": {
     "networkError": "Network connection failed, please check your connection",
@@ -962,7 +967,8 @@
     "fulfillmentDelivery": "Delivery",
     "fulfillmentPickup": "Pickup",
     "defaultMemberName": "Member {n}",
-    "nameTaken": "Someone in this group already uses that name. Try another."
+    "nameTaken": "Someone in this group already uses that name. Try another.",
+    "restaurant": "Restaurant"
   },
   "footer": {
     "copyright": "© {year} MakanMasak. All rights reserved."
