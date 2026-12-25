@@ -668,7 +668,7 @@
             data-testid="member-block-toggle"
             :disabled="blockPending || selectedMember.status === 'deleted'"
             class="btn-secondary mt-3"
-            :class="selectedMember.isBlocked || 'text-ios-red'"
+            :class="{ 'text-ios-red': !selectedMember.isBlocked }"
             @click="toggleBlocked"
           >
             {{ blockButtonLabel }}
@@ -991,10 +991,6 @@ function memberName(member: MemberListItem): string {
   if (member.status === "deleted") return t("members.deletedCustomer");
   const name = member.displayName?.trim();
   return name ? name : t("members.unnamedCustomer");
-}
-
-function memberInitial(member: MemberListItem): string {
-  return memberName(member).slice(0, 1).toUpperCase();
 }
 
 function statusLabel(member: MemberListItem): string {
