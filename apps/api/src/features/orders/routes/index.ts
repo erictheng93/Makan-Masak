@@ -5,7 +5,6 @@
 
 import { assertDineInQr } from "../../qr-codes/services/assert-dine-in-qr";
 import { requireWaitingPreorderAccess } from "../../../shared/services/waiting-ticket-access";
-import { deferAfterResponse } from "../../../shared/utils/defer-after-response";
 import { Hono } from "hono";
 import { z } from "zod";
 import {

@@ -62,8 +62,9 @@ import type {
  *
  * `menu_items.updated_at_ms` is INTEGER ms and Drizzle hands it back as a Date,
  * but the same value reaches this layer as an ISO string when it has been
- * through a JSON round-trip (a fixture, a re-serialised response). Comparing epoch ms sidesteps that entirely — comparing strings
- * would treat "…Z" and "…+00:00" as different instants.
+ * through a JSON round-trip (a fixture, a re-serialised response). Comparing
+ * epoch ms sidesteps that entirely — comparing strings would treat "…Z" and
+ * "…+00:00" as different instants.
  */
 function toEpochMs(value: Date | string | number | null | undefined) {
   if (value === null || value === undefined) return null;
