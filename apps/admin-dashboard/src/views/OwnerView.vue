@@ -325,14 +325,14 @@ const emptyText = (isKnown: boolean) =>
 const dashboardSummary = ref<{
   todayRevenue: number;
   todayOrders: number;
-  averageOrderValue: number;
+  /** Absent from an API older than this page. */
+  averageOrderValue?: number;
   monthRevenue: number;
   monthOrders: number;
   growthRates: { revenueGrowth: number; orderGrowth: number };
 }>({
   todayRevenue: 0,
   todayOrders: 0,
-  averageOrderValue: 0,
   monthRevenue: 0,
   monthOrders: 0,
   growthRates: { revenueGrowth: 0, orderGrowth: 0 },
@@ -478,6 +478,9 @@ const staffActivity = computed(() => {
 // --- Computed: Today's finance ---
 const todayRevenue = computed(() => dashboardSummary.value.todayRevenue);
 const todayOrders = computed(() => dashboardSummary.value.todayOrders);
+const averageOrderValue = computed(
+  () => dashboardSummary.value.averageOrderValue,
+);
 
 const financeRows = computed(() =>
   [
@@ -485,7 +488,10 @@ const financeRows = computed(() =>
     { label: t("owner.orderCount"), value: String(todayOrders.value) },
     {
       label: t("owner.avgOrderValue"),
-      value: formatPrice(dashboardSummary.value.averageOrderValue),
+      value: figure(
+        averageOrderValue.value !== undefined,
+        formatPrice(averageOrderValue.value ?? 0),
+      ),
     },
     {
       label: t("owner.estimatedMonthly"),
@@ -656,7 +662,7 @@ async function fetchAllData() {
       dashboardSummary.value = {
         todayRevenue: s?.todayRevenue ?? 0,
         todayOrders: s?.todayOrders ?? 0,
-        averageOrderValue: s?.averageOrderValue ?? 0,
+        averageOrderValue: s?.averageOrderValue,
         monthRevenue: s?.monthRevenue ?? 0,
         monthOrders: s?.monthOrders ?? 0,
         growthRates: {

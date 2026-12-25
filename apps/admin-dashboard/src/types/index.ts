@@ -215,8 +215,9 @@ export interface Table {
 export interface DashboardStats {
   todayOrders: number;
   todayRevenue: number;
-  averageOrderValue: number;
-  completionRate: number;
+  /** null: not known, shown as a dash. */
+  averageOrderValue: number | null;
+  completionRate: number | null;
   topMenuItems: TopMenuItem[];
   revenueChart: ChartData[];
   ordersChart: ChartData[];

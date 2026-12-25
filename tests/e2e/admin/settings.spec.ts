@@ -205,7 +205,8 @@ test.describe("系統設定 (real API)", () => {
         body: {
           name: original.name,
           timezone: original.timezone,
-          settings: original.settings ?? {},
+          // The API merges settings, so an absent rate must be sent as 0.
+          settings: { taxRate: 0, ...original.settings },
         },
       }).catch(() => {
         /* best-effort restore */

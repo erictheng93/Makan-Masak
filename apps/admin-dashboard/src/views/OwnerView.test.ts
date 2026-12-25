@@ -235,6 +235,22 @@ describe("OwnerView data loading", () => {
     wrapper.unmount();
   });
 
+  it("shows a dash for the average while the API is too old to send one", async () => {
+    respondWith({
+      "/analytics/dashboard": () =>
+        Promise.resolve(
+          ok({ summary: { todayRevenue: 1000, todayOrders: 4 } }),
+        ),
+    });
+    const wrapper = await mountView();
+    const average = wrapper
+      .findAll("dt")
+      .find((term) => term.text() === "owner.avgOrderValue")!;
+    expect(average.element.parentElement!.textContent).toContain("–");
+    expect(average.element.parentElement!.textContent).not.toContain("$0");
+    wrapper.unmount();
+  });
+
   it("gives no health verdict before the probe has answered", async () => {
     respondWith({ "/monitoring/health": () => new Promise(() => {}) });
     const wrapper = await mountView();

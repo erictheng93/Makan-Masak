@@ -79,13 +79,13 @@ export function mapDashboardPayload(
   return {
     todayOrders: summary.todayOrders,
     todayRevenue: summary.todayRevenue,
-    averageOrderValue: summary.averageOrderValue ?? 0,
+    averageOrderValue: summary.averageOrderValue ?? null,
     // A fraction, as formatPercentage expects. Cancelled orders are in neither
     // figure.
     completionRate:
-      summary.todayOrders > 0
-        ? (summary.completedOrders ?? 0) / summary.todayOrders
-        : 0,
+      summary.completedOrders !== undefined && summary.todayOrders > 0
+        ? summary.completedOrders / summary.todayOrders
+        : null,
     topMenuItems: payload.topSellingItems.map((item) => ({
       id: item.itemId,
       name: item.itemName,
@@ -170,8 +170,10 @@ export const useDashboardStore = defineStore("dashboard", () => {
   // Computed properties
   const todayOrders = computed(() => stats.value?.todayOrders || 0);
   const todayRevenue = computed(() => stats.value?.todayRevenue || 0);
-  const averageOrderValue = computed(() => stats.value?.averageOrderValue || 0);
-  const completionRate = computed(() => stats.value?.completionRate || 0);
+  const averageOrderValue = computed(
+    () => stats.value?.averageOrderValue ?? null,
+  );
+  const completionRate = computed(() => stats.value?.completionRate ?? null);
   const topMenuItems = computed(() => stats.value?.topMenuItems || []);
   const revenueChart = computed(() => revenueChartData.value);
   const ordersChart = computed(() => ordersChartData.value);

@@ -35,6 +35,8 @@ const defaultDashboard = {
   summary: {
     todayRevenue: 1250,
     todayOrders: 25,
+    // Ten of the 25 are paid.
+    averageOrderValue: 125,
     monthRevenue: 37250,
     monthOrders: 420,
     growthRates: {
@@ -462,7 +464,7 @@ test.describe("Smoke: owner overview workflows (owner role)", () => {
     await expect(staffSection.getByText("Offline")).toHaveCount(1);
   });
 
-  test("11) Today's finance block computes avg order value and est. monthly revenue", async ({
+  test("11) Today's finance block shows the average per paid order and est. monthly revenue", async ({
     page,
   }) => {
     const session = await getSmokeOwnerSession();
@@ -475,7 +477,7 @@ test.describe("Smoke: owner overview workflows (owner role)", () => {
     ).toBeVisible();
     await expect(financeSection.getByText("25", { exact: true })).toBeVisible();
     await expect(
-      financeSection.getByText("NT$50", { exact: true }),
+      financeSection.getByText("NT$125", { exact: true }),
     ).toBeVisible();
     await expect(
       financeSection.getByText("NT$37,500", { exact: true }),

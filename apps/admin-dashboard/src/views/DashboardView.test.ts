@@ -155,6 +155,30 @@ describe("DashboardView", () => {
     Object.assign(dashboardStore, before);
   });
 
+  it("shows today's completion rate, and a dash for a figure it was not given", async () => {
+    const before = { ...dashboardStore };
+    Object.assign(dashboardStore, {
+      lastUpdated: new Date(),
+      averageOrderValue: null,
+      completionRate: 0.5,
+    });
+    const wrapper = shallowMount(DashboardView, {
+      global: { renderStubDefaultSlot: true },
+    });
+    await flushPromises();
+
+    const figure = (label: string) =>
+      wrapper
+        .findAll("dt")
+        .find((term) => term.text() === label)
+        ?.element.parentElement?.querySelector("dd")
+        ?.textContent?.trim();
+    expect(figure("dashboard.completionRate")).toBe("0.5%");
+    expect(figure("dashboard.averageOrderValue")).toBe("–");
+    expect(figure("dashboard.todayRevenue")).toBe("$500");
+    Object.assign(dashboardStore, before);
+  });
+
   it("leads with the orders waiting to be confirmed", async () => {
     const wrapper = shallowMount(DashboardView, {
       global: { renderStubDefaultSlot: true },

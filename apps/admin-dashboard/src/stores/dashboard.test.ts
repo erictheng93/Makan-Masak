@@ -75,19 +75,30 @@ describe("mapDashboardPayload", () => {
     };
 
     expect(mapDashboardPayload(payload).completionRate).toBe(0.75);
-    // No orders yet, or an API deployed before the count: 0, never NaN.
+    // No orders yet: there is no rate to give, so not 0%.
     expect(
       mapDashboardPayload({
         ...payload,
         summary: { ...summary, todayOrders: 0, completedOrders: 0 },
       }).completionRate,
-    ).toBe(0);
+    ).toBeNull();
+  });
+
+  it("leaves the figures an older API does not send unknown, not zero", () => {
     expect(
       mapDashboardPayload({
-        ...payload,
-        summary: { ...summary, completedOrders: undefined },
-      }).completionRate,
-    ).toBe(0);
+        summary: {
+          todayRevenue: 1000,
+          todayOrders: 4,
+          monthRevenue: 1000,
+          monthOrders: 4,
+          growthRates: { revenueGrowth: 0, orderGrowth: 0 },
+        },
+        recentOrders: [],
+        topSellingItems: [],
+        tableStatus: { occupied: 0, available: 0, total: 0 },
+      }),
+    ).toMatchObject({ averageOrderValue: null, completionRate: null });
   });
 
   it("maps the complete analytics dashboard payload for the legacy dashboard", () => {

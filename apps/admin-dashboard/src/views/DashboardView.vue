@@ -278,8 +278,9 @@ const lastUpdatedText = computed(() => {
 
 // A dash until the first answer arrives; a background refresh keeps the numbers.
 const stats = computed(() => {
-  const known = (value: string | number) =>
-    dashboardStore.lastUpdated ? value : "–";
+  const { averageOrderValue, completionRate } = dashboardStore;
+  const known = (value: string | number | null) =>
+    dashboardStore.lastUpdated && value !== null ? value : "–";
   return [
     {
       label: t("dashboard.todayOrders"),
@@ -292,7 +293,17 @@ const stats = computed(() => {
     {
       label: t("dashboard.averageOrderValue"),
       value: known(
-        dashboardStore.formatCurrency(dashboardStore.averageOrderValue),
+        averageOrderValue === null
+          ? null
+          : dashboardStore.formatCurrency(averageOrderValue),
+      ),
+    },
+    {
+      label: t("dashboard.completionRate"),
+      value: known(
+        completionRate === null
+          ? null
+          : dashboardStore.formatPercentage(completionRate),
       ),
     },
   ];
