@@ -392,7 +392,7 @@
  * `PlatformCustomerMergesView` and the "start a merge" action from §12.3 are
  * stage D4, not this one — they need the merge engine that does not exist yet.
  */
-import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
+import { onMounted, onUnmounted, reactive, ref } from "vue";
 import {
   ExclamationTriangleIcon,
   EyeIcon,
