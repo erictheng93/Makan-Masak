@@ -6006,6 +6006,7 @@ const idID: Messages = {
     navInsights: "AI Insight",
     navProducts: "Analisis Produk",
     navConfig: "Konfigurasi AI",
+    notInPlan: "Paket saat ini tidak mencakup analisis AI.",
   },
   aiConfig: {
     title: "Konfigurasi Layanan AI",
@@ -6044,6 +6045,8 @@ const idID: Messages = {
     infoCaching: "Cache Pintar",
     infoCachingDesc:
       "Kueri serupa di-cache secara otomatis untuk menghemat biaya API",
+    showKey: "Tampilkan",
+    hideKey: "Sembunyikan",
   },
   productAnalytics: {
     title: "Analisis Produk",

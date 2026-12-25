@@ -6085,6 +6085,7 @@ const zhTWCore = {
     navInsights: "AI 洞察",
     navProducts: "產品分析",
     navConfig: "AI 設定",
+    notInPlan: "目前的方案不包含 AI 分析。",
   },
 
   // AI 設定
@@ -6121,6 +6122,8 @@ const zhTWCore = {
     infoTrackingDesc: "自動記錄 API 使用量與費用",
     infoCaching: "智能快取",
     infoCachingDesc: "相似查詢自動快取以節省 API 費用",
+    showKey: "顯示",
+    hideKey: "隱藏",
   },
 
   // 產品分析

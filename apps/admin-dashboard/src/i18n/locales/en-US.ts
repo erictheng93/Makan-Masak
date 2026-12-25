@@ -6096,6 +6096,7 @@ const enUS: Messages = {
     navInsights: "AI Insights",
     navProducts: "Product Analytics",
     navConfig: "AI Config",
+    notInPlan: "AI analytics is not included in the current plan.",
   },
   aiConfig: {
     title: "AI Service Configuration",
@@ -6132,6 +6133,8 @@ const enUS: Messages = {
     infoTrackingDesc: "Automatically tracks API usage and costs",
     infoCaching: "Smart Caching",
     infoCachingDesc: "Similar queries are cached to save API costs",
+    showKey: "Show",
+    hideKey: "Hide",
   },
   productAnalytics: {
     title: "Product Analytics",

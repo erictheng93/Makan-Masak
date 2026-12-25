@@ -9,16 +9,14 @@ import type { AIAnalyticsReport, AIInsight } from "@makanmasak/ai-analytics";
 
 // Icons
 import {
-  SparklesIcon,
   ArrowPathIcon,
   ExclamationTriangleIcon,
-  CheckCircleIcon,
-  ChartBarIcon,
   ArrowTrendingUpIcon,
   ArrowTrendingDownIcon,
-  CalendarIcon,
+  Cog6ToothIcon,
+  DocumentChartBarIcon,
 } from "@heroicons/vue/24/outline";
-import LightBulbIcon from "@heroicons/vue/24/outline/LightBulbIcon";
+import AiHeader from "./AiHeader.vue";
 
 const { t } = useI18n();
 const authStore = useAuthStore();
@@ -75,37 +73,58 @@ const getInsightTypeLabel = (type: string) => {
   return labels[type] || type;
 };
 
-// Insight type configurations
-const insightTypeConfig = {
-  observation: {
-    icon: ChartBarIcon,
-    bgColor: "bg-blue-50",
-    borderColor: "border-blue-200",
-    textColor: "text-blue-900",
-    iconColor: "text-blue-700",
-  },
-  recommendation: {
-    icon: LightBulbIcon,
-    bgColor: "bg-green-50",
-    borderColor: "border-green-200",
-    textColor: "text-green-900",
-    iconColor: "text-green-700",
-  },
-  warning: {
-    icon: ExclamationTriangleIcon,
-    bgColor: "bg-yellow-50",
-    borderColor: "border-yellow-200",
-    textColor: "text-yellow-900",
-    iconColor: "text-yellow-700",
-  },
-  opportunity: {
-    icon: SparklesIcon,
-    bgColor: "bg-teal-50",
-    borderColor: "border-teal-200",
-    textColor: "text-teal-900",
-    iconColor: "text-teal-700",
-  },
+const IMPACT: Record<string, [string, string]> = {
+  high: ["badge badge-danger", "aiAnalytics.impactHigh"],
+  medium: ["badge badge-warning", "aiAnalytics.impactMedium"],
+  low: ["badge", "aiAnalytics.impactLow"],
 };
+
+const metricStats = computed(() => {
+  const metrics = report.value?.metrics;
+  if (!metrics) return [];
+  return [
+    {
+      label: t("aiAnalytics.totalRevenue"),
+      value: formatPrice(metrics.totalRevenue),
+      growth: metrics.revenueGrowth,
+    },
+    {
+      label: t("aiAnalytics.totalOrders"),
+      value: metrics.totalOrders.toLocaleString(),
+      growth: metrics.orderGrowth,
+    },
+    {
+      label: t("aiAnalytics.avgOrderValue"),
+      value: formatPrice(metrics.averageOrderValue),
+      note: t("aiAnalytics.avgOrderValueDesc"),
+    },
+    {
+      label: t("aiAnalytics.uniqueCustomers"),
+      value: metrics.uniqueCustomers.toLocaleString(),
+      note: t("aiAnalytics.ordersPerCustomer", {
+        count: metrics.averageOrdersPerCustomer.toFixed(1),
+      }),
+    },
+  ];
+});
+
+const forecasts = computed(() => {
+  const forecast = report.value?.forecast;
+  if (!forecast) return [];
+  const count = (value: number) => value.toLocaleString();
+  return [
+    {
+      label: t("aiAnalytics.forecastRevenue"),
+      range: forecast.nextWeekRevenue,
+      format: formatPrice,
+    },
+    {
+      label: t("aiAnalytics.forecastOrders"),
+      range: forecast.nextWeekOrders,
+      format: count,
+    },
+  ];
+});
 
 // Generate report
 const handleGenerateReport = async (refresh = false) => {
@@ -142,9 +161,6 @@ const handleGenerateReport = async (refresh = false) => {
 // state already says "點擊下方按鈕生成您的第一份 AI 分析報告" and wires up
 // 立即生成 / 重新生成報告 — this now matches what the page tells the user.
 
-// Format currency using the active restaurant's currency
-const formatCurrency = (value: number) => formatPrice(value);
-
 // Format percentage
 const formatPercent = (value: number) => {
   return `${value > 0 ? "+" : ""}${value.toFixed(1)}%`;
@@ -154,79 +170,12 @@ const formatPercent = (value: number) => {
 <template>
   <ModuleGate module="ai_analytics">
     <div class="ui-page">
-      <!-- Header -->
-      <div class="mb-6 sm:mb-8">
-        <div class="mb-4">
-          <div class="flex items-center space-x-3 mb-2">
-            <SparklesIcon
-              class="w-6 h-6 sm:w-8 sm:h-8 text-teal-700"
-              aria-hidden="true"
-            />
-            <h1 class="ui-page-heading">
-              {{ t("aiAnalytics.title") }}
-            </h1>
-          </div>
-          <p class="text-sm sm:text-base text-gray-600">
-            {{ t("aiAnalytics.subtitle") }}
-          </p>
-        </div>
-
-        <!-- Quick Navigation -->
-        <nav
-          aria-label="AI Analytics 導航"
-          class="flex flex-wrap items-center gap-2 bg-white rounded-xl p-2 border border-gray-100 w-fit"
-        >
-          <router-link
-            to="/dashboard/ai-analytics/insights"
-            class="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all whitespace-nowrap"
-            :class="
-              $route.path.includes('insights')
-                ? 'bg-teal-600 text-white'
-                : 'text-gray-600 hover:bg-gray-100'
-            "
-            aria-current="page"
-          >
-            {{ t("aiAnalytics.navInsights") }}
-          </router-link>
-          <router-link
-            to="/dashboard/ai-analytics/products"
-            class="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all whitespace-nowrap"
-            :class="
-              $route.path.includes('products')
-                ? 'bg-teal-600 text-white'
-                : 'text-gray-600 hover:bg-gray-100'
-            "
-          >
-            {{ t("aiAnalytics.navProducts") }}
-          </router-link>
-          <router-link
-            to="/dashboard/ai-analytics/config"
-            class="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all whitespace-nowrap"
-            :class="
-              $route.path.includes('config')
-                ? 'bg-teal-600 text-white'
-                : 'text-gray-600 hover:bg-gray-100'
-            "
-          >
-            {{ t("aiAnalytics.navConfig") }}
-          </router-link>
-        </nav>
-      </div>
-
-      <!-- Controls -->
-      <div
-        class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-0 sm:justify-end"
-      >
-        <!-- Time Range & Refresh -->
-        <div class="flex items-center gap-2 sm:gap-3">
-          <label for="time-range-select" class="sr-only">{{
-            t("aiAnalytics.selectTimeRange")
-          }}</label>
+      <AiHeader :subtitle="t('aiAnalytics.subtitle')">
+        <div class="ui-toolbar">
           <select
             id="time-range-select"
             v-model="selectedTimeRange"
             :aria-label="t('aiAnalytics.selectTimeRange')"
-            class="flex-1 sm:flex-initial"
             @change="handleGenerateReport()"
           >
             <option
@@ -237,483 +186,196 @@ const formatPercent = (value: number) => {
               {{ option.label }}
             </option>
           </select>
-
           <button
-            v-if="!isProviderNotConfigured"
-            :disabled="isGenerating"
-            :aria-label="
-              isGenerating
-                ? t('aiAnalytics.regeneratingReport')
-                : t('aiAnalytics.regenerateReport')
-            "
+            v-if="report && !isProviderNotConfigured"
+            type="button"
             class="btn-secondary"
+            :disabled="isGenerating"
             @click="handleGenerateReport(true)"
           >
             <ArrowPathIcon
-              class="w-5 h-5 text-gray-700"
+              class="h-4 w-4"
               :class="{ 'animate-spin': isGenerating }"
               aria-hidden="true"
             />
-            <span class="sr-only">{{
+            {{
               isGenerating
                 ? t("aiAnalytics.regeneratingReport")
                 : t("aiAnalytics.regenerateReport")
-            }}</span>
+            }}
           </button>
         </div>
-      </div>
+      </AiHeader>
 
-      <!-- Error State -->
-      <div
+      <section
         v-if="errorMessage && !isGenerating && isProviderNotConfigured"
-        class="bg-teal-50 border border-teal-200 rounded-2xl p-6"
+        class="ui-panel ui-empty-state"
       >
-        <div class="flex items-start space-x-3">
-          <SparklesIcon
-            class="w-6 h-6 text-teal-700 flex-shrink-0 mt-0.5"
-            aria-hidden="true"
-          />
-          <div class="flex-1">
-            <h3 class="text-teal-900 font-semibold mb-1">
-              {{ t("aiAnalytics.providerNotConfiguredTitle") }}
-            </h3>
-            <p class="text-teal-800 text-sm mb-3">
-              {{ t("aiAnalytics.providerNotConfiguredHint") }}
-            </p>
-            <router-link
-              to="/dashboard/ai-analytics/config"
-              class="btn-primary"
-            >
-              {{ t("aiAnalytics.configureProvider") }}
-            </router-link>
-          </div>
-        </div>
-      </div>
+        <Cog6ToothIcon aria-hidden="true" />
+        <h2>{{ t("aiAnalytics.providerNotConfiguredTitle") }}</h2>
+        <p>{{ t("aiAnalytics.providerNotConfiguredHint") }}</p>
+        <router-link
+          to="/dashboard/ai-analytics/config"
+          class="btn-primary mt-2"
+        >
+          {{ t("aiAnalytics.configureProvider") }}
+        </router-link>
+      </section>
 
-      <div
+      <section
         v-else-if="errorMessage && !isGenerating"
-        class="bg-red-50 border border-red-200 rounded-2xl p-6"
+        class="ui-panel ui-empty-state"
+        role="alert"
       >
-        <div class="flex items-start space-x-3">
-          <ExclamationTriangleIcon
-            class="w-6 h-6 text-red-700 flex-shrink-0 mt-0.5"
-          />
-          <div class="flex-1">
-            <h3 class="text-red-900 font-semibold mb-1">
-              {{ t("aiAnalytics.reportError") }}
-            </h3>
-            <p class="text-red-700 text-sm mb-3">{{ errorMessage }}</p>
-            <button class="btn-danger" @click="handleGenerateReport(true)">
-              {{ t("aiAnalytics.retry") }}
-            </button>
-          </div>
-        </div>
-      </div>
+        <ExclamationTriangleIcon aria-hidden="true" />
+        <h2>{{ t("aiAnalytics.reportError") }}</h2>
+        <p>{{ errorMessage }}</p>
+        <button
+          type="button"
+          class="btn-secondary mt-2"
+          @click="handleGenerateReport(true)"
+        >
+          {{ t("aiAnalytics.retry") }}
+        </button>
+      </section>
 
-      <!-- Loading State -->
       <div
         v-if="isGenerating && !report"
-        class="flex items-center justify-center py-20"
+        class="space-y-4"
+        role="status"
+        :aria-label="t('aiAnalytics.analyzing')"
       >
-        <div class="text-center">
-          <ArrowPathIcon
-            class="w-12 h-12 text-teal-700 animate-spin mx-auto mb-4"
-          />
-          <div class="text-gray-600 font-medium">
-            {{ t("aiAnalytics.analyzing") }}
-          </div>
-          <div class="text-sm text-gray-500 mt-2">
-            {{ t("aiAnalytics.mayTakeFewSeconds") }}
-          </div>
-        </div>
+        <p class="text-sm text-ios-secondary">
+          {{ t("aiAnalytics.analyzing") }}
+          {{ t("aiAnalytics.mayTakeFewSeconds") }}
+        </p>
+        <div class="ui-skeleton h-24" />
+        <div class="ui-skeleton h-64" />
       </div>
 
-      <!-- Report Content -->
-      <div v-else-if="report" class="space-y-6">
-        <!-- Key Metrics -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <!-- Total Revenue -->
-          <div
-            class="bg-white rounded-2xl p-6 border border-gray-100 hover:shadow-lg transition-shadow"
-          >
-            <div class="ui-toolbar flex items-center justify-between mb-4">
-              <div class="text-sm font-medium text-gray-600">
-                {{ t("aiAnalytics.totalRevenue") }}
-              </div>
-              <div
-                class="w-10 h-10 bg-green-100 rounded-xl flex items-center justify-center"
-              >
-                <ArrowTrendingUpIcon class="w-6 h-6 text-green-700" />
-              </div>
-            </div>
-            <div class="text-2xl font-bold text-gray-900 mb-1">
-              {{ formatCurrency(report.metrics.totalRevenue) }}
-            </div>
-            <div
-              class="flex items-center space-x-1 text-sm"
-              :class="
-                report.metrics.revenueGrowth >= 0
-                  ? 'text-green-700'
-                  : 'text-red-700'
-              "
-            >
-              <ArrowTrendingUpIcon
-                v-if="report.metrics.revenueGrowth >= 0"
-                class="w-4 h-4"
+      <template v-else-if="report">
+        <dl class="ui-stat-strip">
+          <div v-for="stat in metricStats" :key="stat.label" class="ui-stat">
+            <dt>{{ stat.label }}</dt>
+            <dd class="ui-stat-value">{{ stat.value }}</dd>
+            <dd v-if="stat.note" class="text-xs">{{ stat.note }}</dd>
+            <dd v-else class="flex items-center gap-1 text-xs">
+              <component
+                :is="
+                  (stat.growth ?? 0) >= 0
+                    ? ArrowTrendingUpIcon
+                    : ArrowTrendingDownIcon
+                "
+                class="h-4 w-4"
+                aria-hidden="true"
               />
-              <ArrowTrendingDownIcon v-else class="w-4 h-4" />
-              <span class="font-semibold">{{
-                formatPercent(report.metrics.revenueGrowth)
-              }}</span>
-              <span class="text-gray-500">{{
-                t("aiAnalytics.vsPrevPeriod")
-              }}</span>
-            </div>
-          </div>
-
-          <!-- Total Orders -->
-          <div
-            class="bg-white rounded-2xl p-6 border border-gray-100 hover:shadow-lg transition-shadow"
-          >
-            <div class="ui-toolbar flex items-center justify-between mb-4">
-              <div class="text-sm font-medium text-gray-600">
-                {{ t("aiAnalytics.totalOrders") }}
-              </div>
-              <div
-                class="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center"
+              <span
+                :class="
+                  (stat.growth ?? 0) >= 0 ? 'text-ios-green' : 'text-ios-red'
+                "
               >
-                <ChartBarIcon class="w-6 h-6 text-blue-700" />
-              </div>
-            </div>
-            <div class="text-2xl font-bold text-gray-900 mb-1">
-              {{ report.metrics.totalOrders.toLocaleString() }}
-            </div>
-            <div
-              class="flex items-center space-x-1 text-sm"
-              :class="
-                report.metrics.orderGrowth >= 0
-                  ? 'text-green-700'
-                  : 'text-red-700'
-              "
-            >
-              <ArrowTrendingUpIcon
-                v-if="report.metrics.orderGrowth >= 0"
-                class="w-4 h-4"
-              />
-              <ArrowTrendingDownIcon v-else class="w-4 h-4" />
-              <span class="font-semibold">{{
-                formatPercent(report.metrics.orderGrowth)
-              }}</span>
-              <span class="text-gray-500">{{
-                t("aiAnalytics.vsPrevPeriod")
-              }}</span>
-            </div>
+                {{ formatPercent(stat.growth ?? 0) }}
+              </span>
+              {{ t("aiAnalytics.vsPrevPeriod") }}
+            </dd>
           </div>
+        </dl>
 
-          <!-- Average Order Value -->
-          <div
-            class="bg-white rounded-2xl p-6 border border-gray-100 hover:shadow-lg transition-shadow"
-          >
-            <div class="ui-toolbar flex items-center justify-between mb-4">
-              <div class="text-sm font-medium text-gray-600">
-                {{ t("aiAnalytics.avgOrderValue") }}
-              </div>
-              <div
-                class="w-10 h-10 bg-teal-100 rounded-xl flex items-center justify-center"
-              >
-                <span class="text-xl">💰</span>
-              </div>
-            </div>
-            <div class="text-2xl font-bold text-gray-900 mb-1">
-              {{ formatCurrency(report.metrics.averageOrderValue) }}
-            </div>
-            <div class="text-sm text-gray-500">
-              {{ t("aiAnalytics.avgOrderValueDesc") }}
-            </div>
-          </div>
+        <section class="ui-panel p-4">
+          <h2 class="mb-2 text-base font-semibold">
+            {{ t("aiAnalytics.executiveSummary") }}
+          </h2>
+          <p class="text-sm leading-relaxed">{{ report.executiveSummary }}</p>
+        </section>
 
-          <!-- Unique Customers -->
-          <div
-            class="bg-white rounded-2xl p-6 border border-gray-100 hover:shadow-lg transition-shadow"
-          >
-            <div class="ui-toolbar flex items-center justify-between mb-4">
-              <div class="text-sm font-medium text-gray-600">
-                {{ t("aiAnalytics.uniqueCustomers") }}
-              </div>
-              <div
-                class="w-10 h-10 bg-orange-100 rounded-xl flex items-center justify-center"
-              >
-                <span class="text-xl">👥</span>
-              </div>
-            </div>
-            <div class="text-2xl font-bold text-gray-900 mb-1">
-              {{ report.metrics.uniqueCustomers.toLocaleString() }}
-            </div>
-            <div class="text-sm text-gray-500">
-              {{
-                t("aiAnalytics.ordersPerCustomer", {
-                  count: report.metrics.averageOrdersPerCustomer.toFixed(1),
-                })
-              }}
-            </div>
-          </div>
-        </div>
-
-        <!-- Executive Summary -->
-        <div class="bg-teal-500 rounded-2xl p-8 text-white shadow-ios-float">
-          <div class="flex items-center space-x-3 mb-4">
-            <div
-              class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center"
-            >
-              <SparklesIcon class="w-7 h-7" />
-            </div>
-            <h2 class="text-2xl font-bold">
-              {{ t("aiAnalytics.executiveSummary") }}
-            </h2>
-          </div>
-          <p class="text-lg leading-relaxed opacity-95">
-            {{ report.executiveSummary }}
-          </p>
-        </div>
-
-        <!-- Insights Grid -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <section
+          v-if="report.insights.length"
+          class="ui-panel divide-y divide-ios-separator"
+        >
           <template v-for="(insights, type) in insightsByType" :key="type">
-            <div
+            <article
               v-for="insight in insights"
               :key="insight.id"
-              class="bg-white rounded-2xl p-6 border transition-all hover:shadow-lg"
-              :class="[
-                insightTypeConfig[type as keyof typeof insightTypeConfig]
-                  .borderColor,
-              ]"
+              class="p-4 text-sm"
             >
-              <!-- Insight Header -->
-              <div class="ui-toolbar flex items-start justify-between mb-4">
-                <div class="flex items-center space-x-3">
-                  <div
-                    class="w-10 h-10 rounded-xl flex items-center justify-center"
-                    :class="
-                      insightTypeConfig[type as keyof typeof insightTypeConfig]
-                        .bgColor
-                    "
-                  >
-                    <component
-                      :is="
-                        insightTypeConfig[
-                          type as keyof typeof insightTypeConfig
-                        ].icon
-                      "
-                      class="w-6 h-6"
-                      :class="
-                        insightTypeConfig[
-                          type as keyof typeof insightTypeConfig
-                        ].iconColor
-                      "
-                    />
-                  </div>
-                  <div>
-                    <div
-                      class="text-xs font-semibold uppercase tracking-wide"
-                      :class="
-                        insightTypeConfig[
-                          type as keyof typeof insightTypeConfig
-                        ].textColor
-                      "
-                    >
-                      {{ getInsightTypeLabel(type) }}
-                    </div>
-                    <div class="text-sm text-gray-500 mt-1">
-                      {{ insight.category }}
-                    </div>
-                  </div>
-                </div>
-                <div
-                  class="px-3 py-1 rounded-full text-xs font-semibold"
-                  :class="{
-                    'bg-red-100 text-red-700': insight.impact === 'high',
-                    'bg-yellow-100 text-yellow-700':
-                      insight.impact === 'medium',
-                    'bg-gray-100 text-gray-700': insight.impact === 'low',
-                  }"
-                >
-                  {{
-                    insight.impact === "high"
-                      ? t("aiAnalytics.impactHigh")
-                      : insight.impact === "medium"
-                        ? t("aiAnalytics.impactMedium")
-                        : t("aiAnalytics.impactLow")
-                  }}
-                </div>
-              </div>
-
-              <!-- Insight Content -->
-              <h3 class="text-lg font-bold text-gray-900 mb-2">
-                {{ insight.title }}
-              </h3>
-              <p class="text-gray-600 mb-4 leading-relaxed">
-                {{ insight.description }}
+              <p class="text-xs text-ios-secondary">
+                {{ getInsightTypeLabel(String(type)) }} · {{ insight.category }}
               </p>
-
-              <!-- Suggested Actions -->
-              <div
+              <div class="flex items-start justify-between gap-3">
+                <h2 class="text-base font-semibold">{{ insight.title }}</h2>
+                <span :class="IMPACT[insight.impact]?.[0]">
+                  {{ t(IMPACT[insight.impact]?.[1] ?? insight.impact) }}
+                </span>
+              </div>
+              <p class="mt-1 leading-relaxed">{{ insight.description }}</p>
+              <template
                 v-if="insight.actionable && insight.suggestedActions?.length"
-                class="mt-4"
               >
-                <div class="text-sm font-semibold text-gray-900 mb-2">
+                <h3 class="mt-3 font-semibold">
                   {{ t("aiAnalytics.suggestedActions") }}
-                </div>
-                <ul class="space-y-2">
+                </h3>
+                <ul class="list-inside list-disc">
                   <li
-                    v-for="(action, idx) in insight.suggestedActions"
-                    :key="idx"
-                    class="flex items-start space-x-2 text-sm text-gray-700"
+                    v-for="(action, index) in insight.suggestedActions"
+                    :key="index"
                   >
-                    <CheckCircleIcon
-                      class="w-5 h-5 text-green-700 flex-shrink-0 mt-0.5"
-                    />
-                    <span>{{ action }}</span>
+                    {{ action }}
                   </li>
                 </ul>
-              </div>
-
-              <!-- Confidence Score -->
-              <div
-                class="ui-toolbar mt-4 pt-4 border-t border-gray-100 flex items-center justify-between"
-              >
-                <div class="text-xs text-gray-500">
-                  {{ t("aiAnalytics.confidenceScore") }}
-                </div>
-                <div class="flex items-center space-x-2">
-                  <div
-                    class="flex-1 h-2 w-24 bg-gray-200 rounded-full overflow-hidden"
-                  >
-                    <div
-                      class="h-full bg-teal-500 transition-all"
-                      :style="{ width: `${insight.confidence * 100}%` }"
-                    ></div>
-                  </div>
-                  <div class="text-sm font-semibold text-gray-900">
-                    {{ Math.round(insight.confidence * 100) }}%
-                  </div>
-                </div>
-              </div>
-            </div>
+              </template>
+              <p class="mt-2 text-xs text-ios-secondary">
+                {{ t("aiAnalytics.confidenceScore") }}
+                {{ Math.round(insight.confidence * 100) }}%
+              </p>
+            </article>
           </template>
-        </div>
+        </section>
 
-        <!-- Forecast (if available) -->
-        <div
-          v-if="report.forecast"
-          class="bg-white rounded-2xl p-8 border border-gray-100"
+        <section v-if="forecasts.length" class="ui-panel p-4">
+          <h2 class="mb-3 text-base font-semibold">
+            {{ t("aiAnalytics.next7DaysForecast") }}
+          </h2>
+          <dl class="grid gap-4 text-sm sm:grid-cols-2">
+            <div v-for="item in forecasts" :key="item.label">
+              <dt class="text-ios-secondary">{{ item.label }}</dt>
+              <dd class="ui-stat-value">
+                {{ item.format(item.range.predicted) }}
+              </dd>
+              <dd class="text-xs text-ios-secondary">
+                {{ t("aiAnalytics.forecastMin") }}
+                {{ item.format(item.range.confidenceLower) }} ·
+                {{ t("aiAnalytics.forecastMax") }}
+                {{ item.format(item.range.confidenceUpper) }}
+              </dd>
+            </div>
+          </dl>
+        </section>
+      </template>
+
+      <section v-else-if="!errorMessage" class="ui-panel ui-empty-state">
+        <DocumentChartBarIcon aria-hidden="true" />
+        <h2>{{ t("aiAnalytics.noReport") }}</h2>
+        <p>{{ t("aiAnalytics.noReportHint") }}</p>
+        <button
+          type="button"
+          class="btn-primary mt-2"
+          @click="handleGenerateReport()"
         >
-          <div class="flex items-center space-x-3 mb-6">
-            <CalendarIcon class="w-6 h-6 text-teal-700" />
-            <h2 class="text-xl font-bold text-gray-900">
-              {{ t("aiAnalytics.next7DaysForecast") }}
-            </h2>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <!-- Revenue Forecast -->
-            <div class="bg-green-50 rounded-xl p-6 border border-green-200">
-              <div class="text-sm font-semibold text-green-900 mb-2">
-                {{ t("aiAnalytics.forecastRevenue") }}
-              </div>
-              <div class="text-3xl font-bold text-green-700 mb-4">
-                {{ formatCurrency(report.forecast.nextWeekRevenue.predicted) }}
-              </div>
-              <div class="ui-toolbar flex items-center justify-between text-sm">
-                <div class="text-green-700">
-                  {{ t("aiAnalytics.forecastMin") }}:
-                  {{
-                    formatCurrency(
-                      report.forecast.nextWeekRevenue.confidenceLower,
-                    )
-                  }}
-                </div>
-                <div class="text-green-700">
-                  {{ t("aiAnalytics.forecastMax") }}:
-                  {{
-                    formatCurrency(
-                      report.forecast.nextWeekRevenue.confidenceUpper,
-                    )
-                  }}
-                </div>
-              </div>
-            </div>
-
-            <!-- Orders Forecast -->
-            <div class="bg-blue-50 rounded-xl p-6 border border-blue-200">
-              <div class="text-sm font-semibold text-blue-900 mb-2">
-                {{ t("aiAnalytics.forecastOrders") }}
-              </div>
-              <div class="text-3xl font-bold text-blue-700 mb-4">
-                {{ report.forecast.nextWeekOrders.predicted.toLocaleString() }}
-              </div>
-              <div class="ui-toolbar flex items-center justify-between text-sm">
-                <div class="text-blue-700">
-                  {{ t("aiAnalytics.forecastMin") }}:
-                  {{
-                    report.forecast.nextWeekOrders.confidenceLower.toLocaleString()
-                  }}
-                </div>
-                <div class="text-blue-700">
-                  {{ t("aiAnalytics.forecastMax") }}:
-                  {{
-                    report.forecast.nextWeekOrders.confidenceUpper.toLocaleString()
-                  }}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- No Data State -->
-      <div v-else-if="!errorMessage" class="text-center py-20">
-        <SparklesIcon class="w-16 h-16 text-gray-400 mx-auto mb-4" />
-        <div class="text-gray-600 font-medium mb-2">
-          {{ t("aiAnalytics.noReport") }}
-        </div>
-        <div class="text-sm text-gray-500 mb-6">
-          {{ t("aiAnalytics.noReportHint") }}
-        </div>
-        <button class="btn-primary" @click="handleGenerateReport()">
           {{ t("aiAnalytics.generateNow") }}
         </button>
-      </div>
+      </section>
     </div>
     <template #fallback>
-      <div class="min-h-screen bg-ios-bg px-4 py-10 sm:px-6 lg:px-8">
-        <div
-          class="mx-auto max-w-3xl rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-600"
-        >
-          AI analytics is not included in the current plan.
-        </div>
+      <div class="ui-page">
+        <p class="ui-panel p-4 text-sm text-ios-secondary">
+          {{ t("aiAnalytics.notInPlan") }}
+        </p>
       </div>
     </template>
     <template #loading>
-      <div class="min-h-screen bg-ios-bg px-4 py-10 sm:px-6 lg:px-8">
-        <div
-          class="mx-auto h-32 max-w-7xl animate-pulse rounded-lg bg-gray-100"
-        />
+      <div class="ui-page">
+        <div class="ui-skeleton h-32" />
       </div>
     </template>
   </ModuleGate>
 </template>
-
-<style scoped>
-@keyframes shimmer {
-  0% {
-    background-position: -1000px 0;
-  }
-  100% {
-    background-position: 1000px 0;
-  }
-}
-
-.animate-shimmer {
-  background: theme("colors.ios-bg");
-}
-</style>

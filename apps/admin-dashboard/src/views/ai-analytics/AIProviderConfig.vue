@@ -5,16 +5,12 @@ import { useAuthStore } from "@/stores/auth";
 import { useAIAnalytics } from "@/composables/useAIAnalytics";
 import type { LLMProvider } from "@makanmasak/ai-analytics";
 
-// Icons (using heroicons)
-import {
-  CheckCircleIcon,
-  XCircleIcon,
-  ArrowPathIcon,
-  SparklesIcon,
-} from "@heroicons/vue/24/outline";
-import ShieldCheckIcon from "@heroicons/vue/24/outline/ShieldCheckIcon";
+import { useToast } from "vue-toastification";
+import { CheckCircleIcon, XCircleIcon } from "@heroicons/vue/24/outline";
+import AiHeader from "./AiHeader.vue";
 
 const { t } = useI18n();
+const toast = useToast();
 const authStore = useAuthStore();
 const { getConfig, saveConfig, testProvider, getAvailableModels } =
   useAIAnalytics();
@@ -35,7 +31,7 @@ const testResult = ref<{
 } | null>(null);
 const isTesting = ref(false);
 const isSaving = ref(false);
-const saveSuccess = ref(false);
+const showKey = ref(false);
 const saveError = ref<string | null>(null);
 
 const restaurantId = computed(() => authStore.restaurantId || "");
@@ -46,39 +42,28 @@ const providers = computed(() => [
     value: "anthropic",
     label: "Anthropic Claude",
     description: t("aiConfig.providerAnthropicDesc"),
-    icon: "🤖",
   },
   {
     value: "openai",
     label: "OpenAI GPT",
     description: t("aiConfig.providerOpenaiDesc"),
-    icon: "✨",
   },
   {
     value: "google",
     label: "Google Gemini",
     description: t("aiConfig.providerGoogleDesc"),
-    icon: "🔮",
   },
   {
     value: "deepseek",
     label: "DeepSeek",
     description: t("aiConfig.providerDeepseekDesc"),
-    icon: "🚀",
   },
   {
     value: "custom",
     label: t("aiConfig.providerCustom"),
     description: t("aiConfig.providerCustomDesc"),
-    icon: "⚙️",
   },
 ]);
-
-const selectedProvider = computed(() =>
-  providers.value.find(
-    (p: { value: string }) => p.value === form.value.provider,
-  ),
-);
 
 // Load configuration on mount
 onMounted(async () => {
@@ -138,7 +123,6 @@ const handleSaveConfig = async () => {
   }
 
   isSaving.value = true;
-  saveSuccess.value = false;
   saveError.value = null;
 
   try {
@@ -151,10 +135,7 @@ const handleSaveConfig = async () => {
     });
 
     if (result.success) {
-      saveSuccess.value = true;
-      setTimeout(() => {
-        saveSuccess.value = false;
-      }, 3000);
+      toast.success(t("aiConfig.saveSuccess"));
     } else {
       saveError.value = result.message || t("aiConfig.saveFailed");
     }
@@ -169,136 +150,77 @@ const handleSaveConfig = async () => {
 </script>
 
 <template>
-  <div class="ui-page max-w-3xl">
-    <!-- Header -->
-    <div class="mb-8">
-      <div class="flex items-center space-x-3 mb-2">
-        <SparklesIcon class="w-8 h-8 text-teal-700" />
-        <h1 class="ui-page-heading">
-          {{ t("aiConfig.title") }}
-        </h1>
-      </div>
-      <p class="text-gray-600 mb-4">{{ t("aiConfig.subtitle") }}</p>
+  <div class="ui-page">
+    <AiHeader :subtitle="t('aiConfig.subtitle')" />
 
-      <!-- Quick Navigation -->
-      <div
-        class="flex items-center space-x-2 bg-white rounded-xl p-2 border border-gray-100 w-fit"
-      >
-        <router-link
-          to="/dashboard/ai-analytics/insights"
-          class="px-4 py-2 rounded-lg text-sm font-medium transition-all text-gray-600 hover:bg-gray-100"
-        >
-          {{ t("aiAnalytics.navInsights") }}
-        </router-link>
-        <router-link
-          to="/dashboard/ai-analytics/products"
-          class="px-4 py-2 rounded-lg text-sm font-medium transition-all text-gray-600 hover:bg-gray-100"
-        >
-          {{ t("aiAnalytics.navProducts") }}
-        </router-link>
-        <router-link to="/dashboard/ai-analytics/config" class="btn-primary">
-          {{ t("aiAnalytics.navConfig") }}
-        </router-link>
-      </div>
-    </div>
-
-    <!-- Main Config Card -->
-    <div class="ui-panel overflow-hidden">
-      <!-- Provider Selection -->
-      <div class="p-8 border-b border-gray-100">
-        <label class="block text-sm font-semibold text-gray-900 mb-4">
-          {{ t("aiConfig.selectProvider") }}
-        </label>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <button
-            v-for="provider in providers"
-            :key="provider.value"
-            type="button"
-            class="relative flex items-start p-4 border-2 rounded-xl transition-all duration-200 hover:border-teal-300 hover:shadow-sm"
-            :class="
-              form.provider === provider.value
-                ? 'border-teal-600 bg-teal-50'
-                : 'border-gray-200 bg-white'
-            "
-            @click="
-              form.provider = provider.value as LLMProvider;
-              onProviderChange();
-            "
-          >
-            <div class="flex-shrink-0 text-2xl mr-3">{{ provider.icon }}</div>
-            <div class="flex-1 text-left">
-              <div class="font-semibold text-gray-900">
-                {{ provider.label }}
-              </div>
-              <div class="text-xs text-gray-500 mt-1">
-                {{ provider.description }}
-              </div>
-            </div>
-            <CheckCircleIcon
-              v-if="form.provider === provider.value"
-              class="w-5 h-5 text-teal-700 absolute top-4 right-4"
-            />
-          </button>
-        </div>
-      </div>
-
-      <!-- Configuration Form -->
-      <div class="p-8 space-y-6">
-        <!-- Selected Provider Info -->
-        <div class="bg-teal-50 rounded-xl p-4 flex items-center space-x-3">
-          <div class="text-2xl">{{ selectedProvider?.icon }}</div>
-          <div>
-            <div class="font-semibold text-gray-900">
-              {{ selectedProvider?.label }}
-            </div>
-            <div class="text-sm text-gray-600">
-              {{ selectedProvider?.description }}
-            </div>
+    <form
+      class="ui-panel max-w-3xl p-4 sm:p-6"
+      @submit.prevent="handleSaveConfig"
+    >
+      <div class="space-y-5">
+        <fieldset>
+          <legend class="label">{{ t("aiConfig.selectProvider") }}</legend>
+          <div class="divide-y divide-ios-separator">
+            <label
+              v-for="provider in providers"
+              :key="provider.value"
+              class="flex min-h-11 items-center gap-3 py-2 text-sm"
+            >
+              <input
+                v-model="form.provider"
+                type="radio"
+                name="ai-provider"
+                :value="provider.value"
+                @change="onProviderChange"
+              />
+              <span>
+                <span class="block font-medium">{{ provider.label }}</span>
+                <span class="text-xs text-ios-secondary">
+                  {{ provider.description }}
+                </span>
+              </span>
+            </label>
           </div>
-        </div>
+        </fieldset>
 
-        <!-- API Key Input -->
         <div>
-          <label
-            for="ai-provider-key"
-            class="block text-sm font-semibold text-gray-900 mb-2"
-          >
-            API Key
-          </label>
-          <div class="relative">
-            <ShieldCheckIcon
-              class="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400"
-            />
+          <label for="ai-provider-key" class="label">API Key</label>
+          <div class="flex gap-2">
             <input
               id="ai-provider-key"
               v-model="form.apiKey"
-              :aria-describedby="
-                testResult ? 'ai-connection-result' : undefined
-              "
-              type="password"
+              :type="showKey ? 'text' : 'password'"
+              autocomplete="off"
+              spellcheck="false"
+              aria-describedby="ai-key-hint"
               :placeholder="t('aiConfig.enterApiKey')"
-              class="w-full pl-10"
+              class="min-w-0 flex-1"
             />
+            <button
+              type="button"
+              class="btn-secondary"
+              :aria-pressed="showKey"
+              aria-controls="ai-provider-key"
+              @click="showKey = !showKey"
+            >
+              {{ showKey ? t("aiConfig.hideKey") : t("aiConfig.showKey") }}
+            </button>
           </div>
-          <p class="text-xs text-gray-500 mt-2">
+          <p id="ai-key-hint" class="mt-1 text-xs text-ios-secondary">
             {{ t("aiConfig.apiKeyEncrypted") }}
           </p>
         </div>
 
-        <!-- Model Selection (combobox: select from list or type custom) -->
         <div>
-          <label
-            for="aiproviderconfig-field-1"
-            class="block text-sm font-semibold text-gray-900 mb-2"
-          >
+          <label for="ai-provider-model" class="label">
             {{ t("aiConfig.modelSelection") }}
           </label>
           <input
-            id="aiproviderconfig-field-1"
+            id="ai-provider-model"
             v-model="form.model"
-            :aria-describedby="testResult ? 'ai-connection-result' : undefined"
             type="text"
             :list="`models-${form.provider}`"
+            aria-describedby="ai-model-hint"
             :placeholder="t('aiConfig.modelPlaceholder')"
             class="w-full"
           />
@@ -309,61 +231,38 @@ const handleSaveConfig = async () => {
               :value="model"
             />
           </datalist>
-          <p class="text-xs text-gray-500 mt-2">
+          <p id="ai-model-hint" class="mt-1 text-xs text-ios-secondary">
             {{ t("aiConfig.modelHint") }}
           </p>
         </div>
 
-        <!-- Custom Base URL (for custom provider) -->
         <div v-if="form.provider === 'custom'">
-          <label
-            for="aiproviderconfig-field-2"
-            class="block text-sm font-semibold text-gray-900 mb-2"
-          >
-            Base URL
-          </label>
+          <label for="ai-provider-url" class="label">Base URL</label>
           <input
-            id="aiproviderconfig-field-2"
+            id="ai-provider-url"
             v-model="form.customBaseUrl"
-            :aria-describedby="testResult ? 'ai-connection-result' : undefined"
             type="url"
             placeholder="https://your-api-endpoint.com"
             class="w-full"
           />
         </div>
 
-        <!-- Test Result -->
-        <div
-          v-if="testResult"
-          id="ai-connection-result"
-          role="status"
-          class="rounded-xl p-4 flex items-center space-x-3 transition-all"
-          :class="
-            testResult.success
-              ? 'bg-green-50 border border-green-200'
-              : 'bg-red-50 border border-red-200'
-          "
-        >
-          <CheckCircleIcon
-            v-if="testResult.success"
-            class="w-6 h-6 text-green-700"
+        <div v-if="testResult" role="status" class="flex gap-2 text-sm">
+          <component
+            :is="testResult.success ? CheckCircleIcon : XCircleIcon"
+            class="h-5 w-5 shrink-0"
+            :class="testResult.success ? 'text-ios-green' : 'text-ios-red'"
+            aria-hidden="true"
           />
-          <XCircleIcon v-else class="w-6 h-6 text-red-700" />
-          <div class="flex-1">
-            <div
-              class="font-semibold"
-              :class="testResult.success ? 'text-green-900' : 'text-red-900'"
-            >
+          <p>
+            <span class="font-semibold">
               {{
                 testResult.success
                   ? t("aiConfig.connectionSuccess")
                   : t("aiConfig.connectionFailed")
               }}
-            </div>
-            <div
-              class="text-sm"
-              :class="testResult.success ? 'text-green-700' : 'text-red-700'"
-            >
+            </span>
+            <span class="block text-ios-secondary">
               {{
                 testResult.success
                   ? t("aiConfig.responseLatency", {
@@ -371,105 +270,44 @@ const handleSaveConfig = async () => {
                     })
                   : testResult.error || t("aiConfig.checkApiKeyAndNetwork")
               }}
-            </div>
-          </div>
+            </span>
+          </p>
         </div>
 
-        <!-- Save Success Message -->
-        <div
-          v-if="saveSuccess"
-          class="rounded-xl p-4 bg-green-50 border border-green-200 flex items-center space-x-3 animate-fade-in"
-        >
-          <CheckCircleIcon class="w-6 h-6 text-green-700" />
-          <div class="text-green-900 font-semibold">
-            {{ t("aiConfig.saveSuccess") }}
-          </div>
-        </div>
+        <p v-if="saveError" role="alert" class="ui-field-error">
+          {{ t("aiConfig.saveFailed") }}: {{ saveError }}
+        </p>
 
-        <!-- Save Error Message -->
-        <div
-          v-if="saveError"
-          class="rounded-xl p-4 bg-red-50 border border-red-200 flex items-center space-x-3 animate-fade-in"
-        >
-          <XCircleIcon class="w-6 h-6 text-red-700" />
-          <div class="flex-1">
-            <div class="text-red-900 font-semibold mb-1">
-              {{ t("aiConfig.saveFailed") }}
-            </div>
-            <div class="text-red-700 text-sm">{{ saveError }}</div>
-          </div>
-        </div>
-
-        <!-- Action Buttons -->
-        <div class="flex space-x-3 pt-4">
+        <div class="flex flex-wrap justify-end gap-3">
           <button
+            type="button"
+            class="btn-secondary"
             :disabled="isTesting || !form.apiKey"
-            class="btn-secondary flex-1"
             @click="handleTestConnection"
           >
-            <ArrowPathIcon
-              class="w-5 h-5 inline"
-              :class="{ 'animate-spin': isTesting }"
-            />
             {{
               isTesting ? t("aiConfig.testing") : t("aiConfig.testConnection")
             }}
           </button>
-
           <button
+            type="submit"
+            class="btn-primary"
             :disabled="isSaving || !form.apiKey"
-            class="btn-primary flex-1"
-            @click="handleSaveConfig"
           >
             {{ isSaving ? t("aiConfig.saving") : t("aiConfig.saveConfig") }}
           </button>
         </div>
       </div>
-    </div>
+    </form>
 
-    <!-- Info Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <div class="bg-white rounded-xl p-4 border border-gray-100">
-        <div class="text-sm font-semibold text-gray-900 mb-1">
-          {{ t("aiConfig.infoEncryption") }}
-        </div>
-        <div class="text-xs text-gray-600">
-          {{ t("aiConfig.infoEncryptionDesc") }}
-        </div>
+    <dl class="max-w-3xl space-y-3 text-sm">
+      <div
+        v-for="key in ['infoEncryption', 'infoTracking', 'infoCaching']"
+        :key="key"
+      >
+        <dt class="font-semibold">{{ t(`aiConfig.${key}`) }}</dt>
+        <dd class="text-ios-secondary">{{ t(`aiConfig.${key}Desc`) }}</dd>
       </div>
-      <div class="bg-white rounded-xl p-4 border border-gray-100">
-        <div class="text-sm font-semibold text-gray-900 mb-1">
-          📊 {{ t("aiConfig.infoTracking") }}
-        </div>
-        <div class="text-xs text-gray-600">
-          {{ t("aiConfig.infoTrackingDesc") }}
-        </div>
-      </div>
-      <div class="bg-white rounded-xl p-4 border border-gray-100">
-        <div class="text-sm font-semibold text-gray-900 mb-1">
-          ⚡ {{ t("aiConfig.infoCaching") }}
-        </div>
-        <div class="text-xs text-gray-600">
-          {{ t("aiConfig.infoCachingDesc") }}
-        </div>
-      </div>
-    </div>
+    </dl>
   </div>
 </template>
-
-<style scoped>
-@keyframes fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-fade-in {
-  animation: fade-in 0.3s ease-out;
-}
-</style>

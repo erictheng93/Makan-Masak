@@ -5977,6 +5977,7 @@ const jaJP: Messages = {
     navInsights: "AIインサイト",
     navProducts: "商品分析",
     navConfig: "AI設定",
+    notInPlan: "現在のプランには AI 分析が含まれていません。",
   },
   aiConfig: {
     title: "AIサービス設定",
@@ -6013,6 +6014,8 @@ const jaJP: Messages = {
     infoTrackingDesc: "API使用量とコストを自動記録",
     infoCaching: "スマートキャッシュ",
     infoCachingDesc: "類似クエリを自動キャッシュしてAPIコストを節約",
+    showKey: "表示",
+    hideKey: "非表示",
   },
   productAnalytics: {
     title: "商品分析",

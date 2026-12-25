@@ -5811,6 +5811,7 @@ const zhCN: Messages = {
     navInsights: "AI 洞察",
     navProducts: "产品分析",
     navConfig: "AI 设定",
+    notInPlan: "当前方案不包含 AI 分析。",
   },
   aiConfig: {
     title: "AI 服务设定",
@@ -5845,6 +5846,8 @@ const zhCN: Messages = {
     infoTrackingDesc: "自动记录 API 使用量与费用",
     infoCaching: "智能缓存",
     infoCachingDesc: "相似查询自动缓存以节省 API 费用",
+    showKey: "显示",
+    hideKey: "隐藏",
   },
   productAnalytics: {
     title: "产品分析",

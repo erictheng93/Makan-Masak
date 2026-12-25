@@ -5973,6 +5973,7 @@ const viVN: Messages = {
     navInsights: "AI Insight",
     navProducts: "Phân tích sản phẩm",
     navConfig: "Cấu hình AI",
+    notInPlan: "Gói hiện tại không bao gồm phân tích AI.",
   },
   aiConfig: {
     title: "Cấu hình dịch vụ AI",
@@ -6010,6 +6011,8 @@ const viVN: Messages = {
     infoCaching: "Bộ nhớ đệm thông minh",
     infoCachingDesc:
       "Truy vấn tương tự được cache tự động để tiết kiệm chi phí API",
+    showKey: "Hiện",
+    hideKey: "Ẩn",
   },
   productAnalytics: {
     title: "Phân tích sản phẩm",
