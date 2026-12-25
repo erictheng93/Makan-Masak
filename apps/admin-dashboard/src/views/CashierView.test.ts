@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { flushPromises, mount, RouterLinkStub } from "@vue/test-utils";
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CashierView from "./CashierView.vue";
 import {
@@ -9,6 +9,7 @@ import {
   setRestaurantCurrency,
 } from "@/composables/useCurrency";
 import { api } from "@/services/api";
+import { useWebSocketService } from "@/services/websocketService";
 
 // The failure paths below are driven on purpose and the code logs each one.
 const silencedConsole: Array<{ mockRestore: () => void }> = [];
@@ -232,6 +233,30 @@ describe("CashierView", () => {
       expect(orderLoads()).toBe(2);
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it("leaves the refresh to order events while the socket is up", async () => {
+    const socket = useWebSocketService();
+    const status = vi
+      .spyOn(socket, "status", "get")
+      .mockReturnValue(computed(() => "connected" as const));
+    vi.useFakeTimers();
+    try {
+      const wrapper = mount(CashierView);
+      await flushPromises();
+      const orderLoads = () =>
+        vi.mocked(api.get).mock.calls.filter(([url]) => url === "/orders")
+          .length;
+
+      await vi.advanceTimersByTimeAsync(45_000);
+      expect(orderLoads()).toBe(1);
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(orderLoads()).toBe(2);
+      wrapper.unmount();
+    } finally {
+      vi.useRealTimers();
+      status.mockRestore();
     }
   });
 

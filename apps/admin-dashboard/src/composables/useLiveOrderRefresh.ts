@@ -1,4 +1,4 @@
-import { onBeforeUnmount, watch } from "vue";
+import { onBeforeUnmount, ref, watch } from "vue";
 import { RealtimeEventType } from "@makanmasak/shared-types";
 import { useWebSocketService } from "@/services/websocketService";
 
@@ -9,6 +9,7 @@ const ORDER_EVENTS = [
   RealtimeEventType.ORDER_CANCELLED,
 ];
 const DEBOUNCE_MS = 1_000;
+const SOCKET_WAIT_MS = 1_000;
 
 /**
  * Refetches when the realtime socket says an order changed, so a view does not
@@ -16,6 +17,10 @@ const DEBOUNCE_MS = 1_000;
  *
  * Also refetches whenever the socket (re)connects: events sent while it was
  * down are gone, and the server drops the event that hits an expired token.
+ *
+ * Make the view's first fetch through `load`: while the socket is still
+ * connecting it waits (up to a second, with `waiting` true) so that one fetch,
+ * made after subscribing, is enough.
  */
 export function useLiveOrderRefresh(refresh: () => unknown) {
   const ws = useWebSocketService();
@@ -33,16 +38,43 @@ export function useLiveOrderRefresh(refresh: () => unknown) {
     }, DEBOUNCE_MS);
   };
 
+  const status = ws.status;
   const subscriptionId = ws.subscribe(ORDER_EVENTS, schedule);
-  const stopWatch = watch(ws.isConnected, (connected) => {
-    if (connected) schedule();
+
+  const waiting = ref(false);
+  let firstLoad: (() => unknown) | null = null;
+  let fallback: ReturnType<typeof setTimeout> | undefined;
+
+  const runFirstLoad = () => {
+    clearTimeout(fallback);
+    const run = firstLoad;
+    firstLoad = null;
+    waiting.value = false;
+    void run?.();
+  };
+
+  const load = (first: () => unknown) => {
+    firstLoad = first;
+    if (status.value !== "connecting") return runFirstLoad();
+    waiting.value = true;
+    fallback = setTimeout(runFirstLoad, SOCKET_WAIT_MS);
+  };
+
+  const stopWatch = watch(status, (value) => {
+    if (firstLoad) {
+      if (value !== "connecting") runFirstLoad();
+    } else if (value === "connected") {
+      schedule();
+    }
   });
 
   onBeforeUnmount(() => {
     if (timer) clearTimeout(timer);
+    clearTimeout(fallback);
+    firstLoad = null;
     ws.unsubscribe(subscriptionId);
     stopWatch();
   });
 
-  return { isLive: () => ws.isConnected.value };
+  return { isLive: () => status.value === "connected", load, waiting };
 }

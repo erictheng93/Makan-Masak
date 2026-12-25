@@ -252,7 +252,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, type Component } from "vue";
+import {
+  ref,
+  computed,
+  onMounted,
+  onUnmounted,
+  watch,
+  type Component,
+} from "vue";
+import { useRealtimeConnection } from "@/composables/useRealtimeConnection";
 import { useRouter } from "vue-router";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
@@ -277,6 +285,16 @@ const { t } = useI18n();
 const toast = useToast();
 const authStore = useAuthStore();
 const { confirm: confirmModal } = useConfirmModal();
+const { connect, disconnect } = useRealtimeConnection();
+
+watch(
+  () => authStore.restaurantId,
+  (newId, oldId) => {
+    if (oldId) disconnect();
+    if (newId) connect();
+  },
+  { immediate: true },
+);
 
 // 響應式狀態
 const showUserMenu = ref(false);
@@ -455,6 +473,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   document.removeEventListener("click", handleClickOutside);
+  disconnect();
 });
 </script>
 

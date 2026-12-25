@@ -551,6 +551,7 @@ import { useDateFormatter } from "@/composables/useDateFormatter";
 import { useAuthStore } from "@/stores/auth";
 import { api, unwrapApiData } from "@/services/api";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
+import { useLiveOrderRefresh } from "@/composables/useLiveOrderRefresh";
 import type {
   Order as ApiOrder,
   OrderItem as ApiOrderItem,
@@ -601,11 +602,13 @@ const showContactDialog = ref(false);
 const selectedOrderForContact = ref<ServiceOrder | null>(null);
 
 let timeInterval: NodeJS.Timeout | null = null;
-// ponytail: polls every 15s because ServiceLayout opens no realtime socket;
-// subscribe to ORDER_STATUS_UPDATE instead once it does.
-const ORDER_POLL_MS = 15_000;
+// Order events drive the refetch while the socket is up; the slow poll then is
+// only a safety net, since another device's delivery claim does not broadcast.
+const { isLive, load } = useLiveOrderRefresh(() => refreshOrders());
 const orderPoller = createVisibilityAwarePoller({
-  intervalMs: ORDER_POLL_MS,
+  isLive,
+  liveIntervalMs: 60_000,
+  intervalMs: 15_000,
   onTick: () => refreshOrders(),
 });
 
@@ -1069,7 +1072,7 @@ onMounted(() => {
 
   // Fetch orders from API
   orderPoller.start();
-  void refreshOrders();
+  load(refreshOrders);
 });
 
 onUnmounted(() => {

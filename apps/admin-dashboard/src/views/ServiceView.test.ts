@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ServiceView from "./ServiceView.vue";
 import { api } from "@/services/api";
+import { useWebSocketService } from "@/services/websocketService";
 
 const authState = vi.hoisted(() => ({
   restaurantId: "restaurant-1",
@@ -342,6 +343,24 @@ describe("ServiceView", () => {
       wrapper.unmount();
       await vi.advanceTimersByTimeAsync(60_000);
       expect(readyCalls()).toBe(before + 1);
+    });
+
+    it("leaves the refresh to order events while the socket is up", async () => {
+      const socket = useWebSocketService();
+      const status = vi
+        .spyOn(socket, "status", "get")
+        .mockReturnValue(computed(() => "connected" as const));
+      vi.useFakeTimers();
+      const wrapper = mount(ServiceView);
+      await flushPromises();
+      const before = vi.mocked(api.get).mock.calls.length;
+
+      await vi.advanceTimersByTimeAsync(45_000);
+      expect(api.get).toHaveBeenCalledTimes(before);
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(vi.mocked(api.get).mock.calls.length).toBeGreaterThan(before);
+      wrapper.unmount();
+      status.mockRestore();
     });
 
     it("shows the delivery time on today's timeline, not Invalid Date", async () => {
