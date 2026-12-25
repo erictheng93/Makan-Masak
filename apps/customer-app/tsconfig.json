@@ -33,8 +33,16 @@
     "../../packages/shared-types/src/**/*",
     "../../packages/utils/src/**/*",
     "../../packages/shared/src/i18n/src/**/*",
-    "../../packages/shared/utils/unknown.ts",
-    "../../packages/shared/utils/user-facing-error.ts"
+    "../../packages/shared/components/*.vue",
+    "../../packages/shared/composables/*.ts",
+    "../../packages/shared/stores/*.ts",
+    "../../packages/shared/types/*.ts",
+    "../../packages/shared/utils/*.ts"
   ],
-  "exclude": ["node_modules", "dist", "src/__tests__/integration/**"]
+  "exclude": [
+    "node_modules",
+    "dist",
+    "src/__tests__/integration/**",
+    "../../packages/shared/**/*.test.ts"
+  ]
 }

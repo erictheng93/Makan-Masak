@@ -407,7 +407,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { api } from "@/services/api";
 import type { Table } from "@/types";
 import { PlusIcon, PrinterIcon, XMarkIcon } from "@heroicons/vue/24/outline";

@@ -9,11 +9,14 @@ import App from "./App.vue";
 import router from "./router";
 import { setupI18n } from "./i18n";
 import "./assets/css/main.css";
+import { initTheme } from "@makanmasak/shared/composables/useTheme";
 import { cleanupLegacyPWAStorage } from "./utils/legacy-pwa-storage-cleanup";
 
 // A fresh worker claims this tab under `autoUpdate`; reload its document so
 // returning diners do not complete a meal on the prior deployment.
 registerSW({ immediate: true });
+
+initTheme();
 
 const app = createApp(App);
 

@@ -64,9 +64,6 @@ vi.mock("@tanstack/vue-query", () => ({
 vi.mock("@/components/CartItemCard.vue", () => ({
   default: { template: "<div />" },
 }));
-vi.mock("@/components/ConfirmationModal.vue", () => ({
-  default: { template: "<div />" },
-}));
 vi.mock("@/components/CouponRecommendation.vue", () => ({
   default: { template: "<div />" },
 }));

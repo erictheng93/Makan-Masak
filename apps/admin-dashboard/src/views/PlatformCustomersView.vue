@@ -528,7 +528,7 @@ import {
 import { useI18n } from "@/i18n";
 import { formatCurrency } from "@makanmasak/utils";
 import type { CurrencyCode } from "@makanmasak/shared-types";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import {
   platformCustomersService,

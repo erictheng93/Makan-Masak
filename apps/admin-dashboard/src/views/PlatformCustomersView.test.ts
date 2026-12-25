@@ -24,7 +24,7 @@ const confirmModal = vi.hoisted(() => vi.fn());
 // `@/i18n` is deliberately NOT mocked, for the reason MembersView.test.ts
 // gives: a `t: (key) => key` stub makes a missing translation key
 // indistinguishable from a present one (#113).
-vi.mock("@/composables/useConfirmModal", () => ({
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
   useConfirmModal: () => ({ confirm: confirmModal }),
 }));
 vi.mock("@/services/platformCustomersService", () => ({

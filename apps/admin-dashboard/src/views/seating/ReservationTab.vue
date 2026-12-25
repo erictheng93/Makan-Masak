@@ -701,7 +701,7 @@ import {
 } from "lucide-vue-next";
 import { useToast } from "vue-toastification";
 import { useI18n } from "@/i18n";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useAuthStore } from "@/stores/auth";
 import { ReservationService } from "@/services/reservationService";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";

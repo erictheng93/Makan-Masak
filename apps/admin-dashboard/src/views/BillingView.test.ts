@@ -30,7 +30,7 @@ vi.mock("vue-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("vue-router")>()),
   useRoute: () => ({ hash: "" }),
 }));
-vi.mock("@/composables/useConfirmModal", () => ({
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
   useConfirmModal: () => ({ confirm }),
 }));
 vi.mock("@makanmasak/shared/composables/useModuleAccess", () => ({

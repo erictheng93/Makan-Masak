@@ -88,8 +88,19 @@ vi.mock("vue-router", () => ({
   },
 }));
 
+const lockedModules = reactive({ value: new Set<string>() });
+
+vi.mock("@makanmasak/shared/composables/useModuleAccess", () => ({
+  useModuleAccess: () => ({
+    hasModule: (module: string) => !lockedModules.value.has(module),
+    isLoaded: ref(true),
+  }),
+}));
+
 describe("Sidebar", () => {
   beforeEach(() => {
+    localStorage.clear();
+    lockedModules.value = new Set();
     english.value = false;
     routeState.path = "/dashboard/platform";
     authState.user = { username: "admin", role: 0 };
@@ -115,9 +126,6 @@ describe("Sidebar", () => {
       },
       global: {
         stubs: {
-          ModuleGate: {
-            template: "<div><slot /></div>",
-          },
           "router-link": {
             props: ["to"],
             template: "<a><slot /></a>",
@@ -357,6 +365,61 @@ describe("Sidebar", () => {
     // needs followers, not a paid module.
     expect(broadcasts.attributes("data-disabled")).toBeUndefined();
     expect(broadcasts.attributes("href")).toBeUndefined();
+  });
+
+  const isOpen = (wrapper: ReturnType<typeof mountSidebar>, group: string) =>
+    (
+      wrapper.get(`[data-testid="nav-group-${group}"]`)
+        .element as HTMLDetailsElement
+    ).open;
+
+  it("opens the daily groups and the group of the current page", () => {
+    authState.hasRestaurantContext = true;
+    routeState.path = "/dashboard/reviews";
+
+    const wrapper = mountSidebar();
+
+    expect(isOpen(wrapper, "operations")).toBe(true);
+    expect(isOpen(wrapper, "customers")).toBe(true);
+    expect(isOpen(wrapper, "team")).toBe(false);
+  });
+
+  it("remembers which groups were opened", async () => {
+    authState.hasRestaurantContext = true;
+
+    const wrapper = mountSidebar();
+    await wrapper
+      .get('[data-testid="nav-group-team"] summary')
+      .trigger("click");
+    expect(isOpen(wrapper, "team")).toBe(true);
+
+    expect(isOpen(mountSidebar(), "team")).toBe(true);
+  });
+
+  it("marks the current page, also from one of its sub-pages", () => {
+    authState.hasRestaurantContext = true;
+    routeState.path = "/dashboard/employees/attendance";
+
+    const wrapper = mountSidebar();
+    const current = wrapper.findAll('[aria-current="page"]');
+
+    expect(current.map((item) => item.attributes("data-testid"))).toEqual([
+      "nav-item-employees",
+    ]);
+  });
+
+  it("drops a group whose every page is behind a missing module", () => {
+    authState.hasRestaurantContext = true;
+    lockedModules.value = new Set(["analytics", "ai_analytics"]);
+
+    const wrapper = mountSidebar();
+
+    expect(wrapper.find('[data-testid="nav-item-analytics"]').exists()).toBe(
+      false,
+    );
+    expect(wrapper.find('[data-testid="nav-group-reports"]').exists()).toBe(
+      false,
+    );
   });
 
   it("leaves other entries untouched when one feature is off", () => {

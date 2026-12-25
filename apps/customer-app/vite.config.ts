@@ -6,6 +6,7 @@ import { fileURLToPath, URL } from "node:url";
 import { visualizer } from "rollup-plugin-visualizer";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { themeBoot } from "../../packages/shared/utils/theme-boot";
 
 // Scripts pulled in by importScripts() are fetched through the HTTP cache
 // (updateViaCache defaults to "imports"), and makanmasak.com's zone serves
@@ -23,6 +24,7 @@ const versionedPublicScript = (name: string) =>
 export default defineConfig({
   plugins: [
     vue(),
+    themeBoot(),
     // Bundle analyzer for production builds
     ...(process.env.ANALYZE === "true"
       ? [
@@ -93,8 +95,8 @@ export default defineConfig({
         name: "MakanMasak - 點餐系統",
         short_name: "MakanMasak",
         description: "便捷的餐廳點餐系統，掃描 QR Code 即可開始點餐",
-        theme_color: "#3b82f6",
-        background_color: "#ffffff",
+        theme_color: "#F2F2F7",
+        background_color: "#F2F2F7",
         display: "standalone",
         scope: "/",
         start_url: "/",

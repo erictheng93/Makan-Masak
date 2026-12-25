@@ -711,7 +711,7 @@ import { useOrderStore } from "@/stores/order";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
 import { useLiveOrderRefresh } from "@/composables/useLiveOrderRefresh";
 import { useVirtualScroll } from "@/composables/useVirtualScroll";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import OrderItemsEditor from "@/components/orders/OrderItemsEditor.vue";
 import type { Order, OrderItem, OrderStatus } from "@/types";
 import {

@@ -873,7 +873,7 @@ import AlertNotificationPanel from "@/components/monitoring/AlertNotificationPan
 import CreateAlertRuleModal from "@/components/monitoring/CreateAlertRuleModal.vue";
 import { monitoringWebSocket } from "@/services/monitoringWebSocket";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useAuthStore } from "@/stores/auth";
 import { UserRole } from "@/types";
 

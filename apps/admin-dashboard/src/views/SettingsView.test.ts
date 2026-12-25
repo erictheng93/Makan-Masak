@@ -28,7 +28,7 @@ vi.mock("vue-toastification", () => ({
   }),
 }));
 
-vi.mock("@/composables/useConfirmModal", () => ({
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
   useConfirmModal: () => ({
     confirm: vi.fn().mockResolvedValue(true),
   }),

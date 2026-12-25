@@ -4,7 +4,7 @@ import { mount, flushPromises } from "@vue/test-utils";
 import { ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import OptionGroupsView from "./OptionGroupsView.vue";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 
 const get = vi.fn();
 const post = vi.fn();

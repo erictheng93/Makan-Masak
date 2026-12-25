@@ -114,7 +114,7 @@ import { onMounted, ref } from "vue";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
 import { api, unwrapApiList } from "@/services/api";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import PermanentDeleteShopModal from "./PermanentDeleteShopModal.vue";
 

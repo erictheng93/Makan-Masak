@@ -48,7 +48,7 @@ vi.mock("@/composables/useCurrency", () => ({
 }));
 
 const confirmModal = vi.hoisted(() => vi.fn());
-vi.mock("@/composables/useConfirmModal", () => ({
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
   useConfirmModal: () => ({ confirm: confirmModal }),
 }));
 

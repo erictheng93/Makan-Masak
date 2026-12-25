@@ -7,6 +7,9 @@ import "vue-toastification/dist/index.css";
 import "./assets/css/main.css";
 import { initI18n } from "./i18n";
 import { syncDocumentMeta } from "./i18n/document-meta";
+import { initTheme } from "@makanmasak/shared/composables/useTheme";
+
+initTheme();
 
 const app = createApp(App);
 const pinia = createPinia();

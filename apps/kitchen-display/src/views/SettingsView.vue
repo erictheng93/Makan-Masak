@@ -458,7 +458,7 @@ import { reactive, ref, computed } from "vue";
 import { ArrowLeft, ChevronRight, Check } from "lucide-vue-next";
 import { useSettingsStore } from "@/stores/settings";
 import { useToast } from "vue-toastification";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useI18n } from "@/i18n";
 import { storeToRefs } from "pinia";
 import { useDialogReturnFocus } from "@/composables/use-dialog-return-focus";

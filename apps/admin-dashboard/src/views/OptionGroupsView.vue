@@ -437,7 +437,7 @@ import { vDialogFocus } from "@/utils/dialog-focus";
 import { onMounted, ref } from "vue";
 import { useI18n } from "@/i18n";
 import { useCurrency } from "@/composables/useCurrency";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import {
   useOptionGroups,
   type OptionGroupData,

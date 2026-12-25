@@ -30,7 +30,7 @@ vi.mock("@/services/leavesService", () => ({
   leavesService: { getRequests: vi.fn().mockResolvedValue([]) },
 }));
 
-vi.mock("@/composables/useConfirmModal", () => ({
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
   useConfirmModal: () => ({ confirm: vi.fn() }),
 }));
 

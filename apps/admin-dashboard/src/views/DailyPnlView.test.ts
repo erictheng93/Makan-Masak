@@ -23,7 +23,7 @@ const authState = vi.hoisted(() => ({
 // below are the zh-TW source strings, so a missing key cannot pass as present.
 vi.mock("vue-toastification", () => ({ useToast: () => toast }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => authState }));
-vi.mock("@/composables/useConfirmModal", () => ({
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
   useConfirmModal: () => ({ confirm }),
 }));
 vi.mock("@/services/pnlService", async (importOriginal) => ({

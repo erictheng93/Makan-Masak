@@ -1,5 +1,5 @@
 <template>
-  <div v-if="alerts.length" class="mx-4 mt-4 space-y-2">
+  <div v-if="alerts.length" class="mx-4 mt-2 sm:mx-6 space-y-2">
     <div
       v-for="alert in alerts"
       :key="alert.meter.meterKey"
@@ -31,7 +31,7 @@
           data-testid="quota-banner-dismiss"
           @click="dismiss(alert.meter.meterKey)"
         >
-          ✕
+          <X class="h-4 w-4" />
         </button>
       </div>
     </div>
@@ -39,6 +39,7 @@
 </template>
 
 <script setup lang="ts">
+import { X } from "lucide-vue-next";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";

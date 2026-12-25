@@ -14,7 +14,7 @@ vi.mock("@/composables/useI18n", () => ({
     tWithParams: (key: string) => key,
   }),
 }));
-vi.mock("@/composables/useConfirmModal", () => ({
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
   useConfirmModal: () => ({ confirm }),
 }));
 vi.mock("@/services/waitingListApi", () => ({

@@ -1841,6 +1841,7 @@ const idID: Messages = {
       noRestaurant: "Pilih restoran",
     },
     userMenu: {
+      label: "Menu akun",
       logout: "Keluar",
     },
     breadcrumb: {
@@ -2415,6 +2416,17 @@ const idID: Messages = {
   },
 
   nav: {
+    groups: {
+      platform: "Platform",
+      operations: "Operasional",
+      menu: "Menu & stok",
+      customers: "Pelanggan",
+      reports: "Laporan",
+      team: "Tim",
+      system: "Pengaturan & tagihan",
+    },
+    managingRestaurant: "Mengelola {name}",
+    exitRestaurant: "Keluar dari restoran",
     dailyPnl: "Laba rugi harian",
     reviews: "Ulasan",
     broadcasts: "Pesan dorong",
@@ -3209,19 +3221,14 @@ const idID: Messages = {
     },
   },
   notification: {
+    newOrder: "Pesanan baru",
+    orderReady: "Pesanan siap disajikan",
     title: "Notifikasi",
     markAllRead: "Tandai Semua Dibaca",
     clearAll: "Hapus Semua",
     noNotifications: "Tidak ada notifikasi baru",
     orderBadge: "Pesanan #{orderNumber}",
     tableBadge: "Meja {tableNumber}",
-    startDelivery: "Mulai Pengiriman",
-    prioritize: "Prioritaskan",
-    markRead: "Tandai Dibaca",
-    totalCount: "Total {count} notifikasi",
-    viewAll: "Lihat Semua →",
-    clearConfirm: "Apakah Anda yakin ingin menghapus semua notifikasi?",
-    prioritized: "Pesanan telah ditandai sebagai prioritas",
     justNow: "Baru saja",
     minutesAgo: "{count} menit lalu",
     hoursAgo: "{count} jam lalu",

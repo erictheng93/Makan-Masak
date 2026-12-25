@@ -216,7 +216,7 @@ import { useI18n } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
 import { ingredientApi } from "@/services/ingredientApi";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import IngredientTable from "@/components/ingredients/IngredientTable.vue";
 import IngredientForm from "@/components/ingredients/IngredientForm.vue";
 import BulkImportDialog from "@/components/ingredients/BulkImportDialog.vue";

@@ -4,7 +4,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ShopManagementPanel from "./ShopManagementPanel.vue";
 import { api } from "@/services/api";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 
 const toastSuccess = vi.fn();
 const toastError = vi.fn();

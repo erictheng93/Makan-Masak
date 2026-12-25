@@ -270,7 +270,7 @@ import {
   ListBulletIcon,
   StarIcon,
 } from "@heroicons/vue/24/outline";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 
 const router = useRouter();
 const { t } = useI18n();

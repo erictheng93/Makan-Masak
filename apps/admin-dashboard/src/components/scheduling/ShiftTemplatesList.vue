@@ -218,7 +218,7 @@
 
 <script setup lang="ts">
 import { useI18n } from "@/i18n";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import type { ShiftTemplate } from "@/types/scheduling";
 import {
   QueueListIcon,

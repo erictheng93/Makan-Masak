@@ -1,10 +1,10 @@
 <template>
-  <div class="admin-shell flex h-screen bg-ios-bg">
+  <div class="admin-shell flex bg-ios-bg">
     <!-- Mobile overlay backdrop -->
     <Transition name="fade">
       <div
         v-if="isMobile && !isSidebarCollapsed"
-        class="fixed inset-0 bg-black/30 backdrop-blur-sm z-30"
+        class="fixed inset-0 z-30 bg-black/45"
         @click="isSidebarCollapsed = true"
       />
     </Transition>
@@ -17,7 +17,10 @@
     />
 
     <div class="min-w-0 flex-1 flex flex-col overflow-hidden">
-      <Header @toggle-sidebar="toggleSidebar" />
+      <Header
+        @toggle-sidebar="toggleSidebar"
+        @toggle-notifications="showNotifications = !showNotifications"
+      />
 
       <RestaurantContextBanner />
       <TrialExpiredBanner />

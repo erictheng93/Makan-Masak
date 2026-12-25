@@ -2,10 +2,12 @@ import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 import { resolve } from "path";
 import { visualizer } from "rollup-plugin-visualizer";
+import { themeBoot } from "../../packages/shared/utils/theme-boot";
 
 export default defineConfig({
   plugins: [
     vue(),
+    themeBoot(),
     // Bundle analyzer for production builds
     process.env.ANALYZE === "true" &&
       visualizer({

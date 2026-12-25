@@ -490,7 +490,7 @@ import {
   type PlanTier,
 } from "@/services/subscriptionService";
 import { planService, type PlanImpact } from "@/services/planService";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { extractApiErrorCode, markErrorHandled } from "@/utils/errorHandler";
 import UsageTab from "@/components/billing/UsageTab.vue";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";

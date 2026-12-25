@@ -1,114 +1,92 @@
 <template>
-  <header class="bg-white border-b border-gray-200 px-4 sm:px-6 py-3">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2 sm:gap-4">
-        <button
-          :aria-label="t('a11y.toggleSidebar')"
-          class="p-2 rounded-lg hover:bg-gray-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
-          @click="$emit('toggle-sidebar')"
+  <header
+    class="flex shrink-0 flex-wrap items-center gap-1 px-2 pt-2 sm:px-4 sm:pt-3"
+  >
+    <button
+      type="button"
+      :aria-label="t('a11y.toggleSidebar')"
+      class="btn-ghost btn-icon"
+      @click="$emit('toggle-sidebar')"
+    >
+      <Menu class="h-5 w-5" />
+    </button>
+
+    <!-- The page names itself; only a page inside another one needs a trail. -->
+    <nav
+      v-if="breadcrumbs.length > 1"
+      class="hidden items-center gap-1 text-sm text-ios-secondary sm:flex"
+    >
+      <template v-for="(crumb, index) in breadcrumbs" :key="crumb.path">
+        <ChevronRight v-if="index > 0" class="h-4 w-4" />
+        <router-link
+          v-if="index < breadcrumbs.length - 1"
+          :to="crumb.path"
+          class="flex min-h-11 items-center hover:text-ios-text"
         >
-          <Menu class="w-5 h-5 text-gray-600" />
-        </button>
+          {{ crumb.label }}
+        </router-link>
+        <span v-else class="font-medium text-ios-text">{{ crumb.label }}</span>
+      </template>
+    </nav>
 
-        <div class="hidden sm:block">
-          <p class="text-sm font-semibold text-ios-text/70">
-            {{ pageTitle }}
-          </p>
-        </div>
-      </div>
+    <div class="ml-auto flex items-center gap-1">
+      <RestaurantSelector />
 
-      <div class="flex items-center gap-2 sm:gap-4">
-        <!-- Restaurant Selector (Admin only) -->
-        <RestaurantSelector />
+      <span
+        class="mr-2 hidden items-center gap-2 text-sm text-ios-secondary md:flex"
+      >
+        <span class="h-2 w-2 rounded-full" :class="realtimeStatusClass" />
+        {{ realtimeStatusText }}
+      </span>
 
-        <!-- Notifications -->
-        <button
-          :aria-label="t('a11y.notifications')"
-          class="relative p-2 rounded-lg hover:bg-gray-100 transition-colors"
-          @click="toggleNotifications"
+      <button
+        type="button"
+        :aria-label="t('a11y.notifications')"
+        :title="t('a11y.notifications')"
+        class="btn-ghost btn-icon relative"
+        @click="$emit('toggle-notifications')"
+      >
+        <Bell class="h-5 w-5" />
+        <span
+          v-if="unreadNotifications > 0"
+          data-testid="unread-notifications"
+          class="absolute right-0.5 top-0.5 min-w-5 rounded-full bg-red-600 px-1 text-center text-xs font-semibold leading-5 text-white"
         >
-          <Bell class="w-5 h-5 text-gray-600" />
-          <span
-            v-if="unreadNotifications > 0"
-            class="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center"
-          >
-            {{ unreadNotifications > 99 ? "99+" : unreadNotifications }}
+          {{ unreadNotifications > 99 ? "99+" : unreadNotifications }}
+        </span>
+      </button>
+
+      <LanguageSwitcher
+        compact
+        :model-value="locale"
+        :locales="supportedLocales"
+        @update:model-value="changeLocale"
+      />
+      <ThemeToggle />
+
+      <details ref="userMenu" class="relative">
+        <summary
+          class="btn-ghost list-none px-3 [&::-webkit-details-marker]:hidden"
+          :aria-label="t('header.userMenu.label')"
+        >
+          <CircleUser class="h-6 w-6 text-ios-secondary" />
+          <span class="hidden max-w-32 truncate text-ios-text sm:inline">
+            {{ user?.username }}
           </span>
-        </button>
-
-        <!-- Real-time Status -->
-        <div
-          class="hidden sm:flex items-center space-x-2 text-sm text-gray-500"
-        >
-          <div class="w-2 h-2 rounded-full" :class="realtimeStatusClass" />
-          <span>{{ realtimeStatusText }}</span>
-        </div>
-
-        <!-- Language Switcher -->
-        <LanguageSwitcher />
-
-        <!-- User Menu -->
-        <div class="relative">
-          <button
-            :aria-label="user?.username || t('header.title')"
-            :aria-expanded="showUserMenu"
-            class="flex items-center space-x-2 p-2 rounded-lg hover:bg-gray-100 transition-colors"
-            @click="toggleUserMenu"
-          >
-            <div
-              class="w-8 h-8 bg-primary-100 rounded-full flex items-center justify-center"
-            >
-              <User class="w-4 h-4 text-primary-600" />
-            </div>
-            <div class="hidden sm:block text-left">
-              <div class="text-sm font-medium text-gray-900">
-                {{ user?.username }}
-              </div>
-              <div class="text-xs text-gray-500">
-                {{ getRoleLabel(user?.role) }}
-              </div>
-            </div>
-            <ChevronDown class="w-4 h-4 text-gray-600" />
-          </button>
-
-          <!-- User Dropdown -->
-          <div
-            v-if="showUserMenu"
-            class="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 z-50"
-          >
-            <div class="py-1">
-              <button
-                class="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
-                @click="handleLogout"
-              >
-                <div class="flex items-center space-x-2">
-                  <LogOut class="w-4 h-4" />
-                  <span>{{ t("header.userMenu.logout") }}</span>
-                </div>
-              </button>
-            </div>
+        </summary>
+        <div class="ui-menu absolute right-0 z-50 mt-1 w-56">
+          <div class="px-3 py-2">
+            <p class="truncate text-sm font-semibold">{{ user?.username }}</p>
+            <p class="text-xs text-ios-secondary">
+              {{ getRoleLabel(user?.role) }}
+            </p>
           </div>
+          <button type="button" class="ui-menu-item" @click="handleLogout">
+            <LogOut />
+            {{ t("header.userMenu.logout") }}
+          </button>
         </div>
-      </div>
-    </div>
-
-    <!-- Breadcrumb -->
-    <div v-if="breadcrumbs.length > 1" class="mt-2">
-      <nav class="flex flex-wrap items-center gap-1 text-sm text-gray-500">
-        <template v-for="(crumb, index) in breadcrumbs" :key="crumb.path">
-          <router-link
-            v-if="index < breadcrumbs.length - 1"
-            :to="crumb.path"
-            class="hover:text-gray-700 transition-colors"
-          >
-            {{ crumb.label }}
-          </router-link>
-          <span v-else class="text-gray-900 font-medium">{{
-            crumb.label
-          }}</span>
-          <ChevronRight v-if="index < breadcrumbs.length - 1" class="w-4 h-4" />
-        </template>
-      </nav>
+      </details>
     </div>
   </header>
 </template>
@@ -120,21 +98,16 @@ import { useAuthStore } from "@/stores/auth";
 import { currentLoginPath } from "@/utils/loginShop";
 import { useNotificationStore } from "@/stores/notification";
 import { useRealtimeConnection } from "@/composables/useRealtimeConnection";
-import { useI18n } from "@/i18n";
+import { useI18n, type Locale } from "@/i18n";
 import { UserRole } from "@/types";
-import LanguageSwitcher from "@/components/common/LanguageSwitcher.vue";
+import LanguageSwitcher from "@makanmasak/shared/components/LanguageSwitcher.vue";
+import ThemeToggle from "@makanmasak/shared/components/ThemeToggle.vue";
 import RestaurantSelector from "@/components/layout/RestaurantSelector.vue";
-import {
-  Menu,
-  Bell,
-  User,
-  ChevronDown,
-  ChevronRight,
-  LogOut,
-} from "lucide-vue-next";
+import { Menu, Bell, CircleUser, ChevronRight, LogOut } from "lucide-vue-next";
 
 defineEmits<{
   "toggle-sidebar": [];
+  "toggle-notifications": [];
 }>();
 
 const route = useRoute();
@@ -142,10 +115,9 @@ const router = useRouter();
 const authStore = useAuthStore();
 const notificationStore = useNotificationStore();
 const { status: realtimeConnectionStatus } = useRealtimeConnection();
-const { t } = useI18n();
+const { t, locale, supportedLocales, switchLocale } = useI18n();
 
-const showUserMenu = ref(false);
-const showNotificationPanel = ref(false);
+const userMenu = ref<HTMLDetailsElement>();
 
 const user = computed(() => authStore.user);
 const unreadNotifications = computed(() => notificationStore.unreadCount);
@@ -167,49 +139,32 @@ const realtimeStatusText = computed(() =>
 const realtimeStatusClass = computed(() => {
   switch (realtimeDisplayStatus.value) {
     case "connected":
-      return "bg-green-500";
+      return "bg-ios-green";
     case "connecting":
-      return "bg-yellow-500 animate-pulse";
+      return "bg-ios-orange animate-pulse";
     case "reconnecting":
-      return "bg-orange-500 animate-pulse";
+      return "bg-ios-orange animate-pulse";
     case "noRestaurant":
       return "bg-gray-400";
     case "error":
     case "disconnected":
     default:
-      return "bg-red-500";
+      return "bg-ios-red";
   }
 });
 
-const pageTitle = computed(() => {
-  const titleKey = route.meta.titleKey as string | undefined;
-  return titleKey ? t(titleKey) : t("header.title");
-});
+const breadcrumbs = computed(() =>
+  // The first matched route is the "/dashboard" shell around every page.
+  route.matched.slice(1).flatMap(({ meta, path }) => {
+    const titleKey = meta.titleKey as string | undefined;
+    return titleKey ? [{ label: t(titleKey), path }] : [];
+  }),
+);
 
-const breadcrumbs = computed(() => {
-  const crumbs = [{ label: t("header.breadcrumb.home"), path: "/dashboard" }];
-
-  // Use matched routes' meta.titleKey for breadcrumb labels
-  const matched = route.matched;
-  // Skip the first matched route (DefaultLayout) — it's the "/dashboard" parent
-  for (let i = 1; i < matched.length; i++) {
-    const record = matched[i];
-    const titleKey = record.meta.titleKey as string | undefined;
-    if (titleKey) {
-      crumbs.push({ label: t(titleKey), path: record.path });
-    }
-  }
-
-  return crumbs;
-});
-
-const toggleUserMenu = () => {
-  showUserMenu.value = !showUserMenu.value;
-};
-
-const toggleNotifications = () => {
-  showNotificationPanel.value = !showNotificationPanel.value;
-};
+const changeLocale = (code: string) =>
+  switchLocale(code as Locale).catch((error: unknown) =>
+    console.error("Failed to switch locale:", error),
+  );
 
 const handleLogout = async () => {
   await authStore.logout();
@@ -227,19 +182,20 @@ const getRoleLabel = (role?: UserRole) => {
   return role !== undefined ? roleLabels[role] : "";
 };
 
-const handleClickOutside = (event: Event) => {
-  const target = event.target as HTMLElement;
-  if (!target.closest(".relative")) {
-    showUserMenu.value = false;
-    showNotificationPanel.value = false;
-  }
+const closeUserMenu = (event: Event) => {
+  const menu = userMenu.value;
+  if (!menu?.open) return;
+  const escape = event instanceof KeyboardEvent && event.key === "Escape";
+  if (escape || !menu.contains(event.target as Node)) menu.open = false;
 };
 
 onMounted(() => {
-  document.addEventListener("click", handleClickOutside);
+  document.addEventListener("click", closeUserMenu);
+  document.addEventListener("keydown", closeUserMenu);
 });
 
 onUnmounted(() => {
-  document.removeEventListener("click", handleClickOutside);
+  document.removeEventListener("click", closeUserMenu);
+  document.removeEventListener("keydown", closeUserMenu);
 });
 </script>

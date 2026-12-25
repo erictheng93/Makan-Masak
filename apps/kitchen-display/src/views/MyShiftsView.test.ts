@@ -6,6 +6,7 @@ import {
   DOMWrapper,
   enableAutoUnmount,
 } from "@vue/test-utils";
+import { createPinia } from "pinia";
 import {
   afterEach,
   beforeAll,
@@ -241,20 +242,7 @@ describe("MyShiftsView (kitchen display)", () => {
 describe("KitchenHeader entry point", () => {
   it("carries the button that reaches the swap page", async () => {
     const wrapper = mount(KitchenHeader, {
-      props: {
-        restaurantName: "阿嬤的店",
-        currentTime: new Date("2026-09-05T10:00:00Z"),
-        stats: {
-          pendingCount: 0,
-          preparingCount: 0,
-          readyCount: 0,
-          completedToday: 0,
-          averageCookingTime: 0,
-          averageWaitingTime: 0,
-          efficiency: 0,
-          urgentOrders: 0,
-        },
-      },
+      global: { plugins: [createPinia()] },
     });
 
     await wrapper.find('[data-testid="open-my-shifts"]').trigger("click");

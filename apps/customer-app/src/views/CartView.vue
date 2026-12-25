@@ -600,21 +600,6 @@
         </div>
       </div>
     </div>
-
-    <!-- 訂單確認對話框 -->
-    <ConfirmationModal
-      :show="showConfirmation"
-      :title="t('order.placeOrder')"
-      :message="
-        tWithParams('cart.confirmOrderMessage', {
-          amount: formatPrice(totalAmount),
-        })
-      "
-      :confirm-text="t('common.confirm')"
-      :cancel-text="t('common.cancel')"
-      @confirm="submitOrder"
-      @cancel="showConfirmation = false"
-    />
   </div>
 </template>
 
@@ -629,7 +614,7 @@ import { useSeatContext } from "@/composables/useSeatContext";
 import { getLocalizedMenuName } from "@/utils/localized-menu-content";
 import { useCartStore } from "@/stores/cart";
 import CartItemCard from "@/components/CartItemCard.vue";
-import ConfirmationModal from "@/components/ConfirmationModal.vue";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import CouponRecommendation from "@/components/CouponRecommendation.vue";
 import { orderApi } from "@/services/orderApi";
 import { apiClient } from "@/services/api";
@@ -704,7 +689,7 @@ const customerInfo = ref({
   name: "",
   phone: "",
 });
-const showConfirmation = ref(false);
+const { confirm } = useConfirmModal();
 const isSubmitting = ref(false);
 
 // 優惠券相關狀態
@@ -939,7 +924,7 @@ const handleRemoveItem = (itemId: string) => {
   }
 };
 
-const handleSubmitOrder = () => {
+const handleSubmitOrder = async () => {
   if (!canPlaceOrder.value) return;
   // 驗證必要資訊
   if (cartStore.isEmpty) {
@@ -947,8 +932,15 @@ const handleSubmitOrder = () => {
     return;
   }
 
-  // 顯示確認對話框
-  showConfirmation.value = true;
+  const confirmed = await confirm({
+    type: "warning",
+    title: t("order.placeOrder"),
+    message: tWithParams("cart.confirmOrderMessage", {
+      amount: formatPrice(totalAmount.value),
+    }),
+    confirmLabel: t("order.placeOrder"),
+  });
+  if (confirmed) await submitOrder();
 };
 
 // 優惠券相關方法
@@ -1146,7 +1138,6 @@ const submitOrder = async () => {
   if (!canPlaceOrder.value) return;
   try {
     isSubmitting.value = true;
-    showConfirmation.value = false;
 
     const isAuthenticated = hasCustomerAccessToken();
     const isDineIn = !!props.tableId;

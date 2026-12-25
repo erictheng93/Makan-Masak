@@ -1,5 +1,5 @@
 <template>
-  <div id="app" class="min-h-screen bg-ios-bg">
+  <div id="app" class="flex min-h-screen flex-col bg-ios-bg">
     <!-- 錯誤邊界 -->
     <ErrorBoundary>
       <!-- 主要內容區域 -->
@@ -21,22 +21,24 @@
     <div id="toast-container" />
 
     <!-- 全域確認彈窗 -->
-    <ConfirmModal />
+    <ConfirmDialog />
   </div>
 </template>
 
 <script setup lang="ts">
-import { onErrorCaptured } from "vue";
+import { onErrorCaptured, provide } from "vue";
 import { RouterView } from "vue-router";
 import { useToast } from "vue-toastification";
+import ConfirmDialog from "@makanmasak/shared/components/ConfirmDialog.vue";
+import { uiLocaleKey } from "@makanmasak/shared/utils/ui-labels";
 import ErrorBoundary from "@/components/ErrorBoundary.vue";
-import ConfirmModal from "@/components/common/ConfirmModal.vue";
 import { useAppStore } from "@/stores/app";
 import { useI18n } from "@/composables/useI18n";
 
 const appStore = useAppStore();
 const toast = useToast();
-const { t } = useI18n();
+const { t, currentLanguage } = useI18n();
+provide(uiLocaleKey, currentLanguage);
 try {
   appStore.initialize();
 } catch (error) {
@@ -53,97 +55,3 @@ onErrorCaptured((error: Error) => {
 
 // PWA Service Worker is managed by VitePWA plugin (registerType: "autoUpdate")
 </script>
-
-<style>
-/* 全域樣式重置 */
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-html {
-  font-family:
-    "Inter",
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    Roboto,
-    sans-serif;
-  -webkit-text-size-adjust: 100%;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-body {
-  margin: 0;
-  padding: 0;
-  min-height: 100vh;
-}
-
-#app {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-}
-
-/* 自訂捲軸樣式 */
-::-webkit-scrollbar {
-  width: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: #f1f1f1;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #c1c1c1;
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #a8a8a8;
-}
-
-/* 頁面過渡動畫 */
-.page-enter-active,
-.page-leave-active {
-  transition: all 0.3s ease;
-}
-
-.page-enter-from,
-.page-leave-to {
-  opacity: 0;
-  transform: translateX(20px);
-}
-
-/* 手機端優化 */
-@media (max-width: 768px) {
-  html {
-    font-size: 14px;
-  }
-}
-
-/* 無障礙優化 */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-/* Focus 樣式 */
-button:focus,
-a:focus,
-input:focus,
-textarea:focus,
-select:focus {
-  outline: 2px solid #0465d0;
-  outline-offset: 2px;
-}
-</style>

@@ -1874,6 +1874,7 @@ const zhTWCore = {
       noRestaurant: "未選擇餐廳",
     },
     userMenu: {
+      label: "帳號選單",
       logout: "登出",
     },
     breadcrumb: {
@@ -2433,6 +2434,17 @@ const zhTWCore = {
 
   // 導航
   nav: {
+    groups: {
+      platform: "平台管理",
+      operations: "營運",
+      menu: "菜單與庫存",
+      customers: "顧客",
+      reports: "報表",
+      team: "團隊",
+      system: "設定與帳務",
+    },
+    managingRestaurant: "正在管理：{name}",
+    exitRestaurant: "離開此餐廳",
     dailyPnl: "日帳損益表",
     reviews: "顧客評價",
     broadcasts: "推播訊息",
@@ -3226,19 +3238,14 @@ const zhTWCore = {
 
   // 通知面板
   notification: {
+    newOrder: "新訂單",
+    orderReady: "訂單可以出餐了",
     title: "通知",
     markAllRead: "全部已讀",
     clearAll: "清除所有",
     noNotifications: "沒有新通知",
     orderBadge: "訂單 #{orderNumber}",
     tableBadge: "桌號 {tableNumber}",
-    startDelivery: "開始配送",
-    prioritize: "優先處理",
-    markRead: "標記已讀",
-    totalCount: "共 {count} 條通知",
-    viewAll: "查看全部 →",
-    clearConfirm: "確定要清除所有通知嗎？",
-    prioritized: "已將訂單標記為優先處理",
     justNow: "剛剛",
     minutesAgo: "{count}分鐘前",
     hoursAgo: "{count}小時前",

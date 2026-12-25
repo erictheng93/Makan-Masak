@@ -1825,6 +1825,7 @@ const enUS: Messages = {
       noRestaurant: "Select Restaurant",
     },
     userMenu: {
+      label: "Account menu",
       logout: "Logout",
     },
     breadcrumb: {
@@ -2396,6 +2397,17 @@ const enUS: Messages = {
   },
 
   nav: {
+    groups: {
+      platform: "Platform",
+      operations: "Operations",
+      menu: "Menu & stock",
+      customers: "Customers",
+      reports: "Reports",
+      team: "Team",
+      system: "Settings & billing",
+    },
+    managingRestaurant: "Managing {name}",
+    exitRestaurant: "Exit restaurant",
     dailyPnl: "Daily P&L",
     reviews: "Reviews",
     broadcasts: "Push messages",
@@ -3191,19 +3203,14 @@ const enUS: Messages = {
     statusOffline: "Offline",
   },
   notification: {
+    newOrder: "New order",
+    orderReady: "Order ready to serve",
     title: "Notifications",
     markAllRead: "Mark All Read",
     clearAll: "Clear All",
     noNotifications: "No new notifications",
     orderBadge: "Order #{orderNumber}",
     tableBadge: "Table {tableNumber}",
-    startDelivery: "Start Delivery",
-    prioritize: "Prioritize",
-    markRead: "Mark Read",
-    totalCount: "{count} notifications",
-    viewAll: "View All →",
-    clearConfirm: "Are you sure you want to clear all notifications?",
-    prioritized: "Order marked as priority",
     justNow: "Just now",
     minutesAgo: "{count} min ago",
     hoursAgo: "{count} hours ago",

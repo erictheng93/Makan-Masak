@@ -279,7 +279,7 @@ import { useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import { useI18n } from "@/composables/useI18n";
 import { useCurrency } from "@/composables/useCurrency";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useToast } from "vue-toastification";
 import OrderReviewSection from "@/components/reviews/OrderReviewSection.vue";
 import { customerOrderApi } from "@/services/customerOrderApi";

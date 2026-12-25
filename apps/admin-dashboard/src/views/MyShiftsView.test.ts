@@ -29,7 +29,7 @@ vi.mock("vue-toastification", () => ({
 }));
 
 const confirmModal = vi.fn();
-vi.mock("@/composables/useConfirmModal", () => ({
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
   useConfirmModal: () => ({ confirm: confirmModal }),
 }));
 

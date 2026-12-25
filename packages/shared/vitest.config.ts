@@ -1,8 +1,10 @@
 import { defineConfig } from "vitest/config";
+import vue from "@vitejs/plugin-vue";
 import path from "path";
 import { sharedTestConfig } from "../../vitest.shared";
 
 export default defineConfig({
+  plugins: [vue()],
   test: {
     ...sharedTestConfig,
     globals: true,

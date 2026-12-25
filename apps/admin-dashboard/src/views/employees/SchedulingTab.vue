@@ -274,7 +274,7 @@ import SchedulingCalendarGrid from "@/components/scheduling/SchedulingCalendarGr
 import UnassignedSidebar from "@/components/scheduling/UnassignedSidebar.vue";
 import ShiftTemplateManager from "@/components/scheduling/ShiftTemplateManager.vue";
 import SchedulingConflictBar from "@/components/scheduling/SchedulingConflictBar.vue";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 
 // ── Auth / restaurant ────────────────────────────────────

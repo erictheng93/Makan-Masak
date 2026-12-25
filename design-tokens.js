@@ -20,8 +20,8 @@
  * clear 4.5:1:
  *
  *   ios-blue-deep   on ios-blue-soft    5.36:1
- *   ios-green-deep  on ios-green-soft   4.55:1
- *   ios-orange-deep on ios-orange-soft  4.53:1
+ *   ios-green-deep  on ios-green-soft   4.67:1
+ *   ios-orange-deep on ios-orange-soft  4.68:1
  *   ios-red-deep    on ios-red-soft     5.12:1
  *   ios-teal-deep   on ios-teal-soft    4.59:1
  *
@@ -32,7 +32,10 @@
  * and teal were nudged one and three percent darker — #A85F04 to #A65E04 and
  * #0D7C8F to #0D788B — to make the claim true rather than to soften it. Re-run
  * the WCAG ratio, do not trust these from memory, if you change a `soft` or a
- * `deep`: they only mean something as a pair.
+ * `deep`: they only mean something as a pair. tests/unit/design-tokens.test.ts
+ * now measures every text colour on every surface it can sit on, in both themes;
+ * green and orange went from #17803D and #A65E04 to their present values because
+ * they missed 4.5:1 on the page canvas.
  *
  * `soft` for blue and orange are the `badge-blue-soft` / `badge-orange-soft`
  * already named in DESIGN.md; green, red and teal extend that pattern. The
@@ -56,9 +59,9 @@ export const iosSemantic = {
   // Primary action, links, kitchen "start".
   "ios-blue": { soft: "#E3F2FD", DEFAULT: "#007AFF", deep: "#0A5FC2" },
   // Success, completion, kitchen "ready".
-  "ios-green": { soft: "#E8F8ED", DEFAULT: "#34C759", deep: "#17803D" },
+  "ios-green": { soft: "#E8F8ED", DEFAULT: "#34C759", deep: "#167E3B" },
   // Warning, pending, delayed.
-  "ios-orange": { soft: "#FFF3E0", DEFAULT: "#FF9500", deep: "#A65E04" },
+  "ios-orange": { soft: "#FFF3E0", DEFAULT: "#FF9500", deep: "#A35C04" },
   // Errors, urgent timing, destructive actions, disconnected.
   "ios-red": { soft: "#FFEBE9", DEFAULT: "#FF3B30", deep: "#C1271D" },
   // Data-visualisation accent: rings, charts, neutral stat tiles.
@@ -105,7 +108,22 @@ export const iosLegacyAliases = {
  * `ios-green` with `on-primary` white for the kitchen "ready" button) and is
  * deliberately left exact rather than darkened to pass a checker.
  */
-const RAMPS = {
+export const RAMPS = {
+  // iOS system greys. Tailwind's own `gray` leans blue, which put two different
+  // greys side by side on most pages.
+  gray: {
+    50: "#F9F9FB",
+    100: "#F2F2F7",
+    200: "#E5E5EA",
+    300: "#D1D1D6",
+    400: "#AEAEB2",
+    500: "#8E8E93",
+    600: "#636366",
+    700: "#48484A",
+    800: "#3A3A3C",
+    900: "#1C1C1E",
+    950: "#101012",
+  },
   blue: {
     50: "#F0F7FF",
     100: "#E0EFFF",
@@ -196,6 +214,7 @@ const RAMPS = {
  * drift it replaces.
  */
 export const tailwindHueOverrides = {
+  gray: RAMPS.gray,
   blue: RAMPS.blue,
   sky: RAMPS.blue,
   green: RAMPS.green,
@@ -216,9 +235,245 @@ export const iosColors = {
   ...tailwindHueOverrides,
 };
 
-/** Shadows capped at 8% opacity — DESIGN.md "Elevation & Depth". */
-export const iosShadows = {
-  "ios-sm": "0 2px 8px rgba(0,0,0,0.04)",
-  "ios-card": "0 4px 16px rgba(0,0,0,0.06)",
-  "ios-float": "0 8px 30px rgba(0,0,0,0.08)",
+/** The canvas behind every page; also the browser's `theme-color`. */
+export const canvas = { light: "#F2F2F7", dark: "#101012" };
+
+/**
+ * Light and dark
+ * --------------
+ * A colour class means something different per utility: `bg-white` is a card and
+ * must darken, `text-white` sits on a coloured button and must not. So the theme
+ * switches per utility (background, text, border), not per colour, and call
+ * sites keep their ordinary class names with no `dark:` variants.
+ *
+ * Fills that carry white text (`bg-*-500` and up) are the same in both themes.
+ */
+const DARK_CARD = "#1C1C1E";
+
+const channels = (hex) =>
+  [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+
+/** `amount` of `hex` laid over the dark card, as an opaque colour. */
+const tint = (hex, amount) => {
+  const base = channels(DARK_CARD);
+  return `#${channels(hex)
+    .map((c, i) => Math.round(c * amount + base[i] * (1 - amount)))
+    .map((c) => c.toString(16).padStart(2, "0"))
+    .join("")}`;
 };
+
+/** Every themed value as `name: [light, dark]`, grouped by what it paints. */
+const SURFACES = {
+  white: ["#FFFFFF", DARK_CARD],
+  "ios-card": ["#FFFFFF", DARK_CARD],
+  // Dialogs, menus and toasts: one step above a card, which only shows in dark.
+  "ios-raised": ["#FFFFFF", "#2C2C2E"],
+  "ios-bg": [canvas.light, canvas.dark],
+  "ios-separator": ["#E5E5EA", "#3A3A3C"],
+  "ios-text": ["#1C1C1E", "#F2F2F7"],
+  gray: {
+    50: ["#F9F9FB", "#242426"],
+    100: ["#F2F2F7", "#2C2C2E"],
+    200: ["#E5E5EA", "#3A3A3C"],
+    300: ["#D1D1D6", "#48484A"],
+    400: ["#AEAEB2", "#636366"],
+  },
+};
+
+const TEXT = {
+  "ios-text": ["#1C1C1E", "#F2F2F7"],
+  "ios-secondary": ["#5F5F64", "#AEAEB2"],
+  "ios-tertiary": ["#6C6C71", "#98989D"],
+  "ios-separator": ["#D1D1D6", "#48484A"],
+  gray: {
+    300: ["#C7C7CC", "#636366"],
+    400: ["#6C6C71", "#98989D"],
+    500: ["#636366", "#A5A5AA"],
+    600: ["#545458", "#BCBCC2"],
+    700: ["#3A3A3C", "#D1D1D6"],
+    800: ["#2C2C2E", "#E5E5EA"],
+    900: ["#1C1C1E", "#F2F2F7"],
+  },
+};
+
+const LINES = {
+  DEFAULT: ["#E5E5EA", "#38383A"],
+  "ios-card": ["#FFFFFF", DARK_CARD],
+  "ios-bg": ["#F2F2F7", "#2C2C2E"],
+  "ios-separator": ["#E5E5EA", "#38383A"],
+  "ios-tertiary": ["#AEAEB2", "#636366"],
+  gray: {
+    100: ["#F2F2F7", "#2C2C2E"],
+    200: ["#E5E5EA", "#38383A"],
+    300: ["#D1D1D6", "#48484A"],
+    400: ["#AEAEB2", "#636366"],
+  },
+};
+
+const hueSurfaces = (ramp) => ({
+  50: [ramp[50], tint(ramp[500], 0.12)],
+  100: [ramp[100], tint(ramp[500], 0.18)],
+  200: [ramp[200], tint(ramp[500], 0.28)],
+  300: [ramp[300], tint(ramp[500], 0.4)],
+});
+
+const hueLines = (ramp) => ({
+  100: [ramp[100], tint(ramp[500], 0.24)],
+  200: [ramp[200], tint(ramp[500], 0.34)],
+  300: [ramp[300], tint(ramp[500], 0.46)],
+});
+
+/** Dark text mirrors the ramp: what was 700 on white reads as 300 on black. */
+const hueText = (ramp) => ({
+  700: [ramp[700], ramp[300]],
+  800: [ramp[800], ramp[200]],
+  900: [ramp[900], ramp[100]],
+  ...(ramp[950] && { 950: [ramp[950], ramp[50]] }),
+});
+
+/**
+ * Tailwind preset shared by the five apps.
+ *
+ * `primary` is the app's accent ramp. `accent` is the step that fills buttons
+ * under white text; the next step is its hover.
+ */
+export function uiPreset({ primary, accent }) {
+  const themes = { light: {}, dark: {} };
+
+  const declare = (name, [light, dark]) => {
+    themes.light[`--${name}`] = channels(light).join(" ");
+    themes.dark[`--${name}`] = channels(dark).join(" ");
+    return `rgb(var(--${name}) / <alpha-value>)`;
+  };
+  const themed = (prefix, table) =>
+    Object.fromEntries(
+      Object.entries(table).map(([key, value]) => {
+        const name = `${prefix}-${key.toLowerCase()}`;
+        return [
+          key,
+          Array.isArray(value) ? declare(name, value) : themed(name, value),
+        ];
+      }),
+    );
+
+  const surfaces = themed("bg", SURFACES);
+  const text = themed("fg", TEXT);
+  const lines = themed("line", LINES);
+
+  for (const [name, semantic] of Object.entries(iosSemantic)) {
+    const hue = name.slice("ios-".length);
+    const ramp = RAMPS[hue];
+    // 500 and 600 are fill steps; as text they fall below 4.5:1, so in the text
+    // utilities they read as the hue's ink.
+    const ink = declare(`fg-${name}`, [semantic.deep, ramp[400]]);
+    surfaces[hue] = themed(`bg-${hue}`, hueSurfaces(ramp));
+    surfaces[name] = {
+      soft: declare(`bg-${name}-soft`, [semantic.soft, tint(ramp[500], 0.18)]),
+    };
+    lines[hue] = themed(`line-${hue}`, hueLines(ramp));
+    text[hue] = {
+      500: ink,
+      600: ink,
+      ...themed(`fg-${hue}`, hueText(ramp)),
+    };
+    text[name] = { DEFAULT: ink, deep: ink };
+  }
+  surfaces.primary = themed("bg-primary", hueSurfaces(primary));
+  lines.primary = themed("line-primary", hueLines(primary));
+  text.primary = {
+    ...themed("fg-primary", hueText(primary)),
+    600: declare("fg-primary-600", [primary[600], primary[400]]),
+  };
+  text.ios = {
+    primary: text["ios-blue"].DEFAULT,
+    success: text["ios-green"].DEFAULT,
+    warning: text["ios-orange"].DEFAULT,
+    error: text["ios-red"].DEFAULT,
+    teal: text["ios-teal"].DEFAULT,
+  };
+
+  const alias = (table) => ({
+    ...table,
+    sky: table.blue,
+    emerald: table.green,
+    amber: table.orange,
+    yellow: table.orange,
+    cyan: table.teal,
+  });
+
+  // Accent as a fill, and as ink (links, selected text, focus rings).
+  declare("accent", [primary[accent], primary[accent]]);
+  declare("accent-hover", [primary[accent + 100], primary[accent + 100]]);
+  declare("accent-ink", [primary[accent], primary[400]]);
+
+  const shadow = {
+    sm: "var(--shadow-sm)",
+    card: "var(--shadow-card)",
+    float: "var(--shadow-float)",
+  };
+
+  return {
+    darkMode: "selector",
+    theme: {
+      extend: {
+        colors: { ...iosColors, primary },
+        backgroundColor: alias(surfaces),
+        textColor: alias(text),
+        borderColor: alias(lines),
+        ringColor: { DEFAULT: "rgb(var(--accent-ink) / <alpha-value>)" },
+        ringOffsetColor: { DEFAULT: "rgb(var(--bg-white))" },
+        boxShadow: {
+          "ios-sm": shadow.sm,
+          "ios-card": shadow.card,
+          "ios-float": shadow.float,
+          "card-sm": shadow.sm,
+          card: shadow.card,
+          "card-lg": shadow.float,
+          sm: shadow.sm,
+          DEFAULT: shadow.sm,
+          md: shadow.card,
+          lg: shadow.float,
+          xl: shadow.float,
+          "2xl": shadow.float,
+        },
+        borderRadius: { md: "0.75rem", lg: "0.75rem" },
+        fontFamily: {
+          sans: [
+            "-apple-system",
+            "BlinkMacSystemFont",
+            '"Segoe UI"',
+            "Roboto",
+            '"Helvetica Neue"',
+            "sans-serif",
+          ],
+          mono: ["ui-monospace", '"SF Mono"', "Menlo", "Consolas", "monospace"],
+        },
+      },
+    },
+    plugins: [
+      ({ addBase }) =>
+        addBase({
+          ":root": {
+            ...themes.light,
+            // Capped at 8% opacity: DESIGN.md "Elevation & Depth".
+            "--shadow-sm": "0 2px 8px rgb(0 0 0 / 4%)",
+            "--shadow-card": "0 4px 16px rgb(0 0 0 / 6%)",
+            "--shadow-float": "0 8px 30px rgb(0 0 0 / 8%)",
+            "color-scheme": "light",
+          },
+          // Paper is white, so printing always uses the light theme.
+          "@media screen": {
+            ".dark": {
+              ...themes.dark,
+              // A shadow cannot show on black; surfaces separate by lightness.
+              "--shadow-sm": "0 0 #0000",
+              "--shadow-card": "0 0 #0000",
+              "--shadow-float":
+                "0 0 0 1px rgb(255 255 255 / 6%), 0 12px 32px rgb(0 0 0 / 50%)",
+              "color-scheme": "dark",
+            },
+          },
+        }),
+    ],
+  };
+}

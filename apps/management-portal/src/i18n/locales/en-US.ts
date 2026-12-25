@@ -28,6 +28,7 @@ const enUS: Messages = {
   },
 
   layout: {
+    logout: "Sign out",
     managementPortal: "Management Portal",
     version: "Version {version}",
   },

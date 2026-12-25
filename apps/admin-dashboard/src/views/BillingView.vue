@@ -350,7 +350,7 @@ import {
   type PlanOption,
   type PlanOverview,
 } from "@/services/planService";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { extractApiErrorCode, markErrorHandled } from "@/utils/errorHandler";
 import { plansGuideUrl } from "@/utils/guideLinks";
 import { useAuthStore } from "@/stores/auth";

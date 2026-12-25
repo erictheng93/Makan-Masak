@@ -426,7 +426,7 @@ import { toLocalDateStr } from "@/utils/dateUtils";
 import { ref, computed, watch } from "vue";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import type { EmployeeSchedule } from "@/types/scheduling";
 import { toCsv } from "@/utils/csv";

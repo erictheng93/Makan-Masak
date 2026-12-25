@@ -325,7 +325,7 @@
           <button
             v-if="canCancelOrder"
             class="w-full bg-ios-red/10 text-ios-red font-semibold py-3.5 px-4 rounded-full active:bg-ios-red/20 active:scale-[0.98] transition-transform duration-150"
-            @click="showCancelConfirmation = true"
+            @click="handleCancelOrder"
           >
             {{ t("orderTracking.cancelOrder") }}
           </button>
@@ -341,18 +341,6 @@
         </div>
       </div>
     </main>
-
-    <!-- 取消訂單確認對話框 -->
-    <ConfirmationModal
-      :show="showCancelConfirmation"
-      :title="t('orderTracking.confirmCancel')"
-      :message="t('orderTracking.confirmCancelMessage')"
-      :confirm-text="t('orderTracking.confirmCancelBtn')"
-      :cancel-text="t('orderTracking.keepOrder')"
-      :is-destructive="true"
-      @confirm="handleCancelOrder"
-      @cancel="showCancelConfirmation = false"
-    />
 
     <!-- 即時連接狀態指示器 -->
     <div
@@ -371,7 +359,7 @@
 
 <script setup lang="ts">
 import { getGuestOrderToken } from "@/utils/guest-order-tokens";
-import { ref, computed, onMounted, onUnmounted, watch } from "vue";
+import { computed, onMounted, onUnmounted, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { useToast } from "vue-toastification";
@@ -379,7 +367,7 @@ import { useWebSocket } from "@/composables/useWebSocket";
 import { useI18n } from "@/composables/useI18n";
 import TimelineItem from "@/components/TimelineItem.vue";
 import OrderItemCard from "@/components/OrderItemCard.vue";
-import ConfirmationModal from "@/components/ConfirmationModal.vue";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import OrderReviewSection from "@/components/reviews/OrderReviewSection.vue";
 import { orderApi } from "@/services/orderApi";
 import { hasCustomerAccessToken } from "@/services/customerAccessToken";
@@ -414,7 +402,7 @@ const { t, tWithParams } = useI18n();
 const { formatPrice } = useCurrency(() => order.value?.currency);
 const queryClient = useQueryClient();
 
-const showCancelConfirmation = ref(false);
+const { confirm } = useConfirmModal();
 const menuReturnRoute = computed(() =>
   props.isShopOrder
     ? `/restaurant/${props.restaurantId}/shop/menu`
@@ -820,9 +808,14 @@ const getConnectionMessage = (status: string) => {
   return messages[status] || t("orderTracking.connectionUnknown");
 };
 
-const handleCancelOrder = () => {
-  showCancelConfirmation.value = false;
-  cancelOrder();
+const handleCancelOrder = async () => {
+  const confirmed = await confirm({
+    title: t("orderTracking.confirmCancel"),
+    message: t("orderTracking.confirmCancelMessage"),
+    confirmLabel: t("orderTracking.confirmCancelBtn"),
+    cancelLabel: t("orderTracking.keepOrder"),
+  });
+  if (confirmed) cancelOrder();
 };
 
 onMounted(() => {

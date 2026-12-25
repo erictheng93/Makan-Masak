@@ -5,9 +5,6 @@
   >
     <!-- Kitchen Header (fixed top) -->
     <KitchenHeader
-      :restaurant-name="restaurantName"
-      :stats="stats"
-      :connection-status="realtimeConnectionStatus"
       :is-connected="isRealtimeConnected"
       :view-mode="viewMode"
       @logout="handleLogout"
@@ -193,10 +190,6 @@ const showDetailsModal = ref(false);
 const viewMode = ref<"kanban" | "grid">("kanban");
 
 // Computed
-const restaurantName = computed(
-  () => authStore.user?.name || t("kitchen.systemName"),
-);
-
 const {
   orders,
   stats,

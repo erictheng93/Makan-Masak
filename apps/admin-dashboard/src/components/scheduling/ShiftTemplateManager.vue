@@ -184,7 +184,7 @@
 import { ref, reactive } from "vue";
 import { X, Pencil, Trash2 } from "lucide-vue-next";
 import { useToast } from "vue-toastification";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { schedulingService } from "@/services/schedulingService";
 import type { ShiftTemplate } from "@/types/scheduling";
 import { t } from "@/i18n";

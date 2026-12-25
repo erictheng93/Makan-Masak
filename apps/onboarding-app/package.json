@@ -18,6 +18,7 @@
   "dependencies": {
     "@heroicons/vue": "^2.0.0",
     "@makanmasak/i18n": "workspace:*",
+    "@makanmasak/shared": "workspace:*",
     "@makanmasak/shared-types": "workspace:*",
     "@makanmasak/utils": "workspace:*",
     "@tailwindcss/forms": "^0.5.0",

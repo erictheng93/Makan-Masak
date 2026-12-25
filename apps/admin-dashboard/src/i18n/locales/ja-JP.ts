@@ -1723,6 +1723,7 @@ const jaJP: Messages = {
       noRestaurant: "店舗未選択",
     },
     userMenu: {
+      label: "アカウントメニュー",
       logout: "ログアウト",
     },
     breadcrumb: {
@@ -2296,6 +2297,17 @@ const jaJP: Messages = {
   },
 
   nav: {
+    groups: {
+      platform: "プラットフォーム管理",
+      operations: "営業",
+      menu: "メニューと在庫",
+      customers: "お客様",
+      reports: "レポート",
+      team: "チーム",
+      system: "設定と請求",
+    },
+    managingRestaurant: "{name} を管理中",
+    exitRestaurant: "この店舗を離れる",
     dailyPnl: "日次損益",
     reviews: "レビュー",
     broadcasts: "プッシュ通知",
@@ -3092,19 +3104,14 @@ const jaJP: Messages = {
     fetchError: "ダッシュボードデータのロードに失敗しました",
   },
   notification: {
+    newOrder: "新しい注文",
+    orderReady: "提供できる注文があります",
     title: "通知",
     markAllRead: "すべて既読",
     clearAll: "すべてクリア",
     noNotifications: "新しい通知はありません",
     orderBadge: "注文 #{orderNumber}",
     tableBadge: "テーブル {tableNumber}",
-    startDelivery: "配膳開始",
-    prioritize: "優先処理",
-    markRead: "既読にする",
-    totalCount: "合計 {count} 件の通知",
-    viewAll: "すべて表示 →",
-    clearConfirm: "すべての通知をクリアしますか？",
-    prioritized: "注文を優先処理に設定しました",
     justNow: "たった今",
     minutesAgo: "{count}分前",
     hoursAgo: "{count}時間前",

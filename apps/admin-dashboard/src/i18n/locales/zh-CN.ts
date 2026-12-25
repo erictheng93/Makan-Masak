@@ -1695,6 +1695,7 @@ const zhCN: Messages = {
       noRestaurant: "未选择餐厅",
     },
     userMenu: {
+      label: "账号菜单",
       logout: "退出登录",
     },
     breadcrumb: {
@@ -2250,6 +2251,17 @@ const zhCN: Messages = {
   },
 
   nav: {
+    groups: {
+      platform: "平台管理",
+      operations: "运营",
+      menu: "菜单与库存",
+      customers: "顾客",
+      reports: "报表",
+      team: "团队",
+      system: "设置与账务",
+    },
+    managingRestaurant: "正在管理：{name}",
+    exitRestaurant: "离开此餐厅",
     dailyPnl: "日账损益表",
     reviews: "顾客评价",
     broadcasts: "推送消息",
@@ -3020,19 +3032,14 @@ const zhCN: Messages = {
     },
   },
   notification: {
+    newOrder: "新订单",
+    orderReady: "订单可以出餐了",
     title: "通知",
     markAllRead: "全部已读",
     clearAll: "清除所有",
     noNotifications: "没有新通知",
     orderBadge: "订单 #{orderNumber}",
     tableBadge: "桌号 {tableNumber}",
-    startDelivery: "开始配送",
-    prioritize: "优先处理",
-    markRead: "标记已读",
-    totalCount: "共 {count} 条通知",
-    viewAll: "查看全部 →",
-    clearConfirm: "确定要清除所有通知吗？",
-    prioritized: "已将订单标记为优先处理",
     justNow: "刚刚",
     minutesAgo: "{count}分钟前",
     hoursAgo: "{count}小时前",

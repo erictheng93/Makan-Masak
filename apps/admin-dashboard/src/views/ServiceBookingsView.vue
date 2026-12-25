@@ -237,7 +237,7 @@
 <script setup lang="ts">
 import { toLocalDateStr } from "@/utils/dateUtils";
 import { onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
 import { useI18n } from "@/i18n";

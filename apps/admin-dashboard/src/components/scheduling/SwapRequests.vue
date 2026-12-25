@@ -311,7 +311,7 @@
 <script setup lang="ts">
 import { ref, computed, type Component } from "vue";
 import { useI18n } from "@/i18n";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import type { SwapRequest } from "@/types/scheduling";
 

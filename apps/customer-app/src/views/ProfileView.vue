@@ -326,7 +326,7 @@ import { useAuthStore } from "@/stores/auth";
 import { customerOrderApi } from "@/services/customerOrderApi";
 import { customerIdentityApi } from "@/services/customerIdentityApi";
 import { useI18n } from "@/composables/useI18n";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import FollowingList from "@/components/follow/FollowingList.vue";
 import FavoriteDishesList from "@/components/follow/FavoriteDishesList.vue";
 import NotificationSettingsCard from "@/components/settings/NotificationSettingsCard.vue";

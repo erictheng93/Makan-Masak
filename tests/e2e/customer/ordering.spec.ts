@@ -106,10 +106,9 @@ test.describe("點餐主流程 (real API)", () => {
       // 09-15 C8: the switcher lived only on HomeView, which a QR diner never
       // reaches. It is found here by its accessible name, as a screen reader
       // would find it.
-      const switcher = page.getByRole("button", { name: /^語言/ });
-      await switcher.click();
-      await expect(switcher).toHaveAttribute("aria-expanded", "true");
-      await page.getByRole("button", { name: /English/ }).click();
+      await page
+        .getByRole("combobox", { name: "語言" })
+        .selectOption({ label: "English" });
 
       await expect(
         page.getByText(`Table Number ${table.number}`),
@@ -122,8 +121,8 @@ test.describe("點餐主流程 (real API)", () => {
         page.getByText(`Table Number ${table.number}`),
       ).toBeVisible();
       await expect(
-        page.getByRole("button", { name: /^Language/ }),
-      ).toBeVisible();
+        page.getByRole("combobox", { name: "Language" }),
+      ).toBeAttached();
       await assertNoOverlayError(page);
     } finally {
       await context.close();

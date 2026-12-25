@@ -604,7 +604,7 @@ import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { api, unwrapApiList } from "@/services/api";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import { useAuthStore } from "@/stores/auth";

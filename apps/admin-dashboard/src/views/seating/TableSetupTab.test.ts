@@ -49,7 +49,7 @@ vi.mock("vue-toastification", () => ({
   useToast: () => toastMock,
 }));
 
-vi.mock("@/composables/useConfirmModal", () => ({
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
   useConfirmModal: () => ({ confirm: confirmMock }),
 }));
 

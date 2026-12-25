@@ -10,6 +10,7 @@ import {
   configureModuleAccess,
   useModuleAccessStore,
 } from "@makanmasak/shared/stores/moduleAccess";
+import { initTheme } from "@makanmasak/shared/composables/useTheme";
 import { resolveApiBase } from "@/services/api";
 import { getAuthToken } from "@/utils/authTokenProvider";
 import Toast from "vue-toastification";
@@ -17,6 +18,7 @@ import "vue-toastification/dist/index.css";
 import "./assets/css/main.css";
 
 async function bootstrap() {
+  initTheme();
   const translations = initI18n();
 
   // The shared store defaults to a same-origin base, which is only correct in

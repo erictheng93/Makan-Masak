@@ -1,37 +1,43 @@
 <template>
   <aside
-    class="bg-white shrink-0 border-r border-ios-separator transition-[width,transform] duration-300"
+    class="flex shrink-0 flex-col bg-white transition-[width,transform,visibility] duration-200"
     :class="[
-      isCollapsed ? 'w-16' : 'w-64',
+      isCollapsed ? 'w-[4.25rem]' : 'w-64',
       isMobile ? 'fixed inset-y-0 left-0 z-40' : '',
-      isMobile && isCollapsed ? '-translate-x-full' : 'translate-x-0',
+      isMobile && isCollapsed ? 'invisible -translate-x-full' : '',
     ]"
   >
-    <div class="flex flex-col h-full">
-      <!-- Logo -->
-      <div class="flex items-center h-16 px-4 border-b border-gray-200">
-        <div class="flex items-center space-x-3">
-          <div
-            class="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center"
-          >
-            <span class="text-white font-bold text-sm">M</span>
-          </div>
-          <div v-if="!isCollapsed" class="font-semibold text-gray-900">
-            MakanMasak
-          </div>
-        </div>
-      </div>
+    <div class="flex h-16 shrink-0 items-center gap-3 px-4">
+      <BrandMark class="h-9 w-9 shrink-0" />
+      <span v-if="!isCollapsed" class="text-[1.0625rem] font-bold">
+        MakanMasak
+      </span>
+    </div>
 
-      <!-- Navigation -->
-      <nav class="flex-1 px-3 py-5 space-y-1 overflow-y-auto">
-        <template v-for="item in navigationItems" :key="item.name">
-          <div
-            v-if="item.showRestaurantSectionLabel && !isCollapsed"
-            class="px-3 pt-3 pb-1 text-xs font-medium uppercase tracking-wide text-ios-text/70"
-            data-testid="restaurant-section-label"
-          >
-            {{ t("nav.restaurantManagement") }}
-          </div>
+    <nav ref="nav" class="flex-1 overflow-y-auto px-3 pb-6">
+      <!-- Grouped, with the daily work open: every entry in one list is longer
+           than the screen, so what people need most scrolled out of view. -->
+      <component
+        :is="group.label ? 'details' : 'div'"
+        v-for="group in navigationGroups"
+        :key="group.id"
+        :data-testid="`nav-group-${group.id}`"
+        :open="group.label ? isCollapsed || isGroupOpen(group) : undefined"
+        class="mt-1"
+      >
+        <summary
+          v-if="group.label"
+          class="ui-nav-heading"
+          :class="{ 'sr-only': isCollapsed }"
+          :data-testid="
+            group.id === 'shop' ? 'restaurant-section-label' : undefined
+          "
+          @click.prevent="toggleGroup(group)"
+        >
+          {{ group.label }}
+          <ChevronDown class="h-4 w-4" />
+        </summary>
+        <template v-for="item in group.items" :key="item.name">
           <!-- An unlaunched feature is shown, greyed and inert, rather than
                hidden: hiding it makes the product look smaller than it is,
                while linking to it leads to a screen whose requests the API
@@ -42,59 +48,37 @@
             data-disabled="true"
             :title="t('nav.featureUnavailable')"
             aria-disabled="true"
-            class="flex items-center min-h-11 px-3 py-2.5 rounded-xl text-sm font-medium text-ios-text/70 cursor-not-allowed select-none"
+            class="ui-nav-item"
           >
-            <component :is="item.icon" class="w-5 h-5 flex-shrink-0" />
-            <span v-if="!isCollapsed" class="ml-3">{{ item.label }}</span>
-            <span v-if="!isCollapsed" class="ml-auto text-xs">{{
-              t("nav.featureUnavailable")
-            }}</span>
+            <component :is="item.icon" />
+            <template v-if="!isCollapsed">
+              {{ item.label }}
+              <span class="ml-auto text-xs">
+                {{ t("nav.featureUnavailable") }}
+              </span>
+            </template>
           </span>
-          <ModuleGate v-else-if="item.module" :module="item.module">
-            <component
-              :is="'router-link'"
-              :to="item.path"
-              :data-testid="`nav-item-${item.name}`"
-              class="flex items-center min-h-11 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
-              :class="[
-                isActiveRoute(item.path)
-                  ? 'bg-primary-50 text-primary-700 font-semibold'
-                  : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900',
-              ]"
-              @click="emit('navigate')"
-              @mouseenter="prefetchRoute(router, item.path)"
-              @focus="prefetchRoute(router, item.path)"
-            >
-              <component :is="item.icon" class="w-5 h-5 flex-shrink-0" />
-              <span v-if="!isCollapsed" class="ml-3">{{ item.label }}</span>
-            </component>
-            <template #fallback><span /></template>
-            <template #loading><span /></template>
-          </ModuleGate>
-          <component
-            :is="'router-link'"
+          <router-link
             v-else
             :to="item.path"
             :data-testid="`nav-item-${item.name}`"
-            class="flex items-center min-h-11 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
-            :class="[
-              isActiveRoute(item.path)
-                ? 'bg-primary-50 text-primary-700 font-semibold'
-                : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900',
-            ]"
+            class="ui-nav-item"
+            :aria-current="isActiveRoute(item.path) ? 'page' : undefined"
+            :aria-label="isCollapsed ? item.label : undefined"
+            :title="isCollapsed ? item.label : undefined"
             @click="emit('navigate')"
             @mouseenter="prefetchRoute(router, item.path)"
             @focus="prefetchRoute(router, item.path)"
           >
-            <component :is="item.icon" class="w-5 h-5 flex-shrink-0" />
-            <span v-if="!isCollapsed" class="ml-3">{{ item.label }}</span>
+            <component :is="item.icon" />
+            <template v-if="!isCollapsed">{{ item.label }}</template>
             <span
               v-if="
                 item.name === 'platform-onboarding' &&
                 submittedApplicationCount > 0
               "
               data-testid="submitted-applications-badge"
-              class="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-primary-600 px-1.5 py-0.5 text-xs font-semibold text-white"
+              class="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-primary-600 px-1.5 text-xs font-semibold leading-5 text-white"
               :aria-label="
                 t('platformOnboarding.badgeAriaLabel', {
                   count: submittedApplicationCount,
@@ -102,43 +86,32 @@
               "
               >{{ submittedApplicationCount }}</span
             >
-          </component>
+          </router-link>
         </template>
-        <p
-          v-if="needsRestaurantContext && !isCollapsed"
-          class="px-3 pt-2 text-xs leading-5 text-gray-500"
-          role="status"
-          data-testid="restaurant-context-hint"
-        >
-          {{ t("nav.selectRestaurantFirst") }} ·
-          {{ t("nav.restaurantContextHint") }}
-        </p>
-      </nav>
-
-      <!-- User Info -->
-      <div class="px-4 py-4 border-t border-gray-200">
-        <div class="flex items-center">
-          <div
-            class="w-8 h-8 bg-gray-300 rounded-full flex items-center justify-center"
-          >
-            <User class="w-4 h-4 text-gray-600" />
-          </div>
-          <div v-if="!isCollapsed" class="ml-3">
-            <div class="text-sm font-medium text-gray-900">
-              {{ user?.username }}
-            </div>
-            <div class="text-xs text-gray-500">
-              {{ getRoleLabel(user?.role) }}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+      </component>
+      <p
+        v-if="needsRestaurantContext && !isCollapsed"
+        class="px-3 pt-4 text-xs leading-5 text-ios-secondary"
+        role="status"
+        data-testid="restaurant-context-hint"
+      >
+        {{ t("nav.selectRestaurantFirst") }} ·
+        {{ t("nav.restaurantContextHint") }}
+      </p>
+    </nav>
   </aside>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, type Component } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+  type Component,
+} from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
   idlePrefetchPaths,
@@ -152,7 +125,8 @@ import {
   useFeatureAvailability,
   type UnlaunchedFeature,
 } from "@/composables/useFeatureAvailability";
-import ModuleGate from "@makanmasak/shared/components/ModuleGate.vue";
+import BrandMark from "@makanmasak/shared/components/BrandMark.vue";
+import { useModuleAccess } from "@makanmasak/shared/composables/useModuleAccess";
 import type { ModuleKey } from "@makanmasak/shared/types/module-access";
 import {
   onboardingApplicationsService,
@@ -168,7 +142,6 @@ import {
   BarChart3,
   Calculator,
   Settings,
-  User,
   CreditCard,
   Ticket as TicketIcon,
   Sparkles,
@@ -194,6 +167,8 @@ import {
   Megaphone,
   Layers,
   History,
+  ChevronDown,
+  ListChecks,
 } from "lucide-vue-next";
 
 interface Props {
@@ -212,8 +187,8 @@ const router = useRouter();
 const authStore = useAuthStore();
 const { t } = useI18n();
 const { isDisabled } = useFeatureAvailability();
+const { hasModule, isLoaded: modulesLoaded } = useModuleAccess();
 
-const user = computed(() => authStore.user);
 const submittedApplicationCount = ref(0);
 
 async function loadSubmittedApplicationCount() {
@@ -234,6 +209,16 @@ async function loadSubmittedApplicationCount() {
   }
 }
 
+type GroupId =
+  | "platform"
+  | "shop"
+  | "operations"
+  | "menu"
+  | "customers"
+  | "reports"
+  | "team"
+  | "system";
+
 // Platform-level routes that don't require restaurant context
 const platformItemNames = new Set([
   "platform",
@@ -251,22 +236,20 @@ const needsRestaurantContext = computed(
   () => authStore.isAdminRole && !authStore.hasRestaurantContext,
 );
 
-const shouldShowRestaurantSectionLabel = computed(
-  () => authStore.isAdminRole && authStore.hasRestaurantContext,
-);
+interface NavigationItem {
+  name: string;
+  path: string;
+  label: string;
+  icon: Component;
+  visible: boolean;
+  module?: ModuleKey;
+  /** Set when this entry leads to a built-but-unlaunched feature. */
+  feature?: UnlaunchedFeature;
+  group: GroupId;
+}
 
 const navigationItems = computed(() => {
-  const items: Array<{
-    name: string;
-    path: string;
-    label: string;
-    icon: Component;
-    visible: boolean;
-    module?: ModuleKey;
-    /** Set when this entry leads to a built-but-unlaunched feature. */
-    feature?: UnlaunchedFeature;
-    section: "platform" | "restaurant";
-  }> = [
+  const items: NavigationItem[] = [
     // Platform Overview (admin-only, always at top)
     {
       name: "platform",
@@ -274,7 +257,7 @@ const navigationItems = computed(() => {
       label: t("nav.platform"),
       icon: Globe,
       visible: authStore.isAdminRole,
-      section: "platform",
+      group: "platform",
     },
     {
       name: "platform-markets",
@@ -282,7 +265,7 @@ const navigationItems = computed(() => {
       label: t("pages.platformMarkets"),
       icon: MapPinned,
       visible: authStore.isAdminRole,
-      section: "platform",
+      group: "platform",
     },
     {
       name: "platform-market-checkouts",
@@ -290,7 +273,7 @@ const navigationItems = computed(() => {
       label: t("pages.platformMarketCheckouts"),
       icon: ReceiptText,
       visible: authStore.isAdminRole,
-      section: "platform",
+      group: "platform",
       feature: "marketCheckouts",
     },
     {
@@ -299,7 +282,7 @@ const navigationItems = computed(() => {
       label: t("nav.platformCustomers"),
       icon: UsersRound,
       visible: authStore.isAdminRole,
-      section: "platform",
+      group: "platform",
     },
     {
       name: "platform-onboarding",
@@ -307,7 +290,7 @@ const navigationItems = computed(() => {
       label: t("pages.platformOnboarding"),
       icon: UserPlus,
       visible: authStore.isAdminRole,
-      section: "platform",
+      group: "platform",
     },
     {
       name: "dashboard",
@@ -315,7 +298,7 @@ const navigationItems = computed(() => {
       label: t("nav.dashboard"),
       icon: Home,
       visible: true,
-      section: "restaurant",
+      group: "shop",
     },
     {
       name: "owner-overview",
@@ -323,7 +306,7 @@ const navigationItems = computed(() => {
       label: t("nav.ownerOverview"),
       icon: Crown,
       visible: authStore.canAccessOwnerDashboard,
-      section: "restaurant",
+      group: "shop",
     },
     {
       name: "pos",
@@ -335,7 +318,7 @@ const navigationItems = computed(() => {
         UserRole.OWNER,
         UserRole.CASHIER,
       ]),
-      section: "restaurant",
+      group: "operations",
     },
     {
       name: "print-agents",
@@ -347,7 +330,7 @@ const navigationItems = computed(() => {
         UserRole.OWNER,
         UserRole.CASHIER,
       ]),
-      section: "restaurant",
+      group: "system",
     },
     {
       name: "orders",
@@ -355,7 +338,7 @@ const navigationItems = computed(() => {
       label: t("nav.orders"),
       icon: ShoppingCart,
       visible: authStore.canManageOrders,
-      section: "restaurant",
+      group: "operations",
     },
     {
       name: "menu",
@@ -363,15 +346,15 @@ const navigationItems = computed(() => {
       label: t("nav.menu"),
       icon: Menu,
       visible: authStore.canManageMenu,
-      section: "restaurant",
+      group: "menu",
     },
     {
       name: "menu-option-groups",
       path: "/dashboard/menu/option-groups",
       label: t("nav.menuOptionGroups"),
-      icon: Menu,
+      icon: ListChecks,
       visible: authStore.canManageMenu,
-      section: "restaurant",
+      group: "menu",
     },
     {
       name: "seating",
@@ -384,7 +367,7 @@ const navigationItems = computed(() => {
         UserRole.SERVICE,
         UserRole.CASHIER,
       ]),
-      section: "restaurant",
+      group: "operations",
     },
     {
       // Every staff role, not just managers — it only ever shows the signed-in
@@ -395,7 +378,7 @@ const navigationItems = computed(() => {
       icon: CalendarClock,
       visible: true,
       module: "staff_management",
-      section: "restaurant",
+      group: "team",
     },
     {
       // Same population and the same module as my-shifts: it only ever shows
@@ -406,7 +389,7 @@ const navigationItems = computed(() => {
       icon: CalendarOff,
       visible: true,
       module: "staff_management",
-      section: "restaurant",
+      group: "team",
     },
     {
       // Same population and the same module as my-shifts: it only ever clocks
@@ -417,7 +400,7 @@ const navigationItems = computed(() => {
       icon: Clock,
       visible: true,
       module: "staff_management",
-      section: "restaurant",
+      group: "team",
     },
     {
       name: "employees",
@@ -425,7 +408,7 @@ const navigationItems = computed(() => {
       label: t("nav.employees"),
       icon: Users,
       visible: authStore.canAccessAdminFeatures,
-      section: "restaurant",
+      group: "team",
     },
     {
       // /ingredients/* is gated on "inventory" in app-factory; matching the
@@ -436,7 +419,7 @@ const navigationItems = computed(() => {
       icon: Carrot,
       visible: authStore.canAccessAdminFeatures,
       module: "inventory",
-      section: "restaurant",
+      group: "menu",
     },
     {
       // The forecast page itself is gated per route -- demand is "analytics",
@@ -448,7 +431,7 @@ const navigationItems = computed(() => {
       icon: TrendingUp,
       visible: authStore.canAccessAdminFeatures,
       module: "analytics",
-      section: "restaurant",
+      group: "menu",
     },
     {
       name: "coupons",
@@ -457,7 +440,7 @@ const navigationItems = computed(() => {
       icon: TicketIcon,
       visible: authStore.canAccessAdminFeatures,
       module: "coupons",
-      section: "restaurant",
+      group: "customers",
     },
     {
       name: "members",
@@ -465,7 +448,7 @@ const navigationItems = computed(() => {
       label: t("nav.members"),
       icon: UserRound,
       visible: authStore.canAccessAdminFeatures,
-      section: "restaurant",
+      group: "customers",
     },
     {
       // Sits with the customer-facing group (優惠券 → 會員 → 顧客評價) rather
@@ -477,7 +460,7 @@ const navigationItems = computed(() => {
       label: t("nav.reviews"),
       icon: Star,
       visible: authStore.hasPermission([UserRole.ADMIN, UserRole.OWNER]),
-      section: "restaurant",
+      group: "customers",
     },
     {
       // Sits straight after 顧客評價: both are this shop's own diners, one
@@ -488,7 +471,7 @@ const navigationItems = computed(() => {
       label: t("nav.broadcasts"),
       icon: Megaphone,
       visible: authStore.hasPermission([UserRole.ADMIN, UserRole.OWNER]),
-      section: "restaurant",
+      group: "customers",
     },
     {
       name: "analytics",
@@ -497,7 +480,7 @@ const navigationItems = computed(() => {
       icon: BarChart3,
       visible: authStore.canAccessAdminFeatures,
       module: "analytics",
-      section: "restaurant",
+      group: "reports",
     },
     {
       name: "daily-pnl",
@@ -506,7 +489,7 @@ const navigationItems = computed(() => {
       icon: Calculator,
       visible: authStore.canAccessAdminFeatures,
       module: "analytics",
-      section: "restaurant",
+      group: "reports",
     },
     {
       name: "ai-analytics",
@@ -515,7 +498,7 @@ const navigationItems = computed(() => {
       icon: Sparkles,
       visible: authStore.canAccessAdminFeatures,
       module: "ai_analytics",
-      section: "restaurant",
+      group: "reports",
     },
     {
       name: "group-orders",
@@ -523,7 +506,7 @@ const navigationItems = computed(() => {
       label: t("nav.groupOrders"),
       icon: Users,
       visible: authStore.hasPermission([UserRole.ADMIN, UserRole.OWNER]),
-      section: "restaurant",
+      group: "operations",
     },
     {
       name: "service-bookings",
@@ -536,7 +519,7 @@ const navigationItems = computed(() => {
         UserRole.SERVICE,
         UserRole.CASHIER,
       ]),
-      section: "restaurant",
+      group: "operations",
     },
     {
       name: "account-management",
@@ -544,7 +527,7 @@ const navigationItems = computed(() => {
       label: t("nav.accountManagement"),
       icon: UserPlus,
       visible: authStore.isAdminRole,
-      section: "platform",
+      group: "platform",
     },
     {
       name: "subscriptions",
@@ -552,7 +535,7 @@ const navigationItems = computed(() => {
       label: t("pages.subscriptions"),
       icon: Layers,
       visible: authStore.isAdminRole,
-      section: "platform",
+      group: "platform",
     },
     {
       name: "feedback",
@@ -560,7 +543,7 @@ const navigationItems = computed(() => {
       label: t("nav.feedback"),
       icon: MessageSquare,
       visible: authStore.hasPermission([UserRole.ADMIN, UserRole.OWNER]),
-      section: "platform",
+      group: "system",
     },
     {
       name: "monitoring",
@@ -568,7 +551,7 @@ const navigationItems = computed(() => {
       label: t("nav.monitoring"),
       icon: Activity,
       visible: authStore.canAccessAdminFeatures,
-      section: "platform",
+      group: "system",
     },
     {
       name: "billing",
@@ -576,7 +559,7 @@ const navigationItems = computed(() => {
       label: t("nav.billing"),
       icon: Wallet,
       visible: authStore.hasPermission([UserRole.ADMIN, UserRole.OWNER]),
-      section: "platform",
+      group: "system",
     },
     {
       name: "audit-log",
@@ -584,7 +567,7 @@ const navigationItems = computed(() => {
       label: t("nav.auditLog"),
       icon: History,
       visible: authStore.hasPermission([UserRole.ADMIN, UserRole.OWNER]),
-      section: "restaurant",
+      group: "system",
     },
     {
       name: "settings",
@@ -592,34 +575,67 @@ const navigationItems = computed(() => {
       label: t("nav.settings"),
       icon: Settings,
       visible: authStore.canAccessAdminFeatures,
-      section: "platform",
+      group: "system",
     },
   ];
-
-  let restaurantSectionShown = false;
 
   return items
     .filter((item) => item.visible)
     .filter(
+      (item) => !item.module || (modulesLoaded.value && hasModule(item.module)),
+    )
+    .filter(
       (item) =>
         !needsRestaurantContext.value || platformItemNames.has(item.name),
-    )
-    .map((item) => {
-      const showRestaurantSectionLabel =
-        shouldShowRestaurantSectionLabel.value &&
-        item.section === "restaurant" &&
-        !restaurantSectionShown;
-
-      if (showRestaurantSectionLabel) {
-        restaurantSectionShown = true;
-      }
-
-      return {
-        ...item,
-        showRestaurantSectionLabel,
-      };
-    });
+    );
 });
+
+const navigationGroups = computed(() => {
+  const labels: Record<GroupId, string> = {
+    platform: t("nav.groups.platform"),
+    // Admins look at someone else's shop, so theirs is named.
+    shop: authStore.isAdminRole ? t("nav.restaurantManagement") : "",
+    operations: t("nav.groups.operations"),
+    menu: t("nav.groups.menu"),
+    customers: t("nav.groups.customers"),
+    reports: t("nav.groups.reports"),
+    team: t("nav.groups.team"),
+    system: t("nav.groups.system"),
+  };
+  return (Object.keys(labels) as GroupId[])
+    .map((id) => ({
+      id,
+      label: labels[id],
+      items: navigationItems.value.filter((item) => item.group === id),
+    }))
+    .filter(({ items }) => items.length > 0);
+});
+
+const OPEN_GROUPS_KEY = "admin_nav_open_groups";
+
+function savedOpenGroups(): string[] {
+  const daily = ["platform", "shop", "operations", "menu"];
+  try {
+    return JSON.parse(localStorage.getItem(OPEN_GROUPS_KEY) ?? "null") ?? daily;
+  } catch {
+    // Blocked storage or an unreadable value: fall back to the daily groups.
+    return daily;
+  }
+}
+
+const openGroups = ref(savedOpenGroups());
+const isGroupOpen = ({ id }: { id: GroupId }) => openGroups.value.includes(id);
+
+function toggleGroup(group: { id: GroupId }) {
+  openGroups.value = isGroupOpen(group)
+    ? openGroups.value.filter((id) => id !== group.id)
+    : [...openGroups.value, group.id];
+  try {
+    localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify(openGroups.value));
+  } catch {
+    // Storage can be blocked; the choice then lasts until the page reloads.
+  }
+}
 
 const submittedCountPoller = createVisibilityAwarePoller({
   intervalMs: ONBOARDING_POLL_INTERVAL_MS,
@@ -662,14 +678,22 @@ const isActiveRoute = (path: string) => {
   );
 };
 
-const getRoleLabel = (role?: UserRole) => {
-  const roleKeys: Record<number, string> = {
-    [UserRole.ADMIN]: "header.roles.admin",
-    [UserRole.OWNER]: "header.roles.owner",
-    [UserRole.CHEF]: "header.roles.chef",
-    [UserRole.SERVICE]: "header.roles.service",
-    [UserRole.CASHIER]: "header.roles.cashier",
-  };
-  return role !== undefined ? t(roleKeys[role]) : "";
-};
+const nav = ref<HTMLElement>();
+
+// Wherever a page was opened from, its entry is open and in view.
+watch(
+  () => [route.path, navigationItems.value.length],
+  async () => {
+    const active = navigationItems.value.find(({ path }) =>
+      isActiveRoute(path),
+    );
+    if (active && !openGroups.value.includes(active.group))
+      openGroups.value = [...openGroups.value, active.group];
+    await nextTick();
+    nav.value
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView?.({ block: "nearest" });
+  },
+  { immediate: true },
+);
 </script>

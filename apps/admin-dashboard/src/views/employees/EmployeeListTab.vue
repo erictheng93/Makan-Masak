@@ -359,7 +359,7 @@ import type { UserId } from "@/types/api-user";
 import { Search, Users, Clock, CalendarOff } from "lucide-vue-next";
 import EmployeeRowActions from "@/components/employees/EmployeeRowActions.vue";
 import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useAuthStore } from "@/stores/auth";
 
 const props = defineProps<{

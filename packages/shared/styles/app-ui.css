@@ -1,88 +1,415 @@
-/* Shared operational foundation. Workflow accents are supplied by each app. */
+/*
+ * Shared UI foundation for the five apps: controls, surfaces and page parts.
+ * Colours come from the preset in design-tokens.js, which switches them between
+ * light and dark; each app only supplies its accent there.
+ */
 :root {
-  --ui-ink: theme("colors.ios-text");
-  --ui-paper: theme("colors.ios-card");
-  --ui-canvas: theme("colors.ios-bg");
-  --ui-separator: theme("colors.ios-separator");
-  --ui-muted: color-mix(in srgb, var(--ui-ink) 70%, var(--ui-paper));
-  --ui-focus: theme("colors.blue.700");
+  --ui-ink: rgb(var(--fg-ios-text));
+  --ui-muted: rgb(var(--fg-ios-secondary));
+  --ui-faint: rgb(var(--fg-ios-tertiary));
+  --ui-canvas: rgb(var(--bg-ios-bg));
+  --ui-paper: rgb(var(--bg-white));
+  --ui-raised: rgb(var(--bg-ios-raised));
+  --ui-separator: rgb(var(--line-ios-separator));
+  /* Accent as a fill under white text, and as ink on a surface. */
+  --ui-accent: rgb(var(--accent));
+  --ui-accent-hover: rgb(var(--accent-hover));
+  --ui-accent-ink: rgb(var(--accent-ink));
+  --ui-accent-soft: rgb(var(--bg-primary-50));
+  /* Translucent greys, so one value works on the canvas, a card or a dialog. */
+  --ui-fill: rgb(120 120 128 / 12%);
+  --ui-fill-strong: rgb(120 120 128 / 22%);
+  --ui-field: #fff;
+  --ui-field-line: rgb(var(--line-gray-300));
+  --ui-selected: #fff;
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-body {
-  color: var(--ui-ink);
-  background: var(--ui-canvas);
+@media screen {
+  .dark {
+    --ui-fill: rgb(120 120 128 / 24%);
+    --ui-fill-strong: rgb(120 120 128 / 38%);
+    --ui-field: rgb(120 120 128 / 18%);
+    --ui-selected: #636366;
+  }
 }
 
-::selection {
-  color: theme("colors.blue.700");
-  background: theme("colors.blue.100");
-}
-
+/* Fingers and gloves need 44px whatever a utility class says. */
 html:root
   :where(
     button:not([role="switch"]),
     input[type="button"],
-    input[type="submit"]
+    input[type="submit"],
+    select
+  ),
+html:root
+  :where(
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"])
   ) {
   min-block-size: 44px;
+}
+
+html:root :where(button:not([role="switch"])) {
   min-inline-size: 44px;
   touch-action: manipulation;
 }
 
-html:root
-  :where(
-    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-    select
-  ) {
-  min-block-size: 44px;
-  max-inline-size: 100%;
-}
+@layer base {
+  body {
+    min-block-size: 100vh;
+    min-block-size: 100dvh;
+    color: var(--ui-ink);
+    background: var(--ui-canvas);
+  }
 
-/* Keep switch tracks compact while extending their clickable area to 44px. */
-:where(button[role="switch"]) {
-  position: relative;
-  touch-action: manipulation;
-}
+  ::selection {
+    background: rgb(var(--accent-ink) / 24%);
+  }
 
-:where(button[role="switch"])::before {
-  content: "";
-  position: absolute;
-  top: min(0px, calc((100% - 44px) / 2));
-  bottom: min(0px, calc((100% - 44px) / 2));
-  left: min(0px, calc((100% - 44px) / 2));
-  right: min(0px, calc((100% - 44px) / 2));
-}
+  a {
+    text-underline-offset: 0.2em;
+  }
 
-:root :where(button, input, select, textarea, a, summary):focus-visible {
-  outline: 3px solid var(--ui-focus);
-  outline-offset: 3px;
-}
+  /* One text field for every app; templates only place and size it. */
+  input:where(
+    :not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="color"],
+      [type="file"],
+      [type="button"],
+      [type="submit"]
+    )
+  ),
+  select,
+  textarea {
+    max-inline-size: 100%;
+    padding: 0.5rem 0.875rem;
+    color: var(--ui-ink);
+    /* iOS zooms the page when a field below 16px takes focus. */
+    font-size: 1rem;
+    line-height: 1.5rem;
+    background-color: var(--ui-field);
+    border: 1px solid var(--ui-field-line);
+    border-radius: 0.75rem;
+    transition:
+      border-color 0.2s,
+      box-shadow 0.2s;
+  }
 
-:where(input, textarea) {
-  caret-color: var(--ui-accent, var(--ui-focus));
-}
+  @media (min-width: 640px) {
+    input,
+    select,
+    textarea {
+      font-size: 0.875rem;
+    }
+  }
 
-:where(input, textarea)::placeholder {
-  color: var(--ui-muted);
-  opacity: 1;
-}
+  textarea {
+    min-block-size: 5rem;
+    line-height: 1.6;
+  }
 
-:where(button, input, select, textarea):disabled {
-  cursor: not-allowed;
-}
+  select:where(:not([multiple], [size])) {
+    appearance: none;
+    padding-inline-end: 2.25rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%238e8e93' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1rem;
+  }
 
-:where(a) {
-  text-underline-offset: 0.2em;
-}
+  /* The closed control is translucent in dark, its option list cannot be. */
+  option,
+  optgroup {
+    color: var(--ui-ink);
+    background: var(--ui-raised);
+  }
 
-:root .text-ios-secondary {
-  color: var(--ui-muted);
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--ui-faint);
+    opacity: 1;
+  }
+
+  input:where([type="checkbox"], [type="radio"], [type="range"]) {
+    accent-color: var(--ui-accent);
+  }
+
+  input:where([type="checkbox"], [type="radio"]) {
+    flex-shrink: 0;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
+
+  input[type="file"] {
+    padding-block: 0.375rem;
+    color: var(--ui-muted);
+    font-size: 0.875rem;
+  }
+
+  input::file-selector-button {
+    margin-inline-end: 0.75rem;
+    padding: 0.375rem 1rem;
+    color: var(--ui-ink);
+    font-weight: 600;
+    background: var(--ui-fill);
+    border: 0;
+    border-radius: 999px;
+  }
+
+  :where(button, a, summary, label, [tabindex], input):focus-visible {
+    outline: 2px solid var(--ui-accent-ink);
+    outline-offset: 2px;
+  }
+
+  input:where(:not([type="checkbox"], [type="radio"], [type="range"])):focus,
+  select:focus,
+  textarea:focus {
+    border-color: var(--ui-accent-ink);
+    outline: 3px solid rgb(var(--accent-ink) / 22%);
+    outline-offset: 0;
+  }
+
+  :where(input, select, textarea)[aria-invalid="true"] {
+    border-color: rgb(var(--fg-ios-red));
+  }
+
+  :where(button, input, select, textarea):disabled {
+    cursor: not-allowed;
+  }
+
+  :where(input, select, textarea):disabled {
+    opacity: 0.55;
+  }
 }
 
 @layer components {
+  /* Buttons ---------------------------------------------------------------- */
+  .btn,
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger,
+  .btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-block-size: 44px;
+    padding: 0.5rem 1.25rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+    text-align: center;
+    text-decoration: none;
+    border-radius: 999px;
+    cursor: pointer;
+    transition:
+      background-color 0.2s,
+      color 0.2s,
+      opacity 0.2s,
+      transform 0.15s ease-out;
+  }
+
+  .btn-primary {
+    color: #fff;
+    background: var(--ui-accent);
+  }
+
+  .btn-secondary {
+    color: var(--ui-ink);
+    background: var(--ui-fill);
+  }
+
+  .btn-danger {
+    color: #fff;
+    background: theme("colors.red.600");
+  }
+
+  .btn-ghost {
+    color: var(--ui-accent-ink);
+  }
+
+  @media (hover: hover) {
+    .btn-primary:hover {
+      background: var(--ui-accent-hover);
+    }
+
+    .btn-secondary:hover {
+      background: var(--ui-fill-strong);
+    }
+
+    .btn-danger:hover {
+      background: theme("colors.red.700");
+    }
+
+    .btn-ghost:hover {
+      background: var(--ui-fill);
+    }
+  }
+
+  :is(.btn, .btn-primary, .btn-secondary, .btn-danger, .btn-ghost):active {
+    transform: scale(0.97);
+  }
+
+  :is(.btn, .btn-primary, .btn-secondary, .btn-danger, .btn-ghost):is(
+    :disabled,
+    [aria-disabled="true"]
+  ) {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .btn-icon {
+    flex-shrink: 0;
+    inline-size: 44px;
+    padding: 0;
+    color: var(--ui-muted);
+  }
+
+  .btn-sm {
+    padding-inline: 0.875rem;
+    font-size: 0.8125rem;
+  }
+
+  .btn-lg {
+    min-block-size: 52px;
+    padding-inline: 1.75rem;
+    font-size: 1rem;
+  }
+
+  .ui-link {
+    color: var(--ui-accent-ink);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .ui-link:hover {
+    text-decoration: underline;
+  }
+
+  .ui-icon {
+    flex-shrink: 0;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* Fields ----------------------------------------------------------------- */
+  .input,
+  .form-input {
+    display: block;
+    inline-size: 100%;
+  }
+
+  .label,
+  .form-label {
+    display: block;
+    margin-block-end: 0.375rem;
+    color: var(--ui-ink);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+  }
+
+  .ui-field-error {
+    margin-block-start: 0.375rem;
+    color: rgb(var(--fg-ios-red));
+    font-size: 0.8125rem;
+  }
+
+  /* On/off switch: <input type="checkbox" role="switch" class="ui-switch"> */
+  input.ui-switch {
+    position: relative;
+    inline-size: 51px;
+    block-size: 31px;
+    appearance: none;
+    background: #8e8e93;
+    border: 0;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+  }
+
+  input.ui-switch::before {
+    content: "";
+    position: absolute;
+    inset-block-start: 2px;
+    inset-inline-start: 2px;
+    inline-size: 27px;
+    block-size: 27px;
+    background: #fff;
+    border-radius: 50%;
+    box-shadow: 0 2px 6px rgb(0 0 0 / 20%);
+    transition: transform 0.2s ease-out;
+  }
+
+  /* The track is 31px tall; taps count across the usual 44px. */
+  input.ui-switch::after {
+    content: "";
+    position: absolute;
+    inset: -7px 0;
+  }
+
+  input.ui-switch:checked {
+    background: var(--ui-accent);
+  }
+
+  input.ui-switch:checked::before {
+    transform: translateX(20px);
+  }
+
+  /* Surfaces --------------------------------------------------------------- */
+  .card,
+  .ui-panel {
+    min-inline-size: 0;
+    background: var(--ui-paper);
+    border-radius: 1rem;
+    box-shadow: var(--shadow-card);
+  }
+
+  .badge {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.125rem 0.625rem;
+    color: var(--ui-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+    white-space: nowrap;
+    background: var(--ui-fill);
+    border-radius: 999px;
+  }
+
+  .badge-info {
+    color: rgb(var(--fg-ios-blue));
+    background: rgb(var(--bg-ios-blue-soft));
+  }
+
+  .badge-success {
+    color: rgb(var(--fg-ios-green));
+    background: rgb(var(--bg-ios-green-soft));
+  }
+
+  .badge-warning {
+    color: rgb(var(--fg-ios-orange));
+    background: rgb(var(--bg-ios-orange-soft));
+  }
+
+  .badge-danger {
+    color: rgb(var(--fg-ios-red));
+    background: rgb(var(--bg-ios-red-soft));
+  }
+
+  /* Page parts ------------------------------------------------------------- */
   .ui-page {
     min-inline-size: 0;
     inline-size: 100%;
@@ -91,9 +418,9 @@ html:root
   .ui-page-heading {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
-    gap: 1rem 1.5rem;
+    gap: 0.75rem 1.5rem;
     margin-block-end: 1.5rem;
   }
 
@@ -103,19 +430,26 @@ html:root
 
   .ui-page-heading > :where(div, section) {
     min-inline-size: 0;
+    max-inline-size: 100%;
   }
 
+  :where(h1, h2).ui-page-heading,
   .ui-page-heading :where(h1, h2) {
     color: var(--ui-ink);
-    letter-spacing: -0.025em;
-    line-height: 1.35;
+    font-size: 1.625rem;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
     text-wrap: balance;
     overflow-wrap: anywhere;
   }
 
   .ui-page-heading :where(p) {
     max-inline-size: 70ch;
-    line-height: 1.8;
+    margin-block-start: 0.25rem;
+    color: var(--ui-muted);
+    font-size: 0.875rem;
+    line-height: 1.6;
   }
 
   .ui-toolbar {
@@ -126,36 +460,144 @@ html:root
     min-inline-size: 0;
   }
 
-  .ui-toolbar > :where(div, label) {
+  .ui-toolbar > :where(div, label, section) {
     min-inline-size: 0;
   }
 
-  .ui-panel {
-    min-inline-size: 0;
-    background: var(--ui-paper);
-    border-radius: 1rem;
-    box-shadow: 0 4px 16px rgb(0 0 0 / 6%);
-  }
-
-  .ui-panel :where(h2, h3) {
-    color: var(--ui-ink);
-    letter-spacing: -0.015em;
-  }
-
+  /* Segmented control. Mark the current one with aria-selected, aria-pressed or
+     aria-current; the look follows the state people using a screen reader hear. */
   .ui-tabs {
     display: flex;
-    flex-wrap: nowrap;
-    min-inline-size: 0;
+    gap: 2px;
+    inline-size: fit-content;
     max-inline-size: 100%;
+    padding: 3px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    scroll-padding-inline: 0.5rem;
+    scrollbar-width: none;
+    background: var(--ui-fill);
+    border-radius: 999px;
   }
 
-  .ui-tabs > :where(a, button, label) {
+  .ui-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ui-tabs > * {
+    display: inline-flex;
     flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    padding: 0.375rem 1.125rem;
+    color: var(--ui-muted);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
     white-space: nowrap;
+    border-radius: 999px;
+    transition:
+      background-color 0.2s,
+      color 0.2s;
+  }
+
+  .ui-tabs > :where(a, label) {
     min-block-size: 44px;
+  }
+
+  .ui-tabs > *:hover {
+    color: var(--ui-ink);
+  }
+
+  .ui-tabs
+    > :is(
+      [aria-selected="true"],
+      [aria-pressed="true"],
+      [aria-current="page"]
+    ) {
+    color: var(--ui-ink);
+    font-weight: 600;
+    background: var(--ui-selected);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
+  }
+
+  /* App navigation and pop-up menus */
+  .ui-nav-item,
+  .ui-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    inline-size: 100%;
+    min-block-size: 44px;
+    padding: 0.5rem 0.75rem;
+    color: var(--ui-muted);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    text-align: start;
+    border-radius: 0.75rem;
+    transition:
+      background-color 0.15s,
+      color 0.15s;
+  }
+
+  .ui-menu-item {
+    color: var(--ui-ink);
+  }
+
+  :is(.ui-nav-item, .ui-menu-item) > :where(svg) {
+    flex-shrink: 0;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
+
+  :is(.ui-nav-item, .ui-menu-item):is(a, button):hover {
+    color: var(--ui-ink);
+    background: var(--ui-fill);
+  }
+
+  .ui-nav-item[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .ui-nav-item[aria-current="page"],
+  .ui-menu-item[aria-current="true"] {
+    color: var(--ui-accent-ink);
+    font-weight: 600;
+    background: var(--ui-accent-soft);
+  }
+
+  .ui-nav-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding: 0.75rem 0.75rem 0.25rem;
+    color: var(--ui-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .ui-nav-heading::-webkit-details-marker {
+    display: none;
+  }
+
+  .ui-nav-heading > :where(svg) {
+    transition: transform 0.2s ease-out;
+  }
+
+  details:not([open]) > .ui-nav-heading > :where(svg) {
+    transform: rotate(-90deg);
+  }
+
+  .ui-menu {
+    padding: 0.375rem;
+    background: var(--ui-raised);
+    border-radius: 1rem;
+    box-shadow: var(--shadow-float);
   }
 
   .ui-table-scroll {
@@ -163,83 +605,165 @@ html:root
     max-inline-size: 100%;
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    border-radius: 0.75rem;
   }
 
   .ui-table-scroll table {
     inline-size: 100%;
+    font-size: 0.875rem;
     text-align: start;
     font-variant-numeric: tabular-nums;
   }
 
-  .ui-table-scroll :where(th) {
+  .ui-table-scroll th {
     color: var(--ui-muted);
-    background: var(--ui-canvas);
+    font-size: 0.8125rem;
     font-weight: 500;
+    white-space: nowrap;
   }
 
   .ui-table-scroll :where(th, td) {
-    padding-block: 0.875rem;
+    padding: 0.75rem 1rem;
+    text-align: start;
     vertical-align: middle;
   }
 
+  .ui-table-scroll :where(thead, tbody tr:not(:last-child)) {
+    border-block-end: 1px solid var(--ui-separator);
+  }
+
+  .ui-table-scroll tbody tr {
+    transition: background-color 0.15s;
+  }
+
+  .ui-table-scroll tbody tr:hover {
+    background: rgb(120 120 128 / 6%);
+  }
+
+  /* Figures side by side in one surface. The numbers stay in ink; colour is
+     left for the ones that need attention. */
   .ui-stat-strip {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0;
-    padding-block: 1.25rem;
-    background: var(--ui-paper);
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: 1px;
+    overflow: hidden;
+    background: var(--ui-separator);
     border-radius: 1rem;
-    box-shadow: 0 4px 16px rgb(0 0 0 / 4%);
+    box-shadow: var(--shadow-card);
   }
 
   .ui-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
     min-inline-size: 0;
-    padding-inline: 1.5rem;
-    font-variant-numeric: tabular-nums;
+    padding: 1rem 1.25rem;
+    color: var(--ui-muted);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    background: var(--ui-paper);
   }
 
-  .ui-stat + .ui-stat {
-    border-inline-start: 1px solid var(--ui-separator);
+  .ui-stat-value {
+    color: var(--ui-ink);
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
   }
 
   .ui-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
     padding: 3rem 1.5rem;
     text-align: center;
   }
 
+  .ui-empty-state > :where(svg) {
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    margin-block-end: 0.25rem;
+    color: var(--ui-faint);
+  }
+
+  .ui-empty-state :where(h2, h3) {
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
+
   .ui-empty-state :where(p) {
-    max-inline-size: 65ch;
-    margin-inline: auto;
-    line-height: 1.8;
+    max-inline-size: 42ch;
+    color: var(--ui-muted);
+    font-size: 0.875rem;
+    line-height: 1.6;
   }
 
-  @media (max-width: 639px) {
-    .ui-page-heading {
-      gap: 1rem;
-    }
+  .ui-skeleton {
+    background: var(--ui-fill);
+    border-radius: 0.75rem;
+    animation: ui-skeleton 1.4s ease-in-out infinite alternate;
+  }
 
-    .ui-page-heading > :where(div, section) {
-      max-inline-size: 100%;
-    }
-
-    .ui-stat-strip {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      padding-block: 0;
-    }
-
-    .ui-stat {
-      padding: 1rem;
-    }
-
-    .ui-stat:nth-child(2n + 1) {
-      border-inline-start: 0;
-    }
-
-    .ui-stat:nth-child(n + 3) {
-      border-block-start: 1px solid var(--ui-separator);
+  @keyframes ui-skeleton {
+    to {
+      opacity: 0.45;
     }
   }
+}
+
+/* The two icon sets in use draw 2px and 1.5px lines; bring them together. */
+.lucide,
+svg[data-slot="icon"][stroke-width] {
+  stroke-width: 1.75;
+}
+
+/* Toasts: a raised card with a coloured icon, instead of a solid colour block. */
+.Vue-Toastification__container .Vue-Toastification__toast {
+  align-items: center;
+  min-block-size: 0;
+  padding: 0.875rem 1rem;
+  color: var(--ui-ink);
+  font-family: inherit;
+  background: var(--ui-raised);
+  border-radius: 1rem;
+  box-shadow: var(--shadow-float);
+}
+
+.Vue-Toastification__container .Vue-Toastification__toast-body {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.Vue-Toastification__container .Vue-Toastification__icon {
+  inline-size: 1.25rem;
+  margin-inline-end: 0.75rem;
+  color: rgb(var(--fg-ios-blue));
+}
+
+.Vue-Toastification__toast--success .Vue-Toastification__icon {
+  color: rgb(var(--fg-ios-green));
+}
+
+.Vue-Toastification__toast--warning .Vue-Toastification__icon {
+  color: rgb(var(--fg-ios-orange));
+}
+
+.Vue-Toastification__toast--error .Vue-Toastification__icon {
+  color: rgb(var(--fg-ios-red));
+}
+
+.Vue-Toastification__container .Vue-Toastification__close-button {
+  color: var(--ui-muted);
+  opacity: 1;
+}
+
+.Vue-Toastification__container .Vue-Toastification__progress-bar {
+  block-size: 2px;
+  background: var(--ui-fill-strong);
 }
 
 @media (prefers-reduced-motion: reduce) {

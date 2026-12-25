@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="visible"
-    class="mx-4 mt-4 flex items-center justify-between gap-3 rounded-2xl bg-ios-orange-soft px-5 py-3 text-sm text-ios-orange-deep"
+    class="mx-4 mt-2 sm:mx-6 flex items-center justify-between gap-3 rounded-2xl bg-ios-orange-soft px-5 py-3 text-sm text-ios-orange-deep"
     data-testid="trial-expired-banner"
   >
     <span>{{ t("billing.trialExpiredBanner") }}</span>
@@ -27,13 +27,14 @@
         :aria-label="t('common.close')"
         @click="dismissed = true"
       >
-        ✕
+        <X class="h-4 w-4" />
       </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { X } from "lucide-vue-next";
 import { computed, ref } from "vue";
 import { useModuleAccess } from "@makanmasak/shared/composables/useModuleAccess";
 import { useI18n } from "@/i18n";

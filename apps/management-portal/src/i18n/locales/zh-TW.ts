@@ -26,6 +26,7 @@ const zhTW = {
   },
 
   layout: {
+    logout: "登出",
     managementPortal: "管理平台",
     version: "版本 {version}",
   },

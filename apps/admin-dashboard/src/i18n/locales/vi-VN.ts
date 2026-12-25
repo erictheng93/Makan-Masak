@@ -1724,6 +1724,7 @@ const viVN: Messages = {
       noRestaurant: "Chọn nhà hàng",
     },
     userMenu: {
+      label: "Menu tài khoản",
       logout: "Đăng xuất",
     },
     breadcrumb: {
@@ -2294,6 +2295,17 @@ const viVN: Messages = {
   },
 
   nav: {
+    groups: {
+      platform: "Nền tảng",
+      operations: "Vận hành",
+      menu: "Thực đơn & kho",
+      customers: "Khách hàng",
+      reports: "Báo cáo",
+      team: "Nhân sự",
+      system: "Cài đặt & thanh toán",
+    },
+    managingRestaurant: "Đang quản lý: {name}",
+    exitRestaurant: "Thoát nhà hàng",
     dailyPnl: "Lãi lỗ theo ngày",
     reviews: "Đánh giá",
     broadcasts: "Tin đẩy",
@@ -3089,19 +3101,14 @@ const viVN: Messages = {
     fetchError: "Không tải được dữ liệu trang tổng quan",
   },
   notification: {
+    newOrder: "Đơn hàng mới",
+    orderReady: "Đơn hàng sẵn sàng phục vụ",
     title: "Thông báo",
     markAllRead: "Đánh dấu tất cả đã đọc",
     clearAll: "Xóa tất cả",
     noNotifications: "Không có thông báo mới",
     orderBadge: "Đơn hàng #{orderNumber}",
     tableBadge: "Bàn {tableNumber}",
-    startDelivery: "Bắt đầu phục vụ",
-    prioritize: "Ưu tiên xử lý",
-    markRead: "Đánh dấu đã đọc",
-    totalCount: "Tổng {count} thông báo",
-    viewAll: "Xem tất cả →",
-    clearConfirm: "Bạn có chắc chắn muốn xóa tất cả thông báo?",
-    prioritized: "Đã đánh dấu đơn hàng ưu tiên",
     justNow: "Vừa xong",
     minutesAgo: "{count} phút trước",
     hoursAgo: "{count} giờ trước",

@@ -230,7 +230,7 @@
 import { computed, ref, onBeforeUnmount, onMounted } from "vue";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useRouter, useRoute } from "vue-router";
 import { api, unwrapApiList, unwrapApiPayload } from "@/services/api";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";

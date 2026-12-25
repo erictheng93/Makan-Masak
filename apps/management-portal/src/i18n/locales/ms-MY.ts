@@ -109,6 +109,7 @@ const msMY: Messages = {
     title: "Pemantauan Kesihatan",
   },
   layout: {
+    logout: "Log keluar",
     managementPortal: "Portal Pengurusan",
     version: "Versi {version}",
   },

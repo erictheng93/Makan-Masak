@@ -29,6 +29,11 @@ vi.mock("./i18n", () => ({
   initI18n: vi.fn(async () => void events.push("i18n")),
 }));
 
+// It builds a ref, which the "vue" mock below does not have.
+vi.mock("@makanmasak/shared/composables/useTheme", () => ({
+  initTheme: vi.fn(),
+}));
+
 vi.mock("@/utils/errorHandler", () => ({
   setupGlobalErrorHandler: vi.fn(),
   errorHandler: { handleError: vi.fn() },

@@ -109,6 +109,7 @@ const viVN: Messages = {
     title: "Theo dõi sức khỏe",
   },
   layout: {
+    logout: "Đăng xuất",
     managementPortal: "Cổng thông tin quản lý",
     version: "Phiên bản {version}",
   },

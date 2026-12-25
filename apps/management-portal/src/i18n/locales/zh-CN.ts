@@ -109,6 +109,7 @@ const zhCN: Messages = {
     title: "健康监控",
   },
   layout: {
+    logout: "退出登录",
     managementPortal: "管理平台",
     version: "版本 {version}",
   },

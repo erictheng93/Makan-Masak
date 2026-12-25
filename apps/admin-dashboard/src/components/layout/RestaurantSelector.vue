@@ -1,70 +1,45 @@
 <template>
   <div v-if="authStore.isAdminRole" ref="selectorRef" class="relative">
     <button
-      class="flex items-center space-x-2 px-3 py-1.5 text-sm rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors"
+      type="button"
+      class="btn-secondary"
+      :aria-expanded="isOpen"
       @click="toggleDropdown"
     >
-      <Store class="w-4 h-4 text-gray-500" />
-      <span class="max-w-32 truncate text-gray-700">
+      <Store class="h-4 w-4 text-ios-secondary" />
+      <span class="max-w-32 truncate">
         {{ authStore.selectedRestaurantName || t("platform.selectRestaurant") }}
       </span>
-      <ChevronDown class="w-3 h-3 text-gray-400" />
+      <ChevronDown class="h-4 w-4 text-ios-secondary" />
     </button>
 
-    <div
-      v-if="isOpen"
-      class="absolute right-0 mt-2 w-72 bg-white rounded-lg shadow-lg border border-gray-200 z-50"
-    >
-      <!-- Search -->
-      <div class="p-2 border-b border-gray-100">
-        <input
-          v-model="searchText"
-          type="text"
-          :placeholder="t('platform.searchRestaurants')"
-          class="w-full px-3 py-1.5 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-primary-500"
-          @click.stop
-        />
-      </div>
-
-      <!-- Restaurant List -->
-      <div class="max-h-64 overflow-y-auto py-1">
-        <div
-          v-if="isLoadingList"
-          class="px-4 py-3 text-sm text-gray-500 text-center"
+    <div v-if="isOpen" class="ui-menu absolute right-0 z-50 mt-1 w-72">
+      <input
+        v-model="searchText"
+        type="search"
+        :aria-label="t('platform.searchRestaurants')"
+        :placeholder="t('platform.searchRestaurants')"
+        class="input mb-1.5"
+      />
+      <div class="max-h-72 overflow-y-auto">
+        <p
+          v-if="isLoadingList || filteredRestaurants.length === 0"
+          class="px-4 py-3 text-center text-sm text-ios-secondary"
         >
-          {{ t("platform.loading") }}
-        </div>
-        <div
-          v-else-if="filteredRestaurants.length === 0"
-          class="px-4 py-3 text-sm text-gray-500 text-center"
-        >
-          {{ t("platform.noResults") }}
-        </div>
+          {{ t(isLoadingList ? "platform.loading" : "platform.noResults") }}
+        </p>
         <button
           v-for="restaurant in filteredRestaurants"
+          v-else
           :key="restaurant.id"
-          class="w-full text-left px-4 py-2 text-sm hover:bg-gray-50 transition-colors flex items-center justify-between"
-          :class="{
-            'bg-primary-50': authStore.restaurantId === String(restaurant.id),
-          }"
+          type="button"
+          class="ui-menu-item justify-between"
+          :aria-current="authStore.restaurantId === String(restaurant.id)"
           @click="handleSelect(restaurant)"
         >
-          <span class="font-medium text-gray-900 truncate">{{
-            restaurant.name
-          }}</span>
-          <span
-            class="ml-2 flex-shrink-0 text-xs px-1.5 py-0.5 rounded-full"
-            :class="
-              restaurant.isActive !== false
-                ? 'bg-green-100 text-green-700'
-                : 'bg-gray-100 text-gray-500'
-            "
-          >
-            {{
-              restaurant.isActive !== false
-                ? t("platform.active")
-                : t("platform.inactive")
-            }}
+          <span class="truncate">{{ restaurant.name }}</span>
+          <span v-if="restaurant.isActive === false" class="badge">
+            {{ t("platform.inactive") }}
           </span>
         </button>
       </div>

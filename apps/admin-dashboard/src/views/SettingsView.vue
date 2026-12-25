@@ -1952,7 +1952,7 @@ import RestaurantServiceItemsManager from "@/components/settings/RestaurantServi
 import ServiceBookingSlotsManager from "@/components/settings/ServiceBookingSlotsManager.vue";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useAuthStore } from "@/stores/auth";
 import { api } from "@/services/api";
 import {

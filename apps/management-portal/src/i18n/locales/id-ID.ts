@@ -109,6 +109,7 @@ const idID: Messages = {
     title: "Pemantauan Kesehatan",
   },
   layout: {
+    logout: "Keluar",
     managementPortal: "Portal Manajemen",
     version: "Versi {version}",
   },

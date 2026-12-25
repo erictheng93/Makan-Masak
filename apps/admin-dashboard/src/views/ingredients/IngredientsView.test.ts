@@ -35,7 +35,7 @@ vi.mock("@/i18n", () => ({
 vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({ restaurantId: "restaurant-1" }),
 }));
-vi.mock("@/composables/useConfirmModal", () => ({
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
   useConfirmModal: () => ({ confirm: vi.fn() }),
 }));
 // Echo the fallback key so each test records which one its path uses — a key

@@ -20,7 +20,7 @@ vi.mock("@/composables/useDateFormatter", () => ({
   useDateFormatter: () => ({ formatDateTime: (v: string) => v }),
 }));
 const confirm = vi.hoisted(() => vi.fn());
-vi.mock("@/composables/useConfirmModal", () => ({
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
   useConfirmModal: () => ({ confirm }),
 }));
 

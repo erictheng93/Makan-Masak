@@ -176,7 +176,7 @@
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { XCircleIcon } from "@heroicons/vue/24/outline";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useI18n } from "@/composables/useI18n";
 import {
   isTerminalWaitingStatus,

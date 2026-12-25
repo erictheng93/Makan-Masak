@@ -31,7 +31,7 @@ vi.mock("@/stores/auth", () => ({
 vi.mock("@/composables/useCurrency", () => ({
   useCurrency: () => ({ formatPrice: (value: number) => `$${value}` }),
 }));
-vi.mock("@/composables/useConfirmModal", () => ({
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
   useConfirmModal: () => ({ confirm: confirmModal }),
 }));
 vi.mock("@/services/membersService", () => ({

@@ -304,7 +304,7 @@ import { fetchAllPages } from "@/utils/fetchAllPages";
 import { ref, computed, onMounted, type Component } from "vue";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import { useAuthStore } from "@/stores/auth";
 import { unwrapApiList } from "@/services/api";

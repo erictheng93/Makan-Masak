@@ -10,10 +10,13 @@ import { useSettingsStore } from "./stores/settings";
 import { initI18n } from "./i18n";
 import { installKitchenRouterGuards } from "./router/guards";
 import { installKitchenChunkRecovery } from "./router/chunk-recovery";
+import { initTheme } from "@makanmasak/shared/composables/useTheme";
 
 // CSS imports
-import "./assets/css/main.css";
 import "vue-toastification/dist/index.css";
+import "./assets/css/main.css";
+
+initTheme();
 
 const app = createApp(App);
 

@@ -506,7 +506,7 @@ import {
   roundToCurrencyCents,
 } from "@makanmasak/utils";
 import { useI18n } from "@/i18n";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useAuthStore } from "@/stores/auth";
 import {
   EXPENSE_CATEGORIES,
