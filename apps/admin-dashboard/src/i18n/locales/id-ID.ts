@@ -2548,6 +2548,10 @@ const idID: Messages = {
     searchRestaurants: "Cari restoran...",
     loading: "Memuat...",
     noResults: "Restoran tidak ditemukan",
+    search: "Cari nama atau alamat",
+    loadFailed: "Gagal memuat daftar restoran",
+    noMatch: "Tidak ada restoran yang cocok",
+    clearSearch: "Hapus pencarian",
   },
   auth: {
     oauth: {
@@ -2664,15 +2668,12 @@ const idID: Messages = {
     missingToken: "Token atur ulang tidak ditemukan",
   },
   platformOnboarding: {
-    pagination: {
-      previous: "Sebelumnya",
-      next: "Berikutnya",
-    },
     approve: {
       title: "Setujui pengajuan ini?",
       description:
         "Menyetujui “{business}” akan membuat restoran, akun pemilik, dan langganan, lalu mengirim tautan penyetelan ke {email}.",
       confirm: "Setujui",
+      busy: "Menyetujui…",
     },
     purge: {
       title: "Batalkan dan hapus toko ini",
@@ -2686,6 +2687,7 @@ const idID: Messages = {
           "Toko ini sudah memiliki menu atau data lain dan tidak dapat dihapus. Hapus data tersebut terlebih dahulu.",
         failed: "Gagal menghapus. Coba lagi nanti.",
       },
+      busy: "Menghapus…",
     },
     create: {
       open: "Daftarkan untuk pemilik",
@@ -2763,6 +2765,8 @@ const idID: Messages = {
       auditTrail: "Riwayat audit",
       approve: "Setujui",
       reject: "Tolak",
+      review: "Tinjau",
+      view: "Lihat",
     },
     plan: { trial: "Uji coba" },
     handoff: {
@@ -2809,6 +2813,7 @@ const idID: Messages = {
       description: "Jelaskan alasannya. Pemohon akan melihat teks ini.",
       reasonLabel: "Alasan penolakan",
       confirm: "Konfirmasi tolak",
+      busy: "Menolak…",
     },
     regenerate: {
       title: "Buat ulang tautan penyetelan?",
@@ -2824,6 +2829,11 @@ const idID: Messages = {
       copy: "Tidak dapat menyalin ke papan klip. Pilih teksnya dan salin manual.",
       reject: "Penolakan gagal. Coba lagi.",
       regenerate: "Gagal membuat ulang tautan. Coba lagi.",
+    },
+    showAll: "Tampilkan semua pengajuan",
+    details: {
+      coordinates: "Koordinat",
+      reference: "Nomor pengajuan",
     },
   },
   marketOpenReport: {
@@ -4568,13 +4578,13 @@ const idID: Messages = {
       title: "Belum ada pelanggan",
       description:
         "Pelanggan muncul di sini setelah menyelesaikan pesanan pertama.",
+      filteredTitle: "Tidak ada pelanggan yang cocok",
     },
     search: {
       label: "Cari pelanggan",
       placeholder: "Cari berdasarkan nama; telepon dan email harus lengkap",
     },
     filters: {
-      title: "Filter",
       status: "Status akun",
       statusOptions: {
         all: "Semua",
@@ -4607,16 +4617,9 @@ const idID: Messages = {
     actions: {
       detail: "Detail",
     },
-    pagination: {
-      previous: "Sebelumnya",
-      next: "Berikutnya",
-      showing: "Menampilkan {start} sampai {end} dari {total}",
-      label: "Paginasi",
-    },
     detail: {
       title: "Detail pelanggan",
       close: "Tutup",
-      identity: "Identitas",
       perRestaurant: "Belanja per toko",
       perRestaurantHint:
         "Hanya nominal — tag dan catatan milik masing-masing toko tidak ditampilkan.",
@@ -4646,6 +4649,7 @@ const idID: Messages = {
         failed: "Gagal menampilkan kontak. Silakan coba lagi.",
       },
     },
+    loadFailed: "Gagal memuat data pelanggan",
   },
 
   members: {
@@ -6315,7 +6319,6 @@ const idID: Messages = {
     },
   },
   accountManagement: {
-    adminName: "Admin",
     createdAtCol: "Dibuat",
     actionsCol: "Aksi",
     tierCol: "Tingkat",
@@ -6337,11 +6340,9 @@ const idID: Messages = {
     tierChanged: "Tingkat {username} telah diperbarui",
     tierChangeError: "Tidak dapat memperbarui tingkat",
     email: "E-mail",
-    emailCol: "E-mail",
     newShopHint:
       "Membuka toko baru? Daftarkan dari onboarding platform, yang juga menyiapkan langganan dan tautan pengaturan kata sandi pemilik.",
     newShopLink: "Daftarkan toko untuk pemilik",
-    accountInfo: "Informasi Akun",
     emailInvalid: "Silakan masukkan email yang valid",
     createOwnerSuccess: "Akun pemilik berhasil dibuat",
     createAdminSuccess: "Akun admin berhasil dibuat",
@@ -6353,15 +6354,7 @@ const idID: Messages = {
     fullNameRequired: "Nama lengkap wajib diisi",
     existingAdmins: "Admin yang ada",
     existingOwners: "Pemilik yang Ada",
-    ownerName: "Pemilik",
     noAdmins: "Belum ada akun admin lain",
-    ownerPermissions: {
-      manageEmployees: "Kelola karyawan (Koki, Layanan, Kasir)",
-      manageOrders: "Lihat dan kelola pesanan",
-      viewAnalytics: "Lihat analisis bisnis",
-      manageMenu: "Kelola menu restoran",
-      manageSettings: "Kelola pengaturan restoran",
-    },
     password: "Kata sandi",
     noOwners: "Belum ada akun pemilik",
     passwordRequired: "Kata sandi diperlukan",
@@ -6372,12 +6365,7 @@ const idID: Messages = {
       "Kata sandi harus terdiri dari 8+ karakter dengan huruf besar, huruf kecil, angka, karakter khusus",
     passwordPlaceholder:
       "Minimal 8 karakter, huruf besar, huruf kecil, angka, karakter khusus",
-    restaurantCol: "Restoran",
-    permissionNote: "Akun ini akan memiliki izin berikut:",
-    restaurantBinding: "Pengikatan Restoran",
-    permissionConfirm: "Konfirmasi Izin",
     statusActive: "Aktif",
-    statusCol: "Status",
     statusInactive: "Tidak aktif",
     restaurantRequired: "Silakan pilih atau buat restoran",
     selectRestaurant: "Pilih restoran",
@@ -6391,6 +6379,9 @@ const idID: Messages = {
     usernameLength: "Nama pengguna harus terdiri dari 3-50 karakter",
     usernamePlaceholder: "3-50 karakter",
     usernameRequired: "Nama pengguna diperlukan",
+    ownerPermissionSummary:
+      "Pemilik dapat mengelola menu, pesanan, staf (koki, pelayan, kasir), analitik, dan pengaturan restoran ini.",
+    loadFailed: "Gagal memuat daftar akun",
   },
   backup: {
     actions: {
@@ -6564,7 +6555,6 @@ const idID: Messages = {
     addSubscription: "Tambahkan Langganan",
     billingUntil: "Penagihan Sampai",
     confirmDeactivateTitle: "Nonaktifkan langganan?",
-    confirmDeactivateMessage: "Toko berikut akan kehilangan akses ke sistem.",
     empty: "Kosong",
     form: {
       planTier: "Tingkat Paket",
@@ -6574,6 +6564,7 @@ const idID: Messages = {
       restaurantIdPlaceholder: "Masukkan id restoran",
       trialEndsAt: "Uji Coba Berakhir Pada",
       restaurantIdRequired: "ID Restoran Diperlukan",
+      creating: "Membuat…",
     },
     deactivate: "Menonaktifkan",
     inactive: "Tidak aktif",
@@ -6594,7 +6585,6 @@ const idID: Messages = {
       inventory: "Inventaris",
       staff_management: "Manajemen Staf",
     },
-    modules: "Modul",
     tabs: { subscriptions: "Langganan", usage: "Pemakaian" },
     searchPlaceholder: "Cari nama atau ID toko",
     noMatches: "Tidak ada langganan yang cocok",
@@ -6629,6 +6619,25 @@ const idID: Messages = {
     title: "Kelola langganan",
     subtitle: "Kelola paket dan akses modul setiap toko.",
     trialEndsAt: "Uji Coba Berakhir Pada",
+    deactivateMessage:
+      "Setelah dinonaktifkan, {shop} tidak bisa lagi memakai sistem.",
+    clearFilters: "Hapus filter",
+    moduleCount: "Modul {count} / {total}",
+    modulesTitle: "Modul untuk {shop}",
+    moduleSource: {
+      included: "Termasuk dalam paket",
+      notIncluded: "Tidak termasuk paket",
+      manualOn: "Diaktifkan manual",
+      manualOff: "Dimatikan manual",
+    },
+    enableModule: {
+      title: "Aktifkan modul",
+      message: "{shop} akan bisa memakai {module}.",
+    },
+    disableModule: {
+      title: "Matikan modul",
+      message: "{shop} tidak akan bisa memakai {module} lagi.",
+    },
   },
   usage: {
     selectRestaurant: "Pilih restoran",

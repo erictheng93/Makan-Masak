@@ -2529,6 +2529,10 @@ const enUS: Messages = {
     searchRestaurants: "Search restaurants...",
     loading: "Loading...",
     noResults: "No restaurants found",
+    search: "Search by name or address",
+    loadFailed: "Couldn't load the restaurants",
+    noMatch: "No restaurants match",
+    clearSearch: "Clear search",
   },
   auth: {
     oauth: {
@@ -2643,15 +2647,12 @@ const enUS: Messages = {
     missingToken: "Missing reset token",
   },
   platformOnboarding: {
-    pagination: {
-      previous: "Previous",
-      next: "Next",
-    },
     approve: {
       title: "Approve this application?",
       description:
         "Approving {business} creates the restaurant, the owner account and a subscription, and emails a setup link to {email}.",
       confirm: "Approve",
+      busy: "Approving…",
     },
     purge: {
       title: "Revoke and delete this shop",
@@ -2665,6 +2666,7 @@ const enUS: Messages = {
           "This shop already has a menu or other records and cannot be deleted. Remove them first.",
         failed: "Deletion failed. Please try again later.",
       },
+      busy: "Deleting…",
     },
     create: {
       open: "Register for owner",
@@ -2743,6 +2745,8 @@ const enUS: Messages = {
       auditTrail: "Audit trail",
       approve: "Approve",
       reject: "Reject",
+      review: "Review",
+      view: "View",
     },
     plan: { trial: "Trial" },
     handoff: {
@@ -2789,6 +2793,7 @@ const enUS: Messages = {
       description: "Explain why. The applicant will see this text.",
       reasonLabel: "Rejection reason",
       confirm: "Confirm rejection",
+      busy: "Rejecting…",
     },
     regenerate: {
       title: "Regenerate the setup link?",
@@ -2805,6 +2810,11 @@ const enUS: Messages = {
       copy: "Could not copy to the clipboard. Select the text and copy it manually.",
       reject: "Rejecting the application failed. Try again.",
       regenerate: "Regenerating the setup link failed. Try again.",
+    },
+    showAll: "Show all applications",
+    details: {
+      coordinates: "Coordinates",
+      reference: "Application number",
     },
   },
   marketOpenReport: {
@@ -4541,13 +4551,13 @@ const enUS: Messages = {
       title: "No customers yet",
       description:
         "A customer appears here once they complete their first order.",
+      filteredTitle: "No customers match these filters",
     },
     search: {
       label: "Search customers",
       placeholder: "Search by name; phone and email must be complete values",
     },
     filters: {
-      title: "Filters",
       status: "Account status",
       statusOptions: {
         all: "All",
@@ -4580,16 +4590,9 @@ const enUS: Messages = {
     actions: {
       detail: "Details",
     },
-    pagination: {
-      previous: "Previous",
-      next: "Next",
-      showing: "Showing {start} to {end} of {total}",
-      label: "Pagination",
-    },
     detail: {
       title: "Customer details",
       close: "Close",
-      identity: "Identity",
       perRestaurant: "Spending by shop",
       perRestaurantHint:
         "Spending only — a shop's own tags and notes are not shown here.",
@@ -4621,6 +4624,7 @@ const enUS: Messages = {
         failed: "Could not reveal the contact details. Please try again.",
       },
     },
+    loadFailed: "Couldn't load customers",
   },
 
   members: {
@@ -5923,9 +5927,6 @@ const enUS: Messages = {
     title: "Account Management",
     tabOwners: "Owner Accounts",
     tabAdmins: "Admin Accounts",
-    accountInfo: "Account Information",
-    restaurantBinding: "Restaurant Binding",
-    permissionConfirm: "Permission Confirmation",
     username: "Username",
     usernamePlaceholder: "3-50 characters",
     password: "Password",
@@ -5942,24 +5943,11 @@ const enUS: Messages = {
     newShopHint:
       "Opening a new shop? Register it from platform onboarding, which also sets up its subscription and the owner setup link.",
     newShopLink: "Register a shop for an owner",
-    permissionNote: "This account will have the following permissions:",
-    ownerPermissions: {
-      manageMenu: "Manage restaurant menu",
-      manageOrders: "View and manage orders",
-      manageEmployees: "Manage employees (Chef, Service, Cashier)",
-      viewAnalytics: "View business analytics",
-      manageSettings: "Manage restaurant settings",
-    },
     submitOwner: "Create Owner Account",
     submitAdmin: "Create Admin Account",
     submitting: "Creating...",
     existingOwners: "Existing Owners",
     existingAdmins: "Existing Admins",
-    ownerName: "Owner",
-    adminName: "Admin",
-    restaurantCol: "Restaurant",
-    emailCol: "Email",
-    statusCol: "Status",
     createdAtCol: "Created",
     actionsCol: "Actions",
     tierCol: "Tier",
@@ -5996,6 +5984,9 @@ const enUS: Messages = {
     emailRequired: "Email is required",
     emailInvalid: "Please enter a valid email",
     restaurantRequired: "Please select or create a restaurant",
+    ownerPermissionSummary:
+      "An owner can manage this restaurant's menu, orders, staff (chefs, service crew, cashiers), analytics and settings.",
+    loadFailed: "Couldn't load the accounts",
   },
   ingredients: {
     title: "Ingredient Management",
@@ -6528,7 +6519,6 @@ const enUS: Messages = {
     active: "Active",
     addSubscription: "Add Subscription",
     billingUntil: "Billing Until",
-    confirmDeactivateMessage: "Deactivation blocks access to the system for",
     form: {
       createError: "Could not create the subscription. Please try again.",
       planTier: "Plan Tier",
@@ -6537,6 +6527,7 @@ const enUS: Messages = {
       restaurantId: "Restaurant ID",
       trialEndsAt: "Trial Ends At",
       restaurantIdPlaceholder: "Enter restaurant id",
+      creating: "Creating…",
     },
     confirmDeactivateTitle: "Deactivate subscription?",
     empty: "Empty",
@@ -6592,7 +6583,24 @@ const enUS: Messages = {
     title: "Subscriptions",
     subtitle: "Manage plans and module access for all shops.",
     trialEndsAt: "Trial Ends At",
-    modules: "Modules",
+    deactivateMessage: "Once deactivated, {shop} can no longer use the system.",
+    clearFilters: "Clear filters",
+    moduleCount: "Modules {count} / {total}",
+    modulesTitle: "Modules for {shop}",
+    moduleSource: {
+      included: "Included in the plan",
+      notIncluded: "Not in the plan",
+      manualOn: "Switched on by hand",
+      manualOff: "Switched off by hand",
+    },
+    enableModule: {
+      title: "Switch on module",
+      message: "{shop} will be able to use {module}.",
+    },
+    disableModule: {
+      title: "Switch off module",
+      message: "{shop} will no longer be able to use {module}.",
+    },
   },
   usage: {
     selectRestaurant: "Select a restaurant",

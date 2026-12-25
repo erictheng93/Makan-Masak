@@ -2570,6 +2570,10 @@ const zhTWCore = {
     searchRestaurants: "搜尋餐廳...",
     loading: "載入中...",
     noResults: "找不到餐廳",
+    search: "搜尋店名或地址",
+    loadFailed: "無法載入餐廳清單",
+    noMatch: "沒有符合的餐廳",
+    clearSearch: "清除搜尋",
   },
 
   // 認證
@@ -2680,15 +2684,12 @@ const zhTWCore = {
 
   // 儀表板
   platformOnboarding: {
-    pagination: {
-      previous: "上一頁",
-      next: "下一頁",
-    },
     approve: {
       title: "核准此申請？",
       description:
         "核准「{business}」會建立餐廳、店主帳號與訂閱，並將設定連結寄到 {email}。",
       confirm: "核准",
+      busy: "核准中…",
     },
     purge: {
       title: "撤銷代建並刪除店鋪",
@@ -2701,6 +2702,7 @@ const zhTWCore = {
         inUse: "這家店已有菜單或其他資料，無法刪除。請先清除相關資料。",
         failed: "刪除失敗，請稍後再試。",
       },
+      busy: "刪除中…",
     },
     create: {
       open: "代店主建立",
@@ -2775,6 +2777,8 @@ const zhTWCore = {
       auditTrail: "稽核紀錄",
       approve: "核准",
       reject: "拒絕",
+      review: "審核",
+      view: "查看",
     },
     plan: { trial: "試用" },
     handoff: {
@@ -2821,6 +2825,7 @@ const zhTWCore = {
       description: "請說明拒絕原因，申請者將可看見這項說明。",
       reasonLabel: "拒絕原因",
       confirm: "確認拒絕",
+      busy: "處理中…",
     },
     regenerate: {
       title: "重新產生設定密碼連結？",
@@ -2836,6 +2841,11 @@ const zhTWCore = {
       copy: "無法複製到剪貼簿，請手動選取文字複製。",
       reject: "拒絕申請失敗，請稍後再試。",
       regenerate: "重新產生設定連結失敗，請稍後再試。",
+    },
+    showAll: "顯示全部申請",
+    details: {
+      coordinates: "座標",
+      reference: "申請編號",
     },
   },
   marketOpenReport: {
@@ -4541,13 +4551,13 @@ const zhTWCore = {
     empty: {
       title: "尚無顧客資料",
       description: "顧客完成第一筆訂單後就會出現在這裡。",
+      filteredTitle: "沒有符合條件的顧客",
     },
     search: {
       label: "搜尋顧客",
       placeholder: "搜尋姓名；手機與 Email 需輸入完整值",
     },
     filters: {
-      title: "篩選條件",
       status: "帳號狀態",
       statusOptions: {
         all: "全部",
@@ -4580,16 +4590,9 @@ const zhTWCore = {
     actions: {
       detail: "詳情",
     },
-    pagination: {
-      previous: "上一頁",
-      next: "下一頁",
-      showing: "顯示第 {start} 到 {end} 筆，共 {total} 筆",
-      label: "分頁",
-    },
     detail: {
       title: "顧客詳情",
       close: "關閉",
-      identity: "顧客資料",
       perRestaurant: "各店消費",
       perRestaurantHint: "只顯示消費金額，不包含各店自己的標籤與備註。",
       perRestaurantEmpty: "這位顧客尚未在任何店家消費。",
@@ -4616,6 +4619,7 @@ const zhTWCore = {
         failed: "查看失敗，請稍後再試。",
       },
     },
+    loadFailed: "無法載入顧客資料",
   },
 
   members: {
@@ -5903,9 +5907,6 @@ const zhTWCore = {
     tabOwners: "店主帳號",
     tabAdmins: "管理員帳號",
     // Form sections
-    accountInfo: "帳號資訊",
-    restaurantBinding: "餐廳綁定",
-    permissionConfirm: "權限確認",
     // Form fields
     username: "用戶名",
     usernamePlaceholder: "3-50 個字元",
@@ -5924,14 +5925,6 @@ const zhTWCore = {
       "要開新店？請到平台 Onboarding 代店主建立，系統會一併開通訂閱與設定密碼連結。",
     newShopLink: "前往代店主建立",
     // Permissions info
-    permissionNote: "此帳號建立後將擁有以下權限：",
-    ownerPermissions: {
-      manageMenu: "管理餐廳菜單",
-      manageOrders: "查看及管理訂單",
-      manageEmployees: "管理員工（廚師、服務員、收銀員）",
-      viewAnalytics: "查看營業數據分析",
-      manageSettings: "管理餐廳設定",
-    },
     // Actions
     submitOwner: "建立店主帳號",
     submitAdmin: "建立管理員帳號",
@@ -5939,11 +5932,6 @@ const zhTWCore = {
     // Table
     existingOwners: "現有店主列表",
     existingAdmins: "現有管理員列表",
-    ownerName: "店主",
-    adminName: "管理員",
-    restaurantCol: "餐廳",
-    emailCol: "Email",
-    statusCol: "狀態",
     createdAtCol: "建立日期",
     actionsCol: "操作",
     tierCol: "權限層級",
@@ -5982,6 +5970,9 @@ const zhTWCore = {
     emailRequired: "請輸入 Email",
     emailInvalid: "請輸入有效的 Email",
     restaurantRequired: "請選擇或新增餐廳",
+    ownerPermissionSummary:
+      "店主可以管理本店的菜單、訂單、員工（廚師、服務員、收銀員）、營業數據與餐廳設定。",
+    loadFailed: "無法載入帳號清單",
   },
 
   // 食材管理
@@ -6346,11 +6337,9 @@ const zhTWCore = {
     loadError: "載入訂閱資料失敗",
     active: "啟用中",
     inactive: "已停用",
-    modules: "功能模組",
     trialEndsAt: "試用到期：",
     billingUntil: "計費週期至：",
     confirmDeactivateTitle: "確認停用訂閱",
-    confirmDeactivateMessage: "停用後，該店家將無法使用系統功能。確定要停用",
     deactivate: "確認停用",
     tabs: { subscriptions: "訂閱", usage: "用量" },
     searchPlaceholder: "搜尋店家名稱或 ID",
@@ -6406,6 +6395,25 @@ const zhTWCore = {
       trialEndsAt: "試用到期日",
       create: "建立訂閱",
       createError: "建立訂閱失敗，請再試一次",
+      creating: "建立中…",
+    },
+    deactivateMessage: "停用後，「{shop}」將無法使用系統功能。",
+    clearFilters: "清除篩選",
+    moduleCount: "模組 {count} / {total}",
+    modulesTitle: "「{shop}」的功能模組",
+    moduleSource: {
+      included: "方案內含",
+      notIncluded: "方案未含",
+      manualOn: "手動開啟",
+      manualOff: "手動關閉",
+    },
+    enableModule: {
+      title: "開啟模組",
+      message: "「{shop}」將可使用「{module}」。",
+    },
+    disableModule: {
+      title: "關閉模組",
+      message: "「{shop}」將無法使用「{module}」。",
     },
   },
 

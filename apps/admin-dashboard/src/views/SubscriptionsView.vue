@@ -1,178 +1,159 @@
 <template>
   <div class="ui-page">
-    <!-- Header -->
-    <div class="ui-page-heading">
-      <div>
-        <h1>
-          {{ t("subscriptions.title") }}
-        </h1>
-        <p>
-          {{ t("subscriptions.subtitle") }}
-        </p>
-      </div>
-      <button class="btn-primary" @click="showCreateModal = true">
-        <Plus class="w-4 h-4" />
+    <header class="ui-page-heading">
+      <h1>{{ t("subscriptions.title") }}</h1>
+      <button type="button" class="btn-primary" @click="showCreateModal = true">
+        <Plus class="h-4 w-4" aria-hidden="true" />
         {{ t("subscriptions.addSubscription") }}
       </button>
-    </div>
+      <p>{{ t("subscriptions.subtitle") }}</p>
+    </header>
 
-    <div class="ui-panel inline-flex rounded-full p-1">
+    <div class="ui-tabs">
       <button
-        class="rounded-full px-4 py-2 text-sm font-semibold transition"
-        :class="
-          activeTab === 'subscriptions'
-            ? 'bg-primary-700 text-white'
-            : 'text-ios-text/85 hover:bg-ios-bg'
-        "
-        @click="activeTab = 'subscriptions'"
+        v-for="tab in ['subscriptions', 'usage'] as const"
+        :key="tab"
+        type="button"
+        :aria-pressed="activeTab === tab"
+        @click="activeTab = tab"
       >
-        {{ t("subscriptions.tabs.subscriptions") }}
-      </button>
-      <button
-        class="rounded-full px-4 py-2 text-sm font-semibold transition"
-        :class="
-          activeTab === 'usage'
-            ? 'bg-primary-700 text-white'
-            : 'text-ios-text/85 hover:bg-ios-bg'
-        "
-        @click="activeTab = 'usage'"
-      >
-        {{ t("subscriptions.tabs.usage") }}
+        {{ t(`subscriptions.tabs.${tab}`) }}
       </button>
     </div>
 
     <UsageTab v-if="activeTab === 'usage'" :subscriptions="subscriptions" />
 
-    <!-- Loading state -->
-    <div v-else-if="isLoading" class="flex items-center justify-center py-16">
-      <div
-        class="w-8 h-8 border-2 border-ios-blue border-t-transparent rounded-full animate-spin"
-      />
-    </div>
+    <section v-else-if="errorMessage" class="ui-panel">
+      <div class="ui-empty-state" role="alert">
+        <AlertCircle aria-hidden="true" />
+        <h2>{{ errorMessage }}</h2>
+        <button
+          type="button"
+          class="btn-secondary mt-2"
+          @click="loadSubscriptions"
+        >
+          {{ t("common.retry") }}
+        </button>
+      </div>
+    </section>
 
-    <!-- Error state -->
-    <div v-else-if="errorMessage" class="ui-panel p-8 text-center">
-      <AlertCircle class="w-10 h-10 text-ios-red mx-auto mb-3" />
-      <p class="text-ios-text font-medium">{{ errorMessage }}</p>
-      <button class="btn-primary mt-4" @click="loadSubscriptions">
-        {{ t("common.retry") }}
-      </button>
-    </div>
-
-    <!-- Empty state -->
     <div
-      v-else-if="subscriptions.length === 0"
-      class="ui-panel p-12 text-center"
+      v-else-if="isLoading && !subscriptions.length"
+      class="space-y-3"
+      role="status"
+      :aria-label="t('common.loading')"
     >
-      <CreditCard class="w-12 h-12 text-ios-tertiary mx-auto mb-3" />
-      <p class="text-ios-secondary text-sm">{{ t("subscriptions.empty") }}</p>
+      <div v-for="n in 4" :key="n" class="ui-skeleton h-20" />
     </div>
 
-    <!-- Subscription cards -->
-    <div v-else class="space-y-4">
-      <!-- Overview -->
-      <dl class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+    <section v-else-if="subscriptions.length === 0" class="ui-panel">
+      <div class="ui-empty-state">
+        <CreditCard aria-hidden="true" />
+        <h2>{{ t("subscriptions.empty") }}</h2>
+      </div>
+    </section>
+
+    <template v-else>
+      <dl class="ui-stat-strip">
         <div
           v-for="stat in stats"
           :key="stat.key"
-          class="ui-panel p-4"
+          class="ui-stat"
           :data-testid="`subscription-stat-${stat.key}`"
         >
-          <dt class="text-xs font-medium text-ios-secondary">
-            {{ t(`subscriptions.stats.${stat.key}`) }}
-          </dt>
+          <dt>{{ t(`subscriptions.stats.${stat.key}`) }}</dt>
           <dd
-            class="mt-1 text-2xl font-bold tabular-nums"
-            :class="
-              stat.attention && stat.value > 0
-                ? 'text-ios-orange'
-                : 'text-ios-text'
-            "
+            class="ui-stat-value"
+            :class="stat.attention && stat.value > 0 && 'text-ios-orange'"
           >
             {{ stat.value }}
           </dd>
         </div>
       </dl>
 
-      <!-- Search and filters -->
-      <div class="ui-panel grid grid-cols-1 gap-3 p-4 md:grid-cols-4">
-        <input
-          v-model="filters.search"
-          type="search"
-          :aria-label="t('subscriptions.searchPlaceholder')"
-          :placeholder="t('subscriptions.searchPlaceholder')"
-          class="w-full md:col-span-2"
-        />
-        <select
-          v-model="filters.plan"
-          :aria-label="t('subscriptions.form.planTier')"
-          class="w-full"
-        >
-          <option value="">{{ t("subscriptions.filters.allPlans") }}</option>
-          <option v-for="tier in planTiers" :key="tier" :value="tier">
-            {{ t(`subscriptions.plans.${tier}`) }}
-          </option>
-        </select>
-        <select
-          v-model="filters.status"
-          :aria-label="t('subscriptions.filters.status')"
-          class="w-full"
-        >
-          <option value="">{{ t("subscriptions.filters.allStatuses") }}</option>
-          <option value="active">{{ t("subscriptions.active") }}</option>
-          <option value="inactive">{{ t("subscriptions.inactive") }}</option>
-        </select>
-      </div>
-
-      <p
-        v-if="filteredSubscriptions.length === 0"
-        class="ui-panel rounded-2xl bg-white p-8 text-center text-sm text-ios-secondary shadow-sm"
-      >
-        {{ t("subscriptions.noMatches") }}
-      </p>
-
-      <div
-        v-for="sub in filteredSubscriptions"
-        :key="sub.id"
-        data-testid="subscription-row"
-        class="ui-panel overflow-hidden transition-all duration-200"
-        :class="{ 'opacity-60': !sub.isActive }"
-      >
-        <!-- Card header -->
-        <div class="p-5">
-          <div
-            class="ui-toolbar flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
+      <section class="ui-panel">
+        <div class="ui-toolbar p-4">
+          <div class="relative min-w-60 flex-1">
+            <Search
+              class="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-ios-tertiary"
+              aria-hidden="true"
+            />
+            <input
+              v-model="filters.search"
+              type="search"
+              :aria-label="t('subscriptions.searchPlaceholder')"
+              :placeholder="t('subscriptions.searchPlaceholder')"
+              class="w-full pl-10"
+            />
+          </div>
+          <select
+            v-model="filters.plan"
+            data-testid="subscription-filter-plan"
+            :aria-label="t('subscriptions.form.planTier')"
           >
-            <!-- Left: restaurant info + plan badge -->
-            <div class="flex-1 min-w-0 max-w-full">
-              <div class="flex items-center gap-2.5 flex-wrap">
+            <option value="">{{ t("subscriptions.filters.allPlans") }}</option>
+            <option v-for="tier in planTiers" :key="tier" :value="tier">
+              {{ t(`subscriptions.plans.${tier}`) }}
+            </option>
+          </select>
+          <select
+            v-model="filters.status"
+            data-testid="subscription-filter-status"
+            :aria-label="t('subscriptions.filters.status')"
+          >
+            <option value="">
+              {{ t("subscriptions.filters.allStatuses") }}
+            </option>
+            <option value="active">{{ t("subscriptions.active") }}</option>
+            <option value="inactive">{{ t("subscriptions.inactive") }}</option>
+          </select>
+        </div>
+
+        <div v-if="!filteredSubscriptions.length" class="ui-empty-state">
+          <CreditCard aria-hidden="true" />
+          <h2>{{ t("subscriptions.noMatches") }}</h2>
+          <button
+            type="button"
+            class="btn-secondary mt-2"
+            @click="clearFilters"
+          >
+            {{ t("subscriptions.clearFilters") }}
+          </button>
+        </div>
+
+        <ul
+          v-else
+          class="divide-y divide-ios-separator border-t border-ios-separator"
+        >
+          <li
+            v-for="sub in filteredSubscriptions"
+            :key="sub.id"
+            data-testid="subscription-row"
+            class="flex flex-col gap-3 p-4 lg:flex-row lg:items-center"
+          >
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
                 <span
-                  class="min-w-0 [overflow-wrap:anywhere] text-base font-semibold text-ios-text"
+                  class="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]"
                 >
                   {{ shopLabel(sub.restaurantId) }}
                 </span>
-                <span
-                  v-if="restaurantNames[sub.restaurantId]"
-                  class="text-xs text-ios-secondary font-mono"
-                >
-                  {{ truncateId(sub.restaurantId) }}
-                </span>
-                <!-- Plan badge -->
-                <span
-                  class="px-2.5 py-0.5 rounded-full text-xs font-semibold"
-                  :class="planBadgeClass(sub.planTier)"
-                >
+                <span class="badge">
                   {{ t(`subscriptions.plans.${sub.planTier}`) }}
                 </span>
+                <span v-if="!sub.isActive" class="badge badge-danger">
+                  {{ t("subscriptions.inactive") }}
+                </span>
               </div>
-              <!-- Trial end date -->
               <p
                 v-if="sub.planTier === 'trial' && sub.trialEndsAt"
-                class="text-xs mt-1"
+                class="mt-1 text-xs"
                 :class="
                   (trialDaysLeft(sub) ?? 1) <= 0
-                    ? 'text-ios-red font-semibold'
-                    : 'text-ios-orange'
+                    ? 'font-semibold text-ios-red'
+                    : (trialDaysLeft(sub) ?? 99) <= TRIAL_ENDING_SOON_DAYS
+                      ? 'text-ios-orange'
+                      : 'text-ios-secondary'
                 "
               >
                 {{ t("subscriptions.trialEndsAt") }}
@@ -187,14 +168,14 @@
               </p>
               <p
                 v-else-if="sub.billingCycleEndAt"
-                class="text-xs text-ios-secondary mt-1"
+                class="mt-1 text-xs text-ios-secondary"
               >
                 {{ t("subscriptions.billingUntil") }}
                 {{ formatDate(sub.billingCycleEndAt) }}
               </p>
               <p
                 v-if="sub.pendingPlanTier && sub.pendingEffectiveAt"
-                class="text-xs text-ios-orange mt-1"
+                class="mt-1 text-xs text-ios-orange"
                 data-testid="subscription-pending"
               >
                 {{
@@ -206,260 +187,182 @@
               </p>
             </div>
 
-            <!-- Right: kill switch + plan change -->
-            <div class="flex flex-wrap items-center gap-3 sm:shrink-0">
-              <!-- Plan change dropdown -->
-              <div class="relative">
-                <select
-                  :aria-label="`${shopLabel(sub.restaurantId)} / ${t('subscriptions.form.planTier')}`"
-                  :value="sub.planTier"
-                  class="pr-8"
-                  :disabled="updatingPlan[sub.restaurantId]"
-                  @change="onPlanChange(sub, $event)"
-                >
-                  <!-- A shop cannot return to trial; shown only as the current value. -->
-                  <option
-                    v-for="tier in planTiers"
-                    :key="tier"
-                    :value="tier"
-                    :disabled="tier === 'trial'"
-                  >
-                    {{ t(`subscriptions.plans.${tier}`) }}
-                  </option>
-                </select>
-                <ChevronDown
-                  class="w-3.5 h-3.5 text-ios-secondary absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none"
-                />
-              </div>
-
-              <!-- Kill switch toggle -->
+            <div class="flex flex-wrap items-center gap-3 lg:shrink-0">
               <button
-                class="flex items-center gap-2 px-3 py-2 rounded-full text-xs font-semibold transition-all duration-200"
-                :class="
-                  sub.isActive
-                    ? 'bg-ios-green/10 text-ios-green hover:bg-ios-green/20'
-                    : 'bg-ios-red/10 text-ios-red hover:bg-ios-red/20'
-                "
-                :aria-label="`${shopLabel(sub.restaurantId)} / ${sub.isActive ? t('subscriptions.active') : t('subscriptions.inactive')}`"
-                :disabled="updatingStatus[sub.restaurantId]"
-                @click="onToggleActive(sub)"
+                type="button"
+                class="btn-secondary"
+                :data-testid="`subscription-modules-${sub.restaurantId}`"
+                @click="moduleShopId = sub.restaurantId"
               >
-                <span
-                  v-if="updatingStatus[sub.restaurantId]"
-                  class="w-3 h-3 border border-current border-t-transparent rounded-full animate-spin"
-                />
-                <template v-else>
-                  <ToggleRight v-if="sub.isActive" class="w-4 h-4" />
-                  <ToggleLeft v-else class="w-4 h-4" />
-                </template>
-                <span>{{
+                {{
+                  t("subscriptions.moduleCount", {
+                    count: enabledCount(sub),
+                    total: allModules.length,
+                  })
+                }}
+              </button>
+              <select
+                :aria-label="`${shopLabel(sub.restaurantId)} / ${t('subscriptions.form.planTier')}`"
+                :value="sub.planTier"
+                :disabled="updatingPlan[sub.restaurantId]"
+                @change="onPlanChange(sub, $event)"
+              >
+                <!-- A shop cannot return to trial; shown only as the current value. -->
+                <option
+                  v-for="tier in planTiers"
+                  :key="tier"
+                  :value="tier"
+                  :disabled="tier === 'trial'"
+                >
+                  {{ t(`subscriptions.plans.${tier}`) }}
+                </option>
+              </select>
+              <label class="ms-auto flex min-h-11 items-center gap-2 text-sm">
+                {{
                   sub.isActive
                     ? t("subscriptions.active")
                     : t("subscriptions.inactive")
-                }}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Module toggles grid -->
-        <div class="px-5 pb-5">
-          <p
-            class="text-xs font-semibold text-ios-secondary uppercase tracking-wide mb-3"
-          >
-            {{ t("subscriptions.modules") }}
-          </p>
-          <div class="flex flex-wrap gap-2">
-            <button
-              v-for="moduleKey in allModules"
-              :key="moduleKey"
-              class="btn-ghost btn-sm"
-              :class="moduleToggleClass(sub, moduleKey)"
-              :disabled="!!updatingModules[sub.restaurantId]"
-              :title="moduleKey"
-              @click="onToggleModule(sub, moduleKey)"
-            >
-              <span
-                v-if="updatingModules[sub.restaurantId] === moduleKey"
-                class="inline-block w-2.5 h-2.5 border border-current border-t-transparent rounded-full animate-spin"
-              />
-              {{ t(`subscriptions.moduleNames.${moduleKey}`) }}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Create subscription modal -->
-    <Teleport to="body">
-      <Transition name="sheet">
-        <div
-          v-if="showCreateModal"
-          class="fixed inset-0 z-50 flex items-end sm:items-center justify-center"
-        >
-          <div
-            class="absolute inset-0 bg-black/30 backdrop-blur-sm"
-            @click="closeCreateModal"
-          />
-          <div
-            class="relative w-full sm:max-w-lg bg-ios-bg rounded-t-3xl sm:rounded-3xl p-5 space-y-4"
-          >
-            <!-- Modal header -->
-            <div class="ui-toolbar flex items-center justify-between">
-              <h2 class="text-base font-semibold text-ios-text">
-                {{ t("subscriptions.addSubscription") }}
-              </h2>
-              <button
-                :aria-label="t('common.close')"
-                class="btn-secondary btn-icon"
-                @click="closeCreateModal"
-              >
-                <X class="w-4 h-4" />
-              </button>
-            </div>
-
-            <!-- Form -->
-            <div class="ui-panel p-4 space-y-4">
-              <!-- Restaurant ID -->
-              <div>
-                <label
-                  class="block text-xs font-semibold text-ios-secondary uppercase tracking-wide mb-1.5"
-                >
-                  {{ t("subscriptions.form.restaurantId") }}
-                  <span class="text-ios-red">*</span>
-                </label>
+                }}
                 <input
-                  v-model="createForm.restaurantId"
-                  type="text"
-                  :placeholder="t('subscriptions.form.restaurantIdPlaceholder')"
-                  class="w-full"
+                  type="checkbox"
+                  role="switch"
+                  class="ui-switch"
+                  :aria-label="`${shopLabel(sub.restaurantId)} / ${t('subscriptions.active')}`"
+                  :checked="sub.isActive"
+                  :disabled="updatingStatus[sub.restaurantId]"
+                  @change="onToggleActive(sub, $event)"
                 />
-              </div>
-
-              <!-- Plan tier -->
-              <div>
-                <label
-                  class="block text-xs font-semibold text-ios-secondary uppercase tracking-wide mb-1.5"
-                >
-                  {{ t("subscriptions.form.planTier") }}
-                  <span class="text-ios-red">*</span>
-                </label>
-                <div class="relative">
-                  <select v-model="createForm.planTier" class="w-full pr-8">
-                    <option v-for="tier in planTiers" :key="tier" :value="tier">
-                      {{ t(`subscriptions.plans.${tier}`) }}
-                    </option>
-                  </select>
-                  <ChevronDown
-                    class="w-3.5 h-3.5 text-ios-secondary absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                  />
-                </div>
-              </div>
-
-              <!-- Trial end date (shown only when plan is trial) -->
-              <Transition name="fade-slide">
-                <div v-if="createForm.planTier === 'trial'">
-                  <label
-                    class="block text-xs font-semibold text-ios-secondary uppercase tracking-wide mb-1.5"
-                  >
-                    {{ t("subscriptions.form.trialEndsAt") }}
-                  </label>
-                  <input
-                    v-model="createForm.trialEndsAt"
-                    type="date"
-                    class="w-full"
-                  />
-                </div>
-              </Transition>
+              </label>
             </div>
+          </li>
+        </ul>
+      </section>
+    </template>
 
-            <!-- Error message -->
-            <p v-if="createError" class="text-sm text-ios-red px-1">
-              {{ createError }}
-            </p>
-
-            <!-- Actions -->
-            <div class="flex gap-3">
-              <button class="btn-secondary flex-1" @click="closeCreateModal">
-                {{ t("common.cancel") }}
-              </button>
-              <button
-                class="btn-primary flex-1"
-                :disabled="isCreating"
-                @click="onCreateSubscription"
-              >
-                <span
-                  v-if="isCreating"
-                  class="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"
-                />
-                <span v-else>{{ t("subscriptions.form.create") }}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
-
-    <!-- Deactivation confirmation modal -->
-    <Teleport to="body">
-      <Transition name="sheet">
-        <div
-          v-if="confirmDeactivate"
-          class="fixed inset-0 z-50 flex items-end sm:items-center justify-center"
+    <AppDialog
+      :open="moduleShop !== undefined"
+      :title="
+        moduleShop
+          ? t('subscriptions.modulesTitle', {
+              shop: shopLabel(moduleShop.restaurantId),
+            })
+          : ''
+      "
+      @close="moduleShopId = null"
+    >
+      <ul v-if="moduleShop" class="divide-y divide-ios-separator">
+        <li
+          v-for="moduleKey in allModules"
+          :key="moduleKey"
+          :data-testid="`subscription-module-${moduleKey}`"
         >
-          <div
-            class="absolute inset-0 bg-black/30 backdrop-blur-sm"
-            @click="confirmDeactivate = null"
+          <label class="flex min-h-14 items-center justify-between gap-3">
+            <span class="min-w-0">
+              <span class="block text-sm font-medium">
+                {{ t(`subscriptions.moduleNames.${moduleKey}`) }}
+              </span>
+              <span class="block text-xs text-ios-secondary">
+                {{
+                  t(
+                    `subscriptions.moduleSource.${moduleSource(moduleShop, moduleKey)}`,
+                  )
+                }}
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              class="ui-switch"
+              :checked="moduleShop.effectiveModules[moduleKey] ?? false"
+              :disabled="!!updatingModules[moduleShop.restaurantId]"
+              @change="onToggleModule(moduleShop, moduleKey, $event)"
+            />
+          </label>
+        </li>
+      </ul>
+    </AppDialog>
+
+    <AppDialog
+      :open="showCreateModal"
+      :title="t('subscriptions.addSubscription')"
+      size="sm"
+      form
+      persistent
+      @close="closeCreateModal"
+      @submit="onCreateSubscription"
+    >
+      <div class="space-y-4">
+        <div>
+          <label class="label" for="subscription-restaurant-id">
+            {{ t("subscriptions.form.restaurantId") }}
+          </label>
+          <input
+            id="subscription-restaurant-id"
+            v-model="createForm.restaurantId"
+            type="text"
+            required
+            :placeholder="t('subscriptions.form.restaurantIdPlaceholder')"
+            :aria-invalid="!!createError"
+            :aria-describedby="createError ? 'subscription-error' : undefined"
+            class="w-full"
           />
-          <div
-            class="relative w-full sm:max-w-sm bg-ios-bg rounded-t-3xl sm:rounded-3xl p-5 space-y-4"
-          >
-            <div class="text-center space-y-2">
-              <div
-                class="w-12 h-12 rounded-full bg-ios-red/10 flex items-center justify-center mx-auto"
-              >
-                <AlertCircle class="w-6 h-6 text-ios-red" />
-              </div>
-              <h2 class="text-base font-semibold text-ios-text">
-                {{ t("subscriptions.confirmDeactivateTitle") }}
-              </h2>
-              <p class="text-sm text-ios-secondary">
-                {{ t("subscriptions.confirmDeactivateMessage") }}
-                <span class="break-words font-medium text-ios-text">{{
-                  shopLabel(confirmDeactivate)
-                }}</span>
-              </p>
-            </div>
-            <div class="flex gap-3">
-              <button
-                class="btn-secondary flex-1"
-                @click="confirmDeactivate = null"
-              >
-                {{ t("common.cancel") }}
-              </button>
-              <button class="btn-danger flex-1" @click="executeDeactivate">
-                {{ t("subscriptions.deactivate") }}
-              </button>
-            </div>
-          </div>
         </div>
-      </Transition>
-    </Teleport>
+        <div>
+          <label class="label" for="subscription-plan">
+            {{ t("subscriptions.form.planTier") }}
+          </label>
+          <select
+            id="subscription-plan"
+            v-model="createForm.planTier"
+            class="w-full"
+          >
+            <option v-for="tier in planTiers" :key="tier" :value="tier">
+              {{ t(`subscriptions.plans.${tier}`) }}
+            </option>
+          </select>
+        </div>
+        <div v-if="createForm.planTier === 'trial'">
+          <label class="label" for="subscription-trial-end">
+            {{ t("subscriptions.form.trialEndsAt") }}
+          </label>
+          <input
+            id="subscription-trial-end"
+            v-model="createForm.trialEndsAt"
+            type="date"
+            class="w-full"
+          />
+        </div>
+        <p
+          v-if="createError"
+          id="subscription-error"
+          class="ui-field-error"
+          role="alert"
+        >
+          {{ createError }}
+        </p>
+      </div>
+
+      <template #footer>
+        <button type="button" class="btn-secondary" @click="closeCreateModal">
+          {{ t("common.cancel") }}
+        </button>
+        <button type="submit" class="btn-primary" :disabled="isCreating">
+          {{
+            isCreating
+              ? t("subscriptions.form.creating")
+              : t("subscriptions.form.create")
+          }}
+        </button>
+      </template>
+    </AppDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, reactive, onMounted } from "vue";
 import { useToast } from "vue-toastification";
-import {
-  Plus,
-  CreditCard,
-  AlertCircle,
-  ChevronDown,
-  ToggleLeft,
-  ToggleRight,
-  X,
-} from "lucide-vue-next";
+import { AlertCircle, CreditCard, Plus, Search } from "lucide-vue-next";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import { useI18n } from "@/i18n";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import {
@@ -500,8 +403,11 @@ const createForm = reactive({
   trialEndsAt: "",
 });
 
-// Deactivation confirmation
-const confirmDeactivate = ref<string | null>(null);
+// The shop whose modules dialog is open, by id so it follows row replacements.
+const moduleShopId = ref<string | null>(null);
+const moduleShop = computed(() =>
+  subscriptions.value.find((s) => s.restaurantId === moduleShopId.value),
+);
 
 // Shop names, keyed by restaurant id. The subscription list carries ids only.
 const restaurantNames = ref<Record<string, string | null>>({});
@@ -581,6 +487,24 @@ const filteredSubscriptions = computed(() => {
   );
 });
 
+function clearFilters() {
+  filters.search = "";
+  filters.plan = "";
+  filters.status = "";
+}
+
+function enabledCount(sub: Subscription): number {
+  return allModules.filter((key) => sub.effectiveModules[key]).length;
+}
+
+/** An override is what someone set by hand; without one the plan decides. */
+function moduleSource(sub: Subscription, moduleKey: string) {
+  const override = sub.moduleOverrides[moduleKey];
+  if (override === undefined)
+    return sub.effectiveModules[moduleKey] ? "included" : "notIncluded";
+  return override ? "manualOn" : "manualOff";
+}
+
 function shopLabel(restaurantId: string): string {
   return restaurantNames.value[restaurantId] ?? truncateId(restaurantId);
 }
@@ -610,8 +534,28 @@ async function loadSubscriptions() {
 
 // ─── Module toggle ────────────────────────────────────────────────────────────
 
-async function onToggleModule(sub: Subscription, moduleKey: string) {
+async function onToggleModule(
+  sub: Subscription,
+  moduleKey: string,
+  event: Event,
+) {
+  // The switch is one-way bound: put it back until the change is confirmed.
+  const input = event.target as HTMLInputElement;
+  const turnOn = input.checked;
+  input.checked = !turnOn;
   if (updatingModules[sub.restaurantId]) return;
+
+  const copy = turnOn ? "enableModule" : "disableModule";
+  const confirmed = await confirm({
+    type: turnOn ? "warning" : "danger",
+    title: t(`subscriptions.${copy}.title`),
+    message: t(`subscriptions.${copy}.message`, {
+      shop: shopLabel(sub.restaurantId),
+      module: t(`subscriptions.moduleNames.${moduleKey}`),
+    }),
+    confirmLabel: t(`subscriptions.${copy}.title`),
+  });
+  if (!confirmed) return;
 
   // Optimistic update
   const currentValue = sub.effectiveModules[moduleKey] ?? false;
@@ -759,35 +703,29 @@ async function onPlanChange(sub: Subscription, event: Event) {
 
 // ─── Kill switch ──────────────────────────────────────────────────────────────
 
-function onToggleActive(sub: Subscription) {
-  if (sub.isActive) {
-    // Ask for confirmation before deactivating
-    confirmDeactivate.value = sub.restaurantId;
-  } else {
-    executeActivate(sub.restaurantId);
-  }
+async function onToggleActive(sub: Subscription, event: Event) {
+  const input = event.target as HTMLInputElement;
+  const activate = input.checked;
+  input.checked = sub.isActive;
+  if (
+    !activate &&
+    !(await confirm({
+      type: "danger",
+      title: t("subscriptions.confirmDeactivateTitle"),
+      message: t("subscriptions.deactivateMessage", {
+        shop: shopLabel(sub.restaurantId),
+      }),
+      confirmLabel: t("subscriptions.deactivate"),
+    }))
+  )
+    return;
+  await setShopActive(sub.restaurantId, activate);
 }
 
-async function executeActivate(restaurantId: string) {
+async function setShopActive(restaurantId: string, isActive: boolean) {
   updatingStatus[restaurantId] = true;
   try {
-    const updated = await subscriptionService.setActive(restaurantId, true);
-    const idx = subscriptions.value.findIndex(
-      (s) => s.restaurantId === restaurantId,
-    );
-    if (idx !== -1) subscriptions.value[idx] = updated;
-  } finally {
-    updatingStatus[restaurantId] = false;
-  }
-}
-
-async function executeDeactivate() {
-  const restaurantId = confirmDeactivate.value;
-  if (!restaurantId) return;
-  confirmDeactivate.value = null;
-  updatingStatus[restaurantId] = true;
-  try {
-    const updated = await subscriptionService.setActive(restaurantId, false);
+    const updated = await subscriptionService.setActive(restaurantId, isActive);
     const idx = subscriptions.value.findIndex(
       (s) => s.restaurantId === restaurantId,
     );
@@ -841,54 +779,7 @@ function truncateId(id: string): string {
   return `${id.slice(0, 8)}…${id.slice(-4)}`;
 }
 
-function planBadgeClass(tier: PlanTier): string {
-  const map: Record<PlanTier, string> = {
-    trial: "bg-gray-100 text-ios-text/85",
-    basic: "bg-ios-blue/10 text-ios-blue",
-    pro: "bg-ios-orange/10 text-ios-orange",
-    enterprise: "bg-teal-100 text-teal-700",
-  };
-  return map[tier] ?? "bg-gray-100 text-ios-text/85";
-}
-
-function moduleToggleClass(sub: Subscription, moduleKey: string): string {
-  const isEnabled = sub.effectiveModules[moduleKey] ?? false;
-  const isOverridden = moduleKey in sub.moduleOverrides;
-
-  if (isEnabled) {
-    return isOverridden
-      ? "bg-ios-blue text-white shadow-sm"
-      : "bg-ios-green/15 text-ios-green";
-  }
-  return "bg-ios-bg text-ios-secondary hover:bg-gray-200";
-}
-
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 
 onMounted(loadSubscriptions);
 </script>
-
-<style scoped>
-.fade-slide-enter-active,
-.fade-slide-leave-active {
-  transition: all 0.25s ease-out;
-}
-.fade-slide-enter-from,
-.fade-slide-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
-}
-
-.sheet-enter-active,
-.sheet-leave-active {
-  transition: all 0.3s ease-out;
-}
-.sheet-enter-from,
-.sheet-leave-to {
-  opacity: 0;
-}
-.sheet-enter-from > div:last-child,
-.sheet-leave-to > div:last-child {
-  transform: translateY(100%);
-}
-</style>

@@ -170,6 +170,19 @@ describe("PlatformCustomersView", () => {
     expect(wrapper.text()).toContain(TEXT.emptyTitle);
   });
 
+  it("says the list failed to load and retries, instead of claiming it is empty", async () => {
+    list.mockRejectedValueOnce(new Error("offline"));
+    const wrapper = await mountView();
+
+    const failed = wrapper.get('[data-testid="platform-customers-load-error"]');
+    expect(failed.attributes("role")).toBe("alert");
+    expect(wrapper.text()).not.toContain(TEXT.emptyTitle);
+
+    await failed.get("button").trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("Wanderer");
+  });
+
   it("sends the search, status and sort filters to the service", async () => {
     const wrapper = await mountView();
     list.mockClear();

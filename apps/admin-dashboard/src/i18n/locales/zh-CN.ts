@@ -2385,6 +2385,10 @@ const zhCN: Messages = {
     searchRestaurants: "搜索餐厅...",
     loading: "加载中...",
     noResults: "找不到餐厅",
+    search: "搜索店名或地址",
+    loadFailed: "无法加载餐厅列表",
+    noMatch: "没有匹配的餐厅",
+    clearSearch: "清除搜索",
   },
   auth: {
     oauth: {
@@ -2489,15 +2493,12 @@ const zhCN: Messages = {
     missingToken: "缺少重设 Token",
   },
   platformOnboarding: {
-    pagination: {
-      previous: "上一页",
-      next: "下一页",
-    },
     approve: {
       title: "批准此申请？",
       description:
         "批准“{business}”会创建餐厅、店主账号和订阅，并将设置链接发送到 {email}。",
       confirm: "批准",
+      busy: "核准中…",
     },
     purge: {
       title: "撤销代建并删除店铺",
@@ -2510,6 +2511,7 @@ const zhCN: Messages = {
         inUse: "这家店已有菜单或其他数据，无法删除。请先清除相关数据。",
         failed: "删除失败，请稍后再试。",
       },
+      busy: "删除中…",
     },
     create: {
       open: "代店主创建",
@@ -2584,6 +2586,8 @@ const zhCN: Messages = {
       auditTrail: "审核记录",
       approve: "核准",
       reject: "拒绝",
+      review: "审核",
+      view: "查看",
     },
     plan: { trial: "试用" },
     handoff: {
@@ -2630,6 +2634,7 @@ const zhCN: Messages = {
       description: "请说明拒绝原因，申请者将可看见这项说明。",
       reasonLabel: "拒绝原因",
       confirm: "确认拒绝",
+      busy: "处理中…",
     },
     regenerate: {
       title: "重新产生设定密码连结？",
@@ -2645,6 +2650,11 @@ const zhCN: Messages = {
       copy: "无法复制到剪贴簿，请手动选取文字复制。",
       reject: "拒绝申请失败，请稍后再试。",
       regenerate: "重新产生设定连结失败，请稍后再试。",
+    },
+    showAll: "显示全部申请",
+    details: {
+      coordinates: "坐标",
+      reference: "申请编号",
     },
   },
   marketOpenReport: {
@@ -4421,13 +4431,13 @@ const zhCN: Messages = {
     empty: {
       title: "尚无顾客资料",
       description: "顾客完成第一笔订单后就会出现在这里。",
+      filteredTitle: "没有符合条件的顾客",
     },
     search: {
       label: "搜索顾客",
       placeholder: "搜索姓名；手机与 Email 需输入完整值",
     },
     filters: {
-      title: "筛选条件",
       status: "账号状态",
       statusOptions: {
         all: "全部",
@@ -4460,16 +4470,9 @@ const zhCN: Messages = {
     actions: {
       detail: "详情",
     },
-    pagination: {
-      previous: "上一页",
-      next: "下一页",
-      showing: "显示第 {start} 到 {end} 笔，共 {total} 笔",
-      label: "分页",
-    },
     detail: {
       title: "顾客详情",
       close: "关闭",
-      identity: "顾客资料",
       perRestaurant: "各店消费",
       perRestaurantHint: "只显示消费金额，不包含各店自己的标签与备注。",
       perRestaurantEmpty: "这位顾客尚未在任何店家消费。",
@@ -4496,6 +4499,7 @@ const zhCN: Messages = {
         failed: "查看失败，请稍后再试。",
       },
     },
+    loadFailed: "无法加载顾客数据",
   },
 
   members: {
@@ -6094,8 +6098,6 @@ const zhCN: Messages = {
     },
   },
   accountManagement: {
-    accountInfo: "帐号资讯",
-    adminName: "管理员",
     createOwnerSuccess: "店主帐号建立成功",
     newShopHint:
       "要开新店？请到平台 Onboarding 代店主创建，系统会一并开通订阅与设置密码链接。",
@@ -6103,7 +6105,6 @@ const zhCN: Messages = {
     createError: "建立失败，请稍后再试",
     createAdminSuccess: "管理员帐号建立成功",
     email: "Email",
-    emailCol: "Email",
     emailPlaceholder: "user@example.com",
     emailRequired: "请输入 Email",
     createdAtCol: "建立日期",
@@ -6134,29 +6135,16 @@ const zhCN: Messages = {
     fullNamePlaceholder: "姓名",
     noAdmins: "尚无其他管理员帐号",
     noOwners: "尚无店主帐号",
-    ownerName: "店主",
-    ownerPermissions: {
-      manageMenu: "管理餐厅菜单",
-      manageEmployees: "管理员工（厨师、服务员、收银员）",
-      manageOrders: "查看及管理订单",
-      manageSettings: "管理餐厅设定",
-      viewAnalytics: "查看营业数据分析",
-    },
     passwordPlaceholder: "至少 8 个字元，包含大小写、数字及特殊字元",
     passwordRequired: "请输入密码",
     passwordStrength: "密码需至少 8 个字元，包含大小写字母、数字及特殊字元",
-    permissionNote: "此帐号建立后将拥有以下权限：",
-    permissionConfirm: "权限确认",
     password: "密码",
     phone: "联络电话",
     phonePlaceholder: "选填",
     restaurant: "所属餐厅",
-    restaurantBinding: "餐厅绑定",
-    restaurantCol: "餐厅",
     restaurantRequired: "请选择或新增餐厅",
     selectRestaurant: "选择餐厅",
     statusActive: "启用",
-    statusCol: "状态",
     statusInactive: "停用",
     submitAdmin: "建立管理员帐号",
     submitOwner: "建立店主帐号",
@@ -6168,6 +6156,9 @@ const zhCN: Messages = {
     tabOwners: "店主帐号",
     usernamePlaceholder: "3-50 个字元",
     usernameRequired: "请输入用户名",
+    ownerPermissionSummary:
+      "店主可以管理本店的菜单、订单、员工（厨师、服务员、收银员）、营业数据与餐厅设置。",
+    loadFailed: "无法加载账号列表",
   },
   backup: {
     actions: {
@@ -6344,10 +6335,10 @@ const zhCN: Messages = {
       restaurantIdPlaceholder: "输入店家 UUID",
       restaurantIdRequired: "请输入店家 ID",
       trialEndsAt: "试用到期日",
+      creating: "创建中…",
     },
     empty: "目前尚无订阅资料",
     deactivate: "确认停用",
-    confirmDeactivateMessage: "停用后，该店家将无法使用系统功能。确定要停用",
     confirmDeactivateTitle: "确认停用订阅",
     moduleNames: {
       coupons: "优惠券",
@@ -6367,7 +6358,6 @@ const zhCN: Messages = {
     },
     inactive: "已停用",
     loadError: "载入订阅资料失败",
-    modules: "功能模组",
     title: "订阅管理",
     tabs: { subscriptions: "订阅", usage: "用量" },
     searchPlaceholder: "搜索店家名称或 ID",
@@ -6401,6 +6391,24 @@ const zhCN: Messages = {
     },
     subtitle: "管理平台各店家的订阅方案与模组权限",
     trialEndsAt: "试用到期：",
+    deactivateMessage: "停用后，“{shop}”将无法使用系统功能。",
+    clearFilters: "清除筛选",
+    moduleCount: "模块 {count} / {total}",
+    modulesTitle: "“{shop}”的功能模块",
+    moduleSource: {
+      included: "方案内含",
+      notIncluded: "方案未含",
+      manualOn: "手动开启",
+      manualOff: "手动关闭",
+    },
+    enableModule: {
+      title: "开启模块",
+      message: "“{shop}”将可使用“{module}”。",
+    },
+    disableModule: {
+      title: "关闭模块",
+      message: "“{shop}”将无法使用“{module}”。",
+    },
   },
   usage: {
     selectRestaurant: "选择餐厅",

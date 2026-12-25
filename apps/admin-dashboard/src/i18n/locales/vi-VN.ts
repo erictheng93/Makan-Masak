@@ -2428,6 +2428,10 @@ const viVN: Messages = {
     searchRestaurants: "Tìm kiếm nhà hàng...",
     loading: "Đang tải...",
     noResults: "Không tìm thấy nhà hàng",
+    search: "Tìm theo tên hoặc địa chỉ",
+    loadFailed: "Không tải được danh sách nhà hàng",
+    noMatch: "Không có nhà hàng phù hợp",
+    clearSearch: "Xóa tìm kiếm",
   },
   auth: {
     oauth: {
@@ -2544,15 +2548,12 @@ const viVN: Messages = {
     missingToken: "Thiếu token đặt lại",
   },
   platformOnboarding: {
-    pagination: {
-      previous: "Trang trước",
-      next: "Trang sau",
-    },
     approve: {
       title: "Duyệt đơn đăng ký này?",
       description:
         "Duyệt {business} sẽ tạo nhà hàng, tài khoản chủ quán và gói đăng ký, đồng thời gửi liên kết đặt mật khẩu đến {email}.",
       confirm: "Duyệt",
+      busy: "Đang duyệt…",
     },
     purge: {
       title: "Thu hồi và xóa cửa hàng này",
@@ -2566,6 +2567,7 @@ const viVN: Messages = {
           "Cửa hàng này đã có thực đơn hoặc dữ liệu khác nên không thể xóa. Hãy xóa chúng trước.",
         failed: "Xóa thất bại. Vui lòng thử lại sau.",
       },
+      busy: "Đang xóa…",
     },
     create: {
       open: "Đăng ký thay chủ quán",
@@ -2642,6 +2644,8 @@ const viVN: Messages = {
       auditTrail: "Lịch sử kiểm toán",
       approve: "Duyệt",
       reject: "Từ chối",
+      review: "Xét duyệt",
+      view: "Xem",
     },
     plan: { trial: "Dùng thử" },
     handoff: {
@@ -2689,6 +2693,7 @@ const viVN: Messages = {
         "Vui lòng nêu lý do. Người nộp đơn sẽ nhìn thấy nội dung này.",
       reasonLabel: "Lý do từ chối",
       confirm: "Xác nhận từ chối",
+      busy: "Đang từ chối…",
     },
     regenerate: {
       title: "Tạo lại liên kết đặt mật khẩu?",
@@ -2704,6 +2709,11 @@ const viVN: Messages = {
       copy: "Không sao chép được. Hãy chọn văn bản và sao chép thủ công.",
       reject: "Từ chối đơn thất bại. Vui lòng thử lại.",
       regenerate: "Tạo lại liên kết thất bại. Vui lòng thử lại.",
+    },
+    showAll: "Hiển thị mọi đơn",
+    details: {
+      coordinates: "Tọa độ",
+      reference: "Mã đơn",
     },
   },
   marketOpenReport: {
@@ -4540,13 +4550,13 @@ const viVN: Messages = {
     empty: {
       title: "Chưa có khách hàng",
       description: "Khách hàng sẽ xuất hiện ở đây sau đơn hàng đầu tiên.",
+      filteredTitle: "Không có khách hàng phù hợp",
     },
     search: {
       label: "Tìm khách hàng",
       placeholder: "Tìm theo tên; số điện thoại và email phải nhập đầy đủ",
     },
     filters: {
-      title: "Bộ lọc",
       status: "Trạng thái tài khoản",
       statusOptions: {
         all: "Tất cả",
@@ -4579,16 +4589,9 @@ const viVN: Messages = {
     actions: {
       detail: "Chi tiết",
     },
-    pagination: {
-      previous: "Trước",
-      next: "Sau",
-      showing: "Hiển thị {start} đến {end} trong tổng số {total}",
-      label: "Phân trang",
-    },
     detail: {
       title: "Chi tiết khách hàng",
       close: "Đóng",
-      identity: "Thông tin khách hàng",
       perRestaurant: "Chi tiêu theo cửa hàng",
       perRestaurantHint:
         "Chỉ hiển thị số tiền — không bao gồm thẻ và ghi chú riêng của từng cửa hàng.",
@@ -4620,6 +4623,7 @@ const viVN: Messages = {
         failed: "Không hiển thị được thông tin liên hệ. Vui lòng thử lại.",
       },
     },
+    loadFailed: "Không tải được dữ liệu khách hàng",
   },
 
   members: {
@@ -6271,8 +6275,6 @@ const viVN: Messages = {
     },
   },
   accountManagement: {
-    accountInfo: "Thông tin tài khoản",
-    adminName: "Quản trị viên",
     createdAtCol: "Tạo",
     actionsCol: "Thao tác",
     tierCol: "Cấp quyền",
@@ -6294,7 +6296,6 @@ const viVN: Messages = {
     tierChanged: "Đã cập nhật cấp quyền cho {username}",
     tierChangeError: "Không thể cập nhật cấp quyền",
     email: "E-mail",
-    emailCol: "E-mail",
     emailPlaceholder: "user@example.com",
     createError: "Tạo không thành công, vui lòng thử lại",
     emailInvalid: "Vui lòng nhập email hợp lệ",
@@ -6306,16 +6307,8 @@ const viVN: Messages = {
     fullNameRequired: "Tên đầy đủ là bắt buộc",
     existingOwners: "Chủ sở hữu hiện tại",
     noAdmins: "Chưa có tài khoản quản trị viên nào khác",
-    ownerName: "Người sở hữu",
     noOwners: "Chưa có tài khoản chủ sở hữu",
     existingAdmins: "Quản trị viên hiện tại",
-    ownerPermissions: {
-      manageOrders: "Xem và quản lý đơn hàng",
-      manageEmployees: "Quản lý nhân viên (Đầu bếp, Phục vụ, Thu ngân)",
-      manageSettings: "Quản lý cài đặt nhà hàng",
-      manageMenu: "Quản lý thực đơn nhà hàng",
-      viewAnalytics: "Xem phân tích kinh doanh",
-    },
     newShopHint:
       "Mở cửa hàng mới? Hãy đăng ký từ onboarding nền tảng, hệ thống sẽ thiết lập gói đăng ký và liên kết đặt mật khẩu cho chủ quán.",
     newShopLink: "Đăng ký cửa hàng thay chủ quán",
@@ -6326,15 +6319,10 @@ const viVN: Messages = {
     phone: "Điện thoại",
     phonePlaceholder: "Không bắt buộc",
     restaurant: "Nhà hàng",
-    permissionConfirm: "Xác nhận quyền",
-    restaurantCol: "Nhà hàng",
-    restaurantBinding: "Ràng buộc nhà hàng",
     passwordPlaceholder:
       "Tối thiểu 8 ký tự, chữ hoa, chữ thường, chữ số, ký tự đặc biệt",
-    permissionNote: "Tài khoản này sẽ có các quyền sau:",
     statusActive: "Tích cực",
     restaurantRequired: "Vui lòng chọn hoặc tạo một nhà hàng",
-    statusCol: "Trạng thái",
     statusInactive: "Không hoạt động",
     submitAdmin: "Tạo tài khoản quản trị",
     submitOwner: "Tạo tài khoản chủ sở hữu",
@@ -6347,6 +6335,9 @@ const viVN: Messages = {
     usernameLength: "Tên người dùng phải có 3-50 ký tự",
     tabOwners: "Tài khoản chủ sở hữu",
     usernamePlaceholder: "3-50 ký tự",
+    ownerPermissionSummary:
+      "Chủ quán có thể quản lý thực đơn, đơn hàng, nhân viên (đầu bếp, phục vụ, thu ngân), số liệu và cài đặt của quán.",
+    loadFailed: "Không tải được danh sách tài khoản",
   },
   backup: {
     actions: {
@@ -6519,7 +6510,6 @@ const viVN: Messages = {
   subscriptions: {
     active: "Đang hoạt động",
     billingUntil: "Thanh toán cho đến khi",
-    confirmDeactivateMessage: "Cửa hàng sau sẽ mất quyền truy cập hệ thống.",
     addSubscription: "Thêm đăng ký",
     empty: "Trống",
     deactivate: "Vô hiệu hóa",
@@ -6532,6 +6522,7 @@ const viVN: Messages = {
       restaurantIdPlaceholder: "Nhập id nhà hàng",
       trialEndsAt: "Thử nghiệm kết thúc lúc",
       restaurantIdRequired: "Yêu cầu ID nhà hàng",
+      creating: "Đang tạo…",
     },
     inactive: "Không hoạt động",
     moduleNames: {
@@ -6551,7 +6542,6 @@ const viVN: Messages = {
       staff_management: "Quản lý nhân sự",
     },
     loadError: "Lỗi tải",
-    modules: "Mô-đun",
     tabs: { subscriptions: "Gói đăng ký", usage: "Mức sử dụng" },
     searchPlaceholder: "Tìm theo tên hoặc ID cửa hàng",
     noMatches: "Không có gói đăng ký nào phù hợp",
@@ -6585,6 +6575,25 @@ const viVN: Messages = {
     title: "Quản lý đăng ký",
     trialEndsAt: "Thử nghiệm kết thúc lúc",
     subtitle: "Quản lý gói dịch vụ và quyền sử dụng mô-đun của từng cửa hàng.",
+    deactivateMessage:
+      "Sau khi tạm ngưng, {shop} sẽ không thể sử dụng hệ thống.",
+    clearFilters: "Xóa bộ lọc",
+    moduleCount: "Mô-đun {count} / {total}",
+    modulesTitle: "Mô-đun của {shop}",
+    moduleSource: {
+      included: "Có trong gói",
+      notIncluded: "Không có trong gói",
+      manualOn: "Được bật thủ công",
+      manualOff: "Đã tắt thủ công",
+    },
+    enableModule: {
+      title: "Bật mô-đun",
+      message: "{shop} sẽ dùng được {module}.",
+    },
+    disableModule: {
+      title: "Tắt mô-đun",
+      message: "{shop} sẽ không dùng được {module} nữa.",
+    },
   },
   usage: {
     selectRestaurant: "Chọn nhà hàng",

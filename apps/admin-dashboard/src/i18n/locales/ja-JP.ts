@@ -2432,6 +2432,10 @@ const jaJP: Messages = {
     searchRestaurants: "レストランを検索...",
     loading: "読み込み中...",
     noResults: "レストランが見つかりません",
+    search: "店名または住所で検索",
+    loadFailed: "店舗一覧を読み込めませんでした",
+    noMatch: "一致する店舗がありません",
+    clearSearch: "検索をクリア",
   },
   auth: {
     oauth: {
@@ -2549,15 +2553,12 @@ const jaJP: Messages = {
     missingToken: "リセットトークンがありません",
   },
   platformOnboarding: {
-    pagination: {
-      previous: "前へ",
-      next: "次へ",
-    },
     approve: {
       title: "この申請を承認しますか？",
       description:
         "「{business}」を承認すると、レストラン、オーナーアカウント、サブスクリプションが作成され、設定リンクが {email} にメール送信されます。",
       confirm: "承認",
+      busy: "承認中…",
     },
     purge: {
       title: "代理登録を取り消して店舗を削除",
@@ -2571,6 +2572,7 @@ const jaJP: Messages = {
           "この店舗にはメニューなどのデータがあるため削除できません。先に削除してください。",
         failed: "削除に失敗しました。しばらくしてから再試行してください。",
       },
+      busy: "削除中…",
     },
     create: {
       open: "店主の代理で登録",
@@ -2648,6 +2650,8 @@ const jaJP: Messages = {
       auditTrail: "監査履歴",
       approve: "承認",
       reject: "却下",
+      review: "審査",
+      view: "表示",
     },
     plan: { trial: "トライアル" },
     handoff: {
@@ -2694,6 +2698,7 @@ const jaJP: Messages = {
       description: "理由を入力してください。申請者に表示されます。",
       reasonLabel: "却下理由",
       confirm: "却下する",
+      busy: "却下中…",
     },
     regenerate: {
       title: "設定リンクを再生成しますか？",
@@ -2709,6 +2714,11 @@ const jaJP: Messages = {
       copy: "クリップボードにコピーできませんでした。テキストを選択してコピーしてください。",
       reject: "却下に失敗しました。もう一度お試しください。",
       regenerate: "設定リンクの再生成に失敗しました。もう一度お試しください。",
+    },
+    showAll: "すべての申請を表示",
+    details: {
+      coordinates: "座標",
+      reference: "申請番号",
     },
   },
   marketOpenReport: {
@@ -4550,13 +4560,13 @@ const jaJP: Messages = {
     empty: {
       title: "顧客データはまだありません",
       description: "顧客が最初の注文を完了するとここに表示されます。",
+      filteredTitle: "条件に合う顧客がいません",
     },
     search: {
       label: "顧客を検索",
       placeholder: "名前で検索。電話番号とメールは完全一致のみ",
     },
     filters: {
-      title: "絞り込み",
       status: "アカウント状態",
       statusOptions: {
         all: "すべて",
@@ -4589,16 +4599,9 @@ const jaJP: Messages = {
     actions: {
       detail: "詳細",
     },
-    pagination: {
-      previous: "前へ",
-      next: "次へ",
-      showing: "{total} 件中 {start} 〜 {end} 件を表示",
-      label: "ページネーション",
-    },
     detail: {
       title: "顧客詳細",
       close: "閉じる",
-      identity: "顧客情報",
       perRestaurant: "店舗別の利用",
       perRestaurantHint:
         "金額のみを表示します。各店舗のタグやメモは含まれません。",
@@ -4629,6 +4632,7 @@ const jaJP: Messages = {
         failed: "表示に失敗しました。後でもう一度お試しください。",
       },
     },
+    loadFailed: "顧客データを読み込めませんでした",
   },
 
   members: {
@@ -6282,8 +6286,6 @@ const jaJP: Messages = {
     },
   },
   accountManagement: {
-    accountInfo: "アカウント情報",
-    adminName: "管理者",
     createdAtCol: "作成されました",
     actionsCol: "操作",
     tierCol: "権限レベル",
@@ -6305,7 +6307,6 @@ const jaJP: Messages = {
     tierChanged: "{username} の権限レベルを更新しました",
     tierChangeError: "権限レベルを更新できませんでした",
     email: "電子メール",
-    emailCol: "電子メール",
     createError: "作成に失敗しました。もう一度お試しください。",
     emailPlaceholder: "user@example.com",
     createAdminSuccess: "管理者アカウントが正常に作成されました",
@@ -6320,14 +6321,6 @@ const jaJP: Messages = {
     existingAdmins: "既存の管理者",
     fullNameRequired: "フルネームは必須です",
     existingOwners: "既存の所有者",
-    ownerName: "所有者",
-    ownerPermissions: {
-      manageEmployees: "従業員の管理 (シェフ、サービス、レジ係)",
-      manageSettings: "レストランの設定を管理する",
-      manageMenu: "レストランのメニューを管理する",
-      manageOrders: "注文の表示と管理",
-      viewAnalytics: "ビジネス分析を表示する",
-    },
     noAdmins: "他に管理者アカウントはまだありません",
     password: "パスワード",
     passwordRequired: "パスワードが必要です",
@@ -6338,13 +6331,8 @@ const jaJP: Messages = {
     passwordPlaceholder: "8 文字以上、大文字、小文字、数字、特殊文字",
     passwordStrength:
       "パスワードは、大文字、小文字、数字、特殊文字を含む 8 文字以上である必要があります",
-    restaurantCol: "レストラン",
-    permissionConfirm: "許可の確認",
-    restaurantBinding: "レストランの装丁",
-    permissionNote: "このアカウントには次の権限が与えられます。",
     restaurantRequired: "レストランを選択または作成してください",
     statusActive: "アクティブ",
-    statusCol: "状態",
     statusInactive: "非アクティブ",
     submitAdmin: "管理者アカウントの作成",
     submitting: "作成...",
@@ -6357,6 +6345,9 @@ const jaJP: Messages = {
     tabOwners: "所有者のアカウント",
     usernamePlaceholder: "3～50文字",
     usernameLength: "ユーザー名は 3 ～ 50 文字である必要があります",
+    ownerPermissionSummary:
+      "店主は自店のメニュー、注文、スタッフ（調理・配膳・レジ）、分析、設定を管理できます。",
+    loadFailed: "アカウント一覧を読み込めませんでした",
   },
   backup: {
     actions: {
@@ -6529,7 +6520,6 @@ const jaJP: Messages = {
     addSubscription: "サブスクリプションの追加",
     active: "アクティブ",
     billingUntil: "請求期限",
-    confirmDeactivateMessage: "以下の店舗はシステムを利用できなくなります。",
     form: {
       createError: "登録に失敗しました。もう一度お試しください。",
       restaurantId: "レストランID",
@@ -6538,6 +6528,7 @@ const jaJP: Messages = {
       planTier: "プラン階層",
       restaurantIdRequired: "レストランIDが必要です",
       trialEndsAt: "トライアル終了日",
+      creating: "作成中…",
     },
     confirmDeactivateTitle: "サブスクリプションを無効にしますか？",
     empty: "空の",
@@ -6592,8 +6583,26 @@ const jaJP: Messages = {
     },
     title: "サブスクリプション管理",
     subtitle: "各店舗のプランとモジュールの利用権限を管理します。",
-    modules: "モジュール",
     trialEndsAt: "トライアル終了日",
+    deactivateMessage:
+      "停止すると、「{shop}」はシステムを利用できなくなります。",
+    clearFilters: "絞り込みを解除",
+    moduleCount: "モジュール {count} / {total}",
+    modulesTitle: "「{shop}」の機能モジュール",
+    moduleSource: {
+      included: "プランに含まれています",
+      notIncluded: "プラン対象外",
+      manualOn: "手動でオン",
+      manualOff: "手動でオフ",
+    },
+    enableModule: {
+      title: "モジュールをオンにする",
+      message: "「{shop}」で「{module}」が使えるようになります。",
+    },
+    disableModule: {
+      title: "モジュールをオフにする",
+      message: "「{shop}」で「{module}」が使えなくなります。",
+    },
   },
   usage: {
     selectRestaurant: "店舗を選択",
