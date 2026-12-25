@@ -524,9 +524,7 @@
     "loadingOrder": "Memuatkan maklumat pesanan...",
     "loadFailed": "Pemuatan gagal",
     "reload": "Muat Semula",
-    "orderProgress": "Kemajuan Pesanan",
     "estimatedMinutes": "Anggaran {minutes} minit lagi",
-    "orderTimeline": "Garis Masa Pesanan",
     "orderDetails": "Butiran Pesanan",
     "orderTime": "Masa Pesanan",
     "customerName": "Nama Pelanggan",
@@ -536,7 +534,7 @@
     "cancelOrder": "Batalkan Pesanan",
     "continueOrdering": "Terus Memesan",
     "confirmCancel": "Sahkan Pembatalan",
-    "confirmCancelMessage": "Adakah anda pasti mahu membatalkan pesanan ini? Tindakan ini tidak boleh dibuat asal.",
+    "confirmCancelMessage": "Dapur tidak akan menyediakan pesanan ini. Tindakan ini tidak boleh dibuat asal.",
     "confirmCancelBtn": "Sahkan Batal",
     "keepOrder": "Kekalkan Pesanan",
     "reconnecting": "Sambungan terputus, menyambung semula...",
@@ -580,7 +578,30 @@
       "paid": "Selesai",
       "refunded": "Dibayar Balik",
       "unknown": "Status tidak diketahui"
-    }
+    },
+    "stepDone": "Selesai",
+    "pickupNumber": "Nombor ambil",
+    "takeaway": {
+      "readyStep": "Sedia diambil",
+      "readyDesc": "Makanan anda sedia untuk diambil",
+      "servedStatus": "Sudah diambil",
+      "servedDesc": "Anda telah mengambil makanan. Selamat menjamu selera!"
+    },
+    "delivery": {
+      "outStatus": "Dalam penghantaran",
+      "outDesc": "Makanan anda sedang dalam perjalanan",
+      "servedDesc": "Makanan anda telah dihantar"
+    },
+    "paymentState": "Bayaran",
+    "payment": {
+      "pending": "Belum dibayar",
+      "completed": "Sudah dibayar",
+      "failed": "Bayaran gagal",
+      "refunded": "Dibayar balik",
+      "partial_refunded": "Sebahagian dibayar balik"
+    },
+    "orderTimeline": "Garis Masa Pesanan",
+    "orderProgress": "Kemajuan Pesanan"
   },
   "orderHistory": {
     "title": "Pesanan Saya",

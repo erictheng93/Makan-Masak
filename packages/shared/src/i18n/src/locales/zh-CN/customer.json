@@ -524,9 +524,7 @@
     "loadingOrder": "加载订单信息中...",
     "loadFailed": "加载失败",
     "reload": "重新加载",
-    "orderProgress": "订单进度",
     "estimatedMinutes": "预估还需 {minutes} 分钟",
-    "orderTimeline": "订单时间轴",
     "orderDetails": "订单详情",
     "orderTime": "下单时间",
     "customerName": "顾客姓名",
@@ -536,7 +534,7 @@
     "cancelOrder": "取消订单",
     "continueOrdering": "继续点餐",
     "confirmCancel": "确认取消订单",
-    "confirmCancelMessage": "确定要取消这个订单吗？此操作无法撤销。",
+    "confirmCancelMessage": "取消后厨房不会制作这张订单，而且无法恢复。",
     "confirmCancelBtn": "确认取消",
     "keepOrder": "保留订单",
     "reconnecting": "连接已断开，正在重新连接...",
@@ -580,7 +578,30 @@
       "paid": "已完成",
       "refunded": "已退款",
       "unknown": "未知状态"
-    }
+    },
+    "stepDone": "已完成",
+    "pickupNumber": "取餐号码",
+    "takeaway": {
+      "readyStep": "可以取餐",
+      "readyDesc": "可以来取餐了",
+      "servedStatus": "已取餐",
+      "servedDesc": "您已取餐，祝用餐愉快"
+    },
+    "delivery": {
+      "outStatus": "外送中",
+      "outDesc": "餐点正在送往您的途中",
+      "servedDesc": "餐点已送达"
+    },
+    "paymentState": "付款状态",
+    "payment": {
+      "pending": "尚未付款",
+      "completed": "已付款",
+      "failed": "付款失败",
+      "refunded": "已退款",
+      "partial_refunded": "部分退款"
+    },
+    "orderTimeline": "订单时间轴",
+    "orderProgress": "订单进度"
   },
   "orderHistory": {
     "title": "我的订单",

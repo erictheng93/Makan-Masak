@@ -524,9 +524,7 @@
     "loadingOrder": "Loading order information...",
     "loadFailed": "Loading failed",
     "reload": "Reload",
-    "orderProgress": "Order Progress",
     "estimatedMinutes": "Estimated {minutes} minutes remaining",
-    "orderTimeline": "Order Timeline",
     "orderDetails": "Order Details",
     "orderTime": "Order Time",
     "customerName": "Customer Name",
@@ -536,7 +534,7 @@
     "cancelOrder": "Cancel Order",
     "continueOrdering": "Continue Ordering",
     "confirmCancel": "Confirm Cancellation",
-    "confirmCancelMessage": "Are you sure you want to cancel this order? This action cannot be undone.",
+    "confirmCancelMessage": "The kitchen will not make this order. This cannot be undone.",
     "confirmCancelBtn": "Confirm Cancel",
     "keepOrder": "Keep Order",
     "reconnecting": "Connection lost, reconnecting...",
@@ -580,7 +578,30 @@
       "paid": "Completed",
       "refunded": "Refunded",
       "unknown": "Unknown"
-    }
+    },
+    "stepDone": "Done",
+    "pickupNumber": "Pickup number",
+    "takeaway": {
+      "readyStep": "Ready to collect",
+      "readyDesc": "Your food is ready to collect",
+      "servedStatus": "Collected",
+      "servedDesc": "You have collected your food. Enjoy!"
+    },
+    "delivery": {
+      "outStatus": "Out for delivery",
+      "outDesc": "Your food is on its way",
+      "servedDesc": "Your food has been delivered"
+    },
+    "paymentState": "Payment",
+    "payment": {
+      "pending": "Not paid yet",
+      "completed": "Paid",
+      "failed": "Payment failed",
+      "refunded": "Refunded",
+      "partial_refunded": "Partly refunded"
+    },
+    "orderTimeline": "Order Timeline",
+    "orderProgress": "Order Progress"
   },
   "orderHistory": {
     "title": "My Orders",
