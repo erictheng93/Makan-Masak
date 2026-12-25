@@ -98,6 +98,7 @@ function mountSeatManagement(seats = [buildSeat(1, "01"), buildSeat(2, "02")]) {
     },
     global: {
       stubs: {
+        teleport: true,
         SeatGrid: true,
         QRCodeRenderer: QRCodeRendererStub,
       },

@@ -1,215 +1,166 @@
 <template>
   <div class="ui-page">
-    <!-- 桌台資訊卡片 -->
-    <div class="ui-panel p-6 mb-6">
-      <div class="ui-toolbar flex justify-between items-start">
-        <button class="btn-ghost" @click="goBack">
-          <ArrowLeftIcon class="h-5 w-5" />
+    <header class="ui-page-heading">
+      <div>
+        <button type="button" class="ui-link text-start" @click="goBack">
           {{ t("tableDetail.backToList") }}
         </button>
-        <div>
-          <h1 class="ui-page-heading mb-2">
-            {{ t("tableDetail.tableNumber", { number: table.tableNumber }) }}
-          </h1>
-          <div class="flex items-center space-x-4">
-            <span
-              :class="getStatusBadgeClass(table.status)"
-              class="px-3 py-1 text-sm font-medium rounded-full"
-            >
-              {{ getStatusText(table.status) }}
-            </span>
-            <span
-              class="px-3 py-1 bg-blue-100 text-blue-700 text-sm font-medium rounded-full"
-            >
-              {{
-                table.qrMode === "table"
-                  ? t("tableDetail.tableMode")
-                  : t("tableDetail.seatMode")
-              }}
-            </span>
-          </div>
-        </div>
-
-        <div class="flex space-x-2">
-          <button class="btn-primary" @click="editTable">
-            {{ t("tableDetail.editTable") }}
-          </button>
-          <button
-            class="btn-primary"
-            data-testid="table-detail-switch-mode"
-            @click="showModeSwitchModal = true"
-          >
-            {{ t("tableDetail.switchMode") }}
-          </button>
-        </div>
+        <h1>
+          {{ t("tableDetail.tableNumber", { number: table.tableNumber }) }}
+        </h1>
       </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn-secondary" @click="editTable">
+          {{ t("tableDetail.editTable") }}
+        </button>
+        <button
+          type="button"
+          class="btn-secondary"
+          data-testid="table-detail-switch-mode"
+          @click="showModeSwitchModal = true"
+        >
+          {{ t("tableDetail.switchMode") }}
+        </button>
+      </div>
+    </header>
 
-      <!-- 桌台詳細資訊 -->
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
-        <div>
-          <div class="text-sm text-gray-600">
-            {{ t("tableDetail.capacity") }}
-          </div>
-          <div class="text-lg font-semibold">
+    <div
+      v-if="!table.id && isLoading"
+      class="ui-skeleton h-40"
+      role="status"
+      :aria-label="t('common.loading')"
+    />
+
+    <div v-else-if="!table.id" class="ui-panel ui-empty-state" role="alert">
+      <p>{{ t("tables.alert.loadFailed") }}</p>
+      <button type="button" class="btn-secondary" @click="loadTableData">
+        {{ t("common.retry") }}
+      </button>
+    </div>
+
+    <template v-else>
+      <dl
+        class="ui-stat-strip max-sm:[&>:last-child:nth-child(odd)]:col-span-2"
+      >
+        <div class="ui-stat">
+          <dt>{{ t("common.status") }}</dt>
+          <dd>
+            <span :class="statusBadge">{{ getStatusText(table.status) }}</span>
+          </dd>
+        </div>
+        <div class="ui-stat">
+          <dt>{{ t("tableDetail.capacity") }}</dt>
+          <dd class="ui-stat-value">
             {{ t("tableDetail.capacityValue", { count: table.capacity }) }}
-          </div>
+          </dd>
         </div>
-        <div>
-          <div class="text-sm text-gray-600">
-            {{ t("tableDetail.location") }}
-          </div>
-          <div class="text-lg font-semibold">
+        <div class="ui-stat">
+          <dt>{{ t("tableDetail.location") }}</dt>
+          <dd class="ui-stat-value">
             {{ table.location || t("tableDetail.locationNotSet") }}
-          </div>
+          </dd>
         </div>
-        <div v-if="table.qrMode === 'seat'">
-          <div class="text-sm text-gray-600">
-            {{ t("tableDetail.seatCount") }}
-          </div>
-          <div class="text-lg font-semibold">
+        <div v-if="table.qrMode === 'seat'" class="ui-stat">
+          <dt>{{ t("tableDetail.seatCount") }}</dt>
+          <dd class="ui-stat-value">
             {{ t("tableDetail.seatCountValue", { count: seats.length }) }}
-          </div>
+          </dd>
         </div>
-        <div>
-          <div class="text-sm text-gray-600">
-            {{ t("tableDetail.usageCount") }}
-          </div>
-          <div class="text-lg font-semibold">
+        <div class="ui-stat">
+          <dt>{{ t("tableDetail.usageCount") }}</dt>
+          <dd class="ui-stat-value">
             {{
               t("tableDetail.usageCountValue", { count: table.totalUsage || 0 })
             }}
-          </div>
+          </dd>
         </div>
-      </div>
-    </div>
+      </dl>
 
-    <!-- 座位管理（座位模式） -->
-    <div v-if="table.qrMode === 'seat'">
       <SeatManagement
+        v-if="table.qrMode === 'seat'"
         :table-id="table.id"
         :table-number="table.tableNumber"
         :table-capacity="table.capacity"
         :seats="seats"
-        :grid-columns="4"
         @update="loadSeats"
       />
-    </div>
 
-    <!-- 桌子 QR 碼（桌子模式） -->
-    <div v-else class="ui-panel p-6">
-      <h2 class="text-xl font-bold text-gray-900 mb-4">
-        {{ t("tableDetail.qrCode.title") }}
-      </h2>
-
-      <div class="flex flex-col items-center">
-        <div class="p-6 bg-gray-50 rounded-lg">
-          <div
-            class="w-64 h-64 bg-white rounded-lg flex items-center justify-center"
-          >
-            <div v-if="isTableQrReady" class="text-center">
-              <QRCodeRenderer
-                :content="printableTableQrCode"
-                :size="240"
-                :padding="8"
-              />
-              <p class="text-sm text-gray-500">
-                {{ t("tableDetail.qrCode.preview") }}
-              </p>
-              <p class="text-xs text-gray-400 mt-2 break-all px-4">
-                {{ printableTableQrCode }}
-              </p>
-              <p
-                v-if="table.pendingQrCode"
-                class="text-xs font-medium text-orange-700 mt-2"
-              >
-                {{ t("qrRotation.pending") }}
-              </p>
-            </div>
-            <div v-else class="text-center text-red-700">
-              {{ t("qrReadiness.notReadyDescription") }}
-            </div>
-          </div>
-        </div>
-
-        <div class="mt-6 flex space-x-3">
-          <button
-            class="btn-primary"
-            :disabled="!isTableQrReady"
-            @click="downloadQRCode"
-          >
-            {{ t("tableDetail.qrCode.download") }}
-          </button>
-          <button
-            class="btn-primary"
-            :disabled="!isTableQrReady"
-            @click="printQRCode"
-          >
-            {{ t("tableDetail.qrCode.print") }}
-          </button>
-          <button class="btn-primary" @click="regenerateQRCode">
-            {{ t("tableDetail.qrCode.regenerate") }}
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 模式切換 Modal -->
-    <div v-if="showModeSwitchModal" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex items-center justify-center min-h-screen px-4">
-        <div
-          class="fixed inset-0 bg-black opacity-30"
-          @click="showModeSwitchModal = false"
-        />
-        <div
-          class="ui-panel relative bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto"
-        >
-          <div class="p-6">
-            <div class="ui-toolbar flex justify-between items-center mb-4">
-              <h3 class="text-lg font-semibold">
-                {{ t("tableDetail.modeSwitch.title") }}
-              </h3>
-              <button
-                :aria-label="t('common.close')"
-                class="btn-ghost btn-icon"
-                @click="showModeSwitchModal = false"
-              >
-                <XMarkIcon class="h-6 w-6" />
-              </button>
-            </div>
-
-            <div class="mb-6">
-              <p class="text-sm text-gray-600">
-                {{ t("tableDetail.modeSwitch.currentMode") }}
-                <span class="font-semibold">{{
-                  table.qrMode === "table"
-                    ? t("tableDetail.tableMode")
-                    : t("tableDetail.seatMode")
-                }}</span>
-              </p>
-            </div>
-
-            <QRModeSelector
-              v-model="newQRMode"
-              v-model:seat-config="newSeatConfig"
-              :max-seat-count="table.capacity"
+      <section v-else class="ui-panel">
+        <h2 class="p-4 text-base font-semibold">
+          {{ t("tableDetail.qrCode.title") }}
+        </h2>
+        <div class="flex flex-col items-center gap-3 p-4 pt-0">
+          <div v-if="isTableQrReady" class="ui-qr">
+            <QRCodeRenderer
+              :content="printableTableQrCode"
+              :size="240"
+              :padding="8"
             />
-
-            <div class="ui-toolbar flex justify-end space-x-3 mt-6">
-              <button
-                type="button"
-                class="btn-secondary"
-                @click="showModeSwitchModal = false"
-              >
-                {{ t("tableDetail.modeSwitch.cancel") }}
-              </button>
-              <button type="button" class="btn-primary" @click="switchQRMode">
-                {{ t("tableDetail.modeSwitch.confirm") }}
-              </button>
-            </div>
+          </div>
+          <p v-else class="text-center text-sm text-ios-red">
+            {{ t("qrReadiness.notReadyDescription") }}
+          </p>
+          <p v-if="table.pendingQrCode" class="badge badge-warning">
+            {{ t("qrRotation.pending") }}
+          </p>
+          <div class="flex flex-wrap justify-center gap-2">
+            <button
+              type="button"
+              class="btn-primary"
+              :disabled="!isTableQrReady"
+              @click="printQRCode"
+            >
+              {{ t("tableDetail.qrCode.print") }}
+            </button>
+            <button
+              type="button"
+              class="btn-secondary"
+              :disabled="!isTableQrReady"
+              @click="downloadQRCode"
+            >
+              {{ t("tableDetail.qrCode.download") }}
+            </button>
+            <button
+              type="button"
+              class="btn-ghost text-ios-red"
+              @click="regenerateQRCode"
+            >
+              {{ t("tableDetail.qrCode.regenerate") }}
+            </button>
           </div>
         </div>
-      </div>
-    </div>
+      </section>
+    </template>
+
+    <AppDialog
+      :open="showModeSwitchModal"
+      :title="t('tableDetail.modeSwitch.title')"
+      form
+      @close="showModeSwitchModal = false"
+      @submit="switchQRMode"
+    >
+      <QRModeSelector
+        v-model="newQRMode"
+        v-model:seat-config="newSeatConfig"
+        :max-seat-count="table.capacity"
+      />
+      <template #footer>
+        <button
+          type="button"
+          class="btn-secondary"
+          @click="showModeSwitchModal = false"
+        >
+          {{ t("tableDetail.modeSwitch.cancel") }}
+        </button>
+        <button
+          type="submit"
+          class="btn-primary"
+          :disabled="newQRMode === table.qrMode"
+        >
+          {{ t("tableDetail.modeSwitch.confirm") }}
+        </button>
+      </template>
+    </AppDialog>
   </div>
 </template>
 
@@ -222,7 +173,7 @@ import { useRouter, useRoute } from "vue-router";
 import { api, unwrapApiList, unwrapApiPayload } from "@/services/api";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
 import type { Seat } from "@makanmasak/shared-types";
-import { ArrowLeftIcon, XMarkIcon } from "@heroicons/vue/24/outline";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import SeatManagement from "../components/tables/SeatManagement.vue";
 import QRModeSelector from "../components/tables/QRModeSelector.vue";
 import QRCodeRenderer from "../components/tables/QRCodeRenderer.vue";
@@ -239,7 +190,7 @@ const router = useRouter();
 const route = useRoute();
 
 // 響應式數據
-const isLoading = ref(false);
+const isLoading = ref(true);
 
 const table = ref({
   id: 0,
@@ -277,15 +228,15 @@ const editTable = () => {
   });
 };
 
-const getStatusBadgeClass = (status: string) => {
-  const classes: Record<string, string> = {
-    available: "bg-green-100 text-green-800",
-    occupied: "bg-red-100 text-red-800",
-    reserved: "bg-yellow-100 text-yellow-800",
-    maintenance: "bg-gray-100 text-gray-800",
-  };
-  return classes[status] || "bg-gray-100 text-gray-800";
-};
+const statusBadge = computed(
+  () =>
+    `badge ${
+      {
+        available: "badge-success",
+        occupied: "badge-info",
+      }[table.value.status] ?? ""
+    }`,
+);
 
 const getStatusText = (status: string) => {
   const keys: Record<string, string> = {
