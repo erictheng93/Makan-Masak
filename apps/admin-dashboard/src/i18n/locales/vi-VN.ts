@@ -1726,6 +1726,7 @@ const viVN: Messages = {
     noBalancesHint:
       "Sẽ hiển thị sau khi quản lý thiết lập loại phép và cấp phép năm",
     cancellationReason: "Lý do huỷ",
+    noTypes: "Chưa thể xin nghỉ cho đến khi quản lý tạo loại nghỉ.",
   },
   myShifts: {
     title: "Ca của tôi",
@@ -3124,6 +3125,11 @@ const viVN: Messages = {
       pending: "Đang chờ",
       unknownType: "Loại không xác định",
       notSet: "Chưa đặt hạn mức",
+      employee: "Nhân viên",
+      total: "Tổng",
+      empty: "Chưa có số ngày phép",
+      emptyHint: "Cấp phép năm nay để xem số ngày còn lại của từng người.",
+      init: "Cấp phép năm nay",
     },
     list: {
       noRequests: "Không có yêu cầu nghỉ phép",
@@ -3154,6 +3160,28 @@ const viVN: Messages = {
       cancelFailed: "Hủy thất bại",
       approveFailed: "Phê duyệt thất bại",
       rejectFailed: "Từ chối thất bại",
+    },
+    card: {
+      emptyTitle: "Không có đơn nghỉ chờ duyệt",
+      emptyHint: "Đơn nhân viên gửi sẽ hiện ở đây.",
+      approve: "Duyệt",
+      reject: "Từ chối",
+      confirmReject: "Xác nhận từ chối",
+      rejectReason: "Lý do từ chối (bắt buộc)",
+      understaffed: "Nhân lực hôm đó dưới mức tối thiểu",
+      colleagues: "Hôm đó đã có {count} người nghỉ",
+      staffingOk: "Đủ nhân lực",
+      roster: "Lịch làm quanh những ngày này",
+      sameDay: "Đồng nghiệp nghỉ cùng ngày",
+      attachment: "Giấy tờ chứng minh",
+      unknownEmployee: "Nhân viên không xác định",
+      headcount: "{count} người",
+      lowStaff: "{date}: {count} người trực, dưới mức tối thiểu {threshold}",
+    },
+    history: {
+      allStatuses: "Mọi trạng thái",
+      allTypes: "Mọi loại nghỉ",
+      appliedOn: "Gửi ngày {date}",
     },
   },
   tables: {
@@ -4355,6 +4383,7 @@ const viVN: Messages = {
       chefRole: "Đầu bếp",
       serviceRole: "Phục vụ",
       cashierRole: "Thu ngân",
+      clear: "Xóa bộ lọc",
     },
     table: {
       info: "Thông tin nhân viên",
@@ -4400,6 +4429,8 @@ const viVN: Messages = {
       cancel: "Hủy",
       update: "Cập nhật",
       add: "Thêm",
+      showPassword: "Hiện mật khẩu",
+      hidePassword: "Ẩn mật khẩu",
     },
     status: {
       active: "Hoạt động",
@@ -4452,6 +4483,15 @@ const viVN: Messages = {
       toggleFailed: "Chuyển đổi trạng thái thất bại",
       archiveFailed: "Gỡ nhân viên thất bại",
       restoreFailed: "Khôi phục thất bại",
+    },
+    created: {
+      title: "Đã tạo tài khoản nhân viên",
+      hint: "Hãy gửi thông tin này cho nhân viên. Mật khẩu sẽ không hiện lại sau khi đóng.",
+      url: "Địa chỉ đăng nhập",
+      copy: "Sao chép thông tin đăng nhập",
+      copied: "Đã sao chép",
+      copyFailed: "Không sao chép được. Hãy ghi lại bằng tay.",
+      done: "Xong",
     },
   },
   // 平台顧客目錄（#299 A4，規格 §7.2／§12.3）。跨店視角，只有 role 0 看得到；

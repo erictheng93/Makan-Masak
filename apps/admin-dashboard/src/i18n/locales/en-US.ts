@@ -1827,6 +1827,7 @@ const enUS: Messages = {
     noBalancesHint:
       "Balances appear here once your manager sets up leave types and grants the year's allowance",
     cancellationReason: "Cancellation reason",
+    noTypes: "You cannot request leave until a manager sets up leave types.",
   },
   myShifts: {
     title: "My Shifts",
@@ -3226,6 +3227,12 @@ const enUS: Messages = {
       pending: "Pending",
       unknownType: "Unknown Type",
       notSet: "No quota set",
+      employee: "Employee",
+      total: "Total",
+      empty: "No leave balances yet",
+      emptyHint:
+        "Grant this year's leave and each employee's balance is listed here.",
+      init: "Grant this year's leave",
     },
     list: {
       noRequests: "No leave requests",
@@ -3256,6 +3263,28 @@ const enUS: Messages = {
       cancelFailed: "Failed to cancel",
       approveFailed: "Failed to approve",
       rejectFailed: "Failed to reject",
+    },
+    card: {
+      emptyTitle: "No leave requests waiting",
+      emptyHint: "Requests your staff send appear here.",
+      approve: "Approve",
+      reject: "Reject",
+      confirmReject: "Confirm rejection",
+      rejectReason: "Reason for rejecting (required)",
+      understaffed: "Staffing that day is below the minimum",
+      colleagues: "{count} colleague(s) already off that day",
+      staffingOk: "Staffing is sufficient",
+      roster: "Roster around these dates",
+      sameDay: "Colleagues off the same day",
+      attachment: "Supporting document",
+      unknownEmployee: "Unknown employee",
+      headcount: "{count}",
+      lowStaff: "{date}: {count} rostered, below the minimum of {threshold}",
+    },
+    history: {
+      allStatuses: "All statuses",
+      allTypes: "All leave types",
+      appliedOn: "Requested {date}",
     },
   },
   cashier: {
@@ -4351,6 +4380,7 @@ const enUS: Messages = {
       chefRole: "Chef",
       serviceRole: "Service",
       cashierRole: "Cashier",
+      clear: "Clear filters",
     },
     table: {
       info: "Employee Info",
@@ -4396,6 +4426,8 @@ const enUS: Messages = {
       cancel: "Cancel",
       update: "Update",
       add: "Add",
+      showPassword: "Show password",
+      hidePassword: "Hide password",
     },
     status: {
       active: "Active",
@@ -4448,6 +4480,15 @@ const enUS: Messages = {
       toggleFailed: "Status toggle failed",
       archiveFailed: "Failed to remove employee",
       restoreFailed: "Failed to restore employee",
+    },
+    created: {
+      title: "Staff account created",
+      hint: "Hand these to the employee. The password is not shown again after you close this.",
+      url: "Sign-in address",
+      copy: "Copy sign-in details",
+      copied: "Copied",
+      copyFailed: "Could not copy. Note the details down by hand.",
+      done: "Done",
     },
   },
   // 平台顧客目錄（#299 A4，規格 §7.2／§12.3）。跨店視角，只有 role 0 看得到；

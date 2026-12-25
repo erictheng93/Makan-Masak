@@ -1,174 +1,131 @@
 <template>
-  <div class="ui-panel overflow-hidden transition-all duration-300">
-    <!-- Collapsed header row -->
-    <div class="px-4 py-3.5">
-      <div class="flex items-start gap-3">
-        <!-- Urgency dot -->
-        <div
-          class="mt-1 w-2.5 h-2.5 rounded-full shrink-0"
-          :class="urgencyColor"
-        />
+  <div class="p-4">
+    <div
+      class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+    >
+      <div class="min-w-0 space-y-1">
+        <p class="flex flex-wrap items-center gap-2">
+          <span class="text-sm font-semibold">{{ employeeName }}</span>
+          <span class="badge">
+            {{ request.leaveType?.name || t("leaves.balance.unknownType") }}
+          </span>
+        </p>
+        <p class="text-sm">
+          {{ formatDateRange(request.startDate, request.endDate) }} ·
+          {{ request.totalDays }} {{ t("leaves.balance.days") }}
+        </p>
 
-        <!-- Main info -->
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="font-semibold text-ios-text text-sm">
-              {{ employeeName }}
-            </span>
-            <span
-              class="text-xs font-medium px-2 py-0.5 rounded-full"
-              :style="leaveTypeBadgeStyle"
-            >
-              {{ request.leaveType?.name || "請假" }}
-            </span>
-            <span class="text-xs text-ios-text/50">
-              {{ formatDateRange(request.startDate, request.endDate) }}
-              ({{ request.totalDays }}天)
-            </span>
-          </div>
-
-          <!-- Balance snapshot -->
-          <div v-if="balance" class="mt-1 text-xs text-ios-text/50">
-            餘額：{{ balance.leaveType?.name }}剩
-            <span
-              class="font-medium"
-              :class="
-                balance.remainingDays >= request.totalDays
-                  ? 'text-ios-green'
-                  : 'text-ios-red'
-              "
-            >
-              {{ balance.remainingDays }}天
-            </span>
-            （申請{{ request.totalDays }}天）
-          </div>
-          <div
-            v-else
-            data-testid="leave-quota-not-set"
-            class="mt-1 text-xs text-ios-orange-deep"
-          >
-            {{ t("leaves.balance.notSet") }}
-          </div>
-
-          <!-- Conflict warning (collapsed) -->
-          <div
-            v-if="conflictLevel === 'understaffed'"
-            class="mt-1.5 flex items-center gap-1 text-xs text-ios-red"
-          >
-            <span>⚠</span>
-            <span>當天人力低於門檻</span>
-          </div>
-          <div
-            v-else-if="conflictLevel === 'has_colleagues'"
-            class="mt-1.5 flex items-center gap-1 text-xs text-ios-orange"
-          >
-            <span>⚠</span>
-            <span>當天已有{{ sameDayColleagues.length }}人請假</span>
-          </div>
-          <div
-            v-else
-            class="mt-1.5 flex items-center gap-1 text-xs text-ios-green"
-          >
-            <span>✓</span>
-            <span>該時段人力充足</span>
-          </div>
-        </div>
-
-        <!-- Expand toggle -->
-        <button
-          :aria-label="t('a11y.toggleDetails')"
-          data-testid="leave-expand-toggle"
-          class="btn-ghost btn-icon shrink-0"
-          @click="toggleExpanded"
+        <p
+          v-if="balance"
+          class="text-xs"
+          :class="
+            balance.remainingDays >= request.totalDays
+              ? 'text-ios-secondary'
+              : 'text-ios-red'
+          "
         >
+          {{ t("leaves.balance.remaining") }}: {{ balance.remainingDays }}
+          {{ t("leaves.balance.days") }}
+        </p>
+        <p
+          v-else
+          data-testid="leave-quota-not-set"
+          class="text-xs text-ios-orange"
+        >
+          {{ t("leaves.balance.notSet") }}
+        </p>
+
+        <p
+          v-if="conflictLevel === 'understaffed'"
+          class="flex items-center gap-1 text-xs text-ios-red"
+        >
+          <AlertTriangle class="h-4 w-4" aria-hidden="true" />
+          {{ t("leaves.card.understaffed") }}
+        </p>
+        <p
+          v-else-if="conflictLevel === 'has_colleagues'"
+          class="flex items-center gap-1 text-xs text-ios-orange"
+        >
+          <AlertTriangle class="h-4 w-4" aria-hidden="true" />
+          {{ t("leaves.card.colleagues", { count: sameDayColleagues.length }) }}
+        </p>
+        <p v-else class="flex items-center gap-1 text-xs text-ios-secondary">
+          <Check class="h-4 w-4" aria-hidden="true" />
+          {{ t("leaves.card.staffingOk") }}
+        </p>
+      </div>
+
+      <div class="flex shrink-0 flex-wrap items-center gap-2">
+        <button
+          type="button"
+          data-testid="leave-expand-toggle"
+          class="btn-ghost btn-sm"
+          :aria-expanded="isExpanded"
+          @click="isExpanded = !isExpanded"
+        >
+          {{ t("common.viewDetails") }}
           <ChevronDown
-            class="w-4 h-4 transition-transform duration-200"
-            :class="isExpanded ? 'rotate-180' : ''"
+            class="h-4 w-4 transition-transform duration-200"
+            :class="isExpanded && 'rotate-180'"
+            aria-hidden="true"
           />
         </button>
-      </div>
-
-      <!-- Action buttons -->
-      <div v-if="!showRejectInput" class="flex gap-2 mt-3">
-        <button
-          class="btn-primary flex-1"
-          :disabled="isProcessing"
-          data-testid="leave-approve"
-          @click="handleApprove"
-        >
-          <span
-            v-if="isProcessing && processingAction === 'approve'"
-            class="flex items-center justify-center gap-1.5"
-          >
-            <span
-              class="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin"
-            />
-            處理中
-          </span>
-          <span v-else>批准</span>
-        </button>
-        <button
-          class="btn-secondary text-ios-red flex-1"
-          :disabled="isProcessing"
-          data-testid="leave-reject-open"
-          @click="showRejectInput = true"
-        >
-          拒絕
-        </button>
-      </div>
-
-      <!-- Reject reason input -->
-      <div v-else class="mt-3 space-y-2">
-        <input
-          v-model="rejectReason"
-          type="text"
-          data-testid="leave-reject-reason"
-          placeholder="拒絕原因（必填）"
-          class="w-full"
-          @keydown.enter="rejectReason.trim() && handleReject()"
-          @keydown.esc="showRejectInput = false"
-        />
-        <div class="flex gap-2">
+        <template v-if="!showRejectInput">
           <button
-            class="btn-danger flex-1"
-            :disabled="isProcessing || !rejectReason.trim()"
-            data-testid="leave-reject-confirm"
-            @click="handleReject"
+            type="button"
+            class="btn-secondary btn-sm text-ios-red"
+            :disabled="busy"
+            data-testid="leave-reject-open"
+            @click="showRejectInput = true"
           >
-            <span
-              v-if="isProcessing && processingAction === 'reject'"
-              class="flex items-center justify-center gap-1.5"
-            >
-              <span
-                class="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin"
-              />
-              處理中
-            </span>
-            <span v-else>確認拒絕</span>
+            {{ t("leaves.card.reject") }}
           </button>
           <button
-            class="btn-ghost"
-            @click="
-              showRejectInput = false;
-              rejectReason = '';
-            "
+            type="button"
+            class="btn-primary btn-sm"
+            :disabled="busy"
+            data-testid="leave-approve"
+            @click="emit('approve', request.id)"
           >
-            取消
+            {{ busy ? t("common.processing") : t("leaves.card.approve") }}
           </button>
-        </div>
+        </template>
       </div>
     </div>
 
-    <!-- Expanded accordion: timeline + details -->
-    <Transition name="accordion">
-      <div
-        v-if="isExpanded"
-        class="border-t border-ios-bg px-4 py-3 bg-ios-bg/40"
-      >
-        <p
-          class="text-xs font-semibold text-ios-text/50 mb-2 uppercase tracking-wider"
+    <form v-if="showRejectInput" class="mt-3" @submit.prevent="handleReject">
+      <label class="label" :for="`leave-reject-${request.id}`">
+        {{ t("leaves.card.rejectReason") }}
+      </label>
+      <input
+        :id="`leave-reject-${request.id}`"
+        v-model="rejectReason"
+        v-focus
+        type="text"
+        data-testid="leave-reject-reason"
+        class="w-full"
+        @keydown.esc="closeReject"
+      />
+      <div class="mt-2 flex justify-end gap-2">
+        <button type="button" class="btn-ghost btn-sm" @click="closeReject">
+          {{ t("common.cancel") }}
+        </button>
+        <button
+          type="button"
+          class="btn-danger btn-sm"
+          :disabled="busy || !rejectReason.trim()"
+          data-testid="leave-reject-confirm"
+          @click="handleReject"
         >
-          排班概覽
+          {{ busy ? t("common.processing") : t("leaves.card.confirmReject") }}
+        </button>
+      </div>
+    </form>
+
+    <div v-if="isExpanded" class="mt-4 space-y-3">
+      <div>
+        <p class="mb-2 text-xs text-ios-secondary">
+          {{ t("leaves.card.roster") }}
         </p>
         <LeaveTimelineStrip
           :center-date="request.startDate"
@@ -177,53 +134,52 @@
           :schedule-count="scheduleCount"
           :staffing-threshold="staffingThreshold"
         />
-
-        <!-- Same-day colleagues list -->
-        <div v-if="sameDayColleagues.length > 0" class="mt-3">
-          <p class="text-xs font-semibold text-ios-text/50 mb-1.5">
-            同日請假同事
-          </p>
-          <div class="flex flex-wrap gap-1.5">
-            <span
-              v-for="col in sameDayColleagues"
-              :key="col.id"
-              class="text-xs px-2 py-0.5 bg-ios-red/10 text-ios-red rounded-full font-medium"
-            >
-              {{ col.employee?.fullName || `員工${col.employeeId}` }}
-            </span>
-          </div>
-        </div>
-
-        <!-- Reason -->
-        <div v-if="request.reason" class="mt-3">
-          <p class="text-xs font-semibold text-ios-text/50 mb-1">請假原因</p>
-          <p class="text-sm text-ios-text/70">{{ request.reason }}</p>
-        </div>
-
-        <!-- Attachment. This card is the live approval UI and had no
-             attachment row at all, so an approver could not see the proof
-             document even once it was stored (#343). -->
-        <div v-if="attachmentHref" class="mt-3">
-          <p class="text-xs font-semibold text-ios-text/50 mb-1">證明文件</p>
-          <a
-            :href="attachmentHref"
-            target="_blank"
-            rel="noopener noreferrer"
-            data-testid="leave-attachment-link"
-            class="btn-secondary btn-sm"
-          >
-            <Paperclip class="w-3.5 h-3.5" />
-            {{ attachmentLabel }}
-          </a>
-        </div>
       </div>
-    </Transition>
+
+      <div v-if="sameDayColleagues.length > 0">
+        <p class="text-xs text-ios-secondary">{{ t("leaves.card.sameDay") }}</p>
+        <p class="text-sm">
+          {{
+            sameDayColleagues
+              .map(
+                (c) => c.employee?.fullName || t("leaves.card.unknownEmployee"),
+              )
+              .join(", ")
+          }}
+        </p>
+      </div>
+
+      <div v-if="request.reason">
+        <p class="text-xs text-ios-secondary">
+          {{ t("leaves.request.reason") }}
+        </p>
+        <p class="text-sm [overflow-wrap:anywhere]">{{ request.reason }}</p>
+      </div>
+
+      <!-- Without this row an approver cannot see the proof document (#343). -->
+      <div v-if="attachmentHref">
+        <p class="mb-1 text-xs text-ios-secondary">
+          {{ t("leaves.card.attachment") }}
+        </p>
+        <a
+          :href="attachmentHref"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="leave-attachment-link"
+          class="btn-secondary btn-sm"
+        >
+          <Paperclip class="h-4 w-4" aria-hidden="true" />
+          {{ attachmentLabel }}
+        </a>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed } from "vue";
-import { ChevronDown, Paperclip } from "lucide-vue-next";
+import { AlertTriangle, Check, ChevronDown, Paperclip } from "lucide-vue-next";
+import { useDateFormatter } from "@/composables/useDateFormatter";
 import LeaveTimelineStrip from "./LeaveTimelineStrip.vue";
 import { useI18n } from "@/i18n";
 import { useLeaveConflict } from "@/composables/useLeaveConflict";
@@ -231,6 +187,8 @@ import { safeExternalHref } from "@/utils/safeExternalHref";
 import type { LeaveRequest, LeaveBalance } from "@/services/leavesService";
 
 const { t } = useI18n();
+const { formatDateRange } = useDateFormatter();
+const vFocus = { mounted: (el: HTMLElement) => el.focus() };
 
 interface Props {
   request: LeaveRequest;
@@ -238,6 +196,8 @@ interface Props {
   teamLeaves: LeaveRequest[];
   scheduleCount?: Record<string, number>;
   staffingThreshold?: number;
+  /** The decision is being saved. */
+  busy?: boolean;
 }
 
 const props = defineProps<Props>();
@@ -250,15 +210,8 @@ const emit = defineEmits<{
 const isExpanded = ref(false);
 const showRejectInput = ref(false);
 const rejectReason = ref("");
-const isProcessing = ref(false);
-const processingAction = ref<"approve" | "reject" | null>(null);
-
-const toggleExpanded = () => {
-  isExpanded.value = !isExpanded.value;
-};
-
 const employeeName = computed(
-  () => props.request.employee?.fullName || `員工${props.request.employeeId}`,
+  () => props.request.employee?.fullName || t("leaves.card.unknownEmployee"),
 );
 
 // The URL is employee-supplied, so it goes through safeExternalHref before it
@@ -286,67 +239,14 @@ const { sameDayColleagues, urgencyLevel } = useLeaveConflict(
 
 const conflictLevel = urgencyLevel;
 
-const urgencyColor = computed(() => {
-  if (conflictLevel.value === "understaffed") return "bg-ios-red";
-  if (conflictLevel.value === "has_colleagues") return "bg-ios-orange";
-  return "bg-ios-green";
-});
-
-const leaveTypeBadgeStyle = computed(() => {
-  const color = props.request.leaveType?.color ?? "#007AFF";
-  return {
-    backgroundColor: `${color}15`,
-    color,
-  };
-});
-
-const formatDateRange = (start: string, end: string): string => {
-  const s = new Date(start + "T00:00:00");
-  const e = new Date(end + "T00:00:00");
-  const weekDays = ["日", "一", "二", "三", "四", "五", "六"];
-  const fmt = (d: Date) =>
-    `${d.getMonth() + 1}/${d.getDate()}(${weekDays[d.getDay()]})`;
-  if (start === end) return fmt(s);
-  return `${fmt(s)}-${fmt(e)}`;
+const closeReject = () => {
+  showRejectInput.value = false;
+  rejectReason.value = "";
 };
 
-const handleApprove = async () => {
-  isProcessing.value = true;
-  processingAction.value = "approve";
-  try {
-    emit("approve", props.request.id);
-  } finally {
-    isProcessing.value = false;
-    processingAction.value = null;
-  }
-};
-
-const handleReject = async () => {
-  isProcessing.value = true;
-  processingAction.value = "reject";
-  try {
-    emit("reject", props.request.id, rejectReason.value.trim());
-  } finally {
-    isProcessing.value = false;
-    processingAction.value = null;
-    showRejectInput.value = false;
-    rejectReason.value = "";
-  }
+// The typed reason stays until the request leaves the queue.
+const handleReject = () => {
+  const reason = rejectReason.value.trim();
+  if (reason && !props.busy) emit("reject", props.request.id, reason);
 };
 </script>
-
-<style scoped>
-.accordion-enter-active,
-.accordion-leave-active {
-  transition:
-    max-height 0.25s ease-out,
-    opacity 0.2s ease-out;
-  overflow: hidden;
-  max-height: 400px;
-}
-.accordion-enter-from,
-.accordion-leave-to {
-  max-height: 0;
-  opacity: 0;
-}
-</style>

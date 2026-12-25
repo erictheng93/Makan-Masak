@@ -7,7 +7,7 @@ import type { LeaveBalance, LeaveRequest } from "@makanmasak/shared-types";
 
 vi.mock("@/i18n", () => ({
   t: (key: string) => key,
-  useI18n: () => ({ t: (key: string) => key }),
+  useI18n: () => ({ t: (key: string) => key, locale: { value: "zh-TW" } }),
 }));
 
 function buildRequest(overrides: Partial<LeaveRequest> = {}): LeaveRequest {

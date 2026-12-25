@@ -156,7 +156,7 @@ describe("ClockInOutPanel", () => {
     await flushPromises();
 
     await wrapper.find('[data-testid="clock-in-button"]').trigger("click");
-    await wrapper.find(".btn-confirm").trigger("click");
+    await wrapper.find("form").trigger("submit");
     await flushPromises();
 
     expect(schedulingService.clockIn).toHaveBeenCalledWith(

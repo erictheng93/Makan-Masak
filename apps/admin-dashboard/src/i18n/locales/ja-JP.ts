@@ -1725,6 +1725,7 @@ const jaJP: Messages = {
     noBalances: "休暇残日数がまだありません",
     noBalancesHint: "店長が休暇種別を設定し、年度分を付与すると表示されます",
     cancellationReason: "取消理由",
+    noTypes: "管理者が休暇種別を作成するまで申請できません。",
   },
   myShifts: {
     title: "マイシフト",
@@ -3128,6 +3129,12 @@ const jaJP: Messages = {
       pending: "申請中",
       unknownType: "不明な種別",
       notSet: "日数未設定",
+      employee: "スタッフ",
+      total: "合計",
+      empty: "休暇残日数はまだありません",
+      emptyHint:
+        "今年度の休暇を付与すると、スタッフごとの残日数がここに表示されます。",
+      init: "今年度の休暇を付与",
     },
     list: {
       noRequests: "休暇申請がありません",
@@ -3158,6 +3165,29 @@ const jaJP: Messages = {
       cancelFailed: "キャンセルに失敗しました",
       approveFailed: "承認に失敗しました",
       rejectFailed: "却下に失敗しました",
+    },
+    card: {
+      emptyTitle: "承認待ちの休暇申請はありません",
+      emptyHint: "スタッフが申請するとここに表示されます。",
+      approve: "承認",
+      reject: "却下",
+      confirmReject: "却下を確定",
+      rejectReason: "却下の理由（必須）",
+      understaffed: "当日の人員が基準を下回ります",
+      colleagues: "同じ日に {count} 人が休暇中です",
+      staffingOk: "人員は足りています",
+      roster: "前後1週間のシフト",
+      sameDay: "同じ日に休む同僚",
+      attachment: "証明書類",
+      unknownEmployee: "不明なスタッフ",
+      headcount: "{count}人",
+      lowStaff:
+        "{date} のシフトは {count} 人で、基準の {threshold} 人を下回ります",
+    },
+    history: {
+      allStatuses: "すべての状態",
+      allTypes: "すべての休暇種別",
+      appliedOn: "{date} に申請",
     },
   },
   tables: {
@@ -4362,6 +4392,7 @@ const jaJP: Messages = {
       chefRole: "シェフ",
       serviceRole: "サービス",
       cashierRole: "レジ",
+      clear: "絞り込みを解除",
     },
     table: {
       info: "従業員情報",
@@ -4407,6 +4438,8 @@ const jaJP: Messages = {
       cancel: "キャンセル",
       update: "更新",
       add: "追加",
+      showPassword: "パスワードを表示",
+      hidePassword: "パスワードを隠す",
     },
     status: {
       active: "アクティブ",
@@ -4458,6 +4491,15 @@ const jaJP: Messages = {
       toggleFailed: "ステータスの切り替えに失敗しました",
       archiveFailed: "従業員の削除に失敗しました",
       restoreFailed: "復帰に失敗しました",
+    },
+    created: {
+      title: "スタッフアカウントを作成しました",
+      hint: "この情報をスタッフに渡してください。閉じるとパスワードは再表示されません。",
+      url: "ログインURL",
+      copy: "ログイン情報をコピー",
+      copied: "コピーしました",
+      copyFailed: "コピーできませんでした。手で控えてください。",
+      done: "完了",
     },
   },
   // 平台顧客目錄（#299 A4，規格 §7.2／§12.3）。跨店視角，只有 role 0 看得到；

@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 
-import { flushPromises, mount } from "@vue/test-utils";
+import { config, flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ResetPasswordModal from "./ResetPasswordModal.vue";
 import { api } from "@/services/api";
 
 const toastSuccess = vi.fn();
+
+config.global.stubs = { teleport: true };
 
 vi.mock("@/i18n", () => ({
   useI18n: () => ({ t: (key: string) => key }),

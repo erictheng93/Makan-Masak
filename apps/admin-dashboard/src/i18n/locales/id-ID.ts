@@ -1843,6 +1843,7 @@ const idID: Messages = {
     noBalancesHint:
       "Akan muncul setelah manajer menyiapkan jenis cuti dan memberikan jatah tahunan",
     cancellationReason: "Alasan pembatalan",
+    noTypes: "Belum bisa mengajukan cuti sampai manajer membuat jenis cuti.",
   },
   myShifts: {
     title: "Shift Saya",
@@ -3244,6 +3245,11 @@ const idID: Messages = {
       pending: "Menunggu",
       unknownType: "Jenis Tidak Diketahui",
       notSet: "Kuota belum diatur",
+      employee: "Karyawan",
+      total: "Total",
+      empty: "Belum ada saldo cuti",
+      emptyHint: "Berikan cuti tahun ini untuk melihat saldo tiap karyawan.",
+      init: "Berikan cuti tahun ini",
     },
     list: {
       noRequests: "Tidak ada pengajuan cuti",
@@ -3274,6 +3280,28 @@ const idID: Messages = {
       cancelFailed: "Gagal membatalkan",
       approveFailed: "Gagal menyetujui",
       rejectFailed: "Gagal menolak",
+    },
+    card: {
+      emptyTitle: "Tidak ada pengajuan cuti menunggu",
+      emptyHint: "Pengajuan dari staf akan muncul di sini.",
+      approve: "Setujui",
+      reject: "Tolak",
+      confirmReject: "Konfirmasi penolakan",
+      rejectReason: "Alasan penolakan (wajib)",
+      understaffed: "Jumlah staf hari itu di bawah batas minimum",
+      colleagues: "{count} rekan sudah cuti di hari itu",
+      staffingOk: "Jumlah staf mencukupi",
+      roster: "Jadwal di sekitar tanggal ini",
+      sameDay: "Rekan yang cuti di hari sama",
+      attachment: "Dokumen pendukung",
+      unknownEmployee: "Karyawan tidak dikenal",
+      headcount: "{count} org",
+      lowStaff: "{date}: {count} staf terjadwal, di bawah minimum {threshold}",
+    },
+    history: {
+      allStatuses: "Semua status",
+      allTypes: "Semua jenis cuti",
+      appliedOn: "Diajukan {date}",
     },
   },
   cashier: {
@@ -4379,6 +4407,7 @@ const idID: Messages = {
       chefRole: "Koki",
       serviceRole: "Pelayan",
       cashierRole: "Kasir",
+      clear: "Hapus filter",
     },
     table: {
       info: "Info Karyawan",
@@ -4424,6 +4453,8 @@ const idID: Messages = {
       cancel: "Batal",
       update: "Perbarui",
       add: "Tambah",
+      showPassword: "Tampilkan kata sandi",
+      hidePassword: "Sembunyikan kata sandi",
     },
     status: {
       active: "Aktif",
@@ -4476,6 +4507,15 @@ const idID: Messages = {
       toggleFailed: "Gagal mengubah status",
       archiveFailed: "Gagal menghapus karyawan",
       restoreFailed: "Gagal memulihkan karyawan",
+    },
+    created: {
+      title: "Akun staf dibuat",
+      hint: "Berikan data ini kepada karyawan. Kata sandi tidak ditampilkan lagi setelah ditutup.",
+      url: "Alamat masuk",
+      copy: "Salin data masuk",
+      copied: "Tersalin",
+      copyFailed: "Tidak bisa menyalin. Catat secara manual.",
+      done: "Selesai",
     },
   },
   // 平台顧客目錄（#299 A4，規格 §7.2／§12.3）。跨店視角，只有 role 0 看得到；

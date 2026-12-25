@@ -1,6 +1,5 @@
 <template>
   <div class="ui-page max-w-3xl">
-    <!-- Page header -->
     <header class="ui-page-heading">
       <h1>
         {{ t("myAttendance.title") }}
@@ -15,14 +14,18 @@
     <div
       v-if="!restaurantId"
       data-testid="my-attendance-error"
-      class="ui-panel flex items-start gap-3 p-5"
+      role="alert"
+      class="ui-panel flex items-start gap-3 p-4"
     >
-      <ExclamationTriangleIcon class="h-5 w-5 shrink-0 text-ios-red" />
-      <p class="flex-1 text-sm font-semibold text-ios-text">
-        {{ t("myShifts.noRestaurant")
-        }}<span class="mt-2 block font-normal">{{
-          t("nav.restaurantContextHint")
-        }}</span>
+      <ExclamationTriangleIcon
+        class="h-5 w-5 shrink-0 text-ios-red"
+        aria-hidden="true"
+      />
+      <p class="flex-1 text-sm font-semibold">
+        {{ t("myShifts.noRestaurant") }}
+        <span class="mt-2 block font-normal">
+          {{ t("nav.restaurantContextHint") }}
+        </span>
       </p>
     </div>
 

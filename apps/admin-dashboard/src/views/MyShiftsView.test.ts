@@ -1,7 +1,19 @@
 // @vitest-environment jsdom
 
-import { flushPromises, mount } from "@vue/test-utils";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  enableAutoUnmount,
+  flushPromises,
+  mount as mountRaw,
+} from "@vue/test-utils";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import type { Component } from "vue";
 
 /**
@@ -10,6 +22,14 @@ import type { Component } from "vue";
  * directly: they pull it out of the real router by path, the same way a click
  * on the sidebar link would, and then drive it to a submitted request.
  */
+
+// The dialog is teleported and submits its form, which needs a live document.
+const mount = (component: Component) =>
+  mountRaw(component, {
+    attachTo: document.body,
+    global: { stubs: { teleport: true } },
+  });
+enableAutoUnmount(afterEach);
 
 vi.mock("@/i18n", async () => {
   const { ref } = await import("vue");
@@ -161,7 +181,7 @@ describe("MyShiftsView (admin dashboard)", () => {
   });
 
   it("names the swap dialog, contains keyboard focus and restores its trigger", async () => {
-    const wrapper = mount(MyShiftsView, { attachTo: document.body });
+    const wrapper = mount(MyShiftsView);
     await flushPromises();
     const trigger = wrapper.get('[data-testid="request-swap-button"]');
     (trigger.element as HTMLButtonElement).focus();
@@ -179,7 +199,6 @@ describe("MyShiftsView (admin dashboard)", () => {
     await dialog.trigger("keydown", { key: "Escape" });
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
     expect(document.activeElement).toBe(trigger.element);
-    wrapper.unmount();
   });
 
   it("submits a swap request bound to the session, never naming a requester", async () => {

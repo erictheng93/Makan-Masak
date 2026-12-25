@@ -9,7 +9,10 @@ vi.mock("@/i18n", () => ({
 }));
 
 function mountModal(props: Record<string, unknown> = {}) {
-  return mount(EmployeeFormModal, { props: { isOpen: true, ...props } });
+  return mount(EmployeeFormModal, {
+    props: { isOpen: true, ...props },
+    global: { stubs: { teleport: true } },
+  });
 }
 
 async function fillCreate(

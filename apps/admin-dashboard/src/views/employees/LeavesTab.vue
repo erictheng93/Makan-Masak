@@ -1,30 +1,20 @@
 <template>
   <div class="ui-page">
-    <!-- Sub-tab navigation -->
-    <div class="ui-toolbar flex items-center justify-between">
-      <div class="flex items-center gap-2">
+    <div class="ui-toolbar justify-between">
+      <div class="ui-tabs" role="tablist">
         <button
           v-for="tab in tabs"
           :key="tab.key"
+          type="button"
+          role="tab"
           :data-testid="`leaves-tab-${tab.key}`"
-          class="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold transition-all"
-          :class="
-            activeTab === tab.key
-              ? 'bg-primary-700 text-white shadow-sm'
-              : 'bg-ios-bg text-ios-text/70 hover:text-ios-text hover:bg-ios-separator'
-          "
+          :aria-selected="activeTab === tab.key"
           @click="activeTab = tab.key"
         >
           {{ tab.label }}
-          <!-- Badge for pending count -->
           <span
             v-if="tab.key === 'queue' && pendingCount > 0"
-            class="min-w-[18px] h-[18px] px-1 text-xs font-bold rounded-full flex items-center justify-center"
-            :class="
-              activeTab === 'queue'
-                ? 'bg-white/25 text-white'
-                : 'bg-ios-red text-white'
-            "
+            class="badge badge-danger"
           >
             {{ pendingCount }}
           </span>
@@ -34,37 +24,46 @@
            empty. Leave type is required there, so the submit button could
            never enable and the dialog gave no clue why (#307). -->
       <button
+        type="button"
         data-testid="leaves-apply"
-        class="btn-primary"
+        class="btn-secondary"
         :disabled="leaveTypes.length === 0"
-        :title="leaveTypes.length === 0 ? t('leaves.manage.noTypesHint') : ''"
+        :aria-describedby="noTypes ? 'leaves-apply-reason' : undefined"
         @click="showRequestDialog = true"
       >
-        <Plus class="w-3.5 h-3.5" />
+        <Plus class="h-4 w-4" aria-hidden="true" />
         {{ t("leaves.manage.apply") }}
       </button>
+      <p
+        v-if="noTypes"
+        id="leaves-apply-reason"
+        class="basis-full text-end text-xs text-ios-secondary"
+      >
+        {{ t("leaves.manage.noTypesHint") }}
+      </p>
     </div>
 
-    <!-- Loading state -->
-    <div v-if="isLoading" class="flex items-center justify-center py-20">
-      <div
-        class="w-8 h-8 border-2 border-ios-blue border-t-transparent rounded-full animate-spin"
-      />
+    <div
+      v-if="isLoading && !loaded"
+      class="ui-panel space-y-3 p-4"
+      role="status"
+      :aria-label="t('common.loading')"
+    >
+      <div v-for="n in 4" :key="n" class="ui-skeleton h-14" />
     </div>
 
-    <!-- Error state -->
     <div
       v-else-if="error"
-      class="bg-ios-red/10 rounded-2xl px-4 py-3 text-sm text-ios-red"
+      role="alert"
+      class="ui-panel flex flex-wrap items-center justify-between gap-3 p-4"
     >
-      {{ error }}
-      <button class="btn-ghost text-ios-red ml-2" @click="loadData">
+      <p class="text-sm text-ios-red">{{ error }}</p>
+      <button type="button" class="btn-secondary" @click="loadData">
         {{ t("leaves.manage.retry") }}
       </button>
     </div>
 
     <template v-else>
-      <!-- Tab: Approval Queue -->
       <LeaveApprovalQueue
         v-if="activeTab === 'queue'"
         :requests="pendingRequests"
@@ -72,18 +71,17 @@
         :team-leaves="allRequests"
         :schedule-count="scheduleCount"
         :staffing-threshold="STAFFING_THRESHOLD"
+        :busy-id="busyId"
         @approve="handleApprove"
         @reject="handleReject"
       />
 
-      <!-- Tab: All Requests History -->
       <LeaveHistoryList
         v-else-if="activeTab === 'history'"
         :requests="allRequests"
         :leave-types="leaveTypes"
       />
 
-      <!-- Tab: Balance Overview -->
       <LeaveBalanceOverview
         v-else-if="activeTab === 'balance'"
         :balances="balances"
@@ -91,68 +89,66 @@
         @accrue="handleAccrue"
       />
 
-      <!-- Tab: Leave types. The routes behind this have always existed; with
+      <!-- Leave types. The routes behind this have always existed; with
            nothing calling them a new tenant had no way to create the first
            type, and without one no leave request could be submitted (#307). -->
-      <div v-else-if="activeTab === 'types'" class="space-y-4">
-        <div
-          v-if="leaveTypes.length === 0"
-          data-testid="leaves-no-types"
-          class="ui-panel px-5 py-6 text-center"
-        >
-          <p class="text-ios-text font-semibold">
-            {{ t("leaves.manage.noTypes") }}
-          </p>
-          <p class="text-sm text-ios-text/70 mt-1">
-            {{ t("leaves.manage.noTypesHint") }}
-          </p>
-        </div>
-
-        <div v-else class="ui-panel divide-y divide-ios-separator">
+      <template v-else>
+        <section class="ui-panel">
           <div
-            v-for="type in leaveTypes"
-            :key="type.id"
-            data-testid="leave-type-row"
-            class="ui-toolbar flex items-center justify-between px-5 py-3"
+            v-if="noTypes"
+            data-testid="leaves-no-types"
+            class="ui-empty-state"
           >
-            <div>
-              <p class="text-sm font-semibold text-ios-text">
-                {{ type.name }}
-                <span class="ml-2 text-xs font-normal text-ios-text/70">{{
-                  type.code
-                }}</span>
-              </p>
-              <p class="text-xs text-ios-text/70 mt-0.5">
-                {{
-                  t(`leaves.manage.accrual${accrualLabel(type.accrualType)}`)
-                }}
-                · {{ type.accrualAmount }}
-              </p>
-            </div>
-            <button
-              :data-testid="`leave-type-delete-${type.id}`"
-              class="ui-link text-ios-red"
-              @click="handleDeleteType(type)"
-            >
-              {{ t("common.delete") }}
-            </button>
+            <CalendarOff aria-hidden="true" />
+            <h2>{{ t("leaves.manage.noTypes") }}</h2>
+            <p>{{ t("leaves.manage.noTypesHint") }}</p>
           </div>
-        </div>
+
+          <ul v-else class="divide-y divide-ios-separator">
+            <li
+              v-for="type in leaveTypes"
+              :key="type.id"
+              data-testid="leave-type-row"
+              class="flex items-center justify-between gap-3 p-4"
+            >
+              <div class="min-w-0">
+                <p class="text-sm font-semibold">
+                  {{ type.name }}
+                  <span class="ms-2 text-xs font-normal text-ios-secondary">
+                    {{ type.code }}
+                  </span>
+                </p>
+                <p class="text-xs text-ios-secondary">
+                  {{
+                    t(`leaves.manage.accrual${accrualLabel(type.accrualType)}`)
+                  }}
+                  · {{ type.accrualAmount }}
+                </p>
+              </div>
+              <button
+                type="button"
+                :data-testid="`leave-type-delete-${type.id}`"
+                class="btn-ghost btn-sm text-ios-red"
+                @click="handleDeleteType(type)"
+              >
+                {{ t("common.delete") }}
+              </button>
+            </li>
+          </ul>
+        </section>
 
         <form
-          class="ui-panel px-5 py-4 space-y-3"
+          class="ui-panel space-y-4 p-4 sm:p-6"
           @submit.prevent="handleCreateType"
         >
-          <p class="text-sm font-semibold text-ios-text">
+          <h2 class="text-base font-semibold">
             {{ t("leaves.manage.createType") }}
-          </p>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          </h2>
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label
-                for="leavestab-field-1"
-                class="block text-xs text-ios-text/70 mb-1"
-                >{{ t("leaves.manage.code") }}</label
-              >
+              <label for="leavestab-field-1" class="label">
+                {{ t("leaves.manage.code") }}
+              </label>
               <input
                 id="leavestab-field-1"
                 v-model="typeForm.code"
@@ -160,17 +156,19 @@
                 required
                 maxlength="20"
                 class="w-full"
+                aria-describedby="leavestab-code-hint"
               />
-              <p class="text-xs text-ios-text/70 mt-1">
+              <p
+                id="leavestab-code-hint"
+                class="mt-1 text-xs text-ios-secondary"
+              >
                 {{ t("leaves.manage.codeHint") }}
               </p>
             </div>
             <div>
-              <label
-                for="leavestab-field-2"
-                class="block text-xs text-ios-text/70 mb-1"
-                >{{ t("leaves.manage.name") }}</label
-              >
+              <label for="leavestab-field-2" class="label">
+                {{ t("leaves.manage.name") }}
+              </label>
               <input
                 id="leavestab-field-2"
                 v-model="typeForm.name"
@@ -181,11 +179,9 @@
               />
             </div>
             <div>
-              <label
-                for="leavestab-field-3"
-                class="block text-xs text-ios-text/70 mb-1"
-                >{{ t("leaves.manage.accrualType") }}</label
-              >
+              <label for="leavestab-field-3" class="label">
+                {{ t("leaves.manage.accrualType") }}
+              </label>
               <select
                 id="leavestab-field-3"
                 v-model="typeForm.accrualType"
@@ -204,11 +200,9 @@
               </select>
             </div>
             <div>
-              <label
-                for="leavestab-field-4"
-                class="block text-xs text-ios-text/70 mb-1"
-                >{{ t("leaves.manage.accrualAmount") }}</label
-              >
+              <label for="leavestab-field-4" class="label">
+                {{ t("leaves.manage.accrualAmount") }}
+              </label>
               <input
                 id="leavestab-field-4"
                 v-model.number="typeForm.accrualAmount"
@@ -220,30 +214,35 @@
               />
             </div>
           </div>
-          <label class="flex items-center gap-2 text-sm text-ios-text">
+          <label class="flex items-center justify-between gap-3 text-sm">
+            {{ t("leaves.manage.requiresApproval") }}
             <input
               v-model="typeForm.requiresApproval"
               data-testid="leave-type-requires-approval"
               type="checkbox"
+              role="switch"
+              class="ui-switch"
             />
-            {{ t("leaves.manage.requiresApproval") }}
           </label>
-          <button
-            type="submit"
-            data-testid="leave-type-save"
-            :disabled="isSavingType"
-            class="btn-primary"
-          >
-            {{ t("leaves.manage.save") }}
-          </button>
+          <div class="flex justify-end">
+            <button
+              type="submit"
+              data-testid="leave-type-save"
+              :disabled="isSavingType"
+              class="btn-primary"
+            >
+              {{ isSavingType ? t("common.saving") : t("leaves.manage.save") }}
+            </button>
+          </div>
         </form>
-      </div>
+      </template>
     </template>
 
     <LeaveRequestDialog
       :is-open="showRequestDialog"
       :leave-types="leaveTypes"
       :balances="myBalances"
+      :submitting="submitting"
       @close="showRequestDialog = false"
       @submit="handleLeaveRequest"
     />
@@ -255,7 +254,9 @@ import { schedulingService } from "@/services/schedulingService";
 import { toLocalDateStr } from "@/utils/dateUtils";
 import { fetchAllPages } from "@/utils/fetchAllPages";
 import { ref, computed, onMounted } from "vue";
-import { Plus } from "lucide-vue-next";
+import { CalendarOff, Plus } from "lucide-vue-next";
+import { useToast } from "vue-toastification";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useAuthStore } from "@/stores/auth";
 import { t } from "@/i18n";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
@@ -288,11 +289,16 @@ const tabs = computed<Array<{ key: TabKey; label: string }>>(() => [
 ]);
 
 const authStore = useAuthStore();
+const toast = useToast();
+const { confirm } = useConfirmModal();
 const { users, fetchUsers } = useEmployeeList();
 
 const activeTab = ref<TabKey>("queue");
 const isLoading = ref(false);
 const error = ref<string | null>(null);
+const loaded = ref(false);
+const busyId = ref<number | null>(null);
+const submitting = ref(false);
 const showRequestDialog = ref(false);
 
 const leaveTypes = ref<LeaveType[]>([]);
@@ -308,6 +314,11 @@ const myBalances = computed(() => {
   if (!me) return [];
   return balances.value.filter((b) => String(b.employeeId) === String(me));
 });
+
+const noTypes = computed(() => leaveTypes.value.length === 0);
+
+const failed = (e: unknown, fallbackKey: string) =>
+  toast.error(resolveUserFacingError(e, t, { fallbackKey }).message);
 
 const pendingRequests = computed(() =>
   allRequests.value.filter((r) => r.status === "pending"),
@@ -344,7 +355,6 @@ const handleCreateType = async () => {
   if (!restaurantId || isSavingType.value) return;
 
   isSavingType.value = true;
-  error.value = null;
   try {
     // The code column is uppercase letters and underscores only, and the
     // server rejects anything else. Normalise here so an owner typing
@@ -368,24 +378,24 @@ const handleCreateType = async () => {
     };
     await loadData();
   } catch (e) {
-    error.value = resolveUserFacingError(e, t, {
-      fallbackKey: "leaves.manage.createFailed",
-    }).message;
+    failed(e, "leaves.manage.createFailed");
   } finally {
     isSavingType.value = false;
   }
 };
 
 const handleDeleteType = async (type: LeaveType) => {
-  if (!window.confirm(t("leaves.manage.deleteConfirm"))) return;
-  error.value = null;
+  const confirmed = await confirm({
+    title: t("common.delete"),
+    message: t("leaves.manage.deleteConfirm"),
+    confirmLabel: t("common.delete"),
+  });
+  if (!confirmed) return;
   try {
     await leavesService.deleteLeaveType(type.id);
     await loadData();
   } catch (e) {
-    error.value = resolveUserFacingError(e, t, {
-      fallbackKey: "leaves.manage.deleteFailed",
-    }).message;
+    failed(e, "leaves.manage.deleteFailed");
   }
 };
 
@@ -414,6 +424,7 @@ const loadData = async () => {
     leaveTypes.value = types;
     mergeRequests([...recent, ...pending]);
     balances.value = allBalances;
+    loaded.value = true;
   } catch (e) {
     error.value = resolveUserFacingError(e, t, {
       fallbackKey: "leaves.messages.loadFailed",
@@ -480,6 +491,8 @@ async function loadConflictContext(restaurantId: string) {
 }
 
 const handleApprove = async (requestId: number) => {
+  if (busyId.value !== null) return;
+  busyId.value = requestId;
   try {
     await leavesService.approveRequest(requestId);
     notifyLeaveRequestsChanged();
@@ -488,14 +501,16 @@ const handleApprove = async (requestId: number) => {
     if (req) req.status = "approved";
   } catch (e) {
     console.error("Failed to approve request:", e);
-    error.value = resolveUserFacingError(e, t, {
-      fallbackKey: "leaves.messages.approveFailed",
-    }).message;
+    failed(e, "leaves.messages.approveFailed");
     await loadData(); // Refresh on error
+  } finally {
+    busyId.value = null;
   }
 };
 
 const handleReject = async (requestId: number, reason?: string) => {
+  if (busyId.value !== null) return;
+  busyId.value = requestId;
   try {
     await leavesService.rejectRequest(requestId, reason);
     notifyLeaveRequestsChanged();
@@ -507,26 +522,27 @@ const handleReject = async (requestId: number, reason?: string) => {
     }
   } catch (e) {
     console.error("Failed to reject request:", e);
-    error.value = resolveUserFacingError(e, t, {
-      fallbackKey: "leaves.messages.rejectFailed",
-    }).message;
+    failed(e, "leaves.messages.rejectFailed");
     await loadData(); // Refresh on error
+  } finally {
+    busyId.value = null;
   }
 };
 
 const handleLeaveRequest = async (formData: LeaveRequestFormData) => {
   const restaurantId = authStore.restaurantId;
-  if (!restaurantId) return;
+  if (!restaurantId || submitting.value) return;
 
   const leaveTypeId =
     typeof formData.leaveTypeId === "number"
       ? formData.leaveTypeId
       : Number(formData.leaveTypeId);
   if (!Number.isFinite(leaveTypeId)) {
-    error.value = t("leaves.manage.selectValidType");
+    toast.error(t("leaves.manage.selectValidType"));
     return;
   }
 
+  submitting.value = true;
   try {
     await leavesService.createRequest(String(restaurantId), {
       leaveTypeId,
@@ -545,11 +561,12 @@ const handleLeaveRequest = async (formData: LeaveRequestFormData) => {
     });
     notifyLeaveRequestsChanged();
     showRequestDialog.value = false;
+    toast.success(t("leaves.messages.submitSuccess"));
     await loadData();
   } catch (e) {
-    error.value = resolveUserFacingError(e, t, {
-      fallbackKey: "leaves.messages.submitFailed",
-    }).message;
+    failed(e, "leaves.messages.submitFailed");
+  } finally {
+    submitting.value = false;
   }
 };
 
@@ -562,9 +579,7 @@ const handleAccrue = async () => {
     });
     await loadData();
   } catch (e) {
-    error.value = resolveUserFacingError(e, t, {
-      fallbackKey: "leaves.messages.initFailed",
-    }).message;
+    failed(e, "leaves.messages.initFailed");
   }
 };
 

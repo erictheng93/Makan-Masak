@@ -1,94 +1,76 @@
 <template>
-  <div class="space-y-3">
-    <!-- Filter controls -->
-    <div class="flex flex-wrap gap-2">
-      <select v-model="statusFilter">
-        <option value="">全部狀態</option>
-        <option value="pending">待審核</option>
-        <option value="approved">已批准</option>
-        <option value="rejected">已拒絕</option>
-        <option value="cancelled">已取消</option>
+  <section class="ui-panel">
+    <div class="ui-toolbar p-4">
+      <select v-model="statusFilter" :aria-label="t('users.table.status')">
+        <option value="">{{ t("leaves.history.allStatuses") }}</option>
+        <option v-for="status in STATUSES" :key="status" :value="status">
+          {{ t(`leaves.status.${status}`) }}
+        </option>
       </select>
-      <select v-model="typeFilter">
-        <option value="">全部假別</option>
+      <select v-model="typeFilter" :aria-label="t('leaves.request.leaveType')">
+        <option value="">{{ t("leaves.history.allTypes") }}</option>
         <option v-for="lt in leaveTypes" :key="lt.id" :value="lt.id">
           {{ lt.name }}
         </option>
       </select>
     </div>
 
-    <!-- Empty state -->
-    <div
-      v-if="filteredRequests.length === 0"
-      class="flex flex-col items-center justify-center py-16 text-center"
+    <div v-if="filteredRequests.length === 0" class="ui-empty-state">
+      <CalendarX aria-hidden="true" />
+      <h2>{{ t("leaves.list.noRequests") }}</h2>
+      <button
+        v-if="statusFilter || typeFilter !== ''"
+        type="button"
+        class="btn-secondary mt-2"
+        @click="
+          statusFilter = '';
+          typeFilter = '';
+        "
+      >
+        {{ t("users.search.clear") }}
+      </button>
+    </div>
+
+    <ul
+      v-else
+      class="divide-y divide-ios-separator border-t border-ios-separator"
     >
-      <div
-        class="w-12 h-12 rounded-full bg-ios-bg flex items-center justify-center mb-3"
-      >
-        <CalendarX class="w-6 h-6 text-ios-text/30" />
-      </div>
-      <p class="text-sm font-semibold text-ios-text/60">
-        沒有符合條件的請假紀錄
-      </p>
-    </div>
-
-    <!-- List -->
-    <div v-else class="ui-panel overflow-hidden divide-y divide-ios-bg">
-      <div
-        v-for="request in filteredRequests"
-        :key="request.id"
-        class="flex items-start gap-3 px-4 py-3.5"
-      >
-        <!-- Status dot -->
-        <div
-          class="mt-1.5 w-2 h-2 rounded-full shrink-0"
-          :class="statusDotColor(request.status)"
-        />
-
-        <!-- Content -->
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="text-sm font-semibold text-ios-text">
-              {{ request.employee?.fullName || `員工${request.employeeId}` }}
-            </span>
-            <span
-              class="text-xs px-2 py-0.5 rounded-full font-medium"
-              :class="statusBadgeClass(request.status)"
-            >
-              {{ statusLabel(request.status) }}
-            </span>
-          </div>
-          <div
-            class="mt-0.5 flex items-center gap-2 text-xs text-ios-text/50 flex-wrap"
-          >
-            <span>{{ request.leaveType?.name || "請假" }}</span>
-            <span>·</span>
-            <span>{{
-              formatDateRange(request.startDate, request.endDate)
-            }}</span>
-            <span>·</span>
-            <span>{{ request.totalDays }}天</span>
-          </div>
-          <div
-            v-if="request.rejectionReason"
-            class="mt-1 text-xs text-ios-red/70 italic"
-          >
-            原因：{{ request.rejectionReason }}
-          </div>
+      <li v-for="request in filteredRequests" :key="request.id" class="p-4">
+        <div class="flex items-center justify-between gap-3">
+          <span class="min-w-0 truncate text-sm font-semibold">
+            {{ request.employee?.fullName || t("leaves.card.unknownEmployee") }}
+          </span>
+          <span :class="leaveStatusBadge(request.status)">
+            {{ t(`leaves.status.${request.status}`) }}
+          </span>
         </div>
-
-        <!-- Applied date -->
-        <span class="text-xs text-ios-text/30 shrink-0 mt-0.5">
-          {{ formatAppliedDate(request.createdAt) }}
-        </span>
-      </div>
-    </div>
-  </div>
+        <p class="mt-1 text-sm">
+          {{ request.leaveType?.name || t("leaves.balance.unknownType") }} ·
+          {{ formatDateRange(request.startDate, request.endDate) }} ·
+          {{ request.totalDays }} {{ t("leaves.balance.days") }}
+        </p>
+        <p v-if="request.rejectionReason" class="mt-1 text-xs text-ios-red">
+          {{ t("myShifts.rejectionReason") }}: {{ request.rejectionReason }}
+        </p>
+        <p class="mt-1 text-xs text-ios-secondary">
+          {{
+            t("leaves.history.appliedOn", {
+              date: formatDate(request.createdAt),
+            })
+          }}
+        </p>
+      </li>
+    </ul>
+  </section>
 </template>
 
 <script setup lang="ts">
 import { ref, computed } from "vue";
 import { CalendarX } from "lucide-vue-next";
+import { LEAVE_STATUSES as STATUSES } from "@makanmasak/shared-types";
+import { useI18n } from "@/i18n";
+import { useDateFormatter } from "@/composables/useDateFormatter";
+import { leaveStatusBadge } from "./leaveStatus";
 import type { LeaveRequest, LeaveType } from "@/services/leavesService";
 
 interface Props {
@@ -97,6 +79,8 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+const { t } = useI18n();
+const { formatDate, formatDateRange } = useDateFormatter();
 
 const statusFilter = ref("");
 const typeFilter = ref<number | "">("");
@@ -114,58 +98,4 @@ const filteredRequests = computed(() => {
       return b.createdAt.localeCompare(a.createdAt);
     });
 });
-
-const statusDotColor = (status: string): string => {
-  switch (status) {
-    case "approved":
-      return "bg-ios-green";
-    case "rejected":
-      return "bg-ios-red";
-    case "pending":
-      return "bg-ios-orange";
-    default:
-      return "bg-ios-secondary";
-  }
-};
-
-const statusBadgeClass = (status: string): string => {
-  switch (status) {
-    case "approved":
-      return "bg-ios-green/10 text-ios-green";
-    case "rejected":
-      return "bg-ios-red/10 text-ios-red";
-    case "pending":
-      return "bg-ios-orange/10 text-ios-orange";
-    default:
-      return "bg-ios-secondary/10 text-ios-secondary";
-  }
-};
-
-const statusLabel = (status: string): string => {
-  switch (status) {
-    case "approved":
-      return "已批准";
-    case "rejected":
-      return "已拒絕";
-    case "pending":
-      return "待審核";
-    case "cancelled":
-      return "已取消";
-    default:
-      return status;
-  }
-};
-
-const formatDateRange = (start: string, end: string): string => {
-  const s = new Date(start + "T00:00:00");
-  const e = new Date(end + "T00:00:00");
-  const fmt = (d: Date) => `${d.getMonth() + 1}/${d.getDate()}`;
-  if (start === end) return fmt(s);
-  return `${fmt(s)}-${fmt(e)}`;
-};
-
-const formatAppliedDate = (dateStr: string): string => {
-  const d = new Date(dateStr);
-  return `${d.getMonth() + 1}/${d.getDate()} 申請`;
-};
 </script>
