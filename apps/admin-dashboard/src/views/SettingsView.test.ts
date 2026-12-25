@@ -483,8 +483,9 @@ describe("SettingsView guest ordering availability", () => {
     await wrapper
       .get('[data-testid="settings-district"]')
       .setValue("Bukit Bintang");
-    const save = wrapper.get('[data-testid="settings-save"]');
-    await save.trigger("click");
+    const save = () =>
+      wrapper.get('[data-testid="settings-save"]').trigger("click");
+    await save();
     await flushPromises();
     expect(api.put).toHaveBeenCalledWith(
       "/restaurants/restaurant-1",
@@ -496,7 +497,7 @@ describe("SettingsView guest ordering availability", () => {
 
     vi.mocked(api.put).mockClear();
     await wrapper.get('[data-testid="settings-district"]').setValue("");
-    await save.trigger("click");
+    await save();
     await flushPromises();
     expect(api.put).not.toHaveBeenCalled();
     expect(toastError).toHaveBeenCalledWith(
@@ -1055,7 +1056,7 @@ describe("SettingsView saving and navigation", () => {
   }
 
   const save = (wrapper: VueWrapper) =>
-    wrapper.get<HTMLButtonElement>('[data-testid="settings-save"]');
+    wrapper.find('[data-testid="settings-save"]');
 
   it("keeps the open section in the URL", async () => {
     const wrapper = await mountSettings();
@@ -1067,18 +1068,18 @@ describe("SettingsView saving and navigation", () => {
     );
   });
 
-  it("enables saving only while something is unsaved", async () => {
+  it("offers to save only while something is unsaved", async () => {
     const wrapper = await mountSettings();
-    expect(save(wrapper).element.disabled).toBe(true);
+    expect(save(wrapper).exists()).toBe(false);
 
     await wrapper.get('[data-testid="settings-tax-rate"]').setValue(5);
-    expect(save(wrapper).element.disabled).toBe(false);
+    expect(save(wrapper).exists()).toBe(true);
 
     await save(wrapper).trigger("click");
     await flushPromises();
     expect(api.put).toHaveBeenCalledOnce();
     expect(toastSuccess).toHaveBeenCalledWith("settings.savedSuccess");
-    expect(save(wrapper).element.disabled).toBe(true);
+    expect(save(wrapper).exists()).toBe(false);
   });
 
   it("asks before leaving the page with unsaved changes", async () => {

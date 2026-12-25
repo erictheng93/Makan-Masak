@@ -3433,7 +3433,6 @@ const zhCN: Messages = {
       serviceNumber: "服务 #{id}",
     },
     unsaved: "有未保存的更改",
-    noChanges: "没有未保存的更改",
     loadFailed: "无法加载设置。请检查网络后重试。",
     retry: "重试",
     sections: "设置分类",
@@ -4149,6 +4148,7 @@ const zhCN: Messages = {
   queue: {
     seatConfirm: "带 {name} 入座？",
     seatConfirmAtTable: "带 {name} 到桌号 {table} 入座？",
+    heldTable: "保留桌号 {table}",
     releaseTable: "清台",
     releaseConfirm: "桌号 {number} 的客人离开了吗？清台后即可安排下一组。",
     title: "候位管理系统",

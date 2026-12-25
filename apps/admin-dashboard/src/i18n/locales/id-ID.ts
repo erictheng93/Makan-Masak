@@ -3533,7 +3533,6 @@ const idID: Messages = {
       serviceNumber: "Layanan #{id}",
     },
     unsaved: "Ada perubahan yang belum disimpan",
-    noChanges: "Tidak ada perubahan yang belum disimpan",
     loadFailed:
       "Pengaturan tidak dapat dimuat. Periksa koneksi lalu coba lagi.",
     retry: "Coba lagi",
@@ -4287,6 +4286,7 @@ const idID: Messages = {
   queue: {
     seatConfirm: "Dudukkan {name}?",
     seatConfirmAtTable: "Dudukkan {name} di meja {table}?",
+    heldTable: "Meja {table} disiapkan",
     releaseTable: "Kosongkan meja",
     releaseConfirm:
       "Apakah tamu di meja {number} sudah pergi? Setelah dikosongkan, meja bisa dipakai tamu berikutnya.",

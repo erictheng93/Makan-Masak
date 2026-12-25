@@ -3518,7 +3518,6 @@ const jaJP: Messages = {
       serviceNumber: "サービス #{id}",
     },
     unsaved: "未保存の変更があります",
-    noChanges: "未保存の変更はありません",
     loadFailed:
       "設定を読み込めませんでした。接続を確認して再試行してください。",
     retry: "再試行",
@@ -4272,6 +4271,7 @@ const jaJP: Messages = {
   queue: {
     seatConfirm: "{name} 様をご案内しますか？",
     seatConfirmAtTable: "{name} 様をテーブル {table} にご案内しますか？",
+    heldTable: "テーブル {table} を確保中",
     releaseTable: "テーブルを空ける",
     releaseConfirm:
       "テーブル {number} のお客様は退店しましたか？空けると次のお客様を案内できます。",

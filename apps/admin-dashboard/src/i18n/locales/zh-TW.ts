@@ -3544,7 +3544,6 @@ const zhTWCore = {
       serviceNumber: "服務 #{id}",
     },
     unsaved: "有未儲存的變更",
-    noChanges: "沒有未儲存的變更",
     loadFailed: "無法載入設定。請檢查網路後重試。",
     retry: "重試",
     sections: "設定分類",
@@ -4264,6 +4263,7 @@ const zhTWCore = {
   queue: {
     seatConfirm: "帶 {name} 入座？",
     seatConfirmAtTable: "帶 {name} 到桌號 {table} 入座？",
+    heldTable: "保留桌號 {table}",
     releaseTable: "清桌",
     releaseConfirm: "桌號 {number} 的客人離開了嗎？清桌後即可安排下一組。",
     title: "候位管理系統",

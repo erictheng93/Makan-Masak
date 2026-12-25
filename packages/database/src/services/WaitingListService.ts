@@ -26,6 +26,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import { v7 as uuidv7 } from "uuid";
 import { conflict, forbidden } from "@makanmasak/utils";
 import { restaurants } from "../schema/restaurants";
@@ -87,7 +88,6 @@ interface WaitingListDbRow {
   expired_at?: number | null;
   timeout_at?: number | null;
   updated_at: number;
-  table?: string | null;
   table_json?: string | null;
   has_paid_pre_order?: number | null;
 }
@@ -618,15 +618,29 @@ export class WaitingListService extends BaseService {
 
       const total = countResult?.total || 0;
 
-      const results = await this.db.all<WaitingListDbRow>(sql`
+      // Same rule as getPartiesAhead, but in the list's own query: a lookup per
+      // row made a queue of fifty cost fifty round trips on every refresh.
+      const ahead = alias(waitingList, "ahead");
+      const results = await this.db.all<
+        WaitingListDbRow & { parties_ahead: number }
+      >(sql`
         SELECT
           ${waitingList}.*,
           json_object(
             'id', ${restaurantTables.id},
             'number', ${restaurantTables.number},
             'capacity', ${restaurantTables.capacity}
-          ) as "table",
-          ${hasPaidPreOrderSql(sql`${waitingList.id}`)} as has_paid_pre_order
+          ) as table_json,
+          ${hasPaidPreOrderSql(sql`${waitingList.id}`)} as has_paid_pre_order,
+          (
+            SELECT COUNT(*)
+            FROM ${waitingList} AS ${ahead}
+            WHERE ${ahead.restaurantId} = ${waitingList.restaurantId}
+              AND ${ahead.status} = 'waiting'
+              AND (${ahead.createdAt}, ${ahead.id}) < (${waitingList.createdAt}, ${waitingList.id})
+              AND ${ahead.partySize} <= ${waitingList.partySize} + 2
+              AND ${ahead.queueDate} = ${waitingList.queueDate}
+          ) as parties_ahead
         FROM ${waitingList}
         LEFT JOIN ${restaurantTables}
           ON ${waitingList.tableId} = ${restaurantTables.id}
@@ -642,11 +656,8 @@ export class WaitingListService extends BaseService {
         LIMIT ${limit} OFFSET ${offset}
       `);
 
-      const data = await Promise.all(
-        results.map(async (r) => {
-          const partiesAhead = await this.getPartiesAhead(r);
-          return this.formatWaitingListResponse(r, partiesAhead);
-        }),
+      const data = results.map((row) =>
+        this.formatWaitingListResponse(row, row.parties_ahead),
       );
 
       return { data, total };

@@ -3514,7 +3514,6 @@ const enUS: Messages = {
       serviceNumber: "Service #{id}",
     },
     unsaved: "You have unsaved changes",
-    noChanges: "No unsaved changes",
     loadFailed:
       "Settings could not be loaded. Check your connection and try again.",
     retry: "Try again",
@@ -4260,6 +4259,7 @@ const enUS: Messages = {
   queue: {
     seatConfirm: "Seat {name}?",
     seatConfirmAtTable: "Seat {name} at table {table}?",
+    heldTable: "Table {table} held",
     releaseTable: "Clear table",
     releaseConfirm:
       "Have the guests at table {number} left? Clearing it makes it free for the next party.",

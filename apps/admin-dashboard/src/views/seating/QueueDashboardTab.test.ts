@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import QueueDashboardTab from "./QueueDashboardTab.vue";
 import { queueService } from "@/services/queueService";
 import { api } from "@/services/api";
+import { WaitingListService } from "@/services/waitingListService";
 
 vi.mock("@/services/queueService", () => ({
   queueService: {
@@ -14,6 +15,10 @@ vi.mock("@/services/queueService", () => ({
     callNext: vi.fn(),
     seatCustomer: vi.fn(),
   },
+}));
+
+vi.mock("@/services/waitingListService", () => ({
+  WaitingListService: { expireWaiting: vi.fn() },
 }));
 
 vi.mock("@/services/api", () => ({
@@ -39,7 +44,11 @@ vi.mock("@/stores/auth", () => ({
 }));
 
 vi.mock("@/i18n", () => ({
-  useI18n: () => ({ t: (key: string) => key, locale: ref("zh-TW") }),
+  useI18n: () => ({
+    t: (key: string, params?: { table?: string }) =>
+      params?.table ? `${key} ${params.table}` : key,
+    locale: ref("zh-TW"),
+  }),
 }));
 
 vi.mock("vue-toastification", () => ({
@@ -123,6 +132,59 @@ describe("QueueDashboardTab", () => {
     wrapper.unmount();
   });
 
+  it("lists called parties first, with the table that waits for them", async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: { data: [table(3, false)] },
+    } as never);
+    vi.mocked(queueService.getQueue).mockResolvedValue([
+      waiting,
+      {
+        ...waiting,
+        id: "w2",
+        customerName: "Lin",
+        status: "called",
+        joinedAt: new Date(Date.now() + 1000).toISOString(),
+        assignedTableId: 3,
+      },
+    ] as never);
+    const wrapper = mount(QueueDashboardTab);
+    await flushPromises();
+
+    const rows = wrapper.findAll("li").map((row) => row.text());
+    expect(rows[0]).toContain("Lin");
+    expect(rows[0]).toContain("queue.heldTable A3");
+    expect(rows[1]).toContain("Wang");
+    wrapper.unmount();
+  });
+
+  it("takes a called party that never came off the board, naming a paid pre-order", async () => {
+    vi.mocked(queueService.getQueue).mockResolvedValue([
+      waiting,
+      { ...waiting, id: "w2", status: "called", hasPaidPreOrder: true },
+    ] as never);
+    const wrapper = mount(QueueDashboardTab);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="queue-expire-w1"]').exists()).toBe(
+      false,
+    );
+
+    confirmMock.mockResolvedValueOnce(false);
+    await wrapper.get('[data-testid="queue-expire-w2"]').trigger("click");
+    await flushPromises();
+    expect(WaitingListService.expireWaiting).not.toHaveBeenCalled();
+    expect(confirmMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining("waitingList.paidPreOrderWarning"),
+      }),
+    );
+
+    await wrapper.get('[data-testid="queue-expire-w2"]').trigger("click");
+    await flushPromises();
+    expect(WaitingListService.expireWaiting).toHaveBeenCalledWith("w2");
+    expect(wrapper.findAll("li")).toHaveLength(1);
+    wrapper.unmount();
+  });
+
   it("keeps the party's details when called, then seats them at the assigned table", async () => {
     vi.mocked(api.get).mockResolvedValue({
       data: { data: [table(3, false)] },
@@ -146,7 +208,7 @@ describe("QueueDashboardTab", () => {
     await wrapper.get('[data-testid="queue-seat-w1"]').trigger("click");
     await flushPromises();
     expect(confirmMock).toHaveBeenCalledWith(
-      expect.objectContaining({ message: "queue.seatConfirmAtTable" }),
+      expect.objectContaining({ message: "queue.seatConfirmAtTable A3" }),
     );
     expect(queueService.seatCustomer).toHaveBeenCalledWith(
       "w1",

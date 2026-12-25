@@ -90,6 +90,9 @@
                 >
                   {{ getStatusText(item.status) }}
                 </span>
+                <span v-if="heldTable(item)" class="text-sm font-semibold">
+                  {{ t("queue.heldTable", { table: heldTable(item)!.number }) }}
+                </span>
               </p>
               <p class="text-sm">
                 {{ item.partySize }} {{ t("queue.people") }} ·
@@ -120,15 +123,27 @@
             >
               {{ t("queue.call") }}
             </button>
-            <button
+            <div
               v-else-if="item.status === 'called'"
-              type="button"
-              class="btn-primary shrink-0"
-              :data-testid="`queue-seat-${item.id}`"
-              @click="seatCustomer(item)"
+              class="flex shrink-0 flex-col gap-2 sm:flex-row-reverse"
             >
-              {{ t("queue.assignSeat") }}
-            </button>
+              <button
+                type="button"
+                class="btn-primary"
+                :data-testid="`queue-seat-${item.id}`"
+                @click="seatCustomer(item)"
+              >
+                {{ t("queue.assignSeat") }}
+              </button>
+              <button
+                type="button"
+                class="btn-ghost"
+                :data-testid="`queue-expire-${item.id}`"
+                @click="expireTicket(item)"
+              >
+                {{ t("waitingList.expire") }}
+              </button>
+            </div>
           </li>
         </ul>
       </section>
@@ -282,6 +297,7 @@ import {
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { queueService, type QueueItem } from "@/services/queueService";
+import { WaitingListService } from "@/services/waitingListService";
 import { useRealtimeQueue } from "@/composables/useRealtimeQueue";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
 import { useAuthStore } from "@/stores/auth";
@@ -322,9 +338,11 @@ const emptyForm = () => ({
 });
 const newQueueItem = ref(emptyForm());
 
+const isCalled = (item: QueueItem) => item.status === "called";
 const sortedQueue = computed(() =>
   [...queueItems.value].sort(
     (a, b) =>
+      Number(isCalled(b)) - Number(isCalled(a)) ||
       b.priority - a.priority ||
       new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime(),
   ),
@@ -366,6 +384,9 @@ const waitTone = (item: QueueItem) => {
 
 const partyName = (item: QueueItem) =>
   item.customerName || t("queue.customerNumber", { number: item.queueNumber });
+
+const heldTable = (item: QueueItem) =>
+  tables.value.find((table) => table.id === String(item.assignedTableId));
 
 const STATUS_KEYS: Record<string, string> = { no_show: "noShow" };
 const getStatusText = (status: string) =>
@@ -467,9 +488,7 @@ const callCustomer = (item: QueueItem) => call(item.id, partyName(item));
 
 // The table was assigned when the party was called; seating uses that one.
 const seatCustomer = async (item: QueueItem) => {
-  const table = tables.value.find(
-    (candidate) => candidate.id === String(item.assignedTableId),
-  );
+  const table = heldTable(item);
   const params = { name: partyName(item), table: table?.number ?? "" };
   const confirmed = await confirmModal({
     type: "warning",
@@ -500,6 +519,30 @@ const seatCustomer = async (item: QueueItem) => {
   } catch (err) {
     toast.error(t("queue.alerts.seatRetry"));
     console.error("Failed to seat customer:", err);
+  }
+};
+
+// Nothing expires a party that never came, and its table stays held until then.
+const expireTicket = async (item: QueueItem) => {
+  const prompt = t("waitingList.expirePrompt");
+  const confirmed = await confirmModal({
+    type: "danger",
+    title: t("waitingList.expireTitle"),
+    message: item.hasPaidPreOrder
+      ? `${prompt} ${t("waitingList.paidPreOrderWarning")}`
+      : prompt,
+    confirmLabel: t("waitingList.expireAction"),
+  });
+  if (!confirmed) return;
+
+  try {
+    await WaitingListService.expireWaiting(item.id);
+    queueItems.value = queueItems.value.filter((i) => i.id !== item.id);
+    toast.success(t("waitingList.expireSuccess"));
+    notifySeatingChanged();
+  } catch (err) {
+    toast.error(t("waitingList.expireError"));
+    console.error("Failed to expire ticket:", err);
   }
 };
 

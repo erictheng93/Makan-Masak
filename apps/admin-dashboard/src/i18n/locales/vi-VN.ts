@@ -3511,7 +3511,6 @@ const viVN: Messages = {
       serviceNumber: "Dịch vụ #{id}",
     },
     unsaved: "Bạn có thay đổi chưa lưu",
-    noChanges: "Không có thay đổi chưa lưu",
     loadFailed: "Không tải được cài đặt. Hãy kiểm tra mạng rồi thử lại.",
     retry: "Thử lại",
     sections: "Mục cài đặt",
@@ -4261,6 +4260,7 @@ const viVN: Messages = {
   queue: {
     seatConfirm: "Xếp chỗ cho {name}?",
     seatConfirmAtTable: "Xếp {name} vào bàn {table}?",
+    heldTable: "Đang giữ bàn {table}",
     releaseTable: "Dọn bàn",
     releaseConfirm:
       "Khách ở bàn {number} đã rời đi chưa? Dọn bàn xong có thể xếp nhóm tiếp theo.",
