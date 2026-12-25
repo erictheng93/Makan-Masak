@@ -2982,6 +2982,7 @@ const jaJP: Messages = {
     },
   },
   owner: {
+    escalated: "エスカレーションしました",
     kpi: {
       todayRevenue: "本日の売上",
       todayOrders: "本日の注文数",

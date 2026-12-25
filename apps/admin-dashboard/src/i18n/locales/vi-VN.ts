@@ -2979,6 +2979,7 @@ const viVN: Messages = {
     },
   },
   owner: {
+    escalated: "Đã chuyển cấp xử lý",
     kpi: {
       todayRevenue: "Doanh thu hôm nay",
       todayOrders: "Đơn hàng hôm nay",

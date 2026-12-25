@@ -2910,6 +2910,7 @@ const zhCN: Messages = {
     },
   },
   owner: {
+    escalated: "已升级处理",
     kpi: {
       todayRevenue: "今日营收",
       todayOrders: "今日订单",

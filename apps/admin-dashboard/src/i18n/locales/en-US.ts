@@ -3081,6 +3081,7 @@ const enUS: Messages = {
     },
   },
   owner: {
+    escalated: "Alert escalated",
     kpi: {
       todayRevenue: "Today's Revenue",
       todayOrders: "Today's Orders",

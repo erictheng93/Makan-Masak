@@ -3113,6 +3113,7 @@ const zhTWCore = {
 
   // 店主儀表板
   owner: {
+    escalated: "已升級處理",
     kpi: {
       todayRevenue: "今日營收",
       todayOrders: "今日訂單",

@@ -3099,6 +3099,7 @@ const idID: Messages = {
     },
   },
   owner: {
+    escalated: "Peringatan dieskalasi",
     kpi: {
       todayRevenue: "Pendapatan Hari Ini",
       todayOrders: "Pesanan Hari Ini",

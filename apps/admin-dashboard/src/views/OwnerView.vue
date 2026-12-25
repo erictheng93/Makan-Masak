@@ -1,406 +1,252 @@
 <template>
   <div class="ui-page">
-    <SetupChecklistCard />
+    <header class="ui-page-heading">
+      <h1>{{ t("nav.ownerOverview") }}</h1>
+    </header>
 
-    <!-- 載入錯誤提示 -->
     <div
       v-if="error"
-      class="ui-toolbar p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 flex items-center justify-between"
+      class="ui-panel ui-toolbar justify-between p-4"
+      role="alert"
     >
-      <span>{{ error }}</span>
-      <button class="btn-ghost text-ios-red" @click="fetchAllData">
+      <p class="text-sm text-ios-red">{{ error }}</p>
+      <button type="button" class="btn-secondary" @click="fetchAllData">
         {{ t("owner.retry") }}
       </button>
     </div>
 
-    <!-- 主要 KPI 指標 -->
-    <div
-      class="admin-stat-strip grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"
-    >
-      <div
-        v-for="kpi in kpiMetrics"
-        :key="kpi.key"
-        class="ui-panel p-6"
-        :class="kpi.borderColor"
-      >
-        <div class="ui-toolbar flex items-center justify-between">
-          <div>
-            <p class="text-sm font-medium text-gray-600">
-              {{ kpi.label }}
-            </p>
-            <p class="text-2xl font-bold text-gray-900">
-              {{ kpi.value }}
-            </p>
-            <p
-              :class="[
-                'text-sm flex items-center mt-2',
-                kpi.trend === 'up'
-                  ? 'text-green-700'
-                  : kpi.trend === 'down'
-                    ? 'text-red-700'
-                    : 'text-gray-500',
-              ]"
-            >
-              <component :is="kpi.trendIcon" class="w-4 h-4 mr-1" />
-              {{ kpi.change }}
-            </p>
-          </div>
-          <div
-            :class="[
-              'w-12 h-12 rounded-lg flex items-center justify-center',
-              kpi.bgColor,
-            ]"
-          >
-            <component :is="kpi.icon" class="w-6 h-6 text-white" />
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 快速操作面板 -->
-    <div class="ui-panel p-6">
-      <h2 class="text-lg font-semibold text-gray-900 mb-4">
-        {{ t("owner.quickActions") }}
+    <section v-if="emergencyAlerts.length > 0" class="ui-panel">
+      <h2 class="p-4 text-base font-semibold text-ios-red">
+        {{ t("owner.emergency") }}
       </h2>
-      <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
-        <button
-          v-for="action in quickActions"
-          :key="action.key"
-          class="flex flex-col items-center p-4 rounded-lg border-2 border-dashed border-gray-300 hover:border-teal-500 hover:bg-teal-50 transition-colors duration-200"
-          @click="handleQuickAction(action.key)"
-        >
-          <component :is="action.icon" class="w-8 h-8 text-gray-400 mb-2" />
-          <span class="text-sm font-medium text-gray-700">{{
-            action.label
-          }}</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- 實時監控儀表板 -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <!-- 實時訂單狀態 -->
-      <div class="ui-panel p-6">
-        <div class="ui-toolbar flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-gray-900">
-            {{ t("owner.realtimeOrders") }}
-          </h3>
-          <div class="flex items-center text-sm text-gray-500">
-            <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse mr-2" />
-            {{ t("owner.liveUpdate") }}
-          </div>
-        </div>
-        <div v-if="isLoading" class="text-center py-6 text-gray-400">
-          {{ t("owner.loading") }}
-        </div>
-        <div
-          v-else-if="realtimeOrders.length === 0"
-          class="text-center py-6 text-gray-400"
-        >
-          {{ t("owner.noData") }}
-        </div>
-        <div v-else class="space-y-3">
-          <div
-            v-for="order in realtimeOrders"
-            :key="order.id"
-            class="ui-toolbar flex items-center justify-between p-3 bg-gray-50 rounded-lg"
-          >
-            <div>
-              <p class="font-medium text-gray-900">
-                {{ t("owner.tableNumber") }} {{ order.tableNumber }}
-              </p>
-              <p class="text-sm text-gray-600">
-                {{ t("owner.itemCount", { count: order.items }) }}
-              </p>
-            </div>
-            <div class="text-right">
-              <span
-                :class="[
-                  'px-2 py-1 rounded-full text-xs font-medium',
-                  order.status === 'preparing'
-                    ? 'bg-yellow-100 text-yellow-800'
-                    : order.status === 'ready'
-                      ? 'bg-green-100 text-green-800'
-                      : 'bg-blue-100 text-blue-800',
-                ]"
-              >
-                {{ getStatusText(order.status) }}
-              </span>
-              <p class="text-sm text-gray-500 mt-1">
-                {{ order.time }}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 員工動態 -->
-      <div class="ui-panel p-6">
-        <h3 class="text-lg font-semibold text-gray-900 mb-4">
-          {{ t("owner.staffActivity") }}
-        </h3>
-        <div v-if="isLoading" class="text-center py-6 text-gray-400">
-          {{ t("owner.loading") }}
-        </div>
-        <div
-          v-else-if="staffActivity.length === 0"
-          class="text-center py-6 text-gray-400"
-        >
-          {{ t("owner.noData") }}
-        </div>
-        <div v-else class="space-y-3">
-          <div
-            v-for="staff in staffActivity"
-            :key="staff.id"
-            class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg"
-          >
-            <div
-              :class="[
-                'w-3 h-3 rounded-full',
-                staff.status === 'online'
-                  ? 'bg-green-500'
-                  : staff.status === 'busy'
-                    ? 'bg-yellow-500'
-                    : 'bg-red-500',
-              ]"
-            />
-            <div class="flex-1">
-              <p class="font-medium text-gray-900">
-                {{ staff.name }}
-              </p>
-              <p class="text-sm text-gray-600">
-                {{ staff.role }}
-              </p>
-            </div>
-            <div class="text-right">
-              <span
-                class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
-                :class="{
-                  'bg-green-100 text-green-800': staff.status === 'online',
-                  'bg-yellow-100 text-yellow-800': staff.status === 'busy',
-                  'bg-gray-100 text-gray-600': staff.status === 'offline',
-                }"
-              >
-                {{
-                  staff.status === "online"
-                    ? t("owner.statusOnline")
-                    : staff.status === "busy"
-                      ? t("owner.statusBusy")
-                      : t("owner.statusOffline")
-                }}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 財務摘要 -->
-      <div class="ui-panel p-6">
-        <h3 class="text-lg font-semibold text-gray-900 mb-4">
-          {{ t("owner.todayFinance") }}
-        </h3>
-        <div class="space-y-4">
-          <div class="ui-toolbar flex justify-between items-center">
-            <span class="text-gray-600">{{ t("owner.revenue") }}</span>
-            <span class="font-bold text-green-700">{{
-              formatPrice(todayRevenue)
-            }}</span>
-          </div>
-          <div class="ui-toolbar flex justify-between items-center">
-            <span class="text-gray-600">{{ t("owner.orderCount") }}</span>
-            <span class="font-medium text-gray-900">{{ todayOrders }}</span>
-          </div>
-          <div class="ui-toolbar flex justify-between items-center">
-            <span class="text-gray-600">{{ t("owner.avgOrderValue") }}</span>
-            <span class="font-medium text-gray-900">{{
-              formatPrice(avgOrderValue)
-            }}</span>
-          </div>
-          <div class="pt-3 border-t border-gray-200">
-            <div class="ui-toolbar flex justify-between items-center">
-              <span class="text-gray-600">{{
-                t("owner.estimatedMonthly")
-              }}</span>
-              <span class="font-bold text-teal-700">{{
-                formatPrice(todayRevenue * 30)
-              }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 營運分析圖表 -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <!-- 營業額趨勢 -->
-      <div class="ui-panel p-6">
-        <div class="ui-toolbar flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-gray-900">
-            {{ t("owner.revenueTrend") }}
-          </h3>
-          <label class="admin-field" for="ownerview-revenueTimeRange"
-            ><span>{{ t("ui.revenuePeriod") }}</span
-            ><select id="ownerview-revenueTimeRange" v-model="revenueTimeRange">
-              <option value="7d">{{ t("owner.timeRange.7d") }}</option>
-              <option value="30d">{{ t("owner.timeRange.30d") }}</option>
-              <option value="3m">{{ t("owner.timeRange.3m") }}</option>
-            </select></label
-          >
-        </div>
-        <div class="h-64 flex items-center justify-center text-gray-500">
-          <ChartBarIcon class="w-12 h-12 mr-2" />
-          {{ t("owner.chartPlaceholder") }}
-        </div>
-      </div>
-
-      <!-- 熱門商品 -->
-      <div class="ui-panel p-6">
-        <h3 class="text-lg font-semibold text-gray-900 mb-4">
-          {{ t("owner.popularItems") }}
-        </h3>
-        <div v-if="isLoading" class="text-center py-6 text-gray-400">
-          {{ t("owner.loading") }}
-        </div>
-        <div
-          v-else-if="popularItems.length === 0"
-          class="text-center py-6 text-gray-400"
-        >
-          {{ t("owner.noData") }}
-        </div>
-        <div v-else class="space-y-3">
-          <div
-            v-for="item in popularItems"
-            :key="item.id"
-            class="ui-toolbar flex items-center justify-between p-3 bg-gray-50 rounded-lg"
-          >
-            <div class="flex items-center space-x-3">
-              <div
-                class="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center"
-              >
-                <span class="text-sm font-bold text-orange-700">{{
-                  item.rank
-                }}</span>
-              </div>
-              <div>
-                <p class="font-medium text-gray-900">
-                  {{ item.name }}
-                </p>
-                <p class="text-sm text-gray-600">
-                  {{ item.category }}
-                </p>
-              </div>
-            </div>
-            <div class="text-right">
-              <p class="font-medium text-gray-900">
-                {{ t("owner.salesCount", { count: item.sales }) }}
-              </p>
-              <p class="text-sm text-gray-600">
-                {{ formatPrice(item.revenue) }}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 系統健康狀態 -->
-    <div class="ui-panel p-6">
-      <h3 class="text-lg font-semibold text-gray-900 mb-4">
-        {{ t("owner.systemHealth") }}
-      </h3>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div
-          v-for="system in systemHealth"
-          :key="system.name"
-          class="ui-toolbar flex items-center justify-between p-4 bg-gray-50 rounded-lg"
-        >
-          <div class="flex items-center space-x-3">
-            <div
-              :class="[
-                'w-3 h-3 rounded-full',
-                system.status === 'healthy'
-                  ? 'bg-green-500'
-                  : system.status === 'warning'
-                    ? 'bg-yellow-500'
-                    : 'bg-red-500',
-              ]"
-            />
-            <div>
-              <p class="font-medium text-gray-900">
-                {{ system.name }}
-              </p>
-              <p class="text-sm text-gray-600">
-                {{ system.description }}
-              </p>
-            </div>
-          </div>
-          <div class="text-right">
-            <span
-              class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
-              :class="{
-                'bg-green-100 text-green-800': system.status === 'healthy',
-                'bg-yellow-100 text-yellow-800': system.status === 'warning',
-                'bg-red-100 text-red-800': system.status === 'error',
-              }"
-            >
-              {{
-                system.status === "healthy"
-                  ? t("owner.statusHealthy")
-                  : system.status === "warning"
-                    ? t("owner.statusWarning")
-                    : t("owner.statusError")
-              }}
-            </span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 緊急處理面板 -->
-    <div
-      v-if="emergencyAlerts.length > 0"
-      class="bg-red-50 border border-red-200 rounded-lg p-6"
-    >
-      <div class="flex items-center mb-4">
-        <ExclamationTriangleIcon class="w-6 h-6 text-red-700 mr-2" />
-        <h3 class="text-lg font-semibold text-red-900">
-          {{ t("owner.emergency") }}
-        </h3>
-      </div>
-      <div class="space-y-3">
-        <div
+      <ul class="divide-y divide-ios-separator px-4">
+        <li
           v-for="alert in emergencyAlerts"
           :key="alert.id"
-          class="ui-toolbar flex items-center justify-between p-3 bg-white rounded-lg border border-red-200"
+          class="ui-toolbar justify-between py-3"
         >
-          <div>
-            <p class="font-medium text-red-900">
-              {{ alertTitle(alert) }}
-            </p>
-            <p class="text-sm text-red-700">
-              {{ alertDescription(alert) }}
-            </p>
-            <p class="text-xs text-red-700 mt-1">
+          <div class="min-w-0 flex-1 text-sm">
+            <p class="font-medium">{{ alertTitle(alert) }}</p>
+            <p class="text-ios-secondary">{{ alertDescription(alert) }}</p>
+            <p class="text-xs text-ios-secondary">
               {{ formatAlertTime(alert.createdAt) }}
             </p>
           </div>
-          <div class="flex space-x-2">
+          <div class="flex gap-2">
             <button
+              type="button"
               class="btn-primary btn-sm"
               @click="handleEmergencyAlert(alert.id, 'resolve')"
             >
               {{ t("owner.resolve") }}
             </button>
             <button
-              class="btn-danger btn-sm"
+              type="button"
+              class="btn-secondary btn-sm text-ios-red"
+              :data-testid="`escalate-${alert.id}`"
               @click="handleEmergencyAlert(alert.id, 'escalate')"
             >
               {{ t("owner.escalate") }}
             </button>
           </div>
-        </div>
+        </li>
+      </ul>
+    </section>
+
+    <SetupChecklistCard />
+
+    <dl class="ui-stat-strip">
+      <div v-for="kpi in kpiMetrics" :key="kpi.key" class="ui-stat">
+        <dt>{{ kpi.label }}</dt>
+        <dd class="ui-stat-value">{{ kpi.value }}</dd>
+        <dd v-if="kpi.change" :class="kpi.down && 'text-ios-red'">
+          {{ kpi.change }}
+        </dd>
       </div>
+    </dl>
+
+    <section class="ui-panel p-4">
+      <h2 class="mb-3 text-base font-semibold">
+        {{ t("owner.quickActions") }}
+      </h2>
+      <div class="ui-toolbar">
+        <button
+          v-for="action in quickActions"
+          :key="action.key"
+          type="button"
+          class="btn-secondary"
+          @click="handleQuickAction(action.key)"
+        >
+          <component :is="action.icon" class="h-4 w-4" aria-hidden="true" />
+          {{ action.label }}
+        </button>
+      </div>
+    </section>
+
+    <div class="grid gap-6 lg:grid-cols-3">
+      <section class="ui-panel">
+        <div class="ui-toolbar justify-between p-4">
+          <h2 class="text-base font-semibold">
+            {{ t("owner.realtimeOrders") }}
+          </h2>
+          <span class="text-xs text-ios-secondary">
+            {{ t("owner.liveUpdate") }}
+          </span>
+        </div>
+        <div
+          v-if="showSkeleton"
+          class="space-y-2 px-4 pb-4"
+          role="status"
+          :aria-label="t('owner.loading')"
+        >
+          <div v-for="n in 3" :key="n" class="ui-skeleton h-11" />
+        </div>
+        <p
+          v-else-if="!realtimeOrders.length"
+          class="px-4 pb-4 text-sm text-ios-secondary"
+        >
+          {{ t("owner.noData") }}
+        </p>
+        <ul v-else class="divide-y divide-ios-separator px-4 pb-2">
+          <li
+            v-for="order in realtimeOrders"
+            :key="order.id"
+            class="flex items-center justify-between gap-3 py-2 text-sm"
+          >
+            <div class="min-w-0">
+              <p class="font-medium">{{ order.place }}</p>
+              <p class="truncate text-xs text-ios-secondary">
+                {{ order.orderNumber }} ·
+                {{ t("owner.itemCount", { count: order.items }) }} ·
+                {{ order.time }}
+              </p>
+            </div>
+            <span :class="orderStatusBadge(order.status)">
+              {{ t(`orders.status.${order.status}`) }}
+            </span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="ui-panel">
+        <h2 class="p-4 text-base font-semibold">
+          {{ t("owner.staffActivity") }}
+        </h2>
+        <div
+          v-if="showSkeleton"
+          class="space-y-2 px-4 pb-4"
+          role="status"
+          :aria-label="t('owner.loading')"
+        >
+          <div v-for="n in 3" :key="n" class="ui-skeleton h-11" />
+        </div>
+        <p
+          v-else-if="!staffActivity.length"
+          class="px-4 pb-4 text-sm text-ios-secondary"
+        >
+          {{ t("owner.noData") }}
+        </p>
+        <ul v-else class="divide-y divide-ios-separator px-4 pb-2">
+          <li
+            v-for="staff in staffActivity"
+            :key="staff.id"
+            class="flex items-center justify-between gap-3 py-2 text-sm"
+          >
+            <div class="min-w-0">
+              <p class="truncate font-medium">{{ staff.name }}</p>
+              <p class="text-xs text-ios-secondary">{{ staff.role }}</p>
+            </div>
+            <span
+              class="badge"
+              :class="staff.status === 'online' && 'badge-success'"
+            >
+              {{
+                staff.status === "online"
+                  ? t("owner.statusOnline")
+                  : t("owner.statusOffline")
+              }}
+            </span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="ui-panel">
+        <h2 class="p-4 text-base font-semibold">
+          {{ t("owner.todayFinance") }}
+        </h2>
+        <dl class="divide-y divide-ios-separator px-4 pb-2 text-sm">
+          <div
+            v-for="row in financeRows"
+            :key="row.label"
+            class="flex justify-between gap-3 py-3"
+          >
+            <dt class="text-ios-secondary">{{ row.label }}</dt>
+            <dd class="font-semibold tabular-nums">{{ row.value }}</dd>
+          </div>
+        </dl>
+      </section>
     </div>
+
+    <section class="ui-panel">
+      <h2 class="p-4 text-base font-semibold">
+        {{ t("owner.popularItems") }}
+      </h2>
+      <div
+        v-if="showSkeleton"
+        class="space-y-2 px-4 pb-4"
+        role="status"
+        :aria-label="t('owner.loading')"
+      >
+        <div v-for="n in 3" :key="n" class="ui-skeleton h-11" />
+      </div>
+      <p
+        v-else-if="!popularItems.length"
+        class="px-4 pb-4 text-sm text-ios-secondary"
+      >
+        {{ t("owner.noData") }}
+      </p>
+      <ol v-else class="divide-y divide-ios-separator px-4 pb-2">
+        <li
+          v-for="item in popularItems"
+          :key="item.id"
+          class="flex items-center gap-3 py-3 text-sm"
+        >
+          <span class="w-4 shrink-0 tabular-nums text-ios-secondary">
+            {{ item.rank }}
+          </span>
+          <span class="min-w-0 flex-1 truncate font-medium">{{
+            item.name
+          }}</span>
+          <span class="shrink-0 text-ios-secondary">
+            {{ t("owner.salesCount", { count: item.sales }) }}
+          </span>
+          <span class="w-24 shrink-0 text-end font-semibold tabular-nums">
+            {{ formatPrice(item.revenue) }}
+          </span>
+        </li>
+      </ol>
+    </section>
+
+    <section class="ui-panel">
+      <h2 class="p-4 text-base font-semibold">
+        {{ t("owner.systemHealth") }}
+      </h2>
+      <ul class="divide-y divide-ios-separator px-4 pb-2">
+        <li
+          v-for="system in systemHealth"
+          :key="system.name"
+          class="flex items-center justify-between gap-3 py-2 text-sm"
+        >
+          <div>
+            <p class="font-medium">{{ system.name }}</p>
+            <p class="text-xs text-ios-secondary">{{ system.description }}</p>
+          </div>
+          <span :class="healthBadges[system.status] ?? healthBadges.error">
+            {{ healthLabel(system.status) }}
+          </span>
+        </li>
+      </ul>
+    </section>
   </div>
 </template>
 
@@ -432,19 +278,12 @@ import {
   type OwnerActiveOrder,
 } from "@/utils/ownerRealtimeOrders";
 import {
-  CurrencyDollarIcon,
-  ShoppingCartIcon,
-  UsersIcon,
-  ChartBarIcon,
-  ArrowTrendingUpIcon,
-  ArrowTrendingDownIcon,
-  MinusIcon,
   Cog6ToothIcon,
   DocumentTextIcon,
-  ExclamationTriangleIcon,
   ClipboardDocumentListIcon,
   UserPlusIcon,
 } from "@heroicons/vue/24/outline";
+import { orderStatusBadge } from "@makanmasak/shared/utils/order-status";
 
 const { t } = useI18n();
 const toast = useToast();
@@ -455,7 +294,9 @@ const authStore = useAuthStore();
 // --- State ---
 const isLoading = ref(false);
 const error = ref<string | null>(null);
-const revenueTimeRange = ref("7d");
+// Skeletons only until the first answer; the 30s poll keeps what is on screen.
+const hasLoaded = ref(false);
+const showSkeleton = computed(() => isLoading.value && !hasLoaded.value);
 
 // --- Raw API data refs ---
 const dashboardSummary = ref<{
@@ -539,73 +380,45 @@ const quickActions = [
 ];
 
 // --- Computed: KPI metrics ---
+const percent = (value: number) =>
+  `${value >= 0 ? "+" : ""}${value.toFixed(1)}%`;
+
 const kpiMetrics = computed(() => {
   const summary = dashboardSummary.value;
   const revenueGrowth = summary.growthRates?.revenueGrowth ?? 0;
   const orderGrowth = summary.growthRates?.orderGrowth ?? 0;
-  const activeStaff = userStatsData.value.summary.active_users;
-  const onShift = onShiftIds.value.size;
+  const table = dashboardTableStatus.value;
+  const known = (value: string) => (showSkeleton.value ? "–" : value);
 
   return [
     {
       key: "revenue",
       label: t("owner.kpi.todayRevenue"),
-      value: isLoading.value ? "--" : formatPrice(summary.todayRevenue),
-      change: `${revenueGrowth >= 0 ? "+" : ""}${revenueGrowth.toFixed(1)}%`,
-      trend: revenueGrowth > 0 ? "up" : revenueGrowth < 0 ? "down" : "stable",
-      trendIcon:
-        revenueGrowth > 0
-          ? ArrowTrendingUpIcon
-          : revenueGrowth < 0
-            ? ArrowTrendingDownIcon
-            : MinusIcon,
-      icon: CurrencyDollarIcon,
-      borderColor: "border-green-500",
-      bgColor: "bg-green-500",
+      value: known(formatPrice(summary.todayRevenue)),
+      change: percent(revenueGrowth),
+      down: revenueGrowth < 0,
     },
     {
       key: "orders",
       label: t("owner.kpi.todayOrders"),
-      value: isLoading.value ? "--" : summary.todayOrders.toString(),
-      change: `${orderGrowth >= 0 ? "+" : ""}${orderGrowth.toFixed(1)}%`,
-      trend: orderGrowth > 0 ? "up" : orderGrowth < 0 ? "down" : "stable",
-      trendIcon:
-        orderGrowth > 0
-          ? ArrowTrendingUpIcon
-          : orderGrowth < 0
-            ? ArrowTrendingDownIcon
-            : MinusIcon,
-      icon: ShoppingCartIcon,
-      borderColor: "border-blue-500",
-      bgColor: "bg-blue-500",
+      value: known(String(summary.todayOrders)),
+      change: percent(orderGrowth),
+      down: orderGrowth < 0,
     },
     {
+      // Who is clocked in, from the same signal as the staff list below, so
+      // the two cannot disagree.
       key: "staff",
-      // Was labelled "online staff" while showing active_users/total_users,
-      // i.e. COUNT(*) WHERE is_active = 1 — enabled accounts, which reads N/N
-      // until somebody is disabled. Report the shift instead, from the same
-      // clock-in signal the staff list below uses, so the two cannot disagree.
       label: t("owner.kpi.onShift"),
-      value: isLoading.value ? "--" : `${onShift}/${activeStaff}`,
-      change: t("owner.kpi.normal"),
-      trend: "stable" as const,
-      trendIcon: MinusIcon,
-      icon: UsersIcon,
-      borderColor: "border-teal-500",
-      bgColor: "bg-teal-500",
+      value: known(
+        `${onShiftIds.value.size}/${userStatsData.value.summary.active_users}`,
+      ),
     },
     {
       key: "tables",
       label: t("owner.kpi.tableUtilization"),
-      value: isLoading.value
-        ? "--"
-        : `${dashboardTableStatus.value.occupied}/${dashboardTableStatus.value.total}`,
-      change: `${dashboardTableStatus.value.available} ${t("owner.kpi.available")}`,
-      trend: "stable" as const,
-      trendIcon: MinusIcon,
-      icon: ChartBarIcon,
-      borderColor: "border-orange-500",
-      bgColor: "bg-orange-500",
+      value: known(`${table.occupied}/${table.total}`),
+      change: `${table.available} ${t("owner.kpi.available")}`,
     },
   ];
 });
@@ -631,11 +444,7 @@ const staffActivity = computed(() => {
     id: user.id,
     name: user.fullName || user.username,
     role: ROLE_NAMES[user.role] ?? t("owner.roles.staff"),
-    status: staffPresence(user.id, onShiftIds.value) as
-      | "online"
-      | "busy"
-      | "offline",
-    performance: 0, // No real performance metric available from user API
+    status: staffPresence(user.id, onShiftIds.value),
   }));
 });
 
@@ -648,17 +457,38 @@ const avgOrderValue = computed(() =>
     : 0,
 );
 
+const financeRows = computed(() => [
+  { label: t("owner.revenue"), value: formatPrice(todayRevenue.value) },
+  { label: t("owner.orderCount"), value: todayOrders.value },
+  { label: t("owner.avgOrderValue"), value: formatPrice(avgOrderValue.value) },
+  {
+    label: t("owner.estimatedMonthly"),
+    value: formatPrice(todayRevenue.value * 30),
+  },
+]);
+
 // --- Computed: Popular items from dashboard top-selling items ---
 const popularItems = computed(() => {
   return dashboardTopItems.value.map((item, index) => ({
     id: item.itemId,
     rank: index + 1,
     name: item.itemName,
-    category: "",
     sales: item.quantity,
     revenue: item.revenue,
   }));
 });
+
+const healthBadges: Record<string, string> = {
+  healthy: "badge badge-success",
+  warning: "badge badge-warning",
+  error: "badge badge-danger",
+};
+const healthLabel = (status: string) =>
+  status === "healthy"
+    ? t("owner.statusHealthy")
+    : status === "warning"
+      ? t("owner.statusWarning")
+      : t("owner.statusError");
 
 // --- Computed: System health ---
 const systemHealth = computed(() => {
@@ -863,6 +693,7 @@ async function fetchAllData() {
   } catch (err) {
     error.value = err instanceof Error ? err.message : t("owner.fetchError");
   } finally {
+    hasLoaded.value = true;
     isLoading.value = false;
   }
 }
@@ -888,6 +719,7 @@ const handleEmergencyAlert = async (alertId: string, action: string) => {
       );
     } else if (action === "escalate") {
       await ownerService.escalateEmergencyAlert(alertId, String(restaurantId));
+      toast.success(t("owner.escalated"));
     }
   } catch (err) {
     console.error("Error handling emergency alert:", err);
