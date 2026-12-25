@@ -2,7 +2,7 @@
   <div
     ref="container"
     :style="{ height: containerHeight + 'px', overflowY: 'auto' }"
-    class="virtual-menu-grid-container grid gap-6"
+    class="virtual-menu-grid-container -m-2 grid gap-4 p-2"
     data-testid="menu-grid-container"
     :class="gridCols"
     @scroll="handleScroll"
@@ -40,20 +40,6 @@
         gridColumn: `1 / -1`,
       }"
     />
-
-    <!-- Loading indicator -->
-    <div
-      v-if="loading"
-      :style="{ height: itemHeight + 'px', gridColumn: `1 / -1` }"
-      class="virtual-grid-loading"
-    >
-      <div class="flex items-center justify-center h-full">
-        <div
-          class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"
-        />
-        <span class="ml-3 text-gray-600">{{ t("common.loading") }}</span>
-      </div>
-    </div>
   </div>
 </template>
 
@@ -64,7 +50,6 @@ export interface VirtualMenuGridProps<T extends { id: number }> {
   containerHeight?: number;
   columnsCount?: number;
   bufferSize?: number;
-  loading?: boolean;
 }
 
 export interface VirtualMenuGridInstance {
@@ -85,9 +70,6 @@ import {
   onBeforeUnmount,
   nextTick,
 } from "vue";
-import { useI18n } from "@/i18n";
-
-const { t } = useI18n();
 
 type MenuItemWithIndex = T & {
   _virtualIndex: number;
@@ -97,7 +79,6 @@ const props = withDefaults(defineProps<VirtualMenuGridProps<T>>(), {
   containerHeight: 600,
   columnsCount: 4,
   bufferSize: 3,
-  loading: false,
 });
 
 // Refs
@@ -372,35 +353,5 @@ defineExpose({
   grid-auto-rows: max-content;
   /* The component anchors the view itself as rows are measured. */
   overflow-anchor: none;
-}
-
-.virtual-grid-item {
-  overflow: hidden;
-  box-sizing: border-box;
-}
-
-.virtual-grid-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* Webkit scrollbar styling */
-.virtual-menu-grid-container::-webkit-scrollbar {
-  width: 12px;
-}
-
-.virtual-menu-grid-container::-webkit-scrollbar-track {
-  background: #f1f5f9;
-  border-radius: 6px;
-}
-
-.virtual-menu-grid-container::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 6px;
-}
-
-.virtual-menu-grid-container::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
 }
 </style>

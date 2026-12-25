@@ -22,14 +22,12 @@ const LABELS = {
   saveButton: /^Add$/i,
   updateButton: /^Update$/i,
   deleteButton: /^Delete$/i,
-  // The card's availability switch is labelled with the action it performs.
-  toggleButton: /^(Take off sale|Put on sale)$/i,
+  // The card's availability switch is named "<dish> Available".
+  toggleSwitch: /Available$/i,
   availableFilter: /^Available$/i,
-  unavailableFilter: /^Unavailable$/i,
   filterAllItems: /All Items/i,
   noDataTitle: /No Menu Items/i,
   soldOut: /Sold Out/i,
-  available: /Available/i,
 };
 
 type OwnerContext = SmokeOwnerSession;
@@ -678,13 +676,13 @@ async function fillNewItem(
     label: payload.category,
   });
   if (payload.available === false) {
-    const checkbox = modal.getByRole("checkbox", { name: /Available/i });
+    const checkbox = modal.getByRole("switch", { name: /Available/i });
     await checkbox.uncheck();
   }
 }
 
 async function confirmDelete(page: Page) {
-  await page.getByTestId("admin-delete-confirm").click();
+  await page.getByTestId("confirm-modal-confirm").click();
 }
 
 function dragFirstCategoryToSecond(page: Page): Promise<void> {
@@ -737,7 +735,7 @@ test.describe("Smoke: owner menu management usage state", () => {
     await openOwnerMenu(page, session);
     await waitForMenuPageReady(page);
 
-    await page.getByRole("button", { name: LABELS.unavailableFilter }).click();
+    await page.getByTestId("admin-menu-filter-unavailable").click();
     await expect(menuItemByName(page, "Seaweed Salad")).toBeVisible();
     await expect(menuItemByName(page, "Grilled Chicken")).toBeHidden();
 
@@ -862,14 +860,17 @@ test.describe("Smoke: owner menu management usage state", () => {
     await waitForMenuPageReady(page);
 
     const card = menuItemCardByName(page, "Grilled Chicken");
-    await card.getByRole("button", { name: LABELS.toggleButton }).click();
+    await card.getByRole("switch", { name: LABELS.toggleSwitch }).click();
     await expect(card.getByText(LABELS.soldOut)).toBeVisible();
     await expect
       .poll(() => mocks.bodies.itemUpdate)
       .toEqual([{ isAvailable: false }]);
 
-    await card.getByRole("button", { name: LABELS.toggleButton }).click();
-    await expect(card.getByText(LABELS.available)).toBeVisible();
+    await card.getByRole("switch", { name: LABELS.toggleSwitch }).click();
+    await expect(
+      card.getByRole("switch", { name: LABELS.toggleSwitch }),
+    ).toBeChecked();
+    await expect(card.getByText(LABELS.soldOut)).toBeHidden();
     await expect
       .poll(() => mocks.bodies.itemUpdate)
       .toEqual([{ isAvailable: false }, { isAvailable: true }]);
