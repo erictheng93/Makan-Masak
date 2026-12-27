@@ -171,6 +171,16 @@ Navigate to: **Dashboard → Restaurant Settings → Basic Info**
 └─────────────────────────────────────────┘
 ```
 
+### Service Charge and Auto-Confirm Orders
+
+Go to: **Settings → Orders**
+
+- **Service charge**: once you set a rate, dine-in orders pay it. Set it to 0 for no service charge.
+- **Charge the service charge on takeaway** and **Charge the service charge on delivery**: two separate switches, **both off by default**. Turn on the ones you want to charge.
+- **Auto-Confirm Orders**: when on, new orders (group orders included) go straight to the kitchen without being confirmed one by one.
+
+Changes apply to new orders only.
+
 ### Restaurant Photo Upload
 
 Supported formats: JPG, PNG, WebP

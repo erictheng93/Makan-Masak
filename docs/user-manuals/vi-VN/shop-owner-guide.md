@@ -171,6 +171,16 @@
 └─────────────────────────────────────────┘
 ```
 
+### Phí Dịch Vụ và Tự Động Xác Nhận Đơn Hàng
+
+Vào: **Cài đặt hệ thống → Đơn hàng**
+
+- **Phí dịch vụ**: sau khi đặt mức phí, đơn dùng tại quán sẽ bị tính phí này. Đặt là 0 nếu không thu.
+- **Thu phí dịch vụ với đơn mang về** và **Thu phí dịch vụ với đơn giao hàng**: hai công tắc riêng biệt, **mặc định đều tắt**. Chỉ bật khi bạn muốn thu.
+- **Tự động xác nhận đơn hàng**: khi bật, đơn mới (kể cả đơn nhóm) được chuyển thẳng vào bếp, không cần xác nhận từng đơn.
+
+Thay đổi chỉ áp dụng cho các đơn mới sau đó.
+
 ### Tải Ảnh Nhà Hàng
 
 Định dạng hỗ trợ: JPG, PNG, WebP

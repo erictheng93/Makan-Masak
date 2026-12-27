@@ -171,6 +171,16 @@ Pumunta sa: **Dashboard → Restaurant Settings → Basic Info**
 └─────────────────────────────────────────┘
 ```
 
+### Service Charge at Awtomatikong Pagkumpirma ng Order
+
+Pumunta sa: **Settings → Orders**
+
+- **Service charge**: kapag may itinakdang rate, sisingilin ito sa mga dine-in na order. Ilagay ang 0 kung ayaw maningil.
+- **Charge the service charge on takeaway** at **Charge the service charge on delivery**: dalawang magkahiwalay na switch, **parehong naka-off sa simula**. I-on lamang kung gusto mong maningil.
+- **Auto-Confirm Orders**: kapag naka-on, diretso sa kusina ang mga bagong order (kasama ang mga group order) nang hindi na kinukumpirma isa-isa.
+
+Sa mga susunod na bagong order lamang gagana ang pagbabago.
+
 ### Pag-upload ng Larawan ng Restaurant
 
 Suportadong format: JPG, PNG, WebP

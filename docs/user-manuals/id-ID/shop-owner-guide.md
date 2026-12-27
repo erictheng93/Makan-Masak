@@ -171,6 +171,16 @@ Navigasi: **Dashboard → Pengaturan Restoran → Info Dasar**
 └─────────────────────────────────────────┘
 ```
 
+### Biaya Layanan dan Konfirmasi Pesanan Otomatis
+
+Buka: **Pengaturan Sistem → Pesanan**
+
+- **Biaya layanan**: setelah tarif diatur, pesanan makan di tempat dikenai biaya ini. Isi 0 jika tidak ingin memungutnya.
+- **Kenakan biaya layanan untuk bawa pulang** dan **Kenakan biaya layanan untuk pesan antar**: dua sakelar terpisah, **keduanya nonaktif secara bawaan**. Aktifkan hanya jika Anda ingin memungutnya.
+- **Konfirmasi Pesanan Otomatis**: jika aktif, pesanan baru (termasuk pesanan grup) langsung masuk ke dapur tanpa perlu dikonfirmasi satu per satu.
+
+Perubahan hanya berlaku untuk pesanan baru setelahnya.
+
 ### Upload Foto Restoran
 
 Format didukung: JPG, PNG, WebP
