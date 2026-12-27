@@ -18,9 +18,16 @@ export const AUDIT_ACTIONS = {
   USER_ARCHIVE: "user_archive",
   USER_RESTORE: "user_restore",
 
-  // 登入紀錄：resource 為 logins，resourceId 為帳號 id，保留 90 天。
-  // 失敗只記查得到的帳號；登入成功與登出沿用上面的 login / logout
+  // 登入與帳號安全：resource 為 logins，resourceId 為帳號 id，保留 90 天。
+  // 查無此帳號的失敗只記 IP，不記輸入的帳號（可能是誤打的密碼）；
+  // 登入成功與登出沿用上面的 login / logout
   LOGIN_FAILED: "login_failed",
+  ACCOUNT_LOCKED: "account_locked",
+  PASSWORD_RESET_REQUESTED: "password_reset_requested",
+  PASSWORD_RESET_COMPLETED: "password_reset_completed",
+  EMAIL_VERIFIED: "email_verified",
+  OAUTH_IDENTITY_LINKED: "oauth_identity_linked",
+  OAUTH_IDENTITY_UNLINKED: "oauth_identity_unlinked",
 
   // 其他設定（桌位、優惠券、收款帳號、收銀機、排班…）：由 resource 區分
   RECORD_CREATE: "record_create",

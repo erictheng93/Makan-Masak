@@ -788,13 +788,8 @@ export function createAuthRoutes(
     requireRole([0]), // Admin only
     validateQuery(authSchemas.securityEventsQuery),
     async (c) => {
-      const query = c.get("validatedQuery");
-      const currentUser = c.get("user");
-
-      const authService = AuthService(c.env);
-      const events = await authService.getSecurityEvents(
-        currentUser.role === 0 ? undefined : currentUser.id, // Admin sees all, others see only their own
-        query.limit,
+      const events = await AuthService(c.env).getSecurityEvents(
+        c.get("validatedQuery"),
       );
 
       return c.json(

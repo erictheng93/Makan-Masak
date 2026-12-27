@@ -887,7 +887,7 @@ describe("authentication routes", () => {
     response = await request("/security-events?limit=5").res;
 
     expect(response.status).toBe(200);
-    expect(service.getSecurityEvents).toHaveBeenCalledWith(undefined, 5);
+    expect(service.getSecurityEvents).toHaveBeenCalledWith({ limit: 5 });
   });
 
   it.each([1, 2, 3, 4, 5])(

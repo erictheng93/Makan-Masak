@@ -285,6 +285,21 @@ export interface SecurityEvent {
   timestamp: Date;
 }
 
+/** Severity follows from the type; a username is looked up, never stored. */
+export type NewSecurityEvent = Pick<
+  SecurityEvent,
+  "type" | "userId" | "ipAddress" | "userAgent" | "metadata"
+>;
+
+export interface SecurityEventQuery {
+  type?: SecurityEvent["type"];
+  severity?: SecurityEvent["severity"];
+  startDate?: string;
+  endDate?: string;
+  page?: number;
+  limit?: number;
+}
+
 export interface AccountSecurity {
   failedLoginAttempts: number;
   lastFailedLoginAt?: Date;
@@ -395,8 +410,8 @@ export interface IAuthService {
   verifyEmail(token: string): Promise<{ success: boolean; error?: string }>;
 
   // Security and monitoring
-  logSecurityEvent(event: Omit<SecurityEvent, "timestamp">): Promise<void>;
-  getSecurityEvents(userId?: string, limit?: number): Promise<SecurityEvent[]>;
+  logSecurityEvent(event: NewSecurityEvent): Promise<void>;
+  getSecurityEvents(query?: SecurityEventQuery): Promise<SecurityEvent[]>;
   checkAccountSecurity(userId: string): Promise<AccountSecurity>;
 
   // Statistics

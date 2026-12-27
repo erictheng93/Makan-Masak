@@ -765,17 +765,6 @@ are not repeated here. Found by reading code, not by driving a browser.
 - Decide per entry whether it needs real enforcement. If it does, either add its path to `SENSITIVE_KV_RATE_LIMIT_PATHS` (durable counter, costs one extra KV read per request) or provision a second native binding at the tighter limit.
 - Stop advertising a limit the caller is not held to. `X-RateLimit-Remaining` is misleading on the native path too: it is computed as `requests - 1` on every allowed request, so it never decrements.
 
-## authentication
-
-### Security events are kept for one hour
-
-**Priority:** P2 **Status:** Open (2026-12-27) **File:** `apps/api/src/features/authentication/services/AuthService.ts`
-
-`logSecurityEvent()` stores each event in KV with `CACHE_TTL.LONG` (3600s), so
-`GET /api/v1/auth/security-events` cannot answer "who failed to sign in last
-night". Decide whether a longer record is needed; if so it belongs in a D1
-table with its own retention, not in a longer KV TTL.
-
 ## qr codes
 
 ### Requesting a PDF or JPEG QR silently returns an SVG

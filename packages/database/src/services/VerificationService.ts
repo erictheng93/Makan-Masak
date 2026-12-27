@@ -144,6 +144,8 @@ export class VerificationService extends BaseService {
   async requestPasswordReset(params: PasswordResetRequestParams): Promise<{
     success: boolean;
     message: string;
+    /** For the audit trail only: never return it to the caller. */
+    userId?: string;
     reason?: PasswordResetFailureReason;
     error?: string;
   }> {
@@ -224,6 +226,7 @@ export class VerificationService extends BaseService {
           method === "email"
             ? "重設連結已發送至您的 Email"
             : "驗證碼已發送至您的手機",
+        userId: user.id,
       };
     } catch (error) {
       console.error("Request password reset error:", error);
@@ -314,6 +317,8 @@ export class VerificationService extends BaseService {
   async resetPassword(params: ResetPasswordParams): Promise<{
     success: boolean;
     message: string;
+    /** For the audit trail only: never return it to the caller. */
+    userId?: string;
     reason?: PasswordResetFailureReason;
     error?: string;
   }> {
@@ -411,6 +416,7 @@ export class VerificationService extends BaseService {
       return {
         success: true,
         message: "密碼已成功重設，請重新登入",
+        userId: verification.userId,
       };
     } catch (error) {
       console.error("Reset password error:", error);

@@ -567,7 +567,7 @@ describe("audit coverage for staff, payments and shop setup (real D1)", () => {
         .where(eq(users.id, staff.id));
     });
 
-    it("records success, a wrong password and sign-out, but no unknown name", async () => {
+    it("records success, a wrong password and sign-out, but never an unknown name", async () => {
       const login = (username: string, secret: string, status: number) =>
         send<{ token: string }>(
           "POST",
@@ -584,10 +584,17 @@ describe("audit coverage for staff, payments and shop setup (real D1)", () => {
       const rows = await trail("logins");
       expect(rows.map((row) => [row.action, row.userId, row.success])).toEqual([
         ["login_failed", null, false],
+        ["login_failed", null, false],
         ["login", staff.id, true],
         ["logout", staff.id, true],
       ]);
-      for (const row of rows) {
+      const [, unknown, ...known] = rows;
+      expect(unknown).toMatchObject({
+        restaurantId: null,
+        resourceId: null,
+        ipAddress: "203.0.113.7",
+      });
+      for (const row of [rows[0], ...known]) {
         expect(row).toMatchObject({
           restaurantId,
           resourceId: staff.id,
@@ -597,6 +604,42 @@ describe("audit coverage for staff, payments and shop setup (real D1)", () => {
       expect(JSON.stringify(await db().select().from(auditLogs))).not.toMatch(
         /Pass-|typed-my/,
       );
+    });
+
+    it("lets security staff find last night's lockout, noted once however often it is retried", async () => {
+      for (let attempt = 0; attempt < 9; attempt++) {
+        await send(
+          "POST",
+          "/auth/login",
+          { username: staff.username, password: "Wrong-Pass-123" },
+          401,
+        );
+      }
+      const lastNight = new Date(Date.now() - 12 * 60 * 60 * 1000);
+      await db().update(auditLogs).set({ createdAt: lastNight });
+      await asAdmin();
+
+      type Found = Array<Record<string, unknown>>;
+      const find = (query: string) =>
+        send<Found>("GET", `/auth/security-events?${query}`);
+      const from = new Date(lastNight.getTime() - 1000).toISOString();
+      const to = new Date(lastNight.getTime() + 1000).toISOString();
+
+      expect(await find("severity=HIGH")).toEqual([
+        expect.objectContaining({
+          type: "ACCOUNT_LOCKED",
+          userId: staff.id,
+          username: staff.username,
+          ipAddress: "203.0.113.7",
+          severity: "HIGH",
+          timestamp: lastNight.toISOString(),
+        }),
+      ]);
+      expect(
+        await find(`type=LOGIN_FAILED&startDate=${from}&endDate=${to}`),
+      ).toHaveLength(5);
+      expect(await find(`endDate=${from}`)).toEqual([]);
+      expect(await find("type=LOGIN_FAILED&limit=3&page=2")).toHaveLength(2);
     });
 
     it("lists them for the owner only on request, without the IP address", async () => {
@@ -639,6 +682,11 @@ describe("audit coverage for staff, payments and shop setup (real D1)", () => {
             ...row,
             action: "logout",
             createdAt: new Date(Date.now() - 89 * day),
+          },
+          {
+            ...row,
+            action: "account_locked",
+            createdAt: new Date(Date.now() - 91 * day),
           },
           {
             ...row,
