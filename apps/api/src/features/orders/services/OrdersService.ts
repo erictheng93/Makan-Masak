@@ -312,57 +312,13 @@ export class OrdersService implements IOrdersService {
       };
 
       // Create order using base service
-      let order = await this.baseOrderService.createOrder(baseOrderData);
-
-      // Do not write `confirmed` during the insert. Confirmation has its own
-      // state-machine path: it stamps `confirmedAt`, advances the version,
-      // emits realtime status updates, and queues the kitchen ticket. Keeping
-      // automatic confirmation on that path makes a customer order behave the
-      // same way as a staff member pressing Confirm.
-      if (
-        !data.waitingListId &&
-        order.status === "pending" &&
-        (await this.baseOrderService.isAutoAcceptOrdersEnabled(
-          order.restaurantId,
-        ))
-      ) {
-        const confirmedOrder = await this.updateOrderStatus(
-          order.id,
-          { status: "confirmed" },
-          undefined,
-          undefined,
-          undefined,
-          order,
-        );
-
-        if (!confirmedOrder) {
-          throw new Error("Failed to auto-confirm newly created order");
-        }
-        order = confirmedOrder;
-      }
-
-      // The audit row, realtime broadcast and web push never feed the response
-      // (each logs and swallows its own failure), so a caller with waitUntil
-      // lets them finish after it.
-      const bestEffort = [
-        this.logOrderActivity(
-          order.id,
-          "ORDER_CREATED",
-          userId,
-          {
-            itemCount: data.items.length,
-            total: order.totalAmount,
-          },
-          data.restaurantId,
-        ),
-        data.waitingListId ? Promise.resolve() : this.broadcastNewOrder(order),
-        data.waitingListId ? Promise.resolve() : this.notifyNewOrderPush(order),
-      ];
-      if (options.defer) {
-        options.defer(Promise.allSettled(bestEffort));
-      } else {
-        await Promise.all(bestEffort);
-      }
+      const created = await this.baseOrderService.createOrder(baseOrderData);
+      const order = await this.receiveNewOrder(created, {
+        userId,
+        // A pre-order waits for its party to be seated.
+        held: !!data.waitingListId,
+        defer: options.defer,
+      });
 
       this.logger.info("Order created successfully", {
         orderId: order.id,
@@ -428,6 +384,72 @@ export class OrdersService implements IOrdersService {
    * delete quota is far smaller than D1's read quota, and a cached order was
    * stale right after the realtime event that prompted the read.
    */
+  /**
+   * What the shop does with an order that was just stored: accept it when it
+   * accepts automatically, and tell the staff.
+   */
+  async receiveNewOrder(
+    created: Order,
+    options: {
+      userId?: string;
+      held?: boolean;
+      defer?: (work: Promise<unknown>) => void;
+    } = {},
+  ): Promise<Order> {
+    let order = created;
+
+    // Do not write `confirmed` during the insert. Confirmation has its own
+    // state-machine path: it stamps `confirmedAt`, advances the version,
+    // emits realtime status updates, and queues the kitchen ticket. Keeping
+    // automatic confirmation on that path makes a customer order behave the
+    // same way as a staff member pressing Confirm.
+    if (
+      !options.held &&
+      order.status === "pending" &&
+      (await this.baseOrderService.isAutoAcceptOrdersEnabled(
+        order.restaurantId,
+      ))
+    ) {
+      const confirmedOrder = await this.updateOrderStatus(
+        order.id,
+        { status: "confirmed" },
+        undefined,
+        undefined,
+        undefined,
+        order,
+      );
+
+      if (!confirmedOrder) {
+        throw new Error("Failed to auto-confirm newly created order");
+      }
+      order = confirmedOrder;
+    }
+
+    // The audit row, realtime broadcast and web push never feed the response
+    // (each logs and swallows its own failure), so a caller with waitUntil
+    // lets them finish after it.
+    const bestEffort = [
+      this.logOrderActivity(
+        order.id,
+        "ORDER_CREATED",
+        options.userId,
+        {
+          itemCount: order.items?.length ?? 0,
+          total: order.totalAmount,
+        },
+        order.restaurantId,
+      ),
+      options.held ? Promise.resolve() : this.broadcastNewOrder(order),
+      options.held ? Promise.resolve() : this.notifyNewOrderPush(order),
+    ];
+    if (options.defer) {
+      options.defer(Promise.allSettled(bestEffort));
+    } else {
+      await Promise.all(bestEffort);
+    }
+    return order;
+  }
+
   async getOrder(id: string, caller?: CallerContext): Promise<Order | null> {
     try {
       const order = await this.baseOrderService.getOrder(id);

@@ -335,7 +335,10 @@ export interface IGroupOrderService {
     groupOrderId: string,
     splitData: SplitBillRequest,
   ): Promise<{ success: boolean; data?: unknown; error?: string }>;
-  finalizeGroupOrder(groupOrderId: string): Promise<{
+  finalizeGroupOrder(
+    groupOrderId: string,
+    onOrderStored?: (orderId: string) => Promise<void>,
+  ): Promise<{
     success: boolean;
     data?: { masterOrderId: string; status: "completed" };
     error?: string;
