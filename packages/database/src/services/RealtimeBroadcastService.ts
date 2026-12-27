@@ -157,7 +157,16 @@ export class RealtimeBroadcastService {
   async broadcastDeliveryClaimed(
     event: OrderDeliveryClaimedEvent,
   ): Promise<BroadcastResult> {
-    return this.broadcastRestaurantAndKitchen(event);
+    // The diner learns that the food is on its way, not who carries it.
+    const { orderId, deliveryStartTime } = event.data;
+    const [staff] = await Promise.all([
+      this.broadcastRestaurantAndKitchen(event),
+      this.broadcastEvent("customer", `order:${orderId}`, {
+        ...event,
+        data: { orderId, deliveryStartTime },
+      }),
+    ]);
+    return staff;
   }
 
   async broadcastKitchenItemStatus(

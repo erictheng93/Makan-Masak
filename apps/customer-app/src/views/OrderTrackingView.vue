@@ -352,10 +352,10 @@ const cachedOrderStatus = () => {
   return isRecord(current) ? current.status : undefined;
 };
 
-// This page is connected to its order's customer room, which receives three
-// order events: a status change, a cancellation (by staff or by the diner),
-// and a staff edit of the lines or total, republished as NEW_ORDER. The last
-// two used to be dropped here, so the page went stale until reloaded.
+// This page is connected to its order's customer room, which receives four
+// order events: a status change, a cancellation (by staff or by the diner), a
+// runner setting off, and a staff edit of the lines or total, republished as
+// NEW_ORDER.
 const handleWebSocketMessage = (message: RealtimeEvent) => {
   if (message.type === RealtimeEventType.ORDER_CANCELLED) {
     if (message.data.orderId !== props.orderId) {
@@ -377,6 +377,15 @@ const handleWebSocketMessage = (message: RealtimeEvent) => {
     }
     void queryClient.invalidateQueries({ queryKey: ["order", props.orderId] });
     toast.info(t("toast.orderUpdatedByRestaurant"));
+    return;
+  }
+
+  if (message.type === RealtimeEventType.ORDER_DELIVERY_CLAIMED) {
+    if (message.data.orderId === props.orderId) {
+      void queryClient.invalidateQueries({
+        queryKey: ["order", props.orderId],
+      });
+    }
     return;
   }
 
