@@ -181,6 +181,33 @@ describe("OrderTrackingView guest realtime URL", () => {
     },
   );
 
+  it("shows the delivery fee that the total includes, and no row without one", async () => {
+    const order = {
+      id: "1001",
+      orderNumber: "ORDER-1",
+      status: "pending",
+      items: [],
+      subtotal: 100,
+      totalAmount: 130,
+      deliveryInfo: { type: "delivery", deliveryFee: 30 },
+    };
+    orderQueryData.value = order;
+    const wrapper = mountView();
+    const fee = wrapper.find('[data-testid="order-delivery-fee"]');
+    expect(fee.text()).toContain("shopCart.deliveryFee");
+    expect(fee.text()).toContain("30");
+
+    orderQueryData.value = {
+      ...order,
+      totalAmount: 100,
+      deliveryInfo: { type: "takeaway", deliveryFee: 0 },
+    };
+    await nextTick();
+    expect(wrapper.find('[data-testid="order-delivery-fee"]').exists()).toBe(
+      false,
+    );
+  });
+
   it("uses the guest order token when a shop order has no signed table QR", async () => {
     vi.mocked(orderApi.getGuestRealtimeToken).mockResolvedValue({
       token: "realtime-token",
