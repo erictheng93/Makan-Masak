@@ -88,6 +88,9 @@ const buildKitchenOrderFromRealtimeData = (
           quantity: Number(row.quantity ?? 0),
           status: "pending" as const,
           notes: typeof row.notes === "string" ? row.notes : undefined,
+          customizations: Array.isArray(row.customizations)
+            ? row.customizations.map(String)
+            : undefined,
           priority: "normal" as const,
           price: Number(row.price ?? 0),
         };

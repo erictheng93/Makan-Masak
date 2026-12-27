@@ -62,11 +62,17 @@ afterEach(() => sheet.unmount());
 
 describe("the cart sheet of a shop", () => {
   it("asks for the amount the shop will charge", async () => {
-    openSheet({ settings: { serviceChargeRate: 0.1, deliveryFee: 30 } });
+    openSheet({
+      settings: {
+        serviceChargeRate: 0.1,
+        serviceChargeOnTakeaway: true,
+        deliveryFee: 30,
+      },
+    });
     expect(submit().text()).toContain("$110");
 
     await button("shopCart.delivery").trigger("click");
-    expect(submit().text()).toContain("$140");
+    expect(submit().text()).toContain("$130");
     expect(sheet.text()).toContain("shopCart.deliveryFee");
   });
 

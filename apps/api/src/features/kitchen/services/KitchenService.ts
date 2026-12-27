@@ -13,6 +13,7 @@
  */
 
 import type { Env } from "../../../types/env";
+import { dishChoiceNames } from "@makanmasak/utils";
 import { ConsoleLogger } from "../../../core/monitoring";
 import type {
   IKitchenService,
@@ -139,6 +140,7 @@ export class KitchenService implements IKitchenService {
               quantity: item.quantity,
               status: itemStatus,
               notes: item.notes || "",
+              customizations: dishChoiceNames(item.customizations),
               priority: "normal" as const,
               ...(item.menuItem?.preparationTime
                 ? { estimatedTime: item.menuItem.preparationTime }

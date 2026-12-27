@@ -54,6 +54,7 @@ import {
   computeDiscountCents,
   forbidden,
   formatCurrency,
+  paysServiceCharge,
 } from "@makanmasak/utils";
 import { amountFromCents, fromCents, toRequiredCents } from "../utils/money";
 import { chunkForD1 } from "../utils/d1-chunk";
@@ -445,7 +446,7 @@ function assertChoiceAvailable(
   }
 }
 
-function resolveCatalogCustomizations(
+export function resolveCatalogCustomizations(
   menuItem: MenuItemRecord,
   selected: SelectedCustomizations | undefined,
 ): {
@@ -635,7 +636,10 @@ export class OrderService extends BaseService {
    * every derived amount is rounded to, and the configured rates that
    * `recoverChargeRate` prefers over the stored ratio.
    */
-  private async loadRepricingContext(restaurantId: string) {
+  private async loadRepricingContext(
+    restaurantId: string,
+    fulfillment?: string,
+  ) {
     const restaurant = await this.db.query.restaurants.findFirst({
       where: eq(restaurants.id, restaurantId),
       columns: { settings: true },
@@ -644,7 +648,9 @@ export class OrderService extends BaseService {
     return {
       currency: requireRestaurantCurrency(settings.currency, restaurantId),
       taxRate: settings.taxRate,
-      serviceChargeRate: settings.serviceChargeRate,
+      serviceChargeRate: paysServiceCharge(settings, fulfillment)
+        ? settings.serviceChargeRate
+        : 0,
     };
   }
 
@@ -882,7 +888,12 @@ export class OrderService extends BaseService {
 
       // 計算稅金和服務費（考慮折扣）
       const taxRate = settings.taxRate || 0;
-      const serviceChargeRate = settings.serviceChargeRate || 0;
+      const serviceChargeRate = paysServiceCharge(
+        settings,
+        data.deliveryInfo?.type,
+      )
+        ? settings.serviceChargeRate || 0
+        : 0;
       const {
         taxAmountCents,
         serviceChargeCents,
@@ -1434,6 +1445,7 @@ export class OrderService extends BaseService {
       );
       const pricing = await this.loadRepricingContext(
         existingOrder.restaurantId,
+        existingOrder.deliveryInfo?.type,
       );
       const taxRate = recoverChargeRate(
         pricing.taxRate,
@@ -1813,6 +1825,7 @@ export class OrderService extends BaseService {
       );
       const pricing = await this.loadRepricingContext(
         existingOrder.restaurantId,
+        existingOrder.deliveryInfo?.type,
       );
       const taxRate = recoverChargeRate(
         pricing.taxRate,

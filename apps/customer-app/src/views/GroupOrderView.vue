@@ -15,6 +15,7 @@ import { getOrderSubmitErrorCodeI18nKey } from "@/utils/order-submit-error";
 import { storeGuestOrderToken } from "@/utils/guest-order-tokens";
 import type { SplitBillConfig } from "@/composables/useGroupOrder";
 import type { GroupOrderFeeMode } from "@makanmasak/shared-types";
+import { paysServiceCharge } from "@makanmasak/utils";
 import { LockClosedIcon, UserMinusIcon } from "@heroicons/vue/24/outline";
 
 const props = defineProps<{
@@ -193,7 +194,12 @@ async function loadChargeRates(restaurantId: string): Promise<void> {
     const restaurant = await menuApi.getRestaurant(restaurantId);
     const settings = (restaurant?.settings ?? {}) as Record<string, unknown>;
     group.setChargeRates({
-      serviceChargeRate: Number(settings.serviceChargeRate),
+      serviceChargeRate: paysServiceCharge(
+        settings,
+        group.groupOrder.value?.fulfillmentType,
+      )
+        ? Number(settings.serviceChargeRate)
+        : 0,
       taxRate: Number(settings.taxRate),
       currency: settings.currency,
     });

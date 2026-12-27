@@ -3641,6 +3641,8 @@ const jaJP: Messages = {
       serviceChargeRate: "サービス料",
       serviceChargeHint:
         "注文小計に適用されます。0 でサービス料なしになります。",
+      serviceChargeOnTakeaway: "テイクアウトにもサービス料を適用",
+      serviceChargeOnDelivery: "デリバリーにもサービス料を適用",
       title: "注文ワークフロー",
       acceptGuestOrders: "顧客のQR注文を受け付ける",
       acceptGuestOrdersDesc:

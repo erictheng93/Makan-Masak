@@ -20,6 +20,7 @@ export {
   HELD_PAYMENT_STATUSES,
   OrderService,
   INVALID_CUSTOMIZATION_PREFIX,
+  resolveCatalogCustomizations,
   type OrderCancellationRefund,
 } from "./order";
 export { IngredientConsumptionService } from "./ingredient-consumption";

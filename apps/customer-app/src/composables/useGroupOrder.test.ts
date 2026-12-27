@@ -419,8 +419,9 @@ describe("useGroupOrder — data layer", () => {
             memberId: "m-2",
             menuItemId: 2,
             quantity: 1,
+            // 20 for the dish, 10 for what was chosen with it.
             unitPrice: 30,
-            menuItem: { id: 2, name: "B", price: 30 },
+            menuItem: { id: 2, name: "B", price: 20 },
           },
         ],
       });

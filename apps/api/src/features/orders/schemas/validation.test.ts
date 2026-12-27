@@ -30,6 +30,29 @@ describe("order validation", () => {
     ).toBe(false);
   });
 
+  it("accepts an add-on that costs nothing", () => {
+    const items = [
+      {
+        menuItemId: 1,
+        quantity: 1,
+        customizations: {
+          addOns: [
+            {
+              id: "soup",
+              name: "附湯",
+              unitPrice: 0,
+              quantity: 1,
+              totalPrice: 0,
+            },
+          ],
+        },
+      },
+    ];
+    expect(createOrderSchema.safeParse({ ...baseOrder, items }).success).toBe(
+      true,
+    );
+  });
+
   it("infers a seat order from tableId + seatId + qrCode when orderType is omitted", () => {
     expect(
       createOrderSchema.parse({

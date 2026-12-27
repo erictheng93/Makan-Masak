@@ -6,7 +6,7 @@
 import type { BaseEntity } from "../../../shared/types";
 import type { SettledBy } from "@makanmasak/database";
 import type {
-  CartItemCustomizations,
+  SelectedCustomizations,
   GroupActivityMetadata,
   GroupOrderFeeMode,
   GroupOrderFinalizeFailure,
@@ -31,6 +31,7 @@ export interface GroupOrder extends Omit<BaseEntity, "id"> {
   autoSubmitOnExpiry: boolean;
   /** Who carries the service charge and tax. Host-controlled. */
   feeMode: GroupOrderFeeMode;
+  fulfillmentType: "dine_in" | "delivery" | "pickup";
   permissions: GroupOrderPermissions;
   totalAmount: number;
   finalizedAt?: Date;
@@ -78,7 +79,7 @@ export interface GroupOrderCartItem extends Omit<BaseEntity, "id"> {
     price: number;
     imageUrl?: string;
   };
-  customizations: CartItemCustomizations;
+  customizations: SelectedCustomizations;
   specialInstructions?: string;
 }
 
@@ -190,13 +191,13 @@ export interface AddCartItemRequest {
   memberId: string;
   menuItemId: number;
   quantity: number;
-  customizations?: Record<string, unknown>;
+  customizations?: SelectedCustomizations;
   specialInstructions?: string;
 }
 
 export interface UpdateCartItemRequest {
   quantity?: number;
-  customizations?: Record<string, unknown>;
+  customizations?: SelectedCustomizations;
   specialInstructions?: string;
 }
 

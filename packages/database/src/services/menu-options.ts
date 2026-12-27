@@ -335,7 +335,7 @@ export function assembleMenuItemOptions(
 }
 
 export async function loadAssembledMenuItemOptions(
-  db: MenuOptionsDb,
+  db: Pick<MenuOptionsDb, "select">,
   items: readonly MenuItemWithOptions[],
 ): Promise<Map<number, MenuItemOptions | undefined>> {
   if (items.length === 0) return new Map();

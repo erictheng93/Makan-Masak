@@ -268,11 +268,19 @@ const pickupEstimate = computed(() => {
   });
 });
 
+// The store and the route query spell it "dine-in"; both order schemas on the
+// server accept only "dine_in".
+const fulfillment = computed(() =>
+  props.waitingTicketId || shopCartStore.fulfillmentType === "dine-in"
+    ? "dine_in"
+    : shopCartStore.fulfillmentType,
+);
+
 const { serviceCharge, tax, deliveryFee, total, minimum, shortfall } =
   useOrderTotals({
     settings: () => props.settings,
     subtotal: () => shopCartStore.subtotal,
-    delivery: isDelivery,
+    fulfillment,
   });
 
 const blockedReason = computed(() => {
@@ -391,13 +399,7 @@ const handleCheckout = async () => {
       },
       totalAmount: total.value,
       deliveryInfo: {
-        // The store and the route query spell it "dine-in"; both order schemas
-        // on the server accept only "dine_in", so the hyphenated value made
-        // every dine-in shop order come back 400.
-        type:
-          props.waitingTicketId || shopCartStore.fulfillmentType === "dine-in"
-            ? "dine_in"
-            : shopCartStore.fulfillmentType,
+        type: fulfillment.value,
         ...(isDelivery.value
           ? { ...delivery, deliveryFee: deliveryFee.value }
           : {}),

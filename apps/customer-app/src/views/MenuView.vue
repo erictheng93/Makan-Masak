@@ -793,7 +793,7 @@ async function addGroupCartItem(
       menuItemName: getLocalizedMenuName(data.item, currentLanguage.value),
       menuItemPrice: data.item.price,
       quantity: data.quantity,
-      options: (data.customizations ?? {}) as Record<string, unknown>,
+      options: data.customizations,
       notes: data.notes,
     });
   } catch (error) {

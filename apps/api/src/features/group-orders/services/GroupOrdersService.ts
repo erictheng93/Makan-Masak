@@ -34,19 +34,21 @@ import {
   orders,
   restaurants,
   OrderService as DatabaseOrderService,
+  loadAssembledMenuItemOptions,
+  resolveCatalogCustomizations,
 } from "@makanmasak/database";
 import { menuItems } from "@makanmasak/database";
 import type { SettledBy } from "@makanmasak/database";
 import { isRevenueRecognisedSettlement } from "@makanmasak/database";
 import type {
-  CartItemCustomizations,
   GroupActivityMetadata,
   GroupOrderFeeMode,
   GroupOrderFinalizeFailure,
   GroupOrderSettings,
+  SelectedCustomizations,
   SplitBillItem,
 } from "@makanmasak/shared-types";
-import { ApiError } from "../../../shared/utils/api-error";
+import { ApiError, badRequest } from "../../../shared/utils/api-error";
 import { resolvePricingRates } from "../../../shared/policy/regionPolicyGuards";
 import { fromCents, toRequiredCents } from "../../../shared/utils/money";
 import {
@@ -1188,7 +1190,10 @@ export class GroupOrdersService implements IGroupOrderService {
         return { success: false, error: "Menu item price is unavailable" };
       }
 
-      const unitPriceCents = menuItem.priceCents;
+      const { customizations, unitPriceCents } = await this.priceChoices(
+        menuItem,
+        itemData.customizations,
+      );
       const totalPriceCents = unitPriceCents * itemData.quantity;
       const unitPrice = fromCents(unitPriceCents);
       const totalPrice = fromCents(totalPriceCents);
@@ -1204,8 +1209,7 @@ export class GroupOrdersService implements IGroupOrderService {
         quantity: itemData.quantity,
         unitPriceCents,
         totalPriceCents,
-        customizations: (itemData.customizations ||
-          {}) as CartItemCustomizations,
+        customizations,
         specialInstructions: itemData.specialInstructions || null,
         status: STAGED_CART_ITEM_STATUS,
         addedAt: now,
@@ -1292,7 +1296,7 @@ export class GroupOrdersService implements IGroupOrderService {
           totalPrice,
           unitPriceCents,
           totalPriceCents,
-          customizations: itemData.customizations || {},
+          customizations,
           specialInstructions: itemData.specialInstructions || undefined,
           menuItem: {
             id: menuItem.id,
@@ -1363,15 +1367,27 @@ export class GroupOrdersService implements IGroupOrderService {
       const updateObj: Partial<typeof groupCartItems.$inferInsert> = {
         updatedAt: new Date(),
       };
-
-      if (updateData.quantity !== undefined) {
-        const unitPriceCents = existingItem.unitPriceCents ?? 0;
-        updateObj.quantity = updateData.quantity;
-        updateObj.totalPriceCents = unitPriceCents * updateData.quantity;
-      }
+      let unitPriceCents: number | undefined;
 
       if (updateData.customizations !== undefined) {
-        updateObj.customizations = updateData.customizations;
+        const [menuItem] = await this.db
+          .select()
+          .from(menuItems)
+          .where(eq(menuItems.id, existingItem.menuItemId));
+        if (menuItem?.priceCents == null) {
+          return { success: false, error: "Menu item price is unavailable" };
+        }
+        const priced = await this.priceChoices(
+          menuItem,
+          updateData.customizations,
+        );
+        unitPriceCents = priced.unitPriceCents;
+        updateObj.customizations = priced.customizations;
+        updateObj.unitPriceCents = unitPriceCents;
+      }
+
+      if (updateData.quantity !== undefined) {
+        updateObj.quantity = updateData.quantity;
       }
 
       if (updateData.specialInstructions !== undefined) {
@@ -1380,7 +1396,12 @@ export class GroupOrdersService implements IGroupOrderService {
 
       const updatedRows = await this.db
         .update(groupCartItems)
-        .set(updateObj)
+        .set({
+          ...updateObj,
+          // From the row as it is now: another edit may have changed the part
+          // this one leaves alone.
+          totalPriceCents: sql`${updateData.quantity ?? groupCartItems.quantity} * ${unitPriceCents ?? groupCartItems.unitPriceCents}`,
+        })
         .where(
           and(
             eq(groupCartItems.id, itemId),
@@ -1436,6 +1457,7 @@ export class GroupOrdersService implements IGroupOrderService {
           : this.formatCartItem(updatedItem),
       };
     } catch (error) {
+      if (error instanceof ApiError) throw error;
       this.errorTracker.logError("updateCartItem", error as Error, {
         groupOrderId,
         itemId,
@@ -1669,7 +1691,7 @@ export class GroupOrdersService implements IGroupOrderService {
       // Claim before taking the cart snapshot. Cart writes include the group
       // status in their SQL predicate, so every item used for the canonical
       // order and split bills now comes from one immutable view.
-      const cartItems = await this.db
+      const cartSnapshot = await this.db
         .select()
         .from(groupCartItems)
         .where(
@@ -1679,7 +1701,7 @@ export class GroupOrdersService implements IGroupOrderService {
           ),
         );
 
-      if (cartItems.length === 0) {
+      if (cartSnapshot.length === 0) {
         await this.db
           .update(groupOrders)
           .set({ status: "active", lockedAt: null, updatedAt: new Date() })
@@ -1693,6 +1715,11 @@ export class GroupOrdersService implements IGroupOrderService {
         claimed = false;
         return { success: false, error: EMPTY_GROUP_ORDER_ERROR };
       }
+
+      const cartItems = await this.repriceCart(
+        groupOrder.restaurantId,
+        cartSnapshot,
+      );
 
       const settings = (groupOrder.settings || {}) as GroupOrderSettings;
       const fulfillmentType = settings.fulfillmentType || "dine_in";
@@ -1737,6 +1764,7 @@ export class GroupOrdersService implements IGroupOrderService {
           menuItemId: item.menuItemId,
           quantity: item.quantity,
           notes: item.specialInstructions ?? undefined,
+          customizations: item.customizations ?? undefined,
         })),
         notes: settings.notes ?? undefined,
         clientMutationId,
@@ -2224,6 +2252,8 @@ export class GroupOrdersService implements IGroupOrderService {
         {
           countryCode: restaurant?.countryCode,
           settings: restaurant?.settings,
+          fulfillment: (groupOrder.settings as GroupOrderSettings | null)
+            ?.fulfillmentType,
         },
       );
       const currency = requireRestaurantCurrency(
@@ -3280,9 +3310,85 @@ export class GroupOrdersService implements IGroupOrderService {
     return { valid: true as const, groupOrder, member };
   }
 
+  /** One portion with what was chosen for it, by the rules a real order uses. */
+  private async priceChoices(
+    menuItem: typeof menuItems.$inferSelect,
+    selected?: SelectedCustomizations | null,
+    loaded?: Awaited<ReturnType<typeof loadAssembledMenuItemOptions>>,
+  ): Promise<{
+    customizations: SelectedCustomizations;
+    unitPriceCents: number;
+  }> {
+    const options =
+      loaded ?? (await loadAssembledMenuItemOptions(this.db, [menuItem]));
+    try {
+      const { customizations, additionalUnitPriceCents } =
+        resolveCatalogCustomizations(
+          { ...menuItem, options: options.get(menuItem.id) },
+          selected ?? undefined,
+        );
+      return {
+        customizations: customizations ?? {},
+        unitPriceCents: (menuItem.priceCents ?? 0) + additionalUnitPriceCents,
+      };
+    } catch (error) {
+      throw badRequest((error as Error).message, "INVALID_CUSTOMIZATION");
+    }
+  }
+
+  /**
+   * The order is charged at the menu's prices as they are now. A line added
+   * before a price change has to follow, or the order is placed and its split
+   * then fails to add up to it.
+   */
+  private async repriceCart(
+    restaurantId: string,
+    items: Array<typeof groupCartItems.$inferSelect>,
+  ) {
+    const ids = [...new Set(items.map((item) => item.menuItemId))];
+    const dishes = (
+      await Promise.all(
+        chunkForD1(ids, 1, 1).map((slice) =>
+          this.db
+            .select()
+            .from(menuItems)
+            .where(
+              and(
+                eq(menuItems.restaurantId, restaurantId),
+                inArray(menuItems.id, slice),
+              ),
+            ),
+        ),
+      )
+    ).flat();
+    const options = await loadAssembledMenuItemOptions(this.db, dishes);
+    return Promise.all(
+      items.map(async (item) => {
+        const dish = dishes.find(({ id }) => id === item.menuItemId);
+        // createOrder names the dish that is gone.
+        if (dish?.priceCents == null) return item;
+        const { unitPriceCents } = await this.priceChoices(
+          dish,
+          item.customizations,
+          options,
+        );
+        const totalPriceCents = unitPriceCents * item.quantity;
+        if (totalPriceCents === item.totalPriceCents) return item;
+        await this.db
+          .update(groupCartItems)
+          .set({ unitPriceCents, totalPriceCents })
+          .where(eq(groupCartItems.id, item.id));
+        return { ...item, unitPriceCents, totalPriceCents };
+      }),
+    );
+  }
+
   private async updateMemberTotal(groupOrderId: string, memberId: string) {
     const [groupOrder] = await this.db
-      .select({ restaurantId: groupOrders.restaurantId })
+      .select({
+        restaurantId: groupOrders.restaurantId,
+        settings: groupOrders.settings,
+      })
       .from(groupOrders)
       .where(eq(groupOrders.id, groupOrderId));
     const [restaurant] = groupOrder
@@ -3296,7 +3402,12 @@ export class GroupOrdersService implements IGroupOrderService {
       : [];
     const { taxRate, serviceChargeRate } = await resolvePricingRates(
       { DB: this.rawDb, CACHE_KV: this.rawCacheKV },
-      { countryCode: restaurant?.countryCode, settings: restaurant?.settings },
+      {
+        countryCode: restaurant?.countryCode,
+        settings: restaurant?.settings,
+        fulfillment: (groupOrder?.settings as GroupOrderSettings | null)
+          ?.fulfillmentType,
+      },
     );
     const currency = requireRestaurantCurrency(
       restaurant?.settings?.currency,
@@ -3494,6 +3605,7 @@ export class GroupOrdersService implements IGroupOrderService {
       splitType: data.splitType === "individual" ? "by_item" : data.splitType,
       // Absent means the mode every group used before the host could choose.
       feeMode: settings.feeMode ?? "proportional",
+      fulfillmentType: settings.fulfillmentType ?? "dine_in",
       // Surfaced because the host's toggle has to render the current state.
       // Rows written before the setting existed read as off, which matches the
       // default the service now applies.

@@ -28,7 +28,7 @@ import {
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { v7 as uuidv7 } from "uuid";
-import { conflict, forbidden } from "@makanmasak/utils";
+import { conflict, dishChoiceNames, forbidden } from "@makanmasak/utils";
 import { restaurants } from "../schema/restaurants";
 import { tables as restaurantTables } from "../schema/tables";
 import { waitingList } from "../schema/waiting-list";
@@ -280,6 +280,7 @@ export class WaitingListService extends BaseService {
               quantity: item.quantity,
               price: item.unitPrice,
               notes: item.notes,
+              customizations: dishChoiceNames(item.customizations),
             })),
             totalAmount: order.totalAmount,
             notes: order.notes,

@@ -78,6 +78,8 @@ const restaurantSettingsSchema = z.lazy(() =>
       enableTakeaway: z.boolean().optional(),
       enableDelivery: z.boolean().optional(),
       deliveryFee: z.number().min(0).optional(),
+      serviceChargeOnTakeaway: z.boolean().optional(),
+      serviceChargeOnDelivery: z.boolean().optional(),
       estimatedPrepTimeMin: z.number().int().min(1).optional(),
       estimatedPrepTimeMax: z.number().int().min(1).optional(),
     })

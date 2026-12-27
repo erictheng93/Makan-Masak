@@ -14,6 +14,7 @@ import type {
 } from "@/composables/useGroupOrder";
 import type { GroupOrderFeeMode } from "@makanmasak/shared-types";
 import { useCurrency } from "@/composables/useCurrency";
+import { choicesText } from "@/utils/cart-line";
 import {
   MinusIcon,
   PlusIcon,
@@ -191,6 +192,12 @@ function memberTagClass(memberId: string): string {
                   <p class="font-medium">{{ item.menuItemName }}</p>
                   <p class="text-xs text-ios-secondary">
                     {{ formatPrice(item.menuItemPrice) }} × {{ item.quantity }}
+                  </p>
+                  <p
+                    v-if="choicesText(item.options)"
+                    class="text-xs text-ios-secondary"
+                  >
+                    {{ choicesText(item.options) }}
                   </p>
                   <p v-if="item.notes" class="text-xs text-ios-secondary">
                     {{ item.notes }}

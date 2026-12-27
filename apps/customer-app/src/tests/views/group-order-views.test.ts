@@ -113,6 +113,7 @@ import {
 } from "@/utils/groupOrderSession";
 import GroupOrderView from "@/views/GroupOrderView.vue";
 import GroupCartPanel from "@/components/group/GroupCartPanel.vue";
+import menuApi from "@/services/menuApi";
 
 const mountOptions = {
   global: { stubs: { RouterLink: RouterLinkStub } },
@@ -390,6 +391,31 @@ describe("GroupOrderView", () => {
     expect(groupOrderMock.loadGroupOrder).toHaveBeenCalledWith("go-1");
     expect(groupOrderMock.connectToGroupOrder).toHaveBeenCalledWith("go-1");
   });
+
+  it.each([
+    ["pickup", 0],
+    ["dine_in", 0.1],
+  ])(
+    "previews a %s order with the service charge the shop takes for it",
+    async (fulfillmentType, serviceChargeRate) => {
+      groupOrderMock.groupOrder.value = {
+        ...loadedGroupOrder(),
+        fulfillmentType,
+      };
+      vi.spyOn(menuApi, "getRestaurant").mockResolvedValueOnce({
+        settings: { serviceChargeRate: 0.1 },
+      } as never);
+      mount(GroupOrderView, {
+        ...mountOptions,
+        props: { groupOrderId: "go-1" },
+      });
+      await flushPromises();
+
+      expect(groupOrderMock.setChargeRates).toHaveBeenCalledWith(
+        expect.objectContaining({ serviceChargeRate }),
+      );
+    },
+  );
 
   it("closes realtime on unmount", async () => {
     const wrapper = mount(GroupOrderView, {

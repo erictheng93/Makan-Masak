@@ -20,6 +20,7 @@ import {
   RealtimeEventType,
   type GroupOrderFeeMode,
   type GroupOrderStatus,
+  type SelectedCustomizations,
 } from "@makanmasak/shared-types";
 import {
   clearActiveGroupOrder,
@@ -57,7 +58,7 @@ export interface GroupCartItem {
   menuItemName: string;
   menuItemPrice: number;
   quantity: number;
-  options?: Record<string, unknown>;
+  options?: SelectedCustomizations;
   notes?: string;
   addedBy: string;
   addedByName: string;
@@ -103,6 +104,7 @@ export interface GroupOrder {
   splitBillConfig: SplitBillConfig;
   /** Who carries the service charge and tax. Host-controlled. */
   feeMode: GroupOrderFeeMode;
+  fulfillmentType?: string;
   /** Empty while the table is still ordering. */
   splitBills: GroupSplitBill[];
   /** Set once the group cart is finalized into a real order. */
@@ -146,6 +148,7 @@ interface BackendGroupOrder {
   splitType?: "equal" | "proportional" | "individual" | "by_item" | "custom";
   autoSubmitOnExpiry?: boolean;
   feeMode?: GroupOrderFeeMode;
+  fulfillmentType?: string;
   expiresAt?: string | Date | number | null;
   createdAt?: string | Date | number;
   updatedAt?: string | Date | number;
@@ -197,7 +200,7 @@ interface BackendGroupCartItem {
   quantity: number;
   unitPrice?: number;
   totalPrice?: number;
-  customizations?: Record<string, unknown>;
+  customizations?: SelectedCustomizations;
   specialInstructions?: string;
   addedAt?: string | Date | number;
   menuItem?: {
@@ -357,7 +360,7 @@ function mapCartItem(
     id: item.itemId ?? item.id,
     menuItemId: String(item.menuItem?.id ?? item.menuItemId),
     menuItemName: item.menuItem?.name ?? "",
-    menuItemPrice: item.menuItem?.price ?? item.unitPrice ?? 0,
+    menuItemPrice: item.unitPrice ?? item.menuItem?.price ?? 0,
     quantity: item.quantity,
     options: item.customizations,
     notes: item.specialInstructions,
@@ -395,6 +398,7 @@ function mapSummary(summary: GroupOrderSummary): GroupOrder {
     cartItems: summary.cartItems.map((item) => mapCartItem(item, members)),
     splitBillConfig: { mode: splitMode },
     feeMode: summary.groupOrder.feeMode ?? "proportional",
+    fulfillmentType: summary.groupOrder.fulfillmentType,
     // Empty until the host splits; that emptiness is what the UI keys off to
     // decide whether the table is still ordering or already settling.
     splitBills: (summary.splitBills ?? []).map((bill) => ({

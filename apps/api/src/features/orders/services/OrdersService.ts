@@ -26,6 +26,7 @@ import {
 } from "../../../shared/utils/api-error";
 import type { Env } from "../../../shared/types";
 import type { UserRole } from "../../../shared/constants";
+import { dishChoiceNames } from "@makanmasak/utils";
 import { ConsoleLogger } from "../../../core/monitoring";
 import { RealtimeBroadcastService } from "@makanmasak/database";
 import type {
@@ -1495,6 +1496,7 @@ export class OrdersService implements IOrdersService {
             quantity: item.quantity,
             price: item.unitPrice,
             notes: item.notes,
+            customizations: dishChoiceNames(item.customizations),
           })),
           totalAmount: order.totalAmount,
           orderSource: order.orderSource,

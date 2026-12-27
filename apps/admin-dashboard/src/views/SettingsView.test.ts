@@ -707,6 +707,46 @@ describe("SettingsView guest ordering availability", () => {
     expect(body.settings.serviceChargeRate).toBe(0.1);
   });
 
+  const chargeSwitch = (
+    wrapper: Awaited<ReturnType<typeof mountSettings>>,
+    way: "takeaway" | "delivery",
+  ) =>
+    wrapper.get<HTMLInputElement>(
+      `[data-testid="settings-service-charge-on-${way}"]`,
+    );
+
+  it("lets the shop charge takeaway without charging delivery", async () => {
+    const wrapper = await mountSettings();
+    // Neither pays it until the shop says so.
+    expect(chargeSwitch(wrapper, "takeaway").element.checked).toBe(false);
+    expect(chargeSwitch(wrapper, "delivery").element.checked).toBe(false);
+
+    await chargeSwitch(wrapper, "takeaway").setValue(true);
+    await editAndSave(wrapper);
+    await flushPromises();
+
+    expect(vi.mocked(api.put).mock.calls[0][1]).toMatchObject({
+      settings: {
+        serviceChargeOnTakeaway: true,
+        serviceChargeOnDelivery: false,
+      },
+    });
+  });
+
+  it("shows what the shop chose for delivery", async () => {
+    vi.mocked(api.get).mockImplementation(async (url: string) =>
+      apiGetResponse(
+        url === "/restaurants/restaurant-1"
+          ? { name: "雞排攤", settings: { serviceChargeOnDelivery: true } }
+          : {},
+      ),
+    );
+    const wrapper = await mountSettings();
+
+    expect(chargeSwitch(wrapper, "delivery").element.checked).toBe(true);
+    expect(chargeSwitch(wrapper, "takeaway").element.checked).toBe(false);
+  });
+
   it("reads a stored fraction back as the percentage the owner entered", async () => {
     vi.mocked(api.get).mockImplementation(async (url: string) => {
       if (url === "/restaurants/restaurant-1") {

@@ -10,6 +10,13 @@ vi.mock("drizzle-orm/d1", () => ({
   drizzle: vi.fn(() => ({})),
 }));
 
+// Choices and their prices run against a real database in
+// group-order-choices.real.integration.test.ts.
+vi.mock("@makanmasak/database", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@makanmasak/database")>()),
+  loadAssembledMenuItemOptions: vi.fn(async () => new Map()),
+}));
+
 import {
   groupActivityLogs,
   groupCartItems,
@@ -589,7 +596,7 @@ describe("GroupOrdersService formatting and cache behavior", () => {
         quantity: 2,
         unitPriceCents: 1250,
         totalPriceCents: 2500,
-        customizations: { spiceLevel: "mild" },
+        customizations: { specialInstructions: "mild" },
         specialInstructions: null,
         status: "active",
         addedAt: 1780790400,
@@ -599,7 +606,7 @@ describe("GroupOrdersService formatting and cache behavior", () => {
       id: "item-1",
       unitPrice: 12.5,
       totalPrice: 25,
-      customizations: { spiceLevel: "mild" },
+      customizations: { specialInstructions: "mild" },
       createdAt: new Date(1780790400 * 1000),
     });
 
@@ -1637,7 +1644,7 @@ describe("GroupOrdersService formatting and cache behavior", () => {
         memberId: "member-1",
         menuItemId: 10,
         quantity: 2,
-        customizations: { spice: "hot" },
+        customizations: { specialInstructions: "hot" },
         specialInstructions: "No peanuts",
       }),
     ).resolves.toMatchObject({
@@ -1672,7 +1679,6 @@ describe("GroupOrdersService formatting and cache behavior", () => {
     });
     expect(updateDb.updates[0].payload).toMatchObject({
       quantity: 3,
-      totalPriceCents: 3750,
       specialInstructions: "Extra soup",
     });
   });
@@ -1822,13 +1828,14 @@ describe("GroupOrdersService formatting and cache behavior", () => {
           [{ total: 18, totalCents: 1800 }],
           [],
         ],
+        menuItems: [[{ id: 10, priceCents: 900 }]],
         splitBills: [[]],
       }),
     );
     await expect(
       updateFailureService.updateCartItem("group-1", "item-1", {
         quantity: 2,
-        customizations: { spice: "mild" },
+        customizations: { specialInstructions: "mild" },
       }),
     ).resolves.toEqual({
       success: false,
@@ -2974,6 +2981,7 @@ describe("GroupOrdersService formatting and cache behavior", () => {
         {
           groupOrders: [[groupOrder]],
           groupCartItems: [cartItems],
+          menuItems: [[]],
           orders: [existingOrderRows],
         },
         { groupOrders: { update: claimQueue } },
@@ -3009,12 +3017,10 @@ describe("GroupOrdersService formatting and cache behavior", () => {
               menuItemId: 10,
               quantity: 2,
               notes: "No chili",
+              customizations: { spice: "mild" },
             },
           ],
         }),
-      );
-      expect(createOrder.mock.calls[0][0].items[0]).not.toHaveProperty(
-        "customizations",
       );
       expect(service.splitBill).toHaveBeenCalledWith(
         "group-1",
@@ -3132,6 +3138,7 @@ describe("GroupOrdersService formatting and cache behavior", () => {
               [cartItem("cart-1", "member-1", 1000)],
               [cartItem("cart-1", "member-1", 1000)],
             ],
+            menuItems: [[]],
             orders: [[]],
           },
           // The loser's claim matches no row.

@@ -137,6 +137,7 @@ describe("OrderService delivery orders", () => {
           settings: {
             taxRate: 0.1,
             serviceChargeRate: 0.1,
+            serviceChargeOnDelivery: true,
             minOrderAmount: 0,
             enableDelivery: true,
             deliveryFee: 5,
@@ -154,6 +155,63 @@ describe("OrderService delivery orders", () => {
       expect(order.taxAmount).toBe(1);
       expect(order.serviceCharge).toBe(1);
       expect(order.totalAmount).toBe(17);
+    });
+
+    it.each([
+      ["dine_in", {}, 1],
+      ["takeaway", {}, 0],
+      ["takeaway", { serviceChargeOnTakeaway: true }, 1],
+      ["takeaway", { serviceChargeOnDelivery: true }, 0],
+      ["delivery", {}, 0],
+      ["delivery", { serviceChargeOnDelivery: true }, 1],
+      ["delivery", { serviceChargeOnTakeaway: true }, 0],
+    ] as const)(
+      "%s in a shop that chose %j pays a service charge of %s",
+      async (type, choice, expected) => {
+        await seedShop({ enableDelivery: true });
+        await testDb.drizzle
+          .update(restaurants)
+          .set({
+            settings: {
+              serviceChargeRate: 0.1,
+              ...choice,
+              enableDelivery: true,
+            },
+          })
+          .where(eq(restaurants.id, restaurantId));
+
+        const order = await service().createOrder({
+          restaurantId,
+          items: [{ menuItemId, quantity: 1 }],
+          deliveryInfo: { ...deliveryAddress, type },
+        });
+
+        expect(order.serviceCharge).toBe(expected);
+        expect(order.totalAmount).toBe(10 + expected);
+      },
+    );
+
+    // 4% of NT$10 rounds to nothing, so the amount alone cannot tell.
+    it("keeps a waived service charge waived when items are added later", async () => {
+      await seedShop({ enableDelivery: true });
+      await testDb.drizzle
+        .update(restaurants)
+        .set({
+          settings: { serviceChargeRate: 0.04 },
+        })
+        .where(eq(restaurants.id, restaurantId));
+
+      const order = await service().createOrder({
+        restaurantId,
+        items: [{ menuItemId, quantity: 1 }],
+        deliveryInfo: { type: "takeaway" },
+      });
+      const updated = await service().addItemsToOrder(order.id, [
+        { menuItemId, quantity: 2 },
+      ]);
+
+      expect(updated.serviceCharge).toBe(0);
+      expect(updated.totalAmount).toBe(30);
     });
 
     // addItemsToOrder 重算整張訂單而非加總差額，漏掉外送費就等於加點一次
