@@ -2854,6 +2854,7 @@ const zhCN: Messages = {
     kpi: {
       todayRevenue: "今日营收",
       todayOrders: "今日订单",
+      monthOverMonth: "本月较上月",
       onShift: "目前在班",
       overallEfficiency: "整体效率",
       normal: "正常",

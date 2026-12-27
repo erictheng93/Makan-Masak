@@ -220,9 +220,11 @@ export interface DashboardData {
     averageOrderValue: number;
     monthRevenue: number;
     monthOrders: number;
+    /** This month so far against last month up to the same day and time, in
+     * percent; null when last month has nothing to compare with. */
     growthRates: {
-      revenueGrowth: number;
-      orderGrowth: number;
+      revenueGrowth: number | null;
+      orderGrowth: number | null;
     };
   };
   recentOrders: Array<{
@@ -1068,8 +1070,8 @@ export class AnalyticsService extends BaseService {
             monthRevenue: 0,
             monthOrders: 0,
             growthRates: {
-              revenueGrowth: 0,
-              orderGrowth: 0,
+              revenueGrowth: null,
+              orderGrowth: null,
             },
           },
           recentOrders: [],
@@ -1098,6 +1100,11 @@ export class AnalyticsService extends BaseService {
         offsetMinutes,
         "start of month",
         "-1 month",
+      );
+      // 本月還沒過完，所以上月也只算到同一日同一時刻。
+      const withinSameStretchOfMonth = lte(
+        strftimeFromUnixMs("%d %H:%M:%S", orders.createdAt, offsetMinutes),
+        strftimeNow("%d %H:%M:%S", offsetMinutes),
       );
 
       // 訂單數計非取消訂單；營收則依收款狀態（含已部分退款）判斷。
@@ -1178,6 +1185,7 @@ export class AnalyticsService extends BaseService {
             eq(orders.restaurantId, restaurantId),
             createdWithinDays(65),
             eq(orderBusinessMonth, previousBusinessMonth),
+            withinSameStretchOfMonth,
             ne(orders.status, "cancelled"),
           ),
         );
@@ -1192,6 +1200,7 @@ export class AnalyticsService extends BaseService {
             eq(orders.restaurantId, restaurantId),
             createdWithinDays(65),
             eq(orderBusinessMonth, previousBusinessMonth),
+            withinSameStretchOfMonth,
             revenueReportableOrder(),
           ),
         );
@@ -1293,14 +1302,21 @@ export class AnalyticsService extends BaseService {
       ]);
 
       // 計算成長率 — 營收成長率用已結帳的營收，訂單成長率用非取消訂單數
-      const revenueGrowth = this.calculateGrowthRate(
-        Number(monthRevenueRow?.revenue) || 0,
-        Number(lastMonthRevenueRow?.revenue) || 0,
-      );
-      const orderGrowth = this.calculateGrowthRate(
-        monthStats.orderCount,
-        lastMonthStats.orderCount,
-      );
+      const lastMonthRevenue = Number(lastMonthRevenueRow?.revenue) || 0;
+      const revenueGrowth =
+        lastMonthRevenue > 0
+          ? this.calculateGrowthRate(
+              Number(monthRevenueRow?.revenue) || 0,
+              lastMonthRevenue,
+            )
+          : null;
+      const orderGrowth =
+        lastMonthStats.orderCount > 0
+          ? this.calculateGrowthRate(
+              monthStats.orderCount,
+              lastMonthStats.orderCount,
+            )
+          : null;
 
       return {
         summary: {

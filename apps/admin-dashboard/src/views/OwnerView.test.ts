@@ -107,6 +107,53 @@ describe("OwnerView data loading", () => {
     wrapper.unmount();
   });
 
+  // The rates are month over month but sit under today's figures.
+  it("labels the growth under today's figures as month over month", async () => {
+    respondWith({
+      "/analytics/dashboard": () =>
+        Promise.resolve(
+          ok({
+            summary: {
+              todayRevenue: 0,
+              todayOrders: 0,
+              monthRevenue: 100,
+              monthOrders: 1,
+              growthRates: { revenueGrowth: 100, orderGrowth: -3.8 },
+            },
+          }),
+        ),
+    });
+    const wrapper = await mountView();
+
+    expect(wrapper.text()).toContain("owner.kpi.monthOverMonth +100.0%");
+    expect(wrapper.text()).toContain("owner.kpi.monthOverMonth -3.8%");
+    wrapper.unmount();
+  });
+
+  it("shows a dash when last month has nothing to compare with", async () => {
+    respondWith({
+      "/analytics/dashboard": () =>
+        Promise.resolve(
+          ok({
+            summary: {
+              todayRevenue: 100,
+              todayOrders: 1,
+              monthRevenue: 100,
+              monthOrders: 1,
+              growthRates: { revenueGrowth: null, orderGrowth: null },
+            },
+          }),
+        ),
+    });
+    const wrapper = await mountView();
+
+    expect(wrapper.text().match(/owner\.kpi\.monthOverMonth —/g)).toHaveLength(
+      2,
+    );
+    expect(wrapper.text()).not.toContain("%");
+    wrapper.unmount();
+  });
+
   it("shows no error banner when every request succeeds", async () => {
     respondWith();
     const wrapper = await mountView();

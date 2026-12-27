@@ -15,8 +15,8 @@ const DashboardSummarySchema = z.object({
   monthRevenue: z.number(),
   monthOrders: z.number(),
   growthRates: z.object({
-    revenueGrowth: z.number(),
-    orderGrowth: z.number(),
+    revenueGrowth: z.number().nullable(),
+    orderGrowth: z.number().nullable(),
   }),
 });
 
