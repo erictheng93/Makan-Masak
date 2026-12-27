@@ -37,9 +37,6 @@ interface AsyncModalComponents {
   ScheduleFormModal: Component;
   ShiftTemplateFormModal: Component;
 
-  // Monitoring Modals
-  ExportReportModal: Component;
-
   // Leave Management Dialogs
   LeaveRequestDialog: Component;
 }
@@ -102,11 +99,6 @@ export function useAsyncModals(): AsyncModalComponents {
     ),
     ShiftTemplateFormModal: createAsyncModal(
       () => import("@/components/scheduling/ShiftTemplateFormModal.vue"),
-    ),
-
-    // Monitoring Modals
-    ExportReportModal: createAsyncModal(
-      () => import("@/components/monitoring/ExportReportModal.vue"),
     ),
 
     // Leave Management Dialogs

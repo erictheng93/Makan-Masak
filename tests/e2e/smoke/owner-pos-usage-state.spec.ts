@@ -236,13 +236,14 @@ const defaultPromotions = [
   },
 ];
 
+// Same shape as GET /pos/shifts/:id/report; the page rejects anything else.
 const defaultShiftReport = {
-  shift: { id: "shift-001", name: "Morning Shift" },
-  sales: 600,
-  orders: 12,
-  refunds: 0,
-  cashMovements: [],
-  receipts: [],
+  reportData: {
+    shift: { id: "shift-001" },
+    summary: { totalSales: 600, totalRefunds: 0, expectedCashAmount: 1600 },
+    breakdown: { cashSales: 600, cardSales: 0, digitalSales: 0 },
+    orderStats: { totalOrders: 12, avgOrderValue: 50 },
+  },
 };
 
 function successResponse(body: unknown): MockRouteResult {
@@ -554,12 +555,12 @@ function installOwnerPOSMocks(
 
 async function waitForCheckoutReady(page: Page) {
   await expect(
-    page.getByRole("heading", { name: /POS System/i }),
+    page.getByRole("heading", { name: "POS", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Pending Orders", exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("Today's Performance")).toBeVisible();
+  await expect(page.getByText("Whole shop today")).toBeVisible();
   await expect(
     page.getByRole("link", { name: /Register Management/i }),
   ).toBeVisible();
@@ -567,25 +568,28 @@ async function waitForCheckoutReady(page: Page) {
 
 async function waitForManagementReady(page: Page) {
   await expect(
-    page.getByRole("heading", { name: /POS System/i }),
+    page.getByRole("heading", { name: "POS", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: /Register List/i }),
   ).toBeVisible();
-  await expect(page.getByText("Today's Revenue")).toBeVisible();
+  await expect(
+    page.getByText("Collected at this register today"),
+  ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: /Recent Transactions/i }),
   ).toBeVisible();
 }
 
-function cardByHeader(page: Page, heading: RegExp | string) {
-  return page
-    .getByRole("heading", { name: heading })
-    .locator("xpath=ancestor::div[contains(@class,'rounded-lg')][1]");
+function pendingOrdersCard(page: Page) {
+  return page.getByTestId("cashier-pending-orders");
 }
 
-function pendingOrdersCard(page: Page) {
-  return cardByHeader(page, "Pending Orders");
+function cardByHeader(page: Page, heading: RegExp | string) {
+  return page
+    .getByTestId("pos-card")
+    .filter({ has: page.getByRole("heading", { name: heading }) })
+    .last();
 }
 
 function pendingOrder(page: Page, orderNumber: string) {
@@ -633,12 +637,10 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     await expect.poll(() => mocks.stats.orders).toBeGreaterThan(0);
 
     await pendingOrder(page, "POS-1001").click();
-    await expect(
-      page.getByRole("heading", { name: /Order Details/i }),
-    ).toBeVisible();
-    const orderDetails = cardByHeader(page, /Order Details/i);
+    await expect(page.getByTestId("cashier-order-details")).toBeVisible();
+    const orderDetails = page.getByTestId("cashier-order-details");
     await expect(page.getByText("Alice")).toBeVisible();
-    await expect(orderDetails.getByText("T01", { exact: true })).toBeVisible();
+    await expect(orderDetails.getByText(/T01/)).toBeVisible();
   });
 
   test("3) Owner can filter checkout orders by keyword", async ({ page }) => {
@@ -775,11 +777,11 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     await page.getByRole("button", { name: /Print Receipt/i }).click();
 
     await expect.poll(() => mocks.stats.printReceipt).toBe(1);
-    await expect(page.getByText("Order Details")).toBeVisible();
+    await expect(page.getByTestId("cashier-order-details")).toBeVisible();
     await expect(pendingOrder(page, "POS-1001")).toBeVisible();
   });
 
-  test("10) Owner sees No Pending Orders when orders API fails and keeps checkout structure", async ({
+  test("10) Owner sees a load error when orders API fails and keeps checkout structure", async ({
     page,
   }) => {
     const session = await getSmokeOwnerSession();
@@ -788,8 +790,8 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     });
     await openPOSCheckout(page, session);
     await waitForCheckoutReady(page);
-    await expect(page.getByText(/No Pending Orders/)).toBeVisible();
-    await expect(page.getByText("Today's Performance")).toBeVisible();
+    await expect(page.getByText(/Orders could not be loaded/)).toBeVisible();
+    await expect(page.getByText("Whole shop today")).toBeVisible();
   });
 
   test("11) Owner can continue checkout when daily report API fails (graceful degradation)", async ({
@@ -820,7 +822,7 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     await openPOSCheckout(page, session);
     await waitUntilCheckoutAndSelect(page, "POS-1001");
     const listCard = pendingOrdersCard(page);
-    await listCard.getByRole("button").nth(0).click();
+    await listCard.getByRole("button", { name: /Refresh/i }).click();
     await expect.poll(() => mocks.stats.orders).toBeGreaterThanOrEqual(2);
     await expect(pendingOrder(page, "POS-1001")).toHaveCount(0);
   });
@@ -858,7 +860,9 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     await waitForManagementReady(page);
     await expect(registerHeading(page, "Front Counter")).toBeVisible();
     await expect(registerHeading(page, "Takeout Desk")).toBeVisible();
-    await expect(page.getByText("Today's Revenue")).toBeVisible();
+    await expect(
+      page.getByText("Collected at this register today"),
+    ).toBeVisible();
     await expect(page.getByText("POS-1001", { exact: false })).toHaveCount(0);
     await expect.poll(() => mocks.stats.currentShift).toBeGreaterThanOrEqual(1);
   });
@@ -898,9 +902,7 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
       .first();
     await expect(startShiftButton).toBeVisible();
     await startShiftButton.click();
-    const startShiftModal = page.locator("div.fixed.inset-0").filter({
-      has: page.getByRole("heading", { name: /Start Shift/i }),
-    });
+    const startShiftModal = page.getByRole("dialog", { name: /Start Shift/i });
     await expect(startShiftModal).toBeVisible();
     await startShiftModal.getByRole("spinbutton").fill("800");
     const confirm = startShiftModal.getByRole("button", {
@@ -1104,10 +1106,9 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     await frontRegisterCard
       .getByRole("button", { name: /Cash Management/i })
       .click();
-    const cashMovementDialog = page
-      .getByRole("heading", { name: /Cash Management/i })
-      .locator("..")
-      .locator("..");
+    const cashMovementDialog = page.getByRole("dialog", {
+      name: /Cash Management/i,
+    });
     await expect(cashMovementDialog).toBeVisible();
     await cashMovementDialog.getByRole("combobox").selectOption("cash_in");
     await cashMovementDialog.getByRole("spinbutton").fill("50");
@@ -1135,8 +1136,8 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
       page.getByRole("heading", { name: /Promotion Management/i }),
     ).toBeVisible();
     const lunchCard = page
-      .getByRole("heading", { name: "Lunch Deal" })
-      .locator("xpath=ancestor::div[contains(@class,'border')][1]");
+      .getByTestId("pos-promotion")
+      .filter({ hasText: "Lunch Deal" });
     await lunchCard.getByRole("button", { name: /Enable/i }).click();
     await expect.poll(() => mocks.stats.updatePromotion).toBe(1);
     await expect(lunchCard.getByText(/Enabled/)).toBeVisible();
@@ -1163,7 +1164,8 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     await openPOSManagement(page, session);
     await waitForManagementReady(page);
     await expect(registerHeading(page, "Front Counter")).toBeVisible();
-    await expect(page.getByText(/No active promotions/i)).toBeVisible();
+    await expect(page.getByText(/Load Failed/i)).toBeVisible();
+    await expect(page.getByText(/No active promotions/i)).toHaveCount(0);
   });
 
   test("27) All POS APIs fail in one state, then recover after reload+re-mock", async ({
@@ -1313,7 +1315,7 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
 
     await broken.restore();
     const recovered = installOwnerPOSMocks(page);
-    await page.getByRole("button", { name: /Register Management/i }).click();
+    await page.getByTestId("pos-reload").click();
     await expect
       .poll(() => recovered.stats.registers)
       .toBeGreaterThanOrEqual(1);
@@ -1335,9 +1337,7 @@ test.describe("Smoke: owner POS usage-state workflows (owner role)", () => {
     await page.getByRole("link", { name: /Checkout/i }).click();
     await waitForCheckoutReady(page);
     await pendingOrder(page, "POS-1001").click();
-    await expect(
-      page.getByRole("heading", { name: /Order Details/i }),
-    ).toBeVisible();
+    await expect(page.getByTestId("cashier-order-details")).toBeVisible();
 
     await page.goto(`${ADMIN_URL}/dashboard/settings`, {
       waitUntil: "networkidle",
@@ -1361,6 +1361,8 @@ async function waitUntilCheckoutAndSelect(page: Page, orderNumber: string) {
   await expect(pendingOrder(page, orderNumber)).toBeVisible();
   await pendingOrder(page, orderNumber).click();
   await expect(
-    page.getByRole("heading", { name: /Order Details/i }),
+    page
+      .getByTestId("cashier-order-details")
+      .getByRole("heading", { name: orderNumber, exact: true }),
   ).toBeVisible();
 }

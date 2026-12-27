@@ -236,9 +236,9 @@ test("all three availability writes reach customer menus, admin and kitchen live
           .toBeGreaterThan(beforeStaff);
         await expect(dinerCard).toHaveCount(available ? 1 : 0);
         await expect(shopCard).toHaveCount(available ? 1 : 0);
-        await expect(adminCard).toContainText(
-          available ? "Available" : "Sold Out",
-        );
+        await expect(adminCard.getByRole("switch")).toBeChecked({
+          checked: available,
+        });
         await expect(
           kitchen
             .locator(".Vue-Toastification__toast-body")

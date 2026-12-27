@@ -4,9 +4,7 @@
     v-if="hasError"
     class="min-h-screen flex items-center justify-center bg-ios-bg py-12 px-4"
   >
-    <div
-      class="bg-white rounded-2xl shadow-card p-6 text-center max-w-md mx-auto mt-20 w-full"
-    >
+    <div class="ui-panel p-6 text-center max-w-md mx-auto mt-20 w-full">
       <!-- Icon -->
       <AlertTriangle class="w-12 h-12 text-ios-red mx-auto" />
 
@@ -23,7 +21,7 @@
       <!-- Error Details (Developer Mode) -->
       <div v-if="isDevelopment && errorDetails" class="mt-4 text-left">
         <div
-          class="bg-gray-100 rounded-xl p-3 text-xs font-mono text-gray-700 overflow-auto max-h-40"
+          class="bg-ios-bg rounded-xl p-3 text-xs font-mono text-ios-text overflow-auto max-h-40"
         >
           {{ errorDetails }}
         </div>
@@ -32,7 +30,7 @@
       <!-- Retry Button -->
       <button
         :disabled="retrying"
-        class="bg-ios-blue text-white rounded-full px-6 py-3 font-bold mt-6 min-h-[44px] w-full disabled:opacity-50 transition-opacity duration-200"
+        class="btn-primary btn-lg mt-6 w-full"
         @click="retryOperation"
       >
         <span class="flex items-center justify-center gap-2">
@@ -47,25 +45,19 @@
 
       <!-- Secondary Actions -->
       <div class="flex flex-col gap-3 mt-3">
-        <button
-          class="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-full border border-gray-200 text-sm font-medium text-ios-text bg-white hover:bg-gray-50 min-h-[44px] transition-colors duration-200"
-          @click="reloadApplication"
-        >
+        <button class="btn-secondary btn-lg w-full" @click="reloadApplication">
           <RefreshCw class="w-4 h-4" />
           {{ t("errorBoundary.reloadApp") }}
         </button>
 
-        <button
-          class="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-full border border-gray-200 text-sm font-medium text-ios-text bg-white hover:bg-gray-50 min-h-[44px] transition-colors duration-200"
-          @click="reportError"
-        >
+        <button class="btn-secondary btn-lg w-full" @click="reportError">
           <Bug class="w-4 h-4" />
           {{ t("errorBoundary.reportIssue") }}
         </button>
       </div>
 
       <!-- System Status -->
-      <div class="mt-6 pt-5 border-t border-gray-100 text-left">
+      <div class="mt-6 pt-5 border-t border-ios-separator text-left">
         <h4 class="text-sm font-semibold text-ios-text mb-3">
           {{ t("errorBoundary.systemStatus") }}
         </h4>
@@ -120,13 +112,9 @@
       </div>
 
       <!-- Recovery Mode Toggle -->
-      <div class="mt-4 pt-4 border-t border-gray-100">
+      <div class="mt-4 pt-4 border-t border-ios-separator">
         <label class="flex items-center gap-2 cursor-pointer">
-          <input
-            v-model="safeMode"
-            type="checkbox"
-            class="rounded border-gray-300 text-ios-blue focus:ring-ios-blue"
-          />
+          <input v-model="safeMode" type="checkbox" />
           <span class="text-sm text-ios-secondary">{{
             t("errorBoundary.safeModeLabel")
           }}</span>

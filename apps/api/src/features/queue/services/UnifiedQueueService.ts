@@ -108,7 +108,13 @@ export class UnifiedQueueService {
     try {
       const result = await this.service.listWaitingList({
         restaurantId,
-        status: WaitingStatus.WAITING,
+        // A called party still needs a seat: without it the board lost the
+        // "seat" button at its next refresh.
+        status: [
+          WaitingStatus.WAITING,
+          WaitingStatus.CALLED,
+          WaitingStatus.CONFIRMED,
+        ],
         limit: limit ?? 50,
       });
       return { success: true, data: result.data };

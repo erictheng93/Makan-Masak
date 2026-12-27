@@ -1,248 +1,211 @@
 <template>
-  <div class="ui-page space-y-4">
-    <!-- Toolbar -->
-    <div class="flex flex-wrap items-center gap-3">
-      <!-- Date navigation -->
-      <div
-        class="ui-panel flex items-center gap-1 bg-white rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.06)] px-2 py-1"
-      >
-        <button
-          data-testid="nav-prev"
-          :aria-label="t('common.previousPage')"
-          class="w-11 h-11 flex items-center justify-center rounded-full hover:bg-ios-bg transition-colors text-ios-text/70 hover:text-ios-text"
-          @click="shiftRange(-1)"
-        >
-          <ChevronLeft class="w-4 h-4" />
-        </button>
-        <span
-          class="text-sm font-semibold text-ios-text min-w-[120px] text-center px-1"
-        >
-          {{ rangeLabel }}
-        </span>
-        <button
-          data-testid="nav-next"
-          :aria-label="t('common.nextPage')"
-          class="w-11 h-11 flex items-center justify-center rounded-full hover:bg-ios-bg transition-colors text-ios-text/70 hover:text-ios-text"
-          @click="shiftRange(1)"
-        >
-          <ChevronRight class="w-4 h-4" />
-        </button>
-      </div>
-
-      <!-- Today shortcut -->
-      <button
-        v-if="!isCurrentPeriod"
-        class="px-3 py-1.5 text-xs font-medium rounded-full bg-ios-blue/10 text-ios-blue hover:bg-ios-blue/20 transition-colors"
-        @click="goToToday"
-      >
-        {{ t("employees.scheduling.today") }}
-      </button>
-
-      <!-- View mode toggle -->
-      <div class="flex bg-ios-bg rounded-full p-0.5">
-        <button
-          v-for="mode in ['week', 'month'] as const"
-          :key="mode"
-          class="px-3 py-1 text-xs font-semibold rounded-full transition-all"
-          :class="
-            viewMode === mode
-              ? 'bg-white text-ios-text shadow-sm'
-              : 'text-ios-text/70 hover:text-ios-text/70'
-          "
-          :data-active="viewMode === mode"
-          @click="viewMode = mode"
-        >
-          {{
-            mode === "week"
-              ? t("employees.scheduling.week")
-              : t("employees.scheduling.month")
-          }}
-        </button>
-      </div>
-
-      <RouterLink
-        :to="{ name: 'AdvancedScheduling' }"
-        data-testid="advanced-scheduling-link"
-        class="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold bg-white text-ios-blue border border-ios-blue/20 hover:bg-ios-blue/10 transition-colors"
-      >
-        {{ t("employees.scheduling.advancedScheduling") }}
-      </RouterLink>
-
-      <RouterLink
-        :to="{ name: 'SchedulingAnalytics' }"
-        data-testid="scheduling-analytics-link"
-        class="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold bg-white text-ios-blue border border-ios-blue/20 hover:bg-ios-blue/10 transition-colors"
-      >
-        {{ t("pages.schedulingAnalytics") }}
-      </RouterLink>
-
-      <!-- Manage templates button -->
-      <button
-        class="ml-auto flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold bg-primary-700 text-white hover:bg-primary-800 transition-colors shadow-sm"
-        @click="showTemplateManager = true"
-      >
-        <Settings class="w-3.5 h-3.5" />
-        {{ t("employees.scheduling.manageTemplates") }}
-      </button>
+  <div class="ui-page">
+    <div
+      v-if="loading && !shiftTemplates.length"
+      class="ui-panel space-y-3 p-4"
+      role="status"
+      :aria-label="t('employees.scheduling.loading')"
+    >
+      <div v-for="n in 4" :key="n" class="ui-skeleton h-14" />
     </div>
 
-    <!-- Loading skeleton -->
-    <div
-      v-if="loading"
-      class="flex items-center justify-center py-16 text-ios-text/70"
-    >
-      <div class="flex flex-col items-center gap-3">
-        <div
-          class="w-8 h-8 border-2 border-ios-blue/30 border-t-ios-blue rounded-full animate-spin"
-        />
-        <p class="text-sm">{{ t("employees.scheduling.loading") }}</p>
-      </div>
-    </div>
-
-    <!-- Error state -->
-    <div
-      v-else-if="loadError"
-      class="bg-ios-red/5 border border-ios-red/20 rounded-2xl p-6 text-center"
-    >
-      <p class="text-sm text-ios-red">{{ loadError }}</p>
-      <button
-        class="mt-3 px-4 py-1.5 text-sm font-medium rounded-full bg-ios-red/10 text-ios-red hover:bg-ios-red/20 transition-colors"
-        @click="loadAll"
-      >
+    <div v-else-if="loadError" role="alert" class="ui-panel ui-toolbar p-4">
+      <p class="flex-1 text-sm text-ios-red">{{ loadError }}</p>
+      <button type="button" class="btn-secondary" @click="loadAll">
         {{ t("employees.scheduling.retry") }}
       </button>
     </div>
 
-    <!-- Main grid + sidebar layout -->
+    <section v-else-if="!shiftTemplates.length" class="ui-panel ui-empty-state">
+      <CalendarDays aria-hidden="true" />
+      <h2>{{ t("shiftTemplates.empty.title") }}</h2>
+      <p>{{ t("employees.scheduling.noTemplatesHint") }}</p>
+      <button
+        type="button"
+        class="btn-primary mt-2"
+        data-testid="create-first-template"
+        @click="showTemplateManager = true"
+      >
+        {{ t("shiftTemplates.addFirstTemplate") }}
+      </button>
+      <div class="ui-toolbar justify-center">
+        <RouterLink
+          :to="{ name: 'AdvancedScheduling' }"
+          data-testid="advanced-scheduling-link"
+          class="ui-link inline-flex min-h-11 items-center"
+        >
+          {{ t("employees.scheduling.advancedScheduling") }}
+        </RouterLink>
+        <RouterLink
+          :to="{ name: 'SchedulingAnalytics' }"
+          data-testid="scheduling-analytics-link"
+          class="ui-link inline-flex min-h-11 items-center"
+        >
+          {{ t("pages.schedulingAnalytics") }}
+        </RouterLink>
+      </div>
+    </section>
+
     <template v-else>
-      <!-- Conflict bar -->
       <SchedulingConflictBar :conflicts="conflicts" />
 
-      <div class="flex gap-4 items-start">
-        <!-- Calendar grid (takes remaining space) -->
-        <div class="flex-1 min-w-0">
-          <SchedulingCalendarGrid
-            :schedules="schedules"
-            :shift-templates="shiftTemplates"
-            :date-range="dateRange"
-            :view-mode="viewMode"
-            @assign="handleAssign"
-            @remove="handleRemove"
-            @cell-click="handleCellClick"
-          />
-        </div>
-
-        <!-- Right sidebar -->
-        <div class="w-48 shrink-0">
-          <UnassignedSidebar
-            :employees="unassignedEmployees"
-            :schedules="schedules"
-            :leave-requests="leaveRequests"
-            :selected-date="selectedDate"
-            :shift-templates="shiftTemplates"
-            :weekly-hours="weeklyHoursMap"
-            @drag-start="onEmployeeDragStart"
-          />
-        </div>
-      </div>
-    </template>
-
-    <!-- Assign confirmation modal (quick inline) -->
-    <Teleport to="body">
-      <Transition
-        enter-active-class="transition-opacity duration-200 ease-out"
-        enter-from-class="opacity-0"
-        enter-to-class="opacity-100"
-        leave-active-class="transition-opacity duration-150 ease-in"
-        leave-from-class="opacity-100"
-        leave-to-class="opacity-0"
-      >
-        <div
-          v-if="pendingAssignment"
-          class="fixed inset-0 z-40 flex items-center justify-center bg-black/20 backdrop-blur-sm"
-          @click.self="pendingAssignment = null"
-        >
-          <div
-            class="ui-panel bg-white rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.12)] p-6 w-72"
-          >
-            <h3 class="text-base font-bold text-ios-text mb-1">
-              {{ t("employees.scheduling.confirmAssign") }}
-            </h3>
-            <p class="text-sm text-ios-text/70 mb-4">
-              {{
-                t("employees.scheduling.assignMessage", {
-                  name: pendingAssignment.employeeName,
-                  date: pendingAssignment.date,
-                  template: pendingAssignment.templateName,
-                })
-              }}
-            </p>
-            <div class="flex gap-2">
-              <button
-                class="flex-1 px-3 py-2 text-sm font-medium rounded-full bg-ios-bg text-ios-text/70 hover:bg-ios-separator transition-colors"
-                @click="pendingAssignment = null"
-              >
-                {{ t("employees.scheduling.cancel") }}
-              </button>
-              <button
-                class="flex-1 px-3 py-2 text-sm font-semibold rounded-full bg-primary-700 text-white hover:bg-primary-800 transition-colors disabled:opacity-50"
-                :disabled="assigning"
-                @click="confirmAssign"
-              >
-                {{
-                  assigning
-                    ? t("employees.scheduling.assigning")
-                    : t("employees.scheduling.confirm")
-                }}
-              </button>
-            </div>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
-
-    <!-- Employee picker modal (click-to-assign) -->
-    <Teleport to="body">
-      <Transition name="fade">
-        <div
-          v-if="cellClickTarget"
-          class="fixed inset-0 z-40 flex items-center justify-center bg-black/20 backdrop-blur-sm"
-          @click.self="cellClickTarget = null"
-        >
-          <div
-            class="ui-panel bg-white rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.12)] p-5 w-72 max-h-80 flex flex-col"
-          >
-            <h3 class="text-base font-bold text-ios-text mb-3">
-              {{ t("employees.scheduling.selectEmployee") }}
-            </h3>
-            <div
-              v-if="availableForCell.length === 0"
-              class="text-sm text-ios-text/70 text-center py-4"
-            >
-              {{ t("employees.scheduling.noAvailableEmployees") }}
-            </div>
-            <div v-else class="flex flex-col gap-1 overflow-y-auto">
-              <button
-                v-for="emp in availableForCell"
-                :key="emp.id"
-                class="flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-left hover:bg-ios-bg transition-colors"
-                @click="selectEmployeeForCell(emp.id, emp.name)"
-              >
-                <span class="font-medium text-ios-text">{{ emp.name }}</span>
-              </button>
-            </div>
+      <section class="ui-panel">
+        <div class="ui-toolbar p-4">
+          <div class="flex items-center">
             <button
-              class="mt-3 px-3 py-2 text-sm font-medium rounded-full bg-ios-bg text-ios-text/70 hover:bg-ios-separator transition-colors"
-              @click="cellClickTarget = null"
+              type="button"
+              data-testid="nav-prev"
+              :aria-label="t('common.previousPage')"
+              class="btn-ghost btn-icon"
+              @click="shiftRange(-1)"
             >
-              {{ t("employees.scheduling.cancel") }}
+              <ChevronLeft class="h-5 w-5" aria-hidden="true" />
+            </button>
+            <span
+              class="min-w-28 text-center text-base font-semibold tabular-nums"
+              aria-live="polite"
+            >
+              {{ rangeLabel }}
+            </span>
+            <button
+              type="button"
+              data-testid="nav-next"
+              :aria-label="t('common.nextPage')"
+              class="btn-ghost btn-icon"
+              @click="shiftRange(1)"
+            >
+              <ChevronRight class="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+          <button
+            type="button"
+            class="btn-secondary btn-sm"
+            :disabled="isCurrentPeriod"
+            @click="goToToday"
+          >
+            {{ t("employees.scheduling.today") }}
+          </button>
+          <div class="ui-tabs">
+            <button
+              v-for="mode in ['week', 'month'] as const"
+              :key="mode"
+              type="button"
+              :aria-pressed="viewMode === mode"
+              :data-active="viewMode === mode"
+              @click="viewMode = mode"
+            >
+              {{ t(`employees.scheduling.${mode}`) }}
+            </button>
+          </div>
+          <div class="ui-toolbar ml-auto">
+            <RouterLink
+              :to="{ name: 'AdvancedScheduling' }"
+              data-testid="advanced-scheduling-link"
+              class="ui-link inline-flex min-h-11 items-center"
+            >
+              {{ t("employees.scheduling.advancedScheduling") }}
+            </RouterLink>
+            <RouterLink
+              :to="{ name: 'SchedulingAnalytics' }"
+              data-testid="scheduling-analytics-link"
+              class="ui-link inline-flex min-h-11 items-center"
+            >
+              {{ t("pages.schedulingAnalytics") }}
+            </RouterLink>
+            <button
+              type="button"
+              class="btn-secondary"
+              @click="showTemplateManager = true"
+            >
+              <Settings class="h-4 w-4" aria-hidden="true" />
+              {{ t("employees.scheduling.manageTemplates") }}
             </button>
           </div>
         </div>
-      </Transition>
-    </Teleport>
 
-    <!-- Shift template manager modal -->
+        <SchedulingCalendarGrid
+          :schedules="schedules"
+          :shift-templates="shiftTemplates"
+          :date-range="dateRange"
+          :view-mode="viewMode"
+          @assign="handleAssign"
+          @remove="handleRemove"
+          @cell-click="handleCellClick"
+        />
+      </section>
+
+      <UnassignedSidebar
+        :employees="unassignedEmployees"
+        :leave-requests="leaveRequests"
+        :selected-date="selectedDate"
+        :weekly-hours="weeklyHoursMap"
+      />
+    </template>
+
+    <AppDialog
+      :open="pendingAssignment !== null"
+      :title="t('employees.scheduling.confirmAssign')"
+      size="sm"
+      @close="pendingAssignment = null"
+    >
+      <p v-if="pendingAssignment" class="text-sm">
+        {{
+          t("employees.scheduling.assignMessage", {
+            name: pendingAssignment.employeeName,
+            date: pendingAssignment.date,
+            template: pendingAssignment.templateName,
+          })
+        }}
+      </p>
+      <template #footer>
+        <button
+          type="button"
+          class="btn-secondary"
+          @click="pendingAssignment = null"
+        >
+          {{ t("common.cancel") }}
+        </button>
+        <button
+          type="button"
+          class="btn-primary"
+          autofocus
+          :disabled="assigning"
+          @click="confirmAssign"
+        >
+          {{
+            assigning
+              ? t("employees.scheduling.assigning")
+              : t("employees.scheduling.confirm")
+          }}
+        </button>
+      </template>
+    </AppDialog>
+
+    <AppDialog
+      :open="cellClickTarget !== null"
+      :title="t('employees.scheduling.selectEmployee')"
+      size="sm"
+      @close="cellClickTarget = null"
+    >
+      <p
+        v-if="availableForCell.length === 0"
+        class="text-sm text-ios-secondary"
+      >
+        {{ t("employees.scheduling.noAvailableEmployees") }}
+      </p>
+      <ul v-else class="divide-y divide-ios-separator">
+        <li v-for="emp in availableForCell" :key="emp.id">
+          <button
+            type="button"
+            class="ui-menu-item"
+            @click="selectEmployeeForCell(emp.id, emp.name)"
+          >
+            {{ emp.name }}
+          </button>
+        </li>
+      </ul>
+    </AppDialog>
+
     <ShiftTemplateManager
       :is-open="showTemplateManager"
       :templates="shiftTemplates"
@@ -258,7 +221,13 @@
 <script setup lang="ts">
 import { fetchAllPages } from "@/utils/fetchAllPages";
 import { ref, computed, onMounted, watch } from "vue";
-import { ChevronLeft, ChevronRight, Settings } from "lucide-vue-next";
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Settings,
+} from "lucide-vue-next";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
 import { useAuthStore } from "@/stores/auth";
@@ -274,7 +243,7 @@ import SchedulingCalendarGrid from "@/components/scheduling/SchedulingCalendarGr
 import UnassignedSidebar from "@/components/scheduling/UnassignedSidebar.vue";
 import ShiftTemplateManager from "@/components/scheduling/ShiftTemplateManager.vue";
 import SchedulingConflictBar from "@/components/scheduling/SchedulingConflictBar.vue";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 
 // ── Auth / restaurant ────────────────────────────────────
@@ -491,7 +460,7 @@ const conflicts = computed(() => {
 
   // Check for employees scheduled 6+ days
   for (const [empId, days] of Object.entries(daysPerEmployee)) {
-    if (days.size >= 6) {
+    if (viewMode.value === "week" && days.size >= 6) {
       const emp = users.value.find((u) => u.id === empId);
       const name =
         emp?.fullName ||
@@ -615,6 +584,7 @@ async function confirmAssign() {
     };
     schedules.value = [...schedules.value, enrichedSchedule];
     pendingAssignment.value = null;
+    toast.success(t("success.scheduled"));
   } catch (e: unknown) {
     toast.error(
       resolveUserFacingError(e, t, {
@@ -627,16 +597,21 @@ async function confirmAssign() {
 }
 
 async function handleRemove(scheduleId: number) {
+  const schedule = schedules.value.find((s) => s.id === scheduleId);
   const confirmed = await confirmModal({
     type: "danger",
     title: t("employees.scheduling.confirmRemove"),
-    message: t("employees.scheduling.confirmRemove"),
+    message: t("employees.scheduling.removeMessage", {
+      name: schedule?.employee?.fullName || schedule?.employeeName || "",
+      date: schedule?.workDate ?? "",
+    }),
     confirmLabel: t("common.delete"),
   });
   if (!confirmed) return;
   try {
     await schedulingService.deleteSchedule(scheduleId);
     schedules.value = schedules.value.filter((s) => s.id !== scheduleId);
+    toast.success(t("success.deleted"));
   } catch (e: unknown) {
     toast.error(
       resolveUserFacingError(e, t, {
@@ -664,10 +639,6 @@ function selectEmployeeForCell(employeeId: UserId, employeeName: string) {
     employeeName,
   };
   cellClickTarget.value = null;
-}
-
-function onEmployeeDragStart(_employeeId: UserId) {
-  // handled by dataTransfer in UnassignedSidebar
 }
 
 // ── Template manager callbacks ───────────────────────────

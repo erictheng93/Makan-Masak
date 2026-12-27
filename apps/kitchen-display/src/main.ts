@@ -1,19 +1,23 @@
 import { createApp } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
 import { createPinia } from "pinia";
-import { VueQueryPlugin } from "@tanstack/vue-query";
 import Toast from "vue-toastification";
+import { skipRepeatedToast } from "@makanmasak/shared/utils/toast";
 import App from "./App.vue";
 import routes from "./router";
 import { performanceOptimizationService } from "./services/performanceOptimizationService";
 import { useAuthStore } from "./stores/auth";
+import { useSettingsStore } from "./stores/settings";
 import { initI18n } from "./i18n";
 import { installKitchenRouterGuards } from "./router/guards";
 import { installKitchenChunkRecovery } from "./router/chunk-recovery";
+import { initTheme } from "@makanmasak/shared/composables/useTheme";
 
 // CSS imports
-import "./assets/css/main.css";
 import "vue-toastification/dist/index.css";
+import "./assets/css/main.css";
+
+initTheme();
 
 const app = createApp(App);
 
@@ -26,22 +30,9 @@ const router = createRouter({
 // Pinia state management
 const pinia = createPinia();
 
-// Vue Query setup for server state management
-app.use(VueQueryPlugin, {
-  queryClientConfig: {
-    defaultOptions: {
-      queries: {
-        staleTime: 30 * 1000, // 30 seconds
-        gcTime: 5 * 60 * 1000, // 5 minutes (renamed from cacheTime)
-        retry: 2,
-        retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
-      },
-    },
-  },
-});
-
 // Toast notifications
 app.use(Toast, {
+  filterBeforeCreate: skipRepeatedToast,
   position: "top-right",
   timeout: 3000,
   closeOnClick: true,
@@ -62,6 +53,8 @@ if (window.__lazyComponentPlugin) {
 }
 
 app.use(pinia);
+// Load saved settings once; otherwise a reload shows (and saves) the defaults.
+useSettingsStore().initialize();
 
 // Rehydrate auth state from localStorage BEFORE mount.
 // Without this, refreshing any protected view (dashboard, settings, history)

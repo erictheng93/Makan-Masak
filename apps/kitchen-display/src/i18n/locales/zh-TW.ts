@@ -9,7 +9,6 @@ const zhTW = {
     upcomingTitle: "即將到來的班次",
     requestsTitle: "我的換班申請",
     loading: "載入中…",
-    retry: "重試",
     noShifts: "目前沒有排定的班次",
     noShiftsHint: "店長排班後會顯示在這裡",
     noRequests: "尚未送出任何換班申請",
@@ -111,6 +110,8 @@ const zhTW = {
   },
 
   login: {
+    usernameRequired: "請輸入用戶名稱",
+    passwordRequired: "請輸入密碼",
     title: "廚房顯示系統",
     subtitle: "Kitchen Display System",
     username: "用戶名稱",
@@ -165,6 +166,7 @@ const zhTW = {
   },
 
   kitchen: {
+    queuedOffline: "已排入佇列，連線後送出",
     systemName: "廚房系統",
     noOrders: "目前沒有訂單",
     newOrdersHint: "新訂單將在這裡顯示",
@@ -188,7 +190,7 @@ const zhTW = {
   },
 
   orders: {
-    urgent: "URGENT",
+    urgent: "緊急",
     table: "桌",
     customization: "客製：",
     progress: "進度",
@@ -197,11 +199,9 @@ const zhTW = {
     itemCompleted: "已完成",
     startPreparing: "開始製作",
     markComplete: "標記完成",
-    markCompleteBtn: "✓ 標記完成",
-    served: "已出餐",
+    markCompleteBtn: "標記完成",
+    awaitingPickup: "待取餐",
     viewDetails: "查看詳情",
-    deliveryInfo: "🛵 外送資訊",
-    takeawayNote: "🛍️ 外帶訂單 — 請準備打包",
     notes: "備註:",
     startAll: "開始全部製作",
     completeAll: "全部已完成",
@@ -256,21 +256,12 @@ const zhTW = {
 
   filters: {
     all: "全部",
-    pending: "待處理",
-    preparing: "製作中",
-    completed: "完成",
     urgent: "緊急",
-    takeawayDelivery: "🛍️🛵 外帶/外送",
     searchPlaceholder: "搜索訂單編號、顧客姓名、桌號、餐點...",
-    overdue: "超時",
-    hasNotes: "有備註",
-    hasCustomization: "客製化",
-    activeFilters: "個篩選",
     matchCount: "符合",
     matchUnit: "筆",
     collapseFilters: "收起篩選",
     expandFilters: "更多篩選",
-    orderStatus: "訂單狀態",
     priority: "優先級",
     orderType: "訂單類型",
     orderSource: "訂單來源",
@@ -280,11 +271,8 @@ const zhTW = {
     otherFilters: "其他篩選",
     hasOrderNotes: "有訂單備註",
     hasCustomizationReq: "有客製化要求",
-    confirmed: "已確認",
-    readyStatus: "準備完成",
     priorityNormal: "普通",
     priorityImportant: "重要",
-    priorityUrgent: "緊急",
     sourceSelf: "自家",
   },
 
@@ -334,7 +322,7 @@ const zhTW = {
     yesterday: "昨天",
     thisWeek: "本週",
     totalOrders: "總訂單",
-    avgPrepTime: "平均製作 (min)",
+    avgPrepTime: "平均製作（分鐘）",
     onTimeRate: "準時率",
     noRecords: "尚無訂單紀錄",
     noRecordsHint: "選擇的時間範圍內沒有已完成的訂單",
@@ -354,11 +342,6 @@ const zhTW = {
     showEstimatedTime: "顯示預估時間",
     audioNotifications: "音效通知",
     volume: "音量",
-    notificationSound: "通知音效",
-    soundDefault: "預設",
-    soundCrisp: "清脆鈴聲",
-    soundBell: "鈴鐺",
-    soundChime: "提示音",
     urgentTime: "緊急時間",
     autoRefreshInterval: "自動刷新間隔",
     min: "分",
@@ -391,13 +374,6 @@ const zhTW = {
     cancel: "取消",
   },
 
-  stats: {
-    pending: "待處理",
-    preparing: "製作中",
-    completed: "已完成",
-    urgentOrders: "緊急訂單",
-  },
-
   offlineStatus: {
     actionsDiscarded:
       "有 {count} 筆離線操作因訂單已變更或取消而捨棄，請確認看板",
@@ -417,8 +393,6 @@ const zhTW = {
 
   shortcuts: {
     title: "鍵盤快捷鍵",
-    markComplete: "標記完成",
-    startPreparing: "開始製作",
     audioToggle: "音效開關",
     audioToggleOn: "開啟音效",
     audioToggleOff: "關閉音效",

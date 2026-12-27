@@ -1,106 +1,46 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import { RouterView } from "vue-router";
-import { LanguageIcon, CheckIcon } from "@heroicons/vue/24/outline";
+import { provide } from "vue";
+import { RouterLink, RouterView } from "vue-router";
+import BrandMark from "@makanmasak/shared/components/BrandMark.vue";
+import LanguageSwitcher from "@makanmasak/shared/components/LanguageSwitcher.vue";
+import ThemeToggle from "@makanmasak/shared/components/ThemeToggle.vue";
+import { uiLocaleKey } from "@makanmasak/shared/utils/ui-labels";
 import { useI18n, type Locale } from "@/i18n";
 
-const { t, locale, localeConfig, switchLocale, supportedLocales } = useI18n();
-
-const showLanguageMenu = ref(false);
-
-const handleLocaleChange = async (code: string) => {
-  await switchLocale(code as Locale);
-  showLanguageMenu.value = false;
-};
+const { t, locale, switchLocale, supportedLocales } = useI18n();
+provide(uiLocaleKey, locale);
 </script>
 
 <template>
-  <div class="min-h-screen bg-ios-bg">
-    <!-- Header -->
-    <header class="bg-white border-b border-ios-separator">
-      <div class="max-w-6xl mx-auto px-4 py-4 sm:px-6 lg:px-8">
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center">
-            <span class="text-2xl font-bold text-primary-700">MakanMasak</span>
-            <span class="ml-3 hidden sm:inline text-sm text-gray-600">{{
-              t("app.tagline.platformHosted")
-            }}</span>
-          </div>
-
-          <!-- Language Switcher -->
-          <div class="relative">
-            <button
-              type="button"
-              class="flex items-center gap-1.5 px-3 py-1.5 text-sm text-gray-600 rounded-full bg-white/60 hover:bg-white transition-colors border border-gray-200"
-              @click="showLanguageMenu = !showLanguageMenu"
-            >
-              <LanguageIcon class="h-4 w-4 text-gray-400" />
-              <span class="text-base">{{ localeConfig.flag }}</span>
-              <span class="hidden sm:inline">{{
-                localeConfig.nativeName
-              }}</span>
-            </button>
-            <transition name="dropdown">
-              <div
-                v-if="showLanguageMenu"
-                class="absolute right-0 top-full mt-2 bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden z-50 min-w-[180px]"
-              >
-                <button
-                  v-for="loc in supportedLocales"
-                  :key="loc.code"
-                  type="button"
-                  class="w-full flex items-center gap-2 px-3 py-2 text-sm transition-colors hover:bg-gray-50"
-                  :class="
-                    loc.code === locale
-                      ? 'text-primary-700 font-semibold bg-primary-50'
-                      : 'text-gray-700'
-                  "
-                  @click="handleLocaleChange(loc.code)"
-                >
-                  <span class="text-base">{{ loc.flag }}</span>
-                  <span class="flex-1 text-left">{{ loc.nativeName }}</span>
-                  <CheckIcon
-                    v-if="loc.code === locale"
-                    class="h-4 w-4 text-primary-500"
-                  />
-                </button>
-              </div>
-            </transition>
-            <div
-              v-if="showLanguageMenu"
-              class="fixed inset-0 z-40"
-              @click="showLanguageMenu = false"
-            />
-          </div>
-        </div>
+  <div class="flex min-h-screen flex-col bg-ios-bg">
+    <header
+      class="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8"
+    >
+      <RouterLink to="/" class="flex min-h-11 items-center gap-3">
+        <BrandMark class="h-9 w-9 shrink-0" />
+        <span class="text-lg font-bold leading-tight">
+          MakanMasak
+          <span class="hidden text-xs font-medium text-ios-secondary sm:block">
+            {{ t("app.tagline.platformHosted") }}
+          </span>
+        </span>
+      </RouterLink>
+      <div class="flex items-center gap-1">
+        <LanguageSwitcher
+          :model-value="locale"
+          :locales="supportedLocales"
+          @update:model-value="switchLocale($event as Locale)"
+        />
+        <ThemeToggle />
       </div>
     </header>
 
-    <!-- Main -->
-    <main class="max-w-6xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
+    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
       <RouterView />
     </main>
 
-    <!-- Footer -->
-    <footer class="mt-auto py-8">
-      <div class="max-w-6xl mx-auto px-4 text-center text-sm text-gray-500">
-        <p>{{ t("app.footer.copyright") }}</p>
-      </div>
+    <footer class="px-4 py-8 text-center text-sm text-ios-secondary">
+      {{ t("app.footer.copyright") }}
     </footer>
   </div>
 </template>
-
-<style scoped>
-.dropdown-enter-active,
-.dropdown-leave-active {
-  transition: all 0.2s ease;
-}
-.dropdown-enter-from {
-  opacity: 0;
-  transform: translateY(-8px);
-}
-.dropdown-leave-to {
-  opacity: 0;
-  transform: translateY(-4px);
-}
-</style>

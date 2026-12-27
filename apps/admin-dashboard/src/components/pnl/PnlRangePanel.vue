@@ -1,7 +1,7 @@
 <template>
-  <div data-testid="pnl-range">
-    <div class="pnl-noprint mb-4 flex flex-wrap items-end gap-3">
-      <label class="text-[12px] font-medium text-ios-secondary">
+  <div data-testid="pnl-range" class="space-y-6">
+    <div class="pnl-noprint ui-toolbar">
+      <label class="flex items-center gap-2 text-sm">
         {{ t("dailyPnl.range.from") }}
         <input
           v-model="from"
@@ -9,10 +9,9 @@
           :max="today"
           required
           data-testid="pnl-range-from"
-          class="mt-1 block rounded-xl bg-white px-3 py-2 text-[14px] text-ios-text shadow-ios-sm outline-none"
         />
       </label>
-      <label class="text-[12px] font-medium text-ios-secondary">
+      <label class="flex items-center gap-2 text-sm">
         {{ t("dailyPnl.range.to") }}
         <input
           v-model="to"
@@ -20,7 +19,6 @@
           :max="today"
           required
           data-testid="pnl-range-to"
-          class="mt-1 block rounded-xl bg-white px-3 py-2 text-[14px] text-ios-text shadow-ios-sm outline-none"
         />
       </label>
     </div>
@@ -28,7 +26,7 @@
       v-if="clamped"
       role="status"
       data-testid="pnl-range-clamped"
-      class="mb-4 rounded-2xl bg-ios-orange-soft px-4 py-3 text-[13px] font-medium text-ios-orange-deep"
+      class="ui-panel p-4 text-sm text-ios-orange"
     >
       {{ t("dailyPnl.range.clamped", { days: PNL_MAX_RANGE_DAYS }) }}
     </p>
@@ -36,51 +34,46 @@
     <div
       v-if="range === null && isLoading"
       data-testid="pnl-range-loading"
-      class="ui-panel rounded-3xl bg-white p-10 text-center text-[14px] text-ios-secondary shadow-ios-sm"
+      class="ui-panel space-y-3 p-4"
+      role="status"
+      :aria-label="t('common.loading')"
     >
-      {{ t("common.loading") }}
+      <div v-for="n in 8" :key="n" class="ui-skeleton h-6" />
     </div>
     <div
-      v-else-if="range === null"
+      v-else-if="invalid"
       role="alert"
       data-testid="pnl-range-error"
-      class="ui-panel rounded-3xl bg-white p-10 text-center shadow-ios-sm"
+      class="ui-panel ui-empty-state"
     >
-      <p class="text-[15px] font-semibold text-ios-text">
-        {{
-          invalid ? t("dailyPnl.range.invalid") : t("dailyPnl.range.loadFailed")
-        }}
-      </p>
-      <button
-        v-if="!invalid"
-        type="button"
-        data-testid="pnl-range-retry"
-        class="mt-4 rounded-full bg-ios-blue px-5 py-2 text-[14px] font-semibold text-white"
-        @click="load()"
-      >
-        {{ t("common.retry") }}
-      </button>
+      <h2>{{ t("dailyPnl.range.invalid") }}</h2>
     </div>
+    <LoadError
+      v-else-if="range === null"
+      data-testid="pnl-range-error"
+      class="ui-panel"
+      :title="t('dailyPnl.range.loadFailed')"
+      @retry="load()"
+    />
 
     <template v-else>
-      <section
-        data-testid="pnl-range-totals"
-        class="ui-panel rounded-3xl bg-white p-5 shadow-ios-card"
-      >
-        <h2 class="text-[15px] font-bold text-ios-text">
+      <section data-testid="pnl-range-totals" class="ui-panel p-4 sm:p-6">
+        <h2 class="text-base font-semibold">
           {{ t("dailyPnl.range.totals") }}
-          <span class="text-[12px] font-medium text-ios-secondary">
+          <span class="text-xs font-normal text-ios-secondary">
             {{ range.from }} – {{ range.to }}
           </span>
         </h2>
-        <dl class="mt-2 text-[14px]">
+        <dl class="mt-2 text-sm">
           <div
             v-for="line in totalLines"
             :key="line.id"
             class="flex justify-between py-1.5"
-            :class="line.strong ? 'rounded-xl bg-ios-bg px-3 font-bold' : ''"
+            :class="
+              line.strong && 'border-t border-ios-separator font-semibold'
+            "
           >
-            <dt class="text-ios-text">{{ line.label }}</dt>
+            <dt>{{ line.label }}</dt>
             <dd
               :data-testid="`pnl-range-total-${line.id}`"
               class="tabular-nums"
@@ -92,47 +85,92 @@
         <div
           data-testid="pnl-range-net"
           :data-status="pnlStatus(range.totals.netProfitCents)"
-          class="mt-4 flex items-center justify-between rounded-2xl px-4 py-3"
-          :class="PNL_STATUS_CLASS[pnlStatus(range.totals.netProfitCents)]"
+          class="mt-4 flex items-center justify-between gap-3 border-t-2 border-ios-separator pt-4"
         >
-          <span class="flex items-center gap-2 text-[15px] font-bold">
+          <span class="flex items-center gap-2 text-base font-semibold">
             {{ t("dailyPnl.range.columns.netProfit") }}
             <span
-              class="rounded-full bg-white px-2.5 py-0.5 text-[12px] font-bold"
+              :class="PNL_STATUS_BADGE[pnlStatus(range.totals.netProfitCents)]"
             >
               {{ pnlStatusLabel(pnlStatus(range.totals.netProfitCents), t) }}
             </span>
           </span>
-          <span class="text-[20px] font-bold tabular-nums">
+          <span
+            class="text-3xl font-semibold tabular-nums"
+            :class="range.totals.netProfitCents < 0 && 'text-ios-red'"
+          >
             {{ money(range.totals.netProfitCents) }}
           </span>
         </div>
       </section>
 
-      <section class="ui-panel mt-4 rounded-3xl bg-white p-5 shadow-ios-sm">
-        <p class="pnl-noprint text-[12px] text-ios-secondary">
+      <section class="ui-panel">
+        <p class="pnl-noprint p-4 pb-0 text-xs text-ios-secondary">
           {{ t("dailyPnl.range.hint") }}
         </p>
+
+        <!-- 手機：一天一格 -->
+        <ul v-if="isCompact" class="divide-y divide-ios-separator px-4">
+          <li
+            v-for="day in range.days"
+            :key="day.date"
+            :data-testid="`pnl-range-row-${day.date}`"
+            class="py-3 text-sm"
+            @click="emit('pick', day.date)"
+          >
+            <div class="flex items-center justify-between gap-3">
+              <button
+                type="button"
+                :data-testid="`pnl-range-pick-${day.date}`"
+                class="ui-link"
+                @click.stop="emit('pick', day.date)"
+              >
+                {{ day.date }}
+              </button>
+              <span
+                class="flex items-center gap-2 font-semibold tabular-nums"
+                :data-status="pnlStatus(day.netProfitCents)"
+                :class="day.netProfitCents < 0 && 'text-ios-red'"
+              >
+                <span v-if="day.netProfitCents < 0" class="badge badge-danger">
+                  {{ t("dailyPnl.net.loss") }}
+                </span>
+                {{ money(day.netProfitCents) }}
+              </span>
+            </div>
+            <dl class="grid grid-cols-2 gap-x-4 text-xs">
+              <div
+                v-for="col in detailColumns"
+                :key="col.id"
+                class="flex justify-between gap-2"
+              >
+                <dt class="text-ios-secondary">{{ col.label }}</dt>
+                <dd class="tabular-nums">{{ cell(day, col.id) }}</dd>
+              </div>
+            </dl>
+          </li>
+        </ul>
+
         <!-- The table scrolls inside this box, so the page itself never does. -->
         <div
-          class="pnl-table-wrap mt-2 overflow-x-auto"
+          v-else
+          class="pnl-table-wrap ui-table-scroll"
           role="region"
           tabindex="0"
           :aria-label="t('dailyPnl.range.tableLabel')"
         >
           <table
             data-testid="pnl-range-table"
-            class="pnl-table w-full min-w-[720px] border-separate border-spacing-0 text-[13px]"
+            class="pnl-table min-w-[720px] [&_:is(th,td)]:!px-2"
           >
             <thead>
-              <tr class="text-left text-ios-secondary">
+              <tr>
                 <th
                   v-for="(col, index) in columns"
                   :key="col.id"
                   scope="col"
-                  class="whitespace-nowrap px-2 py-2 font-medium"
                   :class="
-                    index === 0 ? 'sticky left-0 z-10 bg-white' : 'text-right'
+                    index === 0 ? 'sticky left-0 z-10 bg-white' : '!text-end'
                   "
                 >
                   {{ col.label }}
@@ -144,62 +182,42 @@
                 v-for="day in range.days"
                 :key="day.date"
                 :data-testid="`pnl-range-row-${day.date}`"
-                class="cursor-pointer transition-colors duration-200 hover:bg-ios-bg"
+                class="cursor-pointer"
                 @click="emit('pick', day.date)"
               >
                 <th
                   scope="row"
-                  class="sticky left-0 z-10 whitespace-nowrap bg-white px-2 py-2 text-left font-medium"
+                  class="sticky left-0 z-10 whitespace-nowrap bg-white"
                 >
                   <button
                     type="button"
                     :data-testid="`pnl-range-pick-${day.date}`"
-                    class="rounded-lg text-ios-blue underline underline-offset-2"
+                    class="ui-link"
                     @click.stop="emit('pick', day.date)"
                   >
                     {{ day.date }}
                   </button>
                 </th>
                 <td
-                  class="px-2 py-2 text-right font-bold tabular-nums"
+                  class="!text-end font-semibold"
                   :data-status="pnlStatus(day.netProfitCents)"
-                  :class="
-                    day.netProfitCents < 0
-                      ? 'text-ios-red-deep'
-                      : day.netProfitCents > 0
-                        ? 'text-ios-green-deep'
-                        : 'text-ios-text'
-                  "
+                  :class="day.netProfitCents < 0 && 'text-ios-red'"
                 >
                   <!-- The minus sign and 虧 tag mean a loss without colour. -->
                   <span
                     v-if="day.netProfitCents < 0"
-                    class="mr-1 rounded-full bg-ios-red-soft px-1.5 py-0.5 text-[11px]"
+                    class="badge badge-danger me-1"
                   >
                     {{ t("dailyPnl.net.loss") }}
                   </span>
                   {{ money(day.netProfitCents) }}
                 </td>
-                <td class="px-2 py-2 text-right tabular-nums">
-                  {{ day.orderCount }}
-                </td>
-                <td class="px-2 py-2 text-right tabular-nums">
-                  {{ money(day.netRevenueCents) }}
-                </td>
-                <td class="px-2 py-2 text-right tabular-nums">
-                  {{ money(day.cogsCents) }}
-                </td>
-                <td class="px-2 py-2 text-right tabular-nums">
-                  {{ money(day.grossProfitCents) }}
-                </td>
-                <td class="px-2 py-2 text-right tabular-nums">
-                  {{ money(day.feesCents) }}
-                </td>
-                <td class="px-2 py-2 text-right tabular-nums">
-                  {{ money(day.laborCents) }}
-                </td>
-                <td class="px-2 py-2 text-right tabular-nums">
-                  {{ money(day.expensesCents) }}
+                <td
+                  v-for="col in detailColumns"
+                  :key="col.id"
+                  class="!text-end"
+                >
+                  {{ cell(day, col.id) }}
                 </td>
               </tr>
             </tbody>
@@ -213,6 +231,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "@/i18n";
+import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import {
   PNL_MAX_RANGE_DAYS,
   pnlService,
@@ -221,13 +240,14 @@ import {
 import { extractApiErrorCode } from "@/utils/errorHandler";
 import {
   PNL_RANGE_DEFAULT_DAYS,
-  PNL_STATUS_CLASS,
+  PNL_STATUS_BADGE,
   pnlStatus,
   pnlStatusLabel,
   formatPnlMoney,
   inclusiveDays,
   shiftDay,
 } from "@/utils/pnl";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 const props = defineProps<{
   restaurantId: string;
@@ -242,6 +262,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const isCompact = useIsCompactViewport();
 
 const to = ref(props.today);
 const from = ref(shiftDay(props.today, 1 - PNL_RANGE_DEFAULT_DAYS));
@@ -267,6 +288,13 @@ const columns = computed(() => [
   { id: "labor", label: t("dailyPnl.range.columns.labor") },
   { id: "expenses", label: t("dailyPnl.range.columns.expenses") },
 ]);
+
+// Everything after the date and the net result, in column order.
+const detailColumns = computed(() => columns.value.slice(2));
+const cell = (day: PnlRange["days"][number], id: string) =>
+  id === "orders"
+    ? day.orderCount
+    : money(day[`${id}Cents` as "netRevenueCents"]);
 
 // Same order as the single-day statement.
 const totalLines = computed(() => {

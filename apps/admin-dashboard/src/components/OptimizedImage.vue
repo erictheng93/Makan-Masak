@@ -31,21 +31,11 @@
   >
     <slot name="error">
       <div
-        class="flex items-center justify-center h-full bg-gray-100 text-gray-400"
+        class="flex h-full w-full items-center justify-center bg-ios-bg text-ios-tertiary"
+        role="img"
+        :aria-label="alt"
       >
-        <svg
-          class="w-12 h-12"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-          />
-        </svg>
+        <PhotoIcon class="h-10 w-10" aria-hidden="true" />
       </div>
     </slot>
   </div>
@@ -53,6 +43,7 @@
 
 <script setup lang="ts">
 import type { CSSProperties } from "vue";
+import { PhotoIcon } from "@heroicons/vue/24/outline";
 import { computed, ref } from "vue";
 import {
   useOptimizedImage,
@@ -247,12 +238,5 @@ const handleError = (event: Event) => {
 .optimized-image {
   display: block;
   max-width: 100%;
-}
-
-.optimized-image-error {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: #f3f4f6;
 }
 </style>

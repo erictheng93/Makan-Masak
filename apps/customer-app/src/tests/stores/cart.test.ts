@@ -85,7 +85,7 @@ describe("useCartStore after a reload", () => {
     setActivePinia(createPinia());
   });
 
-  // The ids CustomizationModal emits are strings.
+  // The ids CustomizationOptions emits are strings.
   const customizations = {
     size: { id: "size-large", name: "Large", priceAdjustment: 20 },
     options: [

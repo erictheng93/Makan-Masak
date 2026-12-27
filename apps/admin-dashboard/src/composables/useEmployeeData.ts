@@ -15,9 +15,10 @@ export function useEmployeeData(employeeId: () => UserId | undefined) {
   const authStore = useAuthStore();
 
   const employee = ref<Employee | null>(null);
-  const schedules = ref<EmployeeSchedule[]>([]);
-  const leaveBalances = ref<LeaveBalance[]>([]);
-  const leaveRequests = ref<LeaveRequest[]>([]);
+  // undefined: did not load. An empty list says there is nothing.
+  const schedules = ref<EmployeeSchedule[] | undefined>([]);
+  const leaveBalances = ref<LeaveBalance[] | undefined>([]);
+  const leaveRequests = ref<LeaveRequest[] | undefined>([]);
 
   const employeeLoading = ref(false);
   const schedulesLoading = ref(false);
@@ -62,6 +63,7 @@ export function useEmployeeData(employeeId: () => UserId | undefined) {
       schedules.value = unwrapApiList<EmployeeSchedule>(result);
     } catch (e) {
       console.error("Failed to fetch schedules:", e);
+      schedules.value = undefined;
     } finally {
       schedulesLoading.value = false;
     }
@@ -94,6 +96,8 @@ export function useEmployeeData(employeeId: () => UserId | undefined) {
       leaveRequests.value = requestsRes;
     } catch (e) {
       console.error("Failed to fetch leave data:", e);
+      leaveBalances.value = undefined;
+      leaveRequests.value = undefined;
     } finally {
       leavesLoading.value = false;
     }

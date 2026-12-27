@@ -11,6 +11,13 @@ export function getGuestOrderToken(
   );
 }
 
+/** The orders this device holds a credential for. */
+export function guestOrderIds(): string[] {
+  return Object.keys(localStorage)
+    .filter((key) => key.startsWith(`${LEGACY_KEY}:`))
+    .map((key) => key.slice(LEGACY_KEY.length + 1));
+}
+
 export function storeGuestOrderToken(
   orderId: string | number,
   token: string,

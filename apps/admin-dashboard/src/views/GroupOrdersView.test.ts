@@ -36,6 +36,11 @@ vi.mock("vue-toastification", () => ({
   useToast: () => toast,
 }));
 
+const confirm = vi.hoisted(() => vi.fn());
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
+  useConfirmModal: () => ({ confirm }),
+}));
+
 vi.mock("@/services/groupOrdersService", () => ({
   groupOrdersService: {
     getGroupOrders: vi.fn(),
@@ -100,6 +105,10 @@ const stats = {
   paymentMethodDistribution: {},
 };
 
+// AppDialog teleports to <body>.
+const mountView = () =>
+  mount(GroupOrdersView, { global: { stubs: { teleport: true } } });
+
 const apiError = (code: string, status: number) => ({
   response: {
     status,
@@ -122,7 +131,7 @@ describe("GroupOrdersView finalization recovery", () => {
   beforeAll(async () => {
     vi.mocked(groupOrdersService.getGroupOrders).mockResolvedValue([]);
     vi.mocked(groupOrdersService.getGroupOrderStats).mockResolvedValue(stats);
-    const warmup = mount(GroupOrdersView);
+    const warmup = mountView();
     await flushPromises();
     warmup.unmount();
   }, 30_000);
@@ -141,7 +150,7 @@ describe("GroupOrdersView finalization recovery", () => {
 
   async function mountSelectedOrder(order = failedGroupOrder()) {
     vi.mocked(groupOrdersService.getGroupOrders).mockResolvedValue([order]);
-    const wrapper = mount(GroupOrdersView);
+    const wrapper = mountView();
     await flushPromises();
     await wrapper
       .get('[data-testid="group-order-details-group-1"]')
@@ -207,7 +216,7 @@ describe("GroupOrdersView finalization recovery", () => {
   });
 
   it("finalizes active groups through the authenticated staff route", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    confirm.mockResolvedValue(true);
     vi.mocked(groupOrdersService.getGroupOrders).mockResolvedValue([
       failedGroupOrder({ status: "active", finalizeFailure: undefined }),
     ]);
@@ -228,7 +237,7 @@ describe("GroupOrdersView finalization recovery", () => {
   });
 
   it("does not finalize when staff declines confirmation", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
+    confirm.mockResolvedValue(false);
     const wrapper = await mountSelectedOrder(
       failedGroupOrder({ status: "active", finalizeFailure: undefined }),
     );
@@ -241,7 +250,7 @@ describe("GroupOrdersView finalization recovery", () => {
   });
 
   it("prevents double staff-finalize submissions while the first is pending", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    confirm.mockResolvedValue(true);
     let resolveFinalize: (() => void) | undefined;
     vi.mocked(groupOrdersService.finalizeAsStaff).mockImplementationOnce(
       () =>
@@ -301,14 +310,43 @@ describe("GroupOrdersView finalization recovery", () => {
     vi.mocked(groupOrdersService.getGroupOrders).mockRejectedValueOnce(
       new Error("offline"),
     );
-    mount(GroupOrdersView);
+    mountView();
     await flushPromises();
 
     expect(toast.error).toHaveBeenCalledWith("groupOrders.alerts.loadFailed");
   });
 
+  it("offers a retry when the first load fails", async () => {
+    vi.mocked(groupOrdersService.getGroupOrders).mockRejectedValueOnce(
+      new Error("offline"),
+    );
+    const wrapper = mountView();
+    await flushPromises();
+    expect(wrapper.text()).not.toContain("groupOrders.noOrders");
+
+    await wrapper.get('[role="alert"] button').trigger("click");
+    await flushPromises();
+
+    expect(
+      wrapper.find('[data-testid="group-order-details-group-1"]').exists(),
+    ).toBe(true);
+  });
+
+  it("clears the filters from the empty result", async () => {
+    const wrapper = await mountSelectedOrder();
+    await wrapper.get('input[type="search"]').setValue("nothing");
+
+    await wrapper
+      .get('[data-testid="group-orders-clear-filters"]')
+      .trigger("click");
+
+    expect(
+      wrapper.find('[data-testid="group-order-details-group-1"]').exists(),
+    ).toBe(true);
+  });
+
   it("shows a toast when staff finalization fails", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    confirm.mockResolvedValue(true);
     vi.mocked(groupOrdersService.finalizeAsStaff).mockRejectedValueOnce(
       new Error("offline"),
     );
@@ -458,16 +496,15 @@ describe("GroupOrdersView finalization recovery", () => {
       recoveryCode: "recovery-abc",
     } as Awaited<ReturnType<typeof groupOrdersService.createGroupOrder>>);
 
-    const wrapper = mount(GroupOrdersView);
+    const wrapper = mountView();
     await flushPromises();
 
     await wrapper
       .get('[data-testid="open-create-group-order"]')
       .trigger("click");
     await wrapper.get('[data-testid="create-host-name"]').setValue("Host");
-    await wrapper
-      .get('[data-testid="submit-create-group-order"]')
-      .trigger("click");
+    // Detached jsdom does not submit a form from a button click.
+    await wrapper.get("form").trigger("submit");
     await flushPromises();
 
     const field = wrapper.get('[data-testid="host-recovery-code"]');

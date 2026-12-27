@@ -314,7 +314,7 @@ export function createApp(
         // unique UA gets its own Cache API entry that the writer/invalidator
         // can't enumerate. Drop it. Authorization is handled by short-circuiting
         // the cache for authenticated requests, so it's redundant here too.
-        varyHeaders: ["X-Restaurant-ID", "CF-IPCountry"],
+        varyHeaders: ["X-Restaurant-ID"],
         // One tag, not seven. `set()` pays a KV read plus a KV write per tag to
         // maintain its `tag:*` key list, and KV writes are the most expensive KV
         // op ($5.00/M, 1M/month free) — so each tag here is a recurring per-miss

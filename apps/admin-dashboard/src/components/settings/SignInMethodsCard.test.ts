@@ -30,7 +30,7 @@ vi.mock("@/i18n", () => ({
     locale: { value: "zh-TW" },
   }),
 }));
-vi.mock("@/composables/useConfirmModal", () => ({
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
   useConfirmModal: () => ({ confirm }),
 }));
 vi.mock("@/composables/useDateFormatter", () => ({

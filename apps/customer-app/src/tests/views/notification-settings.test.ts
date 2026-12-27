@@ -299,4 +299,19 @@ describe("NotificationSettingsCard", () => {
       wrapper.get('[data-testid="enable-push-button"]').attributes("disabled"),
     ).toBeDefined();
   });
+
+  it("says how to allow notifications when the browser blocks them", async () => {
+    vi.stubGlobal("Notification", { permission: "denied" });
+    vi.mocked(customerIdentityApi.listPushSubscriptions).mockResolvedValue([]);
+
+    const wrapper = await mountCard();
+
+    await vi.waitFor(() => {
+      expect(wrapper.find('[data-testid="push-blocked"]').exists()).toBe(true);
+    });
+    expect(wrapper.find('[data-testid="enable-push-button"]').exists()).toBe(
+      false,
+    );
+    vi.unstubAllGlobals();
+  });
 });

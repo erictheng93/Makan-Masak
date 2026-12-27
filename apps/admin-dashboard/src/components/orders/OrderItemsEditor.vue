@@ -1,13 +1,11 @@
 <template>
   <div class="space-y-4">
     <!-- Existing lines -->
-    <div
-      class="bg-white rounded-2xl shadow-ios-sm divide-y divide-ios-separator"
-    >
+    <div class="divide-y divide-ios-separator">
       <div
         v-for="item in order.items"
         :key="item.id"
-        class="p-3 flex items-center gap-3"
+        class="flex items-center gap-3 py-2"
         :data-testid="`edit-line-${item.id}`"
       >
         <div class="flex-1 min-w-0">
@@ -20,32 +18,27 @@
           </p>
         </div>
 
-        <div class="flex items-center gap-1">
+        <div class="ui-stepper">
           <button
             type="button"
-            class="w-8 h-8 rounded-full bg-ios-bg text-ios-text disabled:opacity-40 transition-colors hover:bg-ios-separator"
             :disabled="busy || item.quantity <= 1"
             :aria-label="t('orders.edit.decrease')"
             :data-testid="`decrease-${item.id}`"
             @click="setQuantity(item, item.quantity - 1)"
           >
-            −
+            <MinusIcon />
           </button>
-          <span
-            class="w-8 text-center font-semibold tabular-nums"
-            :data-testid="`quantity-${item.id}`"
-          >
+          <span :data-testid="`quantity-${item.id}`">
             {{ item.quantity }}
           </span>
           <button
             type="button"
-            class="w-8 h-8 rounded-full bg-ios-bg text-ios-text disabled:opacity-40 transition-colors hover:bg-ios-separator"
             :disabled="busy || item.quantity >= 99"
             :aria-label="t('orders.edit.increase')"
             :data-testid="`increase-${item.id}`"
             @click="setQuantity(item, item.quantity + 1)"
           >
-            +
+            <PlusIcon />
           </button>
         </div>
 
@@ -55,7 +48,7 @@
 
         <button
           type="button"
-          class="p-2 rounded-full text-ios-red hover:bg-ios-red-soft disabled:opacity-40 transition-colors"
+          class="btn-ghost btn-icon text-ios-red"
           :disabled="busy || (order.items?.length ?? 0) <= 1"
           :title="
             (order.items?.length ?? 0) <= 1
@@ -72,13 +65,13 @@
     </div>
 
     <!-- Add an item -->
-    <div class="bg-white rounded-2xl shadow-ios-sm p-3 space-y-3">
+    <div class="space-y-3 border-t border-ios-separator pt-4">
       <div class="flex items-center justify-between">
         <p class="font-medium text-ios-text">{{ t("orders.edit.addItem") }}</p>
         <button
           v-if="!pickerOpen"
           type="button"
-          class="btn-secondary text-xs"
+          class="btn-secondary btn-sm"
           :disabled="busy"
           data-testid="open-picker"
           @click="openPicker"
@@ -122,7 +115,7 @@
             </span>
             <button
               type="button"
-              class="btn-primary text-xs"
+              class="btn-secondary btn-sm"
               :disabled="busy"
               :data-testid="`add-${menuItem.id}`"
               @click="addLine(menuItem)"
@@ -158,7 +151,7 @@
  * in the API. This component only assumes the order is editable.
  */
 import { computed, ref } from "vue";
-import { TrashIcon } from "@heroicons/vue/24/outline";
+import { MinusIcon, PlusIcon, TrashIcon } from "@heroicons/vue/24/outline";
 import { useOrderStore } from "@/stores/order";
 import { api } from "@/services/api";
 import { useCurrency } from "@/composables/useCurrency";

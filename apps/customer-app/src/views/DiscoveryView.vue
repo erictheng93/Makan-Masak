@@ -1,33 +1,20 @@
 <template>
   <div class="customer-shell min-h-screen bg-ios-bg">
-    <nav class="bg-white shadow-sm border-b border-gray-100 sticky top-0 z-10">
-      <div class="max-w-md mx-auto px-4 py-3 flex items-center gap-3">
-        <button
-          class="text-gray-500 hover:text-gray-700"
-          :aria-label="t('common.back')"
-          @click="$router.back()"
+    <AppBar :title="t('discovery.title')" wide @back="$router.back()">
+      <template #actions>
+        <router-link
+          to="/markets"
+          data-testid="discovery-market-directory-link"
+          class="btn-ghost btn-sm shrink-0"
         >
-          <svg
-            class="w-6 h-6"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M15 19l-7-7 7-7"
-            />
-          </svg>
-        </button>
-        <h1 class="text-lg font-semibold text-gray-900">
-          {{ t("discovery.title") }}
-        </h1>
-      </div>
-    </nav>
+          {{ t("markets.directory.title") }}
+        </router-link>
+      </template>
+    </AppBar>
 
-    <main class="max-w-md mx-auto px-4 py-4 space-y-4">
+    <main
+      class="mx-auto w-full max-w-lg space-y-4 px-4 py-4 md:max-w-3xl md:px-6 lg:max-w-6xl lg:px-8"
+    >
       <SearchBar
         v-model="store.searchQuery"
         :keywords="store.popularKeywords"
@@ -35,75 +22,61 @@
         @clear="clearSearchAndSync"
       />
 
-      <section v-if="marketOptions.length > 0" class="space-y-2">
-        <div class="flex items-center justify-between gap-3">
-          <h2 class="text-sm font-medium text-gray-700">選擇夜市或商圈</h2>
-          <router-link
-            to="/markets"
-            data-testid="discovery-market-directory-link"
-            class="shrink-0 text-xs font-medium text-ios-blue"
-          >
-            查看全部夜市與商圈
-          </router-link>
-        </div>
-        <div class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+      <div class="flex flex-wrap items-center gap-2">
+        <FilterPanel
+          :filters="store.filters"
+          :areas="marketAreas"
+          :categories="categoryOptions"
+          :service-types="serviceTypeOptions"
+          @update:filters="updateFiltersAndSync($event)"
+        />
+        <div
+          v-if="marketOptions.length > 0"
+          role="group"
+          :aria-label="t('discovery.chooseMarket')"
+          class="-my-1 -mr-4 flex min-w-0 flex-1 gap-2 overflow-x-auto py-1 pl-1 pr-4 md:mr-0"
+        >
           <button
             v-for="market in marketOptions"
             :key="market.id"
             type="button"
             data-testid="discovery-market-chip"
-            class="min-h-11 shrink-0 rounded-full border px-3 text-sm font-medium"
-            :class="
-              isSelectedMarket(market)
-                ? 'border-ios-blue bg-ios-blue text-white'
-                : 'border-gray-300 bg-white text-gray-700'
-            "
+            class="btn-secondary shrink-0"
             :aria-pressed="isSelectedMarket(market)"
             @click="toggleMarketFilter(market)"
           >
             {{ market.name }}
           </button>
         </div>
-      </section>
-
-      <FilterPanel
-        :filters="store.filters"
-        :cities="cities"
-        :districts="districts"
-        :categories="categoryOptions"
-        :service-types="serviceTypeOptions"
-        @update:filters="updateFiltersAndSync($event)"
-      />
-
-      <div v-if="store.loading" class="flex justify-center py-12">
-        <div
-          class="animate-spin rounded-full h-8 w-8 border-b-2 border-ios-blue"
-        ></div>
       </div>
 
-      <div v-else-if="store.error" class="text-center py-8">
-        <p role="alert" class="text-red-700 text-sm">{{ t(store.error) }}</p>
-        <button
-          type="button"
-          class="mt-4 rounded-full bg-ios-blue px-5 py-3 text-white"
-          @click="retryDiscovery"
-        >
+      <div
+        v-if="store.error"
+        role="alert"
+        class="ui-panel flex flex-wrap items-center justify-between gap-3 p-4"
+      >
+        <p class="text-sm text-ios-red">{{ t(store.error) }}</p>
+        <button type="button" class="btn-secondary" @click="retryDiscovery">
           {{ t("common.retry") }}
         </button>
       </div>
 
-      <template v-else>
-        <!-- Search results (dishes) -->
-        <div
-          v-if="
-            store.isSearchMode &&
-            (store.dishResults.length > 0 || store.serviceResults.length > 0)
-          "
-          class="space-y-3"
-        >
-          <p class="text-sm text-gray-500">
-            {{ tWithParams("discovery.resultsCount", { count: store.total }) }}
-          </p>
+      <!-- Results stay on screen while the next ones load. -->
+      <div
+        v-if="store.loading && !hasRows"
+        data-testid="discovery-skeleton"
+        aria-busy="true"
+        :aria-label="t('markets.common.loading')"
+        class="space-y-3"
+      >
+        <div v-for="n in 4" :key="n" class="ui-skeleton h-24"></div>
+      </div>
+
+      <template v-else-if="store.isSearchMode && hasRows">
+        <p class="text-sm text-ios-secondary" role="status">
+          {{ tWithParams("discovery.resultsCount", { count: store.total }) }}
+        </p>
+        <ResultList>
           <DishResultCard
             v-for="dish in store.dishResults"
             :key="dish.menuItemId"
@@ -114,196 +87,144 @@
           <article
             v-for="service in store.serviceResults"
             :key="service.serviceItemId"
-            class="rounded-lg border border-gray-200 bg-white p-3"
+            class="flex flex-col gap-2 p-4"
           >
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
-                <div class="flex items-center gap-2">
-                  <h3 class="truncate text-sm font-semibold text-gray-900">
-                    {{ service.name }}
-                  </h3>
-                  <span
-                    class="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600"
-                  >
-                    服務
-                  </span>
-                </div>
-                <p class="mt-1 truncate text-sm text-gray-500">
+                <h3 class="font-semibold leading-snug">{{ service.name }}</h3>
+                <p class="text-sm text-ios-secondary">
                   {{ service.restaurantName }}
                 </p>
               </div>
               <span
                 v-if="servicePriceLabel(service)"
-                class="shrink-0 text-sm font-semibold text-gray-900"
+                class="shrink-0 font-semibold tabular-nums"
               >
                 {{ servicePriceLabel(service) }}
               </span>
             </div>
             <p
               v-if="service.description"
-              class="mt-2 line-clamp-2 text-sm leading-5 text-gray-600"
+              class="line-clamp-2 text-sm text-ios-secondary"
             >
               {{ service.description }}
+            </p>
+            <p class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span class="badge">{{ t("markets.search.serviceTag") }}</span>
+              <span class="text-xs text-ios-secondary">
+                {{ serviceOpeningHoursLabel(service) }}
+              </span>
+              <span
+                v-if="service.tags.length > 0"
+                class="text-xs text-ios-secondary"
+              >
+                {{ service.tags.slice(0, 4).join(" · ") }}
+              </span>
             </p>
             <RouterLink
               v-if="serviceMarketContextUrl(service)"
               :to="serviceMarketContextUrl(service)"
               data-testid="service-market-link"
-              class="mt-3 inline-flex max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 rounded-md bg-ios-bg px-2.5 py-1.5 text-xs font-medium text-ios-blue"
+              class="ui-link inline-flex min-h-11 flex-wrap items-center gap-x-1 self-start"
             >
-              <span>在 {{ service.marketVendor?.marketName }}</span>
-              <span
-                v-if="service.marketVendor?.stallNumber"
-                class="text-ios-secondary"
-              >
-                · 攤位 {{ service.marketVendor.stallNumber }}
-              </span>
-              <span
-                v-if="service.marketVendor?.locationLabel"
-                class="text-ios-secondary"
-              >
-                · {{ service.marketVendor.locationLabel }}
-              </span>
+              {{ serviceStallLabel(service, true) }}
             </RouterLink>
-            <div
-              v-else-if="
-                service.marketVendor?.stallNumber ||
-                service.marketVendor?.locationLabel
-              "
-              class="mt-3 inline-flex max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 rounded-md bg-ios-bg px-2.5 py-1.5 text-xs font-medium text-ios-secondary"
+            <p
+              v-else-if="serviceStallLabel(service)"
+              class="text-xs text-ios-secondary"
             >
-              <span v-if="service.marketVendor?.stallNumber">
-                攤位 {{ service.marketVendor.stallNumber }}
-              </span>
-              <span v-if="service.marketVendor?.locationLabel">
-                {{ service.marketVendor.locationLabel }}
-              </span>
-            </div>
-            <div
-              v-if="service.tags.length > 0"
-              class="mt-2 flex flex-wrap gap-1"
-            >
-              <span
-                v-for="tag in service.tags.slice(0, 4)"
-                :key="tag"
-                class="rounded-full bg-ios-blue/10 px-2 py-0.5 text-xs text-ios-blue"
+              {{ serviceStallLabel(service) }}
+            </p>
+            <div class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                data-testid="select-service"
+                class="btn-secondary btn-sm"
+                @click="onServiceSelect(service)"
               >
-                {{ tag }}
-              </span>
-            </div>
-            <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <p class="text-xs text-gray-500">
-                {{ serviceOpeningHoursLabel(service) }}
-              </p>
-              <div class="flex flex-wrap justify-end gap-2">
-                <button
-                  v-if="service.requiresBooking"
-                  type="button"
-                  data-testid="discovery-service-booking"
-                  class="min-h-11 rounded-lg border border-emerald-500 px-3 text-sm font-medium text-emerald-700"
-                  @click="onServiceBooking(service)"
-                >
-                  直接預約
-                </button>
-                <a
-                  v-else-if="safeExternalHref(service.bookingUrl)"
-                  :href="safeExternalHref(service.bookingUrl)!"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-testid="discovery-service-booking-url"
-                  class="inline-flex min-h-11 items-center rounded-lg border border-emerald-500 px-3 text-sm font-medium text-emerald-700"
-                >
-                  開啟預約
-                </a>
-                <button
-                  type="button"
-                  data-testid="select-service"
-                  class="min-h-11 rounded-lg border border-ios-blue px-3 text-sm font-medium text-ios-blue"
-                  @click="onServiceSelect(service)"
-                >
-                  查看服務
-                </button>
-              </div>
+                {{ t("markets.common.viewServices") }}
+              </button>
+              <button
+                v-if="service.requiresBooking"
+                type="button"
+                data-testid="discovery-service-booking"
+                class="btn-ghost btn-sm"
+                @click="onServiceBooking(service)"
+              >
+                {{ t("markets.search.bookDirect") }}
+              </button>
+              <a
+                v-else-if="safeExternalHref(service.bookingUrl)"
+                :href="safeExternalHref(service.bookingUrl)!"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="discovery-service-booking-url"
+                class="btn-ghost btn-sm"
+              >
+                {{ t("markets.search.openBooking") }}
+              </a>
             </div>
           </article>
-        </div>
-
-        <!-- Browse mode (restaurants) -->
-        <div v-else-if="!store.isSearchMode" class="space-y-3">
-          <!-- Popular dishes section -->
-          <div v-if="store.popularDishes.length > 0 && !store.hasResults">
-            <h3 class="text-sm font-medium text-gray-700 mb-2">
-              {{ t("discovery.popularDishes") }}
-            </h3>
-            <div class="space-y-2">
-              <DishResultCard
-                v-for="dish in store.popularDishes.slice(0, 5)"
-                :key="dish.menuItemId"
-                :dish="dish"
-                @select="onDishSelect"
-                @takeaway="onDishTakeaway"
-              />
-            </div>
-          </div>
-
-          <!-- Restaurant list -->
-          <div v-if="store.restaurantResults.length > 0">
-            <h3 class="text-sm font-medium text-gray-700 mb-2">
-              {{ t("discovery.restaurants") }}
-            </h3>
-            <div class="space-y-2">
-              <RestaurantCard
-                v-for="r in store.restaurantResults"
-                :key="r.restaurantId"
-                :restaurant="r"
-                @select="onRestaurantSelect"
-                @takeaway="onRestaurantTakeaway"
-                @reserve="onRestaurantReservation"
-              />
-            </div>
-          </div>
-
-          <!-- Popular restaurants fallback -->
-          <div
-            v-else-if="store.popularRestaurants.length > 0 && !store.hasResults"
-          >
-            <h3 class="text-sm font-medium text-gray-700 mb-2">
-              {{ t("discovery.popularRestaurants") }}
-            </h3>
-            <div class="space-y-2">
-              <RestaurantCard
-                v-for="r in store.popularRestaurants"
-                :key="r.restaurantId"
-                :restaurant="r"
-                @select="onRestaurantSelect"
-                @takeaway="onRestaurantTakeaway"
-                @reserve="onRestaurantReservation"
-              />
-            </div>
-          </div>
-        </div>
-
-        <!-- Empty state -->
-        <div
-          v-if="
-            store.isSearchMode &&
-            store.dishResults.length === 0 &&
-            store.serviceResults.length === 0 &&
-            store.searchQuery
-          "
-          class="text-center py-12"
-        >
-          <p class="text-gray-500">{{ t("discovery.noResults") }}</p>
-          <button
-            type="button"
-            class="mt-4 rounded-full bg-white px-5 py-3 text-ios-blue shadow-card-sm"
-            data-testid="discovery-clear-filters"
-            @click="clearDiscoveryFilters"
-          >
-            {{ t("markets.common.clearFilters") }}
-          </button>
-        </div>
+        </ResultList>
       </template>
+
+      <template v-else-if="!store.isSearchMode && hasRows">
+        <section v-if="popularDishes.length > 0" class="space-y-2">
+          <h2 class="text-base font-semibold">
+            {{ t("discovery.popularDishes") }}
+          </h2>
+          <ResultList>
+            <DishResultCard
+              v-for="dish in popularDishes"
+              :key="dish.menuItemId"
+              :dish="dish"
+              @select="onDishSelect"
+              @takeaway="onDishTakeaway"
+            />
+          </ResultList>
+        </section>
+        <section v-if="shops.length > 0" class="space-y-2">
+          <h2 class="text-base font-semibold">
+            {{
+              store.restaurantResults.length > 0
+                ? t("discovery.restaurants")
+                : t("discovery.popularRestaurants")
+            }}
+          </h2>
+          <ResultList>
+            <RestaurantCard
+              v-for="r in shops"
+              :key="r.restaurantId"
+              :restaurant="r"
+              @select="onRestaurantSelect"
+              @takeaway="onRestaurantTakeaway"
+              @reserve="onRestaurantReservation"
+            />
+          </ResultList>
+        </section>
+      </template>
+
+      <div v-else-if="!store.error" class="ui-panel ui-empty-state">
+        <MagnifyingGlassIcon aria-hidden="true" />
+        <h2>
+          {{
+            store.searchQuery
+              ? tWithParams("discovery.noResultsFor", {
+                  query: store.searchQuery,
+                })
+              : t("discovery.noResults")
+          }}
+        </h2>
+        <button
+          v-if="store.searchQuery || hasFilters"
+          type="button"
+          class="btn-secondary mt-2"
+          data-testid="discovery-clear-filters"
+          @click="clearDiscoveryFilters"
+        >
+          {{ t("markets.common.clearFilters") }}
+        </button>
+      </div>
     </main>
   </div>
 </template>
@@ -311,6 +232,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { useToast } from "vue-toastification";
+import { MagnifyingGlassIcon } from "@heroicons/vue/24/outline";
+import AppBar from "@/components/AppBar.vue";
+import ResultList from "@/components/discovery/ResultList.vue";
 import { useI18n } from "@/composables/useI18n";
 import { useDiscoveryStore } from "@/stores/discovery";
 import SearchBar from "@/components/discovery/SearchBar.vue";
@@ -336,6 +261,7 @@ import { safeExternalHref } from "@/utils/safeExternalHref";
 
 const { t, tWithParams } = useI18n();
 const router = useRouter();
+const toast = useToast();
 const route = useRoute();
 const store = useDiscoveryStore();
 const { formatPriceIn } = useCurrency();
@@ -355,17 +281,20 @@ const selectedMarket = computed(() => {
 const selectedMarketName = computed(() => {
   return selectedMarket.value?.name ?? "";
 });
-const selectedCity = computed(() => store.filters.city);
-const cities = computed(() => marketAreas.value.map((area) => area.city));
-const districts = computed(() => {
-  const areas = selectedCity.value
-    ? marketAreas.value.filter((area) => area.city === selectedCity.value)
-    : marketAreas.value;
-
-  return Array.from(new Set(areas.flatMap((area) => area.districts))).sort(
-    (left, right) => left.localeCompare(right, "zh-Hant"),
-  );
+const hasFilters = computed(() => Object.values(store.filters).some(Boolean));
+// Unfiltered popular picks only stand in while nothing narrows the list.
+const popularDishes = computed(() =>
+  store.hasResults || hasFilters.value ? [] : store.popularDishes.slice(0, 5),
+);
+const shops = computed(() => {
+  if (store.restaurantResults.length > 0) return store.restaurantResults;
+  return store.hasResults || hasFilters.value ? [] : store.popularRestaurants;
 });
+const hasRows = computed(() =>
+  store.isSearchMode
+    ? store.dishResults.length + store.serviceResults.length > 0
+    : popularDishes.value.length + shops.value.length > 0,
+);
 
 function onDishSelect(dish: DishSearchResult) {
   router.push({
@@ -424,7 +353,7 @@ function onServiceBooking(service: ServiceSearchResult) {
 }
 
 const discoveryReturnLabel = computed(
-  () => selectedMarketName.value || "搜尋結果",
+  () => selectedMarketName.value || t("discovery.searchResults"),
 );
 
 function servicePriceLabel(service: ServiceSearchResult) {
@@ -434,6 +363,23 @@ function servicePriceLabel(service: ServiceSearchResult) {
     return formatPriceIn(service.priceCents / 100, service.currency);
   }
   return "";
+}
+
+function serviceStallLabel(service: ServiceSearchResult, inMarket = false) {
+  const vendor = service.marketVendor;
+  return [
+    inMarket
+      ? tWithParams("discovery.atMarket", { name: vendor?.marketName ?? "" })
+      : "",
+    vendor?.stallNumber
+      ? tWithParams("markets.common.stallWithNumber", {
+          number: vendor.stallNumber,
+        })
+      : "",
+    vendor?.locationLabel,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 function serviceOpeningHoursLabel(service: ServiceSearchResult) {
@@ -492,6 +438,7 @@ function filtersFromRouteQuery() {
     marketSlug,
     categoryName: firstQueryString(route.query.categoryName) || undefined,
     serviceType: isServiceType(serviceType) ? serviceType : undefined,
+    openNow: queryBoolean(route.query.openNow),
     takeaway: queryBoolean(route.query.takeaway),
     delivery: queryBoolean(route.query.delivery),
   };
@@ -508,6 +455,7 @@ function queryFromFilters(filters = store.filters, query = store.searchQuery) {
         : {}),
     ...(filters.categoryName ? { categoryName: filters.categoryName } : {}),
     ...(filters.serviceType ? { serviceType: filters.serviceType } : {}),
+    ...(filters.openNow ? { openNow: "true" } : {}),
     ...(filters.takeaway ? { takeaway: "true" } : {}),
     ...(filters.delivery ? { delivery: "true" } : {}),
     ...(query.trim() ? { q: query.trim() } : {}),
@@ -566,20 +514,32 @@ function updateFiltersAndSync(filters: SearchFilters) {
   syncUrl(nextFilters, store.searchQuery);
 }
 
+// One request at a time: a second tap must not push the page twice.
+let startingTakeaway = false;
+
 async function startTakeaway(
   restaurantId: string,
   query: Record<string, string> = {},
 ) {
-  const result = await discoveryApi.getTakeawayEligibility(restaurantId);
-  if (!result.eligible) {
-    store.error = "discovery.takeawayUnavailable";
-    return;
+  if (startingTakeaway) return;
+  startingTakeaway = true;
+  try {
+    const result = await discoveryApi.getTakeawayEligibility(restaurantId);
+    if (!result.eligible) {
+      toast.error(t("discovery.takeawayUnavailable"));
+      return;
+    }
+    router.push({
+      name: "OrderTypeLanding",
+      params: { restaurantId },
+      query: { qr: result.shopQrCode, ...query },
+    });
+  } catch (error) {
+    console.error("Failed to start takeaway:", error);
+    toast.error(t("discovery.takeawayUnavailable"));
+  } finally {
+    startingTakeaway = false;
   }
-  router.push({
-    name: "OrderTypeLanding",
-    params: { restaurantId },
-    query: { qr: result.shopQrCode, ...query },
-  });
 }
 
 function onDishTakeaway(dish: DishSearchResult) {

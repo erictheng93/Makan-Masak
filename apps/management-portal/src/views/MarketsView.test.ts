@@ -26,6 +26,9 @@ vi.mock("@/services/api", () => ({
   },
 }));
 
+const mountView = () =>
+  mount(MarketsView, { global: { stubs: { teleport: true } } });
+
 describe("MarketsView", () => {
   beforeEach(() => {
     vi.mocked(marketsApi.list).mockResolvedValue({
@@ -119,16 +122,14 @@ describe("MarketsView", () => {
         results: [],
       });
 
-    const wrapper = mount(MarketsView);
+    const wrapper = mountView();
 
     await vi.waitFor(() => {
       expect(wrapper.text()).toContain("逢甲夜市");
     });
-    const editButton = wrapper
-      .findAll("button")
-      .find((button) => button.text() === "Edit");
-    expect(editButton).toBeDefined();
-    await editButton!.trigger("click");
+    await wrapper
+      .get('[data-testid="management-market-vendors-market-1"]')
+      .trigger("click");
     await wrapper
       .get('[data-testid="market-vendor-import-text"]')
       .setValue(
@@ -166,10 +167,10 @@ describe("MarketsView", () => {
     });
     expect(
       wrapper.get('[data-testid="market-vendor-import-result"]').text(),
-    ).toContain("Would create 1 restaurants and attach 2 vendors");
+    ).toContain("預計建立 1 家店、加入 2 個攤商");
     expect(
       wrapper.get('[data-testid="market-vendor-import-result"]').text(),
-    ).toContain("Projected public page needs setup (71%).");
+    ).toContain("公開頁面尚未完成（71%）");
 
     await wrapper
       .get('[data-testid="market-vendor-import-submit"]')
@@ -183,19 +184,25 @@ describe("MarketsView", () => {
     });
     expect(
       wrapper.get('[data-testid="market-vendor-import-result"]').text(),
-    ).toContain("Created 1 restaurants and attached 2 vendors");
+    ).toContain("已建立 1 家店、加入 2 個攤商");
     expect(
       wrapper.get('[data-testid="market-vendor-import-result"]').text(),
-    ).toContain("Public page needs setup (71%).");
+    ).toContain("尚未完成（71%）");
     const readiness = wrapper.get(
       '[data-testid="market-vendor-catalog-readiness"]',
     );
-    expect(readiness.text()).toContain("Searchable items 4");
-    expect(readiness.text()).toContain("Public services1");
-    expect(readiness.text()).toContain("Missing searchable items 1");
-    expect(readiness.text()).toContain("Missing services2");
-    expect(readiness.text()).toContain("Missing stall numbers 1");
-    expect(readiness.text()).toContain("No search entrypoint 1");
+    for (const [key, value] of [
+      ["searchableItems", "4"],
+      ["publicServices", "1"],
+      ["missingItems", "1"],
+      ["missingServices", "2"],
+      ["missingStalls", "1"],
+      ["noEntrypoint", "1"],
+    ]) {
+      expect(
+        readiness.get(`[data-testid="market-readiness-${key}"] dd`).text(),
+      ).toBe(value);
+    }
     expect(readiness.text()).toContain("缺商品攤");
     expect(
       wrapper
@@ -214,9 +221,12 @@ describe("MarketsView", () => {
   });
 
   it("retains visible names for every market metadata field after typing", async () => {
-    const wrapper = mount(MarketsView);
+    const wrapper = mountView();
     await flushPromises();
-    const form = wrapper.get("form");
+    await wrapper
+      .get('[data-testid="management-market-create"]')
+      .trigger("click");
+    const form = wrapper.findAll("form").at(-1)!;
     for (const control of form.findAll(
       "input:not([type=time]):not([type=checkbox]), select, textarea",
     )) {

@@ -90,3 +90,67 @@ describe("CouponRecommendation currency precision", () => {
     wrapper.unmount();
   });
 });
+
+describe("CouponRecommendation list", () => {
+  const coupon = (id: number, over: Record<string, unknown>) =>
+    ({
+      id,
+      code: `C${id}`,
+      name: `Coupon ${id}`,
+      discountType: "fixed",
+      discountValue: 10,
+      ...over,
+    }) as never;
+  const list = (props: Record<string, unknown> = {}) => {
+    currency.code = "TWD";
+    return mount(CouponRecommendation, {
+      props: {
+        coupons: [
+          coupon(1, { discountValue: 90, minOrderAmount: 500 }),
+          coupon(2, { discountValue: 10 }),
+          coupon(3, { discountValue: 30 }),
+        ],
+        orderAmount: 100,
+        ...props,
+      },
+    });
+  };
+
+  it("puts the best saving first and what this order cannot use last", () => {
+    const rows = list().findAll("label");
+    expect(rows.map((row) => row.text().match(/Coupon \d/)?.[0])).toEqual([
+      "Coupon 3",
+      "Coupon 2",
+      "Coupon 1",
+    ]);
+    const [best, , unusable] = rows;
+    expect(best.get("input").attributes("disabled")).toBeUndefined();
+    expect(unusable.get("input").attributes("disabled")).toBeDefined();
+    expect(unusable.text()).toContain("NT$500");
+    // Nothing is saved with it, so nothing may say so.
+    expect(unusable.text()).not.toContain("cart.potentialSaving");
+  });
+
+  it("lets a chosen coupon be taken back once it no longer applies", async () => {
+    const wrapper = list({ selected: ["C1"] });
+    const box = wrapper
+      .findAll("label")
+      .find((row) => row.text().includes("Coupon 1"))!
+      .get<HTMLInputElement>("input");
+    expect(box.element.checked).toBe(true);
+    expect(box.attributes("disabled")).toBeUndefined();
+
+    await box.setValue(false);
+    expect(wrapper.emitted("select-coupon")).toEqual([
+      [expect.objectContaining({ code: "C1" })],
+    ]);
+  });
+
+  it("waits while the last choice is being checked", () => {
+    const boxes = list({ busy: true }).findAll("input");
+    expect(boxes).toHaveLength(3);
+    expect(boxes.every((box) => box.attributes("disabled") !== undefined)).toBe(
+      true,
+    );
+  });
+});

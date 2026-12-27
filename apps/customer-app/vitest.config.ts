@@ -10,6 +10,8 @@ export default defineConfig({
     globals: true,
     environment: "jsdom",
     setupFiles: ["./src/tests/setup.ts"],
+    // Required by the API client, which the router now loads.
+    env: { VITE_API_BASE_URL: "/api/v1" },
     exclude: [
       "**/node_modules/**",
       "**/dist/**",

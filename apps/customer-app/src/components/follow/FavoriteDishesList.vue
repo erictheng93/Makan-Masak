@@ -1,11 +1,8 @@
 <template>
-  <section
-    data-testid="favorite-dishes-section"
-    class="rounded-2xl bg-ios-card p-6 shadow-ios-card"
-  >
-    <h3 class="text-lg font-semibold text-ios-text">
+  <section data-testid="favorite-dishes-section" class="ui-panel p-4">
+    <h2 class="text-base font-semibold">
       {{ t("follow.dishesTitle") }}
-    </h3>
+    </h2>
 
     <p
       v-if="isLoading"
@@ -17,7 +14,7 @@
     <p
       v-else-if="loadFailed"
       data-testid="favorite-dishes-load-error"
-      class="mt-4 text-sm text-ios-red-deep"
+      class="mt-4 text-sm text-ios-red"
     >
       {{ t("follow.loadFailed") }}
     </p>
@@ -28,12 +25,12 @@
     >
       {{ t("follow.dishesEmpty") }}
     </p>
-    <ul v-else class="mt-4 space-y-2">
+    <ul v-else class="mt-2 divide-y divide-ios-separator">
       <li
         v-for="row in favoriteDishes"
         :key="row.targetId"
         :data-testid="`favorite-dish-${row.targetId}`"
-        class="flex items-center justify-between gap-3 rounded-2xl bg-ios-bg px-4 py-3"
+        class="flex min-h-14 items-center justify-between gap-3 py-1"
       >
         <RouterLink
           v-if="row.dish"
@@ -41,7 +38,7 @@
             path: `/restaurant/${row.dish.restaurantId}/shop/menu`,
             query: { [SHOP_MENU_ITEM_QUERY_KEY]: row.targetId },
           }"
-          class="min-w-0 flex-1 truncate text-sm font-medium text-ios-blue"
+          class="ui-link min-w-0 flex-1 truncate"
         >
           {{ getLocalizedMenuName(row.dish, currentLanguage) }}
         </RouterLink>
@@ -52,7 +49,7 @@
         <button
           type="button"
           :data-testid="`favorite-dish-remove-${row.targetId}`"
-          class="shrink-0 rounded-full bg-ios-red-soft px-3 py-1 text-xs font-medium text-ios-red-deep transition-colors duration-200 ease-out disabled:opacity-60"
+          class="btn-ghost btn-sm -mr-3 shrink-0 !text-ios-red"
           :disabled="busyIds.has(row.targetId)"
           @click="remove(row.targetId)"
         >
@@ -64,7 +61,7 @@
     <p
       v-if="actionFailed"
       data-testid="favorite-dishes-action-error"
-      class="mt-4 text-sm text-ios-red-deep"
+      class="mt-4 text-sm text-ios-red"
     >
       {{ t("follow.unfavoriteFailed") }}
     </p>

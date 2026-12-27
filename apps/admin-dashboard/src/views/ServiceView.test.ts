@@ -1,15 +1,29 @@
 // @vitest-environment jsdom
 
-import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import { ref } from "vue";
+import { config, flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { computed, ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ServiceView from "./ServiceView.vue";
 import { api } from "@/services/api";
+import { useWebSocketService } from "@/services/websocketService";
+import {
+  RealtimeEventType,
+  type OrderDeliveryClaimedEvent,
+  type RealtimeEvent,
+} from "@makanmasak/shared-types";
 
 const authState = vi.hoisted(() => ({
   restaurantId: "restaurant-1",
   user: { id: 3, username: "service-crew" },
 }));
+
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock("vue-toastification", () => ({
+  useToast: () => ({ error: toastError, success: vi.fn() }),
+}));
+
+// The contact dialog teleports to <body>; keep it inside the wrapper.
+config.global.stubs = { teleport: true };
 
 vi.mock("@/i18n", () => ({
   useI18n: () => ({ t: (key: string) => key, locale: ref("zh-TW") }),
@@ -299,6 +313,144 @@ describe("ServiceView", () => {
     otherRestaurant.unmount();
   });
 
+  it("says how long a dish has waited, and claims it only once", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-08-21T12:07:00.000Z"));
+    let claimed!: () => void;
+    vi.mocked(api.post).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          claimed = () => resolve({ data: { data: {} } } as never);
+        }),
+    );
+    const wrapper = mount(ServiceView);
+    await flushPromises();
+    expect(wrapper.text()).toContain("serviceView.waitingMinutes");
+
+    const start = () =>
+      wrapper
+        .findAll("button")
+        .find((button) => button.text() === "serviceView.startDelivery")!;
+    await start().trigger("click");
+    await start().trigger("click");
+    expect(api.post).toHaveBeenCalledOnce();
+    claimed();
+    await flushPromises();
+    wrapper.unmount();
+  });
+
+  describe("when a colleague takes a dish on another device", () => {
+    const socket = useWebSocketService();
+    const claimedBy = (userId: string): OrderDeliveryClaimedEvent => ({
+      type: RealtimeEventType.ORDER_DELIVERY_CLAIMED,
+      eventId: "evt-claim-1",
+      timestamp: Date.now(),
+      restaurantId: "restaurant-1",
+      data: {
+        orderId: "order-1",
+        deliveryAssignedTo: userId,
+        deliveryStartTime: Date.parse("2026-08-21T12:01:00.000Z"),
+      },
+    });
+    const receive = (event: RealtimeEvent) =>
+      (
+        socket as unknown as { handleMessage(event: RealtimeEvent): void }
+      ).handleMessage(event);
+
+    it("stops offering it at once, before any refetch", async () => {
+      vi.useFakeTimers();
+      const wrapper = mount(ServiceView);
+      await flushPromises();
+      expect(wrapper.text()).toContain("serviceView.startDelivery");
+      const before = vi.mocked(api.get).mock.calls.length;
+
+      receive(claimedBy("4"));
+      await flushPromises();
+
+      expect(api.get).toHaveBeenCalledTimes(before);
+      expect(wrapper.text()).toContain("ORD-1");
+      expect(wrapper.text()).toContain("serviceView.delivering");
+      expect(wrapper.text()).not.toContain("serviceView.startDelivery");
+      expect(wrapper.text()).not.toContain("serviceView.confirmDelivery");
+      wrapper.unmount();
+    });
+
+    // The page's clock moves twice a minute, so a fresh claim lies ahead of it.
+    it("counts a fresh delivery from 0 minutes, not from -1", async () => {
+      vi.useFakeTimers();
+      const wrapper = mount(ServiceView);
+      await flushPromises();
+      await vi.advanceTimersByTimeAsync(5_000);
+
+      const event = claimedBy("4");
+      event.data.deliveryStartTime = Date.now();
+      receive(event);
+      await flushPromises();
+
+      expect(wrapper.text()).toContain(
+        "serviceView.delivering 0 serviceView.minutes",
+      );
+      wrapper.unmount();
+    });
+
+    it("asks the server again, in case an older list was still on its way", async () => {
+      vi.useFakeTimers();
+      const wrapper = mount(ServiceView);
+      await flushPromises();
+      const before = vi.mocked(api.get).mock.calls.length;
+
+      receive(claimedBy("4"));
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(vi.mocked(api.get).mock.calls.length).toBeGreaterThan(before);
+      wrapper.unmount();
+    });
+
+    it("does not bring back a dish that was served in the meantime", async () => {
+      vi.useFakeTimers();
+      const wrapper = mount(ServiceView);
+      await flushPromises();
+      await startDeliveryOn(wrapper);
+      await wrapper
+        .findAll("button")
+        .find((button) => button.text() === "serviceView.confirmDelivery")!
+        .trigger("click");
+      await flushPromises();
+
+      receive(claimedBy("3"));
+      await flushPromises();
+
+      expect(wrapper.text()).not.toContain("serviceView.confirmDelivery");
+      wrapper.unmount();
+    });
+  });
+
+  it("tells the runner when a delivery could not be claimed", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(api.post).mockRejectedValueOnce(new Error("taken"));
+    const wrapper = mount(ServiceView);
+    await flushPromises();
+    await wrapper
+      .findAll("button")
+      .find((button) => button.text() === "serviceView.startDelivery")!
+      .trigger("click");
+    await flushPromises();
+
+    expect(toastError).toHaveBeenCalledWith("serviceView.actionFailed");
+    wrapper.unmount();
+  });
+
+  it("says the orders could not be loaded instead of 'all delivered'", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(api.get).mockRejectedValue(new Error("offline"));
+    const wrapper = mount(ServiceView);
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("serviceView.loadFailed");
+    expect(wrapper.text()).not.toContain("serviceView.allDelivered");
+    wrapper.unmount();
+  });
+
   describe("found on production, 2026-09-22", () => {
     it("does not poll after unmount while the initial refresh is pending", async () => {
       vi.useFakeTimers();
@@ -342,6 +494,23 @@ describe("ServiceView", () => {
       wrapper.unmount();
       await vi.advanceTimersByTimeAsync(60_000);
       expect(readyCalls()).toBe(before + 1);
+    });
+
+    // An event can get lost, and two runners must not go for the same dish.
+    it("still refreshes every 15 seconds while the socket is up", async () => {
+      const socket = useWebSocketService();
+      const status = vi
+        .spyOn(socket, "status", "get")
+        .mockReturnValue(computed(() => "connected" as const));
+      vi.useFakeTimers();
+      const wrapper = mount(ServiceView);
+      await flushPromises();
+      const before = vi.mocked(api.get).mock.calls.length;
+
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(vi.mocked(api.get).mock.calls.length).toBeGreaterThan(before);
+      wrapper.unmount();
+      status.mockRestore();
     });
 
     it("shows the delivery time on today's timeline, not Invalid Date", async () => {

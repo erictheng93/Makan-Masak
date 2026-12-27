@@ -1,193 +1,135 @@
 <template>
-  <!-- Modal overlay -->
-  <Teleport to="body">
-    <Transition
-      enter-active-class="transition-opacity duration-200 ease-out"
-      enter-from-class="opacity-0"
-      enter-to-class="opacity-100"
-      leave-active-class="transition-opacity duration-200 ease-in"
-      leave-from-class="opacity-100"
-      leave-to-class="opacity-0"
-    >
-      <div
-        v-if="isOpen"
-        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/30 backdrop-blur-sm"
-        @click.self="$emit('close')"
+  <AppDialog
+    :open="isOpen"
+    :title="t('shiftTemplates.management')"
+    size="lg"
+    form
+    persistent
+    @close="$emit('close')"
+    @submit="handleSave"
+  >
+    <ul v-if="templates.length" class="divide-y divide-ios-separator">
+      <li
+        v-for="tpl in templates"
+        :key="tpl.id"
+        class="flex items-center gap-3 py-2"
       >
-        <Transition
-          enter-active-class="transition-all duration-250 ease-out"
-          enter-from-class="opacity-0 scale-95 translate-y-2"
-          enter-to-class="opacity-100 scale-100 translate-y-0"
-          leave-active-class="transition-all duration-200 ease-in"
-          leave-from-class="opacity-100 scale-100 translate-y-0"
-          leave-to-class="opacity-0 scale-95 translate-y-2"
+        <span
+          class="h-3 w-3 shrink-0 rounded-full"
+          :style="{ backgroundColor: tpl.colorCode || chartSeriesColor(0) }"
+          aria-hidden="true"
+        />
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-sm font-medium">{{ tpl.name }}</p>
+          <p class="text-xs tabular-nums text-ios-secondary">
+            {{ tpl.startTime }}–{{ tpl.endTime }}
+          </p>
+        </div>
+        <button
+          type="button"
+          class="btn-ghost btn-icon"
+          :aria-label="`${t('shiftTemplates.editTemplate')} ${tpl.name}`"
+          @click="startEdit(tpl)"
         >
-          <div
-            v-if="isOpen"
-            class="bg-white rounded-3xl shadow-[0_8px_32px_rgba(0,0,0,0.12)] w-full max-w-xl overflow-hidden"
-          >
-            <!-- Modal header -->
-            <div
-              class="flex items-center justify-between px-6 pt-6 pb-4 border-b border-ios-bg"
-            >
-              <h2 class="text-lg font-bold text-ios-text">管理班次模板</h2>
-              <button
-                :aria-label="t('common.close')"
-                class="w-8 h-8 flex items-center justify-center rounded-full bg-ios-bg hover:bg-ios-separator transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
-                @click="$emit('close')"
-              >
-                <X class="w-4 h-4 text-ios-text/60" />
-              </button>
-            </div>
+          <Pencil class="h-4 w-4" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          class="btn-ghost btn-icon text-ios-red"
+          :aria-label="`${t('shiftTemplates.deleteTemplate')} ${tpl.name}`"
+          @click="handleDelete(tpl)"
+        >
+          <Trash2 class="h-4 w-4" aria-hidden="true" />
+        </button>
+      </li>
+    </ul>
 
-            <!-- Template list -->
-            <div class="px-6 py-4 max-h-64 overflow-y-auto space-y-2">
-              <div
-                v-for="tpl in templates"
-                :key="tpl.id"
-                class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-ios-bg transition-colors"
-              >
-                <!-- Color dot -->
-                <span
-                  class="w-3 h-3 rounded-full shrink-0"
-                  :style="{ backgroundColor: tpl.colorCode || '#007AFF' }"
-                />
-                <!-- Info -->
-                <div class="flex-1 min-w-0">
-                  <p class="text-sm font-semibold text-ios-text">
-                    {{ tpl.name }}
-                  </p>
-                  <p class="text-xs text-ios-text/40">
-                    {{ tpl.startTime }}–{{ tpl.endTime }}
-                  </p>
-                </div>
-                <!-- Actions -->
-                <div class="flex items-center gap-1 shrink-0">
-                  <button
-                    class="p-1.5 rounded-full hover:bg-ios-blue/10 text-ios-blue transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
-                    title="編輯"
-                    aria-label="編輯"
-                    @click="startEdit(tpl)"
-                  >
-                    <Pencil class="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    class="p-1.5 rounded-full hover:bg-ios-red/10 text-ios-red transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
-                    title="刪除"
-                    aria-label="刪除"
-                    @click="handleDelete(tpl.id)"
-                  >
-                    <Trash2 class="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              <div
-                v-if="templates.length === 0"
-                class="text-center py-6 text-ios-text/40 text-sm"
-              >
-                尚無班次模板
-              </div>
-            </div>
-
-            <!-- Add / Edit form -->
-            <div class="px-6 pb-6 pt-2 border-t border-ios-bg">
-              <p
-                class="text-xs font-semibold text-ios-text/50 uppercase tracking-wide mb-3"
-              >
-                {{ editingId ? "編輯班次模板" : "新增班次模板" }}
-              </p>
-
-              <div class="space-y-3">
-                <!-- Name + color row -->
-                <div class="flex gap-2">
-                  <div class="flex-1">
-                    <label class="block text-xs text-ios-text/50 mb-1"
-                      >名稱</label
-                    >
-                    <input
-                      v-model="form.name"
-                      type="text"
-                      placeholder="例：早班"
-                      class="w-full px-3 py-2 text-sm bg-ios-bg rounded-xl border-0 outline-none focus:ring-2 focus:ring-ios-blue/30 text-ios-text placeholder-ios-text/30"
-                    />
-                  </div>
-                  <div class="w-20">
-                    <label class="block text-xs text-ios-text/50 mb-1"
-                      >顏色</label
-                    >
-                    <input
-                      v-model="form.colorCode"
-                      type="color"
-                      class="w-full h-9 rounded-xl cursor-pointer border-0 bg-ios-bg p-1"
-                    />
-                  </div>
-                </div>
-
-                <!-- Times row -->
-                <div class="flex gap-2">
-                  <div class="flex-1">
-                    <label class="block text-xs text-ios-text/50 mb-1"
-                      >開始時間</label
-                    >
-                    <input
-                      v-model="form.startTime"
-                      type="time"
-                      class="w-full px-3 py-2 text-sm bg-ios-bg rounded-xl border-0 outline-none focus:ring-2 focus:ring-ios-blue/30 text-ios-text"
-                    />
-                  </div>
-                  <div class="flex-1">
-                    <label class="block text-xs text-ios-text/50 mb-1"
-                      >結束時間</label
-                    >
-                    <input
-                      v-model="form.endTime"
-                      type="time"
-                      class="w-full px-3 py-2 text-sm bg-ios-bg rounded-xl border-0 outline-none focus:ring-2 focus:ring-ios-blue/30 text-ios-text"
-                    />
-                  </div>
-                </div>
-
-                <!-- Error -->
-                <p v-if="formError" class="text-xs text-ios-red">
-                  {{ formError }}
-                </p>
-
-                <!-- Buttons -->
-                <div class="flex gap-2 pt-1">
-                  <button
-                    v-if="editingId"
-                    class="px-3 py-2 text-xs font-medium rounded-full bg-ios-bg text-ios-text/60 hover:bg-ios-separator transition-colors"
-                    @click="cancelEdit"
-                  >
-                    取消
-                  </button>
-                  <button
-                    class="flex-1 px-4 py-2 text-sm font-semibold rounded-full bg-ios-blue text-white hover:bg-blue-600 transition-colors disabled:opacity-50"
-                    :disabled="saving"
-                    @click="handleSave"
-                  >
-                    <span v-if="saving">儲存中...</span>
-                    <span v-else>{{ editingId ? "更新" : "新增" }}</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </Transition>
+    <div
+      class="space-y-4"
+      :class="{ 'mt-4 border-t border-ios-separator pt-4': templates.length }"
+    >
+      <h3 class="text-sm font-semibold">
+        {{
+          editingId
+            ? t("shiftTemplates.editTemplate")
+            : t("shiftTemplates.addTemplate")
+        }}
+      </h3>
+      <div>
+        <label class="label" for="quick-template-name">
+          {{ t("shiftTemplates.form.name") }}
+        </label>
+        <input
+          id="quick-template-name"
+          v-model="form.name"
+          type="text"
+          class="input"
+          :placeholder="t('shiftTemplates.form.namePlaceholder')"
+        />
       </div>
-    </Transition>
-  </Teleport>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="label" for="quick-template-start">
+            {{ t("shiftTemplates.form.startTime") }}
+          </label>
+          <input
+            id="quick-template-start"
+            v-model="form.startTime"
+            type="time"
+            class="input"
+          />
+        </div>
+        <div>
+          <label class="label" for="quick-template-end">
+            {{ t("shiftTemplates.form.endTime") }}
+          </label>
+          <input
+            id="quick-template-end"
+            v-model="form.endTime"
+            type="time"
+            class="input"
+          />
+        </div>
+      </div>
+      <ShiftColorField :key="editingId ?? 'new'" v-model="form.colorCode" />
+      <p v-if="formError" role="alert" class="ui-field-error">
+        {{ formError }}
+      </p>
+    </div>
+
+    <template #footer>
+      <button
+        v-if="editingId"
+        type="button"
+        class="btn-secondary"
+        @click="resetForm"
+      >
+        {{ t("common.cancel") }}
+      </button>
+      <button type="submit" class="btn-primary" :disabled="saving">
+        {{
+          saving
+            ? t("common.saving")
+            : editingId
+              ? t("common.save")
+              : t("common.add")
+        }}
+      </button>
+    </template>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive } from "vue";
-import { X, Pencil, Trash2 } from "lucide-vue-next";
+import { Pencil, Trash2 } from "lucide-vue-next";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import { chartSeriesColor } from "@makanmasak/shared/utils/chart-palette";
+import ShiftColorField from "./ShiftColorField.vue";
 import { useToast } from "vue-toastification";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { schedulingService } from "@/services/schedulingService";
 import type { ShiftTemplate } from "@/types/scheduling";
-import { t } from "@/i18n";
+import { useI18n } from "@/i18n";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 
 const props = defineProps<{
@@ -203,6 +145,7 @@ const emit = defineEmits<{
   (e: "template-deleted", id: number): void;
 }>();
 
+const { t } = useI18n();
 const toast = useToast();
 const { confirm: confirmModal } = useConfirmModal();
 
@@ -215,14 +158,14 @@ const form = reactive({
   name: "",
   startTime: "08:00",
   endTime: "16:00",
-  colorCode: "#007AFF",
+  colorCode: chartSeriesColor(0),
 });
 
 function resetForm() {
   form.name = "";
   form.startTime = "08:00";
   form.endTime = "16:00";
-  form.colorCode = "#007AFF";
+  form.colorCode = chartSeriesColor(0);
   editingId.value = null;
   formError.value = "";
 }
@@ -232,22 +175,18 @@ function startEdit(tpl: ShiftTemplate) {
   form.name = tpl.name;
   form.startTime = tpl.startTime;
   form.endTime = tpl.endTime;
-  form.colorCode = tpl.colorCode || "#007AFF";
+  form.colorCode = tpl.colorCode || chartSeriesColor(0);
   formError.value = "";
-}
-
-function cancelEdit() {
-  resetForm();
 }
 
 // ── CRUD ────────────────────────────────────────────────
 async function handleSave() {
   if (!form.name.trim()) {
-    formError.value = "請輸入班次名稱";
+    formError.value = t("shiftTemplates.form.nameRequired");
     return;
   }
   if (!form.startTime || !form.endTime) {
-    formError.value = "請設定開始和結束時間";
+    formError.value = t("scheduleForm.errorSetTime");
     return;
   }
 
@@ -282,6 +221,7 @@ async function handleSave() {
       );
       emit("template-created", created);
     }
+    toast.success(t("success.saved"));
     resetForm();
   } catch (e: unknown) {
     formError.value = resolveUserFacingError(e, t, {
@@ -292,12 +232,12 @@ async function handleSave() {
   }
 }
 
-async function handleDelete(id: number) {
+async function handleDelete({ id, name }: ShiftTemplate) {
   const confirmed = await confirmModal({
     type: "danger",
-    title: "刪除模板",
-    message: "確定要刪除此班次模板？",
-    confirmLabel: "刪除",
+    title: t("shiftTemplates.deleteTemplate"),
+    message: t("shiftTemplates.confirm.delete", { name }),
+    confirmLabel: t("common.delete"),
   });
   if (!confirmed) return;
   try {

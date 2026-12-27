@@ -23,6 +23,8 @@ const broadcastNewOrder = vi.hoisted(() => vi.fn());
 const broadcastOrderModified = vi.hoisted(() => vi.fn());
 const broadcastOrderStatusUpdate = vi.hoisted(() => vi.fn());
 const broadcastOrderCancelled = vi.hoisted(() => vi.fn());
+const broadcastDeliveryClaimed = vi.hoisted(() => vi.fn());
+const claimBaseDelivery = vi.hoisted(() => vi.fn());
 const generateEventId = vi.hoisted(() => vi.fn());
 const createKitchenTicket = vi.hoisted(() => vi.fn());
 const prepareCancellationRefund = vi.hoisted(() => vi.fn());
@@ -77,6 +79,7 @@ vi.mock("@makanmasak/database", () => ({
       addItemsToOrder: addBaseOrderItems,
       changeOrderItemQuantity: changeBaseOrderItemQuantity,
       cancelOrder: cancelBaseOrder,
+      claimDelivery: claimBaseDelivery,
       getDailyOrderStats,
       getOrderStatistics: getBaseOrderStatistics,
     };
@@ -93,6 +96,7 @@ vi.mock("@makanmasak/database", () => ({
       broadcastOrderModified,
       broadcastOrderStatusUpdate,
       broadcastOrderCancelled,
+      broadcastDeliveryClaimed,
       generateEventId,
     };
   },
@@ -1147,6 +1151,69 @@ describe("OrdersService workflows", () => {
         metadata: { role: "chef", notes: "started" },
       },
     ]);
+  });
+
+  describe("delivery claims", () => {
+    const crew = {
+      userId: "crew-1",
+      userRole: 3 as const,
+      userRestaurantId: "restaurant-1",
+    };
+    const startedAt = Date.parse("2026-12-25T04:00:00.000Z");
+    const claim = (defer?: (work: Promise<unknown>) => void) =>
+      new OrdersService(createEnv() as never).claimDelivery(
+        "42",
+        "crew-1",
+        crew,
+        { defer },
+      );
+
+    beforeEach(() => {
+      broadcastDeliveryClaimed.mockReset();
+      broadcastDeliveryClaimed.mockResolvedValue({ success: true });
+      claimBaseDelivery.mockReset();
+      claimBaseDelivery.mockResolvedValue(
+        createOrder({
+          status: "ready",
+          deliveryAssignedTo: "crew-1",
+          deliveryStartTime: startedAt,
+        }),
+      );
+      getBaseOrder.mockResolvedValue(createOrder({ status: "ready" }));
+    });
+
+    it("tells the other devices who took the dish", async () => {
+      await claim();
+
+      expect(broadcastDeliveryClaimed).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          type: "order_delivery_claimed",
+          restaurantId: "restaurant-1",
+          data: {
+            orderId: "42",
+            deliveryAssignedTo: "crew-1",
+            deliveryStartTime: startedAt,
+          },
+        }),
+      );
+    });
+
+    it("answers the crew member without waiting for the other devices", async () => {
+      broadcastDeliveryClaimed.mockReturnValue(new Promise(() => {}));
+      const defer = vi.fn();
+
+      await expect(claim(defer)).resolves.toMatchObject({ id: "42" });
+      expect(defer).toHaveBeenCalledExactlyOnceWith(expect.any(Promise));
+    });
+
+    it("announces nothing when a colleague was faster", async () => {
+      claimBaseDelivery.mockResolvedValue(null);
+
+      await expect(claim()).rejects.toMatchObject({
+        code: "DELIVERY_ALREADY_CLAIMED",
+      });
+      expect(broadcastDeliveryClaimed).not.toHaveBeenCalled();
+    });
   });
 
   it("clears guest active locks when status updates enter terminal states", async () => {

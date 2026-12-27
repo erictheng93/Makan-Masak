@@ -1,29 +1,19 @@
 <template>
-  <div class="h-80">
-    <div v-if="loading" class="flex items-center justify-center h-full">
-      <div class="animate-pulse flex space-x-4 w-full">
-        <div class="rounded-full bg-gray-300 h-10 w-10" />
-        <div class="flex-1 space-y-2 py-1">
-          <div class="h-4 bg-gray-300 rounded w-3/4" />
-          <div class="space-y-2">
-            <div class="h-4 bg-gray-300 rounded" />
-            <div class="h-4 bg-gray-300 rounded w-5/6" />
-          </div>
-        </div>
-      </div>
-    </div>
-
+  <div class="h-56">
+    <div
+      v-if="loading"
+      class="ui-skeleton h-full"
+      role="status"
+      :aria-label="t('common.loading')"
+    />
     <div
       v-else-if="!data || data.length === 0"
-      class="flex items-center justify-center h-full text-gray-500"
+      class="ui-empty-state h-full justify-center"
     >
-      <div class="text-center">
-        <BarChart3 class="w-16 h-16 mx-auto mb-4 text-gray-300" />
-        <p>{{ t("charts.ordersChart.noData") }}</p>
-      </div>
+      <BarChart3 aria-hidden="true" />
+      <p>{{ t("charts.ordersChart.noData") }}</p>
     </div>
-
-    <canvas v-else ref="chartCanvas" class="w-full h-full" />
+    <canvas v-else ref="chartCanvas" class="h-full w-full" />
   </div>
 </template>
 
@@ -31,6 +21,7 @@
 import { ref, onMounted, onUnmounted, watch } from "vue";
 import { Chart as ChartJS } from "chart.js";
 import "@/utils/chartRegistry";
+import { chartSeriesColor } from "@makanmasak/shared/utils/chart-palette";
 import { BarChart3 } from "lucide-vue-next";
 import { useI18n } from "@/i18n";
 
@@ -70,8 +61,6 @@ const createChart = async () => {
   if (chartInstance?.canvas === chartCanvas.value) {
     chartInstance.data.labels = labels;
     chartInstance.data.datasets[0].data = totalData;
-    const x = chartInstance.options.scales?.x;
-    if (x && "title" in x && x.title) x.title.text = getPeriodLabel();
     const y = chartInstance.options.scales?.y;
     if (y) y.suggestedMax = suggestedMax;
     chartInstance.update("none");
@@ -86,119 +75,41 @@ const createChart = async () => {
         {
           label: t("charts.ordersChart.orderCount"),
           data: totalData,
-          backgroundColor: "rgba(59, 130, 246, 0.8)",
-          borderColor: "rgb(59, 130, 246)",
-          borderWidth: 1,
+          backgroundColor: chartSeriesColor(0),
           borderRadius: 4,
-          borderSkipped: false,
+          maxBarThickness: 40,
         },
       ],
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      interaction: {
-        intersect: false,
-        mode: "index",
-      },
+      interaction: { intersect: false, mode: "index" },
       scales: {
-        x: {
-          display: true,
-          title: {
-            display: true,
-            text: getPeriodLabel(),
-            font: {
-              size: 12,
-              weight: "bold",
-            },
-          },
-          grid: {
-            display: false,
-          },
-          ticks: {
-            font: {
-              size: 11,
-            },
-          },
-        },
+        x: { grid: { display: false } },
         y: {
-          display: true,
-          title: {
-            display: true,
-            text: t("charts.ordersChart.orderCount"),
-            font: {
-              size: 12,
-              weight: "bold",
-            },
-          },
           beginAtZero: true,
           suggestedMax,
-          grid: {
-            color: "rgba(0, 0, 0, 0.05)",
-          },
-          ticks: {
-            font: {
-              size: 11,
-            },
-            stepSize: 1,
-            callback: function (value) {
-              return Math.floor(value as number).toString();
-            },
-          },
+          border: { display: false },
+          ticks: { precision: 0, maxTicksLimit: 4 },
         },
       },
       plugins: {
+        legend: { display: false },
         tooltip: {
-          backgroundColor: "rgba(0, 0, 0, 0.8)",
-          titleColor: "white",
-          bodyColor: "white",
-          borderColor: "rgba(59, 130, 246, 0.8)",
-          borderWidth: 1,
-          cornerRadius: 8,
           callbacks: {
-            title: function (context) {
-              const dataPoint = props.data[context[0].dataIndex];
-              return `${context[0].label} - ${dataPoint.date}`;
-            },
-            afterBody: function (context) {
-              const dataIndex = context[0].dataIndex;
-              const dataPoint = props.data[dataIndex];
-              return t("charts.ordersChart.totalOrders", {
-                count: dataPoint.total,
-              });
-            },
-          },
-        },
-        legend: {
-          display: true,
-          position: "top",
-          labels: {
-            padding: 20,
-            font: {
-              size: 12,
-            },
+            title: (context) =>
+              `${context[0].label} - ${props.data[context[0].dataIndex].date}`,
+            afterBody: (context) =>
+              t("charts.ordersChart.totalOrders", {
+                count: props.data[context[0].dataIndex].total,
+              }),
           },
         },
       },
-      animation: {
-        duration: 1000,
-        easing: "easeOutQuart",
-      },
+      animation: { duration: 300 },
     },
   });
-};
-
-const getPeriodLabel = () => {
-  switch (props.period) {
-    case "daily":
-      return t("charts.ordersChart.periodDaily");
-    case "weekly":
-      return t("charts.ordersChart.periodWeekly");
-    case "monthly":
-      return t("charts.ordersChart.periodMonthly");
-    default:
-      return t("charts.ordersChart.periodDefault");
-  }
 };
 
 watch(

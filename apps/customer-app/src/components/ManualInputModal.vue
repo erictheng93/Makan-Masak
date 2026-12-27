@@ -1,263 +1,139 @@
 <template>
-  <Dialog
+  <AppDialog
     :open="show"
-    :initial-focus="restaurantSearchInput"
-    class="customer-shell relative z-50"
+    :title="t('manualInput.title')"
+    size="sm"
+    form
+    persistent
     @close="$emit('update:show', false)"
+    @submit="handleConfirm"
   >
-    <div class="fixed inset-0 bg-ios-text/50" aria-hidden="true" />
-    <div class="fixed inset-0 overflow-y-auto">
-      <div class="flex min-h-full items-center justify-center p-4">
-        <DialogPanel
-          class="bg-white rounded-2xl shadow-card-lg max-w-md w-full"
+    <label for="restaurant-name" class="label">
+      {{ t("manualInput.restaurantName") }}
+    </label>
+    <input
+      id="restaurant-name"
+      v-model="searchQuery"
+      autofocus
+      :aria-invalid="!!error"
+      :aria-describedby="error ? 'restaurant-search-error' : undefined"
+      data-testid="restaurant-search-input"
+      type="search"
+      enterkeyhint="search"
+      :placeholder="t('manualInput.restaurantNamePlaceholder')"
+      class="w-full"
+      autocomplete="off"
+      @input="selectedRestaurant = null"
+    />
+    <p
+      v-if="error"
+      id="restaurant-search-error"
+      role="alert"
+      class="ui-field-error"
+    >
+      {{ error }}
+    </p>
+
+    <div
+      v-if="selectedRestaurant"
+      class="mt-3 flex items-center gap-3 rounded-2xl bg-ios-blue-soft py-2 pl-3"
+    >
+      <CheckIcon class="h-5 w-5 shrink-0 text-ios-blue" aria-hidden="true" />
+      <div class="min-w-0 flex-1">
+        <p class="truncate text-sm font-semibold">
+          {{ selectedRestaurant.name }}
+        </p>
+        <p
+          v-if="publicDistrict(selectedRestaurant.district)"
+          class="truncate text-xs text-ios-secondary"
         >
-          <!-- 標題區域 -->
-          <div class="px-6 py-4 border-b border-gray-200">
-            <div class="flex items-center justify-between">
-              <DialogTitle as="h2" class="text-lg font-semibold text-gray-900">
-                {{ t("manualInput.title") }}
-              </DialogTitle>
-              <button
-                type="button"
-                :aria-label="t('common.close')"
-                class="w-11 h-11 rounded-full flex items-center justify-center text-ios-text/70 hover:text-ios-text transition-colors"
-                @click="$emit('update:show', false)"
-              >
-                <svg
-                  class="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
-              </button>
-            </div>
-          </div>
-
-          <!-- 表單內容 -->
-          <div class="px-6 py-4 space-y-4">
-            <!-- 餐廳名稱搜尋 -->
-            <div class="relative">
-              <label
-                for="restaurant-name"
-                class="block text-sm font-medium text-gray-700 mb-2"
-              >
-                {{ t("manualInput.restaurantName") }}
-              </label>
-              <input
-                id="restaurant-name"
-                ref="restaurantSearchInput"
-                v-model="searchQuery"
-                :aria-invalid="!!error"
-                :aria-describedby="
-                  error ? 'restaurant-search-error' : undefined
-                "
-                data-testid="restaurant-search-input"
-                type="text"
-                :placeholder="t('manualInput.restaurantNamePlaceholder')"
-                class="w-full px-3 py-2 bg-ios-bg rounded-xl focus:ring-2 focus:ring-ios-blue focus:bg-white transition"
-                :class="{ 'ring-2 ring-ios-red': error }"
-                autocomplete="off"
-                @input="selectedRestaurant = null"
-              />
-              <p
-                v-if="error"
-                id="restaurant-search-error"
-                role="alert"
-                class="mt-1 text-sm text-ios-red-deep"
-              >
-                {{ error }}
-              </p>
-
-              <!-- 搜尋結果下拉 -->
-              <div
-                v-if="searchResults.length > 0"
-                class="absolute z-10 mt-1 w-full bg-white border border-gray-200 rounded-xl shadow-lg max-h-48 overflow-y-auto"
-              >
-                <button
-                  v-for="restaurant in searchResults"
-                  :key="restaurant.restaurantId"
-                  data-testid="restaurant-search-result"
-                  class="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-gray-50 transition-colors border-b border-gray-100 last:border-b-0"
-                  @click="selectRestaurant(restaurant)"
-                >
-                  <div
-                    v-if="restaurant.imageUrl"
-                    class="w-8 h-8 rounded-lg overflow-hidden flex-shrink-0"
-                  >
-                    <img
-                      :src="restaurant.imageUrl"
-                      :alt="restaurant.name"
-                      class="w-full h-full object-cover"
-                    />
-                  </div>
-                  <div
-                    v-else
-                    class="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center flex-shrink-0"
-                  >
-                    <span class="text-sm">🍽️</span>
-                  </div>
-                  <div class="flex-1 min-w-0">
-                    <div class="text-sm font-medium text-gray-900 truncate">
-                      {{ restaurant.name }}
-                    </div>
-                    <div
-                      v-if="publicDistrict(restaurant.district)"
-                      class="text-xs text-gray-500 truncate"
-                    >
-                      {{ publicDistrict(restaurant.district) }}
-                    </div>
-                  </div>
-                </button>
-              </div>
-
-              <!-- 無結果提示 -->
-              <div
-                v-if="
-                  !selectedRestaurant &&
-                  !error &&
-                  searchQuery.trim().length >= 2 &&
-                  searchResults.length === 0 &&
-                  !isSearching
-                "
-                class="absolute z-10 mt-1 w-full bg-white border border-gray-200 rounded-xl shadow-lg px-4 py-3"
-              >
-                <p class="text-sm text-gray-500 text-center">
-                  {{ t("manualInput.noResults") }}
-                </p>
-              </div>
-
-              <!-- 搜尋中提示 -->
-              <div
-                v-if="isSearching"
-                class="absolute z-10 mt-1 w-full bg-white border border-gray-200 rounded-xl shadow-lg px-4 py-3 flex items-center justify-center"
-              >
-                <div
-                  class="animate-spin rounded-full h-4 w-4 border-b-2 border-ios-blue mr-2"
-                />
-                <span class="text-sm text-gray-500">{{
-                  t("manualInput.searching")
-                }}</span>
-              </div>
-            </div>
-
-            <!-- 已選餐廳顯示 -->
-            <div
-              v-if="selectedRestaurant"
-              class="flex items-center gap-3 p-3 bg-ios-blue/10 rounded-xl"
-            >
-              <div
-                v-if="selectedRestaurant.imageUrl"
-                class="w-10 h-10 rounded-lg overflow-hidden flex-shrink-0"
-              >
-                <img
-                  :src="selectedRestaurant.imageUrl"
-                  :alt="selectedRestaurant.name"
-                  class="w-full h-full object-cover"
-                />
-              </div>
-              <div
-                v-else
-                class="w-10 h-10 rounded-xl bg-ios-blue/10 flex items-center justify-center flex-shrink-0"
-              >
-                <span class="text-lg">🍽️</span>
-              </div>
-              <div class="flex-1 min-w-0">
-                <div class="text-sm font-semibold text-gray-900 truncate">
-                  {{ selectedRestaurant.name }}
-                </div>
-                <div
-                  v-if="publicDistrict(selectedRestaurant.district)"
-                  class="text-xs text-gray-500 truncate"
-                >
-                  {{ publicDistrict(selectedRestaurant.district) }}
-                </div>
-              </div>
-              <button
-                class="text-gray-400 hover:text-gray-600 transition-colors"
-                :aria-label="`${t('cart.remove')} ${selectedRestaurant.name}`"
-                @click="resetForm"
-              >
-                <svg
-                  class="w-4 h-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
-              </button>
-            </div>
-
-            <!-- 提示文字 -->
-            <div class="bg-blue-50 p-3 rounded-lg">
-              <div class="flex items-start">
-                <svg
-                  class="w-5 h-5 text-blue-400 mt-0.5 mr-2 flex-shrink-0"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-                <div class="text-sm text-blue-800">
-                  <p class="font-medium mb-1">
-                    {{ t("manualInput.helpTitle") }}
-                  </p>
-                  <p>{{ t("manualInput.helpDesc") }}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 按鈕區域 -->
-          <div class="px-6 py-4 bg-gray-50 rounded-b-2xl space-y-3">
-            <button
-              data-testid="confirm-manual-input-btn"
-              :disabled="!selectedRestaurant || loading"
-              class="w-full bg-ios-blue hover:bg-ios-blue/90 disabled:bg-ios-tertiary text-white font-semibold py-3.5 px-4 rounded-full transition-colors flex items-center justify-center"
-              @click="handleConfirm"
-            >
-              <div
-                v-if="loading"
-                class="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"
-              />
-              {{ loading ? t("manualInput.verifying") : t("common.confirm") }}
-            </button>
-
-            <button
-              :disabled="loading"
-              class="w-full bg-ios-bg hover:bg-ios-separator disabled:opacity-50 text-ios-text font-semibold py-3.5 px-4 rounded-full transition-colors"
-              @click="$emit('update:show', false)"
-            >
-              {{ t("common.cancel") }}
-            </button>
-          </div>
-        </DialogPanel>
+          {{ publicDistrict(selectedRestaurant.district) }}
+        </p>
       </div>
+      <button
+        type="button"
+        class="btn-ghost btn-icon"
+        :aria-label="`${t('cart.remove')} ${selectedRestaurant.name}`"
+        @click="resetForm"
+      >
+        <XMarkIcon class="h-4 w-4" aria-hidden="true" />
+      </button>
     </div>
-  </Dialog>
+
+    <p v-else-if="isSearching" class="mt-3 text-sm text-ios-secondary">
+      {{ t("manualInput.searching") }}
+    </p>
+
+    <ul
+      v-else-if="searchResults.length > 0"
+      class="mt-2 divide-y divide-ios-separator"
+    >
+      <li v-for="restaurant in searchResults" :key="restaurant.restaurantId">
+        <button
+          type="button"
+          data-testid="restaurant-search-result"
+          class="flex min-h-14 w-full items-center gap-3 py-2 text-left"
+          @click="selectRestaurant(restaurant)"
+        >
+          <img
+            v-if="restaurant.imageUrl"
+            :src="restaurant.imageUrl"
+            alt=""
+            class="h-10 w-10 shrink-0 rounded-xl object-cover"
+          />
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-sm font-medium">
+              {{ restaurant.name }}
+            </span>
+            <span
+              v-if="publicDistrict(restaurant.district)"
+              class="block truncate text-xs text-ios-secondary"
+            >
+              {{ publicDistrict(restaurant.district) }}
+            </span>
+          </span>
+        </button>
+      </li>
+    </ul>
+
+    <p
+      v-else-if="!error && searchQuery.trim().length >= 2"
+      class="mt-3 text-sm text-ios-secondary"
+      role="status"
+    >
+      {{ t("manualInput.noResults") }}
+    </p>
+
+    <p class="mt-4 text-xs text-ios-secondary">
+      <span class="font-semibold">{{ t("manualInput.helpTitle") }}</span>
+      {{ t("manualInput.helpDesc") }}
+    </p>
+
+    <template #footer>
+      <button
+        type="button"
+        class="btn-secondary"
+        :disabled="loading"
+        @click="$emit('update:show', false)"
+      >
+        {{ t("common.cancel") }}
+      </button>
+      <button
+        type="submit"
+        data-testid="confirm-manual-input-btn"
+        class="btn-primary"
+        :disabled="!selectedRestaurant || loading"
+      >
+        {{ loading ? t("manualInput.verifying") : t("common.confirm") }}
+      </button>
+    </template>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref, watch } from "vue";
-import { Dialog, DialogPanel, DialogTitle } from "@headlessui/vue";
+import { ref, watch } from "vue";
+import { CheckIcon, XMarkIcon } from "@heroicons/vue/24/outline";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import { useI18n } from "@/composables/useI18n";
 import { menuApi } from "@/services/menuApi";
 
@@ -289,7 +165,6 @@ function publicDistrict(district: string | null): string | null {
 }
 
 // State
-const restaurantSearchInput = ref<HTMLInputElement | null>(null);
 const searchQuery = ref("");
 const searchResults = ref<RestaurantResult[]>([]);
 const selectedRestaurant = ref<RestaurantResult | null>(null);
@@ -351,27 +226,10 @@ const resetForm = () => {
   error.value = "";
 };
 
-// Capture the focused control, rather than Headless UI's last clicked child.
-let triggerElement: HTMLElement | null = null;
 watch(
   () => props.show,
-  async (newShow) => {
-    if (newShow) {
-      triggerElement =
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null;
-      return;
-    }
-
-    resetForm();
-    const previousTrigger = triggerElement;
-    triggerElement = null;
-    await nextTick();
-    if (!props.show && previousTrigger?.isConnected) {
-      previousTrigger.focus({ preventScroll: true });
-    }
+  (show) => {
+    if (!show) resetForm();
   },
-  { immediate: true },
 );
 </script>

@@ -6,33 +6,35 @@ const { t } = useI18n();
 </script>
 
 <template>
-  <div class="ui-page space-y-6">
-    <header>
-      <h1 class="ui-page-heading text-2xl font-bold text-ios-text">
-        {{ t("nav.kitchen") }}
-      </h1>
-      <p class="text-sm text-ios-text/70">{{ t("ui.kitchenDescription") }}</p>
+  <div class="ui-page">
+    <header class="ui-page-heading">
+      <div>
+        <h1>{{ t("nav.kitchen") }}</h1>
+        <p>{{ t("ui.kitchenDescription") }}</p>
+      </div>
     </header>
     <ModuleGate module="kitchen_display">
-      <section class="ui-panel bg-white p-6 space-y-4">
-        <p class="text-sm text-ios-text/70">{{ t("ui.kitchenEnabled") }}</p>
-        <a :href="KITCHEN_DISPLAY_URL" class="btn btn-primary">{{
-          t("ui.openKitchen")
-        }}</a>
+      <section class="ui-panel ui-empty-state">
+        <p>{{ t("ui.kitchenEnabled") }}</p>
+        <a :href="KITCHEN_DISPLAY_URL" class="btn-primary">
+          {{ t("ui.openKitchen") }}
+        </a>
       </section>
       <template #fallback>
-        <section class="ui-panel bg-white p-6 space-y-4">
-          <p class="text-sm text-ios-text/70">
-            {{ t("ui.kitchenUnavailable") }}
-          </p>
-          <RouterLink to="/dashboard/billing" class="btn btn-primary">{{
-            t("billing.title")
-          }}</RouterLink>
+        <section class="ui-panel ui-empty-state">
+          <p>{{ t("ui.kitchenUnavailable") }}</p>
+          <RouterLink to="/dashboard/billing" class="btn-primary">
+            {{ t("billing.title") }}
+          </RouterLink>
         </section>
       </template>
       <template #loading>
-        <div class="ui-panel h-32 bg-white p-6" role="status">
-          {{ t("common.loading") }}
+        <div
+          class="ui-panel p-4"
+          role="status"
+          :aria-label="t('common.loading')"
+        >
+          <div class="ui-skeleton h-24" />
         </div>
       </template>
     </ModuleGate>

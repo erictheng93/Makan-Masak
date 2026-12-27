@@ -1,18 +1,17 @@
 <template>
   <div>
-    <!-- Phone: one scrollable chip row instead of a tall panel -->
-    <div v-if="compact" class="mb-3 flex items-center gap-2">
+    <!-- Phone: one scrollable row instead of a tall panel -->
+    <div v-if="compact" class="flex items-center gap-2">
       <div
         role="group"
         :aria-label="t('menu.categoryPanel.title')"
         data-testid="category-chip-row"
-        class="-mx-1 flex min-w-0 flex-1 gap-2 overflow-x-auto px-1 py-1"
+        class="ui-tabs min-w-0 flex-1"
       >
         <button
           type="button"
           data-testid="category-chip-all"
           :aria-pressed="selectedCategoryId === null"
-          :class="chipClass(selectedCategoryId === null)"
           @click="emit('select', null)"
         >
           {{ t("menu.categoryPanel.allItems") }}
@@ -24,7 +23,6 @@
           data-testid="category-chip"
           :data-category-id="category.id"
           :aria-pressed="selectedCategoryId === category.id"
-          :class="chipClass(selectedCategoryId === category.id)"
           @click="emit('select', category.id)"
         >
           {{ category.name }}
@@ -35,59 +33,43 @@
         data-testid="manage-categories-btn"
         :aria-label="t('menu.manageCategories')"
         :aria-expanded="managing"
-        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-ios-secondary shadow-[0_1px_6px_rgba(0,0,0,0.06)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-primary"
+        class="btn-secondary btn-icon"
         @click="managing = !managing"
       >
         <Cog6ToothIcon class="h-5 w-5" aria-hidden="true" />
       </button>
     </div>
 
-    <!-- Category List Card -->
     <div
       v-if="!compact || managing"
-      class="bg-white rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.04)] overflow-hidden lg:sticky lg:top-7 mb-4 lg:mb-0"
+      class="ui-panel p-2"
+      :class="compact && 'mt-3'"
     >
-      <!-- Header -->
-      <div class="flex justify-between items-center px-5 pt-5 pb-4">
-        <h2 class="text-[17px] font-bold text-ios-text">
+      <div class="flex items-center justify-between gap-2 p-2">
+        <h2 class="text-base font-semibold">
           {{ t("menu.categoryPanel.title") }}
         </h2>
         <button
-          class="flex min-h-11 items-center gap-1 px-3.5 py-1.5 lg:min-h-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-primary bg-ios-green-soft text-ios-green-deep rounded-full text-[13px] font-semibold hover:bg-green-200 transition-colors"
+          type="button"
+          class="btn-ghost btn-sm"
           data-testid="add-category-btn"
           @click="$emit('add-category')"
         >
-          <PlusIcon class="h-3.5 w-3.5" />
+          <PlusIcon class="h-4 w-4" aria-hidden="true" />
           {{ t("menu.categoryPanel.add") }}
         </button>
       </div>
 
-      <!-- "All items" row -->
-      <div
-        :class="[
-          'flex items-center gap-3 px-5 py-3.5 cursor-pointer transition-colors border-t border-black/[0.04]',
-          selectedCategoryId === null
-            ? 'bg-ios-primary/[0.06]'
-            : 'hover:bg-black/[0.02]',
-        ]"
+      <button
+        type="button"
+        class="ui-nav-item"
+        :aria-current="selectedCategoryId === null ? 'page' : undefined"
         @click="$emit('select', null)"
       >
-        <div
-          class="w-9 h-9 rounded-[10px] bg-ios-bg flex items-center justify-center text-ios-secondary"
-        >
-          <Squares2X2Icon class="h-[18px] w-[18px]" />
-        </div>
-        <div>
-          <div class="text-sm font-medium text-ios-secondary">
-            {{ t("menu.categoryPanel.allItems") }}
-          </div>
-          <div class="text-xs text-ios-tertiary">
-            {{ t("menu.categoryPanel.totalItems", { count: totalItems }) }}
-          </div>
-        </div>
-      </div>
+        <span class="flex-1">{{ t("menu.categoryPanel.allItems") }}</span>
+        <span class="tabular-nums">{{ totalItems }}</span>
+      </button>
 
-      <!-- Draggable category list -->
       <VueDraggable
         v-model="localCategories"
         handle=".drag-handle"
@@ -98,108 +80,76 @@
         <div
           v-for="category in localCategories"
           :key="category.id"
-          :class="[
-            'flex items-center gap-3 px-5 py-3.5 cursor-pointer transition-colors relative group',
-            selectedCategoryId === category.id
-              ? 'bg-ios-primary/[0.06]'
-              : 'hover:bg-ios-primary/[0.03]',
-          ]"
+          class="flex items-center"
           data-testid="category-row"
           :data-category-id="category.id"
           :data-hidden="isHidden(category) ? 'true' : 'false'"
-          @click="emit('select', category.id)"
         >
-          <!-- Active indicator bar -->
-          <div
-            v-if="selectedCategoryId === category.id"
-            class="absolute left-0 top-2 bottom-2 w-[3px] bg-ios-primary rounded-r"
-          />
-
-          <!-- Drag handle (visible on hover) -->
-          <div
-            class="drag-handle w-4 flex-shrink-0 cursor-grab opacity-0 group-hover:opacity-100 transition-opacity text-ios-tertiary"
+          <span
+            class="drag-handle flex shrink-0 cursor-grab text-ios-tertiary"
+            aria-hidden="true"
           >
-            <svg viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4">
-              <circle cx="9" cy="6" r="1.5" />
-              <circle cx="15" cy="6" r="1.5" />
-              <circle cx="9" cy="12" r="1.5" />
-              <circle cx="15" cy="12" r="1.5" />
-              <circle cx="9" cy="18" r="1.5" />
-              <circle cx="15" cy="18" r="1.5" />
-            </svg>
-          </div>
-
-          <!-- Category info -->
-          <div
-            :class="[
-              'flex-1 min-w-0 transition-opacity duration-200',
-              isHidden(category) ? 'opacity-50' : '',
-            ]"
+            <Bars3Icon class="h-4 w-4" />
+          </span>
+          <button
+            type="button"
+            class="ui-nav-item min-w-0 flex-1 !gap-2 !px-2"
+            :aria-current="
+              selectedCategoryId === category.id ? 'page' : undefined
+            "
+            @click="emit('select', category.id)"
           >
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span
-                :class="[
-                  'text-sm font-semibold',
-                  selectedCategoryId === category.id
-                    ? 'text-ios-primary'
-                    : 'text-ios-text',
-                ]"
-              >
-                {{ category.name }}
-              </span>
-              <span
-                class="text-[11px] font-medium text-ios-secondary bg-ios-bg px-1.5 py-px rounded-full"
-              >
-                {{ getItemsInCategory(category.id).length }}
-              </span>
-              <!-- A hidden category is still listed here on purpose: it used to
-                   disappear from the owner's own dashboard along with all of its
-                   items, leaving no way to un-hide it (#83). -->
+            <span class="min-w-0 flex-1">
+              <span class="block break-words">{{ category.name }}</span>
+              <!-- A hidden category stays listed, or it could never be shown again (#83). -->
               <span
                 v-if="isHidden(category)"
                 data-testid="category-hidden-badge"
-                class="inline-flex items-center gap-1 text-[11px] font-semibold text-ios-orange-deep bg-ios-orange-soft px-2 py-px rounded-full"
+                class="block text-xs font-normal text-ios-orange"
               >
-                <EyeSlashIcon class="h-3 w-3" />
                 {{ t("menu.categoryPanel.hidden") }}
+                <span class="sr-only">{{
+                  t("menu.categoryPanel.hiddenHint")
+                }}</span>
               </span>
-            </div>
-            <div class="text-xs text-ios-secondary mt-0.5">
-              {{ getCategoryMeta(category) }}
-            </div>
-          </div>
-
-          <!-- Hover actions -->
-          <div
-            :class="[
-              'flex gap-1 transition-opacity focus-within:opacity-100',
-              compact ? '' : 'opacity-0 group-hover:opacity-100',
-            ]"
+              <span
+                v-else-if="soldOutCount(category.id)"
+                class="block text-xs font-normal text-ios-secondary"
+              >
+                {{
+                  t("menu.categoryPanel.soldOutCount", {
+                    count: soldOutCount(category.id),
+                  })
+                }}
+              </span>
+            </span>
+            <span class="tabular-nums">
+              {{ getItemsInCategory(category.id).length }}
+            </span>
+          </button>
+          <button
+            type="button"
+            class="btn-ghost btn-icon"
+            :data-testid="`admin-category-edit-${category.id}`"
+            :title="t('common.edit')"
+            :aria-label="t('common.edit')"
+            @click="emit('edit-category', category)"
           >
-            <button
-              :class="[actionBtn, 'hover:bg-black/5 hover:text-ios-text']"
-              :data-testid="`admin-category-edit-${category.id}`"
-              :title="t('common.edit')"
-              :aria-label="t('common.edit')"
-              @click.stop="emit('edit-category', category)"
-            >
-              <PencilIcon class="h-3.5 w-3.5" />
-            </button>
-            <button
-              :class="[actionBtn, 'hover:bg-ios-red-soft hover:text-ios-error']"
-              :data-testid="`admin-category-delete-${category.id}`"
-              :title="t('common.delete')"
-              :aria-label="t('common.delete')"
-              @click.stop="emit('delete-category', category)"
-            >
-              <TrashIcon class="h-3.5 w-3.5" />
-            </button>
-          </div>
+            <PencilIcon class="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            class="btn-ghost btn-icon"
+            :data-testid="`admin-category-delete-${category.id}`"
+            :title="t('common.delete')"
+            :aria-label="t('common.delete')"
+            @click="emit('delete-category', category)"
+          >
+            <TrashIcon class="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
       </VueDraggable>
     </div>
-
-    <!-- Category edit form is rendered as a modal by MenuView -->
   </div>
 </template>
 
@@ -211,10 +161,10 @@ import {
   PlusIcon,
   PencilIcon,
   TrashIcon,
-  Squares2X2Icon,
+  Bars3Icon,
   Cog6ToothIcon,
-  EyeSlashIcon,
 } from "@heroicons/vue/24/outline";
+import { isOrderable } from "./availability";
 import type {
   CategoryData,
   MenuItemData,
@@ -224,7 +174,8 @@ const { t } = useI18n();
 
 const props = defineProps<{
   categories: CategoryData[];
-  menuItems: MenuItemData[];
+  /** Null while the menu is unknown: a count of 0 would be a claim. */
+  menuItems: MenuItemData[] | null;
   selectedCategoryId: number | null;
   compact?: boolean;
 }>();
@@ -239,17 +190,6 @@ const emit = defineEmits<{
 
 const managing = ref(false);
 
-const chipClass = (active: boolean) => [
-  "shrink-0 min-h-11 rounded-full px-4 text-[14px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-primary",
-  active
-    ? "bg-ios-primary text-white"
-    : "bg-white text-ios-text shadow-[0_1px_6px_rgba(0,0,0,0.06)]",
-];
-
-// 44px hit area on touch (Apple HIG), the old 28px square from lg up.
-const actionBtn =
-  "w-11 h-11 lg:w-7 lg:h-7 flex items-center justify-center rounded-lg text-ios-secondary transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-primary";
-
 // Local writable copy for VueDraggable v-model (props are readonly)
 const localCategories = ref<CategoryData[]>([]);
 watch(
@@ -260,10 +200,12 @@ watch(
   { immediate: true, deep: true },
 );
 
-const totalItems = computed(() => props.menuItems.length);
+const totalItems = computed(() => props.menuItems?.length);
 
 const getItemsInCategory = (categoryId: number) => {
-  return props.menuItems.filter((item) => item.categoryId === categoryId);
+  return (props.menuItems ?? []).filter(
+    (item) => item.categoryId === categoryId,
+  );
 };
 
 /**
@@ -275,15 +217,8 @@ const getItemsInCategory = (categoryId: number) => {
 const isHidden = (category: CategoryData) =>
   category.isVisible === false || category.isActive === false;
 
-const getCategoryMeta = (category: CategoryData) => {
-  if (isHidden(category)) return t("menu.categoryPanel.hiddenHint");
-  const items = getItemsInCategory(category.id);
-  if (items.length === 0) return t("menu.categoryPanel.noItems");
-  const available = items.filter((i) => i.isAvailable).length;
-  if (available === items.length) return t("menu.categoryPanel.allAvailable");
-  const unavailable = items.length - available;
-  return t("menu.categoryPanel.mixedStatus", { available, unavailable });
-};
+const soldOutCount = (categoryId: number) =>
+  getItemsInCategory(categoryId).filter((item) => !isOrderable(item)).length;
 
 // Called after drag-and-drop ends — emit the new order
 const handleReorder = () => {

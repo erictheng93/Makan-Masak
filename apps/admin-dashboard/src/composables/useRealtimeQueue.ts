@@ -1,4 +1,4 @@
-import { ref, onMounted, onUnmounted } from "vue";
+import { computed, ref, onMounted, onUnmounted } from "vue";
 import { useRealtime, type RealtimeMessage } from "@/services/realtimeService";
 import { useAuthStore } from "@/stores/auth";
 import { RealtimeEventType } from "@makanmasak/shared-types";
@@ -90,7 +90,7 @@ export function useRealtimeQueue() {
   const authStore = useAuthStore();
 
   // 響應式狀態
-  const isConnected = ref(false);
+  const isConnected = computed(() => connectionStatus.value === "connected");
   const queueUpdates = ref<RealtimeQueueUpdate[]>([]);
   const tableUpdates = ref<RealtimeTableUpdate[]>([]);
   const subscriptionIds = ref<string[]>([]);
@@ -257,7 +257,7 @@ export function useRealtimeQueue() {
 
   // 開始監聽候位相關事件
   const startListening = () => {
-    if (!authStore.user?.restaurantId) {
+    if (!authStore.restaurantId) {
       console.warn(
         "No restaurant ID found, cannot start realtime queue listening",
       );
@@ -275,7 +275,7 @@ export function useRealtimeQueue() {
     const queueSubId = subscribe(
       queueEventTypes,
       handleQueueUpdate,
-      authStore.user.restaurantId.toString(),
+      authStore.restaurantId.toString(),
     );
 
     // 訂閱桌位相關事件
@@ -284,7 +284,7 @@ export function useRealtimeQueue() {
     const tableSubId = subscribe(
       tableEventTypes,
       handleTableUpdate,
-      authStore.user.restaurantId.toString(),
+      authStore.restaurantId.toString(),
     );
 
     subscriptionIds.value = [queueSubId, tableSubId];
@@ -384,36 +384,26 @@ export function useRealtimeQueue() {
       const permission = await Notification.requestPermission();
       return permission === "granted";
     }
-    return Notification.permission === "granted";
+    return "Notification" in window && Notification.permission === "granted";
   };
 
   // 生命週期管理
+  let unmounted = false;
   onMounted(async () => {
     // 確保已連接到實時服務
     if (connectionStatus.value !== "connected") {
-      await connect(authStore.user?.restaurantId?.toString());
+      await connect(authStore.restaurantId?.toString());
     }
 
     // 請求通知權限
     await requestNotificationPermission();
 
     // 開始監聽
-    startListening();
-
-    // 監聽連接狀態變化
-    const checkConnection = () => {
-      isConnected.value = connectionStatus.value === "connected";
-    };
-
-    checkConnection();
-    const connectionChecker = setInterval(checkConnection, 1000);
-
-    onUnmounted(() => {
-      clearInterval(connectionChecker);
-    });
+    if (!unmounted) startListening();
   });
 
   onUnmounted(() => {
+    unmounted = true;
     stopListening();
   });
 

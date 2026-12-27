@@ -1,6 +1,8 @@
 import { computed, ref } from "vue";
 import { defineStore } from "pinia";
-import { z } from "zod";
+import * as z from "zod/mini";
+import { CartItemSchema } from "./customizations-schema";
+import { cartLineId, cartUnitPrice } from "@/utils/cart-line";
 import type {
   CartItem,
   MenuItem,
@@ -10,38 +12,22 @@ import type {
 const STORAGE_KEY = "makanmakan_market_carts_v1";
 const CART_TTL_MS = 2 * 60 * 60 * 1000;
 
-const MenuItemSchema = z
-  .object({
-    id: z.number().int().positive(),
-    name: z.string().min(1).max(200),
-    price: z.number().min(0),
-  })
-  .loose();
-
-const CartItemSchema = z
-  .object({
-    id: z.string().min(1).max(500),
-    menuItem: MenuItemSchema,
-    quantity: z.number().int().min(1).max(100),
-    customizations: z.unknown().optional(),
-    notes: z.string().max(500).optional(),
-    price: z.number().min(0),
-    totalPrice: z.number().min(0),
-  })
-  .loose();
+const MarketCartItemSchema = z.extend(CartItemSchema, {
+  customizations: z.optional(z.unknown()),
+});
 
 const MarketCartVendorSchema = z.object({
-  restaurantId: z.string().min(1),
-  name: z.string().min(1).max(200),
-  items: z.array(CartItemSchema).max(100),
-  currency: z.string().max(8).optional(),
+  restaurantId: z.string().check(z.minLength(1)),
+  name: z.string().check(z.minLength(1), z.maxLength(200)),
+  items: z.array(MarketCartItemSchema).check(z.maxLength(100)),
+  currency: z.optional(z.string().check(z.maxLength(8))),
 });
 
 const MarketCartSchema = z.object({
-  marketSlug: z.string().min(1).max(120),
-  marketName: z.string().min(1).max(200),
-  vendors: z.array(MarketCartVendorSchema).max(100),
-  updatedAt: z.number().int().positive(),
+  marketSlug: z.string().check(z.minLength(1), z.maxLength(120)),
+  marketName: z.string().check(z.minLength(1), z.maxLength(200)),
+  vendors: z.array(MarketCartVendorSchema).check(z.maxLength(100)),
+  updatedAt: z.int().check(z.positive()),
 });
 
 const MarketCartsSchema = z.record(z.string(), MarketCartSchema);
@@ -97,12 +83,8 @@ export const useMarketCartStore = defineStore("marketCart", () => {
   function addItem(input: AddMarketCartItemInput) {
     const cart = ensureCart(input.marketSlug, input.marketName);
     const vendor = ensureVendor(cart, input.restaurantId, input.restaurantName);
-    const unitPrice = calculatePrice(input.item, input.customizations);
-    const id = generateCartItemId(
-      input.item.id,
-      input.customizations,
-      input.notes,
-    );
+    const unitPrice = cartUnitPrice(input.item, input.customizations);
+    const id = cartLineId(input.item.id, input.customizations, input.notes);
     const existingItem = vendor.items.find((item) => item.id === id);
 
     if (existingItem) {
@@ -278,58 +260,6 @@ export const useMarketCartStore = defineStore("marketCart", () => {
     } catch (error) {
       console.warn("保存市場購物籃失敗:", error);
     }
-  }
-
-  function calculatePrice(
-    menuItem: MenuItem,
-    customizations?: SelectedCustomizations,
-  ) {
-    let price = menuItem.price;
-    if (!customizations) return price;
-
-    if (customizations.size) {
-      price += customizations.size.priceAdjustment || 0;
-    }
-    for (const option of customizations.options ?? []) {
-      price += option.priceAdjustment || 0;
-    }
-    for (const addOn of customizations.addOns ?? []) {
-      price += addOn.unitPrice;
-    }
-    return Math.max(0, price);
-  }
-
-  function generateCartItemId(
-    menuItemId: number,
-    customizations?: SelectedCustomizations,
-    notes?: string,
-  ) {
-    const parts = [String(menuItemId)];
-
-    if (customizations?.size) {
-      parts.push(`size:${customizations.size.id}`);
-    }
-    if (customizations?.options?.length) {
-      parts.push(
-        `options:${customizations.options
-          .map((option) => option.choiceId)
-          .sort()
-          .join(",")}`,
-      );
-    }
-    if (customizations?.addOns?.length) {
-      parts.push(
-        `addons:${customizations.addOns
-          .map((addOn) => addOn.id)
-          .sort()
-          .join(",")}`,
-      );
-    }
-    if (notes?.trim()) {
-      parts.push(`notes:${notes.trim()}`);
-    }
-
-    return parts.join("|");
   }
 
   return {

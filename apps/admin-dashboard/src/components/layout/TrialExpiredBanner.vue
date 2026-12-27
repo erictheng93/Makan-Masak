@@ -1,11 +1,13 @@
 <template>
   <div
     v-if="visible"
-    class="mx-4 mt-4 flex items-center justify-between gap-3 rounded-2xl bg-ios-orange-soft px-5 py-3 text-sm text-ios-orange-deep"
+    class="mx-4 mt-2 sm:mx-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-ios-orange-soft px-5 py-3 text-sm text-ios-orange-deep"
     data-testid="trial-expired-banner"
   >
-    <span>{{ t("billing.trialExpiredBanner") }}</span>
-    <div class="flex shrink-0 items-center gap-2">
+    <span class="min-w-0 flex-1 basis-72">
+      {{ t("billing.trialExpiredBanner") }}
+    </span>
+    <div class="ml-auto flex shrink-0 items-center gap-2">
       <a
         :href="plansGuideUrl(locale, 'trial')"
         target="_blank"
@@ -17,23 +19,24 @@
       </a>
       <router-link
         :to="{ name: 'Billing', hash: '#plans' }"
-        class="rounded-full bg-ios-orange px-4 py-1.5 font-medium text-white"
+        class="btn-primary"
       >
         {{ t("billing.trialExpiredAction") }}
       </router-link>
       <button
         type="button"
-        class="rounded-full px-3 py-1.5 font-medium"
+        class="btn-ghost btn-icon"
         :aria-label="t('common.close')"
         @click="dismissed = true"
       >
-        ✕
+        <X class="h-4 w-4" />
       </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { X } from "lucide-vue-next";
 import { computed, ref } from "vue";
 import { useModuleAccess } from "@makanmasak/shared/composables/useModuleAccess";
 import { useI18n } from "@/i18n";

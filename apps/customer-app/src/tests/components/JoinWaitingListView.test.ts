@@ -31,6 +31,12 @@ vi.mock("@/services/waitingListApi", () => ({
   },
 }));
 
+vi.mock("@/services/menuApi", () => ({
+  menuApi: {
+    getRestaurant: vi.fn(async () => ({ name: "Demo Noodles" })),
+  },
+}));
+
 // Enrollment is member-only; guests are covered in web-push-unavailable.test.ts.
 vi.mock("@/services/customerAccessToken", () => ({
   hasCustomerAccessToken: () => true,
@@ -259,5 +265,64 @@ describe("JoinWaitingListView", () => {
 
     expect(wrapper.text()).toContain("waitingList.errors.rateLimited");
     expect(routerMocks.push).not.toHaveBeenCalled();
+  });
+
+  it("names the shop on the bar", async () => {
+    const wrapper = mount(JoinWaitingListView, {
+      props: { restaurantId: "restaurant-1" },
+    });
+    await flushPromises();
+    expect(wrapper.text()).toContain("Demo Noodles");
+  });
+
+  it("marks each wrong field, goes to the first one and sends nothing", async () => {
+    const wrapper = mount(JoinWaitingListView, {
+      props: { restaurantId: "restaurant-1" },
+      attachTo: document.body,
+    });
+    try {
+      await wrapper.get('[data-testid="customer-phone-input"]').setValue("123");
+      await wrapper.get("form").trigger("submit");
+      await flushPromises();
+
+      const name = wrapper.get('[data-testid="customer-name-input"]');
+      expect(name.attributes("aria-invalid")).toBe("true");
+      expect(
+        wrapper
+          .get('[data-testid="customer-phone-input"]')
+          .attributes("aria-invalid"),
+      ).toBe("true");
+      expect(document.activeElement).toBe(name.element);
+      expect(wrapper.text()).toContain("waitingList.errors.nameRequired");
+      expect(wrapper.text()).toContain("waitingList.errors.invalidPhone");
+      expect(waitingListApi.join).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("takes the party size in one tap and keeps notes folded until asked", async () => {
+    vi.mocked(waitingListApi.join).mockResolvedValue(buildTicket());
+    const wrapper = mount(JoinWaitingListView, {
+      props: { restaurantId: "restaurant-1" },
+    });
+    expect(wrapper.find('[data-testid="notes-input"]').exists()).toBe(false);
+    await wrapper.get('[data-testid="party-size-3"]').trigger("click");
+    await wrapper.get('[data-testid="notes-toggle"]').trigger("click");
+    await wrapper.get('[data-testid="notes-input"]').setValue("Booster seat");
+    await wrapper.get('[data-testid="customer-name-input"]').setValue("Ada");
+    await wrapper
+      .get('[data-testid="customer-phone-input"]')
+      .setValue("0912-345 678");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(waitingListApi.join).toHaveBeenCalledWith(
+      expect.objectContaining({
+        partySize: 3,
+        customerPhone: "0912345678",
+        notes: "Booster seat",
+      }),
+    );
   });
 });

@@ -261,7 +261,6 @@ describe("KitchenService", () => {
             status: "pending",
             notes: "less spicy",
             priority: "normal",
-            estimatedTime: 15,
           },
         ],
       }),
@@ -452,13 +451,53 @@ describe("KitchenService", () => {
 
     expect(serviceMocks.updateOrderStatus).toHaveBeenCalledWith(
       "order-101",
-      { status: "preparing" },
+      { status: "preparing", keepItemStatuses: true },
       "user-22",
       undefined,
       undefined,
       prefetchedOrder,
     );
     expect(result.orderStatus).toBe("preparing");
+  });
+
+  it("reports a dish's own preparation time and omits an unknown one", async () => {
+    serviceMocks.getOrders.mockResolvedValue({
+      orders: [
+        order({
+          items: [
+            { id: 1, quantity: 1, menuItem: { name: "A", preparationTime: 8 } },
+            { id: 2, quantity: 1, menuItem: { name: "B" } },
+          ],
+        }),
+      ],
+    });
+
+    const result = await createService().getKitchenOrders("restaurant-1", "u");
+
+    expect(result.pending[0].items[0].estimatedTime).toBe(8);
+    expect(result.pending[0].items[1]).not.toHaveProperty("estimatedTime");
+  });
+
+  it("does not let a cancelled line keep an order from becoming ready", async () => {
+    serviceMocks.getOrder.mockResolvedValue(
+      order({
+        status: "preparing",
+        items: [
+          { id: 501, status: "ready" },
+          { id: 502, status: "cancelled" },
+        ],
+      }),
+    );
+
+    const result = await createService().updateOrderItemStatus(
+      "restaurant-1",
+      "order-101",
+      501,
+      { status: "ready" },
+      "user-22",
+    );
+
+    expect(result.orderStatus).toBe("ready");
   });
 
   it("moves a preparing order to ready only after every item is ready", async () => {
@@ -489,7 +528,7 @@ describe("KitchenService", () => {
 
     expect(serviceMocks.updateOrderStatus).toHaveBeenCalledWith(
       "order-101",
-      { status: "ready" },
+      { status: "ready", keepItemStatuses: true },
       "user-22",
       undefined,
       { userId: "user-22", userRole: 3, userRestaurantId: "restaurant-1" },

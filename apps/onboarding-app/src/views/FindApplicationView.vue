@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { RouterLink } from "vue-router";
-import { EnvelopeIcon } from "@heroicons/vue/24/outline";
 import { ApiError, onboardingApi } from "@/services/api";
 import { useI18n } from "@/i18n";
 import { isValidEmail } from "@/utils/email";
@@ -37,80 +36,71 @@ async function submit() {
 
 <template>
   <div
-    class="onboarding-page ui-page mx-auto max-w-xl"
+    class="ui-page mx-auto max-w-md"
     data-testid="onboarding-find-application"
   >
-    <div class="card">
-      <div
-        class="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-primary-100"
-      >
-        <EnvelopeIcon class="h-9 w-9 text-primary-500" />
-      </div>
-      <h1 class="mb-2 text-center text-2xl font-bold text-gray-900">
-        {{ t("findApplication.title") }}
-      </h1>
+    <header class="ui-page-heading">
+      <h1>{{ t("findApplication.title") }}</h1>
+      <p>{{ t("findApplication.subtitle") }}</p>
+    </header>
 
-      <p
-        v-if="sent"
-        class="mb-6 text-center text-gray-700"
-        role="status"
-        data-testid="find-application-sent"
-      >
-        {{ t("findApplication.sent") }}
-      </p>
+    <p
+      v-if="sent"
+      class="ui-panel p-4 text-sm sm:p-6"
+      role="status"
+      data-testid="find-application-sent"
+    >
+      {{ t("findApplication.sent") }}
+    </p>
 
-      <form v-else class="space-y-4" novalidate @submit.prevent="submit">
-        <p class="text-center text-gray-600">
-          {{ t("findApplication.subtitle") }}
+    <form
+      v-else
+      class="ui-panel space-y-4 p-4 sm:p-6"
+      novalidate
+      @submit.prevent="submit"
+    >
+      <div>
+        <label for="find-application-email" class="label">
+          {{ t("findApplication.emailLabel") }}
+        </label>
+        <input
+          id="find-application-email"
+          v-model="email"
+          type="email"
+          autocomplete="email"
+          class="input"
+          data-testid="find-application-email"
+          :aria-invalid="error ? 'true' : undefined"
+          :aria-describedby="error ? 'find-application-error' : undefined"
+        />
+        <p
+          v-if="error"
+          id="find-application-error"
+          class="ui-field-error"
+          role="alert"
+        >
+          {{ error }}
         </p>
-        <div>
-          <label
-            for="find-application-email"
-            class="mb-1 block text-sm font-medium text-gray-700"
-          >
-            {{ t("findApplication.emailLabel") }}
-          </label>
-          <input
-            id="find-application-email"
-            v-model="email"
-            type="email"
-            autocomplete="email"
-            class="input"
-            data-testid="find-application-email"
-            :aria-invalid="error ? 'true' : undefined"
-            :aria-describedby="error ? 'find-application-error' : undefined"
-          />
-          <p
-            v-if="error"
-            id="find-application-error"
-            class="mt-1 text-sm text-red-600"
-            role="alert"
-          >
-            {{ error }}
-          </p>
-        </div>
-        <button
-          type="submit"
-          class="btn btn-primary w-full"
-          :disabled="isSending"
-          data-testid="find-application-submit"
-        >
-          {{
-            isSending
-              ? t("findApplication.submitting")
-              : t("findApplication.submit")
-          }}
-        </button>
-      </form>
-
-      <div class="mt-6 text-center">
-        <RouterLink
-          to="/"
-          class="btn btn-secondary text-sm font-medium text-primary-700"
-        >
-          {{ t("findApplication.backHome") }}
-        </RouterLink>
       </div>
-    </div>
+      <button
+        type="submit"
+        class="btn-primary w-full"
+        :disabled="isSending"
+        data-testid="find-application-submit"
+      >
+        {{
+          isSending
+            ? t("findApplication.submitting")
+            : t("findApplication.submit")
+        }}
+      </button>
+    </form>
+
+    <RouterLink
+      to="/"
+      class="ui-link inline-flex min-h-11 items-center self-center"
+    >
+      {{ t("findApplication.backHome") }}
+    </RouterLink>
   </div>
 </template>

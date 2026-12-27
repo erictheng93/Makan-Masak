@@ -13,9 +13,14 @@ const OUT_DIR = fileURLToPath(
   new URL("../../apps/onboarding-app/public/tour/", import.meta.url),
 );
 const API = "http://localhost:8787/api/v1";
-const CUSTOMER = "http://localhost:3000";
-const KITCHEN = "http://localhost:3002";
-const ADMIN = "http://localhost:3001";
+const {
+  CUSTOMER_PORT = 3000,
+  ADMIN_PORT = 3001,
+  KITCHEN_PORT = 3002,
+} = process.env;
+const CUSTOMER = `http://localhost:${CUSTOMER_PORT}`;
+const KITCHEN = `http://localhost:${KITCHEN_PORT}`;
+const ADMIN = `http://localhost:${ADMIN_PORT}`;
 const RESTAURANT_ID = "019469a0-0099-7000-8000-000000000099";
 
 // The seeded menu image URLs point here.
@@ -43,7 +48,7 @@ if (process.argv.includes("--serve-photos")) {
   await new Promise(() => {});
 }
 
-// Toasts ("已加入 …") stack over the top of every customer screen.
+// A late toast must not cover a screen.
 const HIDE_TOASTS = ".Vue-Toastification__container{display:none!important}";
 
 async function api(path, { token, method = "GET", body, headers = {} } = {}) {
@@ -82,18 +87,19 @@ async function login(username, password, system) {
 }
 
 // Table orders, so kitchen tickets carry a table number instead of "No Table".
-async function placeTableOrder(tableId, items, guestName) {
-  const data = await api("/guest-orders", {
+// Taken by staff: a guest would have to show the table's signed QR code.
+function placeTableOrder(token, tableId, items, customerName) {
+  return api("/orders", {
+    token,
     method: "POST",
     body: {
       restaurantId: RESTAURANT_ID,
       orderType: "table",
       tableId,
       items: items.map(([menuItemId, quantity]) => ({ menuItemId, quantity })),
-      guestName,
+      customerName,
     },
   });
-  return data.order;
 }
 
 async function advance(orderId, token, ...statuses) {
@@ -187,7 +193,7 @@ try {
     ],
   ];
   for (const [tableId, items] of served) {
-    const order = await placeTableOrder(tableId, items, "客人");
+    const order = await placeTableOrder(ownerToken, tableId, items, "客人");
     await advance(
       order.id,
       ownerToken,
@@ -249,7 +255,7 @@ try {
     ],
   ];
   for (const [tableId, items, guest, statuses] of rush) {
-    const order = await placeTableOrder(tableId, items, guest);
+    const order = await placeTableOrder(ownerToken, tableId, items, guest);
     await advance(order.id, ownerToken, ...statuses);
   }
 
@@ -264,31 +270,19 @@ try {
     `${CUSTOMER}/restaurant/${RESTAURANT_ID}/shop/menu?fulfillmentType=takeaway`,
     { waitUntil: "networkidle" },
   );
-  for (const name of ["紅燒牛肉麵", "鮮肉小籠包", "珍珠奶茶"]) {
-    await customer
-      .locator("div", { has: customer.getByText(name, { exact: true }) })
-      .filter({ has: customer.getByRole("button", { name: "加入" }) })
-      .last()
-      .getByRole("button", { name: "加入" })
-      .click();
-    await customer.waitForTimeout(300);
+  // Pearl milk tea, soup dumplings, beef noodles: the first featured dish last,
+  // so the row of featured dishes ends up back at its start.
+  for (const id of [9508, 9505, 9501]) {
+    await customer.getByTestId(`menu-item-add-${id}`).first().click();
   }
-  // Frame the featured dishes; the top of the page is header and search.
-  await customer.evaluate(() => {
-    document.documentElement.style.scrollBehavior = "auto";
-    const heading = [...document.querySelectorAll("h2,h3")].find((el) =>
-      el.textContent.includes("推薦菜品"),
-    );
-    window.scrollTo(
-      0,
-      heading.getBoundingClientRect().top + window.scrollY - 124,
-    );
-  });
+  await customer.evaluate(() =>
+    window.scrollTo({ top: 0, behavior: "instant" }),
+  );
   await shoot(customer, "1-order");
 
   // 3. The same order, a minute later, on the customer's phone.
-  await customer.getByText("查看購物車").click();
-  await customer.getByRole("button", { name: "確認訂單" }).click();
+  await customer.getByTestId("cart-btn").click();
+  await customer.getByTestId("submit-order-btn").click();
   await customer.waitForURL(/\/shop\/order\//);
   const orderId = customer.url().match(/\/shop\/order\/([^/?]+)/)[1];
   await advance(orderId, ownerToken, "confirmed", "preparing");
@@ -326,11 +320,7 @@ try {
   await admin.waitForURL(/\/dashboard/);
   await admin.waitForLoadState("networkidle");
   // The first-run checklist would fill the top half of the shot.
-  await admin
-    .locator("div", { has: admin.getByText("完成店家設定", { exact: true }) })
-    .getByRole("button", { name: "關閉" })
-    .last()
-    .click();
+  await admin.getByTestId("setup-checklist-dismiss").click();
   // Wait out "重新連線中" so the header shows the live connection.
   await admin
     .getByText("即時連線", { exact: true })

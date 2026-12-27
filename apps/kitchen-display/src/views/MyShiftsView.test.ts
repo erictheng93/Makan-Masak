@@ -6,6 +6,7 @@ import {
   DOMWrapper,
   enableAutoUnmount,
 } from "@vue/test-utils";
+import { createPinia } from "pinia";
 import {
   afterEach,
   beforeAll,
@@ -210,6 +211,11 @@ describe("MyShiftsView (kitchen display)", () => {
     expect(failed.find('[data-testid="my-shifts-error"]').text()).toContain(
       "errorPresentation.permissionDenied",
     );
+    // Nothing is known yet, so nothing may claim to be empty.
+    expect(failed.find('[data-testid="my-shifts-empty"]').exists()).toBe(false);
+    expect(failed.find('[data-testid="my-requests-empty"]').exists()).toBe(
+      false,
+    );
   });
 
   it("hides the button on a shift that already has a pending request", async () => {
@@ -241,20 +247,7 @@ describe("MyShiftsView (kitchen display)", () => {
 describe("KitchenHeader entry point", () => {
   it("carries the button that reaches the swap page", async () => {
     const wrapper = mount(KitchenHeader, {
-      props: {
-        restaurantName: "阿嬤的店",
-        currentTime: new Date("2026-09-05T10:00:00Z"),
-        stats: {
-          pendingCount: 0,
-          preparingCount: 0,
-          readyCount: 0,
-          completedToday: 0,
-          averageCookingTime: 0,
-          averageWaitingTime: 0,
-          efficiency: 0,
-          urgentOrders: 0,
-        },
-      },
+      global: { plugins: [createPinia()] },
     });
 
     await wrapper.find('[data-testid="open-my-shifts"]').trigger("click");
@@ -264,7 +257,7 @@ describe("KitchenHeader entry point", () => {
   });
 });
 
-it("names the swap dialog, focuses a non-input heading, dismisses with Escape and restores focus", async () => {
+it("names the swap dialog, focuses no text field (no tablet keyboard), dismisses with Escape and restores focus", async () => {
   const wrapper = mount(MyShiftsView, { attachTo: document.body });
   await flushPromises();
   const trigger = wrapper.get('[data-testid="request-swap-button"]');
@@ -275,7 +268,9 @@ it("names the swap dialog, focuses a non-input heading, dismisses with Escape an
   const dialog = body.get('[role="dialog"]');
   expect(dialog.attributes("aria-modal")).toBe("true");
   expect(dialog.attributes("aria-labelledby")).toBeTruthy();
-  expect(document.activeElement).toBe(dialog.get("h2").element);
+  // AppDialog starts on the first control, which here is a choice button.
+  expect(dialog.element.contains(document.activeElement)).toBe(true);
+  expect(document.activeElement?.tagName).toBe("BUTTON");
   await dialog.trigger("keydown", { key: "Escape" });
   await flushPromises();
   expect(body.find('[role="dialog"]').exists()).toBe(false);

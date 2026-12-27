@@ -9,7 +9,7 @@ import {
 const ADMIN_URL = process.env.SMOKE_ADMIN_URL || "http://localhost:3001";
 
 const LABELS = {
-  heading: /Order List/i,
+  heading: "Orders",
   searchPlaceholder: /Search order number or customer/i,
   refreshButton: /Refresh/i,
   noDataTitle: /No Orders/i,
@@ -442,31 +442,43 @@ async function openOwnerOrders(page: Page, ctx: OwnerContext) {
 
 async function waitForOrdersReady(page: Page) {
   await expect(
-    page.getByRole("heading", { name: LABELS.heading }),
+    page.getByRole("heading", { name: LABELS.heading, exact: true }),
   ).toBeVisible();
   await expect(page.getByPlaceholder(LABELS.searchPlaceholder)).toBeVisible();
   await expect(
     page.getByRole("button", { name: LABELS.refreshButton }),
   ).toBeVisible();
-  await expect(page.getByRole("combobox")).toHaveCount(3);
-  await expect(
-    page.getByRole("heading", { name: LABELS.pending }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: LABELS.inProgress }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: LABELS.completed }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: LABELS.cancelled }),
-  ).toBeVisible();
+  for (const name of ["status", "type", "source"] as const) {
+    await expect(orderFilter(page, name)).toBeVisible();
+  }
+  for (const label of [
+    LABELS.pending,
+    LABELS.inProgress,
+    LABELS.completed,
+    LABELS.cancelled,
+  ]) {
+    await expect(orderStat(page, label)).toBeVisible();
+  }
 }
 
+function orderFilter(page: Page, name: "status" | "type" | "source") {
+  return page.getByTestId(`admin-orders-${name}-filter`);
+}
+
+/** The figure under one label of the strip above the list. */
+function orderStat(page: Page, label: RegExp) {
+  return page
+    .getByTestId("admin-orders-stats")
+    .locator("div", { has: page.locator("dt", { hasText: label }) })
+    .locator("dd");
+}
+
+// The phone layout: one list item per order.
 function orderCards(page: Page) {
-  return page.locator(
-    "div.lg\\:hidden div.border.border-gray-200.rounded-lg.p-4",
-  );
+  return page
+    .getByTestId("admin-orders-page")
+    .getByRole("listitem")
+    .filter({ has: page.locator('[data-testid^="admin-order-view-"]') });
 }
 
 function orderCardByNumber(page: Page, orderNumber: string) {
@@ -474,30 +486,23 @@ function orderCardByNumber(page: Page, orderNumber: string) {
 }
 
 function orderCardByNumberText(page: Page, orderNumber: string) {
-  return orderCards(page)
-    .filter({ hasText: orderNumber })
-    .locator("span", { hasText: orderNumber })
-    .first();
-}
-
-function orderCardsLoadingText(page: Page, phrase: string | RegExp) {
-  return page.locator("h3", { hasText: phrase }).first();
+  return orderCards(page).getByRole("button", {
+    name: orderNumber,
+    exact: true,
+  });
 }
 
 function getDetailModal(page: Page) {
-  return page.locator("div.relative.bg-white.rounded-lg.shadow-xl.max-w-2xl");
+  return page.getByRole("dialog", { name: LABELS.detail });
 }
 
 async function closeOrderDetailModal(detailModal: Locator) {
-  const closeButton = detailModal.getByRole("button").first();
-  await closeButton.click();
+  await detailModal.getByRole("button", { name: "Close" }).click();
   await expect(detailModal).toBeHidden();
 }
 
 async function openOrderDetail(page: Page, orderNumber: string) {
-  const target = orderCardByNumber(page, orderNumber);
-  await expect(target).toBeVisible();
-  await target.getByRole("button", { name: /View/i }).click();
+  await orderCardByNumberText(page, orderNumber).click();
 }
 
 test.describe("Smoke: owner order management workflows (owner role)", () => {
@@ -533,21 +538,16 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
     await waitForOrdersReady(page);
     await expect.poll(() => mocks.stats.orderStats).toBeGreaterThan(0);
 
-    const kpis = page.getByTestId("admin-orders-stats");
-    const kpiValue = (name: RegExp) =>
-      kpis
-        .getByRole("heading", { name })
-        .locator("xpath=following-sibling::p[1]");
-    await expect(kpiValue(LABELS.pending)).toHaveText(
+    await expect(orderStat(page, LABELS.pending)).toHaveText(
       String(defaultOrderStats.pendingOrders),
     );
-    await expect(kpiValue(LABELS.inProgress)).toHaveText(
+    await expect(orderStat(page, LABELS.inProgress)).toHaveText(
       String(defaultOrderStats.preparingOrders),
     );
-    await expect(kpiValue(LABELS.completed)).toHaveText(
+    await expect(orderStat(page, LABELS.completed)).toHaveText(
       String(defaultOrderStats.completedOrders),
     );
-    await expect(kpiValue(LABELS.cancelled)).toHaveText(
+    await expect(orderStat(page, LABELS.cancelled)).toHaveText(
       String(defaultOrderStats.cancelledOrders),
     );
   });
@@ -592,7 +592,7 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
     await openOwnerOrders(page, session);
     await waitForOrdersReady(page);
 
-    const statusFilter = page.getByRole("combobox").nth(0);
+    const statusFilter = orderFilter(page, "status");
     await statusFilter.selectOption("preparing");
     await expect(orderCards(page)).toHaveCount(1);
     expect(mocks.stats.orderQueries.at(-1)?.get("status")).toBe("preparing");
@@ -610,7 +610,7 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
     await openOwnerOrders(page, session);
     await waitForOrdersReady(page);
 
-    const typeFilter = page.getByRole("combobox").nth(1);
+    const typeFilter = orderFilter(page, "type");
     await typeFilter.selectOption("takeaway");
     await expect(orderCards(page)).toHaveCount(1);
     expect(mocks.stats.orderQueries.at(-1)?.get("fulfillmentType")).toBe(
@@ -627,7 +627,7 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
     await openOwnerOrders(page, session);
     await waitForOrdersReady(page);
 
-    const sourceFilter = page.getByRole("combobox").nth(2);
+    const sourceFilter = orderFilter(page, "source");
     await sourceFilter.selectOption("market_checkout");
     await expect(orderCards(page)).toHaveCount(2);
     expect(mocks.stats.orderQueries.at(-1)?.get("orderSource")).toBe(
@@ -652,9 +652,9 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
     await openOwnerOrders(page, session);
     await waitForOrdersReady(page);
 
-    const statusFilter = page.getByRole("combobox").nth(0);
-    const typeFilter = page.getByRole("combobox").nth(1);
-    const sourceFilter = page.getByRole("combobox").nth(2);
+    const statusFilter = orderFilter(page, "status");
+    const typeFilter = orderFilter(page, "type");
+    const sourceFilter = orderFilter(page, "source");
     await statusFilter.selectOption("ready");
     await typeFilter.selectOption("dine_in");
     await sourceFilter.selectOption("foodpanda");
@@ -672,9 +672,9 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
     await openOwnerOrders(page, session);
     await waitForOrdersReady(page);
 
-    const statusFilter = page.getByRole("combobox").nth(0);
-    const typeFilter = page.getByRole("combobox").nth(1);
-    const sourceFilter = page.getByRole("combobox").nth(2);
+    const statusFilter = orderFilter(page, "status");
+    const typeFilter = orderFilter(page, "type");
+    const sourceFilter = orderFilter(page, "source");
     await statusFilter.selectOption("pending");
     await typeFilter.selectOption("dine_in");
     await sourceFilter.selectOption("direct");
@@ -699,7 +699,7 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
     await openOrderDetail(page, formatOrderNumber(110001));
     const detailModal = getDetailModal(page);
     await expect(
-      detailModal.getByRole("heading", { name: /Order Detail - ORD-110001/i }),
+      detailModal.getByRole("heading", { name: /Order Detail ORD-110001/i }),
     ).toBeVisible();
     await expect(detailModal.getByText("Alice Chen")).toBeVisible();
     await expect(detailModal.getByText("Chicken Soup")).toBeVisible();
@@ -717,7 +717,7 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
     await openOrderDetail(page, formatOrderNumber(110005));
     const detailModal = getDetailModal(page);
     await expect(
-      detailModal.getByRole("heading", { name: /Order Detail - ORD-110005/i }),
+      detailModal.getByRole("heading", { name: /Order Detail ORD-110005/i }),
     ).toBeVisible();
     await expect(detailModal.getByText(LABELS.deliveryInfo)).toBeVisible();
     await expect(detailModal.getByText("No. 12, Market Road")).toBeVisible();
@@ -759,12 +759,13 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
     await openOwnerOrders(page, session);
     await waitForOrdersReady(page);
     const card = orderCardByNumber(page, formatOrderNumber(110001));
-    await expect(card.getByRole("button", { name: /Update/i })).toBeVisible();
-    await card.getByRole("button", { name: /Update/i }).click();
+    await card.getByRole("button", { name: "Confirm order" }).click();
     await expect.poll(() => mocks.stats.orderStatus).toBe(1);
     expect(mocks.stats.orderStatusBodies).toEqual([{ status: "confirmed" }]);
     await expect(card).toContainText(/Confirmed/);
-    await expect(card.getByRole("button", { name: /Update/i })).toBeVisible();
+    await expect(
+      card.getByRole("button", { name: "Start preparing" }),
+    ).toBeVisible();
   });
 
   test("14) Update action failure keeps order status stable", async ({
@@ -778,10 +779,12 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
     await waitForOrdersReady(page);
     const card = orderCardByNumber(page, formatOrderNumber(110001));
     await expect(card).toContainText(/Pending/);
-    await card.getByRole("button", { name: /Update/i }).click();
+    await card.getByRole("button", { name: "Confirm order" }).click();
     await expect.poll(() => mocks.stats.orderStatus).toBe(1);
     await expect(card).toContainText(/Pending/);
-    await expect(card.getByRole("button", { name: /Update/i })).toBeVisible();
+    await expect(
+      card.getByRole("button", { name: "Confirm order" }),
+    ).toBeVisible();
   });
 
   test("15) Owner can cancel a pending order with confirmation", async ({
@@ -845,20 +848,11 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
     await waitForOrdersReady(page);
 
     const deliveredCard = orderCardByNumber(page, formatOrderNumber(110005));
-    await expect(
-      deliveredCard.getByRole("button", { name: /Update/i }),
-    ).toHaveCount(0);
-    await expect(
-      deliveredCard.getByRole("button", { name: /Cancel/i }),
-    ).toHaveCount(0);
+    // Only the order number, which opens the details.
+    await expect(deliveredCard.getByRole("button")).toHaveCount(1);
 
     const cancelledCard = orderCardByNumber(page, formatOrderNumber(110007));
-    await expect(
-      cancelledCard.getByRole("button", { name: /Update/i }),
-    ).toHaveCount(0);
-    await expect(
-      cancelledCard.getByRole("button", { name: /Cancel/i }),
-    ).toHaveCount(0);
+    await expect(cancelledCard.getByRole("button")).toHaveCount(1);
   });
 
   test("18) Single order-list API failure keeps UI controls usable", async ({
@@ -872,10 +866,12 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
     await openOwnerOrders(page, session);
     await waitForOrdersReady(page);
     await expect(orderCards(page)).toHaveCount(0);
-    await expect(orderCardsLoadingText(page, LABELS.noDataTitle)).toBeVisible();
+    // A failed load is not "no orders".
+    const alert = page.getByTestId("admin-orders-page").getByRole("alert");
     await expect(
-      page.locator("p", { hasText: LABELS.noDataSubtitle }).first(),
+      alert.getByRole("button", { name: "Try again" }),
     ).toBeVisible();
+    await expect(page.getByText(LABELS.noDataTitle)).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: LABELS.refreshButton }),
     ).toBeVisible();
@@ -890,7 +886,9 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
     await openOwnerOrders(page, session);
     await waitForOrdersReady(page);
     await expect(orderCards(page)).toHaveCount(0);
-    await expect(orderCardsLoadingText(page, LABELS.noDataTitle)).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: LABELS.noDataTitle }),
+    ).toBeVisible();
     await expect(
       page.locator("p", { hasText: LABELS.noDataSubtitle }).first(),
     ).toBeVisible();
@@ -1036,7 +1034,7 @@ test.describe("Smoke: owner order management workflows (owner role)", () => {
     await page.goBack();
     await waitForOrdersReady(page);
     await expect(
-      page.getByRole("heading", { name: LABELS.heading }),
+      page.getByRole("heading", { name: LABELS.heading, exact: true }),
     ).toBeVisible();
   });
 });

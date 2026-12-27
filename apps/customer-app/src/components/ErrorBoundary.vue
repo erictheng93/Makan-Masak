@@ -1,85 +1,61 @@
 <template>
-  <div
-    v-if="hasError"
-    class="min-h-screen bg-ios-bg flex items-center justify-center px-5"
-  >
-    <div
-      class="max-w-md w-full bg-ios-card rounded-3xl shadow-[0_4px_16px_rgb(0,0,0,0.06)] p-8 text-center"
-    >
-      <!-- 錯誤圖標 -->
-      <div
-        class="w-16 h-16 bg-ios-red/10 rounded-full flex items-center justify-center mx-auto mb-4"
-      >
-        <svg
-          class="w-8 h-8 text-ios-red"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-          />
-        </svg>
+  <div v-if="hasError" class="min-h-screen bg-ios-bg px-4 py-16">
+    <main class="mx-auto w-full max-w-md space-y-6">
+      <div role="alert">
+        <h1 class="text-xl font-semibold">{{ errorTitle }}</h1>
+        <p class="mt-1 text-sm text-ios-secondary">{{ errorMessage }}</p>
       </div>
 
-      <!-- 錯誤標題 -->
-      <h1 class="text-xl font-bold text-ios-text mb-2">
-        {{ errorTitle }}
-      </h1>
-
-      <!-- 錯誤描述 -->
-      <p class="text-ios-secondary mb-6">
-        {{ errorMessage }}
-      </p>
-
-      <!-- 操作按鈕 -->
       <div class="space-y-3">
         <button
-          class="w-full bg-ios-blue hover:bg-ios-blue/90 text-white font-semibold py-3.5 px-4 rounded-full transition-colors"
+          type="button"
+          class="btn-primary btn-lg w-full"
           @click="handleRetry"
         >
           {{ t("errorBoundary.reload") }}
         </button>
-
-        <button
-          class="w-full bg-ios-bg hover:bg-ios-separator text-ios-text font-semibold py-3.5 px-4 rounded-full transition-colors"
-          @click="handleGoHome"
-        >
+        <button type="button" class="btn-ghost w-full" @click="handleGoHome">
           {{ t("errorBoundary.goHome") }}
         </button>
       </div>
 
       <!-- 錯誤詳情（開發模式） -->
-      <details v-if="isDevelopment && errorDetails" class="mt-6 text-left">
-        <summary
-          class="cursor-pointer text-sm text-gray-500 hover:text-gray-700"
-        >
+      <details v-if="isDevelopment && errorDetails">
+        <summary class="cursor-pointer text-sm text-ios-secondary">
           {{ t("errorBoundary.showDetails") }}
         </summary>
-        <div class="mt-2 p-3 bg-gray-100 rounded-lg">
-          <pre
-            class="text-xs text-gray-700 whitespace-pre-wrap overflow-auto"
-            >{{ errorDetails }}</pre
-          >
-        </div>
+        <pre
+          class="ui-panel mt-2 overflow-auto whitespace-pre-wrap p-3 text-xs"
+          >{{ errorDetails }}</pre
+        >
       </details>
 
       <!-- 回報問題 -->
-      <div class="mt-6 pt-6 border-t border-gray-200">
-        <p class="text-sm text-gray-500 mb-2">
+      <div class="text-center">
+        <p class="text-sm text-ios-secondary">
           {{ t("errorBoundary.persistentIssue") }}
         </p>
         <button
-          class="text-sm text-ios-blue hover:text-ios-blue/80 font-semibold"
+          type="button"
+          data-testid="report-issue"
+          class="btn-ghost"
           @click="handleReportError"
         >
           {{ t("errorBoundary.reportIssue") }}
         </button>
       </div>
-    </div>
+
+      <label v-if="manualReport" class="label">
+        {{ t("errorBoundary.copyErrorReport") }}
+        <textarea
+          class="mt-1.5 w-full"
+          rows="6"
+          readonly
+          :value="manualReport"
+          @focus="($event.target as HTMLTextAreaElement).select()"
+        />
+      </label>
+    </main>
   </div>
 
   <!-- 正常渲染子組件 -->
@@ -101,6 +77,7 @@ const toast = useToast();
 const hasError = ref(false);
 const error = ref<Error | null>(null);
 const errorInfo = ref<{ componentStack: string } | null>(null);
+const manualReport = ref("");
 
 // Computed
 const isDevelopment = computed(() => import.meta.env.DEV);
@@ -215,20 +192,19 @@ const handleReportError = () => {
     timestamp: new Date().toISOString(),
   };
 
-  // 複製錯誤報告到剪貼板
-  if (navigator.clipboard) {
-    navigator.clipboard
-      .writeText(JSON.stringify(errorReport, null, 2))
-      .then(() => {
-        toast.success(t("toast.errorReportCopied"));
-      })
-      .catch(() => {
-        // 降級處理
-        prompt(t("errorBoundary.copyErrorReport"), JSON.stringify(errorReport));
-      });
-  } else {
-    prompt(t("errorBoundary.copyErrorReport"), JSON.stringify(errorReport));
+  const text = JSON.stringify(errorReport, null, 2);
+  // Without a clipboard (or when it refuses) the diner copies it by hand.
+  const showForCopy = () => {
+    manualReport.value = text;
+  };
+  if (!navigator.clipboard) {
+    showForCopy();
+    return;
   }
+  navigator.clipboard
+    .writeText(text)
+    .then(() => toast.success(t("toast.errorReportCopied")))
+    .catch(showForCopy);
 };
 
 const reportError = async (err: Error, componentStack: string) => {

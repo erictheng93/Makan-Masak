@@ -88,7 +88,9 @@
     // The per-package vitest worker ceiling lives here. It sits outside every
     // package's $TURBO_DEFAULT$ inputs, so without this line a change to the
     // ceiling would come back as a stale cache HIT instead of re-running.
-    "vitest.shared.ts"
+    "vitest.shared.ts",
+    // Every app's Tailwind preset, also outside each package's own inputs.
+    "design-tokens.js"
   ],
   "globalEnv": ["NODE_ENV", "CI"],
   // A parallelism knob only: it changes how many workers run, never what a

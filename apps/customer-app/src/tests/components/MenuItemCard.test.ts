@@ -49,13 +49,29 @@ function menuItem(overrides: Partial<MenuItem> = {}): MenuItem {
 provideRouterInjection();
 
 describe("MenuItemCard", () => {
-  // The standard list thumbnail sits in a 70px box: DPR 2 needs ~140 device px
-  // and DPR 3 needs ~210, so a single hardcoded size is wrong on one of them
-  // (#65). The candidates below let the browser resolve it per device.
+  it.each([
+    [0, "eager", "high"],
+    [3, "eager", undefined],
+    [4, "lazy", undefined],
+    [undefined, "lazy", undefined],
+  ])(
+    "loads the image at screen position %s as %s",
+    (screenPosition, loading, priority) => {
+      for (const isFeatured of [false, true]) {
+        const img = mount(MenuItemCard, {
+          props: { item: menuItem(), isFeatured, screenPosition },
+        }).get("img");
+
+        expect(img.attributes("loading")).toBe(loading);
+        expect(img.attributes("fetchpriority")).toBe(priority);
+      }
+    },
+  );
+
+  // The list photo is 96px wide: DPR 2 needs 192 device px and DPR 3 needs 288,
+  // so a single hardcoded size is wrong on one of them (#65). The candidates
+  // below let the browser resolve it per device.
   //
-  // sizes must stay in px. The preload scanner resolves rem against the default
-  // 16px root, before this app's 14px root applies, so "5rem" reads as 80px and
-  // silently costs DPR 2 the smaller candidate.
   it("offers thumbnail and small candidates for the standard list image", () => {
     const wrapper = mount(MenuItemCard, {
       props: {
@@ -68,7 +84,7 @@ describe("MenuItemCard", () => {
     expect(img.attributes("srcset")).toBe(
       "https://images.example.com/thumbnail.jpg 150w, https://images.example.com/small.jpg 300w, https://images.example.com/medium.jpg 600w, https://images.example.com/large.jpg 1200w",
     );
-    expect(img.attributes("sizes")).toBe("(min-width: 769px) 80px, 70px");
+    expect(img.attributes("sizes")).toBe("96px");
   });
 
   it("keeps a thumbnail src so srcset-less clients never load medium", () => {
@@ -135,7 +151,7 @@ describe("MenuItemCard", () => {
     expect(img.attributes("srcset")).toBe(
       "https://images.example.com/thumbnail.jpg 150w, https://images.example.com/small.jpg 300w, https://images.example.com/medium.jpg 600w",
     );
-    expect(img.attributes("sizes")).toBe("(min-width: 1024px) 382px, 334px");
+    expect(img.attributes("sizes")).toBe("(min-width: 1024px) 180px, 144px");
   });
 
   it("keeps a featured srcset when only the medium variant exists", () => {
@@ -156,7 +172,7 @@ describe("MenuItemCard", () => {
     expect(img.attributes("srcset")).toBe(
       "https://images.example.com/medium.jpg 600w",
     );
-    expect(img.attributes("sizes")).toBe("(min-width: 1024px) 382px, 334px");
+    expect(img.attributes("sizes")).toBe("(min-width: 1024px) 180px, 144px");
   });
 
   it("omits the featured srcset when no image variants exist", () => {
@@ -178,6 +194,42 @@ describe("MenuItemCard", () => {
     // srcset would suppress the src in some browsers.
     expect(img.attributes("srcset")).toBeUndefined();
     expect(img.attributes("sizes")).toBeUndefined();
+  });
+
+  // The dish name, photo and text are one target. It used to be three click
+  // handlers on plain elements, which a keyboard or a screen reader cannot use.
+  it("opens the details from a button named after the dish", async () => {
+    const wrapper = mount(MenuItemCard, { props: { item: menuItem() } });
+
+    await wrapper.get('button[aria-label="滷肉飯"]').trigger("click");
+
+    expect(wrapper.emitted("view-details")).toEqual([
+      [expect.objectContaining({ id: 1 })],
+    ]);
+  });
+
+  it("offers no add button while the shop takes no orders", async () => {
+    const wrapper = mount(MenuItemCard, {
+      props: { item: menuItem(), orderingDisabled: true },
+    });
+
+    expect(wrapper.find('[data-testid="menu-item-add-1"]').exists()).toBe(
+      false,
+    );
+    await wrapper.get('button[aria-label="滷肉飯"]').trigger("click");
+    expect(wrapper.emitted("view-details")).toHaveLength(1);
+  });
+
+  it("says which dish an add button adds", async () => {
+    const wrapper = mount(MenuItemCard, { props: { item: menuItem() } });
+    const add = wrapper.get('[data-testid="menu-item-add-1"]');
+
+    expect(add.attributes("aria-label")).toBe("menuItemCard.addToCart 滷肉飯");
+    await add.trigger("click");
+    expect(wrapper.emitted("add-to-cart")).toEqual([
+      [expect.objectContaining({ quantity: 1 })],
+    ]);
+    expect(wrapper.emitted("view-details")).toBeUndefined();
   });
 
   // A tracked count of 0 used to read as "tracking is off", so the card offered

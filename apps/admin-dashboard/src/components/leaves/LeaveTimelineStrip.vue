@@ -1,66 +1,60 @@
 <template>
   <div class="space-y-2">
-    <!-- 7-day timeline row -->
-    <div class="flex gap-1">
-      <div
+    <ul class="flex gap-1">
+      <li
         v-for="day in days"
         :key="day.dateStr"
-        class="flex-1 flex flex-col items-center gap-0.5 rounded-lg py-1.5 px-0.5 relative transition-all"
-        :class="[
-          day.isInRange
-            ? 'bg-ios-orange/15 ring-1 ring-ios-orange/40'
-            : 'bg-ios-bg',
-        ]"
+        class="flex flex-1 flex-col items-center gap-1 rounded-lg py-2 text-xs"
+        :class="day.isInRange && 'bg-ios-orange-soft font-semibold'"
       >
-        <!-- Day abbreviation -->
-        <span class="text-[10px] font-medium text-ios-text/50 leading-none">
-          {{ day.dayAbbr }}
-        </span>
-        <!-- Date number -->
+        <span class="text-ios-secondary">{{ day.dayAbbr }}</span>
+        <span class="tabular-nums">{{ day.dateNum }}</span>
         <span
-          class="text-xs font-semibold leading-none"
-          :class="day.isInRange ? 'text-ios-orange' : 'text-ios-text'"
-        >
-          {{ day.dateNum }}
-        </span>
-        <!-- Colleague leave dot -->
-        <div
-          v-if="day.hasColleagueLeave"
-          class="w-1.5 h-1.5 rounded-full bg-ios-red"
+          class="h-1.5 w-1.5 rounded-full"
+          :class="day.hasColleagueLeave && 'bg-ios-red'"
+          :title="day.hasColleagueLeave ? t('leaves.card.sameDay') : undefined"
         />
-        <div v-else class="w-1.5 h-1.5" />
-        <!-- Staffing count -->
         <span
           v-if="scheduleCount && scheduleCount[day.dateStr] !== undefined"
-          class="text-[9px] font-medium leading-none mt-0.5"
           :class="
             staffingThreshold && scheduleCount[day.dateStr] < staffingThreshold
               ? 'text-ios-red'
-              : 'text-ios-text/40'
+              : 'text-ios-secondary'
           "
         >
-          {{ scheduleCount[day.dateStr] }}人
+          {{
+            t("leaves.card.headcount", { count: scheduleCount[day.dateStr] })
+          }}
         </span>
-      </div>
-    </div>
+      </li>
+    </ul>
 
-    <!-- Staffing warning if applicable -->
-    <div
+    <p
       v-if="staffingWarning"
-      class="flex items-start gap-1.5 text-xs text-ios-red bg-ios-red/10 rounded-lg px-2.5 py-1.5"
+      class="flex items-start gap-1 text-xs text-ios-red"
     >
-      <span class="shrink-0 mt-px">⚠</span>
-      <span>{{ staffingWarning }}</span>
-    </div>
+      <AlertTriangle class="h-4 w-4 shrink-0" aria-hidden="true" />
+      {{ staffingWarning }}
+    </p>
   </div>
 </template>
 
 <script setup lang="ts">
 import { toLocalDateStr } from "@/utils/dateUtils";
 import { computed } from "vue";
+import { AlertTriangle } from "lucide-vue-next";
+import { useI18n } from "@/i18n";
 import type { LeaveRequest } from "@/services/leavesService";
 
-const DAY_ABBRS = ["日", "一", "二", "三", "四", "五", "六"];
+const DAY_KEYS = [
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+];
 
 interface Props {
   centerDate: string; // YYYY-MM-DD
@@ -71,6 +65,7 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+const { t } = useI18n();
 
 // Build the 7-day window centered on centerDate (3 before, today, 3 after)
 const days = computed(() => {
@@ -110,7 +105,7 @@ const days = computed(() => {
 
     return {
       dateStr,
-      dayAbbr: DAY_ABBRS[d.getDay()],
+      dayAbbr: t(`weekdays.mini.${DAY_KEYS[d.getDay()]}`),
       dateNum: d.getDate(),
       hasColleagueLeave,
       isInRange,
@@ -133,7 +128,11 @@ const staffingWarning = computed(() => {
     if (d >= start && d <= end) {
       const count = props.scheduleCount[day.dateStr];
       if (count !== undefined && count < props.staffingThreshold) {
-        return `請假期間 ${day.dateStr.slice(5)} 排班人數 ${count}人，低於門檻 ${props.staffingThreshold}人`;
+        return t("leaves.card.lowStaff", {
+          date: day.dateStr.slice(5),
+          count,
+          threshold: props.staffingThreshold,
+        });
       }
     }
   }

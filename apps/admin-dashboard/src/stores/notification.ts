@@ -33,7 +33,9 @@ interface WindowWithWebkitAudioContext extends Window {
 
 export const useNotificationStore = defineStore("notification", () => {
   const notifications = ref<Notification[]>([]);
-  const soundEnabled = ref(true);
+  const soundEnabled = ref(
+    localStorage.getItem("notification_sound") !== "false",
+  );
 
   const unreadCount = computed(
     () => notifications.value.filter((n) => !n.read).length,
@@ -114,6 +116,7 @@ export const useNotificationStore = defineStore("notification", () => {
         info: 660,
         warning: 554,
         error: 440,
+        order_new: 660,
         order_ready: 880,
         order_urgent: 554,
       };
@@ -140,14 +143,6 @@ export const useNotificationStore = defineStore("notification", () => {
       oscillator.stop(audioContext.currentTime + duration);
     } catch (error) {
       console.warn("Could not play notification sound:", error);
-    }
-  };
-
-  // Initialize sound setting from localStorage
-  const initializeSoundSetting = () => {
-    const saved = localStorage.getItem("notification_sound");
-    if (saved !== null) {
-      soundEnabled.value = saved === "true";
     }
   };
 
@@ -201,7 +196,6 @@ export const useNotificationStore = defineStore("notification", () => {
     clearAll,
     clearRead,
     toggleSound,
-    initializeSoundSetting,
     success,
     error,
     warning,

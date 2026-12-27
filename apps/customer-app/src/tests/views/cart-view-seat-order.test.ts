@@ -1,6 +1,7 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import CartView from "@/views/CartView.vue";
 // Deliberately the real module, not a mock: it is the single in-memory slot
 // CartView reads to pick its submit branch, so setting it here flips the
@@ -82,7 +83,7 @@ vi.mock("@/services/orderApi", () => ({
 
 vi.mock("@/services/api", () => ({
   apiClient: {
-    get: vi.fn(),
+    get: async () => [],
     post: validateCoupon,
   },
 }));
@@ -118,15 +119,18 @@ vi.mock("@tanstack/vue-query", () => ({
 vi.mock("@/components/CartItemCard.vue", () => ({
   default: { template: "<div />" },
 }));
-vi.mock("@/components/ConfirmationModal.vue", () => ({
-  default: {
-    emits: ["confirm", "cancel"],
-    template: '<button data-testid="confirm" @click="$emit(\'confirm\')" />',
-  },
-}));
 vi.mock("@/components/CouponRecommendation.vue", () => ({
   default: { template: "<div />" },
 }));
+
+const { modalState, close } = useConfirmModal();
+
+/** Taps the submit button and says yes to the question it asks. */
+async function placeOrder(wrapper: VueWrapper) {
+  await wrapper.get('[data-testid="submit-order-btn"]').trigger("click");
+  if (modalState.value) close(true);
+  await flushPromises();
+}
 
 describe("CartView seat orders", () => {
   beforeEach(() => {
@@ -160,7 +164,7 @@ describe("CartView seat orders", () => {
     expect(initializeCart).toHaveBeenCalledWith("restaurant-1", 4, 6);
     expect(wrapper.text()).toContain("menu.seatContext");
 
-    await wrapper.find("button[data-testid='confirm']").trigger("click");
+    await placeOrder(wrapper);
 
     expect(createGuestOrder).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -190,12 +194,17 @@ describe("CartView seat orders", () => {
       });
       const wrapper = mount(CartView, {
         props: { restaurantId: "restaurant-1", tableId: 4 },
-        global: { stubs: { RouterLink: true } },
+        attachTo: document.body,
+        global: { stubs: { RouterLink: true, teleport: true } },
       });
-      await flushPromises();
-      await wrapper.get('[data-testid="coupon-code"]').setValue(" twenty ");
-      await wrapper.get('[data-testid="coupon-apply"]').trigger("click");
-      await flushPromises();
+      const useCode = async (code: string) => {
+        await wrapper.get('[data-testid="cart-view-coupons"]').trigger("click");
+        await flushPromises();
+        await wrapper.get('[data-testid="coupon-code"]').setValue(code);
+        await wrapper.get('[data-testid="coupon-apply"]').trigger("click");
+        await flushPromises();
+      };
+      await useCode(" twenty ");
       expect(validateCoupon).toHaveBeenCalledWith(
         "/coupons/validate",
         expect.objectContaining({ codes: ["TWENTY"], orderAmount: 100 }),
@@ -216,10 +225,8 @@ describe("CartView seat orders", () => {
         ],
         discountAmount: 25,
       });
-      await wrapper.get('[data-testid="coupon-code"]').setValue("FIVE");
-      await wrapper.get('[data-testid="coupon-apply"]').trigger("click");
-      await flushPromises();
-      await wrapper.get('[data-testid="confirm"]').trigger("click");
+      await useCode("FIVE");
+      await placeOrder(wrapper);
       expect(
         authenticated ? createOrder : createGuestOrder,
       ).toHaveBeenCalledWith(
@@ -229,21 +236,16 @@ describe("CartView seat orders", () => {
     },
   );
 
-  it("rejects confirmation while a selected coupon is invalid", async () => {
-    validateCoupon.mockResolvedValueOnce({
-      valid: false,
-      error: "Incompatible coupons",
-    });
+  it("sends nothing when the diner answers no", async () => {
     const wrapper = mount(CartView, {
       props: { restaurantId: "restaurant-1", tableId: 4 },
       global: { stubs: { RouterLink: true } },
     });
-    await wrapper.get('[data-testid="coupon-code"]').setValue("INVALID");
-    await wrapper.get('[data-testid="coupon-apply"]').trigger("click");
+    await wrapper.get('[data-testid="submit-order-btn"]').trigger("click");
+    expect(modalState.value?.message).toBeTruthy();
+    close(false);
     await flushPromises();
-    await wrapper.get('[data-testid="confirm"]').trigger("click");
     expect(createGuestOrder).not.toHaveBeenCalled();
-    expect(createOrder).not.toHaveBeenCalled();
     wrapper.unmount();
   });
 
@@ -278,7 +280,7 @@ describe("CartView seat orders", () => {
     });
     await flushPromises();
 
-    await wrapper.find("button[data-testid='confirm']").trigger("click");
+    await placeOrder(wrapper);
     await flushPromises();
 
     const firstKey = createGuestOrder.mock.calls[0][0].clientMutationId;
@@ -286,7 +288,7 @@ describe("CartView seat orders", () => {
     expect(firstKey.length).toBeGreaterThan(0);
 
     // Second tap after the failure: same cart, so the same key.
-    await wrapper.find("button[data-testid='confirm']").trigger("click");
+    await placeOrder(wrapper);
     await flushPromises();
 
     expect(createGuestOrder).toHaveBeenCalledTimes(2);
@@ -302,11 +304,11 @@ describe("CartView seat orders", () => {
     });
     await flushPromises();
 
-    await wrapper.find("button[data-testid='confirm']").trigger("click");
+    await placeOrder(wrapper);
     await flushPromises();
     const firstKey = createGuestOrder.mock.calls[0][0].clientMutationId;
 
-    await wrapper.find("button[data-testid='confirm']").trigger("click");
+    await placeOrder(wrapper);
     await flushPromises();
 
     expect(createGuestOrder.mock.calls[1][0].clientMutationId).not.toBe(
@@ -327,7 +329,7 @@ describe("CartView seat orders", () => {
     });
     await flushPromises();
 
-    await wrapper.find("button[data-testid='confirm']").trigger("click");
+    await placeOrder(wrapper);
     await flushPromises();
 
     expect(createGuestOrder).not.toHaveBeenCalled();
@@ -335,7 +337,7 @@ describe("CartView seat orders", () => {
     expect(typeof firstKey).toBe("string");
     expect(firstKey.length).toBeGreaterThan(0);
 
-    await wrapper.find("button[data-testid='confirm']").trigger("click");
+    await placeOrder(wrapper);
     await flushPromises();
 
     expect(createOrder).toHaveBeenCalledTimes(2);
@@ -351,11 +353,11 @@ describe("CartView seat orders", () => {
     });
     await flushPromises();
 
-    await wrapper.find("button[data-testid='confirm']").trigger("click");
+    await placeOrder(wrapper);
     await flushPromises();
     const firstKey = createOrder.mock.calls[0][0].clientMutationId;
 
-    await wrapper.find("button[data-testid='confirm']").trigger("click");
+    await placeOrder(wrapper);
     await flushPromises();
 
     expect(createOrder.mock.calls[1][0].clientMutationId).not.toBe(firstKey);
@@ -375,13 +377,13 @@ describe("CartView seat orders", () => {
     });
     await flushPromises();
 
-    await wrapper.find("button[data-testid='confirm']").trigger("click");
+    await placeOrder(wrapper);
     await flushPromises();
     const guestKey = createGuestOrder.mock.calls[0][0].clientMutationId;
 
     setCustomerAccessToken("customer-token");
 
-    await wrapper.find("button[data-testid='confirm']").trigger("click");
+    await placeOrder(wrapper);
     await flushPromises();
 
     expect(createOrder).toHaveBeenCalledTimes(1);
@@ -404,7 +406,7 @@ describe("CartView seat orders", () => {
     expect(wrapper.text()).not.toContain("menu.seatContext");
     expect(wrapper.text()).not.toContain("06");
 
-    await wrapper.find("button[data-testid='confirm']").trigger("click");
+    await placeOrder(wrapper);
     expect(createGuestOrder).toHaveBeenCalledWith(
       expect.objectContaining({ orderType: "seat", tableId: 4, seatId: 6 }),
     );
@@ -423,7 +425,7 @@ describe("CartView seat orders", () => {
     });
 
     await flushPromises();
-    await wrapper.find("button[data-testid='confirm']").trigger("click");
+    await placeOrder(wrapper);
     await flushPromises();
 
     // Was `toast.orderSubmitFailed` -- accurate but unhelpful, since the order
@@ -452,7 +454,7 @@ describe("CartView seat orders", () => {
     });
 
     await flushPromises();
-    await wrapper.find("button[data-testid='confirm']").trigger("click");
+    await placeOrder(wrapper);
     await flushPromises();
 
     expect(toastError).toHaveBeenCalledWith(
@@ -474,7 +476,7 @@ describe("CartView seat orders", () => {
     });
 
     await flushPromises();
-    await wrapper.find("button[data-testid='confirm']").trigger("click");
+    await placeOrder(wrapper);
     await flushPromises();
 
     // The code has no mapping, so the 429 decides the copy: "too many

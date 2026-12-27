@@ -6,6 +6,7 @@ import {
   setCustomerAccessToken,
 } from "@/services/customerAccessToken";
 import OrderTrackingView from "@/views/OrderTrackingView.vue";
+import TimelineItem from "@/components/TimelineItem.vue";
 import { orderApi } from "@/services/orderApi";
 import { RealtimeEventType } from "@makanmasak/shared-types";
 
@@ -103,6 +104,8 @@ function mountView(props: Record<string, unknown> = {}) {
       ...props,
     },
     shallow: true,
+    // The bar holds the back button.
+    global: { stubs: { AppBar: false } },
   });
 }
 
@@ -237,9 +240,9 @@ describe("OrderTrackingView guest realtime URL", () => {
     const wrapper = mountView({ tableId: 0, isShopOrder: true });
 
     expect(wrapper.text()).not.toContain("orderTracking.tableNumber");
-    expect(
-      wrapper.get('[role="progressbar"]').attributes("aria-valuenow"),
-    ).toBe("20");
+    expect(wrapper.get('[data-testid="order-status-title"]').text()).toBe(
+      "orderTracking.status.pending",
+    );
     await wrapper.get('[data-testid="back-to-menu"]').trigger("click");
     expect(routerPush).toHaveBeenCalledWith(
       "/restaurant/restaurant-1/shop/menu",
@@ -508,6 +511,128 @@ describe("OrderTrackingView for a signed-in diner", () => {
     await mutationOptions.current?.mutationFn();
     expect(orderApi.cancelOrder).toHaveBeenCalledWith("1001");
     expect(orderApi.cancelGuestOrder).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+});
+
+describe("OrderTrackingView wording by how the food is handed over", () => {
+  const order = (overrides: Record<string, unknown>) => ({
+    id: "1001",
+    orderNumber: "ORD-1001",
+    createdAt: 1789646758873,
+    items: [],
+    subtotal: 0,
+    totalAmount: 0,
+    ...overrides,
+  });
+  const lastStep = (wrapper: ReturnType<typeof mountView>) =>
+    wrapper.findAllComponents(TimelineItem).at(-1)?.props("title");
+
+  beforeEach(() => {
+    localStorage.clear();
+    routerPush.mockReset();
+  });
+
+  it.each([
+    ["dine_in", "ready", "orderTracking.statusDesc.ready"],
+    ["takeaway", "ready", "orderTracking.takeaway.readyDesc"],
+    ["dine_in", "delivered", "orderTracking.statusDesc.served"],
+    ["takeaway", "delivered", "orderTracking.takeaway.servedDesc"],
+    ["delivery", "delivered", "orderTracking.delivery.servedDesc"],
+  ])("%s order that is %s says %s", (type, status, sentence) => {
+    orderQueryData.value = order({ status, deliveryInfo: { type } });
+    const wrapper = mountView();
+    expect(wrapper.get("h2").text()).toBe(sentence);
+    wrapper.unmount();
+  });
+
+  it("ends a shop takeaway with picking up, not with serving at a table", () => {
+    orderQueryData.value = order({ status: "delivered", orderType: "shop" });
+    const wrapper = mountView({ tableId: 0, isShopOrder: true });
+    expect(lastStep(wrapper)).toBe("orderTracking.takeaway.servedStatus");
+    expect(wrapper.get('[data-testid="order-status-title"]').text()).toBe(
+      "orderTracking.takeaway.servedStatus",
+    );
+    wrapper.unmount();
+  });
+
+  // Diners quote it at the counter when they pay.
+  it.each([
+    ["dine_in", "preparing", "ORD-1001 · 示範小館"],
+    // Already large on the page while the food is on its way out.
+    ["takeaway", "ready", "示範小館"],
+    ["takeaway", "delivered", "ORD-1001 · 示範小館"],
+  ])("%s order that is %s has %s in the bar", (type, status, subtitle) => {
+    orderQueryData.value = order({
+      status,
+      deliveryInfo: { type },
+      restaurant: { name: "示範小館" },
+    });
+    const wrapper = mountView();
+    expect(wrapper.get("nav p").text()).toBe(subtitle);
+    wrapper.unmount();
+  });
+
+  it("marks the step the order is at as the current one", () => {
+    orderQueryData.value = order({ status: "preparing" });
+    const wrapper = mountView();
+    const steps = wrapper.findAllComponents(TimelineItem);
+    expect(steps.map((i) => i.props("status"))).toEqual([
+      "completed",
+      "completed",
+      "completed",
+      "pending",
+      "pending",
+    ]);
+    expect(steps.map((i) => Boolean(i.props("current")))).toEqual([
+      false,
+      false,
+      true,
+      false,
+      false,
+    ]);
+    wrapper.unmount();
+  });
+
+  it("promises no preparation time on a cancelled order", () => {
+    orderQueryData.value = order({
+      status: "cancelled",
+      estimatedPrepTime: 15,
+    });
+    const wrapper = mountView();
+    expect(wrapper.text()).not.toContain("orderTracking.estimatedMinutes");
+    wrapper.unmount();
+  });
+
+  // /orders/:id carries no restaurant or table; back used to lead to
+  // /restaurant/undefined/table/undefined.
+  it("goes back to the history when opened from it", async () => {
+    orderQueryData.value = order({
+      status: "delivered",
+      restaurantId: "restaurant-9",
+    });
+    const wrapper = mountView({
+      restaurantId: undefined,
+      tableId: undefined,
+    });
+    await wrapper.get('[data-testid="back-to-menu"]').trigger("click");
+    expect(routerPush).toHaveBeenLastCalledWith("/orders");
+    await wrapper.get('[data-testid="continue-ordering"]').trigger("click");
+    expect(routerPush).toHaveBeenLastCalledWith(
+      "/restaurant/restaurant-9/shop/order-type",
+    );
+    wrapper.unmount();
+  });
+
+  it("leaves a status change to the live region instead of a second announcement", () => {
+    toast.info.mockReset();
+    const wrapper = mountView();
+    websocketOptions.current?.onMessage({
+      type: "order_status_update",
+      timestamp: 1789646758873,
+      data: { orderId: "1001", status: "ready" },
+    });
+    expect(toast.info).not.toHaveBeenCalled();
     wrapper.unmount();
   });
 });

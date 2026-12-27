@@ -36,6 +36,9 @@ const usersWithStatus = ref<Array<Record<string, unknown>>>([]);
 const todaySchedules = ref<Array<Record<string, unknown>>>([]);
 const fetchClockedIn = vi.fn();
 const fetchTodaySchedules = vi.fn();
+const fetchAll = vi.fn();
+const error = ref<string | null>(null);
+const todayFailed = ref(false);
 
 vi.mock("@/composables/useEmployeeList", () => ({
   useEmployeeList: () => ({
@@ -50,6 +53,9 @@ vi.mock("@/composables/useEmployeeList", () => ({
     fetchClockedIn,
     fetchTodaySchedules,
     fetchTodayLeaves: vi.fn(),
+    fetchAll,
+    error,
+    todayFailed,
   }),
 }));
 
@@ -65,8 +71,8 @@ const rosterRow = (employeeId: string, overrides = {}) => ({
 
 function statTiles(wrapper: ReturnType<typeof mountTab>) {
   return wrapper
-    .findAll(".grid > div")
-    .map((tile) => tile.findAll("p").map((p) => p.text()));
+    .findAll('[data-testid="attendance-stats"] > div')
+    .map((tile) => [tile.get("dt").text(), tile.get("dd").text()]);
 }
 
 // Stubbed so the assertions are about the mount and its wiring, not about the
@@ -75,8 +81,8 @@ const ClockInOutPanelStub = {
   name: "ClockInOutPanel",
   props: ["restaurantId", "employeeId"],
   emits: ["clockIn", "clockOut"],
-  template: `<div data-testid="clock-panel-stub" :data-employee="String(employeeId)"
-    @click="$emit('clockIn', {})"></div>`,
+  template: `<div data-testid="clock-panel-stub" :data-employee="String(employeeId)"><slot /><button type="button" data-testid="stub-clock"
+    @click="$emit('clockIn', {})"></button></div>`,
 };
 
 function mountTab() {
@@ -85,7 +91,6 @@ function mountTab() {
       stubs: {
         ClockInOutPanel: ClockInOutPanelStub,
         Clock: true,
-        CalendarOff: true,
         RouterLink: {
           props: ["to"],
           template:
@@ -119,6 +124,24 @@ describe("AttendanceOverviewTab clock-in mount", () => {
     vi.clearAllMocks();
     usersWithStatus.value = [];
     todaySchedules.value = [];
+    todayFailed.value = false;
+  });
+
+  it("does not count an unanswered day as nobody at work", async () => {
+    todayFailed.value = true;
+    const wrapper = mountTab();
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="attendance-stats"]').exists()).toBe(
+      false,
+    );
+    expect(wrapper.text()).not.toContain("employees.attendance.noOneWorking");
+    // Clocking in needs only the staff list, which did arrive.
+    expect(wrapper.find('[data-testid="clock-panel-stub"]').exists()).toBe(
+      true,
+    );
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
+    expect(fetchAll).toHaveBeenCalledOnce();
   });
 
   it("gives the attendance tab a clock-in entry point", async () => {
@@ -192,7 +215,7 @@ describe("AttendanceOverviewTab clock-in mount", () => {
     fetchClockedIn.mockClear();
     fetchTodaySchedules.mockClear();
 
-    await wrapper.find('[data-testid="clock-panel-stub"]').trigger("click");
+    await wrapper.get('[data-testid="stub-clock"]').trigger("click");
     await flushPromises();
 
     // Without this the stats directly above the panel keep showing the

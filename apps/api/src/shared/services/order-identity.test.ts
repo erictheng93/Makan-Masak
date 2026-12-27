@@ -6,14 +6,21 @@ import {
   type OrderIdentityRow,
 } from "./order-identity";
 
+// Drizzle's D1 driver reads selected columns through raw(), as value arrays.
 function createDb(rows: Array<OrderIdentityRow | null>) {
   const bind = vi.fn((..._bindings: unknown[]) => ({
-    first: vi.fn(async () => rows.shift() ?? null),
+    raw: vi.fn(async () => {
+      const row = rows.shift();
+      return row ? [[row.id, row.order_number, row.restaurant_id]] : [];
+    }),
   }));
   const prepare = vi.fn((_sql: string) => ({ bind }));
   const db = { prepare } as unknown as D1Database;
   return Object.assign(db, { bind, prepare });
 }
+
+const ALIAS_PREDICATE =
+  /"orders"\."id" = \? or "orders"\."order_number" = \? or "orders"\."client_mutation_id" = \?/;
 
 describe("order identity resolver", () => {
   it("normalizes UUID and alias order identifiers as lookup keys", () => {
@@ -37,39 +44,66 @@ describe("order identity resolver", () => {
     },
   );
 
-  it("resolves ids, order numbers and client mutation ids inside the given restaurant", async () => {
+  it("reads an order id by primary key, inside the given restaurant", async () => {
     const orderId = "018f0000-0000-7000-8000-000000000101";
     const db = createDb([
-      {
-        id: orderId,
-        order_number: "ORD-101",
-        restaurant_id: "restaurant-1",
-      },
+      { id: orderId, order_number: "ORD-101", restaurant_id: "restaurant-1" },
     ]);
 
     const row = await resolveOrderIdentity(db, orderId, {
       restaurantId: "restaurant-1",
     });
 
-    expect(row).toMatchObject({
+    expect(row).toEqual({
       id: orderId,
       publicId: orderId,
       orderNumber: "ORD-101",
       restaurantId: "restaurant-1",
     });
     expect(db.prepare).toHaveBeenCalledOnce();
-    // Tenant isolation: the restaurant filter must be part of the query and
-    // bound first, so another shop's order with the same alias cannot match.
-    expect(db.prepare).toHaveBeenCalledWith(
-      expect.stringContaining(
-        "WHERE `restaurant_id` = ? AND (`id` = ? OR `order_number` = ? OR `client_mutation_id` = ?)",
-      ),
+    const [query] = db.prepare.mock.calls[0];
+    // Tenant isolation: another shop's order must not match by id either.
+    expect(query).toMatch(
+      /where \("orders"\."id" = \? and "orders"\."restaurant_id" = \?\)/,
     );
-    expect(db.bind).toHaveBeenCalledWith(
+    expect(query).not.toMatch(/order_number" = /);
+    expect(db.bind).toHaveBeenCalledWith(orderId, "restaurant-1", 1);
+  });
+
+  it("falls back to the aliases for an id-shaped value that is no order id", async () => {
+    // Client mutation ids are UUIDs too.
+    const mutationId = "018f0000-0000-7000-8000-000000000202";
+    const db = createDb([
+      null,
+      { id: "o-2", order_number: "ORD-2", restaurant_id: "restaurant-1" },
+    ]);
+
+    await expect(
+      resolveOrderIdentity(db, mutationId, { restaurantId: "restaurant-1" }),
+    ).resolves.toMatchObject({ id: "o-2" });
+
+    expect(db.prepare).toHaveBeenCalledTimes(2);
+    expect(db.prepare.mock.calls[1][0]).toMatch(ALIAS_PREDICATE);
+    expect(db.bind).toHaveBeenLastCalledWith(
+      mutationId,
+      mutationId,
+      mutationId,
       "restaurant-1",
-      orderId,
-      orderId,
-      orderId,
+      1,
+    );
+  });
+
+  it("goes straight to the aliases for any other shape", async () => {
+    const db = createDb([
+      { id: "o-3", order_number: "ORD-3", restaurant_id: "restaurant-1" },
+    ]);
+
+    await resolveOrderIdentity(db, "ORD-3", { restaurantId: "restaurant-1" });
+
+    expect(db.prepare).toHaveBeenCalledOnce();
+    expect(db.prepare.mock.calls[0][0]).toMatch(ALIAS_PREDICATE);
+    expect(db.prepare.mock.calls[0][0]).toContain(
+      '"orders"."restaurant_id" = ?',
     );
   });
 
@@ -93,10 +127,10 @@ describe("order identity resolver", () => {
     await expect(
       resolveOrderIdentity(db, "ORD-1", { requireRestaurantForAliases: false }),
     ).resolves.toMatchObject({ id: "o-1", restaurantId: "restaurant-9" });
-    expect(db.prepare).toHaveBeenCalledWith(
-      expect.not.stringContaining("`restaurant_id` = ?"),
+    expect(db.prepare.mock.calls[0][0]).not.toContain(
+      '"orders"."restaurant_id" = ?',
     );
-    expect(db.bind).toHaveBeenCalledWith("ORD-1", "ORD-1", "ORD-1");
+    expect(db.bind).toHaveBeenCalledWith("ORD-1", "ORD-1", "ORD-1", 1);
   });
 
   it("maps misses to ORDER_NOT_FOUND", async () => {

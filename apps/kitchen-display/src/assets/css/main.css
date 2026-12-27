@@ -4,227 +4,30 @@
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
 
-/* 廚房顯示專用樣式 */
 @layer base {
-  html {
-    font-family:
-      "Inter",
-      -apple-system,
-      BlinkMacSystemFont,
-      "Segoe UI",
-      Roboto,
-      sans-serif;
-  }
-
-  body {
-    @apply bg-ios-bg text-ios-text;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-  }
-
-  /* 大屏幕優化 */
+  /* Wall-mounted screens are read from across the kitchen. */
   @media (min-width: 1920px) {
     html {
-      font-size: 18px; /* 增大基礎字體 */
+      font-size: 18px;
     }
   }
 
   @media (min-width: 2560px) {
     html {
-      font-size: 20px; /* 4K 顯示器字體優化 */
+      font-size: 20px;
     }
   }
 }
 
 @layer components {
-  /* 廚房專用按鈕樣式 */
-  .btn-kitchen {
-    @apply px-6 py-3 rounded-xl font-semibold transition-all duration-200 focus:outline-none focus:ring-4;
-    min-height: 56px; /* 廚房戴手套操作 */
+  .loading-spinner {
+    @apply animate-spin rounded-full border-4 border-gray-200 border-t-primary-600;
   }
 
-  .btn-kitchen-primary {
-    @apply btn-kitchen bg-blue-700 text-white hover:opacity-90 focus:ring-blue-200;
+  .keyboard-hint {
+    @apply rounded bg-ios-bg px-2 py-1 font-mono text-xs text-ios-secondary;
   }
 
-  .btn-kitchen-success {
-    @apply btn-kitchen bg-green-700 text-white hover:opacity-90 focus:ring-green-200;
-  }
-
-  .btn-kitchen-urgent {
-    @apply btn-kitchen bg-red-700 text-white hover:opacity-90 focus:ring-red-200;
-  }
-
-  .btn-kitchen-secondary {
-    @apply btn-kitchen bg-gray-200 text-gray-800 hover:bg-gray-300 focus:ring-gray-200;
-  }
-
-  /* 訂單卡片樣式 */
-  .order-card {
-    @apply bg-ios-card rounded-2xl shadow-card hover:shadow-card-lg transition-all duration-200;
-  }
-
-  .order-card-pending {
-    @apply order-card border-l-4 border-l-yellow-400;
-  }
-
-  .order-card-preparing {
-    @apply order-card border-l-4 border-l-ios-blue;
-  }
-
-  .order-card-ready {
-    @apply order-card border-l-4 border-l-ios-green;
-  }
-
-  .order-card-urgent {
-    @apply order-card border-l-4 border-l-ios-red animate-urgent-pulse;
-  }
-
-  /* 狀態標籤 */
-  .status-badge {
-    @apply inline-flex items-center px-3 py-1 rounded-full text-sm font-medium;
-  }
-
-  .status-pending {
-    @apply status-badge bg-yellow-100 text-yellow-800;
-  }
-
-  .status-preparing {
-    @apply status-badge bg-blue-100 text-blue-800;
-  }
-
-  .status-ready {
-    @apply status-badge bg-green-100 text-green-800;
-  }
-
-  .status-urgent {
-    @apply status-badge bg-red-100 text-red-800;
-  }
-
-  /* 時間顯示 */
-  .time-display {
-    @apply font-mono text-lg font-bold;
-  }
-
-  .time-normal {
-    @apply time-display text-ios-secondary;
-  }
-
-  .time-warning {
-    @apply time-display text-ios-orange;
-  }
-
-  .time-critical {
-    @apply time-display text-ios-red animate-urgent-pulse;
-  }
-}
-
-@layer utilities {
-  /* 大屏幕專用工具類 */
-  .text-kitchen-display {
-    @apply text-xl md:text-2xl lg:text-3xl;
-  }
-
-  .text-kitchen-title {
-    @apply text-2xl md:text-3xl lg:text-4xl;
-  }
-
-  .grid-kitchen {
-    display: grid;
-    gap: 1.5rem;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  }
-
-  @media (min-width: 1920px) {
-    .grid-kitchen {
-      grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
-      gap: 2rem;
-    }
-  }
-
-  /* 觸控優化 */
-  .touch-target {
-    min-height: 44px;
-    min-width: 44px;
-  }
-
-  /* 無選擇樣式（避免意外選中） */
-  .no-select {
-    -webkit-user-select: none;
-    -moz-user-select: none;
-    -ms-user-select: none;
-    user-select: none;
-  }
-
-  /* 全屏模式優化 */
-  .fullscreen-optimized {
-    @apply h-screen overflow-hidden;
-  }
-
-  /* 高對比度模式 */
-  @media (prefers-contrast: high) {
-    .order-card {
-      @apply border-2 border-ios-text;
-    }
-
-    .btn-kitchen {
-      @apply border-2 border-current;
-    }
-  }
-}
-
-/* Toast 自定義樣式 */
-.Vue-Toastification__toast {
-  @apply rounded-xl;
-}
-
-.Vue-Toastification__toast--success {
-  @apply bg-green-700;
-}
-
-.Vue-Toastification__toast--error {
-  @apply bg-red-700;
-}
-
-/* 載入動畫 */
-.loading-spinner {
-  @apply animate-spin rounded-full border-4 border-gray-200;
-  @apply border-t-ios-blue;
-}
-
-/* 連接狀態指示器 */
-.connection-indicator {
-  @apply fixed top-4 right-4 z-50 px-3 py-2 rounded-lg text-sm font-medium;
-}
-
-.connection-connected {
-  @apply connection-indicator bg-green-100 text-green-800 border border-green-200;
-}
-
-.connection-disconnected {
-  @apply connection-indicator bg-red-100 text-red-800 border border-red-200 animate-pulse;
-}
-
-.connection-connecting {
-  @apply connection-indicator bg-yellow-100 text-yellow-800 border border-yellow-200;
-}
-
-/* 音效控制按鈕 */
-.audio-control {
-  @apply fixed bottom-4 right-4 w-12 h-12 bg-ios-card rounded-full shadow-card border border-ios-separator flex items-center justify-center hover:bg-ios-bg transition-colors;
-}
-
-/* 鍵盤快捷鍵提示 */
-.keyboard-hint {
-  @apply text-xs text-ios-secondary font-mono bg-ios-bg px-2 py-1 rounded;
-}
-
-:root {
-  --ui-accent: theme("colors.blue.700");
-  --ui-accent-soft: theme("colors.blue.50");
-  --ui-accent-hover: theme("colors.blue.800");
-}
-
-@layer components {
   .kitchen-page {
     @apply min-w-0;
   }
@@ -235,17 +38,16 @@
     @apply rounded-3xl;
     min-width: 0;
   }
+  /* Gloved hands: larger than the 44px every other button gets. */
   .kitchen-ticket button {
     min-width: 56px;
     min-height: 56px;
   }
   .kitchen-ticket .ticket-item-name {
     @apply text-lg font-semibold leading-snug;
-    overflow-wrap: anywhere;
   }
   .kitchen-ticket .ticket-number {
     @apply text-2xl;
-    overflow-wrap: anywhere;
   }
   .kitchen-ticket .ticket-content {
     @apply p-5;
@@ -256,40 +58,7 @@
   .kitchen-ticket .ticket-item-controls {
     @apply ml-auto;
   }
-  .kitchen-ticket span,
-  .kitchen-ticket p {
+  .kitchen-ticket :is(span, p, .ticket-item-name, .ticket-number) {
     overflow-wrap: anywhere;
   }
-  .kitchen-switch {
-    background-color: transparent !important;
-    height: 44px;
-  }
-  .kitchen-switch::before {
-    content: "";
-    @apply absolute inset-x-0 top-[9px] h-[26px] rounded-full bg-gray-300;
-  }
-  .kitchen-switch[aria-checked="true"]::before {
-    @apply bg-green-700;
-  }
-  .kitchen-switch > span {
-    left: 0;
-    top: 11px;
-  }
-}
-
-.kitchen-page .history-stats {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.text-ios-blue {
-  color: theme("colors.blue.700");
-}
-.text-ios-green {
-  color: theme("colors.green.700");
-}
-.text-ios-orange {
-  color: theme("colors.orange.700");
-}
-.text-ios-red {
-  color: theme("colors.red.700");
 }

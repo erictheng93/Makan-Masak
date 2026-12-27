@@ -188,7 +188,7 @@ describe("MenuService", () => {
     await expect(deferred[0]).resolves.toBeUndefined();
     expect(broadcast).toHaveBeenCalledOnce();
   });
-  it("queues the push behind deferred cache clears on a menu write", async () => {
+  it("queues the push behind the deferred edge clear on a menu write", async () => {
     const broadcast = vi
       .spyOn(
         RealtimeBroadcastService.prototype,
@@ -197,7 +197,6 @@ describe("MenuService", () => {
       .mockResolvedValue({ success: true });
     const waitUntil = vi.fn();
     const deferred = {
-      pending: [] as Promise<void>[],
       after: [] as Array<() => Promise<unknown>>,
       replay: [] as Array<() => Promise<unknown>>,
       cleared: [] as string[],

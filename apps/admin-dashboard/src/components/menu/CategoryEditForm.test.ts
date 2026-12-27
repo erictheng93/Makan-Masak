@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { mount } from "@vue/test-utils";
+import { config, mount } from "@vue/test-utils";
 import { ref } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import CategoryEditForm from "./CategoryEditForm.vue";
@@ -12,6 +12,12 @@ vi.mock("@/i18n", () => ({
     locale: ref("zh-TW"),
   }),
 }));
+
+config.global.stubs = { teleport: true };
+
+const isOn = (wrapper: ReturnType<typeof mountForm>) =>
+  wrapper.get<HTMLInputElement>('[data-testid="admin-category-visible-toggle"]')
+    .element.checked;
 
 function buildCategory(overrides: Partial<CategoryData> = {}): CategoryData {
   return {
@@ -38,21 +44,13 @@ describe("CategoryEditForm", () => {
   it("reflects a hidden category in the visibility switch", () => {
     const wrapper = mountForm(buildCategory({ isVisible: false }));
 
-    expect(
-      wrapper
-        .get('[data-testid="admin-category-visible-toggle"]')
-        .attributes("aria-checked"),
-    ).toBe("false");
+    expect(isOn(wrapper)).toBe(false);
   });
 
   it("defaults to visible for a new category", () => {
     const wrapper = mountForm(null);
 
-    expect(
-      wrapper
-        .get('[data-testid="admin-category-visible-toggle"]')
-        .attributes("aria-checked"),
-    ).toBe("true");
+    expect(isOn(wrapper)).toBe(true);
   });
 
   it("treats a payload without the flag as visible", () => {
@@ -62,11 +60,7 @@ describe("CategoryEditForm", () => {
       sortOrder: 0,
     } as CategoryData);
 
-    expect(
-      wrapper
-        .get('[data-testid="admin-category-visible-toggle"]')
-        .attributes("aria-checked"),
-    ).toBe("true");
+    expect(isOn(wrapper)).toBe(true);
   });
 
   it("submits isVisible:true so a hidden category can be un-hidden", async () => {
@@ -74,7 +68,7 @@ describe("CategoryEditForm", () => {
 
     await wrapper
       .get('[data-testid="admin-category-visible-toggle"]')
-      .trigger("click");
+      .setValue(true);
     await wrapper.get("form").trigger("submit");
 
     expect(wrapper.emitted("save")).toHaveLength(1);
@@ -89,7 +83,7 @@ describe("CategoryEditForm", () => {
 
     await wrapper
       .get('[data-testid="admin-category-visible-toggle"]')
-      .trigger("click");
+      .setValue(false);
     await wrapper.get("form").trigger("submit");
 
     expect(wrapper.emitted("save")![0]).toEqual([
@@ -104,8 +98,6 @@ describe("CategoryEditForm", () => {
 
     expect(toggle.attributes("role")).toBe("switch");
     expect(toggle.attributes("aria-label")).toBe("menu.form.categoryVisible");
-    // A button inside a form must not submit it implicitly.
-    expect(toggle.attributes("type")).toBe("button");
   });
 
   it("disables submit and ignores a second submit while saving", async () => {

@@ -1,7 +1,8 @@
 import { onMounted, onUnmounted, ref } from "vue";
 
 /**
- * Category chip strip + scroll-spy shared by MenuView and ShopMenuView.
+ * Section links + scroll-spy, for the menu pages' categories and the market
+ * page's sections.
  *
  * The spy highlights the last section whose top has crossed a third of the
  * viewport. A short trailing section (e.g. a one-dish 飲料) can never cross
@@ -38,13 +39,16 @@ export function useCategoryScrollSpy(
       return;
     }
 
-    for (let i = sections.length - 1; i >= 0; i--) {
+    // Above the first section, none has crossed the line: the first one it is.
+    let current = 0;
+    for (let i = sections.length - 1; i > 0; i--) {
       const rect = sections[i].element!.getBoundingClientRect();
       if (rect.top <= window.innerHeight / 3) {
-        activeCategoryId.value = sections[i].id;
-        return;
+        current = i;
+        break;
       }
     }
+    activeCategoryId.value = sections[current].id;
   };
 
   const scrollToCategory = (categoryId: number) => {

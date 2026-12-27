@@ -31,7 +31,7 @@ vi.mock("@/stores/auth", () => ({
 vi.mock("@/composables/useCurrency", () => ({
   useCurrency: () => ({ formatPrice: (value: number) => `$${value}` }),
 }));
-vi.mock("@/composables/useConfirmModal", () => ({
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
   useConfirmModal: () => ({ confirm: confirmModal }),
 }));
 vi.mock("@/services/membersService", () => ({
@@ -178,6 +178,34 @@ describe("MembersView", () => {
     expect(stats).toHaveBeenCalledWith("shop-a");
   });
 
+  it("says so and offers a retry when the list cannot be loaded", async () => {
+    list.mockRejectedValueOnce(new Error("boom"));
+    const wrapper = await mountView();
+
+    const error = wrapper.get('[data-testid="members-load-error"]');
+    expect(wrapper.text()).not.toContain(TEXT.emptyTitle);
+    await error.get("button").trigger("click");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Alice");
+  });
+
+  it("keeps a tag that was typed but not yet entered", async () => {
+    const wrapper = await mountView();
+    await openFirstMember(wrapper);
+    await wrapper.get('[data-testid="member-tag-input"]').setValue("vip");
+    await wrapper
+      .get('[data-testid="member-annotations-save"]')
+      .trigger("click");
+    await flushPromises();
+
+    expect(update).toHaveBeenCalledWith(
+      "shop-a",
+      "member-a",
+      expect.objectContaining({ tags: ["vip"] }),
+    );
+  });
+
   it("renders the localized empty state when the tenant has no members", async () => {
     list.mockResolvedValue(listResponse([]));
 
@@ -314,7 +342,9 @@ describe("MembersView", () => {
     await openFirstMember(wrapper);
     listOrders.mockClear();
 
-    await wrapper.get('[data-testid="member-orders-next"]').trigger("click");
+    await wrapper
+      .get('[data-testid="member-orders-next-page"]')
+      .trigger("click");
     await flushPromises();
 
     expect(listOrders).toHaveBeenCalledWith(

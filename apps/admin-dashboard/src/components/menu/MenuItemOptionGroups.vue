@@ -1,14 +1,14 @@
 <template>
   <div class="space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <h4 class="text-[14px] font-bold text-ios-text">
+      <h4 class="text-sm font-semibold">
         {{ t("menu.form.sharedOptionGroups") }}
       </h4>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <select
           v-model="groupToAdd"
           data-testid="add-group-select"
-          class="rounded-full bg-white px-3 py-1.5 text-[12px] text-ios-text outline-none focus:ring-2 focus:ring-ios-primary/30"
+          :aria-label="t('menu.form.pickOptionGroup')"
         >
           <option value="">{{ t("menu.form.pickOptionGroup") }}</option>
           <option
@@ -23,7 +23,7 @@
           type="button"
           data-testid="attach-group"
           :disabled="groupToAdd === ''"
-          class="rounded-full bg-ios-primary/10 px-3 py-1.5 text-[12px] font-semibold text-ios-primary disabled:opacity-40"
+          class="btn-secondary btn-sm"
           @click="attachGroup"
         >
           {{ t("common.add") }}
@@ -31,139 +31,119 @@
       </div>
     </div>
 
-    <div
+    <p
       v-if="links.length === 0"
       data-testid="no-groups-hint"
-      class="rounded-xl bg-white p-4 text-[12px] text-ios-secondary"
+      class="text-xs text-ios-secondary"
     >
       {{ t("menu.form.noSharedGroupsHint") }}
       <RouterLink
         to="/dashboard/menu/option-groups"
         data-testid="create-option-group-link"
-        class="ml-1 font-semibold text-ios-primary underline"
+        class="ui-link ml-1"
       >
         {{ t("menu.form.createSharedOptionGroup") }}
       </RouterLink>
-    </div>
+    </p>
 
-    <section
-      v-for="(link, index) in links"
-      :key="link.groupId"
-      :data-testid="`linked-group-${link.groupId}`"
-      class="rounded-xl bg-white p-3"
-    >
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <span class="text-[13px] font-semibold text-ios-text">{{
-            groupById(link.groupId)?.name ?? link.groupId
-          }}</span>
-          <span class="ml-2 text-[11px] text-ios-secondary">{{
-            t(`optionGroups.kind.${groupById(link.groupId)?.kind ?? "choice"}`)
-          }}</span>
-        </div>
-        <div class="flex items-center gap-1.5">
-          <button
-            type="button"
-            :data-testid="`move-linked-up-${link.groupId}`"
-            :aria-label="t('menu.form.moveUp')"
-            :disabled="index === 0"
-            class="rounded-full bg-ios-bg px-2.5 py-1.5 text-[12px] font-semibold text-ios-text disabled:opacity-30"
-            @click="move(index, -1)"
-          >
-            ↑
-          </button>
-          <button
-            type="button"
-            :data-testid="`move-linked-down-${link.groupId}`"
-            :aria-label="t('menu.form.moveDown')"
-            :disabled="index === links.length - 1"
-            class="rounded-full bg-ios-bg px-2.5 py-1.5 text-[12px] font-semibold text-ios-text disabled:opacity-30"
-            @click="move(index, 1)"
-          >
-            ↓
-          </button>
-          <button
-            type="button"
-            :data-testid="`detach-group-${link.groupId}`"
-            class="rounded-full bg-ios-red-soft px-3 py-1.5 text-[12px] font-semibold text-ios-error"
-            @click="detach(index)"
-          >
-            {{ t("menu.form.detachGroup") }}
-          </button>
-        </div>
-      </div>
-
-      <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <label class="text-[12px] text-ios-text">
-          {{ t("menu.form.requiredOption") }}
-          <select
-            :value="requiredSelect(link)"
-            :data-testid="`required-override-${link.groupId}`"
-            class="mt-1 w-full rounded-xl bg-ios-bg px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ios-primary/30"
-            @change="setRequired(index, $event)"
-          >
-            <option value="inherit">
-              {{ inheritedRequiredLabel(link) }}
-            </option>
-            <option value="true">{{ t("common.yes") }}</option>
-            <option value="false">{{ t("common.no") }}</option>
-          </select>
-        </label>
-
-        <label
-          v-if="groupById(link.groupId)?.type === 'multiple'"
-          class="text-[12px] text-ios-text"
-        >
-          {{ t("menu.form.optionMaxSelections") }}
-          <input
-            :value="link.maxSelectionsOverride ?? ''"
-            :data-testid="`max-selections-override-${link.groupId}`"
-            :placeholder="inheritedCapPlaceholder(link)"
-            type="number"
-            min="1"
-            step="1"
-            class="mt-1 w-full rounded-xl bg-ios-bg px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ios-primary/30"
-            @input="setMaxSelections(index, $event)"
+    <div class="divide-y divide-ios-separator">
+      <section
+        v-for="(link, index) in links"
+        :key="link.groupId"
+        :data-testid="`linked-group-${link.groupId}`"
+        class="space-y-3 py-3"
+      >
+        <div class="flex items-center gap-2">
+          <h5 class="min-w-0 break-words text-sm font-semibold">
+            {{ groupById(link.groupId)?.name ?? t("menu.form.missingGroup") }}
+            <span class="ms-1 text-xs font-normal text-ios-secondary">{{
+              t(
+                `optionGroups.kind.${groupById(link.groupId)?.kind ?? "choice"}`,
+              )
+            }}</span>
+          </h5>
+          <RowActions
+            :index="index"
+            :length="links.length"
+            :up-testid="`move-linked-up-${link.groupId}`"
+            :down-testid="`move-linked-down-${link.groupId}`"
+            :remove-testid="`detach-group-${link.groupId}`"
+            :remove-label="t('menu.form.detachGroup')"
+            @move="move(index, $event)"
+            @remove="detach(index)"
           />
-        </label>
-      </div>
+        </div>
 
-      <div class="mt-3 space-y-1.5">
-        <div
-          v-for="choice in groupById(link.groupId)?.choices ?? []"
-          :key="choice.id"
-          :data-testid="`linked-choice-${choice.id}`"
-          class="grid grid-cols-1 gap-2 rounded-lg bg-ios-bg p-2 sm:grid-cols-[1fr_auto_120px] sm:items-center"
-        >
-          <span
-            class="text-[13px]"
-            :class="
-              isHidden(link, choice.id) ? 'text-ios-tertiary' : 'text-ios-text'
-            "
-            >{{ choice.name }}</span
-          >
-          <label class="flex items-center gap-1.5 text-[12px] text-ios-text">
-            <input
-              :checked="isHidden(link, choice.id)"
-              :data-testid="`hide-choice-${choice.id}`"
-              type="checkbox"
-              class="h-4 w-4 rounded border-ios-tertiary text-ios-primary"
-              @change="setHidden(index, choice.id, $event)"
-            />
-            {{ t("menu.form.hideForThisItem") }}
+        <div class="grid gap-3 sm:grid-cols-2">
+          <label class="label">
+            {{ t("menu.form.requiredOption") }}
+            <select
+              :value="requiredSelect(link)"
+              :data-testid="`required-override-${link.groupId}`"
+              class="mt-1.5 w-full"
+              @change="setRequired(index, $event)"
+            >
+              <option value="inherit">
+                {{ inheritedRequiredLabel(link) }}
+              </option>
+              <option value="true">{{ t("common.yes") }}</option>
+              <option value="false">{{ t("common.no") }}</option>
+            </select>
           </label>
-          <input
-            :value="priceOverride(link, choice.id) ?? ''"
-            :data-testid="`price-override-${choice.id}`"
-            :placeholder="String(choice.priceAdjustment)"
-            type="number"
-            :step="inputStep"
-            class="rounded-lg bg-white px-2 py-1.5 text-[13px] outline-none focus:ring-2 focus:ring-ios-primary/30"
-            @input="setPrice(index, choice.id, $event)"
-          />
+
+          <label
+            v-if="groupById(link.groupId)?.type === 'multiple'"
+            class="label"
+          >
+            {{ t("menu.form.optionMaxSelections") }}
+            <input
+              :value="link.maxSelectionsOverride ?? ''"
+              :data-testid="`max-selections-override-${link.groupId}`"
+              :placeholder="inheritedCapPlaceholder(link)"
+              type="number"
+              min="1"
+              step="1"
+              class="mt-1.5 w-full"
+              @input="setMaxSelections(index, $event)"
+            />
+          </label>
         </div>
-      </div>
-    </section>
+
+        <ul class="space-y-2 ps-4">
+          <li
+            v-for="choice in groupById(link.groupId)?.choices ?? []"
+            :key="choice.id"
+            :data-testid="`linked-choice-${choice.id}`"
+            class="flex flex-wrap items-center gap-2"
+          >
+            <span
+              class="min-w-32 flex-1 break-words text-sm"
+              :class="isHidden(link, choice.id) && 'text-ios-tertiary'"
+              >{{ choice.name }}</span
+            >
+            <label class="flex min-h-11 items-center gap-2 text-sm">
+              <input
+                :checked="isHidden(link, choice.id)"
+                :data-testid="`hide-choice-${choice.id}`"
+                type="checkbox"
+                @change="setHidden(index, choice.id, $event)"
+              />
+              {{ t("menu.form.hideForThisItem") }}
+            </label>
+            <input
+              :value="priceOverride(link, choice.id) ?? ''"
+              :data-testid="`price-override-${choice.id}`"
+              :placeholder="String(choice.priceAdjustment)"
+              :aria-label="`${choice.name} ${t('menu.form.price')}`"
+              type="number"
+              :step="inputStep"
+              class="w-28"
+              @input="setPrice(index, choice.id, $event)"
+            />
+          </li>
+        </ul>
+      </section>
+    </div>
   </div>
 </template>
 
@@ -171,6 +151,7 @@
 import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import { useI18n } from "@/i18n";
+import RowActions from "./RowActions.vue";
 import { useCurrency } from "@/composables/useCurrency";
 import type {
   MenuItemOptionGroupLink,

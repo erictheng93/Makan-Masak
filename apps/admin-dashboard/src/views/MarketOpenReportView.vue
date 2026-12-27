@@ -1,33 +1,41 @@
 <template>
-  <div class="ui-page space-y-6">
-    <h1 class="ui-page-heading text-2xl font-semibold text-ios-text">
-      {{ t("marketOpenReport.pageTitle") }}
-    </h1>
-    <label
-      v-if="memberships.length > 1"
-      class="block text-sm text-ios-secondary"
-    >
-      {{ t("marketOpenReport.market") }}
-      <select
-        v-model="marketId"
-        data-testid="open-report-market"
-        class="ui-panel mt-1 block rounded-full bg-white px-4 py-2 text-sm text-ios-text shadow-ios-card"
+  <div class="ui-page">
+    <div class="ui-page-heading">
+      <div>
+        <h1>{{ t("marketOpenReport.pageTitle") }}</h1>
+        <p v-if="memberships.length === 1">
+          {{ t("marketOpenReport.market") }}: {{ memberships[0].market.name }}
+        </p>
+      </div>
+      <label
+        v-if="memberships.length > 1"
+        class="flex items-center gap-2 text-sm"
       >
-        <option v-for="m in memberships" :key="m.marketId" :value="m.marketId">
-          {{ m.market.name }}
-        </option>
-      </select>
-    </label>
-    <p
-      v-if="memberships.length === 1"
-      class="rounded-xl bg-white p-4 text-sm font-semibold text-ios-text"
-    >
-      {{ t("marketOpenReport.market") }}: {{ memberships[0].market.name }}
-    </p>
+        {{ t("marketOpenReport.market") }}
+        <select v-model="marketId" data-testid="open-report-market">
+          <option
+            v-for="m in memberships"
+            :key="m.marketId"
+            :value="m.marketId"
+          >
+            {{ m.market.name }}
+          </option>
+        </select>
+      </label>
+    </div>
     <MarketOpenReportPanel v-if="scope" :scope="scope" />
-    <p v-else-if="loaded" class="text-sm text-ios-secondary">
-      {{ t("marketOpenReport.noMarkets") }}
-    </p>
+    <LoadError
+      v-else-if="loadFailed"
+      class="ui-panel"
+      :title="t('common.loadFailed')"
+      @retry="loadMemberships"
+    />
+    <div v-else-if="loaded" class="ui-panel ui-empty-state">
+      <p>{{ t("marketOpenReport.noMarkets") }}</p>
+    </div>
+    <div v-else class="ui-panel space-y-3 p-4">
+      <div v-for="n in 4" :key="n" class="ui-skeleton h-10" />
+    </div>
   </div>
 </template>
 
@@ -40,12 +48,14 @@ import {
   marketsService,
   type RestaurantMarketMembership,
 } from "@/services/marketsService";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 const { t } = useI18n();
 const authStore = useAuthStore();
 const memberships = ref<RestaurantMarketMembership[]>([]);
 const marketId = ref("");
 const loaded = ref(false);
+const loadFailed = ref(false);
 
 const scope = computed(() =>
   authStore.restaurantId && marketId.value
@@ -57,13 +67,21 @@ const scope = computed(() =>
     : null,
 );
 
-onMounted(async () => {
+async function loadMemberships() {
+  loadFailed.value = false;
+  loaded.value = false;
   if (authStore.restaurantId) {
-    memberships.value = await marketsService
-      .listRestaurantMemberships(authStore.restaurantId)
-      .catch(() => []);
-    marketId.value = memberships.value[0]?.marketId ?? "";
+    try {
+      memberships.value = await marketsService.listRestaurantMemberships(
+        authStore.restaurantId,
+      );
+      marketId.value = memberships.value[0]?.marketId ?? "";
+    } catch {
+      loadFailed.value = true;
+    }
   }
   loaded.value = true;
-});
+}
+
+onMounted(loadMemberships);
 </script>

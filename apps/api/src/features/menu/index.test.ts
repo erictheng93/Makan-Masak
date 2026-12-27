@@ -46,20 +46,12 @@ describe("menu feature module", () => {
     vi.setSystemTime(new Date("2026-06-08T08:30:00.000Z"));
 
     const module = new menuFeature.MenuModule();
-    module.routes.get("/slow", (c) => c.text("slow"));
-    module.routes.get("/restaurant-1/featured", (c) => c.json({ ok: true }));
-    module.routes.get("/restaurant-1/popular", (c) => c.json({ ok: true }));
-    module.routes.get("/restaurant-1", (c) => c.json({ ok: true }));
-
     expect(module.name).toBe("menu");
     expect(module.version).toBe("1.0.0");
     expect(loggerFns.info).toHaveBeenCalledWith("menu module initialized", {
       version: "1.0.0",
     });
 
-    await expect(module.routes.request("/probe")).resolves.toMatchObject({
-      status: 200,
-    });
     const probeResponse = await module.routes.request("/probe");
     await expect(probeResponse.json()).resolves.toEqual({
       success: true,
@@ -67,43 +59,6 @@ describe("menu feature module", () => {
     });
     const missingResponse = await module.routes.request("/missing");
     expect(missingResponse.status).toBe(404);
-    expect(loggerFns.debug).toHaveBeenCalledWith("GET /missing - starting");
-    expect(loggerFns.debug).toHaveBeenCalledWith("GET /missing - completed", {
-      duration: 0,
-      status: 404,
-    });
-
-    const dateNow = vi
-      .spyOn(Date, "now")
-      .mockReturnValueOnce(0)
-      .mockReturnValueOnce(1001);
-    const slowResponse = await module.routes.request("/slow");
-    expect(slowResponse.status).toBe(200);
-    expect(loggerFns.warn).toHaveBeenCalledWith("Slow request detected", {
-      method: "GET",
-      path: "/slow",
-      duration: 1001,
-      status: 200,
-    });
-    dateNow.mockRestore();
-
-    const featuredResponse = await module.routes.request(
-      "/restaurant-1/featured",
-    );
-    expect(featuredResponse.headers.get("Cache-Control")).toBe(
-      "public, max-age=300",
-    );
-    const popularResponse = await module.routes.request(
-      "/restaurant-1/popular",
-    );
-    expect(popularResponse.headers.get("Cache-Control")).toBe(
-      "public, max-age=600",
-    );
-    const publicMenuResponse = await module.routes.request("/restaurant-1");
-    expect(publicMenuResponse.headers.get("Cache-Control")).toBe(
-      "public, max-age=1800",
-    );
-
     expect(module.getHealthStatus()).toMatchObject({
       name: "menu",
       version: "1.0.0",

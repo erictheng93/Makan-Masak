@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatOwnerOrderTime,
-  getOwnerOrderTableLabel,
+  getOwnerOrderPlace,
   toOwnerRealtimeOrder,
 } from "./ownerRealtimeOrders";
 
@@ -10,25 +10,25 @@ const t = (key: string, params?: Record<string, unknown>) =>
 
 describe("owner realtime order helpers", () => {
   it("uses the customer-facing table number instead of the internal table id", () => {
-    expect(
-      getOwnerOrderTableLabel({
-        tableId: 2,
-        // getOwnerOrderTableLabel only reads `table.number`; its parameter type
-        // deliberately does not carry the internal `table.id`.
-        table: { number: "A1" },
-        orderNumber: "ORDER-001",
-      }),
-    ).toBe("A1");
+    expect(getOwnerOrderPlace({ tableId: 2, table: { number: "A1" } }, t)).toBe(
+      "owner.tableNumber A1",
+    );
   });
 
-  it("falls back to legacy tableNumber before order number", () => {
-    expect(
-      getOwnerOrderTableLabel({
-        tableId: 2,
-        tableNumber: "B7",
-        orderNumber: "ORDER-001",
-      }),
-    ).toBe("B7");
+  it("falls back to the legacy tableNumber, then the table id", () => {
+    expect(getOwnerOrderPlace({ tableId: 2, tableNumber: "B7" }, t)).toBe(
+      "owner.tableNumber B7",
+    );
+    expect(getOwnerOrderPlace({ tableId: 2 }, t)).toBe("owner.tableNumber 2");
+  });
+
+  it.each([
+    [{ orderType: "shop" }, "orders.type.takeaway"],
+    [{}, "orders.type.takeaway"],
+    [{ orderType: "seat" }, "orders.type.dineIn"],
+    [{ deliveryInfo: { type: "delivery" } }, "orders.type.delivery"],
+  ])("says how an order without a table leaves: %o", (order, expected) => {
+    expect(getOwnerOrderPlace(order, t)).toBe(expected);
   });
 
   it("formats old orders in hours or days, not unbounded minutes", () => {
@@ -61,7 +61,8 @@ describe("owner realtime order helpers", () => {
       ),
     ).toEqual({
       id: 101,
-      tableNumber: "A1",
+      orderNumber: "ORDER-101",
+      place: "owner.tableNumber A1",
       items: 2,
       status: "pending",
       time: "datetime.minutesAgo:5",

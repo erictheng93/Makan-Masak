@@ -29,7 +29,7 @@ const i18nMock = vi.hoisted(() => {
 });
 
 const confirmModal = vi.hoisted(() => vi.fn());
-vi.mock("@/composables/useConfirmModal", () => ({
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
   useConfirmModal: () => ({ confirm: confirmModal }),
 }));
 
@@ -232,6 +232,23 @@ describe("ServiceBookingsView", () => {
       restaurantId: "restaurant-1",
       date: "2026-06-10",
       status: "confirmed",
+    });
+  });
+
+  it("offers every date and status when the filters leave nothing", async () => {
+    vi.mocked(serviceBookingsService.listBookings).mockResolvedValue([]);
+    const wrapper = mount(ServiceBookingsView);
+    await flushPromises();
+
+    await wrapper
+      .get('[data-testid="service-bookings-show-all"]')
+      .trigger("click");
+    await flushPromises();
+
+    expect(serviceBookingsService.listBookings).toHaveBeenLastCalledWith({
+      restaurantId: "restaurant-1",
+      date: undefined,
+      status: undefined,
     });
   });
 

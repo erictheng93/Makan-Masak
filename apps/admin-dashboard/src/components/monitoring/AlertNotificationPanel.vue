@@ -1,186 +1,112 @@
 <template>
-  <div class="alert-notification-panel">
-    <!-- Connection Status Bar -->
-    <div
-      v-if="showConnectionStatus"
-      :class="[
-        'px-4 py-2 text-sm font-medium flex items-center justify-between',
-        connectionStatusClass,
-      ]"
+  <section class="ui-panel">
+    <div class="ui-toolbar justify-between p-4">
+      <div class="flex flex-wrap items-center gap-2">
+        <h2 class="text-base font-semibold">
+          {{ t("monitoring.alertPanel.title") }}
+        </h2>
+        <span v-if="unacknowledgedCount" class="badge badge-danger">
+          {{ unacknowledgedCount }}
+        </span>
+        <span
+          v-if="showConnectionStatus"
+          role="status"
+          class="text-xs"
+          :class="
+            connectionStatus.connected
+              ? 'text-ios-secondary'
+              : 'text-ios-orange'
+          "
+        >
+          {{ connectionStatusText }}
+        </span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          v-if="showConnectionStatus && !connectionStatus.connected"
+          type="button"
+          class="btn-secondary btn-sm"
+          @click="$emit('reconnect')"
+        >
+          {{ t("monitoring.alertPanel.reconnect") }}
+        </button>
+        <label class="flex min-h-11 items-center gap-2 text-sm">
+          {{ t("monitoring.alertPanel.sound") }}
+          <input
+            v-model="soundEnabled"
+            type="checkbox"
+            role="switch"
+            class="ui-switch"
+          />
+        </label>
+        <button
+          v-if="alerts.length"
+          type="button"
+          class="btn-ghost btn-sm"
+          @click="clearAll"
+        >
+          {{ t("monitoring.alertPanel.clearAll") }}
+        </button>
+      </div>
+    </div>
+
+    <ul
+      v-if="alerts.length"
+      class="max-h-96 divide-y divide-ios-separator overflow-y-auto border-t border-ios-separator"
     >
-      <div class="flex items-center">
-        <component :is="connectionStatusIcon" class="w-4 h-4 mr-2" />
-        <span>{{ connectionStatusText }}</span>
-      </div>
-      <button
-        v-if="!connectionStatus.connected"
-        class="text-xs underline hover:no-underline"
-        @click="$emit('reconnect')"
+      <li
+        v-for="alert in alerts"
+        :key="alert.id"
+        class="flex flex-wrap items-start gap-x-4 gap-y-2 p-4 text-sm"
       >
-        {{ t("monitoring.alertPanel.reconnect") }}
-      </button>
-    </div>
-
-    <!-- Alerts Header -->
-    <div class="px-4 py-3 border-b border-gray-200 bg-gray-50">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center">
-          <BellIcon class="w-5 h-5 text-gray-600 mr-2" />
-          <h3 class="text-sm font-semibold text-gray-900">
-            {{ t("monitoring.alertPanel.title") }}
-          </h3>
-          <span
-            v-if="unacknowledgedCount > 0"
-            class="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800"
-          >
-            {{ unacknowledgedCount }}
-          </span>
+        <div class="min-w-0 flex-1 basis-60">
+          <p class="flex flex-wrap items-center gap-2 font-medium">
+            <span :class="severityBadge(alert.severity)">
+              {{ t(`monitoring.alerts.severity.${alert.severity}`) }}
+            </span>
+            {{ alert.title }}
+          </p>
+          <p class="[overflow-wrap:anywhere]">{{ alert.message }}</p>
+          <p class="text-xs text-ios-secondary">
+            {{ formatTimestamp(alert.timestamp) }}
+            <template v-if="alert.ruleName"> · {{ alert.ruleName }}</template>
+            <template v-if="alert.currentValue !== undefined">
+              · {{ t("monitoring.alertPanel.currentValue") }}
+              {{ alert.currentValue }}
+              <template v-if="alert.threshold !== undefined">
+                ({{ t("monitoring.alertPanel.threshold") }}
+                {{ alert.threshold }})
+              </template>
+            </template>
+          </p>
         </div>
-
-        <div class="flex items-center space-x-2">
-          <!-- Sound toggle -->
-          <button
-            :class="[
-              'p-1.5 rounded-md transition-colors',
-              soundEnabled
-                ? 'bg-blue-100 text-blue-600 hover:bg-blue-200'
-                : 'text-gray-400 hover:bg-gray-100',
-            ]"
-            :title="
-              soundEnabled
-                ? t('monitoring.alertPanel.muteSound')
-                : t('monitoring.alertPanel.enableSound')
-            "
-            :aria-label="
-              soundEnabled
-                ? t('monitoring.alertPanel.muteSound')
-                : t('monitoring.alertPanel.enableSound')
-            "
-            @click="toggleSound"
-          >
-            <component
-              :is="soundEnabled ? SpeakerWaveIcon : SpeakerXMarkIcon"
-              class="w-4 h-4"
-            />
-          </button>
-
-          <!-- Clear all -->
-          <button
-            v-if="alerts.length > 0"
-            class="text-xs text-gray-600 hover:text-gray-900 underline"
-            @click="clearAll"
-          >
-            {{ t("monitoring.alertPanel.clearAll") }}
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Alerts List -->
-    <div class="max-h-96 overflow-y-auto">
-      <TransitionGroup name="alert-list" tag="div">
-        <div
-          v-for="alert in alerts"
-          :key="alert.id"
-          :class="[
-            'px-4 py-3 border-b border-gray-100 transition-colors cursor-pointer',
-            alert.acknowledged
-              ? 'bg-white opacity-60'
-              : 'bg-white hover:bg-gray-50',
-            getSeverityBorderClass(alert.severity),
-          ]"
+        <span v-if="alert.acknowledged" class="badge">
+          {{ t("monitoring.alertPanel.acknowledged") }}
+        </span>
+        <button
+          v-else
+          type="button"
+          class="btn-secondary btn-sm"
           @click="acknowledgeAlert(alert.id)"
         >
-          <div class="flex items-start">
-            <!-- Severity Icon -->
-            <div
-              :class="[
-                'flex-shrink-0 mt-0.5',
-                getSeverityTextClass(alert.severity),
-              ]"
-            >
-              <component
-                :is="getSeverityIcon(alert.severity)"
-                class="w-5 h-5"
-              />
-            </div>
+          {{ t("monitoring.alertPanel.acknowledge") }}
+        </button>
+      </li>
+    </ul>
 
-            <!-- Alert Content -->
-            <div class="ml-3 flex-1 min-w-0">
-              <div class="flex items-start justify-between">
-                <div class="flex-1">
-                  <p class="text-sm font-medium text-gray-900">
-                    {{ alert.title }}
-                  </p>
-                  <p class="mt-1 text-sm text-gray-600">
-                    {{ alert.message }}
-                  </p>
-
-                  <!-- Alert Metadata -->
-                  <div
-                    class="mt-2 flex items-center space-x-4 text-xs text-gray-500"
-                  >
-                    <span>{{ formatTimestamp(alert.timestamp) }}</span>
-                    <span v-if="alert.ruleName" class="flex items-center">
-                      <TagIcon class="w-3 h-3 mr-1" />
-                      {{ alert.ruleName }}
-                    </span>
-                    <span
-                      v-if="alert.currentValue !== undefined"
-                      class="flex items-center"
-                    >
-                      {{ t("monitoring.alertPanel.currentValue") }}:
-                      {{ alert.currentValue }}
-                      <span v-if="alert.threshold !== undefined" class="ml-1">
-                        ({{ t("monitoring.alertPanel.threshold") }}:
-                        {{ alert.threshold }})
-                      </span>
-                    </span>
-                  </div>
-                </div>
-
-                <!-- Acknowledged Badge -->
-                <CheckCircleIcon
-                  v-if="alert.acknowledged"
-                  class="w-5 h-5 text-green-500 ml-2 flex-shrink-0"
-                  :title="t('monitoring.alertPanel.acknowledged')"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      </TransitionGroup>
-
-      <!-- Empty State -->
-      <div v-if="alerts.length === 0" class="px-4 py-12 text-center">
-        <CheckCircleIcon class="mx-auto h-12 w-12 text-green-400" />
-        <h3 class="mt-2 text-sm font-medium text-gray-900">
-          {{ t("monitoring.alertPanel.noAlerts") }}
-        </h3>
-        <p class="mt-1 text-sm text-gray-500">
-          {{ t("monitoring.alertPanel.systemNormal") }}
-        </p>
-      </div>
+    <div v-else class="ui-empty-state">
+      <CheckCircleIcon aria-hidden="true" />
+      <h3>{{ t("monitoring.alertPanel.noAlerts") }}</h3>
+      <p>{{ t("monitoring.alertPanel.systemNormal") }}</p>
     </div>
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "@/i18n";
 import { useDateFormatter } from "@/composables/useDateFormatter";
-import {
-  BellIcon,
-  CheckCircleIcon,
-  ExclamationTriangleIcon,
-  XCircleIcon,
-  InformationCircleIcon,
-  SpeakerWaveIcon,
-  SpeakerXMarkIcon,
-  WifiIcon,
-  ArrowPathIcon,
-} from "@heroicons/vue/24/outline";
-import TagIcon from "@heroicons/vue/24/outline/TagIcon";
+import { CheckCircleIcon } from "@heroicons/vue/24/outline";
 import type {
   AlertNotification,
   ConnectionStatus,
@@ -214,16 +140,6 @@ const unacknowledgedCount = computed(() => {
   return props.alerts.filter((a) => !a.acknowledged).length;
 });
 
-const connectionStatusClass = computed(() => {
-  if (props.connectionStatus.connected) {
-    return "bg-green-50 text-green-800";
-  }
-  if (props.connectionStatus.reconnecting) {
-    return "bg-yellow-50 text-yellow-800";
-  }
-  return "bg-red-50 text-red-800";
-});
-
 const connectionStatusText = computed(() => {
   if (props.connectionStatus.connected) {
     return t("monitoring.polling.connected");
@@ -234,16 +150,6 @@ const connectionStatusText = computed(() => {
     });
   }
   return t("monitoring.polling.disconnected");
-});
-
-const connectionStatusIcon = computed(() => {
-  if (props.connectionStatus.connected) {
-    return WifiIcon;
-  }
-  if (props.connectionStatus.reconnecting) {
-    return ArrowPathIcon;
-  }
-  return XCircleIcon;
 });
 
 // ============================================================================
@@ -258,38 +164,10 @@ function clearAll() {
   emit("clearAll");
 }
 
-function toggleSound() {
-  soundEnabled.value = !soundEnabled.value;
-}
-
-function getSeverityIcon(severity: string) {
-  const iconMap: Record<string, unknown> = {
-    info: InformationCircleIcon,
-    warning: ExclamationTriangleIcon,
-    critical: XCircleIcon,
-    fatal: XCircleIcon,
-  };
-  return iconMap[severity] || InformationCircleIcon;
-}
-
-function getSeverityTextClass(severity: string) {
-  const classMap: Record<string, string> = {
-    info: "text-blue-500",
-    warning: "text-yellow-500",
-    critical: "text-red-500",
-    fatal: "text-teal-500",
-  };
-  return classMap[severity] || "text-gray-500";
-}
-
-function getSeverityBorderClass(severity: string) {
-  const classMap: Record<string, string> = {
-    info: "border-l-4 border-l-blue-500",
-    warning: "border-l-4 border-l-yellow-500",
-    critical: "border-l-4 border-l-red-500",
-    fatal: "border-l-4 border-l-teal-500",
-  };
-  return classMap[severity] || "";
+function severityBadge(severity: string) {
+  if (severity === "info") return "badge badge-info";
+  if (severity === "warning") return "badge badge-warning";
+  return "badge badge-danger";
 }
 
 function formatTimestamp(timestamp: number): string {
@@ -337,29 +215,3 @@ watch(
   },
 );
 </script>
-
-<style scoped>
-.alert-list-enter-active,
-.alert-list-leave-active {
-  transition: all 0.3s ease;
-}
-
-.alert-list-enter-from {
-  opacity: 0;
-  transform: translateX(-20px);
-}
-
-.alert-list-leave-to {
-  opacity: 0;
-  transform: translateX(20px);
-}
-
-.alert-notification-panel {
-  background: white;
-  border-radius: 0.5rem;
-  box-shadow:
-    0 1px 3px 0 rgba(0, 0, 0, 0.1),
-    0 1px 2px 0 rgba(0, 0, 0, 0.06);
-  overflow: hidden;
-}
-</style>

@@ -1,660 +1,302 @@
 <template>
-  <div>
-    <!-- Action Bar -->
-    <div class="ui-toolbar ui-page flex items-center justify-end gap-3 mb-6">
-      <button
-        class="flex items-center px-4 py-2.5 rounded-full text-[13px] font-semibold bg-white text-ios-text/70 border border-ios-bg hover:bg-ios-bg transition-colors"
-        @click="showSettings = true"
-      >
-        <Settings class="w-4 h-4 mr-1.5" />
-        {{ t("queue.queueSettings") }}
-      </button>
-      <button
-        class="flex items-center px-5 py-2.5 rounded-full text-[13px] font-semibold bg-primary-700 text-white hover:bg-primary-800 transition-colors shadow-sm"
-        @click="callNextCustomer"
-      >
-        <Bell class="w-4 h-4 mr-1.5" />
-        {{ t("queue.callNext") }}
+  <div class="ui-page">
+    <div
+      v-if="error && queueItems.length"
+      class="ui-panel ui-toolbar justify-between p-4"
+      role="alert"
+    >
+      <p class="text-sm text-ios-red">{{ error }}</p>
+      <button type="button" class="btn-secondary" @click="refreshQueue">
+        {{ t("common.retry") }}
       </button>
     </div>
 
-    <!-- 主要內容區域 -->
-    <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
-      <!-- 左側：候位列表 -->
-      <div class="lg:col-span-2">
-        <div class="ui-panel bg-white rounded-lg shadow">
-          <div class="p-6 border-b border-gray-200">
-            <div class="ui-toolbar flex items-center justify-between">
-              <h2 class="text-xl font-semibold text-gray-900">
-                {{ t("queue.queueList") }}
-              </h2>
-              <div class="flex items-center space-x-4">
-                <!-- 篩選器 -->
-                <label class="admin-field" for="queuedashboardtab-queueFilter"
-                  ><span
-                    >{{ t("queue.queueList") }} ·
-                    {{ t("orders.columns.status") }}</span
-                  ><select
-                    id="queuedashboardtab-queueFilter"
-                    v-model="queueFilter"
-                    class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  >
-                    <option value="">{{ t("queue.filterAll") }}</option>
-                    <option value="waiting">
-                      {{ t("queue.status.waiting") }}
-                    </option>
-                    <option value="called">
-                      {{ t("queue.status.called") }}
-                    </option>
-                    <option value="no_show">
-                      {{ t("queue.status.noShow") }}
-                    </option>
-                  </select></label
-                >
-
-                <button
-                  :aria-label="t('common.refresh')"
-                  class="p-2 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
-                  @click="refreshQueue"
-                >
-                  <ArrowPathIcon class="h-5 w-5" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div class="divide-y divide-gray-200">
-            <div
-              v-for="(queueItem, index) in filteredQueue"
-              :key="queueItem.id"
-              :class="[
-                'p-4 cursor-pointer hover:bg-gray-50 transition-colors',
-                queueItem.status === 'called' ? 'bg-yellow-50' : '',
-                queueItem.status === 'no_show' ? 'bg-red-50' : '',
-              ]"
-              @click="selectQueueItem(queueItem)"
-            >
-              <div class="ui-toolbar flex items-center justify-between">
-                <div class="flex items-center">
-                  <!-- 號碼 -->
-                  <div class="flex-shrink-0">
-                    <div
-                      :class="[
-                        'w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg',
-                        getQueueNumberColor(queueItem.status),
-                      ]"
-                    >
-                      {{ queueItem.queueNumber }}
-                    </div>
-                  </div>
-
-                  <!-- 基本資訊 -->
-                  <div class="ml-4">
-                    <div class="flex items-center">
-                      <h3 class="text-lg font-medium text-gray-900">
-                        {{
-                          queueItem.customerName ||
-                          t("queue.customerNumber", {
-                            number: queueItem.queueNumber,
-                          })
-                        }}
-                      </h3>
-                      <span
-                        :class="getStatusClass(queueItem.status)"
-                        class="ml-2 px-2 py-1 text-xs font-medium rounded-full"
-                      >
-                        {{ getStatusText(queueItem.status) }}
-                      </span>
-                    </div>
-
-                    <div class="flex items-center mt-1 text-sm text-gray-500">
-                      <UsersIcon class="w-4 h-4 mr-1" />
-                      <span
-                        >{{ queueItem.partySize }} {{ t("queue.people") }}</span
-                      >
-                      <span class="mx-2">·</span>
-                      <ClockIcon class="w-4 h-4 mr-1" />
-                      <span
-                        >{{ t("queue.waitingFor") }}
-                        {{ getWaitTime(queueItem.joinedAt)
-                        }}{{ t("queue.minutesShort") }}</span
-                      >
-
-                      <span
-                        v-if="queueItem.tablePreferences?.length"
-                        class="mx-2"
-                        >·</span
-                      >
-                      <BuildingStorefrontIcon
-                        v-if="queueItem.tablePreferences?.length"
-                        class="w-4 h-4 mr-1"
-                      />
-                      <span v-if="queueItem.tablePreferences?.length">{{
-                        queueItem.tablePreferences.join(", ")
-                      }}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- 右側操作 -->
-                <div class="flex items-center space-x-2">
-                  <!-- 優先級標示 -->
-                  <div v-if="queueItem.priority > 0" class="flex items-center">
-                    <StarIcon class="w-4 h-4 text-yellow-700" />
-                    <span class="text-xs text-yellow-700 ml-1">VIP</span>
-                  </div>
-
-                  <!-- 預估等待時間 -->
-                  <div class="text-right">
-                    <p class="text-sm font-medium text-gray-900">
-                      {{ t("queue.estimated") }}:
-                      {{ calculateEstimatedWait(index)
-                      }}{{ t("queue.minutesShort") }}
-                    </p>
-                    <p class="text-xs text-gray-500">
-                      {{ formatClockTime(queueItem.joinedAt) }}
-                      {{ t("queue.joined") }}
-                    </p>
-                  </div>
-
-                  <!-- 快速操作按鈕 -->
-                  <div class="flex flex-col space-y-1">
-                    <button
-                      v-if="queueItem.status === 'waiting'"
-                      class="px-3 py-1 bg-green-600 text-white rounded text-xs hover:bg-green-700 transition-colors"
-                      @click.stop="callCustomer(queueItem)"
-                    >
-                      {{ t("queue.call") }}
-                    </button>
-
-                    <button
-                      v-if="queueItem.status === 'called'"
-                      class="px-3 py-1 bg-primary-700 text-white rounded text-xs hover:bg-primary-800 transition-colors"
-                      @click.stop="seatCustomer(queueItem)"
-                    >
-                      {{ t("queue.assignSeat") }}
-                    </button>
-
-                    <button
-                      class="px-3 py-1 bg-gray-600 text-white rounded text-xs hover:bg-gray-700 transition-colors"
-                      @click.stop="editQueueItem(queueItem)"
-                    >
-                      {{ t("queue.edit") }}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <!-- 特殊需求與備註 -->
-              <div
-                v-if="queueItem.specialRequests || queueItem.notes"
-                class="mt-3 p-2 bg-gray-50 rounded"
-              >
-                <p
-                  v-if="queueItem.specialRequests"
-                  class="text-xs text-gray-600"
-                >
-                  <span class="font-medium"
-                    >{{ t("queue.specialRequests") }}:</span
-                  >
-                  {{ queueItem.specialRequests }}
-                </p>
-                <p v-if="queueItem.notes" class="text-xs text-gray-600 mt-1">
-                  <span class="font-medium">{{ t("queue.notes") }}:</span>
-                  {{ queueItem.notes }}
-                </p>
-              </div>
-            </div>
-
-            <!-- 空狀態 -->
-            <div v-if="filteredQueue.length === 0" class="p-12 text-center">
-              <UsersIcon class="mx-auto h-12 w-12 text-gray-400 mb-4" />
-              <h3 class="text-lg font-medium text-gray-900 mb-2">
-                {{ t("queue.noCustomers") }}
-              </h3>
-              <p class="text-gray-500">{{ t("queue.noCustomersHint") }}</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 右側上：桌位狀態 -->
-      <div class="lg:col-span-2">
-        <div class="ui-panel bg-white rounded-lg shadow mb-6">
-          <div class="p-6 border-b border-gray-200">
-            <div class="ui-toolbar flex items-center justify-between">
-              <h2 class="text-xl font-semibold text-gray-900">
-                {{ t("queue.tableStatus") }}
-              </h2>
-              <div class="flex space-x-2">
-                <button
-                  class="px-3 py-1 bg-green-100 text-green-800 rounded text-sm"
-                  :class="{
-                    'bg-green-600 text-white': tableViewFilter === 'available',
-                  }"
-                  @click="toggleTableView('available')"
-                >
-                  {{ t("queue.available") }} ({{ availableTables }})
-                </button>
-                <button
-                  class="px-3 py-1 bg-red-100 text-red-800 rounded text-sm"
-                  :class="{
-                    'bg-red-600 text-white': tableViewFilter === 'occupied',
-                  }"
-                  @click="toggleTableView('occupied')"
-                >
-                  {{ t("queue.occupied") }}({{ occupiedTables }})
-                </button>
-                <button
-                  class="px-3 py-1 bg-gray-100 text-gray-800 rounded text-sm"
-                  :class="{
-                    'bg-gray-600 text-white': tableViewFilter === 'all',
-                  }"
-                  @click="toggleTableView('all')"
-                >
-                  {{ t("queue.all") }}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div class="p-6">
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div
-                v-for="table in filteredTables"
-                :key="table.id"
-                :class="[
-                  'relative p-4 rounded-lg border-2 cursor-pointer transition-all',
-                  getTableStatusColor(table.status),
-                  selectedTable?.id === table.id ? 'ring-2 ring-blue-500' : '',
-                ]"
-                @click="selectTable(table)"
-              >
-                <div class="text-center">
-                  <div class="font-bold text-lg">{{ table.number }}</div>
-                  <div class="text-sm text-gray-600">
-                    {{ table.capacity }}{{ t("queue.seats") }}
-                  </div>
-
-                  <!-- 狀態標籤 -->
-                  <div class="mt-2">
-                    <span
-                      :class="getTableStatusTextColor(table.status)"
-                      class="text-xs font-medium px-2 py-1 rounded-full"
-                    >
-                      {{ getTableStatusText(table.status) }}
-                    </span>
-                  </div>
-
-                  <!-- 使用時間（佔用狀態） -->
-                  <div
-                    v-if="table.occupiedSince"
-                    class="text-xs text-gray-500 mt-1"
-                  >
-                    {{ t("queue.usedFor") }}
-                    {{ getOccupiedTime(table.occupiedSince)
-                    }}{{ t("queue.minutesShort") }}
-                  </div>
-                </div>
-
-                <!-- 清潔狀態 -->
-                <div
-                  v-if="table.cleaningStatus === 'cleaning'"
-                  class="absolute top-2 right-2"
-                >
-                  <div
-                    class="w-3 h-3 bg-yellow-400 rounded-full animate-pulse"
-                  ></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 快速操作面板 -->
-        <div class="ui-panel bg-white rounded-lg shadow">
-          <div class="p-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">
-              {{ t("queue.quickActions") }}
-            </h3>
-
-            <div class="grid grid-cols-2 gap-4">
-              <!-- 手動加入候位 -->
+    <div class="grid items-start gap-6 lg:grid-cols-5">
+      <section class="ui-panel lg:col-span-3">
+        <div class="space-y-3 p-4">
+          <div class="ui-toolbar justify-between">
+            <h2 class="text-base font-semibold">{{ t("queue.queueList") }}</h2>
+            <div class="flex gap-2">
               <button
-                class="p-4 border-2 border-dashed border-gray-300 rounded-lg hover:border-blue-500 hover:bg-blue-50 transition-colors text-center"
+                type="button"
+                class="btn-secondary"
+                data-testid="queue-add"
                 @click="addToQueue"
               >
-                <PlusIcon class="w-6 h-6 text-gray-400 mx-auto mb-2" />
-                <span class="text-sm font-medium text-gray-700">{{
-                  t("queue.manualAdd")
-                }}</span>
+                <PlusIcon class="h-4 w-4" aria-hidden="true" />
+                {{ t("queue.manualAdd") }}
               </button>
-
-              <!-- 清潔桌位 -->
               <button
-                v-if="selectedTable && selectedTable.status === 'occupied'"
-                class="p-4 bg-orange-100 rounded-lg hover:bg-orange-200 transition-colors text-center"
-                @click="cleanTable(selectedTable)"
+                type="button"
+                class="btn-ghost btn-icon"
+                :aria-label="t('common.refresh')"
+                :title="t('common.refresh')"
+                @click="refreshQueue"
               >
-                <SparklesIcon class="w-6 h-6 text-orange-700 mx-auto mb-2" />
-                <span class="text-sm font-medium text-orange-800">{{
-                  t("queue.cleanTable")
-                }}</span>
-              </button>
-
-              <!-- 發送通知 -->
-              <button
-                class="p-4 bg-teal-100 rounded-lg hover:bg-teal-200 transition-colors text-center"
-                @click="sendNotification"
-              >
-                <BellIcon class="w-6 h-6 text-teal-700 mx-auto mb-2" />
-                <span class="text-sm font-medium text-teal-800">{{
-                  t("queue.sendNotification")
-                }}</span>
-              </button>
-
-              <!-- 統計報表 -->
-              <button
-                class="p-4 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors text-center"
-                @click="generateReport"
-              >
-                <DocumentChartBarIcon
-                  class="w-6 h-6 text-gray-600 mx-auto mb-2"
-                />
-                <span class="text-sm font-medium text-gray-800">{{
-                  t("queue.statsReport")
-                }}</span>
+                <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
+          </div>
+          <button
+            type="button"
+            class="btn-primary btn-lg w-full"
+            data-testid="queue-call-next"
+            :disabled="calling || !hasWaiting"
+            @click="callNextCustomer"
+          >
+            <BellIcon class="h-5 w-5" aria-hidden="true" />
+            {{ t("queue.callNext") }}
+          </button>
+        </div>
 
-            <!-- 自動分配控制 -->
-            <div
-              class="mt-6 p-4 bg-gradient-to-r from-blue-50 to-teal-50 rounded-lg"
-            >
-              <div class="ui-toolbar flex items-center justify-between mb-3">
-                <h4 class="font-medium text-gray-900">
-                  {{ t("queue.smartAssignment") }}
-                </h4>
-                <label class="relative inline-flex items-center cursor-pointer">
-                  <input
-                    v-model="autoAssignment"
-                    type="checkbox"
-                    class="sr-only peer"
-                    @change="toggleAutoAssignment"
-                  />
-                  <div
-                    class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"
-                  ></div>
-                </label>
-              </div>
-              <p class="text-sm text-gray-600">
-                {{
-                  autoAssignment
-                    ? t("queue.autoAssignEnabled")
-                    : t("queue.autoAssignDisabled")
-                }}
+        <div
+          v-if="!loaded"
+          class="space-y-3 p-4 pt-0"
+          role="status"
+          :aria-label="t('common.loading')"
+        >
+          <div v-for="n in 3" :key="n" class="ui-skeleton h-16" />
+        </div>
+
+        <LoadError
+          v-else-if="error && !queueItems.length"
+          :title="error"
+          :busy="loading"
+          @retry="refreshQueue"
+        />
+
+        <div v-else-if="!sortedQueue.length" class="ui-empty-state">
+          <UsersIcon aria-hidden="true" />
+          <h3>{{ t("queue.noCustomers") }}</h3>
+          <p>{{ t("queue.noCustomersHint") }}</p>
+        </div>
+
+        <ul
+          v-else
+          class="divide-y divide-ios-separator border-t border-ios-separator"
+        >
+          <li
+            v-for="item in sortedQueue"
+            :key="item.id"
+            class="flex items-start gap-4 p-4"
+          >
+            <span class="w-12 shrink-0 text-2xl font-semibold tabular-nums">
+              {{ item.queueNumber }}
+            </span>
+            <div class="min-w-0 flex-1">
+              <p class="flex flex-wrap items-center gap-x-2">
+                <span class="font-semibold [overflow-wrap:anywhere]">
+                  {{ partyName(item) }}
+                </span>
+                <span v-if="item.priority > 0" class="badge badge-warning">
+                  VIP
+                </span>
+                <span
+                  v-if="item.status !== 'waiting'"
+                  :class="['badge', item.status === 'called' && 'badge-info']"
+                >
+                  {{ getStatusText(item.status) }}
+                </span>
+                <span v-if="heldTable(item)" class="text-sm font-semibold">
+                  {{ t("queue.heldTable", { table: heldTable(item)!.number }) }}
+                </span>
+              </p>
+              <p class="text-sm">
+                {{ item.partySize }} {{ t("queue.people") }} ·
+                <span :class="waitTone(item)">
+                  {{ t("queue.waitingFor") }} {{ getWaitTime(item.joinedAt) }}
+                  {{ t("queue.minutesShort") }}
+                </span>
+              </p>
+              <p v-if="item.customerPhone" class="text-sm">
+                <a class="ui-link" :href="`tel:${item.customerPhone}`">{{
+                  item.customerPhone
+                }}</a>
+              </p>
+              <p
+                v-if="item.specialRequests || item.notes"
+                class="text-sm text-ios-secondary [overflow-wrap:anywhere]"
+              >
+                {{ item.specialRequests || item.notes }}
               </p>
             </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 手動加入候位模態框 -->
-    <div v-if="showAddDialog" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex items-center justify-center min-h-screen px-4">
-        <div
-          class="fixed inset-0 bg-black opacity-30"
-          @click="closeAddDialog"
-        />
-        <div
-          class="ui-panel relative bg-white rounded-lg shadow-xl max-w-md w-full p-6"
-        >
-          <div class="ui-toolbar flex items-center justify-between mb-6">
-            <h3 class="text-xl font-semibold text-gray-900">
-              {{ t("queue.addToQueue") }}
-            </h3>
             <button
-              :aria-label="t('common.close')"
-              class="text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
-              @click="closeAddDialog"
+              v-if="item.status === 'waiting'"
+              type="button"
+              class="btn-secondary shrink-0"
+              :data-testid="`queue-call-${item.id}`"
+              :disabled="calling"
+              @click="callCustomer(item)"
             >
-              <XMarkIcon class="w-6 h-6" />
+              {{ t("queue.call") }}
             </button>
-          </div>
-
-          <div class="space-y-4">
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">{{
-                t("queue.customerName")
-              }}</label>
-              <input
-                v-model="newQueueItem.customerName"
-                type="text"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                :placeholder="t('queue.customerNamePlaceholder')"
-              />
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">{{
-                t("queue.contactPhone")
-              }}</label>
-              <input
-                v-model="newQueueItem.customerPhone"
-                type="tel"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                :placeholder="t('queue.contactPhonePlaceholder')"
-              />
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">{{
-                t("queue.partySize")
-              }}</label>
-              <select
-                v-model.number="newQueueItem.partySize"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            <div
+              v-else-if="item.status === 'called'"
+              class="flex shrink-0 flex-col gap-2 sm:flex-row-reverse"
+            >
+              <button
+                type="button"
+                class="btn-primary"
+                :data-testid="`queue-seat-${item.id}`"
+                @click="seatCustomer(item)"
               >
-                <option v-for="n in 12" :key="n" :value="n">
-                  {{ n }} {{ t("queue.people") }}
-                </option>
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">{{
-                t("queue.tablePreference")
-              }}</label>
-              <select
-                v-model="newQueueItem.tablePreferences"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                {{ t("queue.assignSeat") }}
+              </button>
+              <button
+                type="button"
+                class="btn-ghost"
+                :data-testid="`queue-expire-${item.id}`"
+                @click="expireTicket(item)"
               >
-                <option value="">{{ t("queue.preferences.none") }}</option>
-                <option value="window">
-                  {{ t("queue.preferences.window") }}
-                </option>
-                <option value="corner">
-                  {{ t("queue.preferences.corner") }}
-                </option>
-                <option value="center">
-                  {{ t("queue.preferences.center") }}
-                </option>
-                <option value="quiet">
-                  {{ t("queue.preferences.quiet") }}
-                </option>
-              </select>
+                {{ t("waitingList.expire") }}
+              </button>
             </div>
+          </li>
+        </ul>
+      </section>
 
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">{{
-                t("queue.specialRequests")
-              }}</label>
-              <textarea
-                v-model="newQueueItem.specialRequests"
-                rows="3"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                :placeholder="t('queue.specialRequestsPlaceholder')"
-              />
-            </div>
-
-            <div>
-              <label class="flex items-center">
-                <input
-                  v-model="newQueueItem.isVIP"
-                  type="checkbox"
-                  class="rounded border-gray-300 text-yellow-700 shadow-sm focus:border-yellow-300 focus:ring focus:ring-yellow-200 focus:ring-opacity-50"
-                />
-                <span class="ml-2 text-sm text-gray-700">{{
-                  t("queue.vipCustomer")
-                }}</span>
-              </label>
-            </div>
-          </div>
-
-          <div class="ui-toolbar flex justify-end space-x-3 mt-6">
+      <section class="ui-panel lg:col-span-2">
+        <div class="ui-toolbar justify-between p-4">
+          <h2 class="text-base font-semibold">{{ t("queue.tableStatus") }}</h2>
+          <div class="ui-tabs">
             <button
-              class="px-4 py-2 bg-gray-100 text-gray-800 rounded-lg hover:bg-gray-200 transition-colors"
-              @click="closeAddDialog"
+              v-for="view in tableViews"
+              :key="view.value"
+              type="button"
+              :aria-pressed="tableViewFilter === view.value"
+              @click="tableViewFilter = view.value"
             >
-              {{ t("queue.cancel") }}
-            </button>
-            <button
-              :disabled="!canAddToQueue"
-              class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              @click="submitAddToQueue"
-            >
-              {{ t("queue.addToQueueBtn") }}
+              {{ view.label }}
             </button>
           </div>
         </div>
-      </div>
-    </div>
-
-    <!-- 安排座位模態框 -->
-    <div v-if="showSeatDialog" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex items-center justify-center min-h-screen px-4">
-        <div
-          class="fixed inset-0 bg-black opacity-30"
-          @click="closeSeatDialog"
-        />
-        <div
-          class="ui-panel relative bg-white rounded-lg shadow-xl max-w-lg w-full p-6"
+        <p
+          v-if="tablesFailed && !tablesKnown"
+          class="px-4 pb-4 text-sm text-ios-secondary"
         >
-          <div class="ui-toolbar flex items-center justify-between mb-6">
-            <h3 class="text-xl font-semibold text-gray-900">
-              {{ t("queue.assignSeat") }}
-            </h3>
-            <button
-              :aria-label="t('common.close')"
-              class="text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
-              @click="closeSeatDialog"
+          {{ t("common.loadFailed") }}
+        </p>
+        <div
+          v-else
+          class="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2 p-4 pt-0"
+        >
+          <component
+            :is="table.status === 'occupied' ? 'button' : 'div'"
+            v-for="table in filteredTables"
+            :key="table.id"
+            :type="table.status === 'occupied' ? 'button' : undefined"
+            :data-testid="
+              table.status === 'occupied'
+                ? `release-table-${table.id}`
+                : undefined
+            "
+            class="flex min-w-0 flex-col items-center justify-center rounded-xl p-2 text-center"
+            :class="
+              table.status === 'occupied' ? 'bg-ios-orange-soft' : 'bg-ios-bg'
+            "
+            @click="table.status === 'occupied' && releaseTable(table)"
+          >
+            <span class="max-w-full font-semibold [overflow-wrap:anywhere]">
+              {{ table.number }}
+            </span>
+            <span class="text-xs text-ios-secondary">
+              {{ table.capacity }} {{ t("queue.seats") }}
+            </span>
+            <span
+              v-if="table.status === 'occupied'"
+              class="text-xs font-semibold text-ios-orange"
             >
-              <XMarkIcon class="w-6 h-6" />
-            </button>
-          </div>
-
-          <div v-if="selectedQueueItem" class="space-y-4">
-            <!-- 顧客資訊 -->
-            <div class="bg-gray-50 p-4 rounded-lg">
-              <h4 class="font-medium text-gray-900 mb-2">
-                {{ t("queue.customerInfo") }}
-              </h4>
-              <div class="text-sm space-y-1">
-                <p>
-                  <span class="text-gray-600">{{ t("queue.number") }}:</span>
-                  {{ selectedQueueItem.queueNumber }}
-                </p>
-                <p>
-                  <span class="text-gray-600">{{ t("queue.name") }}:</span>
-                  {{ selectedQueueItem.customerName || t("queue.notProvided") }}
-                </p>
-                <p>
-                  <span class="text-gray-600"
-                    >{{ t("queue.partyCount") }}:</span
-                  >
-                  {{ selectedQueueItem.partySize }} {{ t("queue.people") }}
-                </p>
-                <p v-if="selectedQueueItem.tablePreferences?.length">
-                  <span class="text-gray-600"
-                    >{{ t("queue.preference") }}:</span
-                  >
-                  {{ selectedQueueItem.tablePreferences.join(", ") }}
-                </p>
-                <p>
-                  <span class="text-gray-600">{{ t("queue.waitTime") }}:</span>
-                  {{ getWaitTime(selectedQueueItem.joinedAt) }}
-                  {{ t("queue.minutes") }}
-                </p>
-              </div>
-            </div>
-
-            <!-- 推薦桌位 -->
-            <div>
-              <h4 class="font-medium text-gray-900 mb-3">
-                {{ t("queue.recommendedTables") }}
-              </h4>
-              <div class="grid grid-cols-2 gap-3">
-                <div
-                  v-for="table in recommendedTables"
-                  :key="table.id"
-                  :class="[
-                    'p-3 border-2 rounded-lg cursor-pointer transition-all',
-                    seatAssignment.tableId === table.id
-                      ? 'border-blue-500 bg-blue-50'
-                      : 'border-gray-200 hover:border-gray-300',
-                  ]"
-                  @click="seatAssignment.tableId = table.id"
-                >
-                  <div class="text-center">
-                    <div class="font-bold">
-                      {{
-                        t("queue.tableNumberLabel", { number: table.number })
-                      }}
-                    </div>
-                    <div class="text-sm text-gray-600">
-                      {{ table.capacity }}{{ t("queue.seats") }}
-                    </div>
-                    <div class="text-xs text-green-700 mt-1">
-                      {{ t("queue.matchScore") }} {{ table.matchScore }}%
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- 備註 -->
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">{{
-                t("queue.additionalNotes")
-              }}</label>
-              <textarea
-                v-model="seatAssignment.notes"
-                rows="3"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                :placeholder="t('queue.seatNotesPlaceholder')"
-              />
-            </div>
-          </div>
-
-          <div class="ui-toolbar flex justify-end space-x-3 mt-6">
-            <button
-              class="px-4 py-2 bg-gray-100 text-gray-800 rounded-lg hover:bg-gray-200 transition-colors"
-              @click="closeSeatDialog"
+              {{ t("queue.releaseTable") }}
+              <template v-if="table.occupiedSince">
+                · {{ getWaitTime(table.occupiedSince) }}
+                {{ t("queue.minutesShort") }}
+              </template>
+            </span>
+            <span
+              v-else-if="table.status === 'maintenance'"
+              class="text-xs text-ios-secondary"
             >
-              {{ t("queue.cancel") }}
-            </button>
-            <button
-              :disabled="!seatAssignment.tableId"
-              class="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              @click="confirmSeatAssignment"
-            >
-              {{ t("queue.confirmAssignment") }}
-            </button>
-          </div>
+              {{ t("tables.status.maintenance") }}
+            </span>
+          </component>
+        </div>
+      </section>
+    </div>
+
+    <AppDialog
+      :open="showAddDialog"
+      :title="t('queue.addToQueue')"
+      form
+      persistent
+      @close="showAddDialog = false"
+      @submit="submitAddToQueue"
+    >
+      <div class="space-y-4">
+        <div>
+          <label class="label" for="queue-name">{{
+            t("queue.customerName")
+          }}</label>
+          <input
+            id="queue-name"
+            v-model="newQueueItem.customerName"
+            type="text"
+            class="input"
+            required
+            autofocus
+          />
+        </div>
+        <div>
+          <label class="label" for="queue-phone">{{
+            t("queue.contactPhone")
+          }}</label>
+          <input
+            id="queue-phone"
+            v-model="newQueueItem.customerPhone"
+            type="tel"
+            class="input"
+            required
+          />
+        </div>
+        <div>
+          <label class="label" for="queue-party">{{
+            t("queue.partySize")
+          }}</label>
+          <select
+            id="queue-party"
+            v-model.number="newQueueItem.partySize"
+            class="input"
+          >
+            <option v-for="n in 12" :key="n" :value="n">
+              {{ n }} {{ t("queue.people") }}
+            </option>
+          </select>
+        </div>
+        <div>
+          <label class="label" for="queue-requests">{{
+            t("queue.specialRequests")
+          }}</label>
+          <textarea
+            id="queue-requests"
+            v-model="newQueueItem.specialRequests"
+            rows="3"
+            class="input"
+            :placeholder="t('queue.specialRequestsPlaceholder')"
+          />
         </div>
       </div>
-    </div>
+      <template #footer>
+        <button
+          type="button"
+          class="btn-secondary"
+          @click="showAddDialog = false"
+        >
+          {{ t("common.cancel") }}
+        </button>
+        <button type="submit" class="btn-primary" :disabled="submitting">
+          {{ submitting ? t("common.submitting") : t("queue.addToQueueBtn") }}
+        </button>
+      </template>
+    </AppDialog>
   </div>
 </template>
 
@@ -662,590 +304,337 @@
 import { ref, computed, onBeforeUnmount, onMounted } from "vue";
 import {
   UsersIcon,
-  ClockIcon,
-  BuildingStorefrontIcon,
   ArrowPathIcon,
-  StarIcon,
   PlusIcon,
-  SparklesIcon,
   BellIcon,
-  XMarkIcon,
 } from "@heroicons/vue/24/outline";
-import DocumentChartBarIcon from "@heroicons/vue/24/outline/DocumentChartBarIcon";
-import { Settings, Bell } from "lucide-vue-next";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { queueService, type QueueItem } from "@/services/queueService";
+import { WaitingListService } from "@/services/waitingListService";
 import { useRealtimeQueue } from "@/composables/useRealtimeQueue";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
-import { useDateFormatter } from "@/composables/useDateFormatter";
 import { useAuthStore } from "@/stores/auth";
 import { api, unwrapApiData } from "@/services/api";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
+import { notifySeatingChanged } from "./seatingEvents";
 
 const { t } = useI18n();
 const toast = useToast();
-const { formatTime } = useDateFormatter();
+const { confirm: confirmModal } = useConfirmModal();
+const authStore = useAuthStore();
+useRealtimeQueue();
 
-// 使用候位類型定義 - 已從 queueService 導入
-// QueueItem 現在來自模組導出
 interface Table {
   id: string;
   number: string;
   capacity: number;
-  status: "available" | "occupied" | "reserved" | "cleaning";
+  status: "available" | "occupied" | "maintenance";
   occupiedSince: string | null;
-  cleaningStatus: "clean" | "cleaning" | "dirty";
-  matchScore?: number;
 }
 
-interface QueueStatusSummary {
-  queue?: {
-    total_waiting?: number;
-    avg_estimated_wait?: number;
-  };
-}
-
-// 響應式狀態
-const authStore = useAuthStore();
-const {
-  // isConnected,
-  // getRecentQueueUpdates,
-  // getUpdateCountByStatus
-} = useRealtimeQueue();
-
-const queueFilter = ref("");
 const tableViewFilter = ref("all");
-const selectedQueueItem = ref<QueueItem | null>(null);
-const selectedTable = ref<Table | null>(null);
 const showAddDialog = ref(false);
-const showSeatDialog = ref(false);
-const showSettings = ref(false);
-const autoAssignment = ref(true);
-
-// 候位資料
 const queueItems = ref<QueueItem[]>([]);
+const tables = ref<Table[]>([]);
 const loading = ref(false);
+const loaded = ref(false);
+const calling = ref(false);
+const submitting = ref(false);
 const error = ref<string | null>(null);
-const queueStatus = ref<QueueStatusSummary | null>(null);
 
-// 統計數據 - 從新 API 即時數據獲取
-const currentWaiting = computed(() => {
-  return queueStatus.value?.queue?.total_waiting || 0;
-});
-
-const avgWaitTime = computed(() => {
-  return queueStatus.value?.queue?.avg_estimated_wait || 0;
-});
-
-const availableTables = computed(() => {
-  return tables.value.filter((t) => t.status === "available").length;
-});
-const occupiedTables = computed(() => {
-  return tables.value.filter(
-    (t) => t.status === "occupied" || t.status === "reserved",
-  ).length;
-});
-
-// 表單數據 - 配合新API 結構
-const newQueueItem = ref({
+const emptyForm = () => ({
   customerName: "",
   customerPhone: "",
-  customerEmail: "",
   partySize: 2,
-  tablePreferences: [] as number[],
   specialRequests: "",
-  queueType: "walkin" as "walkin" | "online" | "phone",
-  notificationMethods: ["sms"] as string[],
-  isVIP: false,
 });
+const newQueueItem = ref(emptyForm());
 
-const seatAssignment = ref({
-  tableId: "" as string | number,
-  notes: "",
-});
+const isCalled = (item: QueueItem) => item.status === "called";
+const sortedQueue = computed(() =>
+  [...queueItems.value].sort(
+    (a, b) =>
+      Number(isCalled(b)) - Number(isCalled(a)) ||
+      b.priority - a.priority ||
+      new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime(),
+  ),
+);
+const hasWaiting = computed(() =>
+  queueItems.value.some((item) => item.status === "waiting"),
+);
 
-// 候位佇列現在從API 獲取
-// queueItems 響應變量已在上面定義
+const tablesKnown = ref(false);
+const tablesFailed = ref(false);
+/** No figure until the tables have loaded: "0 free" would be a claim. */
+const countTables = (status: Table["status"]) =>
+  tablesKnown.value
+    ? tables.value.filter((table) => table.status === status).length
+    : "";
+const tableViews = computed(() => [
+  {
+    value: "available",
+    label: `${t("queue.available")} ${countTables("available")}`,
+  },
+  {
+    value: "occupied",
+    label: `${t("queue.occupied")} ${countTables("occupied")}`,
+  },
+  { value: "all", label: t("queue.all") },
+]);
+const filteredTables = computed(() =>
+  tables.value.filter(
+    (table) =>
+      tableViewFilter.value === "all" || table.status === tableViewFilter.value,
+  ),
+);
 
-// 桌位數據 - fetched from API
-const tables = ref<Table[]>([]);
+const getWaitTime = (since: string) =>
+  Math.floor((Date.now() - new Date(since).getTime()) / 60_000);
 
-// 計算屬性
-const filteredQueue = computed(() => {
-  let filtered = [...queueItems.value];
-
-  if (queueFilter.value) {
-    filtered = filtered.filter((item) => item.status === queueFilter.value);
-  }
-
-  return filtered.sort((a, b) => {
-    // 優先級排序，然後按加入時間
-    if (a.priority !== b.priority) {
-      return b.priority - a.priority;
-    }
-    return new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime();
-  });
-});
-
-const filteredTables = computed(() => {
-  if (tableViewFilter.value === "all") {
-    return tables.value;
-  }
-
-  const statusMap: Record<string, string[]> = {
-    available: ["available"],
-    occupied: ["occupied", "reserved"],
-  };
-
-  return tables.value.filter((table) =>
-    statusMap[tableViewFilter.value]?.includes(table.status),
-  );
-});
-
-const recommendedTables = computed(() => {
-  if (!selectedQueueItem.value) return [];
-
-  const availableTables = tables.value.filter(
-    (table) => table.status === "available",
-  );
-  const partySize = selectedQueueItem.value.partySize;
-
-  return availableTables
-    .map((table) => {
-      let score = 100;
-
-      // 容量匹配度
-      if (table.capacity === partySize) {
-        score += 20;
-      } else if (table.capacity === partySize + 1) {
-        score += 10;
-      } else if (table.capacity < partySize) {
-        score -= 50;
-      } else if (table.capacity > partySize + 2) {
-        score -= 10;
-      }
-
-      // 偏好匹配（簡化處理）
-      if (selectedQueueItem.value?.tablePreferences?.length) {
-        if (table.number.includes("1") || table.number.includes("2")) {
-          // 假設靠窗
-          if (selectedQueueItem.value.tablePreferences.includes(1)) score += 15; // 1 = window preference
-        }
-      }
-
-      return { ...table, matchScore: Math.max(0, Math.min(100, score)) };
-    })
-    .sort((a, b) => (b.matchScore || 0) - (a.matchScore || 0))
-    .slice(0, 4);
-});
-
-const canAddToQueue = computed(() => {
-  return !!(
-    newQueueItem.value.customerName &&
-    (newQueueItem.value.customerPhone || newQueueItem.value.customerEmail) &&
-    newQueueItem.value.partySize > 0
-  );
-});
-
-// 工具函數
-// formatTime treats a bare string as an "HH:mm" time-of-day, so ISO datetimes
-// must be converted to a Date first.
-const formatClockTime = (dateTime: string) => formatTime(new Date(dateTime));
-
-const getWaitTime = (joinedAt: string) => {
-  const now = new Date();
-  const joined = new Date(joinedAt);
-  return Math.floor((now.getTime() - joined.getTime()) / (1000 * 60));
+// shortcut: fixed thresholds; use the queue's maxWaitTime setting if shops ask.
+const waitTone = (item: QueueItem) => {
+  const minutes = getWaitTime(item.joinedAt);
+  if (minutes >= 30) return "font-semibold text-ios-red";
+  if (minutes >= 15) return "font-semibold text-ios-orange";
+  return "";
 };
 
-const getOccupiedTime = (occupiedSince: string) => {
-  const now = new Date();
-  const occupied = new Date(occupiedSince);
-  return Math.floor((now.getTime() - occupied.getTime()) / (1000 * 60));
-};
+const partyName = (item: QueueItem) =>
+  item.customerName || t("queue.customerNumber", { number: item.queueNumber });
 
-const calculateEstimatedWait = (queueIndex: number) => {
-  return (queueIndex + 1) * avgWaitTime.value;
-};
+const heldTable = (item: QueueItem) =>
+  tables.value.find((table) => table.id === String(item.assignedTableId));
 
-// 狀態樣式方法
-const getQueueNumberColor = (status: string) => {
-  const colors: Record<string, string> = {
-    waiting: "bg-blue-100 text-blue-800",
-    // called was yellow and expired orange, which are the same colour here.
-    // Being called is the live, act-now state so it keeps full orange; expired
-    // is spent and drops to the muted step next to cancelled.
-    called: "bg-orange-200 text-orange-900",
-    notified: "bg-teal-100 text-teal-800",
-    seated: "bg-green-100 text-green-800",
-    no_show: "bg-red-100 text-red-800",
-    cancelled: "bg-gray-100 text-gray-800",
-    expired: "bg-orange-100 text-orange-800",
-  };
-  return colors[status] || "bg-gray-100 text-gray-800";
-};
+const STATUS_KEYS: Record<string, string> = { no_show: "noShow" };
+const getStatusText = (status: string) =>
+  t(`queue.status.${STATUS_KEYS[status] ?? status}`);
 
-const getStatusText = (status: string) => {
-  const texts: Record<string, string> = {
-    waiting: t("queue.status.waiting"),
-    called: t("queue.status.called"),
-    notified: t("queue.status.notified"),
-    seated: t("queue.status.seated"),
-    no_show: t("queue.status.noShow"),
-    cancelled: t("queue.status.cancelled"),
-    expired: t("queue.status.expired"),
-  };
-  return texts[status] || status;
-};
-
-const getStatusClass = (status: string) => {
-  const classes: Record<string, string> = {
-    waiting: "bg-blue-100 text-blue-800",
-    // called was yellow and expired orange, which are the same colour here.
-    // Being called is the live, act-now state so it keeps full orange; expired
-    // is spent and drops to the muted step next to cancelled.
-    called: "bg-orange-200 text-orange-900",
-    notified: "bg-teal-100 text-teal-800",
-    seated: "bg-green-100 text-green-800",
-    no_show: "bg-red-100 text-red-800",
-    cancelled: "bg-gray-100 text-gray-800",
-    expired: "bg-orange-100 text-orange-800",
-  };
-  return classes[status] || "bg-gray-100 text-gray-800";
-};
-
-const getTableStatusColor = (status: string) => {
-  const colors: Record<string, string> = {
-    available: "border-green-200 bg-green-50",
-    occupied: "border-red-200 bg-red-50",
-    // reserved was yellow, cleaning orange -- now the same hue, so they
-    // separate by depth: a held table is the stronger signal.
-    reserved: "border-orange-300 bg-orange-100",
-    cleaning: "border-orange-200 bg-orange-50",
-  };
-  return colors[status] || "border-gray-200 bg-gray-50";
-};
-
-const getTableStatusTextColor = (status: string) => {
-  const colors: Record<string, string> = {
-    available: "bg-green-100 text-green-800",
-    occupied: "bg-red-100 text-red-800",
-    reserved: "bg-orange-200 text-orange-900",
-    cleaning: "bg-orange-100 text-orange-800",
-  };
-  return colors[status] || "bg-gray-100 text-gray-800";
-};
-
-const getTableStatusText = (status: string) => {
-  const texts: Record<string, string> = {
-    available: t("queue.tableStatusText.available"),
-    occupied: t("queue.tableStatusText.occupied"),
-    reserved: t("queue.tableStatusText.reserved"),
-    cleaning: t("queue.tableStatusText.cleaning"),
-  };
-  return texts[status] || status;
-};
-
-// 操作函數
-const selectQueueItem = (item: QueueItem) => {
-  selectedQueueItem.value = item;
-};
-
-const selectTable = (table: Table) => {
-  selectedTable.value = table;
-};
-
-const toggleTableView = (filter: string) => {
-  tableViewFilter.value = filter;
-};
-
-// Fetch tables from API
 const fetchTables = async () => {
-  if (!authStore.user?.restaurantId) return;
+  if (!authStore.restaurantId) return;
 
   try {
     const response = await api.get("/tables", {
-      restaurantId: authStore.user.restaurantId,
+      restaurantId: authStore.restaurantId,
+      limit: 100,
     });
-    const data = unwrapApiData<unknown[]>(response);
-    if (Array.isArray(data)) {
-      tables.value = data.map((table) => {
-        const t = table as Record<string, unknown>;
-        return {
-          id: String(t.id),
-          number:
-            (typeof t.tableNumber === "string" && t.tableNumber) ||
-            (typeof t.number === "string" && t.number) ||
-            `T${t.id}`,
-          capacity:
-            (typeof t.capacity === "number" && t.capacity) ||
-            (typeof t.seats === "number" && t.seats) ||
-            4,
-          status:
-            t.status === "occupied" ||
-            t.status === "reserved" ||
-            t.status === "cleaning"
-              ? t.status
-              : "available",
-          occupiedSince:
-            typeof t.occupiedSince === "string" ? t.occupiedSince : null,
-          cleaningStatus:
-            t.cleaningStatus === "cleaning" || t.cleaningStatus === "dirty"
-              ? t.cleaningStatus
-              : "clean",
-        };
-      });
-    }
+    const data = unwrapApiData<Array<Record<string, unknown>>>(response);
+    if (!Array.isArray(data)) return;
+    tables.value = data
+      .map((row) => ({
+        id: String(row.id),
+        number: String(row.number || row.tableNumber || row.id),
+        capacity: Number(row.capacity) || 4,
+        status: (row.isActive === false
+          ? "maintenance"
+          : row.isOccupied
+            ? "occupied"
+            : "available") as Table["status"],
+        occupiedSince: row.occupiedAt
+          ? new Date(row.occupiedAt as string | number).toISOString()
+          : null,
+      }))
+      .sort((a, b) => a.number.localeCompare(b.number));
+    tablesKnown.value = true;
+    tablesFailed.value = false;
   } catch (err) {
     console.error("Failed to fetch tables:", err);
+    tablesFailed.value = true;
   }
 };
 
-// API 操作 - 使用新模組化服務
 const refreshQueue = async () => {
-  if (!authStore.user?.restaurantId) return;
+  if (!authStore.restaurantId) return;
 
   loading.value = true;
-  error.value = null;
-
   try {
-    const [queueData, statusData] = await Promise.all([
-      queueService.getQueue(authStore.user.restaurantId),
-      queueService.getQueueStatus(authStore.user.restaurantId),
+    const [queueData] = await Promise.all([
+      queueService.getQueue(authStore.restaurantId),
       fetchTables(),
     ]);
-
     queueItems.value = queueData;
-    queueStatus.value = statusData;
+    error.value = null;
   } catch (err) {
     error.value = t("queue.alerts.refreshFailed");
     console.error("Failed to refresh queue:", err);
   } finally {
     loading.value = false;
+    loaded.value = true;
   }
 };
 
-const callNextCustomer = async () => {
-  if (!authStore.user?.restaurantId) return;
+/** The call answer has only the ticket's new state, so keep what we know. */
+const markCalled = (called: QueueItem) => {
+  queueItems.value = queueItems.value.map((item) =>
+    item.id === called.id
+      ? {
+          ...item,
+          status: "called",
+          assignedTableId: called.assignedTableId,
+        }
+      : item,
+  );
+};
 
+const call = async (specificQueueId?: string, name?: string) => {
+  if (!authStore.restaurantId || calling.value) return;
+
+  calling.value = true;
   try {
-    const result = await queueService.callNext(authStore.user.restaurantId, {
-      // operatorId removed - not part of CallNextRequest interface
+    const result = await queueService.callNext(authStore.restaurantId, {
+      specificQueueId,
     });
-
     if (result.success && result.data) {
-      // 更新本地候位
-      const index = queueItems.value.findIndex(
-        (item) => item.id === result.data!.id,
-      );
-      if (index !== -1) {
-        queueItems.value[index] = result.data;
-      }
+      markCalled(result.data);
+      const item = queueItems.value.find((i) => i.id === result.data!.id);
       toast.success(
         t("queue.alerts.called", {
-          name: result.data.customerName || result.data.queueNumber,
+          name: name ?? (item ? partyName(item) : result.data.queueNumber),
         }),
       );
+      notifySeatingChanged();
     } else {
       toast.error(result.error || t("queue.alerts.callFailed"));
     }
   } catch (err) {
     toast.error(t("queue.alerts.callRetry"));
-    console.error("Failed to call next customer:", err);
+    console.error("Failed to call customer:", err);
+  } finally {
+    calling.value = false;
   }
 };
 
-const callCustomer = async (queueItem: QueueItem) => {
-  if (!authStore.user?.restaurantId) return;
+const callNextCustomer = () => call();
+const callCustomer = (item: QueueItem) => call(item.id, partyName(item));
+
+// The table was assigned when the party was called; seating uses that one.
+const seatCustomer = async (item: QueueItem) => {
+  const table = heldTable(item);
+  const params = { name: partyName(item), table: table?.number ?? "" };
+  const confirmed = await confirmModal({
+    type: "warning",
+    title: t("queue.assignSeat"),
+    message: t(
+      table ? "queue.seatConfirmAtTable" : "queue.seatConfirm",
+      params,
+    ),
+    confirmLabel: t("queue.confirmAssignment"),
+  });
+  if (!confirmed) return;
 
   try {
-    const result = await queueService.callNext(authStore.user.restaurantId, {
-      specificQueueId: queueItem.id,
+    const result = await queueService.seatCustomer(item.id, {
+      tableId: Number(item.assignedTableId),
     });
-
-    if (result.success && result.data) {
-      // 更新本地候位
-      const index = queueItems.value.findIndex(
-        (item) => item.id === queueItem.id,
-      );
-      if (index !== -1) {
-        queueItems.value[index] = result.data;
-      }
-      toast.success(
-        t("queue.alerts.called", {
-          name: queueItem.customerName || queueItem.queueNumber,
-        }),
-      );
-    } else {
-      toast.error(result.error || t("queue.alerts.callFailed"));
+    if (!result.success) {
+      toast.error(result.error || t("queue.alerts.seatFailed"));
+      return;
     }
-  } catch (error) {
-    toast.error(t("queue.alerts.callRetry"));
-    console.error("Failed to call customer:", error);
+    queueItems.value = queueItems.value.filter((i) => i.id !== item.id);
+    if (table) {
+      table.status = "occupied";
+      table.occupiedSince = new Date().toISOString();
+    }
+    toast.success(t("queue.alerts.seatSuccess"));
+    notifySeatingChanged();
+  } catch (err) {
+    toast.error(t("queue.alerts.seatRetry"));
+    console.error("Failed to seat customer:", err);
   }
 };
 
-const seatCustomer = (queueItem: QueueItem) => {
-  selectedQueueItem.value = queueItem;
-  showSeatDialog.value = true;
-  seatAssignment.value = { tableId: "", notes: "" };
+// Nothing expires a party that never came, and its table stays held until then.
+const expireTicket = async (item: QueueItem) => {
+  const prompt = t("waitingList.expirePrompt");
+  const confirmed = await confirmModal({
+    type: "danger",
+    title: t("waitingList.expireTitle"),
+    message: item.hasPaidPreOrder
+      ? `${prompt} ${t("waitingList.paidPreOrderWarning")}`
+      : prompt,
+    confirmLabel: t("waitingList.expireAction"),
+  });
+  if (!confirmed) return;
+
+  try {
+    await WaitingListService.expireWaiting(item.id);
+    queueItems.value = queueItems.value.filter((i) => i.id !== item.id);
+    toast.success(t("waitingList.expireSuccess"));
+    notifySeatingChanged();
+  } catch (err) {
+    toast.error(t("waitingList.expireError"));
+    console.error("Failed to expire ticket:", err);
+  }
+};
+
+const releaseTable = async (table: Table) => {
+  const confirmed = await confirmModal({
+    type: "warning",
+    title: t("queue.releaseTable"),
+    message: t("queue.releaseConfirm", { number: table.number }),
+    confirmLabel: t("queue.releaseTable"),
+  });
+  if (!confirmed) return;
+
+  try {
+    await api.post(`/tables/${table.id}/release`);
+    table.status = "available";
+    table.occupiedSince = null;
+    toast.success(t("queue.alerts.cleanDone", { number: table.number }));
+    notifySeatingChanged();
+  } catch (err) {
+    toast.error(t("queue.alerts.cleanFailed"));
+    console.error("Failed to release table:", err);
+  }
 };
 
 const addToQueue = () => {
+  newQueueItem.value = emptyForm();
   showAddDialog.value = true;
-  newQueueItem.value = {
-    customerName: "",
-    customerPhone: "",
-    customerEmail: "",
-    partySize: 2,
-    tablePreferences: [],
-    specialRequests: "",
-    queueType: "walkin",
-    notificationMethods: ["sms"],
-    isVIP: false,
-  };
-};
-
-const closeAddDialog = () => {
-  showAddDialog.value = false;
 };
 
 const submitAddToQueue = async () => {
-  if (!canAddToQueue.value || !authStore.user?.restaurantId) return;
+  const form = newQueueItem.value;
+  const restaurantId = authStore.restaurantId;
+  if (!restaurantId || submitting.value) return;
+  if (!form.customerName || !form.customerPhone) return;
 
-  loading.value = true;
-
+  submitting.value = true;
   try {
-    const joinData = {
-      restaurantId: authStore.user.restaurantId,
-      customerName: newQueueItem.value.customerName,
-      customerPhone: newQueueItem.value.customerPhone,
-      customerEmail: newQueueItem.value.customerEmail,
-      partySize: newQueueItem.value.partySize,
-      specialRequests: newQueueItem.value.specialRequests || undefined,
-      queueType: newQueueItem.value.queueType,
-      tablePreferences: newQueueItem.value.tablePreferences,
-      notificationMethods: newQueueItem.value.notificationMethods,
-    };
-
-    const result = await queueService.joinQueue(joinData);
+    const result = await queueService.joinQueue({
+      restaurantId,
+      customerName: form.customerName,
+      customerPhone: form.customerPhone,
+      partySize: form.partySize,
+      specialRequests: form.specialRequests || undefined,
+      queueType: "walkin",
+    });
 
     if (result.success && result.data) {
-      closeAddDialog();
+      showAddDialog.value = false;
       toast.success(
         t("queue.alerts.addedToQueue", {
           number: result.data.queueNumber,
           minutes: result.data.estimatedWaitMinutes,
         }),
       );
-
-      // 刷新候位列表
       await refreshQueue();
+      notifySeatingChanged();
     } else {
       toast.error(result.error || t("queue.alerts.addFailed"));
     }
-  } catch (error) {
+  } catch (err) {
     toast.error(t("queue.alerts.addRetry"));
-    console.error("Failed to add to queue:", error);
+    console.error("Failed to add to queue:", err);
   } finally {
-    loading.value = false;
+    submitting.value = false;
   }
 };
 
-const closeSeatDialog = () => {
-  showSeatDialog.value = false;
-  selectedQueueItem.value = null;
-};
-
-const confirmSeatAssignment = async () => {
-  if (!selectedQueueItem.value || !seatAssignment.value.tableId) return;
-
-  try {
-    const result = await queueService.seatCustomer(selectedQueueItem.value.id, {
-      tableId: Number(seatAssignment.value.tableId),
-    });
-
-    if (result.success) {
-      // 更新本地候位
-      const index = queueItems.value.findIndex(
-        (item) => item.id === selectedQueueItem.value!.id,
-      );
-      if (index !== -1) {
-        queueItems.value[index].status = "seated";
-        queueItems.value[index].seatedAt = new Date().toISOString();
-        queueItems.value[index].assignedTableId = Number(
-          seatAssignment.value.tableId,
-        );
-      }
-
-      // 更新桌位狀態(等待桌位 API 整合)
-      const table = tables.value.find(
-        (t) => t.id === seatAssignment.value.tableId.toString(),
-      );
-      if (table) {
-        table.status = "occupied";
-        table.occupiedSince = new Date().toISOString();
-      }
-
-      closeSeatDialog();
-      toast.success(t("queue.alerts.seatSuccess"));
-    } else {
-      toast.error(result.error || t("queue.alerts.seatFailed"));
-    }
-  } catch (error) {
-    toast.error(t("queue.alerts.seatRetry"));
-    console.error("Failed to seat customer:", error);
-  }
-};
-
-const editQueueItem = (queueItem: QueueItem) => {
-  console.log("Edit queue item:", queueItem.id);
-  toast.info(t("queue.alerts.editInDev"));
-};
-
-const cleanTable = async (table: Table) => {
-  try {
-    table.status = "cleaning";
-    table.cleaningStatus = "cleaning";
-    table.occupiedSince = null;
-
-    await api.post(`/tables/${table.id}/clean`, {});
-
-    table.status = "available";
-    table.cleaningStatus = "clean";
-    toast.success(t("queue.alerts.cleanDone", { number: table.number }));
-  } catch (_error) {
-    table.status = "occupied";
-    table.cleaningStatus = "dirty";
-    toast.error(t("queue.alerts.cleanFailed"));
-  }
-};
-
-const sendNotification = () => {
-  toast.info(t("queue.alerts.notifyInDev"));
-};
-
-const generateReport = () => {
-  toast.info(t("queue.alerts.reportInDev"));
-};
-
-const toggleAutoAssignment = () => {
-  console.log("Auto assignment:", autoAssignment.value);
-  if (autoAssignment.value) {
-    toast.success(t("queue.alerts.autoAssignOn"));
-  } else {
-    toast.info(t("queue.alerts.autoAssignOff"));
-  }
-};
-
-// 監聽即時更新
-// watch(queueUpdates, () => {
-//   // 當候位佇列更新時刷新候位列表
-//   refreshQueue();
-// }, { deep: true });
-
-// 定期刷新數據。A bare setInterval here was never cleared, so it kept polling
-// after the tab was left and stacked another timer on every return.
+// A bare setInterval here was never cleared, so it kept polling after the tab
+// was left and stacked another timer on every return.
 const queuePoller = createVisibilityAwarePoller({
   intervalMs: 30_000,
   onTick: () => {
@@ -1254,79 +643,9 @@ const queuePoller = createVisibilityAwarePoller({
   },
 });
 
-// 生命週期
-onMounted(async () => {
+onMounted(() => {
   queuePoller.start();
-  // 初次載入數據
-  await refreshQueue();
-
-  // 預選第一個候位項目
-  if (queueItems.value.length > 0) {
-    selectedQueueItem.value = queueItems.value[0];
-  }
+  return refreshQueue();
 });
 onBeforeUnmount(() => queuePoller.stop());
-
-// 暴露給測試使用的內部狀態和函數
-defineExpose({
-  // 響應式數據
-  queueItems,
-  tables,
-  newQueueItem,
-  selectedQueueItem,
-  selectedTable,
-  showAddDialog,
-  showSeatDialog,
-  showSettings,
-  seatAssignment,
-  queueFilter,
-  tableViewFilter,
-
-  // Computed 屬性
-  canAddToQueue,
-  filteredQueue,
-  filteredTables,
-  recommendedTables,
-  currentWaiting,
-  avgWaitTime,
-  availableTables,
-
-  // 函數
-  refreshQueue,
-  callNextCustomer,
-  callCustomer,
-  seatCustomer,
-  confirmSeatAssignment,
-  submitAddToQueue,
-  addToQueue,
-  selectTable,
-  cleanTable,
-  calculateEstimatedWait,
-  getWaitTime,
-  getStatusClass,
-  getStatusText,
-  getTableStatusColor,
-  getTableStatusText,
-});
 </script>
-
-<style scoped>
-/* 自定義滾動條 */
-::-webkit-scrollbar {
-  width: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: #f1f1f1;
-  border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #c1c1c1;
-  border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #a8a8a8;
-}
-</style>

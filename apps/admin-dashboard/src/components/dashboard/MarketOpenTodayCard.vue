@@ -2,41 +2,33 @@
   <section
     v-if="memberships.length > 0"
     data-testid="market-open-today-card"
-    class="rounded-2xl bg-white p-6 shadow-ios-card"
+    class="ui-panel"
     aria-labelledby="market-open-today-title"
   >
-    <div class="flex items-start justify-between gap-4">
-      <div>
-        <h2
-          id="market-open-today-title"
-          class="text-lg font-semibold text-ios-text"
-        >
-          {{ t("dashboard.marketOpenToday.title") }}
-        </h2>
-        <p class="mt-1 text-sm text-ios-secondary">
-          {{ t("dashboard.marketOpenToday.description") }}
-        </p>
-      </div>
-      <RouterLink
-        :to="{ name: 'MarketOpenReport' }"
-        class="min-h-11 shrink-0 rounded-full px-3 py-2.5 text-sm font-medium text-ios-blue-deep transition-colors duration-200 ease-out hover:bg-ios-bg"
-      >
+    <div class="ui-toolbar justify-between p-4 pb-0">
+      <h2 id="market-open-today-title" class="text-base font-semibold">
+        {{ t("dashboard.marketOpenToday.title") }}
+      </h2>
+      <RouterLink :to="{ name: 'MarketOpenReport' }" class="ui-link shrink-0">
         {{ t("dashboard.marketOpenToday.report") }}
       </RouterLink>
     </div>
-    <ul class="mt-4 space-y-3" role="list">
+    <p class="px-4 text-xs text-ios-secondary">
+      {{ t("dashboard.marketOpenToday.description") }}
+    </p>
+    <ul class="divide-y divide-ios-separator px-4" role="list">
       <li
         v-for="membership in memberships"
         :key="membership.marketId"
         :data-testid="`market-open-${membership.marketId}`"
         :data-status="membership.isOpenToday ? 'open' : 'closed'"
-        class="flex items-center justify-between gap-3 rounded-2xl bg-ios-bg px-4 py-3"
+        class="flex items-center justify-between gap-3 py-3"
       >
         <div class="min-w-0">
-          <p class="truncate text-sm font-medium text-ios-text">
+          <p class="truncate text-sm font-medium">
             {{ membership.market.name }}
           </p>
-          <p class="mt-0.5 text-xs text-ios-secondary">
+          <p class="text-xs text-ios-secondary">
             {{
               membership.isOpenToday
                 ? t("dashboard.marketOpenToday.openSince", {
@@ -51,7 +43,7 @@
           :data-testid="`market-open-button-${membership.marketId}`"
           type="button"
           :disabled="pendingMarketId === membership.marketId"
-          class="min-h-11 shrink-0 rounded-full bg-ios-blue px-5 text-sm font-semibold text-white transition-colors duration-200 ease-out hover:bg-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue focus-visible:ring-offset-2 disabled:opacity-60"
+          class="btn-primary shrink-0"
           @click="setOpen(membership, true)"
         >
           {{ t("dashboard.marketOpenToday.open") }}
@@ -61,14 +53,14 @@
           :data-testid="`market-close-button-${membership.marketId}`"
           type="button"
           :disabled="pendingMarketId === membership.marketId"
-          class="min-h-11 shrink-0 rounded-full px-4 text-sm font-medium text-ios-red-deep transition-colors duration-200 ease-out hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-red disabled:opacity-60"
+          class="btn-secondary shrink-0 text-ios-red"
           @click="closeEarly(membership)"
         >
           {{ t("dashboard.marketOpenToday.close") }}
         </button>
       </li>
     </ul>
-    <p v-if="hasError" role="alert" class="mt-3 text-sm text-ios-red-deep">
+    <p v-if="hasError" role="alert" class="px-4 pb-4 text-sm text-ios-red">
       {{ t("dashboard.marketOpenToday.error") }}
     </p>
   </section>
@@ -78,6 +70,7 @@
 import { onMounted, onUnmounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import { useI18n } from "@/i18n";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useAuthStore } from "@/stores/auth";
 import {
   marketsService,
@@ -85,6 +78,7 @@ import {
 } from "@/services/marketsService";
 
 const { t } = useI18n();
+const { confirm } = useConfirmModal();
 const authStore = useAuthStore();
 const memberships = ref<RestaurantMarketMembership[]>([]);
 const pendingMarketId = ref<string | null>(null);
@@ -148,9 +142,14 @@ async function setOpen(membership: RestaurantMarketMembership, open: boolean) {
   }
 }
 
-function closeEarly(membership: RestaurantMarketMembership) {
-  if (!window.confirm(t("dashboard.marketOpenToday.confirmClose"))) return;
-  void setOpen(membership, false);
+async function closeEarly(membership: RestaurantMarketMembership) {
+  const confirmed = await confirm({
+    type: "warning",
+    title: t("dashboard.marketOpenToday.close"),
+    message: t("dashboard.marketOpenToday.confirmClose"),
+    confirmLabel: t("dashboard.marketOpenToday.close"),
+  });
+  if (confirmed) await setOpen(membership, false);
 }
 
 onMounted(() => {

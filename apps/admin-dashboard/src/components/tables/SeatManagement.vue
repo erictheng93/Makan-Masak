@@ -1,421 +1,339 @@
 <template>
-  <div class="seat-management">
-    <!-- 座位管理標題 -->
-    <div
-      class="flex flex-col gap-4 mb-6 sm:flex-row sm:items-center sm:justify-between"
-    >
-      <div>
-        <h2 class="text-xl font-bold text-gray-900">
-          {{ t("seatManagement.title") }}
-        </h2>
-        <p class="text-sm text-gray-600">
-          {{ t("seatManagement.tableInfo", { tableNumber }) }}
-        </p>
-      </div>
-      <div class="flex flex-wrap gap-3">
+  <section class="ui-panel">
+    <div class="ui-toolbar justify-between p-4">
+      <h2 class="text-base font-semibold">{{ t("seatManagement.title") }}</h2>
+      <div class="ui-toolbar">
         <button
-          class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center"
-          @click="showBatchCreateModal = true"
-        >
-          <PlusIcon class="h-4 w-4 mr-2" />
-          {{ t("seatManagement.batchCreate") }}
-        </button>
-        <button
-          class="px-4 py-2 bg-sky-600 text-white rounded-lg hover:bg-sky-700 transition-colors flex items-center"
-          @click="prepareAllSeatQR"
-        >
-          <QRCodeIcon class="h-4 w-4 mr-2" />
-          {{ t("qrRotation.prepareAll") }}
-        </button>
-        <button
-          v-if="pendingSeatCount > 0"
-          class="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors flex items-center"
-          @click="discardAllSeatQR"
-        >
-          <XMarkIcon class="h-4 w-4 mr-2" />
-          {{ t("qrRotation.discardAll") }}
-        </button>
-        <button
-          class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center"
+          type="button"
+          class="btn-ghost text-ios-red"
+          :disabled="!seats.length"
           @click="regenerateAllQR"
         >
-          <QRCodeIcon class="h-4 w-4 mr-2" />
           {{ t("seatManagement.regenerateQR") }}
         </button>
         <button
-          class="px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-800 transition-colors flex items-center disabled:cursor-not-allowed disabled:opacity-50"
+          v-if="pendingSeatCount > 0"
+          type="button"
+          class="btn-ghost"
+          @click="discardAllSeatQR"
+        >
+          {{ t("qrRotation.discardAll") }}
+        </button>
+        <button
+          type="button"
+          class="btn-secondary"
+          :disabled="!seats.length"
+          @click="prepareAllSeatQR"
+        >
+          {{ t("qrRotation.prepareAll") }}
+        </button>
+        <button
+          type="button"
+          class="btn-secondary"
           :disabled="printableSeats.length === 0"
           @click="printAllSeatQRCodes"
         >
-          <PrinterIcon class="h-4 w-4 mr-2" />
+          <PrinterIcon class="h-4 w-4" aria-hidden="true" />
           {{ t("seatManagement.printAllQR") }}
+        </button>
+        <button
+          type="button"
+          class="btn-primary"
+          @click="showBatchCreateModal = true"
+        >
+          <PlusIcon class="h-4 w-4" aria-hidden="true" />
+          {{ t("seatManagement.batchCreate") }}
         </button>
       </div>
     </div>
 
-    <!-- 座位網格 -->
-    <SeatGrid
-      :seats="seats"
-      :columns="gridColumns"
-      :show-details="true"
-      @seat-click="handleSeatClick"
-    />
+    <SeatGrid :seats="seats" @seat-click="handleSeatClick" />
 
-    <!-- 座位詳情 Modal -->
-    <div v-if="showSeatModal" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex items-center justify-center min-h-screen px-4">
-        <div
-          class="fixed inset-0 bg-black opacity-30"
-          @click="closeSeatModal"
-        />
-        <div class="relative bg-white rounded-lg shadow-xl max-w-2xl w-full">
-          <div class="p-6">
-            <div class="flex justify-between items-center mb-4">
-              <h3 class="text-lg font-semibold">
-                {{ t("seatManagement.seatDetail") }}:
-                {{ selectedSeat?.seatNumber }}
-              </h3>
-              <button
-                :aria-label="t('common.close')"
-                class="text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
-                @click="closeSeatModal"
-              >
-                <XMarkIcon class="h-6 w-6" />
-              </button>
-            </div>
-
-            <!-- 座位資訊 -->
-            <div class="space-y-4 mb-6">
-              <div class="grid grid-cols-2 gap-4">
-                <div>
-                  <label class="block text-sm font-medium text-gray-700 mb-1">
-                    {{ t("seatManagement.seatNumber") }}
-                  </label>
-                  <input
-                    v-model="seatForm.seatNumber"
-                    type="text"
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-                <div>
-                  <label class="block text-sm font-medium text-gray-700 mb-1">
-                    {{ t("seatManagement.seatName") }}
-                  </label>
-                  <input
-                    v-model="seatForm.seatName"
-                    type="text"
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">
-                  {{ t("seatManagement.positionDesc") }}
-                </label>
-                <input
-                  v-model="seatForm.position"
-                  type="text"
-                  :placeholder="t('seatManagement.positionPlaceholder')"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              <div class="flex items-center">
-                <input
-                  id="isActive"
-                  v-model="seatForm.isActive"
-                  type="checkbox"
-                  class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                />
-                <label for="isActive" class="ml-2 text-sm text-gray-700">
-                  {{ t("seatManagement.enableSeat") }}
-                </label>
-              </div>
-
-              <!-- 座位狀態資訊 -->
-              <div class="bg-gray-50 rounded-lg p-4">
-                <h4 class="text-sm font-medium text-gray-900 mb-2">
-                  {{ t("seatManagement.seatStatus") }}
-                </h4>
-                <div class="grid grid-cols-2 gap-2 text-sm">
-                  <div>
-                    <span class="text-gray-600"
-                      >{{ t("seatManagement.statusLabel") }}:</span
-                    >
-                    <span
-                      :class="
-                        selectedSeat?.isOccupied
-                          ? 'text-red-600'
-                          : 'text-green-600'
-                      "
-                      class="ml-2 font-medium"
-                    >
-                      {{
-                        selectedSeat?.isOccupied
-                          ? t("seatManagement.occupied")
-                          : t("seatManagement.available")
-                      }}
-                    </span>
-                  </div>
-                  <div>
-                    <span class="text-gray-600"
-                      >{{ t("seatManagement.usageCount") }}:</span
-                    >
-                    <span class="ml-2 font-medium">{{
-                      selectedSeat?.totalUsage
-                    }}</span>
-                  </div>
-                  <div v-if="selectedSeat?.currentOrderId" class="col-span-2">
-                    <span class="text-gray-600"
-                      >{{ t("seatManagement.currentOrder") }}:</span
-                    >
-                    <span class="ml-2 font-medium"
-                      >#{{ selectedSeat.currentOrderId }}</span
-                    >
-                  </div>
-                  <div v-if="selectedSeat?.occupiedBy" class="col-span-2">
-                    <span class="text-gray-600"
-                      >{{ t("seatManagement.occupiedBy") }}:</span
-                    >
-                    <span class="ml-2 font-medium">{{
-                      selectedSeat.occupiedBy
-                    }}</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- QR Code -->
-              <div class="text-center bg-gray-50 rounded-lg p-4">
-                <h4 class="text-sm font-medium text-gray-900 mb-2">QR Code</h4>
-                <div class="inline-block p-3 bg-white rounded-lg border">
-                  <QRCodeRenderer
-                    v-if="selectedSeat && seatQrIsReady(selectedSeat)"
-                    ref="seatQrRef"
-                    :content="
-                      selectedSeat ? printableSeatQrCode(selectedSeat) : ''
-                    "
-                    :label="selectedSeat?.seatNumber"
-                    :size="160"
-                    :padding="8"
-                  />
-                  <div
-                    v-else
-                    class="w-40 h-40 flex flex-col items-center justify-center gap-2 text-gray-400"
-                  >
-                    <QRCodeIcon class="h-16 w-16" />
-                    <span class="text-sm font-medium text-red-600">
-                      {{ t("qrReadiness.notReady") }}
-                    </span>
-                  </div>
-                </div>
-                <div
-                  v-if="selectedSeat && seatHasPendingQr(selectedSeat)"
-                  class="mt-2 text-xs font-medium text-orange-600"
-                >
-                  {{ t("qrRotation.pending") }}
-                </div>
-                <div
-                  v-if="selectedSeat && seatQrIsReady(selectedSeat)"
-                  class="mt-2 text-xs text-gray-500 break-all"
-                >
-                  {{ selectedSeat ? printableSeatQrCode(selectedSeat) : "" }}
-                </div>
-                <div v-else class="mt-2 text-xs text-red-600">
-                  {{ t("qrReadiness.notReadyDescription") }}
-                </div>
-                <div class="flex justify-center gap-2 mt-3">
-                  <button
-                    class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
-                    :disabled="!selectedSeat || !seatQrIsReady(selectedSeat)"
-                    @click="downloadSeatQRCode"
-                  >
-                    {{ t("tables.qrModal.download") }}
-                  </button>
-                  <button
-                    class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
-                    :disabled="!selectedSeat || !seatQrIsReady(selectedSeat)"
-                    @click="printSeatQRCode"
-                  >
-                    {{ t("tables.qrModal.print") }}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- 操作按鈕 -->
-            <div class="flex justify-between">
-              <div class="space-x-2">
-                <button
-                  v-if="selectedSeat?.isOccupied"
-                  class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
-                  @click="releaseSeat"
-                >
-                  {{ t("seatManagement.releaseSeat") }}
-                </button>
-                <button
-                  class="px-4 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 transition-colors"
-                  @click="regenerateSeatQR"
-                >
-                  {{ t("seatManagement.regenerateQR") }}
-                </button>
-                <button
-                  v-if="selectedSeat && !seatHasPendingQr(selectedSeat)"
-                  class="px-4 py-2 bg-sky-600 text-white rounded-lg hover:bg-sky-700 transition-colors"
-                  @click="prepareSeatQR"
-                >
-                  {{ t("qrRotation.prepare") }}
-                </button>
-                <button
-                  v-if="selectedSeat && seatHasPendingQr(selectedSeat)"
-                  class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
-                  @click="activateSeatQR"
-                >
-                  {{ t("qrRotation.activate") }}
-                </button>
-                <button
-                  v-if="selectedSeat && seatHasPendingQr(selectedSeat)"
-                  class="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors"
-                  @click="discardSeatQR"
-                >
-                  {{ t("qrRotation.discard") }}
-                </button>
-              </div>
-              <div class="space-x-2">
-                <button
-                  class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-                  @click="deleteSeat"
-                >
-                  {{ t("seatManagement.deleteSeat") }}
-                </button>
-                <button
-                  class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-                  @click="updateSeat"
-                >
-                  {{ t("seatManagement.updateSeat") }}
-                </button>
-              </div>
-            </div>
+    <AppDialog
+      :open="showSeatModal"
+      :title="`${t('seatManagement.seatDetail')} ${selectedSeat?.seatNumber ?? ''}`"
+      size="lg"
+      form
+      persistent
+      @close="closeSeatModal"
+      @submit="updateSeat"
+    >
+      <div v-if="selectedSeat" class="grid gap-6 sm:grid-cols-2">
+        <div class="space-y-4">
+          <div>
+            <label class="label" for="seat-number">{{
+              t("seatManagement.seatNumber")
+            }}</label>
+            <input
+              id="seat-number"
+              v-model="seatForm.seatNumber"
+              type="text"
+              class="input"
+              required
+            />
           </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 批量創建座位 Modal -->
-    <div v-if="showBatchCreateModal" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex items-center justify-center min-h-screen px-4">
-        <div
-          class="fixed inset-0 bg-black opacity-30"
-          @click="showBatchCreateModal = false"
-        />
-        <div class="relative bg-white rounded-lg shadow-xl max-w-md w-full">
-          <div class="p-6">
-            <h3 class="text-lg font-semibold mb-4">
-              {{ t("seatManagement.batchCreate") }}
-            </h3>
-
-            <form @submit.prevent="batchCreateSeats">
-              <div class="space-y-4">
-                <p
-                  v-if="atSeatCapacity"
-                  class="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2"
+          <div>
+            <label class="label" for="seat-name">{{
+              t("seatManagement.seatName")
+            }}</label>
+            <input
+              id="seat-name"
+              v-model="seatForm.seatName"
+              type="text"
+              class="input"
+            />
+          </div>
+          <div>
+            <label class="label" for="seat-position">{{
+              t("seatManagement.positionDesc")
+            }}</label>
+            <input
+              id="seat-position"
+              v-model="seatForm.position"
+              type="text"
+              :placeholder="t('seatManagement.positionPlaceholder')"
+              class="input"
+            />
+          </div>
+          <label class="flex min-h-11 items-center justify-between text-sm">
+            {{ t("seatManagement.enableSeat") }}
+            <input
+              v-model="seatForm.isActive"
+              type="checkbox"
+              role="switch"
+              class="ui-switch"
+            />
+          </label>
+          <dl class="space-y-1 text-sm">
+            <div class="flex justify-between gap-3">
+              <dt class="text-ios-secondary">
+                {{ t("seatManagement.statusLabel") }}
+              </dt>
+              <dd>
+                <span
+                  :class="
+                    selectedSeat.isOccupied
+                      ? 'badge badge-info'
+                      : 'badge badge-success'
+                  "
                 >
                   {{
-                    t("seatManagement.atCapacity", {
-                      capacity: tableCapacityLimit,
-                    })
+                    selectedSeat.isOccupied
+                      ? t("seatManagement.occupied")
+                      : t("seatManagement.available")
                   }}
-                </p>
+                </span>
+              </dd>
+            </div>
+            <div class="flex justify-between gap-3">
+              <dt class="text-ios-secondary">
+                {{ t("seatManagement.usageCount") }}
+              </dt>
+              <dd>{{ selectedSeat.totalUsage }}</dd>
+            </div>
+            <div
+              v-if="selectedSeat.currentOrderId"
+              class="flex justify-between gap-3"
+            >
+              <dt class="text-ios-secondary">
+                {{ t("seatManagement.currentOrder") }}
+              </dt>
+              <dd>#{{ selectedSeat.currentOrderId }}</dd>
+            </div>
+            <div
+              v-if="selectedSeat.occupiedBy"
+              class="flex justify-between gap-3"
+            >
+              <dt class="text-ios-secondary">
+                {{ t("seatManagement.occupiedBy") }}
+              </dt>
+              <dd>{{ selectedSeat.occupiedBy }}</dd>
+            </div>
+          </dl>
+          <button
+            v-if="selectedSeat.isOccupied"
+            type="button"
+            class="btn-secondary"
+            @click="releaseSeat"
+          >
+            {{ t("seatManagement.releaseSeat") }}
+          </button>
+        </div>
 
-                <div>
-                  <label class="block text-sm font-medium text-gray-700 mb-1">
-                    {{ t("seatManagement.seatCount") }}
-                    <span class="text-red-500">*</span>
-                  </label>
-                  <input
-                    v-model.number="batchForm.count"
-                    type="number"
-                    min="1"
-                    :max="batchSeatLimit"
-                    :disabled="atSeatCapacity"
-                    required
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-400"
-                  />
-                </div>
-
-                <div>
-                  <label class="block text-sm font-medium text-gray-700 mb-1">
-                    {{ t("seatManagement.numberingStyle") }}
-                    <span class="text-red-500">*</span>
-                  </label>
-                  <select
-                    v-model="batchForm.numberingStyle"
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="numeric">
-                      {{ t("seatManagement.numeric") }}
-                    </option>
-                    <option value="alphabetic">
-                      {{ t("seatManagement.alphabetic") }}
-                    </option>
-                  </select>
-                </div>
-
-                <div>
-                  <label class="block text-sm font-medium text-gray-700 mb-1">
-                    {{ t("seatManagement.prefix") }}
-                  </label>
-                  <input
-                    v-model="batchForm.prefix"
-                    type="text"
-                    :placeholder="t('seatManagement.prefixPlaceholder')"
-                    maxlength="10"
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  />
-                  <p class="text-xs text-gray-500 mt-1">
-                    {{ t("seatManagement.preview") }}: {{ batchForm.prefix }}01,
-                    {{ batchForm.prefix }}02...
-                  </p>
-                </div>
-              </div>
-
-              <div class="flex justify-end space-x-3 mt-6">
-                <button
-                  type="button"
-                  class="px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
-                  @click="showBatchCreateModal = false"
-                >
-                  {{ t("common.cancel") }}
-                </button>
-                <button
-                  type="submit"
-                  :disabled="atSeatCapacity"
-                  class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed"
-                >
-                  {{ t("seatManagement.create") }}
-                </button>
-              </div>
-            </form>
+        <div class="flex flex-col items-center gap-3">
+          <div v-if="seatQrIsReady(selectedSeat)" class="ui-qr">
+            <QRCodeRenderer
+              ref="seatQrRef"
+              :content="printableSeatQrCode(selectedSeat)"
+              :label="selectedSeat.seatNumber"
+              :size="160"
+              :padding="8"
+            />
+          </div>
+          <p v-else class="text-center text-sm text-ios-red">
+            {{ t("qrReadiness.notReadyDescription") }}
+          </p>
+          <p v-if="seatHasPendingQr(selectedSeat)" class="text-sm">
+            {{ t("qrRotation.pendingHint") }}
+          </p>
+          <div class="flex flex-wrap justify-center gap-2">
+            <button
+              type="button"
+              class="btn-secondary"
+              :disabled="!seatQrIsReady(selectedSeat)"
+              @click="printSeatQRCode"
+            >
+              {{ t("tables.qrModal.print") }}
+            </button>
+            <button
+              type="button"
+              class="btn-secondary"
+              :disabled="!seatQrIsReady(selectedSeat)"
+              @click="downloadSeatQRCode"
+            >
+              {{ t("tables.qrModal.download") }}
+            </button>
+            <template v-if="seatHasPendingQr(selectedSeat)">
+              <button
+                type="button"
+                class="btn-secondary"
+                @click="activateSeatQR"
+              >
+                {{ t("qrRotation.activate") }}
+              </button>
+              <button type="button" class="btn-ghost" @click="discardSeatQR">
+                {{ t("qrRotation.discard") }}
+              </button>
+            </template>
+            <button
+              v-else
+              type="button"
+              class="btn-ghost"
+              @click="prepareSeatQR"
+            >
+              {{ t("qrRotation.prepare") }}
+            </button>
+            <button
+              type="button"
+              class="btn-ghost text-ios-red"
+              @click="regenerateSeatQR"
+            >
+              {{ t("seatManagement.regenerateQR") }}
+            </button>
           </div>
         </div>
       </div>
-    </div>
-  </div>
+      <template #footer>
+        <button
+          type="button"
+          class="btn-ghost mr-auto text-ios-red"
+          @click="deleteSeat"
+        >
+          {{ t("seatManagement.deleteSeat") }}
+        </button>
+        <button type="button" class="btn-secondary" @click="closeSeatModal">
+          {{ t("common.cancel") }}
+        </button>
+        <button type="submit" class="btn-primary" :disabled="savingSeat">
+          {{ t("seatManagement.updateSeat") }}
+        </button>
+      </template>
+    </AppDialog>
+
+    <AppDialog
+      :open="showBatchCreateModal"
+      :title="t('seatManagement.batchCreate')"
+      size="sm"
+      form
+      persistent
+      @close="showBatchCreateModal = false"
+      @submit="batchCreateSeats"
+    >
+      <div class="space-y-4">
+        <p v-if="atSeatCapacity" class="text-sm text-ios-orange" role="alert">
+          {{ t("seatManagement.atCapacity", { capacity: tableCapacityLimit }) }}
+        </p>
+        <div>
+          <label class="label" for="batch-count">{{
+            t("seatManagement.seatCount")
+          }}</label>
+          <input
+            id="batch-count"
+            v-model.number="batchForm.count"
+            type="number"
+            min="1"
+            :max="batchSeatLimit"
+            :disabled="atSeatCapacity"
+            required
+            class="input"
+          />
+        </div>
+        <div>
+          <label class="label" for="batch-numbering">{{
+            t("seatManagement.numberingStyle")
+          }}</label>
+          <select
+            id="batch-numbering"
+            v-model="batchForm.numberingStyle"
+            class="input"
+          >
+            <option value="numeric">{{ t("seatManagement.numeric") }}</option>
+            <option value="alphabetic">
+              {{ t("seatManagement.alphabetic") }}
+            </option>
+          </select>
+        </div>
+        <div>
+          <label class="label" for="batch-prefix">{{
+            t("seatManagement.prefix")
+          }}</label>
+          <input
+            id="batch-prefix"
+            v-model="batchForm.prefix"
+            type="text"
+            :placeholder="t('seatManagement.prefixPlaceholder')"
+            maxlength="10"
+            class="input"
+          />
+          <p class="mt-1 text-xs text-ios-secondary">
+            {{ t("seatManagement.preview") }}: {{ batchForm.prefix }}01,
+            {{ batchForm.prefix }}02…
+          </p>
+        </div>
+      </div>
+      <template #footer>
+        <button
+          type="button"
+          class="btn-secondary"
+          @click="showBatchCreateModal = false"
+        >
+          {{ t("common.cancel") }}
+        </button>
+        <button
+          type="submit"
+          class="btn-primary"
+          :disabled="atSeatCapacity || creating"
+        >
+          {{ t("seatManagement.create") }}
+        </button>
+      </template>
+    </AppDialog>
+  </section>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { api } from "@/services/api";
 import type { Table } from "@/types";
-import { PlusIcon, PrinterIcon, XMarkIcon } from "@heroicons/vue/24/outline";
+import { PlusIcon, PrinterIcon } from "@heroicons/vue/24/outline";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 
 const { t } = useI18n();
 const toast = useToast();
 const { confirm: confirmModal } = useConfirmModal();
-import QRCodeIcon from "@heroicons/vue/24/outline/QrCodeIcon";
 import {
   printQRCodeSheet,
   printQRCodeSheetInWindow,
@@ -447,7 +365,6 @@ interface Props {
   tableNumber: string;
   tableCapacity?: number;
   seats: Seat[];
-  gridColumns?: number;
 }
 
 interface Emits {
@@ -457,13 +374,12 @@ interface Emits {
   (e: "seatsCreated", seats: Seat[]): void;
 }
 
-const props = withDefaults(defineProps<Props>(), {
-  gridColumns: 4,
-});
+const props = defineProps<Props>();
 
 const emit = defineEmits<Emits>();
 
-// 響應式數據
+const savingSeat = ref(false);
+const creating = ref(false);
 const showSeatModal = ref(false);
 const showBatchCreateModal = ref(false);
 const selectedSeat = ref<Seat | null>(null);
@@ -612,6 +528,8 @@ const updateSeat = async () => {
     if (!confirmed) return;
   }
 
+  if (savingSeat.value) return;
+  savingSeat.value = true;
   try {
     const response = await api.put(`/seats/${selectedSeat.value.id}`, {
       seatNumber: seatForm.value.seatNumber,
@@ -630,6 +548,8 @@ const updateSeat = async () => {
   } catch (error) {
     console.error("Failed to update seat:", error);
     toast.error(t("seatManagement.alerts.updateFailed"));
+  } finally {
+    savingSeat.value = false;
   }
 };
 
@@ -842,6 +762,8 @@ const printAllSeatQRCodes = async () => {
 
 // 批量創建座位
 const batchCreateSeats = async () => {
+  if (creating.value) return;
+  creating.value = true;
   try {
     const response = await api.post("/seats/batch-create", {
       tableId: props.tableId,
@@ -865,6 +787,8 @@ const batchCreateSeats = async () => {
       extractApiErrorMessage(error) ||
         t("seatManagement.alerts.batchCreateFailed"),
     );
+  } finally {
+    creating.value = false;
   }
 };
 
@@ -929,9 +853,3 @@ const discardAllSeatQR = async () => {
   }
 };
 </script>
-
-<style scoped>
-.seat-management {
-  /* 樣式 */
-}
-</style>

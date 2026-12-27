@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
-import { flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount, config } from "@vue/test-utils";
 import { ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import POSManagementView from "./POSManagementView.vue";
 import CouponFormModal from "@/components/coupons/CouponFormModal.vue";
 import { api } from "@/services/api";
@@ -83,6 +84,9 @@ vi.mock("@/services/posService", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/services/posService")>();
   return { posService: { ...actual.posService, payMarketCheckout: vi.fn() } };
 });
+
+// Dialogs teleport to <body>; keep them inside the wrapper.
+config.global.stubs = { teleport: true };
 
 describe("POSManagementView", () => {
   beforeEach(() => {
@@ -301,7 +305,7 @@ describe("POSManagementView", () => {
     const wrapper = mount(POSManagementView);
     await flushPromises();
 
-    expect(wrapper.text()).toContain("pos.shift: pos.shiftActive");
+    expect(wrapper.text()).toContain("pos.shiftActive");
     expect(wrapper.text()).not.toContain("pos.notStarted");
 
     wrapper.unmount();
@@ -516,14 +520,13 @@ describe("POSManagementView", () => {
       ...input,
       restaurantId: "restaurant-1",
     });
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     await wrapper
       .findAll("button")
       .find((b) => b.text() === "common.delete")!
       .trigger("click");
+    useConfirmModal().close(true);
     await flushPromises();
     expect(api.delete).toHaveBeenCalledWith("/pos/promotions/1");
-    confirm.mockRestore();
     wrapper.unmount();
   });
 
@@ -547,7 +550,6 @@ describe("POSManagementView", () => {
       deleted = true;
       return { data: { success: true } } as never;
     });
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     const wrapper = mount(POSManagementView);
     await flushPromises();
     await wrapper
@@ -560,12 +562,12 @@ describe("POSManagementView", () => {
       .findAll("button")
       .find((b) => b.text() === "common.delete")!
       .trigger("click");
+    useConfirmModal().close(true);
     await flushPromises();
     expect(api.get).toHaveBeenLastCalledWith("/pos/promotions", {
       params: { page: 1, restaurantId: "restaurant-1" },
     });
     expect(wrapper.text()).toContain("LUNCH10");
-    confirm.mockRestore();
     wrapper.unmount();
   });
 
@@ -611,6 +613,64 @@ describe("POSManagementView", () => {
     },
   );
 
+  it("says the registers could not be loaded and offers a retry", async () => {
+    const get = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (...args) => {
+      if (args[0] === "/pos/registers") throw new Error("offline");
+      return get(...args);
+    });
+    const wrapper = mount(POSManagementView);
+    await flushPromises();
+    expect(wrapper.text()).toContain("pos.registersLoadFailed");
+    expect(wrapper.findAll(".ui-stat-value").map((v) => v.text())).toEqual([
+      "–",
+      "–",
+      "–",
+      "–",
+    ]);
+    expect(wrapper.text()).not.toContain("pos.noTransactions");
+    expect(wrapper.text()).not.toContain("pos.notStarted");
+
+    vi.mocked(api.get).mockImplementation(get);
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).not.toContain("pos.registersLoadFailed");
+    // As on a first load that works: the active register is picked.
+    expect(wrapper.text()).toContain("$120.00");
+    wrapper.unmount();
+  });
+
+  it("does not offer a new shift, zero sales or 'no transactions' while those did not load", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const get = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (...args) => {
+      if (/shifts|reports|promotions/.test(args[0])) throw new Error("offline");
+      return get(...args);
+    });
+    const wrapper = mount(POSManagementView);
+    await flushPromises();
+    expect(wrapper.text()).toContain("cashier.shiftLoadFailed");
+    expect(wrapper.find('[data-testid="pos-start-shift"]').exists()).toBe(
+      false,
+    );
+    expect(wrapper.text()).not.toContain("pos.noShift");
+    expect(wrapper.text()).not.toContain("$0.00");
+    expect(wrapper.text()).not.toContain("pos.noTransactions");
+    expect(wrapper.text()).not.toContain("pos.noPromotions");
+
+    // The page's refresh reads the register again, not only the list of them.
+    vi.mocked(api.get).mockImplementation(get);
+    await wrapper.get('[data-testid="pos-reload"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("$120.00");
+    expect(wrapper.text()).toContain("Drawer withdrawal");
+    expect(wrapper.text()).toContain("LUNCH10");
+    expect(wrapper.find('[data-testid="pos-open-end-shift"]').exists()).toBe(
+      true,
+    );
+    wrapper.unmount();
+  });
+
   it("requires an entered drawer count before ending the active shift", async () => {
     const wrapper = mount(POSManagementView);
     await flushPromises();
@@ -623,7 +683,12 @@ describe("POSManagementView", () => {
     ).toBeDefined();
 
     await wrapper.get('[data-testid="pos-ending-cash-amount"]').setValue(1130);
-    await wrapper.get('[data-testid="pos-confirm-end-shift"]').trigger("click");
+    expect(wrapper.get('[data-testid="pos-counted-cash"]').text()).toContain(
+      "1130",
+    );
+    await wrapper
+      .get('[data-testid="pos-confirm-end-shift"]')
+      .trigger("submit");
     await flushPromises();
 
     expect(api.post).toHaveBeenCalledWith("/pos/shifts/shift-1/end", {
@@ -724,8 +789,8 @@ describe("POSManagementView", () => {
       const confirm = wrapper.get(
         '[data-testid="pos-confirm-create-register"]',
       );
-      await confirm.trigger("click");
-      await confirm.trigger("click");
+      await confirm.trigger("submit");
+      await confirm.trigger("submit");
       await flushPromises();
       const posts = vi
         .mocked(api.post)
@@ -756,7 +821,7 @@ describe("POSManagementView", () => {
       await wrapper.get('[data-testid="pos-start-shift"]').trigger("click");
       await wrapper
         .get('[data-testid="pos-confirm-start-shift"]')
-        .trigger("click");
+        .trigger("submit");
       await flushPromises();
       expect(toast.error).toHaveBeenCalledWith("Shift already open");
       wrapper.unmount();
@@ -784,7 +849,7 @@ describe("POSManagementView", () => {
       await flushPromises();
       await wrapper
         .get('[data-testid="pos-confirm-start-shift"]')
-        .trigger("click");
+        .trigger("submit");
       await flushPromises();
 
       const vm = wrapper.vm as unknown as {
@@ -811,8 +876,8 @@ describe("POSManagementView", () => {
       await wrapper.get('[data-testid="pos-start-shift"]').trigger("click");
       await flushPromises();
       const confirm = wrapper.get('[data-testid="pos-confirm-start-shift"]');
-      await confirm.trigger("click");
-      await confirm.trigger("click");
+      await confirm.trigger("submit");
+      await confirm.trigger("submit");
       expect(
         vi
           .mocked(api.post)

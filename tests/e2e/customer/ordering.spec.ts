@@ -54,12 +54,10 @@ async function expectMenuLoaded(page: Page, itemId: number): Promise<void> {
   ).toBeVisible({ timeout: NAV_TIMEOUT });
 }
 
-// The landing page offers fulfilment types as visually hidden radios inside
-// their label cards, so the card is what a customer sees and taps.
+// The landing page offers each fulfilment type as one row; tapping it goes on
+// to the menu, and a type the shop does not offer is disabled.
 function fulfillmentOption(page: Page, name: RegExp) {
-  return page
-    .locator("label")
-    .filter({ has: page.getByRole("radio", { name }) });
+  return page.locator("main").getByRole("button", { name });
 }
 
 test.describe("點餐主流程 (real API)", () => {
@@ -92,6 +90,37 @@ test.describe("點餐主流程 (real API)", () => {
     }
   });
 
+  test("瀏覽菜單: the shop is asked for before the page's code has arrived, and once", async ({
+    browser,
+  }) => {
+    const { context, page } = await newDinerContext(browser);
+    try {
+      const owner = await getOwner();
+      let log: string[] = [];
+      page.on("request", (request) => {
+        // A dev server may reload the page once it has bundled its packages.
+        if (request.isNavigationRequest()) log = [];
+        log.push(`asked ${new URL(request.url()).pathname}`);
+      });
+      page.on("requestfinished", (request) =>
+        log.push(`got ${new URL(request.url()).pathname}`),
+      );
+
+      await page.goto(
+        `/restaurant/${owner.restaurantId}/shop/menu?fulfillmentType=takeaway`,
+      );
+      await expectMenuLoaded(page, menu.customItem.id);
+
+      const shop = `asked /api/v1/restaurants/${owner.restaurantId}`;
+      expect(log.filter((entry) => entry === shop)).toHaveLength(1);
+      expect(log.indexOf(shop)).toBeLessThan(
+        log.findIndex((entry) => /^got .*ShopMenuView/.test(entry)),
+      );
+    } finally {
+      await context.close();
+    }
+  });
+
   test("語言切換 on the scanned menu: a QR diner can change language, and it sticks (#387)", async ({
     browser,
   }) => {
@@ -106,10 +135,9 @@ test.describe("點餐主流程 (real API)", () => {
       // 09-15 C8: the switcher lived only on HomeView, which a QR diner never
       // reaches. It is found here by its accessible name, as a screen reader
       // would find it.
-      const switcher = page.getByRole("button", { name: /^語言/ });
-      await switcher.click();
-      await expect(switcher).toHaveAttribute("aria-expanded", "true");
-      await page.getByRole("button", { name: /English/ }).click();
+      await page
+        .getByRole("combobox", { name: "語言" })
+        .selectOption({ label: "English" });
 
       await expect(
         page.getByText(`Table Number ${table.number}`),
@@ -122,8 +150,8 @@ test.describe("點餐主流程 (real API)", () => {
         page.getByText(`Table Number ${table.number}`),
       ).toBeVisible();
       await expect(
-        page.getByRole("button", { name: /^Language/ }),
-      ).toBeVisible();
+        page.getByRole("combobox", { name: "Language" }),
+      ).toBeAttached();
       await assertNoOverlayError(page);
     } finally {
       await context.close();
@@ -220,19 +248,18 @@ test.describe("點餐主流程 (real API)", () => {
       );
 
       // --- 選擇取餐: the landing page offers what the shop enabled ----------
-      const dineIn = fulfillmentOption(page, /內用 Dine-in/);
+      const dineIn = fulfillmentOption(page, /內用/);
       await expect(dineIn).toBeVisible({ timeout: NAV_TIMEOUT });
-      await expect(fulfillmentOption(page, /外帶 Takeaway/)).toHaveCount(0);
-      await expect(fulfillmentOption(page, /外送 Delivery/)).toHaveCount(0);
+      await expect(fulfillmentOption(page, /外帶/)).toBeDisabled();
+      await expect(fulfillmentOption(page, /外送/)).toBeDisabled();
 
       await dineIn.click();
-      await page.getByTestId("continue-btn").click();
       await expect(page).toHaveURL(/\/shop\/menu\?.*fulfillmentType=dine-in/);
 
       // C5 (09-15), first half: the header badge was a two-way ternary and
       // told a dine-in diner 外帶.
       const header = page.locator("nav").first();
-      await expect(header).toContainText("內用 Dine-in", {
+      await expect(header).toContainText("內用", {
         timeout: NAV_TIMEOUT,
       });
       await expect(header).not.toContainText("外帶");
@@ -244,15 +271,9 @@ test.describe("點餐主流程 (real API)", () => {
 
       // C5, second half: the cart offered 外帶 unguarded and 外送 behind a
       // `deliveryFee >= 0` check that was always true, and never 內用.
-      await expect(
-        cart.getByRole("button", { name: "內用 Dine-in" }),
-      ).toBeVisible();
-      await expect(cart.getByRole("button", { name: "🛍️ 外帶" })).toHaveCount(
-        0,
-      );
-      await expect(cart.getByRole("button", { name: "🛵 外送" })).toHaveCount(
-        0,
-      );
+      await expect(cart.getByRole("button", { name: "內用" })).toBeVisible();
+      await expect(cart.getByRole("button", { name: "外帶" })).toHaveCount(0);
+      await expect(cart.getByRole("button", { name: "外送" })).toHaveCount(0);
 
       const submitted = page.waitForResponse(
         (response) =>
@@ -350,23 +371,20 @@ test.describe("點餐主流程 (real API)", () => {
       await page.goto(
         `/restaurant/${rid}/shop/order-type?qr=${encodeURIComponent(shopQrCode)}`,
       );
-      const delivery = fulfillmentOption(page, /外送 Delivery/);
+      const delivery = fulfillmentOption(page, /外送/);
       await expect(delivery).toBeVisible({ timeout: NAV_TIMEOUT });
-      await expect(fulfillmentOption(page, /外帶 Takeaway/)).toBeVisible();
-      await expect(fulfillmentOption(page, /內用 Dine-in/)).toHaveCount(0);
+      await expect(fulfillmentOption(page, /外帶/)).toBeVisible();
+      await expect(fulfillmentOption(page, /內用/)).toBeDisabled();
 
       await delivery.click();
-      await page.getByTestId("continue-btn").click();
       await expect(page).toHaveURL(/\/shop\/menu\?.*fulfillmentType=delivery/);
 
       await page.getByTestId(`menu-item-add-${menu.plainItem.id}`).click();
       await page.getByTestId("cart-btn").click();
       const cart = page.getByTestId("shop-cart-modal");
-      await expect(cart.getByRole("button", { name: "🛵 外送" })).toBeVisible();
-      await expect(cart.getByRole("button", { name: "🛍️ 外帶" })).toBeVisible();
-      await expect(
-        cart.getByRole("button", { name: "內用 Dine-in" }),
-      ).toHaveCount(0);
+      await expect(cart.getByRole("button", { name: "外送" })).toBeVisible();
+      await expect(cart.getByRole("button", { name: "外帶" })).toBeVisible();
+      await expect(cart.getByRole("button", { name: "內用" })).toHaveCount(0);
 
       const address = `E2E 路 ${suffix()} 號`;
       await cart.getByLabel("外送地址").fill(address);
@@ -432,10 +450,9 @@ test.describe("點餐主流程 (real API)", () => {
       await page.goto(
         `/restaurant/${shop.restaurantId}/shop/order-type?qr=${encodeURIComponent(shopQr.qrCode)}`,
       );
-      await fulfillmentOption(page, /外帶 Takeaway/).click({
+      await fulfillmentOption(page, /外帶/).click({
         timeout: NAV_TIMEOUT,
       });
-      await page.getByTestId("continue-btn").click();
 
       const card = page.getByTestId(`menu-item-card-${shop.dish.id}`);
       await expect(card).toContainText("RM 12.50", { timeout: NAV_TIMEOUT });
@@ -592,7 +609,7 @@ test.describe("點餐主流程 (real API)", () => {
           response.url().endsWith("/api/v1/guest-orders") &&
           response.request().method() === "POST",
       );
-      await page.getByTestId("confirmation-confirm").click();
+      await page.getByTestId("confirm-modal-confirm").click();
       const response = await created;
       expect(response.status(), "guest order create").toBe(201);
       const body = (await response.json()) as {
@@ -603,7 +620,7 @@ test.describe("點餐主流程 (real API)", () => {
       await expect(page).toHaveURL(new RegExp(`/order/${orderId}$`));
       // The order number is what the diner quotes at the counter.
       await expect(page.locator("nav")).toContainText(
-        `訂單編號: ${body.data.order.orderNumber}`,
+        body.data.order.orderNumber,
         { timeout: NAV_TIMEOUT },
       );
       expect(await toasts(page)).toContain("訂單提交成功！");
@@ -695,6 +712,7 @@ test.describe("點餐主流程 (real API)", () => {
       await page.getByTestId(`menu-item-add-${menu.plainItem.id}`).click();
       await page.getByTestId("cart-btn").click();
 
+      await page.getByTestId("cart-view-coupons").click();
       await page.getByTestId("coupon-code").fill(code);
       await page.getByTestId("coupon-apply").click();
       const discounted = menu.plainItem.price * 2 - 20;
@@ -708,7 +726,7 @@ test.describe("點餐主流程 (real API)", () => {
           response.url().endsWith("/api/v1/guest-orders") &&
           response.request().method() === "POST",
       );
-      await page.getByTestId("confirmation-confirm").click();
+      await page.getByTestId("confirm-modal-confirm").click();
       const response = await created;
       expect(response.status()).toBe(201);
       orderId = ((await response.json()) as { data: { order: { id: string } } })

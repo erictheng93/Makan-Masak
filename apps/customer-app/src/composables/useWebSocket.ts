@@ -54,6 +54,7 @@ export function useWebSocket<TMessage = WebSocketMessage>(
   let manualDisconnect = false;
   let attemptedUrl = "";
   let connectionGeneration = 0;
+  let retryReason: "network" | "auth" = "network";
 
   const stopHeartbeat = () => {
     if (heartbeatTimer) {
@@ -102,6 +103,12 @@ export function useWebSocket<TMessage = WebSocketMessage>(
     }
 
     clearReconnectTimer();
+    retryReason = reason;
+    // A hidden page retries nothing; `resume` picks this up when it is back.
+    if (document.hidden) {
+      connectionStatus.value = "error";
+      return;
+    }
     reconnectCount.value += 1;
 
     const attempt = reconnectCount.value;
@@ -273,7 +280,24 @@ export function useWebSocket<TMessage = WebSocketMessage>(
       timestamp: Date.now(),
     });
 
+  // A phone that slept or lost signal may have spent the whole retry budget.
+  const resume = () => {
+    if (!connectionGeneration || manualDisconnect || isConnecting.value) return;
+    const state = ws.value?.readyState;
+    if (state === WebSocket.CONNECTING || state === WebSocket.OPEN) return;
+    reconnectCount.value = 0;
+    scheduleReconnect(retryReason);
+  };
+  const onVisibilityChange = () => {
+    if (document.hidden) clearReconnectTimer();
+    else resume();
+  };
+  document.addEventListener("visibilitychange", onVisibilityChange);
+  window.addEventListener("online", resume);
+
   onUnmounted(() => {
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+    window.removeEventListener("online", resume);
     disconnect();
   });
 

@@ -38,11 +38,7 @@ describe("handoff import (#429)", () => {
         ),
       );
       const incomplete = csv.filter(
-        (row) =>
-          !(
-            row[0] === "admin-dashboard" &&
-            row[1] === "accountManagement.accountInfo"
-          ),
+        (row) => !(row[0] === "admin-dashboard" && row[1] === "common.cancel"),
       );
       const csvPath = path.join(directory, "handoff.csv");
       writeFileSync(
@@ -62,7 +58,7 @@ describe("handoff import (#429)", () => {
       );
       expect(result.status).toBe(1);
       expect(result.stderr).toContain(
-        "admin-dashboard/accountManagement.accountInfo is missing from the handoff CSV",
+        "admin-dashboard/common.cancel is missing from the handoff CSV",
       );
       expect(result.stderr).toContain(
         "Handoff CSV has missing approved translations",

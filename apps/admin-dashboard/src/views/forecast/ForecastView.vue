@@ -1,161 +1,145 @@
 <template>
-  <div class="ui-page forecast-view">
-    <div class="ui-toolbar flex justify-between items-center mb-8">
+  <div class="ui-page">
+    <div class="ui-page-heading">
       <div>
-        <h1 class="ui-page-heading text-2xl font-bold text-gray-900">
-          {{ t("forecast.title") }}
-        </h1>
-        <p class="text-gray-600">{{ t("forecast.subtitle") }}</p>
+        <h1>{{ t("forecast.title") }}</h1>
+        <p>{{ t("forecast.subtitle") }}</p>
       </div>
-      <div class="ui-toolbar flex flex-wrap items-center gap-3">
-        <button
-          class="flex items-center px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
-          :disabled="loading"
-          @click="loadForecast"
-        >
-          <ArrowPathIcon class="h-4 w-4 mr-2" />
+      <div class="ui-toolbar">
+        <button class="btn-secondary" :disabled="loading" @click="loadForecast">
+          <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />
           {{ t("common.refresh") }}
         </button>
         <button
-          class="flex items-center px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors"
+          class="btn-primary"
           :disabled="generating"
           @click="generateForecast"
         >
-          <span v-if="generating" class="animate-spin mr-2">⏳</span>
-          {{ t("forecast.generate") }}
+          {{ generating ? t("forecast.generating") : t("forecast.generate") }}
         </button>
       </div>
     </div>
 
-    <!-- Stale data warning -->
-    <div
-      v-if="isStale"
-      class="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg text-sm text-yellow-800"
-    >
-      ⚠️ {{ t("forecast.staleWarning") }}
-    </div>
+    <p v-if="isStale" class="ui-panel p-4 text-sm text-ios-orange">
+      {{ t("forecast.staleWarning") }}
+    </p>
 
     <p
       v-if="feedback"
-      class="mb-4 rounded-lg border px-3 py-2 text-sm"
-      :class="
-        feedback.kind === 'error'
-          ? 'border-red-200 bg-red-50 text-red-800'
-          : 'border-blue-200 bg-blue-50 text-blue-800'
-      "
-      role="status"
+      class="text-sm"
+      :class="feedback.kind === 'error' ? 'text-ios-red' : 'text-ios-green'"
+      :role="feedback.kind === 'error' ? 'alert' : 'status'"
     >
       {{ feedback.message }}
     </p>
 
-    <!-- Date Picker -->
-    <div class="mb-6">
-      <ForecastDatePicker
-        :start-date="startDate"
-        :end-date="endDate"
-        @update:start-date="startDate = $event"
-        @update:end-date="endDate = $event"
-      />
-    </div>
+    <ForecastDatePicker
+      :start-date="startDate"
+      :end-date="endDate"
+      @update:start-date="startDate = $event"
+      @update:end-date="endDate = $event"
+    />
 
-    <!-- Tabs -->
-    <div class="border-b border-gray-200 mb-6">
-      <nav class="flex gap-6">
-        <button
-          class="pb-3 text-sm font-medium border-b-2 transition-colors"
-          :class="
-            activeTab === 'forecast'
-              ? 'border-blue-600 text-blue-700'
-              : 'border-transparent text-gray-500 hover:text-gray-700'
-          "
-          @click="activeTab = 'forecast'"
-        >
-          {{ t("forecast.forecastTab") }}
-        </button>
-        <button
-          class="pb-3 text-sm font-medium border-b-2 transition-colors"
-          :class="
-            activeTab === 'accuracy'
-              ? 'border-blue-600 text-blue-700'
-              : 'border-transparent text-gray-500 hover:text-gray-700'
-          "
-          @click="
-            activeTab = 'accuracy';
-            loadAccuracy();
-          "
-        >
-          {{ t("forecast.accuracyTab") }}
-        </button>
-        <!-- Hidden without the inventory module: this tab's forecast read and
-             its procurement list both 403 without it. -->
-        <button
-          v-if="hasIngredientForecast"
-          data-testid="forecast-ingredient-tab"
-          class="pb-3 text-sm font-medium border-b-2 transition-colors"
-          :class="
-            activeTab === 'ingredients'
-              ? 'border-blue-600 text-blue-700'
-              : 'border-transparent text-gray-500 hover:text-gray-700'
-          "
-          @click="
-            activeTab = 'ingredients';
-            loadIngredientForecast();
-          "
-        >
-          {{ t("forecast.ingredientTab") }}
-        </button>
-      </nav>
-    </div>
-
-    <!-- Loading -->
-    <div v-if="loading" class="flex justify-center py-16">
-      <div
-        class="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600"
-      ></div>
+    <div class="ui-tabs self-start" role="tablist">
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="activeTab === 'forecast'"
+        @click="activeTab = 'forecast'"
+      >
+        {{ t("forecast.forecastTab") }}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        data-testid="forecast-accuracy-tab"
+        :aria-selected="activeTab === 'accuracy'"
+        @click="
+          activeTab = 'accuracy';
+          loadAccuracy();
+        "
+      >
+        {{ t("forecast.accuracyTab") }}
+      </button>
+      <!-- Hidden without the inventory module: this tab's forecast read and
+           its procurement list both 403 without it. -->
+      <button
+        v-if="hasIngredientForecast"
+        type="button"
+        role="tab"
+        data-testid="forecast-ingredient-tab"
+        :aria-selected="activeTab === 'ingredients'"
+        @click="
+          activeTab = 'ingredients';
+          loadIngredientForecast();
+        "
+      >
+        {{ t("forecast.ingredientTab") }}
+      </button>
     </div>
 
     <!-- Forecast Tab -->
-    <template v-else-if="activeTab === 'forecast'">
-      <ForecastAlerts :alerts="alerts" class="mb-6" />
-      <p
-        v-if="forecastLoaded && forecastItems.length === 0"
-        class="mb-4 text-sm text-gray-600"
+    <template v-if="activeTab === 'forecast'">
+      <div
+        v-if="loading && forecastItems.length === 0"
+        class="ui-panel space-y-3 p-4"
       >
-        {{ t("forecast.emptyForecastHistory") }}
-      </p>
-      <ForecastTable :items="forecastItems" />
+        <div v-for="n in 5" :key="n" class="ui-skeleton h-10" />
+      </div>
+      <template v-else>
+        <ForecastAlerts v-if="alerts.length > 0" :alerts="alerts" />
+        <ForecastTable v-if="forecastItems.length > 0" :items="forecastItems" />
+        <div
+          v-else-if="forecastLoaded"
+          data-testid="forecast-empty"
+          class="ui-panel ui-empty-state"
+        >
+          <p>{{ t("forecast.emptyForecastHistory") }}</p>
+        </div>
+      </template>
     </template>
 
     <!-- Accuracy Tab -->
     <template v-else-if="activeTab === 'accuracy'">
-      <ForecastAccuracyTab :items="accuracyItems" :loading="accuracyLoading" />
+      <LoadError
+        v-if="accuracyError"
+        class="ui-panel"
+        :title="t('forecast.accuracyLoadFailed')"
+        @retry="loadAccuracy"
+      />
+      <ForecastAccuracyTab
+        v-else
+        :items="accuracyItems"
+        :loading="accuracyLoading"
+      />
     </template>
 
     <!-- Ingredient Forecast Tab -->
     <template v-else-if="activeTab === 'ingredients'">
-      <div v-if="ingredientLoading" class="flex justify-center py-16">
-        <div
-          class="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600"
-        ></div>
+      <div
+        v-if="ingredientLoading && ingredientForecastItems.length === 0"
+        class="ui-panel space-y-3 p-4"
+      >
+        <div v-for="n in 5" :key="n" class="ui-skeleton h-10" />
+      </div>
+      <LoadError
+        v-else-if="ingredientError"
+        class="ui-panel"
+        :title="ingredientError"
+        @retry="loadIngredientForecast"
+      />
+      <div
+        v-else-if="ingredientForecastItems.length === 0"
+        class="ui-panel ui-empty-state"
+      >
+        <p>{{ t("forecast.noData") }}</p>
       </div>
       <template v-else>
-        <p
-          v-if="ingredientError"
-          class="mb-4 text-sm text-red-700"
-          role="alert"
-        >
-          {{ ingredientError }}
-        </p>
-        <template v-if="!ingredientError">
-          <IngredientForecastTable
-            :items="ingredientForecastItems"
-            class="mb-6"
-          />
-          <ProcurementList
-            :items="ingredientForecastItems"
-            :ingredient-details="ingredientDetailsMap"
-          />
-        </template>
+        <IngredientForecastTable :items="ingredientForecastItems" />
+        <ProcurementList
+          :items="ingredientForecastItems"
+          :ingredient-details="ingredientDetailsMap"
+        />
       </template>
     </template>
   </div>
@@ -169,6 +153,7 @@ import { forecastApi } from "@/services/forecastApi";
 import { ingredientApi } from "@/services/ingredientApi";
 import { useAuthStore } from "@/stores/auth";
 import { useModuleAccessStore } from "@makanmasak/shared/stores/moduleAccess";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import ForecastDatePicker from "@/components/forecast/ForecastDatePicker.vue";
 import ForecastTable from "@/components/forecast/ForecastTable.vue";
 import ForecastAlerts from "@/components/forecast/ForecastAlerts.vue";
@@ -195,6 +180,7 @@ const feedback = ref<{ kind: "success" | "error"; message: string } | null>(
 );
 const ingredientError = ref("");
 const forecastLoaded = ref(false);
+const accuracyError = ref(false);
 const activeTab = ref<"forecast" | "accuracy" | "ingredients">("forecast");
 
 function formatLocalDate(date: Date): string {
@@ -287,6 +273,7 @@ async function generateForecast() {
 async function loadAccuracy() {
   if (!restaurantId.value) return;
   accuracyLoading.value = true;
+  accuracyError.value = false;
   try {
     const end = new Date();
     const start = new Date();
@@ -297,6 +284,7 @@ async function loadAccuracy() {
     });
   } catch (error) {
     console.error("Failed to load accuracy:", error);
+    accuracyError.value = true;
   } finally {
     accuracyLoading.value = false;
   }

@@ -38,8 +38,7 @@
     "manualInput": "Input Manual",
     "restaurantId": "ID Restoran",
     "tableId": "ID Meja",
-    "recentOrders": "Pesanan Terkini",
-    "noRecentOrders": "Tiada pesanan terkini",
+    "recentRestaurants": "Restoran yang baru dikunjungi",
     "discoverFood": "Terokai Makanan",
     "features": {
       "title": "Ciri-ciri Kami",
@@ -49,7 +48,8 @@
       "realtimeDesc": "Jejak status pesanan anda secara masa nyata",
       "payment": "Pelbagai Pembayaran",
       "paymentDesc": "Menyokong tunai, kad kredit dan pelbagai kaedah pembayaran"
-    }
+    },
+    "activeOrder": "Pesanan sedang berjalan"
   },
   "qrScan": {
     "title": "Imbas Kod QR",
@@ -133,9 +133,8 @@
     "clearConfirm": "Adakah anda pasti mahu mengosongkan troli?",
     "updateQuantity": "Kemas Kini Kuantiti",
     "remove": "Buang",
-    "addNotes": "Tambah",
-    "editNotes": "Edit",
-    "hideNotes": "Sembunyi",
+    "addNotes": "Tambah nota",
+    "editNotes": "Edit nota",
     "notes": "Nota",
     "itemTotal": "Jumlah Item",
     "couponCode": "Kod Kupon",
@@ -143,26 +142,21 @@
     "applyCoupon": "Guna",
     "removeCoupon": "Buang Kupon",
     "coupons": "Kupon",
-    "viewAvailable": "Lihat Kupon Tersedia",
-    "availableCoupons": "Kupon Tersedia",
     "noCouponsAvailable": "Tiada kupon tersedia",
-    "orEnterCode": "Atau masukkan kod kupon secara manual",
     "saving": "Penjimatan",
     "minOrder": "Pesanan Minimum",
     "maxDiscount": "Diskaun Maksimum",
     "validUntil": "Sah Sehingga",
-    "percentage": "Diskaun Peratusan",
-    "fixedAmount": "Diskaun Jumlah Tetap",
-    "recommendedForYou": "Disyorkan untuk Anda",
     "potentialSaving": "Potensi Penjimatan",
-    "use": "Guna",
-    "minimumOrderShortfall": "Tambah lagi {amount} untuk membuat pesanan",
-    "minimumOrderMet": "Jumlah pesanan minimum telah dicapai ✓",
-    "minimumOrderNote": "Pesanan minimum: {amount}",
+    "minimumOrderShortfall": "Pesanan minimum {minimum}. Tambah lagi {amount} untuk membuat pesanan.",
     "couponSaving": "Kupon telah digunakan! Jimat {amount}",
     "confirmOrderMessage": "Anda akan menghantar pesanan berjumlah {amount}. Adakah anda mahu teruskan?",
     "legalPrefix": "Dengan menghantar pesanan ini, anda bersetuju dengan",
-    "legalConjunction": "dan"
+    "legalConjunction": "dan",
+    "undo": "Buat asal",
+    "done": "Selesai",
+    "useCoupon": "Guna kupon",
+    "couponBlocked": "Kupon ini tidak boleh digunakan sekarang. Buang kupon untuk membuat pesanan."
   },
   "order": {
     "title": "Pengesahan Pesanan",
@@ -270,7 +264,11 @@
     "browseMenu": "Layari Menu",
     "viewRestaurantMenu": "Lihat menu restoran",
     "accountSettings": "Tetapan Akaun",
-    "logoutAccount": "Log Keluar Akaun"
+    "logoutAccount": "Log Keluar Akaun",
+    "myData": "Maklumat saya",
+    "appearance": "Paparan dan bahasa",
+    "darkMode": "Mod gelap",
+    "waitingNotify": "Pemberitahuan senarai menunggu"
   },
   "errors": {
     "general": "Ralat Berlaku",
@@ -451,7 +449,9 @@
     "otpRecoverySwitchedAccount": "Nombor telefon ini milik akaun lain, jadi anda kini log masuk ke akaun tersebut.",
     "forgotPasswordHint": "Masukkan telefon atau e-mel yang anda daftarkan dan kami akan menghantar pautan tetapan semula.",
     "resetPasswordHint": "Pilih kata laluan baharu.",
-    "enterNewPassword": "Masukkan kata laluan baharu"
+    "enterNewPassword": "Masukkan kata laluan baharu",
+    "showPassword": "Tunjukkan kata laluan",
+    "hidePassword": "Sembunyikan kata laluan"
   },
   "toast": {
     "orderSubmitSuccess": "Pesanan berjaya dihantar!",
@@ -524,9 +524,7 @@
     "loadingOrder": "Memuatkan maklumat pesanan...",
     "loadFailed": "Pemuatan gagal",
     "reload": "Muat Semula",
-    "orderProgress": "Kemajuan Pesanan",
     "estimatedMinutes": "Anggaran {minutes} minit lagi",
-    "orderTimeline": "Garis Masa Pesanan",
     "orderDetails": "Butiran Pesanan",
     "orderTime": "Masa Pesanan",
     "customerName": "Nama Pelanggan",
@@ -536,7 +534,7 @@
     "cancelOrder": "Batalkan Pesanan",
     "continueOrdering": "Terus Memesan",
     "confirmCancel": "Sahkan Pembatalan",
-    "confirmCancelMessage": "Adakah anda pasti mahu membatalkan pesanan ini? Tindakan ini tidak boleh dibuat asal.",
+    "confirmCancelMessage": "Dapur tidak akan menyediakan pesanan ini. Tindakan ini tidak boleh dibuat asal.",
     "confirmCancelBtn": "Sahkan Batal",
     "keepOrder": "Kekalkan Pesanan",
     "reconnecting": "Sambungan terputus, menyambung semula...",
@@ -580,7 +578,30 @@
       "paid": "Selesai",
       "refunded": "Dibayar Balik",
       "unknown": "Status tidak diketahui"
-    }
+    },
+    "stepDone": "Selesai",
+    "pickupNumber": "Nombor ambil",
+    "takeaway": {
+      "readyStep": "Sedia diambil",
+      "readyDesc": "Makanan anda sedia untuk diambil",
+      "servedStatus": "Sudah diambil",
+      "servedDesc": "Anda telah mengambil makanan. Selamat menjamu selera!"
+    },
+    "delivery": {
+      "outStatus": "Dalam penghantaran",
+      "outDesc": "Makanan anda sedang dalam perjalanan",
+      "servedDesc": "Makanan anda telah dihantar"
+    },
+    "paymentState": "Bayaran",
+    "payment": {
+      "pending": "Belum dibayar",
+      "completed": "Sudah dibayar",
+      "failed": "Bayaran gagal",
+      "refunded": "Dibayar balik",
+      "partial_refunded": "Sebahagian dibayar balik"
+    },
+    "orderTimeline": "Garis Masa Pesanan",
+    "orderProgress": "Kemajuan Pesanan"
   },
   "orderHistory": {
     "title": "Pesanan Saya",
@@ -615,28 +636,32 @@
     "pageInfo": "Halaman {current} / {total} ({count} rekod)",
     "confirmCancelOrder": "Adakah anda pasti mahu membatalkan pesanan ini?",
     "confirmLogout": "Adakah anda pasti mahu log keluar?",
-    "customerCancelled": "Pelanggan membatalkan"
+    "customerCancelled": "Pelanggan membatalkan",
+    "loadFailed": "Pesanan tidak dapat dimuatkan",
+    "loadFailedDesc": "Semak sambungan anda dan cuba lagi.",
+    "noMatches": "Tiada pesanan sepadan dengan tapisan"
   },
   "shopCart": {
     "title": "Troli Beli-belah",
     "empty": "Troli kosong",
+    "emptyHint": "Hidangan yang anda tambah akan muncul di sini",
     "pickupMethod": "Kaedah Pengambilan",
-    "takeaway": "🛍️ Bungkus",
-    "delivery": "🛵 Penghantaran",
-    "deliveryAddress": "Alamat Penghantaran *",
+    "takeaway": "Bungkus",
+    "delivery": "Penghantaran",
+    "deliveryAddress": "Alamat Penghantaran",
     "deliveryAddressPlaceholder": "Masukkan alamat penghantaran...",
-    "contactPhone": "Telefon Hubungan *",
+    "contactPhone": "Telefon Hubungan",
     "contactPhonePlaceholder": "0912-345-678",
-    "deliveryNotes": "Nota Penghantaran",
+    "deliveryNotes": "Nota Penghantaran (pilihan)",
     "deliveryNotesPlaceholder": "Kod bangunan, tinggalkan di pintu...",
     "estimatedPickup": "Anggaran Masa Pengambilan",
-    "estimatedTime": "Lebih kurang 15-20 minit",
+    "estimatedTime": "Lebih kurang {minutes} minit",
     "notes": "Nota:",
     "subtotal": "Jumlah Kecil",
     "deliveryFee": "Yuran Penghantaran",
     "total": "Jumlah",
     "confirmOrder": "Sahkan Pesanan",
-    "processing": "Memproses...",
+    "processing": "Menghantar pesanan...",
     "orderingUnavailable": "Kedai ini tidak dapat menerima pesanan buat masa ini."
   },
   "errorBoundary": {
@@ -669,35 +694,69 @@
   "qrScanView": {
     "title": "Imbas Kod QR",
     "instruction": "Sila sejajarkan kod QR dalam bingkai imbasan",
-    "manualInputLink": "Tidak dapat mengimbas? Klik di sini untuk input manual",
     "scanFailed": "Imbasan Gagal",
     "processing": "Memproses...",
     "startingCamera": "Memulakan kamera...",
-    "aimAtQR": "Sila halakan ke kod QR"
+    "type": {
+      "market": "Kod QR pasar malam",
+      "shop": "Kod QR kedai",
+      "table": "Kod QR meja",
+      "seat": "Kod QR tempat duduk"
+    },
+    "camera": {
+      "denied": {
+        "title": "Akses kamera disekat",
+        "help": "Benarkan kamera dalam tetapan laman pelayar anda, kemudian cuba semula, atau masukkan secara manual."
+      },
+      "notFound": {
+        "title": "Kamera tidak dijumpai",
+        "help": "Peranti ini tiada kamera. Sila masukkan secara manual."
+      },
+      "inUse": {
+        "title": "Kamera sedang digunakan",
+        "help": "Tutup aplikasi atau tab lain yang menggunakan kamera, kemudian cuba semula."
+      },
+      "unsupported": {
+        "title": "Pelayar ini tidak menyokong kamera",
+        "help": "Cuba pelayar lain, atau masukkan secara manual."
+      },
+      "failed": {
+        "title": "Kamera gagal dimulakan",
+        "help": "Cuba semula. Jika masih gagal, masukkan secara manual."
+      }
+    }
   },
   "shopMenu": {
     "loadingMenu": "Memuatkan menu...",
     "loadFailed": "Pemuatan gagal",
     "reload": "Muat Semula",
     "searchPlaceholder": "Cari hidangan...",
-    "recommended": "🌟 Disyorkan",
-    "noItemsInCategory": "Tiada item tersedia dalam kategori ini",
+    "recommended": "Disyorkan",
     "noResults": "Tiada hidangan ditemui",
     "tryOtherKeywords": "Cuba kata kunci lain",
     "viewCart": "Lihat Troli",
-    "shopOrdering": "Pesanan Kedai",
     "locatedTo": "Dibawa ke {target}",
-    "viewingShop": "Melihat menu dan perkhidmatan kedai ini",
     "targetService": "Perkhidmatan: {name}",
     "targetProduct": "Produk: {name}",
     "targetDish": "Hidangan: {name}",
     "qrRevokedTitle": "Kod QR ini telah tamat tempoh, pesanan dijeda",
     "qrRevokedDescription": "Menu masih boleh dilihat. Untuk memesan, minta kod QR terkini daripada kakitangan.",
     "shopDisabledTitle": "Kedai ini menjeda pesanan dalam talian",
-    "shopDisabledDescription": "Menu masih boleh dilihat. Untuk memesan, sila berhubung terus dengan kakitangan."
+    "shopDisabledDescription": "Menu masih boleh dilihat. Untuk memesan, sila berhubung terus dengan kakitangan.",
+    "returnTo": "Kembali ke {place}",
+    "previousPage": "halaman sebelumnya",
+    "shop": "Kedai",
+    "clearSearch": "Kosongkan carian",
+    "loadFailedDesc": "Semak sambungan anda, kemudian cuba lagi.",
+    "servicesTitle": "Perkhidmatan",
+    "marketsTitle": "Pasar yang disertai kedai ini",
+    "noDishesTitle": "Menu belum disiarkan",
+    "noDishesDescription": "Belum ada apa-apa untuk dipesan. Sila kembali kemudian.",
+    "noServicesTitle": "Tiada perkhidmatan awam buat masa ini",
+    "noServicesDescription": "Kedai ini tidak menawarkan tempahan, penghantaran atau perkhidmatan lain di sini. Menu masih boleh dilihat.",
+    "invalidTable": "Nombor meja ini tidak sah atau tidak lagi digunakan. Sila imbas semula kod QR."
   },
   "menuItemCard": {
-    "featured": "⭐ Pilihan Istimewa",
     "unavailable": "Tidak Tersedia",
     "soldOut": "Habis Dijual",
     "addToCart": "Tambah",
@@ -705,7 +764,6 @@
     "orderedCount": "{count} orang telah memesan"
   },
   "menuItemModal": {
-    "featured": "⭐ Pilihan Istimewa",
     "quantity": "Kuantiti",
     "notesLabel": "Nota (pilihan)",
     "notesPlaceholder": "Ada permintaan khas? Cth: tidak pedas, kurang ais...",
@@ -727,19 +785,19 @@
   },
   "orderTypeLanding": {
     "selectMethod": "Pilih jenis pesanan",
-    "dineIn": "Makan di sini Dine-in",
+    "dineIn": "Makan di sini",
     "dineInDesc": "Makan di restoran",
-    "takeaway": "Bungkus Takeaway",
+    "takeaway": "Bungkus",
     "takeawayDesc": "Ambil di kedai",
-    "delivery": "Penghantaran Delivery",
+    "delivery": "Penghantaran",
     "deliveryDesc": "Hantar ke alamat anda",
     "noMethodsTitle": "Pesanan belum tersedia",
     "noMethodsDescription": "Restoran ini masih menetapkan jenis pesanan yang tersedia. Sila cuba lagi kemudian atau hubungi restoran.",
-    "continue": "Teruskan",
     "qrRevokedTitle": "Kod QR ini tidak lagi sah",
     "qrRevokedDescription": "Kedai telah mengeluarkan kod QR baharu. Sila minta pelekat atau pautan terkini daripada kakitangan.",
     "shopDisabledTitle": "Pesanan melalui QR ditutup",
-    "shopDisabledDescription": "Kedai ini telah menjeda pesanan dalam talian. Sila buat pesanan terus dengan kakitangan."
+    "shopDisabledDescription": "Kedai ini telah menjeda pesanan dalam talian. Sila buat pesanan terus dengan kakitangan.",
+    "methodUnavailable": "Belum disediakan di kedai ini"
   },
   "group": {
     "sharedCart": "Troli Kumpulan",
@@ -853,7 +911,12 @@
     "removedTitle": "Anda telah dikeluarkan daripada pesanan kumpulan ini",
     "removedDesc": "Hos telah mengeluarkan anda, dan hidangan anda turut dibuang. Untuk menyertai semula, imbas kod QR jemputan sekali lagi.",
     "removedMenuHint": "Hidangan yang anda tambah sekarang masuk ke troli anda sendiri, bukan troli kumpulan.",
-    "cartFull": "Troli kumpulan sudah penuh (maksimum 100 baris). Buang beberapa item dahulu."
+    "cartFull": "Troli kumpulan sudah penuh (maksimum 100 baris). Buang beberapa item dahulu.",
+    "pageTitle": "Pesanan kumpulan {name}",
+    "submitConfirm": "Selepas dihantar, tiada siapa boleh ubah hidangan.",
+    "removeItem": "Buang",
+    "decreaseItem": "Kurangkan",
+    "increaseItem": "Tambah"
   },
   "messages": {
     "networkError": "Sambungan rangkaian gagal, sila semak sambungan anda",
@@ -912,7 +975,15 @@
     "searchFailed": "Carian gagal. Sila cuba lagi.",
     "browseFailed": "Tidak dapat memuatkan senarai restoran. Sila cuba lagi.",
     "popularFailed": "Tidak dapat memuatkan pilihan popular. Sila cuba lagi.",
-    "takeawayUnavailable": "Bungkus belum tersedia terus dari halaman Terokai."
+    "takeawayUnavailable": "Bungkus belum tersedia terus dari halaman Terokai.",
+    "searchResults": "Hasil carian",
+    "viewProduct": "Lihat produk",
+    "takeawayNow": "Pesan bawa pulang",
+    "atMarket": "Di {name}",
+    "chooseMarket": "Pilih pasar atau kawasan",
+    "serviceType": "Jenis perkhidmatan",
+    "noResultsFor": "Tiada hasil untuk “{query}”",
+    "removeFilter": "Buang penapis: {name}"
   },
   "groupJoin": {
     "loading": "Memuatkan pesanan kumpulan...",
@@ -920,7 +991,6 @@
     "notFoundDesc": "Pautan kongsi ini mungkin telah tamat tempoh atau dibatalkan.",
     "loadFailedTitle": "Tidak dapat memuatkan pesanan kumpulan",
     "loadFailed": "Tidak dapat memuatkan pesanan kumpulan ini.",
-    "retry": "Cuba lagi",
     "label": "Pesanan kumpulan",
     "hostOrdering": "{hostName} menjemput anda memesan",
     "members": "Ahli",
@@ -937,7 +1007,8 @@
     "fulfillmentDelivery": "Penghantaran",
     "fulfillmentPickup": "Bungkus",
     "defaultMemberName": "Ahli {n}",
-    "nameTaken": "Nama itu sudah digunakan dalam kumpulan ini. Cuba nama lain."
+    "nameTaken": "Nama itu sudah digunakan dalam kumpulan ini. Cuba nama lain.",
+    "restaurant": "Kedai"
   },
   "footer": {
     "copyright": "© {year} MakanMasak. Hak cipta terpelihara."
@@ -965,7 +1036,7 @@
     "notes": "Nota",
     "create": "Buat tempahan",
     "created": "Tempahan dibuat",
-    "confirmationCode": "Kod pengesahan:",
+    "confirmationCode": "Kod pengesahan",
     "amountDue": "Jumlah perlu dibayar",
     "status": "Status",
     "paymentStatusLabel": "Status bayaran",
@@ -1030,7 +1101,25 @@
       "CREDIT_CARD_NOT_FOUND": "Kad kredit tidak dijumpai. Semak ID kad.",
       "CREDIT_CARD_LOCKED": "Kad ini dikunci. Sila hubungi kedai.",
       "CREDIT_CARD_INACTIVE": "Kad ini tidak aktif. Sila hubungi kedai."
-    }
+    },
+    "when": "Bila",
+    "who": "Butiran anda",
+    "slotFull": "Penuh",
+    "summary": "{date} {time}, {count} orang",
+    "summaryPending": "Pilih masa dahulu",
+    "emailOptional": "E-mel (pilihan)",
+    "nameRequired": "Masukkan nama anda.",
+    "phoneInvalid": "Masukkan nombor telefon yang boleh dihubungi.",
+    "emailInvalid": "Alamat e-mel tidak sah.",
+    "creating": "Menghantar...",
+    "newBooking": "Buat tempahan lain",
+    "howToCancel": "Untuk membatalkan, cari di bawah dengan kod pengesahan.",
+    "venueRule": "Bayar di kedai.",
+    "prepayRule": "Bayaran diperlukan terlebih dahulu.",
+    "depositRule": "Deposit {amount} diperlukan.",
+    "cancelMessage": "Tindakan ini tidak boleh dibuat asal. Masa ini akan dibuka kepada orang lain.",
+    "cancelAnyway": "Batalkan juga",
+    "keep": "Kekalkan tempahan"
   },
   "markets": {
     "loadListFailed": "Tidak dapat memuatkan senarai pasar. Sila cuba lagi.",
@@ -1111,7 +1200,9 @@
       "emptyFilteredDesc": "Kosongkan penapis, atau cari mengikut bandar atau daerah.",
       "emptyNoDataDesc": "Pasar, kawasan dan gerai akan muncul di sini selepas diterbitkan.",
       "loadMoreMarkets": "Muat lebih banyak pasar",
-      "checkoutStallCount": "{count} gerai ·"
+      "checkoutStallCount": "{count} gerai ·",
+      "emptyQuery": "Tiada pasar sepadan dengan “{query}”",
+      "locationFailed": "Lokasi anda tidak dapat dibaca. Semak kebenaran lokasi."
     },
     "checkoutStatus": {
       "pending": "Menunggu bayaran",
@@ -1134,7 +1225,8 @@
     "hero": {
       "gallery": "Gambar pasar",
       "galleryAlt": "Gambar {name}",
-      "openingHours": "Waktu operasi"
+      "openingHours": "Waktu operasi",
+      "about": "Waktu dan maklumat"
     },
     "map": {
       "title": "Lokasi pasar",
@@ -1166,18 +1258,17 @@
       "primaryVendor": "Gerai utama",
       "contactVendor": "Hubungi gerai",
       "notOpenToday": "Not open today",
-      "loadMoreVendors": "Muat lebih banyak gerai"
+      "loadMoreVendors": "Muat lebih banyak gerai",
+      "title": "Gerai",
+      "emptyQuery": "Tiada gerai sepadan dengan “{query}”"
     },
     "search": {
-      "title": "Cari produk, perkhidmatan dan gerai",
-      "subtitle": "Cari dalam pasar ini mengikut produk, perkhidmatan, nama gerai atau nombor gerai.",
+      "title": "Cari makanan",
       "placeholder": "Produk, perkhidmatan, nama atau nombor gerai",
       "takeawayOnly": "Bungkus sahaja",
       "deliveryOnly": "Penghantaran sahaja",
       "allCategories": "Semua kategori",
       "allServices": "Semua perkhidmatan",
-      "activeFilters": "Penapis semasa",
-      "browseAll": "Melihat semua produk dan perkhidmatan dalam pasar ini",
       "searching": "Mencari...",
       "viewVendorList": "Lihat senarai gerai",
       "viewAvailableServices": "Lihat perkhidmatan tersedia",
@@ -1236,21 +1327,16 @@
       "coverageProducts": "{count} produk",
       "coverageServices": "{count} perkhidmatan",
       "exploreTitle": "Terokai pasar ini",
-      "popularDishes": "Hidangan popular",
-      "popularProducts": "Produk popular",
-      "stallServices": "Perkhidmatan gerai",
       "cartTitle": "Bakul pasar",
       "cartSummary": "{vendors} gerai, {items} item",
+      "cartSubtotalNote": "Gerai mungkin menambah caj perkhidmatan dan cukai. Jumlah perlu dibayar dipaparkan selepas dihantar.",
       "vendorItemCount": "{count} item",
       "phoneLastDigits": "3 digit akhir telefon",
       "submitting": "Menghantar",
-      "submit": "Hantar",
+      "submit": "Buat Pesanan",
       "checkoutDisabledHint": "Pembayaran pelbagai gerai belum dibuka. Pesan di setiap gerai secara berasingan buat masa ini.",
       "checkoutMinVendors": "Pembayaran pelbagai gerai memerlukan sekurang-kurangnya 2 gerai.",
-      "checkoutSubmitted": "{count} pesanan gerai dihantar.",
       "contactTitle": "Soalan lazim & hubungi",
-      "close": "Tutup",
-      "contactLoading": "Memuatkan maklumat hubungan...",
       "faqPlaceholder": "Cari soalan lazim",
       "faqEmpty": "Tiada soalan lazim yang sepadan.",
       "faqNone": "Tiada soalan lazim lagi.",
@@ -1259,7 +1345,8 @@
       "favoriteSyncFailed": "Tidak dapat menyegerakkan status ikutan pasar. Sila cuba lagi.",
       "checkoutSuccess": "Pesanan pasar dihantar",
       "vendorNotOpenToday": "A stall in your cart is not open today and was removed. Please review and check out again.",
-      "checkoutFailed": "Tidak dapat menghantar pesanan pasar"
+      "checkoutFailed": "Tidak dapat menghantar pesanan pasar",
+      "findFood": "Makanan"
     },
     "checkout": {
       "back": "Kembali ke pasar",
@@ -1418,12 +1505,14 @@
     "quietHoursIncomplete": "Tetapkan kedua-dua waktu mula dan tamat, atau kosongkan kedua-duanya",
     "pushRequiredTitle": "Push belum diaktifkan",
     "pushRequiredHint": "Notifikasi pemasaran memerlukan push diaktifkan pada peranti ini dahulu",
-    "pushPermissionDenied": "Kebenaran push tidak diberikan",
+    "pushPermissionDenied": "Pelayar anda menyekat pemberitahuan. Benarkannya dalam tetapan laman, kemudian muat semula halaman ini.",
     "pushEnabled": "Push telah diaktifkan",
     "pushFailed": "Push gagal diaktifkan",
     "saved": "Tetapan disimpan",
     "saveFailed": "Tetapan gagal disimpan. Sila cuba lagi.",
-    "loadFailed": "Tetapan gagal dimuatkan. Sila cuba lagi."
+    "loadFailed": "Tetapan gagal dimuatkan. Sila cuba lagi.",
+    "enablePush": "Hidupkan pemberitahuan",
+    "pushUnavailable": "Belum tersedia"
   },
   "demoShop": {
     "bannerTitle": "Ini ialah restoran demo",

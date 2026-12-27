@@ -215,8 +215,9 @@ export interface Table {
 export interface DashboardStats {
   todayOrders: number;
   todayRevenue: number;
-  averageOrderValue: number;
-  completionRate: number;
+  /** null: not known, shown as a dash. */
+  averageOrderValue: number | null;
+  completionRate: number | null;
   topMenuItems: TopMenuItem[];
   revenueChart: ChartData[];
   ordersChart: ChartData[];
@@ -271,19 +272,6 @@ export interface NotificationSettings {
   orderStatusChanges: boolean;
   systemAlerts: boolean;
   sound: boolean;
-}
-
-export interface SystemNotification {
-  id: number;
-  type: "urgent_order" | "new_order" | "achievement" | "system_alert";
-  title: string;
-  message: string;
-  createdAt: string;
-  read: boolean;
-}
-
-export interface UrgentOrderAlert {
-  message: string;
 }
 
 // Account Management Types (platform-level accounts)

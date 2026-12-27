@@ -217,7 +217,8 @@ describe("orders store realtime events", () => {
       data: { orderId: uuid, status: "preparing" },
     } as unknown as KitchenSSEEvent);
 
-    expect(refetch).toBe(false);
+    // Holding no items for it, the board fetches them.
+    expect(refetch).toBe(true);
     expect(store.orders[0].status).toBe("preparing");
 
     store.handleSSEEvent({

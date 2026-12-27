@@ -312,7 +312,7 @@ export interface IMenuService {
   // Menu structure
   getMenu(
     restaurantId: string,
-    options?: { includeUnavailable?: boolean; skipCache?: boolean },
+    options?: { includeUnavailable?: boolean },
   ): Promise<MenuStructure | null>;
   getMenuItem(id: number): Promise<MenuItem | null>;
 

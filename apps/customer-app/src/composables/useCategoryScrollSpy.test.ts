@@ -82,6 +82,21 @@ describe("useCategoryScrollSpy", () => {
     expect(mounted.api.activeCategoryId.value).toBe(17);
   });
 
+  it("goes back to the first category at the top of the page", () => {
+    const mounted = mountSpy();
+    wrapper = mounted.wrapper;
+    mounted.api.activeCategoryId.value = 18;
+    for (const id of [16, 17, 18]) {
+      document.getElementById(`category-${id}`)!.getBoundingClientRect = () =>
+        ({ top: tops[id] + 1400 }) as DOMRect;
+    }
+
+    window.dispatchEvent(new Event("scroll"));
+    vi.advanceTimersToNextFrame();
+
+    expect(mounted.api.activeCategoryId.value).toBe(16);
+  });
+
   it("selects the last category at the bottom of the page", () => {
     const mounted = mountSpy();
     wrapper = mounted.wrapper;

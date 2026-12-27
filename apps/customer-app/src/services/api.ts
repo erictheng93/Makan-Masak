@@ -91,8 +91,6 @@ class ApiClient {
       timeout: API_CONFIG.timeout,
       headers: {
         "Content-Type": "application/json",
-        "X-Client-Version": "2.0.0",
-        "X-Client-Platform": "web",
       },
     });
 
@@ -100,7 +98,8 @@ class ApiClient {
   }
 
   private setupInterceptors() {
-    // 請求攔截器
+    // Add a header only where the server needs it: the API is on another
+    // origin, and any header of our own costs a preflight round trip per URL.
     this.requestInterceptorId = this.instance.interceptors.request.use(
       (config) => {
         // Guest order reads and mutations require that order's credential,
@@ -127,9 +126,6 @@ class ApiClient {
         if (waitingToken)
           config.headers["X-Waiting-Ticket-Token"] = waitingToken;
 
-        // 添加請求 ID
-        config.headers["X-Request-ID"] = crypto.randomUUID();
-
         // Guest ordering endpoints key their "one active order per vendor"
         // lock on this device id. Coupon preview uses the same identity.
         // Limit the header to these paths: a per-device id everywhere is a
@@ -145,18 +141,6 @@ class ApiClient {
           const deviceId = getOrCreateGuestDeviceId();
           if (deviceId) {
             config.headers["X-Guest-Device-Id"] = deviceId;
-          }
-        }
-
-        // 添加餐廳上下文
-        const context = localStorage.getItem("makanmakan_restaurant_context");
-        if (context) {
-          try {
-            const { restaurant, tableId } = JSON.parse(context);
-            config.headers["X-Restaurant-ID"] = restaurant.id.toString();
-            config.headers["X-Table-ID"] = tableId.toString();
-          } catch (error) {
-            console.warn("Failed to parse restaurant context:", error);
           }
         }
 

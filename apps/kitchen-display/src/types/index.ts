@@ -146,7 +146,6 @@ export interface KitchenSettings {
   refreshInterval: number; // 秒
   showEstimatedTime: boolean;
   showCustomerNames: boolean;
-  theme: "light" | "dark" | "high-contrast";
   fontSize: "normal" | "large" | "extra-large";
   urgentThreshold: number; // 分鐘
   warningThreshold: number; // 分鐘

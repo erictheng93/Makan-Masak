@@ -20,6 +20,7 @@ import {
 import { OrdersService } from "../services/OrdersService";
 import { resolveCouponCustomerIdentity } from "../../guest-orders/services/guest-coupon-identity";
 import { assertShopOrderingEnabled } from "../services/shop-mode-gate";
+import { deferAfterResponse } from "../../../shared/utils/defer-after-response";
 import { resolveRestaurantIdFromJsonBody } from "../../../shared/utils/request-restaurant";
 import { assertOrderCouponsAllowed } from "../../coupons/services/coupons-module";
 import { ConsoleLogger } from "../../../core/monitoring";
@@ -459,7 +460,9 @@ app.post(
 
     let order;
     try {
-      order = await ordersService.createOrder(createOrderData, user.id);
+      order = await ordersService.createOrder(createOrderData, user.id, {
+        defer: deferAfterResponse(c),
+      });
     } catch (error) {
       // A first attempt still in flight can commit between the lookup above
       // and this insert.
@@ -730,6 +733,7 @@ app.post(
       id,
       String(user.id),
       toCallerContext(user),
+      { defer: deferAfterResponse(c) },
     );
     if (!order) throw notFound("Order not found");
 

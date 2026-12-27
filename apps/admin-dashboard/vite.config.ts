@@ -2,10 +2,12 @@ import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 import { resolve } from "path";
 import { visualizer } from "rollup-plugin-visualizer";
+import { themeBoot } from "../../packages/shared/utils/theme-boot";
 
 export default defineConfig({
   plugins: [
     vue(),
+    themeBoot(),
     // Bundle analyzer for production builds
     process.env.ANALYZE === "true" &&
       visualizer({
@@ -137,9 +139,6 @@ export default defineConfig({
                 }
 
                 // UI libraries - split into separate chunks
-                if (id.includes("node_modules/@headlessui/vue")) {
-                  return "headlessui";
-                }
                 if (id.includes("node_modules/@heroicons/vue")) {
                   return "heroicons";
                 }
@@ -189,10 +188,8 @@ export default defineConfig({
                   return "papaparse";
                 }
 
-                // Other node_modules
-                if (id.includes("node_modules/")) {
-                  return "vendor";
-                }
+                // No catch-all: it would pull jsPDF's optional html2canvas,
+                // canvg, dompurify and core-js into a chunk eager pages load.
               },
             },
           ],

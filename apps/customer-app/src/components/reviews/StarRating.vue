@@ -4,26 +4,21 @@
     role="img"
     :aria-label="tWithParams('review.starLabel', { count: rounded })"
   >
-    <svg
+    <StarIcon
       v-for="star in STAR_VALUES"
       :key="star"
       :class="[
         sizeClass,
-        star <= rounded ? 'text-ios-orange' : 'text-ios-separator',
+        star <= rounded ? 'fill-current text-ios-orange' : 'text-ios-secondary',
       ]"
-      viewBox="0 0 24 24"
-      fill="currentColor"
       aria-hidden="true"
-    >
-      <path
-        d="M12 2.6l2.9 5.88 6.49.94-4.7 4.58 1.11 6.46L12 17.41l-5.8 3.05 1.1-6.46-4.69-4.58 6.49-.94L12 2.6z"
-      />
-    </svg>
+    />
   </span>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
+import { StarIcon } from "@heroicons/vue/24/outline";
 import { useI18n } from "@/composables/useI18n";
 
 /**

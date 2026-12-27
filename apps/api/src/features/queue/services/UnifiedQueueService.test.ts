@@ -146,7 +146,11 @@ describe("UnifiedQueueService", () => {
     });
     expect(waitingServiceFns.listWaitingList).toHaveBeenCalledWith({
       restaurantId: "rest-1",
-      status: WaitingStatus.WAITING,
+      status: [
+        WaitingStatus.WAITING,
+        WaitingStatus.CALLED,
+        WaitingStatus.CONFIRMED,
+      ],
       limit: 10,
     });
   });
@@ -165,7 +169,11 @@ describe("UnifiedQueueService", () => {
     });
     expect(waitingServiceFns.listWaitingList).toHaveBeenCalledWith({
       restaurantId: "rest-1",
-      status: WaitingStatus.WAITING,
+      status: [
+        WaitingStatus.WAITING,
+        WaitingStatus.CALLED,
+        WaitingStatus.CONFIRMED,
+      ],
       limit: 50,
     });
   });

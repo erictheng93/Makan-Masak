@@ -6,7 +6,7 @@ import ResetPasswordView from "./ResetPasswordView.vue";
 import { api } from "@/services/api";
 
 vi.mock("@/i18n", () => ({
-  useI18n: () => ({ t: (key: string) => key }),
+  useI18n: () => ({ t: (key: string) => key, supportedLocales: [] }),
 }));
 
 const push = vi.fn();
@@ -150,5 +150,21 @@ describe("ResetPasswordView", () => {
     expect(api.instance.post).toHaveBeenCalledOnce();
     expect(wrapper.text()).toContain("auth.passwordRequirementsNotMet");
     expect(wrapper.text()).not.toContain("Validation failed");
+  });
+  // ?token=x fails the API's schema, which answers VALIDATION_ERROR. On the
+  // link check that means a bad link, not a weak password.
+  it("calls a link the API cannot parse invalid, not a password problem", async () => {
+    vi.mocked(api.instance.get).mockResolvedValue({
+      status: 400,
+      data: { success: false, error: { code: "VALIDATION_ERROR" } },
+    });
+    const wrapper = mount(ResetPasswordView, {
+      global: { stubs: { RouterLink: true, "router-link": true } },
+    });
+    await flushPromises();
+
+    expect(api.instance.get).toHaveBeenCalledOnce();
+    expect(wrapper.text()).toContain("auth.resetTokenInvalid");
+    expect(wrapper.text()).not.toContain("auth.passwordRequirementsNotMet");
   });
 });

@@ -362,6 +362,45 @@ describe("OrderService order pricing", () => {
 
       expect(order.items?.[0].customizations?.options).toHaveLength(2);
     });
+
+    // The menu form numbers choices from "choice-1" in every group, so a drink
+    // with sugar and ice levels carries each id twice.
+    it("tells the same choice id in two groups apart", async () => {
+      const level = (id: string, name: string, priceAdjustment: number) => ({
+        id,
+        name,
+        type: "single" as const,
+        required: true,
+        choices: [{ id: "choice-1", name: `${name} low`, priceAdjustment }],
+      });
+      await seedGroups([
+        level("group-1", "Sugar", 0),
+        level("group-2", "Ice", 5),
+      ]);
+
+      const order = await service().createOrder({
+        restaurantId,
+        items: [
+          {
+            menuItemId,
+            quantity: 1,
+            customizations: {
+              options: ["group-1", "group-2"].map((id) => ({
+                id,
+                optionName: id,
+                choiceId: "choice-1",
+                choiceName: "low",
+              })),
+            },
+          },
+        ],
+      });
+
+      expect(order.items?.[0].customizations?.options).toMatchObject([
+        { id: "group-1", choiceName: "Sugar low", priceAdjustment: 0 },
+        { id: "group-2", choiceName: "Ice low", priceAdjustment: 5 },
+      ]);
+    });
   });
 
   it("prices selected customizations from the catalog instead of client prices", async () => {
@@ -668,6 +707,40 @@ describe("OrderService order pricing", () => {
     });
     expect(listed.orders.map((o) => o.id)).toEqual([order.id]);
     expect(listed.orders[0]?.paymentStatus).toBe("partial_refunded");
+  });
+
+  // Few rows are open, so an open-only list must not walk the restaurant's
+  // whole history in date order; a closed-only list must (sorting it is worse).
+  it.each([
+    [["pending", "confirmed", "preparing", "ready"], "status=?"],
+    [["delivered", "paid"], "orders_restaurant_created_idx"],
+    [["pending", "paid"], "orders_restaurant_created_idx"],
+  ])("plans the %j list around %s", async (status, expected) => {
+    const d1 = testDb.bindings.DB;
+    const statements: string[] = [];
+    const service = new OrderService(
+      {
+        prepare: (text: string) => {
+          statements.push(text);
+          return d1.prepare(text);
+        },
+        batch: d1.batch.bind(d1),
+      } as unknown as typeof d1,
+      { JWT_SECRET: "test" },
+    );
+
+    await service.getOrders({ restaurantId, status });
+
+    const query = statements.find((text) =>
+      /from "orders".*order by/is.test(text),
+    )!;
+    const plan = await testDb.bindings.DB.prepare(`EXPLAIN QUERY PLAN ${query}`)
+      .bind(...Array.from(query.matchAll(/\?/g), () => "x"))
+      .all<{ detail: string }>();
+    const rootStep = plan.results.find((row) =>
+      /^SEARCH orders USING INDEX/.test(row.detail),
+    );
+    expect(rootStep?.detail).toContain(expected);
   });
 
   it("searches the complete order set by customer name", async () => {
@@ -2047,6 +2120,68 @@ describe("OrderService changeOrderItemQuantity", () => {
       .from(orderItems)
       .where(eq(orderItems.orderId, order.id));
     expect(persisted).toHaveLength(1);
+  });
+
+  it("moves the items with an order that staff advance directly", async () => {
+    const order = await service().createOrder({
+      restaurantId,
+      items: [
+        { menuItemId, quantity: 1 },
+        { menuItemId, quantity: 1 },
+        { menuItemId, quantity: 1 },
+      ],
+    });
+    const [, second, third] = order.items!.map((item) => item.id);
+    await testDb.drizzle
+      .update(orderItems)
+      .set({ status: "ready" })
+      .where(eq(orderItems.id, second));
+    await testDb.drizzle
+      .update(orderItems)
+      .set({ status: "cancelled" })
+      .where(eq(orderItems.id, third));
+    const statuses = async () =>
+      (
+        await testDb.drizzle
+          .select()
+          .from(orderItems)
+          .where(eq(orderItems.orderId, order.id))
+          .orderBy(orderItems.id)
+      ).map((line) => [line.status, line.preparedAt !== null]);
+
+    const consoleError = silenceServiceErrors();
+    try {
+      await expect(
+        service().updateOrderStatus(order.id, {
+          status: "preparing",
+          expectedVersion: order.version + 5,
+        }),
+      ).rejects.toThrow("Order version conflict");
+    } finally {
+      consoleError.mockRestore();
+    }
+    expect((await statuses())[0]).toEqual(["pending", false]);
+
+    // The kitchen moving the parent after one dish leaves the others alone.
+    await service().updateOrderStatus(order.id, {
+      status: "preparing",
+      keepItemStatuses: true,
+    });
+    expect((await statuses())[0]).toEqual(["pending", false]);
+
+    await service().updateOrderStatus(order.id, { status: "preparing" });
+    expect(await statuses()).toEqual([
+      ["preparing", false],
+      ["ready", false],
+      ["cancelled", false],
+    ]);
+
+    await service().updateOrderStatus(order.id, { status: "ready" });
+    expect(await statuses()).toEqual([
+      ["ready", true],
+      ["ready", false],
+      ["cancelled", false],
+    ]);
   });
 
   it("refuses to edit an order the kitchen has already started", async () => {

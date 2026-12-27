@@ -95,7 +95,8 @@ test.describe("座位與預約流程 (real API)", () => {
       const phone = mobileNumber();
       await page.getByTestId("customer-name-input").fill(name);
       await page.getByTestId("customer-phone-input").fill(phone);
-      await page.getByTestId("party-size-select").selectOption("3");
+      await page.getByTestId("party-size-3").click();
+      await page.getByTestId("notes-toggle").click();
       await page.getByTestId("notes-input").fill("需要兒童椅");
 
       const joined = page.waitForResponse(
@@ -149,7 +150,7 @@ test.describe("座位與預約流程 (real API)", () => {
         { timeout: NAV_TIMEOUT },
       );
       await expect(page.getByTestId("ticket-status")).toHaveText("候位中");
-      await expect(page.getByTestId("parties-ahead")).toHaveText(
+      await expect(page.getByTestId("parties-ahead")).toContainText(
         String(server.partiesAhead),
       );
       await expect(page.getByTestId("confirm-arrival-button")).toHaveCount(0);
@@ -411,6 +412,7 @@ test.describe("座位與預約流程 (real API)", () => {
           r.request().method() === "DELETE",
       );
       await page.getByTestId("reservation-cancel").click();
+      await page.getByTestId("confirm-modal-confirm").click();
       expect((await cancelled).status(), "cancel reservation").toBe(200);
       await expect
         .poll(

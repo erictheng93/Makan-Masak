@@ -1,15 +1,12 @@
 <template>
-  <div class="trend-chart">
-    <div class="chart-header">
-      <h3 class="chart-title">
-        <span class="icon">📈</span>
-        {{ t("charts.trend.title") }}
-      </h3>
-      <div class="chart-filters">
+  <section class="ui-panel">
+    <div class="ui-toolbar justify-between p-4">
+      <h2 class="text-base font-semibold">{{ t("charts.trend.title") }}</h2>
+      <div class="ui-toolbar">
         <select
           v-model="selectedMetric"
-          class="metric-select"
-          @change="updateChart"
+          :aria-label="t('charts.trend.title')"
+          @change="fetchData"
         >
           <option value="total">{{ t("charts.trend.totalHours") }}</option>
           <option value="average">{{ t("charts.trend.averageHours") }}</option>
@@ -19,8 +16,8 @@
         </select>
         <select
           v-model="selectedPeriod"
-          class="period-select"
-          @change="updateChart"
+          :aria-label="t('scheduling.filters.dateRange')"
+          @change="fetchData"
         >
           <option value="7days">{{ t("charts.trend.last7Days") }}</option>
           <option value="30days">{{ t("charts.trend.last30Days") }}</option>
@@ -29,43 +26,37 @@
       </div>
     </div>
 
-    <div class="trend-highlights">
-      <div class="highlight-card">
-        <div class="highlight-label">
-          <span class="icon">📊</span>
+    <dl class="flex flex-wrap gap-x-10 gap-y-3 px-4 pb-4">
+      <div>
+        <dt class="text-xs text-ios-secondary">
           {{ t("charts.trend.currentValue") }}
-        </div>
-        <div class="highlight-value">{{ currentValue }}</div>
+        </dt>
+        <dd class="text-2xl font-semibold tabular-nums">{{ currentValue }}</dd>
       </div>
-      <div class="highlight-card">
-        <div class="highlight-label">
-          <span class="icon">📉</span>
+      <div>
+        <dt class="text-xs text-ios-secondary">
           {{ t("charts.trend.trend") }}
-        </div>
-        <div class="highlight-value" :class="trendClass">
-          {{ trendText }}
-          <span class="trend-icon">{{ trendIcon }}</span>
-        </div>
+        </dt>
+        <dd class="text-2xl font-semibold">{{ trendText }}</dd>
       </div>
-      <div class="highlight-card">
-        <div class="highlight-label">
-          <span class="icon">🎯</span>
+      <div>
+        <dt class="text-xs text-ios-secondary">
           {{ t("charts.trend.changeRate") }}
-        </div>
-        <div class="highlight-value" :class="changeClass">
-          {{ changeRate }}
-        </div>
+        </dt>
+        <dd class="text-2xl font-semibold tabular-nums">{{ changeRate }}</dd>
       </div>
-    </div>
+    </dl>
 
-    <BaseChart
-      type="line"
-      :data="chartData"
-      :height="350"
-      :is-loading="isLoading"
-      :error="error"
-    />
-  </div>
+    <div class="px-4 pb-4">
+      <BaseChart
+        type="line"
+        :data="chartData"
+        :height="300"
+        :is-loading="isLoading"
+        :error="error"
+      />
+    </div>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -76,6 +67,10 @@ import { useAuthStore } from "@/stores/auth";
 import { schedulingService } from "@/services/schedulingService";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import BaseChart from "./BaseChart.vue";
+import {
+  chartSeriesColor,
+  chartSeriesColorAlpha,
+} from "@makanmasak/shared/utils/chart-palette";
 
 interface TrendData {
   date: string;
@@ -104,7 +99,7 @@ const trendData = ref<TrendData[]>(props.data);
 
 // 當前值
 const currentValue = computed(() => {
-  if (trendData.value.length === 0) return "0";
+  if (trendData.value.length === 0) return "—";
   const latest = trendData.value[trendData.value.length - 1];
 
   if (selectedMetric.value === "schedules") {
@@ -116,13 +111,15 @@ const currentValue = computed(() => {
 // 趨勢計算
 const trendCalculation = computed(() => {
   if (trendData.value.length < 2) {
-    return { trend: "stable", change: 0 };
+    return { trend: "stable", change: null };
   }
 
   const latest = trendData.value[trendData.value.length - 1].value;
   const previous = trendData.value[trendData.value.length - 2].value;
 
-  const change = ((latest - previous) / previous) * 100;
+  // Nothing to compare with after a day at zero.
+  const change = previous ? ((latest - previous) / previous) * 100 : null;
+  if (change === null) return { trend: latest ? "up" : "stable", change };
 
   let trend = "stable";
   if (change > 5) trend = "up";
@@ -132,40 +129,17 @@ const trendCalculation = computed(() => {
 });
 
 const trendText = computed(() => {
+  if (trendData.value.length < 2) return "—";
   const { trend } = trendCalculation.value;
   if (trend === "up") return t("charts.trend.upTrend");
   if (trend === "down") return t("charts.trend.downTrend");
   return t("charts.trend.stable");
 });
 
-const trendIcon = computed(() => {
-  const { trend } = trendCalculation.value;
-  if (trend === "up") return "↗";
-  if (trend === "down") return "↘";
-  return "→";
-});
-
-const trendClass = computed(() => {
-  const { trend } = trendCalculation.value;
-  return {
-    "trend-up": trend === "up",
-    "trend-down": trend === "down",
-    "trend-stable": trend === "stable",
-  };
-});
-
 const changeRate = computed(() => {
   const { change } = trendCalculation.value;
-  const sign = change >= 0 ? "+" : "";
-  return `${sign}${change.toFixed(1)}%`;
-});
-
-const changeClass = computed(() => {
-  const { change } = trendCalculation.value;
-  return {
-    "change-positive": change > 0,
-    "change-negative": change < 0,
-  };
+  if (change === null) return "—";
+  return `${change >= 0 ? "+" : ""}${change.toFixed(1)}%`;
 });
 
 // 圖表數據
@@ -179,8 +153,8 @@ const chartData = computed(() => {
       {
         label: getMetricLabel(),
         data: trendData.value.map((item) => item.value),
-        backgroundColor: "rgba(59, 130, 246, 0.1)",
-        borderColor: "#007aff",
+        backgroundColor: chartSeriesColorAlpha(0, 0.12),
+        borderColor: chartSeriesColor(0),
         borderWidth: 2,
         fill: true,
         tension: 0.4,
@@ -243,15 +217,20 @@ const fetchData = async () => {
                     : 0
                   : (stats.totalHours ?? 0),
           }))
-          .catch(() => ({ date: dateStr, value: 0 })),
+          .catch(() => null),
       );
     }
 
-    const results = await Promise.all(fetchPromises);
+    // A day that did not load is left out: zero hours would be a claim.
+    const results = (await Promise.all(fetchPromises)).filter(
+      (day) => day !== null,
+    );
+    if (!results.length) throw new Error("No day of the trend could be loaded");
     trendData.value = results.sort(
       (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
     );
   } catch (err) {
+    trendData.value = [];
     error.value = t("charts.trend.loadFailed");
     console.error(err);
   } finally {
@@ -259,9 +238,7 @@ const fetchData = async () => {
   }
 };
 
-const updateChart = () => {
-  fetchData();
-};
+defineExpose({ refresh: fetchData });
 
 onMounted(() => {
   if (props.autoFetch) {
@@ -271,157 +248,3 @@ onMounted(() => {
   }
 });
 </script>
-
-<style scoped>
-.trend-chart {
-  background: white;
-  border-radius: 16px;
-  padding: 24px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-}
-
-.chart-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-}
-
-.chart-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 20px;
-  font-weight: 600;
-  color: #1f2937;
-  margin: 0;
-}
-
-.chart-title .icon {
-  font-size: 24px;
-}
-
-.chart-filters {
-  display: flex;
-  gap: 10px;
-}
-
-.metric-select,
-.period-select {
-  padding: 8px 12px;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  font-size: 14px;
-  color: #374151;
-  background: white;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.metric-select:hover,
-.period-select:hover {
-  border-color: #007aff;
-}
-
-.metric-select:focus,
-.period-select:focus {
-  outline: none;
-  border-color: #007aff;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-}
-
-.trend-highlights {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 16px;
-  margin-bottom: 24px;
-}
-
-.highlight-card {
-  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
-  padding: 20px;
-  border-radius: 12px;
-  transition: transform 0.2s;
-}
-
-.highlight-card:hover {
-  transform: translateY(-2px);
-}
-
-.highlight-card:nth-child(1) {
-  background: #007aff;
-  color: white;
-}
-
-.highlight-card:nth-child(2) {
-  background: #34c759;
-  color: white;
-}
-
-.highlight-card:nth-child(3) {
-  background: #ff9500;
-  color: white;
-}
-
-.highlight-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  opacity: 0.9;
-  margin-bottom: 8px;
-}
-
-.highlight-value {
-  font-size: 24px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.trend-icon {
-  font-size: 28px;
-}
-
-.trend-up {
-  color: #34c759;
-}
-
-.trend-down {
-  color: #ff3b30;
-}
-
-.trend-stable {
-  color: #6b7280;
-}
-
-.change-positive {
-  color: #34c759;
-}
-
-.change-negative {
-  color: #ff3b30;
-}
-
-@media (max-width: 768px) {
-  .chart-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-  }
-
-  .chart-filters {
-    width: 100%;
-  }
-
-  .metric-select,
-  .period-select {
-    flex: 1;
-  }
-
-  .trend-highlights {
-    grid-template-columns: 1fr;
-  }
-}
-</style>

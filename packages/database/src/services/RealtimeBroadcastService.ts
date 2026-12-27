@@ -14,6 +14,7 @@ import type {
   OrderStatusUpdateEvent,
   OrderItemStatusUpdateEvent,
   OrderCancelledEvent,
+  OrderDeliveryClaimedEvent,
   KitchenItemStatusEvent,
   MenuAvailabilityUpdateEvent,
 } from "@makanmasak/shared-types";
@@ -153,6 +154,12 @@ export class RealtimeBroadcastService {
     return this.broadcastStaffAndCustomer(event, event.data.orderId);
   }
 
+  async broadcastDeliveryClaimed(
+    event: OrderDeliveryClaimedEvent,
+  ): Promise<BroadcastResult> {
+    return this.broadcastRestaurantAndKitchen(event);
+  }
+
   async broadcastKitchenItemStatus(
     event: KitchenItemStatusEvent,
   ): Promise<BroadcastResult> {
@@ -176,6 +183,7 @@ export class RealtimeBroadcastService {
       | OrderStatusUpdateEvent
       | OrderItemStatusUpdateEvent
       | OrderCancelledEvent
+      | OrderDeliveryClaimedEvent
       | KitchenItemStatusEvent,
   ): Promise<BroadcastResult> {
     // The admin dashboard connects to the `admin:{restaurantId}` room (see the

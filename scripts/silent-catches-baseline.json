@@ -50,7 +50,6 @@
   "apps/kitchen-display/src/services/errorReportingService.ts": 6,
   "apps/kitchen-display/src/services/offlineService.ts": 7,
   "apps/kitchen-display/src/services/performanceOptimizationService.ts": 1,
-  "apps/kitchen-display/src/services/performanceService.ts": 3,
   "apps/kitchen-display/src/services/realtimeService.ts": 2,
   "apps/kitchen-display/src/stores/auth.ts": 3,
   "apps/kitchen-display/src/stores/settings.ts": 2

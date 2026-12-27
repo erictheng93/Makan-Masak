@@ -1,635 +1,292 @@
 <template>
   <div class="customer-shell min-h-screen bg-ios-bg" data-testid="cart-page">
-    <!-- 頂部導航 -->
-    <nav class="sticky top-0 z-40 bg-white/80 backdrop-blur-xl shadow-card-sm">
-      <div class="max-w-md mx-auto px-5 py-4">
-        <div class="flex items-center justify-between">
-          <button
-            class="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-ios-text transition-all duration-200"
-            :aria-label="t('common.back')"
-            @click="router.back()"
-          >
-            <svg
-              class="w-5 h-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M15 19l-7-7 7-7"
-              />
-            </svg>
-          </button>
+    <AppBar :title="t('cart.title')" :subtitle="subtitle" @back="router.back" />
 
-          <div class="flex-1 text-center">
-            <h1 class="text-lg font-semibold text-ios-text">
-              {{ t("cart.title") }}
-            </h1>
-            <p class="text-sm text-ios-secondary">
-              {{ restaurant?.name }} · {{ t("order.details.table") }}
-              {{ orderContextLabel }}
-            </p>
-          </div>
-
-          <div class="w-8 h-8" />
-          <!-- 占位符保持居中 -->
-        </div>
-      </div>
-    </nav>
-
-    <!-- 主要內容 -->
     <main
-      class="max-w-md mx-auto"
+      class="mx-auto max-w-md px-4 pt-4"
       :style="{ paddingBottom: `${checkoutHeight + 24}px` }"
     >
-      <!-- 空購物車狀態 -->
-      <div v-if="cartStore.isEmpty" class="px-4 py-16 text-center">
-        <div
-          class="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6"
-        >
-          <svg
-            class="w-10 h-10 text-gray-400"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M3 3h2l.4 2M7 13h10l4-8H5.4m2.6 8L6 2H3m4 11a3 3 0 100 6 3 3 0 000-6zm10 0a3 3 0 100 6 3 3 0 000-6z"
-            />
-          </svg>
-        </div>
-        <h2 class="text-xl font-semibold text-ios-text mb-2">
-          {{ t("cart.empty") }}
-        </h2>
-        <p class="text-ios-secondary mb-8">
-          {{ t("cart.emptyDesc") }}
-        </p>
-        <button
-          class="px-6 py-3 bg-ios-blue text-white font-semibold rounded-full active:scale-[0.98] transition-transform duration-150"
-          @click="router.push(menuRoute)"
-        >
+      <div v-if="cartStore.isEmpty" class="ui-panel ui-empty-state">
+        <ShoppingBagIcon aria-hidden="true" />
+        <h2>{{ t("cart.empty") }}</h2>
+        <p>{{ t("cart.emptyDesc") }}</p>
+        <router-link :to="menuRoute" class="btn-primary mt-3">
           {{ t("cart.goToMenu") }}
-        </button>
+        </router-link>
       </div>
 
-      <!-- 購物車項目 -->
-      <div v-else class="px-4 py-6 space-y-6">
-        <!-- 餐點列表 -->
-        <div class="space-y-4">
-          <CartItemCard
-            v-for="item in cartStore.items"
-            :key="item.id"
-            :item="item"
-            @update-quantity="handleUpdateQuantity"
-            @update-notes="handleUpdateNotes"
-            @remove="handleRemoveItem"
-          />
-        </div>
+      <!-- Nothing in the order may change while it is being sent. -->
+      <fieldset v-else class="min-w-0 space-y-4" :disabled="isSubmitting">
+        <section class="ui-panel divide-y divide-ios-separator px-4">
+          <ul class="divide-y divide-ios-separator">
+            <CartItemCard
+              v-for="item in cartStore.items"
+              :key="item.id"
+              :item="item"
+              @update-quantity="cartStore.updateQuantity"
+              @update-notes="cartStore.updateItemNotes"
+              @remove="removeWithUndo(cartStore, $event)"
+            />
+          </ul>
+          <router-link
+            :to="menuRoute"
+            class="flex min-h-14 items-center gap-3 py-3 text-sm font-semibold"
+          >
+            <PlusIcon class="h-5 w-5" aria-hidden="true" />
+            {{ t("cart.continueOrdering") }}
+          </router-link>
+        </section>
 
-        <!-- 訂單摘要 -->
-        <div class="bg-white rounded-2xl p-6 shadow-card">
-          <h3 class="text-lg font-semibold text-ios-text mb-4">
-            {{ t("order.title") }}
-          </h3>
-
-          <div class="space-y-3">
-            <!-- 小計 -->
-            <div class="flex justify-between text-ios-secondary">
-              <span>{{ t("cart.subtotal") }}</span>
-              <span>{{ formatPrice(cartStore.subtotal) }}</span>
-            </div>
-
-            <!-- 服務費 -->
-            <div
-              v-if="serviceCharge > 0"
-              class="flex justify-between text-ios-secondary"
-            >
-              <span>{{ t("cart.serviceCharge") }}</span>
-              <span>{{ formatPrice(serviceCharge) }}</span>
-            </div>
-
-            <!-- 稅費 -->
-            <div v-if="tax > 0" class="flex justify-between text-ios-secondary">
-              <span>{{ t("cart.tax") }}</span>
-              <span>{{ formatPrice(tax) }}</span>
-            </div>
-
-            <!-- 折扣 -->
-            <div
-              v-if="discount > 0"
-              class="flex justify-between text-green-600"
-            >
-              <span>{{ t("cart.discount") }}</span>
-              <span>-{{ formatPrice(discount) }}</span>
-            </div>
-
-            <!-- 分隔線 -->
-            <div class="border-t border-ios-separator" />
-
-            <!-- 最低消費提醒 -->
-            <div
-              v-if="minimumOrderEnabled && minimumOrderAmount > 0"
-              class="p-3 rounded-2xl"
-              :class="[
-                isMinimumOrderMet ? 'bg-ios-green/10' : 'bg-ios-orange/10',
-              ]"
-            >
-              <div class="flex items-center space-x-2">
-                <svg
-                  v-if="isMinimumOrderMet"
-                  class="w-5 h-5 text-ios-green"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-                <svg
-                  v-else
-                  class="w-5 h-5 text-ios-orange"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-                <div class="flex-1">
-                  <p
-                    class="text-sm font-medium"
-                    :class="[
-                      isMinimumOrderMet ? 'text-ios-green' : 'text-ios-orange',
-                    ]"
-                  >
-                    {{
-                      tWithParams("cart.minimumOrderNote", {
-                        amount: formatPrice(minimumOrderAmount),
-                      })
-                    }}
-                  </p>
-                  <p
-                    v-if="!isMinimumOrderMet"
-                    class="text-sm text-ios-orange mt-1"
-                  >
-                    {{
-                      tWithParams("cart.minimumOrderShortfall", {
-                        amount: formatPrice(minimumOrderShortfall),
-                      })
-                    }}
-                  </p>
-                  <p v-else class="text-sm text-ios-green mt-1">
-                    {{ t("cart.minimumOrderMet") }}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <!-- 總計 -->
-            <div class="flex justify-between text-lg font-bold text-ios-text">
-              <span>{{ t("cart.total") }}</span>
-              <span>{{ formatPrice(totalAmount) }}</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- 優惠券區域 -->
-        <div class="bg-white rounded-2xl p-6 shadow-card">
-          <!-- 區域標題 -->
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="text-lg font-semibold text-ios-text">
-              {{ t("cart.coupons") }}
-            </h3>
-            <button
-              v-if="!showAvailableCoupons"
-              data-testid="cart-view-coupons"
-              :aria-expanded="showAvailableCoupons"
-              aria-controls="available-coupons"
-              class="text-sm text-ios-blue font-medium"
-              @click="toggleAvailableCoupons"
-            >
-              {{ t("cart.viewAvailable") }}
-            </button>
-          </div>
-
-          <!-- 可用優惠券列表 -->
-          <div v-if="showAvailableCoupons" id="available-coupons" class="mb-6">
-            <div class="flex items-center justify-between mb-3">
-              <h4 class="text-md font-medium text-ios-text">
-                {{ t("cart.availableCoupons") }}
-              </h4>
-              <button
-                class="text-sm text-ios-secondary"
-                @click="toggleAvailableCoupons"
-              >
-                {{ t("common.close") }}
-              </button>
-            </div>
-
-            <!-- 加載中 -->
-            <div v-if="isLoadingCoupons" class="flex justify-center py-4">
-              <div
-                class="animate-spin rounded-full h-6 w-6 border-2 border-ios-blue/20 border-t-ios-blue"
-              />
-            </div>
-
-            <!-- 無可用優惠券 -->
-            <div
-              v-else-if="!availableCoupons.length"
-              class="text-center py-4 text-gray-500"
-            >
-              {{ t("cart.noCouponsAvailable") }}
-            </div>
-
-            <!-- 優惠券列表 -->
-            <div v-else class="space-y-3 max-h-60 overflow-y-auto">
-              <div
-                v-for="coupon in availableCoupons"
-                :key="coupon.id"
-                class="rounded-2xl p-4 bg-ios-bg active:bg-ios-separator cursor-pointer transition-all duration-200"
-                :class="{
-                  'bg-ios-blue/10 shadow-card-sm': selectedCodes.includes(
-                    coupon.code.toUpperCase(),
-                  ),
-                }"
-                role="checkbox"
-                tabindex="0"
-                :aria-checked="
-                  selectedCodes.includes(coupon.code.toUpperCase())
-                "
-                :aria-label="coupon.name"
-                @keydown.space.prevent="selectCoupon(coupon)"
-                @keydown.enter.prevent="selectCoupon(coupon)"
-                @click="selectCoupon(coupon)"
-              >
-                <div class="flex justify-between items-start">
-                  <div class="flex-1">
-                    <div class="flex items-center space-x-2">
-                      <h5 class="font-semibold text-ios-text">
-                        {{ coupon.name }}
-                      </h5>
-                      <span
-                        class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium"
-                        :class="getCouponTypeClass(coupon.discountType)"
-                      >
-                        {{ getCouponTypeText(coupon.discountType) }}
-                      </span>
-                    </div>
-                    <p class="text-sm text-ios-secondary mt-1">
-                      {{ coupon.description }}
-                    </p>
-
-                    <!-- 折扣信息 -->
-                    <div class="mt-2 flex items-center space-x-4 text-sm">
-                      <span class="text-ios-blue font-semibold">
-                        {{ formatCouponDiscount(coupon) }}
-                      </span>
-                      <span v-if="coupon.minOrderAmount" class="text-gray-500">
-                        {{ t("cart.minOrder") }}:
-                        {{ formatPrice(coupon.minOrderAmount) }}
-                      </span>
-                      <span
-                        v-if="
-                          coupon.maxDiscountAmount &&
-                          coupon.discountType === 'percentage'
-                        "
-                        class="text-gray-500"
-                      >
-                        {{ t("cart.maxDiscount") }}:
-                        {{ formatPrice(coupon.maxDiscountAmount) }}
-                      </span>
-                    </div>
-
-                    <!-- 有效期 -->
-                    <div class="mt-2 text-xs text-gray-400">
-                      {{ t("cart.validUntil") }}:
-                      {{
-                        formatCouponExpiry(
-                          coupon.validTo ?? coupon.expiresAt ?? "",
-                        )
-                      }}
-                    </div>
-                  </div>
-
-                  <!-- 選擇指示器 -->
-                  <div class="ml-3">
-                    <div
-                      v-if="selectedCodes.includes(coupon.code.toUpperCase())"
-                      class="w-5 h-5 bg-ios-blue rounded-full flex items-center justify-center"
-                    >
-                      <svg
-                        class="w-3 h-3 text-white"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          d="M5 13l4 4L19 7"
-                        />
-                      </svg>
-                    </div>
-                    <div
-                      v-else
-                      class="w-5 h-5 border-2 border-ios-separator rounded-full"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 手動輸入優惠券 -->
-          <div>
-            <div class="flex items-center space-x-2 mb-3">
-              <label
-                for="coupon-code"
-                class="text-sm font-medium text-ios-text"
-                >{{ t("cart.orEnterCode") }}</label
-              >
-              <div class="flex-1 h-px bg-ios-separator" />
-            </div>
-
-            <div class="flex space-x-3">
-              <input
-                id="coupon-code"
-                v-model="couponCode"
-                data-testid="coupon-code"
-                type="text"
-                :placeholder="t('cart.couponPlaceholder')"
-                :disabled="isValidatingCoupon"
-                class="min-w-0 flex-1 px-4 py-2.5 bg-ios-bg rounded-xl border-0 focus:ring-2 focus:ring-ios-blue/30 focus:bg-white text-ios-text placeholder:text-ios-tertiary transition-all duration-200 disabled:opacity-50"
-                @input="onCouponInput"
-                @keyup.enter="validateCoupon"
-              />
-              <button
-                data-testid="coupon-apply"
-                :disabled="!couponCode.trim() || isValidatingCoupon"
-                class="px-5 py-2.5 bg-ios-blue text-white text-sm font-semibold rounded-full active:scale-95 transition-transform duration-150 disabled:bg-ios-separator disabled:text-ios-tertiary"
-                @click="validateCoupon"
-              >
-                <div
-                  v-if="isValidatingCoupon"
-                  class="animate-spin rounded-full h-4 w-4 border-b-2 border-white mx-1"
-                />
-                <span v-else>{{ t("cart.applyCoupon") }}</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- 優惠券驗證狀態 -->
-          <div v-if="couponValidationMessage" class="mt-3">
-            <div
-              v-if="couponValidationError"
-              class="flex items-center text-sm text-ios-red"
-            >
-              <svg
-                class="w-4 h-4 mr-2"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
-              </svg>
-              {{ couponValidationMessage }}
-            </div>
-            <div v-else class="flex items-center text-sm text-ios-green">
-              <svg
-                class="w-4 h-4 mr-2"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M5 13l4 4L19 7"
-                />
-              </svg>
-              {{ couponValidationMessage }}
-            </div>
-          </div>
-
+        <section class="ui-panel divide-y divide-ios-separator px-4">
           <div
             v-for="coupon in selectedCouponRows"
             :key="coupon.code"
             data-testid="selected-coupon"
-            class="mt-4 p-3.5 bg-ios-green/10 rounded-2xl flex justify-between items-center"
+            class="flex min-h-14 items-center justify-between gap-3 py-2"
           >
-            <div>
-              <span class="text-sm font-medium text-ios-green-deep">{{
-                coupon.name
-              }}</span>
-              <p
+            <span class="min-w-0 text-sm [overflow-wrap:anywhere]">
+              <span class="block font-medium">{{ coupon.name }}</span>
+              <span
                 v-if="coupon.discountAmount !== undefined"
-                class="text-sm text-ios-green-deep mt-1"
+                class="tabular-nums text-ios-green-deep"
               >
-                {{ t("cart.saving") }}
-                {{ formatPrice(coupon.discountAmount) }}
-              </p>
-            </div>
+                {{ t("cart.saving") }} {{ formatPrice(coupon.discountAmount) }}
+              </span>
+            </span>
             <button
               type="button"
               :aria-label="`${t('cart.removeCoupon')} ${coupon.code}`"
-              :disabled="isSubmitting"
-              class="min-h-11 text-sm text-ios-green-deep font-medium"
+              class="btn-ghost btn-sm -mr-3.5 shrink-0"
               @click="removeCoupon(coupon.code)"
             >
-              {{ t("cart.removeCoupon") }}
+              {{ t("cart.remove") }}
             </button>
           </div>
-        </div>
-
-        <!-- 智能推薦優惠券 -->
-        <CouponRecommendation
-          v-if="!selectedCodes.length && availableCoupons.length > 0"
-          :coupons="availableCoupons"
-          :order-amount="cartStore.subtotal"
-          @select-coupon="selectAndApplyCoupon"
-        />
-
-        <!-- 備註欄位 -->
-        <div class="bg-white rounded-2xl p-6 shadow-card">
-          <label
-            for="order-notes"
-            class="block text-sm font-medium text-ios-text mb-3"
+          <button
+            type="button"
+            data-testid="cart-view-coupons"
+            aria-haspopup="dialog"
+            class="flex min-h-14 w-full items-center gap-3 py-3 text-left text-sm font-semibold"
+            @click="openCoupons"
           >
-            {{ t("cart.notes") }} ({{ t("menuItem.optional") }})
-          </label>
-          <textarea
+            <TicketIcon class="h-5 w-5" aria-hidden="true" />
+            <span class="flex-1">{{ t("cart.useCoupon") }}</span>
+            <ChevronRightIcon
+              class="h-5 w-5 text-ios-tertiary"
+              aria-hidden="true"
+            />
+          </button>
+          <!-- Only said out loud once it worked: the amounts show that. -->
+          <p
+            role="status"
+            :class="[
+              couponValidationMessage && !appliedCoupons.length
+                ? 'py-3 text-sm'
+                : 'sr-only',
+              couponValidationError && 'text-ios-red',
+            ]"
+          >
+            {{ couponValidationMessage }}
+          </p>
+          <CartTotals
+            class="py-4"
+            :subtotal="cartStore.subtotal"
+            :service-charge="serviceCharge"
+            :tax="tax"
+            :delivery-fee="0"
+            :discount="discount"
+            :total="total"
+          />
+        </section>
+
+        <section class="ui-panel space-y-4 p-4">
+          <FormField
             id="order-notes"
             v-model="orderNotes"
             data-testid="order-notes"
-            rows="3"
+            :label="`${t('orderTracking.orderNotes')} (${t('menuItem.optional')})`"
             :placeholder="t('menuItem.notesPlaceholder')"
-            class="w-full px-4 py-3 bg-ios-bg rounded-xl border-0 focus:ring-2 focus:ring-ios-blue/30 focus:bg-white text-ios-text placeholder:text-ios-tertiary resize-none transition-all duration-200"
+            multiline
+            rows="2"
+            maxlength="500"
           />
-        </div>
-
-        <!-- 顧客資訊 -->
-        <div class="bg-white rounded-2xl p-6 shadow-card">
-          <h3 class="text-lg font-semibold text-ios-text mb-4">
-            {{ t("order.details.customerInfo") }}
-          </h3>
-
-          <div class="space-y-4">
-            <div>
-              <label
-                for="customer-name"
-                class="block text-sm font-medium text-ios-text mb-2"
-              >
-                {{ t("order.details.customerName") }} ({{
-                  t("menuItem.optional")
-                }})
-              </label>
-              <input
-                id="customer-name"
-                v-model="customerInfo.name"
-                type="text"
-                :placeholder="t('order.details.customerName')"
-                class="w-full px-4 py-3 bg-ios-bg rounded-xl border-0 focus:ring-2 focus:ring-ios-blue/30 focus:bg-white text-ios-text placeholder:text-ios-tertiary transition-all duration-200"
-              />
-            </div>
-
-            <div>
-              <label
-                for="customer-phone"
-                class="block text-sm font-medium text-ios-text mb-2"
-              >
-                {{ t("order.details.phone") }} ({{ t("menuItem.optional") }})
-              </label>
-              <input
-                id="customer-phone"
-                v-model="customerInfo.phone"
-                type="tel"
-                :placeholder="t('order.details.phone')"
-                class="w-full px-4 py-3 bg-ios-bg rounded-xl border-0 focus:ring-2 focus:ring-ios-blue/30 focus:bg-white text-ios-text placeholder:text-ios-tertiary transition-all duration-200"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
+          <FormField
+            id="customer-name"
+            v-model="customerInfo.name"
+            :label="`${t('order.details.customerName')} (${t('menuItem.optional')})`"
+            maxlength="50"
+            autocomplete="name"
+          />
+          <FormField
+            id="customer-phone"
+            v-model="customerInfo.phone"
+            :label="`${t('order.details.phone')} (${t('menuItem.optional')})`"
+            type="tel"
+            maxlength="20"
+            autocomplete="tel"
+          />
+        </section>
+      </fieldset>
     </main>
 
-    <!-- 底部確認按鈕 -->
     <div
       v-if="!cartStore.isEmpty"
       ref="checkoutFooter"
-      class="customer-checkout-footer fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-xl p-4 shadow-[0_-4px_16px_rgb(0,0,0,0.04)]"
+      class="customer-checkout-footer fixed inset-x-0 bottom-0 border-t border-ios-separator bg-ios-card py-4"
     >
-      <div class="max-w-md mx-auto">
+      <div class="mx-auto max-w-md space-y-2 px-4 text-center">
+        <p
+          v-if="blockedReason"
+          id="cart-order-blocked"
+          class="text-sm text-ios-orange"
+          role="status"
+        >
+          {{ blockedReason }}
+        </p>
         <button
-          :disabled="!canPlaceOrder"
+          type="button"
           data-testid="submit-order-btn"
-          :class="[
-            'w-full font-semibold py-4 px-6 rounded-full flex items-center justify-center space-x-2',
-            canPlaceOrder
-              ? 'bg-ios-blue text-white active:scale-[0.98] transition-transform duration-150'
-              : 'bg-gray-200 text-gray-400 cursor-not-allowed',
-          ]"
+          class="btn-primary btn-lg w-full tabular-nums"
+          :disabled="!canPlaceOrder"
+          :aria-describedby="blockedReason ? 'cart-order-blocked' : undefined"
           @click="handleSubmitOrder"
         >
-          <div
-            v-if="isSubmitting"
-            class="animate-spin rounded-full h-5 w-5 border-b-2 border-white"
-          />
-          <span v-if="isSubmitting">{{ t("order.placeOrder") }}...</span>
-          <span v-else-if="!isMinimumOrderMet && minimumOrderEnabled">{{
-            tWithParams("cart.minimumOrderShortfall", {
-              amount: formatPrice(minimumOrderShortfall),
-            })
-          }}</span>
-          <span v-else
-            >{{ t("order.placeOrder") }} · {{ formatPrice(totalAmount) }}</span
-          >
+          {{
+            isSubmitting
+              ? t("shopCart.processing")
+              : `${t("order.placeOrder")} · ${formatPrice(total)}`
+          }}
         </button>
-
-        <!-- 最低消費提醒（按鈕下方） -->
-        <div
-          v-if="
-            !isMinimumOrderMet && minimumOrderEnabled && minimumOrderAmount > 0
-          "
-          class="mt-2 text-center"
-        >
-          <p class="text-sm text-ios-orange">
-            {{
-              tWithParams("cart.minimumOrderNote", {
-                amount: formatPrice(minimumOrderAmount),
-              })
-            }}
-          </p>
-        </div>
-
-        <div class="mt-3 text-center">
-          <p class="text-sm text-ios-secondary">
-            <!-- These connectives need their own keys. Borrowing the generic
-                 button labels rendered the consent line as "確認 服務條款 下一步
-                 隱私權政策" — four unrelated words where a sentence saying what
-                 the diner is agreeing to should be. -->
-            {{ t("cart.legalPrefix") }}
-            <router-link to="/terms" class="text-ios-blue">
-              {{ t("terms.title") }}
-            </router-link>
-            {{ t("cart.legalConjunction") }}
-            <router-link to="/privacy" class="text-ios-blue">
-              {{ t("privacy.title") }}
-            </router-link>
-          </p>
-        </div>
+        <p class="text-xs text-ios-secondary">
+          <!-- These connectives need their own keys. Borrowing the generic
+               button labels rendered the consent line as "確認 服務條款 下一步
+               隱私權政策" — four unrelated words where a sentence saying what
+               the diner is agreeing to should be. -->
+          {{ t("cart.legalPrefix") }}
+          <router-link to="/terms" class="ui-link text-xs">
+            {{ t("terms.title") }}
+          </router-link>
+          {{ t("cart.legalConjunction") }}
+          <router-link to="/privacy" class="ui-link text-xs">
+            {{ t("privacy.title") }}
+          </router-link>
+        </p>
       </div>
     </div>
 
-    <!-- 訂單確認對話框 -->
-    <ConfirmationModal
-      :show="showConfirmation"
-      :title="t('order.placeOrder')"
-      :message="
-        tWithParams('cart.confirmOrderMessage', {
-          amount: formatPrice(totalAmount),
-        })
-      "
-      :confirm-text="t('common.confirm')"
-      :cancel-text="t('common.cancel')"
-      @confirm="submitOrder"
-      @cancel="showConfirmation = false"
-    />
+    <AppDialog
+      :open="couponsOpen"
+      :title="t('cart.coupons')"
+      data-testid="coupon-dialog"
+      @close="couponsOpen = false"
+    >
+      <!-- Takes the focus, so a phone does not raise its keyboard. -->
+      <div tabindex="-1" autofocus class="space-y-6 focus:outline-none">
+        <div v-if="isLoadingCoupons" class="space-y-3" role="status">
+          <span class="sr-only">{{ t("common.loading") }}</span>
+          <div v-for="n in 2" :key="n" class="ui-skeleton h-16" />
+        </div>
+        <div v-else-if="couponsFailed" class="ui-empty-state">
+          <h3>{{ t("orderTracking.loadFailed") }}</h3>
+          <button
+            type="button"
+            data-testid="coupons-retry"
+            class="btn-secondary mt-2"
+            @click="loadAvailableCoupons"
+          >
+            {{ t("common.retry") }}
+          </button>
+        </div>
+        <CouponRecommendation
+          v-else-if="availableCoupons.length"
+          class="-mt-3"
+          :coupons="availableCoupons"
+          :order-amount="cartStore.subtotal"
+          :selected="selectedCodes"
+          :busy="isValidatingCoupon"
+          :problem="couponProblem"
+          @select-coupon="toggleCoupon"
+        />
+        <p v-else class="text-sm text-ios-secondary">
+          {{ t("cart.noCouponsAvailable") }}
+        </p>
+
+        <form novalidate @submit.prevent="applyCouponCode">
+          <label class="label" for="coupon-code">
+            {{ t("cart.couponCode") }}
+          </label>
+          <div class="flex gap-2">
+            <input
+              id="coupon-code"
+              v-model="couponCode"
+              data-testid="coupon-code"
+              type="text"
+              class="min-w-0 flex-1"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              :placeholder="t('cart.couponPlaceholder')"
+              :readonly="isValidatingCoupon"
+              :aria-invalid="codeProblem ? 'true' : undefined"
+              :aria-describedby="codeProblem ? 'coupon-code-error' : undefined"
+            />
+            <button
+              type="submit"
+              data-testid="coupon-apply"
+              class="btn-secondary shrink-0"
+              :disabled="!couponCode.trim() || isValidatingCoupon"
+            >
+              {{ t("cart.applyCoupon") }}
+            </button>
+          </div>
+          <p
+            v-if="codeProblem"
+            id="coupon-code-error"
+            class="ui-field-error"
+            role="alert"
+          >
+            {{ codeProblem }}
+          </p>
+        </form>
+      </div>
+
+      <template #footer>
+        <button
+          type="button"
+          data-testid="coupons-done"
+          class="btn-primary"
+          @click="couponsOpen = false"
+        >
+          {{ t("cart.done") }}
+        </button>
+      </template>
+    </AppDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, watch } from "vue";
-import { useElementSize } from "@vueuse/core";
+import { until, useElementSize } from "@vueuse/core";
 import { useRouter } from "vue-router";
 import { useQuery, useMutation } from "@tanstack/vue-query";
 import { useToast } from "vue-toastification";
+import {
+  ChevronRightIcon,
+  PlusIcon,
+  ShoppingBagIcon,
+  TicketIcon,
+} from "@heroicons/vue/24/outline";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import { useCartUndo } from "@/composables/useCartUndo";
 import { useI18n } from "@/composables/useI18n";
+import { useOrderTotals } from "@/composables/useOrderTotals";
 import { useSeatContext } from "@/composables/useSeatContext";
-import { getLocalizedMenuName } from "@/utils/localized-menu-content";
 import { useCartStore } from "@/stores/cart";
+import AppBar from "@/components/AppBar.vue";
 import CartItemCard from "@/components/CartItemCard.vue";
-import ConfirmationModal from "@/components/ConfirmationModal.vue";
+import CartTotals from "@/components/CartTotals.vue";
+import FormField from "@/components/FormField.vue";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import CouponRecommendation from "@/components/CouponRecommendation.vue";
 import { orderApi } from "@/services/orderApi";
 import { apiClient } from "@/services/api";
@@ -643,12 +300,6 @@ import {
   submitOrderAttempt,
   type OrderPath,
 } from "@/utils/order-attempt";
-import {
-  DEFAULT_CURRENCY,
-  floorToCurrencyCents,
-  normalizeCurrencyCode,
-  roundToCurrencyCents,
-} from "@makanmasak/utils";
 import {
   isModuleNotEnabled,
   moduleUnavailableI18nKey,
@@ -668,7 +319,8 @@ const props = defineProps<{
 // Composables
 const router = useRouter();
 const toast = useToast();
-const { t, tWithParams, currentLanguage } = useI18n();
+const { t, tWithParams } = useI18n();
+const { removeWithUndo } = useCartUndo();
 const cartStore = useCartStore();
 const { formatPrice } = useCurrency();
 
@@ -689,6 +341,15 @@ const orderContextLabel = computed(() =>
     : tableLabel.value,
 );
 
+const subtitle = computed(() =>
+  [
+    restaurant.value?.name,
+    `${t("order.details.table")} ${orderContextLabel.value}`,
+  ]
+    .filter(Boolean)
+    .join(" · "),
+);
+
 const menuRoute = computed(() => ({
   name: "RestaurantMenu",
   params: {
@@ -704,7 +365,7 @@ const customerInfo = ref({
   name: "",
   phone: "",
 });
-const showConfirmation = ref(false);
+const { confirm } = useConfirmModal();
 const isSubmitting = ref(false);
 
 // 優惠券相關狀態
@@ -732,13 +393,18 @@ const checkoutFooter = ref<HTMLElement | null>(null);
 const { height: checkoutHeight } = useElementSize(checkoutFooter, undefined, {
   box: "border-box",
 });
-const showAvailableCoupons = ref(false);
+const couponsOpen = ref(false);
 const isLoadingCoupons = ref(false);
+const couponsFailed = ref(false);
 const availableCoupons = ref<CustomerCoupon[]>([]);
-
-// 最低消費相關狀態
-const minimumOrderAmount = ref(0);
-const minimumOrderEnabled = ref(false);
+/** The last coupon picked or typed in the dialog that did not work, and why. */
+const couponProblem = ref<{ code: string; reason: string }>();
+const typedCode = computed(() => couponCode.value.trim().toUpperCase());
+const codeProblem = computed(() =>
+  couponProblem.value?.code === typedCode.value
+    ? couponProblem.value.reason
+    : "",
+);
 
 // API Queries
 const { data: restaurant } = useQuery({
@@ -758,20 +424,6 @@ const { data: tableValidation } = useQuery({
   enabled: computed(() => Number.isFinite(Number(props.tableId))),
   staleTime: 5 * 60 * 1000,
 });
-
-// 最低消費設定直接讀取 restaurant.settings，不再呼叫不存在的
-// /orders/restaurant/:id/minimum-order 端點 (該路由從未實作，且
-// /orders/* 全域套用 authMiddleware，訪客呼叫一律 401 污染 log)。
-watch(
-  restaurant,
-  (r) => {
-    const settings = (r?.settings ?? {}) as Record<string, unknown>;
-    const amount = Number(settings.minOrderAmount);
-    minimumOrderAmount.value = Number.isFinite(amount) ? amount : 0;
-    minimumOrderEnabled.value = minimumOrderAmount.value > 0;
-  },
-  { immediate: true },
-);
 
 const getOrderSubmitErrorMessage = (error: unknown) => {
   return t(getOrderSubmitErrorI18nKey(error));
@@ -821,87 +473,29 @@ const { mutate: submitCart } = useMutation({
   },
 });
 
-// 計算費用 — 稅率與服務費率必須從餐廳設定讀取，與後端 OrderService.createOrder
-// 使用同一份來源 (restaurant.settings)。前端寫死任何 rate 會導致 cart 顯示
-// 與 DB 實際入帳不一致 (bug: customer 看到 76，後端存 71.5)。
-const serviceChargeRate = computed(() => {
-  const settings = (restaurant.value?.settings ?? {}) as Record<
-    string,
-    unknown
-  >;
-  const rate = Number(settings.serviceChargeRate);
-  return Number.isFinite(rate) ? rate : 0;
-});
+const { serviceCharge, tax, discount, total, minimum, shortfall } =
+  useOrderTotals({
+    settings: () => restaurant.value?.settings,
+    subtotal: () => cartStore.subtotal,
+    discount: couponDiscountAmount,
+  });
 
-const taxRate = computed(() => {
-  const settings = (restaurant.value?.settings ?? {}) as Record<
-    string,
-    unknown
-  >;
-  const rate = Number(settings.taxRate);
-  return Number.isFinite(rate) ? rate : 0;
-});
-
-// 對齊後端 computeOrderTotals: 稅與服務費逐項依幣別精度 round，折扣 floor，
-// 總額最後再 round。
-const orderCurrency = computed(
-  () =>
-    normalizeCurrencyCode(
-      (restaurant.value?.settings as { currency?: unknown } | undefined)
-        ?.currency,
-    ) ?? DEFAULT_CURRENCY,
-);
-const subtotalCents = computed(() => Math.round(cartStore.subtotal * 100));
-const chargeCents = (rate: number) =>
-  roundToCurrencyCents(subtotalCents.value * rate, orderCurrency.value);
-
-const serviceCharge = computed(
-  () => chargeCents(serviceChargeRate.value) / 100,
-);
-
-const tax = computed(() => chargeCents(taxRate.value) / 100);
-
-const discount = computed(() => {
-  return (
-    floorToCurrencyCents(
-      Math.round(couponDiscountAmount.value * 100),
-      orderCurrency.value,
-    ) / 100
-  );
-});
-
-const totalAmount = computed(
-  () =>
-    roundToCurrencyCents(
-      subtotalCents.value +
-        Math.round(serviceCharge.value * 100) +
-        Math.round(tax.value * 100) -
-        Math.round(discount.value * 100),
-      orderCurrency.value,
-    ) / 100,
-);
-
-// 最低消費驗證
-const orderAmountAfterDiscount = computed(() => {
-  return cartStore.subtotal - discount.value;
-});
-
-const isMinimumOrderMet = computed(() => {
-  if (!minimumOrderEnabled.value || minimumOrderAmount.value <= 0) {
-    return true;
+const blockedReason = computed(() => {
+  if (shortfall.value > 0) {
+    return tWithParams("cart.minimumOrderShortfall", {
+      amount: formatPrice(shortfall.value),
+      minimum: formatPrice(minimum.value),
+    });
   }
-  return orderAmountAfterDiscount.value >= minimumOrderAmount.value;
-});
-
-const minimumOrderShortfall = computed(() => {
-  if (isMinimumOrderMet.value) return 0;
-  return minimumOrderAmount.value - orderAmountAfterDiscount.value;
+  return couponPreviewValid.value || isValidatingCoupon.value
+    ? ""
+    : t("cart.couponBlocked");
 });
 
 const canPlaceOrder = computed(() => {
   return (
     !cartStore.isEmpty &&
-    isMinimumOrderMet.value &&
+    shortfall.value === 0 &&
     !isSubmitting.value &&
     couponPreviewValid.value &&
     !isValidatingCoupon.value
@@ -919,27 +513,7 @@ onMounted(() => {
 });
 
 // Methods
-const handleUpdateQuantity = (itemId: string, quantity: number) => {
-  cartStore.updateQuantity(itemId, quantity);
-};
-
-const handleUpdateNotes = (itemId: string, notes: string) => {
-  cartStore.updateItemNotes(itemId, notes);
-};
-
-const handleRemoveItem = (itemId: string) => {
-  const item = cartStore.getItemById(itemId);
-  if (item) {
-    cartStore.removeItem(itemId);
-    toast.success(
-      tWithParams("toast.itemRemoved", {
-        name: getLocalizedMenuName(item.menuItem, currentLanguage?.value),
-      }),
-    );
-  }
-};
-
-const handleSubmitOrder = () => {
+const handleSubmitOrder = async () => {
   if (!canPlaceOrder.value) return;
   // 驗證必要資訊
   if (cartStore.isEmpty) {
@@ -947,16 +521,15 @@ const handleSubmitOrder = () => {
     return;
   }
 
-  // 顯示確認對話框
-  showConfirmation.value = true;
-};
-
-// 優惠券相關方法
-const onCouponInput = () => {
-  if (!couponPreviewValid.value) return;
-  // 清除之前的驗證狀態
-  couponValidationMessage.value = "";
-  couponValidationError.value = false;
+  const confirmed = await confirm({
+    type: "warning",
+    title: t("order.placeOrder"),
+    message: tWithParams("cart.confirmOrderMessage", {
+      amount: formatPrice(total.value),
+    }),
+    confirmLabel: t("order.placeOrder"),
+  });
+  if (confirmed) await submitOrder();
 };
 
 // Client-side coupon code validation
@@ -988,19 +561,38 @@ const validateCouponCode = (
   return { isValid: true };
 };
 
-const validateCoupon = () => {
-  if (isSubmitting.value) return;
-  const validation = validateCouponCode(couponCode.value);
-  if (!validation.isValid) {
-    couponValidationMessage.value = validation.error || "";
-    couponValidationError.value = true;
+/** Keeps a code only if it works with the others on the order. */
+const addCoupon = async (code: string) => {
+  couponProblem.value = undefined;
+  selectedCodes.value = [...selectedCodes.value, code];
+  await until(isValidatingCoupon).toBe(false);
+  if (couponPreviewValid.value && selectedCodes.value.includes(code)) {
+    return true;
+  }
+  const reason = couponValidationMessage.value;
+  removeCoupon(code);
+  if (couponsOpen.value) couponProblem.value = { code, reason };
+  else toast.error(reason);
+  return false;
+};
+
+const applyCouponCode = async () => {
+  const code = typedCode.value;
+  const { error } = validateCouponCode(code);
+  if (error) {
+    couponProblem.value = { code, reason: error };
     return;
   }
-  const code = couponCode.value.trim().toUpperCase();
-  if (!selectedCodes.value.includes(code)) {
-    selectedCodes.value = [...selectedCodes.value, code];
+  if (selectedCodes.value.includes(code) || (await addCoupon(code))) {
+    couponCode.value = "";
+    couponsOpen.value = false;
   }
-  couponCode.value = "";
+};
+
+const toggleCoupon = (coupon: CustomerCoupon) => {
+  const code = coupon.code.trim().toUpperCase();
+  if (selectedCodes.value.includes(code)) removeCoupon(code);
+  else void addCoupon(code);
 };
 
 const removeCoupon = (code: string) => {
@@ -1060,7 +652,6 @@ watch(
         // held behind a validation that can never pass. Clearing the codes
         // re-runs this watcher, which resets the message, so set it after.
         selectedCodes.value = [];
-        couponCode.value = "";
         couponValidationMessage.value = t(moduleUnavailableI18nKey("coupon"));
         couponValidationError.value = false;
         return;
@@ -1075,78 +666,34 @@ watch(
 );
 
 // 可用優惠券相關方法
-const toggleAvailableCoupons = async () => {
-  showAvailableCoupons.value = !showAvailableCoupons.value;
-  if (showAvailableCoupons.value && availableCoupons.value.length === 0) {
-    await loadAvailableCoupons();
-  }
+const openCoupons = () => {
+  couponProblem.value = undefined;
+  couponsOpen.value = true;
+  if (!availableCoupons.value.length) void loadAvailableCoupons();
 };
 
 const loadAvailableCoupons = async () => {
   if (isLoadingCoupons.value) return;
 
   isLoadingCoupons.value = true;
+  couponsFailed.value = false;
   try {
     availableCoupons.value = await apiClient.get<CustomerCoupon[]>(
       `/coupons/available/${props.restaurantId}`,
     );
   } catch (error) {
     console.error("Error loading available coupons:", error);
-    availableCoupons.value = [];
+    // A shop that takes no coupons has none to offer; asking again is no use.
+    couponsFailed.value = !isModuleNotEnabled(error);
   } finally {
     isLoadingCoupons.value = false;
   }
 };
 
-const selectCoupon = (coupon: CustomerCoupon) => {
-  if (isSubmitting.value) return;
-  const code = coupon.code.trim().toUpperCase();
-  if (selectedCodes.value.includes(code)) removeCoupon(code);
-  else selectedCodes.value = [...selectedCodes.value, code];
-};
-
-// 優惠券格式化方法
-const formatCouponDiscount = (coupon: CustomerCoupon) => {
-  if (coupon.discountType === "percentage") {
-    return `${coupon.discountValue}% ${t("common.off")}`;
-  } else {
-    return `${formatPrice(coupon.discountValue)} ${t("common.off")}`;
-  }
-};
-
-const formatCouponExpiry = (dateString: string | number | Date) => {
-  if (dateString === "") return "";
-  try {
-    const date = new Date(dateString);
-    return date.toLocaleDateString(currentLanguage.value, {
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    });
-  } catch {
-    return String(dateString);
-  }
-};
-
-const getCouponTypeClass = (discountType: CustomerCoupon["discountType"]) => {
-  return discountType === "percentage"
-    ? "bg-ios-blue-soft text-ios-blue-deep"
-    : "bg-ios-green-soft text-ios-green-deep";
-};
-
-const getCouponTypeText = (discountType: CustomerCoupon["discountType"]) => {
-  return discountType === "percentage"
-    ? t("cart.percentage")
-    : t("cart.fixedAmount");
-};
-
-const selectAndApplyCoupon = (coupon: CustomerCoupon) => selectCoupon(coupon);
-
 const submitOrder = async () => {
   if (!canPlaceOrder.value) return;
   try {
     isSubmitting.value = true;
-    showConfirmation.value = false;
 
     const isAuthenticated = hasCustomerAccessToken();
     const isDineIn = !!props.tableId;

@@ -34,7 +34,6 @@ interface PerformanceMetrics {
 interface OptimizationConfig {
   enableLazyLoading: boolean;
   enableServiceWorker: boolean;
-  enableResourceHints: boolean;
   enableImageOptimization: boolean;
   enableComponentCache: boolean;
 }
@@ -55,7 +54,6 @@ class PerformanceOptimizationService {
     // shipped in dev). In dev, `/sw.js` falls through to SPA index.html and
     // the browser rejects registration with "unsupported MIME type (text/html)".
     enableServiceWorker: !import.meta.env.DEV,
-    enableResourceHints: true,
     enableImageOptimization: true,
     enableComponentCache: true,
   });
@@ -65,7 +63,6 @@ class PerformanceOptimizationService {
   constructor() {
     this.initializePerformanceMonitoring();
     this.setupLazyLoading();
-    this.setupResourceHints();
   }
 
   // Performance Monitoring
@@ -184,28 +181,6 @@ class PerformanceOptimizationService {
 
     // Store plugin reference for use in main.ts
     window.__lazyComponentPlugin = lazyComponentPlugin;
-  }
-
-  // Resource Hints and Preloading
-  private setupResourceHints(): void {
-    if (!this.config.value.enableResourceHints) return;
-
-    this.addDNSPrefetch();
-  }
-
-  private addDNSPrefetch(): void {
-    const domains = [
-      "fonts.googleapis.com",
-      "fonts.gstatic.com",
-      // Add your API domains here
-    ];
-
-    domains.forEach((domain) => {
-      const link = document.createElement("link");
-      link.rel = "dns-prefetch";
-      link.href = `//${domain}`;
-      document.head.appendChild(link);
-    });
   }
 
   // Component Cache Management

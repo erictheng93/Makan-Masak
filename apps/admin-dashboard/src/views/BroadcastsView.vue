@@ -1,34 +1,24 @@
 <template>
-  <div class="ui-page min-h-screen bg-ios-bg p-4 md:p-6">
-    <div class="mx-auto max-w-4xl">
-      <header class="mb-5">
-        <h1 class="ui-page-heading text-[22px] font-bold text-ios-text">
-          {{ t("broadcasts.title") }}
-        </h1>
-        <p class="mt-1 text-[13px] text-ios-secondary">
-          {{ t("broadcasts.description") }}
-        </p>
-      </header>
+  <div class="ui-page">
+    <header class="ui-page-heading">
+      <h1>{{ t("broadcasts.title") }}</h1>
+      <p>{{ t("broadcasts.description") }}</p>
+    </header>
 
-      <div
-        v-if="!restaurantId"
-        data-testid="broadcast-no-restaurant"
-        class="ui-panel rounded-3xl bg-white p-10 text-center shadow-ios-sm"
-      >
-        <p class="text-[15px] font-semibold text-ios-text">
-          {{ t("broadcasts.errors.noRestaurant") }}
-        </p>
-        <p class="mt-2 text-sm text-ios-text/70">
-          {{ t("nav.restaurantContextHint") }}
-        </p>
-      </div>
-
-      <BroadcastComposer
-        v-else
-        scope-type="restaurant"
-        :scope-id="restaurantId"
-      />
+    <div
+      v-if="!restaurantId"
+      data-testid="broadcast-no-restaurant"
+      class="ui-panel ui-empty-state"
+    >
+      <h2>{{ t("broadcasts.errors.noRestaurant") }}</h2>
+      <p>{{ t("nav.restaurantContextHint") }}</p>
     </div>
+
+    <BroadcastComposer
+      v-else
+      scope-type="restaurant"
+      :scope-id="restaurantId"
+    />
   </div>
 </template>
 

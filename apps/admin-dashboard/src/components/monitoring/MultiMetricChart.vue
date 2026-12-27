@@ -1,5 +1,5 @@
 <template>
-  <div class="multi-metric-chart">
+  <div class="relative h-full w-full">
     <Line :data="chartData" :options="chartOptions" />
   </div>
 </template>
@@ -7,32 +7,10 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { Line } from "vue-chartjs";
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Title,
-  Tooltip,
-  Legend,
-  Filler,
-  type ChartData,
-  type ChartOptions,
-} from "chart.js";
+import type { ChartData, ChartOptions } from "chart.js";
+import "@/utils/chartRegistry";
+import { withAlpha } from "@makanmasak/shared/utils/chart-palette";
 import { useDateFormatter } from "@/composables/useDateFormatter";
-
-// Register Chart.js components
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Title,
-  Tooltip,
-  Legend,
-  Filler,
-);
 
 interface MetricDataPoint {
   timestamp: number;
@@ -43,21 +21,16 @@ interface MetricSeries {
   label: string;
   data: MetricDataPoint[];
   color: string;
-  fillColor?: string;
 }
 
 interface Props {
   series: MetricSeries[];
   unit?: string;
-  showGrid?: boolean;
-  height?: number;
   yAxisLabel?: string;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   unit: "",
-  showGrid: true,
-  height: 300,
   yAxisLabel: "",
 });
 
@@ -74,15 +47,14 @@ const chartData = computed((): ChartData<"line"> => {
     label: metric.label,
     data: metric.data.map((point) => point.value),
     borderColor: metric.color,
-    backgroundColor: metric.fillColor || `${metric.color}20`,
+    backgroundColor: withAlpha(metric.color, 0.12),
     borderWidth: 2,
     fill: false,
     tension: 0.4,
     pointRadius: 3,
     pointHoverRadius: 5,
     pointBackgroundColor: metric.color,
-    pointBorderColor: "#fff",
-    pointBorderWidth: 2,
+    pointBorderWidth: 0,
   }));
 
   return {
@@ -100,11 +72,6 @@ const chartOptions = computed(
         display: true,
         position: "top",
         labels: {
-          color: "#6b7280",
-          font: {
-            size: 12,
-            weight: 500,
-          },
           padding: 15,
           usePointStyle: true,
           pointStyle: "circle",
@@ -113,12 +80,6 @@ const chartOptions = computed(
       tooltip: {
         mode: "index",
         intersect: false,
-        backgroundColor: "rgba(0, 0, 0, 0.8)",
-        padding: 12,
-        titleColor: "#fff",
-        bodyColor: "#fff",
-        borderColor: "#374151",
-        borderWidth: 1,
         displayColors: true,
         callbacks: {
           label: (context) => {
@@ -131,29 +92,11 @@ const chartOptions = computed(
     scales: {
       x: {
         display: true,
-        grid: {
-          display: props.showGrid,
-          color: "rgba(0, 0, 0, 0.05)",
-        },
-        ticks: {
-          color: "#6b7280",
-          font: {
-            size: 11,
-          },
-        },
       },
       y: {
         display: true,
         beginAtZero: true,
-        grid: {
-          display: props.showGrid,
-          color: "rgba(0, 0, 0, 0.05)",
-        },
         ticks: {
-          color: "#6b7280",
-          font: {
-            size: 11,
-          },
           callback: (value) => {
             return `${value}${props.unit}`;
           },
@@ -161,11 +104,6 @@ const chartOptions = computed(
         title: {
           display: !!props.yAxisLabel,
           text: props.yAxisLabel,
-          color: "#6b7280",
-          font: {
-            size: 12,
-            weight: 600,
-          },
         },
       },
     },
@@ -177,11 +115,3 @@ const chartOptions = computed(
   }),
 );
 </script>
-
-<style scoped>
-.multi-metric-chart {
-  position: relative;
-  width: 100%;
-  height: 100%;
-}
-</style>

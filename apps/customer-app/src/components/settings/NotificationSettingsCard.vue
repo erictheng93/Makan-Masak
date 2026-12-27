@@ -1,155 +1,156 @@
 <template>
-  <section
-    data-testid="notification-settings"
-    class="rounded-2xl bg-ios-card p-6 shadow-ios-card"
-  >
-    <h3 class="text-lg font-semibold text-ios-text">
-      {{ t("notifications.title") }}
-    </h3>
+  <section data-testid="notification-settings" class="ui-panel p-4">
+    <h2 class="text-base font-semibold">{{ t("notifications.title") }}</h2>
     <p class="mt-1 text-sm text-ios-secondary">
       {{ t("notifications.subtitle") }}
     </p>
 
-    <div class="mt-5 space-y-5">
-      <label class="flex items-start justify-between gap-4">
+    <div class="mt-2 divide-y divide-ios-separator">
+      <label class="flex items-center justify-between gap-4 py-3">
         <span class="min-w-0">
-          <span class="block text-sm font-medium text-ios-text">
+          <span class="block text-sm font-medium">
             {{ t("notifications.marketingLabel") }}
           </span>
-          <span class="mt-0.5 block text-xs text-ios-secondary">
+          <span class="block text-xs text-ios-secondary">
             {{ t("notifications.marketingHint") }}
           </span>
         </span>
         <input
           data-testid="marketing-toggle"
           type="checkbox"
-          class="mt-1 h-5 w-5 shrink-0 rounded text-ios-blue focus:ring-ios-blue"
+          role="switch"
+          class="ui-switch shrink-0"
           :checked="marketingOn"
           :disabled="saving"
           @change="onMarketingChange"
         />
       </label>
 
-      <label class="flex items-start justify-between gap-4">
+      <label class="flex items-center justify-between gap-4 py-3">
         <span class="min-w-0">
-          <span class="block text-sm font-medium text-ios-text">
+          <span class="block text-sm font-medium">
             {{ t("notifications.followedOnlyLabel") }}
           </span>
-          <span class="mt-0.5 block text-xs text-ios-secondary">
+          <span class="block text-xs text-ios-secondary">
             {{ t("notifications.followedOnlyHint") }}
           </span>
         </span>
         <input
           data-testid="followed-only-toggle"
           type="checkbox"
-          class="mt-1 h-5 w-5 shrink-0 rounded text-ios-blue focus:ring-ios-blue"
+          role="switch"
+          class="ui-switch shrink-0"
           :checked="preferences.followedOnly"
           :disabled="saving"
           @change="onFollowedOnlyChange"
         />
       </label>
 
-      <div class="rounded-2xl bg-ios-bg p-4">
-        <p class="text-sm font-medium text-ios-text">
+      <fieldset class="py-3">
+        <legend class="float-left w-full text-sm font-medium">
           {{ t("notifications.quietHoursTitle") }}
-        </p>
-        <p class="mt-0.5 text-xs text-ios-secondary">
+        </legend>
+        <p class="clear-left text-xs text-ios-secondary">
           {{ t("notifications.quietHoursHint") }}
         </p>
-        <div class="mt-3 flex flex-wrap items-end gap-3">
-          <label class="flex flex-col gap-1 text-xs text-ios-secondary">
+        <div class="mt-3 grid grid-cols-2 gap-3">
+          <label class="label !mb-0">
             {{ t("notifications.quietHoursStart") }}
             <input
               v-model="quietStart"
               data-testid="quiet-hours-start"
               type="time"
-              class="rounded-xl bg-ios-card px-3 py-2 text-sm text-ios-text shadow-ios-sm focus:outline-none focus:ring-2 focus:ring-ios-blue/30"
+              class="mt-1.5 w-full"
             />
           </label>
-          <label class="flex flex-col gap-1 text-xs text-ios-secondary">
+          <label class="label !mb-0">
             {{ t("notifications.quietHoursEnd") }}
             <input
               v-model="quietEnd"
               data-testid="quiet-hours-end"
               type="time"
-              class="rounded-xl bg-ios-card px-3 py-2 text-sm text-ios-text shadow-ios-sm focus:outline-none focus:ring-2 focus:ring-ios-blue/30"
+              class="mt-1.5 w-full"
             />
           </label>
-          <button
-            type="button"
-            data-testid="quiet-hours-save"
-            class="rounded-full bg-ios-blue px-4 py-2 text-sm font-medium text-white transition-colors duration-200 ease-out disabled:opacity-60"
-            :disabled="saving"
-            @click="saveQuietHours"
-          >
-            {{ t("notifications.quietHoursSave") }}
-          </button>
+        </div>
+        <p
+          v-if="quietHoursError"
+          data-testid="quiet-hours-error"
+          role="alert"
+          class="ui-field-error"
+        >
+          {{ t("notifications.quietHoursIncomplete") }}
+        </p>
+        <div class="mt-3 flex flex-wrap justify-end gap-2">
           <button
             type="button"
             data-testid="quiet-hours-clear"
-            class="rounded-full bg-ios-blue-soft px-4 py-2 text-sm font-medium text-ios-blue-deep transition-colors duration-200 ease-out disabled:opacity-60"
+            class="btn-ghost"
             :disabled="saving"
             @click="clearQuietHours"
           >
             {{ t("notifications.quietHoursClear") }}
           </button>
+          <button
+            type="button"
+            data-testid="quiet-hours-save"
+            class="btn-secondary"
+            :disabled="saving"
+            @click="saveQuietHours"
+          >
+            {{ t("notifications.quietHoursSave") }}
+          </button>
         </div>
-        <p
-          v-if="quietHoursError"
-          data-testid="quiet-hours-error"
-          class="mt-2 text-xs text-ios-red-deep"
-        >
-          {{ t("notifications.quietHoursIncomplete") }}
-        </p>
-      </div>
+      </fieldset>
 
-      <div
-        v-if="needsPush"
-        data-testid="push-required-hint"
-        class="rounded-2xl bg-ios-orange-soft p-4"
-      >
-        <p class="text-sm font-medium text-ios-orange-deep">
+      <div v-if="needsPush" data-testid="push-required-hint" class="py-3">
+        <p class="text-sm font-medium">
           {{ t("notifications.pushRequiredTitle") }}
         </p>
-        <p class="mt-0.5 text-xs text-ios-orange-deep">
-          {{ t("notifications.pushRequiredHint") }}
-        </p>
-        <!-- Web push is built but unlaunched, and the API answers its endpoints
-             with 404 while it is switched off. The button stays visible, greyed
-             and inert, rather than hidden: hiding it makes the product look
-             smaller than it is, while leaving it live sends a subscribe request
-             the API refuses. See composables/useFeatureAvailability.ts. -->
-        <button
-          data-testid="enable-push-button"
-          type="button"
-          class="mt-3 inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors duration-200 ease-out"
-          :class="
-            pushUnavailable
-              ? 'bg-ios-card text-ios-tertiary cursor-not-allowed select-none'
-              : 'bg-ios-blue text-white'
-          "
-          :disabled="pushUnavailable"
-          :data-disabled="pushUnavailable ? 'true' : undefined"
-          :aria-disabled="pushUnavailable ? 'true' : undefined"
-          :title="pushUnavailable ? PUSH_UNAVAILABLE_LABEL : undefined"
-          @click="enablePush"
+        <p
+          v-if="blocked"
+          data-testid="push-blocked"
+          class="text-xs text-ios-orange"
         >
-          啟用推播
-          <span v-if="pushUnavailable" class="text-xs">{{
-            PUSH_UNAVAILABLE_LABEL
-          }}</span>
-        </button>
+          {{ t("notifications.pushPermissionDenied") }}
+        </p>
+        <template v-else>
+          <p class="text-xs text-ios-secondary">
+            {{ t("notifications.pushRequiredHint") }}
+          </p>
+          <!-- Web push is built but unlaunched, and the API answers its
+               endpoints with 404 while it is switched off. The button stays
+               visible, greyed and inert, rather than hidden: hiding it makes
+               the product look smaller than it is, while leaving it live sends
+               a subscribe request the API refuses. See
+               composables/useFeatureAvailability.ts. -->
+          <button
+            data-testid="enable-push-button"
+            type="button"
+            class="btn-secondary mt-3"
+            :disabled="pushUnavailable"
+            :data-disabled="pushUnavailable ? 'true' : undefined"
+            :aria-disabled="pushUnavailable ? 'true' : undefined"
+            @click="enablePush"
+          >
+            {{ t("notifications.enablePush") }}
+            <span v-if="pushUnavailable" class="text-xs">
+              {{ t("notifications.pushUnavailable") }}
+            </span>
+          </button>
+        </template>
       </div>
-
-      <p
-        v-if="statusMessage"
-        data-testid="notification-settings-status"
-        class="text-sm"
-        :class="statusIsError ? 'text-ios-red-deep' : 'text-ios-secondary'"
-      >
-        {{ statusMessage }}
-      </p>
     </div>
+
+    <p
+      v-if="statusMessage"
+      data-testid="notification-settings-status"
+      role="status"
+      class="mt-2 text-sm"
+      :class="statusIsError ? 'text-ios-red' : 'text-ios-secondary'"
+    >
+      {{ statusMessage }}
+    </p>
   </section>
 </template>
 
@@ -179,13 +180,6 @@ import { useI18n } from "@/composables/useI18n";
  * receives a broadcast.
  */
 
-/**
- * TODO(i18n): hard-coded zh-TW, carried over verbatim with the button this
- * moved from (ProfileView). Left as a literal rather than keyed because the
- * existing web-push regression test asserts this rendered copy.
- */
-const PUSH_UNAVAILABLE_LABEL = "尚未開放";
-
 const { t } = useI18n();
 const { isDisabled } = useFeatureAvailability();
 
@@ -207,6 +201,10 @@ const statusIsError = ref(false);
 const pushSubscribed = ref<boolean | null>(null);
 
 const pushUnavailable = computed(() => isDisabled("customerWebPush"));
+/** Once refused, only the browser's own site settings can change the answer. */
+const blocked = ref(
+  typeof Notification !== "undefined" && Notification.permission === "denied",
+);
 
 const marketingOn = computed(
   () => marketingConsented.value && preferences.value.marketingEnabled,
@@ -339,12 +337,13 @@ const enablePush = async () => {
   // which the API refuses while web push is unlaunched -- from being sent.
   if (pushUnavailable.value) {
     statusIsError.value = true;
-    statusMessage.value = `推播${PUSH_UNAVAILABLE_LABEL}`;
+    statusMessage.value = t("notifications.pushUnavailable");
     return;
   }
   try {
     const permission = await customerPushService.requestPermission();
     if (permission !== "granted") {
+      blocked.value = permission === "denied";
       statusIsError.value = true;
       statusMessage.value = t("notifications.pushPermissionDenied");
       return;

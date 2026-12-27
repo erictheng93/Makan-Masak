@@ -1,8 +1,8 @@
 <template>
   <div
     ref="container"
-    :style="{ height: containerHeight + 'px', overflowY: 'auto' }"
-    class="virtual-menu-grid-container grid gap-6"
+    :style="{ height: viewHeight + 'px', overflowY: 'auto' }"
+    class="virtual-menu-grid-container -m-2 grid gap-4 p-2"
     data-testid="menu-grid-container"
     :class="gridCols"
     @scroll="handleScroll"
@@ -40,20 +40,6 @@
         gridColumn: `1 / -1`,
       }"
     />
-
-    <!-- Loading indicator -->
-    <div
-      v-if="loading"
-      :style="{ height: itemHeight + 'px', gridColumn: `1 / -1` }"
-      class="virtual-grid-loading"
-    >
-      <div class="flex items-center justify-center h-full">
-        <div
-          class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"
-        />
-        <span class="ml-3 text-gray-600">{{ t("common.loading") }}</span>
-      </div>
-    </div>
   </div>
 </template>
 
@@ -61,10 +47,8 @@
 export interface VirtualMenuGridProps<T extends { id: number }> {
   menuItems: T[];
   itemHeight: number;
-  containerHeight?: number;
   columnsCount?: number;
   bufferSize?: number;
-  loading?: boolean;
 }
 
 export interface VirtualMenuGridInstance {
@@ -85,24 +69,27 @@ import {
   onBeforeUnmount,
   nextTick,
 } from "vue";
-import { useI18n } from "@/i18n";
-
-const { t } = useI18n();
 
 type MenuItemWithIndex = T & {
   _virtualIndex: number;
 };
 
 const props = withDefaults(defineProps<VirtualMenuGridProps<T>>(), {
-  containerHeight: 600,
   columnsCount: 4,
   bufferSize: 3,
-  loading: false,
 });
 
 // Refs
 const container = ref<HTMLElement>();
 const scrollTop = ref(0);
+
+// The grid ends where the window ends: one scrollbar instead of two, and the
+// categories and filters stay in view.
+const viewHeight = ref(800);
+const fitWindow = () => {
+  const top = container.value?.getBoundingClientRect().top ?? 0;
+  viewHeight.value = Math.max(480, window.innerHeight - Math.max(0, top) - 32);
+};
 
 // The props are only estimates: the column count follows the breakpoint and a
 // card's height follows its width and content. Scrolling by the estimates made
@@ -221,7 +208,7 @@ const startRow = computed(() =>
 );
 
 const endRow = computed(() => {
-  const bottom = scrollTop.value + props.containerHeight;
+  const bottom = scrollTop.value + viewHeight.value;
   let row = firstVisibleRow.value;
   while (row < totalRows.value - 1 && rowTops.value[row + 1] < bottom) row++;
   return Math.min(totalRows.value - 1, row + props.bufferSize);
@@ -340,6 +327,8 @@ watch(
 onMounted(() => {
   if (container.value) {
     scrollTop.value = container.value.scrollTop;
+    fitWindow();
+    window.addEventListener("resize", fitWindow);
     measure();
     if (typeof ResizeObserver !== "undefined") {
       resizeObserver = new ResizeObserver(measure);
@@ -349,7 +338,10 @@ onMounted(() => {
 });
 
 onUpdated(measure);
-onBeforeUnmount(() => resizeObserver?.disconnect());
+onBeforeUnmount(() => {
+  window.removeEventListener("resize", fitWindow);
+  resizeObserver?.disconnect();
+});
 
 // Expose methods for parent components
 // NOTE: the public contract is VirtualMenuGridInstance (exported above).
@@ -372,35 +364,5 @@ defineExpose({
   grid-auto-rows: max-content;
   /* The component anchors the view itself as rows are measured. */
   overflow-anchor: none;
-}
-
-.virtual-grid-item {
-  overflow: hidden;
-  box-sizing: border-box;
-}
-
-.virtual-grid-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* Webkit scrollbar styling */
-.virtual-menu-grid-container::-webkit-scrollbar {
-  width: 12px;
-}
-
-.virtual-menu-grid-container::-webkit-scrollbar-track {
-  background: #f1f5f9;
-  border-radius: 6px;
-}
-
-.virtual-menu-grid-container::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 6px;
-}
-
-.virtual-menu-grid-container::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
 }
 </style>

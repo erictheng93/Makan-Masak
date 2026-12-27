@@ -1,29 +1,19 @@
 <template>
-  <div class="h-80">
-    <div v-if="loading" class="flex items-center justify-center h-full">
-      <div class="animate-pulse flex space-x-4 w-full">
-        <div class="rounded-full bg-gray-300 h-10 w-10" />
-        <div class="flex-1 space-y-2 py-1">
-          <div class="h-4 bg-gray-300 rounded w-3/4" />
-          <div class="space-y-2">
-            <div class="h-4 bg-gray-300 rounded" />
-            <div class="h-4 bg-gray-300 rounded w-5/6" />
-          </div>
-        </div>
-      </div>
-    </div>
-
+  <div class="h-56">
+    <div
+      v-if="loading"
+      class="ui-skeleton h-full"
+      role="status"
+      :aria-label="t('common.loading')"
+    />
     <div
       v-else-if="!data || data.length === 0"
-      class="flex items-center justify-center h-full text-gray-500"
+      class="ui-empty-state h-full justify-center"
     >
-      <div class="text-center">
-        <BarChart3 class="w-16 h-16 mx-auto mb-4 text-gray-300" />
-        <p>{{ t("charts.revenueChart.noData") }}</p>
-      </div>
+      <BarChart3 aria-hidden="true" />
+      <p>{{ t("charts.revenueChart.noData") }}</p>
     </div>
-
-    <canvas v-else ref="chartCanvas" class="w-full h-full" />
+    <canvas v-else ref="chartCanvas" class="h-full w-full" />
   </div>
 </template>
 
@@ -31,6 +21,10 @@
 import { ref, onMounted, onUnmounted, watch } from "vue";
 import { Chart as ChartJS } from "chart.js";
 import "@/utils/chartRegistry";
+import {
+  chartSeriesColor,
+  chartSeriesColorAlpha,
+} from "@makanmasak/shared/utils/chart-palette";
 import { BarChart3 } from "lucide-vue-next";
 import { useI18n } from "@/i18n";
 import { useCurrency } from "@/composables/useCurrency";
@@ -72,8 +66,6 @@ const createChart = async () => {
   if (chartInstance?.canvas === chartCanvas.value) {
     chartInstance.data.labels = labels;
     chartInstance.data.datasets[0].data = values;
-    const x = chartInstance.options.scales?.x;
-    if (x && "title" in x && x.title) x.title.text = getPeriodLabel();
     const y = chartInstance.options.scales?.y;
     if (y) y.suggestedMax = suggestedMax;
     chartInstance.update("none");
@@ -88,117 +80,52 @@ const createChart = async () => {
         {
           label: t("charts.revenueChart.revenue"),
           data: values,
-          borderColor: "rgb(59, 130, 246)",
-          backgroundColor: "rgba(59, 130, 246, 0.1)",
-          borderWidth: 3,
+          borderColor: chartSeriesColor(0),
+          backgroundColor: chartSeriesColorAlpha(0, 0.1),
+          borderWidth: 2,
           fill: true,
-          tension: 0.4,
-          pointBackgroundColor: "rgb(59, 130, 246)",
-          pointBorderColor: "white",
-          pointBorderWidth: 2,
-          pointRadius: 6,
-          pointHoverRadius: 8,
-          pointHoverBackgroundColor: "rgb(37, 99, 235)",
-          pointHoverBorderColor: "white",
+          tension: 0.3,
+          pointBackgroundColor: chartSeriesColor(0),
+          // A single point has no line to show it.
+          pointRadius: values.length > 1 ? 0 : 3,
+          pointHoverRadius: 4,
         },
       ],
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      interaction: {
-        intersect: false,
-        mode: "index",
-      },
+      interaction: { intersect: false, mode: "index" },
       scales: {
-        x: {
-          display: true,
-          title: {
-            display: true,
-            text: getPeriodLabel(),
-            font: {
-              size: 12,
-              weight: "bold",
-            },
-          },
-          grid: {
-            display: false,
-          },
-          ticks: {
-            font: {
-              size: 11,
-            },
-          },
-        },
+        x: { grid: { display: false } },
         y: {
-          display: true,
-          title: {
-            display: true,
-            text: t("charts.revenueChart.amount"),
-            font: {
-              size: 12,
-              weight: "bold",
-            },
-          },
           beginAtZero: true,
           suggestedMax,
-          grid: {
-            color: "rgba(0, 0, 0, 0.05)",
-          },
+          border: { display: false },
           ticks: {
-            font: {
-              size: 11,
-            },
-            callback: function (value) {
-              return formatPrice(Number(value));
-            },
+            maxTicksLimit: 4,
+            callback: (value) => formatPrice(Number(value)),
           },
         },
       },
       plugins: {
+        legend: { display: false },
         tooltip: {
-          backgroundColor: "rgba(0, 0, 0, 0.8)",
-          titleColor: "white",
-          bodyColor: "white",
-          borderColor: "rgba(59, 130, 246, 0.8)",
-          borderWidth: 1,
-          cornerRadius: 8,
           callbacks: {
-            label: function (context) {
-              const value = context.parsed.y ?? 0;
-              const dataPoint = props.data[context.dataIndex];
-              return [
-                t("charts.revenueChart.revenueValue", {
-                  value: formatPrice(value),
-                }),
-                t("charts.revenueChart.dateLabel", { date: dataPoint.date }),
-              ];
-            },
+            label: (context) => [
+              t("charts.revenueChart.revenueValue", {
+                value: formatPrice(context.parsed.y ?? 0),
+              }),
+              t("charts.revenueChart.dateLabel", {
+                date: props.data[context.dataIndex].date,
+              }),
+            ],
           },
         },
-        legend: {
-          display: false,
-        },
       },
-      animation: {
-        duration: 1000,
-        easing: "easeOutQuart",
-      },
+      animation: { duration: 300 },
     },
   });
-};
-
-const getPeriodLabel = () => {
-  switch (props.period) {
-    case "daily":
-      return t("charts.revenueChart.periodDaily");
-    case "weekly":
-      return t("charts.revenueChart.periodWeekly");
-    case "monthly":
-      return t("charts.revenueChart.periodMonthly");
-    default:
-      return t("charts.revenueChart.periodDefault");
-  }
 };
 
 watch(

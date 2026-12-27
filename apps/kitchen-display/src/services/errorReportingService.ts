@@ -1,7 +1,6 @@
 // Comprehensive error reporting and handling service
 import { ref } from "vue";
 import { apiClient } from "./authApi";
-import { performanceService } from "./performanceService";
 import { getApiErrorStatus, isRecord } from "@/utils/unknown";
 
 export interface ErrorReport {
@@ -101,9 +100,6 @@ class ErrorReportingService {
     };
 
     this.processError(report);
-
-    // Record performance impact
-    performanceService.recordMetric("error_occurrence", 1, "count", "system");
 
     return report.id;
   }

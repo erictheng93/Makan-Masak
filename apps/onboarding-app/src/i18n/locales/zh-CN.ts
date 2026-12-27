@@ -54,6 +54,7 @@ const zhCN: Messages = {
         longitudePlaceholder: "经度，例如 120.673648",
         unsupported: "此浏览器不支援定位功能，请手动输入座标",
         useCurrent: "使用目前位置",
+        manual: "手动输入坐标",
       },
       submit: "提交申请",
       subdomain: {
@@ -100,6 +101,7 @@ const zhCN: Messages = {
       phoneInvalid: "电话需为 8 到 20 个字符",
       subdomainTooShort: "至少需要 3 个字元",
     },
+    hint: "除了标示“选填”的字段，其他都需要填写。",
   },
   common: {
     back: "返回",
@@ -123,7 +125,7 @@ const zhCN: Messages = {
     tour: {
       title: "从点餐到出餐，一次看懂",
       subtitle: "以下都是系统的实际画面，店家与订单是示范数据。",
-      tryDemo: "亲自试试示范店 →",
+      tryDemo: "亲自试试示范店",
       tryDemoHint: "用手机打开，就像客人扫码一样。订单不会真的送出。",
       steps: {
         order: {
@@ -171,7 +173,7 @@ const zhCN: Messages = {
     },
     hero: {
       ctaApply: "立即申请",
-      ctaTour: "看看怎么运作 ↓",
+      ctaTour: "看看怎么运作",
       subtitle: "平台代管 · 数据安全 · 专人审核开通",
       titleLine1: "为您的餐厅打造",
       titleLine2: "专属管理系统",
@@ -267,6 +269,11 @@ const zhCN: Messages = {
       provisioning: "设置中",
       completed: "已启用",
       rejected: "未批准",
+    },
+    steps: {
+      submitted: "已提交申请",
+      review: "平台审核",
+      activation: "开通账号",
     },
   },
 };

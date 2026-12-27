@@ -4,331 +4,39 @@
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
 
-/* 基礎樣式重置 */
 @layer base {
-  html {
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-    font-variation-settings: normal;
-  }
-
-  body {
-    @apply font-sans text-gray-900 antialiased bg-ios-bg;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-  }
-
-  /* 移除移動端點擊高亮 */
   * {
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* 修復移動端滾動 */
   html,
   body {
     overscroll-behavior: none;
-    -webkit-overflow-scrolling: touch;
   }
 }
 
-/* 組件樣式 */
-@layer components {
-  /* 按鈕基礎樣式 */
-  .btn {
-    @apply inline-flex items-center justify-center px-4 py-2 text-sm font-medium rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2;
-  }
-
-  .btn-primary {
-    @apply bg-teal-600 text-white hover:bg-teal-700 focus:ring-teal-500;
-  }
-
-  .btn-secondary {
-    @apply bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 focus:ring-teal-500;
-  }
-
-  .btn-danger {
-    @apply bg-red-600 text-white hover:bg-red-700 focus:ring-red-500;
-  }
-
-  .btn-ghost {
-    @apply text-gray-700 hover:bg-gray-100 focus:ring-teal-500;
-  }
-
-  /* 輸入框樣式 */
-  .input {
-    @apply block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500;
-  }
-
-  .input-error {
-    @apply border-red-500 focus:ring-red-500 focus:border-red-500;
-  }
-
-  /* 卡片樣式 */
-  .card {
-    @apply bg-white rounded-2xl shadow-sm border border-gray-100;
-  }
-
-  .card-hover {
-    @apply transition-all duration-200 hover:shadow-md;
-  }
-
-  /* 標籤樣式 */
-  .badge {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
-  }
-
-  .badge-primary {
-    @apply bg-teal-100 text-teal-800;
-  }
-
-  .badge-success {
-    @apply bg-green-100 text-green-800;
-  }
-
-  .badge-warning {
-    @apply bg-yellow-100 text-yellow-800;
-  }
-
-  .badge-danger {
-    @apply bg-red-100 text-red-800;
-  }
-
-  .badge-info {
-    @apply bg-blue-100 text-blue-800;
-  }
-
-  /* 分隔線 */
-  .divider {
-    @apply border-t border-gray-200;
-  }
-
-  /* 加載動畫 */
-  .spinner {
-    @apply animate-spin rounded-full border-2 border-gray-300 border-t-teal-600;
-  }
-}
-
-/* 工具類 */
 @layer utilities {
-  /* 文字省略 */
-  .text-ellipsis {
-    @apply truncate;
-  }
-
-  .text-ellipsis-2 {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  .text-ellipsis-3 {
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  /* 安全區域 */
-  .safe-top {
-    padding-top: env(safe-area-inset-top);
-  }
-
-  .safe-bottom {
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-
-  .safe-left {
-    padding-left: env(safe-area-inset-left);
-  }
-
-  .safe-right {
-    padding-right: env(safe-area-inset-right);
-  }
-
-  /* 滾動條樣式 */
   .scrollbar-hide {
-    -ms-overflow-style: none;
     scrollbar-width: none;
   }
 
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
-
-  .scrollbar-thin {
-    scrollbar-width: thin;
-    scrollbar-color: rgb(156, 163, 175) rgb(243, 244, 246);
-  }
-
-  .scrollbar-thin::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-
-  .scrollbar-thin::-webkit-scrollbar-track {
-    background: rgb(243, 244, 246);
-    border-radius: 3px;
-  }
-
-  .scrollbar-thin::-webkit-scrollbar-thumb {
-    background: rgb(156, 163, 175);
-    border-radius: 3px;
-  }
-
-  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-    background: rgb(107, 114, 128);
-  }
-
-  /* 玻璃效果 */
-  .glass {
-    @apply backdrop-blur-md bg-white/80 border border-white/20;
-  }
-
-  .glass-dark {
-    @apply backdrop-blur-md bg-black/80 border border-white/10;
-  }
 }
 
-/* PWA 相關樣式 */
-.pwa-toast {
-  @apply fixed bottom-4 left-4 right-4 mx-auto max-w-sm bg-white rounded-xl shadow-lg border border-gray-200 p-4 z-50;
-}
-
-.pwa-toast-dark {
-  @apply bg-gray-800 border-gray-700 text-white;
-}
-
-/* 響應式設計輔助 */
-@media (max-width: 640px) {
-  .mobile-full {
-    @apply w-full;
-  }
-
-  .mobile-hidden {
-    @apply hidden;
-  }
-}
-
-@media (min-width: 641px) {
-  .desktop-hidden {
-    @apply hidden;
-  }
-}
-
-/* 動畫效果 */
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.3s ease;
-}
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
-
-.slide-up-enter-active,
-.slide-up-leave-active {
-  transition: all 0.3s ease-out;
-}
-
-.slide-up-enter-from {
-  transform: translateY(100%);
-  opacity: 0;
-}
-
-.slide-up-leave-to {
-  transform: translateY(-100%);
-  opacity: 0;
-}
-
-.slide-fade-enter-active,
-.slide-fade-leave-active {
-  transition: all 0.3s ease;
-}
-
-.slide-fade-enter-from {
-  transform: translateX(10px);
-  opacity: 0;
-}
-
-.slide-fade-leave-to {
-  transform: translateX(-10px);
-  opacity: 0;
-}
-
-/* 打印樣式 */
-@media print {
-  .print-hidden {
-    @apply hidden;
-  }
-
-  .print-visible {
-    @apply block;
-  }
-}
-
-/* 高對比度模式 */
-@media (prefers-contrast: high) {
-  .card {
-    @apply border-2 border-gray-900;
-  }
-
-  .btn-primary {
-    @apply border-2 border-teal-800;
-  }
-}
-
-/* 減少動畫偏好 */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  ::before,
-  ::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
-/* Customer ordering: one blue action, calm surfaces and room for real content. */
-:root {
-  --ui-accent: theme("colors.primary.600");
-  --ui-accent-soft: theme("colors.blue.100");
-  --ui-accent-hover: theme("colors.blue.700");
-}
-
+/* Pages leave room for their own bottom bar (pb-32); this is the phone's. */
 .customer-shell {
-  color: theme("colors.ios-text");
   overflow-wrap: anywhere;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .customer-shell :is(h1, h2, h3) {
   text-wrap: balance;
 }
 
-.customer-shell :is(button, a, summary) {
-  -webkit-tap-highlight-color: transparent;
-}
-
 .customer-shell :is(input, select, textarea) {
   min-width: 0;
-  caret-color: var(--ui-accent);
-}
-
-.customer-shell :is(button, a).bg-ios-blue:not(:disabled),
-.customer-shell .btn-primary {
-  background-color: var(--ui-accent);
-}
-
-.customer-shell :is(button, a).bg-ios-blue:not(:disabled):hover {
-  background-color: var(--ui-accent-hover);
-}
-
-.customer-shell .text-ios-blue {
-  color: var(--ui-accent);
-}
-
-.customer-shell :is(button, a).bg-ios-blue:not(:disabled) {
-  color: theme("colors.ios-card");
 }
 
 .customer-shell nav :is(button, a) {
@@ -365,38 +73,4 @@
 
 .customer-prose section + section {
   padding-top: 0.5rem;
-}
-
-.home-entry {
-  border-radius: 1.5rem;
-  background: theme("colors.ios-card");
-  padding: clamp(1.5rem, 4vw, 3rem);
-  box-shadow: theme("boxShadow.card-sm");
-}
-
-@media (max-width: 640px) {
-  .customer-shell nav .max-w-md {
-    gap: 0.75rem;
-  }
-
-  .customer-shell main {
-    padding-bottom: calc(2rem + env(safe-area-inset-bottom, 0px));
-  }
-
-  .customer-shell .customer-floating-cart ~ main,
-  .customer-shell main:has(+ .customer-floating-cart) {
-    padding-bottom: calc(8rem + env(safe-area-inset-bottom, 0px));
-  }
-}
-
-.customer-shell .text-ios-orange {
-  color: theme("colors.ios-orange.deep");
-}
-
-.customer-shell .text-ios-green {
-  color: theme("colors.ios-green.deep");
-}
-
-.customer-shell .text-ios-red {
-  color: theme("colors.ios-red.deep");
 }

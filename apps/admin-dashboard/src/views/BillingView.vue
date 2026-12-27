@@ -1,25 +1,21 @@
 <template>
-  <div
-    class="ui-page min-h-screen bg-ios-bg p-5 space-y-5"
-    data-testid="billing-page"
-  >
-    <div>
-      <h1 class="ui-page-heading text-3xl font-bold text-ios-text">
-        {{ t("billing.title") }}
-      </h1>
-      <p class="text-sm text-ios-secondary mt-0.5">
-        {{ t("billing.subtitle") }}
-      </p>
-    </div>
+  <div class="ui-page" data-testid="billing-page">
+    <header class="ui-page-heading">
+      <h1>{{ t("billing.title") }}</h1>
+      <p>{{ t("billing.subtitle") }}</p>
+    </header>
 
     <div
       v-if="plan?.pendingChange"
-      class="ui-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-ios-orange-soft p-5 text-sm text-ios-orange-deep"
+      class="ui-panel flex flex-wrap items-center justify-between gap-3 p-4 text-sm"
       data-testid="billing-pending-change"
       :data-deferred="plan.pendingChange.deferredReason ?? 'none'"
     >
       <div>
-        <p class="font-semibold" data-testid="billing-pending-text">
+        <p
+          class="font-semibold text-ios-orange"
+          data-testid="billing-pending-text"
+        >
           {{
             plan.pendingChange.deferredReason === "open_cash_shift"
               ? t("billing.pending.waitingShift", {
@@ -34,7 +30,7 @@
         <RouterLink
           v-if="plan.pendingChange.deferredReason === 'open_cash_shift'"
           :to="{ name: 'POSCheckout' }"
-          class="mt-1 inline-block font-semibold underline"
+          class="ui-link mt-1 inline-block"
           data-testid="billing-pending-pos-link"
         >
           {{ t("billing.confirm.goToPos") }}
@@ -42,7 +38,7 @@
       </div>
       <button
         type="button"
-        class="rounded-full bg-ios-orange px-5 py-2 font-semibold text-white disabled:opacity-40"
+        class="btn-secondary"
         :disabled="busy"
         data-testid="billing-pending-cancel"
         @click="cancelPending"
@@ -53,36 +49,47 @@
 
     <div
       v-if="error"
+      role="alert"
       data-testid="billing-error"
-      class="ui-panel bg-white rounded-2xl shadow-sm p-5 text-sm text-ios-red"
+      class="ui-panel flex flex-wrap items-center justify-between gap-3 p-4 text-sm"
     >
-      {{ error }}
+      <p class="text-ios-red">{{ error }}</p>
+      <button
+        type="button"
+        class="btn-secondary"
+        data-testid="billing-retry"
+        @click="loadSummary"
+      >
+        {{ t("common.retry") }}
+      </button>
     </div>
 
-    <!-- Plan -->
+    <div
+      v-if="loading"
+      class="space-y-6"
+      role="status"
+      :aria-label="t('common.loading')"
+    >
+      <div class="ui-skeleton h-24" />
+      <div class="ui-skeleton h-72" />
+    </div>
+
+    <!-- Kept in the DOM while loading so the #plans anchor and ids exist. -->
     <section
-      class="ui-panel bg-white rounded-3xl shadow-sm p-6"
+      v-show="!loading"
+      class="ui-panel p-4 sm:p-6"
       data-testid="billing-plan"
     >
-      <div class="ui-toolbar flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p class="text-xs font-semibold text-ios-secondary uppercase">
-            {{ t("billing.currentPlan") }}
-          </p>
-          <p
-            class="text-2xl font-bold text-ios-text mt-1"
-            data-testid="billing-plan-tier"
-          >
-            {{ planLabel }}
-          </p>
-        </div>
+      <p class="text-xs text-ios-secondary">{{ t("billing.currentPlan") }}</p>
+      <div class="mt-1 flex flex-wrap items-center gap-3">
+        <p class="text-2xl font-bold" data-testid="billing-plan-tier">
+          {{ planLabel }}
+        </p>
         <span
-          class="px-4 py-1.5 rounded-full text-sm font-semibold"
-          :class="
-            subscription?.isActive
-              ? 'bg-ios-green-soft text-ios-green-deep'
-              : 'bg-ios-red-soft text-ios-red-deep'
-          "
+          :class="[
+            'badge',
+            subscription?.isActive ? 'badge-success' : 'badge-danger',
+          ]"
           :data-status="subscription?.isActive ? 'active' : 'inactive'"
           data-testid="billing-plan-status"
         >
@@ -93,10 +100,9 @@
           }}
         </span>
       </div>
-
       <p
         v-if="trialDaysLeft !== null"
-        class="text-sm text-ios-secondary mt-3"
+        class="mt-2 text-sm text-ios-secondary"
         data-testid="billing-trial-remaining"
       >
         {{
@@ -107,42 +113,36 @@
       </p>
     </section>
 
-    <!-- Usage -->
-    <section
-      class="ui-panel bg-white rounded-3xl shadow-sm p-6"
-      data-testid="billing-usage"
-    >
-      <div
-        class="ui-toolbar flex flex-wrap items-baseline justify-between gap-2"
-      >
-        <h2 class="text-lg font-bold text-ios-text">
-          {{ t("billing.usageTitle") }}
-        </h2>
+    <section v-show="!loading" class="ui-panel" data-testid="billing-usage">
+      <div class="ui-toolbar justify-between p-4">
+        <h2 class="text-base font-semibold">{{ t("billing.usageTitle") }}</h2>
         <p v-if="cycleLabel" class="text-xs text-ios-secondary">
           {{ cycleLabel }}
         </p>
       </div>
 
       <p
-        v-if="!loading && meters.length === 0"
-        class="text-sm text-ios-secondary mt-4"
+        v-if="meters.length === 0"
+        class="px-4 pb-4 text-sm text-ios-secondary"
         data-testid="billing-usage-empty"
       >
         {{ t("billing.usageEmpty") }}
       </p>
 
-      <ul v-else class="mt-4 space-y-4">
+      <ul
+        v-else
+        class="divide-y divide-ios-separator border-t border-ios-separator"
+      >
         <li
           v-for="meter in meters"
           :key="meter.meterKey"
+          class="px-4 py-3"
           :data-testid="`billing-meter-${meter.meterKey}`"
           :data-state="meterState(meter)"
         >
-          <div class="ui-toolbar flex items-baseline justify-between gap-3">
-            <span class="text-sm font-semibold text-ios-text">
-              {{ meterLabel(meter.meterKey) }}
-            </span>
-            <span class="text-sm text-ios-secondary tabular-nums">
+          <div class="flex items-baseline justify-between gap-3 text-sm">
+            <span class="font-medium">{{ meterLabel(meter.meterKey) }}</span>
+            <span class="tabular-nums" :class="METER_TEXT[meterState(meter)]">
               {{ formatMeterValue(meter.meterKey, meter.total, locale) }}
               <template v-if="meter.hardLimit">
                 /
@@ -152,10 +152,9 @@
               >
             </span>
           </div>
-          <div class="mt-2 h-2 rounded-full bg-ios-bg overflow-hidden">
+          <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-ios-bg">
             <div
-              class="h-full rounded-full transition-all duration-300"
-              :class="meterBarClass(meter)"
+              class="h-full rounded-full bg-ios-blue"
               :style="{ width: `${barWidth(meter)}%` }"
             />
           </div>
@@ -163,56 +162,46 @@
       </ul>
     </section>
 
-    <!-- Modules -->
     <section
-      class="ui-panel bg-white rounded-3xl shadow-sm p-6"
+      v-show="!loading"
+      class="ui-panel p-4"
       data-testid="billing-modules"
     >
-      <h2 class="text-lg font-bold text-ios-text">
-        {{ t("billing.modulesTitle") }}
-      </h2>
-      <div class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        <div
+      <h2 class="text-base font-semibold">{{ t("billing.modulesTitle") }}</h2>
+      <ul
+        class="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3"
+      >
+        <li
           v-for="entry in moduleEntries"
           :key="entry.key"
-          class="ui-toolbar flex items-center justify-between px-4 py-2.5 rounded-2xl bg-ios-bg"
+          class="flex items-center justify-between gap-3"
+          :class="!entry.enabled && 'text-ios-secondary'"
           :data-testid="`billing-module-${entry.key}`"
           :data-enabled="entry.enabled ? 'true' : 'false'"
         >
-          <span class="text-sm text-ios-text">{{
-            moduleLabel(entry.key)
-          }}</span>
-          <span
-            class="text-xs font-semibold"
-            :class="entry.enabled ? 'text-ios-green' : 'text-ios-secondary'"
-          >
-            {{ entry.enabled ? t("billing.moduleOn") : t("billing.moduleOff") }}
+          <span>{{ moduleLabel(entry.key) }}</span>
+          <span v-if="!entry.enabled" class="badge">
+            {{ t("billing.moduleOff") }}
           </span>
-        </div>
-      </div>
+        </li>
+      </ul>
     </section>
 
     <!-- Plans: a plain switch, no payment step. -->
-    <section
-      id="plans"
-      class="ui-panel bg-white rounded-3xl shadow-sm p-6 scroll-mt-4"
-      data-testid="billing-plans"
-    >
-      <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 class="text-lg font-bold text-ios-text">
-          {{ t("billing.plans.title") }}
-        </h2>
+    <section id="plans" class="scroll-mt-4" data-testid="billing-plans">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-base font-semibold">{{ t("billing.plans.title") }}</h2>
         <a
           :href="guideUrl"
           target="_blank"
           rel="noopener noreferrer"
-          class="text-sm font-semibold text-ios-blue"
+          class="ui-link"
           data-testid="billing-plans-guide"
         >
           {{ t("billing.plans.guide") }}
         </a>
       </div>
-      <p class="text-sm text-ios-secondary mt-1">
+      <p class="mt-1 text-sm text-ios-secondary">
         {{ t("billing.plans.hint") }}
       </p>
 
@@ -224,32 +213,35 @@
         {{ t("dailyPnl.noRestaurant") }}
       </p>
 
-      <p
+      <div
         v-if="planLoadFailed"
-        class="mt-4 text-sm text-ios-red"
-        data-testid="billing-plans-error"
+        role="alert"
+        class="mt-4 flex flex-wrap items-center gap-3"
       >
-        {{ t("billing.plans.loadFailed") }}
-      </p>
+        <p class="text-sm text-ios-red" data-testid="billing-plans-error">
+          {{ t("billing.plans.loadFailed") }}
+        </p>
+        <button type="button" class="btn-secondary btn-sm" @click="loadPlan">
+          {{ t("common.retry") }}
+        </button>
+      </div>
 
       <div v-if="plan" class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <article
           v-for="option in plan.options"
           :key="option.tier"
-          class="flex min-w-0 flex-col rounded-2xl p-5"
-          :class="
-            option.action === 'current' ? 'bg-ios-blue-soft' : 'bg-ios-bg'
-          "
+          class="ui-panel flex min-w-0 flex-col p-4"
+          :class="option.action === 'current' && 'ring-2 ring-primary-600'"
           :data-testid="`plan-card-${option.tier}`"
           :data-action="option.action"
         >
           <div class="flex items-center justify-between gap-2">
-            <h3 class="text-base font-bold text-ios-text">
+            <h3 class="text-base font-semibold">
               {{ tierLabel(option.tier) }}
             </h3>
             <span
               v-if="option.action === 'current'"
-              class="rounded-full bg-ios-blue px-3 py-0.5 text-xs font-semibold text-white"
+              class="badge"
               data-testid="plan-current-marker"
             >
               {{ t("billing.currentPlan") }}
@@ -264,28 +256,29 @@
               :data-testid="`plan-${option.tier}-limit-${row.key}`"
             >
               <dt class="text-ios-secondary">{{ row.label }}</dt>
-              <dd class="font-semibold text-ios-text tabular-nums">
-                {{ row.value }}
-              </dd>
+              <dd class="font-semibold tabular-nums">{{ row.value }}</dd>
             </div>
           </dl>
 
-          <ul class="mt-3 space-y-1 text-sm text-ios-text">
+          <ul class="mt-3 space-y-1 border-t border-ios-separator pt-3 text-sm">
             <li
               v-for="key in option.modules"
               :key="key"
               class="flex items-start gap-2"
               :data-testid="`plan-${option.tier}-module-${key}`"
             >
-              <span class="text-ios-green" aria-hidden="true">✓</span>
+              <Check
+                class="mt-0.5 h-4 w-4 shrink-0 text-ios-secondary"
+                aria-hidden="true"
+              />
               <span>{{ moduleLabel(key) }}</span>
             </li>
           </ul>
 
-          <div class="mt-auto pt-4">
+          <div class="mt-auto pt-4 empty:hidden">
             <p
               v-if="isPendingTarget(option)"
-              class="mb-2 text-xs font-semibold text-ios-orange-deep"
+              class="mb-2 text-xs font-semibold text-ios-orange"
             >
               {{
                 t("billing.pending.badge", {
@@ -299,11 +292,9 @@
                 option.unavailableReason !== 'approval_required'
               "
               type="button"
-              class="w-full rounded-full px-5 py-2.5 text-sm font-semibold transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50"
+              class="w-full"
               :class="
-                option.action === 'upgrade'
-                  ? 'bg-ios-blue text-white'
-                  : 'bg-white text-ios-text'
+                option.action === 'upgrade' ? 'btn-primary' : 'btn-secondary'
               "
               :disabled="option.action === 'unavailable' || busy"
               :data-testid="`plan-action-${option.tier}`"
@@ -341,6 +332,7 @@
 import { computed, nextTick, onMounted, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import { useToast } from "vue-toastification";
+import { Check } from "lucide-vue-next";
 import { useModuleAccess } from "@makanmasak/shared/composables/useModuleAccess";
 import { useI18n } from "@/i18n";
 import { api } from "@/services/api";
@@ -350,7 +342,7 @@ import {
   type PlanOption,
   type PlanOverview,
 } from "@/services/planService";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { extractApiErrorCode, markErrorHandled } from "@/utils/errorHandler";
 import { plansGuideUrl } from "@/utils/guideLinks";
 import { useAuthStore } from "@/stores/auth";
@@ -455,17 +447,16 @@ function barWidth(meter: UsageMeter): number {
   return Math.min(100, Math.round((meter.total / meter.hardLimit) * 100));
 }
 
+const METER_TEXT = {
+  over: "font-semibold text-ios-red",
+  warning: "font-semibold text-ios-orange",
+  ok: "text-ios-secondary",
+};
+
 function meterState(meter: UsageMeter): "over" | "warning" | "ok" {
   if (meter.hardLimit && meter.total >= meter.hardLimit) return "over";
   if (meter.softLimit && meter.total >= meter.softLimit) return "warning";
   return "ok";
-}
-
-function meterBarClass(meter: UsageMeter): string {
-  const state = meterState(meter);
-  if (state === "over") return "bg-ios-red";
-  if (state === "warning") return "bg-ios-orange";
-  return "bg-ios-blue";
 }
 
 const plan = ref<PlanOverview | null>(null);
@@ -543,6 +534,7 @@ function actionLabel(option: PlanOption): string {
 }
 
 async function loadSummary() {
+  error.value = null;
   try {
     const [modulesResponse, usageResponse] = await Promise.all([
       api.get("/me/modules"),
@@ -763,8 +755,12 @@ async function cancelPending() {
   const confirmed = await confirm({
     type: "warning",
     title: t("billing.pending.cancelTitle"),
-    message: t("billing.pending.cancelMessage"),
+    message: t("billing.pending.cancelMessage", {
+      plan: tierLabel(plan.value?.pendingChange?.toTier ?? ""),
+      date: formatDate(plan.value?.pendingChange?.effectiveAt ?? 0),
+    }),
     confirmLabel: t("billing.pending.cancel"),
+    cancelLabel: t("billing.pending.keep"),
   });
   if (!confirmed) return;
   busy.value = true;

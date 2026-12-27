@@ -1,60 +1,51 @@
 <template>
-  <div class="ui-page menu-view p-6 bg-ios-bg min-h-screen">
-    <!-- Page header -->
-    <div
-      class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6"
-    >
+  <div class="ui-page">
+    <div class="ui-page-heading">
       <div>
-        <h1 class="ui-page-heading text-2xl font-bold text-ios-text">
-          {{ t("menu.title") }}
-        </h1>
-        <p class="text-[15px] text-ios-secondary mt-0.5">
-          {{ t("menu.subtitle") }}
-        </p>
+        <h1>{{ t("menu.title") }}</h1>
+        <p>{{ t("menu.subtitle") }}</p>
       </div>
-      <div class="flex gap-2.5 items-center">
-        <!-- Categories stat chip -->
-        <div
-          class="ui-panel flex items-center gap-1.5 px-3.5 py-2 bg-white rounded-full shadow-[0_1px_6px_rgba(0,0,0,0.06)]"
+      <div class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          data-testid="admin-menu-bulk-import-toggle"
+          aria-controls="menu-bulk-import"
+          :aria-expanded="showBulkImport"
+          class="btn-secondary"
+          @click="showBulkImport = !showBulkImport"
         >
-          <span class="text-[13px] font-semibold text-ios-text">{{
-            categories.length
-          }}</span>
-          <span class="text-[12px] text-ios-secondary">{{
-            t("menu.stats.categories")
-          }}</span>
-        </div>
-        <!-- Total items stat chip -->
-        <div
-          class="ui-panel flex items-center gap-1.5 px-3.5 py-2 bg-white rounded-full shadow-[0_1px_6px_rgba(0,0,0,0.06)]"
+          <TableCellsIcon class="h-4 w-4" aria-hidden="true" />
+          {{
+            showBulkImport ? t("menu.import.collapse") : t("menu.import.toggle")
+          }}
+        </button>
+        <button
+          type="button"
+          data-testid="admin-menu-deleted"
+          class="btn-secondary"
+          @click="showDeletedItems = true"
         >
-          <span class="text-[13px] font-semibold text-ios-text">{{
-            menuItems.length
-          }}</span>
-          <span class="text-[12px] text-ios-secondary">{{
-            t("menu.stats.items")
-          }}</span>
-        </div>
-        <!-- Available stat chip -->
-        <div
-          class="flex items-center gap-1.5 px-3.5 py-2 bg-ios-green-soft rounded-full"
+          <TrashIcon class="h-4 w-4" aria-hidden="true" />
+          {{ t("deletedItems.open") }}
+        </button>
+        <button
+          type="button"
+          data-testid="admin-menu-add-item"
+          class="btn-primary"
+          @click="openAddItemModal"
         >
-          <span class="text-[13px] font-semibold text-ios-green-deep">{{
-            availableCount
-          }}</span>
-          <span class="text-[12px] text-ios-green-deep">{{
-            t("menu.stats.available")
-          }}</span>
-        </div>
+          <PlusIcon class="h-4 w-4" aria-hidden="true" />
+          {{ t("menu.addItem") }}
+        </button>
       </div>
     </div>
 
-    <!-- Master-detail grid -->
-    <div class="grid grid-cols-[300px_1fr] gap-5 items-start">
-      <!-- LEFT: CategoryPanel -->
+    <div
+      class="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]"
+    >
       <CategoryPanel
         :categories="categories"
-        :menu-items="menuItems"
+        :menu-items="menuUnknown ? null : menuItems"
         :selected-category-id="selectedCategoryId"
         :compact="isCompact"
         @select="selectedCategoryId = $event"
@@ -64,134 +55,43 @@
         @reorder="reorderCategories"
       />
 
-      <!-- RIGHT: Items panel -->
-      <div>
-        <!-- Items header: title + actions, then search + filters -->
-        <div
-          class="ui-panel mb-4 space-y-3 rounded-2xl bg-white px-5 py-4 shadow-[0_2px_12px_rgba(0,0,0,0.04)]"
-        >
-          <div
-            class="ui-toolbar flex flex-wrap items-center justify-between gap-3"
-          >
-            <div class="flex min-w-0 items-center gap-3">
-              <h2 class="truncate text-[17px] font-bold text-ios-text">
-                {{ currentCategoryName }}
-              </h2>
-              <span
-                class="shrink-0 whitespace-nowrap px-2.5 py-0.5 bg-ios-bg rounded-full text-[12px] font-semibold text-ios-secondary"
-              >
-                {{
-                  t("menu.itemsHeader.itemCount", {
-                    count: filteredItems.length,
-                  })
-                }}
-              </span>
-            </div>
-            <div class="flex items-center gap-2.5">
-              <button
-                type="button"
-                data-testid="admin-menu-bulk-import-toggle"
-                aria-controls="menu-bulk-import"
-                :aria-expanded="showBulkImport"
-                class="flex items-center gap-1.5 rounded-full bg-ios-bg px-4 py-[9px] text-[13px] font-semibold text-ios-text hover:bg-ios-separator"
-                @click="showBulkImport = !showBulkImport"
-              >
-                <TableCellsIcon class="h-4 w-4" />
-                {{
-                  showBulkImport
-                    ? t("menu.import.collapse")
-                    : t("menu.import.toggle")
-                }}
-              </button>
-
-              <button
-                type="button"
-                data-testid="admin-menu-deleted"
-                class="flex items-center gap-1.5 rounded-full bg-ios-bg px-4 py-[9px] text-[13px] font-semibold text-ios-text hover:bg-ios-separator"
-                @click="showDeletedItems = true"
-              >
-                <TrashIcon class="h-4 w-4" />
-                {{ t("deletedItems.open") }}
-              </button>
-
-              <!-- Add item button -->
-              <button
-                data-testid="admin-menu-add-item"
-                class="flex items-center gap-1.5 px-[18px] py-[9px] bg-primary-700 text-white rounded-full text-[13px] font-semibold -translate-y-px shadow-[0_4px_14px_rgba(0,122,255,0.3)]"
-                @click="openAddItemModal"
-              >
-                <PlusIcon class="h-4 w-4" />
-                {{ t("menu.addItem") }}
-              </button>
-            </div>
-          </div>
-          <div class="flex flex-wrap items-center gap-2.5">
-            <!-- Search input -->
-            <div class="relative">
-              <MagnifyingGlassIcon
-                class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ios-tertiary"
-              />
-              <input
-                v-model="searchQuery"
-                data-testid="admin-menu-search"
-                type="text"
-                :placeholder="t('menu.searchPlaceholder')"
-                class="pl-9 pr-4 py-2 bg-ios-bg rounded-full text-[13px] text-ios-text placeholder-ios-tertiary border-0 outline-none focus:ring-2 focus:ring-ios-primary/30 w-44 transition-all"
-              />
-            </div>
-            <!-- Status filter pills -->
-            <div class="flex items-center bg-ios-bg rounded-full p-0.5">
-              <button
-                v-for="filter in statusFilters"
-                :key="filter.value"
-                :class="[
-                  'px-3 py-1.5 rounded-full text-[12px] font-semibold transition-all',
-                  statusFilter === filter.value
-                    ? 'bg-white text-ios-text shadow-[0_1px_4px_rgba(0,0,0,0.1)]'
-                    : 'text-ios-secondary hover:text-ios-text',
-                ]"
-                @click="statusFilter = filter.value"
-              >
-                {{ filter.label }}
-              </button>
-            </div>
-          </div>
-        </div>
-
+      <div class="flex min-w-0 flex-col gap-4">
         <!-- Bulk import: collapsed unless asked for; v-show keeps unsaved drafts -->
         <div
           v-show="showBulkImport"
           id="menu-bulk-import"
+          class="space-y-4"
           data-testid="menu-bulk-import"
         >
-          <section
-            class="ui-panel mb-4 rounded-2xl bg-white px-5 py-4 shadow-[0_2px_12px_rgba(0,0,0,0.04)]"
-          >
+          <section class="ui-panel p-4">
             <div
               v-if="isMarketProductGapContext"
               data-testid="market-product-gap-context"
-              class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3"
+              class="mb-4"
             >
-              <h3 class="text-[15px] font-bold text-amber-900">
-                市場搜尋缺商品
+              <h3 class="text-sm font-semibold text-ios-orange">
+                {{ t("menu.marketGap.title") }}
               </h3>
-              <p class="mt-1 text-[13px] leading-5 text-amber-800">
-                新增可販售餐點或商品並保持上架後，這間店鋪會更容易出現在
-                {{ marketGapName || "夜市/商圈" }} 搜尋結果。
+              <p class="mt-1 text-sm text-ios-secondary">
+                {{
+                  t("menu.marketGap.body", {
+                    market: marketGapName || t("menu.marketGap.market"),
+                  })
+                }}
               </p>
             </div>
-            <div class="flex flex-col gap-3 sm:flex-row sm:justify-between">
-              <div>
-                <h3 class="text-[15px] font-bold text-ios-text">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="min-w-0">
+                <h2 class="text-base font-semibold">
                   {{ t("menu.import.title") }}
-                </h3>
-                <p class="mt-1 text-[13px] text-ios-secondary">
+                </h2>
+                <p class="mt-1 text-sm text-ios-secondary">
                   {{ t("menu.import.description") }}
                 </p>
               </div>
               <button
                 type="button"
-                class="w-fit rounded-full bg-ios-bg px-3.5 py-2 text-[13px] font-semibold text-ios-text hover:bg-ios-separator"
+                class="btn-ghost btn-sm"
                 @click="loadMenuItemImportExample"
               >
                 {{ t("menu.import.loadExample") }}
@@ -202,25 +102,28 @@
               v-model="menuItemImportText"
               rows="6"
               data-testid="menu-item-import-csv"
-              class="mt-3 w-full rounded-xl border-0 bg-ios-bg px-3 py-2 font-mono text-[13px] text-ios-text outline-none focus:ring-2 focus:ring-ios-primary/30"
+              class="mt-3 w-full font-mono"
+              :aria-label="t('menu.import.title')"
               :placeholder="t('menu.import.placeholder')"
             />
 
             <div
               v-if="menuItemImportPreview.errors.length"
               class="mt-3 space-y-1"
+              role="alert"
             >
               <p
                 v-for="importError in menuItemImportPreview.errors"
                 :key="importError"
-                class="text-[13px] text-ios-error"
+                class="text-sm text-ios-red"
               >
                 {{ importError }}
               </p>
             </div>
             <p
               v-if="menuItemImportError"
-              class="mt-3 text-[13px] text-ios-error"
+              class="mt-3 text-sm text-ios-red"
+              role="alert"
             >
               {{ menuItemImportError }}
             </p>
@@ -232,16 +135,13 @@
               data-testid="menu-item-import-preview"
               class="mt-3"
             >
-              <p class="text-[13px] font-semibold text-ios-text">
+              <p class="text-sm font-semibold">
                 {{
                   t("menu.import.previewReady", {
                     count: menuItemImportPreview.items.length,
                   })
                 }}
-                <span
-                  v-if="menuItemImportSkippedCount"
-                  class="text-ios-warning"
-                >
+                <span v-if="menuItemImportSkippedCount" class="text-ios-orange">
                   ·
                   {{
                     t("menu.import.previewSkipped", {
@@ -250,25 +150,19 @@
                   }}
                 </span>
               </p>
-              <div class="mt-2 max-h-72 overflow-auto rounded-xl bg-ios-bg">
-                <table class="w-full text-left text-[13px]">
-                  <thead class="sticky top-0 bg-ios-bg text-ios-secondary">
+              <div class="ui-table-scroll mt-2 max-h-72 overflow-y-auto">
+                <table>
+                  <thead>
                     <tr>
-                      <th class="hidden px-3 py-2 font-medium sm:table-cell">
+                      <th class="hidden sm:table-cell">
                         {{ t("menu.import.colRow") }}
                       </th>
-                      <th class="px-3 py-2 font-medium">
-                        {{ t("menu.import.colName") }}
-                      </th>
-                      <th class="hidden px-3 py-2 font-medium sm:table-cell">
+                      <th>{{ t("menu.import.colName") }}</th>
+                      <th class="hidden sm:table-cell">
                         {{ t("menu.import.colCategory") }}
                       </th>
-                      <th class="px-3 py-2 text-right font-medium">
-                        {{ t("menu.import.colPrice") }}
-                      </th>
-                      <th class="px-3 py-2 font-medium">
-                        {{ t("menu.import.colStatus") }}
-                      </th>
+                      <th class="!text-end">{{ t("menu.import.colPrice") }}</th>
+                      <th>{{ t("menu.import.colStatus") }}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -276,35 +170,30 @@
                       v-for="row in menuItemImportPreview.rows"
                       :key="row.line"
                       :data-status="row.errors.length ? 'error' : 'ok'"
-                      class="align-top"
                     >
-                      <td
-                        class="hidden px-3 py-2 text-ios-secondary sm:table-cell"
-                      >
+                      <td class="hidden text-ios-secondary sm:table-cell">
                         {{ row.line }}
                       </td>
-                      <td class="px-3 py-2 text-ios-text">{{ row.name }}</td>
-                      <td class="hidden px-3 py-2 text-ios-text sm:table-cell">
+                      <td>{{ row.name }}</td>
+                      <td class="hidden sm:table-cell">
                         {{ row.categoryName }}
                       </td>
-                      <td
-                        class="whitespace-nowrap px-3 py-2 text-right text-ios-text"
-                      >
+                      <td class="whitespace-nowrap !text-end">
                         {{ row.item ? formatPrice(row.item.price) : row.price }}
                       </td>
-                      <td class="px-3 py-2">
+                      <td>
                         <span
                           v-if="
                             !row.errors.length && menuItemNames.has(row.name)
                           "
                           data-testid="menu-item-import-duplicate"
-                          class="text-ios-warning"
+                          class="text-ios-orange"
                         >
                           {{ t("menu.import.statusDuplicate") }}
                         </span>
                         <span
                           v-else-if="!row.errors.length"
-                          class="text-ios-success"
+                          class="text-ios-green"
                         >
                           {{ t("menu.import.statusOk") }}
                         </span>
@@ -312,7 +201,7 @@
                           v-for="rowError in row.errors"
                           v-else
                           :key="rowError"
-                          class="block text-ios-error"
+                          class="block text-ios-red"
                         >
                           {{ rowError }}
                         </span>
@@ -322,10 +211,11 @@
                 </table>
               </div>
             </div>
-            <div
+            <p
               v-if="menuItemImportResult"
               data-testid="menu-item-import-success"
-              class="mt-3 rounded-xl bg-green-50 px-3 py-2 text-[13px] text-green-800"
+              class="mt-3 text-sm text-ios-green"
+              role="status"
             >
               {{
                 t("menu.import.successBanner", { count: menuItemImportResult })
@@ -333,30 +223,34 @@
               <span v-if="menuItemImportText.trim()">
                 {{ t("menu.import.retryHint") }}
               </span>
-            </div>
+            </p>
             <div
               v-if="showMarketProductGapNextStep"
               data-testid="market-product-gap-next-step"
-              class="mt-3 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-[13px] leading-5 text-blue-800"
+              class="mt-3 text-sm"
             >
-              已補齊
-              {{ marketGapName || "夜市/商圈" }}
-              的商品資料。請回到市場公開品質並重建搜尋索引，讓顧客搜尋立即包含這批商品。
+              <p>
+                {{
+                  t("menu.marketGap.next", {
+                    market: marketGapName || t("menu.marketGap.market"),
+                  })
+                }}
+              </p>
               <button
                 type="button"
                 data-testid="market-product-gap-return"
-                class="mt-2 block rounded-lg bg-blue-100 px-3 py-1.5 text-[12px] font-semibold text-blue-900 hover:bg-blue-200"
+                class="btn-secondary btn-sm mt-2"
                 @click="returnToMarketReadiness"
               >
-                回市場公開品質
+                {{ t("menu.marketGap.return") }}
               </button>
             </div>
 
-            <div class="ui-toolbar mt-4 flex justify-end">
+            <div class="mt-4 flex justify-end">
               <button
                 type="button"
                 data-testid="menu-item-import-submit"
-                class="rounded-full bg-primary-700 px-5 py-2.5 text-[13px] font-semibold text-white shadow-[0_4px_14px_rgba(0,122,255,0.25)] disabled:opacity-50"
+                class="btn-secondary"
                 :disabled="
                   isImportingMenuItems ||
                   menuItemImportPreview.items.length === 0
@@ -389,94 +283,159 @@
           />
         </div>
 
+        <div class="ui-toolbar">
+          <h2 class="text-base font-semibold">
+            {{ currentCategoryName }}
+            <span
+              v-if="!menuUnknown"
+              class="ms-1 text-sm font-normal text-ios-secondary"
+            >
+              {{
+                t("menu.itemsHeader.itemCount", { count: filteredItems.length })
+              }}
+            </span>
+          </h2>
+          <div class="relative ms-auto min-w-48 flex-1 sm:max-w-xs">
+            <MagnifyingGlassIcon
+              class="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-ios-tertiary"
+              aria-hidden="true"
+            />
+            <input
+              v-model="searchQuery"
+              data-testid="admin-menu-search"
+              type="search"
+              :placeholder="t('menu.searchPlaceholder')"
+              :aria-label="t('menu.searchPlaceholder')"
+              class="w-full !pl-10"
+            />
+          </div>
+          <div class="ui-tabs" role="group" :aria-label="t('menu.filterLabel')">
+            <button
+              v-for="filter in statusFilters"
+              :key="filter.value"
+              type="button"
+              :data-testid="`admin-menu-filter-${filter.value}`"
+              :aria-pressed="statusFilter === filter.value"
+              @click="statusFilter = filter.value"
+            >
+              {{ filter.label }}
+              <span v-if="filter.count" class="tabular-nums">
+                {{ filter.count }}
+              </span>
+            </button>
+          </div>
+        </div>
+
         <!-- Phones: plain list, the page itself scrolls (no nested scroller) -->
         <div
           v-if="isCompact && filteredItems.length > 0"
           data-testid="menu-compact-list"
-          class="space-y-2.5"
+          class="ui-panel divide-y divide-ios-separator overflow-hidden"
         >
           <MenuItemCard
             v-for="menuItem in filteredItems"
             :key="menuItem.id"
             compact
             :item="menuItem"
-            :category-name="getCategoryName(menuItem.categoryId)"
+            :category-name="
+              selectedCategoryId === null
+                ? getCategoryName(menuItem.categoryId)
+                : undefined
+            "
             :highlighted="menuItem.id === highlightedItemId"
             @edit="editMenuItem"
-            @toggle-status="toggleMenuItemStatus"
+            @toggle-status="toggleStatus"
             @delete="handleDeleteMenuItem"
           />
         </div>
 
-        <!-- VirtualMenuGrid -->
         <VirtualMenuGrid
           v-else-if="filteredItems.length > 0"
           ref="menuGridRef"
           :menu-items="filteredItems"
-          :item-height="330"
-          :container-height="800"
+          :item-height="180"
           :columns-count="3"
           :buffer-size="3"
         >
           <template #default="{ menuItem }">
             <MenuItemCard
               :item="menuItem"
-              :category-name="getCategoryName(menuItem.categoryId)"
+              :category-name="
+                selectedCategoryId === null
+                  ? getCategoryName(menuItem.categoryId)
+                  : undefined
+              "
               :highlighted="menuItem.id === highlightedItemId"
               @edit="editMenuItem"
-              @toggle-status="toggleMenuItemStatus"
+              @toggle-status="toggleStatus"
               @delete="handleDeleteMenuItem"
             />
           </template>
         </VirtualMenuGrid>
 
-        <!-- Empty state -->
         <div
-          v-if="filteredItems.length === 0 && !isLoading"
-          class="ui-panel flex flex-col items-center justify-center py-20 bg-white rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.04)]"
+          v-else-if="isLoading"
+          class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+          role="status"
+          :aria-label="t('common.loading')"
         >
-          <CakeIcon class="h-14 w-14 text-ios-tertiary mb-3" />
-          <h3 class="text-[17px] font-semibold text-ios-text mb-1">
-            {{ t("menu.empty.title") }}
-          </h3>
-          <p class="text-[14px] text-ios-secondary mb-5">
+          <div v-for="n in 6" :key="n" class="ui-skeleton h-40" />
+        </div>
+
+        <LoadError
+          v-else-if="loadFailed && !menuItems.length"
+          class="ui-panel"
+          :title="t('menu.errors.fetchFailed')"
+          @retry="fetchMenu"
+        />
+
+        <div v-else-if="hasFilters" class="ui-panel ui-empty-state">
+          <MagnifyingGlassIcon aria-hidden="true" />
+          <h3>{{ t("menu.empty.filteredTitle") }}</h3>
+          <p class="text-sm text-ios-secondary">
+            {{ t("menu.empty.filteredSubtitle") }}
+          </p>
+          <button
+            type="button"
+            data-testid="admin-menu-clear-filters"
+            class="btn-secondary mt-2"
+            @click="clearFilters"
+          >
+            {{ t("menu.empty.clearFilters") }}
+          </button>
+        </div>
+
+        <div v-else class="ui-panel ui-empty-state">
+          <CakeIcon aria-hidden="true" />
+          <h3>{{ t("menu.empty.title") }}</h3>
+          <p class="text-sm text-ios-secondary">
             {{ t("menu.empty.subtitle") }}
           </p>
-          <div class="flex flex-wrap justify-center gap-2.5">
+          <div class="mt-2 flex flex-wrap justify-center gap-2">
             <button
               v-if="!showBulkImport"
               type="button"
               data-testid="admin-menu-bulk-import-empty"
-              class="flex items-center gap-1.5 rounded-full bg-ios-bg px-5 py-2.5 text-[14px] font-semibold text-ios-text hover:bg-ios-separator"
+              class="btn-secondary"
               @click="showBulkImport = true"
             >
-              <TableCellsIcon class="h-4 w-4" />
+              <TableCellsIcon class="h-4 w-4" aria-hidden="true" />
               {{ t("menu.import.toggle") }}
             </button>
             <button
+              type="button"
               data-testid="admin-menu-add-item-empty"
-              class="flex items-center gap-1.5 px-5 py-2.5 bg-primary-700 text-white rounded-full text-[14px] font-semibold -translate-y-px shadow-[0_4px_14px_rgba(0,122,255,0.3)]"
+              class="btn-secondary"
               @click="openAddItemModal"
             >
-              <PlusIcon class="h-4 w-4" />
+              <PlusIcon class="h-4 w-4" aria-hidden="true" />
               {{ t("menu.addItem") }}
             </button>
           </div>
         </div>
-
-        <!-- Loading state -->
-        <div
-          v-if="isLoading"
-          class="ui-panel flex items-center justify-center py-20 bg-white rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.04)]"
-        >
-          <div
-            class="animate-spin rounded-full h-8 w-8 border-b-2 border-ios-primary"
-          />
-        </div>
       </div>
     </div>
 
-    <!-- Category edit modal -->
     <CategoryEditForm
       v-if="showCategoryEditForm"
       :editing-category="editingCategory"
@@ -496,1083 +455,855 @@
       @close="showDeletedItems = false"
     />
 
-    <!-- Delete confirm modal -->
-    <div v-if="showDeleteConfirm" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex items-center justify-center min-h-screen px-4">
-        <div
-          class="fixed inset-0 bg-black/30 backdrop-blur-sm"
-          @click="cancelDelete"
-        />
-        <div
-          class="ui-panel relative bg-white rounded-2xl shadow-2xl max-w-sm w-full"
-        >
-          <div class="p-6 text-center">
-            <div
-              class="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-ios-error/10 mb-4"
-            >
-              <ExclamationTriangleIcon class="h-6 w-6 text-ios-error" />
+    <!-- z-index keeps the "discard changes?" question above this dialog. -->
+    <AppDialog
+      :open="showMenuItemModal"
+      :title="editingMenuItem ? t('menu.editItem') : t('menu.addItem')"
+      size="lg"
+      form
+      persistent
+      data-testid="item-modal"
+      @close="requestCloseMenuItemModal"
+      @submit="handleSaveMenuItem"
+    >
+      <!-- Concurrent-edit prompt: someone changed this item while the form was
+           open, so the save was refused (#85). -->
+      <div
+        v-if="menuItemConflict"
+        ref="conflictBox"
+        data-testid="menu-item-conflict"
+        data-status="conflict"
+        role="alert"
+        class="mb-6 rounded-2xl bg-ios-orange-soft p-4"
+      >
+        <p class="text-sm font-semibold">{{ t("menu.conflict.title") }}</p>
+        <p class="mt-1 text-sm text-ios-secondary">
+          {{
+            menuItemConflict.removed
+              ? t("menu.conflict.removed")
+              : t("menu.conflict.message", { name: menuItemConflict.name })
+          }}
+        </p>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <button
+            v-if="!menuItemConflict.removed"
+            type="button"
+            data-testid="menu-item-conflict-reload"
+            class="btn-primary btn-sm"
+            @click="reloadConflictedMenuItem"
+          >
+            {{ t("menu.conflict.reload") }}
+          </button>
+          <button
+            type="button"
+            data-testid="menu-item-conflict-dismiss"
+            class="btn-secondary btn-sm"
+            @click="
+              menuItemConflict.removed
+                ? closeMenuItemModal()
+                : (menuItemConflict = null)
+            "
+          >
+            {{
+              menuItemConflict.removed
+                ? t("common.close")
+                : t("menu.conflict.keepEditing")
+            }}
+          </button>
+        </div>
+      </div>
+
+      <!-- What the merge did, after the owner reloaded (#85). -->
+      <div
+        v-if="menuItemMergeSummary"
+        data-testid="menu-item-merge-summary"
+        data-status="merged"
+        role="status"
+        class="mb-6 rounded-2xl bg-ios-blue-soft p-4"
+      >
+        <p class="text-sm font-semibold">
+          {{ t("menu.conflict.mergedTitle") }}
+        </p>
+        <ul class="mt-1 space-y-1 text-sm text-ios-secondary">
+          <li
+            v-if="menuItemMergeSummary.overridden.length"
+            data-testid="menu-item-merge-overridden"
+            class="text-ios-orange"
+          >
+            {{
+              t("menu.conflict.mergedOverridden", {
+                fields: menuItemMergeSummary.overridden.join("、"),
+              })
+            }}
+          </li>
+          <li
+            v-if="menuItemMergeSummary.kept.length"
+            data-testid="menu-item-merge-kept"
+          >
+            {{
+              t("menu.conflict.mergedKept", {
+                fields: menuItemMergeSummary.kept.join("、"),
+              })
+            }}
+          </li>
+          <li
+            v-if="menuItemMergeSummary.applied.length"
+            data-testid="menu-item-merge-applied"
+          >
+            {{
+              t("menu.conflict.mergedApplied", {
+                fields: menuItemMergeSummary.applied.join("、"),
+              })
+            }}
+          </li>
+          <li
+            v-if="
+              !menuItemMergeSummary.kept.length &&
+              !menuItemMergeSummary.applied.length &&
+              !menuItemMergeSummary.overridden.length
+            "
+            data-testid="menu-item-merge-noop"
+          >
+            {{ t("menu.conflict.mergedNoChanges") }}
+          </li>
+        </ul>
+      </div>
+
+      <div class="space-y-8">
+        <section class="space-y-4">
+          <h3 class="text-base font-semibold">
+            {{ t("menu.form.sections.basics") }}
+          </h3>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="sm:col-span-2">
+              <label class="label" for="menuview-field-1">
+                {{ t("menu.form.itemName") }} *
+              </label>
+              <input
+                id="menuview-field-1"
+                v-model="menuItemForm.name"
+                data-testid="menu-item-name-input"
+                type="text"
+                required
+                autofocus
+                class="w-full"
+              />
             </div>
-            <h3 class="text-[17px] font-bold text-ios-text mb-2">
-              {{ deleteConfirmTitle }}
+            <div>
+              <label class="label" for="menuview-field-5">
+                {{ t("menu.form.category") }} *
+              </label>
+              <select
+                id="menuview-field-5"
+                v-model="menuItemForm.categoryId"
+                data-testid="menu-item-category-select"
+                required
+                class="w-full"
+              >
+                <option value="">{{ t("menu.form.selectCategory") }}</option>
+                <option
+                  v-for="category in categories"
+                  :key="category.id"
+                  :value="category.id"
+                >
+                  {{ category.name }}
+                </option>
+              </select>
+            </div>
+            <div>
+              <label class="label" for="menuview-field-2">
+                {{ t("menu.form.nameEn") }}
+              </label>
+              <input
+                id="menuview-field-2"
+                v-model="menuItemForm.nameEn"
+                type="text"
+                class="w-full"
+              />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="label" for="menuview-field-7">
+                {{ t("menu.form.description") }}
+              </label>
+              <textarea
+                id="menuview-field-7"
+                v-model="menuItemForm.description"
+                rows="2"
+                class="w-full"
+              />
+            </div>
+          </div>
+        </section>
+
+        <section class="space-y-3" data-status="image-upload">
+          <h3 class="text-base font-semibold">
+            {{ t("menu.form.sections.photo") }}
+          </h3>
+          <div class="flex flex-wrap items-center gap-3">
+            <img
+              v-if="currentImagePreview"
+              :src="currentImagePreview"
+              :alt="menuItemForm.name || t('menu.form.image')"
+              class="h-20 w-20 rounded-2xl object-cover"
+            />
+            <input
+              ref="imageFileInput"
+              type="file"
+              class="sr-only"
+              tabindex="-1"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              data-testid="menu-item-image-input"
+              @change="handleImageFileSelected"
+            />
+            <button
+              type="button"
+              class="btn-secondary"
+              :disabled="imageUploadState === 'uploading'"
+              @click="imageFileInput?.click()"
+            >
+              <PhotoIcon class="h-4 w-4" aria-hidden="true" />
+              {{
+                currentImagePreview
+                  ? t("menu.upload.changeImage")
+                  : t("menu.upload.selectFile")
+              }}
+            </button>
+            <span
+              v-if="imageUploadState === 'uploading'"
+              data-status="uploading"
+              role="status"
+              class="text-sm text-ios-secondary"
+            >
+              {{ t("menu.upload.uploading") }}
+            </span>
+            <span
+              v-else-if="imageUploadState === 'success'"
+              data-status="success"
+              role="status"
+              class="text-sm text-ios-green"
+            >
+              {{ t("menu.upload.uploaded") }}
+            </span>
+            <span
+              v-else-if="imageUploadState === 'error'"
+              data-status="error"
+              role="alert"
+              class="text-sm text-ios-red"
+            >
+              {{ t("menu.upload.failed") }}
+            </span>
+          </div>
+          <p
+            v-if="imageUploadState === 'error' && imageUploadError"
+            class="text-xs text-ios-red"
+          >
+            {{ imageUploadError }}
+          </p>
+          <p v-else class="text-xs text-ios-secondary">
+            {{ t("menu.upload.photoHint") }}
+          </p>
+        </section>
+
+        <section class="space-y-4">
+          <h3 class="text-base font-semibold">
+            {{ t("menu.form.sections.pricing") }}
+          </h3>
+          <div class="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label class="label" for="menuview-field-4">
+                {{ t("menu.form.price") }} *
+              </label>
+              <div class="flex items-center gap-2">
+                <span class="text-sm text-ios-secondary">{{
+                  currencySymbol
+                }}</span>
+                <input
+                  id="menuview-field-4"
+                  v-model.number="menuItemForm.price"
+                  data-testid="menu-item-price-input"
+                  type="number"
+                  :step="inputStep"
+                  min="1"
+                  required
+                  class="w-full min-w-0"
+                  @focus="($event.target as HTMLInputElement).select()"
+                />
+              </div>
+            </div>
+            <div>
+              <label class="label" for="menuview-field-3">
+                {{ t("menu.form.originalPrice") }}
+              </label>
+              <div class="flex items-center gap-2">
+                <span class="text-sm text-ios-secondary">{{
+                  currencySymbol
+                }}</span>
+                <input
+                  id="menuview-field-3"
+                  v-model.number="menuItemForm.originalPrice"
+                  type="number"
+                  :step="inputStep"
+                  min="0"
+                  class="w-full min-w-0"
+                />
+              </div>
+            </div>
+            <!-- Owner-only; blank = not set, 0 = free. -->
+            <div>
+              <label class="label" for="menuview-field-cost">
+                {{ t("menu.form.costPrice") }}
+              </label>
+              <div class="flex items-center gap-2">
+                <span class="text-sm text-ios-secondary">{{
+                  currencySymbol
+                }}</span>
+                <input
+                  id="menuview-field-cost"
+                  v-model.number="menuItemForm.costPrice"
+                  data-testid="menu-item-cost-input"
+                  type="number"
+                  :step="inputStep"
+                  min="0"
+                  class="w-full min-w-0"
+                />
+              </div>
+            </div>
+          </div>
+          <label class="flex items-center justify-between gap-4 text-sm">
+            {{ t("menu.form.isAvailable") }}
+            <input
+              v-model="menuItemForm.isAvailable"
+              type="checkbox"
+              role="switch"
+              class="ui-switch"
+            />
+          </label>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <label class="label">
+              {{ t("menu.form.inventoryCount") }}
+              <input
+                v-model.number="menuItemForm.inventoryCount"
+                data-testid="inventory-count-input"
+                type="number"
+                min="0"
+                class="mt-1.5 w-full"
+              />
+            </label>
+            <label class="label">
+              {{ t("menu.form.minInventoryAlert") }}
+              <input
+                v-model.number="menuItemForm.minInventoryAlert"
+                data-testid="min-inventory-alert-input"
+                type="number"
+                min="0"
+                class="mt-1.5 w-full"
+              />
+            </label>
+          </div>
+        </section>
+
+        <section class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-semibold">
+              {{ t("menu.form.options") }}
             </h3>
-            <p class="text-[14px] text-ios-secondary mb-6">
-              {{ deleteConfirmMessage }}
-            </p>
-            <div class="flex gap-2.5 justify-center">
-              <button
-                data-testid="admin-delete-cancel"
-                :disabled="isDeleting"
-                class="px-5 py-2.5 text-[14px] font-semibold text-ios-text bg-ios-bg rounded-full hover:bg-ios-separator transition-colors disabled:opacity-50"
-                @click="cancelDelete"
+            <div
+              v-if="optionSourceItems.length && !usesSharedOptionGroups"
+              class="flex flex-wrap items-center gap-2"
+            >
+              <select
+                v-model="optionSourceId"
+                data-testid="option-source-select"
+                :aria-label="t('menu.form.copyOptionsFrom')"
               >
-                {{ t("common.cancel") }}
-              </button>
+                <option value="">{{ t("menu.form.copyOptionsFrom") }}</option>
+                <option
+                  v-for="source in optionSourceItems"
+                  :key="source.id"
+                  :value="source.id"
+                >
+                  {{ source.name }}
+                </option>
+              </select>
               <button
-                data-testid="admin-delete-confirm"
-                :disabled="isDeleting"
-                :aria-busy="isDeleting"
-                class="px-5 py-2.5 text-[14px] font-semibold text-white bg-ios-error rounded-full hover:bg-ios-error/90 transition-colors shadow-[0_2px_8px_rgba(255,59,48,0.25)] disabled:opacity-60"
-                @click="confirmDelete"
+                type="button"
+                data-testid="copy-options"
+                :disabled="optionSourceId === ''"
+                class="btn-secondary btn-sm"
+                @click="applyOptionsFromSource"
               >
-                {{ isDeleting ? t("common.deleting") : t("common.delete") }}
+                {{ t("menu.form.copyOptionsApply") }}
               </button>
             </div>
           </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Menu item modal -->
-    <div v-if="showMenuItemModal" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex items-center justify-center min-h-screen px-4">
-        <div
-          class="fixed inset-0 bg-black/30 backdrop-blur-sm"
-          @click="closeMenuItemModal"
-        />
-        <div
-          class="ui-panel relative bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto"
-          data-testid="item-modal"
-        >
-          <div class="p-6">
-            <h3 class="text-[18px] font-bold text-ios-text mb-5">
-              {{ editingMenuItem ? t("menu.editItem") : t("menu.addItem") }}
-            </h3>
-
-            <!-- Concurrent-edit prompt: someone changed this item while the
-                 form was open, so the save was refused (#85). -->
-            <div
-              v-if="menuItemConflict"
-              data-testid="menu-item-conflict"
-              data-status="conflict"
-              role="alert"
-              aria-live="assertive"
-              class="mb-5 rounded-2xl bg-ios-orange-soft px-4 py-3.5 shadow-ios-sm transition-all duration-300 ease-out"
-            >
-              <div class="flex items-start gap-2.5">
-                <ExclamationTriangleIcon
-                  class="mt-0.5 h-5 w-5 shrink-0 text-ios-warning"
-                />
-                <div class="flex-1">
-                  <p class="text-[14px] font-semibold text-ios-text">
-                    {{ t("menu.conflict.title") }}
-                  </p>
-                  <p class="mt-1 text-[13px] leading-5 text-ios-secondary">
-                    {{
-                      menuItemConflict.removed
-                        ? t("menu.conflict.removed")
-                        : t("menu.conflict.message", {
-                            name: menuItemConflict.name,
-                          })
-                    }}
-                  </p>
-                  <div class="mt-3 flex flex-wrap gap-2.5">
-                    <button
-                      v-if="!menuItemConflict.removed"
-                      type="button"
-                      data-testid="menu-item-conflict-reload"
-                      class="rounded-full bg-primary-700 px-4 py-2 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(0,122,255,0.25)] transition-colors hover:bg-primary-700/90"
-                      @click="reloadConflictedMenuItem"
-                    >
-                      {{ t("menu.conflict.reload") }}
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="menu-item-conflict-dismiss"
-                      class="rounded-full bg-white/70 px-4 py-2 text-[13px] font-semibold text-ios-text transition-colors hover:bg-white"
-                      @click="
-                        menuItemConflict.removed
-                          ? closeMenuItemModal()
-                          : (menuItemConflict = null)
-                      "
-                    >
-                      {{
-                        menuItemConflict.removed
-                          ? t("common.close")
-                          : t("menu.conflict.keepEditing")
-                      }}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- What the merge did, after the owner reloaded (#85). -->
-            <div
-              v-if="menuItemMergeSummary"
-              data-testid="menu-item-merge-summary"
-              data-status="merged"
-              role="status"
-              aria-live="polite"
-              class="mb-5 rounded-2xl bg-ios-blue-soft px-4 py-3.5 shadow-ios-sm transition-all duration-300 ease-out"
-            >
-              <p class="text-[14px] font-semibold text-ios-text">
-                {{ t("menu.conflict.mergedTitle") }}
+          <p
+            v-if="optionsError"
+            ref="optionsErrorBox"
+            class="ui-field-error"
+            role="alert"
+          >
+            {{ optionsError }}
+          </p>
+          <MenuItemOptionGroups
+            v-if="usesSharedOptionGroups"
+            v-model="itemOptionGroups"
+            :library="optionGroupLibrary"
+          />
+          <div v-else class="divide-y divide-ios-separator">
+            <div v-if="editingMenuItem" class="pb-4">
+              <p class="text-xs text-ios-secondary">
+                {{ t("menu.form.switchToSharedHint") }}
               </p>
-              <ul
-                class="mt-1.5 space-y-1 text-[13px] leading-5 text-ios-secondary"
+              <button
+                type="button"
+                data-testid="switch-to-shared-groups"
+                class="btn-secondary btn-sm mt-2"
+                @click="switchToSharedOptionGroups"
               >
-                <li
-                  v-if="menuItemMergeSummary.overridden.length"
-                  data-testid="menu-item-merge-overridden"
-                  class="text-ios-orange-deep"
-                >
-                  {{
-                    t("menu.conflict.mergedOverridden", {
-                      fields: menuItemMergeSummary.overridden.join("、"),
-                    })
-                  }}
-                </li>
-                <li
-                  v-if="menuItemMergeSummary.kept.length"
-                  data-testid="menu-item-merge-kept"
-                >
-                  {{
-                    t("menu.conflict.mergedKept", {
-                      fields: menuItemMergeSummary.kept.join("、"),
-                    })
-                  }}
-                </li>
-                <li
-                  v-if="menuItemMergeSummary.applied.length"
-                  data-testid="menu-item-merge-applied"
-                >
-                  {{
-                    t("menu.conflict.mergedApplied", {
-                      fields: menuItemMergeSummary.applied.join("、"),
-                    })
-                  }}
-                </li>
-                <li
-                  v-if="
-                    !menuItemMergeSummary.kept.length &&
-                    !menuItemMergeSummary.applied.length &&
-                    !menuItemMergeSummary.overridden.length
-                  "
-                  data-testid="menu-item-merge-noop"
-                >
-                  {{ t("menu.conflict.mergedNoChanges") }}
-                </li>
-              </ul>
+                {{ t("menu.form.switchToShared") }}
+              </button>
             </div>
 
-            <form @submit.prevent="handleSaveMenuItem">
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <!-- Item name -->
-                <div class="md:col-span-2">
-                  <label
-                    for="menuview-field-1"
-                    class="block text-[13px] font-semibold text-ios-text mb-1.5"
-                  >
-                    {{ t("menu.form.itemName") }}
-                    <span class="text-ios-error ml-0.5">*</span>
-                  </label>
-                  <input
-                    id="menuview-field-1"
-                    v-model="menuItemForm.name"
-                    data-testid="menu-item-name-input"
-                    type="text"
-                    required
-                    class="w-full px-4 py-2.5 bg-ios-bg rounded-xl text-[14px] text-ios-text border-0 outline-none focus:ring-2 focus:ring-ios-primary/30 transition-all"
-                  />
-                </div>
-
-                <!-- Name (English) -->
-                <div>
-                  <label
-                    for="menuview-field-2"
-                    class="block text-[13px] font-semibold text-ios-text mb-1.5"
-                  >
-                    {{ t("menu.form.nameEn") }}
-                  </label>
-                  <input
-                    id="menuview-field-2"
-                    v-model="menuItemForm.nameEn"
-                    type="text"
-                    class="w-full px-4 py-2.5 bg-ios-bg rounded-xl text-[14px] text-ios-text border-0 outline-none focus:ring-2 focus:ring-ios-primary/30 transition-all"
-                  />
-                </div>
-
-                <!-- Original price -->
-                <div>
-                  <label
-                    for="menuview-field-3"
-                    class="block text-[13px] font-semibold text-ios-text mb-1.5"
-                  >
-                    {{ t("menu.form.originalPrice") }}
-                  </label>
-                  <input
-                    id="menuview-field-3"
-                    v-model.number="menuItemForm.originalPrice"
-                    type="number"
-                    :step="inputStep"
-                    min="0"
-                    class="w-full px-4 py-2.5 bg-ios-bg rounded-xl text-[14px] text-ios-text border-0 outline-none focus:ring-2 focus:ring-ios-primary/30 transition-all"
-                  />
-                </div>
-
-                <!-- Price -->
-                <div>
-                  <label
-                    for="menuview-field-4"
-                    class="block text-[13px] font-semibold text-ios-text mb-1.5"
-                  >
-                    {{ t("menu.form.price") }}
-                    <span class="text-ios-error ml-0.5">*</span>
-                  </label>
-                  <input
-                    id="menuview-field-4"
-                    v-model.number="menuItemForm.price"
-                    data-testid="menu-item-price-input"
-                    type="number"
-                    :step="inputStep"
-                    min="1"
-                    required
-                    class="w-full px-4 py-2.5 bg-ios-bg rounded-xl text-[14px] text-ios-text border-0 outline-none focus:ring-2 focus:ring-ios-primary/30 transition-all"
-                  />
-                </div>
-
-                <!-- Cost (owner-only; blank = not set, 0 = free) -->
-                <div>
-                  <label
-                    for="menuview-field-cost"
-                    class="block text-[13px] font-semibold text-ios-text mb-1.5"
-                  >
-                    {{ t("menu.form.costPrice") }}
-                  </label>
-                  <input
-                    id="menuview-field-cost"
-                    v-model.number="menuItemForm.costPrice"
-                    data-testid="menu-item-cost-input"
-                    type="number"
-                    :step="inputStep"
-                    min="0"
-                    class="w-full px-4 py-2.5 bg-ios-bg rounded-xl text-[14px] text-ios-text border-0 outline-none focus:ring-2 focus:ring-ios-primary/30 transition-all"
-                  />
-                </div>
-
-                <!-- Category -->
-                <div>
-                  <label
-                    for="menuview-field-5"
-                    class="block text-[13px] font-semibold text-ios-text mb-1.5"
-                  >
-                    {{ t("menu.form.category") }}
-                    <span class="text-ios-error ml-0.5">*</span>
-                  </label>
-                  <select
-                    id="menuview-field-5"
-                    v-model="menuItemForm.categoryId"
-                    data-testid="menu-item-category-select"
-                    required
-                    class="w-full px-4 py-2.5 bg-ios-bg rounded-xl text-[14px] text-ios-text border-0 outline-none focus:ring-2 focus:ring-ios-primary/30 transition-all"
-                  >
-                    <option value="">
-                      {{ t("menu.form.selectCategory") }}
-                    </option>
-                    <option
-                      v-for="category in categories"
-                      :key="category.id"
-                      :value="category.id"
-                    >
-                      {{ category.name }}
-                    </option>
-                  </select>
-                </div>
-
-                <!-- Catalog type -->
-                <div>
-                  <label
-                    for="menuview-field-6"
-                    class="block text-[13px] font-semibold text-ios-text mb-1.5"
-                  >
-                    類型
-                  </label>
-                  <select
-                    id="menuview-field-6"
-                    v-model="menuItemForm.catalogType"
-                    class="w-full px-4 py-2.5 bg-ios-bg rounded-xl text-[14px] text-ios-text border-0 outline-none focus:ring-2 focus:ring-ios-primary/30 transition-all"
-                  >
-                    <option value="menu_item">餐點</option>
-                    <option value="product">商品</option>
-                  </select>
-                </div>
-
-                <!-- Image upload -->
-                <div class="md:col-span-2" data-status="image-upload">
-                  <label
-                    class="block text-[13px] font-semibold text-ios-text mb-1.5"
-                  >
-                    {{ t("menu.form.image") }}
-                  </label>
-                  <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-                    <img
-                      v-if="currentImagePreview"
-                      :src="currentImagePreview"
-                      :alt="menuItemForm.name || t('menu.form.image')"
-                      class="h-20 w-20 rounded-2xl object-cover shadow-[0_2px_8px_rgba(0,0,0,0.04)]"
-                    />
-                    <div class="flex flex-wrap items-center gap-2.5">
-                      <input
-                        ref="imageFileInput"
-                        type="file"
-                        class="sr-only"
-                        accept="image/jpeg,image/png,image/webp,image/gif"
-                        data-testid="menu-item-image-input"
-                        @change="handleImageFileSelected"
-                      />
-                      <button
-                        type="button"
-                        class="rounded-full bg-primary-700 px-4 py-2 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(0,122,255,0.18)] transition-all duration-300 ease-out hover:bg-primary-700/90 disabled:opacity-60"
-                        :disabled="imageUploadState === 'uploading'"
-                        @click="imageFileInput?.click()"
-                      >
-                        {{
-                          currentImagePreview
-                            ? t("menu.upload.changeImage")
-                            : t("menu.upload.selectFile")
-                        }}
-                      </button>
-                      <span
-                        v-if="imageUploadState === 'uploading'"
-                        data-status="uploading"
-                        class="inline-flex items-center gap-2 rounded-full bg-ios-blue-soft px-3 py-1.5 text-[12px] font-semibold text-ios-primary"
-                      >
-                        <span
-                          class="h-3 w-3 animate-spin rounded-full border-2 border-ios-primary/25 border-t-ios-primary"
-                        />
-                        {{ t("menu.upload.uploading") }}
-                      </span>
-                      <span
-                        v-else-if="imageUploadState === 'success'"
-                        data-status="success"
-                        class="inline-flex items-center gap-1.5 rounded-full bg-ios-green-soft px-3 py-1.5 text-[12px] font-semibold text-ios-green-deep"
-                      >
-                        ✓ {{ t("menu.upload.uploaded") }}
-                      </span>
-                      <span
-                        v-else-if="imageUploadState === 'error'"
-                        data-status="error"
-                        class="inline-flex items-center gap-1.5 rounded-full bg-ios-red-soft px-3 py-1.5 text-[12px] font-semibold text-ios-red"
-                      >
-                        ✗ {{ t("menu.upload.failed") }}
-                      </span>
-                    </div>
-                  </div>
-                  <p
-                    v-if="imageUploadState === 'error' && imageUploadError"
-                    class="mt-2 text-[12px] text-ios-red"
-                  >
-                    {{ imageUploadError }}
-                  </p>
-                  <p v-else class="mt-2 text-[12px] text-ios-secondary">
-                    {{ t("menu.upload.photoHint") }}
-                  </p>
-                </div>
-
-                <!-- Description -->
-                <div class="md:col-span-2">
-                  <label
-                    for="menuview-field-7"
-                    class="block text-[13px] font-semibold text-ios-text mb-1.5"
-                  >
-                    {{ t("menu.form.description") }}
-                  </label>
-                  <textarea
-                    id="menuview-field-7"
-                    v-model="menuItemForm.description"
-                    rows="3"
-                    class="w-full px-4 py-2.5 bg-ios-bg rounded-xl text-[14px] text-ios-text border-0 outline-none focus:ring-2 focus:ring-ios-primary/30 transition-all resize-none"
-                  />
-                </div>
-
-                <!-- Product details -->
-                <div class="md:col-span-2 rounded-xl bg-ios-bg p-4">
-                  <h4 class="mb-3 text-[14px] font-bold text-ios-text">
-                    {{ t("menu.form.productDetails") }}
-                  </h4>
-                  <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <label class="text-[13px] font-semibold text-ios-text">
-                      {{ t("menu.form.spiceLevel") }}
-                      <input
-                        v-model.number="menuItemForm.spiceLevel"
-                        type="number"
-                        min="0"
-                        max="5"
-                        class="mt-1.5 w-full px-4 py-2.5 bg-white rounded-xl text-[14px] font-normal border-0 outline-none focus:ring-2 focus:ring-ios-primary/30"
-                      />
-                    </label>
-                    <label class="text-[13px] font-semibold text-ios-text">
-                      {{ t("menu.form.preparationTime") }}
-                      <input
-                        v-model.number="menuItemForm.preparationTime"
-                        type="number"
-                        min="1"
-                        class="mt-1.5 w-full px-4 py-2.5 bg-white rounded-xl text-[14px] font-normal border-0 outline-none focus:ring-2 focus:ring-ios-primary/30"
-                      />
-                    </label>
-                    <label class="text-[13px] font-semibold text-ios-text">
-                      {{ t("menu.form.calories") }}
-                      <input
-                        v-model.number="menuItemForm.calories"
-                        type="number"
-                        min="0"
-                        class="mt-1.5 w-full px-4 py-2.5 bg-white rounded-xl text-[14px] font-normal border-0 outline-none focus:ring-2 focus:ring-ios-primary/30"
-                      />
-                    </label>
-                    <label
-                      class="md:col-span-3 text-[13px] font-semibold text-ios-text"
-                    >
-                      {{ t("menu.form.ingredients") }}
-                      <input
-                        v-model="menuItemForm.ingredients"
-                        type="text"
-                        class="mt-1.5 w-full px-4 py-2.5 bg-white rounded-xl text-[14px] font-normal border-0 outline-none focus:ring-2 focus:ring-ios-primary/30"
-                      />
-                    </label>
-                    <label
-                      class="md:col-span-3 text-[13px] font-semibold text-ios-text"
-                    >
-                      {{ t("menu.form.tags") }}
-                      <input
-                        v-model="menuItemForm.tagsText"
-                        type="text"
-                        :placeholder="t('menu.form.tagsPlaceholder')"
-                        class="mt-1.5 w-full px-4 py-2.5 bg-white rounded-xl text-[14px] font-normal border-0 outline-none focus:ring-2 focus:ring-ios-primary/30"
-                      />
-                    </label>
-                    <label
-                      class="md:col-span-3 text-[13px] font-semibold text-ios-text"
-                    >
-                      {{ t("menu.form.keywords") }}
-                      <input
-                        v-model="menuItemForm.keywords"
-                        type="text"
-                        class="mt-1.5 w-full px-4 py-2.5 bg-white rounded-xl text-[14px] font-normal border-0 outline-none focus:ring-2 focus:ring-ios-primary/30"
-                      />
-                    </label>
-                  </div>
-                </div>
-
-                <!-- Dietary information -->
-                <div class="md:col-span-2 rounded-xl bg-ios-bg p-4">
-                  <h4 class="mb-3 text-[14px] font-bold text-ios-text">
-                    {{ t("menu.form.dietaryInfo") }}
-                  </h4>
-                  <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                    <label
-                      v-for="diet in dietaryFields"
-                      :key="diet.key"
-                      class="flex items-center gap-2 text-[13px] text-ios-text"
-                    >
-                      <input
-                        v-model="menuItemForm.dietaryInfo[diet.key]"
-                        type="checkbox"
-                        class="h-4 w-4 rounded border-ios-tertiary text-ios-primary focus:ring-ios-primary/30"
-                      />
-                      {{ t(diet.label) }}
-                    </label>
-                  </div>
-                  <label
-                    class="mt-3 block text-[13px] font-semibold text-ios-text"
-                  >
-                    {{ t("menu.form.allergens") }}
-                    <input
-                      v-model="menuItemForm.allergensText"
-                      type="text"
-                      :placeholder="t('menu.form.allergensPlaceholder')"
-                      class="mt-1.5 w-full px-4 py-2.5 bg-white rounded-xl text-[14px] font-normal border-0 outline-none focus:ring-2 focus:ring-ios-primary/30"
-                    />
-                  </label>
-                </div>
-
-                <!-- Customization options -->
-                <div class="md:col-span-2 rounded-xl bg-ios-bg p-4">
-                  <div
-                    class="ui-toolbar mb-3 flex flex-wrap items-center justify-between gap-2"
-                  >
-                    <h4 class="text-[14px] font-bold text-ios-text">
-                      {{ t("menu.form.options") }}
-                    </h4>
-                    <div
-                      v-if="optionSourceItems.length && !usesSharedOptionGroups"
-                      class="flex items-center gap-2"
-                    >
-                      <select
-                        v-model="optionSourceId"
-                        data-testid="option-source-select"
-                        class="rounded-full bg-white px-3 py-1.5 text-[12px] text-ios-text outline-none focus:ring-2 focus:ring-ios-primary/30"
-                      >
-                        <option value="">
-                          {{ t("menu.form.copyOptionsFrom") }}
-                        </option>
-                        <option
-                          v-for="source in optionSourceItems"
-                          :key="source.id"
-                          :value="source.id"
-                        >
-                          {{ source.name }}
-                        </option>
-                      </select>
-                      <button
-                        type="button"
-                        data-testid="copy-options"
-                        :disabled="optionSourceId === ''"
-                        class="rounded-full bg-ios-primary/10 px-3 py-1.5 text-[12px] font-semibold text-ios-primary disabled:opacity-40"
-                        @click="applyOptionsFromSource"
-                      >
-                        {{ t("menu.form.copyOptionsApply") }}
-                      </button>
-                    </div>
-                  </div>
-                  <MenuItemOptionGroups
-                    v-if="usesSharedOptionGroups"
-                    v-model="itemOptionGroups"
-                    :library="optionGroupLibrary"
-                  />
-                  <div v-else class="space-y-4">
-                    <div v-if="editingMenuItem" class="rounded-xl bg-white p-3">
-                      <p class="text-[12px] text-ios-secondary">
-                        {{ t("menu.form.switchToSharedHint") }}
-                      </p>
-                      <button
-                        type="button"
-                        data-testid="switch-to-shared-groups"
-                        class="mt-2 rounded-full bg-ios-primary/10 px-3 py-1.5 text-[12px] font-semibold text-ios-primary"
-                        @click="switchToSharedOptionGroups"
-                      >
-                        {{ t("menu.form.switchToShared") }}
-                      </button>
-                    </div>
-                    <section class="rounded-xl bg-white p-3">
-                      <div
-                        class="ui-toolbar mb-3 flex items-center justify-between gap-3"
-                      >
-                        <h5 class="text-[13px] font-semibold text-ios-text">
-                          {{ t("menu.form.optionSizes") }}
-                        </h5>
-                        <button
-                          type="button"
-                          data-testid="add-size-option"
-                          class="rounded-full bg-ios-bg px-3 py-1.5 text-[12px] font-semibold text-ios-text hover:bg-ios-separator"
-                          @click="addSizeOption"
-                        >
-                          {{ t("common.add") }}
-                        </button>
-                      </div>
-                      <div
-                        v-for="(size, index) in menuItemForm.sizes"
-                        :key="size.id"
-                        class="mb-2 grid grid-cols-1 gap-2 last:mb-0 sm:grid-cols-[1fr_120px_auto_auto] sm:items-center"
-                      >
-                        <label :for="`size-name-${size.id}`" class="admin-field"
-                          ><span>{{ t("menu.form.optionName") }}</span
-                          ><input
-                            :id="`size-name-${size.id}`"
-                            v-model="size.name"
-                            type="text"
-                            :placeholder="t('menu.form.optionName')"
-                            class="rounded-xl bg-ios-bg px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ios-primary/30"
-                        /></label>
-                        <label
-                          :for="`size-price-${size.id}`"
-                          class="admin-field"
-                          ><span>{{ t("menu.form.price") }}</span
-                          ><input
-                            :id="`size-price-${size.id}`"
-                            v-model.number="size.priceAdjustment"
-                            type="number"
-                            :step="inputStep"
-                            class="rounded-xl bg-ios-bg px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ios-primary/30"
-                        /></label>
-                        <label
-                          class="flex items-center gap-1.5 text-[12px] text-ios-text"
-                        >
-                          <input
-                            v-model="size.isDefault"
-                            type="checkbox"
-                            class="h-4 w-4 rounded border-ios-tertiary text-ios-primary focus:ring-ios-primary/30"
-                          />
-                          {{ t("menu.form.defaultOption") }}
-                        </label>
-                        <div class="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            :data-testid="`move-size-up-${index}`"
-                            :aria-label="t('menu.form.moveUp')"
-                            :disabled="index === 0"
-                            class="rounded-full bg-ios-bg px-2.5 py-1.5 text-[12px] font-semibold text-ios-text disabled:opacity-30"
-                            @click="moveSizeOption(index, -1)"
-                          >
-                            ↑
-                          </button>
-                          <button
-                            type="button"
-                            :data-testid="`move-size-down-${index}`"
-                            :aria-label="t('menu.form.moveDown')"
-                            :disabled="index === menuItemForm.sizes.length - 1"
-                            class="rounded-full bg-ios-bg px-2.5 py-1.5 text-[12px] font-semibold text-ios-text disabled:opacity-30"
-                            @click="moveSizeOption(index, 1)"
-                          >
-                            ↓
-                          </button>
-                          <button
-                            type="button"
-                            class="rounded-full bg-ios-red-soft px-3 py-1.5 text-[12px] font-semibold text-ios-error"
-                            @click="removeSizeOption(index)"
-                          >
-                            {{ t("common.delete") }}
-                          </button>
-                        </div>
-                      </div>
-                    </section>
-
-                    <section class="rounded-xl bg-white p-3">
-                      <div
-                        class="ui-toolbar mb-3 flex items-center justify-between gap-3"
-                      >
-                        <h5 class="text-[13px] font-semibold text-ios-text">
-                          {{ t("menu.form.optionAddOns") }}
-                        </h5>
-                        <button
-                          type="button"
-                          data-testid="add-addon-option"
-                          class="rounded-full bg-ios-bg px-3 py-1.5 text-[12px] font-semibold text-ios-text hover:bg-ios-separator"
-                          @click="addAddOnOption"
-                        >
-                          {{ t("common.add") }}
-                        </button>
-                      </div>
-                      <div
-                        v-for="(addOn, index) in menuItemForm.addOns"
-                        :key="addOn.id"
-                        class="mb-2 grid grid-cols-1 gap-2 last:mb-0 sm:grid-cols-[1fr_120px_120px_auto_auto] sm:items-center"
-                      >
-                        <label
-                          :for="`addon-name-${addOn.id}`"
-                          class="admin-field"
-                          ><span>{{ t("menu.form.optionName") }}</span
-                          ><input
-                            :id="`addon-name-${addOn.id}`"
-                            v-model="addOn.name"
-                            type="text"
-                            :placeholder="t('menu.form.optionName')"
-                            class="rounded-xl bg-ios-bg px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ios-primary/30"
-                        /></label>
-                        <label
-                          :for="`addon-price-${addOn.id}`"
-                          class="admin-field"
-                          ><span>{{ t("menu.form.price") }}</span
-                          ><input
-                            :id="`addon-price-${addOn.id}`"
-                            v-model.number="addOn.price"
-                            type="number"
-                            :step="inputStep"
-                            min="0"
-                            class="rounded-xl bg-ios-bg px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ios-primary/30"
-                        /></label>
-                        <label
-                          :for="`addon-max-${addOn.id}`"
-                          class="admin-field"
-                          ><span>{{ t("menu.form.optionMaxQuantity") }}</span
-                          ><input
-                            :id="`addon-max-${addOn.id}`"
-                            v-model.number="addOn.maxQuantity"
-                            :data-testid="`addon-max-quantity-${index}`"
-                            :placeholder="t('menu.form.optionMaxQuantity')"
-                            :title="t('menu.form.optionMaxQuantity')"
-                            type="number"
-                            min="1"
-                            step="1"
-                            class="rounded-xl bg-ios-bg px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ios-primary/30"
-                        /></label>
-                        <label
-                          class="flex items-center gap-1.5 text-[12px] text-ios-text"
-                        >
-                          <input
-                            v-model="addOn.available"
-                            type="checkbox"
-                            class="h-4 w-4 rounded border-ios-tertiary text-ios-primary focus:ring-ios-primary/30"
-                          />
-                          {{ t("menu.form.isAvailable") }}
-                        </label>
-                        <div class="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            :data-testid="`move-addon-up-${index}`"
-                            :aria-label="t('menu.form.moveUp')"
-                            :disabled="index === 0"
-                            class="rounded-full bg-ios-bg px-2.5 py-1.5 text-[12px] font-semibold text-ios-text disabled:opacity-30"
-                            @click="moveAddOnOption(index, -1)"
-                          >
-                            ↑
-                          </button>
-                          <button
-                            type="button"
-                            :data-testid="`move-addon-down-${index}`"
-                            :aria-label="t('menu.form.moveDown')"
-                            :disabled="index === menuItemForm.addOns.length - 1"
-                            class="rounded-full bg-ios-bg px-2.5 py-1.5 text-[12px] font-semibold text-ios-text disabled:opacity-30"
-                            @click="moveAddOnOption(index, 1)"
-                          >
-                            ↓
-                          </button>
-                          <button
-                            type="button"
-                            class="rounded-full bg-ios-red-soft px-3 py-1.5 text-[12px] font-semibold text-ios-error"
-                            @click="removeAddOnOption(index)"
-                          >
-                            {{ t("common.delete") }}
-                          </button>
-                        </div>
-                      </div>
-                    </section>
-
-                    <section class="rounded-xl bg-white p-3">
-                      <div
-                        class="ui-toolbar mb-3 flex items-center justify-between gap-3"
-                      >
-                        <h5 class="text-[13px] font-semibold text-ios-text">
-                          {{ t("menu.form.optionGroups") }}
-                        </h5>
-                        <button
-                          type="button"
-                          data-testid="add-customization-group"
-                          class="rounded-full bg-ios-bg px-3 py-1.5 text-[12px] font-semibold text-ios-text hover:bg-ios-separator"
-                          @click="addCustomizationGroup"
-                        >
-                          {{ t("common.add") }}
-                        </button>
-                      </div>
-                      <div
-                        v-for="(
-                          group, groupIndex
-                        ) in menuItemForm.customizations"
-                        :key="group.id"
-                        class="mb-3 rounded-xl bg-ios-bg p-3 last:mb-0"
-                      >
-                        <div
-                          class="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_120px_120px_auto_auto] sm:items-center"
-                        >
-                          <label
-                            :for="`group-name-${group.id}`"
-                            class="admin-field"
-                            ><span>{{ t("menu.form.optionGroupName") }}</span
-                            ><input
-                              :id="`group-name-${group.id}`"
-                              v-model="group.name"
-                              type="text"
-                              :placeholder="t('menu.form.optionGroupName')"
-                              class="rounded-xl bg-white px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ios-primary/30"
-                          /></label>
-                          <label
-                            :for="`group-type-${group.id}`"
-                            class="admin-field"
-                            ><span>{{ t("optionGroups.typeLabel") }}</span
-                            ><select
-                              :id="`group-type-${group.id}`"
-                              v-model="group.type"
-                              class="rounded-xl bg-white px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ios-primary/30"
-                            >
-                              <option value="single">
-                                {{ t("menu.form.singleChoice") }}
-                              </option>
-                              <option value="multiple">
-                                {{ t("menu.form.multipleChoice") }}
-                              </option>
-                            </select></label
-                          >
-                          <label
-                            v-if="group.type === 'multiple'"
-                            :for="`group-max-${group.id}`"
-                            class="admin-field"
-                            ><span>{{
-                              t("menu.form.optionMaxSelections")
-                            }}</span
-                            ><input
-                              :id="`group-max-${group.id}`"
-                              v-model.number="group.maxSelections"
-                              :data-testid="`group-max-selections-${groupIndex}`"
-                              :placeholder="t('menu.form.optionMaxSelections')"
-                              :title="t('menu.form.optionMaxSelections')"
-                              type="number"
-                              min="1"
-                              step="1"
-                              class="rounded-xl bg-white px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ios-primary/30"
-                          /></label>
-                          <span v-else />
-
-                          <label
-                            class="flex items-center gap-1.5 text-[12px] text-ios-text"
-                          >
-                            <input
-                              v-model="group.required"
-                              type="checkbox"
-                              class="h-4 w-4 rounded border-ios-tertiary text-ios-primary focus:ring-ios-primary/30"
-                            />
-                            {{ t("menu.form.requiredOption") }}
-                          </label>
-                          <div class="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              :data-testid="`move-group-up-${groupIndex}`"
-                              :aria-label="t('menu.form.moveUp')"
-                              :disabled="groupIndex === 0"
-                              class="rounded-full bg-white px-2.5 py-1.5 text-[12px] font-semibold text-ios-text disabled:opacity-30"
-                              @click="moveCustomizationGroup(groupIndex, -1)"
-                            >
-                              ↑
-                            </button>
-                            <button
-                              type="button"
-                              :data-testid="`move-group-down-${groupIndex}`"
-                              :aria-label="t('menu.form.moveDown')"
-                              :disabled="
-                                groupIndex ===
-                                menuItemForm.customizations.length - 1
-                              "
-                              class="rounded-full bg-white px-2.5 py-1.5 text-[12px] font-semibold text-ios-text disabled:opacity-30"
-                              @click="moveCustomizationGroup(groupIndex, 1)"
-                            >
-                              ↓
-                            </button>
-                            <button
-                              type="button"
-                              class="rounded-full bg-ios-red-soft px-3 py-1.5 text-[12px] font-semibold text-ios-error"
-                              @click="removeCustomizationGroup(groupIndex)"
-                            >
-                              {{ t("common.delete") }}
-                            </button>
-                          </div>
-                        </div>
-                        <div class="mt-2 space-y-2">
-                          <div
-                            v-for="(choice, choiceIndex) in group.choices"
-                            :key="choice.id"
-                            class="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_120px_auto_auto] sm:items-center"
-                          >
-                            <label
-                              :for="`choice-name-${group.id}-${choice.id}`"
-                              class="admin-field"
-                              ><span>{{ t("menu.form.optionChoiceName") }}</span
-                              ><input
-                                :id="`choice-name-${group.id}-${choice.id}`"
-                                v-model="choice.name"
-                                type="text"
-                                :placeholder="t('menu.form.optionChoiceName')"
-                                class="rounded-xl bg-white px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ios-primary/30"
-                            /></label>
-                            <label
-                              :for="`choice-price-${group.id}-${choice.id}`"
-                              class="admin-field"
-                              ><span>{{ t("menu.form.price") }}</span
-                              ><input
-                                :id="`choice-price-${group.id}-${choice.id}`"
-                                v-model.number="choice.priceAdjustment"
-                                type="number"
-                                :step="inputStep"
-                                class="rounded-xl bg-white px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ios-primary/30"
-                            /></label>
-                            <label
-                              class="flex items-center gap-1.5 text-[12px] text-ios-text"
-                            >
-                              <input
-                                v-model="choice.isDefault"
-                                type="checkbox"
-                                class="h-4 w-4 rounded border-ios-tertiary text-ios-primary focus:ring-ios-primary/30"
-                              />
-                              {{ t("menu.form.defaultOption") }}
-                            </label>
-                            <div class="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                :data-testid="`move-choice-up-${groupIndex}-${choiceIndex}`"
-                                :aria-label="t('menu.form.moveUp')"
-                                :disabled="choiceIndex === 0"
-                                class="rounded-full bg-ios-bg px-2.5 py-1.5 text-[12px] font-semibold text-ios-text disabled:opacity-30"
-                                @click="
-                                  moveCustomizationChoice(
-                                    groupIndex,
-                                    choiceIndex,
-                                    -1,
-                                  )
-                                "
-                              >
-                                ↑
-                              </button>
-                              <button
-                                type="button"
-                                :data-testid="`move-choice-down-${groupIndex}-${choiceIndex}`"
-                                :aria-label="t('menu.form.moveDown')"
-                                :disabled="
-                                  choiceIndex === group.choices.length - 1
-                                "
-                                class="rounded-full bg-ios-bg px-2.5 py-1.5 text-[12px] font-semibold text-ios-text disabled:opacity-30"
-                                @click="
-                                  moveCustomizationChoice(
-                                    groupIndex,
-                                    choiceIndex,
-                                    1,
-                                  )
-                                "
-                              >
-                                ↓
-                              </button>
-                              <button
-                                type="button"
-                                class="rounded-full bg-ios-red-soft px-3 py-1.5 text-[12px] font-semibold text-ios-error"
-                                @click="
-                                  removeCustomizationChoice(
-                                    groupIndex,
-                                    choiceIndex,
-                                  )
-                                "
-                              >
-                                {{ t("common.delete") }}
-                              </button>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            class="rounded-full bg-ios-bg px-3 py-1.5 text-[12px] font-semibold text-ios-text hover:bg-ios-separator"
-                            @click="addCustomizationChoice(groupIndex)"
-                          >
-                            {{ t("menu.form.addChoice") }}
-                          </button>
-                        </div>
-                      </div>
-                    </section>
-                  </div>
-                  <p
-                    v-if="optionsError"
-                    class="mt-1.5 text-[12px] text-ios-error"
-                  >
-                    {{ optionsError }}
-                  </p>
-                </div>
-
-                <!-- Sort order -->
-                <div>
-                  <label
-                    for="menuview-field-8"
-                    class="block text-[13px] font-semibold text-ios-text mb-1.5"
-                  >
-                    {{ t("menu.form.sortOrder") }}
-                  </label>
-                  <input
-                    id="menuview-field-8"
-                    v-model.number="menuItemForm.sortOrder"
-                    type="number"
-                    min="0"
-                    class="w-full px-4 py-2.5 bg-ios-bg rounded-xl text-[14px] text-ios-text border-0 outline-none focus:ring-2 focus:ring-ios-primary/30 transition-all"
-                  />
-                </div>
-
-                <!-- Inventory -->
-                <div class="md:col-span-2 rounded-xl bg-ios-bg p-4">
-                  <h4 class="mb-3 text-[14px] font-bold text-ios-text">
-                    {{ t("menu.form.inventory") }}
-                  </h4>
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <label class="text-[13px] font-semibold text-ios-text">
-                      {{ t("menu.form.inventoryCount") }}
-                      <input
-                        v-model.number="menuItemForm.inventoryCount"
-                        data-testid="inventory-count-input"
-                        type="number"
-                        min="0"
-                        class="mt-1.5 w-full px-4 py-2.5 bg-white rounded-xl text-[14px] font-normal border-0 outline-none focus:ring-2 focus:ring-ios-primary/30"
-                      />
-                    </label>
-                    <label class="text-[13px] font-semibold text-ios-text">
-                      {{ t("menu.form.minInventoryAlert") }}
-                      <input
-                        v-model.number="menuItemForm.minInventoryAlert"
-                        data-testid="min-inventory-alert-input"
-                        type="number"
-                        min="0"
-                        class="mt-1.5 w-full px-4 py-2.5 bg-white rounded-xl text-[14px] font-normal border-0 outline-none focus:ring-2 focus:ring-ios-primary/30"
-                      />
-                    </label>
-                  </div>
-                </div>
-
-                <!-- Checkboxes -->
-                <div class="flex items-center gap-5">
-                  <label class="flex items-center gap-2 cursor-pointer">
-                    <input
-                      v-model="menuItemForm.isFeatured"
-                      type="checkbox"
-                      class="w-4 h-4 rounded border-ios-tertiary text-ios-primary focus:ring-ios-primary/30"
-                    />
-                    <span class="text-[13px] text-ios-text">{{
-                      t("menu.form.featuredItem")
-                    }}</span>
-                  </label>
-                  <label class="flex items-center gap-2 cursor-pointer">
-                    <input
-                      v-model="menuItemForm.isAvailable"
-                      type="checkbox"
-                      class="w-4 h-4 rounded border-ios-tertiary text-ios-primary focus:ring-ios-primary/30"
-                    />
-                    <span class="text-[13px] text-ios-text">{{
-                      t("menu.form.isAvailable")
-                    }}</span>
-                  </label>
-                </div>
-              </div>
-
-              <!-- Modal actions -->
-              <div
-                class="ui-toolbar flex justify-end gap-2.5 mt-6 pt-5 border-t border-black/[0.06]"
-              >
+            <div class="space-y-3 py-4">
+              <div class="flex items-center justify-between gap-3">
+                <h4 class="text-sm font-semibold">
+                  {{ t("menu.form.optionSizes") }}
+                </h4>
                 <button
                   type="button"
-                  class="px-5 py-2.5 text-[14px] font-semibold text-ios-text bg-ios-bg rounded-full hover:bg-ios-separator transition-colors"
-                  @click="closeMenuItemModal"
+                  data-testid="add-size-option"
+                  class="btn-ghost btn-sm"
+                  @click="addSizeOption"
                 >
-                  {{ t("common.cancel") }}
-                </button>
-                <button
-                  type="submit"
-                  data-testid="menu-item-submit"
-                  :disabled="isSavingMenuItem"
-                  :aria-busy="isSavingMenuItem"
-                  class="px-5 py-2.5 text-[14px] font-semibold text-white bg-primary-700 rounded-full hover:bg-primary-700/90 transition-colors shadow-[0_2px_8px_rgba(0,122,255,0.25)] disabled:opacity-60"
-                >
-                  {{
-                    isSavingMenuItem
-                      ? t("common.saving")
-                      : editingMenuItem
-                        ? t("menu.form.update")
-                        : t("menu.form.add")
-                  }}
+                  <PlusIcon class="h-4 w-4" aria-hidden="true" />
+                  {{ t("common.add") }}
                 </button>
               </div>
-            </form>
+              <div
+                v-for="(size, index) in menuItemForm.sizes"
+                :key="size.id"
+                class="flex flex-wrap items-end gap-2"
+              >
+                <label
+                  :for="`size-name-${size.id}`"
+                  class="label min-w-40 flex-1"
+                >
+                  {{ t("menu.form.optionName") }}
+                  <input
+                    :id="`size-name-${size.id}`"
+                    v-model="size.name"
+                    type="text"
+                    class="mt-1.5 w-full"
+                  />
+                </label>
+                <label :for="`size-price-${size.id}`" class="label w-28">
+                  {{ t("menu.form.price") }}
+                  <input
+                    :id="`size-price-${size.id}`"
+                    v-model.number="size.priceAdjustment"
+                    type="number"
+                    :step="inputStep"
+                    class="mt-1.5 w-full"
+                  />
+                </label>
+                <label class="flex min-h-11 items-center gap-2 text-sm">
+                  <input
+                    v-model="size.isDefault"
+                    type="checkbox"
+                    role="switch"
+                    class="ui-switch"
+                  />
+                  {{ t("menu.form.defaultOption") }}
+                </label>
+                <RowActions
+                  :index="index"
+                  :length="menuItemForm.sizes.length"
+                  :up-testid="`move-size-up-${index}`"
+                  :down-testid="`move-size-down-${index}`"
+                  @move="moveSizeOption(index, $event)"
+                  @remove="removeSizeOption(index)"
+                />
+              </div>
+            </div>
+
+            <div class="space-y-3 py-4">
+              <div class="flex items-center justify-between gap-3">
+                <h4 class="text-sm font-semibold">
+                  {{ t("menu.form.optionAddOns") }}
+                </h4>
+                <button
+                  type="button"
+                  data-testid="add-addon-option"
+                  class="btn-ghost btn-sm"
+                  @click="addAddOnOption"
+                >
+                  <PlusIcon class="h-4 w-4" aria-hidden="true" />
+                  {{ t("common.add") }}
+                </button>
+              </div>
+              <div
+                v-for="(addOn, index) in menuItemForm.addOns"
+                :key="addOn.id"
+                class="flex flex-wrap items-end gap-2"
+              >
+                <label
+                  :for="`addon-name-${addOn.id}`"
+                  class="label min-w-40 flex-1"
+                >
+                  {{ t("menu.form.optionName") }}
+                  <input
+                    :id="`addon-name-${addOn.id}`"
+                    v-model="addOn.name"
+                    type="text"
+                    class="mt-1.5 w-full"
+                  />
+                </label>
+                <label :for="`addon-price-${addOn.id}`" class="label w-28">
+                  {{ t("menu.form.price") }}
+                  <input
+                    :id="`addon-price-${addOn.id}`"
+                    v-model.number="addOn.price"
+                    type="number"
+                    :step="inputStep"
+                    min="0"
+                    class="mt-1.5 w-full"
+                  />
+                </label>
+                <label :for="`addon-max-${addOn.id}`" class="label w-28">
+                  {{ t("menu.form.optionMaxQuantity") }}
+                  <input
+                    :id="`addon-max-${addOn.id}`"
+                    v-model.number="addOn.maxQuantity"
+                    :data-testid="`addon-max-quantity-${index}`"
+                    type="number"
+                    min="1"
+                    step="1"
+                    class="mt-1.5 w-full"
+                  />
+                </label>
+                <label class="flex min-h-11 items-center gap-2 text-sm">
+                  <input
+                    v-model="addOn.available"
+                    type="checkbox"
+                    role="switch"
+                    class="ui-switch"
+                  />
+                  {{ t("menu.form.isAvailable") }}
+                </label>
+                <RowActions
+                  :index="index"
+                  :length="menuItemForm.addOns.length"
+                  :up-testid="`move-addon-up-${index}`"
+                  :down-testid="`move-addon-down-${index}`"
+                  @move="moveAddOnOption(index, $event)"
+                  @remove="removeAddOnOption(index)"
+                />
+              </div>
+            </div>
+
+            <div class="space-y-3 pt-4">
+              <div class="flex items-center justify-between gap-3">
+                <h4 class="text-sm font-semibold">
+                  {{ t("menu.form.optionGroups") }}
+                </h4>
+                <button
+                  type="button"
+                  data-testid="add-customization-group"
+                  class="btn-ghost btn-sm"
+                  @click="addCustomizationGroup"
+                >
+                  <PlusIcon class="h-4 w-4" aria-hidden="true" />
+                  {{ t("common.add") }}
+                </button>
+              </div>
+              <div
+                v-for="(group, groupIndex) in menuItemForm.customizations"
+                :key="group.id"
+                class="space-y-3 pb-3"
+              >
+                <div class="flex flex-wrap items-end gap-2">
+                  <label
+                    :for="`group-name-${group.id}`"
+                    class="label min-w-40 flex-1"
+                  >
+                    {{ t("menu.form.optionGroupName") }}
+                    <input
+                      :id="`group-name-${group.id}`"
+                      v-model="group.name"
+                      type="text"
+                      class="mt-1.5 w-full"
+                    />
+                  </label>
+                  <label :for="`group-type-${group.id}`" class="label w-32">
+                    {{ t("optionGroups.typeLabel") }}
+                    <select
+                      :id="`group-type-${group.id}`"
+                      v-model="group.type"
+                      class="mt-1.5 w-full"
+                    >
+                      <option value="single">
+                        {{ t("menu.form.singleChoice") }}
+                      </option>
+                      <option value="multiple">
+                        {{ t("menu.form.multipleChoice") }}
+                      </option>
+                    </select>
+                  </label>
+                  <label
+                    v-if="group.type === 'multiple'"
+                    :for="`group-max-${group.id}`"
+                    class="label w-28"
+                  >
+                    {{ t("menu.form.optionMaxSelections") }}
+                    <input
+                      :id="`group-max-${group.id}`"
+                      v-model.number="group.maxSelections"
+                      :data-testid="`group-max-selections-${groupIndex}`"
+                      type="number"
+                      min="1"
+                      step="1"
+                      class="mt-1.5 w-full"
+                    />
+                  </label>
+                  <label class="flex min-h-11 items-center gap-2 text-sm">
+                    <input
+                      v-model="group.required"
+                      type="checkbox"
+                      role="switch"
+                      class="ui-switch"
+                    />
+                    {{ t("menu.form.requiredOption") }}
+                  </label>
+                  <RowActions
+                    :index="groupIndex"
+                    :length="menuItemForm.customizations.length"
+                    :up-testid="`move-group-up-${groupIndex}`"
+                    :down-testid="`move-group-down-${groupIndex}`"
+                    @move="moveCustomizationGroup(groupIndex, $event)"
+                    @remove="removeCustomizationGroup(groupIndex)"
+                  />
+                </div>
+                <!-- Indented: these belong to the group above. -->
+                <div class="space-y-2 ps-4 sm:ps-6">
+                  <div
+                    v-for="(choice, choiceIndex) in group.choices"
+                    :key="choice.id"
+                    class="flex flex-wrap items-end gap-2"
+                  >
+                    <label
+                      :for="`choice-name-${group.id}-${choice.id}`"
+                      class="label min-w-40 flex-1"
+                    >
+                      {{ t("menu.form.optionChoiceName") }}
+                      <input
+                        :id="`choice-name-${group.id}-${choice.id}`"
+                        v-model="choice.name"
+                        type="text"
+                        class="mt-1.5 w-full"
+                      />
+                    </label>
+                    <label
+                      :for="`choice-price-${group.id}-${choice.id}`"
+                      class="label w-28"
+                    >
+                      {{ t("menu.form.price") }}
+                      <input
+                        :id="`choice-price-${group.id}-${choice.id}`"
+                        v-model.number="choice.priceAdjustment"
+                        type="number"
+                        :step="inputStep"
+                        class="mt-1.5 w-full"
+                      />
+                    </label>
+                    <label class="flex min-h-11 items-center gap-2 text-sm">
+                      <input
+                        v-model="choice.isDefault"
+                        type="checkbox"
+                        role="switch"
+                        class="ui-switch"
+                      />
+                      {{ t("menu.form.defaultOption") }}
+                    </label>
+                    <RowActions
+                      :index="choiceIndex"
+                      :length="group.choices.length"
+                      :up-testid="`move-choice-up-${groupIndex}-${choiceIndex}`"
+                      :down-testid="`move-choice-down-${groupIndex}-${choiceIndex}`"
+                      @move="
+                        moveCustomizationChoice(groupIndex, choiceIndex, $event)
+                      "
+                      @remove="
+                        removeCustomizationChoice(groupIndex, choiceIndex)
+                      "
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    class="btn-ghost btn-sm"
+                    @click="addCustomizationChoice(groupIndex)"
+                  >
+                    <PlusIcon class="h-4 w-4" aria-hidden="true" />
+                    {{ t("menu.form.addChoice") }}
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
+        </section>
+
+        <details>
+          <summary class="cursor-pointer py-2 text-base font-semibold">
+            {{ t("menu.form.sections.more") }}
+          </summary>
+          <div class="space-y-4 pt-3">
+            <label class="flex items-center justify-between gap-4 text-sm">
+              {{ t("menu.form.featuredItem") }}
+              <input
+                v-model="menuItemForm.isFeatured"
+                type="checkbox"
+                role="switch"
+                class="ui-switch"
+              />
+            </label>
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label class="label" for="menuview-field-6">
+                  {{ t("menu.form.catalogType") }}
+                </label>
+                <select
+                  id="menuview-field-6"
+                  v-model="menuItemForm.catalogType"
+                  class="w-full"
+                >
+                  <option value="menu_item">
+                    {{ t("menu.form.typeDish") }}
+                  </option>
+                  <option value="product">
+                    {{ t("menu.form.typeProduct") }}
+                  </option>
+                </select>
+              </div>
+              <div>
+                <label class="label" for="menuview-field-8">
+                  {{ t("menu.form.sortOrder") }}
+                </label>
+                <input
+                  id="menuview-field-8"
+                  v-model.number="menuItemForm.sortOrder"
+                  type="number"
+                  min="0"
+                  class="w-full"
+                />
+              </div>
+              <label class="label">
+                {{ t("menu.form.spiceLevel") }}
+                <input
+                  v-model.number="menuItemForm.spiceLevel"
+                  type="number"
+                  min="0"
+                  max="5"
+                  class="mt-1.5 w-full"
+                />
+              </label>
+              <label class="label">
+                {{ t("menu.form.preparationTime") }}
+                <input
+                  v-model.number="menuItemForm.preparationTime"
+                  type="number"
+                  min="1"
+                  class="mt-1.5 w-full"
+                />
+              </label>
+              <label class="label">
+                {{ t("menu.form.calories") }}
+                <input
+                  v-model.number="menuItemForm.calories"
+                  type="number"
+                  min="0"
+                  class="mt-1.5 w-full"
+                />
+              </label>
+              <label class="label">
+                {{ t("menu.form.ingredients") }}
+                <input
+                  v-model="menuItemForm.ingredients"
+                  type="text"
+                  class="mt-1.5 w-full"
+                />
+              </label>
+              <label class="label">
+                {{ t("menu.form.tags") }}
+                <input
+                  v-model="menuItemForm.tagsText"
+                  type="text"
+                  :placeholder="t('menu.form.tagsPlaceholder')"
+                  class="mt-1.5 w-full"
+                />
+              </label>
+              <label class="label">
+                {{ t("menu.form.keywords") }}
+                <input
+                  v-model="menuItemForm.keywords"
+                  type="text"
+                  class="mt-1.5 w-full"
+                />
+              </label>
+            </div>
+            <fieldset>
+              <legend class="label">{{ t("menu.form.dietaryInfo") }}</legend>
+              <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <label
+                  v-for="diet in dietaryFields"
+                  :key="diet.key"
+                  class="flex items-center gap-2 text-sm"
+                >
+                  <input
+                    v-model="menuItemForm.dietaryInfo[diet.key]"
+                    type="checkbox"
+                  />
+                  {{ t(diet.label) }}
+                </label>
+              </div>
+            </fieldset>
+            <label class="label">
+              {{ t("menu.form.allergens") }}
+              <input
+                v-model="menuItemForm.allergensText"
+                type="text"
+                :placeholder="t('menu.form.allergensPlaceholder')"
+                class="mt-1.5 w-full"
+              />
+            </label>
+          </div>
+        </details>
       </div>
-    </div>
+
+      <template #footer>
+        <button
+          type="button"
+          data-testid="menu-item-cancel"
+          class="btn-secondary"
+          @click="requestCloseMenuItemModal"
+        >
+          {{ t("common.cancel") }}
+        </button>
+        <button
+          type="submit"
+          data-testid="menu-item-submit"
+          :disabled="isSavingMenuItem || imageUploadState === 'uploading'"
+          :aria-busy="isSavingMenuItem"
+          class="btn-primary"
+        >
+          {{
+            isSavingMenuItem
+              ? t("common.saving")
+              : editingMenuItem
+                ? t("menu.form.update")
+                : t("menu.form.add")
+          }}
+        </button>
+      </template>
+    </AppDialog>
   </div>
 </template>
 
@@ -1608,10 +1339,17 @@ import {
   PlusIcon,
   MagnifyingGlassIcon,
   CakeIcon,
-  ExclamationTriangleIcon,
+  PhotoIcon,
   TableCellsIcon,
   TrashIcon,
 } from "@heroicons/vue/24/outline";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
+import { useToast } from "vue-toastification";
+import RowActions from "@/components/menu/RowActions.vue";
+import { isOrderable } from "@/components/menu/availability";
+import { useDiscardGuard } from "@/components/menu/discardGuard";
 import {
   buildMenuItemImportTemplate,
   parseMenuItemImport,
@@ -1656,13 +1394,16 @@ type CustomizationGroupForm = {
 
 const { t } = useI18n();
 const isCompact = useIsCompactViewport();
-const { inputStep, currencyCode, formatPrice } = useCurrency();
+const { inputStep, currencyCode, currencySymbol, formatPrice } = useCurrency();
+const toast = useToast();
+const { confirm } = useConfirmModal();
 const route = useRoute();
 const router = useRouter();
 const {
   categories,
   menuItems,
   isLoading,
+  loadFailed,
   selectedCategoryId,
   filteredItemsByCategory,
   getCategoryName,
@@ -1943,6 +1684,8 @@ const buildMenuItemForm = (item: MenuItemData): MenuItemFormState => ({
   updatedAt: item.updatedAt,
 });
 const optionsError = ref("");
+const optionsErrorBox = ref<HTMLElement>();
+const conflictBox = ref<HTMLElement>();
 const dietaryFields = [
   { key: "vegetarian", label: "menu.form.vegetarian" },
   { key: "vegan", label: "menu.form.vegan" },
@@ -1955,16 +1698,6 @@ const dietaryFields = [
   { key: "localSource", label: "menu.form.localSource" },
 ] as const;
 
-// ── Status filter options ──
-const statusFilters = computed(() => [
-  { value: "all" as const, label: t("menu.itemsHeader.filterAll") },
-  { value: "available" as const, label: t("menu.itemsHeader.filterAvailable") },
-  {
-    value: "unavailable" as const,
-    label: t("menu.itemsHeader.filterUnavailable"),
-  },
-]);
-
 // ── Computed ──
 const currentCategoryName = computed(() => {
   if (selectedCategoryId.value === null)
@@ -1972,6 +1705,20 @@ const currentCategoryName = computed(() => {
   return getCategoryName(selectedCategoryId.value);
 });
 
+const statusFilters = computed(() => [
+  { value: "all" as const, label: t("menu.itemsHeader.filterAll") },
+  { value: "available" as const, label: t("menu.available") },
+  {
+    value: "unavailable" as const,
+    label: t("menu.soldOut"),
+    count: filteredItemsByCategory.value.filter((item) => !isOrderable(item))
+      .length,
+  },
+]);
+
+const menuUnknown = computed(
+  () => !menuItems.value.length && (isLoading.value || loadFailed.value),
+);
 const filteredItems = computed(() => {
   let items = filteredItemsByCategory.value;
 
@@ -1985,30 +1732,37 @@ const filteredItems = computed(() => {
     );
   }
 
-  if (statusFilter.value === "available") {
-    items = items.filter(
-      (item) =>
-        item.isAvailable &&
-        (item.inventoryCount == null || item.inventoryCount > 0),
-    );
-  } else if (statusFilter.value === "unavailable") {
-    items = items.filter(
-      (item) =>
-        !item.isAvailable ||
-        (item.inventoryCount != null && item.inventoryCount <= 0),
-    );
+  if (statusFilter.value !== "all") {
+    const wanted = statusFilter.value === "available";
+    items = items.filter((item) => isOrderable(item) === wanted);
   }
 
   return [...items].sort((a, b) => a.sortOrder - b.sortOrder);
 });
 
-const availableCount = computed(
-  () =>
-    menuItems.value.filter(
-      (i) =>
-        i.isAvailable && (i.inventoryCount == null || i.inventoryCount > 0),
-    ).length,
+const hasFilters = computed(
+  () => !!searchQuery.value || statusFilter.value !== "all",
 );
+const clearFilters = () => {
+  searchQuery.value = "";
+  statusFilter.value = "all";
+};
+
+const toggleStatus = async (item: MenuItemData) => {
+  // The grid hands out copies, so read the list itself before and after.
+  const current = () => menuItems.value.find((row) => row.id === item.id);
+  const before = current()?.isAvailable;
+  await toggleMenuItemStatus(item);
+  const after = current();
+  if (after && after.isAvailable !== before) {
+    toast.success(
+      t(after.isAvailable ? "menu.toast.backInStock" : "menu.toast.soldOut", {
+        name: after.name,
+      }),
+    );
+  }
+};
+
 const isMarketProductGapContext = computed(
   () => route.query.source === "market-gap" && route.query.gap === "products",
 );
@@ -2092,50 +1846,28 @@ const cancelCategoryEdit = () => {
   editingCategory.value = null;
 };
 
-// ── Delete Confirm Modal ──
-const deleteConfirm = ref<{
-  title: string;
-  message: string;
-  action: (() => Promise<void>) | null;
-} | null>(null);
-
-const showDeleteConfirm = computed(() => deleteConfirm.value !== null);
-const deleteConfirmTitle = computed(() => deleteConfirm.value?.title ?? "");
-const deleteConfirmMessage = computed(() => deleteConfirm.value?.message ?? "");
-
-const openDeleteConfirm = (
-  title: string,
+// ── Delete ──
+const confirmDelete = async (
   message: string,
-  action: () => Promise<void>,
+  action: () => Promise<unknown>,
 ) => {
-  deleteConfirm.value = { title, message, action };
-};
-
-const isDeleting = ref(false);
-
-const confirmDelete = async () => {
-  if (isDeleting.value) return;
-  isDeleting.value = true;
-  try {
-    await deleteConfirm.value?.action?.();
-  } finally {
-    isDeleting.value = false;
-    cancelDelete();
+  if (
+    await confirm({
+      type: "danger",
+      title: t("common.delete"),
+      message,
+      confirmLabel: t("common.delete"),
+    })
+  ) {
+    await action();
   }
 };
 
-const cancelDelete = () => {
-  if (isDeleting.value) return;
-  deleteConfirm.value = null;
-};
-
-const handleDeleteCategory = (category: CategoryData) => {
-  openDeleteConfirm(
-    t("common.delete"),
+const handleDeleteCategory = (category: CategoryData) =>
+  confirmDelete(
     t("menu.confirms.deleteCategory", { name: category.name }),
     () => deleteCategory(category.id),
   );
-};
 
 // ── Menu Item Handlers ──
 /**
@@ -2154,6 +1886,16 @@ const {
 } = useOptionGroups();
 const itemOptionGroups = ref<MenuItemOptionGroupLink[]>([]);
 const usesSharedOptionGroups = ref(false);
+
+/** What the open form held when nothing had been typed yet. */
+const formSnapshot = ref("");
+const linksSnapshot = ref("");
+const isFormDirty = () =>
+  JSON.stringify(menuItemForm.value) !== formSnapshot.value ||
+  JSON.stringify(itemOptionGroups.value) !== linksSnapshot.value;
+/** A copy that shares nothing with the form, which is edited in place. */
+const copyForm = (form: MenuItemFormState): MenuItemFormState =>
+  JSON.parse(JSON.stringify(form));
 
 const switchToSharedOptionGroups = () => {
   usesSharedOptionGroups.value = true;
@@ -2202,10 +1944,14 @@ const openAddItemModal = () => {
     minInventoryAlert: 5,
     updatedAt: undefined,
   };
+  menuItemMergeSummary.value = null;
   previousImageId.value = null;
   optionSourceId.value = "";
+  optionsError.value = "";
   itemOptionGroups.value = [];
   usesSharedOptionGroups.value = false;
+  formSnapshot.value = JSON.stringify(menuItemForm.value);
+  linksSnapshot.value = "[]";
   resetImageUpload();
   showMenuItemModal.value = true;
 };
@@ -2216,6 +1962,7 @@ const loadItemOptionGroups = async (menuItemId: number) => {
     fetchOptionGroupLibrary(),
   ]);
   itemOptionGroups.value = links;
+  linksSnapshot.value = JSON.stringify(links);
   // An empty list means this item never moved off its JSON options, so it
   // keeps the inline editor until the owner chooses to switch.
   usesSharedOptionGroups.value = links.length > 0;
@@ -2227,12 +1974,14 @@ const editMenuItem = (item: MenuItemData) => {
   menuItemMergeSummary.value = null;
   previousImageId.value = item.imageId ?? null;
   optionSourceId.value = "";
+  optionsError.value = "";
   itemOptionGroups.value = [];
+  linksSnapshot.value = "[]";
   usesSharedOptionGroups.value = false;
   void loadItemOptionGroups(item.id);
   menuItemForm.value = buildMenuItemForm(item);
-  // Snapshot, not a reference to the same object — the form is edited in place.
-  menuItemBaseline.value = { ...menuItemForm.value };
+  menuItemBaseline.value = copyForm(menuItemForm.value);
+  formSnapshot.value = JSON.stringify(menuItemForm.value);
   resetImageUpload();
   showMenuItemModal.value = true;
 };
@@ -2310,9 +2059,16 @@ const reloadConflictedMenuItem = async () => {
   previousImageId.value = fresh.imageId ?? null;
   // The whole point of the reload: save again against the version we just read.
   menuItemForm.value = { ...merged, updatedAt: freshForm.updatedAt };
-  menuItemBaseline.value = { ...freshForm };
+  menuItemBaseline.value = copyForm(freshForm);
+  formSnapshot.value = JSON.stringify(freshForm);
   menuItemMergeSummary.value = { kept, applied, overridden };
   resetImageUpload();
+};
+
+const mayDiscard = useDiscardGuard();
+const requestCloseMenuItemModal = async () => {
+  if (isSavingMenuItem.value) return;
+  if (await mayDiscard(isFormDirty())) closeMenuItemModal();
 };
 
 const handleImageFileSelected = async (event: Event) => {
@@ -2555,6 +2311,8 @@ const submitMenuItem = async () => {
   // Refuse instead, and name what is missing.
   if (!usesSharedOptionGroups.value && hasIncompleteOptionRows()) {
     optionsError.value = t("menu.form.optionsIncomplete");
+    await nextTick();
+    optionsErrorBox.value?.scrollIntoView?.({ block: "center" });
     return;
   }
   // In shared mode the JSON column is not what the menu reads, and leaving
@@ -2620,6 +2378,8 @@ const submitMenuItem = async () => {
       id: editingItem.id,
       name: menuItemForm.value.name || editingItem.name,
     };
+    await nextTick();
+    conflictBox.value?.scrollIntoView?.({ block: "nearest" });
     return;
   }
   if (outcome !== "saved") {
@@ -2828,13 +2588,10 @@ const describeDeletedItem = (item: {
     .join(" · "),
 });
 
-const handleDeleteMenuItem = (item: MenuItemData) => {
-  openDeleteConfirm(
-    t("common.delete"),
-    t("menu.confirms.deleteItem", { name: item.name }),
-    () => deleteMenuItem(item),
+const handleDeleteMenuItem = (item: MenuItemData) =>
+  confirmDelete(t("menu.confirms.deleteItem", { name: item.name }), () =>
+    deleteMenuItem(item),
   );
-};
 
 // ── Highlight item from cross-module navigation ──
 watch(
@@ -2877,29 +2634,3 @@ onMounted(() => {
   fetchMenu();
 });
 </script>
-
-<style scoped>
-.menu-view {
-  min-height: 100vh;
-}
-
-.line-clamp-1 {
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-}
-
-.line-clamp-2 {
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-@media (max-width: 1023px) {
-  .grid-cols-\[300px_1fr\] {
-    grid-template-columns: 1fr;
-  }
-}
-</style>

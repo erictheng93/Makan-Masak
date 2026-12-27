@@ -695,22 +695,22 @@ Consequences, in order of how often they get forgotten:
 
 ### UI/UX Design System (Enforced)
 
-All frontend UI design and implementation MUST follow the **Apple-Native Soft Minimalism** design system. It is written in two places: `docs/UIUX-design-system.md` is the long-form spec, and `DESIGN.md` at the repo root is the current statement of the palette, which is defined once in `design-tokens.js` and shared by all five Vue apps.
+All frontend UI design and implementation MUST follow the **Apple-Native Soft Minimalism** design system. `DESIGN.md` at the repo root states the tokens, components and rules; `docs/UIUX-design-system.md` is the long form in Chinese, with page patterns and the review checklist. The values live in `design-tokens.js` (colours, light and dark) and `packages/shared/styles/app-ui.css` (controls, surfaces, page parts), shared by all five Vue apps.
 
 `pnpm check:design-palette` enforces the palette — from `.husky/pre-commit`, from `pnpm verify:push`, and from CI. It rejects the hues the system does not have (purple, indigo, violet, fuchsia, pink) and raw hex duplicates of a token, so reach for a token rather than a literal colour.
 
 **Key rules:**
 
-- Page background: `#F2F2F7` (iOS system gray)
-- Cards: white + `rounded-2xl` ~ `rounded-3xl` + soft shadow (`opacity ≤ 8%`)
-- No hard borders — use shadow + background color difference for separation
-- Buttons/tags: pill-shaped (`rounded-full`)
-- Text: never pure black, use `#1C1C1E`; strong title/body contrast
-- Colors: `#007AFF` (primary), `#34C759` (success), `#FF9500` (warning), `#FF3B30` (error)
-- Icons: SF Symbols / Lucide Icons, outline/filled toggle
-- Animations: 200-350ms, ease-out, iOS-native feel
-- Output: Vue + Tailwind CSS with `ios-*` color tokens (see Section 14.2 of design doc)
-- **Always check the Section 15 Design Checklist before outputting UI**
+- Use the shared class or component first: `btn-*`, `ui-panel`, `badge-*`, `ui-page`, `ui-tabs`, `ui-switch`, `ui-empty-state`, `ui-skeleton`; `AppDialog`, `useConfirmModal()`, `LoadError`, `ThemeToggle` and `LanguageSwitcher` from `@makanmasak/shared`
+- Light and dark: write no `dark:` variants. The preset switches each colour per utility, so ordinary class names work in both themes. `ring-*` colours and `theme()` inside `<style>` do not switch; use the `--ui-*` variables
+- One accent per app, for the main action, selection and links only. White text goes on `btn-primary` / `bg-primary-*`, never on `bg-ios-*`
+- Colours mean states: blue under way, green done, orange waiting, red failed or destructive. Order status uses `orderStatusBadge()`
+- System font, no downloads; `tabular-nums` for figures. The page title appears once
+- Cards 16px with a soft shadow (`opacity ≤ 8%`), no borders, no card inside a card, no gradients; buttons and tags are pills
+- Every screen that loads has loading, empty, failed-with-retry and filled states. Destructive actions ask first
+- Icons: Lucide or Heroicons, outline; never emoji
+- Tap targets 44px; motion 200-350ms, ease-out
+- **Go through the Section 15 checklist of the design doc before outputting UI**, in both themes
 
 ### Error Response Format (Enforced)
 

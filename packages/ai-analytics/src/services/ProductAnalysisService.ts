@@ -170,15 +170,17 @@ export class ProductAnalysisService {
       await this.businessTimezone.offsetMinutes(restaurantId),
     );
 
-    // 1. Fetch raw metrics
-    const rawMetrics = await this.fetchRawMetrics(restaurantId, window);
+    // 1. Fetch raw metrics and the daily series together
+    const [rawMetrics, dailyByItem] = await Promise.all([
+      this.fetchRawMetrics(restaurantId, window),
+      this.fetchDailyData(restaurantId, window),
+    ]);
 
     if (rawMetrics.length === 0) {
       return [];
     }
 
     // 2. Calculate derived metrics
-    const dailyByItem = await this.fetchDailyData(restaurantId, window);
     const productsWithMetrics = rawMetrics.map((raw) => {
       const dailyData = dailyByItem.get(raw.menu_item_id) ?? [];
       return {

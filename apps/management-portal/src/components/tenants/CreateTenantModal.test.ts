@@ -60,6 +60,33 @@ describe("CreateTenantModal", () => {
     });
   });
 
+  it("answers a lost connection in the operator's language", async () => {
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    vi.mocked(tenantsApi.create).mockRejectedValue(new Error("Network Error"));
+    await mountFilled();
+    await submit();
+    expect(dialog().text()).toContain("創建租戶失敗，請稍後再試");
+    expect(dialog().text()).not.toContain("Network Error");
+  });
+
+  // The operator would otherwise create the same shop twice.
+  it("reports the created shop even when the list could not be reloaded", async () => {
+    vi.mocked(tenantsApi.create).mockResolvedValue({
+      application: { id: "app-1", status: "completed" },
+      approval: {
+        tenantId: "tenant-1",
+        restaurantId: "rest-1",
+        subdomain: "demo-noodles",
+        status: "completed",
+      },
+    } as never);
+    vi.mocked(tenantsApi.list).mockRejectedValue(new Error("offline"));
+    await mountFilled();
+    await submit();
+    expect(dialog().text()).toContain("租戶已建立");
+    expect(dialog().text()).not.toContain("創建租戶失敗");
+  });
+
   it("files an approved onboarding application and shows the owner setup link", async () => {
     vi.mocked(tenantsApi.create).mockResolvedValue({
       application: { id: "app-1", status: "completed" },

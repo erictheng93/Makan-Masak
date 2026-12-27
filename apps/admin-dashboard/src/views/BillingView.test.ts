@@ -30,7 +30,7 @@ vi.mock("vue-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("vue-router")>()),
   useRoute: () => ({ hash: "" }),
 }));
-vi.mock("@/composables/useConfirmModal", () => ({
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
   useConfirmModal: () => ({ confirm }),
 }));
 vi.mock("@makanmasak/shared/composables/useModuleAccess", () => ({
@@ -360,6 +360,13 @@ describe("BillingView plan section", () => {
     await flushPromises();
 
     expect(confirm).toHaveBeenCalledOnce();
+    // The question names what is being called off and when it was due.
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringMatching(/\d{4}年.*標準版/),
+        cancelLabel: "保留降級",
+      }),
+    );
     expect(cancelPending).toHaveBeenCalledOnce();
     expect(toast.success).toHaveBeenCalledWith("已取消降級");
     expect(
@@ -746,5 +753,18 @@ describe("BillingView plan section", () => {
       );
       expect(modal.message).toContain("新方案的用量自生效日起重新計算");
     });
+  });
+
+  it("offers a retry when the subscription cannot be loaded", async () => {
+    apiGet.mockRejectedValue(new Error("offline"));
+    const wrapper = await mountView();
+    expect(wrapper.find('[data-testid="billing-error"]').exists()).toBe(true);
+
+    apiGet.mockResolvedValue({ data: { data: {} } });
+    await wrapper.get('[data-testid="billing-retry"]').trigger("click");
+    await flushPromises();
+
+    expect(apiGet).toHaveBeenCalledTimes(4);
+    expect(wrapper.find('[data-testid="billing-error"]').exists()).toBe(false);
   });
 });
