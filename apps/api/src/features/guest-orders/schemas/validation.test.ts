@@ -20,6 +20,29 @@ describe("guest order validation", () => {
     expect(result.error?.issues[0]?.path).toEqual(["customerPhone"]);
   });
 
+  it("accepts an add-on that costs nothing", () => {
+    const items = [
+      {
+        menuItemId: 1,
+        quantity: 1,
+        customizations: {
+          addOns: [
+            {
+              id: "soup",
+              name: "附湯",
+              unitPrice: 0,
+              quantity: 1,
+              totalPrice: 0,
+            },
+          ],
+        },
+      },
+    ];
+    expect(
+      createGuestOrderSchema.safeParse({ ...baseGuestOrder, items }).success,
+    ).toBe(true);
+  });
+
   it("accepts waiting-list pre-orders with ticket phone verification", () => {
     const result = createGuestOrderSchema.safeParse({
       ...baseGuestOrder,

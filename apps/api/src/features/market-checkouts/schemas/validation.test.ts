@@ -24,6 +24,31 @@ describe("createMarketCheckoutSchema", () => {
     expect(result.success).toBe(true);
   });
 
+  it("accepts an add-on that costs nothing", () => {
+    const items = [
+      {
+        menuItemId: 1,
+        quantity: 1,
+        customizations: {
+          addOns: [
+            {
+              id: "soup",
+              name: "附湯",
+              unitPrice: 0,
+              quantity: 1,
+              totalPrice: 0,
+            },
+          ],
+        },
+      },
+    ];
+    const vendors = [{ restaurantId: "r1", items }, validPayload.vendors[1]];
+    expect(
+      createMarketCheckoutSchema.safeParse({ ...validPayload, vendors })
+        .success,
+    ).toBe(true);
+  });
+
   it("requires at least two vendors", () => {
     const result = createMarketCheckoutSchema.safeParse({
       ...validPayload,

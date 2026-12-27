@@ -31,9 +31,9 @@ const selectedCustomizationsSchema = z
         z.object({
           id: z.string(),
           name: z.string(),
-          unitPrice: z.number().positive(),
+          unitPrice: z.number().nonnegative(),
           quantity: z.number().int().positive(),
-          totalPrice: z.number().positive(),
+          totalPrice: z.number().nonnegative(),
         }),
       )
       .optional(),

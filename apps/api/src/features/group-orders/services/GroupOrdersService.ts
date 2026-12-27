@@ -3314,11 +3314,13 @@ export class GroupOrdersService implements IGroupOrderService {
   private async priceChoices(
     menuItem: typeof menuItems.$inferSelect,
     selected?: SelectedCustomizations | null,
+    loaded?: Awaited<ReturnType<typeof loadAssembledMenuItemOptions>>,
   ): Promise<{
     customizations: SelectedCustomizations;
     unitPriceCents: number;
   }> {
-    const options = await loadAssembledMenuItemOptions(this.db, [menuItem]);
+    const options =
+      loaded ?? (await loadAssembledMenuItemOptions(this.db, [menuItem]));
     try {
       const { customizations, additionalUnitPriceCents } =
         resolveCatalogCustomizations(
@@ -3343,17 +3345,23 @@ export class GroupOrdersService implements IGroupOrderService {
     restaurantId: string,
     items: Array<typeof groupCartItems.$inferSelect>,
   ) {
-    const dishes = await this.db
-      .select()
-      .from(menuItems)
-      .where(
-        and(
-          eq(menuItems.restaurantId, restaurantId),
-          inArray(menuItems.id, [
-            ...new Set(items.map((item) => item.menuItemId)),
-          ]),
+    const ids = [...new Set(items.map((item) => item.menuItemId))];
+    const dishes = (
+      await Promise.all(
+        chunkForD1(ids, 1, 1).map((slice) =>
+          this.db
+            .select()
+            .from(menuItems)
+            .where(
+              and(
+                eq(menuItems.restaurantId, restaurantId),
+                inArray(menuItems.id, slice),
+              ),
+            ),
         ),
-      );
+      )
+    ).flat();
+    const options = await loadAssembledMenuItemOptions(this.db, dishes);
     return Promise.all(
       items.map(async (item) => {
         const dish = dishes.find(({ id }) => id === item.menuItemId);
@@ -3362,6 +3370,7 @@ export class GroupOrdersService implements IGroupOrderService {
         const { unitPriceCents } = await this.priceChoices(
           dish,
           item.customizations,
+          options,
         );
         const totalPriceCents = unitPriceCents * item.quantity;
         if (totalPriceCents === item.totalPriceCents) return item;

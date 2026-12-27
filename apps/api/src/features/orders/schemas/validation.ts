@@ -122,9 +122,9 @@ const addOnSchema = z.lazy(() =>
   z.object({
     id: z.string(),
     name: z.string(),
-    unitPrice: positiveNumberSchema,
+    unitPrice: z.number().nonnegative(),
     quantity: z.number().int().positive(),
-    totalPrice: positiveNumberSchema,
+    totalPrice: z.number().nonnegative(),
   }),
 );
 

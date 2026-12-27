@@ -82,7 +82,14 @@ async function openGroup() {
       quantity: 2,
       customizations,
     });
-  return { service, groupOrderId, noodles, add };
+  return {
+    service,
+    groupOrderId,
+    memberId: host.id,
+    restaurantId: restaurant.id,
+    noodles,
+    add,
+  };
 }
 
 const orderedItem = () =>
@@ -155,6 +162,28 @@ describe("choices in a group order", () => {
       unit_price_cents: 13500,
       total_price_cents: 40500,
     });
+  }, 60_000);
+
+  it("sends a full cart of 100 different dishes", async () => {
+    const { service, groupOrderId, memberId, restaurantId } = await openGroup();
+    for (let line = 0; line < 100; line++) {
+      const dish = await seed.menuItem(restaurantId, { priceCents: 10000 });
+      const added = await service.addCartItem(groupOrderId, {
+        memberId,
+        menuItemId: dish.id,
+        quantity: 1,
+      });
+      expect(added.success).toBe(true);
+    }
+
+    expect(await service.finalizeGroupOrder(groupOrderId)).toMatchObject({
+      success: true,
+    });
+    expect(
+      await testApp.env.DB.prepare(
+        "SELECT COUNT(*) AS lines, SUM(total_price_cents) AS total FROM order_items",
+      ).first(),
+    ).toEqual({ lines: 100, total: 1_000_000 });
   }, 60_000);
 
   it("refuses a dish whose required choice is missing, or an unknown choice", async () => {
