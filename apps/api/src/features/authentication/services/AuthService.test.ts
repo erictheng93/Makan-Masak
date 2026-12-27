@@ -953,14 +953,12 @@ describe("AuthService", () => {
     ]);
     mockSelectRows([{ total: 9 }]);
 
-    await expect(service.getAuthStatistics("7d")).resolves.toMatchObject({
+    await expect(service.getAuthStatistics("7d")).resolves.toEqual({
       totalUsers: 20,
       activeUsers: 15,
       dailyLogins: 6,
       uniqueDevices: 9,
       platformDistribution: { ios: 4, web: 8 },
-      topCountries: [],
-      twoFactorAdoptionRate: 0,
       recentSecurityEvents: [
         { type: "LOGIN", timestamp: new Date("2026-01-01T00:00:00Z") },
       ],

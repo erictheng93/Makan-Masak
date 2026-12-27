@@ -164,9 +164,8 @@ curl -H "Origin: https://admin.yourdomain.com" \
 - [ ] Review domain-specific audit tables for suspicious activity (e.g.
       `payment_audit_log` — there is no single unified `audit_logs` table,
       check `packages/database/src/schema/` for the relevant one)
-- [ ] Check failed authentication attempts (note: `AuthService`'s built-in
-      account-security stats are currently hardcoded stubs, not real data —
-      see `docs/TODOS.md`)
+- [ ] Check failed authentication attempts
+      (`GET /api/v1/auth/security-events` covers the last hour only)
 - [ ] Monitor `TOKEN_BLACKLIST` KV size
 
 #### Monthly Security Review
