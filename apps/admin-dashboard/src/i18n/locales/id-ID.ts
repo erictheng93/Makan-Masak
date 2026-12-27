@@ -2534,6 +2534,7 @@ const idID: Messages = {
     platformCustomers: "Pelanggan Platform",
     platformTenants: "Penyewa",
     platformPolicies: "Kebijakan wilayah",
+    platformSecurity: "Log keamanan",
   },
   platform: {
     title: "Ikhtisar Platform",
@@ -4655,6 +4656,33 @@ const idID: Messages = {
       newebpay: "NewebPay",
       tng: "Touch 'n Go",
       grabpay: "GrabPay",
+    },
+  },
+  platformSecurity: {
+    description:
+      "Login dan peristiwa keamanan untuk semua akun toko dan platform, disimpan selama 90 hari.",
+    allEvents: "Semua peristiwa",
+    empty: "Belum ada peristiwa keamanan",
+    loadFailed: "Tidak dapat memuat log keamanan",
+    unknownAccount: "Akun tidak ditemukan",
+    columns: {
+      time: "Waktu",
+      event: "Peristiwa",
+      account: "Akun",
+      ip: "Alamat IP",
+      device: "Perangkat",
+    },
+    types: {
+      LOGIN: "Login",
+      LOGIN_FAILED: "Login gagal",
+      ACCOUNT_LOCKED: "Akun terkunci",
+      LOGOUT: "Logout",
+      PASSWORD_CHANGED: "Kata sandi diubah",
+      PASSWORD_RESET_REQUESTED: "Permintaan reset kata sandi",
+      PASSWORD_RESET_COMPLETED: "Kata sandi direset",
+      EMAIL_VERIFIED: "Email terverifikasi",
+      OAUTH_IDENTITY_LINKED: "Login pihak ketiga ditautkan",
+      OAUTH_IDENTITY_UNLINKED: "Login pihak ketiga dilepas",
     },
   },
   platformCustomers: {

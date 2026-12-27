@@ -105,6 +105,7 @@ describe("admin dashboard router", () => {
   it.each([
     ["/dashboard/platform/tenants", "PlatformTenants"],
     ["/dashboard/platform/policies", "PlatformPolicies"],
+    ["/dashboard/platform/security", "PlatformSecurity"],
   ])("keeps %s to platform admins, no shop needed", (path, name) => {
     const resolved = router.resolve(path);
 

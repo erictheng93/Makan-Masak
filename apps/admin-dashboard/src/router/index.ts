@@ -153,6 +153,15 @@ const routes: RouteRecordRaw[] = [
         },
       },
       {
+        path: "platform/security",
+        name: "PlatformSecurity",
+        component: () => import("@/views/PlatformSecurityView.vue"),
+        meta: {
+          titleKey: "pages.platformSecurity",
+          roles: [UserRole.ADMIN],
+        },
+      },
+      {
         path: "platform/onboarding",
         name: "PlatformOnboardingApplications",
         component: () =>
@@ -704,6 +713,7 @@ export const adminRestaurantOptionalRoutes = [
   "PlatformOnboardingApplications",
   "PlatformTenants",
   "PlatformPolicies",
+  "PlatformSecurity",
   "PlatformCustomers",
   "Monitoring",
   "Settings",

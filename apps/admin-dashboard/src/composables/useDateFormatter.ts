@@ -6,6 +6,16 @@ function toDate(value: DateInput): Date {
   return value instanceof Date ? value : new Date(value);
 }
 
+/** A date input's day in the viewer's own timezone, not UTC midnight. */
+export function dayEdge(
+  value: string,
+  edge: (date: Date) => Date,
+): Date | undefined {
+  const [year, month, day] = value.split("-").map(Number);
+  if (!year || !month || !day) return undefined;
+  return edge(new Date(year, month - 1, day));
+}
+
 /**
  * Date Formatter Composable
  * Provides date formatting utilities
