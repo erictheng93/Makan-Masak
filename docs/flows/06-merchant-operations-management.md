@@ -2,7 +2,7 @@
 
 > **對應 master board**：店家後台 → 營運管理流程
 > **主要角色**：店主（role 1）、管理者（role 0）
-> **最後對照原始碼**：2026-08-21
+> **最後對照原始碼**：2026-12-27（§3 優惠券、§7 模組列）；其餘 2026-08-21
 
 ## 1. 定位
 
@@ -38,6 +38,9 @@
 2. `claimUsageSlot` 先以條件式 UPDATE 佔用名額（含上限檢查）
 3. `coupon_usage` 與訂單**同一個 batch** 寫入
 4. batch 失敗 → `releaseUsageSlot` 歸還
+
+平台管理員建立券時，「適用店家」預設**只限目前管理的店**，要全平台適用得自己選「所有店家」；
+`GET /coupons?scope=platform` 只列全平台券。
 
 平台級券（`coupons.restaurant_id IS NULL`）另有市集跨攤的核銷路徑，見 [04](./04-customer-group-and-market.md) §4。
 
@@ -87,7 +90,7 @@
 | 公開的 `/coupons/validate` 被用來枚舉券碼 | 目前沒有專屬限流，只有全域 per-IP | 🟠 P1 |
 | 食材庫存改成負數 | `updateStock` 依 schema 驗證，但**訂單不會消耗食材**，所以不會自動變負 | ⚪ P3 |
 | 配方引用已刪除的食材 | `validateRecipe` 可查出來，但不是寫入時強制 | 🟡 P2 |
-| 未購買 `coupons` 模組 | 管理端點被 `moduleGate` 擋，**公開驗證端點不受影響** | 🟡 P2 |
+| 未購買 `coupons` 模組 | 管理端點被 `moduleGate` 擋；驗證該店自己的券回 403 `MODULE_NOT_ENABLED`，全平台券照常可用 | 🟡 P2 |
 | 回饋離線批次同步重送 | `batch-sync` 端點需自行判重，沒有 idempotency key | 🟡 P2 |
 
 ## 8. 對應程式碼與測試

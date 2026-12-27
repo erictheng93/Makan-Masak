@@ -177,14 +177,14 @@ Makan-Masak/
 │   ├── ai-analytics/          # AI analytics package
 │   ├── queue-core/            # Queue system core
 │   ├── queue-service/         # Queue service implementation
-│   └── testing-utils/         # Test utilities and helpers
+│   └── auth-client/           # Shared sign-in client for the web apps
 └── docs/                      # Documentation
 ```
 
 ### Database
 
-- **69 tables** across 21 schema files (Drizzle ORM)
-- **UUID v7** primary keys (time-sortable, globally unique)
+- Drizzle ORM schema in `packages/database/src/schema/`
+- **UUID v7** primary keys for new tables; some older tables still use integer keys
 - **Environments**: Production (`makanmasak-prod`), Local SQLite
 
 ---
@@ -266,6 +266,6 @@ MIT License - see [LICENSE](./LICENSE) for details.
 
 **Built with Cloudflare Edge Computing**
 
-**Last Updated**: 2026-03-16
+**Last Updated**: 2026-12-27
 
 </div>

@@ -129,6 +129,8 @@ remain as of 2026-09-05).
 - Monitor for unusual login patterns via `apps/api/src/features/auth`'s
   statistics endpoints. `GET /api/v1/auth/security-events` lists sign-ins,
   failures, lockouts and account changes from `audit_logs`, kept for 90 days.
+  Platform admins read the same list in the admin dashboard under
+  平台管理 → 安全紀錄 (`/dashboard/platform/security`).
   Filter with `type`, `severity`, `startDate`, `endDate`, `page` and `limit`.
 
 ### Error Monitoring

@@ -2,7 +2,7 @@
 
 > **對應 master board**：訪客／未登入泳道
 > **主要角色**：訪客、role 0–5 全部
-> **最後對照原始碼**：2026-08-21
+> **最後對照原始碼**：2026-12-27（鎖定計數器、顧客社群登入）；其餘 2026-08-21
 
 ## 1. 定位
 
@@ -91,7 +91,7 @@
 ## 6. 併發與競態
 
 - **refresh 併發**：多個分頁同時過期會各自打 `POST /auth/refresh`。目前沒有跨分頁互斥；重複換發不會壞，但會多寫 `sessions`。
-- **鎖定計數器**：失敗計數走 KV，讀改寫非原子，極端併發下實際次數可能略高於門檻。刻意接受——這是節流不是安全邊界。
+- **鎖定計數器**：失敗計數存在 D1（`ephemeral_kv`），因為 KV 數不準並行的嘗試。鎖定事件會寫入稽核，見 [16](./16-platform-monitoring-and-audit.md) §4。
 - **CSRF**：多分頁開著時，後開分頁的寫入操作可能因 CSRF token 已被前一分頁換掉而回 403。重整即可，**不要把它當成 token 失效**去觸發登出。
 
 ## 7. 對應程式碼與測試
@@ -120,7 +120,7 @@
 ## 8. 已知缺口
 
 - **顧客與員工兩套身分沒有互通**。同一個人既是店員又是顧客時，是兩筆資料、兩組 token，沒有任何關聯欄位。
-- **登入節流計數器不是原子的**（見 §6），只擋腳本、擋不住分散式嘗試。
+- **登入節流只擋單一帳號或單一 IP 的連續失敗**，擋不住分散式嘗試。
 - **`TOKEN_BLACKLIST` 不可用時是 fail-open**。可用性優先於強制撤銷，這是刻意選擇，但沒有告警。
-- **顧客社群登入尚未實作**。`customer_auth_identities` 已有 `provider` / `provider_uid` 欄位，但 API 沒有任何 OAuth 端點；計畫見 [plans/2026-08-15-customer-social-login.md](../plans/2026-08-15-customer-social-login.md)。
+- **顧客社群登入要設定供應商憑證才會開放**。端點在 `apps/api/src/features/customer/routes/oauth.ts`（`/customer/auth/oauth/...`），可用的供應商由 `GET /customer/auth/oauth/providers` 回報；計畫見 [plans/2026-08-15-customer-social-login.md](../plans/2026-08-15-customer-social-login.md)。
 - **production 的顧客會員線整條不可達**（#384）。production 沒有任何 email／簡訊供應商憑證，註冊實測回 503 `EMAIL_CHANNEL_UNAVAILABLE`，`customers` 表 0 筆（09-15、09-18 兩輪 QA 皆重測成立）。程式碼的 fail-closed 行為是對的，缺的是部署設定。

@@ -2,7 +2,7 @@
 
 > **對應 master board**：平台管理 → 監控與稽核
 > **主要角色**：平台管理者（role 0）、店主（部分）
-> **最後對照原始碼**：2026-12-23（§4 稽核日誌、§8 已知缺口）；其餘章節 2026-08-21
+> **最後對照原始碼**：2026-12-27（§4 稽核日誌、§8 已知缺口）；其餘章節 2026-08-21
 
 ## 1. 定位
 
@@ -72,6 +72,7 @@ DB 查詢 100ms／500ms、錯誤率 5%／10%、快取命中率 60%／30%。
 | --- | --- | --- |
 | 查詢全平台稽核日誌 | `GET /api/v1/audit-logs` | **僅 role 0** |
 | 查詢單店稽核日誌 | `GET /api/v1/audit-logs/restaurants/:restaurantId` | role 0/1，店主限自己的店 |
+| 查詢安全事件 | `GET /api/v1/auth/security-events` | **僅 role 0** |
 | 管理者動作 | `POST /api/v1/manager/...` | role 0/1 |
 
 沒有任何端點接受外部送來的稽核紀錄。舊的 `POST /api/v1/audit/actions`（離線操作回報）讓任何已登入員工
@@ -93,7 +94,8 @@ DB 查詢 100ms／500ms、錯誤率 5%／10%、快取命中率 60%／30%。
 | 平台開關某店的功能模組、停用整店 | `subscription_update` | 有 |
 | 收款帳號、外送平台連接、收銀機、桌位、座位、優惠券與 POS 促銷、班別、班表、主管代打卡、假別、請假餘額、食譜、訂位與服務預約時段 | `record_create`、`record_update`、`record_delete`、`record_restore`，以 `resource` 區分 | 有，機密除外 |
 | 損益費率 | `restaurant_update` | 有 |
-| 登入、密碼錯誤、登出（`resource = 'logins'`） | `login`、`login_failed`、`logout` | 不適用 |
+| 登入、登入失敗、登出（`resource = 'logins'`） | `login`、`login_failed`、`logout` | 不適用 |
+| 帳號鎖定、申請與完成重設密碼、驗證 Email、連結與解除第三方登入（同為 `resource = 'logins'`） | `account_locked`、`password_reset_requested`、`password_reset_completed`、`email_verified`、`oauth_identity_linked`、`oauth_identity_unlinked` | 不適用 |
 | 會員個資揭露、名單匯出、封鎖標記，QR code，永久刪除餐廳 | 各自的 action | 沒有或只有 metadata |
 
 訂單狀態紀錄的 `metadata.role` 是操作者的實際角色（`admin`、`owner`、`chef`、`service`、`cashier`）；系統自動變更為 `system`，金流商回呼為 `provider`。PR #535 上線後、此修正部署前的紀錄，除付款結單外一律寫成 `admin`，請以 `user_id` 為準。
@@ -110,14 +112,14 @@ DB 查詢 100ms／500ms、錯誤率 5%／10%、快取命中率 60%／30%。
 密碼、金鑰、webhook 密鑰、時薪、電話、Email、地址只記成 `"***"`（有改，但不存值），商店代號只留末四碼。
 在這些表加欄位時，要列進白名單才會被記錄。
 
-**登入紀錄**含 IP，`cleanupOldLoginAudits` 每週清掉超過 90 天的。帳號不存在的失敗登入不記：查不到屬於哪家店，
-而且使用者可能誤把密碼打在帳號欄。密碼錯誤的紀錄沒有 `user_id`，因為無法證明是本人。
+**登入與安全事件**（`resource = 'logins'`）含 IP，`cleanupOldLoginAudits` 每週清掉超過 90 天的。
+帳號不存在的失敗登入只記 IP 與裝置，不記輸入的內容：使用者可能誤把密碼打在帳號欄。
+密碼錯誤的紀錄沒有 `user_id`，因為無法證明是本人。帳號鎖定後的重試，同一帳號與 IP 每 15 分鐘只記一筆。
 
 批次建立時段、班表，以及批次發放假別，各記一筆摘要（`metadata.event`、`metadata.count`），不逐筆記。
 
 **沒有寫入稽核的操作**：餐廳與租戶開通（含開通時建立的第一個店主帳號）、入座／離席／清桌、員工自己打卡與換班、
-請假申請與審核（審核者存在申請列上）、食材與庫存（另有 `ingredient_stock_movements`）、廚房品項狀態、
-用 Email 連結重設密碼（另有 `password_change_logs`，保留 90 天）。
+請假申請與審核（審核者存在申請列上）、食材與庫存（另有 `ingredient_stock_movements`）、廚房品項狀態。
 
 ### 店主看得到什麼？
 
@@ -128,6 +130,15 @@ DB 查詢 100ms／500ms、錯誤率 5%／10%、快取命中率 60%／30%。
 - 登入紀錄數量多，不在「全部」裡，選「登入紀錄」才會列出。
 - 平台管理員只顯示身分，不顯示姓名或 id；回應不含 IP 與 user agent。
 - 排除 `metadata.offline` 的紀錄：那是已移除的 `POST /audit/actions` 寫的，內容未經查證。
+
+### 平台管理員的「安全紀錄」頁
+
+後台「平台管理 → 安全紀錄」（`/dashboard/platform/security`，僅 role 0，不需先選餐廳）讀
+`GET /api/v1/auth/security-events`，列出全平台的登入與安全事件：時間、事件、帳號與所屬店家、IP、裝置。
+
+- 頁面可依事件類型與日期篩選，每頁 50 筆；API 另外支援 `severity`。
+- 帳號鎖定、重設密碼等事件沒有 `restaurant_id`，店主的「操作紀錄」頁看不到，只有這裡查得到。
+- 查無帳號的嘗試顯示「查無此帳號」。
 
 ### 能不能拿來還原？
 
@@ -141,7 +152,7 @@ DB 查詢 100ms／500ms、錯誤率 5%／10%、快取命中率 60%／30%。
 - `POST /tables/:id/restore`：原 QR code 立刻恢復有效（貼紙若曾外流，需備妥並啟用新碼才會讓舊貼紙失效），一起刪除的座位一併復原。桌號已被別桌使用時回 409 `TABLE_NUMBER_TAKEN`。
 
 永久刪除餐廳會一併刪掉該店的 `audit_logs`，只留下一筆 `restaurant_delete`。表上沒有禁止修改或刪除的 trigger，
-除登入紀錄（90 天）外也沒有保留期限。
+除登入與安全事件（90 天）外也沒有保留期限。
 
 ## 5. 備份與還原
 
@@ -179,6 +190,8 @@ DB 查詢 100ms／500ms、錯誤率 5%／10%、快取命中率 60%／30%。
 - `apps/api/src/features/system/routes/index.ts` — 深度健檢與錯誤回報
 - `apps/api/src/features/manager/routes/audit-logs.ts`
 - `apps/admin-dashboard/src/views/AuditLogView.vue` — 單店操作紀錄頁
+- `apps/admin-dashboard/src/views/PlatformSecurityView.vue` — 平台安全紀錄頁
+- `apps/api/src/features/authentication/services/AuthService.ts` — `logSecurityEvent`、`getSecurityEvents`
 - `packages/database/src/services/audit-trail.ts`、`apps/api/src/shared/utils/audited-change.ts` — 後端寫入
 - `apps/api/src/features/backup/routes/index.ts`
 - `apps/backup-scheduler/` — 排程備份
@@ -188,7 +201,7 @@ DB 查詢 100ms／500ms、錯誤率 5%／10%、快取命中率 60%／30%。
 - `apps/api/src/features/manager/routes/audit-logs.test.ts`
 - `apps/api/src/__tests__/integration/audit-trail.real.integration.test.ts`
 - `apps/api/src/__tests__/integration/audit-coverage.real.integration.test.ts` — 員工、收款、店務設定、登入，以及機密不外洩
-- `apps/admin-dashboard/src/views/AuditLogView.test.ts`
+- `apps/admin-dashboard/src/views/AuditLogView.test.ts`、`PlatformSecurityView.test.ts`
 - `apps/api/src/features/backup/routes/index.test.ts`
 - `apps/admin-dashboard/src/views/MonitoringView.test.ts`
 
@@ -200,9 +213,10 @@ DB 查詢 100ms／500ms、錯誤率 5%／10%、快取命中率 60%／30%。
 
 ## 8. 已知缺口
 
-- **全平台稽核沒有畫面**。`GET /audit-logs` 僅限 role 0，沒有日期篩選，`count` 是本頁筆數而不是總數。
+- **登入與安全事件以外的全平台稽核沒有畫面**。`GET /audit-logs` 僅限 role 0，沒有日期篩選，`count` 是本頁筆數而不是總數。
 - **單店稽核頁不能依操作者或單一品項篩選**，也不顯示總筆數。排序會讀該店全部紀錄，量大時要補
   `(restaurant_id, created_at_ms)` 索引。
+- **安全紀錄頁不能依帳號或 IP 搜尋**，也不會在帳號被鎖定時主動通知。
 - **稽核涵蓋仍有缺口**：未涵蓋的操作見 §4。
 - **監控門檻與效能目標是兩套數字**，沒有對齊。
 - **備份還原沒有定期演練紀錄**，還原路徑只在 runbook 裡描述。

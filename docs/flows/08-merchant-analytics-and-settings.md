@@ -2,7 +2,7 @@
 
 > **對應 master board**：店家後台 → 分析與設定
 > **主要角色**：店主（role 1）、管理者（role 0）
-> **最後對照原始碼**：2026-09-22
+> **最後對照原始碼**：2026-12-27（§5 服務費設定）；其餘 2026-09-22
 
 ## 1. 定位
 
@@ -115,8 +115,11 @@ billing webhook、cron——都必須呼叫 `invalidateSubscriptionCacheForEnv`�
 | 通知設定 | `GET/PUT /api/v1/admin/notification-settings` |
 | 設定同步 | `POST /admin/settings/sync`、`POST /users/settings/sync` |
 
-餐廳 `settings` JSON 內的三個欄位會直接影響下單金額：`minOrderAmount`、`taxRate`、`serviceChargeRate`
-（見 [01](./01-customer-ordering.md) §3.2 第 11–12 步）。
+餐廳 `settings` JSON 內的這些欄位會直接影響下單金額：`minOrderAmount`、`taxRate`、`serviceChargeRate`、
+`serviceChargeOnTakeaway`、`serviceChargeOnDelivery`（見 [01](./01-customer-ordering.md) §3.2 第 11–12 步）。
+
+服務費率設定後，內用一律收取。**外帶與外送預設不收**，店家在「系統設定 → 訂單設定」分別開啟
+「外帶也收服務費」「外送也收服務費」才會收。判斷集中在 `packages/utils/src/service-charge.ts` 的 `paysServiceCharge`。
 
 > **JSON 設定欄位不可以放密鑰。** OAuth 憑證、access／refresh token、client secret、webhook secret
 > 一律只能存在加密欄位裡。
@@ -134,7 +137,7 @@ billing webhook、cron——都必須呼叫 `invalidateSubscriptionCacheForEnv`�
 | billing webhook body 不是 JSON | 400 | `WEBHOOK_INVALID_JSON` | 🟡 P2 |
 | 配額超過但模式是 `disabled` | 放行，只記錄 | — | 🟠 P1 |
 | 讀取 AI 設定 | 永遠回 `"***"`，不回明文 | — | 🔴 P0（已防） |
-| 調整 `taxRate` / `serviceChargeRate` | **立即影響新訂單金額**，已成立訂單不變 | — | 🟠 P1 |
+| 調整 `taxRate`、`serviceChargeRate` 或外帶／外送服務費開關 | **立即影響新訂單金額**，已成立訂單不變 | — | 🟠 P1 |
 
 ## 7. 對應程式碼與測試
 

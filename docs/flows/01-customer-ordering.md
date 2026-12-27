@@ -2,7 +2,7 @@
 
 > **對應 master board**：顧客端 → 點餐主流程
 > **主要角色**：訪客、顧客（role 5）
-> **最後對照原始碼**：2026-08-21
+> **最後對照原始碼**：2026-12-27（§3.2 第 12、17 步）；其餘 2026-08-21
 > **細節圖**：[boards/customer-ordering.html](./boards/customer-ordering.html)
 
 ## 1. 定位
@@ -58,12 +58,12 @@
 | 9 | **以 DB 價格重算金額** | `prepareOrderItems` | — |
 | 10 | 優惠券驗證與折扣 | `CouponService.validateCoupon` | 400 |
 | 11 | 最低消費（折後、稅前） | `createOrder` | 400 |
-| 12 | 稅與服務費 | `calculateOrderTotal` | — |
+| 12 | 稅與服務費；外帶、外送預設不收服務費，由店家各自開啟（[08](./08-merchant-analytics-and-settings.md) §5） | `calculateOrderTotal`、`paysServiceCharge` | — |
 | 13 | 佔用優惠券名額 | `claimUsageSlot` | — |
 | 14 | 條件式扣庫存 | `UPDATE ... WHERE inventoryCount >= qty` | 失敗即整筆回滾 |
 | 15 | **原子批次寫入** | `db.batch([...])` | 全成功或全回滾 |
 | 16 | 發 guest token（4h）＋活躍鎖（2h） | `CACHE_KV` | — |
-| 17 | 廣播新訂單、推播 | `broadcastNewOrder` / `notifyNewOrderPush` | 失敗不影響訂單 |
+| 17 | 店家開啟自動接單時轉為 `confirmed`，再廣播新訂單、推播 | `OrdersService.receiveNewOrder` | 廣播與推播失敗不影響訂單 |
 
 > **金額一律由伺服器算。** `POST /orders` 的 schema 收得下 `items[].price`，但 `prepareOrderItems` 只用
 > `menuItems.priceCents` 加上選項加價重算，client 傳的價格從頭到尾不參與計算。改動時不要「順手」採用它。

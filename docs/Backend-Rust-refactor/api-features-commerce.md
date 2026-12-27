@@ -321,7 +321,7 @@ All paths relative to `/api/v1/coupons`. Source: `apps/api/src/features/coupons/
 | POST | `/validate` | public | Validate a code against a cart (no mutation) | `{code, restaurantId, orderAmount, userId?, menuItems?}` | `{valid, coupon?, discountAmount?, finalAmount?, error?}` |
 | GET | `/available/:restaurantId` | public | List coupons visible/available for a restaurant | — | coupon list |
 | POST | `/` | `authMiddleware` + `moduleGate("coupons")` + `requireRole([0,1])` | Create a coupon | full coupon fields (Zod `createCouponSchema`) | 201 coupon |
-| GET | `/` | `authMiddleware` + `moduleGate("coupons")` + `requireRole([0,1])` | List coupons (owner scoped to own restaurant) | query filters + `page, limit` | paginated list |
+| GET | `/` | `authMiddleware` + `moduleGate("coupons")` + `requireRole([0,1])` | List coupons (owner scoped to own restaurant) | query filters (`scope=platform`: only coupons with no restaurant) + `page, limit` | paginated list |
 | GET | `/stats/summary` | `authMiddleware` + `moduleGate("coupons")` + `requireRole([0,1])` | Cross-coupon summary stats | — | `{total, active, totalUsed, totalSavings}` |
 | GET | `/:id` | `authMiddleware` + `moduleGate("coupons")` + `requireRole([0,1])` | Coupon detail (owner-scoped) | — | coupon or 404/403 |
 | PUT | `/:id` | `authMiddleware` + `moduleGate("coupons")` + `requireRole([0,1])` | Update a coupon (owner-scoped) | partial fields | updated coupon |

@@ -2,7 +2,7 @@
 
 > **對應 master board**：顧客端 → 「揪團與拆帳流程」與「夜市市集跨攤結帳流程」兩個節點群（v1.2 之前合為一格）。兩者共用本文件，但機制、資料表與成熟度都不同
 > **主要角色**：訪客、顧客（role 5）
-> **最後對照原始碼**：2026-08-21
+> **最後對照原始碼**：2026-12-27（§2.2）；其餘 2026-08-21
 > **細節圖**：[boards/market-checkout.html](./boards/market-checkout.html)
 
 ## 1. 定位
@@ -37,9 +37,10 @@ active ──→ cancelled
 | 1 | 開團 | `POST /api/v1/orders/group/create` | 產生 `shareCode`，寫入 KV（1 小時）並設到期時間 |
 | 2 | 分享連結 | `GET /orders/group/join/:shareCode` | 只回預覽，不加入 |
 | 3 | 加入 | `POST /orders/group/join/:shareCode` | 發 member token |
-| 4 | 加菜／改量／刪除 | `POST|PUT|DELETE /orders/group/:id/cart[/:itemId]` | 只有 `active` 能改 |
+| 4 | 加菜／改量／刪除 | `POST|PUT|DELETE /orders/group/:id/cart[/:itemId]` | 只有 `active` 能改；尺寸、選項、加料依一般訂單的規則計價 |
 | 5 | 團主鎖單 | `POST /orders/group/:id/lock` | 驗 `isHostSession` → `finalizeGroupOrder` |
-| 6 | 收斂成真實訂單 | `finalizeGroupOrder` | 建立 master order，走一般訂單流程 |
+| 6 | 收斂成真實訂單 | `finalizeGroupOrder` | 重新計價後建立 master order，選項與加料一併帶到廚房 |
+| 6a | 店家接單 | `receiveGroupOrder` → `OrdersService.receiveNewOrder` | 與一般新訂單相同：有開自動接單就轉 `confirmed`，並廣播、推播給店員。團主鎖單、店員代送、到期自動送出都會走到；失敗只記 log，訂單仍在 |
 | 7 | 分帳 | `POST /orders/group/:id/split` | by_item／equal／custom／proportional／individual |
 | 8 | 各自付款 | `POST /orders/group/:id/payment/:memberId` | — |
 
@@ -132,7 +133,7 @@ active ──→ cancelled
 
 **程式碼**
 
-- `apps/api/src/features/group-orders/services/GroupOrdersService.ts:1165` — `finalizeGroupOrder`
+- `apps/api/src/features/group-orders/services/GroupOrdersService.ts` — `finalizeGroupOrder`
 - `apps/api/src/features/group-orders/routes/index.ts`
 - `apps/api/src/features/market-checkouts/routes/index.ts` — 建立（`:345`）、卷（`:670`）、付款（`:821`）、退款（`:1228`）
 - `apps/api/src/features/market-checkouts/services/MarketCheckoutPaymentProvider.ts`

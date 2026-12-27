@@ -1,6 +1,6 @@
 # MakanMakan Documentation Hub
 
-> **New here?** Start with the [繁體中文系統完整手冊](./user-manuals/system-handbook.html) for operations and development across all 11 apps. Use [CLAUDE.md](../CLAUDE.md) for repository rules and authoritative development procedures.
+> **New here?** Start with the [繁體中文系統完整手冊](./user-manuals/system-handbook.html) for operations and development across all 10 apps. Use [CLAUDE.md](../CLAUDE.md) for repository rules and authoritative development procedures.
 
 ---
 
@@ -19,7 +19,7 @@
 
 | Directory / Document                                                 | Contents                                                          |
 | -------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| [architecture/system-architecture.html](./architecture/system-architecture.html) | **系統架構圖** — 11 個應用、5 個 Worker、9 個共用套件與每個 Worker 的 binding 矩陣（取自 `wrangler.toml`） |
+| [architecture/system-architecture.html](./architecture/system-architecture.html) | **系統架構圖** — 10 個應用、5 個 Worker、9 個共用套件與每個 Worker 的 binding 矩陣（取自 `wrangler.toml`） |
 | [architecture/](./architecture/)                                     | System architecture, technical specs                              |
 | [architecture/database/](./architecture/database/)                   | D1 database design and optimization, incl. the users/orders UUID v7 primary-key migration phases (`GREENFIELD_UUID_PK_RESET_PLAN.md`, `USERS_UUID_PK_PHASE_E_DEPENDENCY_MAP.md`, `ORDERS_UUID_PK_PHASE_C_DEPENDENCY_MAP.md`, `USERS_UUID_AUTH_PHASE_D_PLAN.md`, `UUID_V7_PK_MIGRATION_DRILL.md`) |
 | [architecture/system-design/](./architecture/system-design/)         | Modular architecture, notification system, queue design           |
@@ -179,4 +179,4 @@ Role-based guides in 6 languages (zh-TW, en-US, ja-JP, vi-VN, id-ID, fil-PH):
 
 ---
 
-**Last Updated**: 2026-08-21
+**Last Updated**: 2026-12-27

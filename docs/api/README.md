@@ -129,7 +129,7 @@ Authorization: Bearer <your_jwt_token>
 | POST   | `/auth/reset-password`      | 重設密碼          | Public      |
 | POST   | `/auth/verify-email`        | 驗證 Email        | Public      |
 | GET    | `/auth/stats`               | 認證統計          | Admin       |
-| GET    | `/auth/security-events`     | 安全事件          | Admin       |
+| GET    | `/auth/security-events`     | 安全事件（保留 90 天；可用 `type`、`severity`、`startDate`、`endDate`、`page`、`limit` 篩選） | Admin       |
 | POST   | `/auth/guest-token`         | 產生 Guest Token  | Public      |
 
 ### Verification (`/auth`) — 7 routes
@@ -408,7 +408,7 @@ The `coupons` module governs a shop's own coupons (`restaurant_id` set); platfor
 | POST   | `/coupons/validate`                | 驗證優惠碼     | Public    |
 | GET    | `/coupons/available/:restaurantId` | 可用優惠券     | Public    |
 | POST   | `/coupons`                         | 建立優惠券     | Protected |
-| GET    | `/coupons`                         | 優惠券列表     | Protected |
+| GET    | `/coupons`                         | 優惠券列表（`scope=platform` 只列全平台券） | Protected |
 | GET    | `/coupons/stats/summary`           | 優惠券統計摘要 | Protected |
 | GET    | `/coupons/:id`                     | 優惠券詳情     | Protected |
 | PUT    | `/coupons/:id`                     | 更新優惠券     | Protected |

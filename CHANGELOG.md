@@ -8,13 +8,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Platform admins have a security log page (`/dashboard/platform/security`): sign-ins, failures, lockouts and account changes for every shop, with IP address, filtered by type and date.
+- Shops choose separately whether takeaway and delivery orders pay the service charge.
+- Light and dark themes, shared controls and one design system across the four web apps.
+
 - Completed maintainer-accepted AI-assisted locale copy for the previously stubbed `zh-CN`, `vi-VN`, `ms-MY`, and `id-ID` app locales in kitchen-display, onboarding-app, and management-portal. The approved handoff is recorded in `docs/i18n/locale-approval-manifest.json`, and `pnpm run check:i18n-locales:strict` now confirms all target locales match the `zh-TW` leaf-key coverage.
 
 ### Changed
 
+- **Takeaway and delivery no longer pay the service charge unless the shop turns it on.** This applies to existing shops too; dine-in is unchanged.
+- Security events are kept for 90 days in `audit_logs` instead of one hour in KV. `GET /auth/stats` no longer returns `twoFactorAdoptionRate` and `topCountries`, which were never real.
+- A platform admin's new coupon applies to the shop they are managing unless they pick every shop.
+- The management portal is retired; its pages moved into the admin dashboard and the old address redirects there.
+
 - Seat-number uniqueness migrations `migrations_fresh/0075` and `migrations/0092` reconcile pre-existing duplicate `(table_id, seat_number)` rows by retaining the newest usable row and deleting the others before creating the unique index. Operators should audit or back up duplicate occupied seats before rollout: a discarded duplicate can carry a distinct `current_order_id`, and that seat-to-order pointer cannot be recovered from the migration itself.
 
 ### Fixed
+
+- Group orders keep and charge the size, options and add-ons of each dish, and reach the shop like any other new order: auto-accept, live update and push.
+- The kitchen board shows each dish's options and add-ons, and an auto-accepted order no longer arrives without its dishes.
+- The diner's tracking page shows the delivery fee and updates as soon as staff take a delivery.
+- Orders accept add-ons that cost nothing.
 
 - User response timestamps (`createdAt`, `updatedAt`, `lastLoginAt`) are ISO-8601 again. The read paths serialised these `timestamp_ms` columns with `String(date)`, which emits the runtime's locale form — `"Wed Aug 13 2026 22:00:00 GMT+0800 (台北標準時間)"` — so the value was neither sortable nor parseable as the ISO instant the response type promised, and shifted with the server's timezone. Paths that returned the `Date` unserialised were always correct, since `JSON.stringify` emits ISO; they are now consistent with the rest.
 

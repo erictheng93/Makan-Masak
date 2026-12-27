@@ -193,7 +193,8 @@ phone-OTP.
 **Security events** are `audit_logs` rows with `resource = 'logins'` (plus
 `password_change`), written by `logSecurityEvent` and dropped after 90 days.
 `/auth/security-events` and `/auth/stats` (`recentSecurityEvents`) read them
-back, newest first. A failed sign-in for an unknown username keeps the IP but
+back, newest first; each event carries the account's shop as
+`restaurantName`. A failed sign-in for an unknown username keeps the IP but
 not the name, which may be a mistyped password.
 
 **Password reset / email verification** delegate to
@@ -265,8 +266,7 @@ shared with the `verification` feature) — see §6 below for full detail
   the Rust port rather than reimplemented twice — flag as tech debt, not a
   hard requirement to preserve exactly, but note both currently run on every
   login attempt.
-- **Dead code to not port as-is**: `getSecurityEvents` stub returning `[]`;
-  the whole 2FA method set (`setupTwoFactor` etc.) throws/returns
+- **Dead code to not port as-is**: the whole 2FA method set (`setupTwoFactor` etc.) throws/returns
   "not yet implemented" — do not build a Rust 2FA implementation unless
   product explicitly asks; port these as explicit `501`-style stubs if the
   interface must be preserved.
