@@ -275,6 +275,8 @@ export interface UseCouponData {
 // 優惠券查詢過濾器
 export interface CouponFilters {
   restaurantId?: string;
+  /** Only coupons that belong to no shop, i.e. valid at every one. */
+  scope?: "platform";
   isActive?: boolean;
   isVisible?: boolean;
   discountType?: DiscountType;
@@ -917,6 +919,10 @@ export class CouponService extends BaseService {
       // Management is tenant-scoped. Platform coupons remain available to
       // customers but are not silently mixed into an owner's administration.
       whereConditions.push(eq(coupons.restaurantId, filters.restaurantId));
+    }
+
+    if (filters.scope === "platform") {
+      whereConditions.push(isNull(coupons.restaurantId));
     }
 
     if (filters.isActive !== undefined) {

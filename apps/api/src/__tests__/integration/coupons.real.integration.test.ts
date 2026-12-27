@@ -769,6 +769,34 @@ describe("Coupons API — real integration", () => {
     expect(codes).toEqual(expect.arrayContaining(["LIST1", "LIST2", "LIST3"]));
   });
 
+  it("GET /coupons?scope=platform lists only coupons valid at every shop", async () => {
+    await seed.coupon(restaurantId, { code: "ONESHOP" });
+    await testApp.testDb.drizzle.insert(coupons).values({
+      restaurantId: null,
+      code: "EVERYWHERE",
+      name: "Every shop",
+      discountType: "fixed",
+      discountValueCents: 100,
+      minOrderAmountCents: 0,
+      validFrom: offsetDate(-1),
+      validTo: offsetDate(30),
+      isActive: true,
+      isVisible: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const res = await testApp.app.fetch(
+      new Request("https://test/api/v1/coupons?scope=platform", {
+        headers: { authorization: `Bearer ${adminToken}` },
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    const body = await readEnvelope<ListedCoupon[]>(res);
+    expect(body.data?.map((coupon) => coupon.code)).toEqual(["EVERYWHERE"]);
+  });
+
   // ── POST /coupons/validate (public, CSRF-excluded) ───────────────────────
 
   it("POST /coupons/validate accepts an active coupon and returns discount math", async () => {

@@ -480,4 +480,17 @@ describe("CouponsView", () => {
       canChooseScope: true,
     });
   });
+
+  it("does not give a platform-wide coupon the managed shop when editing", async () => {
+    const wrapper = mountCoupons();
+    await flushPromises();
+    const edit = wrapper
+      .findAll("button")
+      .find((button) => button.text() === "coupons.actions.edit");
+    await edit!.trigger("click");
+    await flushPromises();
+    expect(
+      wrapper.getComponent({ name: "CouponFormModal" }).props("restaurantId"),
+    ).toBeUndefined();
+  });
 });

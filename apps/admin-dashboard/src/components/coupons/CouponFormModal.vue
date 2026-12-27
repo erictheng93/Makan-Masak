@@ -516,20 +516,30 @@ const form = ref({
   isVisible: true,
 });
 
+const scope = ref<"shop" | "all" | "">(
+  props.restaurantId ? "shop" : props.coupon ? "all" : "",
+);
 const couponOptions = ref<Coupon[]>([]);
 const optionsPage = ref(1);
 const optionsTotal = ref(0);
 const optionsLoading = ref(false);
 const optionsError = ref(false);
 const loadCouponOptions = async (page = 1) => {
+  const requestedScope = scope.value;
   optionsLoading.value = true;
   optionsError.value = false;
   try {
     const response = await api.get<Coupon[]>("/coupons", {
       page: String(page),
       limit: "20",
-      ...(props.restaurantId ? { restaurantId: props.restaurantId } : {}),
+      ...(requestedScope === "all"
+        ? { scope: "platform" }
+        : props.restaurantId
+          ? { restaurantId: props.restaurantId }
+          : {}),
     });
+    // The admin switched scope while this page was loading.
+    if (requestedScope !== scope.value) return;
     if (!Array.isArray(response.data.data) || !response.data.pagination) {
       throw new Error("Invalid coupon list response");
     }
@@ -548,7 +558,6 @@ const loadCouponOptions = async (page = 1) => {
 // Computed
 const isEditing = computed(() => !!props.coupon);
 const choosesScope = computed(() => props.canChooseScope && !isEditing.value);
-const scope = ref<"shop" | "all" | "">(props.restaurantId ? "shop" : "");
 
 // The API only accepts exclusions between coupons of the same scope.
 const selectableCoupons = computed(() =>
@@ -658,6 +667,7 @@ const handleSubmit = () => {
 // Watchers
 watch(scope, () => {
   form.value.incompatibleCouponIds = [];
+  void loadCouponOptions();
 });
 watch(
   () => form.value.discountType,

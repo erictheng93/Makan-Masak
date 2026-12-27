@@ -315,7 +315,9 @@
       <CouponFormModal
         :coupon="editingCoupon || undefined"
         :restaurant-id="
-          editingCoupon?.restaurantId || authStore.restaurantId || undefined
+          (editingCoupon
+            ? editingCoupon.restaurantId
+            : authStore.restaurantId) ?? undefined
         "
         :restaurant-name="authStore.selectedRestaurantName ?? undefined"
         :can-choose-scope="isAdmin"

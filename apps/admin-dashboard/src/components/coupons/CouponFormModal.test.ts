@@ -226,7 +226,17 @@ describe("CouponFormModal", () => {
     it("covers every shop only when the admin picks that", async () => {
       const wrapper = await mountNew();
       await wrapper.get('[data-testid="incompatible-2"]').setValue(true);
+      apiGet.mockResolvedValueOnce({
+        data: { data: [listed[1]], pagination: { total: 1 } },
+      });
       await wrapper.get('[data-testid="coupon-scope-all"]').setValue(true);
+      await flushPromises();
+      // The shop's own list never contains platform-wide coupons.
+      expect(apiGet).toHaveBeenLastCalledWith("/coupons", {
+        page: "1",
+        limit: "20",
+        scope: "platform",
+      });
       expect(wrapper.find('[data-testid="incompatible-2"]').exists()).toBe(
         false,
       );
@@ -246,6 +256,14 @@ describe("CouponFormModal", () => {
       await wrapper.get('[data-testid="coupon-scope-all"]').setValue(true);
       await wrapper.find("form").trigger("submit");
       expect(wrapper.emitted("save")).toHaveLength(1);
+    });
+
+    it("lists platform-wide coupons when editing one", async () => {
+      await mountNew({ coupon: coupon(), restaurantId: undefined });
+      expect(apiGet).toHaveBeenLastCalledWith(
+        "/coupons",
+        expect.objectContaining({ scope: "platform" }),
+      );
     });
 
     it("does not offer the choice to owners or on an existing coupon", async () => {
