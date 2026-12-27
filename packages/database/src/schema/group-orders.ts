@@ -25,7 +25,7 @@ import { menuItems } from "./menu-items";
 import type {
   GroupOrderSettings,
   GroupMemberPermissions,
-  CartItemCustomizations,
+  SelectedCustomizations,
   SplitBillItem,
   ShareCodeMetadata,
   GroupActivityMetadata,
@@ -159,7 +159,7 @@ export const groupCartItems = sqliteTable(
 
     // 客製化
     customizations: text("customizations", { mode: "json" })
-      .$type<CartItemCustomizations>()
+      .$type<SelectedCustomizations>()
       .notNull()
       .default({}),
     specialInstructions: text("special_instructions"),

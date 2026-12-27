@@ -45,6 +45,9 @@ export {
 export { v5 as namespacedUUID } from "uuid";
 export { generateUUID, isValidUUID, extractUUIDTimestamp } from "./uuid";
 
+// Service charge
+export { paysServiceCharge } from "./service-charge";
+
 // Phone utilities
 export { normalizeE164Phone } from "./phone";
 

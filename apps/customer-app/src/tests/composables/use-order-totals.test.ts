@@ -19,7 +19,7 @@ const amounts = (input: Parameters<typeof useOrderTotals>[0]) => {
 describe("what an order will cost", () => {
   it("adds the shop's tax, service charge and delivery fee", () => {
     expect(
-      amounts({ settings: taipei, subtotal: 100, delivery: true }),
+      amounts({ settings: taipei, subtotal: 100, fulfillment: "delivery" }),
     ).toMatchObject({ tax: 3, serviceCharge: 13, deliveryFee: 30, total: 146 });
   });
 
@@ -28,6 +28,16 @@ describe("what an order will cost", () => {
       deliveryFee: 0,
       total: 116,
     });
+  });
+
+  it("leaves the service charge off takeaway when the shop says so", () => {
+    const settings = { ...taipei, serviceChargeOnTakeaway: false };
+    const charge = (fulfillment: string, shop: object = settings) =>
+      amounts({ settings: shop, subtotal: 100, fulfillment }).serviceCharge;
+    expect(charge("takeaway")).toBe(0);
+    expect(charge("delivery")).toBe(0);
+    expect(charge("dine_in")).toBe(13);
+    expect(charge("takeaway", taipei)).toBe(13);
   });
 
   it("rounds to the shop's own currency", () => {
@@ -47,7 +57,7 @@ describe("what an order will cost", () => {
 
   it("charges nothing extra while the shop is still loading", () => {
     expect(
-      amounts({ settings: undefined, subtotal: 100, delivery: true }),
+      amounts({ settings: undefined, subtotal: 100, fulfillment: "delivery" }),
     ).toEqual({
       tax: 0,
       serviceCharge: 0,

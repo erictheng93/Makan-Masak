@@ -3548,6 +3548,8 @@ const zhCN: Messages = {
       taxRateHint: "应用于订单小计。设为 0 表示不加税。",
       serviceChargeRate: "服务费",
       serviceChargeHint: "应用于订单小计。设为 0 表示不收服务费。",
+      serviceChargeOnTakeaway: "外带、外送也收服务费",
+      serviceChargeOnTakeawayHint: "关闭后，只有堂食订单收服务费。",
       title: "订单流程设置",
       acceptGuestOrders: "接受顾客扫码点餐",
       acceptGuestOrdersDesc: "允许顾客通过桌台与店家 QR Code 提交订单",

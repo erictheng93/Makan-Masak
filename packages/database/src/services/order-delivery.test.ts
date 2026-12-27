@@ -156,6 +156,61 @@ describe("OrderService delivery orders", () => {
       expect(order.totalAmount).toBe(17);
     });
 
+    it.each([
+      ["dine_in", undefined, 1],
+      ["dine_in", false, 1],
+      ["takeaway", undefined, 1],
+      ["takeaway", false, 0],
+      ["delivery", false, 0],
+    ] as const)(
+      "%s with the takeaway service charge set to %s charges %s",
+      async (type, serviceChargeOnTakeaway, expected) => {
+        await seedShop({ enableDelivery: true });
+        await testDb.drizzle
+          .update(restaurants)
+          .set({
+            settings: {
+              serviceChargeRate: 0.1,
+              serviceChargeOnTakeaway,
+              enableDelivery: true,
+            },
+          })
+          .where(eq(restaurants.id, restaurantId));
+
+        const order = await service().createOrder({
+          restaurantId,
+          items: [{ menuItemId, quantity: 1 }],
+          deliveryInfo: { ...deliveryAddress, type },
+        });
+
+        expect(order.serviceCharge).toBe(expected);
+        expect(order.totalAmount).toBe(10 + expected);
+      },
+    );
+
+    // 4% of NT$10 rounds to nothing, so the amount alone cannot tell.
+    it("keeps a waived service charge waived when items are added later", async () => {
+      await seedShop({ enableDelivery: true });
+      await testDb.drizzle
+        .update(restaurants)
+        .set({
+          settings: { serviceChargeRate: 0.04, serviceChargeOnTakeaway: false },
+        })
+        .where(eq(restaurants.id, restaurantId));
+
+      const order = await service().createOrder({
+        restaurantId,
+        items: [{ menuItemId, quantity: 1 }],
+        deliveryInfo: { type: "takeaway" },
+      });
+      const updated = await service().addItemsToOrder(order.id, [
+        { menuItemId, quantity: 2 },
+      ]);
+
+      expect(updated.serviceCharge).toBe(0);
+      expect(updated.totalAmount).toBe(30);
+    });
+
     // addItemsToOrder 重算整張訂單而非加總差額，漏掉外送費就等於加點一次
     // 免掉一次運費。
     it("keeps the delivery fee when items are added later", async () => {

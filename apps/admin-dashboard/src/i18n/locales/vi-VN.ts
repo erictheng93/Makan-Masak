@@ -3629,6 +3629,9 @@ const viVN: Messages = {
       serviceChargeRate: "Phí dịch vụ",
       serviceChargeHint:
         "Áp dụng cho tạm tính của đơn hàng. Đặt 0 để không thu phí dịch vụ.",
+      serviceChargeOnTakeaway:
+        "Thu phí dịch vụ cả với đơn mang về và giao hàng",
+      serviceChargeOnTakeawayHint: "Khi tắt, chỉ đơn dùng tại quán bị thu phí.",
       title: "Quy trình đơn hàng",
       acceptGuestOrders: "Nhận đơn đặt hàng bằng QR của khách",
       acceptGuestOrdersDesc:

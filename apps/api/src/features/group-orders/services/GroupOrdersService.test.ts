@@ -10,6 +10,13 @@ vi.mock("drizzle-orm/d1", () => ({
   drizzle: vi.fn(() => ({})),
 }));
 
+// Choices and their prices run against a real database in
+// group-order-choices.real.integration.test.ts.
+vi.mock("@makanmasak/database", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@makanmasak/database")>()),
+  loadAssembledMenuItemOptions: vi.fn(async () => new Map()),
+}));
+
 import {
   groupActivityLogs,
   groupCartItems,
@@ -2974,6 +2981,7 @@ describe("GroupOrdersService formatting and cache behavior", () => {
         {
           groupOrders: [[groupOrder]],
           groupCartItems: [cartItems],
+          menuItems: [[]],
           orders: [existingOrderRows],
         },
         { groupOrders: { update: claimQueue } },
@@ -3009,12 +3017,10 @@ describe("GroupOrdersService formatting and cache behavior", () => {
               menuItemId: 10,
               quantity: 2,
               notes: "No chili",
+              customizations: { spice: "mild" },
             },
           ],
         }),
-      );
-      expect(createOrder.mock.calls[0][0].items[0]).not.toHaveProperty(
-        "customizations",
       );
       expect(service.splitBill).toHaveBeenCalledWith(
         "group-1",

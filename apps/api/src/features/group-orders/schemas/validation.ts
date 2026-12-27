@@ -5,6 +5,7 @@
 
 import { z } from "zod";
 import { GROUP_ORDER_FEE_MODES } from "@makanmasak/shared-types";
+import { selectedCustomizationsSchema } from "../../orders/schemas/validation";
 
 // Reusable sanitizing schema for free-text user input (C10 release gate).
 // Removes HTML metacharacters instead of trying to strip whole tags/attributes,
@@ -124,7 +125,7 @@ export const addCartItemSchema = z.lazy(() =>
       .int("Quantity must be an integer")
       .min(1, "Quantity must be at least 1")
       .max(99, "Quantity cannot exceed 99"),
-    customizations: z.record(z.string(), z.any()).optional(),
+    customizations: selectedCustomizationsSchema,
     specialInstructions: notesSchema(200).optional(),
   }),
 );
@@ -140,7 +141,7 @@ export const updateCartItemSchema = z.lazy(() =>
         .min(1, "Quantity must be at least 1")
         .max(99, "Quantity cannot exceed 99")
         .optional(),
-      customizations: z.record(z.string(), z.any()).optional(),
+      customizations: selectedCustomizationsSchema,
       specialInstructions: notesSchema(200).optional(),
     })
     // Only the editable fields count — the caller's credentials are always

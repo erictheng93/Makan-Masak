@@ -3,6 +3,7 @@ import {
   DEFAULT_CURRENCY,
   floorToCurrencyCents,
   normalizeCurrencyCode,
+  paysServiceCharge,
   roundToCurrencyCents,
 } from "@makanmasak/utils";
 
@@ -11,6 +12,7 @@ interface ChargeSettings {
   currency?: unknown;
   taxRate?: unknown;
   serviceChargeRate?: unknown;
+  serviceChargeOnTakeaway?: unknown;
   deliveryFee?: unknown;
   minOrderAmount?: unknown;
 }
@@ -29,8 +31,8 @@ export function useOrderTotals(order: {
   settings: MaybeRefOrGetter<unknown>;
   subtotal: MaybeRefOrGetter<number>;
   discount?: MaybeRefOrGetter<number>;
-  /** The food is brought to the diner. */
-  delivery?: MaybeRefOrGetter<boolean>;
+  /** How the diner gets the food; dine-in when left out. */
+  fulfillment?: MaybeRefOrGetter<string>;
 }) {
   const settings = computed(
     () => (toValue(order.settings) ?? {}) as ChargeSettings,
@@ -49,12 +51,16 @@ export function useOrderTotals(order: {
     floorToCurrencyCents(toCents(amount), currency.value) / 100;
 
   const serviceCharge = computed(() =>
-    charge(settings.value.serviceChargeRate),
+    paysServiceCharge(settings.value, toValue(order.fulfillment))
+      ? charge(settings.value.serviceChargeRate)
+      : 0,
   );
   const tax = computed(() => charge(settings.value.taxRate));
   const discount = computed(() => whole(toValue(order.discount) ?? 0));
   const deliveryFee = computed(() =>
-    toValue(order.delivery) ? whole(toNumber(settings.value.deliveryFee)) : 0,
+    toValue(order.fulfillment) === "delivery"
+      ? whole(toNumber(settings.value.deliveryFee))
+      : 0,
   );
   const total = computed(
     () =>

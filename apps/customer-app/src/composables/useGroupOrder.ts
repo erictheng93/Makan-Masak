@@ -20,6 +20,7 @@ import {
   RealtimeEventType,
   type GroupOrderFeeMode,
   type GroupOrderStatus,
+  type SelectedCustomizations,
 } from "@makanmasak/shared-types";
 import {
   clearActiveGroupOrder,
@@ -57,7 +58,7 @@ export interface GroupCartItem {
   menuItemName: string;
   menuItemPrice: number;
   quantity: number;
-  options?: Record<string, unknown>;
+  options?: SelectedCustomizations;
   notes?: string;
   addedBy: string;
   addedByName: string;
@@ -197,7 +198,7 @@ interface BackendGroupCartItem {
   quantity: number;
   unitPrice?: number;
   totalPrice?: number;
-  customizations?: Record<string, unknown>;
+  customizations?: SelectedCustomizations;
   specialInstructions?: string;
   addedAt?: string | Date | number;
   menuItem?: {
@@ -357,7 +358,7 @@ function mapCartItem(
     id: item.itemId ?? item.id,
     menuItemId: String(item.menuItem?.id ?? item.menuItemId),
     menuItemName: item.menuItem?.name ?? "",
-    menuItemPrice: item.menuItem?.price ?? item.unitPrice ?? 0,
+    menuItemPrice: item.unitPrice ?? item.menuItem?.price ?? 0,
     quantity: item.quantity,
     options: item.customizations,
     notes: item.specialInstructions,

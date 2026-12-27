@@ -3,6 +3,7 @@
  * Ceiling policies fail closed with 503 when unavailable or invalid; pricing
  * defaults fall back to the current value of 0 when unavailable.
  */
+import { paysServiceCharge } from "@makanmasak/utils";
 import {
   EMPTY_REGION_POLICIES,
   type NativePaymentProvider,
@@ -130,13 +131,21 @@ export async function resolvePricingRates(
   input: {
     countryCode: string | null | undefined;
     settings:
-      | { taxRate?: number | null; serviceChargeRate?: number | null }
+      | {
+          taxRate?: number | null;
+          serviceChargeRate?: number | null;
+          serviceChargeOnTakeaway?: boolean;
+        }
       | null
       | undefined;
+    /** How the diner gets the food; a shop can waive the charge for takeaway. */
+    fulfillment?: string;
   },
 ): Promise<{ taxRate: number; serviceChargeRate: number }> {
   const ownTax = input.settings?.taxRate ?? null;
-  const ownService = input.settings?.serviceChargeRate ?? null;
+  const ownService = paysServiceCharge(input.settings, input.fulfillment)
+    ? (input.settings?.serviceChargeRate ?? null)
+    : 0;
   if (ownTax !== null && ownService !== null) {
     return { taxRate: ownTax, serviceChargeRate: ownService };
   }

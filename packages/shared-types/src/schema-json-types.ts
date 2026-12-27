@@ -111,28 +111,6 @@ export interface GroupMemberPermissions {
 }
 
 /**
- * Cart item customizations (modifications, add-ons, etc.)
- */
-export interface CartItemCustomizations {
-  modifiers?: Array<{
-    id: string | number;
-    name: string;
-    price: number;
-    quantity?: number;
-  }>;
-  addOns?: Array<{
-    id: string | number;
-    name: string;
-    price: number;
-    quantity?: number;
-  }>;
-  removedIngredients?: string[];
-  size?: string;
-  temperature?: "hot" | "cold" | "room";
-  spiceLevel?: "none" | "mild" | "medium" | "hot" | "extra_hot";
-}
-
-/**
  * Split bill item reference
  */
 export interface SplitBillItem {

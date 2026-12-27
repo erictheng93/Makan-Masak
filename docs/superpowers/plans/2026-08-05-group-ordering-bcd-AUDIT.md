@@ -190,7 +190,7 @@ G-1 ~ G-9 全數達標。特別確認：
 
 - **G-3 是真正的互斥**，不只是事後補救。`active -> finalizing` 用 conditional update + `.returning()` 做原子 CAS，`claimedRows.length === 0` 判定搶輸；搶輸方若發現 `masterOrderId` 已存在則收斂為成功並回傳既有訂單。這比 plan 要求的更紮實。
 - **失敗時會釋放 claim**，且釋放條件為 `status = 'finalizing' AND masterOrderId IS NULL` — 訂單已建立時不會誤放回 `active`。
-- **G-5 有明確斷言** `not.toHaveProperty("customizations")`，而非僅靠註解。
+- **G-5 有明確斷言** `not.toHaveProperty("customizations")`，而非僅靠註解。（2026-12-27 起不再適用：購物車改存 `SelectedCustomizations`，送單時會帶上加料並計價，見 `group-order-choices.real.integration.test.ts`。）
 - **G-6 結論**：不使用 `this.db.session.client`，改以建構子收到的 raw `D1Database` 建立 `OrderService`。符合 plan 的指示。
 - **G-9**：新增 `finalizing_failed`，保留 `masterOrderId`，人工介入資料寫入 `settings.finalizeFailure`，並排除於到期掃描之外。
 

@@ -128,7 +128,7 @@ const addOnSchema = z.lazy(() =>
   }),
 );
 
-const selectedCustomizationsSchema = z
+export const selectedCustomizationsSchema = z
   .object({
     size: customizationOptionSchema.optional(),
     options: z.array(customizationGroupSchema).optional(),

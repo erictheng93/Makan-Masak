@@ -67,6 +67,31 @@ function mountPanel(props: Record<string, unknown> = {}) {
   });
 }
 
+describe("group cart lines", () => {
+  it("shows what was chosen for a dish", () => {
+    const panel = mountPanel({
+      cartItems: [
+        {
+          id: "c-1",
+          menuItemId: "1",
+          menuItemName: "牛肉麵",
+          menuItemPrice: 135,
+          quantity: 1,
+          options: {
+            size: { id: "large", name: "大碗" },
+            addOns: [{ id: "egg", name: "加蛋", unitPrice: 15, quantity: 2 }],
+          },
+          addedBy: "m-1",
+          addedByName: "Alex",
+          addedAt: 0,
+        },
+      ],
+    });
+
+    expect(panel.text()).toContain("大碗、加蛋 ×2");
+  });
+});
+
 describe("group settlement", () => {
   it("offers the host split controls only while the order is still active", () => {
     const active = mountPanel({ orderStatus: "active" });
