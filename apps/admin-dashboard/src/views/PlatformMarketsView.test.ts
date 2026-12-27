@@ -35,6 +35,7 @@ vi.mock("@/services/marketsService", () => ({
     listMarketVendors: vi.fn(),
     updateVendor: vi.fn(),
     removeVendor: vi.fn(),
+    deleteMarket: vi.fn(),
     generateMarketQr: vi.fn(),
     listAdminJoinRequests: vi.fn(),
     approveJoinRequest: vi.fn(),
@@ -382,6 +383,35 @@ describe("PlatformMarketsView", () => {
     await flushPromises();
     warmup.unmount();
   }, 30_000);
+
+  it("deletes a market only after the admin confirms", async () => {
+    confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const wrapper = mount(PlatformMarketsView);
+    await flushPromises();
+    const button = wrapper.get('[data-testid="delete-market-market-1"]');
+
+    await button.trigger("click");
+    await flushPromises();
+    expect(marketsService.deleteMarket).not.toHaveBeenCalled();
+
+    await button.trigger("click");
+    await flushPromises();
+    expect(marketsService.deleteMarket).toHaveBeenCalledWith("market-1");
+    expect(marketsService.listPlatformReadiness).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers support admins no delete button", async () => {
+    vi.mocked(useAuthStore).mockReturnValue({
+      selectRestaurant,
+      user: { adminTier: "support" },
+    } as unknown as ReturnType<typeof useAuthStore>);
+    const wrapper = mount(PlatformMarketsView);
+    await flushPromises();
+
+    expect(
+      wrapper.find('[data-testid="delete-market-market-1"]').exists(),
+    ).toBe(false);
+  });
 
   it("switches restaurant context before opening menu or service settings", async () => {
     routeQuery.areaCity = "台中市";

@@ -77,7 +77,6 @@ const APPS = [
   "apps/admin-dashboard",
   "apps/customer-app",
   "apps/kitchen-display",
-  "apps/management-portal",
   "apps/onboarding-app",
 ];
 

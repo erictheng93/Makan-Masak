@@ -734,9 +734,7 @@
               <li>
                 <a href="#onboarding">Part 11 · Onboarding App 開店申請</a>
               </li>
-              <li>
-                <a href="#management">Part 12 · Management Portal プラットフォーム管理面</a>
-              </li>
+              <li> <a href="#management">Part 12 · プラットフォーム管理面</a> </li>
               <li>
                 <a href="#api">Part 13 · メイン API と Management API の連携</a>
               </li>
@@ -815,7 +813,7 @@
           </header>
           <h3>ドキュメント棚卸しの結論</h3>
           <p>
-            リポジトリには既にかなりの量のドキュメントがありますが、今回の棚卸し時点では、11
+            リポジトリには既にかなりの量のドキュメントがありますが、今回の棚卸し時点では、10
             個すべてのアプリとサービスを網羅し、通して読める統合 HTML
             マニュアルは1冊もありませんでした。既存の繁体字中国語ロールガイドは詳細ですが、主な更新日は
             2025-10-26 です。フロー層のドキュメントは比較的新しいものの、17 個の Markdown
@@ -945,7 +943,7 @@
           <header>
             <h2 id="map-heading">Part 2 · システム全体像と App の役割分担</h2>
             <p class="lead">
-              5つのフロントエンド、5つの Cloudflare Worker、そして店内の印刷エージェント1つ。
+              4つのフロントエンド、5つの Cloudflare Worker、そして店内の印刷エージェント1つ。
             </p>
           </header>
           <h3>プロダクトモデル</h3>
@@ -989,12 +987,6 @@
                   <td>http://localhost:3002</td>
                   <td>厨房の品目・注文の調理、オフライン操作の同期</td>
                   <td>メイン API、realtime、ローカルのオフラインストレージ。</td>
-                </tr>
-                <tr>
-                  <td>management-portal</td>
-                  <td>http://localhost:3010</td>
-                  <td>テナント、ライセンス、デプロイ、ヘルス、マーケットと地域ポリシー</td>
-                  <td>management-api、独立した管理トークン。</td>
                 </tr>
                 <tr>
                   <td>onboarding-app</td>
@@ -1061,14 +1053,8 @@
             を再取得してください。ボードが更新されないというだけで、注文や入金が失敗したと判断してはいけません。画像サービスは画像ファイルを扱い、メニュー価格は扱いません。management-api
             はコントロールプレーンを担当し、メイン API の店舗運営エンドポイントを置き換えるものではありません。
           </p>
-          <h3>2つの「管理」フロントエンドが併存する理由</h3>
-          <p>
-            Admin Dashboard
-            が管理するのは業務です。レストラン、メニュー、注文、会員、POS、プラットフォームの出店募集とサブスクリプションが対象です。Management
-            Portal が管理するのはコントロールプレーンです。テナント、ライセンス、ヘルス、デプロイ、地域ポリシーが対象です。出店審査は
-            Admin Dashboard の <code>/dashboard/platform/onboarding</code> にあり、Management
-            Portal ではありません。プラットフォームのマーケット管理は2つのサービスで入口が異なるため、連携前にどちらのリソースが必要かを必ず確認してください。
-          </p>
+          <h3>プラットフォーム管理を行う場所</h3>
+          <p>Admin Dashboard が管理するのは業務です。レストラン、メニュー、注文、会員、POS、プラットフォームの出店募集とサブスクリプションが対象です。プラットフォーム管理者は、テナント（<code>/dashboard/platform/tenants</code>）と地域ポリシー（<code>/dashboard/platform/policies</code>）もここで管理します。出店審査は <code>/dashboard/platform/onboarding</code> にあります。プラットフォームのマーケット管理はメイン API と管理 API で入口が異なるため、連携前にどちらのリソースが必要かを必ず確認してください。</p>
           <h3>デプロイモデルとURL</h3>
           <p>
             現在の設定のデフォルトは、プラットフォームで集中管理する
@@ -1115,12 +1101,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td>0</td>
-                  <td>プラットフォーム管理者 Admin</td>
-                  <td>Admin Dashboard／Management Portal</td>
-                  <td>プラットフォームと店舗横断の操作。店舗運営ページでは、レストランの context を選択する必要があります。</td>
-                </tr>
+                <tr> <td>0</td> <td>プラットフォーム管理者 Admin</td> <td>Admin Dashboard</td> <td>プラットフォームと店舗横断の操作。店舗運営ページでは、レストランの context を選択する必要があります。</td> </tr>
                 <tr>
                   <td>1</td>
                   <td>オーナー Owner</td>
@@ -2065,16 +2046,7 @@
             </li>
           </ul>
           <h3>プラットフォーム管理者が同じ App で使うページ</h3>
-          <p>
-            <code>/dashboard/platform</code>
-            はプラットフォームの概要です。<code>/platform/markets</code>、<code>/platform/market-checkouts</code>、<code>/platform/customers</code>、<code
-              >/platform/onboarding</code
-            >
-            はいずれも dashboard 配下にあり、業務側のプラットフォーム管理を担当します。ほかに
-            <code>/dashboard/account-management</code> と
-            <code>/dashboard/subscriptions</code> があります。これらは Management Portal の
-            tenants／licenses ページとは同じリソースではありません。
-          </p>
+          <p> <code>/dashboard/platform</code> はプラットフォームの概要です。<code>/platform/markets</code>、<code>/platform/market-checkouts</code>、<code>/platform/customers</code>、<code >/platform/onboarding</code > はいずれも dashboard 配下にあり、業務側のプラットフォーム管理を担当します。ほかに <code>/dashboard/account-management</code> と <code>/dashboard/subscriptions</code> があります。</p>
           <h3>マップに載っていない入口と redirect</h3>
           <ul>
             <li>
@@ -2803,12 +2775,7 @@
             </li>
           </ol>
           <h3>プラットフォーム審査の場所</h3>
-          <p>
-            プラットフォーム管理者は Admin Dashboard の
-            <code>/dashboard/platform/onboarding</code> で審査します。フロントエンドはまず role 0
-            の staff token を management token に交換してから、管理 API を呼び出します。Management Portal
-            には、申請審査の入口はありません。
-          </p>
+          <p> プラットフォーム管理者は Admin Dashboard の <code>/dashboard/platform/onboarding</code> で審査します。フロントエンドはまず role 0 の staff token を management token に交換してから、管理 API を呼び出します。</p>
           <h3>承認後にシステムが作成するもの</h3>
           <div class="flow">
             <span>申請 submitted</span><span>承認 → provisioning</span
@@ -2925,10 +2892,8 @@
         </article>
         <article id="management" aria-labelledby="management-heading">
           <header>
-            <h2 id="management-heading">
-              Part 12 · Management Portal プラットフォーム管理面
-            </h2>
-            <p class="lead">テナントとプラットフォームのリソースを管理します。店舗管理画面やお客様のアイデンティティとは分離されています。</p>
+            <h2 id="management-heading"> Part 12 · プラットフォーム管理面 </h2>
+            <p class="lead">プラットフォーム管理者は Admin Dashboard でテナントと地域ポリシーを管理します（role 0 のみ）。店舗運営やお客様のアイデンティティとは分離されています。</p>
           </header>
           <h3>ページマップ</h3>
           <div
@@ -2946,48 +2911,8 @@
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td>/login</td>
-                  <td>プラットフォーム管理者のアイデンティティで management session を取得</td>
-                  <td>有効な role 0 の staff token で交換します。オーナーのアカウントではありません。</td>
-                </tr>
-                <tr>
-                  <td>/</td>
-                  <td>プラットフォーム概要</td>
-                  <td>データの出どころと時刻を確認します。</td>
-                </tr>
-                <tr>
-                  <td>/tenants、/tenants/:id</td>
-                  <td>テナントとリソース</td>
-                  <td>
-                    tenantId は restaurantId ではありません。作成、変更、終了（論理削除）は影響がそれぞれ異なります。
-                  </td>
-                </tr>
-                <tr>
-                  <td>/licenses</td>
-                  <td>ライセンスの照会、発行、更新／アップグレード</td>
-                  <td>shop subscription モジュールとは異なります。</td>
-                </tr>
-                <tr>
-                  <td>/deployments</td>
-                  <td>デプロイ／更新／履歴</td>
-                  <td>現在、契約と失敗カウントにギャップがあります。後述を参照してください。</td>
-                </tr>
-                <tr>
-                  <td>/health</td>
-                  <td>テナントのヘルスとアラート</td>
-                  <td>HTTP の生存、D1／KV の依存、業務フローを別々に確認します。</td>
-                </tr>
-                <tr>
-                  <td>/markets</td>
-                  <td>コントロールプレーンのマーケット</td>
-                  <td>メイン API の admin markets エンドポイントと混用しないでください。</td>
-                </tr>
-                <tr>
-                  <td>/policies</td>
-                  <td>地域ポリシー</td>
-                  <td>国ごとのモジュールと支払いポリシーは、プランを超える上限になり得ます。</td>
-                </tr>
+                <tr> <td>/dashboard/platform/tenants</td> <td>テナント</td> <td> 閲覧専用です。tenantId は restaurantId ではありません。新しいテナントは出店申請の承認で作成されます。 </td> </tr>
+                <tr> <td>/dashboard/platform/policies</td> <td>地域ポリシー</td> <td>国ごとのモジュールと支払いポリシーは、プランを超える上限になり得ます。</td> </tr>
               </tbody>
             </table>
           </div>
@@ -3006,10 +2931,7 @@
             </li>
             <li>保存後は結果を読み戻し、対応する店舗運営 App で実際の権限を確認します。</li>
           </ol>
-          <p>
-            management token
-            は独立した issuer／audience を使用します。TTL は routes/auth.ts にハードコードされた 1 時間の定数であり、設定では調整できません。portal は sessionStorage に保存し、期限切れ後に消去します。現行の管理 API は、最新のプラットフォーム Admin のアイデンティティと関連する session も照合します。古いドキュメントにある「TTL だけでトークンを失効させる」という説明を、そのまま踏襲してはいけません。
-          </p>
+          <p> management token は独立した issuer／audience を使用します。TTL は routes/auth.ts にハードコードされた 1 時間の定数であり、設定では調整できません。現行の管理 API は、最新のプラットフォーム Admin のアイデンティティと関連する session も照合します。古いドキュメントにある「TTL だけでトークンを失効させる」という説明を、そのまま踏襲してはいけません。 </p>
           <h3>ライセンスと店舗のサブスクリプションは別物です</h3>
           <p>
             license はテナント／デプロイの認可に使われ、shop_subscriptions
@@ -3022,52 +2944,16 @@
           <p>
             テナントの DELETE は実際には論理削除です。<code>TenantService.deleteTenant</code> は MANAGEMENT_DB で <code>tenants.status</code> を <code>terminated</code> に設定するだけで、PLATFORM_DB には触れず、レストランやオーナーのアカウントを無効化せず、session も一切失効させません。プラットフォーム上のレストラン、注文、入金、ファイルを消去するわけではありません。閉店やデータ削除を扱う前に、関連データ、保持ポリシー、アカウント無効化フローを確認してください。1回の DELETE を、システム全体のクリーンアップとみなさないでください。
           </p>
-          <h3>デプロイ UI の現在の既知の制限</h3>
-          <p>
-            今回のソースでは、portal の tenants store が deploy に
-            <code>{tenantId, version}</code> を送っている一方、バックエンドの contract は
-            <code>targetVersion</code
-            > を要求しています。ほかに、provision のレスポンス型が実際の payload と一致していないこと、および VersionSync が resolved
-            failure を誤って completed と数えていることが、記録済みの問題としてあります。そのため本マニュアルは、Portal のデプロイボタンを信頼できる正式なデプロイフローとはみなしません。Part
-            18 の repository のデプロイ手順を使用し、まずリリースと検証を確認してください。
-          </p>
+          <h3>操作画面がない機能</h3>
+          <p>独立デプロイを運用しているお客様がいないため、デプロイ、ライセンス、テナントのヘルス、テナントのリソースには操作画面がありません。management-api のルートは残っています。</p>
           <h3>マーケットと地域ポリシー</h3>
           <p>
             プラットフォームのコントロールプレーンはポリシーとマーケットを管理できます。国レベルで無効化されたモジュールは上限であり、単店のプランや override で再度有効にすることはできません。メイン API はポリシー resolver を通じて有効な設定を読み取ります。データが無効／読み取りに失敗した場合は 503 になる可能性があり、黙って通過させてはいけません。ポリシーを調整する際は、同じ国の複数店舗、キャッシュの無効化、異なる支払いモード、既存の取引の挙動を検証する必要があります。
           </p>
           <h3>プラットフォーム運営のその他の業務</h3>
-          <p>
-            management-api の公開マウントは /auth、/onboarding、/markets、/licenses/verify だけで、それ以外は management
-            Bearer で保護されています。Portal の /markets ページは、マーケットのコントロールプレーンの操作画面です。management-api の production には cron が1つあり
-            <code>30 18 * * *</code>、onboarding の監査アーカイブ（audit
-            archive）を実行します。backup-scheduler には別途 ANALYTICS binding があります。
-          </p>
-          <p>
-            メイン API の Admin ページは、マーケットの屋台審査、屋台をまたぐ照合／返金、プラットフォームのお客様ディレクトリ、shop のサブスクリプション、お知らせを担当します。Management
-            Portal はコントロールプレーンのみをカバーします。provider_split の照合と child_transactions の照合では機能が同じではありません。正式な照合には、プロバイダーの取引と決済の証跡も必要です。
-          </p>
-          <p class="sources">
-            確認元ソース：<a href="../../../apps/management-portal/src/router/index.ts"
-              >apps/management-portal/src/router/index.ts</a
-            >
-            ·
-            <a href="../../../apps/management-portal/src/services/auth.ts"
-              >apps/management-portal/src/services/auth.ts</a
-            >
-            ·
-            <a href="../../../apps/management-portal/src/stores/tenants.ts"
-              >apps/management-portal/src/stores/tenants.ts</a
-            >
-            ·
-            <a href="../../../apps/management-api/src/middleware/auth.ts"
-              >apps/management-api/src/middleware/auth.ts</a
-            >
-            ·
-            <a
-              href="../../../docs/investigations/2026-10-04-platform-flow-verification.html"
-              >docs/investigations/2026-10-04-platform-flow-verification.html</a
-            >
-          </p>
+          <p> management-api の公開マウントは /auth、/onboarding、/markets、/licenses/verify だけで、それ以外は management Bearer で保護されています。management-api の production には cron が1つあり <code>30 18 * * *</code>、onboarding の監査アーカイブ（audit archive）を実行します。backup-scheduler には別途 ANALYTICS binding があります。 </p>
+          <p> メイン API の Admin ページは、マーケットの屋台審査、屋台をまたぐ照合／返金、プラットフォームのお客様ディレクトリ、shop のサブスクリプション、お知らせを担当します。provider_split の照合と child_transactions の照合では機能が同じではありません。正式な照合には、プロバイダーの取引と決済の証跡も必要です。 </p>
+          <p class="sources"> 確認元ソース：<a href="../../../apps/management-api/src/middleware/auth.ts" >apps/management-api/src/middleware/auth.ts</a > · <a href="../../../docs/investigations/2026-10-04-platform-flow-verification.html" >docs/investigations/2026-10-04-platform-flow-verification.html</a > </p>
           <p class="back"><a href="#contents">目次に戻る</a></p>
         </article>
         <article id="api" aria-labelledby="api-heading">
@@ -4122,16 +4008,13 @@ pnpm dev</code></pre>
 pnpm dev:customer
 pnpm dev:admin
 pnpm dev:kitchen
-pnpm dev:management:all
+pnpm dev:management-api
 pnpm dev:print-agent
 
 # ショートカットコマンドがない App は workspace filter を使える
 pnpm --filter ./apps/onboarding-app dev
 pnpm --filter @makanmasak/realtime dev</code></pre>
-          <p>
-            customer／admin／kitchen にはコミット済みの .env.development と example があり、個別の上書きには .env.development.local を使います。management-portal と onboarding は既存の defaults／local 設定に従います。Vite
-            proxy により、フロントエンドとローカル API が連携します。production は開発用の proxy を自動では使用しないため、ビルド設定はデプロイ先の URL に合わせる必要があります。
-          </p>
+          <p> customer／admin／kitchen にはコミット済みの .env.development と example があり、個別の上書きには .env.development.local を使います。onboarding は既存の defaults／local 設定に従います。Vite proxy により、フロントエンドとローカル API が連携します。production は開発用の proxy を自動では使用しないため、ビルド設定はデプロイ先の URL に合わせる必要があります。 </p>
           <h3>テストとインナーループの検査</h3>
           <div
             class="table-scroll"
@@ -4627,11 +4510,6 @@ pnpm --filter @makanmasak/realtime dev</code></pre>
                   <td>実際の各機種での中国語、用紙、カッター、切断／不確定な再印刷の検収。</td>
                 </tr>
                 <tr>
-                  <td>Portal のデプロイ／一括更新</td>
-                  <td>version の契約と、returned failure のカウントにギャップが残っている</td>
-                  <td>contract を修正し、実際の Cloudflare デプロイ／ロールバックを検証する。</td>
-                </tr>
-                <tr>
                   <td>テナントの自動バックアップ</td>
                   <td>flag はオフ、crons は空。legacy パスにギャップがある</td>
                   <td>サービスと永続化の契約の統一、実際のバックアップ復旧とスケジュール。</td>
@@ -4794,7 +4672,7 @@ pnpm --filter @makanmasak/realtime dev</code></pre>
             コード構造には codebase-memory（Tier2）とソースコードの読み戻しを使用しました。設定／literal ルート／コード以外のドキュメントは、直接読み取っています。根拠となるパスには coverage チェックがあり、グラフインデックスは best-effort であるため、漏れが完全にないことの証明にはなりません。本文は、現行の router、auth、注文、KitchenService、PaymentService、moduleGate、feature-adoption、wrangler と相互に照合しています。最近の investigations は、日付付きの検証上の制限を提供します。
           </p>
           <p>
-            本マニュアルは、11 個すべての App／サービスの責務、入口、操作、依存先、エラー、技術的な継ぎ目を網羅しています。各フィールドを網羅するオンライン Swagger の代替ではありません。付録は現在の literal な登録と schema のフィールドを示しますが、payload のルール、SQL のみの constraint、実際のデプロイについては、引き続き対応する source／migration／runbook が正となります。
+            本マニュアルは、10 個すべての App／サービスの責務、入口、操作、依存先、エラー、技術的な継ぎ目を網羅しています。各フィールドを網羅するオンライン Swagger の代替ではありません。付録は現在の literal な登録と schema のフィールドを示しますが、payload のルール、SQL のみの constraint、実際のデプロイについては、引き続き対応する source／migration／runbook が正となります。
           </p>
           <p class="back"><a href="#contents">目次に戻る</a></p>
         </article>

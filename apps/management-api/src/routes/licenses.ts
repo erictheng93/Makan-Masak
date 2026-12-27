@@ -176,7 +176,7 @@ router.post("/generate", async (c) => {
  *
  * NOTE: This endpoint intentionally keeps its own `{ valid, error }` response
  * contract — it is consumed by independent deployments' LicenseService
- * (apps/api/src/services/LicenseService.ts), not by the management portal.
+ * (apps/api/src/services/LicenseService.ts), not by the admin dashboard.
  * Do not convert it to the `{ success, error: { code, message } }` format.
  */
 publicLicensesRouter.post("/verify", async (c) => {

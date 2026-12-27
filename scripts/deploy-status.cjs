@@ -28,7 +28,6 @@ const PAGES = {
   "customer-app": "makanmasak-customer",
   "admin-dashboard": "makanmasak-admin",
   "kitchen-display": "makanmasak-kitchen",
-  "management-portal": "makanmasak-management",
   "onboarding-app": "makanmasak-onboarding",
 };
 

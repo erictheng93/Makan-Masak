@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Buku panduan sistem lengkap MakanMasak berbahasa Indonesia: operasional, integrasi, API, kamus data, deployment, dan pemeliharaan untuk 11 App dan layanan."
+      content="Buku panduan sistem lengkap MakanMasak berbahasa Indonesia: operasional, integrasi, API, kamus data, deployment, dan pemeliharaan untuk 10 App dan layanan."
     />
     <title>Buku Panduan Sistem Lengkap MakanMasak</title>
     <link rel="icon" href="data:," />
@@ -734,9 +734,7 @@
               <li>
                 <a href="#onboarding">Part 11 · Onboarding App pengajuan pembukaan restoran</a>
               </li>
-              <li>
-                <a href="#management">Part 12 · Management Portal bidang kendali platform</a>
-              </li>
+              <li> <a href="#management">Part 12 · Bidang kendali platform</a> </li>
               <li>
                 <a href="#api">Part 13 · Integrasi API utama dan Management API</a>
               </li>
@@ -818,7 +816,7 @@
           <p>
             Repositori sudah memiliki cukup banyak dokumen, tetapi hingga inventarisasi ini
             tidak ada satu pun buku panduan HTML terpadu yang dapat dibaca berurutan dan mencakup seluruh
-            11 aplikasi dan layanan. Panduan peran dalam bahasa Mandarin Tradisional yang ada sangat rinci, dengan tanggal pembaruan utama
+            10 aplikasi dan layanan. Panduan peran dalam bahasa Mandarin Tradisional yang ada sangat rinci, dengan tanggal pembaruan utama
             2025-10-26; lapisan alur lebih baru, tetapi tersebar di 17 dokumen Markdown
             dan beberapa laporan verifikasi. Buku panduan ini menyatukan operasional, integrasi, pengembangan, dan pemeliharaan dalam satu jalur baca.
           </p>
@@ -945,7 +943,7 @@
           <header>
             <h2 id="map-heading">Part 2 · Gambaran sistem dan pembagian peran App</h2>
             <p class="lead">
-              Lima frontend, lima Cloudflare Worker, ditambah satu agen cetak di dalam restoran.
+              Empat frontend, lima Cloudflare Worker, ditambah satu agen cetak di dalam restoran.
             </p>
           </header>
           <h3>Model produk</h3>
@@ -989,12 +987,6 @@
                   <td>http://localhost:3002</td>
                   <td>Pembuatan item dan pesanan di dapur, sinkronisasi aksi offline</td>
                   <td>API utama; realtime; penyimpanan offline lokal.</td>
-                </tr>
-                <tr>
-                  <td>management-portal</td>
-                  <td>http://localhost:3010</td>
-                  <td>Tenant, lisensi, deployment, kesehatan, pasar (market), dan kebijakan wilayah</td>
-                  <td>management-api; token manajemen terpisah.</td>
                 </tr>
                 <tr>
                   <td>onboarding-app</td>
@@ -1061,15 +1053,8 @@
             API; jangan menyimpulkan bahwa pemesanan atau penagihan gagal hanya karena papan tidak diperbarui. Layanan gambar mengurus file gambar, bukan harga menu; management-api
             mengurus bidang kendali dan tidak menggantikan endpoint urusan restoran di API utama.
           </p>
-          <h3>Mengapa ada dua frontend "manajemen"</h3>
-          <p>
-            Admin Dashboard
-            mengelola bisnis: restoran, menu, pesanan, member, POS, perekrutan mitra platform, dan langganan. Management
-            Portal mengelola bidang kendali: tenant, lisensi, kesehatan, deployment, kebijakan wilayah. Persetujuan onboarding berada di
-            <code>/dashboard/platform/onboarding</code> milik Admin Dashboard, bukan
-            Management
-            Portal. Manajemen pasar (market) platform memiliki pintu masuk yang berbeda di kedua layanan; sebelum integrasi, pastikan dulu set sumber daya mana yang dibutuhkan.
-          </p>
+          <h3>Di mana manajemen platform dilakukan</h3>
+          <p>Admin Dashboard mengelola bisnis: restoran, menu, pesanan, member, POS, perekrutan mitra platform, dan langganan. Admin platform juga mengelola tenant (<code>/dashboard/platform/tenants</code>) dan kebijakan wilayah (<code>/dashboard/platform/policies</code>) di sana. Persetujuan onboarding berada di <code>/dashboard/platform/onboarding</code>. Manajemen pasar (market) platform memiliki pintu masuk yang berbeda di API utama dan API manajemen; sebelum integrasi, pastikan dulu set sumber daya mana yang dibutuhkan.</p>
           <h3>Model deployment dan URL</h3>
           <p>
             Default konfigurasi saat ini adalah
@@ -1116,12 +1101,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td>0</td>
-                  <td>Admin Platform Admin</td>
-                  <td>Admin Dashboard／Management Portal</td>
-                  <td>Operasi platform dan lintas restoran; halaman urusan restoran tetap memerlukan context restoran yang dipilih.</td>
-                </tr>
+                <tr> <td>0</td> <td>Admin Platform Admin</td> <td>Admin Dashboard</td> <td>Operasi platform dan lintas restoran; halaman urusan restoran tetap memerlukan context restoran yang dipilih.</td> </tr>
                 <tr>
                   <td>1</td>
                   <td>Pemilik Restoran Owner</td>
@@ -2065,16 +2045,7 @@
             </li>
           </ul>
           <h3>Halaman Admin Platform di App yang sama</h3>
-          <p>
-            <code>/dashboard/platform</code>
-            adalah ringkasan platform; <code>/platform/markets</code>、<code>/platform/market-checkouts</code>、<code>/platform/customers</code>、<code
-              >/platform/onboarding</code
-            >
-            semuanya berada di bawah dashboard, bertanggung jawab atas manajemen platform sisi bisnis. Ada juga
-            <code>/dashboard/account-management</code> dan
-            <code>/dashboard/subscriptions</code>. Semua ini bukan sumber daya yang sama dengan halaman
-            tenants／licenses di Management Portal.
-          </p>
+          <p> <code>/dashboard/platform</code> adalah ringkasan platform; <code>/platform/markets</code>、<code>/platform/market-checkouts</code>、<code>/platform/customers</code>、<code >/platform/onboarding</code > semuanya berada di bawah dashboard, bertanggung jawab atas manajemen platform sisi bisnis. Ada juga <code>/dashboard/account-management</code> dan <code>/dashboard/subscriptions</code>.</p>
           <h3>Pintu masuk dan redirect yang tidak tercantum di peta</h3>
           <ul>
             <li>
@@ -2802,12 +2773,7 @@ Selisih             = kas hasil hitung sebenarnya − kas yang diharapkan</code>
             </li>
           </ol>
           <h3>Posisi persetujuan platform</h3>
-          <p>
-            Admin Platform melakukan persetujuan di Admin Dashboard
-            <code>/dashboard/platform/onboarding</code>. Frontend lebih dulu menukar staff token role 0
-            dengan management token, lalu memanggil API manajemen. Management Portal
-            tidak menyediakan pintu masuk persetujuan pengajuan.
-          </p>
+          <p> Admin Platform melakukan persetujuan di Admin Dashboard <code>/dashboard/platform/onboarding</code>. Frontend lebih dulu menukar staff token role 0 dengan management token, lalu memanggil API manajemen.</p>
           <h3>Apa yang dibuat sistem setelah disetujui</h3>
           <div class="flow">
             <span>Pengajuan submitted</span><span>Persetujuan → provisioning</span
@@ -2924,10 +2890,8 @@ Selisih             = kas hasil hitung sebenarnya − kas yang diharapkan</code>
         </article>
         <article id="management" aria-labelledby="management-heading">
           <header>
-            <h2 id="management-heading">
-              Part 12 · Management Portal bidang kendali platform
-            </h2>
-            <p class="lead">Mengelola tenant dan sumber daya platform; terpisah dari back office restoran dan identitas pelanggan.</p>
+            <h2 id="management-heading"> Part 12 · Bidang kendali platform </h2>
+            <p class="lead">Admin platform mengelola tenant dan kebijakan wilayah di Admin Dashboard (hanya role 0); terpisah dari operasional restoran dan identitas pelanggan.</p>
           </header>
           <h3>Peta halaman</h3>
           <div
@@ -2945,48 +2909,8 @@ Selisih             = kas hasil hitung sebenarnya − kas yang diharapkan</code>
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td>/login</td>
-                  <td>Memperoleh management session dengan identitas pengelola platform</td>
-                  <td>Menukar dengan staff token role 0 yang valid, bukan akun Pemilik Restoran.</td>
-                </tr>
-                <tr>
-                  <td>/</td>
-                  <td>Ringkasan platform</td>
-                  <td>Periksa sumber dan waktu data.</td>
-                </tr>
-                <tr>
-                  <td>/tenants、/tenants/:id</td>
-                  <td>Tenant dan sumber daya</td>
-                  <td>
-                    tenantId bukan restaurantId; membuat, mengubah, menghentikan (soft delete) memiliki dampak yang berbeda.
-                  </td>
-                </tr>
-                <tr>
-                  <td>/licenses</td>
-                  <td>Pencarian lisensi, pembuatan, perpanjangan／peningkatan</td>
-                  <td>Berbeda dengan modul shop subscription.</td>
-                </tr>
-                <tr>
-                  <td>/deployments</td>
-                  <td>Deployment／pembaruan／riwayat</td>
-                  <td>Saat ini terdapat celah kontrak dan penghitungan kegagalan, lihat bagian di bawah.</td>
-                </tr>
-                <tr>
-                  <td>/health</td>
-                  <td>Kesehatan dan alert tenant</td>
-                  <td>Pastikan secara terpisah HTTP hidup, ketergantungan D1／KV, dan alur bisnis.</td>
-                </tr>
-                <tr>
-                  <td>/markets</td>
-                  <td>Pasar (market) bidang kendali</td>
-                  <td>Jangan dicampur dengan endpoint admin markets di API utama.</td>
-                </tr>
-                <tr>
-                  <td>/policies</td>
-                  <td>Kebijakan wilayah</td>
-                  <td>Modul negara dan kebijakan pembayaran dapat menjadi batas atas di luar paket.</td>
-                </tr>
+                <tr> <td>/dashboard/platform/tenants</td> <td>Tenant</td> <td> Hanya untuk melihat; tenantId bukan restaurantId. Tenant baru dibuat melalui persetujuan onboarding. </td> </tr>
+                <tr> <td>/dashboard/platform/policies</td> <td>Kebijakan wilayah</td> <td>Modul negara dan kebijakan pembayaran dapat menjadi batas atas di luar paket.</td> </tr>
               </tbody>
             </table>
           </div>
@@ -3005,10 +2929,7 @@ Selisih             = kas hasil hitung sebenarnya − kas yang diharapkan</code>
             </li>
             <li>Setelah menyimpan, baca ulang hasilnya dan periksa izin sebenarnya di App urusan restoran yang sesuai.</li>
           </ol>
-          <p>
-            management token
-            memakai issuer／audience terpisah, TTL adalah konstanta 1 jam yang ditulis permanen di routes/auth.ts, tidak dapat disesuaikan lewat pengaturan; portal menyimpannya di sessionStorage, dan menghapusnya setelah kedaluwarsa. API manajemen saat ini juga memeriksa identitas Admin platform terbaru dan session terkait, tidak boleh memakai pernyataan dokumen lama "token ditarik hanya berdasarkan TTL".
-          </p>
+          <p> management token memakai issuer／audience terpisah, TTL adalah konstanta 1 jam yang ditulis permanen di routes/auth.ts, tidak dapat disesuaikan lewat pengaturan. API manajemen saat ini juga memeriksa identitas Admin platform terbaru dan session terkait, tidak boleh memakai pernyataan dokumen lama "token ditarik hanya berdasarkan TTL". </p>
           <h3>Lisensi berbeda dari langganan restoran</h3>
           <p>
             license dipakai untuk otorisasi tenant／deployment; shop_subscriptions
@@ -3021,52 +2942,16 @@ Selisih             = kas hasil hitung sebenarnya − kas yang diharapkan</code>
           <p>
             DELETE pada tenant sebenarnya adalah soft delete: <code>TenantService.deleteTenant</code> hanya mengatur <code>tenants.status</code> menjadi <code>terminated</code> di MANAGEMENT_DB, tidak menyentuh PLATFORM_DB, tidak menonaktifkan restoran atau akun Pemilik Restoran, dan tidak mencabut session apa pun. Ia tidak membersihkan restoran platform, pesanan, penagihan, dan file. Sebelum menangani penutupan usaha atau penghapusan data, pastikan dulu data terkait, kebijakan retensi, dan alur penonaktifan akun; jangan menganggap satu DELETE sebagai pembersihan seluruh sistem.
           </p>
-          <h3>Batasan UI deployment yang diketahui saat ini</h3>
-          <p>
-            Pada kode sumber kali ini masih terlihat store tenants portal mengirim
-            <code>{tenantId, version}</code> ke deploy, sedangkan kontrak backend mensyaratkan
-            <code>targetVersion</code
-            >. Ada juga tipe respons provision yang tidak konsisten dengan payload sebenarnya, serta masalah tercatat bahwa VersionSync salah menghitung resolved
-            failure sebagai completed. Karena itu buku panduan ini tidak menganggap tombol deployment Portal sebagai alur deployment resmi yang andal; gunakan prosedur deployment repository di Part
-            18, pastikan dulu rilis dan verifikasinya.
-          </p>
+          <h3>Fitur tanpa UI</h3>
+          <p>Deployment, lisensi, kesehatan tenant, dan sumber daya tenant tidak memiliki UI, karena tidak ada pelanggan yang menjalankan deployment mandiri. Route management-api-nya tetap ada.</p>
           <h3>Pasar (market) dan kebijakan wilayah</h3>
           <p>
             Bidang kendali platform dapat memelihara kebijakan dan pasar (market). Modul yang dinonaktifkan di tingkat negara adalah batas atas, paket per restoran dan override tidak dapat mengaktifkannya kembali. API utama membaca konfigurasi efektif melalui resolver kebijakan; bila data tidak valid／gagal dibaca dapat 503, tidak boleh diloloskan diam-diam. Saat menyesuaikan kebijakan, perlu memverifikasi beberapa restoran di negara yang sama, pembatalan cache, mode pembayaran yang berbeda, dan perilaku transaksi yang sudah ada.
           </p>
           <h3>Pekerjaan operasional platform lainnya</h3>
-          <p>
-            Pemasangan publik management-api hanya /auth, /onboarding, /markets, dan /licenses/verify, sisanya dilindungi Bearer
-            management; halaman /markets Portal adalah antarmuka operasi bidang kendali pasar (market). management-api production memiliki satu cron
-            <code>30 18 * * *</code>, menjalankan pengarsipan audit onboarding (audit
-            archive); backup-scheduler juga memiliki binding ANALYTICS.
-          </p>
-          <p>
-            Halaman Admin di API utama bertanggung jawab atas peninjauan stan pasar (market), rekonsiliasi／pengembalian dana lintas stan, direktori pelanggan platform, langganan shop, dan pengumuman; Management
-            Portal hanya mencakup bidang kendali. Kemampuan rekonsiliasi provider_split dan child_transactions tidak sama; rekonsiliasi resmi masih memerlukan bukti transaksi dan penyelesaian dari penyedia.
-          </p>
-          <p class="sources">
-            Sumber verifikasi: <a href="../../../apps/management-portal/src/router/index.ts"
-              >apps/management-portal/src/router/index.ts</a
-            >
-            ·
-            <a href="../../../apps/management-portal/src/services/auth.ts"
-              >apps/management-portal/src/services/auth.ts</a
-            >
-            ·
-            <a href="../../../apps/management-portal/src/stores/tenants.ts"
-              >apps/management-portal/src/stores/tenants.ts</a
-            >
-            ·
-            <a href="../../../apps/management-api/src/middleware/auth.ts"
-              >apps/management-api/src/middleware/auth.ts</a
-            >
-            ·
-            <a
-              href="../../../docs/investigations/2026-10-04-platform-flow-verification.html"
-              >docs/investigations/2026-10-04-platform-flow-verification.html</a
-            >
-          </p>
+          <p> Pemasangan publik management-api hanya /auth, /onboarding, /markets, dan /licenses/verify, sisanya dilindungi Bearer management. management-api production memiliki satu cron <code>30 18 * * *</code>, menjalankan pengarsipan audit onboarding (audit archive); backup-scheduler juga memiliki binding ANALYTICS. </p>
+          <p> Halaman Admin di API utama bertanggung jawab atas peninjauan stan pasar (market), rekonsiliasi／pengembalian dana lintas stan, direktori pelanggan platform, langganan shop, dan pengumuman. Kemampuan rekonsiliasi provider_split dan child_transactions tidak sama; rekonsiliasi resmi masih memerlukan bukti transaksi dan penyelesaian dari penyedia. </p>
+          <p class="sources"> Sumber verifikasi: <a href="../../../apps/management-api/src/middleware/auth.ts" >apps/management-api/src/middleware/auth.ts</a > · <a href="../../../docs/investigations/2026-10-04-platform-flow-verification.html" >docs/investigations/2026-10-04-platform-flow-verification.html</a > </p>
           <p class="back"><a href="#contents">Kembali ke daftar isi</a></p>
         </article>
         <article id="api" aria-labelledby="api-heading">
@@ -4121,16 +4006,13 @@ pnpm dev</code></pre>
 pnpm dev:customer
 pnpm dev:admin
 pnpm dev:kitchen
-pnpm dev:management:all
+pnpm dev:management-api
 pnpm dev:print-agent
 
 # App tanpa perintah pintasan dapat memakai workspace filter
 pnpm --filter ./apps/onboarding-app dev
 pnpm --filter @makanmasak/realtime dev</code></pre>
-          <p>
-            customer／admin／kitchen memiliki .env.development dan example yang di-commit, penimpaan individual memakai .env.development.local. management-portal dan onboarding mengikuti defaults／konfigurasi lokal yang ada. Vite
-            proxy membuat frontend dan API lokal bekerja sama; production tidak otomatis memakai proxy pengembangan, konfigurasi build harus diarahkan ke URL deployment.
-          </p>
+          <p> customer／admin／kitchen memiliki .env.development dan example yang di-commit, penimpaan individual memakai .env.development.local. onboarding mengikuti defaults／konfigurasi lokal yang ada. Vite proxy membuat frontend dan API lokal bekerja sama; production tidak otomatis memakai proxy pengembangan, konfigurasi build harus diarahkan ke URL deployment. </p>
           <h3>Pengujian dan pemeriksaan lingkar dalam</h3>
           <div
             class="table-scroll"
@@ -4626,11 +4508,6 @@ pnpm --filter @makanmasak/realtime dev</code></pre>
                   <td>Penerimaan karakter Mandarin, kertas, pemotong, putus koneksi/cetak ulang tidak pasti pada setiap model mesin yang sebenarnya.</td>
                 </tr>
                 <tr>
-                  <td>Deployment／pembaruan massal Portal</td>
-                  <td>Masih ada celah kontrak version dan penghitungan returned failure</td>
-                  <td>Perbaiki contract dan verifikasi deployment/rollback Cloudflare yang nyata.</td>
-                </tr>
-                <tr>
                   <td>Pencadangan otomatis tenant</td>
                   <td>flag mati, crons kosong; celah jalur legacy</td>
                   <td>Menyatukan layanan dan kontrak persistensi, pencadangan pemulihan nyata dan penjadwalan.</td>
@@ -4793,7 +4670,7 @@ pnpm --filter @makanmasak/realtime dev</code></pre>
             Struktur kode memakai codebase-memory (Tier2) dan pembacaan ulang kode sumber; konfigurasi／rute literal／dokumen non-kode dibaca langsung. Jalur bukti melewati pemeriksaan coverage, indeks graf best-effort tidak dapat membuktikan tidak ada yang terlewat sama sekali. Teks utama memeriksa silang router, auth, pesanan, KitchenService, PaymentService, moduleGate, feature-adoption, dan wrangler saat ini; investigations terbaru memberikan batasan verifikasi bertanggal.
           </p>
           <p>
-            Buku panduan ini mencakup tanggung jawab, pintu masuk, operasi, ketergantungan, kesalahan, dan sambungan teknis dari seluruh 11 App／layanan; bukan pengganti Swagger online untuk setiap kolom. Lampiran memberikan pendaftaran literal dan kolom schema saat ini, aturan payload, constraint khusus SQL, dan deployment sebenarnya tetap mengacu pada source／migration／runbook yang bersangkutan sebagai otoritas.
+            Buku panduan ini mencakup tanggung jawab, pintu masuk, operasi, ketergantungan, kesalahan, dan sambungan teknis dari seluruh 10 App／layanan; bukan pengganti Swagger online untuk setiap kolom. Lampiran memberikan pendaftaran literal dan kolom schema saat ini, aturan payload, constraint khusus SQL, dan deployment sebenarnya tetap mengacu pada source／migration／runbook yang bersangkutan sebagai otoritas.
           </p>
           <p class="back"><a href="#contents">Kembali ke daftar isi</a></p>
         </article>

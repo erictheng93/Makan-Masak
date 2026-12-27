@@ -114,7 +114,7 @@ account. `[env.production.placement] mode = "smart"`.
 
 Dev values worth noting for parity tests: `CORS_ORIGIN` is a comma-separated
 allow-list (`http://localhost:5177,http://localhost:8789` in dev); prod is
-`https://admin.makanmasak.com,https://management.makanmasak.com,https://onboarding.makanmasak.com`.
+`https://admin.makanmasak.com,https://onboarding.makanmasak.com`.
 
 ### Secrets (names only — never values), per `wrangler.toml` comment block and `src/types/index.ts`
 
@@ -771,11 +771,11 @@ to switch to v7 generation consistent with `packages/utils`'s `generateUUID()`
   "offline validation" if the central API is unreachable or returns non-2xx,
   which is a deliberate availability-over-strictness design choice worth
   preserving in Rust.
-- **Onboarding-app / management-portal → `apps/management-api`**: the public
+- **Onboarding-app / admin-dashboard → `apps/management-api`**: the public
   onboarding endpoints (`/api/v1/onboarding/*`) are the presumed integration
   point for `apps/onboarding-app`; the admin approve/reject and tenant/deploy
   management endpoints are the presumed integration point for
-  `apps/management-portal`. No direct code reference was found *within this
+  `apps/admin-dashboard`. No direct code reference was found *within this
   worker* to either frontend app (as expected — the relationship is
   HTTP-only from the frontend's side), so this is inferred from route
   purpose and the port map in `CLAUDE.md`, not verified by reading those

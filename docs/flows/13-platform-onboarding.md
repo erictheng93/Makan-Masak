@@ -17,8 +17,6 @@
 | A. 開店申請 → 核准 | 申請：Onboarding App `:3011`；審核：Admin Dashboard「開店申請」`/dashboard/platform/onboarding` | 店主用一次性連結自己設定 | `apps/management-api` 直接寫兩個 D1 |
 | B. 平台直接建店 | Admin Dashboard「帳號管理」`/dashboard/account-management` | 管理者在表單裡代設 | `apps/api`，再經 internal API 通知 management-api |
 
-**Management Portal `:3010` 不參與入駐**——它只有 tenants／deployments／health／licenses／markets。
-
 ## 2. 觸發與前置條件
 
 | 項目 | 內容 |

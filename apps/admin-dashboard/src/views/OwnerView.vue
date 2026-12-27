@@ -329,13 +329,13 @@ const dashboardSummary = ref<{
   averageOrderValue?: number;
   monthRevenue: number;
   monthOrders: number;
-  growthRates: { revenueGrowth: number; orderGrowth: number };
+  growthRates: { revenueGrowth: number | null; orderGrowth: number | null };
 }>({
   todayRevenue: 0,
   todayOrders: 0,
   monthRevenue: 0,
   monthOrders: 0,
-  growthRates: { revenueGrowth: 0, orderGrowth: 0 },
+  growthRates: { revenueGrowth: null, orderGrowth: null },
 });
 
 const dashboardTopItems = ref<
@@ -406,8 +406,10 @@ const quickActions = [
 ];
 
 // --- Computed: KPI metrics ---
-const percent = (value: number) =>
-  `${value >= 0 ? "+" : ""}${value.toFixed(1)}%`;
+const monthOverMonth = (rate: number | null) =>
+  `${t("owner.kpi.monthOverMonth")} ${
+    rate === null ? "—" : `${rate >= 0 ? "+" : ""}${rate.toFixed(1)}%`
+  }`;
 
 const kpiMetrics = computed(() => {
   const summary = dashboardSummary.value;
@@ -420,14 +422,16 @@ const kpiMetrics = computed(() => {
       key: "revenue",
       label: t("owner.kpi.todayRevenue"),
       value: figure(known.dashboard, formatPrice(summary.todayRevenue)),
-      change: known.dashboard && percent(revenueGrowth),
+      change:
+        known.dashboard && monthOverMonth(summary.growthRates.revenueGrowth),
       down: revenueGrowth < 0,
     },
     {
       key: "orders",
       label: t("owner.kpi.todayOrders"),
       value: figure(known.dashboard, String(summary.todayOrders)),
-      change: known.dashboard && percent(orderGrowth),
+      change:
+        known.dashboard && monthOverMonth(summary.growthRates.orderGrowth),
       down: orderGrowth < 0,
     },
     {
@@ -666,8 +670,8 @@ async function fetchAllData() {
         monthRevenue: s?.monthRevenue ?? 0,
         monthOrders: s?.monthOrders ?? 0,
         growthRates: {
-          revenueGrowth: s?.growthRates?.revenueGrowth ?? 0,
-          orderGrowth: s?.growthRates?.orderGrowth ?? 0,
+          revenueGrowth: s?.growthRates?.revenueGrowth ?? null,
+          orderGrowth: s?.growthRates?.orderGrowth ?? null,
         },
       };
       dashboardTopItems.value = data.topSellingItems ?? [];

@@ -6,8 +6,8 @@
  * Usage:
  *   npx tsx scripts/provision-tenant.ts --tenant-id <id>
  *
- * New tenants are created through onboarding (management portal "create
- * tenant", or POST /api/v1/admin/onboarding/applications), which also builds
+ * New tenants are created through onboarding (admin dashboard platform
+ * pages, or POST /api/v1/admin/onboarding/applications), which also builds
  * the platform restaurant and owner account. This script only provisions and
  * deploys a tenant that already exists.
  */

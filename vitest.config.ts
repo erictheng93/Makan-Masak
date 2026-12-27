@@ -39,7 +39,6 @@ export default defineConfig({
       "apps/api",
       "apps/image-processor",
       "apps/management-api",
-      "apps/management-portal",
       "apps/realtime",
       "apps/onboarding-app",
       "apps/print-agent",

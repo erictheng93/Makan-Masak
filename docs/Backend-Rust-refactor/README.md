@@ -22,7 +22,7 @@ Planned rewrite order (第一批/第二批/第三批):
 | --- | --- | --- |
 | 第一批 | `apps/api`, `apps/management-api`, `apps/realtime`, `apps/customer-app`*, `apps/admin-dashboard`* | this directory (complete) |
 | 第二批 | `apps/kitchen-display`*, `apps/image-processor` | this directory (complete) |
-| 第三批 | `apps/backup-scheduler`†, `apps/management-portal`*, `apps/onboarding-app`*, `apps/print-agent` | this directory (complete) |
+| 第三批 | `apps/backup-scheduler`†, `apps/onboarding-app`*, `apps/print-agent` | this directory (complete) |
 
 \* Frontend apps stay in Vue — they are documented only as **API contract
 consumers** (what the Rust backend must preserve).
@@ -49,7 +49,6 @@ It is effectively documented as part of batch 1.
 | [frontend-kitchen-display-contract.md](frontend-kitchen-display-contract.md) | `apps/kitchen-display` — kitchen board endpoints, WS via `/realtime/auth/token` exchange (the live channel; SSE is heartbeat-only) |
 | [print-agent.md](print-agent.md) | `apps/print-agent` — local ESC/POS print daemon: HTTP/WS surface, `queue-core` printer-driver contract (discovery/connect/print are all hardware-free simulations today), job queue/retry, receipt formatting |
 | [backup-scheduler.md](backup-scheduler.md) | `apps/backup-scheduler` — separately deployed cron Worker whose code physically lives inside `apps/api` |
-| [frontend-management-portal-contract.md](frontend-management-portal-contract.md) | `apps/management-portal` — endpoints called against management-api, paste-JWT auth flow, and the client/server mismatches found (markets CRUD 404s, deploy field names) |
 | [frontend-onboarding-app-contract.md](frontend-onboarding-app-contract.md) | `apps/onboarding-app` — the two-endpoint anonymous onboarding contract, planId enum drift |
 
 ## System shape (one paragraph)

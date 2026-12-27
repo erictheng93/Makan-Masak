@@ -282,10 +282,13 @@
             <MarketRowActions
               :market="row.market"
               :busy="generatingMarketQrId === row.market.id"
+              :deletable="canDeleteMarkets"
+              :deleting="deletingMarket"
               @details="detailsId = row.market.id"
               @qr="downloadMarketQr(row.market)"
               @poster="printMarketQrPoster(row.market)"
               @broadcast="broadcastMarket = row.market"
+              @delete="deleteMarket(row.market)"
               @edit="startEditing(row.market)"
             />
           </li>
@@ -336,11 +339,14 @@
                   <MarketRowActions
                     :market="row.market"
                     :busy="generatingMarketQrId === row.market.id"
+                    :deletable="canDeleteMarkets"
+                    :deleting="deletingMarket"
                     class="justify-end"
                     @details="detailsId = row.market.id"
                     @qr="downloadMarketQr(row.market)"
                     @poster="printMarketQrPoster(row.market)"
                     @broadcast="broadcastMarket = row.market"
+                    @delete="deleteMarket(row.market)"
                     @edit="startEditing(row.market)"
                   />
                 </td>
@@ -443,6 +449,8 @@ import MarketOperationsPanel from "@/components/markets/MarketOperationsPanel.vu
 import MarketRowActions from "@/components/markets/MarketRowActions.vue";
 import { buildMarketQrPosterHtml } from "@/components/markets/marketQrPoster";
 import { readinessSummary } from "@/components/markets/marketGaps";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
+import { useAsyncAction } from "@/composables/useAsyncAction";
 import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import {
   marketsService,
@@ -499,6 +507,7 @@ const FILTERS: MarketReadinessFilter[] = [
 const router = useRouter();
 const route = useRoute();
 const authStore = useAuthStore();
+const { confirm } = useConfirmModal();
 const toast = useToast();
 const { t, locale } = useI18n();
 const isCompact = useIsCompactViewport();
@@ -731,6 +740,27 @@ function startEditing(market: MarketListItem, tab: EditorTab = "profile") {
   editorTab.value = tab;
   staleNotice.value = "";
   editingMarket.value = market;
+}
+
+/** Support admins read only; the API refuses their writes anyway. */
+const canDeleteMarkets = computed(
+  () => authStore.user?.adminTier !== "support",
+);
+
+const { run: runDeleteMarket, pending: deletingMarket } = useAsyncAction(
+  async (market: MarketListItem) => {
+    await marketsService.deleteMarket(market.id);
+    await loadMarkets();
+  },
+);
+
+async function deleteMarket(market: MarketListItem) {
+  const confirmed = await confirm({
+    title: t("platformMarkets.delete.title", { name: market.name }),
+    message: t("platformMarkets.delete.message"),
+    confirmLabel: t("platformMarkets.delete.confirm"),
+  });
+  if (confirmed) await runDeleteMarket(market);
 }
 
 function editFromDetails(tab: EditorTab) {

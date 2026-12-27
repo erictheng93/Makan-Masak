@@ -77,6 +77,46 @@ describe("AnalyticsService revenue analytics", () => {
     ]);
   });
 
+  it("compares this month only with the same stretch of last month", async () => {
+    const { startMs, endMs, wholeMonthCounts } = previousTaipeiMonth();
+    await testDb.drizzle
+      .insert(orders)
+      .values([
+        order("current", "G-001", new Date().toISOString(), 15000),
+        order("early", "G-002", new Date(startMs).toISOString(), 10000),
+        order("late", "G-003", new Date(endMs - 1000).toISOString(), 20000),
+      ]);
+
+    const { summary } = await new AnalyticsService(
+      testDb.bindings.DB,
+      {} as never,
+    ).getDashboardData("analytics-restaurant");
+
+    // On the last days of a month the whole of a shorter one is comparable.
+    expect(summary.growthRates).toEqual(
+      wholeMonthCounts
+        ? { revenueGrowth: -50, orderGrowth: -50 }
+        : { revenueGrowth: 50, orderGrowth: 0 },
+    );
+  });
+
+  it("reports no growth rate when last month has nothing to compare with", async () => {
+    await testDb.drizzle
+      .insert(orders)
+      .values(order("current", "G-001", new Date().toISOString(), 15000));
+
+    const { summary } = await new AnalyticsService(
+      testDb.bindings.DB,
+      {} as never,
+    ).getDashboardData("analytics-restaurant");
+
+    expect(summary.monthOrders).toBe(1);
+    expect(summary.growthRates).toEqual({
+      revenueGrowth: null,
+      orderGrowth: null,
+    });
+  });
+
   it("keeps platform revenue in separate currency buckets", async () => {
     await testDb.drizzle.insert(restaurants).values({
       id: "analytics-myr-restaurant",
@@ -1355,6 +1395,19 @@ describe("AnalyticsService table analytics", () => {
     expect(performance.tableUtilization).toBeCloseTo(8.333333, 5);
   });
 });
+
+/** Last month's bounds in Taipei, the test restaurant's business timezone. */
+function previousTaipeiMonth() {
+  const offsetMs = 8 * 3_600_000;
+  const now = new Date(Date.now() + offsetMs);
+  const [year, month] = [now.getUTCFullYear(), now.getUTCMonth()];
+  return {
+    startMs: Date.UTC(year, month - 1, 1) - offsetMs,
+    endMs: Date.UTC(year, month, 1) - offsetMs,
+    wholeMonthCounts:
+      now.getUTCDate() > new Date(Date.UTC(year, month, 0)).getUTCDate(),
+  };
+}
 
 function order(
   id: string,

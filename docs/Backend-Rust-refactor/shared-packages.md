@@ -22,7 +22,7 @@ Repo root: `/Users/eric/Documents/Code/Makan-makan`
 | `packages/shared` (no root `package.json`) | **Not a normal pnpm workspace package.** A loose, path-aliased folder of Vue components/composables/stores (`ModuleGate.vue`, `useModuleAccess.ts`, `moduleAccess.ts` store, etc.) consumed via TS path-alias / Vite `resolve.alias`, not via `@makanmasak/shared` npm resolution. | `apps/admin-dashboard` (aliases `@makanmasak/shared` → `packages/shared`), `apps/customer-app` (aliases only the nested `src/i18n` subpath) |
 | `packages/shared/src/i18n` (`@makanmasak/i18n`) | The one real workspace package living inside `packages/shared/`. `pnpm-workspace.yaml` explicitly lists `packages/shared/src/i18n` as a workspace root (separately from `packages/shared` itself, which is **not** listed). Ships vue-i18n locale JSON (zh-TW, en-US, zh-CN, ms-MY, vi-VN, id-ID) and a locale manager. | Declared as a normal `"@makanmasak/i18n": "workspace:*"` dependency in **5 apps**: `admin-dashboard` (package.json:25), `customer-app` (:23), `kitchen-display` (:23), `management-portal` (:21), `onboarding-app` (:21). |
 
-The only app with **no** `@makanmasak/*` direct dependencies is `apps/backup-scheduler` (`management-portal` and `onboarding-app` both depend on `@makanmasak/i18n`). `apps/realtime` depends only on `shared-types`.
+The only app with **no** `@makanmasak/*` direct dependencies is `apps/backup-scheduler` (`onboarding-app` depends on `@makanmasak/i18n`). `apps/realtime` depends only on `shared-types`.
 
 `packages/database/package.json` also declares `@makanmasak/queue-core` and `@makanmasak/shared-types` as **peerDependencies** (not regular deps) — worth noting for a Rust crate-boundary design since it signals a soft/optional coupling rather than a hard one.
 

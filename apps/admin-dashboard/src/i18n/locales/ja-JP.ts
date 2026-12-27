@@ -2416,6 +2416,8 @@ const jaJP: Messages = {
     platformMarkets: "マーケット品質",
     platformOnboarding: "出店申請",
     platformCustomers: "プラットフォーム顧客",
+    platformTenants: "テナント管理",
+    platformPolicies: "地域ポリシー",
   },
   platform: {
     title: "プラットフォーム概要",
@@ -2923,6 +2925,7 @@ const jaJP: Messages = {
     kpi: {
       todayRevenue: "本日の売上",
       todayOrders: "本日の注文数",
+      monthOverMonth: "今月の先月比",
       onShift: "勤務中",
       overallEfficiency: "全体効率",
       normal: "正常",
@@ -4555,6 +4558,93 @@ const jaJP: Messages = {
   },
   // 平台顧客目錄（#299 A4，規格 §7.2／§12.3）。跨店視角，只有 role 0 看得到；
   // 各店自己的標籤與備註不在這裡，那是租戶私有資料。
+  platformTenants: {
+    subtitle: "開設済みの全店舗と連絡先",
+    search: "検索",
+    searchPlaceholder: "店舗名、メール、サブドメイン",
+    allStatuses: "すべての状態",
+    empty: "該当するテナントはありません",
+    loadFailed: "テナントを読み込めませんでした",
+    columns: {
+      business: "店舗",
+      contact: "連絡先",
+      owner: "オーナーアカウント",
+      status: "状態",
+      createdAt: "作成日",
+    },
+    status: {
+      active: "稼働中",
+      pending: "保留中",
+      provisioning: "準備中",
+      suspended: "停止中",
+      terminated: "終了",
+    },
+  },
+  platformPolicies: {
+    subtitle:
+      "国または市場ごとに機能、決済、プラン、料率を設定します。未設定の項目は上位の設定を引き継ぎます。",
+    countries: { TW: "台湾", MY: "マレーシア" },
+    scope: { market: "市場", marketPlaceholder: "市場を選択…" },
+    unknownCountryWarning:
+      "{count} 店舗は国が未設定のため、国のポリシーが適用されません。先に国の一括設定を実行してください。",
+    confirmUnknownCountry:
+      "{count} 店舗は国が未設定のため、このポリシーは適用されません。それでも保存しますか？",
+    loadFailed: "地域ポリシーを読み込めませんでした",
+    inherited: "未設定（上位の設定を引き継ぎます）",
+    merge: {
+      ceiling_deny: "上限：いずれかの階層で無効なら無効",
+      ceiling_allow: "上限：リスト内の項目のみ許可",
+      default: "既定値：店舗が変更可能",
+      platform_cap: "プラットフォーム専用：店舗は変更不可",
+    },
+    keys: {
+      modules_disabled: "無効にする機能モジュール",
+      payments_allowed_providers: "許可するオンライン決済事業者",
+      pricing_default_tax_rate_bps: "既定の税率",
+      pricing_default_service_charge_rate_bps: "既定のサービス料率",
+      plans_allowed_tiers: "販売する有料プラン",
+      platform_max_fee_rate_bps: "市場のプラットフォーム手数料率の上限",
+    },
+    actions: { save: "保存", clear: "クリア" },
+    toast: {
+      saved: "ポリシーを保存しました",
+      cleared: "ポリシーをクリアしました",
+    },
+    unsaved: "未保存",
+    discard: {
+      title: "未保存の変更を破棄しますか？",
+      message:
+        "切り替えると、このページで保存していない選択と料率は失われます。",
+      confirm: "変更を破棄",
+    },
+    unknownCountryTitle: "このポリシーを保存しますか？",
+    saveAnyway: "それでも保存",
+    options: {
+      menu_management: "メニュー管理",
+      table_management: "テーブル管理",
+      online_ordering: "オンライン注文",
+      kitchen_display: "キッチンディスプレイ",
+      receipt_printing: "伝票印刷",
+      coupons: "クーポン",
+      reservations: "予約・順番待ち",
+      analytics: "データ分析",
+      ai_analytics: "AI 分析",
+      platform_integration: "デリバリー連携",
+      loyalty: "ロイヤルティ",
+      pos: "POS レジ",
+      inventory: "食材在庫",
+      staff_management: "スタッフ管理",
+      basic: "ベーシック",
+      pro: "プロ",
+      enterprise: "エンタープライズ",
+      stripe: "Stripe",
+      linepay: "LINE Pay",
+      ecpay: "ECPay",
+      newebpay: "NewebPay",
+      tng: "Touch 'n Go",
+      grabpay: "GrabPay",
+    },
+  },
   platformCustomers: {
     subtitle: "全店舗をまたいだ顧客と利用実績（プラットフォーム管理者のみ）",
     deletedCustomer: "削除済みの顧客",
@@ -7023,6 +7113,7 @@ const jaJP: Messages = {
       qrBusy: "作成中",
       poster: "ポスター",
       broadcast: "通知",
+      delete: "削除",
       edit: "編集",
     },
     empty: {
@@ -7075,6 +7166,12 @@ const jaJP: Messages = {
       stallNumbers: "屋台番号を追加",
       mapPositions: "位置を設定",
       mapLayout: "地図を設定",
+    },
+    delete: {
+      title: "「{name}」を削除",
+      message:
+        "市場ページはすぐに非公開になり、ここからは復元できません。市場内の店舗は削除されません。",
+      confirm: "市場を削除",
     },
     broadcast: {
       title: "市場から通知：{name}",

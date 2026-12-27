@@ -102,6 +102,17 @@ describe("admin dashboard router", () => {
     );
   });
 
+  it.each([
+    ["/dashboard/platform/tenants", "PlatformTenants"],
+    ["/dashboard/platform/policies", "PlatformPolicies"],
+  ])("keeps %s to platform admins, no shop needed", (path, name) => {
+    const resolved = router.resolve(path);
+
+    expect(resolved.name).toBe(name);
+    expect(resolved.matched.at(-1)?.meta.roles).toEqual([UserRole.ADMIN]);
+    expect(adminRestaurantOptionalRoutes).toContain(name);
+  });
+
   it("registers an owner-accessible table detail route", () => {
     const resolved = router.resolve("/dashboard/seating/tables/42");
 

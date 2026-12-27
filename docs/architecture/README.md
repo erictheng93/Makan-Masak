@@ -134,7 +134,7 @@
 
 ## 📊 架構圖示
 
-**權威來源：[system-architecture.html](./system-architecture.html)** — 11 個應用、5 個 Worker、9 個共用套件，
+**權威來源：[system-architecture.html](./system-architecture.html)** — 10 個應用、5 個 Worker、9 個共用套件，
 以及每個 Worker 實際綁定的 D1 / KV / R2 / Durable Object / Queue / Vectorize / AI 資源。內容取自各 app 的
 `wrangler.toml` 與 `package.json`。
 
@@ -150,7 +150,7 @@
 
 ```
 Cloudflare Pages   customer-app · admin-dashboard · kitchen-display
-                   management-portal · onboarding-app
+                   onboarding-app
                             ↓  HTTPS / WebSocket
 Cloudflare Workers api · management-api · realtime · image-processor
                    backup-scheduler
