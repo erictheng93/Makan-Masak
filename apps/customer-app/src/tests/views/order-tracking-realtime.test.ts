@@ -445,6 +445,20 @@ describe("OrderTrackingView realtime events", () => {
     wrapper.unmount();
   });
 
+  it("refetches when a runner sets off with the order", () => {
+    const wrapper = mountView();
+
+    websocketOptions.current?.onMessage(
+      event(RealtimeEventType.ORDER_DELIVERY_CLAIMED, { orderId: "1001" }),
+    );
+
+    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ["order", "1001"],
+    });
+    expect(toast.info).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
   it("ignores events about another order", () => {
     const wrapper = mountView();
 
@@ -452,6 +466,7 @@ describe("OrderTrackingView realtime events", () => {
       RealtimeEventType.ORDER_CANCELLED,
       RealtimeEventType.NEW_ORDER,
       RealtimeEventType.ORDER_STATUS_UPDATE,
+      RealtimeEventType.ORDER_DELIVERY_CLAIMED,
     ]) {
       websocketOptions.current?.onMessage(
         event(type, { orderId: "2002", status: "ready" }),

@@ -1094,7 +1094,7 @@ describe("RealtimeSession message, routing, and validation behavior", () => {
       internals(session).shouldSendEventToConnection(statusEvent, customer),
     ).toBe(false);
     const bound = connection({ auth: { ...customer.auth!, orderId: "1001" } });
-    for (const update of [statusEvent, itemStatusEvent]) {
+    for (const update of [statusEvent, itemStatusEvent, claimEvent]) {
       expect(
         internals(session).shouldSendEventToConnection(update, bound),
       ).toBe(true);
@@ -1110,10 +1110,6 @@ describe("RealtimeSession message, routing, and validation behavior", () => {
         internals(session).shouldSendEventToConnection(claimEvent, member),
       ).toBe(true);
     }
-    // Who carries the dish is the shop's business, not the diner's.
-    expect(
-      internals(session).shouldSendEventToConnection(claimEvent, bound),
-    ).toBe(false);
     expect(
       internals(session).shouldSendEventToConnection(itemStatusEvent, staff),
     ).toBe(true);

@@ -137,8 +137,8 @@ describe("RealtimeBroadcastService", () => {
   });
 
   // Service crew sit in the kitchen room, owners in the admin room.
-  it("tells both staff rooms, and no diner, who took a dish", async () => {
-    const { env, idFromName } = createRealtimeEnv();
+  it("tells staff who took a dish, and the diner only that it left", async () => {
+    const { env, idFromName, fetch } = createRealtimeEnv();
     await new RealtimeBroadcastService(env).broadcastDeliveryClaimed({
       type: RealtimeEventType.ORDER_DELIVERY_CLAIMED,
       eventId: "evt-claim-1",
@@ -150,10 +150,18 @@ describe("RealtimeBroadcastService", () => {
         deliveryStartTime: 1780308000000,
       },
     });
-    expect(idFromName.mock.calls.map(([name]) => name)).toEqual([
-      "kitchen:restaurant-1",
+    expect(idFromName.mock.calls.map(([name]) => name).sort()).toEqual([
       "admin:restaurant-1",
+      "customer:order:order-1001",
+      "kitchen:restaurant-1",
     ]);
+    const bodies = (
+      fetch.mock.calls as unknown as [string, { body: string }][]
+    ).map(([, init]) => init.body);
+    expect(bodies.filter((body) => body.includes("crew-1"))).toHaveLength(2);
+    expect(bodies.find((body) => !body.includes("crew-1"))).toContain(
+      '"data":{"orderId":"order-1001","deliveryStartTime":1780308000000}',
+    );
   });
 
   it("fans out order status updates to the order-scoped customer room", async () => {

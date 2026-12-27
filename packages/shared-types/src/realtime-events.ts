@@ -332,15 +332,15 @@ export interface OrderCancelledEvent extends BaseRealtimeEvent {
 }
 
 /**
- * 送菜員接走訂單事件。欄位名稱與 Order 相同；只送到員工的房間
+ * 送菜員接走訂單事件。欄位名稱與 Order 相同
  */
 export interface OrderDeliveryClaimedEvent extends BaseRealtimeEvent {
   type: RealtimeEventType.ORDER_DELIVERY_CLAIMED;
   data: {
     /** 訂單 ID */
     orderId: string;
-    /** 接走的人（使用者 ID） */
-    deliveryAssignedTo: string;
+    /** 接走的人（使用者 ID）；送給顧客的那一份不含此欄 */
+    deliveryAssignedTo?: string;
     /** 接走的時間（Unix 毫秒） */
     deliveryStartTime?: number | null;
   };
