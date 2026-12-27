@@ -13,7 +13,12 @@ import { sweepExpiringGroupOrders } from "../../workers/group-order-expiry";
 
 let testApp: RealIntegrationTestApp;
 let seed: ReturnType<typeof buildSeedHelpers>;
-let events: { room: string; type: string; status?: string }[];
+let events: {
+  room: string;
+  type: string;
+  status?: string;
+  dishes?: string[];
+}[];
 
 beforeAll(async () => {
   testApp = await createRealIntegrationTestApp();
@@ -23,7 +28,14 @@ beforeAll(async () => {
     get: (room: string) => ({
       fetch: async (_url: string, init: RequestInit) => {
         const { type, data } = JSON.parse(String(init.body));
-        events.push({ room: room.split(":")[0], type, status: data.status });
+        events.push({
+          room: room.split(":")[0],
+          type,
+          status: data.status,
+          dishes: data.items?.map(
+            (item: { menuItemName: string }) => item.menuItemName,
+          ),
+        });
         return Response.json({ success: true, recipientCount: 1 });
       },
     }),
@@ -46,7 +58,10 @@ async function groupWithOneDish(autoAcceptOrders: boolean) {
   )
     .bind(JSON.stringify({ currency: "TWD", autoAcceptOrders }), restaurant.id)
     .run();
-  const rice = await seed.menuItem(restaurant.id, { priceCents: 10000 });
+  const rice = await seed.menuItem(restaurant.id, {
+    name: "Rice",
+    priceCents: 10000,
+  });
   const service = new GroupOrdersService(testApp.env.DB, testApp.env.CACHE_KV);
   const { data, error } = await service.createGroupOrder(
     { restaurantId: String(restaurant.id), hostName: "Alex" } as never,
@@ -102,6 +117,8 @@ describe.each([
         room,
         type: "new_order",
         status: "confirmed",
+        // The kitchen draws its card from this event alone.
+        dishes: ["Rice"],
       });
     }
   }, 60_000);
@@ -114,6 +131,7 @@ describe.each([
       room: "admin",
       type: "new_order",
       status: "pending",
+      dishes: ["Rice"],
     });
   }, 60_000);
 });
