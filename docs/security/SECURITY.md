@@ -127,11 +127,9 @@ remain as of 2026-09-05) — see `docs/TODOS.md` § authentication.
   unified table — check `packages/database/src/schema/` for the specific
   table backing any given feature before writing queries against it.
 - Monitor for unusual login patterns via `apps/api/src/features/auth`'s
-  auth statistics endpoints — note that `AuthService.checkAccountSecurity()`
-  currently hardcodes `failedLoginAttempts: 0` and `getSecurityEvents()`
-  returns `[]` (see `docs/TODOS.md` § authentication, formerly the Authentication Flows
-  section) — these specific stats are **not yet real data**, don't rely on
-  them for actual monitoring today.
+  statistics endpoints. `GET /api/v1/auth/security-events` returns the newest
+  recorded events, but KV keeps them for one hour only, so it is not an audit
+  log.
 
 ### Error Monitoring
 
@@ -147,8 +145,8 @@ remain as of 2026-09-05) — see `docs/TODOS.md` § authentication.
 #### Weekly
 
 - [ ] Review access logs for suspicious activity
-- [ ] Check for failed authentication attempts (see caveat above about
-      `checkAccountSecurity()` not yet being real data)
+- [ ] Check for failed authentication attempts
+      (`GET /api/v1/auth/security-events` covers the last hour only)
 - [ ] Monitor error rates and patterns
 
 #### Monthly

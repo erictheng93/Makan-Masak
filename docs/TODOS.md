@@ -767,32 +767,14 @@ are not repeated here. Found by reading code, not by driving a browser.
 
 ## authentication
 
-### Account security and auth statistics are stubs that report zeros
+### Security events are kept for one hour
 
-**Priority:** P2 **Status:** Open (absorbed 2026-09-05 from the deleted 2026-05-02 debt scan, which had it corrected-to-open on 2026-07-05; re-verified against the tree today) **File:** `apps/api/src/features/authentication/services/AuthService.ts`
+**Priority:** P2 **Status:** Open (2026-12-27) **File:** `apps/api/src/features/authentication/services/AuthService.ts`
 
-**Context:** The 2026-04-21 auth work landed password reset, email verification,
-profile read/update and session termination on real database paths. Two
-surfaces were reported as done in the same breath and are not:
-
-- `getSecurityEvents()` unconditionally `return []` after logging
-  `"getSecurityEvents not fully implemented"` (`:1019`).
-- `checkAccountSecurity()` hardcodes `failedLoginAttempts: 0` (`:1036`) and
-  `twoFactorAdoptionRate: 0` (`:1085`).
-
-**Why it matters more than a normal stub:** these are not empty screens, they
-are *reassuring* ones. An account-security panel that always reports zero
-failed logins reads as "nothing suspicious has happened", which is the opposite
-of unknown. 2FA is intentionally unsupported today, so a zero adoption rate is
-technically true but says nothing.
-
-**Scope:**
-
-- Decide whether the surface should report real data or be removed until it
-  can. Removing it is a legitimate answer and cheaper than half-filling it.
-- If kept: source failed-login counts from a real store (there is no
-  login-attempt table today — that is the actual work), and drop the 2FA metric
-  entirely until 2FA exists rather than reporting 0.
+`logSecurityEvent()` stores each event in KV with `CACHE_TTL.LONG` (3600s), so
+`GET /api/v1/auth/security-events` cannot answer "who failed to sign in last
+night". Decide whether a longer record is needed; if so it belongs in a D1
+table with its own retention, not in a longer KV TTL.
 
 ## qr codes
 

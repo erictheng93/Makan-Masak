@@ -317,12 +317,7 @@ export interface AuthStatistics {
   activeUsers: number;
   dailyLogins: number;
   uniqueDevices: number;
-  topCountries: Array<{
-    country: string;
-    count: number;
-  }>;
   platformDistribution: Record<string, number>;
-  twoFactorAdoptionRate: number;
   recentSecurityEvents: SecurityEvent[];
 }
 

@@ -91,7 +91,7 @@ event logging; the actual bcrypt/JWT logic lives in
 | POST | `/api/v1/auth/reset-password` | public | Reset password by token | `{token,newPassword}` | `{success,message}` — **collides with verification module** |
 | POST | `/api/v1/auth/verify-email` | public | Verify email by token | `{token}` | `{success,message}` — **collides with verification module** |
 | GET | `/api/v1/auth/stats` | role 0 | Auth usage statistics | `?timeRange=24h\|7d\|30d\|90d\|1y` | `{success,data:AuthStatistics}` |
-| GET | `/api/v1/auth/security-events` | role 0 | Security event log (own or all if admin) | `?page=&limit=&severity=&type=&startDate=&endDate=` (schema accepts all six; handler currently uses only `limit`) | `{success,data:SecurityEvent[]}` (always `[]` — unimplemented, see below) |
+| GET | `/api/v1/auth/security-events` | role 0 | Security event log (own or all if admin) | `?page=&limit=&severity=&type=&startDate=&endDate=` (schema accepts all six; handler currently uses only `limit`) | `{success,data:SecurityEvent[]}`, newest first |
 | POST | `/api/v1/auth/guest-token` | public | Issue a KV-backed guest token for shop-QR ordering | `{restaurantId, phoneLastDigits}` (3–4 digits) | `{success,token,expiresIn:14400}` |
 | GET | `/api/v1/auth/health` | public | Feature health check | — | health object (not the unified envelope) |
 
@@ -190,12 +190,10 @@ and stores `{restaurantId, phoneLastDigits, createdAt}` in `CACHE_KV` under
 a lightweight KV-only session for shop-QR customers who haven't gone through
 phone-OTP.
 
-**`getSecurityEvents` is a stub** — always returns `[]` regardless of stored
-events; `logSecurityEvent` writes events to KV
-(`security-event:{timestamp}`, `CACHE_TTL.LONG`) but nothing ever reads them
-back by key pattern, so the `/auth/security-events` and `/auth/stats`
-(`recentSecurityEvents`) endpoints are effectively non-functional for history,
-despite writes happening on every login/logout/password-change.
+**Security events** are written to KV by `logSecurityEvent` under
+`security-event:v2:{reversed timestamp}:{uuid}` with `CACHE_TTL.LONG` (one hour), so a
+key listing returns the newest first. `/auth/security-events` and `/auth/stats`
+(`recentSecurityEvents`) read them back; expired events are gone.
 
 **Password reset / email verification** delegate to
 `VerificationService` (`packages/database/src/services/VerificationService.ts`,

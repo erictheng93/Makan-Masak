@@ -1258,9 +1258,7 @@ export class AuthService implements IAuthService {
       activeUsers: activeUsersResult?.total || 0,
       dailyLogins: dailyLoginsResult?.total || 0,
       uniqueDevices: uniqueDevicesResult?.total || 0,
-      topCountries: [],
       platformDistribution,
-      twoFactorAdoptionRate: 0,
       recentSecurityEvents: await this.getSecurityEvents(undefined, 10),
     };
   }
