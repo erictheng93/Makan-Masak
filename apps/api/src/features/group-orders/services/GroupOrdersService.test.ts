@@ -596,7 +596,7 @@ describe("GroupOrdersService formatting and cache behavior", () => {
         quantity: 2,
         unitPriceCents: 1250,
         totalPriceCents: 2500,
-        customizations: { spiceLevel: "mild" },
+        customizations: { specialInstructions: "mild" },
         specialInstructions: null,
         status: "active",
         addedAt: 1780790400,
@@ -606,7 +606,7 @@ describe("GroupOrdersService formatting and cache behavior", () => {
       id: "item-1",
       unitPrice: 12.5,
       totalPrice: 25,
-      customizations: { spiceLevel: "mild" },
+      customizations: { specialInstructions: "mild" },
       createdAt: new Date(1780790400 * 1000),
     });
 
@@ -1644,7 +1644,7 @@ describe("GroupOrdersService formatting and cache behavior", () => {
         memberId: "member-1",
         menuItemId: 10,
         quantity: 2,
-        customizations: { spice: "hot" },
+        customizations: { specialInstructions: "hot" },
         specialInstructions: "No peanuts",
       }),
     ).resolves.toMatchObject({
@@ -1829,13 +1829,14 @@ describe("GroupOrdersService formatting and cache behavior", () => {
           [{ total: 18, totalCents: 1800 }],
           [],
         ],
+        menuItems: [[{ id: 10, priceCents: 900 }]],
         splitBills: [[]],
       }),
     );
     await expect(
       updateFailureService.updateCartItem("group-1", "item-1", {
         quantity: 2,
-        customizations: { spice: "mild" },
+        customizations: { specialInstructions: "mild" },
       }),
     ).resolves.toEqual({
       success: false,
@@ -3138,6 +3139,7 @@ describe("GroupOrdersService formatting and cache behavior", () => {
               [cartItem("cart-1", "member-1", 1000)],
               [cartItem("cart-1", "member-1", 1000)],
             ],
+            menuItems: [[]],
             orders: [[]],
           },
           // The loser's claim matches no row.
