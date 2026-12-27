@@ -32,6 +32,7 @@ export interface KitchenOrderItem {
   quantity: number;
   status: "pending" | "preparing" | "ready" | "completed";
   notes?: string;
+  customizations?: string[];
   priority: "normal" | "high" | "urgent";
   estimatedTime?: number;
   startedAt?: string;

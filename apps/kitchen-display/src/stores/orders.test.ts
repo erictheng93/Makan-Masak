@@ -41,6 +41,7 @@ describe("orders store realtime events", () => {
             quantity: 2,
             price: 80,
             notes: "不要辣",
+            customizations: ["大份", "加起司"],
           },
         ],
         totalAmount: 160,
@@ -50,6 +51,7 @@ describe("orders store realtime events", () => {
     } as unknown as KitchenSSEEvent);
 
     expect(store.orders).toHaveLength(1);
+    expect(store.orders[0].items[0].customizations).toEqual(["大份", "加起司"]);
     expect(store.orders[0]).toMatchObject({
       id: 1001,
       orderNumber: "A001",

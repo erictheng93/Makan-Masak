@@ -1679,7 +1679,6 @@ describe("GroupOrdersService formatting and cache behavior", () => {
     });
     expect(updateDb.updates[0].payload).toMatchObject({
       quantity: 3,
-      totalPriceCents: 3750,
       specialInstructions: "Extra soup",
     });
   });

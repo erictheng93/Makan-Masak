@@ -104,6 +104,7 @@ export interface GroupOrder {
   splitBillConfig: SplitBillConfig;
   /** Who carries the service charge and tax. Host-controlled. */
   feeMode: GroupOrderFeeMode;
+  fulfillmentType?: string;
   /** Empty while the table is still ordering. */
   splitBills: GroupSplitBill[];
   /** Set once the group cart is finalized into a real order. */
@@ -147,6 +148,7 @@ interface BackendGroupOrder {
   splitType?: "equal" | "proportional" | "individual" | "by_item" | "custom";
   autoSubmitOnExpiry?: boolean;
   feeMode?: GroupOrderFeeMode;
+  fulfillmentType?: string;
   expiresAt?: string | Date | number | null;
   createdAt?: string | Date | number;
   updatedAt?: string | Date | number;
@@ -396,6 +398,7 @@ function mapSummary(summary: GroupOrderSummary): GroupOrder {
     cartItems: summary.cartItems.map((item) => mapCartItem(item, members)),
     splitBillConfig: { mode: splitMode },
     feeMode: summary.groupOrder.feeMode ?? "proportional",
+    fulfillmentType: summary.groupOrder.fulfillmentType,
     // Empty until the host splits; that emptiness is what the UI keys off to
     // decide whether the table is still ordering or already settling.
     splitBills: (summary.splitBills ?? []).map((bill) => ({

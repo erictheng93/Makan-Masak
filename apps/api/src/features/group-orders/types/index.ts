@@ -31,6 +31,7 @@ export interface GroupOrder extends Omit<BaseEntity, "id"> {
   autoSubmitOnExpiry: boolean;
   /** Who carries the service charge and tax. Host-controlled. */
   feeMode: GroupOrderFeeMode;
+  fulfillmentType: "dine_in" | "delivery" | "pickup";
   permissions: GroupOrderPermissions;
   totalAmount: number;
   finalizedAt?: Date;

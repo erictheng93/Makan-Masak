@@ -1367,8 +1367,8 @@ export class GroupOrdersService implements IGroupOrderService {
       const updateObj: Partial<typeof groupCartItems.$inferInsert> = {
         updatedAt: new Date(),
       };
+      let unitPriceCents: number | undefined;
 
-      let unitPriceCents = existingItem.unitPriceCents ?? 0;
       if (updateData.customizations !== undefined) {
         const [menuItem] = await this.db
           .select()
@@ -1384,12 +1384,10 @@ export class GroupOrdersService implements IGroupOrderService {
         unitPriceCents = priced.unitPriceCents;
         updateObj.customizations = priced.customizations;
         updateObj.unitPriceCents = unitPriceCents;
-        updateObj.totalPriceCents = unitPriceCents * existingItem.quantity;
       }
 
       if (updateData.quantity !== undefined) {
         updateObj.quantity = updateData.quantity;
-        updateObj.totalPriceCents = unitPriceCents * updateData.quantity;
       }
 
       if (updateData.specialInstructions !== undefined) {
@@ -1398,7 +1396,12 @@ export class GroupOrdersService implements IGroupOrderService {
 
       const updatedRows = await this.db
         .update(groupCartItems)
-        .set(updateObj)
+        .set({
+          ...updateObj,
+          // From the row as it is now: another edit may have changed the part
+          // this one leaves alone.
+          totalPriceCents: sql`${updateData.quantity ?? groupCartItems.quantity} * ${unitPriceCents ?? groupCartItems.unitPriceCents}`,
+        })
         .where(
           and(
             eq(groupCartItems.id, itemId),
@@ -3593,6 +3596,7 @@ export class GroupOrdersService implements IGroupOrderService {
       splitType: data.splitType === "individual" ? "by_item" : data.splitType,
       // Absent means the mode every group used before the host could choose.
       feeMode: settings.feeMode ?? "proportional",
+      fulfillmentType: settings.fulfillmentType ?? "dine_in",
       // Surfaced because the host's toggle has to render the current state.
       // Rows written before the setting existed read as off, which matches the
       // default the service now applies.

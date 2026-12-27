@@ -235,6 +235,8 @@ export interface NewOrderEvent extends BaseRealtimeEvent {
       quantity: number;
       price: number;
       notes?: string;
+      /** 顧客選的份量、選項與加料名稱 */
+      customizations?: string[];
     }>;
     /** 訂單總金額 */
     totalAmount: number;

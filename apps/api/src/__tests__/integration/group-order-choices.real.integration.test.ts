@@ -135,6 +135,28 @@ describe("choices in a group order", () => {
     });
   }, 60_000);
 
+  it("keeps the line's total right when its amount and choices change at once", async () => {
+    const { service, groupOrderId, add } = await openGroup();
+    const { id } = (await add({ options: [MILD] })).data!;
+
+    await Promise.all([
+      service.updateCartItem(groupOrderId, id, { quantity: 3 }),
+      service.updateCartItem(groupOrderId, id, {
+        customizations: LARGE_MILD_EGG as never,
+      }),
+    ]);
+
+    expect(
+      await testApp.env.DB.prepare(
+        "SELECT quantity, unit_price_cents, total_price_cents FROM group_cart_items",
+      ).first(),
+    ).toEqual({
+      quantity: 3,
+      unit_price_cents: 13500,
+      total_price_cents: 40500,
+    });
+  }, 60_000);
+
   it("refuses a dish whose required choice is missing, or an unknown choice", async () => {
     const { add } = await openGroup();
     const refused = { status: 400, code: "INVALID_CUSTOMIZATION" };
@@ -208,6 +230,9 @@ describe("service charge on a group's takeaway", () => {
         menuItemId: rice.id,
         quantity: 2,
       });
+      expect(
+        (await service.getGroupOrder(data!.groupOrderId))!.groupOrder,
+      ).toMatchObject({ fulfillmentType: "pickup" });
       const share = () =>
         testApp.env.DB.prepare(
           "SELECT service_charge_cents FROM split_bills",
