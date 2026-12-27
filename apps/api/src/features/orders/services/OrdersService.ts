@@ -422,7 +422,16 @@ export class OrdersService implements IOrdersService {
       if (!confirmedOrder) {
         throw new Error("Failed to auto-confirm newly created order");
       }
-      order = confirmedOrder;
+      // The status update returns the bare row. The kitchen draws its card from
+      // the event below, so keep the dishes, table and customer already loaded.
+      order = {
+        ...confirmedOrder,
+        items: order.items,
+        table: order.table,
+        restaurant: order.restaurant,
+        currency: order.currency,
+        customer: order.customer,
+      };
     }
 
     // The audit row, realtime broadcast and web push never feed the response
