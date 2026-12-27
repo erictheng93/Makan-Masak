@@ -1,137 +1,110 @@
 <template>
-  <article
-    class="bg-ios-card rounded-2xl p-4 shadow-[0_2px_8px_rgb(0,0,0,0.04)] transition-shadow hover:shadow-[0_4px_16px_rgb(0,0,0,0.06)]"
-  >
+  <article class="relative flex flex-col gap-2 p-4">
+    <!-- The whole row opens the dish; the other controls lie above it. -->
     <button
       type="button"
-      class="block w-full text-left focus:outline-none focus:ring-2 focus:ring-ios-blue focus:ring-offset-2"
+      data-testid="dish-result-open-menu"
+      class="absolute inset-0 rounded-2xl transition-colors hover:bg-gray-500/5 active:bg-gray-500/10"
+      :aria-label="`${dish.dishName} ${openActionLabel}`"
       @click="$emit('select', dish)"
-    >
-      <div class="flex items-start justify-between">
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-2">
-            <h4 class="truncate font-medium text-gray-900">
-              {{ dish.dishName }}
-            </h4>
-            <span
-              v-if="resultTypeLabel"
-              data-testid="dish-result-type"
-              class="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600"
-            >
-              {{ resultTypeLabel }}
-            </span>
-          </div>
-          <p class="mt-0.5 truncate text-sm text-gray-500">
-            {{ dish.restaurantName }}
-            <span v-if="publicDistrict" class="text-gray-400">
-              · {{ publicDistrict }}
-            </span>
-            <span v-if="dish.marketVendor?.stallNumber" class="text-gray-400">
-              · 攤位 {{ dish.marketVendor.stallNumber }}
-            </span>
-            <span v-if="distanceLabel" class="text-gray-400">
-              · {{ distanceLabel }}
-            </span>
-          </p>
-          <div class="mt-2 flex items-center gap-2">
-            <span
-              data-testid="dish-result-price"
-              class="font-semibold text-ios-blue"
-            >
-              {{ productPriceLabel }}
-            </span>
-            <span
-              v-if="openingHoursStatus === 'unavailable'"
-              data-testid="dish-hours-unavailable"
-              class="rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-700"
-            >
-              {{ t("discovery.hoursUnavailable") }}
-            </span>
-            <span
-              v-else-if="dish.isOpen"
-              class="rounded bg-green-100 px-1.5 py-0.5 text-xs text-green-700"
-            >
-              {{ t("discovery.open") }}
-            </span>
-            <span
-              v-else
-              class="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500"
-            >
-              {{ t("discovery.closed") }}
-            </span>
-          </div>
-          <div
+    />
+    <div class="flex items-start gap-3">
+      <div class="min-w-0 flex-1">
+        <h3 class="font-semibold leading-snug [overflow-wrap:anywhere]">
+          {{ dish.dishName }}
+        </h3>
+        <p class="text-sm text-ios-secondary">{{ meta }}</p>
+        <p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span
+            data-testid="dish-result-price"
+            class="font-semibold tabular-nums"
+          >
+            {{ productPriceLabel }}
+          </span>
+          <span
+            v-if="resultTypeLabel"
+            data-testid="dish-result-type"
+            class="badge"
+          >
+            {{ resultTypeLabel }}
+          </span>
+          <span
+            v-if="openingHoursStatus === 'unavailable'"
+            data-testid="dish-hours-unavailable"
+            class="badge"
+          >
+            {{ t("discovery.hoursUnavailable") }}
+          </span>
+          <span v-else-if="dish.isOpen" class="badge badge-success">
+            {{ t("discovery.open") }}
+          </span>
+          <span v-else class="badge">{{ t("discovery.closed") }}</span>
+          <span
             v-if="serviceLabels.length > 0"
             data-testid="dish-service-labels"
-            class="mt-2 flex flex-wrap gap-1"
+            class="text-xs text-ios-secondary"
           >
-            <span
-              v-for="label in serviceLabels"
-              :key="label"
-              class="rounded bg-ios-bg px-2 py-0.5 text-xs text-ios-secondary"
-            >
-              {{ label }}
-            </span>
-          </div>
-        </div>
+            {{ serviceLabels.join(" · ") }}
+          </span>
+        </p>
+        <p v-if="dish.tags.length > 0" class="mt-1 text-xs text-ios-secondary">
+          {{ dish.tags.slice(0, 3).join(" · ") }}
+        </p>
       </div>
-      <div v-if="dish.tags.length > 0" class="mt-2 flex flex-wrap gap-1">
-        <span
-          v-for="tag in dish.tags.slice(0, 3)"
-          :key="tag"
-          class="rounded bg-gray-50 px-2 py-0.5 text-xs text-gray-500"
-        >
-          {{ tag }}
-        </span>
-      </div>
-    </button>
+      <ChevronRightIcon
+        class="h-5 w-5 shrink-0 self-center text-ios-tertiary"
+        aria-hidden="true"
+      />
+    </div>
     <RouterLink
-      v-if="marketContextUrl"
+      v-if="marketContextUrl && !hideMarket"
       :to="marketContextUrl"
       data-testid="dish-market-link"
-      class="mt-3 inline-flex max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 rounded-md bg-ios-bg px-2.5 py-1.5 text-xs font-medium text-ios-blue"
+      class="ui-link relative inline-flex min-h-11 flex-wrap items-center gap-x-1 self-start"
     >
-      <span>在 {{ dish.marketVendor?.marketName }}</span>
-      <span v-if="dish.marketVendor?.stallNumber" class="text-ios-secondary">
-        · 攤位 {{ dish.marketVendor.stallNumber }}
+      <span>{{
+        tWithParams("discovery.atMarket", {
+          name: dish.marketVendor?.marketName ?? "",
+        })
+      }}</span>
+      <span v-if="dish.marketVendor?.stallNumber">
+        ·
+        {{
+          tWithParams("markets.common.stallWithNumber", {
+            number: dish.marketVendor.stallNumber,
+          })
+        }}
       </span>
-      <span v-if="dish.marketVendor?.locationLabel" class="text-ios-secondary">
+      <span v-if="dish.marketVendor?.locationLabel">
         · {{ dish.marketVendor.locationLabel }}
       </span>
     </RouterLink>
-    <div class="mt-3 grid gap-2" :class="canTakeaway ? 'grid-cols-2' : ''">
-      <button
-        type="button"
-        data-testid="dish-result-open-menu"
-        class="rounded-lg border border-ios-blue px-3 py-2 text-sm font-medium text-ios-blue"
-        @click="$emit('select', dish)"
-      >
-        {{ openActionLabel }}
-      </button>
-      <button
-        v-if="canTakeaway"
-        type="button"
-        data-testid="dish-takeaway-button"
-        class="rounded-lg bg-ios-blue px-3 py-2 text-sm font-medium text-white"
-        @click="$emit('takeaway', dish)"
-      >
-        立即外帶
-      </button>
-    </div>
+    <button
+      v-if="canTakeaway"
+      type="button"
+      data-testid="dish-takeaway-button"
+      class="btn-secondary btn-sm relative self-start"
+      @click="$emit('takeaway', dish)"
+    >
+      {{ t("discovery.takeawayNow") }}
+    </button>
   </article>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
-import { useI18n } from "vue-i18n";
+import { ChevronRightIcon } from "@heroicons/vue/24/outline";
+import { useI18n } from "@/composables/useI18n";
 import { useCurrency } from "@/composables/useCurrency";
 import type { DishSearchResult } from "@/services/discoveryApi";
 
-const { t } = useI18n();
+const { t, tWithParams } = useI18n();
 
 const props = defineProps<{
   dish: DishSearchResult;
+  /** The page is already about that market. */
+  hideMarket?: boolean;
 }>();
 
 // Search results span restaurants, so the card prices in the dish's own
@@ -154,37 +127,45 @@ const openingHoursStatus = computed(
 
 const serviceLabels = computed(() => {
   const labels: string[] = [];
-  if (props.dish.supportsTakeaway) labels.push("可外帶");
-  if (props.dish.supportsDelivery) labels.push("可外送");
+  if (props.dish.supportsTakeaway) {
+    labels.push(t("markets.common.takeawayAvailable"));
+  }
+  if (props.dish.supportsDelivery) {
+    labels.push(t("markets.common.deliveryAvailable"));
+  }
   return labels;
 });
 
 const resultTypeLabel = computed(() => {
-  if (props.dish.resultType === "product") return "商品";
-  if (props.dish.resultType === "menu_item") return "餐點";
-  return "";
+  const type = props.dish.resultType;
+  return type ? t(`markets.search.resultKind.${type}`) : "";
 });
 
 const openActionLabel = computed(() =>
-  props.dish.resultType === "product" ? "查看商品" : "查看菜單",
+  props.dish.resultType === "product"
+    ? t("discovery.viewProduct")
+    : t("markets.common.viewMenu"),
 );
 
-const productPriceLabel = computed(() => {
-  if (props.dish.priceLabel) return props.dish.priceLabel;
-  return formatPrice(props.dish.price);
-});
-
-const distanceLabel = computed(() =>
-  typeof props.dish.distanceKm === "number"
-    ? `${props.dish.distanceKm.toFixed(1)} km`
-    : "",
+const productPriceLabel = computed(
+  () => props.dish.priceLabel || formatPrice(props.dish.price),
 );
 
-const publicDistrict = computed(() => {
+const meta = computed(() => {
   const district = props.dish.district?.trim();
-  return district?.toLowerCase().startsWith("onboarding-")
-    ? undefined
-    : district;
+  const stall = props.dish.marketVendor?.stallNumber;
+  return [
+    props.dish.restaurantName,
+    district?.toLowerCase().startsWith("onboarding-") ? "" : district,
+    stall
+      ? tWithParams("markets.common.stallWithNumber", { number: stall })
+      : "",
+    typeof props.dish.distanceKm === "number"
+      ? `${props.dish.distanceKm.toFixed(1)} km`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 });
 
 const marketContextUrl = computed(() => {

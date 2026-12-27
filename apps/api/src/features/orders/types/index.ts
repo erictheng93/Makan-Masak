@@ -105,6 +105,8 @@ export interface OrderStatusUpdateData {
   notes?: string;
   estimatedReadyTime?: Date;
   updatedBy?: string;
+  /** Kitchen only: the items have already been moved one by one. */
+  keepItemStatuses?: boolean;
 }
 
 // Coupon and Discount Types

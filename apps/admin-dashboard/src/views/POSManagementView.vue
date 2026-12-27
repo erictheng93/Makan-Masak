@@ -1,880 +1,509 @@
 <template>
-  <div class="ui-page pos-management">
-    <dialog
-      ref="reportDialog"
-      class="ui-panel m-auto rounded-lg p-6"
-      aria-labelledby="report-title"
-    >
-      <h2 id="report-title" class="font-semibold">
-        {{ t("cashier.shiftReport") }} {{ report?.shift.id }}
-      </h2>
-      <dl v-if="report" class="my-4 grid grid-cols-2 gap-3">
-        <dt>{{ t("cashier.totalOrders") }}</dt>
-        <dd>{{ report.orderStats.totalOrders }}</dd>
-        <dt>{{ t("cashier.total") }}</dt>
-        <dd>
-          {{
-            formatPrice(
-              report.breakdown.cashSales +
-                report.breakdown.cardSales +
-                report.breakdown.digitalSales,
-            )
-          }}
-        </dd>
-        <dt>{{ t("cashier.refundAmount") }}</dt>
-        <dd>{{ formatPrice(report.summary.totalRefunds) }}</dd>
-        <dt>{{ t("cashier.systemAmount") }}</dt>
-        <dd>{{ formatPrice(report.summary.expectedCashAmount) }}</dd>
-      </dl>
-      <form method="dialog">
-        <button>{{ t("common.close") }}</button>
-      </form>
-    </dialog>
-    <!-- 收銀櫃管理操作列 -->
-    <div
-      class="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
-    >
-      <div class="flex flex-wrap items-center gap-3">
-        <!-- 收銀櫃狀態 -->
-        <div class="bg-green-50 px-4 py-2 rounded-2xl">
-          <p class="text-sm text-green-800 font-medium">
-            {{ t("pos.register") }}:
+  <div class="flex min-w-0 flex-col gap-4">
+    <div class="ui-toolbar justify-between">
+      <dl class="flex min-w-0 flex-wrap gap-x-8 gap-y-2">
+        <div>
+          <dt class="text-xs text-ios-secondary">{{ t("pos.register") }}</dt>
+          <dd class="text-base font-semibold">
             {{ currentRegister?.name || t("pos.notSelected") }}
-          </p>
-          <p class="text-xs text-green-700">
-            {{ t("pos.balance") }}:
-            {{ formatDrawerBalance(currentRegister) }}
-          </p>
+            <span
+              v-if="currentRegister"
+              class="text-sm font-normal text-ios-secondary"
+            >
+              {{ t("pos.balance") }} {{ formatDrawerBalance(currentRegister) }}
+            </span>
+          </dd>
         </div>
-
-        <!-- 班次資訊 -->
-        <div class="bg-blue-50 px-4 py-2 rounded-2xl">
-          <p class="text-sm text-blue-800 font-medium">
-            {{ t("pos.shift") }}:
+        <div>
+          <dt class="text-xs text-ios-secondary">{{ t("pos.shift") }}</dt>
+          <dd class="text-base font-semibold">
             {{
-              currentShift?.name ||
-              (currentShift ? t("pos.shiftActive") : t("pos.notStarted"))
+              shiftUnknown
+                ? "–"
+                : currentShift?.name ||
+                  (currentShift ? t("pos.shiftActive") : t("pos.notStarted"))
             }}
-          </p>
-          <p class="text-xs text-blue-700">
-            {{
-              currentShift
-                ? `${formatClockTime(currentShift.startTime)} - ${formatClockTime(currentShift.endTime || "")}`
-                : t("pos.pleaseStartShift")
-            }}
-          </p>
+            <span class="text-sm font-normal text-ios-secondary">
+              {{
+                shiftUnknown
+                  ? t("cashier.shiftLoadFailed")
+                  : !currentShift
+                    ? t("pos.pleaseStartShift")
+                    : currentShift.endTime
+                      ? `${formatClockTime(currentShift.startTime)} - ${formatClockTime(currentShift.endTime)}`
+                      : `${t("cashier.shiftStarted")} ${formatClockTime(currentShift.startTime)}`
+              }}
+            </span>
+          </dd>
         </div>
-      </div>
-
-      <!-- 功能按鈕 -->
+      </dl>
       <div class="flex flex-wrap items-center gap-2">
         <button
-          v-if="!currentShift"
+          v-if="!currentShift && !shiftUnknown"
+          type="button"
           data-testid="pos-start-shift"
           :disabled="isSelectingRegister"
-          class="px-4 py-2 disabled:opacity-50 bg-ios-green text-white rounded-full hover:bg-green-600 transition-colors text-sm"
+          class="btn-primary"
           @click="startShift"
         >
           {{ t("pos.startShift") }}
         </button>
         <button
-          v-else
+          v-else-if="currentShift"
+          type="button"
           data-testid="pos-open-end-shift"
-          class="px-4 py-2 bg-ios-red text-white rounded-full hover:bg-red-600 transition-colors text-sm"
+          class="btn-secondary text-ios-red"
           @click="endShift"
         >
           {{ t("pos.endShift") }}
         </button>
-
-        <button
-          class="px-3 py-2 bg-primary-700 text-white rounded-full hover:bg-primary-800 transition-colors text-sm"
-          @click="openRegisterManagement"
-        >
-          {{ t("pos.registerManagement") }}
-        </button>
-
         <button
           v-if="canManagePromotions"
-          class="px-3 py-2 bg-ios-orange text-white rounded-full hover:bg-orange-600 transition-colors text-sm"
+          type="button"
+          class="btn-secondary"
           @click="openPromotionsDialog"
         >
           {{ t("pos.promotionManagement") }}
         </button>
-      </div>
-    </div>
-
-    <!-- 統計卡片 -->
-    <div class="admin-stat-strip grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
-        <div class="flex items-center">
-          <div class="p-3 rounded-full bg-blue-100">
-            <BanknotesIcon class="h-6 w-6 text-blue-700" />
-          </div>
-          <div class="ml-4">
-            <p class="text-sm font-medium text-gray-500">
-              {{ t("pos.todayRevenue") }}
-            </p>
-            <p class="text-2xl font-semibold text-gray-900">
-              {{ formatPrice(todayStats.revenue) }}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
-        <div class="flex items-center">
-          <div class="p-3 rounded-full bg-green-100">
-            <ShoppingCartIcon class="h-6 w-6 text-green-700" />
-          </div>
-          <div class="ml-4">
-            <p class="text-sm font-medium text-gray-500">
-              {{ t("pos.orderCount") }}
-            </p>
-            <p class="text-2xl font-semibold text-gray-900">
-              {{ todayStats.orders }}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
-        <div class="flex items-center">
-          <div class="p-3 rounded-full bg-teal-100">
-            <UserGroupIcon class="h-6 w-6 text-teal-700" />
-          </div>
-          <div class="ml-4">
-            <p class="text-sm font-medium text-gray-500">
-              {{ t("pos.activeRegisters") }}
-            </p>
-            <p class="text-2xl font-semibold text-gray-900">
-              {{ registers.filter((r) => r.status === "active").length }}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
-        <div class="flex items-center">
-          <div class="p-3 rounded-full bg-yellow-100">
-            <ClockIcon class="h-6 w-6 text-yellow-700" />
-          </div>
-          <div class="ml-4">
-            <p class="text-sm font-medium text-gray-500">
-              {{ t("dashboard.averageOrderValue") }}
-            </p>
-            <p class="text-2xl font-semibold text-gray-900">
-              {{ formatPrice(todayStats.avgOrderValue) }}
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 主要內容區 -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-      <!-- 左側：現金櫃管理 -->
-      <div class="lg:col-span-2 space-y-6">
-        <!-- 收銀櫃列表 -->
-        <div class="ui-panel bg-white rounded-lg shadow">
-          <div class="p-6 border-b border-gray-200">
-            <div class="ui-toolbar flex items-center justify-between">
-              <h2 class="text-xl font-semibold text-gray-900">
-                {{ t("pos.registerList") }}
-              </h2>
-              <!-- Creating a register is owner/admin only on the API. -->
-              <button
-                v-if="canManageRegisters"
-                class="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors text-sm"
-                data-testid="pos-add-register"
-                @click="createRegister"
-              >
-                {{ t("pos.addRegister") }}
-              </button>
-            </div>
-          </div>
-
-          <div class="p-6">
-            <p
-              v-if="registers.length === 0 && !canManageRegisters"
-              data-testid="pos-no-register"
-              class="text-sm text-gray-600"
-            >
-              {{ t("pos.noRegisterAskOwner") }}
-            </p>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div
-                v-for="register in registers"
-                :key="register.id"
-                :aria-busy="selectingRegisterId === register.id"
-                :class="[
-                  'relative border-2 rounded-lg p-4 cursor-pointer transition-all',
-                  currentRegister?.id === register.id
-                    ? 'border-blue-500 bg-blue-50'
-                    : 'border-gray-200 hover:border-gray-300',
-                ]"
-                @click="selectRegister(register)"
-              >
-                <div class="ui-toolbar flex items-center justify-between mb-3">
-                  <h3 class="font-medium text-gray-900">{{ register.name }}</h3>
-                  <span class="flex items-center gap-2">
-                    <span
-                      v-if="selectingRegisterId === register.id"
-                      data-testid="pos-register-loading"
-                    >
-                      <ArrowPathIcon
-                        class="h-4 w-4 animate-spin text-ios-blue"
-                        aria-hidden="true"
-                      />
-                    </span>
-                    <span
-                      :class="getRegisterStatusClass(register.status)"
-                      class="px-2 py-1 text-xs font-medium rounded-full"
-                    >
-                      {{ getRegisterStatusText(register.status) }}
-                    </span>
-                  </span>
-                </div>
-
-                <div class="space-y-2 text-sm">
-                  <div class="ui-toolbar flex justify-between">
-                    <span class="text-gray-600"
-                      >{{ t("pos.currentBalance") }}:</span
-                    >
-                    <span class="font-semibold">{{
-                      formatDrawerBalance(register)
-                    }}</span>
-                  </div>
-                  <div class="ui-toolbar flex justify-between">
-                    <span class="text-gray-600"
-                      >{{ t("pos.todayTransactions") }}:</span
-                    >
-                    <span>{{ register.todayTransactions }}</span>
-                  </div>
-                  <div class="ui-toolbar flex justify-between">
-                    <span class="text-gray-600"
-                      >{{ t("pos.lastActivity") }}:</span
-                    >
-                    <span>{{ formatClockTime(register.lastActivity) }}</span>
-                  </div>
-                </div>
-
-                <div class="mt-4 flex space-x-2">
-                  <button
-                    v-if="register.status === 'inactive'"
-                    :data-testid="`pos-activate-${register.id}`"
-                    :disabled="isProcessing"
-                    class="flex-1 py-2 bg-green-600 text-white rounded text-xs hover:bg-green-700 transition-colors disabled:opacity-50"
-                    @click.stop="activateRegister(register.id)"
-                  >
-                    {{ t("pos.activate") }}
-                  </button>
-                  <button
-                    v-else
-                    :data-testid="`pos-deactivate-${register.id}`"
-                    :disabled="isProcessing"
-                    class="flex-1 py-2 bg-gray-600 text-white rounded text-xs hover:bg-gray-700 transition-colors disabled:opacity-50"
-                    @click.stop="deactivateRegister(register.id)"
-                  >
-                    {{ t("pos.deactivate") }}
-                  </button>
-
-                  <button
-                    class="flex-1 py-2 bg-primary-700 text-white rounded text-xs hover:bg-primary-800 transition-colors"
-                    @click.stop="openCashMovement(register)"
-                  >
-                    {{ t("pos.cashManagement") }}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 最近交易 -->
-        <div class="ui-panel bg-white rounded-lg shadow">
-          <div class="p-6 border-b border-gray-200">
-            <div class="ui-toolbar flex items-center justify-between">
-              <h2 class="text-xl font-semibold text-gray-900">
-                {{ t("pos.recentTransactions") }}
-              </h2>
-              <div class="flex space-x-2">
-                <button
-                  v-if="canExportTransactions"
-                  data-testid="pos-export-transactions"
-                  class="px-3 py-1 bg-gray-100 text-gray-600 rounded text-sm hover:bg-gray-200 transition-colors"
-                  @click="exportTransactions"
-                >
-                  {{ t("pos.export") }}
-                </button>
-                <button
-                  data-testid="refresh-btn"
-                  :aria-label="t('orders.refresh')"
-                  :title="t('orders.refresh')"
-                  class="p-2 bg-gray-100 rounded hover:bg-gray-200 transition-colors"
-                  @click="refreshTransactions"
-                >
-                  <ArrowPathIcon class="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div class="divide-y divide-gray-200">
-            <div
-              v-for="transaction in recentTransactions"
-              :key="transaction.id"
-              class="p-4 hover:bg-gray-50"
-            >
-              <div class="ui-toolbar flex items-center justify-between">
-                <div class="flex items-center">
-                  <div class="flex-shrink-0">
-                    <div
-                      :class="[
-                        'w-10 h-10 rounded-full flex items-center justify-center',
-                        getTransactionTypeColor(transaction.type),
-                      ]"
-                    >
-                      <component
-                        :is="getTransactionIcon(transaction.type)"
-                        class="w-5 h-5"
-                      />
-                    </div>
-                  </div>
-                  <div class="ml-4">
-                    <p class="text-sm font-medium text-gray-900">
-                      {{ getTransactionTypeText(transaction.type) }}
-                    </p>
-                    <p class="text-xs text-gray-500">
-                      {{ transaction.description }} -
-                      {{ formatDateTime(transaction.createdAt) }}
-                    </p>
-                  </div>
-                </div>
-                <div class="text-right">
-                  <p
-                    :class="[
-                      'text-sm font-semibold',
-                      transaction.amount >= 0
-                        ? 'text-green-700'
-                        : 'text-red-700',
-                    ]"
-                  >
-                    {{ transaction.amount >= 0 ? "+" : "-"
-                    }}{{ formatPrice(Math.abs(transaction.amount)) }}
-                  </p>
-                  <p class="text-xs text-gray-500">
-                    {{ transaction.registerId }}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <!-- 空狀態 -->
-            <div
-              v-if="recentTransactions.length === 0"
-              class="p-12 text-center"
-            >
-              <DocumentTextIcon class="mx-auto h-12 w-12 text-gray-400 mb-4" />
-              <h3 class="text-lg font-medium text-gray-900 mb-2">
-                {{ t("pos.noTransactions") }}
-              </h3>
-              <p class="text-gray-500">{{ t("pos.noTransactionsHint") }}</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 右側：快速操作 -->
-      <div class="space-y-6">
-        <!-- 快速收款 -->
-        <div class="ui-panel bg-white rounded-lg shadow">
-          <div class="p-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">
-              {{ t("pos.quickPayment") }}
-            </h3>
-
-            <div class="space-y-4">
-              <div>
-                <label
-                  for="posmanagementview-field-1"
-                  class="block text-sm font-medium text-gray-700 mb-2"
-                  >{{ t("pos.orderNumber") }}</label
-                >
-                <input
-                  id="posmanagementview-field-1"
-                  v-model="quickPayment.orderNumber"
-                  :disabled="quickPaymentAction.pending.value"
-                  type="text"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  :placeholder="t('pos.orderNumberPlaceholder')"
-                />
-              </div>
-
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-2">{{
-                  t("pos.amount")
-                }}</label>
-                <div class="relative">
-                  <span class="absolute left-3 top-3 text-gray-500">{{
-                    currencySymbol
-                  }}</span>
-                  <input
-                    v-model.number="quickPayment.amount"
-                    :disabled="quickPaymentAction.pending.value"
-                    data-testid="pos-quick-payment-amount"
-                    type="number"
-                    :step="inputStep"
-                    min="0"
-                    class="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    :placeholder="inputPlaceholder"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label
-                  for="posmanagementview-field-2"
-                  class="block text-sm font-medium text-gray-700 mb-2"
-                  >{{ t("pos.paymentMethod") }}</label
-                >
-                <select
-                  id="posmanagementview-field-2"
-                  v-model="quickPayment.paymentMethod"
-                  :disabled="quickPaymentAction.pending.value"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                >
-                  <option value="">{{ t("pos.selectMethod") }}</option>
-                  <option value="cash">{{ t("pos.methods.cash") }}</option>
-                  <option value="card">{{ t("pos.methods.card") }}</option>
-                </select>
-              </div>
-
-              <button
-                :disabled="
-                  !canProcessQuickPayment || quickPaymentAction.pending.value
-                "
-                class="w-full py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-                @click="processQuickPayment"
-              >
-                {{
-                  quickPaymentAction.pending.value
-                    ? t("common.processing")
-                    : t("pos.confirmPayment")
-                }}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- 市場結帳收款 -->
-        <div
-          v-if="!isDisabled('marketCheckouts')"
-          class="ui-panel bg-white rounded-lg shadow"
+        <button
+          type="button"
+          class="btn-secondary"
+          data-testid="pos-reload"
+          @click="reload"
         >
-          <div class="p-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">
-              {{ t("pos.marketCheckoutPayment") }}
-            </h3>
-
-            <div class="space-y-4">
-              <div>
-                <label
-                  for="posmanagementview-field-3"
-                  class="block text-sm font-medium text-gray-700 mb-2"
-                  >{{ t("pos.marketCheckoutId") }}</label
-                >
-                <input
-                  id="posmanagementview-field-3"
-                  v-model="marketCheckoutPayment.checkoutId"
-                  data-testid="pos-market-checkout-id"
-                  type="text"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  :placeholder="t('pos.marketCheckoutIdPlaceholder')"
-                />
-              </div>
-
-              <div>
-                <label
-                  for="posmanagementview-field-4"
-                  class="block text-sm font-medium text-gray-700 mb-2"
-                  >{{ t("pos.paymentMethod") }}</label
-                >
-                <select
-                  id="posmanagementview-field-4"
-                  v-model="marketCheckoutPayment.paymentMethod"
-                  data-testid="pos-market-checkout-payment-method"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                >
-                  <option value="cash">{{ t("pos.methods.cash") }}</option>
-                  <option value="card">{{ t("pos.methods.card") }}</option>
-                </select>
-              </div>
-
-              <p class="text-xs text-gray-500">
-                {{ t("pos.marketCheckoutPaymentHint") }}
-              </p>
-
-              <button
-                data-testid="pos-market-checkout-pay"
-                :disabled="
-                  !canProcessMarketCheckoutPayment ||
-                  marketPaymentAction.pending.value
-                "
-                class="w-full py-3 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-                @click="processMarketCheckoutPayment"
-              >
-                {{
-                  marketPaymentAction.pending.value
-                    ? t("common.processing")
-                    : t("pos.confirmMarketCheckoutPayment")
-                }}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- 促銷活動 -->
-        <div v-if="hasPromotions" class="ui-panel bg-white rounded-lg shadow">
-          <div class="p-6">
-            <div class="ui-toolbar flex items-center justify-between mb-4">
-              <h3 class="text-lg font-semibold text-gray-900">
-                {{ t("pos.activePromotions") }}
-              </h3>
-              <button
-                v-if="canManagePromotions"
-                class="text-blue-700 hover:text-blue-700 text-sm font-medium"
-                @click="openPromotionsDialog"
-              >
-                {{ t("pos.managePromotions") }}
-              </button>
-            </div>
-
-            <div class="space-y-3">
-              <div
-                v-for="promotion in activePromotions"
-                :key="promotion.id"
-                class="p-3 bg-teal-50 rounded-lg border border-teal-200"
-              >
-                <div class="ui-toolbar flex items-center justify-between">
-                  <div>
-                    <p class="text-sm font-medium text-teal-900">
-                      {{ promotion.name }}
-                    </p>
-                    <p class="text-xs text-teal-700">
-                      {{ promotion.description }} · {{ promotion.code }}
-                    </p>
-                  </div>
-                  <span class="text-sm font-bold text-teal-900">
-                    {{
-                      promotion.discountType === "percentage"
-                        ? `${promotion.discountValue}%`
-                        : formatPrice(promotion.discountValue)
-                    }}
-                  </span>
-                </div>
-              </div>
-
-              <div
-                v-if="activePromotions.length === 0"
-                class="text-center py-4"
-              >
-                <p class="text-sm text-gray-500">{{ t("pos.noPromotions") }}</p>
-              </div>
-              <div
-                v-if="promotionPages > 1"
-                class="ui-toolbar flex justify-between gap-2"
-              >
-                <button
-                  :disabled="promotionPage <= 1 || isLoadingPromotions"
-                  @click="changePromotionPage(promotionPage - 1)"
-                >
-                  {{ t("coupons.pagination.previous") }}
-                </button>
-                <span>{{ promotionPage }} / {{ promotionPages }}</span>
-                <button
-                  :disabled="
-                    promotionPage >= promotionPages || isLoadingPromotions
-                  "
-                  @click="changePromotionPage(promotionPage + 1)"
-                >
-                  {{ t("coupons.pagination.next") }}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 今日班次狀況 -->
-        <div class="ui-panel bg-white rounded-lg shadow">
-          <div class="p-6">
-            <div class="ui-toolbar flex items-center justify-between mb-4">
-              <h3 class="text-lg font-semibold text-gray-900">
-                {{ t("pos.todayShift") }}
-              </h3>
-              <button
-                class="text-blue-700 hover:text-blue-700 text-sm font-medium"
-                @click="generateShiftReport"
-              >
-                {{ t("pos.generateReport") }}
-              </button>
-            </div>
-
-            <div v-if="currentShift" class="space-y-3">
-              <div class="ui-toolbar flex justify-between text-sm">
-                <span class="text-gray-600">{{ t("pos.startTime") }}:</span>
-                <span class="font-medium">{{
-                  formatClockTime(currentShift.startTime)
-                }}</span>
-              </div>
-              <div class="ui-toolbar flex justify-between text-sm">
-                <span class="text-gray-600">{{ t("pos.workHours") }}:</span>
-                <span class="font-medium"
-                  >{{ getShiftDuration() }}{{ t("pos.hours") }}</span
-                >
-              </div>
-              <div class="ui-toolbar flex justify-between text-sm">
-                <span class="text-gray-600"
-                  >{{ t("pos.processedOrders") }}:</span
-                >
-                <span class="font-medium">{{
-                  currentShift.processedOrders
-                }}</span>
-              </div>
-              <div class="ui-toolbar flex justify-between text-sm">
-                <span class="text-gray-600">{{ t("pos.totalRevenue") }}:</span>
-                <span class="font-medium text-green-700">{{
-                  formatPrice(currentShift.totalRevenue)
-                }}</span>
-              </div>
-            </div>
-
-            <div v-else class="text-center py-4">
-              <p class="text-sm text-gray-500 mb-3">{{ t("pos.noShift") }}</p>
-              <button
-                class="w-full py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors text-sm"
-                @click="startShift"
-              >
-                {{ t("pos.startShift") }}
-              </button>
-            </div>
-          </div>
-        </div>
+          <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />
+          {{ t("common.refresh") }}
+        </button>
       </div>
     </div>
 
-    <!-- 現金管理模態框 -->
-    <div
-      v-if="showCashMovementDialog"
-      class="fixed inset-0 z-50 overflow-y-auto"
-    >
-      <div class="flex items-center justify-center min-h-screen px-4">
-        <div
-          class="fixed inset-0 bg-black opacity-30"
-          @click="closeCashMovementDialog"
-        />
-        <div
-          class="ui-panel relative bg-white rounded-lg shadow-xl max-w-md w-full p-6"
-        >
-          <div class="ui-toolbar flex items-center justify-between mb-6">
-            <h3 class="text-xl font-semibold text-gray-900">
-              {{ t("pos.cashManagement") }}
-            </h3>
+    <dl class="ui-stat-strip">
+      <div class="ui-stat">
+        <dt>{{ t("pos.todayRevenue") }}</dt>
+        <dd class="ui-stat-value">
+          {{ todayStats ? formatPrice(todayStats.revenue) : "–" }}
+        </dd>
+      </div>
+      <div class="ui-stat">
+        <dt>{{ t("pos.orderCount") }}</dt>
+        <dd class="ui-stat-value">
+          {{ todayStats ? todayStats.orders : "–" }}
+        </dd>
+      </div>
+      <div class="ui-stat">
+        <dt>{{ t("dashboard.averageOrderValue") }}</dt>
+        <dd class="ui-stat-value">
+          {{ todayStats ? formatPrice(todayStats.avgOrderValue) : "–" }}
+        </dd>
+      </div>
+      <div class="ui-stat">
+        <dt>{{ t("pos.activeRegisters") }}</dt>
+        <dd class="ui-stat-value">
+          {{
+            registersUnknown
+              ? "–"
+              : registers.filter((r) => r.status === "active").length
+          }}
+        </dd>
+      </div>
+    </dl>
+
+    <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start">
+      <div class="flex min-w-0 flex-col gap-4">
+        <section class="ui-panel" data-testid="pos-card">
+          <div class="ui-toolbar justify-between p-4">
+            <h2 class="text-base font-semibold">{{ t("pos.registerList") }}</h2>
+            <!-- Creating a register is owner/admin only on the API. -->
             <button
-              class="text-gray-400 hover:text-gray-600"
-              :aria-label="t('common.close')"
-              @click="closeCashMovementDialog"
+              v-if="canManageRegisters"
+              type="button"
+              class="btn-secondary btn-sm"
+              data-testid="pos-add-register"
+              @click="createRegister"
             >
-              <XMarkIcon class="w-6 h-6" />
+              {{ t("pos.addRegister") }}
             </button>
           </div>
 
-          <div class="space-y-4">
-            <div>
-              <label
-                for="posmanagementview-field-5"
-                class="block text-sm font-medium text-gray-700 mb-2"
-                >{{ t("pos.operationType") }}</label
-              >
-              <select
-                id="posmanagementview-field-5"
-                v-model="cashMovement.type"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              >
-                <option value="">{{ t("pos.selectMethod") }}</option>
-                <option value="cash_in">{{ t("pos.cashIn") }}</option>
-                <option value="cash_out">{{ t("pos.cashOut") }}</option>
-                <option value="count">{{ t("pos.drawerCount") }}</option>
-                <option value="refund">{{ t("pos.refund") }}</option>
-              </select>
-            </div>
+          <div v-if="!registersLoaded" class="space-y-3 p-4" aria-busy="true">
+            <div class="ui-skeleton h-16" />
+          </div>
+          <LoadError
+            v-else-if="registersUnknown"
+            :title="t('pos.registersLoadFailed')"
+            @retry="reload"
+          />
+          <p
+            v-else-if="registers.length === 0 && !canManageRegisters"
+            data-testid="pos-no-register"
+            class="p-4 pt-0 text-sm text-ios-secondary"
+          >
+            {{ t("pos.noRegisterAskOwner") }}
+          </p>
+          <ul v-else class="divide-y divide-ios-separator">
+            <li
+              v-for="register in registers"
+              :key="register.id"
+              data-testid="pos-card"
+              :aria-busy="selectingRegisterId === register.id"
+              class="flex cursor-pointer flex-wrap items-center justify-between gap-3 p-4"
+              :class="currentRegister?.id === register.id && 'bg-primary-50'"
+              @click="selectRegister(register)"
+            >
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="text-base font-semibold">
+                    <!-- The row's click does the selecting; this is its keyboard way in. -->
+                    <button
+                      type="button"
+                      class="text-start"
+                      :aria-pressed="currentRegister?.id === register.id"
+                    >
+                      {{ register.name }}
+                    </button>
+                  </h3>
+                  <span :class="getRegisterStatusClass(register.status)">
+                    {{ t(`pos.registerStatus.${register.status}`) }}
+                  </span>
+                  <span
+                    v-if="selectingRegisterId === register.id"
+                    data-testid="pos-register-loading"
+                  >
+                    <ArrowPathIcon
+                      class="h-4 w-4 animate-spin text-ios-secondary"
+                      aria-hidden="true"
+                    />
+                  </span>
+                </div>
+                <p class="mt-1 text-sm text-ios-secondary">
+                  {{ t("pos.currentBalance") }}
+                  {{ formatDrawerBalance(register) }} ·
+                  {{ t("pos.todayTransactions") }}
+                  {{ register.todayTransactions }} ·
+                  {{ t("pos.lastActivity") }}
+                  {{ formatClockTime(register.lastActivity) }}
+                </p>
+              </div>
+              <div class="flex gap-2">
+                <button
+                  v-if="register.status === 'inactive'"
+                  type="button"
+                  :data-testid="`pos-activate-${register.id}`"
+                  :disabled="isProcessing"
+                  class="btn-secondary btn-sm"
+                  @click.stop="activateRegister(register.id)"
+                >
+                  {{ t("pos.activate") }}
+                </button>
+                <button
+                  v-else
+                  type="button"
+                  :data-testid="`pos-deactivate-${register.id}`"
+                  :disabled="isProcessing"
+                  class="btn-ghost btn-sm"
+                  @click.stop="deactivateRegister(register.id)"
+                >
+                  {{ t("pos.deactivate") }}
+                </button>
+                <button
+                  type="button"
+                  class="btn-secondary btn-sm"
+                  @click.stop="openCashMovement(register)"
+                >
+                  {{ t("pos.cashManagement") }}
+                </button>
+              </div>
+            </li>
+          </ul>
+        </section>
 
-            <div>
-              <label
-                for="cash-movement-amount"
-                class="block text-sm font-medium text-gray-700 mb-2"
-                >{{ t("pos.amount") }}</label
+        <section class="ui-panel">
+          <div class="ui-toolbar justify-between p-4">
+            <h2 class="text-base font-semibold">
+              {{ t("pos.recentTransactions") }}
+            </h2>
+            <div class="flex gap-2">
+              <button
+                v-if="canExportTransactions"
+                type="button"
+                data-testid="pos-export-transactions"
+                class="btn-secondary btn-sm"
+                @click="exportTransactions"
               >
+                {{ t("pos.export") }}
+              </button>
+              <button
+                type="button"
+                data-testid="refresh-btn"
+                :aria-label="t('orders.refresh')"
+                :title="t('orders.refresh')"
+                class="btn-secondary btn-icon"
+                @click="refreshTransactions"
+              >
+                <ArrowPathIcon class="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <ul
+            v-if="recentTransactions.length"
+            class="divide-y divide-ios-separator"
+          >
+            <li
+              v-for="transaction in recentTransactions"
+              :key="transaction.id"
+              class="flex items-center gap-3 px-4 py-3"
+            >
+              <component
+                :is="getTransactionIcon(transaction.type)"
+                class="h-5 w-5 shrink-0 text-ios-secondary"
+                aria-hidden="true"
+              />
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-medium">
+                  {{ getTransactionTypeText(transaction.type) }}
+                </p>
+                <p class="text-xs text-ios-secondary">
+                  {{ transactionNote(transaction.description) }} -
+                  {{ formatDateTime(transaction.createdAt) }}
+                </p>
+              </div>
+              <p
+                class="text-sm font-semibold tabular-nums"
+                :class="transaction.amount < 0 && 'text-ios-red'"
+              >
+                {{ transaction.amount >= 0 ? "+" : "-"
+                }}{{ formatPrice(Math.abs(transaction.amount)) }}
+              </p>
+            </li>
+          </ul>
+          <p
+            v-else-if="transactionsFailed || registersUnknown"
+            class="px-4 pb-4 text-sm text-ios-secondary"
+          >
+            {{ t("common.loadFailed") }}
+          </p>
+          <div v-else class="ui-empty-state">
+            <DocumentTextIcon aria-hidden="true" />
+            <h3>{{ t("pos.noTransactions") }}</h3>
+            <p>{{ t("pos.noTransactionsHint") }}</p>
+          </div>
+        </section>
+      </div>
+
+      <div class="flex min-w-0 flex-col gap-4">
+        <section class="ui-panel" data-testid="pos-card">
+          <form class="space-y-4 p-4" @submit.prevent="processQuickPayment">
+            <h2 class="text-base font-semibold">{{ t("pos.quickPayment") }}</h2>
+            <div>
+              <label for="quick-order-number" class="label">{{
+                t("pos.orderNumber")
+              }}</label>
+              <input
+                id="quick-order-number"
+                v-model="quickPayment.orderNumber"
+                :disabled="quickPaymentAction.pending.value"
+                type="text"
+                class="w-full"
+                :placeholder="t('pos.orderNumberPlaceholder')"
+              />
+            </div>
+            <div>
+              <label for="quick-amount" class="label">{{
+                t("pos.amount")
+              }}</label>
               <div class="relative">
-                <span class="absolute left-3 top-3 text-gray-500">{{
-                  currencySymbol
-                }}</span>
+                <span
+                  class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ios-secondary"
+                  >{{ currencySymbol }}</span
+                >
                 <input
-                  id="cash-movement-amount"
-                  v-model.number="cashMovement.amount"
+                  id="quick-amount"
+                  v-model.number="quickPayment.amount"
+                  :disabled="quickPaymentAction.pending.value"
+                  data-testid="pos-quick-payment-amount"
                   type="number"
+                  inputmode="decimal"
                   :step="inputStep"
                   min="0"
-                  class="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  class="w-full pl-14"
                   :placeholder="inputPlaceholder"
                 />
               </div>
             </div>
-
             <div>
-              <label
-                for="posmanagementview-field-6"
-                class="block text-sm font-medium text-gray-700 mb-2"
-                >{{ t("pos.description") }}</label
+              <label for="quick-method" class="label">{{
+                t("pos.paymentMethod")
+              }}</label>
+              <select
+                id="quick-method"
+                v-model="quickPayment.paymentMethod"
+                :disabled="quickPaymentAction.pending.value"
+                class="w-full"
               >
-              <textarea
-                id="posmanagementview-field-6"
-                v-model="cashMovement.description"
-                rows="3"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                :placeholder="t('pos.descriptionPlaceholder')"
-              />
+                <option value="">{{ t("pos.selectMethod") }}</option>
+                <option value="cash">{{ t("pos.methods.cash") }}</option>
+                <option value="card">{{ t("pos.methods.card") }}</option>
+              </select>
             </div>
-          </div>
-
-          <div class="ui-toolbar flex justify-end space-x-3 mt-6">
             <button
-              class="px-4 py-2 bg-gray-100 text-gray-800 rounded-lg hover:bg-gray-200 transition-colors"
-              @click="closeCashMovementDialog"
-            >
-              {{ t("pos.cancel") }}
-            </button>
-            <button
+              type="submit"
               :disabled="
-                !canProcessCashMovement || cashMovementAction.pending.value
+                !canProcessQuickPayment || quickPaymentAction.pending.value
               "
-              class="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              @click="processCashMovement"
+              class="btn-secondary w-full"
             >
               {{
-                cashMovementAction.pending.value
+                quickPaymentAction.pending.value
                   ? t("common.processing")
-                  : t("pos.confirmOperation")
+                  : t("pos.confirmPayment")
+              }}
+            </button>
+          </form>
+        </section>
+
+        <section v-if="!isDisabled('marketCheckouts')" class="ui-panel">
+          <div class="space-y-4 p-4">
+            <h2 class="text-base font-semibold">
+              {{ t("pos.marketCheckoutPayment") }}
+            </h2>
+            <div>
+              <label for="market-checkout-id" class="label">{{
+                t("pos.marketCheckoutId")
+              }}</label>
+              <input
+                id="market-checkout-id"
+                v-model="marketCheckoutPayment.checkoutId"
+                data-testid="pos-market-checkout-id"
+                type="text"
+                class="w-full"
+                :placeholder="t('pos.marketCheckoutIdPlaceholder')"
+              />
+            </div>
+            <div>
+              <label for="market-method" class="label">{{
+                t("pos.paymentMethod")
+              }}</label>
+              <select
+                id="market-method"
+                v-model="marketCheckoutPayment.paymentMethod"
+                data-testid="pos-market-checkout-payment-method"
+                class="w-full"
+              >
+                <option value="cash">{{ t("pos.methods.cash") }}</option>
+                <option value="card">{{ t("pos.methods.card") }}</option>
+              </select>
+              <p class="mt-1.5 text-xs text-ios-secondary">
+                {{ t("pos.marketCheckoutPaymentHint") }}
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="pos-market-checkout-pay"
+              :disabled="
+                !canProcessMarketCheckoutPayment ||
+                marketPaymentAction.pending.value
+              "
+              class="btn-secondary w-full"
+              @click="processMarketCheckoutPayment"
+            >
+              {{
+                marketPaymentAction.pending.value
+                  ? t("common.processing")
+                  : t("pos.confirmMarketCheckoutPayment")
               }}
             </button>
           </div>
-        </div>
-      </div>
-    </div>
+        </section>
 
-    <!-- 促銷管理模態框 -->
-    <div
-      v-if="showPromotionsDialog && canManagePromotions"
-      class="fixed inset-0 z-50 overflow-y-auto"
-    >
-      <div class="flex items-center justify-center min-h-screen px-4">
-        <div
-          class="fixed inset-0 bg-black opacity-30"
-          @click="closePromotionsDialog"
-        />
-        <div
-          class="ui-panel relative bg-white rounded-lg shadow-xl max-w-4xl w-full p-6"
-        >
-          <div class="ui-toolbar flex items-center justify-between mb-6">
-            <h3 class="text-xl font-semibold text-gray-900">
-              {{ t("pos.promotionManagementTitle") }}
-            </h3>
+        <section class="ui-panel">
+          <div class="ui-toolbar justify-between p-4">
+            <h2 class="text-base font-semibold">{{ t("pos.todayShift") }}</h2>
             <button
-              class="text-gray-400 hover:text-gray-600"
-              :aria-label="t('common.close')"
-              @click="closePromotionsDialog"
+              type="button"
+              class="btn-ghost btn-sm"
+              :disabled="!currentShift"
+              @click="generateShiftReport"
             >
-              <XMarkIcon class="w-6 h-6" />
+              {{ t("pos.generateReport") }}
             </button>
           </div>
-
-          <div class="mb-6">
-            <button
-              class="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors"
-              @click="createPromotion"
-            >
-              {{ t("pos.addPromotion") }}
-            </button>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div
-              v-for="promotion in allPromotions"
-              :key="promotion.id"
-              class="border rounded-lg p-4"
-            >
-              <div class="ui-toolbar flex items-center justify-between mb-2">
-                <h4 class="font-medium text-gray-900">{{ promotion.name }}</h4>
-                <span
-                  :class="[
-                    'px-2 py-1 text-xs font-medium rounded-full',
-                    promotion.isActive
-                      ? 'bg-green-100 text-green-800'
-                      : 'bg-gray-100 text-gray-800',
-                  ]"
-                >
-                  {{ promotion.isActive ? t("pos.enabled") : t("pos.paused") }}
-                </span>
-              </div>
-              <p class="text-sm text-gray-600 mb-3">
-                {{ promotion.description }} · {{ promotion.code }}
-              </p>
-
-              <div class="ui-toolbar flex items-center justify-between">
-                <span class="text-lg font-bold text-teal-700">
-                  {{
-                    promotion.discountType === "percentage"
-                      ? `${promotion.discountValue}%`
-                      : formatPrice(promotion.discountValue)
-                  }}
-                </span>
-
-                <div class="flex space-x-2">
-                  <button
-                    class="px-3 py-1 bg-gray-100 text-gray-600 rounded text-sm hover:bg-gray-200 transition-colors"
-                    :disabled="isProcessing"
-                    @click="editPromotion(promotion)"
-                  >
-                    {{ t("pos.edit") }}
-                  </button>
-                  <button
-                    :class="[
-                      'px-3 py-1 rounded text-sm transition-colors',
-                      promotion.isActive
-                        ? 'bg-red-100 text-red-700 hover:bg-red-200'
-                        : 'bg-green-100 text-green-700 hover:bg-green-200',
-                    ]"
-                    :disabled="isProcessing"
-                    @click="togglePromotion(promotion)"
-                  >
-                    {{ promotion.isActive ? t("pos.pause") : t("pos.enable") }}
-                  </button>
-                  <button
-                    class="px-3 py-1 bg-red-100 text-red-700 rounded-full text-sm"
-                    :disabled="isProcessing"
-                    @click="deletePromotion(promotion)"
-                  >
-                    {{ t("common.delete") }}
-                  </button>
-                </div>
-              </div>
+          <dl
+            v-if="currentShift"
+            class="divide-y divide-ios-separator px-4 pb-2 text-sm"
+          >
+            <div class="flex justify-between gap-3 py-2">
+              <dt>{{ t("pos.startTime") }}</dt>
+              <dd>{{ formatClockTime(currentShift.startTime) }}</dd>
             </div>
+            <div class="flex justify-between gap-3 py-2">
+              <dt>{{ t("pos.workHours") }}</dt>
+              <dd>{{ getShiftDuration() }} {{ t("pos.hours") }}</dd>
+            </div>
+            <div class="flex justify-between gap-3 py-2">
+              <dt>{{ t("pos.processedOrders") }}</dt>
+              <dd>{{ currentShift.processedOrders }}</dd>
+            </div>
+            <div class="flex justify-between gap-3 py-2 font-semibold">
+              <dt>{{ t("pos.totalRevenue") }}</dt>
+              <dd class="tabular-nums">
+                {{ formatPrice(currentShift.totalRevenue) }}
+              </dd>
+            </div>
+          </dl>
+          <p v-else class="px-4 pb-4 text-sm text-ios-secondary">
+            {{ shiftUnknown ? t("common.loadFailed") : t("pos.noShift") }}
+          </p>
+        </section>
+
+        <section v-if="hasPromotions" class="ui-panel">
+          <div class="ui-toolbar justify-between p-4">
+            <h2 class="text-base font-semibold">
+              {{ t("pos.activePromotions") }}
+            </h2>
+            <button
+              v-if="canManagePromotions"
+              type="button"
+              class="btn-ghost btn-sm"
+              @click="openPromotionsDialog"
+            >
+              {{ t("pos.managePromotions") }}
+            </button>
           </div>
+          <ul class="divide-y divide-ios-separator px-4 pb-2">
+            <li
+              v-for="promotion in activePromotions"
+              :key="promotion.id"
+              class="flex items-center justify-between gap-3 py-2"
+            >
+              <div class="min-w-0">
+                <p class="text-sm font-medium">{{ promotion.name }}</p>
+                <p class="text-xs text-ios-secondary">
+                  {{ promotion.description }} · {{ promotion.code }}
+                </p>
+              </div>
+              <span class="text-sm font-semibold tabular-nums">
+                {{ discountText(promotion) }}
+              </span>
+            </li>
+            <li
+              v-if="activePromotions.length === 0"
+              class="py-2 text-sm text-ios-secondary"
+            >
+              {{
+                promotionsFailed
+                  ? t("common.loadFailed")
+                  : t("pos.noPromotions")
+              }}
+            </li>
+          </ul>
           <div
             v-if="promotionPages > 1"
-            class="ui-toolbar mt-4 flex justify-between gap-2"
+            class="ui-toolbar justify-between px-4 pb-3 text-sm"
           >
             <button
-              data-testid="pos-promotions-prev"
+              type="button"
+              class="btn-ghost btn-sm"
               :disabled="promotionPage <= 1 || isLoadingPromotions"
               @click="changePromotionPage(promotionPage - 1)"
             >
@@ -882,219 +511,366 @@
             </button>
             <span>{{ promotionPage }} / {{ promotionPages }}</span>
             <button
-              data-testid="pos-promotions-next"
+              type="button"
+              class="btn-ghost btn-sm"
               :disabled="promotionPage >= promotionPages || isLoadingPromotions"
               @click="changePromotionPage(promotionPage + 1)"
             >
               {{ t("coupons.pagination.next") }}
             </button>
           </div>
-        </div>
+        </section>
       </div>
     </div>
 
-    <!-- 新增收銀櫃 Modal -->
-    <div
-      v-if="showCreateRegisterModal"
-      class="fixed inset-0 z-50 overflow-y-auto"
+    <AppDialog
+      :open="Boolean(report)"
+      :title="t('cashier.shiftReport')"
+      size="sm"
+      @close="report = undefined"
     >
-      <div class="flex items-center justify-center min-h-screen px-4">
+      <dl v-if="report" class="divide-y divide-ios-separator text-sm">
         <div
-          class="fixed inset-0 bg-black opacity-30"
-          @click="showCreateRegisterModal = false"
-        />
-        <div
-          class="ui-panel relative bg-white rounded-2xl shadow-xl max-w-md w-full p-6"
+          v-for="row in reportRows"
+          :key="row.label"
+          class="flex justify-between gap-3 py-2"
         >
-          <div class="ui-toolbar flex items-center justify-between mb-6">
-            <h3 class="text-xl font-semibold text-ios-text">
-              {{ t("pos.createRegister") || "新增收銀櫃" }}
-            </h3>
-            <button
-              class="text-gray-400 hover:text-gray-600"
-              :aria-label="t('common.close')"
-              @click="showCreateRegisterModal = false"
-            >
-              <XMarkIcon class="w-6 h-6" />
-            </button>
-          </div>
-          <div>
-            <label
-              for="posmanagementview-field-7"
-              class="block text-sm font-medium text-gray-700 mb-2"
-            >
-              {{ t("pos.prompts.registerName") || "收銀櫃名稱" }}
-            </label>
-            <input
-              id="posmanagementview-field-7"
-              v-model="newRegisterName"
-              data-testid="pos-register-name"
-              type="text"
-              class="w-full px-3 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-ios-blue focus:border-ios-blue"
-              :placeholder="
-                t('pos.prompts.registerNamePlaceholder') || '例如: 一號收銀櫃'
-              "
-              @keyup.enter="confirmCreateRegister"
-            />
-          </div>
-          <div class="ui-toolbar flex justify-end space-x-3 mt-6">
-            <button
-              class="px-4 py-2 bg-gray-100 text-gray-800 rounded-full hover:bg-gray-200 transition-colors"
-              @click="showCreateRegisterModal = false"
-            >
-              {{ t("common.cancel") || "取消" }}
-            </button>
-            <button
-              data-testid="pos-confirm-create-register"
-              :disabled="
-                !newRegisterName.trim() || createRegisterAction.pending.value
-              "
-              class="px-4 py-2 bg-primary-700 text-white rounded-full hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              @click="confirmCreateRegister"
-            >
-              {{ t("common.confirm") || "確認" }}
-            </button>
-          </div>
+          <dt>{{ row.label }}</dt>
+          <dd class="font-medium tabular-nums">{{ row.value }}</dd>
         </div>
-      </div>
-    </div>
+      </dl>
+    </AppDialog>
 
-    <!-- 開始班次 Modal -->
-    <div v-if="showStartShiftModal" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex items-center justify-center min-h-screen px-4">
-        <div
-          class="fixed inset-0 bg-black opacity-30"
-          @click="showStartShiftModal = false"
-        />
-        <div
-          class="ui-panel relative bg-white rounded-2xl shadow-xl max-w-md w-full p-6"
-        >
-          <div class="ui-toolbar flex items-center justify-between mb-6">
-            <h3 class="text-xl font-semibold text-ios-text">
-              {{ t("pos.startShift") || "開始班次" }}
-            </h3>
-            <button
-              class="text-gray-400 hover:text-gray-600"
-              :aria-label="t('common.close')"
-              @click="showStartShiftModal = false"
-            >
-              <XMarkIcon class="w-6 h-6" />
-            </button>
-          </div>
-          <div>
-            <label
-              for="starting-cash-amount"
-              class="block text-sm font-medium text-gray-700 mb-2"
-            >
-              {{ t("pos.prompts.startingCash") || "初始現金金額" }}
-            </label>
-            <div class="relative">
-              <span class="absolute left-3 top-3 text-gray-500">{{
-                currencySymbol
-              }}</span>
-              <input
-                id="starting-cash-amount"
-                v-model.number="startingCashAmount"
-                type="number"
-                :step="inputStep"
-                min="0"
-                class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-ios-blue focus:border-ios-blue"
-                :placeholder="inputPlaceholder"
-                @keyup.enter="confirmStartShift"
-              />
-            </div>
-          </div>
-          <div class="ui-toolbar flex justify-end space-x-3 mt-6">
-            <button
-              class="px-4 py-2 bg-gray-100 text-gray-800 rounded-full hover:bg-gray-200 transition-colors"
-              @click="showStartShiftModal = false"
-            >
-              {{ t("common.cancel") || "取消" }}
-            </button>
-            <button
-              data-testid="pos-confirm-start-shift"
-              :disabled="
-                startingCashAmount < 0 || startShiftAction.pending.value
-              "
-              class="px-4 py-2 bg-ios-green text-white rounded-full hover:bg-green-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              @click="confirmStartShift"
-            >
-              {{
-                startShiftAction.pending.value
-                  ? t("common.processing")
-                  : t("pos.startShift") || "開始班次"
-              }}
-            </button>
-          </div>
+    <AppDialog
+      :open="showCashMovementDialog"
+      :title="t('pos.cashManagement')"
+      form
+      persistent
+      @close="closeCashMovementDialog"
+      @submit="processCashMovement"
+    >
+      <div class="space-y-4">
+        <div>
+          <label for="cash-movement-type" class="label">{{
+            t("pos.operationType")
+          }}</label>
+          <select
+            id="cash-movement-type"
+            v-model="cashMovement.type"
+            class="w-full"
+          >
+            <option value="">{{ t("pos.selectMethod") }}</option>
+            <option value="cash_in">{{ t("pos.cashIn") }}</option>
+            <option value="cash_out">{{ t("pos.cashOut") }}</option>
+            <option value="count">{{ t("pos.drawerCount") }}</option>
+            <option value="refund">{{ t("pos.refund") }}</option>
+          </select>
         </div>
-      </div>
-    </div>
-
-    <!-- 結束班次確認 Modal -->
-    <div v-if="showEndShiftModal" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex items-center justify-center min-h-screen px-4">
-        <div
-          class="fixed inset-0 bg-black opacity-30"
-          @click="showEndShiftModal = false"
-        />
-        <div
-          class="ui-panel relative bg-white rounded-2xl shadow-xl max-w-md w-full p-6"
-        >
-          <div class="ui-toolbar flex items-center justify-between mb-6">
-            <h3 class="text-xl font-semibold text-ios-text">
-              {{ t("pos.endShift") || "結束班次" }}
-            </h3>
-            <button
-              class="text-gray-400 hover:text-gray-600"
-              :aria-label="t('common.close')"
-              @click="showEndShiftModal = false"
+        <div>
+          <label for="cash-movement-amount" class="label">{{
+            t("pos.amount")
+          }}</label>
+          <div class="relative">
+            <span
+              class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ios-secondary"
+              >{{ currencySymbol }}</span
             >
-              <XMarkIcon class="w-6 h-6" />
-            </button>
-          </div>
-          <p class="text-gray-600 mb-6">
-            {{
-              t("pos.confirms.endShift") ||
-              "確定要結束當前班次嗎？結束後將無法繼續記錄交易。"
-            }}
-          </p>
-          <label class="mb-6 block">
-            <span class="mb-2 block text-sm font-medium text-gray-700">
-              {{ t("cashier.actualAmount") || "實際清點現金" }}
-            </span>
             <input
-              v-model.number="endingCashAmount"
-              data-testid="pos-ending-cash-amount"
+              id="cash-movement-amount"
+              v-model.number="cashMovement.amount"
               type="number"
-              min="0"
+              inputmode="decimal"
               :step="inputStep"
+              min="0"
+              class="w-full pl-14"
               :placeholder="inputPlaceholder"
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
             />
-          </label>
-          <div class="ui-toolbar flex justify-end space-x-3">
-            <button
-              class="px-4 py-2 bg-gray-100 text-gray-800 rounded-full hover:bg-gray-200 transition-colors"
-              @click="showEndShiftModal = false"
-            >
-              {{ t("common.cancel") || "取消" }}
-            </button>
-            <button
-              :disabled="!hasValidEndingCash || endShiftAction.pending.value"
-              data-testid="pos-confirm-end-shift"
-              class="px-4 py-2 bg-ios-red text-white rounded-full hover:bg-red-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              @click="confirmEndShift"
-            >
-              {{
-                endShiftAction.pending.value
-                  ? t("common.processing")
-                  : t("pos.endShift") || "結束班次"
-              }}
-            </button>
           </div>
         </div>
+        <div>
+          <label for="cash-movement-description" class="label">{{
+            t("pos.description")
+          }}</label>
+          <textarea
+            id="cash-movement-description"
+            v-model="cashMovement.description"
+            rows="3"
+            class="w-full"
+            :placeholder="t('pos.descriptionPlaceholder')"
+          />
+        </div>
       </div>
-    </div>
+      <template #footer>
+        <button
+          type="button"
+          class="btn-secondary"
+          @click="closeCashMovementDialog"
+        >
+          {{ t("pos.cancel") }}
+        </button>
+        <button
+          type="submit"
+          :disabled="
+            !canProcessCashMovement || cashMovementAction.pending.value
+          "
+          class="btn-primary"
+        >
+          {{
+            cashMovementAction.pending.value
+              ? t("common.processing")
+              : t("pos.confirmOperation")
+          }}
+        </button>
+      </template>
+    </AppDialog>
+
+    <!-- Steps aside while the coupon form is open, so it can take the keyboard. -->
+    <AppDialog
+      :open="
+        showPromotionsDialog && canManagePromotions && !showCreatePromotionModal
+      "
+      :title="t('pos.promotionManagementTitle')"
+      size="lg"
+      @close="closePromotionsDialog"
+    >
+      <button type="button" class="btn-primary" @click="createPromotion">
+        {{ t("pos.addPromotion") }}
+      </button>
+      <p
+        v-if="allPromotions.length === 0"
+        class="mt-4 text-sm text-ios-secondary"
+      >
+        {{ t("pos.noPromotions") }}
+      </p>
+      <ul class="mt-2 divide-y divide-ios-separator">
+        <li
+          v-for="promotion in allPromotions"
+          :key="promotion.id"
+          data-testid="pos-promotion"
+          class="flex flex-wrap items-center justify-between gap-3 py-3"
+        >
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-sm font-semibold">{{ promotion.name }}</h3>
+              <span
+                :class="promotion.isActive ? 'badge badge-success' : 'badge'"
+              >
+                {{ promotion.isActive ? t("pos.enabled") : t("pos.paused") }}
+              </span>
+              <span class="text-sm font-semibold tabular-nums">
+                {{ discountText(promotion) }}
+              </span>
+            </div>
+            <p class="text-xs text-ios-secondary">
+              {{ promotion.description }} · {{ promotion.code }}
+            </p>
+          </div>
+          <div class="flex gap-2">
+            <button
+              type="button"
+              class="btn-secondary btn-sm"
+              :disabled="isProcessing"
+              @click="editPromotion(promotion)"
+            >
+              {{ t("pos.edit") }}
+            </button>
+            <button
+              type="button"
+              class="btn-secondary btn-sm"
+              :disabled="isProcessing"
+              @click="togglePromotion(promotion)"
+            >
+              {{ promotion.isActive ? t("pos.pause") : t("pos.enable") }}
+            </button>
+            <button
+              type="button"
+              class="btn-ghost btn-sm text-ios-red"
+              :disabled="isProcessing"
+              @click="deletePromotion(promotion)"
+            >
+              {{ t("common.delete") }}
+            </button>
+          </div>
+        </li>
+      </ul>
+      <div
+        v-if="promotionPages > 1"
+        class="ui-toolbar mt-4 justify-between text-sm"
+      >
+        <button
+          type="button"
+          class="btn-secondary btn-sm"
+          data-testid="pos-promotions-prev"
+          :disabled="promotionPage <= 1 || isLoadingPromotions"
+          @click="changePromotionPage(promotionPage - 1)"
+        >
+          {{ t("coupons.pagination.previous") }}
+        </button>
+        <span>{{ promotionPage }} / {{ promotionPages }}</span>
+        <button
+          type="button"
+          class="btn-secondary btn-sm"
+          data-testid="pos-promotions-next"
+          :disabled="promotionPage >= promotionPages || isLoadingPromotions"
+          @click="changePromotionPage(promotionPage + 1)"
+        >
+          {{ t("coupons.pagination.next") }}
+        </button>
+      </div>
+    </AppDialog>
+
+    <AppDialog
+      :open="showCreateRegisterModal"
+      :title="t('pos.createRegister')"
+      size="sm"
+      form
+      persistent
+      @close="showCreateRegisterModal = false"
+      @submit="confirmCreateRegister"
+    >
+      <label for="register-name" class="label">{{
+        t("pos.prompts.registerName")
+      }}</label>
+      <input
+        id="register-name"
+        v-model="newRegisterName"
+        data-testid="pos-register-name"
+        type="text"
+        class="w-full"
+        :placeholder="t('pos.prompts.registerNamePlaceholder')"
+      />
+      <template #footer>
+        <button
+          type="button"
+          class="btn-secondary"
+          @click="showCreateRegisterModal = false"
+        >
+          {{ t("common.cancel") }}
+        </button>
+        <button
+          type="submit"
+          data-testid="pos-confirm-create-register"
+          :disabled="
+            !newRegisterName.trim() || createRegisterAction.pending.value
+          "
+          class="btn-primary"
+        >
+          {{
+            createRegisterAction.pending.value
+              ? t("common.processing")
+              : t("common.confirm")
+          }}
+        </button>
+      </template>
+    </AppDialog>
+
+    <AppDialog
+      :open="showStartShiftModal"
+      :title="t('pos.startShift')"
+      size="sm"
+      form
+      persistent
+      @close="showStartShiftModal = false"
+      @submit="confirmStartShift"
+    >
+      <label for="starting-cash-amount" class="label">{{
+        t("pos.prompts.startingCash")
+      }}</label>
+      <div class="relative">
+        <span
+          class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ios-secondary"
+          >{{ currencySymbol }}</span
+        >
+        <input
+          id="starting-cash-amount"
+          v-model.number="startingCashAmount"
+          type="number"
+          inputmode="decimal"
+          :step="inputStep"
+          min="0"
+          class="w-full pl-14"
+          :placeholder="inputPlaceholder"
+        />
+      </div>
+      <template #footer>
+        <button
+          type="button"
+          class="btn-secondary"
+          @click="showStartShiftModal = false"
+        >
+          {{ t("common.cancel") }}
+        </button>
+        <button
+          type="submit"
+          data-testid="pos-confirm-start-shift"
+          :disabled="startingCashAmount < 0 || startShiftAction.pending.value"
+          class="btn-primary"
+        >
+          {{
+            startShiftAction.pending.value
+              ? t("common.processing")
+              : t("pos.startShift")
+          }}
+        </button>
+      </template>
+    </AppDialog>
+
+    <AppDialog
+      :open="showEndShiftModal"
+      :title="t('pos.endShift')"
+      size="sm"
+      form
+      persistent
+      @close="showEndShiftModal = false"
+      @submit="confirmEndShift"
+    >
+      <p class="mb-4 text-sm">{{ t("pos.confirms.endShift") }}</p>
+      <label for="ending-cash" class="label">{{
+        t("cashier.actualAmount")
+      }}</label>
+      <input
+        id="ending-cash"
+        v-model.number="endingCashAmount"
+        data-testid="pos-ending-cash-amount"
+        type="number"
+        inputmode="decimal"
+        min="0"
+        :step="inputStep"
+        :placeholder="inputPlaceholder"
+        class="w-full"
+      />
+      <p
+        v-if="hasValidEndingCash"
+        class="mt-3 flex items-baseline justify-between"
+        data-testid="pos-counted-cash"
+      >
+        <span class="text-sm">{{ t("cashier.countedCash") }}</span>
+        <span class="text-2xl font-bold tabular-nums">{{
+          formatPrice(endingCashAmount ?? 0)
+        }}</span>
+      </p>
+      <template #footer>
+        <button
+          type="button"
+          class="btn-secondary"
+          @click="showEndShiftModal = false"
+        >
+          {{ t("common.cancel") }}
+        </button>
+        <button
+          type="submit"
+          :disabled="!hasValidEndingCash || endShiftAction.pending.value"
+          data-testid="pos-confirm-end-shift"
+          class="btn-danger"
+        >
+          {{
+            endShiftAction.pending.value
+              ? t("common.processing")
+              : t("pos.endShift")
+          }}
+        </button>
+      </template>
+    </AppDialog>
 
     <CouponFormModal
       v-if="showCreatePromotionModal && canManagePromotions"
@@ -1126,12 +902,8 @@ import {
 import type { UserId } from "@/types/api-user";
 import {
   BanknotesIcon,
-  ShoppingCartIcon,
-  UserGroupIcon,
-  ClockIcon,
   DocumentTextIcon,
   ArrowPathIcon,
-  XMarkIcon,
 } from "@heroicons/vue/24/outline";
 import PlusIcon from "@heroicons/vue/24/solid/PlusIcon";
 import MinusIcon from "@heroicons/vue/24/solid/MinusIcon";
@@ -1147,6 +919,9 @@ import {
   type Promotion,
   type PromotionInput,
 } from "@/services/posService";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import CouponFormModal from "@/components/coupons/CouponFormModal.vue";
 import { getCouponStatus } from "@/utils/couponStatus";
 import { useModuleAccessStore } from "@makanmasak/shared/stores/moduleAccess";
@@ -1178,23 +953,12 @@ const canManagePromotions = computed(
   () => hasPromotions.value && [0, 1].includes(authStore.user?.role ?? -1),
 );
 
-// Loading states — assigned in async operations, read via template bindings
-const isLoadingRegisters = ref(false);
-const isLoadingTransactions = ref(false);
+const registersLoaded = ref(false);
+const registersFailed = ref(false);
 const isLoadingPromotions = ref(false);
-const isLoadingStats = ref(false);
 // Which register card is fetching its shift and totals, for an in-place spinner.
 const selectingRegisterId = ref<string | null>(null);
 const isSelectingRegister = computed(() => selectingRegisterId.value !== null);
-
-// Mark as used for TS — these are consumed in async functions below
-// and will be wired to template loading indicators
-void api;
-void authStore;
-void isLoadingRegisters.value;
-void isLoadingTransactions.value;
-void isLoadingPromotions.value;
-void isLoadingStats.value;
 
 // 類型定義
 interface CashRegister {
@@ -1235,14 +999,24 @@ const showCashMovementDialog = ref(false);
 const showPromotionsDialog = ref(false);
 
 // 統計數據
-const todayStats = ref({
-  revenue: 0,
-  orders: 0,
-  avgOrderValue: 0,
-});
+/** Null until the daily report of the selected register has loaded. */
+const todayStats = ref<{
+  revenue: number;
+  orders: number;
+  avgOrderValue: number;
+} | null>(null);
+const shiftFailed = ref(false);
+const transactionsFailed = ref(false);
+const promotionsFailed = ref(false);
 
 // 收銀櫃列表
 const registers = ref<CashRegister[]>([]);
+const registersUnknown = computed(
+  () => registersFailed.value && !registers.value.length,
+);
+const shiftUnknown = computed(
+  () => shiftFailed.value || registersUnknown.value,
+);
 
 // 最近交易
 const recentTransactions = ref<CashMovement[]>([]);
@@ -1379,34 +1153,17 @@ const normalizeRegister = (value: unknown): CashRegister => {
   };
 };
 
-const getRegisterStatusClass = (status: string) => {
-  const classes: Record<string, string> = {
-    active: "bg-green-100 text-green-800",
-    inactive: "bg-gray-100 text-gray-800",
-    maintenance: "bg-yellow-100 text-yellow-800",
-  };
-  return classes[status] || "bg-gray-100 text-gray-800";
-};
+const getRegisterStatusClass = (status: CashRegister["status"]) =>
+  ({
+    active: "badge badge-success",
+    inactive: "badge",
+    maintenance: "badge badge-warning",
+  })[status];
 
-const getRegisterStatusText = (status: string) => {
-  const texts: Record<string, string> = {
-    active: t("pos.registerStatus.active"),
-    inactive: t("pos.registerStatus.inactive"),
-    maintenance: t("pos.registerStatus.maintenance"),
-  };
-  return texts[status] || status;
-};
-
-const getTransactionTypeColor = (type: string) => {
-  const colors: Record<string, string> = {
-    sale: "bg-green-100",
-    refund: "bg-red-100",
-    cash_in: "bg-blue-100",
-    cash_out: "bg-orange-100",
-    count: "bg-teal-100",
-  };
-  return colors[type] || "bg-gray-100";
-};
+const discountText = (promotion: Promotion) =>
+  promotion.discountType === "percentage"
+    ? `${promotion.discountValue}%`
+    : formatPrice(promotion.discountValue);
 
 const getTransactionIcon = (type: string) => {
   const icons: Record<string, Component> = {
@@ -1419,8 +1176,15 @@ const getTransactionIcon = (type: string) => {
   return icons[type] || DocumentTextIcon;
 };
 
+// The server describes a counter sale by its payment id, which says nothing.
+const transactionNote = (description: string) =>
+  description.startsWith("POS payment pay_")
+    ? t("pos.tabs.checkout")
+    : description;
+
 const getTransactionTypeText = (type: string) => {
   const texts: Record<string, string> = {
+    opening: t("pos.transactionType.opening"),
     sale: t("pos.transactionType.sale"),
     refund: t("pos.transactionType.refund"),
     cash_in: t("pos.transactionType.cashIn"),
@@ -1436,7 +1200,9 @@ const selectRegister = async (register: CashRegister) => {
   recentTransactions.value = [];
   latestShiftId.value = undefined;
   register.currentBalance = undefined;
-  todayStats.value = { revenue: 0, orders: 0, avgOrderValue: 0 };
+  todayStats.value = null;
+  shiftFailed.value = false;
+  transactionsFailed.value = false;
   selectingRegisterId.value = register.id;
   try {
     await Promise.all([loadCurrentShift(register.id), loadDailyStats()]);
@@ -1790,10 +1556,16 @@ const deletePromotionAction = useAsyncAction(
   { fallbackError: operationFailed() },
 );
 // Deleting cannot be undone, so it keeps its confirmation.
-const deletePromotion = (promotion: Promotion) =>
-  window.confirm(t("coupons.messages.deleteConfirm", { name: promotion.name }))
-    ? deletePromotionAction.run(promotion)
-    : Promise.resolve(undefined);
+const { confirm } = useConfirmModal();
+const deletePromotion = async (promotion: Promotion) => {
+  const confirmed = await confirm({
+    type: "danger",
+    title: t("common.delete"),
+    message: t("coupons.messages.deleteConfirm", { name: promotion.name }),
+    confirmLabel: t("common.delete"),
+  });
+  if (confirmed) await deletePromotionAction.run(promotion);
+};
 
 const isProcessing = computed(() =>
   [
@@ -1816,18 +1588,15 @@ const changePromotionPage = async (page: number) => {
   await loadPromotions();
 };
 
-const openRegisterManagement = () => {
-  loadRegisters();
-};
-
 const refreshTransactions = async () => {
   const registerId = currentRegister.value?.id;
   const shiftId = currentShift.value?.id ?? latestShiftId.value;
   if (!registerId || !shiftId) {
     recentTransactions.value = [];
+    // Only a shift and a daily report that did load prove there are none.
+    transactionsFailed.value = shiftFailed.value || !todayStats.value;
     return;
   }
-  isLoadingTransactions.value = true;
   try {
     const movements = await posService.getCashMovements(shiftId);
     if (
@@ -1835,11 +1604,11 @@ const refreshTransactions = async () => {
       (currentShift.value?.id ?? latestShiftId.value) === shiftId
     ) {
       recentTransactions.value = movements;
+      transactionsFailed.value = false;
     }
   } catch (error) {
     console.error("Failed to load transactions:", error);
-  } finally {
-    isLoadingTransactions.value = false;
+    transactionsFailed.value = true;
   }
 };
 
@@ -1870,7 +1639,6 @@ const exportTransactions = async () => {
   }
 };
 
-const reportDialog = ref<HTMLDialogElement>();
 const report = ref<Awaited<ReturnType<typeof loadShiftReport>>>();
 const generateShiftReport = async () => {
   const id = currentShift.value?.id;
@@ -1879,15 +1647,37 @@ const generateShiftReport = async () => {
     const result = await loadShiftReport(id);
     if (currentShift.value?.id !== id) return;
     report.value = result;
-    reportDialog.value?.showModal();
   } catch {
     toast.error(operationFailed());
   }
 };
 
+const reportRows = computed(() => {
+  const data = report.value;
+  if (!data) return [];
+  const { cashSales, cardSales, digitalSales } = data.breakdown;
+  return [
+    {
+      label: t("cashier.totalOrders"),
+      value: String(data.orderStats.totalOrders),
+    },
+    {
+      label: t("cashier.total"),
+      value: formatPrice(cashSales + cardSales + digitalSales),
+    },
+    {
+      label: t("cashier.refundAmount"),
+      value: formatPrice(data.summary.totalRefunds),
+    },
+    {
+      label: t("cashier.systemAmount"),
+      value: formatPrice(data.summary.expectedCashAmount),
+    },
+  ];
+});
+
 // --- Data loading functions ---
 const loadRegisters = async () => {
-  isLoadingRegisters.value = true;
   try {
     const params: Record<string, string> = {};
     if (authStore.restaurantId) {
@@ -1899,10 +1689,12 @@ const loadRegisters = async () => {
         normalizeRegister,
       );
     }
+    registersFailed.value = false;
   } catch (error) {
     console.error("Failed to load registers:", error);
+    registersFailed.value = true;
   } finally {
-    isLoadingRegisters.value = false;
+    registersLoaded.value = true;
   }
 };
 
@@ -1953,14 +1745,15 @@ const loadCurrentShift = async (registerId: string) => {
       currentShift.value = null;
     }
   } catch {
-    if (currentRegister.value?.id === registerId) currentShift.value = null;
+    if (currentRegister.value?.id !== registerId) return;
+    currentShift.value = null;
+    shiftFailed.value = true;
   }
 };
 
 const loadDailyStats = async () => {
   const register = currentRegister.value;
   if (!register) return;
-  isLoadingStats.value = true;
   try {
     const stats = await posService.getDailyStats(
       register.id,
@@ -1977,8 +1770,6 @@ const loadDailyStats = async () => {
     latestShiftId.value = stats.latestShiftId;
   } catch (error) {
     console.error("Failed to load daily stats:", error);
-  } finally {
-    isLoadingStats.value = false;
   }
 };
 
@@ -1997,12 +1788,27 @@ const loadPromotions = async () => {
       return;
     }
     allPromotions.value = result.promotions;
+    promotionsFailed.value = false;
   } catch (error) {
     console.error("Failed to load promotions:", error);
+    promotionsFailed.value = true;
   } finally {
     isLoadingPromotions.value = false;
   }
 };
+
+const loadRegister = async () => {
+  await loadRegisters();
+  // The list is made of fresh objects, so the selected one is matched by id.
+  // A deactivated register must not become the default: Start Shift would then
+  // offer to open a shift on a register the owner turned off.
+  const selected =
+    registers.value.find((r) => r.id === currentRegister.value?.id) ??
+    registers.value.find((r) => r.status === "active");
+  if (selected) await selectRegister(selected);
+};
+
+const reload = () => Promise.all([loadRegister(), loadPromotions()]);
 
 // 生命週期
 onMounted(async () => {
@@ -2015,17 +1821,6 @@ onMounted(async () => {
     },
     { immediate: true },
   );
-  await loadRegisters();
-
-  // A deactivated register must not become the default: Start Shift would then
-  // offer to open a shift on a register the owner turned off.
-  const firstActive = registers.value.find((r) => r.status === "active");
-  if (firstActive) await selectRegister(firstActive);
+  await loadRegister();
 });
 </script>
-
-<style scoped>
-.pos-management {
-  /* Inherits padding from parent POSView container */
-}
-</style>

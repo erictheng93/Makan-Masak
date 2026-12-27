@@ -1,226 +1,104 @@
 <template>
-  <div class="realtime-notification-panel">
-    <!-- 連接狀態指示器 -->
-    <div class="connection-status" :class="connectionStatusClass">
-      <div class="status-dot"></div>
-      <span class="status-text">{{ connectionStatusText }}</span>
-    </div>
-
-    <!-- 通知標籤頁 -->
-    <div class="notification-tabs">
+  <section class="ui-panel" aria-labelledby="realtime-panel-title">
+    <div class="ui-toolbar justify-between p-4">
+      <div>
+        <h2 id="realtime-panel-title" class="text-base font-semibold">
+          {{ t("realtimeNotification.title") }}
+        </h2>
+        <p class="text-xs text-ios-secondary" role="status">
+          {{ connectionStatusText }}
+        </p>
+      </div>
       <button
-        v-for="tab in tabs"
-        :key="tab.id"
-        class="tab-button"
-        :class="{ active: activeTab === tab.id }"
-        @click="activeTab = tab.id"
-      >
-        {{ tab.label }}
-        <span v-if="tab.badge > 0" class="badge">{{ tab.badge }}</span>
-      </button>
-
-      <!-- 音效切換 -->
-      <button
-        class="sound-toggle"
-        :class="{ muted: !soundEnabled }"
-        :title="
+        type="button"
+        class="btn-ghost btn-icon"
+        :aria-label="
           soundEnabled
             ? t('realtimeNotification.mute')
             : t('realtimeNotification.unmute')
         "
         @click="toggleSound"
       >
-        <span v-if="soundEnabled">🔔</span>
-        <span v-else>🔕</span>
+        <Bell v-if="soundEnabled" class="h-5 w-5" aria-hidden="true" />
+        <BellOff v-else class="h-5 w-5" aria-hidden="true" />
       </button>
     </div>
 
-    <!-- 訂單通知面板 -->
-    <div v-show="activeTab === 'orders'" class="notification-content">
-      <div class="content-header">
-        <h3>{{ t("realtimeNotification.orderNotifications") }}</h3>
+    <div class="px-4">
+      <div class="ui-tabs" role="tablist">
         <button
-          v-if="orderNotifications.length > 0"
-          class="clear-button"
-          @click="handleClearOrders"
+          v-for="tab in tabs"
+          :key="tab.id"
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === tab.id"
+          @click="activeTab = tab.id"
         >
-          {{ t("realtimeNotification.clearAll") }}
+          {{ tab.label }}
+          <span v-if="tab.badge > 0" class="badge badge-danger">
+            {{ tab.badge }}
+          </span>
         </button>
-      </div>
-
-      <div v-if="orderNotifications.length === 0" class="empty-state">
-        <p>{{ t("realtimeNotification.noOrderNotifications") }}</p>
-      </div>
-
-      <div v-else class="notification-list">
-        <div
-          v-for="order in orderNotifications"
-          :key="order.orderId"
-          class="notification-item order-item"
-          :class="{ unread: order.isNew }"
-          @click="handleOrderClick(order)"
-        >
-          <div class="item-icon">📦</div>
-          <div class="item-content">
-            <div class="item-title">
-              {{ order.orderNumber }}
-              <span v-if="order.tableName" class="table-badge">{{
-                order.tableName
-              }}</span>
-            </div>
-            <div class="item-meta">
-              <span class="amount">{{ formatPrice(order.totalAmount) }}</span>
-              <span class="time">{{ formatTime(order.timestamp) }}</span>
-            </div>
-          </div>
-          <div v-if="order.isNew" class="unread-indicator"></div>
-        </div>
       </div>
     </div>
 
-    <!-- 廚房統計面板 -->
-    <div v-show="activeTab === 'kitchen'" class="notification-content">
-      <div class="content-header">
-        <h3>{{ t("realtimeNotification.kitchenStatus") }}</h3>
-        <span class="last-updated">{{
-          formatTime(kitchenStats.lastUpdated)
-        }}</span>
+    <dl
+      v-if="activeTab === 'kitchen'"
+      class="grid grid-cols-2 gap-4 p-4 text-sm sm:grid-cols-4"
+    >
+      <div v-for="row in kitchenRows" :key="row.label">
+        <dt class="text-ios-secondary">{{ row.label }}</dt>
+        <dd class="ui-stat-value">{{ row.value }}</dd>
       </div>
+    </dl>
 
-      <div class="kitchen-stats">
-        <div class="stat-card pending">
-          <div class="stat-icon">⏳</div>
-          <div class="stat-content">
-            <div class="stat-label">
-              {{ t("realtimeNotification.pending") }}
-            </div>
-            <div class="stat-value">{{ kitchenStats.pendingItems }}</div>
-          </div>
+    <div v-else class="max-h-96 overflow-y-auto px-4 py-2">
+      <p
+        v-if="!rows.length"
+        class="py-6 text-center text-sm text-ios-secondary"
+      >
+        {{ emptyText }}
+      </p>
+      <template v-else>
+        <div class="flex justify-end">
+          <button type="button" class="btn-ghost btn-sm" @click="clearActive">
+            {{ clearText }}
+          </button>
         </div>
-
-        <div class="stat-card cooking">
-          <div class="stat-icon">🍳</div>
-          <div class="stat-content">
-            <div class="stat-label">
-              {{ t("realtimeNotification.cooking") }}
-            </div>
-            <div class="stat-value">{{ kitchenStats.cookingItems }}</div>
-          </div>
-        </div>
-
-        <div class="stat-card ready">
-          <div class="stat-icon">✅</div>
-          <div class="stat-content">
-            <div class="stat-label">
-              {{ t("realtimeNotification.completed") }}
-            </div>
-            <div class="stat-value">{{ kitchenStats.readyItems }}</div>
-          </div>
-        </div>
-
-        <div class="stat-card time">
-          <div class="stat-icon">⏱️</div>
-          <div class="stat-content">
-            <div class="stat-label">
-              {{ t("realtimeNotification.averageWait") }}
-            </div>
-            <div class="stat-value">
-              {{
-                t("realtimeNotification.minutesShort", {
-                  value: kitchenStats.averageWaitTime,
-                })
-              }}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 菜單警示面板 -->
-    <div v-show="activeTab === 'menu'" class="notification-content">
-      <div class="content-header">
-        <h3>{{ t("realtimeNotification.menuAlerts") }}</h3>
-        <button
-          v-if="menuAlerts.length > 0"
-          class="clear-button"
-          @click="handleClearMenuAlerts"
-        >
-          {{ t("realtimeNotification.clear") }}
-        </button>
-      </div>
-
-      <div v-if="activeMenuAlerts.length === 0" class="empty-state">
-        <p>{{ t("realtimeNotification.allMenuItemsAvailable") }}</p>
-      </div>
-
-      <div v-else class="notification-list">
-        <div
-          v-for="alert in menuAlerts"
-          :key="alert.menuItemId"
-          class="notification-item menu-item"
-          :class="{ unavailable: !alert.isAvailable }"
-        >
-          <div class="item-icon">{{ alert.isAvailable ? "✅" : "⚠️" }}</div>
-          <div class="item-content">
-            <div class="item-title">{{ alert.menuItemName }}</div>
-            <div class="item-meta">
-              <span v-if="!alert.isAvailable" class="status unavailable">
-                {{
-                  alert.reason || t("realtimeNotification.temporarilySoldOut")
-                }}
+        <ul class="divide-y divide-ios-separator">
+          <li v-for="row in rows" :key="row.key">
+            <component
+              :is="row.open ? 'button' : 'div'"
+              :type="row.open ? 'button' : undefined"
+              class="flex w-full items-start gap-3 py-2 text-start text-sm"
+              @click="row.open?.()"
+            >
+              <component
+                :is="row.icon"
+                v-if="row.icon"
+                class="mt-0.5 h-5 w-5 shrink-0"
+                :class="row.tone"
+                aria-hidden="true"
+              />
+              <span class="min-w-0 flex-1">
+                <span class="block" :class="row.unread && 'font-semibold'">
+                  {{ row.title }}
+                  <span v-if="row.tag" class="badge">{{ row.tag }}</span>
+                </span>
+                <span v-if="row.detail" class="block text-ios-secondary">
+                  {{ row.detail }}
+                </span>
+                <span class="text-xs text-ios-secondary">{{ row.time }}</span>
               </span>
-              <span v-else class="status available">{{
-                t("realtimeNotification.backInStock")
-              }}</span>
-              <span class="time">{{ formatTime(alert.timestamp) }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
+              <span v-if="row.amount" class="font-semibold tabular-nums">
+                {{ row.amount }}
+              </span>
+            </component>
+          </li>
+        </ul>
+      </template>
     </div>
-
-    <!-- 系統通知面板 -->
-    <div v-show="activeTab === 'system'" class="notification-content">
-      <div class="content-header">
-        <h3>{{ t("realtimeNotification.systemNotifications") }}</h3>
-        <button
-          v-if="systemAlerts.length > 0"
-          class="clear-button"
-          @click="handleClearSystemAlerts"
-        >
-          {{ t("realtimeNotification.markAllRead") }}
-        </button>
-      </div>
-
-      <div v-if="systemAlerts.length === 0" class="empty-state">
-        <p>{{ t("realtimeNotification.noSystemNotifications") }}</p>
-      </div>
-
-      <div v-else class="notification-list">
-        <div
-          v-for="alert in systemAlerts"
-          :key="alert.notificationId"
-          class="notification-item system-item"
-          :class="[`level-${alert.level}`, { unread: !alert.read }]"
-          @click="handleAlertClick(alert)"
-        >
-          <div class="item-icon">{{ getAlertIcon(alert.level) }}</div>
-          <div class="item-content">
-            <div class="item-title">
-              {{ alertPresenter.title(alert.alert) }}
-            </div>
-            <div class="item-message">
-              {{ alertPresenter.description(alert.alert) }}
-            </div>
-            <div class="item-meta">
-              <span class="time">{{ formatTime(alert.timestamp) }}</span>
-            </div>
-          </div>
-          <div v-if="!alert.read" class="unread-indicator"></div>
-        </div>
-      </div>
-    </div>
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -229,10 +107,14 @@ import { useI18n } from "@/i18n";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import { useCurrency } from "@/composables/useCurrency";
 import { useAdminRealtime } from "@/composables/useAdminRealtime";
-import type {
-  OrderNotification,
-  SystemAlert,
-} from "@/composables/useAdminRealtime";
+import {
+  Bell,
+  BellOff,
+  AlertCircle,
+  CheckCircle,
+  XCircle,
+  Info,
+} from "lucide-vue-next";
 import { createAlertPresenter } from "@/utils/alertPresentation";
 
 // ========================================
@@ -240,7 +122,6 @@ import { createAlertPresenter } from "@/utils/alertPresentation";
 // ========================================
 
 const {
-  isConnected,
   connectionStatus,
   orderNotifications,
   unreadOrderCount,
@@ -311,16 +192,6 @@ const tabs = computed(() => [
   },
 ]);
 
-const connectionStatusClass = computed(() => {
-  return {
-    connected: isConnected.value,
-    disconnected: connectionStatus.value === "disconnected",
-    connecting: connectionStatus.value === "connecting",
-    reconnecting: connectionStatus.value === "reconnecting",
-    error: connectionStatus.value === "error",
-  };
-});
-
 const connectionStatusText = computed(() => {
   switch (connectionStatus.value) {
     case "connected":
@@ -360,405 +231,108 @@ const formatTime = (timestamp: number): string => {
   return formatShortDateTime(date);
 };
 
-/**
- * 獲取警示圖示
- */
-const getAlertIcon = (level: string): string => {
-  switch (level) {
-    case "info":
-      return "ℹ️";
-    case "warning":
-      return "⚠️";
-    case "error":
-      return "❌";
-    case "success":
-      return "✅";
-    default:
-      return "📢";
+const kitchenRows = computed(() => [
+  {
+    label: t("realtimeNotification.pending"),
+    value: kitchenStats.value.pendingItems,
+  },
+  {
+    label: t("realtimeNotification.cooking"),
+    value: kitchenStats.value.cookingItems,
+  },
+  {
+    label: t("realtimeNotification.completed"),
+    value: kitchenStats.value.readyItems,
+  },
+  {
+    label: t("realtimeNotification.averageWait"),
+    value: t("realtimeNotification.minutesShort", {
+      value: kitchenStats.value.averageWaitTime,
+    }),
+  },
+]);
+
+const alertLooks: Record<string, { icon: typeof Info; tone: string }> = {
+  info: { icon: Info, tone: "text-ios-secondary" },
+  warning: { icon: AlertCircle, tone: "text-ios-orange" },
+  error: { icon: XCircle, tone: "text-ios-red" },
+  success: { icon: CheckCircle, tone: "text-ios-green" },
+};
+
+interface EventRow {
+  key: string;
+  title: string;
+  time: string;
+  tag?: string;
+  detail?: string;
+  amount?: string;
+  unread?: boolean;
+  icon?: typeof Info;
+  tone?: string;
+  open?: () => void;
+}
+
+const rows = computed<EventRow[]>(() => {
+  if (activeTab.value === "orders") {
+    return orderNotifications.value.map((order) => ({
+      key: String(order.orderId),
+      title: order.orderNumber,
+      tag: order.tableName,
+      amount: formatPrice(order.totalAmount),
+      time: formatTime(order.timestamp),
+      unread: order.isNew,
+      open: () => markOrderAsRead(order.orderId),
+    }));
   }
-};
+  if (activeTab.value === "menu") {
+    return menuAlerts.value.map((alert) => ({
+      key: String(alert.menuItemId),
+      title: alert.menuItemName,
+      detail: alert.isAvailable
+        ? t("realtimeNotification.backInStock")
+        : alert.reason || t("realtimeNotification.temporarilySoldOut"),
+      time: formatTime(alert.timestamp),
+    }));
+  }
+  return systemAlerts.value.map((alert) => ({
+    key: String(alert.notificationId),
+    title: alertPresenter.title(alert.alert),
+    detail: alertPresenter.description(alert.alert),
+    time: formatTime(alert.timestamp),
+    unread: !alert.read,
+    ...(alertLooks[alert.level] ?? alertLooks.info),
+    open: () => markAlertAsRead(alert.notificationId),
+  }));
+});
 
-/**
- * 處理訂單點擊
- */
-const handleOrderClick = (order: OrderNotification) => {
-  markOrderAsRead(order.orderId);
-  // TODO: 導航到訂單詳情頁面
-  console.log("Navigate to order:", order.orderId);
-};
+const emptyText = computed(
+  () =>
+    ({
+      orders: t("realtimeNotification.noOrderNotifications"),
+      kitchen: "",
+      menu: t("realtimeNotification.allMenuItemsAvailable"),
+      system: t("realtimeNotification.noSystemNotifications"),
+    })[activeTab.value],
+);
+const clearText = computed(
+  () =>
+    ({
+      orders: t("realtimeNotification.clearAll"),
+      kitchen: "",
+      menu: t("realtimeNotification.clear"),
+      system: t("realtimeNotification.markAllRead"),
+    })[activeTab.value],
+);
 
-/**
- * 處理警示點擊
- */
-const handleAlertClick = (alert: SystemAlert) => {
-  markAlertAsRead(alert.notificationId);
-};
-
-/**
- * 清除訂單通知
- */
-const handleClearOrders = () => {
-  markAllOrdersAsRead();
-  clearOrderNotifications();
-};
-
-/**
- * 清除菜單警示
- */
-const handleClearMenuAlerts = () => {
-  clearMenuAlerts();
-};
-
-/**
- * 清除系統通知
- */
-const handleClearSystemAlerts = () => {
-  markAllAlertsAsRead();
-  clearSystemAlerts();
+const clearActive = () => {
+  if (activeTab.value === "orders") {
+    markAllOrdersAsRead();
+    clearOrderNotifications();
+  } else if (activeTab.value === "menu") {
+    clearMenuAlerts();
+  } else {
+    markAllAlertsAsRead();
+    clearSystemAlerts();
+  }
 };
 </script>
-
-<style scoped>
-.realtime-notification-panel {
-  background: white;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  overflow: hidden;
-  max-height: 600px;
-  display: flex;
-  flex-direction: column;
-}
-
-/* 連接狀態 */
-.connection-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 16px;
-  background: #f5f5f5;
-  border-bottom: 1px solid #e0e0e0;
-  font-size: 14px;
-}
-
-.status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #bbb;
-  animation: pulse 2s infinite;
-}
-
-.connection-status.connected .status-dot {
-  background: #4caf50;
-}
-
-.connection-status.connecting .status-dot,
-.connection-status.reconnecting .status-dot {
-  background: #ff9800;
-}
-
-.connection-status.error .status-dot {
-  background: #f44336;
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.5;
-  }
-}
-
-/* 標籤頁 */
-.notification-tabs {
-  display: flex;
-  border-bottom: 1px solid #e0e0e0;
-  background: white;
-}
-
-.tab-button {
-  flex: 1;
-  padding: 12px 16px;
-  border: none;
-  background: none;
-  cursor: pointer;
-  font-size: 14px;
-  color: #666;
-  position: relative;
-  transition: all 0.3s;
-}
-
-.tab-button:hover {
-  background: #f5f5f5;
-}
-
-.tab-button.active {
-  color: #1976d2;
-  font-weight: 600;
-}
-
-.tab-button.active::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: #1976d2;
-}
-
-.tab-button .badge {
-  display: inline-block;
-  padding: 2px 6px;
-  margin-left: 6px;
-  background: #f44336;
-  color: white;
-  border-radius: 10px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.sound-toggle {
-  padding: 12px 16px;
-  border: none;
-  background: none;
-  cursor: pointer;
-  font-size: 18px;
-  transition: opacity 0.3s;
-}
-
-.sound-toggle:hover {
-  opacity: 0.7;
-}
-
-.sound-toggle.muted {
-  opacity: 0.5;
-}
-
-/* 內容區域 */
-.notification-content {
-  flex: 1;
-  overflow-y: auto;
-  min-height: 300px;
-}
-
-.content-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 16px;
-  border-bottom: 1px solid #e0e0e0;
-}
-
-.content-header h3 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.last-updated {
-  font-size: 12px;
-  color: #999;
-}
-
-.clear-button {
-  padding: 6px 12px;
-  border: none;
-  background: #f5f5f5;
-  color: #666;
-  border-radius: 4px;
-  font-size: 13px;
-  cursor: pointer;
-  transition: all 0.3s;
-}
-
-.clear-button:hover {
-  background: #e0e0e0;
-}
-
-/* 空狀態 */
-.empty-state {
-  padding: 60px 20px;
-  text-align: center;
-  color: #999;
-}
-
-/* 通知列表 */
-.notification-list {
-  max-height: 450px;
-  overflow-y: auto;
-}
-
-.notification-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 16px;
-  border-bottom: 1px solid #f0f0f0;
-  cursor: pointer;
-  transition: background 0.2s;
-  position: relative;
-}
-
-.notification-item:hover {
-  background: #f9f9f9;
-}
-
-.notification-item.unread {
-  background: #e3f2fd;
-}
-
-.notification-item.unread:hover {
-  background: #d1e7fd;
-}
-
-.item-icon {
-  font-size: 24px;
-  flex-shrink: 0;
-}
-
-.item-content {
-  flex: 1;
-  min-width: 0;
-}
-
-.item-title {
-  font-weight: 600;
-  margin-bottom: 4px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.table-badge {
-  display: inline-block;
-  padding: 2px 8px;
-  background: #e0e0e0;
-  border-radius: 12px;
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.item-message {
-  font-size: 14px;
-  color: #666;
-  margin-bottom: 4px;
-}
-
-.item-meta {
-  display: flex;
-  gap: 12px;
-  font-size: 13px;
-  color: #999;
-}
-
-.amount {
-  color: #4caf50;
-  font-weight: 600;
-}
-
-.status.unavailable {
-  color: #f44336;
-}
-
-.status.available {
-  color: #4caf50;
-}
-
-.unread-indicator {
-  position: absolute;
-  top: 20px;
-  right: 16px;
-  width: 8px;
-  height: 8px;
-  background: #2196f3;
-  border-radius: 50%;
-}
-
-/* 系統通知級別顏色 */
-.system-item.level-info .item-icon {
-  color: #2196f3;
-}
-
-.system-item.level-warning .item-icon {
-  color: #ff9800;
-}
-
-.system-item.level-error .item-icon {
-  color: #f44336;
-}
-
-.system-item.level-success .item-icon {
-  color: #4caf50;
-}
-
-/* 廚房統計 */
-.kitchen-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 16px;
-  padding: 16px;
-}
-
-.stat-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 16px;
-  border-radius: 8px;
-  background: #f5f5f5;
-}
-
-.stat-card.pending {
-  background: #fff3e0;
-}
-
-.stat-card.cooking {
-  background: #e3f2fd;
-}
-
-.stat-card.ready {
-  background: #e8f5e9;
-}
-
-.stat-card.time {
-  background: #f3e5f5;
-}
-
-.stat-icon {
-  font-size: 32px;
-}
-
-.stat-content {
-  flex: 1;
-}
-
-.stat-label {
-  font-size: 13px;
-  color: #666;
-  margin-bottom: 4px;
-}
-
-.stat-value {
-  font-size: 24px;
-  font-weight: 700;
-  color: #333;
-}
-
-/* 響應式 */
-@media (max-width: 768px) {
-  .notification-tabs {
-    overflow-x: auto;
-  }
-
-  .tab-button {
-    white-space: nowrap;
-  }
-
-  .kitchen-stats {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-</style>

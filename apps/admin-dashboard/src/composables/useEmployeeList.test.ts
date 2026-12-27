@@ -105,6 +105,26 @@ describe("useEmployeeList status lookup", () => {
     await list.fetchTodayLeaves();
   });
 
+  it("flags today as unknown until all three of its reads answer", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const list = useEmployeeList();
+    vi.mocked(schedulingService.getSchedules).mockResolvedValue({
+      data: [],
+      pagination: { total: 0 },
+    } as never);
+    getClockedInEmployees.mockRejectedValueOnce(new Error("offline"));
+    await list.fetchAll();
+    expect(list.todayFailed.value).toBe(true);
+
+    // Another of the three answering does not make up for it.
+    await list.fetchTodaySchedules();
+    expect(list.todayFailed.value).toBe(true);
+
+    await list.fetchClockedIn();
+    expect(list.todayFailed.value).toBe(false);
+    logged.mockRestore();
+  });
+
   it("matches a clocked-in schedule to its user by UUID id", () => {
     const { usersWithStatus } = useEmployeeList();
     const byId = new Map(usersWithStatus.value.map((u) => [u.id, u]));
@@ -307,6 +327,20 @@ describe("useEmployeeList status lookup", () => {
     expect(list.users.value.find((u) => u.id === CHEF)?.hourlyRateCents).toBe(
       20000,
     );
+  });
+});
+
+describe("useEmployeeList.fetchArchivedUsers", () => {
+  it("keeps its failure apart from the current roster's, and forgets it on success", async () => {
+    const list = useEmployeeList();
+    apiGet.mockRejectedValueOnce(new Error("offline"));
+    await list.fetchArchivedUsers();
+    expect(list.archivedError.value).toBeTruthy();
+    expect(list.error.value).toBeNull();
+
+    apiGet.mockResolvedValueOnce({ data: { success: true, data: [] } });
+    await list.fetchArchivedUsers();
+    expect(list.archivedError.value).toBeNull();
   });
 });
 

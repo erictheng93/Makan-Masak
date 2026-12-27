@@ -93,7 +93,7 @@ describe("useShopCartStore", () => {
     expect(store.isEmpty).toBe(true);
   });
 
-  it("adds delivery fee only for delivery fulfillment and clears delivery info when switching away", () => {
+  it("clears delivery info when switching away from delivery", () => {
     const store = useShopCartStore();
     store.initializeCart("restaurant-1");
     store.addItem(menuItem(), 1);
@@ -104,12 +104,9 @@ describe("useShopCartStore", () => {
       phone: "0912345678",
       instructions: "Leave at lobby",
     });
-    store.setDeliveryFee(35);
-    expect(store.totalWithDelivery).toBe(135);
     expect(store.deliveryInfo?.address).toBe("No. 1 Road");
 
     store.setFulfillmentType("takeaway");
-    expect(store.totalWithDelivery).toBe(100);
     expect(store.deliveryInfo).toBeNull();
   });
 
@@ -134,7 +131,6 @@ describe("useShopCartStore", () => {
           phone: "0912345678",
           instructions: "",
         },
-        deliveryFee: 30,
       }),
     );
 
@@ -143,8 +139,7 @@ describe("useShopCartStore", () => {
 
     expect(store.items).toHaveLength(1);
     expect(store.fulfillmentType).toBe("delivery");
-    expect(store.deliveryFee).toBe(30);
-    expect(store.totalWithDelivery).toBe(230);
+    expect(store.deliveryInfo?.address).toBe("No. 1 Road");
   });
 
   it("discards invalid or expired persisted cart data", () => {

@@ -1,251 +1,249 @@
 <template>
-  <section
-    class="rounded-lg bg-white p-6 shadow"
-    data-testid="service-booking-slots-manager"
-  >
-    <div
-      class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
-    >
+  <section class="ui-panel" data-testid="service-booking-slots-manager">
+    <div class="flex items-start justify-between gap-3 p-4 sm:px-6 sm:pt-6">
       <div>
-        <h3 class="text-lg font-semibold text-gray-900">服務預約容量</h3>
-        <p class="mt-1 text-sm text-gray-500">
-          設定每個可預約服務在指定日期與時段的可接容量。
+        <h2 class="text-base font-semibold">
+          {{ t("settings.bookingSlots.title") }}
+        </h2>
+        <p class="mt-1 text-sm text-ios-secondary">
+          {{ t("settings.bookingSlots.subtitle") }}
         </p>
       </div>
       <button
         type="button"
-        class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+        class="btn-ghost btn-sm shrink-0"
         :disabled="isLoading"
         @click="loadData"
       >
-        重新整理
+        {{ t("settings.markets.refresh") }}
       </button>
     </div>
 
-    <div
-      v-if="!restaurantId"
-      class="mt-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
-    >
-      請先選擇要管理的店家。
-    </div>
-
-    <template v-else>
-      <div
-        v-if="bookableServices.length === 0 && !isLoading"
-        class="mt-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+    <div class="space-y-4 px-4 pb-4 sm:px-6 sm:pb-6">
+      <p v-if="!restaurantId" class="text-sm text-ios-orange">
+        {{ t("settings.serviceItems.selectRestaurant") }}
+      </p>
+      <p
+        v-else-if="bookableServices.length === 0 && !isLoading"
+        class="text-sm text-ios-orange"
       >
-        目前沒有啟用「需預約」的服務，請先在服務項目中建立。
-      </div>
+        {{ t("settings.bookingSlots.noServices") }}
+      </p>
 
-      <form class="mt-5 space-y-4" @submit.prevent="createSlot">
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-5">
-          <div class="md:col-span-2">
-            <label class="mb-2 block text-sm font-medium text-gray-700">
-              服務
-            </label>
-            <select
-              v-model.number="form.serviceItemId"
-              data-testid="slot-service-select"
-              required
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-            >
-              <option :value="0" disabled>選擇服務</option>
-              <option
-                v-for="service in bookableServices"
-                :key="service.id"
-                :value="service.id"
+      <template v-if="restaurantId">
+        <form class="space-y-4" @submit.prevent="createSlot">
+          <div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <div class="col-span-2 sm:col-span-3">
+              <label class="label" for="slot-service">
+                {{ t("settings.bookingSlots.service") }}
+              </label>
+              <select
+                id="slot-service"
+                v-model.number="form.serviceItemId"
+                data-testid="slot-service-select"
+                required
+                class="w-full"
               >
-                {{ service.name }}
-              </option>
-            </select>
+                <option :value="0" disabled>
+                  {{ t("settings.bookingSlots.selectService") }}
+                </option>
+                <option
+                  v-for="service in bookableServices"
+                  :key="service.id"
+                  :value="service.id"
+                >
+                  {{ service.name }}
+                </option>
+              </select>
+            </div>
+            <div>
+              <label class="label" for="slot-date">
+                {{ t("settings.bookingSlots.date") }}
+              </label>
+              <input
+                id="slot-date"
+                v-model="form.date"
+                data-testid="slot-date-input"
+                type="date"
+                required
+                class="w-full"
+              />
+            </div>
+            <div>
+              <label class="label" for="slot-time">
+                {{ t("settings.bookingSlots.time") }}
+              </label>
+              <input
+                id="slot-time"
+                v-model="form.timeSlot"
+                data-testid="slot-time-input"
+                type="time"
+                required
+                class="w-full"
+              />
+            </div>
+            <div>
+              <label class="label" for="slot-capacity">
+                {{ t("settings.bookingSlots.capacity") }}
+              </label>
+              <input
+                id="slot-capacity"
+                v-model.number="form.maxCapacity"
+                data-testid="slot-capacity-input"
+                type="number"
+                min="1"
+                max="1000"
+                required
+                class="w-full"
+              />
+            </div>
           </div>
-          <div>
-            <label class="mb-2 block text-sm font-medium text-gray-700">
-              日期
-            </label>
-            <input
-              v-model="form.date"
-              data-testid="slot-date-input"
-              type="date"
-              required
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-            />
-          </div>
-          <div>
-            <label class="mb-2 block text-sm font-medium text-gray-700">
-              時段
-            </label>
-            <input
-              v-model="form.timeSlot"
-              data-testid="slot-time-input"
-              type="time"
-              required
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-            />
-          </div>
-          <div>
-            <label class="mb-2 block text-sm font-medium text-gray-700">
-              容量
-            </label>
-            <input
-              v-model.number="form.maxCapacity"
-              data-testid="slot-capacity-input"
-              type="number"
-              min="1"
-              max="1000"
-              required
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-            />
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <label class="inline-flex items-center gap-2 text-sm text-gray-700">
-            <input
-              v-model="form.isAvailable"
-              type="checkbox"
-              class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-            />
-            開放預約
-          </label>
+          <SettingSwitch
+            v-model="form.isAvailable"
+            :label="t('settings.bookingSlots.open')"
+          />
           <button
             type="submit"
             data-testid="slot-create-submit"
-            class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            class="btn-primary"
             :disabled="isSaving || !canSubmitSingle"
           >
-            儲存時段
+            {{ t("settings.bookingSlots.save") }}
           </button>
-        </div>
-      </form>
+        </form>
 
-      <section class="mt-6 border-t border-gray-200 pt-5">
-        <h4 class="text-base font-semibold text-gray-900">批次建立</h4>
-        <div class="mt-3 grid grid-cols-1 gap-4 md:grid-cols-5">
-          <input
-            v-model="batch.startDate"
-            data-testid="slot-batch-start"
-            type="date"
-            class="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-          />
-          <input
-            v-model="batch.endDate"
-            data-testid="slot-batch-end"
-            type="date"
-            class="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-          />
-          <input
-            v-model="batch.timeSlotsText"
-            data-testid="slot-batch-times"
-            type="text"
-            class="md:col-span-2 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-            placeholder="10:00, 11:00, 14:30"
-          />
+        <section class="border-t border-ios-separator pt-4">
+          <h3 class="text-base font-semibold">
+            {{ t("settings.bookingSlots.batchTitle") }}
+          </h3>
+          <p class="mt-1 text-xs text-ios-secondary">
+            {{ t("settings.bookingSlots.batchHint") }}
+          </p>
+          <div class="mt-3 grid grid-cols-2 gap-4">
+            <div>
+              <label class="label" for="slot-start">
+                {{ t("settings.bookingSlots.startDate") }}
+              </label>
+              <input
+                id="slot-start"
+                v-model="batch.startDate"
+                data-testid="slot-batch-start"
+                type="date"
+                class="w-full"
+              />
+            </div>
+            <div>
+              <label class="label" for="slot-end">
+                {{ t("settings.bookingSlots.endDate") }}
+              </label>
+              <input
+                id="slot-end"
+                v-model="batch.endDate"
+                data-testid="slot-batch-end"
+                type="date"
+                class="w-full"
+              />
+            </div>
+            <div class="col-span-2">
+              <label class="label" for="slot-times">
+                {{ t("settings.bookingSlots.times") }}
+              </label>
+              <input
+                id="slot-times"
+                v-model="batch.timeSlotsText"
+                data-testid="slot-batch-times"
+                type="text"
+                placeholder="10:00, 11:00, 14:30"
+                class="w-full"
+              />
+            </div>
+          </div>
           <button
             type="button"
             data-testid="slot-batch-submit"
-            class="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+            class="btn-secondary mt-4"
             :disabled="isSaving || !canSubmitBatch"
             @click="batchCreateSlots"
           >
-            批次建立
+            {{ t("settings.bookingSlots.batchTitle") }}
           </button>
-        </div>
-      </section>
+        </section>
 
-      <p v-if="errorMessage" class="mt-4 text-sm text-red-600">
-        {{ errorMessage }}
-      </p>
-      <p v-if="successMessage" class="mt-4 text-sm text-green-700">
-        {{ successMessage }}
-      </p>
+        <p v-if="errorMessage" class="text-sm text-ios-red" role="alert">
+          {{ errorMessage }}
+        </p>
+        <p v-if="successMessage" class="text-sm text-ios-green" role="status">
+          {{ successMessage }}
+        </p>
 
-      <section class="mt-6 border-t border-gray-200 pt-5">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div>
-            <label class="mb-2 block text-sm font-medium text-gray-700">
-              查詢日期
-            </label>
-            <input
-              v-model="filters.date"
-              data-testid="slot-filter-date"
-              type="date"
-              class="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-              @change="loadSlots"
-            />
-          </div>
-        </div>
+        <section class="border-t border-ios-separator pt-4">
+          <label class="label" for="slot-filter">
+            {{ t("settings.bookingSlots.filterDate") }}
+          </label>
+          <input
+            id="slot-filter"
+            v-model="filters.date"
+            data-testid="slot-filter-date"
+            type="date"
+            @change="loadSlots"
+          />
 
-        <div class="mt-4 overflow-x-auto">
-          <table class="min-w-full divide-y divide-gray-200 text-sm">
-            <thead class="bg-gray-50 text-left text-xs uppercase text-gray-500">
-              <tr>
-                <th class="px-3 py-2">服務</th>
-                <th class="px-3 py-2">日期</th>
-                <th class="px-3 py-2">時段</th>
-                <th class="px-3 py-2">容量</th>
-                <th class="px-3 py-2">已預約</th>
-                <th class="px-3 py-2">狀態</th>
-                <th class="px-3 py-2 text-right">操作</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-100 bg-white">
-              <tr v-if="slots.length === 0">
-                <td colspan="7" class="px-3 py-6 text-center text-gray-500">
-                  尚無時段容量。
-                </td>
-              </tr>
-              <tr
-                v-for="slot in slots"
-                :key="slot.id"
-                data-testid="service-booking-slot-row"
-              >
-                <td class="px-3 py-2 font-medium text-gray-900">
-                  {{ serviceName(slot.serviceItemId) }}
-                </td>
-                <td class="px-3 py-2 text-gray-600">{{ slot.date }}</td>
-                <td class="px-3 py-2 text-gray-600">{{ slot.timeSlot }}</td>
-                <td class="px-3 py-2 text-gray-600">
-                  {{ slot.maxCapacity }}
-                </td>
-                <td class="px-3 py-2 text-gray-600">
-                  {{ slot.currentBookings }}
-                </td>
-                <td class="px-3 py-2">
-                  <span
-                    class="rounded-full px-2 py-1 text-xs font-medium"
-                    :class="
-                      slot.isAvailable
-                        ? 'bg-green-50 text-green-700'
-                        : 'bg-gray-100 text-gray-600'
-                    "
-                  >
-                    {{ slot.isAvailable ? "開放" : "封鎖" }}
-                  </span>
-                </td>
-                <td class="px-3 py-2 text-right">
-                  <button
-                    type="button"
-                    :data-testid="`slot-block-${slot.id}`"
-                    class="rounded-lg px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
-                    :disabled="isSaving || !slot.isAvailable"
-                    @click="blockSlot(slot)"
-                  >
-                    封鎖
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </template>
+          <p v-if="slots.length === 0" class="mt-3 text-sm text-ios-secondary">
+            {{ t("settings.bookingSlots.empty") }}
+          </p>
+          <ul v-else class="mt-2 divide-y divide-ios-separator">
+            <li
+              v-for="slot in slots"
+              :key="slot.id"
+              data-testid="service-booking-slot-row"
+              class="flex items-center justify-between gap-3 py-3"
+            >
+              <div class="min-w-0 text-sm">
+                <p class="font-medium">{{ serviceName(slot.serviceItemId) }}</p>
+                <p class="tabular-nums text-ios-secondary">
+                  {{ slot.date }} {{ slot.timeSlot }} ·
+                  {{
+                    t("settings.bookingSlots.booked", {
+                      booked: slot.currentBookings,
+                      capacity: slot.maxCapacity,
+                    })
+                  }}
+                </p>
+              </div>
+              <div class="flex shrink-0 items-center gap-2">
+                <span
+                  class="badge"
+                  :class="{ 'badge-success': slot.isAvailable }"
+                >
+                  {{
+                    slot.isAvailable
+                      ? t("settings.bookingSlots.available")
+                      : t("settings.bookingSlots.blocked")
+                  }}
+                </span>
+                <button
+                  type="button"
+                  :data-testid="`slot-block-${slot.id}`"
+                  class="btn-ghost btn-sm text-ios-red"
+                  :disabled="isSaving || !slot.isAvailable"
+                  @click="blockSlot(slot)"
+                >
+                  {{ t("settings.bookingSlots.block") }}
+                </button>
+              </div>
+            </li>
+          </ul>
+        </section>
+      </template>
+    </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import { toLocalDateStr } from "@/utils/dateUtils";
 import { computed, onMounted, reactive, ref, watch } from "vue";
+import SettingSwitch from "@/components/settings/SettingSwitch.vue";
+import { useI18n } from "@/i18n";
 import type { RestaurantServiceItem } from "@makanmasak/shared-types";
 import { restaurantServiceItemsService } from "@/services/restaurantServiceItemsService";
 import {
@@ -257,6 +255,7 @@ const props = defineProps<{
   restaurantId?: string | null;
 }>();
 
+const { t } = useI18n();
 const services = ref<RestaurantServiceItem[]>([]);
 const slots = ref<ServiceBookingSlot[]>([]);
 const isLoading = ref(false);
@@ -337,7 +336,7 @@ async function loadData() {
     await loadSlots();
   } catch (error) {
     console.error("Load service booking slots failed:", error);
-    errorMessage.value = "載入服務預約容量失敗。";
+    errorMessage.value = t("settings.bookingSlots.loadFailed");
   } finally {
     isLoading.value = false;
   }
@@ -363,7 +362,7 @@ async function createSlot() {
       isAvailable: form.isAvailable,
     });
     filters.date = slot.date;
-    successMessage.value = "時段容量已儲存。";
+    successMessage.value = t("settings.bookingSlots.saved");
     await loadSlots();
   });
 }
@@ -381,7 +380,9 @@ async function batchCreateSlots() {
       isAvailable: form.isAvailable,
     });
     filters.date = batch.startDate;
-    successMessage.value = `已建立 ${result.created} 個時段。`;
+    successMessage.value = t("settings.bookingSlots.created", {
+      count: result.created,
+    });
     await loadSlots();
   });
 }
@@ -396,7 +397,7 @@ async function blockSlot(slot: ServiceBookingSlot) {
       timeSlot: slot.timeSlot,
       blockReason: "Admin blocked",
     });
-    successMessage.value = "時段已封鎖。";
+    successMessage.value = t("settings.bookingSlots.blockedDone");
     await loadSlots();
   });
 }
@@ -409,7 +410,7 @@ async function runSaving(action: () => Promise<void>) {
     await action();
   } catch (error) {
     console.error("Save service booking slot failed:", error);
-    errorMessage.value = "儲存服務預約容量失敗。";
+    errorMessage.value = t("settings.bookingSlots.saveFailed");
   } finally {
     isSaving.value = false;
   }
@@ -418,7 +419,7 @@ async function runSaving(action: () => Promise<void>) {
 function serviceName(serviceItemId: number): string {
   return (
     services.value.find((service) => service.id === serviceItemId)?.name ??
-    `服務 #${serviceItemId}`
+    t("settings.bookingSlots.serviceNumber", { id: serviceItemId })
   );
 }
 </script>

@@ -669,9 +669,21 @@ describe("validation feedback", () => {
   });
 });
 
-it("names both real steps and puts the address before coordinates", () => {
+it("opens the manual coordinate fields when a submit finds none", async () => {
+  mocks.store.draft = null;
+  mocks.getMarkets.mockResolvedValue([]);
   const wrapper = mount(ApplyView);
-  expect(wrapper.get('[aria-current="step"]').text()).toContain("apply.title");
+  const details = () => wrapper.get("details").element as HTMLDetailsElement;
+  expect(details().open).toBe(false);
+
+  await wrapper.get("form").trigger("submit");
+  await flushPromises();
+
+  expect(details().open).toBe(true);
+});
+
+it("puts the address before coordinates", () => {
+  const wrapper = mount(ApplyView);
   const controls = wrapper
     .findAll("input, select")
     .map((input) => input.attributes("data-testid"));

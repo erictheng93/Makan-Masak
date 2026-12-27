@@ -1,250 +1,105 @@
 <template>
-  <div class="space-y-6">
-    <!-- 尺寸選擇 -->
-    <div v-if="item.options?.sizes?.length">
-      <h4 class="text-base font-semibold text-ios-text mb-3">
-        {{ t("customization.size") }} <span class="text-ios-red">*</span>
-      </h4>
-      <div class="grid grid-cols-2 gap-3">
-        <label
-          v-for="size in item.options.sizes"
-          :key="size.id"
-          class="relative flex items-center justify-center p-3.5 rounded-2xl cursor-pointer transition-all duration-200"
-          :class="{
-            'bg-ios-blue/10 shadow-card-sm': selectedSize?.id === size.id,
-            'bg-gray-50 active:bg-gray-100': selectedSize?.id !== size.id,
-          }"
-        >
-          <input
-            v-model="selectedSizeId"
-            type="radio"
-            :value="size.id"
-            class="sr-only"
-          />
-          <div class="text-center">
-            <div class="font-medium text-ios-text">{{ size.name }}</div>
-            <div
-              v-if="size.description"
-              class="text-xs text-ios-secondary mt-1"
-            >
-              {{ size.description }}
-            </div>
-            <div
-              v-if="(size.priceAdjustment || 0) !== 0"
-              class="text-sm font-medium mt-1"
-            >
-              <span
-                v-if="(size.priceAdjustment || 0) > 0"
-                class="text-orange-600"
-                >+{{ formatPrice(size.priceAdjustment || 0) }}</span
-              >
-              <span v-else class="text-green-600"
-                >-{{ formatPrice(Math.abs(size.priceAdjustment || 0)) }}</span
-              >
-            </div>
-          </div>
-          <!-- 選中指示器 -->
-          <div
-            v-if="selectedSize?.id === size.id"
-            class="absolute top-2 right-2 w-5 h-5 bg-ios-blue rounded-full flex items-center justify-center transition-all duration-200"
-          >
-            <svg
-              class="w-3 h-3 text-white"
-              fill="currentColor"
-              viewBox="0 0 20 20"
-            >
-              <path
-                fill-rule="evenodd"
-                d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                clip-rule="evenodd"
-              />
-            </svg>
-          </div>
-        </label>
-      </div>
-    </div>
-
-    <!-- 客製化選項 -->
-    <div v-if="item.options?.customizations?.length">
-      <div
-        v-for="option in item.options.customizations"
-        :key="option.id"
-        class="space-y-3"
+  <div ref="root" class="space-y-6">
+    <fieldset
+      v-for="group in groups"
+      :key="group.id"
+      :data-option-group="group.id"
+      class="min-w-0"
+    >
+      <legend
+        class="flex w-full items-center justify-between gap-3 text-base font-semibold"
       >
-        <h4 class="text-base font-semibold text-ios-text">
-          {{ option.name }}
-          <span v-if="option.required" class="text-ios-red">*</span>
-        </h4>
-
-        <!-- 單選選項 -->
-        <div v-if="option.type === 'single'" class="space-y-2">
-          <label
-            v-for="choice in option.choices"
-            :key="choice.id"
-            class="flex items-center justify-between p-3.5 rounded-2xl cursor-pointer transition-all duration-200"
-            :class="{
-              'bg-ios-blue/10 shadow-card-sm':
-                selectedOptions[option.id] === choice.id,
-              'bg-gray-50 active:bg-gray-100':
-                selectedOptions[option.id] !== choice.id,
-            }"
-          >
-            <div class="flex items-center">
-              <input
-                v-model="selectedOptions[option.id]"
-                type="radio"
-                :value="choice.id"
-                class="sr-only"
-              />
-              <div
-                class="w-5 h-5 rounded-full border-2 flex items-center justify-center mr-3 transition-all duration-200"
-                :class="{
-                  'border-ios-blue bg-ios-blue':
-                    selectedOptions[option.id] === choice.id,
-                  'border-gray-300': selectedOptions[option.id] !== choice.id,
-                }"
-              >
-                <div
-                  v-if="selectedOptions[option.id] === choice.id"
-                  class="w-2 h-2 rounded-full bg-white"
-                />
-              </div>
-              <span class="text-ios-text">{{ choice.name }}</span>
-            </div>
-            <span
-              v-if="(choice.priceAdjustment || 0) > 0"
-              class="text-sm font-medium text-ios-secondary"
-            >
-              +{{ formatPrice(choice.priceAdjustment || 0) }}
-            </span>
-          </label>
-        </div>
-
-        <!-- 多選選項 -->
-        <div v-else-if="option.type === 'multiple'" class="space-y-2">
-          <label
-            v-for="choice in option.choices"
-            :key="choice.id"
-            class="flex items-center justify-between p-3.5 rounded-2xl cursor-pointer transition-all duration-200"
-            :class="{
-              'bg-ios-blue/10 shadow-card-sm': selectedMultipleOptions[
-                option.id
-              ]?.includes(choice.id),
-              'bg-gray-50 active:bg-gray-100': !selectedMultipleOptions[
-                option.id
-              ]?.includes(choice.id),
-            }"
-          >
-            <div class="flex items-center">
-              <input
-                v-model="selectedMultipleOptions[option.id]"
-                type="checkbox"
-                :value="choice.id"
-                class="sr-only"
-              />
-              <div
-                class="w-5 h-5 rounded-lg border-2 flex items-center justify-center mr-3 transition-all duration-200"
-                :class="{
-                  'border-ios-blue bg-ios-blue': selectedMultipleOptions[
-                    option.id
-                  ]?.includes(choice.id),
-                  'border-gray-300': !selectedMultipleOptions[
-                    option.id
-                  ]?.includes(choice.id),
-                }"
-              >
-                <svg
-                  v-if="selectedMultipleOptions[option.id]?.includes(choice.id)"
-                  class="w-3 h-3 text-white"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fill-rule="evenodd"
-                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                    clip-rule="evenodd"
-                  />
-                </svg>
-              </div>
-              <span class="text-ios-text">{{ choice.name }}</span>
-            </div>
-            <span
-              v-if="(choice.priceAdjustment || 0) > 0"
-              class="text-sm font-medium text-ios-secondary"
-            >
-              +{{ formatPrice(choice.priceAdjustment || 0) }}
-            </span>
-          </label>
-        </div>
-      </div>
-    </div>
-
-    <!-- 加購項目 -->
-    <div v-if="item.options?.addOns?.length">
-      <h4 class="text-base font-semibold text-ios-text mb-3">
-        {{ t("customization.addOns") }}
-      </h4>
-      <div class="space-y-2">
-        <label
-          v-for="addOn in item.options.addOns"
-          :key="addOn.id"
-          class="flex items-center justify-between p-3.5 rounded-2xl cursor-pointer transition-all duration-200"
-          :class="{
-            'bg-ios-blue/10 shadow-card-sm': selectedAddOns.includes(
-              addOn.id || '',
-            ),
-            'bg-gray-50 active:bg-gray-100': !selectedAddOns.includes(
-              addOn.id || '',
-            ),
-          }"
+        <span class="min-w-0 [overflow-wrap:anywhere]">{{ group.name }}</span>
+        <span v-if="hintFor(group)" class="badge">{{ hintFor(group) }}</span>
+      </legend>
+      <p
+        v-if="attempted && isMissing(group)"
+        role="alert"
+        class="ui-field-error"
+      >
+        {{ t("customization.invalidSelection") }}
+      </p>
+      <ul class="divide-y divide-ios-separator">
+        <li
+          v-for="choice in group.choices"
+          :key="choice.id"
+          class="flex items-center gap-3"
         >
-          <div class="flex items-center">
+          <label
+            class="flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2"
+            :class="
+              isBlocked(group, choice)
+                ? 'cursor-not-allowed text-ios-tertiary'
+                : 'cursor-pointer'
+            "
+          >
             <input
-              v-model="selectedAddOns"
-              type="checkbox"
-              :value="addOn.id"
-              class="sr-only"
+              :type="group.multiple ? 'checkbox' : 'radio'"
+              :name="`option-${group.id}`"
+              :value="choice.id"
+              :checked="isPicked(group, choice)"
+              :disabled="isBlocked(group, choice)"
+              class="scroll-mt-24"
+              @change="pick(group, choice, $event)"
             />
-            <div
-              class="w-5 h-5 rounded-lg border-2 flex items-center justify-center mr-3 transition-all duration-200"
-              :class="{
-                'border-ios-blue bg-ios-blue': selectedAddOns.includes(
-                  addOn.id || '',
-                ),
-                'border-gray-300': !selectedAddOns.includes(addOn.id || ''),
-              }"
-            >
-              <svg
-                v-if="selectedAddOns.includes(addOn.id || '')"
-                class="w-3 h-3 text-white"
-                fill="currentColor"
-                viewBox="0 0 20 20"
+            <span class="min-w-0 flex-1 [overflow-wrap:anywhere]">
+              {{ choice.name }}
+              <span
+                v-if="choice.description"
+                class="block text-sm text-ios-secondary"
               >
-                <path
-                  fill-rule="evenodd"
-                  d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                  clip-rule="evenodd"
-                />
-              </svg>
-            </div>
-            <div>
-              <div class="font-medium text-ios-text">{{ addOn.name }}</div>
-              <div v-if="addOn.description" class="text-sm text-ios-secondary">
-                {{ addOn.description }}
-              </div>
-            </div>
+                {{ choice.description }}
+              </span>
+            </span>
+            <span v-if="!choice.available" class="badge">
+              {{ t("menuItemCard.soldOut") }}
+            </span>
+            <span
+              v-else-if="choice.price"
+              class="text-sm tabular-nums text-ios-secondary"
+            >
+              {{ choice.price > 0 ? "+" : "−"
+              }}{{ formatPrice(Math.abs(choice.price)) }}
+            </span>
+          </label>
+          <!-- Outside the label, where a tap would untick the add-on. -->
+          <div
+            v-if="hasPortions(group, choice)"
+            class="ui-stepper"
+            role="group"
+            :aria-label="choice.name"
+          >
+            <button
+              type="button"
+              :data-testid="`addon-decrease-${choice.id}`"
+              :aria-label="t('customizationLimits.decrease')"
+              :disabled="portionsOf(choice) <= 1"
+              @click="portions[choice.id] = portionsOf(choice) - 1"
+            >
+              <MinusIcon aria-hidden="true" />
+            </button>
+            <output :data-testid="`addon-quantity-${choice.id}`">{{
+              portionsOf(choice)
+            }}</output>
+            <button
+              type="button"
+              :data-testid="`addon-increase-${choice.id}`"
+              :aria-label="t('customizationLimits.increase')"
+              :disabled="portionsOf(choice) >= (choice.maxQuantity ?? 99)"
+              @click="portions[choice.id] = portionsOf(choice) + 1"
+            >
+              <PlusIcon aria-hidden="true" />
+            </button>
           </div>
-          <div class="text-sm font-medium text-ios-secondary">
-            +{{ formatPrice(addOn.price) }}
-          </div>
-        </label>
-      </div>
-    </div>
+        </li>
+      </ul>
+    </fieldset>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from "vue";
+import { computed, ref, watch } from "vue";
+import { MinusIcon, PlusIcon } from "@heroicons/vue/24/outline";
 import { useCurrency } from "@/composables/useCurrency";
 import { useI18n } from "@/composables/useI18n";
 import type {
@@ -252,167 +107,163 @@ import type {
   SelectedCustomizations,
 } from "@makanmasak/shared-types";
 
-const { t } = useI18n();
+/**
+ * Sizes, option groups and add-ons, as one kind of list. The rules are the
+ * order service's own (required, maxSelections, maxQuantity, sold out): it
+ * refuses the whole order over any of them, so they have to hold here first.
+ */
+interface Choice {
+  id: string;
+  name: string;
+  description?: string;
+  price: number;
+  available: boolean;
+  maxQuantity?: number;
+}
+interface Group {
+  id: string;
+  kind: "size" | "option" | "addOn";
+  name: string;
+  multiple: boolean;
+  required: boolean;
+  max?: number;
+  choices: Choice[];
+}
+
+const props = defineProps<{ item: MenuItem }>();
+const model = defineModel<SelectedCustomizations>();
+
+const { t, tWithParams } = useI18n();
 const { formatPrice } = useCurrency();
 
-// Props
-const props = defineProps<{
-  item: MenuItem;
-  modelValue?: SelectedCustomizations;
-}>();
-
-// Emits
-const emits = defineEmits<{
-  "update:modelValue": [value: SelectedCustomizations];
-  "price-change": [price: number];
-}>();
-
-// State
-const selectedSizeId = ref<string>();
-const selectedOptions = ref<Record<string, string>>({});
-const selectedMultipleOptions = ref<Record<string, string[]>>({});
-const selectedAddOns = ref<string[]>([]);
-
-// Computed
-const selectedSize = computed(() => {
-  if (!selectedSizeId.value || !props.item.options?.sizes) return undefined;
-  return props.item.options.sizes.find(
-    (size) => size.id === selectedSizeId.value,
-  );
+const groups = computed<Group[]>(() => {
+  const { sizes, customizations, addOns } = props.item.options ?? {};
+  const list: Group[] = [
+    {
+      id: "$size",
+      kind: "size",
+      name: t("customization.size"),
+      multiple: false,
+      required: true,
+      choices: (sizes ?? []).map((size) => ({
+        ...size,
+        price: size.priceAdjustment ?? 0,
+        available: size.available !== false,
+      })),
+    },
+    ...(customizations ?? []).map((option): Group => {
+      const multiple = option.type === "multiple";
+      return {
+        id: option.id,
+        kind: "option",
+        name: option.name,
+        multiple,
+        required: option.required === true,
+        max: multiple ? option.maxSelections : undefined,
+        choices: option.choices.map((choice) => ({
+          ...choice,
+          price: choice.priceAdjustment ?? 0,
+          available: choice.available !== false,
+        })),
+      };
+    }),
+    {
+      id: "$addOns",
+      kind: "addOn",
+      name: t("customization.addOns"),
+      multiple: true,
+      required: false,
+      choices: (addOns ?? []).map((addOn) => ({
+        ...addOn,
+        available: addOn.available !== false,
+      })),
+    },
+  ];
+  return list.filter((group) => group.choices.length > 0);
 });
 
-const customizations = computed((): SelectedCustomizations => {
+const root = ref<HTMLElement>();
+const picked = ref<Record<string, string[]>>({});
+/** Portions of a chosen add-on; one until the diner asks for more. */
+const portions = ref<Record<string, number>>({});
+const attempted = ref(false);
+
+const pickedIn = (group: Group) => picked.value[group.id] ?? [];
+const isPicked = (group: Group, choice: Choice) =>
+  pickedIn(group).includes(choice.id);
+const isMissing = (group: Group) =>
+  group.required && pickedIn(group).length === 0;
+const isBlocked = (group: Group, choice: Choice) =>
+  !choice.available ||
+  (group.max != null &&
+    pickedIn(group).length >= group.max &&
+    !isPicked(group, choice));
+const portionsOf = (choice: Choice) => portions.value[choice.id] ?? 1;
+const hasPortions = (group: Group, choice: Choice) =>
+  group.kind === "addOn" && choice.maxQuantity !== 1 && isPicked(group, choice);
+
+function hintFor(group: Group): string {
+  return [
+    group.required && t("customization.required"),
+    group.max != null &&
+      tWithParams("customizationLimits.maxSelections", { count: group.max }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function pick(group: Group, choice: Choice, event: Event) {
+  const others = group.multiple
+    ? pickedIn(group).filter((id) => id !== choice.id)
+    : [];
+  const { checked } = event.target as HTMLInputElement;
+  picked.value[group.id] = checked ? [...others, choice.id] : others;
+  if (!checked) delete portions.value[choice.id];
+}
+
+const chosen = computed(() => {
   const result: SelectedCustomizations = {};
-
-  // 尺寸
-  if (selectedSize.value) {
-    result.size = {
-      id: selectedSize.value.id,
-      name: selectedSize.value.name,
-      priceAdjustment: selectedSize.value.priceAdjustment || 0,
-    };
-  }
-
-  // 客製化選項
-  const options: NonNullable<SelectedCustomizations["options"]> = [];
-
-  if (props.item.options?.customizations) {
-    for (const option of props.item.options.customizations) {
-      if (option.type === "single" && selectedOptions.value[option.id]) {
-        const choice = option.choices.find(
-          (c) => c.id === selectedOptions.value[option.id],
-        );
-        if (choice) {
-          options.push({
-            id: choice.id,
-            optionName: option.name,
-            choiceId: choice.id,
-            choiceName: choice.name,
-            priceAdjustment: choice.priceAdjustment || 0,
-          });
-        }
-      } else if (
-        option.type === "multiple" &&
-        selectedMultipleOptions.value[option.id]
-      ) {
-        for (const choiceId of selectedMultipleOptions.value[option.id]) {
-          const choice = option.choices.find((c) => c.id === choiceId);
-          if (choice) {
-            options.push({
-              id: choice.id,
-              optionName: option.name,
-              choiceId: choice.id,
-              choiceName: choice.name,
-              priceAdjustment: choice.priceAdjustment || 0,
-            });
-          }
-        }
+  for (const group of groups.value) {
+    for (const choice of group.choices) {
+      if (!isPicked(group, choice)) continue;
+      const { id, name, price } = choice;
+      if (group.kind === "size") {
+        result.size = { id, name, priceAdjustment: price };
+      } else if (group.kind === "addOn") {
+        const quantity = portionsOf(choice);
+        (result.addOns ??= []).push({
+          id,
+          name,
+          unitPrice: price,
+          quantity,
+          totalPrice: price * quantity,
+        });
+      } else {
+        (result.options ??= []).push({
+          id: group.id,
+          optionName: group.name,
+          choiceId: id,
+          choiceName: name,
+          priceAdjustment: price,
+        });
       }
     }
   }
-
-  if (options.length > 0) {
-    result.options = options;
-  }
-
-  // 加購項目
-  if (selectedAddOns.value.length > 0 && props.item.options?.addOns) {
-    result.addOns = selectedAddOns.value.map((addOnId) => {
-      const addOn = props.item.options!.addOns!.find((a) => a.id === addOnId)!;
-      return {
-        id: addOn.id || "",
-        name: addOn.name,
-        unitPrice: addOn.price,
-        quantity: 1,
-        totalPrice: addOn.price,
-      };
-    });
-  }
-
   return result;
 });
+watch(chosen, (value) => (model.value = value));
 
-const totalPriceAdjustment = computed(() => {
-  let adjustment = 0;
-
-  // 尺寸調整
-  if (selectedSize.value) {
-    adjustment += selectedSize.value.priceAdjustment || 0;
-  }
-
-  // 客製化選項調整
-  if (props.item.options?.customizations) {
-    for (const option of props.item.options.customizations) {
-      if (option.type === "single" && selectedOptions.value[option.id]) {
-        const choice = option.choices.find(
-          (c) => c.id === selectedOptions.value[option.id],
-        );
-        if (choice) {
-          adjustment += choice.priceAdjustment || 0;
-        }
-      } else if (
-        option.type === "multiple" &&
-        selectedMultipleOptions.value[option.id]
-      ) {
-        for (const choiceId of selectedMultipleOptions.value[option.id]) {
-          const choice = option.choices.find((c) => c.id === choiceId);
-          if (choice) {
-            adjustment += choice.priceAdjustment || 0;
-          }
-        }
-      }
-    }
-  }
-
-  // 加購項目
-  if (props.item.options?.addOns) {
-    for (const addOnId of selectedAddOns.value) {
-      const addOn = props.item.options.addOns.find((a) => a.id === addOnId);
-      if (addOn) {
-        adjustment += addOn.price;
-      }
-    }
-  }
-
-  return adjustment;
-});
-
-// 監聽變化並觸發更新
-watch(
-  [selectedSizeId, selectedOptions, selectedMultipleOptions, selectedAddOns],
-  () => {
-    emits("update:modelValue", customizations.value);
-    emits("price-change", totalPriceAdjustment.value);
+defineExpose({
+  /** Points at the first required group left open; true when there is none. */
+  validate(): boolean {
+    attempted.value = true;
+    const open = groups.value.findIndex(isMissing);
+    if (open < 0) return true;
+    root.value
+      ?.querySelectorAll("fieldset")
+      [open]?.querySelector<HTMLElement>("input:not(:disabled)")
+      ?.focus();
+    return false;
   },
-  { deep: true },
-);
-
-// 初始化多選選項
-if (props.item.options?.customizations) {
-  for (const option of props.item.options.customizations) {
-    if (option.type === "multiple") {
-      selectedMultipleOptions.value[option.id] = [];
-    }
-  }
-}
+});
 </script>

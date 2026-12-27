@@ -5,7 +5,8 @@ import {
   type OrderStatus,
   type RealtimeEvent,
 } from "@makanmasak/shared-types";
-import { isTokenExpired } from "@makanmasak/utils";
+import { isTokenExpired } from "@makanmasak/utils/token";
+import { t } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
 import { useNotificationStore } from "@/stores/notification";
 import { useOrderStore } from "@/stores/order";
@@ -19,8 +20,6 @@ const realtimeEventTypes = [
   RealtimeEventType.ORDER_STATUS_UPDATE,
   RealtimeEventType.ORDER_ITEM_STATUS_UPDATE,
   RealtimeEventType.ORDER_CANCELLED,
-  RealtimeEventType.MENU_AVAILABILITY_UPDATE,
-  RealtimeEventType.MENU_ITEM_UPDATE,
 ];
 
 export function buildRealtimeWebSocketUrl(
@@ -108,10 +107,6 @@ export function useRealtimeConnection() {
       case RealtimeEventType.ORDER_CANCELLED:
         handleOrderEvent(event);
         break;
-      case RealtimeEventType.MENU_AVAILABILITY_UPDATE:
-      case RealtimeEventType.MENU_ITEM_UPDATE:
-        handleMenuUpdate(event.data);
-        break;
       default:
         console.log("Unknown realtime event type:", event.type);
     }
@@ -144,13 +139,9 @@ export function useRealtimeConnection() {
             ? (order.status as OrderStatus)
             : undefined;
 
-      const merged = orderStore.applyOrderStatusEvent(orderId, status);
-      // Only a NEW_ORDER is legitimately absent from the loaded list. Anything
-      // else that misses is an order outside the current page -- leave it be
-      // rather than refetching on every event the shop isn't looking at.
-      if (!merged && event.type === RealtimeEventType.NEW_ORDER) {
-        void orderStore.refetchOrders();
-      }
+      // Patches the loaded row at once. Refetching (a new order) is the open
+      // view's job, through useLiveOrderRefresh.
+      orderStore.applyOrderStatusEvent(orderId, status);
     }
 
     if (event.type === RealtimeEventType.NEW_ORDER) {
@@ -162,6 +153,20 @@ export function useRealtimeConnection() {
     }
   };
 
+  const describeOrder = (data: Record<string, unknown>) => {
+    const number = data.orderNumber ?? data.orderId ?? data.id;
+    const table = data.tableName ?? data.tableNumber;
+    return [
+      t("notification.orderBadge", {
+        orderNumber: String(number).replace(/^#/, ""),
+      }),
+      // Takeaway and shop-code orders have no table.
+      table && t("notification.tableBadge", { tableNumber: String(table) }),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  };
+
   const maybeNotifyNewOrder = (data: Record<string, unknown>) => {
     const userRole = authStore.userRole;
     if (userRole !== 0 && userRole !== 1 && userRole !== 2) {
@@ -169,10 +174,11 @@ export function useRealtimeConnection() {
     }
 
     notificationStore.addNotification({
-      type: "info",
-      title: "New order",
-      message: `Table ${data.tableName ?? data.tableNumber ?? "-"} placed order #${data.orderNumber ?? data.orderId ?? data.id}`,
+      type: "order_new",
+      title: t("notification.newOrder"),
+      message: describeOrder(data),
       sound: true,
+      persistent: true,
     });
   };
 
@@ -186,18 +192,11 @@ export function useRealtimeConnection() {
     }
 
     notificationStore.addNotification({
-      type: "success",
-      title: "Order ready",
-      message: `Order #${data.orderNumber ?? data.orderId ?? data.id} is ready`,
+      type: "order_ready",
+      title: t("notification.orderReady"),
+      message: describeOrder(data),
       sound: true,
-    });
-  };
-
-  const handleMenuUpdate = (_data: unknown) => {
-    notificationStore.addNotification({
-      type: "info",
-      title: "Menu updated",
-      message: "Menu data has changed. Refresh if the latest menu is needed.",
+      persistent: true,
     });
   };
 

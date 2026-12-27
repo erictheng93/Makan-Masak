@@ -485,11 +485,13 @@ describe("i18n Integration Tests", () => {
     const qrScanViewKeys = [
       "qrScanView.title",
       "qrScanView.instruction",
-      "qrScanView.manualInputLink",
       "qrScanView.scanFailed",
       "qrScanView.processing",
       "qrScanView.startingCamera",
-      "qrScanView.aimAtQR",
+      ...["market", "shop", "table", "seat"].map((k) => `qrScanView.type.${k}`),
+      ...["denied", "notFound", "inUse", "unsupported", "failed"].flatMap(
+        (k) => [`qrScanView.camera.${k}.title`, `qrScanView.camera.${k}.help`],
+      ),
     ];
 
     it("should have all qrScanView keys in all 6 locales", () => {
@@ -507,11 +509,19 @@ describe("i18n Integration Tests", () => {
       "shopMenu.reload",
       "shopMenu.searchPlaceholder",
       "shopMenu.recommended",
-      "shopMenu.noItemsInCategory",
       "shopMenu.noResults",
       "shopMenu.tryOtherKeywords",
       "shopMenu.viewCart",
-      "shopMenu.shopOrdering",
+      "shopMenu.returnTo",
+      "shopMenu.clearSearch",
+      "shopMenu.loadFailedDesc",
+      "shopMenu.servicesTitle",
+      "shopMenu.marketsTitle",
+      "shopMenu.noDishesTitle",
+      "shopMenu.noDishesDescription",
+      "shopMenu.noServicesTitle",
+      "shopMenu.noServicesDescription",
+      "shopMenu.invalidTable",
       "shopMenu.qrRevokedTitle",
       "shopMenu.qrRevokedDescription",
       "shopMenu.shopDisabledTitle",
@@ -528,7 +538,6 @@ describe("i18n Integration Tests", () => {
   // ---------------------------------------------------------------
   describe("MenuItemCard Section", () => {
     const menuItemCardKeys = [
-      "menuItemCard.featured",
       "menuItemCard.unavailable",
       "menuItemCard.soldOut",
       "menuItemCard.addToCart",
@@ -551,7 +560,6 @@ describe("i18n Integration Tests", () => {
 
   describe("MenuItemModal Section", () => {
     const menuItemModalKeys = [
-      "menuItemModal.featured",
       "menuItemModal.quantity",
       "menuItemModal.notesLabel",
       "menuItemModal.notesPlaceholder",
@@ -1072,8 +1080,8 @@ describe("i18n Integration Tests", () => {
         "manualInput.title",
         "qrScanView.title",
         "shopMenu.loadingMenu",
-        "menuItemCard.featured",
-        "menuItemModal.featured",
+        "menuItemCard.soldOut",
+        "menuItemModal.soldOut",
         "orderItem.unknownItem",
         "group.sharedCart",
         "format.monday",
@@ -1114,7 +1122,7 @@ describe("i18n Integration Tests", () => {
       "orderTypeLanding.deliveryDesc",
       "orderTypeLanding.noMethodsTitle",
       "orderTypeLanding.noMethodsDescription",
-      "orderTypeLanding.continue",
+      "orderTypeLanding.methodUnavailable",
       "orderTypeLanding.qrRevokedTitle",
       "orderTypeLanding.qrRevokedDescription",
       "orderTypeLanding.shopDisabledTitle",
@@ -1144,7 +1152,6 @@ describe("i18n Integration Tests", () => {
       "groupJoin.notFoundDesc",
       "groupJoin.loadFailedTitle",
       "groupJoin.loadFailed",
-      "groupJoin.retry",
       "groupJoin.label",
       "groupJoin.hostOrdering",
       "groupJoin.members",
@@ -1449,14 +1456,11 @@ describe("i18n Integration Tests", () => {
     it("covers in-market product search, including its sorts and result kinds", () => {
       assertKeysInAllLocales([
         "markets.search.title",
-        "markets.search.subtitle",
         "markets.search.placeholder",
         "markets.search.takeawayOnly",
         "markets.search.deliveryOnly",
         "markets.search.allCategories",
         "markets.search.allServices",
-        "markets.search.activeFilters",
-        "markets.search.browseAll",
         "markets.search.searching",
         "markets.search.viewVendorList",
         "markets.search.viewAvailableServices",
@@ -1514,9 +1518,6 @@ describe("i18n Integration Tests", () => {
         "markets.detail.coverageProducts",
         "markets.detail.coverageServices",
         "markets.detail.exploreTitle",
-        "markets.detail.popularDishes",
-        "markets.detail.popularProducts",
-        "markets.detail.stallServices",
         "markets.detail.cartTitle",
         "markets.detail.cartSummary",
         "markets.detail.vendorItemCount",
@@ -1525,10 +1526,7 @@ describe("i18n Integration Tests", () => {
         "markets.detail.submit",
         "markets.detail.checkoutDisabledHint",
         "markets.detail.checkoutMinVendors",
-        "markets.detail.checkoutSubmitted",
         "markets.detail.contactTitle",
-        "markets.detail.close",
-        "markets.detail.contactLoading",
         "markets.detail.faqPlaceholder",
         "markets.detail.faqEmpty",
         "markets.detail.faqNone",

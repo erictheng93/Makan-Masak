@@ -39,7 +39,7 @@ vi.mock("@/i18n", () => ({
   useI18n: () => ({ t: (key: string) => key, locale: ref("zh-TW") }),
 }));
 
-vi.mock("@/composables/useConfirmModal", () => ({
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
   useConfirmModal: () => ({ confirm: vi.fn(async () => true) }),
 }));
 
@@ -199,7 +199,10 @@ function setTabHidden(hidden: boolean) {
 }
 
 async function mountView() {
-  const wrapper = mount(MonitoringView, { shallow: true });
+  const wrapper = mount(MonitoringView, {
+    shallow: true,
+    global: { stubs: { LoadError: false } },
+  });
   await flushPromises();
   return wrapper;
 }
@@ -337,17 +340,30 @@ describe("MonitoringView refresh cost", () => {
   // are stale; advancing it on a failed refresh destroyed exactly that.
   it("leaves the last-update clock alone when the refresh failed", async () => {
     const mountedAt = Date.now();
-    await mountView();
+    const wrapper = await mountView();
     service.getOverview.mockRejectedValue(new Error("api down"));
 
     await vi.advanceTimersByTimeAsync(REFRESH_MS * 2);
     await flushPromises();
 
-    // The most recent render must still be formatting the mount timestamp, not
-    // a fresh one -- Date.now() has moved on by two intervals.
-    const lastCall = service.formatRelativeTime.mock.calls.at(-1);
-    expect(lastCall?.[0]).toBe(mountedAt);
-    expect(Date.now()).toBeGreaterThan(mountedAt);
+    const shown = wrapper.get('[data-testid="last-update"]');
+    expect(shown.attributes("datetime")).toBe(
+      new Date(mountedAt).toISOString(),
+    );
+  });
+
+  // A first load that failed has nothing to show; saying so beats a page of
+  // zeroes that reads as "everything is down".
+  it("offers a retry when the first load failed", async () => {
+    service.getOverview.mockRejectedValueOnce(new Error("api down"));
+    const wrapper = await mountView();
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true);
+
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
+    await flushPromises();
+
+    expect(service.getOverview).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
   });
 
   it("reports a sustained outage once, not once per interval", async () => {

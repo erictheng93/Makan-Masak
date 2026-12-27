@@ -1,366 +1,106 @@
 <template>
   <div class="customer-shell min-h-screen bg-ios-bg">
-    <nav class="sticky top-0 z-10 border-b border-gray-100 bg-white shadow-sm">
-      <div class="mx-auto flex max-w-md items-center gap-3 px-4 py-3">
-        <button
-          type="button"
-          data-testid="market-detail-back"
-          class="text-gray-500 hover:text-gray-700"
-          :aria-label="t('markets.common.back')"
-          @click="goBack"
-        >
-          <svg
-            class="h-6 w-6"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M15 19l-7-7 7-7"
-            />
-          </svg>
-        </button>
-        <h1 class="truncate text-lg font-semibold text-gray-900">
-          {{ store.selectedMarket?.name || t("markets.detail.fallbackTitle") }}
-        </h1>
+    <AppBar
+      :title="store.selectedMarket?.name || t('markets.detail.fallbackTitle')"
+      wide
+      back-testid="market-detail-back"
+      @back="goBack"
+    >
+      <template #actions>
         <button
           v-if="store.selectedMarket"
           type="button"
           data-testid="market-favorite-toggle"
-          class="ml-auto rounded-lg border border-ios-blue px-3 py-1.5 text-sm font-medium text-ios-blue"
+          class="btn-ghost btn-icon"
+          :aria-pressed="isFavorite"
           @click="toggleFavorite"
         >
-          {{
+          <SolidHeartIcon
+            v-if="isFavorite"
+            class="h-5 w-5 text-primary-600"
+            aria-hidden="true"
+          />
+          <HeartIcon v-else class="h-5 w-5" aria-hidden="true" />
+          <span class="sr-only">{{
             isFavorite
               ? t("markets.detail.following")
               : t("markets.detail.follow")
-          }}
+          }}</span>
         </button>
-      </div>
-    </nav>
-
-    <main class="mx-auto max-w-md">
-      <div v-if="store.loading" class="py-12 text-center text-sm text-gray-500">
-        {{ t("markets.common.loading") }}
-      </div>
-      <div
-        v-else-if="store.errors.Detail"
-        class="py-8 text-center text-sm text-red-500"
-      >
-        {{ t(store.errors.Detail) }}
-      </div>
-      <template v-else-if="store.selectedMarket">
-        <MarketDetailHero
-          :market="store.selectedMarket"
-          :vendor-count="store.vendorCount"
+        <CartButton
+          v-if="marketCartItemCount > 0"
+          :count="marketCartItemCount"
+          @click="basketOpen = true"
         />
-        <section class="space-y-4 px-4 py-4">
-          <nav
-            class="ui-toolbar sticky top-20 z-10 flex-wrap rounded-2xl bg-white p-2 shadow-card-sm"
-            :aria-label="t('markets.detail.exploreTitle')"
-          >
-            <a
-              href="#market-vendors"
-              class="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-ios-blue"
-              @click="navigateSection"
-              >{{ t("customerNavigation.vendors") }}</a
-            >
-            <a
-              href="#market-products"
-              class="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-ios-blue"
-              @click="navigateSection"
-              >{{ t("markets.detail.exploreTitle") }}</a
-            >
-            <a
-              href="#market-maps"
-              class="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-ios-blue"
-              @click="navigateSection"
-              >{{ t("customerNavigation.maps") }}</a
-            >
-            <a
-              v-if="marketCartItemCount > 0"
-              href="#market-basket"
-              class="inline-flex min-h-11 items-center rounded-full bg-ios-blue px-3 text-sm font-medium text-white"
-              @click="navigateSection"
-              >{{ t("cart.title") }} ({{ marketCartItemCount }})</a
-            >
-          </nav>
-          <section
+      </template>
+      <nav
+        v-if="store.selectedMarket"
+        class="ui-tabs mb-2"
+        :aria-label="t('markets.detail.exploreTitle')"
+      >
+        <a
+          v-for="(section, index) in SECTIONS"
+          :key="section.id"
+          :href="`#${section.id}`"
+          :aria-current="
+            index === (activeSection ?? 0) ? 'location' : undefined
+          "
+          @click="navigateSection($event, index)"
+          >{{ t(section.labelKey) }}</a
+        >
+      </nav>
+    </AppBar>
+
+    <main
+      class="mx-auto w-full max-w-lg space-y-6 px-4 py-4 md:max-w-3xl md:px-6 lg:max-w-6xl lg:px-8"
+      :class="{ 'pb-32 lg:pb-4': marketCartItemCount > 0 }"
+    >
+      <div
+        v-if="store.loading"
+        aria-busy="true"
+        :aria-label="t('markets.common.loading')"
+        class="space-y-3"
+      >
+        <div class="ui-skeleton h-16"></div>
+        <div v-for="n in 3" :key="n" class="ui-skeleton h-28"></div>
+      </div>
+      <LoadError
+        v-else-if="store.errors.Detail"
+        class="ui-panel"
+        :title="t(store.errors.Detail)"
+        @retry="loadMarket"
+      />
+      <template v-else-if="store.selectedMarket">
+        <div class="space-y-3">
+          <MarketDetailHero
+            :market="store.selectedMarket"
+            :vendor-count="store.marketVendorCount"
+          />
+          <p
             v-if="isPublicSetupIncomplete"
             data-testid="market-public-readiness-notice"
-            class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3"
+            class="text-sm text-ios-secondary"
           >
-            <h2 class="text-base font-semibold text-amber-900">
-              {{ t("markets.detail.readinessTitle") }}
-            </h2>
-            <p class="mt-1 text-sm leading-6 text-amber-800">
-              {{ t("markets.detail.readinessDesc") }}
-            </p>
-          </section>
-
-          <section
+            {{ t("markets.detail.readinessTitle") }} ·
+            {{ t("markets.detail.readinessDesc") }}
+          </p>
+          <p
             v-if="isCatalogSyncing"
             data-testid="market-catalog-syncing-notice"
-            class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3"
+            class="text-sm text-ios-secondary"
           >
-            <h2 class="text-base font-semibold text-blue-900">
-              {{ t("markets.detail.syncingTitle") }}
-            </h2>
-            <p class="mt-1 text-sm leading-6 text-blue-800">
-              {{
-                tWithParams("markets.detail.syncingDesc", {
-                  coverage: catalogCoverageLabel,
-                })
-              }}
-            </p>
-          </section>
+            {{ t("markets.detail.syncingTitle") }} ·
+            {{
+              tWithParams("markets.detail.syncingDesc", {
+                coverage: catalogCoverageLabel,
+              })
+            }}
+          </p>
+        </div>
 
-          <section
-            v-if="hasExplorationShortcuts"
-            data-testid="market-exploration-shortcuts"
-            class="space-y-3 rounded-xl border border-gray-200 bg-white p-4"
-          >
-            <div>
-              <h2 class="text-base font-semibold text-gray-900">
-                {{ t("markets.detail.exploreTitle") }}
-              </h2>
-            </div>
-
-            <div v-if="menuItemCategoryFacets.length > 0" class="space-y-2">
-              <h3 class="text-sm font-medium text-gray-700">
-                {{ t("markets.detail.popularDishes") }}
-              </h3>
-              <div class="flex flex-wrap gap-2">
-                <button
-                  v-for="facet in menuItemCategoryFacets"
-                  :key="facet.categoryName"
-                  type="button"
-                  :data-testid="`market-dish-facet-${facet.categoryName}`"
-                  class="rounded-full border border-ios-blue/30 bg-ios-blue/5 px-3 py-1.5 text-sm font-medium text-ios-blue"
-                  @click="applyDishCategoryShortcut(facet.categoryName)"
-                >
-                  {{ facet.categoryName }}
-                  <span class="ml-1 text-xs text-ios-blue/70">
-                    {{ facet.count }}
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            <div v-if="productCategoryFacets.length > 0" class="space-y-2">
-              <h3 class="text-sm font-medium text-gray-700">
-                {{ t("markets.detail.popularProducts") }}
-              </h3>
-              <div class="flex flex-wrap gap-2">
-                <button
-                  v-for="facet in productCategoryFacets"
-                  :key="facet.categoryName"
-                  type="button"
-                  :data-testid="`market-product-facet-${facet.categoryName}`"
-                  class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-800"
-                  @click="applyProductCategoryShortcut(facet.categoryName)"
-                >
-                  {{ facet.categoryName }}
-                  <span class="ml-1 text-xs text-amber-700">
-                    {{ facet.count }}
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            <div v-if="serviceTypeFacets.length > 0" class="space-y-2">
-              <h3 class="text-sm font-medium text-gray-700">
-                {{ t("markets.detail.stallServices") }}
-              </h3>
-              <div class="flex flex-wrap gap-2">
-                <button
-                  v-for="facet in serviceTypeFacets"
-                  :key="facet.serviceType"
-                  type="button"
-                  :data-testid="`market-service-facet-${facet.serviceType}`"
-                  class="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700"
-                  @click="applyServiceTypeShortcut(facet.serviceType)"
-                >
-                  {{ serviceTypeLabel(facet.serviceType) }}
-                  <span class="ml-1 text-xs text-emerald-600">
-                    {{ facet.count }}
-                  </span>
-                </button>
-              </div>
-            </div>
-          </section>
-
-          <section
-            v-if="marketCart && marketCartItemCount > 0"
-            id="market-basket"
-            data-testid="market-cart-summary"
-            class="scroll-mt-40 space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4"
-          >
-            <h2 class="text-base font-semibold text-emerald-950">
-              {{ t("markets.detail.cartTitle") }}
-            </h2>
-            <div class="flex items-start justify-between gap-3">
-              <div>
-                <p class="mt-1 text-sm text-emerald-800">
-                  {{
-                    tWithParams("markets.detail.cartSummary", {
-                      vendors: marketCart.vendors.length,
-                      items: marketCartItemCount,
-                    })
-                  }}
-                </p>
-              </div>
-              <div class="text-right text-base font-semibold text-emerald-950">
-                {{ formatPrice(marketCartSubtotal) }}
-              </div>
-            </div>
-
-            <div class="space-y-2">
-              <article
-                v-for="vendor in marketCart.vendors"
-                :key="vendor.restaurantId"
-                class="rounded-lg bg-white px-3 py-2"
-              >
-                <div class="flex items-center justify-between gap-2">
-                  <h3 class="truncate text-sm font-semibold text-gray-900">
-                    {{ vendor.name }}
-                  </h3>
-                  <span class="text-xs font-medium text-gray-500">
-                    {{
-                      tWithParams("markets.detail.vendorItemCount", {
-                        count: vendorItemCount(vendor),
-                      })
-                    }}
-                  </span>
-                </div>
-                <p class="mt-1 truncate text-sm text-gray-600">
-                  {{
-                    vendor.items
-                      .map((item) =>
-                        getLocalizedMenuName(item.menuItem, currentLanguage),
-                      )
-                      .join(t("format.listSeparator"))
-                  }}
-                </p>
-              </article>
-            </div>
-
-            <div class="space-y-2 border-t border-emerald-200 pt-3">
-              <label
-                class="block text-xs font-medium uppercase tracking-wide text-emerald-800"
-                for="market-checkout-phone"
-              >
-                {{ t("markets.detail.phoneLastDigits") }}
-              </label>
-              <div class="flex gap-2">
-                <input
-                  id="market-checkout-phone"
-                  v-model="marketCheckoutPhoneLastDigits"
-                  :disabled="marketCheckoutsDisabled"
-                  :aria-describedby="
-                    marketCheckoutsDisabled
-                      ? 'market-checkout-unavailable'
-                      : undefined
-                  "
-                  type="tel"
-                  inputmode="numeric"
-                  maxlength="3"
-                  pattern="[0-9]{3}"
-                  data-testid="market-checkout-phone"
-                  class="min-w-0 flex-1 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
-                />
-                <!-- Greyed and inert rather than hidden while the API has
-                     market checkouts switched off: hiding the basket's only
-                     action makes the feature look absent, and letting the
-                     request through only produces a refusal. -->
-                <button
-                  type="button"
-                  data-testid="market-checkout-submit"
-                  :data-disabled="marketCheckoutsDisabled ? 'true' : undefined"
-                  :aria-disabled="marketCheckoutsDisabled ? 'true' : undefined"
-                  :title="
-                    marketCheckoutsDisabled
-                      ? t('markets.common.checkoutUnavailable')
-                      : undefined
-                  "
-                  class="rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed"
-                  :class="
-                    marketCheckoutsDisabled
-                      ? 'bg-gray-200 text-gray-400'
-                      : 'bg-emerald-700 text-white disabled:bg-emerald-300'
-                  "
-                  :disabled="!canSubmitMarketCheckout"
-                  @click="submitMarketCheckout"
-                >
-                  <template v-if="marketCheckoutsDisabled">
-                    {{ t("markets.common.checkoutUnavailable") }}
-                  </template>
-                  <template v-else>
-                    {{
-                      isSubmittingMarketCheckout
-                        ? t("markets.detail.submitting")
-                        : t("markets.detail.submit")
-                    }}
-                  </template>
-                </button>
-              </div>
-              <p
-                v-if="marketCheckoutsDisabled"
-                id="market-checkout-unavailable"
-                data-testid="market-checkout-unavailable-hint"
-                class="text-xs text-emerald-800"
-              >
-                {{ t("markets.detail.checkoutDisabledHint") }}
-              </p>
-              <p
-                v-else-if="marketCart.vendors.length < 2"
-                class="text-xs text-emerald-800"
-              >
-                {{ t("markets.detail.checkoutMinVendors") }}
-              </p>
-            </div>
-
-            <div
-              v-if="marketCheckoutResult"
-              data-testid="market-checkout-result"
-              class="rounded-lg bg-white px-3 py-2 text-sm text-emerald-900"
-            >
-              {{
-                tWithParams("markets.detail.checkoutSubmitted", {
-                  count: marketCheckoutResult.checkout.childOrders.length,
-                })
-              }}
-            </div>
-          </section>
-
-          <VendorListInMarket
-            id="market-vendors"
-            class="scroll-mt-40"
-            :vendors="store.vendors"
-            :loading="store.vendorsLoading"
-            :error="store.errors.Vendors"
-            :query="vendorQuery"
-            :takeaway-only="takeawayOnly"
-            :delivery-only="deliveryOnly"
-            :has-more="store.hasMoreVendors"
-            @update:query="onQueryChange"
-            @update:takeaway-only="onTakeawayOnlyChange"
-            @update:delivery-only="onDeliveryOnlyChange"
-            @select-vendor="openVendor"
-            @select-services="openVendorServices"
-            @takeaway="startTakeaway"
-            @contact-vendor="openContactProfile"
-            @use-location="sortVendorsByLocation"
-            @load-more="loadMoreVendors"
-          />
-
+        <div id="market-products" class="scroll-mt-32 space-y-3">
           <MarketProductSearch
-            id="market-products"
             :key="marketSearchKey"
-            class="scroll-mt-40"
             :market-id="store.selectedMarket.id"
             :initial-query="marketSearchState.q"
             :initial-category="marketSearchState.categoryName"
@@ -378,109 +118,287 @@
             @select-service="openServiceVendor"
             @search-state-change="syncMarketSearchState"
             @takeaway="startDishTakeaway"
-          />
-
-          <div id="market-maps" class="scroll-mt-40 space-y-5">
-            <StallMapInMarket
-              :vendors="store.vendors"
-              :layout="store.selectedMarket.mapLayout"
-              @select-vendor="openVendor"
-            />
-
-            <MarketLocationMap
-              :market="store.selectedMarket"
-              :vendors="store.vendors"
-            />
-          </div>
-          <section
-            v-if="selectedContactVendor"
-            class="rounded-xl border border-gray-200 bg-white p-4"
           >
-            <div class="flex items-start justify-between gap-3">
-              <div>
-                <h2 class="text-base font-semibold text-gray-900">
-                  {{ selectedContactVendor.name }}
-                </h2>
-                <p class="text-sm text-gray-500">
-                  {{ t("markets.detail.contactTitle") }}
-                </p>
-              </div>
+            <div
+              v-if="hasExplorationShortcuts"
+              data-testid="market-exploration-shortcuts"
+              role="group"
+              :aria-label="t('markets.detail.exploreTitle')"
+              class="flex flex-wrap gap-2"
+            >
               <button
+                v-for="facet in menuItemCategoryFacets"
+                :key="facet.categoryName"
                 type="button"
-                class="text-sm font-medium text-gray-500"
-                @click="closeContactProfile"
+                :data-testid="`market-dish-facet-${facet.categoryName}`"
+                class="btn-secondary btn-sm"
+                @click="applyDishCategoryShortcut(facet.categoryName)"
               >
-                {{ t("markets.detail.close") }}
+                {{ facet.categoryName }}
+                <span class="text-ios-secondary">{{ facet.count }}</span>
+              </button>
+              <button
+                v-for="facet in productCategoryFacets"
+                :key="facet.categoryName"
+                type="button"
+                :data-testid="`market-product-facet-${facet.categoryName}`"
+                class="btn-secondary btn-sm"
+                @click="applyProductCategoryShortcut(facet.categoryName)"
+              >
+                {{ facet.categoryName }}
+                <span class="text-ios-secondary">{{ facet.count }}</span>
+              </button>
+              <button
+                v-for="facet in serviceTypeFacets"
+                :key="facet.serviceType"
+                type="button"
+                :data-testid="`market-service-facet-${facet.serviceType}`"
+                class="btn-secondary btn-sm"
+                @click="applyServiceTypeShortcut(facet.serviceType)"
+              >
+                {{ serviceTypeLabel(facet.serviceType) }}
+                <span class="text-ios-secondary">{{ facet.count }}</span>
               </button>
             </div>
+          </MarketProductSearch>
+        </div>
 
-            <div v-if="contactLoading" class="mt-4 text-sm text-gray-500">
-              {{ t("markets.detail.contactLoading") }}
-            </div>
-            <p
-              v-else-if="contactFailed"
-              role="alert"
-              class="mt-4 text-sm text-red-500"
-            >
-              {{ t("markets.loadContactFailed") }}
-            </p>
-            <template v-else>
-              <div v-if="contactProfile?.faqs.length" class="mt-4 space-y-2">
-                <input
-                  v-model="faqQuery"
-                  type="search"
-                  class="mb-2 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-ios-blue focus:outline-none focus:ring-2 focus:ring-ios-blue/20"
-                  :placeholder="t('markets.detail.faqPlaceholder')"
-                />
-                <details
-                  v-for="faq in filteredFaqs"
-                  :key="faq.id"
-                  class="rounded-lg border border-gray-200 px-3 py-2"
-                >
-                  <summary class="cursor-pointer text-sm font-medium">
-                    {{ faq.question }}
-                  </summary>
-                  <p class="mt-2 text-sm leading-6 text-gray-600">
-                    {{ faq.answer }}
-                  </p>
-                </details>
-                <p
-                  v-if="filteredFaqs.length === 0"
-                  class="rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-500"
-                >
-                  {{ t("markets.detail.faqEmpty") }}
-                </p>
-              </div>
-              <div
-                v-else
-                class="mt-4 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-500"
-              >
-                {{ t("markets.detail.faqNone") }}
-              </div>
+        <VendorListInMarket
+          id="market-vendors"
+          class="scroll-mt-32"
+          :vendors="store.vendors"
+          :loading="store.vendorsLoading"
+          :error="store.errors.Vendors"
+          :query="vendorQuery"
+          :takeaway-only="takeawayOnly"
+          :delivery-only="deliveryOnly"
+          :has-more="store.hasMoreVendors"
+          @update:query="onQueryChange"
+          @update:takeaway-only="onTakeawayOnlyChange"
+          @update:delivery-only="onDeliveryOnlyChange"
+          @select-vendor="openVendor"
+          @select-services="openVendorServices"
+          @takeaway="startTakeaway"
+          @contact-vendor="openContactProfile"
+          @use-location="sortVendorsByLocation"
+          @load-more="loadMoreVendors"
+          @retry="loadVendors"
+        />
 
-              <div class="mt-4 grid grid-cols-2 gap-2">
-                <a
-                  v-for="channel in availableContactChannels"
-                  :key="channel.key"
-                  :href="channel.url"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="rounded-lg bg-ios-blue px-3 py-2 text-center text-sm font-medium text-white"
-                >
-                  {{ channel.label }}
-                </a>
-              </div>
-              <p
-                v-if="availableContactChannels.length === 0"
-                class="mt-3 text-sm text-gray-500"
-              >
-                {{ t("markets.detail.contactNone") }}
-              </p>
-            </template>
-          </section>
-        </section>
+        <div id="market-maps" class="scroll-mt-32 space-y-4">
+          <StallMapInMarket
+            :vendors="store.vendors"
+            :layout="store.selectedMarket.mapLayout"
+            @select-vendor="openVendor"
+          />
+          <MarketLocationMap
+            :market="store.selectedMarket"
+            :vendors="store.vendors"
+          />
+        </div>
       </template>
     </main>
+
+    <CartBar
+      v-if="marketCartItemCount > 0"
+      data-testid="market-cart-open"
+      :label="t('markets.detail.cartTitle')"
+      :count="marketCartItemCount"
+      :amount="formatPrice(marketCartSubtotal)"
+      @open="basketOpen = true"
+    />
+
+    <AppDialog
+      :open="basketOpen && marketCartItemCount > 0"
+      :title="t('markets.detail.cartTitle')"
+      form
+      persistent
+      data-testid="market-cart-summary"
+      @close="basketOpen = false"
+      @submit="submitMarketCheckout"
+    >
+      <template v-if="marketCart">
+        <!-- Takes the focus: in the phone field it would raise the keyboard
+             over the basket. -->
+        <p
+          tabindex="-1"
+          autofocus
+          class="text-sm text-ios-secondary focus:outline-none"
+        >
+          {{
+            tWithParams("markets.detail.cartSummary", {
+              vendors: marketCart.vendors.length,
+              items: marketCartItemCount,
+            })
+          }}
+        </p>
+        <ul class="divide-y divide-ios-separator">
+          <li
+            v-for="vendor in marketCart.vendors"
+            :key="vendor.restaurantId"
+            class="py-3"
+          >
+            <p class="flex items-baseline justify-between gap-3">
+              <span class="text-sm font-semibold">{{ vendor.name }}</span>
+              <span class="shrink-0 text-xs text-ios-secondary">
+                {{
+                  tWithParams("markets.detail.vendorItemCount", {
+                    count: vendorItemCount(vendor),
+                  })
+                }}
+              </span>
+            </p>
+            <p class="text-sm text-ios-secondary">
+              {{
+                vendor.items
+                  .map((item) =>
+                    getLocalizedMenuName(item.menuItem, currentLanguage),
+                  )
+                  .join(t("format.listSeparator"))
+              }}
+            </p>
+          </li>
+        </ul>
+        <dl
+          class="flex items-baseline justify-between gap-3 pt-2 text-lg font-semibold"
+        >
+          <dt>{{ t("cart.subtotal") }}</dt>
+          <dd class="tabular-nums">{{ formatPrice(marketCartSubtotal) }}</dd>
+        </dl>
+        <p class="pb-3 text-xs text-ios-secondary">
+          {{ t("markets.detail.cartSubtotalNote") }}
+        </p>
+
+        <label class="label" for="market-checkout-phone">
+          {{ t("markets.detail.phoneLastDigits") }}
+        </label>
+        <input
+          id="market-checkout-phone"
+          v-model="marketCheckoutPhoneLastDigits"
+          :disabled="marketCheckoutsDisabled"
+          :aria-describedby="
+            marketCheckoutsDisabled ? 'market-checkout-unavailable' : undefined
+          "
+          type="tel"
+          inputmode="numeric"
+          maxlength="3"
+          pattern="[0-9]{3}"
+          data-testid="market-checkout-phone"
+          class="w-full"
+        />
+        <p
+          v-if="marketCheckoutsDisabled"
+          id="market-checkout-unavailable"
+          data-testid="market-checkout-unavailable-hint"
+          class="mt-1.5 text-xs text-ios-secondary"
+        >
+          {{ t("markets.detail.checkoutDisabledHint") }}
+        </p>
+        <p
+          v-else-if="marketCart.vendors.length < 2"
+          class="mt-1.5 text-xs text-ios-secondary"
+        >
+          {{ t("markets.detail.checkoutMinVendors") }}
+        </p>
+      </template>
+      <template #footer>
+        <!-- Greyed and inert rather than hidden while the API has market
+             checkouts switched off: hiding the basket's only action makes the
+             feature look absent, and letting the request through only produces
+             a refusal. -->
+        <button
+          type="button"
+          data-testid="market-checkout-submit"
+          class="btn-primary btn-lg w-full"
+          :data-disabled="marketCheckoutsDisabled ? 'true' : undefined"
+          :aria-disabled="marketCheckoutsDisabled ? 'true' : undefined"
+          :disabled="!canSubmitMarketCheckout"
+          @click="submitMarketCheckout"
+        >
+          {{
+            marketCheckoutsDisabled
+              ? t("markets.common.checkoutUnavailable")
+              : isSubmittingMarketCheckout
+                ? t("markets.detail.submitting")
+                : t("markets.detail.submit")
+          }}
+        </button>
+      </template>
+    </AppDialog>
+
+    <AppDialog
+      :open="selectedContactVendor !== null"
+      :title="selectedContactVendor?.name ?? ''"
+      @close="closeContactProfile"
+    >
+      <p class="mb-3 text-sm text-ios-secondary">
+        {{ t("markets.detail.contactTitle") }}
+      </p>
+      <div v-if="contactLoading" aria-busy="true" class="space-y-2">
+        <div class="ui-skeleton h-11"></div>
+        <div class="ui-skeleton h-11"></div>
+      </div>
+      <div v-else-if="contactFailed" role="alert" class="space-y-3">
+        <p class="text-sm text-ios-red">
+          {{ t("markets.loadContactFailed") }}
+        </p>
+        <button
+          v-if="selectedContactVendor"
+          type="button"
+          class="btn-secondary"
+          @click="openContactProfile(selectedContactVendor)"
+        >
+          {{ t("common.retry") }}
+        </button>
+      </div>
+      <template v-else>
+        <template v-if="contactProfile?.faqs.length">
+          <input
+            v-model="faqQuery"
+            type="search"
+            class="mb-2 w-full"
+            :aria-label="t('markets.detail.faqPlaceholder')"
+            :placeholder="t('markets.detail.faqPlaceholder')"
+          />
+          <div class="divide-y divide-ios-separator">
+            <details v-for="faq in filteredFaqs" :key="faq.id">
+              <summary class="cursor-pointer py-3 text-sm font-medium">
+                {{ faq.question }}
+              </summary>
+              <p class="pb-3 text-sm text-ios-secondary">{{ faq.answer }}</p>
+            </details>
+          </div>
+          <p
+            v-if="filteredFaqs.length === 0"
+            class="py-3 text-sm text-ios-secondary"
+          >
+            {{ t("markets.detail.faqEmpty") }}
+          </p>
+        </template>
+        <p v-else class="text-sm text-ios-secondary">
+          {{ t("markets.detail.faqNone") }}
+        </p>
+
+        <div class="mt-4 flex flex-wrap gap-2">
+          <a
+            v-for="channel in availableContactChannels"
+            :key="channel.key"
+            :href="channel.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn-secondary flex-1"
+          >
+            {{ channel.label }}
+          </a>
+        </div>
+        <p
+          v-if="availableContactChannels.length === 0"
+          class="mt-3 text-sm text-ios-secondary"
+        >
+          {{ t("markets.detail.contactNone") }}
+        </p>
+      </template>
+    </AppDialog>
   </div>
 </template>
 
@@ -494,6 +412,13 @@ import {
 } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "vue-toastification";
+import { HeartIcon } from "@heroicons/vue/24/outline";
+import { HeartIcon as SolidHeartIcon } from "@heroicons/vue/24/solid";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
+import AppBar from "@/components/AppBar.vue";
+import CartBar from "@/components/CartBar.vue";
+import CartButton from "@/components/CartButton.vue";
 import MarketDetailHero from "@/components/markets/MarketDetailHero.vue";
 import MarketProductSearch from "@/components/markets/MarketProductSearch.vue";
 import StallMapInMarket from "@/components/markets/StallMapInMarket.vue";
@@ -513,6 +438,7 @@ import {
 } from "@/services/restaurantContactApi";
 import { applyMarketSeoMeta } from "@/utils/seoMeta";
 import {
+  hydrateFavoriteMarketsFromIdentity,
   isFavoriteMarket,
   recordRecentMarket,
   syncRecentMarketVisit,
@@ -525,6 +451,7 @@ import {
   shopMenuServiceQuery,
   shopMenuServicesQuery,
 } from "@/utils/shopMenuDeepLink";
+import { useCategoryScrollSpy } from "@/composables/useCategoryScrollSpy";
 import { useCurrency } from "@/composables/useCurrency";
 import { useI18n } from "@/composables/useI18n";
 import { getLocalizedMenuName } from "@/utils/localized-menu-content";
@@ -569,6 +496,17 @@ const selectedContactVendor = ref<MarketVendor | null>(null);
 const contactProfile = ref<RestaurantContactProfile | null>(null);
 const contactLoading = ref(false);
 const contactFailed = ref(false);
+const basketOpen = ref(false);
+const SECTIONS = [
+  { id: "market-products", labelKey: "markets.detail.findFood" },
+  { id: "market-vendors", labelKey: "customerNavigation.vendors" },
+  { id: "market-maps", labelKey: "customerNavigation.maps" },
+];
+const { activeCategoryId: activeSection, scrollToCategory: scrollToSection } =
+  useCategoryScrollSpy(
+    () => SECTIONS.map((_, index) => index),
+    (index) => SECTIONS[index].id,
+  );
 const faqQuery = ref("");
 const isFavorite = ref(false);
 // Empty, not "000": the submit button stays disabled until three digits are
@@ -813,7 +751,13 @@ function onDeliveryOnlyChange(value: boolean) {
 }
 
 function sortVendorsByLocation() {
-  if (!navigator.geolocation) return;
+  const onFailure = () => {
+    toast.error(t("markets.directory.locationFailed"));
+    vendorLocation.value = null;
+    syncVendorQueryState();
+    loadVendors();
+  };
+  if (!navigator.geolocation) return onFailure();
 
   navigator.geolocation.getCurrentPosition(
     (position) => {
@@ -825,11 +769,7 @@ function sortVendorsByLocation() {
       syncVendorQueryState();
       loadVendors();
     },
-    () => {
-      vendorLocation.value = null;
-      syncVendorQueryState();
-      loadVendors();
-    },
+    onFailure,
     { enableHighAccuracy: false, timeout: 5000, maximumAge: 300000 },
   );
 }
@@ -955,16 +895,21 @@ async function startTakeawayForRestaurant(
   restaurantId: string,
   query: Record<string, string> = {},
 ) {
-  const result = await discoveryApi.getTakeawayEligibility(restaurantId);
-  if (!result.eligible) {
+  try {
+    const result = await discoveryApi.getTakeawayEligibility(restaurantId);
+    if (!result.eligible) {
+      toast.error(t("discovery.takeawayUnavailable"));
+      return;
+    }
+    router.push({
+      name: "OrderTypeLanding",
+      params: { restaurantId },
+      query: { qr: result.shopQrCode, ...query },
+    });
+  } catch (error) {
+    console.error("Failed to start takeaway:", error);
     toast.error(t("discovery.takeawayUnavailable"));
-    return;
   }
-  router.push({
-    name: "OrderTypeLanding",
-    params: { restaurantId },
-    query: { qr: result.shopQrCode, ...query },
-  });
 }
 
 function openDishVendor(dish: DishSearchResult) {
@@ -1086,7 +1031,7 @@ function marketDirectoryReturnQuery() {
   };
 }
 
-function navigateSection(event: MouseEvent) {
+function navigateSection(event: MouseEvent, index: number) {
   if (
     event.button !== 0 ||
     event.metaKey ||
@@ -1097,8 +1042,11 @@ function navigateSection(event: MouseEvent) {
     return;
   event.preventDefault();
   const anchor = event.currentTarget as HTMLAnchorElement;
-  // Reuse the router's hash scrolling without adding another Back step.
-  router.replace({ hash: anchor.hash, query: route.query });
+  // Replacing adds no Back step. The router scrolls to the very top of the
+  // target, under the bar; scrollIntoView afterwards honours scroll-margin.
+  void Promise.resolve(
+    router.replace({ hash: anchor.hash, query: route.query }),
+  ).then(() => requestAnimationFrame(() => scrollToSection(index)));
 }
 
 function goBack() {
@@ -1259,30 +1207,36 @@ const filteredFaqs = computed(() => {
 });
 
 let disposed = false;
-onMounted(async () => {
+
+async function loadMarket() {
   // Start both requests together unless navigation immediately disposes the view.
   queueMicrotask(() => {
     if (!disposed) loadVendors();
   });
   await store.loadMarketDetail(slug());
   if (disposed) return;
-  if (store.selectedMarket) {
-    marketCartStore.initializeMarket(
-      store.selectedMarket.slug,
-      store.selectedMarket.name,
-    );
-    recordRecentMarket(store.selectedMarket);
-    void syncRecentMarketVisit(store.selectedMarket).catch((error) => {
-      console.error("Failed to sync recent market visit:", error);
+  const market = store.selectedMarket;
+  if (!market) return;
+  marketCartStore.initializeMarket(market.slug, market.name);
+  recordRecentMarket(market);
+  void syncRecentMarketVisit(market).catch((error) => {
+    console.error("Failed to sync recent market visit:", error);
+  });
+  refreshFavoriteState();
+  // A market followed on another device must not read as not followed here.
+  void hydrateFavoriteMarketsFromIdentity([market])
+    .then(refreshFavoriteState)
+    .catch((error) => {
+      console.error("Failed to sync market favorite state:", error);
     });
-    refreshFavoriteState();
-    applyMarketSeoMeta({
-      market: store.selectedMarket,
-      vendorCount: store.marketVendorCount,
-      path: route.fullPath,
-    });
-  }
-});
+  applyMarketSeoMeta({
+    market,
+    vendorCount: store.marketVendorCount,
+    path: route.fullPath,
+  });
+}
+
+onMounted(loadMarket);
 
 onBeforeUnmount(() => {
   disposed = true;

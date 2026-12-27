@@ -38,6 +38,9 @@ export type AnalyticsDashboardPayload = {
   summary: {
     todayRevenue: number;
     todayOrders: number;
+    /** Both absent from an API older than this dashboard. */
+    completedOrders?: number;
+    averageOrderValue?: number;
     monthRevenue: number;
     monthOrders: number;
     growthRates: { revenueGrowth: number; orderGrowth: number };
@@ -76,9 +79,13 @@ export function mapDashboardPayload(
   return {
     todayOrders: summary.todayOrders,
     todayRevenue: summary.todayRevenue,
-    averageOrderValue:
-      summary.todayOrders > 0 ? summary.todayRevenue / summary.todayOrders : 0,
-    completionRate: 0,
+    averageOrderValue: summary.averageOrderValue ?? null,
+    // A fraction, as formatPercentage expects. Cancelled orders are in neither
+    // figure.
+    completionRate:
+      summary.completedOrders !== undefined && summary.todayOrders > 0
+        ? summary.completedOrders / summary.todayOrders
+        : null,
     topMenuItems: payload.topSellingItems.map((item) => ({
       id: item.itemId,
       name: item.itemName,
@@ -152,6 +159,8 @@ export const useDashboardStore = defineStore("dashboard", () => {
   const revenueChartData = ref<ChartData[]>([]);
   const ordersChartData = ref<ChartData[]>([]);
   const recentOrdersData = ref<DashboardRecentOrder[]>([]);
+  // Orders nobody has confirmed yet; null until known, so a failed read is not 0.
+  const waitingOrders = ref<number | null>(null);
   const isLoading = ref(false);
   const error = ref<string | null>(null);
   const lastUpdated = ref<Date | null>(null);
@@ -161,8 +170,10 @@ export const useDashboardStore = defineStore("dashboard", () => {
   // Computed properties
   const todayOrders = computed(() => stats.value?.todayOrders || 0);
   const todayRevenue = computed(() => stats.value?.todayRevenue || 0);
-  const averageOrderValue = computed(() => stats.value?.averageOrderValue || 0);
-  const completionRate = computed(() => stats.value?.completionRate || 0);
+  const averageOrderValue = computed(
+    () => stats.value?.averageOrderValue ?? null,
+  );
+  const completionRate = computed(() => stats.value?.completionRate ?? null);
   const topMenuItems = computed(() => stats.value?.topMenuItems || []);
   const revenueChart = computed(() => revenueChartData.value);
   const ordersChart = computed(() => ordersChartData.value);
@@ -238,11 +249,10 @@ export const useDashboardStore = defineStore("dashboard", () => {
 
   // Both charts use the revenue endpoint. Share just the pending read, so
   // refreshing after it settles still fetches current totals.
-  let pendingCharts = new Map<
-    string,
-    Promise<RevenueAnalyticsPoint[] | null>
-  >();
+  let pendingCharts = new Map<string, Promise<RevenueAnalyticsPoint[]>>();
   const latestChartRequest = { revenue: 0, orders: 0 };
+  const failedCharts = ref({ revenue: false, orders: false });
+  const shownPeriod: Record<string, AnalyticsPeriod> = {};
   const fetchChart = async (
     chart: "revenue" | "orders",
     period: AnalyticsPeriod,
@@ -251,6 +261,10 @@ export const useDashboardStore = defineStore("dashboard", () => {
     const restaurantId = authStore.restaurantId;
     if (!restaurantId) return [];
 
+    const target = chart === "orders" ? ordersChartData : revenueChartData;
+    const isCurrent = () =>
+      requestId === latestChartRequest[chart] &&
+      authStore.restaurantId === restaurantId;
     const range = getAnalyticsDateRange(period);
     const key = JSON.stringify([restaurantId, period, range.dateFrom]);
     const pending = pendingCharts;
@@ -265,14 +279,15 @@ export const useDashboardStore = defineStore("dashboard", () => {
               ...range,
             }),
           )
-          .then(({ data }) => (data.success ? (data.data ?? null) : null))
+          .then(({ data }) => {
+            if (!data.success) throw new Error("Chart analytics refused");
+            return data.data ?? [];
+          })
           .finally(() => pending.delete(key));
         pending.set(key, request);
       }
-      const data = await request;
-      if (!data) return [];
       const points = mapRevenuePoints(
-        data,
+        await request,
         chart === "orders"
           ? (point) => point.orderCount ?? point.orders
           : (point) =>
@@ -280,16 +295,20 @@ export const useDashboardStore = defineStore("dashboard", () => {
                 ? point.revenue[0].amountCents / 100
                 : undefined,
       );
-      if (
-        requestId === latestChartRequest[chart] &&
-        authStore.restaurantId === restaurantId
-      ) {
-        const target = chart === "orders" ? ordersChartData : revenueChartData;
+      if (isCurrent()) {
         target.value = points;
+        shownPeriod[chart] = period;
+        failedCharts.value[chart] = false;
       }
       return points;
     } catch (err) {
       console.error("Chart analytics fetch error:", err);
+      if (isCurrent()) {
+        failedCharts.value[chart] = true;
+        // A refresh keeps what is on screen; another period's points must not
+        // stay under the new label.
+        if (shownPeriod[chart] !== period) target.value = [];
+      }
       return [];
     }
   };
@@ -329,6 +348,22 @@ export const useDashboardStore = defineStore("dashboard", () => {
     }
   };
 
+  const fetchWaitingOrders = async () => {
+    const restaurantId = authStore.restaurantId;
+    if (!restaurantId) return;
+    try {
+      const { data } = await api.get<Array<{ status: OrderStatus }>>(
+        `/orders/active?restaurantId=${encodeURIComponent(restaurantId)}`,
+      );
+      if (authStore.restaurantId !== restaurantId) return;
+      waitingOrders.value = data.success
+        ? (data.data ?? []).filter((order) => order.status === "pending").length
+        : null;
+    } catch {
+      waitingOrders.value = null;
+    }
+  };
+
   const refreshStats = () => {
     return fetchDashboardStats();
   };
@@ -342,7 +377,9 @@ export const useDashboardStore = defineStore("dashboard", () => {
     stats.value = null;
     revenueChartData.value = [];
     ordersChartData.value = [];
+    failedCharts.value = { revenue: false, orders: false };
     recentOrdersData.value = [];
+    waitingOrders.value = null;
     error.value = null;
     lastUpdated.value = null;
   };
@@ -378,7 +415,10 @@ export const useDashboardStore = defineStore("dashboard", () => {
     topMenuItems,
     revenueChart,
     ordersChart,
+    failedCharts: readonly(failedCharts),
     recentOrders,
+    waitingOrders,
+    fetchWaitingOrders,
     fetchDashboardStats,
     fetchRevenueAnalytics,
     fetchOrderAnalytics,

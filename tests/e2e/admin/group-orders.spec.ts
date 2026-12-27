@@ -249,12 +249,6 @@ test.describe("揪團訂單 (real API)", () => {
 
     await page.getByTestId(`group-order-details-${groupOrderId}`).click();
 
-    // The staff finalise button guards with window.confirm, so the dialog has
-    // to be answered or the click does nothing at all.
-    page.once("dialog", (dialog) => {
-      void dialog.accept();
-    });
-
     const finalized = page.waitForResponse(
       (response) =>
         response
@@ -263,6 +257,7 @@ test.describe("揪團訂單 (real API)", () => {
         response.request().method() === "POST",
     );
     await page.getByTestId(`staff-finalize-${groupOrderId}`).click();
+    await page.getByTestId("confirm-modal-confirm").click();
     const response = await finalized;
     expect(response.ok(), `staff finalize returned ${response.status()}`).toBe(
       true,

@@ -39,7 +39,10 @@ function textFor(avgDiscount: number) {
     avgDiscount,
     totalDiscount: 0,
   };
-  return mount(CouponStatsModal, { props: { coupon, stats } }).text();
+  return mount(CouponStatsModal, {
+    props: { coupon, stats },
+    global: { stubs: { teleport: true } },
+  }).text();
 }
 
 describe("CouponStatsModal display-currency scoring", () => {

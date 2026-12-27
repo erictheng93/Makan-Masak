@@ -1,1930 +1,830 @@
 <template>
-  <div class="ui-page settings-view">
-    <!-- 頁面標題 -->
-    <div class="ui-toolbar flex justify-between items-center mb-8">
+  <div class="ui-page">
+    <header class="ui-page-heading">
       <div>
-        <h1 class="ui-page-heading text-2xl font-bold text-gray-900">
-          {{ t("settings.title") }}
-        </h1>
-        <p class="text-gray-600">{{ t("settings.subtitle") }}</p>
+        <h1>{{ t("settings.title") }}</h1>
+        <p>{{ t("settings.subtitle") }}</p>
       </div>
-      <div class="flex items-center space-x-3">
-        <button
-          class="px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
-          data-testid="settings-reset"
-          @click="resetToDefaults"
-        >
-          {{ t("settings.resetDefaults") }}
-        </button>
-        <button
-          :disabled="isSavingSettings"
-          class="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          data-testid="settings-save"
-          @click="saveSettings"
-        >
-          {{
-            isSavingSettings
-              ? t("settings.qrcode.saving")
-              : t("settings.saveSettings")
-          }}
-        </button>
-      </div>
-    </div>
+    </header>
 
-    <!-- 設定分頁 -->
-    <div class="mb-8">
-      <nav class="flex space-x-8">
+    <div
+      class="flex min-w-0 flex-col gap-4 lg:grid lg:grid-cols-[13rem_minmax(0,46rem)] lg:items-start lg:gap-6"
+    >
+      <nav
+        :class="isCompact ? 'ui-tabs' : 'sticky top-0 space-y-1'"
+        :aria-label="t('settings.sections')"
+      >
         <button
           v-for="tab in tabs"
           :key="tab.id"
-          :class="[
-            'py-2 px-1 border-b-2 font-medium text-sm',
-            activeTab === tab.id
-              ? 'border-blue-500 text-blue-700'
-              : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300',
-          ]"
-          :data-active="activeTab === tab.id"
+          type="button"
+          :class="{ 'ui-nav-item': !isCompact }"
+          :aria-current="activeTab === tab.id ? 'page' : undefined"
           :data-testid="`settings-tab-${tab.id}`"
-          @click="activeTab = tab.id"
+          @click="openTab(tab.id)"
         >
           {{ tab.name }}
         </button>
       </nav>
-    </div>
 
-    <!-- 基本設定 -->
-    <div v-show="activeTab === 'general'" class="space-y-8">
-      <!-- 餐廳資訊 -->
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
-        <h3 class="text-lg font-semibold text-gray-900 mb-4">
-          {{ t("settings.general.restaurantInfo") }}
-        </h3>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">{{
-              t("settings.general.restaurantName")
-            }}</label>
-            <input
-              v-model="settings.restaurant.name"
-              data-testid="settings-restaurant-name"
-              type="text"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">{{
-              t("settings.general.contactPhone")
-            }}</label>
-            <input
-              v-model="settings.restaurant.phone"
-              type="tel"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-          </div>
-          <div class="md:col-span-2">
-            <label class="block text-sm font-medium text-gray-700 mb-2">{{
-              t("settings.general.restaurantAddress")
-            }}</label>
-            <textarea
-              v-model="settings.restaurant.address"
-              rows="3"
-              :placeholder="t('settings.general.restaurantAddressPlaceholder')"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-            <p v-if="hasTemporaryAddress" class="mt-2 text-sm text-amber-700">
-              {{ t("settings.general.onboardingPlaceholderHint") }}
-            </p>
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">{{
-              t("settings.general.city")
-            }}</label>
-            <input
-              v-model="settings.restaurant.city"
-              data-testid="settings-city"
-              type="text"
-              maxlength="50"
-              :placeholder="t('settings.general.cityPlaceholder')"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">{{
-              t("settings.general.district")
-            }}</label>
-            <input
-              v-model="settings.restaurant.district"
-              data-testid="settings-district"
-              type="text"
-              maxlength="50"
-              required
-              :placeholder="t('settings.general.districtPlaceholder')"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-            <p v-if="hasTemporaryDistrict" class="mt-2 text-sm text-amber-700">
-              {{ t("settings.general.onboardingPlaceholderHint") }}
-            </p>
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">{{
-              t("settings.general.businessHours")
-            }}</label>
-            <div class="flex items-center space-x-2">
-              <input
-                v-model="settings.restaurant.openTime"
-                type="time"
-                class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              />
-              <span class="text-gray-500">{{ t("settings.general.to") }}</span>
-              <input
-                v-model="settings.restaurant.closeTime"
-                type="time"
-                class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              />
-            </div>
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">{{
-              t("settings.general.timezone")
-            }}</label>
-            <!-- Honoured again as of #329: the choice here is stored on
-                 `restaurants.timezone` and every business-day bucket derives
-                 its SQL offset from it. Only fixed-offset zones are listed --
-                 SQLite takes a constant date modifier, so a zone whose offset
-                 moves twice a year would bucket half its year into the wrong
-                 day, which is why the two US entries are gone. -->
-            <select
-              v-model="settings.restaurant.timezone"
-              data-testid="settings-timezone"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            >
-              <option value="Asia/Taipei">
-                {{ t("settings.general.timezones.taiwan") }}
-              </option>
-              <option value="Asia/Kuala_Lumpur">
-                {{ t("settings.general.timezones.malaysia") }}
-              </option>
-              <option value="Asia/Singapore">
-                {{ t("settings.general.timezones.singapore") }}
-              </option>
-              <option value="Asia/Shanghai">
-                {{ t("settings.general.timezones.china") }}
-              </option>
-              <option value="Asia/Tokyo">
-                {{ t("settings.general.timezones.japan") }}
-              </option>
-              <option value="Asia/Ho_Chi_Minh">
-                {{ t("settings.general.timezones.vietnam") }}
-              </option>
-              <option value="Asia/Jakarta">
-                {{ t("settings.general.timezones.indonesia") }}
-              </option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <!-- 系統偏好 -->
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
-        <h3 class="text-lg font-semibold text-gray-900 mb-4">
-          {{ t("settings.general.systemPreferences") }}
-        </h3>
-        <div class="space-y-4">
-          <div class="ui-toolbar flex items-center justify-between">
-            <div>
-              <label class="text-sm font-medium text-gray-900">{{
-                t("settings.general.language")
-              }}</label>
-              <p class="text-sm text-gray-500">
-                {{ t("settings.general.languageDesc") }}
-              </p>
-            </div>
-            <select
-              v-model="settings.system.language"
-              class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            >
-              <option value="zh-TW">繁體中文</option>
-              <option value="zh-CN">简体中文</option>
-              <option value="en-US">English</option>
-              <option value="ja-JP">日本語</option>
-              <option value="vi-VN">Tiếng Việt</option>
-              <option value="id-ID">Bahasa Indonesia</option>
-            </select>
-          </div>
-
-          <div class="ui-toolbar flex items-center justify-between">
-            <div>
-              <label class="text-sm font-medium text-gray-900">{{
-                t("settings.general.currency")
-              }}</label>
-              <p class="text-sm text-gray-500">
-                {{ t("settings.general.currencyDesc") }}
-              </p>
-            </div>
-            <select
-              v-model="settings.system.currency"
-              data-testid="settings-currency"
-              class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            >
-              <option value="MYR">
-                {{ t("settings.general.currencies.myr") }}
-              </option>
-              <option value="TWD">
-                {{ t("settings.general.currencies.twd") }}
-              </option>
-              <option value="VND">
-                {{ t("settings.general.currencies.vnd") }}
-              </option>
-            </select>
-          </div>
-
-          <div class="ui-toolbar flex items-center justify-between">
-            <div>
-              <label class="text-sm font-medium text-gray-900">{{
-                t("settings.general.autoLogout")
-              }}</label>
-              <p class="text-sm text-gray-500">
-                {{ t("settings.general.autoLogoutDesc") }}
-              </p>
-            </div>
-            <select
-              v-model.number="settings.system.autoLogoutMinutes"
-              class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            >
-              <option value="30">{{ t("settings.general.minutes30") }}</option>
-              <option value="60">{{ t("settings.general.hour1") }}</option>
-              <option value="120">{{ t("settings.general.hours2") }}</option>
-              <option value="240">{{ t("settings.general.hours4") }}</option>
-              <option value="0">{{ t("settings.general.neverLogout") }}</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <StaffLoginLinkCard
-        v-if="authStore.user?.role === UserRole.OWNER && authStore.restaurantId"
-        :restaurant-id="authStore.restaurantId"
-        :login-slug="staffLoginSlug"
-        @saved="(slug) => (staffLoginSlug = slug)"
-      />
-    </div>
-
-    <!-- 市場 / 商圈 -->
-    <div v-show="activeTab === 'markets'" class="space-y-8">
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
+      <div class="min-w-0">
         <div
-          class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+          v-if="loadState === 'loading' && isFormTab"
+          class="ui-panel space-y-4 p-4 sm:p-6"
+          aria-busy="true"
         >
-          <div>
-            <h3 class="text-lg font-semibold text-gray-900">
-              {{ t("settings.markets.readinessTitle") }}
-            </h3>
-            <p class="mt-1 text-sm text-gray-500">
-              {{ t("settings.markets.readinessSubtitle") }}
-            </p>
-          </div>
-          <div class="text-left sm:text-right">
-            <div class="text-2xl font-semibold text-gray-900">
-              {{ marketplaceReadiness.score }}%
-            </div>
-            <div
-              class="text-sm"
-              :class="
-                marketplaceReadiness.ready ? 'text-green-700' : 'text-amber-700'
-              "
-            >
-              {{
-                marketplaceReadiness.ready
-                  ? t("settings.markets.ready")
-                  : t("settings.markets.notReady")
-              }}
-            </div>
-          </div>
+          <div v-for="i in 5" :key="i" class="ui-skeleton h-11" />
+        </div>
+        <LoadError
+          v-else-if="loadState === 'error' && isFormTab"
+          class="ui-panel"
+          data-testid="settings-load-error"
+          :title="t('settings.loadFailed')"
+          @retry="loadSettings"
+        />
+
+        <div v-show="activeTab === 'security'" class="ui-page mb-6">
+          <ChangePasswordCard />
+          <SignInMethodsCard v-if="authStore.user?.role === UserRole.OWNER" />
         </div>
 
-        <div class="mt-5 grid gap-3 md:grid-cols-2">
-          <div
-            v-for="issue in marketplaceReadinessItems"
-            :key="issue.key"
-            class="rounded-lg border px-4 py-3"
-            :class="
-              issue.done
-                ? 'border-green-200 bg-green-50'
-                : issue.severity === 'required'
-                  ? 'border-amber-200 bg-amber-50'
-                  : 'border-gray-200 bg-gray-50'
-            "
-          >
-            <div class="ui-toolbar flex items-start justify-between gap-3">
-              <div>
-                <div class="font-medium text-gray-900">
-                  {{ t(`settings.markets.readiness.${issue.key}.title`) }}
+        <!-- One form across four sections: it keeps what was typed while the
+             owner moves between them, and one button saves it all. -->
+        <div
+          v-show="loadState === 'ready' && isFormTab"
+          class="ui-page"
+          :class="{ 'mb-6': activeTab === 'general' }"
+        >
+          <div v-show="activeTab === 'general'" class="ui-page">
+            <section class="ui-panel space-y-4 p-4 sm:p-6">
+              <h2 class="text-base font-semibold">
+                {{ t("settings.general.restaurantInfo") }}
+              </h2>
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label class="label" for="settings-name">
+                    {{ t("settings.general.restaurantName") }}
+                  </label>
+                  <input
+                    id="settings-name"
+                    v-model="settings.restaurant.name"
+                    data-testid="settings-restaurant-name"
+                    type="text"
+                    class="w-full"
+                  />
                 </div>
-                <p class="mt-1 text-sm text-gray-600">
-                  {{ t(`settings.markets.readiness.${issue.key}.description`) }}
+                <div>
+                  <label class="label" for="settings-phone">
+                    {{ t("settings.general.contactPhone") }}
+                  </label>
+                  <input
+                    id="settings-phone"
+                    v-model="settings.restaurant.phone"
+                    type="tel"
+                    class="w-full"
+                  />
+                </div>
+              </div>
+              <div>
+                <label class="label" for="settings-address">
+                  {{ t("settings.general.restaurantAddress") }}
+                </label>
+                <textarea
+                  id="settings-address"
+                  v-model="settings.restaurant.address"
+                  rows="2"
+                  :placeholder="
+                    t('settings.general.restaurantAddressPlaceholder')
+                  "
+                  class="w-full"
+                />
+                <p
+                  v-if="hasTemporaryAddress"
+                  class="mt-1 text-xs text-ios-orange"
+                >
+                  {{ t("settings.general.onboardingPlaceholderHint") }}
                 </p>
               </div>
-              <span
-                class="shrink-0 rounded-full px-2.5 py-1 text-xs font-medium"
-                :class="
-                  issue.done
-                    ? 'bg-green-100 text-green-700'
-                    : issue.severity === 'required'
-                      ? 'bg-amber-100 text-amber-800'
-                      : 'bg-gray-200 text-gray-700'
-                "
-              >
-                {{
-                  issue.done
-                    ? t("settings.markets.completed")
-                    : issue.severity === "required"
-                      ? t("settings.markets.required")
-                      : t("settings.markets.recommended")
-                }}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
-        <div
-          class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <div>
-            <h3 class="text-lg font-semibold text-gray-900">
-              {{ t("settings.markets.title") }}
-            </h3>
-            <p class="mt-1 text-sm text-gray-500">
-              {{ t("settings.markets.subtitle") }}
-            </p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <RouterLink
-              :to="{ name: 'MarketOpenReport' }"
-              class="rounded-full px-3 py-2 text-sm font-medium text-ios-blue-deep hover:bg-ios-bg"
-            >
-              {{ t("dashboard.marketOpenToday.report") }}
-            </RouterLink>
-            <button
-              type="button"
-              class="px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors disabled:opacity-50"
-              :disabled="isLoadingMarkets"
-              @click="loadMarketSettings"
-            >
-              {{ t("settings.markets.refresh") }}
-            </button>
-          </div>
-        </div>
-
-        <div class="mt-6">
-          <div v-if="isLoadingMarkets" class="py-8 text-sm text-gray-500">
-            {{ t("settings.markets.loading") }}
-          </div>
-          <div
-            v-else-if="marketMemberships.length === 0"
-            class="rounded-lg border border-dashed border-gray-300 p-6 text-sm text-gray-500"
-          >
-            {{ t("settings.markets.empty") }}
-          </div>
-          <div v-else class="overflow-hidden rounded-lg border border-gray-200">
-            <table class="min-w-full divide-y divide-gray-200">
-              <thead class="bg-gray-50">
-                <tr>
-                  <th
-                    class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500"
-                  >
-                    {{ t("settings.markets.market") }}
-                  </th>
-                  <th
-                    class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500"
-                  >
-                    {{ t("settings.markets.area") }}
-                  </th>
-                  <th
-                    class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500"
-                  >
-                    {{ t("settings.markets.stall") }}
-                  </th>
-                  <th
-                    class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500"
-                  >
-                    {{ t("settings.markets.primary") }}
-                  </th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-gray-200 bg-white">
-                <tr
-                  v-for="membership in marketMemberships"
-                  :key="membership.id"
-                >
-                  <td class="px-4 py-3">
-                    <div class="font-medium text-gray-900">
-                      {{ membership.market.name }}
-                    </div>
-                    <div class="text-xs text-gray-500">
-                      /{{ membership.market.slug }}
-                    </div>
-                  </td>
-                  <td class="px-4 py-3 text-sm text-gray-700">
-                    {{ membership.market.city }} ·
-                    {{ membership.market.district }}
-                  </td>
-                  <td class="px-4 py-3 text-sm text-gray-700">
-                    {{
-                      formatMarketMembershipLocation(
-                        membership,
-                        t("settings.markets.notSet"),
-                      )
-                    }}
-                  </td>
-                  <td class="px-4 py-3 text-sm text-gray-700">
-                    {{
-                      membership.isPrimary
-                        ? t("settings.markets.yes")
-                        : t("settings.markets.no")
-                    }}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
-        <h3 class="text-lg font-semibold text-gray-900">
-          {{ t("settings.markets.requestsTitle") }}
-        </h3>
-        <p class="mt-1 text-sm text-gray-500">
-          {{ t("settings.markets.requestsSubtitle") }}
-        </p>
-
-        <div class="mt-6">
-          <div v-if="isLoadingMarkets" class="py-8 text-sm text-gray-500">
-            {{ t("settings.markets.loading") }}
-          </div>
-          <div
-            v-else-if="marketJoinRequests.length === 0"
-            class="rounded-lg border border-dashed border-gray-300 p-6 text-sm text-gray-500"
-          >
-            {{ t("settings.markets.noRequests") }}
-          </div>
-          <div v-else class="space-y-3">
-            <div
-              v-for="request in marketJoinRequests"
-              :key="request.id"
-              class="rounded-lg border border-gray-200 p-4"
-            >
-              <div
-                class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
-              >
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <div class="font-medium text-gray-900">
-                    {{ request.market.name }}
-                  </div>
-                  <div class="mt-1 text-sm text-gray-500">
-                    {{ request.market.city }} · {{ request.market.district }}
-                  </div>
+                  <label class="label" for="settings-city">
+                    {{ t("settings.general.city") }}
+                  </label>
+                  <input
+                    id="settings-city"
+                    v-model="settings.restaurant.city"
+                    data-testid="settings-city"
+                    type="text"
+                    maxlength="50"
+                    :placeholder="t('settings.general.cityPlaceholder')"
+                    class="w-full"
+                  />
+                </div>
+                <div>
+                  <label class="label" for="settings-district">
+                    {{ t("settings.general.district") }}
+                  </label>
+                  <input
+                    id="settings-district"
+                    v-model="settings.restaurant.district"
+                    data-testid="settings-district"
+                    type="text"
+                    maxlength="50"
+                    required
+                    :aria-invalid="!settings.restaurant.district.trim()"
+                    :aria-describedby="
+                      !settings.restaurant.district.trim()
+                        ? 'settings-district-error'
+                        : undefined
+                    "
+                    :placeholder="t('settings.general.districtPlaceholder')"
+                    class="w-full"
+                  />
                   <p
-                    v-if="request.message"
-                    class="mt-2 text-sm leading-6 text-gray-600"
+                    v-if="!settings.restaurant.district.trim()"
+                    id="settings-district-error"
+                    class="ui-field-error"
                   >
-                    {{ request.message }}
+                    {{ t("settings.general.districtRequired") }}
+                  </p>
+                  <p
+                    v-else-if="hasTemporaryDistrict"
+                    class="mt-1 text-xs text-ios-orange"
+                  >
+                    {{ t("settings.general.onboardingPlaceholderHint") }}
                   </p>
                 </div>
-                <span
-                  class="inline-flex w-fit rounded-full px-2.5 py-1 text-xs font-medium"
-                  :class="marketJoinRequestStatusClass(request.status)"
-                >
-                  {{ t(`settings.markets.requestStatus.${request.status}`) }}
-                </span>
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
-        <h3 class="text-lg font-semibold text-gray-900">
-          {{ t("settings.markets.requestTitle") }}
-        </h3>
-        <p class="mt-1 text-sm text-gray-500">
-          {{ t("settings.markets.requestSubtitle") }}
-        </p>
-
-        <div class="mt-5 grid gap-4">
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">
-              {{ t("settings.markets.selectMarket") }}
-            </label>
-            <input
-              v-model="marketJoinSearchQuery"
-              type="search"
-              data-testid="market-join-search"
-              class="mb-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              :placeholder="t('settings.markets.searchPlaceholder')"
-            />
-            <select
-              v-model="marketJoinForm.marketId"
-              data-testid="market-join-select"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            >
-              <option value="">
-                {{ t("settings.markets.selectPlaceholder") }}
-              </option>
-              <option
-                v-for="market in joinableMarketOptions"
-                :key="market.id"
-                :value="market.id"
-              >
-                {{ market.name }} · {{ market.city }} {{ market.district }}
-              </option>
-            </select>
-            <p
-              v-if="joinableMarketOptions.length === 0"
-              data-testid="market-join-empty-options"
-              class="mt-2 text-sm text-gray-500"
-            >
-              {{ t("settings.markets.noMatchingMarkets") }}
-            </p>
-            <div
-              v-if="selectedMarketReadiness"
-              class="mt-3 rounded-lg border p-3 text-sm"
-              :class="
-                selectedMarketReadiness.ready
-                  ? 'border-green-200 bg-green-50 text-green-800'
-                  : 'border-amber-200 bg-amber-50 text-amber-900'
-              "
-            >
-              <div class="ui-toolbar flex items-center justify-between gap-3">
-                <span class="font-medium">
-                  {{ selectedMarketReadinessSummary.text }}
-                </span>
-                <span class="text-xs">
-                  {{ selectedMarketReadiness.completedCount }}/{{
-                    selectedMarketReadiness.totalCount
-                  }}
-                </span>
-              </div>
-              <div
-                v-if="selectedMarketReadiness.issues.length > 0"
-                class="mt-2 flex flex-wrap gap-2"
-              >
-                <span
-                  v-for="issue in selectedMarketReadiness.issues"
-                  :key="issue.key"
-                  class="rounded-full bg-white/80 px-2 py-0.5 text-xs"
-                >
-                  {{ publicReadinessIssueLabel(issue.key) }}
-                </span>
-              </div>
-              <div class="mt-2 flex flex-wrap gap-3 text-xs">
-                <span>
-                  商品
-                  {{
-                    selectedMarket?.catalogCoverage?.searchableProductCount ?? 0
-                  }}
-                </span>
-                <span>
-                  服務
-                  {{ selectedMarket?.catalogCoverage?.publicServiceCount ?? 0 }}
-                </span>
-              </div>
-            </div>
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">
-              {{ t("settings.markets.message") }}
-            </label>
-            <textarea
-              v-model="marketJoinForm.message"
-              data-testid="market-join-message"
-              rows="3"
-              maxlength="500"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              :placeholder="t('settings.markets.messagePlaceholder')"
-            />
-          </div>
-          <div class="ui-toolbar flex justify-end">
-            <button
-              type="button"
-              data-testid="market-join-submit"
-              class="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              :disabled="isSubmittingMarketRequest || !marketJoinForm.marketId"
-              @click="submitMarketJoinRequest"
-            >
-              {{
-                isSubmittingMarketRequest
-                  ? t("settings.markets.submitting")
-                  : t("settings.markets.submit")
-              }}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 聯絡與 FAQ -->
-    <div v-show="activeTab === 'contact'" class="space-y-8">
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
-        <div class="ui-toolbar flex items-center justify-between gap-3">
-          <div>
-            <h3 class="text-lg font-semibold text-gray-900">
-              {{ t("settings.contact.title") }}
-            </h3>
-            <p class="mt-1 text-sm text-gray-500">
-              {{ t("settings.contact.subtitle") }}
-            </p>
-          </div>
-          <button
-            type="button"
-            class="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50"
-            :disabled="isSavingContactProfile"
-            @click="saveContactProfile"
-          >
-            {{
-              isSavingContactProfile
-                ? t("settings.contact.saving")
-                : t("settings.contact.save")
-            }}
-          </button>
-        </div>
-
-        <div v-if="isLoadingContactProfile" class="mt-6 text-sm text-gray-500">
-          {{ t("settings.contact.loading") }}
-        </div>
-        <div v-else class="mt-6 space-y-6">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div v-for="channel in contactChannelFields" :key="channel.key">
-              <label class="block text-sm font-medium text-gray-700 mb-2">
-                {{ channel.label }}
-              </label>
-              <input
-                v-model="contactProfile.messagingChannels[channel.key]"
-                type="url"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                :placeholder="channel.placeholder"
-              />
-            </div>
-          </div>
-
-          <div>
-            <div class="ui-toolbar flex items-center justify-between gap-3">
-              <h4 class="font-medium text-gray-900">
-                {{ t("settings.contact.faqTitle") }}
-              </h4>
-              <button
-                type="button"
-                class="px-3 py-2 text-sm text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200"
-                @click="addContactFaq"
-              >
-                {{ t("settings.contact.addFaq") }}
-              </button>
-            </div>
-
-            <div
-              v-if="contactProfile.faqs.length === 0"
-              class="mt-4 rounded-lg border border-dashed border-gray-300 p-5 text-sm text-gray-500"
-            >
-              {{ t("settings.contact.emptyFaq") }}
-            </div>
-            <div v-else class="mt-4 space-y-4">
-              <div
-                v-for="(faq, index) in contactProfile.faqs"
-                :key="faq.localId"
-                class="rounded-lg border border-gray-200 p-4"
-              >
-                <div class="ui-toolbar flex justify-end">
-                  <button
-                    type="button"
-                    class="text-sm text-red-700 hover:text-red-700"
-                    @click="removeContactFaq(index)"
-                  >
-                    {{ t("settings.contact.removeFaq") }}
-                  </button>
+              <fieldset>
+                <legend class="label">
+                  {{ t("settings.general.businessHours") }}
+                </legend>
+                <div class="flex items-center gap-2">
+                  <input
+                    v-model="settings.restaurant.openTime"
+                    type="time"
+                    class="min-w-0"
+                    :aria-label="t('settings.general.openTime')"
+                  />
+                  <span class="text-sm text-ios-secondary">
+                    {{ t("settings.general.to") }}
+                  </span>
+                  <input
+                    v-model="settings.restaurant.closeTime"
+                    type="time"
+                    class="min-w-0"
+                    :aria-label="t('settings.general.closeTime')"
+                  />
                 </div>
-                <div class="mt-3 grid grid-cols-1 gap-4 md:grid-cols-4">
-                  <div class="md:col-span-3">
-                    <label class="block text-sm font-medium text-gray-700 mb-2">
-                      {{ t("settings.contact.question") }}
-                    </label>
-                    <input
-                      v-model="faq.question"
-                      type="text"
-                      maxlength="200"
-                      class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    />
-                  </div>
+              </fieldset>
+              <div>
+                <label class="label" for="settings-timezone">
+                  {{ t("settings.general.timezone") }}
+                </label>
+                <!-- Honoured again as of #329: the choice here is stored on
+                     `restaurants.timezone` and every business-day bucket
+                     derives its SQL offset from it. Only fixed-offset zones
+                     are listed -- SQLite takes a constant date modifier, so a
+                     zone whose offset moves twice a year would bucket half its
+                     year into the wrong day. -->
+                <select
+                  id="settings-timezone"
+                  v-model="settings.restaurant.timezone"
+                  data-testid="settings-timezone"
+                  class="w-full"
+                >
+                  <option
+                    v-for="(key, zone) in TIMEZONES"
+                    :key="zone"
+                    :value="zone"
+                  >
+                    {{ t(`settings.general.timezones.${key}`) }}
+                  </option>
+                </select>
+              </div>
+            </section>
+
+            <section class="ui-panel space-y-4 p-4 sm:p-6">
+              <h2 class="text-base font-semibold">
+                {{ t("settings.general.systemPreferences") }}
+              </h2>
+              <div>
+                <label class="label" for="settings-language">
+                  {{ t("settings.general.language") }}
+                </label>
+                <select
+                  id="settings-language"
+                  v-model="settings.system.language"
+                  class="w-full"
+                >
+                  <option
+                    v-for="(name, code) in LANGUAGES"
+                    :key="code"
+                    :value="code"
+                  >
+                    {{ name }}
+                  </option>
+                </select>
+                <p class="mt-1 text-xs text-ios-secondary">
+                  {{ t("settings.general.languageDesc") }}
+                </p>
+              </div>
+              <div>
+                <label class="label" for="settings-currency">
+                  {{ t("settings.general.currency") }}
+                </label>
+                <select
+                  id="settings-currency"
+                  v-model="settings.system.currency"
+                  data-testid="settings-currency"
+                  class="w-full"
+                >
+                  <option
+                    v-for="code in ['MYR', 'TWD', 'VND']"
+                    :key="code"
+                    :value="code"
+                  >
+                    {{ t(`settings.general.currencies.${code.toLowerCase()}`) }}
+                  </option>
+                </select>
+                <p class="mt-1 text-xs text-ios-secondary">
+                  {{ t("settings.general.currencyDesc") }}
+                </p>
+              </div>
+              <div>
+                <label class="label" for="settings-logout">
+                  {{ t("settings.general.autoLogout") }}
+                </label>
+                <select
+                  id="settings-logout"
+                  v-model.number="settings.system.autoLogoutMinutes"
+                  class="w-full"
+                >
+                  <option
+                    v-for="(key, minutes) in LOGOUT_OPTIONS"
+                    :key="minutes"
+                    :value="Number(minutes)"
+                  >
+                    {{ t(`settings.general.${key}`) }}
+                  </option>
+                </select>
+                <p class="mt-1 text-xs text-ios-secondary">
+                  {{ t("settings.general.autoLogoutDesc") }}
+                </p>
+              </div>
+            </section>
+          </div>
+          <div v-show="activeTab === 'orders'" class="ui-page">
+            <section class="ui-panel p-4 sm:p-6">
+              <h2 class="text-base font-semibold">
+                {{ t("settings.orders.title") }}
+              </h2>
+
+              <div class="mt-1 divide-y divide-ios-separator">
+                <SettingSwitch
+                  v-model="settings.orders.acceptGuestOrders"
+                  :label="t('settings.orders.acceptGuestOrders')"
+                  :hint="t('settings.orders.acceptGuestOrdersDesc')"
+                  data-testid="settings-accept-guest-orders"
+                />
+                <SettingSwitch
+                  v-model="settings.orders.autoConfirm"
+                  :label="t('settings.orders.autoConfirm')"
+                  :hint="t('settings.orders.autoConfirmDesc')"
+                  data-testid="settings-auto-confirm"
+                />
+                <SettingSwitch
+                  v-model="settings.orders.preparationTimeAlert"
+                  :label="t('settings.orders.prepTimeAlert')"
+                  :hint="t('settings.orders.prepTimeAlertDesc')"
+                />
+                <div class="space-y-4 py-4">
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">
-                      {{ t("settings.contact.displayOrder") }}
+                    <label class="label" for="settings-default-prep">
+                      {{ t("settings.orders.defaultPrepTime") }}
                     </label>
+                    <div class="flex items-center gap-2">
+                      <input
+                        id="settings-default-prep"
+                        v-model.number="settings.orders.defaultPreparationTime"
+                        type="number"
+                        min="5"
+                        max="60"
+                        class="w-28"
+                      />
+                    </div>
+                  </div>
+                </div>
+                <SettingSwitch
+                  v-model="settings.orders.minimumOrderEnabled"
+                  :label="t('settings.orders.enableMinOrder')"
+                  :hint="t('settings.orders.enableMinOrderDesc')"
+                  data-testid="settings-min-order-enabled"
+                />
+                <div v-show="settings.orders.minimumOrderEnabled" class="py-4">
+                  <label class="label" for="settings-min-order">
+                    {{ t("settings.orders.minOrderAmount") }} ({{
+                      settings.system.currency
+                    }})
+                  </label>
+                  <div class="flex items-center gap-2">
+                    <span
+                      class="text-sm text-ios-secondary"
+                      data-testid="settings-min-order-currency"
+                      >{{ formCurrencySymbol }}</span
+                    >
                     <input
-                      v-model.number="faq.displayOrder"
+                      id="settings-min-order"
+                      v-model.number="settings.orders.minimumOrderAmount"
+                      data-testid="settings-min-order-amount"
                       type="number"
                       min="0"
-                      max="1000"
-                      class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      :step="formCurrencyStep"
+                      class="w-32"
+                      :placeholder="formCurrencyPlaceholder"
                     />
                   </div>
-                  <div class="md:col-span-4">
-                    <label class="block text-sm font-medium text-gray-700 mb-2">
-                      {{ t("settings.contact.answer") }}
+                  <p class="mt-1 text-xs text-ios-secondary">
+                    {{ t("settings.orders.minOrderHint") }}
+                    {{ t("settings.orders.minOrderWarning") }}
+                  </p>
+                </div>
+                <div class="grid grid-cols-1 gap-4 py-4 sm:grid-cols-2">
+                  <div>
+                    <label class="label" for="settings-tax">
+                      {{ t("settings.orders.taxRate") }}
                     </label>
-                    <textarea
-                      v-model="faq.answer"
-                      rows="3"
-                      maxlength="1000"
-                      class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    />
+                    <div class="flex items-center gap-2">
+                      <input
+                        id="settings-tax"
+                        v-model.number="settings.orders.taxRatePercent"
+                        data-testid="settings-tax-rate"
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.1"
+                        class="w-28"
+                      />
+                      <span class="text-sm text-ios-secondary">%</span>
+                    </div>
+                    <p class="mt-1 text-xs text-ios-secondary">
+                      {{ t("settings.orders.taxRateHint") }}
+                    </p>
                   </div>
-                  <div class="md:col-span-3">
-                    <label class="block text-sm font-medium text-gray-700 mb-2">
-                      {{ t("settings.contact.keywords") }}
+                  <div>
+                    <label class="label" for="settings-service-charge">
+                      {{ t("settings.orders.serviceChargeRate") }}
                     </label>
-                    <input
-                      v-model="faq.keywordsText"
-                      type="text"
-                      class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                      :placeholder="t('settings.contact.keywordsPlaceholder')"
-                    />
+                    <div class="flex items-center gap-2">
+                      <input
+                        id="settings-service-charge"
+                        v-model.number="
+                          settings.orders.serviceChargeRatePercent
+                        "
+                        data-testid="settings-service-charge-rate"
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.1"
+                        class="w-28"
+                      />
+                      <span class="text-sm text-ios-secondary">%</span>
+                    </div>
+                    <p class="mt-1 text-xs text-ios-secondary">
+                      {{ t("settings.orders.serviceChargeHint") }}
+                    </p>
                   </div>
-                  <label class="flex items-center gap-2 pt-7 text-sm">
-                    <input
-                      v-model="faq.isActive"
-                      type="checkbox"
-                      class="rounded border-gray-300 text-blue-700 focus:ring-blue-500"
-                    />
-                    {{ t("settings.contact.active") }}
+                </div>
+                <div class="pt-4">
+                  <label class="label" for="settings-retention">
+                    {{ t("settings.orders.retentionDays") }}
                   </label>
+                  <select
+                    id="settings-retention"
+                    v-model.number="settings.orders.retentionDays"
+                    class="w-48"
+                  >
+                    <option value="30">30 {{ t("settings.days") }}</option>
+                    <option value="90">90 {{ t("settings.days") }}</option>
+                    <option value="180">180 {{ t("settings.days") }}</option>
+                    <option value="365">1 {{ t("settings.year") }}</option>
+                  </select>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div
-        ref="serviceItemsSection"
-        data-testid="settings-service-items-section"
-        class="space-y-6"
-      >
-        <RestaurantServiceItemsManager
-          :restaurant-id="authStore.restaurantId"
-          :is-market-service-gap-context="isMarketServiceGapContext"
-          :market-gap-name="marketServiceGapName"
-          :market-gap-slug="marketServiceGapSlug"
-          :market-gap-area-city="marketServiceGapAreaCity"
-          :market-gap-area-district="marketServiceGapAreaDistrict"
-        />
-        <ServiceBookingSlotsManager :restaurant-id="authStore.restaurantId" />
-      </div>
-    </div>
-
-    <!-- 訂單設定 -->
-    <div v-show="activeTab === 'orders'" class="space-y-8">
-      <!-- 訂單流程 -->
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
-        <h3 class="text-lg font-semibold text-gray-900 mb-4">
-          {{ t("settings.orders.title") }}
-        </h3>
-        <div class="space-y-4">
-          <div class="ui-toolbar flex items-center justify-between">
-            <div>
-              <label class="text-sm font-medium text-gray-900">{{
-                t("settings.orders.acceptGuestOrders")
-              }}</label>
-              <p class="text-sm text-gray-500">
-                {{ t("settings.orders.acceptGuestOrdersDesc") }}
+            </section>
+            <section class="ui-panel p-4 sm:p-6">
+              <h2 class="text-base font-semibold">
+                {{ t("settings.delivery.title") }}
+              </h2>
+              <p class="mt-1 text-sm text-ios-secondary">
+                {{ t("settings.delivery.subtitle") }}
               </p>
-            </div>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input
-                v-model="settings.orders.acceptGuestOrders"
-                type="checkbox"
-                class="sr-only peer"
-              />
-              <div
-                class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"
-              />
-            </label>
-          </div>
-
-          <div class="ui-toolbar flex items-center justify-between">
-            <div>
-              <label class="text-sm font-medium text-gray-900">{{
-                t("settings.orders.autoConfirm")
-              }}</label>
-              <p class="text-sm text-gray-500">
-                {{ t("settings.orders.autoConfirmDesc") }}
-              </p>
-            </div>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input
-                v-model="settings.orders.autoConfirm"
-                type="checkbox"
-                class="sr-only peer"
-              />
-              <div
-                class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"
-              />
-            </label>
-          </div>
-
-          <div class="ui-toolbar flex items-center justify-between">
-            <div>
-              <label class="text-sm font-medium text-gray-900">{{
-                t("settings.orders.prepTimeAlert")
-              }}</label>
-              <p class="text-sm text-gray-500">
-                {{ t("settings.orders.prepTimeAlertDesc") }}
-              </p>
-            </div>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input
-                v-model="settings.orders.preparationTimeAlert"
-                type="checkbox"
-                class="sr-only peer"
-              />
-              <div
-                class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"
-              />
-            </label>
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">{{
-              t("settings.orders.defaultPrepTime")
-            }}</label>
-            <input
-              v-model.number="settings.orders.defaultPreparationTime"
-              type="number"
-              min="5"
-              max="60"
-              class="w-32 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-          </div>
-
-          <!-- 最低消費設定 -->
-          <div class="border-t border-gray-200 pt-4">
-            <div class="ui-toolbar flex items-center justify-between mb-4">
-              <div>
-                <label class="text-sm font-medium text-gray-900">{{
-                  t("settings.orders.enableMinOrder")
-                }}</label>
-                <p class="text-sm text-gray-500">
-                  {{ t("settings.orders.enableMinOrderDesc") }}
-                </p>
-              </div>
-              <label class="relative inline-flex items-center cursor-pointer">
-                <input
-                  v-model="settings.orders.minimumOrderEnabled"
-                  type="checkbox"
-                  class="sr-only peer"
+              <div class="mt-1 divide-y divide-ios-separator">
+                <SettingSwitch
+                  v-model="deliverySettings.enableDineIn"
+                  :label="t('settings.delivery.enableDineIn')"
+                  :hint="t('settings.delivery.enableDineInDesc')"
                 />
+                <SettingSwitch
+                  v-model="deliverySettings.enableTakeaway"
+                  :label="t('settings.delivery.enableTakeaway')"
+                  :hint="t('settings.delivery.enableTakeawayDesc')"
+                />
+                <SettingSwitch
+                  v-model="deliverySettings.enableDelivery"
+                  :label="t('settings.delivery.enableDelivery')"
+                  :hint="t('settings.delivery.enableDeliveryDesc')"
+                />
+                <div class="py-4">
+                  <label class="label" for="settings-delivery-fee">
+                    {{ t("settings.delivery.deliveryFee") }}
+                  </label>
+                  <div class="flex items-center gap-2">
+                    <span
+                      class="text-sm text-ios-secondary"
+                      data-testid="settings-delivery-fee-currency"
+                      >{{ formCurrencySymbol }}</span
+                    >
+                    <input
+                      id="settings-delivery-fee"
+                      v-model.number="deliverySettings.deliveryFee"
+                      data-testid="settings-delivery-fee"
+                      type="number"
+                      min="0"
+                      :step="formCurrencyStep"
+                      :placeholder="formCurrencyPlaceholder"
+                      class="w-32"
+                    />
+                  </div>
+                  <p class="mt-1 text-xs text-ios-secondary">
+                    {{ t("settings.delivery.freeDeliveryHint") }}
+                  </p>
+                </div>
                 <div
-                  class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"
-                />
-              </label>
-            </div>
+                  class="pt-4"
+                  role="group"
+                  aria-labelledby="settings-prep-label"
+                >
+                  <p id="settings-prep-label" class="label">
+                    {{ t("settings.delivery.estimatedPrepTime") }}
+                  </p>
+                  <div class="flex items-center gap-2">
+                    <input
+                      v-model.number="deliverySettings.estimatedPrepTimeMin"
+                      type="number"
+                      min="1"
+                      max="120"
+                      class="w-20"
+                      :aria-label="t('settings.delivery.prepMin')"
+                    />
+                    <span class="text-sm text-ios-secondary">~</span>
+                    <input
+                      v-model.number="deliverySettings.estimatedPrepTimeMax"
+                      type="number"
+                      min="1"
+                      max="120"
+                      class="w-20"
+                      :aria-label="t('settings.delivery.prepMax')"
+                    />
+                    <span class="text-sm text-ios-secondary">
+                      {{ t("settings.minutes") }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </section>
+            <section class="ui-panel p-4 sm:p-6">
+              <h2 class="text-base font-semibold">
+                {{ t("settings.tables.title") }}
+              </h2>
 
-            <div v-if="settings.orders.minimumOrderEnabled" class="space-y-3">
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-2">
-                  {{ t("settings.orders.minOrderAmount") }} ({{
-                    settings.system.currency
-                  }})
-                </label>
-                <div class="flex items-center space-x-2">
-                  <span
-                    class="text-gray-500"
-                    data-testid="settings-min-order-currency"
-                    >{{ formCurrencySymbol }}</span
-                  >
+              <div class="mt-1 divide-y divide-ios-separator">
+                <div class="py-4">
+                  <label class="label" for="settings-table-prefix">
+                    {{ t("settings.tables.prefix") }}
+                  </label>
                   <input
-                    v-model.number="settings.orders.minimumOrderAmount"
-                    data-testid="settings-min-order-amount"
-                    type="number"
+                    id="settings-table-prefix"
+                    v-model="settings.tables.prefix"
+                    type="text"
+                    maxlength="5"
+                    class="w-28"
+                    placeholder="T"
+                  />
+                </div>
+                <SettingSwitch
+                  v-model="settings.tables.autoClean"
+                  :label="t('settings.tables.autoClean')"
+                  :hint="t('settings.tables.autoCleanDesc')"
+                />
+                <div class="pt-4">
+                  <div>
+                    <label class="label" for="settings-clean-delay">
+                      {{ t("settings.tables.cleanDelay") }}
+                    </label>
+                    <div class="flex items-center gap-2">
+                      <input
+                        id="settings-clean-delay"
+                        v-model.number="settings.tables.cleanDelay"
+                        type="number"
+                        min="0"
+                        max="30"
+                        class="w-28"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+          <div v-show="activeTab === 'notifications'" class="ui-page">
+            <section class="ui-panel p-4 sm:p-6">
+              <h2 class="text-base font-semibold">
+                {{ t("settings.notifications.soundTitle") }}
+              </h2>
+
+              <div class="mt-1 divide-y divide-ios-separator">
+                <SettingSwitch
+                  v-model="settings.notifications.sound.enabled"
+                  :label="t('settings.notifications.enableSound')"
+                  :hint="t('settings.notifications.enableSoundDesc')"
+                />
+                <div v-if="settings.notifications.sound.enabled" class="py-4">
+                  <label class="label" for="settings-volume">
+                    {{ t("settings.notifications.volume") }}
+                    <span class="text-ios-secondary">
+                      {{ settings.notifications.sound.volume }}%
+                    </span>
+                  </label>
+                  <input
+                    id="settings-volume"
+                    v-model.number="settings.notifications.sound.volume"
+                    type="range"
                     min="0"
-                    :step="formCurrencyStep"
-                    class="w-32 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    :placeholder="formCurrencyPlaceholder"
+                    max="100"
+                    class="w-full"
                   />
                 </div>
-                <p class="text-xs text-gray-500 mt-1">
-                  {{ t("settings.orders.minOrderHint") }}
-                </p>
-              </div>
-
-              <div class="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                <div class="flex items-start space-x-2">
-                  <svg
-                    class="w-5 h-5 text-blue-700 mt-0.5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                    />
-                  </svg>
+                <div class="grid grid-cols-1 gap-4 pt-4 sm:grid-cols-2">
                   <div>
-                    <p class="text-sm font-medium text-blue-800">
-                      {{ t("settings.orders.reminder") }}
-                    </p>
-                    <p class="text-sm text-blue-700">
-                      {{ t("settings.orders.minOrderWarning") }}
-                    </p>
+                    <label class="label" for="settings-sound-new">
+                      {{ t("settings.notifications.newOrderSound") }}
+                    </label>
+                    <select
+                      id="settings-sound-new"
+                      v-model="settings.notifications.sound.newOrder"
+                      class="w-full"
+                    >
+                      <option
+                        v-for="sound in [
+                          'bell',
+                          'chime',
+                          'notification',
+                          'custom',
+                        ]"
+                        :key="sound"
+                        :value="sound"
+                      >
+                        {{ t(`settings.notifications.sounds.${sound}`) }}
+                      </option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="label" for="settings-sound-done">
+                      {{ t("settings.notifications.completeSound") }}
+                    </label>
+                    <select
+                      id="settings-sound-done"
+                      v-model="settings.notifications.sound.complete"
+                      class="w-full"
+                    >
+                      <option
+                        v-for="sound in ['success', 'ding', 'chime', 'custom']"
+                        :key="sound"
+                        :value="sound"
+                      >
+                        {{ t(`settings.notifications.sounds.${sound}`) }}
+                      </option>
+                    </select>
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
+            </section>
+            <section class="ui-panel p-4 sm:p-6">
+              <h2 class="text-base font-semibold">
+                {{ t("settings.notifications.desktopTitle") }}
+              </h2>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">
-                {{ t("settings.orders.taxRate") }}
-              </label>
-              <div class="flex items-center space-x-2">
-                <input
-                  v-model.number="settings.orders.taxRatePercent"
-                  data-testid="settings-tax-rate"
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.1"
-                  class="w-28 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="0"
+              <div class="mt-1 divide-y divide-ios-separator">
+                <SettingSwitch
+                  v-model="settings.notifications.desktop.enabled"
+                  :label="t('settings.notifications.enableDesktop')"
+                  :hint="t('settings.notifications.enableDesktopDesc')"
                 />
-                <span class="text-gray-500">%</span>
+                <div v-if="settings.notifications.desktop.enabled" class="pt-4">
+                  <div>
+                    <label class="label" for="settings-duration">
+                      {{ t("settings.notifications.duration") }}
+                    </label>
+                    <div class="flex items-center gap-2">
+                      <input
+                        id="settings-duration"
+                        v-model.number="settings.notifications.desktop.duration"
+                        type="number"
+                        min="3"
+                        max="30"
+                        class="w-28"
+                      />
+                    </div>
+                  </div>
+                </div>
               </div>
-              <p class="text-xs text-gray-500 mt-1">
-                {{ t("settings.orders.taxRateHint") }}
-              </p>
-            </div>
+            </section>
+          </div>
+          <div v-show="activeTab === 'security'" class="ui-page">
+            <section class="ui-panel p-4 sm:p-6">
+              <h2 class="text-base font-semibold">
+                {{ t("settings.security.passwordTitle") }}
+              </h2>
 
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">
-                {{ t("settings.orders.serviceChargeRate") }}
-              </label>
-              <div class="flex items-center space-x-2">
-                <input
-                  v-model.number="settings.orders.serviceChargeRatePercent"
-                  data-testid="settings-service-charge-rate"
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.1"
-                  class="w-28 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="0"
+              <div class="mt-1 divide-y divide-ios-separator">
+                <div class="py-4">
+                  <div>
+                    <label class="label" for="settings-min-length">
+                      {{ t("settings.security.minLength") }}
+                    </label>
+                    <div class="flex items-center gap-2">
+                      <input
+                        id="settings-min-length"
+                        v-model.number="settings.security.password.minLength"
+                        data-testid="settings-password-min-length"
+                        type="number"
+                        min="6"
+                        max="32"
+                        class="w-28"
+                      />
+                    </div>
+                  </div>
+                </div>
+                <SettingSwitch
+                  v-model="settings.security.password.requireNumbers"
+                  :label="t('settings.security.requireNumbers')"
+                  :hint="t('settings.security.requireNumbersDesc')"
                 />
-                <span class="text-gray-500">%</span>
+                <SettingSwitch
+                  v-model="settings.security.password.requireSymbols"
+                  :label="t('settings.security.requireSymbols')"
+                  :hint="t('settings.security.requireSymbolsDesc')"
+                />
+                <div class="pt-4">
+                  <label class="label" for="settings-expire">
+                    {{ t("settings.security.expireDays") }}
+                  </label>
+                  <select
+                    id="settings-expire"
+                    v-model.number="settings.security.password.expireDays"
+                    class="w-48"
+                  >
+                    <option value="0">
+                      {{ t("settings.security.neverExpire") }}
+                    </option>
+                    <option value="30">30 {{ t("settings.days") }}</option>
+                    <option value="60">60 {{ t("settings.days") }}</option>
+                    <option value="90">90 {{ t("settings.days") }}</option>
+                    <option value="180">180 {{ t("settings.days") }}</option>
+                  </select>
+                </div>
               </div>
-              <p class="text-xs text-gray-500 mt-1">
-                {{ t("settings.orders.serviceChargeHint") }}
-              </p>
-            </div>
+            </section>
+            <section class="ui-panel p-4 sm:p-6">
+              <h2 class="text-base font-semibold">
+                {{ t("settings.security.loginTitle") }}
+              </h2>
+
+              <div class="mt-1 divide-y divide-ios-separator">
+                <div class="grid grid-cols-1 gap-4 py-4 sm:grid-cols-2">
+                  <div>
+                    <label class="label" for="settings-max-attempts">
+                      {{ t("settings.security.maxAttempts") }}
+                    </label>
+                    <div class="flex items-center gap-2">
+                      <input
+                        id="settings-max-attempts"
+                        v-model.number="settings.security.login.maxAttempts"
+                        type="number"
+                        min="3"
+                        max="10"
+                        class="w-28"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label class="label" for="settings-lockout">
+                      {{ t("settings.security.lockoutMinutes") }}
+                    </label>
+                    <div class="flex items-center gap-2">
+                      <input
+                        id="settings-lockout"
+                        v-model.number="settings.security.login.lockoutMinutes"
+                        type="number"
+                        min="5"
+                        max="120"
+                        class="w-28"
+                      />
+                    </div>
+                  </div>
+                </div>
+                <SettingSwitch
+                  v-model="settings.security.login.logActivity"
+                  :label="t('settings.security.logActivity')"
+                  :hint="t('settings.security.logActivityDesc')"
+                />
+              </div>
+            </section>
           </div>
 
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">{{
-              t("settings.orders.retentionDays")
-            }}</label>
-            <select
-              v-model.number="settings.orders.retentionDays"
-              class="w-48 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            >
-              <option value="30">30 {{ t("settings.days") }}</option>
-              <option value="90">90 {{ t("settings.days") }}</option>
-              <option value="180">180 {{ t("settings.days") }}</option>
-              <option value="365">1 {{ t("settings.year") }}</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <!-- 外帶/外送設定 -->
-      <div class="ui-panel bg-white rounded-xl shadow-sm p-6 mb-6">
-        <h3 class="text-lg font-bold text-gray-900 mb-1">
-          {{ t("settings.delivery.title") }}
-        </h3>
-        <p class="text-sm text-gray-500 mb-4">
-          {{ t("settings.delivery.subtitle") }}
-        </p>
-
-        <!-- Enable Dine-in -->
-        <div
-          class="ui-toolbar flex items-center justify-between p-3 bg-gray-50 rounded-lg mb-2"
-        >
-          <div>
-            <div class="font-semibold text-sm">
-              🍽️ {{ t("settings.delivery.enableDineIn") }}
-            </div>
-            <div class="text-xs text-gray-500">
-              {{ t("settings.delivery.enableDineInDesc") }}
-            </div>
-          </div>
-          <label class="relative inline-flex items-center cursor-pointer">
-            <input
-              v-model="deliverySettings.enableDineIn"
-              type="checkbox"
-              class="sr-only peer"
-            />
-            <div
-              class="w-11 h-6 bg-gray-200 peer-focus:ring-2 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-500"
-            ></div>
-          </label>
-        </div>
-
-        <!-- Enable Takeaway -->
-        <div
-          class="ui-toolbar flex items-center justify-between p-3 bg-gray-50 rounded-lg mb-2"
-        >
-          <div>
-            <div class="font-semibold text-sm">
-              🛍️ {{ t("settings.delivery.enableTakeaway") }}
-            </div>
-            <div class="text-xs text-gray-500">
-              {{ t("settings.delivery.enableTakeawayDesc") }}
-            </div>
-          </div>
-          <label class="relative inline-flex items-center cursor-pointer">
-            <input
-              v-model="deliverySettings.enableTakeaway"
-              type="checkbox"
-              class="sr-only peer"
-            />
-            <div
-              class="w-11 h-6 bg-gray-200 peer-focus:ring-2 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-500"
-            ></div>
-          </label>
-        </div>
-
-        <!-- Enable Delivery -->
-        <div
-          class="ui-toolbar flex items-center justify-between p-3 bg-gray-50 rounded-lg mb-4"
-        >
-          <div>
-            <div class="font-semibold text-sm">
-              🛵 {{ t("settings.delivery.enableDelivery") }}
-            </div>
-            <div class="text-xs text-gray-500">
-              {{ t("settings.delivery.enableDeliveryDesc") }}
-            </div>
-          </div>
-          <label class="relative inline-flex items-center cursor-pointer">
-            <input
-              v-model="deliverySettings.enableDelivery"
-              type="checkbox"
-              class="sr-only peer"
-            />
-            <div
-              class="w-11 h-6 bg-gray-200 peer-focus:ring-2 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-500"
-            ></div>
-          </label>
-        </div>
-
-        <!-- Delivery Fee -->
-        <div class="border border-gray-200 rounded-lg p-3 mb-3">
-          <label class="block font-semibold text-sm mb-2">{{
-            t("settings.delivery.deliveryFee")
-          }}</label>
-          <div class="flex items-center gap-2">
-            <span
-              class="text-gray-500 text-sm"
-              data-testid="settings-delivery-fee-currency"
-              >{{ formCurrencySymbol }}</span
-            >
-            <input
-              v-model.number="deliverySettings.deliveryFee"
-              data-testid="settings-delivery-fee"
-              type="number"
-              min="0"
-              :step="formCurrencyStep"
-              :placeholder="formCurrencyPlaceholder"
-              class="w-24 px-3 py-2 border border-gray-300 rounded-lg text-sm text-right focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-          </div>
-          <p class="text-xs text-gray-400 mt-1">
-            {{ t("settings.delivery.freeDeliveryHint") }}
-          </p>
-        </div>
-
-        <!-- Estimated Prep Time -->
-        <div class="border border-gray-200 rounded-lg p-3">
-          <label class="block font-semibold text-sm mb-2">{{
-            t("settings.delivery.estimatedPrepTime")
-          }}</label>
-          <div class="flex items-center gap-2">
-            <input
-              v-model.number="deliverySettings.estimatedPrepTimeMin"
-              type="number"
-              min="1"
-              max="120"
-              class="w-20 px-3 py-2 border border-gray-300 rounded-lg text-sm text-right focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-            <span class="text-gray-500">~</span>
-            <input
-              v-model.number="deliverySettings.estimatedPrepTimeMax"
-              type="number"
-              min="1"
-              max="120"
-              class="w-20 px-3 py-2 border border-gray-300 rounded-lg text-sm text-right focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-            <span class="text-gray-500 text-sm">{{
-              t("settings.minutes")
-            }}</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- 桌台設定 -->
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
-        <h3 class="text-lg font-semibold text-gray-900 mb-4">
-          {{ t("settings.tables.title") }}
-        </h3>
-        <div class="space-y-4">
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">{{
-              t("settings.tables.prefix")
-            }}</label>
-            <input
-              v-model="settings.tables.prefix"
-              type="text"
-              maxlength="5"
-              class="w-32 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              placeholder="T"
-            />
-          </div>
-
-          <div class="ui-toolbar flex items-center justify-between">
-            <div>
-              <label class="text-sm font-medium text-gray-900">{{
-                t("settings.tables.autoClean")
-              }}</label>
-              <p class="text-sm text-gray-500">
-                {{ t("settings.tables.autoCleanDesc") }}
-              </p>
-            </div>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input
-                v-model="settings.tables.autoClean"
-                type="checkbox"
-                class="sr-only peer"
-              />
-              <div
-                class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"
-              />
-            </label>
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">{{
-              t("settings.tables.cleanDelay")
-            }}</label>
-            <input
-              v-model.number="settings.tables.cleanDelay"
-              type="number"
-              min="0"
-              max="30"
-              class="w-32 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- QR Code 設定 -->
-    <div v-show="activeTab === 'qrcode'" class="space-y-8">
-      <!-- 店家模式設定 -->
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
-        <div class="ui-toolbar flex items-center justify-between mb-4">
-          <div>
-            <h3 class="text-lg font-semibold text-gray-900">
-              {{ t("settings.qrcode.shopTitle") }}
-            </h3>
-            <p class="text-sm text-gray-500 mt-1">
-              {{ t("settings.qrcode.shopDesc") }}
-            </p>
-          </div>
-        </div>
-
-        <!-- 啟用店家模式 -->
-        <div class="border-b border-gray-200 pb-4 mb-4">
-          <div class="ui-toolbar flex items-center justify-between">
-            <div>
-              <label class="text-sm font-medium text-gray-900">{{
-                t("settings.qrcode.enableShopMode")
-              }}</label>
-              <p class="text-sm text-gray-500">
-                {{ t("settings.qrcode.enableShopModeDesc") }}
-              </p>
-            </div>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input
-                v-model="shopQR.enabled"
-                type="checkbox"
-                class="sr-only peer"
-                @change="handleToggleShopMode"
-              />
-              <div
-                class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"
-              />
-            </label>
-          </div>
-        </div>
-
-        <!-- 店家設定 -->
-        <div v-if="shopQR.enabled" class="space-y-4">
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">
-              {{ t("settings.qrcode.displayName") }}
-            </label>
-            <input
-              v-model="shopQR.settings.displayName"
-              type="text"
-              maxlength="50"
-              :placeholder="t('settings.qrcode.displayNameExample')"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-            <p class="text-xs text-gray-500 mt-1">
-              {{ t("settings.qrcode.displayNameHint") }}
-            </p>
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">
-              {{ t("settings.qrcode.instructions") }}
-            </label>
-            <textarea
-              v-model="shopQR.settings.instructions"
-              rows="2"
-              maxlength="100"
-              :placeholder="t('settings.qrcode.instructionsExample')"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-            <p class="text-xs text-gray-500 mt-1">
-              {{ t("settings.qrcode.instructionsHint") }}
-            </p>
-          </div>
-
-          <!-- 儲存設定按鈕 -->
-          <div class="ui-toolbar flex justify-end pt-4">
-            <button
-              :disabled="isSavingShopSettings"
-              class="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              @click="saveShopSettings"
-            >
-              <span v-if="!isSavingShopSettings">{{
-                t("settings.qrcode.saveSettings")
-              }}</span>
-              <span v-else class="flex items-center">
-                <svg
-                  class="animate-spin h-4 w-4 mr-2"
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <circle
-                    class="opacity-25"
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    stroke="currentColor"
-                    stroke-width="4"
-                  ></circle>
-                  <path
-                    class="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                  ></path>
-                </svg>
-                {{ t("settings.qrcode.saving") }}
-              </span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- QR Code 管理 -->
-      <div
-        v-if="shopQR.enabled"
-        class="ui-panel bg-white rounded-lg shadow p-6"
-      >
-        <h3 class="text-lg font-semibold text-gray-900 mb-4">
-          {{ t("settings.qrcode.management") }}
-        </h3>
-
-        <!-- 沒有 QR Code 時 -->
-        <div v-if="!shopQR.qrCode" class="text-center py-8">
-          <div
-            class="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4"
-          >
-            <svg
-              class="w-10 h-10 text-gray-400"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"
-              />
-            </svg>
-          </div>
-          <p class="text-gray-600 mb-4">
-            {{ t("settings.qrcode.notGenerated") }}
-          </p>
           <button
-            :disabled="isGeneratingQR"
-            class="px-6 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            @click="generateShopQR"
+            v-if="loadState === 'ready'"
+            type="button"
+            class="btn-ghost btn-sm self-end"
+            data-testid="settings-reset"
+            @click="resetToDefaults"
           >
-            <span v-if="!isGeneratingQR">{{
-              t("settings.qrcode.generateQR")
-            }}</span>
-            <span v-else class="flex items-center">
-              <svg
-                class="animate-spin h-4 w-4 mr-2"
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-              >
-                <circle
-                  class="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  stroke-width="4"
-                ></circle>
-                <path
-                  class="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                ></path>
-              </svg>
-              {{ t("settings.qrcode.generating") }}
-            </span>
+            {{ t("settings.resetDefaults") }}
           </button>
+
+          <SettingsSaveBar
+            v-if="loadState === 'ready'"
+            :dirty="isDirty"
+            :saving="isSavingSettings"
+            :label="t('settings.saveSettings')"
+            testid="settings-save"
+            @save="saveSettings"
+          />
         </div>
 
-        <!-- 已有 QR Code 時 -->
-        <div v-else class="space-y-6">
-          <!-- QR Code 顯示 -->
-          <div class="flex flex-col md:flex-row gap-6">
-            <!-- QR Code 圖片 -->
-            <div class="flex-shrink-0">
-              <div
-                class="w-64 h-64 bg-white border-2 border-gray-200 rounded-lg p-4 flex items-center justify-center"
-              >
-                <div
-                  v-if="shopQrPreviewUrl"
-                  class="w-full h-full flex items-center justify-center"
-                >
-                  <img
-                    :src="shopQrPreviewUrl"
-                    :alt="t('settings.qrcode.previewAlt')"
-                    class="max-w-full max-h-full"
-                  />
-                </div>
-                <div v-else class="text-center">
-                  <svg
-                    class="w-32 h-32 text-gray-400 mx-auto"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"
-                    />
-                  </svg>
-                  <p class="text-sm text-gray-500 mt-2">QR Code</p>
-                </div>
-              </div>
-            </div>
+        <!-- Saves on its own, so it sits outside the shared form. -->
+        <StaffLoginLinkCard
+          v-if="
+            loadState === 'ready' &&
+            authStore.user?.role === UserRole.OWNER &&
+            authStore.restaurantId
+          "
+          v-show="activeTab === 'general'"
+          :restaurant-id="authStore.restaurantId"
+          :login-slug="staffLoginSlug"
+          @saved="(slug) => (staffLoginSlug = slug)"
+        />
 
-            <!-- QR Code 資訊 -->
-            <div class="flex-1 space-y-4">
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1"
-                  >QR Code</label
-                >
-                <div class="flex items-center space-x-2">
-                  <code
-                    class="flex-1 px-3 py-2 bg-gray-50 border border-gray-300 rounded text-sm font-mono break-all"
-                  >
-                    {{ shopQrPayload }}
-                  </code>
-                  <button
-                    class="px-3 py-2 text-gray-700 bg-gray-100 rounded hover:bg-gray-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
-                    :title="t('settings.qrcode.copy')"
-                    :aria-label="t('settings.qrcode.copy')"
-                    @click="copyQRCode"
-                  >
-                    <svg
-                      class="w-5 h-5"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
-                      />
-                    </svg>
-                  </button>
-                </div>
-              </div>
+        <MarketSettings
+          v-show="activeTab === 'markets'"
+          :restaurant-id="authStore.restaurantId"
+          :shop="marketShop"
+        />
 
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">{{
-                  t("settings.qrcode.version")
-                }}</label>
-                <p class="text-sm text-gray-600">v{{ shopQR.version }}</p>
-              </div>
-
-              <div class="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                <div class="flex items-start space-x-2">
-                  <svg
-                    class="w-5 h-5 text-blue-700 mt-0.5 flex-shrink-0"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                    />
-                  </svg>
-                  <div>
-                    <p class="text-sm font-medium text-blue-800">
-                      {{ t("settings.qrcode.usageGuide") }}
-                    </p>
-                    <p class="text-sm text-blue-700">
-                      {{ t("settings.qrcode.usageGuideText") }}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <!-- 操作按鈕 -->
-              <div class="flex flex-wrap gap-3 pt-2">
-                <button
-                  data-testid="shop-qr-download"
-                  class="px-4 py-2 text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors"
-                  @click="downloadQRCode"
-                >
-                  <span class="flex items-center">
-                    <svg
-                      class="w-4 h-4 mr-2"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-                      />
-                    </svg>
-                    {{ t("settings.qrcode.downloadQR") }}
-                  </span>
-                </button>
-
-                <button
-                  data-testid="shop-qr-print"
-                  class="px-4 py-2 text-gray-700 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors"
-                  @click="printShopQRCode"
-                >
-                  <span class="flex items-center">
-                    <svg
-                      class="w-4 h-4 mr-2"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2m-12 0v4h12v-4H8z"
-                      />
-                    </svg>
-                    {{ t("settings.qrcode.printQR") }}
-                  </span>
-                </button>
-
-                <button
-                  :disabled="isRegeneratingQR"
-                  class="px-4 py-2 text-orange-700 bg-orange-50 border border-orange-200 rounded-lg hover:bg-orange-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                  @click="regenerateShopQR"
-                >
-                  <span v-if="!isRegeneratingQR" class="flex items-center">
-                    <svg
-                      class="w-4 h-4 mr-2"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                      />
-                    </svg>
-                    {{ t("settings.qrcode.regenerate") }}
-                  </span>
-                  <span v-else class="flex items-center">
-                    <svg
-                      class="animate-spin h-4 w-4 mr-2"
-                      xmlns="http://www.w3.org/2000/svg"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                    >
-                      <circle
-                        class="opacity-25"
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        stroke-width="4"
-                      ></circle>
-                      <path
-                        class="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                      ></path>
-                    </svg>
-                    {{ t("settings.qrcode.regenerating") }}
-                  </span>
-                </button>
-              </div>
-
-              <!-- 重新生成警告 -->
-              <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
-                <div class="flex items-start space-x-2">
-                  <svg
-                    class="w-5 h-5 text-yellow-700 mt-0.5 flex-shrink-0"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                    />
-                  </svg>
-                  <div>
-                    <p class="text-sm font-medium text-yellow-800">
-                      {{ t("settings.qrcode.warning") }}
-                    </p>
-                    <p class="text-sm text-yellow-700">
-                      {{ t("settings.qrcode.warningText") }}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 通知設定 -->
-    <div v-show="activeTab === 'notifications'" class="space-y-8">
-      <!-- 音效通知 -->
-      <div class="ui-panel bg-white rounded-lg shadow p-6">
-        <h3 class="text-lg font-semibold text-gray-900 mb-4">
-          {{ t("settings.notifications.soundTitle") }}
-        </h3>
-        <div class="space-y-4">
-          <div class="ui-toolbar flex items-center justify-between">
-            <div>
-              <label class="text-sm font-medium text-gray-900">{{
-                t("settings.notifications.enableSound")
-              }}</label>
-              <p class="text-sm text-gray-500">
-                {{ t("settings.notifications.enableSoundDesc") }}
-              </p>
-            </div>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input
-                v-model="settings.notifications.sound.enabled"
-                type="checkbox"
-                class="sr-only peer"
-              />
-              <div
-                class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"
-              />
-            </label>
-          </div>
-
+        <div v-show="activeTab === 'contact'" class="ui-page">
+          <ContactProfileSettings
+            ref="contactSection"
+            :restaurant-id="authStore.restaurantId"
+            @change="(counts) => (contactCounts = counts)"
+          />
           <div
-            v-if="settings.notifications.sound.enabled"
-            class="ml-6 space-y-3"
+            ref="serviceItemsSection"
+            data-testid="settings-service-items-section"
+            class="ui-page"
           >
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">{{
-                t("settings.notifications.volume")
-              }}</label>
-              <input
-                v-model.number="settings.notifications.sound.volume"
-                type="range"
-                min="0"
-                max="100"
-                class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
-              />
-              <div class="text-sm text-gray-500">
-                {{ settings.notifications.sound.volume }}%
-              </div>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">{{
-                t("settings.notifications.newOrderSound")
-              }}</label>
-              <select
-                v-model="settings.notifications.sound.newOrder"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              >
-                <option value="bell">
-                  {{ t("settings.notifications.sounds.bell") }}
-                </option>
-                <option value="chime">
-                  {{ t("settings.notifications.sounds.chime") }}
-                </option>
-                <option value="notification">
-                  {{ t("settings.notifications.sounds.notification") }}
-                </option>
-                <option value="custom">
-                  {{ t("settings.notifications.sounds.custom") }}
-                </option>
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">{{
-                t("settings.notifications.completeSound")
-              }}</label>
-              <select
-                v-model="settings.notifications.sound.complete"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              >
-                <option value="success">
-                  {{ t("settings.notifications.sounds.success") }}
-                </option>
-                <option value="ding">
-                  {{ t("settings.notifications.sounds.ding") }}
-                </option>
-                <option value="chime">
-                  {{ t("settings.notifications.sounds.chime") }}
-                </option>
-                <option value="custom">
-                  {{ t("settings.notifications.sounds.custom") }}
-                </option>
-              </select>
-            </div>
+            <RestaurantServiceItemsManager
+              :restaurant-id="authStore.restaurantId"
+              :is-market-service-gap-context="isMarketServiceGapContext"
+              :market-gap-name="marketServiceGapName"
+              :market-gap-slug="marketServiceGapSlug"
+              :market-gap-area-city="marketServiceGapAreaCity"
+              :market-gap-area-district="marketServiceGapAreaDistrict"
+            />
+            <ServiceBookingSlotsManager
+              :restaurant-id="authStore.restaurantId"
+            />
           </div>
         </div>
+
+        <ShopQrSettings
+          v-show="activeTab === 'qrcode'"
+          ref="shopSection"
+          :restaurant-id="authStore.restaurantId"
+          :can-enable="canEnableShopMode"
+          @change="(shop) => (shopQr = shop)"
+        />
+
+        <!-- Mounted on first visit, then kept so typed text survives. -->
+        <IntegrationsSettings
+          v-if="opened.has('integrations') && !isDisabled('integrations')"
+          v-show="activeTab === 'integrations'"
+        />
+        <ShopWalletSettings
+          v-if="opened.has('payments') && !isDisabled('shopPayments')"
+          v-show="activeTab === 'payments'"
+        />
       </div>
-    </div>
-
-    <!-- 桌面通知 -->
-    <div
-      v-show="activeTab === 'notifications'"
-      class="ui-panel bg-white rounded-lg shadow p-6"
-    >
-      <h3 class="text-lg font-semibold text-gray-900 mb-4">
-        {{ t("settings.notifications.desktopTitle") }}
-      </h3>
-      <div class="space-y-4">
-        <div class="ui-toolbar flex items-center justify-between">
-          <div>
-            <label class="text-sm font-medium text-gray-900">{{
-              t("settings.notifications.enableDesktop")
-            }}</label>
-            <p class="text-sm text-gray-500">
-              {{ t("settings.notifications.enableDesktopDesc") }}
-            </p>
-          </div>
-          <label class="relative inline-flex items-center cursor-pointer">
-            <input
-              v-model="settings.notifications.desktop.enabled"
-              type="checkbox"
-              class="sr-only peer"
-            />
-            <div
-              class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"
-            />
-          </label>
-        </div>
-
-        <div
-          v-if="settings.notifications.desktop.enabled"
-          class="ml-6 space-y-3"
-        >
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">{{
-              t("settings.notifications.duration")
-            }}</label>
-            <input
-              v-model.number="settings.notifications.desktop.duration"
-              type="number"
-              min="3"
-              max="30"
-              class="w-32 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 安全設定 -->
-  <div v-show="activeTab === 'security'" class="space-y-8">
-    <ChangePasswordCard />
-    <SignInMethodsCard v-if="authStore.user?.role === UserRole.OWNER" />
-    <!-- 密碼政策 -->
-    <div class="ui-panel bg-white rounded-lg shadow p-6">
-      <h3 class="text-lg font-semibold text-gray-900 mb-4">
-        {{ t("settings.security.passwordTitle") }}
-      </h3>
-      <div class="space-y-4">
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">{{
-            t("settings.security.minLength")
-          }}</label>
-          <input
-            v-model.number="settings.security.password.minLength"
-            type="number"
-            min="6"
-            max="32"
-            data-testid="settings-password-min-length"
-            class="w-32 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-          />
-        </div>
-
-        <div class="ui-toolbar flex items-center justify-between">
-          <div>
-            <label class="text-sm font-medium text-gray-900">{{
-              t("settings.security.requireNumbers")
-            }}</label>
-            <p class="text-sm text-gray-500">
-              {{ t("settings.security.requireNumbersDesc") }}
-            </p>
-          </div>
-          <label class="relative inline-flex items-center cursor-pointer">
-            <input
-              v-model="settings.security.password.requireNumbers"
-              type="checkbox"
-              class="sr-only peer"
-            />
-            <div
-              class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"
-            />
-          </label>
-        </div>
-
-        <div class="ui-toolbar flex items-center justify-between">
-          <div>
-            <label class="text-sm font-medium text-gray-900">{{
-              t("settings.security.requireSymbols")
-            }}</label>
-            <p class="text-sm text-gray-500">
-              {{ t("settings.security.requireSymbolsDesc") }}
-            </p>
-          </div>
-          <label class="relative inline-flex items-center cursor-pointer">
-            <input
-              v-model="settings.security.password.requireSymbols"
-              type="checkbox"
-              class="sr-only peer"
-            />
-            <div
-              class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"
-            />
-          </label>
-        </div>
-
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">{{
-            t("settings.security.expireDays")
-          }}</label>
-          <select
-            v-model.number="settings.security.password.expireDays"
-            class="w-48 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-          >
-            <option value="0">{{ t("settings.security.neverExpire") }}</option>
-            <option value="30">30 {{ t("settings.days") }}</option>
-            <option value="60">60 {{ t("settings.days") }}</option>
-            <option value="90">90 {{ t("settings.days") }}</option>
-            <option value="180">180 {{ t("settings.days") }}</option>
-          </select>
-        </div>
-      </div>
-    </div>
-
-    <!-- 登入安全 -->
-    <div class="ui-panel bg-white rounded-lg shadow p-6">
-      <h3 class="text-lg font-semibold text-gray-900 mb-4">
-        {{ t("settings.security.loginTitle") }}
-      </h3>
-      <div class="space-y-4">
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">{{
-            t("settings.security.maxAttempts")
-          }}</label>
-          <input
-            v-model.number="settings.security.login.maxAttempts"
-            type="number"
-            min="3"
-            max="10"
-            class="w-32 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-          />
-        </div>
-
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">{{
-            t("settings.security.lockoutMinutes")
-          }}</label>
-          <input
-            v-model.number="settings.security.login.lockoutMinutes"
-            type="number"
-            min="5"
-            max="120"
-            class="w-32 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-          />
-        </div>
-
-        <div class="ui-toolbar flex items-center justify-between">
-          <div>
-            <label class="text-sm font-medium text-gray-900">{{
-              t("settings.security.logActivity")
-            }}</label>
-            <p class="text-sm text-gray-500">
-              {{ t("settings.security.logActivityDesc") }}
-            </p>
-          </div>
-          <label class="relative inline-flex items-center cursor-pointer">
-            <input
-              v-model="settings.security.login.logActivity"
-              type="checkbox"
-              class="sr-only peer"
-            />
-            <div
-              class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"
-            />
-          </label>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 外送平台串接設定 -->
-  <div
-    v-if="activeTab === 'integrations' && !isDisabled('integrations')"
-    class="space-y-8"
-  >
-    <IntegrationsSettings />
-  </div>
-
-  <!-- 店家自有電子錢包收款 (Touch 'n Go / GrabPay) -->
-  <div
-    v-if="activeTab === 'payments' && !isDisabled('shopPayments')"
-    class="space-y-8"
-  >
-    <ShopWalletSettings />
-  </div>
-
-  <!-- 成功提示 -->
-  <div
-    v-if="showSuccessMessage"
-    class="fixed top-4 right-4 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-lg shadow-lg z-50"
-  >
-    <div class="flex items-center">
-      <CheckCircleIcon class="h-5 w-5 mr-2" />
-      <span>{{ t("settings.savedSuccess") }}</span>
     </div>
   </div>
 </template>
@@ -1939,8 +839,7 @@ import {
   onMounted,
   watch,
 } from "vue";
-import { useRoute } from "vue-router";
-import { CheckCircleIcon } from "@heroicons/vue/24/outline";
+import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
 import ChangePasswordCard from "@/components/settings/ChangePasswordCard.vue";
 import SignInMethodsCard from "@/components/settings/SignInMethodsCard.vue";
 import { useFeatureAvailability } from "@/composables/useFeatureAvailability";
@@ -1950,29 +849,19 @@ import { UserRole } from "@/types";
 import ShopWalletSettings from "@/components/settings/ShopWalletSettings.vue";
 import RestaurantServiceItemsManager from "@/components/settings/RestaurantServiceItemsManager.vue";
 import ServiceBookingSlotsManager from "@/components/settings/ServiceBookingSlotsManager.vue";
+import ContactProfileSettings from "@/components/settings/ContactProfileSettings.vue";
+import MarketSettings from "@/components/settings/MarketSettings.vue";
+import SettingSwitch from "@/components/settings/SettingSwitch.vue";
+import SettingsSaveBar from "@/components/settings/SettingsSaveBar.vue";
+import ShopQrSettings from "@/components/settings/ShopQrSettings.vue";
+import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useAuthStore } from "@/stores/auth";
 import { api } from "@/services/api";
-import {
-  marketsService,
-  type MarketJoinRequest,
-  type MarketListItem,
-  type RestaurantMarketMembership,
-} from "@/services/marketsService";
-import {
-  evaluateMarketplaceReadiness,
-  type MarketplaceReadinessIssueKey,
-} from "@/utils/marketplaceReadiness";
-import {
-  marketPublicReadinessSummary,
-  publicReadinessIssueLabel,
-} from "@/utils/marketPublicReadiness";
-import { filterMarketJoinRequestOptions } from "@/utils/marketJoinRequestOptions";
-import { formatMarketMembershipLocation } from "@/utils/marketMembershipDisplay";
 import { setRestaurantCurrency } from "@/composables/useCurrency";
-import { printQRCodeSheet, toPrintableDataUrl } from "@/utils/qrPrintSheet";
 import type { CurrencyCode } from "@makanmasak/shared-types";
 import {
   getCurrencySymbol,
@@ -1997,36 +886,82 @@ const toast = useToast();
 const { confirm: confirmModal } = useConfirmModal();
 const authStore = useAuthStore();
 const route = useRoute();
+const router = useRouter();
+const isCompact = useIsCompactViewport();
 
-// 分頁選項
+const LANGUAGES = {
+  "zh-TW": "繁體中文",
+  "zh-CN": "简体中文",
+  "en-US": "English",
+  "ja-JP": "日本語",
+  "vi-VN": "Tiếng Việt",
+  "id-ID": "Bahasa Indonesia",
+};
+const LOGOUT_OPTIONS = {
+  30: "minutes30",
+  60: "hour1",
+  120: "hours2",
+  240: "hours4",
+  0: "neverLogout",
+};
+const TIMEZONES = {
+  "Asia/Taipei": "taiwan",
+  "Asia/Kuala_Lumpur": "malaysia",
+  "Asia/Singapore": "singapore",
+  "Asia/Shanghai": "china",
+  "Asia/Tokyo": "japan",
+  "Asia/Ho_Chi_Minh": "vietnam",
+  "Asia/Jakarta": "indonesia",
+};
+
 const { isDisabled } = useFeatureAvailability();
-const allTabs = [
-  { id: "general", name: t("settings.tabs.general") },
-  { id: "markets", name: t("settings.tabs.markets") },
-  { id: "contact", name: t("settings.tabs.contact") },
-  { id: "orders", name: t("settings.tabs.orders") },
-  { id: "qrcode", name: t("settings.tabs.qrcode") },
-  { id: "notifications", name: t("settings.tabs.notifications") },
-  { id: "security", name: t("settings.tabs.security") },
-  { id: "integrations", name: t("settings.tabs.integrations") },
-  { id: "payments", name: t("settings.tabs.payments") },
+const tabIds = [
+  "general",
+  "markets",
+  "contact",
+  "orders",
+  "qrcode",
+  "notifications",
+  "security",
+  "integrations",
+  "payments",
 ];
-
 const tabs = computed(() =>
-  allTabs.filter((tab) =>
-    tab.id === "integrations"
-      ? !isDisabled("integrations")
-      : tab.id !== "payments" || !isDisabled("shopPayments"),
-  ),
+  tabIds
+    .filter((id) =>
+      id === "integrations"
+        ? !isDisabled("integrations")
+        : id !== "payments" || !isDisabled("shopPayments"),
+    )
+    .map((id) => ({ id, name: t(`settings.tabs.${id}`) })),
 );
-const tabIds = allTabs.map((tab) => tab.id);
 const activeTab = ref(
   typeof route.query.tab === "string" && tabIds.includes(route.query.tab)
     ? route.query.tab
     : "general",
 );
+/** The sections that share the restaurant form and its save button. */
+const isFormTab = computed(() =>
+  ["general", "orders", "notifications", "security"].includes(activeTab.value),
+);
+const opened = reactive(new Set<string>());
+watch(activeTab, (id) => opened.add(id), { immediate: true });
+watch(
+  activeTab,
+  async (id) => {
+    if (!isCompact.value) return;
+    await nextTick();
+    document
+      .querySelector(`[data-testid="settings-tab-${id}"]`)
+      ?.scrollIntoView?.({ block: "nearest", inline: "center" });
+  },
+  { immediate: true },
+);
+function openTab(id: string) {
+  activeTab.value = id;
+  router.replace({ query: { ...route.query, tab: id, section: undefined } });
+}
 const serviceItemsSection = ref<HTMLElement | null>(null);
-const showSuccessMessage = ref(false);
 const isSavingSettings = ref(false);
 const isMarketServiceGapContext = computed(
   () => route.query.source === "market-gap" && route.query.gap === "services",
@@ -2044,112 +979,10 @@ const marketServiceGapAreaDistrict = computed(() =>
   firstQueryString(route.query.areaDistrict),
 );
 
-// Shop QR 狀態
-interface ShopQrSettings {
-  displayName: string;
-  instructions: string;
-}
-
-interface ShopQrCodeInfo {
-  enabled: boolean;
-  qrCode: string | null;
-  qrUrl: string | null;
-  qrCodeImageUrl: string | null;
-  version: number;
-  settings: Partial<ShopQrSettings>;
-}
-
-type ShopQrCodeMutation = Pick<
-  ShopQrCodeInfo,
-  "qrCode" | "qrUrl" | "qrCodeImageUrl" | "version"
->;
-
-const shopQR = reactive({
-  enabled: false,
-  qrCode: "",
-  qrUrl: "",
-  qrCodeImageUrl: "",
-  version: 1,
-  settings: {
-    displayName: "",
-    instructions: "",
-  },
-});
-
-const generatedShopQrDataUrl = ref("");
-const shopQrPreviewUrl = computed(
-  () => shopQR.qrCodeImageUrl || generatedShopQrDataUrl.value,
-);
-/**
- * What the QR bitmap actually encodes. The API returns `qrUrl` — a real https://
- * link a phone camera can open — while `qrCode` is only the lookup key. Older
- * API builds omit `qrUrl`, so fall back rather than printing a blank sticker.
- */
-const shopQrPayload = computed(() => shopQR.qrUrl || shopQR.qrCode);
-
-const isGeneratingQR = ref(false);
-const isRegeneratingQR = ref(false);
-const isSavingShopSettings = ref(false);
-const isLoadingMarkets = ref(false);
-const isSubmittingMarketRequest = ref(false);
-const availableMarkets = ref<MarketListItem[]>([]);
-const marketMemberships = ref<RestaurantMarketMembership[]>([]);
-const marketJoinRequests = ref<MarketJoinRequest[]>([]);
-const marketJoinSearchQuery = ref("");
-const marketJoinForm = reactive({
-  marketId: "",
-  message: "",
-});
-const isLoadingContactProfile = ref(false);
-const isSavingContactProfile = ref(false);
-
-type ContactChannelKey = "line" | "whatsapp" | "instagram" | "telegram";
-
-interface ContactFaqForm {
-  localId: string;
-  question: string;
-  answer: string;
-  keywordsText: string;
-  displayOrder: number;
-  isActive: boolean;
-}
-
-const contactChannelFields: Array<{
-  key: ContactChannelKey;
-  label: string;
-  placeholder: string;
-}> = [
-  {
-    key: "line",
-    label: "LINE",
-    placeholder: "https://line.me/ti/p/~your-shop",
-  },
-  {
-    key: "whatsapp",
-    label: "WhatsApp",
-    placeholder: "https://wa.me/886912345678",
-  },
-  {
-    key: "instagram",
-    label: "Instagram",
-    placeholder: "https://ig.me/m/your-shop",
-  },
-  {
-    key: "telegram",
-    label: "Telegram",
-    placeholder: "https://t.me/your-shop",
-  },
-];
-
-const contactProfile = reactive({
-  messagingChannels: {
-    line: "",
-    whatsapp: "",
-    instagram: "",
-    telegram: "",
-  } as Record<ContactChannelKey, string>,
-  faqs: [] as ContactFaqForm[],
-});
+const contactSection = ref<InstanceType<typeof ContactProfileSettings>>();
+const shopSection = ref<InstanceType<typeof ShopQrSettings>>();
+const contactCounts = ref({ channels: 0, activeFaqs: 0 });
+const shopQr = ref({ enabled: false, qrCode: "" });
 
 // 設定數據
 const settings = reactive({
@@ -2261,23 +1094,6 @@ watch(
   () => focusRequestedSection(),
 );
 
-watch(
-  () => [shopQrPayload.value, shopQR.qrCodeImageUrl] as const,
-  async ([payload, qrCodeImageUrl]) => {
-    if (!payload || qrCodeImageUrl) {
-      generatedShopQrDataUrl.value = "";
-      return;
-    }
-
-    try {
-      generatedShopQrDataUrl.value = await toPrintableDataUrl(payload);
-    } catch (error) {
-      console.error("Failed to prepare shop QR image:", error);
-      generatedShopQrDataUrl.value = "";
-    }
-  },
-);
-
 async function focusRequestedSection() {
   if (route.query.section !== "services") return;
   if (activeTab.value !== "contact") return;
@@ -2306,47 +1122,6 @@ const deliverySettings = reactive({
   estimatedPrepTimeMax: 20,
 });
 
-const marketplaceReadiness = computed(() =>
-  evaluateMarketplaceReadiness({
-    city: settings.restaurant.city,
-    district: settings.restaurant.district,
-    address: settings.restaurant.address,
-    latitude: settings.restaurant.latitude,
-    longitude: settings.restaurant.longitude,
-    takeawayEnabled: deliverySettings.enableTakeaway,
-    shopModeEnabled: shopQR.enabled,
-    shopQrCode: shopQR.qrCode,
-    contactChannelCount: Object.values(contactProfile.messagingChannels).filter(
-      (value) => value.trim().length > 0,
-    ).length,
-    activeFaqCount: contactProfile.faqs.filter((faq) => faq.isActive).length,
-    marketMembershipCount: marketMemberships.value.length,
-  }),
-);
-
-const marketplaceReadinessItems = computed(() => {
-  const issues = new Map(
-    marketplaceReadiness.value.issues.map((issue) => [issue.key, issue]),
-  );
-  const keys: MarketplaceReadinessIssueKey[] = [
-    "location",
-    "fulfillment",
-    "shopMode",
-    "contact",
-    "faq",
-    "market",
-  ];
-
-  return keys.map((key) => {
-    const issue = issues.get(key);
-    return {
-      key,
-      done: !issue,
-      severity: issue?.severity ?? "recommended",
-    };
-  });
-});
-
 const canEnableShopMode = computed(
   () =>
     deliverySettings.enableDineIn ||
@@ -2354,37 +1129,18 @@ const canEnableShopMode = computed(
     deliverySettings.enableDelivery,
 );
 
-const selectedMarket = computed(() =>
-  availableMarkets.value.find(
-    (market) => market.id === marketJoinForm.marketId,
-  ),
-);
-
-const joinableMarketOptions = computed(() =>
-  filterMarketJoinRequestOptions(
-    availableMarkets.value,
-    marketMemberships.value,
-    marketJoinRequests.value,
-    marketJoinSearchQuery.value,
-  ),
-);
-
-watch(joinableMarketOptions, (options) => {
-  if (
-    marketJoinForm.marketId &&
-    !options.some((market) => market.id === marketJoinForm.marketId)
-  ) {
-    marketJoinForm.marketId = "";
-  }
-});
-
-const selectedMarketReadiness = computed(
-  () => selectedMarket.value?.publicReadiness,
-);
-
-const selectedMarketReadinessSummary = computed(() =>
-  marketPublicReadinessSummary(selectedMarketReadiness.value),
-);
+const marketShop = computed(() => ({
+  city: settings.restaurant.city,
+  district: settings.restaurant.district,
+  address: settings.restaurant.address,
+  latitude: settings.restaurant.latitude,
+  longitude: settings.restaurant.longitude,
+  takeawayEnabled: deliverySettings.enableTakeaway,
+  shopModeEnabled: shopQr.value.enabled,
+  shopQrCode: shopQr.value.qrCode,
+  contactChannelCount: contactCounts.value.channels,
+  activeFaqCount: contactCounts.value.activeFaqs,
+}));
 
 // 預設設定
 // A deep snapshot, taken before anything mutates `settings`. `{ ...settings }`
@@ -2412,6 +1168,30 @@ function rateToPercent(rate: number): number {
 }
 
 const defaultSettings = structuredClone(toRaw(settings));
+
+const loadState = ref<"loading" | "ready" | "error">("loading");
+const formSnapshot = () => JSON.stringify([settings, deliverySettings]);
+const savedSnapshot = ref("");
+const isDirty = computed(
+  () => loadState.value === "ready" && formSnapshot() !== savedSnapshot.value,
+);
+
+onBeforeRouteLeave(() => {
+  // Signed out means the changes are already gone with the session.
+  const unsaved =
+    authStore.restaurantId &&
+    (isDirty.value ||
+      contactSection.value?.isDirty ||
+      shopSection.value?.isDirty);
+  if (!unsaved) return true;
+  return confirmModal({
+    type: "warning",
+    title: t("settings.leave.title"),
+    message: t("settings.leave.message"),
+    confirmLabel: t("settings.leave.confirm"),
+    cancelLabel: t("settings.leave.stay"),
+  });
+});
 
 // 方法
 // What the server last told us, so a field the user did not touch is not
@@ -2468,6 +1248,8 @@ const currentBusinessHours = ref<Record<
 const saveSettings = async () => {
   if (isSavingSettings.value) return;
   isSavingSettings.value = true;
+  // What is being sent: anything typed while the request runs stays unsaved.
+  const sending = formSnapshot();
   try {
     const restaurantId = authStore.restaurantId;
     if (restaurantId) {
@@ -2543,10 +1325,8 @@ const saveSettings = async () => {
       loadedBusinessHours.closeTime = settings.restaurant.closeTime;
     }
 
-    showSuccessMessage.value = true;
-    setTimeout(() => {
-      showSuccessMessage.value = false;
-    }, 3000);
+    savedSnapshot.value = sending;
+    toast.success(t("settings.savedSuccess"));
   } catch (error) {
     console.error("Failed to save settings:", error);
     toast.error(t("settings.alerts.saveFailed"));
@@ -2573,6 +1353,7 @@ const resetToDefaults = async () => {
 const staffLoginSlug = ref<string | null>(null);
 
 const loadSettings = async () => {
+  loadState.value = "loading";
   try {
     const restaurantId = authStore.restaurantId;
     if (restaurantId) {
@@ -2748,410 +1529,16 @@ const loadSettings = async () => {
         }
       }
     }
+    savedSnapshot.value = formSnapshot();
+    loadState.value = "ready";
   } catch (error) {
     console.error("Failed to load settings:", error);
-  }
-};
-
-const loadMarketSettings = async () => {
-  try {
-    const restaurantId = authStore.restaurantId;
-    if (!restaurantId) return;
-
-    isLoadingMarkets.value = true;
-    const [markets, memberships, joinRequests] = await Promise.all([
-      marketsService.listMarkets(),
-      marketsService.listRestaurantMemberships(restaurantId),
-      marketsService.listJoinRequests(restaurantId),
-    ]);
-    availableMarkets.value = markets;
-    marketMemberships.value = memberships;
-    marketJoinRequests.value = joinRequests;
-  } catch (error) {
-    console.error("Failed to load market settings:", error);
-    toast.error(t("settings.markets.loadFailed"));
-  } finally {
-    isLoadingMarkets.value = false;
-  }
-};
-
-const submitMarketJoinRequest = async () => {
-  try {
-    const restaurantId = authStore.restaurantId;
-    if (!restaurantId || !marketJoinForm.marketId) return;
-
-    isSubmittingMarketRequest.value = true;
-    await marketsService.requestJoin(restaurantId, {
-      marketId: marketJoinForm.marketId,
-      message: marketJoinForm.message.trim() || null,
-    });
-    toast.success(t("settings.markets.requestSuccess"));
-    marketJoinForm.marketId = "";
-    marketJoinForm.message = "";
-    marketJoinSearchQuery.value = "";
-    await loadMarketSettings();
-  } catch (error) {
-    console.error("Failed to submit market join request:", error);
-    toast.error(t("settings.markets.requestFailed"));
-  } finally {
-    isSubmittingMarketRequest.value = false;
-  }
-};
-
-const marketJoinRequestStatusClass = (status: MarketJoinRequest["status"]) => {
-  if (status === "approved") return "bg-green-100 text-green-700";
-  if (status === "rejected") return "bg-red-100 text-red-700";
-  return "bg-amber-100 text-amber-800";
-};
-
-const addContactFaq = () => {
-  contactProfile.faqs.push({
-    localId: crypto.randomUUID(),
-    question: "",
-    answer: "",
-    keywordsText: "",
-    displayOrder: contactProfile.faqs.length + 1,
-    isActive: true,
-  });
-};
-
-const removeContactFaq = (index: number) => {
-  contactProfile.faqs.splice(index, 1);
-};
-
-const loadContactProfile = async () => {
-  try {
-    const restaurantId = authStore.restaurantId;
-    if (!restaurantId) return;
-
-    isLoadingContactProfile.value = true;
-    const response = await api.get<{
-      messagingChannels?: Partial<Record<ContactChannelKey, string>>;
-      faqs?: Array<{
-        id: number;
-        question: string;
-        answer: string;
-        keywords?: string[];
-        displayOrder: number;
-        isActive: boolean;
-      }>;
-    }>(`/restaurants/${restaurantId}/contact-profile`);
-    const data = response.data?.data;
-
-    contactChannelFields.forEach((field) => {
-      contactProfile.messagingChannels[field.key] =
-        data?.messagingChannels?.[field.key] ?? "";
-    });
-    contactProfile.faqs = (data?.faqs ?? []).map((faq) => ({
-      localId: String(faq.id),
-      question: faq.question,
-      answer: faq.answer,
-      keywordsText: (faq.keywords ?? []).join(", "),
-      displayOrder: faq.displayOrder,
-      isActive: faq.isActive,
-    }));
-  } catch (error) {
-    console.error("Failed to load contact profile:", error);
-    toast.error(t("settings.contact.loadFailed"));
-  } finally {
-    isLoadingContactProfile.value = false;
-  }
-};
-
-const saveContactProfile = async () => {
-  try {
-    const restaurantId = authStore.restaurantId;
-    if (!restaurantId) return;
-
-    isSavingContactProfile.value = true;
-    await api.put(`/restaurants/${restaurantId}/contact-profile`, {
-      messagingChannels: Object.fromEntries(
-        contactChannelFields
-          .map((field) => [
-            field.key,
-            contactProfile.messagingChannels[field.key].trim(),
-          ])
-          .filter(([, value]) => value),
-      ),
-      faqs: contactProfile.faqs
-        .filter((faq) => faq.question.trim() && faq.answer.trim())
-        .map((faq) => ({
-          question: faq.question.trim(),
-          answer: faq.answer.trim(),
-          keywords: faq.keywordsText
-            .split(",")
-            .map((keyword) => keyword.trim())
-            .filter(Boolean),
-          displayOrder: faq.displayOrder,
-          isActive: faq.isActive,
-        })),
-    });
-    await loadContactProfile();
-    toast.success(t("settings.contact.saveSuccess"));
-  } catch (error) {
-    console.error("Failed to save contact profile:", error);
-    toast.error(t("settings.contact.saveFailed"));
-  } finally {
-    isSavingContactProfile.value = false;
-  }
-};
-
-// Shop QR 方法
-const loadShopQRInfo = async () => {
-  try {
-    const restaurantId = authStore.restaurantId;
-    if (!restaurantId) return;
-    const response = await api.get<ShopQrCodeInfo>(
-      `/restaurants/${restaurantId}/qr/shop`,
-    );
-
-    const data = response.data.data;
-    if (data) {
-      shopQR.enabled = data.enabled || false;
-      shopQR.qrCode = data.qrCode || "";
-      shopQR.qrUrl = data.qrUrl || "";
-      shopQR.qrCodeImageUrl = data.qrCodeImageUrl || "";
-      shopQR.version = data.version || 1;
-      if (data.settings) {
-        shopQR.settings = { ...shopQR.settings, ...data.settings };
-      }
-    }
-  } catch (error) {
-    console.error("Failed to load shop QR info:", error);
-  }
-};
-
-const handleToggleShopMode = async () => {
-  try {
-    const restaurantId = authStore.restaurantId;
-    if (!restaurantId) return;
-    if (shopQR.enabled && !canEnableShopMode.value) {
-      shopQR.enabled = false;
-      toast.error(t("settings.alerts.fulfillmentRequired"));
-      return;
-    }
-    await api.put(`/restaurants/${restaurantId}/shop-mode`, {
-      enabled: shopQR.enabled,
-      settings: shopQR.settings,
-    });
-
-    toast.success(
-      shopQR.enabled
-        ? t("settings.alerts.shopModeEnabled")
-        : t("settings.alerts.shopModeDisabled"),
-    );
-    await loadShopQRInfo();
-  } catch (error) {
-    console.error("Failed to toggle shop mode:", error);
-    toast.error(t("settings.alerts.operationFailed"));
-    shopQR.enabled = !shopQR.enabled;
-  }
-};
-
-const saveShopSettings = async () => {
-  try {
-    isSavingShopSettings.value = true;
-    const restaurantId = authStore.restaurantId;
-    if (!restaurantId) return;
-    if (shopQR.enabled && !canEnableShopMode.value) {
-      toast.error(t("settings.alerts.fulfillmentRequired"));
-      return;
-    }
-    await api.put(`/restaurants/${restaurantId}/shop-mode`, {
-      enabled: shopQR.enabled,
-      settings: shopQR.settings,
-    });
-
-    toast.success(t("settings.alerts.settingsSaved"));
-  } catch (error) {
-    console.error("Failed to save shop settings:", error);
-    toast.error(t("settings.alerts.saveFailed"));
-  } finally {
-    isSavingShopSettings.value = false;
-  }
-};
-
-const generateShopQR = async () => {
-  try {
-    isGeneratingQR.value = true;
-    const restaurantId = authStore.restaurantId;
-    if (!restaurantId) return;
-    const response = await api.post<ShopQrCodeMutation>(
-      `/restaurants/${restaurantId}/qr/shop/generate`,
-    );
-
-    const data = response.data.data;
-    if (data) {
-      shopQR.qrCode = data.qrCode ?? "";
-      shopQR.qrUrl = data.qrUrl || "";
-      shopQR.qrCodeImageUrl = data.qrCodeImageUrl ?? "";
-      shopQR.version = data.version ?? 1;
-    }
-    toast.success(t("settings.alerts.qrGenerated"));
-  } catch (error) {
-    console.error("Failed to generate shop QR:", error);
-    toast.error(t("settings.alerts.generateFailed"));
-  } finally {
-    isGeneratingQR.value = false;
-  }
-};
-
-const regenerateShopQR = async () => {
-  const confirmed = await confirmModal({
-    type: "warning",
-    title: t("settings.confirms.regenerateQRTitle"),
-    message: t("settings.confirms.regenerateQR"),
-    confirmLabel: t("settings.confirms.regenerateQRAction"),
-  });
-  if (!confirmed) return;
-
-  try {
-    isRegeneratingQR.value = true;
-    const restaurantId = authStore.restaurantId;
-    if (!restaurantId) return;
-    const response = await api.post<ShopQrCodeMutation>(
-      `/restaurants/${restaurantId}/qr/shop/regenerate`,
-    );
-
-    const data = response.data.data;
-    if (data) {
-      shopQR.qrCode = data.qrCode ?? "";
-      shopQR.qrUrl = data.qrUrl || "";
-      shopQR.qrCodeImageUrl = data.qrCodeImageUrl ?? "";
-      shopQR.version = data.version ?? 1;
-      toast.success(
-        t("settings.alerts.qrRegenerated", { version: data.version }),
-      );
-    }
-  } catch (error) {
-    console.error("Failed to regenerate shop QR:", error);
-    toast.error(t("settings.alerts.regenerateFailed"));
-  } finally {
-    isRegeneratingQR.value = false;
-  }
-};
-
-const copyQRCode = () => {
-  if (navigator.clipboard) {
-    // Copy what the sticker encodes, not the internal lookup key — an owner
-    // pasting this into a LINE post or bio needs an openable link.
-    navigator.clipboard.writeText(shopQrPayload.value).then(() => {
-      toast.success(t("settings.alerts.copied"));
-    });
-  }
-};
-
-const resolveShopQRCodeDataUrl = async () => {
-  if (shopQR.qrCodeImageUrl) return shopQR.qrCodeImageUrl;
-  if (generatedShopQrDataUrl.value) return generatedShopQrDataUrl.value;
-  if (!shopQrPayload.value) return "";
-
-  generatedShopQrDataUrl.value = await toPrintableDataUrl(shopQrPayload.value);
-  return generatedShopQrDataUrl.value;
-};
-
-const downloadQRCode = async () => {
-  try {
-    const dataUrl = await resolveShopQRCodeDataUrl();
-    if (!dataUrl) {
-      toast.error(t("settings.alerts.downloadFailed"));
-      return;
-    }
-
-    const link = document.createElement("a");
-    link.href = dataUrl;
-    link.download = `shop-qr-${shopQR.qrCode}.png`;
-    link.click();
-  } catch (error) {
-    console.error("Failed to download shop QR:", error);
-    toast.error(t("settings.alerts.downloadFailed"));
-  }
-};
-
-const printShopQRCode = async () => {
-  try {
-    const dataUrl = await resolveShopQRCodeDataUrl();
-    const label = t("settings.qrcode.printTitle");
-    if (!dataUrl || !printQRCodeSheet(label, [{ label, dataUrl }])) {
-      toast.error(t("settings.alerts.printFailed"));
-    }
-  } catch (error) {
-    console.error("Failed to print shop QR:", error);
-    toast.error(t("settings.alerts.printFailed"));
+    loadState.value = "error";
   }
 };
 
 onMounted(() => {
   loadSettings();
-  loadShopQRInfo();
-  loadMarketSettings();
-  loadContactProfile();
   focusRequestedSection();
 });
 </script>
-
-<style scoped>
-.settings-view {
-  padding: 1.5rem;
-}
-
-@media (max-width: 640px) {
-  .settings-view {
-    padding: 1rem;
-  }
-}
-
-/* 自訂 toggle switch 樣式 */
-.toggle-switch {
-  position: relative;
-  display: inline-block;
-  width: 44px;
-  height: 44px;
-  vertical-align: middle;
-}
-
-.toggle-switch input {
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-
-.slider {
-  position: absolute;
-  cursor: pointer;
-  top: 10px;
-  left: 0;
-  right: 0;
-  bottom: 10px;
-  /* ios-separator. The on-state below already uses ios-blue; #ccc was a plain
-     web grey that predates the palette. */
-  background-color: #e5e5ea;
-  transition: 0.4s;
-  border-radius: 24px;
-}
-
-.slider:before {
-  position: absolute;
-  content: "";
-  height: 18px;
-  width: 18px;
-  left: 3px;
-  bottom: 3px;
-  background-color: white;
-  transition: 0.4s;
-  border-radius: 50%;
-}
-
-input:focus-visible + .slider {
-  outline: 3px solid var(--ui-focus);
-  outline-offset: 3px;
-}
-
-input:checked + .slider {
-  background-color: #007aff;
-}
-
-input:checked + .slider:before {
-  transform: translateX(20px);
-}
-</style>

@@ -68,6 +68,7 @@ export interface QueueItem {
   estimatedWaitMinutes: number; // 修改欄位名稱
   actualWaitMinutes: number | null; // 修改欄位名稱
   assignedTableId: number | null; // 修改為 number 類型
+  hasPaidPreOrder: boolean;
   servedBy?: number;
   notes: string | null;
   notificationMethods?: string[];
@@ -156,7 +157,9 @@ function mapQueueItem(entry: QueueRecord): QueueItem {
       entry.status === "cancelled" ||
       entry.status === "expired"
         ? entry.status
-        : "waiting",
+        : entry.status === "confirmed" // called, and the diner answered
+          ? "called"
+          : "waiting",
     joinedAt:
       toNullableIsoString(entry.joinedAt ?? entry.createdAt) ??
       new Date(0).toISOString(),
@@ -169,6 +172,7 @@ function mapQueueItem(entry: QueueRecord): QueueItem {
       asOptionalNumber(entry.assignedTableId) ??
       asOptionalNumber(entry.tableId) ??
       null,
+    hasPaidPreOrder: entry.hasPaidPreOrder === true,
     servedBy: asOptionalNumber(entry.servedBy),
     notes: typeof entry.notes === "string" ? entry.notes : null,
     notificationMethods: asStringArray(entry.notificationMethods),

@@ -1,5 +1,5 @@
 <template>
-  <p class="mt-2 text-xs text-gray-500">Dev OTP: {{ otp }}</p>
+  <p class="mt-2 text-xs text-ios-secondary">Dev OTP: {{ otp }}</p>
 </template>
 
 <script setup lang="ts">

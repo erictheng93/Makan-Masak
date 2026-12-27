@@ -4,14 +4,14 @@ import { flushPromises, shallowMount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import OwnerView from "./OwnerView.vue";
 import { ownerService } from "@/services/ownerService";
+import { schedulingService } from "@/services/schedulingService";
 
 const apiGet = vi.hoisted(() => vi.fn());
 const authState = vi.hoisted(() => ({ restaurantId: "rest-1" }));
+const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock("vue-toastification", () => ({
-  useToast: () => ({ error: vi.fn(), success: vi.fn() }),
-}));
+vi.mock("vue-toastification", () => ({ useToast: () => toast }));
 vi.mock("@/i18n", () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }));
@@ -27,6 +27,7 @@ vi.mock("@/services/api", () => ({
 vi.mock("@/services/ownerService", () => ({
   ownerService: {
     listEmergencyAlerts: vi.fn().mockResolvedValue([]),
+    escalateEmergencyAlert: vi.fn().mockResolvedValue(undefined),
     getQuickActionRoute: vi.fn(),
   },
 }));
@@ -161,6 +162,117 @@ describe("OwnerView data loading", () => {
     wrapper.unmount();
   });
 
+  // "NT$0" and "no data" must not be how a failed request reads.
+  it("leaves open what did not load, fills in the rest, and keeps figures when a later refresh fails", async () => {
+    const stats = ok({
+      summary: { total_users: 4, active_users: 4, inactive_users: 0 },
+    });
+    const down = () => Promise.reject(new Error("down"));
+    respondWith({
+      "/analytics/dashboard": down,
+      "/orders/active": down,
+      "/users/stats": () => Promise.resolve(stats),
+    });
+    const wrapper = await mountView();
+    const section = (title: string) =>
+      wrapper
+        .findAll("section")
+        .find((s) => s.find("h2").exists() && s.get("h2").text() === title)!
+        .text();
+
+    expect(wrapper.text()).not.toContain("$0");
+    expect(wrapper.text()).not.toContain("0/0");
+    expect(section("owner.realtimeOrders")).toContain("common.loadFailed");
+    expect(section("owner.popularItems")).toContain("common.loadFailed");
+    expect(section("owner.staffActivity")).toContain("owner.noData");
+    expect(wrapper.text()).toContain("0/4");
+
+    respondWith({ "/users/stats": () => Promise.resolve(stats) });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(section("owner.realtimeOrders")).toContain("owner.noData");
+    expect(section("owner.todayFinance")).toContain("$0");
+
+    respondWith({ "/analytics/dashboard": down });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(wrapper.text()).toContain("owner.fetchError");
+    expect(section("owner.todayFinance")).toContain("$0");
+    wrapper.unmount();
+  });
+
+  it("says the health check did not load, instead of giving a verdict", async () => {
+    respondWith({
+      "/monitoring/health": () => Promise.reject(new Error("probe down")),
+    });
+    const wrapper = await mountView();
+    const panel = wrapper
+      .findAll("section")
+      .find((section) => section.text().includes("owner.systemHealth"))!;
+    expect(panel.text()).toContain("common.loadFailed");
+    expect(panel.text()).not.toContain("owner.statusWarning");
+    expect(panel.text()).not.toContain("–");
+    wrapper.unmount();
+  });
+
+  it("shows the average the API reports, not revenue spread over unpaid orders", async () => {
+    respondWith({
+      "/analytics/dashboard": () =>
+        Promise.resolve(
+          ok({
+            summary: {
+              todayRevenue: 1000,
+              todayOrders: 4,
+              averageOrderValue: 500,
+            },
+          }),
+        ),
+    });
+    const wrapper = await mountView();
+    const finance = wrapper
+      .findAll("section")
+      .find((section) => section.text().includes("owner.todayFinance"))!;
+    expect(finance.text()).toContain("$500");
+    expect(finance.text()).not.toContain("$250");
+    wrapper.unmount();
+  });
+
+  it("shows a dash for the average while the API is too old to send one", async () => {
+    respondWith({
+      "/analytics/dashboard": () =>
+        Promise.resolve(
+          ok({ summary: { todayRevenue: 1000, todayOrders: 4 } }),
+        ),
+    });
+    const wrapper = await mountView();
+    const average = wrapper
+      .findAll("dt")
+      .find((term) => term.text() === "owner.avgOrderValue")!;
+    expect(average.element.parentElement!.textContent).toContain("–");
+    expect(average.element.parentElement!.textContent).not.toContain("$0");
+    wrapper.unmount();
+  });
+
+  it("gives no health verdict before the probe has answered", async () => {
+    respondWith({ "/monitoring/health": () => new Promise(() => {}) });
+    const wrapper = await mountView();
+    expect(wrapper.text()).toContain("owner.systemNames.api");
+    expect(wrapper.text()).not.toContain("owner.statusWarning");
+    wrapper.unmount();
+  });
+
+  it("does not call everyone off shift when the shift list did not load", async () => {
+    vi.mocked(schedulingService.getClockedInEmployees).mockRejectedValueOnce(
+      new Error("down"),
+    );
+    respondWith({
+      "/users?": () =>
+        Promise.resolve(ok([{ id: 1, username: "mei", role: 3 }])),
+    });
+    const wrapper = await mountView();
+    expect(wrapper.text()).toContain("mei");
+    expect(wrapper.text()).not.toContain("owner.statusOffline");
+    wrapper.unmount();
+  });
+
   it("accepts a 503 health report as data rather than a failure", async () => {
     respondWith();
     const wrapper = await mountView();
@@ -175,6 +287,28 @@ describe("OwnerView data loading", () => {
     expect(validateStatus(503)).toBe(true);
     expect(validateStatus(500)).toBe(false);
     expect(validateStatus(404)).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("says so when an alert has been escalated", async () => {
+    vi.mocked(ownerService.listEmergencyAlerts).mockResolvedValueOnce([
+      {
+        id: "alert-1",
+        type: "order_overdue",
+        params: {},
+        createdAt: 0,
+      } as never,
+    ]);
+    const wrapper = await mountView();
+
+    await wrapper.get('[data-testid="escalate-alert-1"]').trigger("click");
+    await flushPromises();
+
+    expect(ownerService.escalateEmergencyAlert).toHaveBeenCalledWith(
+      "alert-1",
+      "rest-1",
+    );
+    expect(toast.success).toHaveBeenCalledWith("owner.escalated");
     wrapper.unmount();
   });
 });

@@ -308,6 +308,14 @@ describe("MyLeavesView (admin dashboard)", () => {
     await flushPromises();
 
     expect(wrapper.find('[data-testid="my-leaves-error"]').exists()).toBe(true);
+    // Nothing is known yet, so nothing may claim to be empty.
+    expect(wrapper.find('[data-testid="my-leaves-no-balances"]').exists()).toBe(
+      false,
+    );
+    expect(wrapper.find('[data-testid="my-leaves-empty"]').exists()).toBe(
+      false,
+    );
+    expect(wrapper.text()).not.toContain("myLeaves.noTypes");
   });
 
   /**

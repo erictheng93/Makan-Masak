@@ -24,7 +24,7 @@ const confirmModal = vi.hoisted(() => vi.fn());
 // `@/i18n` is deliberately NOT mocked, for the reason MembersView.test.ts
 // gives: a `t: (key) => key` stub makes a missing translation key
 // indistinguishable from a present one (#113).
-vi.mock("@/composables/useConfirmModal", () => ({
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
   useConfirmModal: () => ({ confirm: confirmModal }),
 }));
 vi.mock("@/services/platformCustomersService", () => ({
@@ -168,6 +168,19 @@ describe("PlatformCustomersView", () => {
     const wrapper = await mountView();
 
     expect(wrapper.text()).toContain(TEXT.emptyTitle);
+  });
+
+  it("says the list failed to load and retries, instead of claiming it is empty", async () => {
+    list.mockRejectedValueOnce(new Error("offline"));
+    const wrapper = await mountView();
+
+    const failed = wrapper.get('[data-testid="platform-customers-load-error"]');
+    expect(failed.attributes("role")).toBe("alert");
+    expect(wrapper.text()).not.toContain(TEXT.emptyTitle);
+
+    await failed.get("button").trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("Wanderer");
   });
 
   it("sends the search, status and sort filters to the service", async () => {

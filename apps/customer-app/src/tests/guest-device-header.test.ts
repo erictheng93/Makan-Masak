@@ -13,6 +13,8 @@ const requestInterceptors = vi.hoisted(
     [] as Array<(config: Record<string, unknown>) => Record<string, unknown>>,
 );
 
+const clientOptions = vi.hoisted(() => [] as Array<{ headers?: unknown }>);
+
 vi.mock("axios", () => {
   const instance = {
     interceptors: {
@@ -29,7 +31,11 @@ vi.mock("axios", () => {
     },
     request: vi.fn(),
   };
-  return { default: { create: vi.fn(() => instance) } };
+  const create = (options: { headers?: unknown }) => {
+    clientOptions.push(options);
+    return instance;
+  };
+  return { default: { create } };
 });
 
 vi.mock("@/services/customerAccessToken", () => ({
@@ -108,6 +114,22 @@ describe("guest device identity header", () => {
     expect(headersFor("/markets")).not.toHaveProperty("X-Guest-Device-Id");
     // Nothing was created for a visitor who only browses.
     expect(localStorage.getItem("guest_device_id")).toBeNull();
+  });
+
+  // The API is on another origin: any header of our own makes the browser ask
+  // permission first, one more round trip before the menu can show.
+  it("adds nothing to an anonymous read, so it needs no preflight", () => {
+    localStorage.setItem(
+      "makanmakan_restaurant_context",
+      JSON.stringify({ restaurant: { id: "restaurant-1" }, tableId: 3 }),
+    );
+    expect(headersFor("/menu/restaurant-1")).toEqual({});
+    // axios itself drops Content-Type from a request without a body.
+    expect(clientOptions).toEqual([
+      expect.objectContaining({
+        headers: { "Content-Type": "application/json" },
+      }),
+    ]);
   });
 
   it("reuses a stored device id and replaces a corrupted one", () => {

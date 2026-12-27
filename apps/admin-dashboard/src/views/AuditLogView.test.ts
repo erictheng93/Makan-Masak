@@ -71,7 +71,7 @@ describe("AuditLogView", () => {
     expect(wrapper.text()).toContain("修改菜單品項「牛肉麵」");
     expect(wrapper.text()).toContain("阿明 · 店主");
     expect(changes(wrapper)).toEqual([
-      expect.stringMatching(/^價格 ?NT\$ ?120 → NT\$ ?150$/),
+      expect.stringMatching(/^價格 ?NT\$ ?120 ?改為 ?NT\$ ?150$/),
     ]);
   });
 
@@ -103,9 +103,21 @@ describe("AuditLogView", () => {
 
     expect(order.text()).toContain("訂單「A-0007」狀態變更");
     expect(order.text()).toContain("顧客或系統");
-    expect(order.text()).toContain("待確認 → 已確認");
+    expect(order.text()).toMatch(/待確認\s*改為\s*已確認/);
     expect(role.text()).toContain("變更員工「小華」的角色");
     expect(role.text()).toContain("平台管理員");
+  });
+
+  it("groups the entries under one heading per day", async () => {
+    answer([
+      log({ id: 1, createdAt: new Date(2026, 11, 22, 9).getTime() }),
+      log({ id: 2, createdAt: new Date(2026, 11, 22, 18).getTime() }),
+      log({ id: 3, createdAt: new Date(2026, 11, 21, 9).getTime() }),
+    ]);
+    const wrapper = await mountView();
+
+    expect(wrapper.findAll('[data-testid="audit-day"]')).toHaveLength(2);
+    expect(wrapper.findAll('[data-testid="audit-entry"]')).toHaveLength(3);
   });
 
   it("restarts from page one when the category changes", async () => {
@@ -166,7 +178,7 @@ describe("AuditLogView", () => {
       "無法載入操作紀錄",
     );
 
-    await wrapper.find('[data-testid="audit-retry"]').trigger("click");
+    await wrapper.find('[data-testid="load-error-retry"]').trigger("click");
     await flushPromises();
     expect(wrapper.findAll('[data-testid="audit-entry"]')).toHaveLength(1);
   });

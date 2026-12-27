@@ -1,535 +1,343 @@
 <template>
   <div class="customer-shell min-h-screen bg-ios-bg">
-    <!-- 頂部固定導航 -->
-    <nav class="sticky top-0 z-40 bg-white shadow-card-sm">
-      <div
-        class="max-w-lg md:max-w-3xl lg:max-w-6xl mx-auto px-4 md:px-6 lg:px-8"
-      >
-        <!-- 餐廳資訊區域 -->
-        <div class="py-3">
-          <div class="flex items-center justify-between">
-            <button
-              class="w-11 h-11 shrink-0 rounded-full bg-gray-100 flex items-center justify-center text-ios-text active:scale-95 transition-transform duration-150"
-              :aria-label="t('common.back')"
-              @click="router.push('/')"
-            >
-              <svg
-                class="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M15 19l-7-7 7-7"
-                />
-              </svg>
-            </button>
-
-            <div class="min-w-0 flex-1 text-center">
-              <h1 class="truncate font-semibold text-ios-text">
-                {{ restaurant?.name || t("common.loading") }}
-              </h1>
-              <p class="truncate text-sm text-ios-secondary">
-                {{ t("orderTracking.tableNumber") }} {{ orderContextLabel }}
-              </p>
-            </div>
-
-            <LanguageSwitcher compact />
-
-            <button
-              type="button"
-              data-testid="menu-reservation"
-              :aria-label="t('reservationBooking.title')"
-              class="flex h-11 w-11 items-center justify-center rounded-full bg-ios-bg text-ios-text transition-transform duration-150 active:scale-95"
-              @click="openReservation"
-            >
-              <svg
-                class="h-5 w-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M8 7V3m8 4V3M5 11h14M5 5h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2z"
-                />
-              </svg>
-            </button>
-
-            <button
-              data-testid="cart-btn"
-              :aria-label="`${t('cart.title')} (${activeCartItemCount})`"
-              class="relative w-11 h-11 shrink-0 rounded-full bg-gray-100 flex items-center justify-center text-ios-text active:scale-95 transition-transform duration-150"
-              @click="router.push(activeCartRoute)"
-            >
-              <svg
-                class="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M3 3h2l.4 2M7 13h10l4-8H5.4m2.6 8L6 2H3m4 11a3 3 0 100 6 3 3 0 000-6zm10 0a3 3 0 100 6 3 3 0 000-6z"
-                />
-              </svg>
-              <!-- 購物車數量徽章 -->
-              <div
-                v-if="activeCartItemCount > 0"
-                data-testid="cart-count"
-                class="absolute -top-1 -right-1 w-5 h-5 bg-ios-red text-white text-xs rounded-full flex items-center justify-center font-medium"
-              >
-                {{ activeCartItemCount }}
-              </div>
-            </button>
-          </div>
-        </div>
-
-        <!-- 分類導航 -->
-        <div v-if="visibleCategories.length > 0" class="py-3">
-          <div
-            class="flex space-x-2 overflow-x-auto scrollbar-hide md:flex-wrap md:overflow-x-visible md:gap-2 md:space-x-0"
-          >
-            <button
-              v-for="category in visibleCategories"
-              :key="category.id"
-              :class="[
-                'flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium transition-colors',
-                activeCategoryId === category.id
-                  ? 'bg-ios-blue text-white shadow-card-sm'
-                  : 'bg-gray-100 text-ios-secondary active:bg-gray-200',
-              ]"
-              :aria-pressed="activeCategoryId === category.id"
-              @click="scrollToCategory(category.id)"
-            >
-              {{ getLocalizedMenuName(category, currentLanguage) }}
-            </button>
-          </div>
-        </div>
-      </div>
-    </nav>
-
-    <!-- 主要內容區域 -->
-    <main
-      class="max-w-lg md:max-w-3xl lg:max-w-6xl mx-auto pb-20 px-4 md:px-6 lg:px-8"
-      :style="
-        isDesktop
-          ? undefined
-          : {
-              paddingBottom: `calc(${cartBarHeight}px + 2rem + env(safe-area-inset-bottom, 0px))`,
-            }
+    <AppBar
+      wide
+      :title="
+        restaurant?.name ??
+        t(isLoadingRestaurant ? 'common.loading' : 'common.menu')
       "
+      :subtitle="`${t('orderTracking.tableNumber')} ${orderContextLabel}`"
+      @back="router.push('/')"
     >
-      <!-- 載入狀態 -->
-      <div v-if="isLoading" class="p-8 text-center">
-        <div
-          class="animate-spin rounded-full h-12 w-12 border-2 border-ios-blue/20 border-t-ios-blue mx-auto mb-4"
-        />
-        <p class="text-ios-secondary">{{ t("shopMenu.loadingMenu") }}</p>
-      </div>
-
-      <!-- 錯誤狀態 -->
-      <div v-else-if="error" class="p-8 text-center">
-        <div
-          class="w-16 h-16 bg-ios-red/15 rounded-full flex items-center justify-center mx-auto mb-4"
-        >
-          <svg
-            class="w-8 h-8 text-ios-red"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-            />
-          </svg>
-        </div>
-        <h3 class="text-lg font-medium text-ios-text mb-2">
-          {{ t("shopMenu.loadFailed") }}
-        </h3>
-        <p class="text-ios-secondary mb-4">
-          {{ error }}
-        </p>
+      <template #actions>
+        <LanguageSwitcher compact />
         <button
-          class="px-6 py-2.5 bg-ios-blue text-white rounded-full active:scale-[0.98] transition-transform duration-150"
-          @click="() => refetch()"
+          type="button"
+          data-testid="menu-reservation"
+          class="btn-ghost btn-icon"
+          :aria-label="t('reservationBooking.title')"
+          @click="openReservation"
         >
+          <CalendarDaysIcon aria-hidden="true" />
+        </button>
+        <CartButton
+          :count="activeCartItemCount"
+          @click="router.push(activeCartRoute)"
+        />
+      </template>
+
+      <CategoryTabs
+        v-if="categoryTabs.length > 0"
+        :categories="categoryTabs"
+        :active-id="activeCategoryId"
+        @select="scrollToCategory"
+      />
+      <div
+        v-else-if="isLoading"
+        class="ui-skeleton mb-2 h-[50px] w-64 rounded-full"
+      />
+    </AppBar>
+
+    <main
+      class="mx-auto max-w-lg px-4 pb-32 pt-4 md:max-w-3xl md:px-6 lg:flex lg:max-w-6xl lg:items-start lg:gap-8 lg:px-8 lg:pb-12 lg:pt-6"
+    >
+      <MenuSkeleton v-if="isLoading" />
+
+      <div
+        v-else-if="tableValidationError || menuError"
+        role="alert"
+        class="ui-empty-state flex-1"
+      >
+        <ExclamationTriangleIcon aria-hidden="true" />
+        <h2>{{ t("shopMenu.loadFailed") }}</h2>
+        <p>{{ t("shopMenu.loadFailedDesc") }}</p>
+        <button type="button" class="btn-primary mt-2" @click="() => refetch()">
           {{ t("shopMenu.reload") }}
         </button>
       </div>
 
-      <!-- 菜單內容 -->
-      <div v-else-if="menuStructure" class="lg:flex lg:gap-6 lg:items-start">
-        <div class="flex-1 min-w-0 space-y-6 pt-6">
-          <div
-            v-if="groupOrder.removedFromGroup.value"
-            data-testid="group-removed"
-            role="status"
-            class="rounded-2xl bg-ios-card p-4 shadow-card-sm"
-          >
-            <p class="text-sm font-semibold text-ios-text">
-              {{ t("group.removedTitle") }}
-            </p>
-            <p class="mt-1 text-sm text-ios-secondary">
-              {{ t("group.removedDesc") }} {{ t("group.removedMenuHint") }}
-            </p>
-          </div>
-          <section
-            data-testid="group-order-entry"
-            class="rounded-2xl bg-ios-card p-4 shadow-card-sm"
-          >
-            <div v-if="isGroupMode" class="flex flex-col gap-3">
-              <div
-                class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div>
-                  <p class="text-sm font-medium text-ios-blue">
-                    {{ t("group.orderingInGroup") }}
-                  </p>
-                  <p class="mt-1 text-sm text-ios-secondary">
-                    {{
-                      tWithParams("group.groupCartItemCount", {
-                        count: activeCartItemCount,
-                      })
-                    }}
-                  </p>
-                </div>
-                <div class="flex flex-col gap-2 sm:flex-row">
-                  <button
-                    data-testid="group-invite-toggle"
-                    type="button"
-                    :aria-expanded="showGroupInvite ? 'true' : 'false'"
-                    class="rounded-full bg-ios-blue/10 px-4 py-2.5 text-sm font-semibold text-ios-blue transition-all duration-200 active:scale-[0.98]"
-                    @click="showGroupInvite = !showGroupInvite"
-                  >
-                    {{ t("group.inviteButton") }}
-                  </button>
+      <template v-else-if="menuStructure">
+        <div class="min-w-0 flex-1 space-y-8">
+          <div class="space-y-4">
+            <ActiveOrderRow :restaurant-id="restaurantId" />
+
+            <div
+              v-if="groupOrder.removedFromGroup.value"
+              data-testid="group-removed"
+              role="status"
+              class="ui-panel flex gap-3 p-4"
+            >
+              <InformationCircleIcon
+                class="h-5 w-5 shrink-0 text-ios-secondary"
+                aria-hidden="true"
+              />
+              <div class="min-w-0">
+                <h2 class="text-sm font-semibold">
+                  {{ t("group.removedTitle") }}
+                </h2>
+                <p class="mt-1 text-sm text-ios-secondary">
+                  {{ t("group.removedDesc") }} {{ t("group.removedMenuHint") }}
+                </p>
+              </div>
+            </div>
+
+            <section data-testid="group-order-entry" class="ui-panel p-4">
+              <template v-if="isGroupMode">
+                <h2 class="text-sm font-semibold">
+                  {{ t("group.orderingInGroup") }}
+                </h2>
+                <p class="mt-0.5 text-sm text-ios-secondary">
+                  {{
+                    tWithParams("group.groupCartItemCount", {
+                      count: activeCartItemCount,
+                    })
+                  }}
+                </p>
+                <div class="mt-3 flex flex-wrap gap-2">
                   <button
                     data-testid="group-cart-link"
                     type="button"
-                    class="rounded-full bg-ios-blue px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 active:scale-[0.98]"
+                    class="btn-primary btn-sm"
                     @click="router.push(groupCartRoute)"
                   >
                     {{ t("group.viewSharedCart") }}
                   </button>
                   <button
+                    data-testid="group-invite-toggle"
+                    type="button"
+                    :aria-expanded="showGroupInvite ? 'true' : 'false'"
+                    class="btn-secondary btn-sm"
+                    @click="showGroupInvite = !showGroupInvite"
+                  >
+                    {{ t("group.inviteButton") }}
+                  </button>
+                  <button
                     data-testid="leave-group-mode"
                     type="button"
-                    class="rounded-full border border-ios-gray-4 px-4 py-2.5 text-sm font-semibold text-ios-secondary transition-all duration-200 active:scale-[0.98]"
+                    class="btn-ghost btn-sm"
                     @click="leaveGroupMode"
                   >
                     {{ t("group.leaveGroupMode") }}
                   </button>
                 </div>
-              </div>
 
-              <InvitePanel
-                v-if="showGroupInvite"
-                ref="invitePanel"
-                class="!mt-0 !bg-ios-bg !shadow-none"
-                :share-code="groupOrder.groupOrder.value?.shareCode ?? ''"
-                :share-link="groupOrder.getShareLink()"
-              />
+                <InvitePanel
+                  v-if="showGroupInvite"
+                  ref="invitePanel"
+                  class="mt-5 !bg-transparent !p-0 !shadow-none"
+                  :share-code="groupOrder.groupOrder.value?.shareCode ?? ''"
+                  :share-link="groupOrder.getShareLink()"
+                />
 
-              <p
-                v-if="cartStore.itemCount > 0"
-                data-testid="personal-cart-hidden"
-                class="rounded-xl bg-ios-orange/10 p-3 text-sm text-ios-orange"
-              >
-                {{
-                  tWithParams("group.personalCartHidden", {
-                    count: cartStore.itemCount,
-                  })
-                }}
-              </p>
-              <p
-                v-if="isAddingGroupItem"
-                data-testid="group-add-pending"
-                class="rounded-xl bg-ios-blue/10 p-3 text-sm text-ios-blue"
-              >
-                {{
-                  tWithParams("group.addingItems", {
-                    count: pendingGroupAddCount,
-                  })
-                }}
-              </p>
-            </div>
-
-            <div v-else>
-              <div
-                class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div>
-                  <p class="text-sm font-medium text-ios-text">
-                    {{ t("group.startFromMenuTitle") }}
-                  </p>
-                  <p class="mt-1 text-sm text-ios-secondary">
-                    {{ t("group.startFromMenuDesc") }}
-                  </p>
-                </div>
-                <button
-                  data-testid="start-group-order-button"
-                  type="button"
-                  class="rounded-full border border-ios-blue/25 bg-ios-blue/10 px-4 py-2.5 text-sm font-semibold text-ios-blue transition-all duration-200 active:scale-[0.98]"
-                  @click="showGroupStartForm = !showGroupStartForm"
-                >
-                  {{ t("group.startGroupOrder") }}
-                </button>
-              </div>
-
-              <form
-                v-if="showGroupStartForm"
-                data-testid="group-create-form"
-                class="mt-4 space-y-3"
-                @submit.prevent="createGroupOrderFromMenu"
-              >
-                <label class="block text-sm font-medium text-ios-text">
-                  {{ t("group.hostName") }}
-                  <input
-                    v-model="groupHostName"
-                    data-testid="group-host-name-input"
-                    class="mt-2 block w-full rounded-xl border-0 bg-ios-bg px-4 py-3 text-ios-text transition-all duration-200 placeholder:text-ios-tertiary focus:bg-white focus:ring-2 focus:ring-ios-blue/30"
-                    autocomplete="name"
-                    type="text"
-                    :placeholder="t('group.hostNamePlaceholder')"
-                  />
-                </label>
                 <p
-                  v-if="groupOrderError"
-                  data-testid="group-order-error"
-                  class="text-sm text-ios-red"
-                >
-                  {{ groupOrderError }}
-                </p>
-                <button
-                  data-testid="group-create-submit"
-                  type="submit"
-                  class="w-full rounded-full bg-ios-blue px-4 py-3 text-sm font-semibold text-white transition-all duration-200 active:scale-[0.98] disabled:opacity-60 disabled:active:scale-100"
-                  :disabled="isCreatingGroupOrder"
+                  v-if="cartStore.itemCount > 0"
+                  data-testid="personal-cart-hidden"
+                  class="mt-3 text-sm text-ios-secondary"
                 >
                   {{
-                    isCreatingGroupOrder
-                      ? t("group.creating")
-                      : t("group.createAndOpen")
+                    tWithParams("group.personalCartHidden", {
+                      count: cartStore.itemCount,
+                    })
                   }}
-                </button>
-              </form>
-            </div>
-          </section>
+                </p>
+                <p
+                  v-if="isAddingGroupItem"
+                  data-testid="group-add-pending"
+                  role="status"
+                  class="mt-3 text-sm text-ios-secondary"
+                >
+                  {{
+                    tWithParams("group.addingItems", {
+                      count: pendingGroupAddCount,
+                    })
+                  }}
+                </p>
+              </template>
 
-          <!-- 搜尋框 -->
-          <label for="menu-search" class="sr-only">{{
-            t("menu.searchPlaceholder")
-          }}</label>
-          <div class="relative">
-            <input
-              id="menu-search"
-              v-model="searchQuery"
-              type="text"
-              :placeholder="t('menu.searchPlaceholder')"
-              class="w-full pl-10 pr-4 py-3 bg-gray-100 rounded-xl text-ios-text placeholder:text-ios-tertiary border-0 focus:ring-2 focus:ring-ios-blue/30 focus:bg-white transition-all duration-200"
-            />
-            <svg
-              class="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-ios-secondary"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+              <template v-else>
+                <div class="flex items-center justify-between gap-4">
+                  <div class="min-w-0">
+                    <h2 class="text-sm font-semibold">
+                      {{ t("group.startFromMenuTitle") }}
+                    </h2>
+                    <p class="mt-0.5 text-xs text-ios-secondary">
+                      {{ t("group.startFromMenuDesc") }}
+                    </p>
+                  </div>
+                  <button
+                    data-testid="start-group-order-button"
+                    type="button"
+                    :aria-expanded="showGroupStartForm ? 'true' : 'false'"
+                    class="btn-secondary btn-sm shrink-0"
+                    @click="showGroupStartForm = !showGroupStartForm"
+                  >
+                    {{ t("group.startGroupOrder") }}
+                  </button>
+                </div>
+
+                <form
+                  v-if="showGroupStartForm"
+                  data-testid="group-create-form"
+                  class="mt-4 space-y-4"
+                  @submit.prevent="createGroupOrderFromMenu"
+                >
+                  <div>
+                    <label for="group-host-name" class="label">
+                      {{ t("group.hostName") }}
+                    </label>
+                    <input
+                      id="group-host-name"
+                      v-model="groupHostName"
+                      data-testid="group-host-name-input"
+                      class="w-full"
+                      autocomplete="name"
+                      type="text"
+                      :placeholder="t('group.hostNamePlaceholder')"
+                      :aria-invalid="groupOrderError ? 'true' : undefined"
+                      aria-describedby="group-host-name-error"
+                    />
+                    <p
+                      v-if="groupOrderError"
+                      id="group-host-name-error"
+                      data-testid="group-order-error"
+                      role="alert"
+                      class="ui-field-error"
+                    >
+                      {{ groupOrderError }}
+                    </p>
+                  </div>
+                  <button
+                    data-testid="group-create-submit"
+                    type="submit"
+                    class="btn-primary w-full"
+                    :disabled="isCreatingGroupOrder"
+                  >
+                    {{
+                      isCreatingGroupOrder
+                        ? t("group.creating")
+                        : t("group.createAndOpen")
+                    }}
+                  </button>
+                </form>
+              </template>
+            </section>
+
+            <div class="relative">
+              <MagnifyingGlassIcon
+                class="pointer-events-none absolute inset-y-0 left-3.5 my-auto h-4 w-4 text-ios-tertiary"
+                aria-hidden="true"
               />
-            </svg>
+              <input
+                v-model="searchQuery"
+                type="search"
+                class="w-full pl-10"
+                :placeholder="t('shopMenu.searchPlaceholder')"
+                :aria-label="t('shopMenu.searchPlaceholder')"
+              />
+            </div>
           </div>
 
-          <!-- 推薦菜品 -->
-          <section v-if="featuredItems.length > 0" class="mb-8">
-            <h2 class="text-xl font-semibold text-ios-text mb-4">
-              {{ t("menu.featured") }}
+          <section v-if="featuredItems.length > 0">
+            <h2 class="text-lg font-semibold">
+              {{ t("shopMenu.recommended") }}
             </h2>
-            <!--
-              Phone and iPad: a swipeable row whose first card snaps in line
-              with the column (scroll-px matches the -mx/px bleed). PC: the
-              same grid as the dish list below, since a mouse cannot swipe.
-            -->
-            <div
+            <DishList
               data-testid="featured-items"
-              class="flex gap-3 md:gap-4 overflow-x-auto snap-x snap-mandatory scroll-px-4 scrollbar-hide -mx-4 px-4 lg:grid lg:grid-cols-3 lg:overflow-visible lg:mx-0 lg:px-0"
-            >
-              <MenuItemCard
-                v-for="(item, index) in featuredItems"
-                :key="item.id"
-                :item="item"
-                :is-featured="true"
-                class="animate-slide-up w-[80%] max-w-[300px] md:w-[42%] md:max-w-none snap-start flex-shrink-0 lg:w-auto"
-                :style="{
-                  animationDelay: `${index * 50}ms`,
-                  animationFillMode: 'both',
-                }"
-                @add-to-cart="handleAddToCart"
-                @view-details="handleViewDetails"
-              />
-            </div>
+              class="mt-3"
+              featured
+              :items="featuredItems"
+              :first-position="0"
+              @add-to-cart="handleAddToCart"
+              @view-details="handleViewDetails"
+            />
           </section>
 
-          <!-- 分類菜單 -->
           <section
-            v-for="category in filteredCategories"
+            v-for="(category, index) in visibleCategories"
             :id="`category-${category.id}`"
             :key="category.id"
             class="scroll-mt-32"
           >
-            <div
-              class="sticky bg-ios-bg py-3 z-10 -mx-4 px-4"
-              :class="visibleCategories.length > 0 ? 'top-32' : 'top-16'"
+            <h2 class="text-lg font-semibold">
+              {{ getLocalizedMenuName(category, currentLanguage) }}
+            </h2>
+            <p
+              v-if="category.description"
+              class="mt-0.5 text-sm text-ios-secondary"
             >
-              <h2 class="text-xl font-semibold text-ios-text">
-                {{ getLocalizedMenuName(category, currentLanguage) }}
-              </h2>
-              <p
-                v-if="category.description"
-                class="text-sm text-ios-secondary mt-0.5"
-              >
-                {{ category.description }}
-              </p>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
-              <MenuItemCard
-                v-for="(item, index) in getItemsByCategory(category.id)"
-                :key="item.id"
-                :item="item"
-                class="animate-slide-up"
-                :style="{
-                  animationDelay: `${index * 50}ms`,
-                  animationFillMode: 'both',
-                }"
-                @add-to-cart="handleAddToCart"
-                @view-details="handleViewDetails"
-              />
-            </div>
-
-            <!-- 分類內無菜品提示 -->
-            <div
-              v-if="getItemsByCategory(category.id).length === 0"
-              class="py-8 text-center text-gray-500"
-            >
-              <p>{{ t("shopMenu.noItemsInCategory") }}</p>
-            </div>
+              {{ category.description }}
+            </p>
+            <DishList
+              class="mt-3"
+              :items="getItemsByCategory(category.id)"
+              :first-position="
+                index === 0 ? Math.min(featuredItems.length, 1) : undefined
+              "
+              @add-to-cart="handleAddToCart"
+              @view-details="handleViewDetails"
+            />
           </section>
 
-          <!-- 搜尋無結果 -->
-          <div
-            v-if="searchQuery && filteredCategories.length === 0"
-            class="py-12 text-center"
-          >
-            <div
-              class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4"
-            >
-              <svg
-                class="w-8 h-8 text-gray-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
+          <div v-if="visibleCategories.length === 0" class="ui-empty-state">
+            <template v-if="isSearching">
+              <MagnifyingGlassIcon aria-hidden="true" />
+              <h2>{{ t("shopMenu.noResults") }}</h2>
+              <p>{{ t("shopMenu.tryOtherKeywords") }}</p>
+              <button
+                type="button"
+                class="btn-secondary mt-2"
+                @click="searchQuery = ''"
               >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                />
-              </svg>
-            </div>
-            <h3 class="text-lg font-medium text-ios-text mb-2">
-              {{ t("menu.noResults") }}
-            </h3>
-            <p class="text-ios-secondary">
-              {{ t("menu.search") }}
-            </p>
+                {{ t("shopMenu.clearSearch") }}
+              </button>
+            </template>
+            <template v-else>
+              <BookOpenIcon aria-hidden="true" />
+              <h2>{{ t("shopMenu.noDishesTitle") }}</h2>
+              <p>{{ t("shopMenu.noDishesDescription") }}</p>
+            </template>
           </div>
         </div>
 
-        <!-- Right: Desktop cart panel -->
-        <Transition name="slide-in-right">
-          <DesktopCartPanel
-            v-if="isDesktop && !isGroupMode && cartStore.itemCount > 0"
-            :items="cartStore.items"
-            :item-count="cartStore.itemCount"
-            :subtotal="cartStore.subtotal"
-            @checkout="router.push(cartRoute)"
-            @remove-item="cartStore.removeItem($event)"
-            @update-quantity="(id, qty) => cartStore.updateQuantity(id, qty)"
-          />
-        </Transition>
-      </div>
+        <DesktopCartPanel
+          v-if="isDesktop && !isGroupMode"
+          :items="cartStore.items"
+          :item-count="cartStore.itemCount"
+          :subtotal="cartStore.subtotal"
+          @checkout="router.push(cartRoute)"
+          @remove-item="removeWithUndo(cartStore, $event)"
+          @update-notes="cartStore.updateItemNotes"
+          @update-quantity="cartStore.updateQuantity"
+        />
+      </template>
     </main>
 
-    <!-- 底部固定購物車按鈕 -->
+    <!-- The cart shows a new dish by itself; this says it to a screen reader. -->
+    <p class="sr-only" role="status" data-testid="cart-announcement">
+      {{ announcement }}
+    </p>
+
     <!--
       v-show, not v-if: dropping this node would let the personal-cart bar
       below take its place. Hidden while the invite is on screen so it does
       not sit on the QR code; the group card above it has the same button.
     -->
-    <div
+    <CartBar
       v-if="isGroupMode"
       v-show="!isInviteOnScreen"
-      ref="cartBar"
       data-testid="group-cart-bar"
-      class="customer-floating-cart fixed bottom-4 left-4 right-4 z-50 max-w-lg mx-auto lg:hidden"
-    >
-      <button
-        class="w-full bg-ios-blue text-white font-semibold py-4 px-6 rounded-full shadow-card-lg active:scale-[0.98] transition-transform duration-150 flex items-center justify-between"
-        @click="router.push(groupCartRoute)"
-      >
-        <div class="flex items-center space-x-3">
-          <div
-            class="w-8 h-8 bg-white bg-opacity-20 rounded-full flex items-center justify-center"
-          >
-            <span class="text-sm font-bold">{{ activeCartItemCount }}</span>
-          </div>
-          <span>{{ t("group.viewSharedCart") }}</span>
-        </div>
-        <span class="text-sm font-semibold">{{ t("group.sharedCart") }}</span>
-      </button>
-    </div>
-
-    <div
+      :label="t('group.viewSharedCart')"
+      :count="activeCartItemCount"
+      @open="router.push(groupCartRoute)"
+    />
+    <CartBar
       v-else-if="cartStore.itemCount > 0"
-      ref="cartBar"
-      class="customer-floating-cart fixed bottom-4 left-4 right-4 z-50 max-w-lg mx-auto lg:hidden"
-    >
-      <button
-        class="w-full bg-ios-blue text-white font-semibold py-4 px-6 rounded-full shadow-card-lg active:scale-[0.98] transition-transform duration-150 flex items-center justify-between"
-        @click="router.push(cartRoute)"
-      >
-        <div class="flex items-center space-x-3">
-          <div
-            class="w-8 h-8 bg-white bg-opacity-20 rounded-full flex items-center justify-center"
-          >
-            <span class="text-sm font-bold">{{ cartStore.itemCount }}</span>
-          </div>
-          <span>{{ t("shopMenu.viewCart") }}</span>
-        </div>
-        <div class="text-lg font-bold">
-          {{ formatPrice(cartStore.subtotal) }}
-        </div>
-      </button>
-    </div>
+      :label="t('shopMenu.viewCart')"
+      :count="cartStore.itemCount"
+      :amount="formatPrice(cartStore.subtotal)"
+      @open="router.push(cartRoute)"
+    />
 
-    <!-- 菜品詳情彈窗 -->
     <MenuItemModal
       v-if="selectedItem"
       :item="selectedItem"
@@ -537,21 +345,19 @@
       @close="showItemModal = false"
       @add-to-cart="handleAddToCart"
     />
-
-    <!-- 客製化選項彈窗 -->
-    <CustomizationModal
-      v-if="customizingItem"
-      :item="customizingItem"
-      :show="showCustomizationModal"
-      @close="showCustomizationModal = false"
-      @add-to-cart="handleAddToCart"
-    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from "vue";
-import { useElementSize, useElementVisibility } from "@vueuse/core";
+import {
+  BookOpenIcon,
+  CalendarDaysIcon,
+  ExclamationTriangleIcon,
+  InformationCircleIcon,
+  MagnifyingGlassIcon,
+} from "@heroicons/vue/24/outline";
+import { useElementVisibility } from "@vueuse/core";
 import { useRouter } from "vue-router";
 import { useQuery } from "@tanstack/vue-query";
 import { useToast } from "vue-toastification";
@@ -561,15 +367,21 @@ import { useSeatContext } from "@/composables/useSeatContext";
 import { useGroupOrder } from "@/composables/useGroupOrder";
 import { useAppStore } from "@/stores/app";
 import { useCartStore } from "@/stores/cart";
-import MenuItemCard from "@/components/MenuItemCard.vue";
-import MenuItemModal from "@/components/MenuItemModal.vue";
-import CustomizationModal from "@/components/CustomizationModal.vue";
+import ActiveOrderRow from "@/components/ActiveOrderRow.vue";
+import AppBar from "@/components/AppBar.vue";
+import CartBar from "@/components/CartBar.vue";
+import CartButton from "@/components/CartButton.vue";
+import CategoryTabs from "@/components/CategoryTabs.vue";
 import DesktopCartPanel from "@/components/DesktopCartPanel.vue";
-import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
+import DishList from "@/components/DishList.vue";
 import InvitePanel from "@/components/group/InvitePanel.vue";
+import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
+import MenuItemModal from "@/components/MenuItemModal.vue";
+import MenuSkeleton from "@/components/MenuSkeleton.vue";
 import { useIsDesktop } from "@/composables/useBreakpoint";
 import { useMenuRealtime } from "@/composables/useMenuRealtime";
 import { menuApi } from "@/services/menuApi";
+import { useCartUndo } from "@/composables/useCartUndo";
 import { useCurrency } from "@/composables/useCurrency";
 import { useCategoryScrollSpy } from "@/composables/useCategoryScrollSpy";
 import type {
@@ -594,14 +406,11 @@ const props = defineProps<{
 // Composables
 const router = useRouter();
 const toast = useToast();
+const { removeWithUndo } = useCartUndo();
 const { t, tWithParams, currentLanguage } = useI18n();
 const appStore = useAppStore();
 const cartStore = useCartStore();
 const isDesktop = useIsDesktop();
-const cartBar = ref<HTMLElement | null>(null);
-const { height: cartBarHeight } = useElementSize(cartBar, undefined, {
-  box: "border-box",
-});
 const { formatPrice } = useCurrency();
 const groupOrder = useGroupOrder({
   restaurantId: props.restaurantId,
@@ -611,18 +420,21 @@ const groupOrder = useGroupOrder({
 // State
 const searchQuery = ref("");
 const { activeCategoryId, scrollToCategory } = useCategoryScrollSpy(
-  () => filteredCategories.value.map((category) => category.id),
+  () => visibleCategories.value.map((category) => category.id),
   (id) => `category-${id}`,
 );
 const selectedItem = ref<MenuItem | null>(null);
-const customizingItem = ref<MenuItem | null>(null);
 const showItemModal = ref(false);
-const showCustomizationModal = ref(false);
+const announcement = ref("");
 const hasRedirectedInvalidTable = ref(false);
 const showGroupStartForm = ref(false);
 const showGroupInvite = ref(false);
 const invitePanel = ref<InstanceType<typeof InvitePanel> | null>(null);
-const isInviteOnScreen = useElementVisibility(invitePanel);
+const isInviteInView = useElementVisibility(invitePanel);
+/** VueUse keeps its last answer once the element is gone. */
+const isInviteOnScreen = computed(
+  () => showGroupInvite.value && isInviteInView.value,
+);
 const groupHostName = ref("");
 const groupOrderError = ref("");
 const isCreatingGroupOrder = ref(false);
@@ -636,7 +448,6 @@ let groupAddQueue: Promise<void> = Promise.resolve();
  */
 let groupRestore: Promise<void> = Promise.resolve();
 
-const invalidTableMessage = "此桌號無效或已停用，請重新掃描 QR Code。";
 const isValidTableId = computed(
   () => Number.isInteger(props.tableId) && props.tableId > 0,
 );
@@ -649,7 +460,7 @@ const redirectInvalidTable = () => {
     name: "Error",
     query: {
       code: "INVALID_TABLE",
-      message: invalidTableMessage,
+      message: t("shopMenu.invalidTable"),
     },
   });
 };
@@ -671,7 +482,9 @@ const {
     return menuApi.validateTable(props.restaurantId, props.tableId);
   },
   retry: false,
-  staleTime: 0,
+  // Checked on every visit; long enough to use the answer prefetchMenu asked
+  // for while this page was downloading.
+  staleTime: 10 * 1000,
 });
 
 const isTableValid = computed(() => tableValidation.value?.isValid === true);
@@ -790,38 +603,31 @@ const isLoading = computed(
     isLoadingRestaurant.value ||
     isLoadingMenu.value,
 );
-const error = computed(
-  () => tableValidationError.value?.message || menuError.value?.message || null,
-);
-
 const categories = computed(() => menuStructure.value?.categories || []);
 const menuItems = computed(() => menuStructure.value?.menuItems || []);
 
+const isSearching = computed(() => searchQuery.value.trim() !== "");
+/** Not while searching: the results come first then. */
 const featuredItems = computed(() =>
-  menuItems.value.filter(
-    (item: MenuItem) => item.isFeatured && item.isAvailable,
-  ),
+  isSearching.value
+    ? []
+    : menuItems.value.filter(
+        (item: MenuItem) => item.isFeatured && item.isAvailable,
+      ),
 );
 
-/**
- * Categories a customer can actually order from.
- *
- * The chip strip and the sticky offset that depends on it have to agree with
- * the sections rendered below, and only the sections were filtered. A category
- * the owner created before adding dishes -- or one whose items are all sold
- * out -- got a chip that scrolls nowhere: `scrollToCategory` still marks it
- * active, so it looks selected while the page does not move.
- *
- * Search deliberately does not narrow this. The chips stay put while results
- * filter underneath, matching ShopMenuView.
- */
+/** Categories with something to show, for the tabs and the sections alike. */
 const visibleCategories = computed(() =>
   categories.value.filter(
     (category) => getItemsByCategory(category.id).length > 0,
   ),
 );
-
-const filteredCategories = visibleCategories;
+const categoryTabs = computed(() =>
+  visibleCategories.value.map((category) => ({
+    id: category.id,
+    label: getLocalizedMenuName(category, currentLanguage?.value),
+  })),
+);
 const itemsByCategory = computed(() =>
   groupMenuItems(menuItems.value, searchQuery.value),
 );
@@ -910,23 +716,15 @@ const handleAddToCart = async (data: {
   if (isGroupMode.value) {
     enqueueGroupCartAddition(data);
     return;
-  } else {
-    cartStore.addItem(
-      data.item,
-      data.quantity,
-      data.customizations,
-      data.notes,
-    );
   }
 
-  toast.success(
-    tWithParams(isGroupMode.value ? "group.itemAdded" : "toast.itemAdded", {
-      name: getLocalizedMenuName(data.item, currentLanguage?.value),
-      quantity: data.quantity,
-    }),
-  );
+  cartStore.addItem(data.item, data.quantity, data.customizations, data.notes);
+  announcement.value = `${tWithParams("toast.itemAdded", {
+    name: getLocalizedMenuName(data.item, currentLanguage?.value),
+    quantity: data.quantity,
+  })} · ${t("cart.title")} (${cartStore.itemCount})`;
 
-  closeItemOverlays();
+  showItemModal.value = false;
 };
 
 function clearLoadedGroupMode(): void {
@@ -1014,18 +812,11 @@ async function addGroupCartItem(
     }),
   );
 
-  closeItemOverlays();
+  showItemModal.value = false;
 }
 
 function isCurrentGroupMode(groupOrderId: string): boolean {
   return isGroupMode.value && groupOrder.groupOrder.value?.id === groupOrderId;
-}
-
-function closeItemOverlays(): void {
-  showItemModal.value = false;
-  showCustomizationModal.value = false;
-  selectedItem.value = null;
-  customizingItem.value = null;
 }
 
 const handleViewDetails = (item: MenuItem) => {
@@ -1086,29 +877,3 @@ watch(
   { immediate: true },
 );
 </script>
-
-<style scoped>
-.scrollbar-hide {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;
-}
-
-.slide-in-right-enter-active {
-  transition: all 300ms ease-out;
-}
-.slide-in-right-leave-active {
-  transition: all 200ms ease-in;
-}
-.slide-in-right-enter-from {
-  opacity: 0;
-  transform: translateX(20px);
-}
-.slide-in-right-leave-to {
-  opacity: 0;
-  transform: translateX(20px);
-}
-</style>

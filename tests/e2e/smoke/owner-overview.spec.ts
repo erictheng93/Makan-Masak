@@ -17,10 +17,10 @@ const LABELS = {
   realtimeOrders: /Real-time Orders/i,
   staffActivity: /Staff Activity/i,
   todayFinance: /Today's Finance/i,
-  revenueTrend: /Revenue Trend/i,
   popularItems: /Popular Items/i,
   systemHealth: /System Health/i,
   noData: /No data available/i,
+  loadFailed: /Load Failed/i,
   retry: /Retry/i,
 };
 
@@ -35,6 +35,8 @@ const defaultDashboard = {
   summary: {
     todayRevenue: 1250,
     todayOrders: 25,
+    // Ten of the 25 are paid.
+    averageOrderValue: 125,
     monthRevenue: 37250,
     monthOrders: 420,
     growthRates: {
@@ -324,7 +326,7 @@ async function waitForOverviewReady(page: Page) {
 function sectionByHeading(page: Page, heading: RegExp) {
   return page
     .getByRole("heading", { name: heading })
-    .locator("xpath=ancestor::*[contains(@class, 'bg-white')][1]");
+    .locator("xpath=ancestor::section[1]");
 }
 
 function firstText(page: Page, text: string | RegExp) {
@@ -346,9 +348,6 @@ test.describe("Smoke: owner overview workflows (owner role)", () => {
     installOwnerOverviewMocks(page);
     await openOwnerOverview(page, session);
     await waitForOverviewReady(page);
-    await expect(
-      page.getByRole("heading", { name: LABELS.revenueTrend }),
-    ).toBeVisible();
     await expect(
       page.getByRole("heading", { name: LABELS.popularItems }),
     ).toBeVisible();
@@ -465,7 +464,7 @@ test.describe("Smoke: owner overview workflows (owner role)", () => {
     await expect(staffSection.getByText("Offline")).toHaveCount(1);
   });
 
-  test("11) Today's finance block computes avg order value and est. monthly revenue", async ({
+  test("11) Today's finance block shows the average per paid order and est. monthly revenue", async ({
     page,
   }) => {
     const session = await getSmokeOwnerSession();
@@ -478,27 +477,11 @@ test.describe("Smoke: owner overview workflows (owner role)", () => {
     ).toBeVisible();
     await expect(financeSection.getByText("25", { exact: true })).toBeVisible();
     await expect(
-      financeSection.getByText("NT$50", { exact: true }),
+      financeSection.getByText("NT$125", { exact: true }),
     ).toBeVisible();
     await expect(
       financeSection.getByText("NT$37,500", { exact: true }),
     ).toBeVisible();
-  });
-
-  test("12) Revenue trend selector can switch across ranges", async ({
-    page,
-  }) => {
-    const session = await getSmokeOwnerSession();
-    installOwnerOverviewMocks(page);
-    await openOwnerOverview(page, session);
-    await waitForOverviewReady(page);
-    const rangeSelect = page.locator("select");
-    await rangeSelect.selectOption("30d");
-    await expect(rangeSelect).toHaveValue("30d");
-    await rangeSelect.selectOption("3m");
-    await expect(rangeSelect).toHaveValue("3m");
-    await rangeSelect.selectOption("7d");
-    await expect(rangeSelect).toHaveValue("7d");
   });
 
   test("13) Popular items list renders ranking and metrics", async ({
@@ -589,10 +572,12 @@ test.describe("Smoke: owner overview workflows (owner role)", () => {
     ).toBeVisible();
     await expect(firstText(page, /NT\$1,250/)).toBeVisible();
     await expect(page.getByText(/Owner Main/)).toBeVisible();
-    await expect(page.getByText(LABELS.noData).first()).toBeVisible();
+    const realtimeSection = sectionByHeading(page, LABELS.realtimeOrders);
+    await expect(realtimeSection.getByText(LABELS.loadFailed)).toBeVisible();
+    await expect(realtimeSection.getByText(LABELS.noData)).toHaveCount(0);
   });
 
-  test("17) Single API failure degrades to warning health while keeping ownership surface", async ({
+  test("17) Single API failure leaves health without a verdict while keeping ownership surface", async ({
     page,
   }) => {
     const session = await getSmokeOwnerSession();
@@ -608,8 +593,10 @@ test.describe("Smoke: owner overview workflows (owner role)", () => {
       page.getByRole("heading", { name: LABELS.quickActions }),
     ).toBeVisible();
     const healthSection = sectionByHeading(page, LABELS.systemHealth);
-    await expect(healthSection.getByText(/Warning/)).toHaveCount(2);
-    await expect(healthSection.getByText(/Error/)).toHaveCount(0);
+    await expect(healthSection.getByText(LABELS.loadFailed)).toBeVisible();
+    await expect(healthSection.getByText(/Healthy|Warning|Error/)).toHaveCount(
+      0,
+    );
   });
 
   test("18) All APIs fail: owner overview degrades without blocking navigation", async ({
@@ -629,12 +616,14 @@ test.describe("Smoke: owner overview workflows (owner role)", () => {
     await expect(
       page.getByRole("button", { name: LABELS.retry }),
     ).toBeVisible();
-    await expect(page.getByText("NT$0", { exact: true }).first()).toBeVisible();
-    expect(await page.getByText(LABELS.noData).count()).toBeGreaterThanOrEqual(
-      2,
-    );
-    const healthSection = sectionByHeading(page, LABELS.systemHealth);
-    await expect(healthSection.getByText(/Warning/)).toHaveCount(3);
+    // Nothing loaded, so no figure or "no data" may claim that it did.
+    await expect(page.getByText("NT$0", { exact: true })).toHaveCount(0);
+    await expect(page.getByText(LABELS.noData)).toHaveCount(0);
+    for (const heading of [LABELS.realtimeOrders, LABELS.systemHealth]) {
+      await expect(
+        sectionByHeading(page, heading).getByText(LABELS.loadFailed),
+      ).toBeVisible();
+    }
   });
 
   test("19) Polling refresh is attached to a 30-second interval", async ({

@@ -1,49 +1,15 @@
 <template>
-  <div class="ui-page space-y-6">
-    <div
-      class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"
-    >
+  <div class="ui-page">
+    <header class="ui-page-heading">
       <div>
-        <h1 class="ui-page-heading text-2xl font-bold text-gray-900">
-          {{ t("platformOnboarding.title") }}
-        </h1>
-        <p class="mt-1 text-sm text-gray-500">
-          {{ t("platformOnboarding.subtitle") }}
-        </p>
+        <h1>{{ t("platformOnboarding.title") }}</h1>
+        <p>{{ t("platformOnboarding.subtitle") }}</p>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          data-testid="open-operator-onboarding"
-          class="w-fit rounded-full bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700"
-          @click="isCreateDialogOpen = true"
-        >
-          {{ t("platformOnboarding.create.open") }}
-        </button>
-        <select
-          v-model="statusFilter"
-          data-testid="onboarding-status-filter"
-          class="rounded-full bg-gray-100 px-4 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-primary-500/20"
-          @change="changeFilter"
-        >
-          <option value="">{{ t("platformOnboarding.filter.all") }}</option>
-          <option value="submitted">
-            {{ t("platformOnboarding.status.submitted") }}
-          </option>
-          <option value="provisioning">
-            {{ t("platformOnboarding.status.provisioning") }}
-          </option>
-          <option value="completed">
-            {{ t("platformOnboarding.status.completed") }}
-          </option>
-          <option value="rejected">
-            {{ t("platformOnboarding.status.rejected") }}
-          </option>
-        </select>
+      <div class="ui-toolbar">
         <button
           type="button"
           data-testid="refresh-onboarding-applications"
-          class="w-fit rounded-full bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200 disabled:opacity-50"
+          class="btn-secondary"
           :disabled="isLoading"
           @click="loadApplications"
         >
@@ -53,49 +19,45 @@
               : t("platformOnboarding.refresh")
           }}
         </button>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-      <div class="ui-panel rounded-2xl bg-white p-4 shadow-ios-card">
-        <div class="text-sm font-medium text-gray-500">
-          {{ t("platformOnboarding.stats.total") }}
-        </div>
-        <div
-          data-testid="total-count"
-          class="mt-1 text-2xl font-bold text-gray-900"
+        <button
+          type="button"
+          data-testid="open-operator-onboarding"
+          class="btn-primary"
+          @click="isCreateDialogOpen = true"
         >
-          {{ total }}
-        </div>
+          {{ t("platformOnboarding.create.open") }}
+        </button>
       </div>
-      <div class="ui-panel rounded-2xl bg-white p-4 shadow-ios-card">
-        <div class="text-sm font-medium text-gray-500">
-          {{ t("platformOnboarding.stats.pending") }}
-        </div>
-        <div
+    </header>
+
+    <dl class="ui-stat-strip !grid-cols-3">
+      <div class="ui-stat">
+        <dt>{{ t("platformOnboarding.stats.total") }}</dt>
+        <dd data-testid="total-count" class="ui-stat-value">{{ total }}</dd>
+      </div>
+      <div class="ui-stat">
+        <dt>{{ t("platformOnboarding.stats.pending") }}</dt>
+        <dd
           data-testid="approvable-count"
-          class="mt-1 text-2xl font-bold text-emerald-700"
+          class="ui-stat-value"
+          :class="approvableCount > 0 && 'text-ios-orange'"
         >
           {{ approvableCount }}
-        </div>
+        </dd>
       </div>
-      <div class="ui-panel rounded-2xl bg-white p-4 shadow-ios-card">
-        <div class="text-sm font-medium text-gray-500">
-          {{ t("platformOnboarding.stats.rejected") }}
-        </div>
-        <div
-          data-testid="rejected-count"
-          class="mt-1 text-2xl font-bold text-amber-700"
-        >
+      <div class="ui-stat">
+        <dt>{{ t("platformOnboarding.stats.rejected") }}</dt>
+        <dd data-testid="rejected-count" class="ui-stat-value">
           {{ rejectedCount }}
-        </div>
+        </dd>
       </div>
-    </div>
+    </dl>
 
     <p
-      v-if="error"
+      v-if="error && !dialogOpen && !loadFailed"
       data-testid="onboarding-error"
-      class="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700"
+      class="ui-field-error"
+      role="alert"
     >
       {{ error }}
     </p>
@@ -104,28 +66,24 @@
       v-if="pendingMarket"
       data-testid="market-approval-pending"
       role="alert"
-      class="rounded-2xl bg-orange-50 p-4 text-sm text-orange-800"
+      class="ui-panel flex flex-wrap items-center justify-between gap-3 p-4 text-sm"
     >
-      <p>
-        {{
-          t("platformOnboarding.market.provisionedPending", {
-            business: pendingMarket.application.businessName,
-          })
-        }}
-      </p>
-      <p class="mt-2">
-        {{
-          t(
-            pendingMarket.errorCode === "MARKET_VENDOR_CURRENCY_MISMATCH"
-              ? "platformOnboarding.market.currencyMismatch"
-              : "platformOnboarding.market.failed",
-          )
-        }}
-      </p>
+      <div class="min-w-0">
+        <p class="font-semibold text-ios-orange">
+          {{
+            t("platformOnboarding.market.provisionedPending", {
+              business: pendingMarket.application.businessName,
+            })
+          }}
+        </p>
+        <p class="mt-1 text-ios-secondary">
+          {{ marketFailureText }}
+        </p>
+      </div>
       <button
         type="button"
         data-testid="retry-market-approval"
-        class="mt-3 min-h-11 rounded-full bg-white px-4 py-2 font-medium disabled:opacity-50"
+        class="btn-secondary"
         :disabled="Boolean(actionId)"
         @click="approveApplication(pendingMarket.application, true)"
       >
@@ -133,167 +91,542 @@
       </button>
     </section>
 
-    <section
-      v-if="ownerHandoff"
-      data-testid="approved-owner-account"
-      class="rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-950 shadow-ios-card"
-    >
-      <p data-testid="handoff-location" class="mb-3">
-        {{ t("platformOnboarding.market.location") }}:
-        {{ locationLabel(ownerHandoff.application) }}
-      </p>
-      <div
-        class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
-      >
-        <div>
-          <h2 class="font-semibold">
-            {{
-              t("platformOnboarding.handoff.title", {
-                business: ownerHandoff.businessName,
-              })
-            }}
-          </h2>
-          <p data-testid="owner-handoff-note" class="mt-1 text-emerald-800">
-            {{ handoffNote }}
-          </p>
-        </div>
-        <button
-          type="button"
-          data-testid="dismiss-approved-owner-account"
-          class="shrink-0 rounded-full bg-white px-4 py-1.5 text-sm font-medium text-emerald-800 hover:bg-emerald-100"
-          @click="closeOwnerHandoff"
+    <section class="ui-panel">
+      <div class="ui-toolbar p-4">
+        <select
+          v-model="statusFilter"
+          data-testid="onboarding-status-filter"
+          :aria-label="t('platformOnboarding.table.status')"
+          @change="changeFilter"
         >
-          {{ t("platformOnboarding.handoff.dismiss") }}
+          <option value="">{{ t("platformOnboarding.filter.all") }}</option>
+          <option v-for="status in STATUSES" :key="status" :value="status">
+            {{ statusLabel(status) }}
+          </option>
+        </select>
+      </div>
+
+      <LoadError
+        v-if="loadFailed && !applications.length"
+        data-testid="onboarding-load-error"
+        :title="t('platformOnboarding.errors.load')"
+        @retry="loadApplications"
+      />
+
+      <div
+        v-else-if="isLoading && !applications.length"
+        class="space-y-3 p-4 pt-0"
+        role="status"
+        :aria-label="t('common.loading')"
+      >
+        <div v-for="n in 4" :key="n" class="ui-skeleton h-14" />
+      </div>
+
+      <div
+        v-else-if="!applications.length"
+        class="ui-empty-state"
+        data-testid="onboarding-empty"
+      >
+        <Inbox aria-hidden="true" />
+        <h2>{{ t("platformOnboarding.empty") }}</h2>
+        <button
+          v-if="statusFilter"
+          type="button"
+          class="btn-secondary mt-2"
+          @click="
+            statusFilter = '';
+            changeFilter();
+          "
+        >
+          {{ t("platformOnboarding.showAll") }}
         </button>
       </div>
 
-      <p
-        v-if="ownerHandoff.delivery"
-        data-testid="owner-handoff-delivery"
-        class="mt-4 rounded-2xl bg-white px-3 py-2"
-        :class="
-          ownerHandoff.delivery.status === 'failed'
-            ? 'text-red-700'
-            : 'text-emerald-800'
-        "
+      <ul
+        v-else-if="isCompact"
+        class="divide-y divide-ios-separator border-t border-ios-separator"
       >
-        {{
-          t("platformOnboarding.handoff.delivery", {
-            channel: deliveryChannelLabel(ownerHandoff.delivery.channel),
-            status: deliveryStatusLabel(ownerHandoff.delivery.status),
-          })
-        }}
-        <span v-if="ownerHandoff.delivery.errorMessage" class="break-all">
-          — {{ ownerHandoff.delivery.errorMessage }}
-        </span>
-      </p>
-
-      <p
-        v-if="!ownerHandoff.account"
-        data-testid="owner-handoff-unavailable"
-        class="mt-4 rounded-2xl bg-white px-3 py-2 text-amber-800"
-      >
-        {{ t("platformOnboarding.handoff.unavailable") }}
-      </p>
-
-      <template v-else>
-        <p
-          v-if="isLinkExpired"
-          data-testid="owner-link-expired"
-          class="mt-4 rounded-2xl bg-white px-3 py-2 text-amber-800"
+        <li
+          v-for="application in applications"
+          :key="application.id"
+          class="p-4"
         >
-          {{ t("platformOnboarding.handoff.expired") }}
-        </p>
+          <div class="flex items-center justify-between gap-3">
+            <span class="min-w-0 truncate text-sm font-semibold">
+              {{ application.businessName }}
+            </span>
+            <span :class="statusBadge(application.status)">
+              {{ statusLabel(application.status) }}
+            </span>
+          </div>
+          <p class="mt-1 text-sm [overflow-wrap:anywhere]">
+            {{ application.contactName }} · {{ application.contactPhone }}
+          </p>
+          <p
+            data-testid="application-location"
+            class="text-xs text-ios-secondary"
+          >
+            {{ locationLabel(application) }}
+          </p>
+          <p class="text-xs text-ios-secondary">
+            {{ formatDate(application.createdAt) }}
+          </p>
+          <p
+            v-if="application.rejectionReason"
+            data-testid="onboarding-rejection-reason"
+            class="mt-1 text-xs text-ios-red"
+          >
+            {{
+              t("platformOnboarding.rejectionReason", {
+                reason: application.rejectionReason,
+              })
+            }}
+          </p>
+          <button
+            type="button"
+            class="mt-3 w-full"
+            :class="
+              isApprovableStatus(application.status)
+                ? 'btn-primary'
+                : 'btn-secondary'
+            "
+            :data-testid="`view-onboarding-${application.id}`"
+            @click="openDetails(application)"
+          >
+            {{
+              isApprovableStatus(application.status)
+                ? t("platformOnboarding.actions.review")
+                : t("platformOnboarding.actions.view")
+            }}
+          </button>
+        </li>
+      </ul>
 
-        <dl class="mt-4 grid gap-3 sm:grid-cols-2">
-          <div>
-            <dt class="text-xs font-medium text-emerald-700">
-              {{ t("platformOnboarding.handoff.username") }}
-            </dt>
-            <dd class="mt-1 flex items-center gap-2">
-              <span
-                data-testid="owner-handoff-username"
-                class="break-all font-mono text-sm"
-              >
-                {{ ownerHandoff.account.username }}
-              </span>
-              <button
-                type="button"
-                data-testid="copy-owner-username"
-                class="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
-                @click="copyField('username', ownerHandoff.account.username)"
-              >
-                {{
-                  copiedField === "username"
-                    ? t("platformOnboarding.handoff.copied")
-                    : t("platformOnboarding.handoff.copy")
-                }}
-              </button>
-            </dd>
-          </div>
-          <div>
-            <dt class="text-xs font-medium text-emerald-700">
-              {{ t("platformOnboarding.handoff.expiresAt") }}
-            </dt>
-            <dd
-              data-testid="owner-handoff-expires-at"
-              class="mt-1 break-all font-mono text-sm"
-            >
-              {{ formatDate(ownerHandoff.account.setupPasswordExpiresAt) }}
-            </dd>
-          </div>
-          <div class="sm:col-span-2">
-            <dt class="text-xs font-medium text-emerald-700">
-              {{ t("platformOnboarding.handoff.setupLink") }}
-            </dt>
-            <dd class="mt-1 flex items-start gap-2">
-              <span
-                data-testid="owner-handoff-setup-link"
-                class="break-all font-mono text-sm"
-              >
-                {{ ownerHandoff.account.setupPasswordLink }}
-              </span>
-              <button
-                type="button"
-                data-testid="copy-owner-setup-link"
-                class="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
-                :disabled="isLinkExpired"
-                @click="
-                  copyField('link', ownerHandoff.account.setupPasswordLink)
-                "
-              >
-                {{
-                  copiedField === "link"
-                    ? t("platformOnboarding.handoff.copied")
-                    : t("platformOnboarding.handoff.copy")
-                }}
-              </button>
-            </dd>
-          </div>
-          <div class="sm:col-span-2">
-            <dt class="text-xs font-medium text-emerald-700">
-              {{ t("platformOnboarding.handoff.ids") }}
-            </dt>
-            <dd class="mt-1 break-all font-mono text-sm">
-              {{ ownerHandoff.account.restaurantId }} /
-              {{ ownerHandoff.account.userId }}
-            </dd>
+      <div
+        v-else
+        class="ui-table-scroll"
+        tabindex="0"
+        :aria-label="t('platformOnboarding.title')"
+      >
+        <table>
+          <thead>
+            <tr>
+              <th>{{ t("platformOnboarding.table.business") }}</th>
+              <th>{{ t("platformOnboarding.table.contact") }}</th>
+              <th>{{ t("platformOnboarding.market.location") }}</th>
+              <th>{{ t("platformOnboarding.table.submittedAt") }}</th>
+              <th>{{ t("platformOnboarding.table.status") }}</th>
+              <th>
+                <span class="sr-only">{{
+                  t("platformOnboarding.table.actions")
+                }}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="application in applications" :key="application.id">
+              <td>
+                <p class="font-medium">{{ application.businessName }}</p>
+                <p class="text-xs text-ios-secondary">
+                  {{ planLabel(application.planId) }}
+                </p>
+              </td>
+              <td>
+                <p>{{ application.contactName }}</p>
+                <p class="text-xs text-ios-secondary">
+                  {{ application.contactPhone }}
+                </p>
+              </td>
+              <td data-testid="application-location">
+                {{ locationLabel(application) }}
+              </td>
+              <td class="whitespace-nowrap text-ios-secondary">
+                {{ formatDate(application.createdAt) }}
+              </td>
+              <td>
+                <span :class="statusBadge(application.status)">
+                  {{ statusLabel(application.status) }}
+                </span>
+                <p
+                  v-if="application.rejectionReason"
+                  data-testid="onboarding-rejection-reason"
+                  class="mt-1 max-w-52 text-xs text-ios-red"
+                >
+                  {{
+                    t("platformOnboarding.rejectionReason", {
+                      reason: application.rejectionReason,
+                    })
+                  }}
+                </p>
+              </td>
+              <td class="text-end">
+                <button
+                  type="button"
+                  class="btn-sm whitespace-nowrap"
+                  :class="
+                    isApprovableStatus(application.status)
+                      ? 'btn-primary'
+                      : 'btn-secondary'
+                  "
+                  :data-testid="`view-onboarding-${application.id}`"
+                  @click="openDetails(application)"
+                >
+                  {{
+                    isApprovableStatus(application.status)
+                      ? t("platformOnboarding.actions.review")
+                      : t("platformOnboarding.actions.view")
+                  }}
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <ListPagination
+        class="border-t border-ios-separator"
+        :page="page"
+        :pages="pageCount"
+        :total="total"
+        test-id="onboarding"
+        @change="changePage"
+      />
+    </section>
+
+    <AppDialog
+      :open="selected !== null"
+      :title="selected?.businessName ?? ''"
+      size="lg"
+      data-testid="onboarding-details-dialog"
+      @close="selected = null"
+    >
+      <div v-if="selected" class="space-y-5">
+        <span :class="statusBadge(selected.status)">
+          {{ statusLabel(selected.status) }}
+        </span>
+        <p v-if="selected.rejectionReason" class="text-sm text-ios-red">
+          {{
+            t("platformOnboarding.rejectionReason", {
+              reason: selected.rejectionReason,
+            })
+          }}
+        </p>
+        <dl class="grid gap-3 text-sm sm:grid-cols-2">
+          <div
+            v-for="[label, value] in detailRows"
+            :key="label"
+            class="min-w-0"
+          >
+            <dt class="text-xs text-ios-secondary">{{ label }}</dt>
+            <dd class="mt-0.5 [overflow-wrap:anywhere]">{{ value }}</dd>
           </div>
         </dl>
-      </template>
 
-      <!--
-        Regenerating rotates the owner's token, so any link already handed over
-        stops working. It is offered only when there is nothing usable left to
-        hand over, and still asks for confirmation first.
-      -->
-      <div v-if="canRegenerateSetupLink" class="mt-4">
+        <label
+          v-if="selected.marketId && isApprovableStatus(selected.status)"
+          class="flex min-h-11 items-center gap-2 text-sm"
+        >
+          <input
+            :data-testid="`approve-market-membership-${selected.id}`"
+            type="checkbox"
+            :checked="marketChoices[selected.id] !== false"
+            @change="
+              marketChoices[selected.id] = (
+                $event.target as HTMLInputElement
+              ).checked
+            "
+          />
+          {{ t("platformOnboarding.market.approveTogether") }}
+        </label>
+
+        <p
+          v-if="error"
+          data-testid="onboarding-error"
+          class="ui-field-error"
+          role="alert"
+        >
+          {{ error }}
+        </p>
+
+        <button
+          v-if="!showAudit"
+          type="button"
+          class="btn-secondary"
+          :data-testid="`audit-events-${selected.id}`"
+          @click="showAuditEvents(selected)"
+        >
+          {{ t("platformOnboarding.actions.auditTrail") }}
+        </button>
+        <section v-else data-testid="onboarding-audit-dialog">
+          <h3 class="text-base font-semibold">
+            {{ t("platformOnboarding.audit.title") }}
+          </h3>
+          <div
+            v-if="isLoadingAuditEvents"
+            class="mt-2 space-y-2"
+            role="status"
+            :aria-label="t('common.loading')"
+          >
+            <div v-for="n in 3" :key="n" class="ui-skeleton h-10" />
+          </div>
+          <div v-else-if="auditEventsError" class="mt-2">
+            <p role="alert" class="ui-field-error">
+              {{ t("platformOnboarding.errors.audit") }}
+            </p>
+            <button
+              type="button"
+              class="btn-secondary mt-2"
+              @click="showAuditEvents(selected)"
+            >
+              {{ t("common.retry") }}
+            </button>
+          </div>
+          <p
+            v-else-if="!auditEvents.length"
+            class="mt-2 text-sm text-ios-secondary"
+          >
+            {{ t("platformOnboarding.audit.empty") }}
+          </p>
+          <ol v-else class="mt-1 divide-y divide-ios-separator">
+            <li
+              v-for="event in auditEvents"
+              :key="event.id"
+              data-testid="onboarding-audit-event"
+              class="py-2.5 text-sm"
+            >
+              <p class="font-medium">{{ auditEventLabel(event.eventType) }}</p>
+              <p class="text-xs text-ios-secondary [overflow-wrap:anywhere]">
+                {{ formatDate(new Date(event.createdAtMs).toISOString()) }} ·
+                {{
+                  event.actorEmail ||
+                  event.actorId ||
+                  t("platformOnboarding.audit.system")
+                }}
+              </p>
+              <p
+                v-if="event.metadata?.source === 'operator'"
+                data-testid="onboarding-audit-operator"
+              >
+                {{ t("platformOnboarding.audit.byOperator") }}
+              </p>
+              <p
+                v-if="event.metadata?.reason"
+                data-testid="onboarding-audit-reason"
+              >
+                {{
+                  t("platformOnboarding.audit.reason", {
+                    reason: event.metadata.reason,
+                  })
+                }}
+              </p>
+            </li>
+          </ol>
+        </section>
+      </div>
+
+      <template v-if="selected && selected.status !== 'provisioning'" #footer>
         <button
           type="button"
+          :data-testid="`purge-onboarding-${selected.id}`"
+          class="btn-ghost !basis-full whitespace-nowrap text-ios-red sm:me-auto sm:!basis-auto"
+          :disabled="Boolean(actionId)"
+          @click="openPurgeDialog(selected)"
+        >
+          {{ t("platformOnboarding.actions.purge") }}
+        </button>
+        <template v-if="isApprovableStatus(selected.status)">
+          <button
+            type="button"
+            :data-testid="`reject-onboarding-${selected.id}`"
+            class="btn-secondary text-ios-red"
+            :disabled="Boolean(actionId)"
+            @click="openRejectDialog(selected.id)"
+          >
+            {{ t("platformOnboarding.actions.reject") }}
+          </button>
+          <button
+            type="button"
+            :data-testid="`approve-onboarding-${selected.id}`"
+            class="btn-primary"
+            :disabled="Boolean(actionId)"
+            @click="confirmApprove(selected)"
+          >
+            {{
+              actionId === selected.id
+                ? t("platformOnboarding.approve.busy")
+                : t("platformOnboarding.actions.approve")
+            }}
+          </button>
+        </template>
+        <template v-else-if="selected.status === 'completed'">
+          <button
+            v-if="selected.marketId"
+            type="button"
+            :data-testid="`approve-completed-market-${selected.id}`"
+            class="btn-secondary"
+            :disabled="Boolean(actionId)"
+            @click="approveApplication(selected, true)"
+          >
+            {{ t("platformOnboarding.market.retry") }}
+          </button>
+          <button
+            type="button"
+            :data-testid="`owner-handoff-${selected.id}`"
+            class="btn-secondary"
+            :disabled="Boolean(actionId)"
+            @click="showOwnerHandoff(selected)"
+          >
+            {{ t("platformOnboarding.actions.handoff") }}
+          </button>
+        </template>
+      </template>
+    </AppDialog>
+
+    <!-- Credentials are shown once: a stray tap must not close them. -->
+    <AppDialog
+      :open="ownerHandoff !== null"
+      :title="
+        ownerHandoff
+          ? t('platformOnboarding.handoff.title', {
+              business: ownerHandoff.businessName,
+            })
+          : ''
+      "
+      size="lg"
+      persistent
+      data-testid="approved-owner-account"
+      @close="closeOwnerHandoff"
+    >
+      <div v-if="ownerHandoff" class="space-y-4 text-sm">
+        <p data-testid="owner-handoff-note">{{ handoffNote }}</p>
+        <p data-testid="handoff-location" class="text-ios-secondary">
+          {{ t("platformOnboarding.market.location") }}:
+          {{ locationLabel(ownerHandoff.application) }}
+        </p>
+        <p v-if="pendingMarket" class="text-ios-orange">
+          {{ marketFailureText }}
+        </p>
+        <p
+          v-if="ownerHandoff.delivery"
+          data-testid="owner-handoff-delivery"
+          :class="
+            ownerHandoff.delivery.status === 'failed'
+              ? 'text-ios-red'
+              : 'text-ios-secondary'
+          "
+        >
+          {{
+            t("platformOnboarding.handoff.delivery", {
+              channel: deliveryChannelLabel(ownerHandoff.delivery.channel),
+              status: deliveryStatusLabel(ownerHandoff.delivery.status),
+            })
+          }}
+          <span v-if="ownerHandoff.delivery.errorMessage" class="break-all">
+            — {{ ownerHandoff.delivery.errorMessage }}
+          </span>
+        </p>
+
+        <p
+          v-if="!ownerHandoff.account"
+          data-testid="owner-handoff-unavailable"
+          class="text-ios-orange"
+        >
+          {{ t("platformOnboarding.handoff.unavailable") }}
+        </p>
+        <template v-else>
+          <p
+            v-if="isLinkExpired"
+            data-testid="owner-link-expired"
+            class="text-ios-orange"
+          >
+            {{ t("platformOnboarding.handoff.expired") }}
+          </p>
+          <dl class="divide-y divide-ios-separator">
+            <div class="py-3">
+              <dt class="text-xs text-ios-secondary">
+                {{ t("platformOnboarding.handoff.username") }}
+              </dt>
+              <dd class="flex items-center justify-between gap-3">
+                <span
+                  data-testid="owner-handoff-username"
+                  class="break-all font-mono"
+                >
+                  {{ ownerHandoff.account.username }}
+                </span>
+                <button
+                  type="button"
+                  data-testid="copy-owner-username"
+                  class="btn-secondary btn-sm shrink-0"
+                  @click="copyField('username', ownerHandoff.account.username)"
+                >
+                  {{
+                    copiedField === "username"
+                      ? t("platformOnboarding.handoff.copied")
+                      : t("platformOnboarding.handoff.copy")
+                  }}
+                </button>
+              </dd>
+            </div>
+            <div class="py-3">
+              <dt class="text-xs text-ios-secondary">
+                {{ t("platformOnboarding.handoff.setupLink") }}
+              </dt>
+              <dd class="flex items-center justify-between gap-3">
+                <span
+                  data-testid="owner-handoff-setup-link"
+                  class="break-all font-mono"
+                >
+                  {{ ownerHandoff.account.setupPasswordLink }}
+                </span>
+                <button
+                  type="button"
+                  data-testid="copy-owner-setup-link"
+                  class="btn-secondary btn-sm shrink-0"
+                  :disabled="isLinkExpired"
+                  @click="
+                    copyField('link', ownerHandoff.account.setupPasswordLink)
+                  "
+                >
+                  {{
+                    copiedField === "link"
+                      ? t("platformOnboarding.handoff.copied")
+                      : t("platformOnboarding.handoff.copy")
+                  }}
+                </button>
+              </dd>
+            </div>
+            <div class="py-3">
+              <dt class="text-xs text-ios-secondary">
+                {{ t("platformOnboarding.handoff.expiresAt") }}
+              </dt>
+              <dd data-testid="owner-handoff-expires-at">
+                {{ formatDate(ownerHandoff.account.setupPasswordExpiresAt) }}
+              </dd>
+            </div>
+            <div class="py-3">
+              <dt class="text-xs text-ios-secondary">
+                {{ t("platformOnboarding.handoff.ids") }}
+              </dt>
+              <dd class="break-all font-mono text-xs">
+                {{ ownerHandoff.account.restaurantId }} /
+                {{ ownerHandoff.account.userId }}
+              </dd>
+            </div>
+          </dl>
+        </template>
+
+        <!--
+          Regenerating rotates the owner's token, so any link already handed over
+          stops working. It is offered only when there is nothing usable left to
+          hand over, and still asks for confirmation first.
+        -->
+        <button
+          v-if="canRegenerateSetupLink"
+          type="button"
           data-testid="regenerate-setup-link"
-          class="rounded-full bg-white px-4 py-1.5 text-sm font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+          class="btn-secondary"
           :disabled="actionId === ownerHandoff.applicationId"
-          @click="openRegenerateDialog"
+          @click="regenerateSetupLink"
         >
           {{
             actionId === ownerHandoff.applicationId
@@ -301,485 +634,92 @@
               : t("platformOnboarding.handoff.regenerate")
           }}
         </button>
-      </div>
-    </section>
-
-    <div
-      v-if="isLoading"
-      class="ui-panel flex items-center justify-center rounded-2xl bg-white py-12 text-gray-500 shadow-ios-card"
-    >
-      <div
-        class="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-600"
-      />
-    </div>
-
-    <div
-      v-else-if="applications.length === 0"
-      data-testid="onboarding-empty"
-      class="ui-panel rounded-2xl bg-white p-8 text-center text-sm text-gray-500 shadow-ios-card"
-    >
-      {{ t("platformOnboarding.empty") }}
-    </div>
-
-    <div
-      v-else
-      class="ui-panel overflow-hidden rounded-2xl bg-white shadow-ios-card"
-    >
-      <div
-        class="ui-table-scroll overflow-x-auto"
-        tabindex="0"
-        :aria-label="t('platformOnboarding.title')"
-      >
-        <table class="min-w-full divide-y divide-gray-200">
-          <thead class="bg-gray-50">
-            <tr>
-              <th
-                class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500"
-              >
-                {{ t("platformOnboarding.table.business") }}
-              </th>
-              <th
-                class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500"
-              >
-                {{ t("platformOnboarding.market.location") }}
-              </th>
-              <th
-                class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500"
-              >
-                {{ t("platformOnboarding.table.contact") }}
-              </th>
-              <th
-                class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500"
-              >
-                {{ t("platformOnboarding.table.planDomain") }}
-              </th>
-              <th
-                class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500"
-              >
-                {{ t("platformOnboarding.table.status") }}
-              </th>
-              <th
-                class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500"
-              >
-                {{ t("platformOnboarding.table.submittedAt") }}
-              </th>
-              <th
-                class="px-4 py-3 text-right text-xs font-medium uppercase tracking-wide text-gray-500"
-              >
-                {{ t("platformOnboarding.table.actions") }}
-              </th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-200 bg-white">
-            <tr v-for="application in applications" :key="application.id">
-              <td class="px-4 py-4">
-                <div class="font-medium text-gray-900">
-                  {{ application.businessName }}
-                </div>
-                <div class="mt-0.5 text-xs text-gray-500">
-                  {{ application.id }}
-                </div>
-                <div
-                  v-if="application.latitude && application.longitude"
-                  class="mt-1 text-xs text-gray-500"
-                >
-                  {{ application.latitude.toFixed(5) }},
-                  {{ application.longitude.toFixed(5) }}
-                </div>
-              </td>
-              <td
-                data-testid="application-location"
-                class="px-4 py-4 text-sm text-gray-700"
-              >
-                {{ locationLabel(application) }}
-              </td>
-              <td class="px-4 py-4 text-sm text-gray-700">
-                <div>{{ application.contactName }}</div>
-                <div class="mt-0.5 text-xs text-gray-500">
-                  {{ application.contactEmail }}
-                </div>
-                <div class="mt-0.5 text-xs text-gray-500">
-                  {{ application.contactPhone }}
-                </div>
-                <div
-                  v-if="application.rejectionReason"
-                  data-testid="onboarding-rejection-reason"
-                  class="mt-1 text-xs text-red-700"
-                >
-                  {{
-                    t("platformOnboarding.rejectionReason", {
-                      reason: application.rejectionReason,
-                    })
-                  }}
-                </div>
-              </td>
-              <td class="px-4 py-4 text-sm text-gray-700">
-                <div>{{ planLabel(application.planId) }}</div>
-                <div class="mt-0.5 text-xs text-gray-500">
-                  {{ application.assignedSubdomain || "-" }}
-                </div>
-              </td>
-              <td class="px-4 py-4">
-                <span
-                  class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold"
-                  :class="statusClass(application.status)"
-                >
-                  {{ statusLabel(application.status) }}
-                </span>
-              </td>
-              <td class="px-4 py-4 text-sm text-gray-700">
-                {{ formatDate(application.createdAt) }}
-              </td>
-              <td class="px-4 py-4 text-right">
-                <label
-                  v-if="
-                    application.marketId &&
-                    isApprovableStatus(application.status)
-                  "
-                  class="ui-toolbar mb-2 flex min-h-11 items-center justify-end gap-2 text-sm text-gray-700"
-                >
-                  <input
-                    :data-testid="`approve-market-membership-${application.id}`"
-                    type="checkbox"
-                    :checked="marketChoices[application.id] !== false"
-                    @change="
-                      marketChoices[application.id] = (
-                        $event.target as HTMLInputElement
-                      ).checked
-                    "
-                  />
-                  {{ t("platformOnboarding.market.approveTogether") }}
-                </label>
-                <div class="ui-toolbar flex justify-end gap-2">
-                  <button
-                    type="button"
-                    :data-testid="`audit-events-${application.id}`"
-                    class="rounded-full bg-gray-100 px-4 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-200 disabled:opacity-50"
-                    :disabled="isLoadingAuditEvents"
-                    @click="showAuditEvents(application)"
-                  >
-                    {{ t("platformOnboarding.actions.auditTrail") }}
-                  </button>
-                  <button
-                    v-if="
-                      application.marketId && application.status === 'completed'
-                    "
-                    type="button"
-                    :data-testid="`approve-completed-market-${application.id}`"
-                    class="min-h-11 rounded-full bg-orange-50 px-4 py-2 text-sm font-medium text-orange-800 disabled:opacity-50"
-                    :disabled="Boolean(actionId)"
-                    @click="approveApplication(application, true)"
-                  >
-                    {{ t("platformOnboarding.market.retry") }}
-                  </button>
-                  <button
-                    v-if="application.status === 'completed'"
-                    type="button"
-                    :data-testid="`owner-handoff-${application.id}`"
-                    class="rounded-full bg-gray-100 px-4 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-200 disabled:opacity-50"
-                    :disabled="actionId === application.id"
-                    @click="showOwnerHandoff(application)"
-                  >
-                    {{ t("platformOnboarding.actions.handoff") }}
-                  </button>
-                  <button
-                    type="button"
-                    :data-testid="`approve-onboarding-${application.id}`"
-                    class="rounded-full bg-emerald-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
-                    :disabled="
-                      actionId === application.id ||
-                      !isApprovableStatus(application.status)
-                    "
-                    @click="openApproveDialog(application)"
-                  >
-                    {{ t("platformOnboarding.actions.approve") }}
-                  </button>
-                  <button
-                    type="button"
-                    :data-testid="`reject-onboarding-${application.id}`"
-                    class="rounded-full bg-red-50 px-4 py-1.5 text-sm font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
-                    :disabled="
-                      actionId === application.id ||
-                      ['completed', 'provisioning', 'rejected'].includes(
-                        application.status,
-                      )
-                    "
-                    @click="openRejectDialog(application.id)"
-                  >
-                    {{ t("platformOnboarding.actions.reject") }}
-                  </button>
-                  <button
-                    v-if="application.status !== 'provisioning'"
-                    type="button"
-                    :data-testid="`purge-onboarding-${application.id}`"
-                    class="rounded-full bg-red-50 px-4 py-1.5 text-sm font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
-                    :disabled="actionId === application.id"
-                    @click="openPurgeDialog(application)"
-                  >
-                    {{ t("platformOnboarding.actions.purge") }}
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div
-        v-if="pageCount > 1"
-        data-testid="onboarding-pagination"
-        class="flex items-center justify-end gap-2 p-4"
-      >
-        <button
-          type="button"
-          data-testid="onboarding-previous-page"
-          class="rounded-full bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 disabled:opacity-40"
-          :disabled="page === 1 || isLoading"
-          @click="changePage(page - 1)"
-        >
-          {{ t("platformOnboarding.pagination.previous") }}
-        </button>
-        <span class="text-sm text-gray-500">{{ page }} / {{ pageCount }}</span>
-        <button
-          type="button"
-          data-testid="onboarding-next-page"
-          class="rounded-full bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 disabled:opacity-40"
-          :disabled="page >= pageCount || isLoading"
-          @click="changePage(page + 1)"
-        >
-          {{ t("platformOnboarding.pagination.next") }}
-        </button>
-      </div>
-    </div>
-
-    <div
-      v-if="auditApplication"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="onboarding-audit-title"
-      data-testid="onboarding-audit-dialog"
-    >
-      <section
-        class="ui-panel max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-ios-card"
-      >
-        <div class="ui-toolbar flex items-start justify-between gap-4">
-          <div>
-            <h2
-              id="onboarding-audit-title"
-              class="text-lg font-semibold text-gray-900"
-            >
-              {{ t("platformOnboarding.audit.title") }}
-            </h2>
-            <p class="mt-1 text-sm text-gray-600">
-              {{ auditApplication.businessName }} · {{ auditApplication.id }}
-            </p>
-          </div>
-          <button
-            type="button"
-            data-testid="close-onboarding-audit"
-            class="rounded-full bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
-            @click="auditApplication = null"
-          >
-            {{ t("platformOnboarding.audit.close") }}
-          </button>
-        </div>
 
         <p
-          v-if="isLoadingAuditEvents"
-          class="py-8 text-center text-sm text-gray-500"
-        >
-          {{ t("platformOnboarding.loading") }}
-        </p>
-        <p
-          v-else-if="auditEventsError"
+          v-if="error"
+          data-testid="onboarding-error"
+          class="ui-field-error"
           role="alert"
-          class="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700"
         >
-          {{ t("platformOnboarding.errors.audit") }}
+          {{ error }}
         </p>
-        <p
-          v-else-if="auditEvents.length === 0"
-          class="py-8 text-center text-sm text-gray-500"
+      </div>
+      <template #footer>
+        <button
+          type="button"
+          data-testid="dismiss-approved-owner-account"
+          class="btn-secondary"
+          @click="closeOwnerHandoff"
         >
-          {{ t("platformOnboarding.audit.empty") }}
-        </p>
-        <ol v-else class="mt-6 space-y-4 border-l border-gray-200 pl-5">
-          <li
-            v-for="event in auditEvents"
-            :key="event.id"
-            data-testid="onboarding-audit-event"
-            class="relative"
-          >
-            <span
-              class="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full bg-primary-600"
-            />
-            <p class="font-medium text-gray-900">
-              {{ auditEventLabel(event.eventType) }}
-            </p>
-            <p class="mt-1 text-sm text-gray-600">
-              {{ formatDate(new Date(event.createdAtMs).toISOString()) }} ·
-              {{
-                event.actorEmail ||
-                event.actorId ||
-                t("platformOnboarding.audit.system")
-              }}
-            </p>
-            <p
-              v-if="event.metadata?.source === 'operator'"
-              data-testid="onboarding-audit-operator"
-              class="mt-1 text-sm text-gray-700"
-            >
-              {{ t("platformOnboarding.audit.byOperator") }}
-            </p>
-            <p
-              v-if="event.metadata?.reason"
-              data-testid="onboarding-audit-reason"
-              class="mt-1 text-sm text-gray-700"
-            >
-              {{
-                t("platformOnboarding.audit.reason", {
-                  reason: event.metadata.reason,
-                })
-              }}
-            </p>
-          </li>
-        </ol>
-      </section>
-    </div>
+          {{ t("platformOnboarding.handoff.dismiss") }}
+        </button>
+      </template>
+    </AppDialog>
 
-    <div
-      v-if="rejectingApplicationId"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="reject-application-title"
+    <AppDialog
+      :open="rejectingApplicationId !== ''"
+      :title="t('platformOnboarding.reject.title')"
+      size="sm"
+      form
+      persistent
+      @close="closeRejectDialog"
+      @submit="rejectApplication"
     >
-      <form
-        class="ui-panel w-full max-w-md rounded-2xl bg-white p-6 shadow-ios-card"
-        @submit.prevent="rejectApplication"
-      >
-        <h2
-          id="reject-application-title"
-          class="text-lg font-semibold text-gray-900"
+      <p class="text-sm text-ios-secondary">
+        {{ t("platformOnboarding.reject.description") }}
+      </p>
+      <label for="onboarding-rejection-reason" class="label mt-4">
+        {{ t("platformOnboarding.reject.reasonLabel") }}
+      </label>
+      <textarea
+        id="onboarding-rejection-reason"
+        v-model="rejectionReason"
+        data-testid="onboarding-rejection-reason-input"
+        required
+        minlength="2"
+        maxlength="500"
+        rows="3"
+        class="w-full"
+      />
+      <p v-if="error" class="ui-field-error" role="alert">{{ error }}</p>
+      <template #footer>
+        <button type="button" class="btn-secondary" @click="closeRejectDialog">
+          {{ t("common.cancel") }}
+        </button>
+        <button
+          type="submit"
+          data-testid="confirm-reject-onboarding"
+          class="btn-danger"
+          :disabled="rejectionReason.trim().length < 2 || Boolean(actionId)"
         >
-          {{ t("platformOnboarding.reject.title") }}
-        </h2>
-        <p class="mt-1 text-sm text-gray-600">
-          {{ t("platformOnboarding.reject.description") }}
-        </p>
-        <label
-          for="onboarding-rejection-reason"
-          class="mt-4 block text-sm font-medium text-gray-700"
-        >
-          {{ t("platformOnboarding.reject.reasonLabel") }}
-        </label>
-        <textarea
-          id="onboarding-rejection-reason"
-          v-model="rejectionReason"
-          data-testid="onboarding-rejection-reason-input"
-          required
-          minlength="2"
-          maxlength="500"
-          rows="3"
-          class="mt-1 w-full rounded-2xl bg-gray-50 px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500/20"
-        />
-        <div class="ui-toolbar mt-5 flex justify-end gap-2">
-          <button
-            type="button"
-            class="rounded-full bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
-            @click="closeRejectDialog"
-          >
-            {{ t("common.cancel") }}
-          </button>
-          <button
-            type="submit"
-            data-testid="confirm-reject-onboarding"
-            class="rounded-full bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
-            :disabled="rejectionReason.trim().length < 2 || Boolean(actionId)"
-          >
-            {{ t("platformOnboarding.reject.confirm") }}
-          </button>
-        </div>
-      </form>
-    </div>
-
-    <div
-      v-if="approveTarget"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="approve-application-title"
-      data-testid="approve-onboarding-dialog"
-      @keydown.esc="closeApproveDialog"
-    >
-      <form
-        class="ui-panel w-full max-w-md rounded-2xl bg-white p-6 shadow-ios-card"
-        @submit.prevent="confirmApprove"
-      >
-        <h2
-          id="approve-application-title"
-          class="text-lg font-semibold text-gray-900"
-        >
-          {{ t("platformOnboarding.approve.title") }}
-        </h2>
-        <p class="mt-1 text-sm text-gray-600">
           {{
-            t("platformOnboarding.approve.description", {
-              business: approveTarget.businessName,
-              email: approveTarget.contactEmail,
-            })
+            actionId
+              ? t("platformOnboarding.reject.busy")
+              : t("platformOnboarding.reject.confirm")
           }}
-        </p>
-        <div class="ui-toolbar mt-5 flex justify-end gap-2">
-          <button
-            ref="approveCancelButton"
-            type="button"
-            class="rounded-full bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
-            @click="closeApproveDialog"
-          >
-            {{ t("common.cancel") }}
-          </button>
-          <button
-            type="submit"
-            data-testid="confirm-approve-onboarding"
-            class="rounded-full bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
-            :disabled="Boolean(actionId)"
-          >
-            {{ t("platformOnboarding.approve.confirm") }}
-          </button>
-        </div>
-      </form>
-    </div>
+        </button>
+      </template>
+    </AppDialog>
 
-    <div
-      v-if="purgeTarget"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="purge-application-title"
+    <AppDialog
+      :open="purgeTarget !== null"
+      :title="t('platformOnboarding.purge.title')"
+      size="sm"
+      form
+      persistent
       data-testid="purge-onboarding-dialog"
+      @close="closePurgeDialog"
+      @submit="purgeApplication"
     >
-      <form
-        class="ui-panel w-full max-w-md rounded-2xl bg-white p-6 shadow-ios-card"
-        @submit.prevent="purgeApplication"
-      >
-        <h2
-          id="purge-application-title"
-          class="text-lg font-semibold text-gray-900"
-        >
-          {{ t("platformOnboarding.purge.title") }}
-        </h2>
-        <p class="mt-1 text-sm text-gray-600">
+      <template v-if="purgeTarget">
+        <p class="text-sm text-ios-secondary">
           {{
             t("platformOnboarding.purge.description", {
               business: purgeTarget.businessName,
             })
           }}
         </p>
-        <label
-          for="onboarding-purge-confirm"
-          class="mt-4 block text-sm font-medium text-gray-700"
-        >
+        <label for="onboarding-purge-confirm" class="label mt-4">
           {{ t("platformOnboarding.purge.confirmLabel") }}
         </label>
         <input
@@ -789,89 +729,55 @@
           autocomplete="off"
           :placeholder="purgeTarget.businessName"
           :aria-describedby="purgeError ? 'onboarding-purge-error' : undefined"
-          class="mt-1 w-full rounded-2xl bg-gray-50 px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500/20"
+          class="w-full"
         />
         <p
           v-if="purgeError"
           id="onboarding-purge-error"
           role="alert"
-          class="mt-2 text-sm text-red-700"
+          class="ui-field-error"
         >
           {{ purgeError }}
         </p>
-        <div class="ui-toolbar mt-5 flex justify-end gap-2">
-          <button
-            type="button"
-            class="rounded-full bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
-            @click="closePurgeDialog"
-          >
-            {{ t("common.cancel") }}
-          </button>
-          <button
-            type="submit"
-            data-testid="confirm-purge-onboarding"
-            class="rounded-full bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
-            :disabled="
-              purgeConfirmation.trim() !== purgeTarget.businessName ||
-              Boolean(actionId)
-            "
-          >
-            {{ t("platformOnboarding.purge.confirm") }}
-          </button>
-        </div>
-      </form>
-    </div>
+      </template>
+      <template #footer>
+        <button type="button" class="btn-secondary" @click="closePurgeDialog">
+          {{ t("common.cancel") }}
+        </button>
+        <button
+          type="submit"
+          data-testid="confirm-purge-onboarding"
+          class="btn-danger"
+          :disabled="
+            purgeConfirmation.trim() !== purgeTarget?.businessName ||
+            Boolean(actionId)
+          "
+        >
+          {{
+            actionId
+              ? t("platformOnboarding.purge.busy")
+              : t("platformOnboarding.purge.confirm")
+          }}
+        </button>
+      </template>
+    </AppDialog>
 
     <OperatorOnboardingDialog
       v-if="isCreateDialogOpen"
       @close="isCreateDialogOpen = false"
       @created="onOperatorCreated"
     />
-
-    <div
-      v-if="isRegenerateDialogOpen"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="regenerate-setup-link-title"
-    >
-      <div
-        class="ui-panel w-full max-w-md rounded-2xl bg-white p-6 shadow-ios-card"
-      >
-        <h2
-          id="regenerate-setup-link-title"
-          class="text-lg font-semibold text-gray-900"
-        >
-          {{ t("platformOnboarding.regenerate.title") }}
-        </h2>
-        <p class="mt-1 text-sm text-gray-600">
-          {{ t("platformOnboarding.regenerate.description") }}
-        </p>
-        <div class="ui-toolbar mt-5 flex justify-end gap-2">
-          <button
-            type="button"
-            class="rounded-full bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
-            @click="closeRegenerateDialog"
-          >
-            {{ t("common.cancel") }}
-          </button>
-          <button
-            type="button"
-            data-testid="confirm-regenerate-setup-link"
-            class="rounded-full bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50"
-            :disabled="Boolean(actionId)"
-            @click="regenerateSetupLink"
-          >
-            {{ t("platformOnboarding.regenerate.confirm") }}
-          </button>
-        </div>
-      </div>
-    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { Inbox } from "lucide-vue-next";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
+import ListPagination from "@/components/common/ListPagination.vue";
+import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import {
   onboardingApplicationsService,
   ONBOARDING_APPLICATIONS_CHANGED,
@@ -890,6 +796,8 @@ import { useI18n } from "@/i18n";
 
 const { t } = useI18n();
 const { formatDateTime } = useDateFormatter();
+const { confirm } = useConfirmModal();
+const isCompact = useIsCompactViewport();
 
 interface OwnerHandoff {
   applicationId: string;
@@ -934,16 +842,16 @@ const ownerHandoff = ref<OwnerHandoff | null>(null);
 const copiedField = ref<"" | CopyableField>("");
 const rejectingApplicationId = ref("");
 const rejectionReason = ref("");
-const approveTarget = ref<OnboardingApplication | null>(null);
-const approveCancelButton = ref<HTMLButtonElement | null>(null);
+/** The application whose details dialog is open. */
+const selected = ref<OnboardingApplication | null>(null);
+const loadFailed = ref(false);
 const purgeTarget = ref<OnboardingApplication | null>(null);
 const purgeConfirmation = ref("");
 const purgeError = ref("");
-const auditApplication = ref<OnboardingApplication | null>(null);
+const showAudit = ref(false);
 const auditEvents = ref<OnboardingApplicationAuditEvent[]>([]);
 const isLoadingAuditEvents = ref(false);
 const auditEventsError = ref(false);
-const isRegenerateDialogOpen = ref(false);
 const isCreateDialogOpen = ref(false);
 let copiedResetTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -982,6 +890,7 @@ async function loadApplications() {
   const load = ++latestLoad;
   isLoading.value = true;
   error.value = "";
+  loadFailed.value = false;
   try {
     const result = await onboardingApplicationsService.list({
       status: statusFilter.value || undefined,
@@ -999,6 +908,7 @@ async function loadApplications() {
   } catch (loadError) {
     if (load !== latestLoad) return;
     console.error("Failed to load onboarding applications:", loadError);
+    loadFailed.value = true;
     error.value = t("platformOnboarding.errors.load");
   } finally {
     if (load === latestLoad) isLoading.value = false;
@@ -1028,15 +938,22 @@ const applicationsPoller = createVisibilityAwarePoller({
   },
 });
 
+function openDetails(application: OnboardingApplication) {
+  selected.value = application;
+  showAudit.value = false;
+  error.value = "";
+}
+
 async function showAuditEvents(application: OnboardingApplication) {
-  auditApplication.value = application;
+  showAudit.value = true;
   auditEvents.value = [];
   isLoadingAuditEvents.value = true;
   auditEventsError.value = false;
   try {
-    auditEvents.value = await onboardingApplicationsService.auditEvents(
+    const events = await onboardingApplicationsService.auditEvents(
       application.id,
     );
+    if (selected.value?.id === application.id) auditEvents.value = events;
   } catch (loadError) {
     console.error("Failed to load onboarding audit events:", loadError);
     auditEventsError.value = true;
@@ -1094,6 +1011,7 @@ async function approveApplication(
             errorCode: result.marketApproval.errorCode,
           }
         : null;
+    selected.value = null;
     openOwnerHandoff(
       application,
       result.ownerAccount,
@@ -1164,6 +1082,7 @@ async function showOwnerHandoff(application: OnboardingApplication) {
   error.value = "";
   try {
     const result = await onboardingApplicationsService.approve(application.id);
+    selected.value = null;
     openOwnerHandoff(
       application,
       result.ownerAccount,
@@ -1194,23 +1113,21 @@ async function copyField(field: CopyableField, value: string) {
   }
 }
 
-function openApproveDialog(application: OnboardingApplication) {
-  approveTarget.value = application;
-  void nextTick(() => approveCancelButton.value?.focus());
-}
-
-function closeApproveDialog() {
-  approveTarget.value = null;
-}
-
-async function confirmApprove() {
-  const application = approveTarget.value;
-  if (!application) return;
-  closeApproveDialog();
-  await approveApplication(application);
+async function confirmApprove(application: OnboardingApplication) {
+  const confirmed = await confirm({
+    type: "warning",
+    title: t("platformOnboarding.approve.title"),
+    message: t("platformOnboarding.approve.description", {
+      business: application.businessName,
+      email: application.contactEmail,
+    }),
+    confirmLabel: t("platformOnboarding.approve.confirm"),
+  });
+  if (confirmed) await approveApplication(application);
 }
 
 function openRejectDialog(applicationId: string) {
+  error.value = "";
   rejectingApplicationId.value = applicationId;
   rejectionReason.value = "";
 }
@@ -1229,6 +1146,7 @@ async function rejectApplication() {
   try {
     await onboardingApplicationsService.reject(applicationId, reason);
     closeRejectDialog();
+    selected.value = null;
     notifyApplicationsChanged();
     await loadApplications();
   } catch (rejectError) {
@@ -1261,6 +1179,7 @@ async function purgeApplication() {
   try {
     await onboardingApplicationsService.purge(application.id);
     closePurgeDialog();
+    selected.value = null;
     notifyApplicationsChanged();
     await loadApplications();
   } catch (purgeFailure) {
@@ -1279,17 +1198,16 @@ async function purgeApplication() {
   }
 }
 
-function openRegenerateDialog() {
-  isRegenerateDialogOpen.value = true;
-}
-
-function closeRegenerateDialog() {
-  isRegenerateDialogOpen.value = false;
-}
-
 async function regenerateSetupLink() {
   const handoff = ownerHandoff.value;
   if (!handoff) return;
+  const confirmed = await confirm({
+    type: "warning",
+    title: t("platformOnboarding.regenerate.title"),
+    message: t("platformOnboarding.regenerate.description"),
+    confirmLabel: t("platformOnboarding.regenerate.confirm"),
+  });
+  if (!confirmed) return;
   actionId.value = handoff.applicationId;
   error.value = "";
   try {
@@ -1302,7 +1220,6 @@ async function regenerateSetupLink() {
       delivery: result.credentialDelivery ?? null,
     };
     copiedField.value = "";
-    closeRegenerateDialog();
   } catch (setupLinkError) {
     console.error(
       "Failed to regenerate onboarding setup link:",
@@ -1332,6 +1249,14 @@ const handoffNote = computed(() => {
     : t("platformOnboarding.handoff.manualNote");
 });
 
+const marketFailureText = computed(() =>
+  t(
+    pendingMarket.value?.errorCode === "MARKET_VENDOR_CURRENCY_MISMATCH"
+      ? "platformOnboarding.market.currencyMismatch"
+      : "platformOnboarding.market.failed",
+  ),
+);
+
 function deliveryChannelLabel(channel: CredentialDelivery["channel"]) {
   return t(`platformOnboarding.deliveryChannel.${channel}`);
 }
@@ -1340,16 +1265,59 @@ function deliveryStatusLabel(status: CredentialDelivery["status"]) {
   return t(`platformOnboarding.deliveryStatus.${status}`);
 }
 
-function statusClass(status: OnboardingApplicationStatus) {
-  return (
-    {
-      submitted: "bg-amber-50 text-amber-800",
-      provisioning: "bg-blue-50 text-blue-800",
-      completed: "bg-gray-100 text-gray-700",
-      rejected: "bg-red-50 text-red-700",
-    } satisfies Record<OnboardingApplicationStatus, string>
-  )[status];
+function statusBadge(status: OnboardingApplicationStatus) {
+  return `badge badge-${
+    (
+      {
+        submitted: "warning",
+        provisioning: "info",
+        completed: "success",
+        rejected: "danger",
+      } satisfies Record<OnboardingApplicationStatus, string>
+    )[status]
+  }`;
 }
+
+/** An error raised while a dialog is up belongs inside it, not behind it. */
+const dialogOpen = computed(() =>
+  Boolean(
+    selected.value ||
+    ownerHandoff.value ||
+    rejectingApplicationId.value ||
+    purgeTarget.value,
+  ),
+);
+
+const STATUSES: OnboardingApplicationStatus[] = [
+  "submitted",
+  "provisioning",
+  "completed",
+  "rejected",
+];
+
+const detailRows = computed(() => {
+  const a = selected.value;
+  if (!a) return [];
+  const table = (key: string) => t(`platformOnboarding.table.${key}`);
+  return [
+    [t("platformOnboarding.create.contactName"), a.contactName],
+    [t("platformOnboarding.create.contactEmail"), a.contactEmail],
+    [t("platformOnboarding.create.contactPhone"), a.contactPhone],
+    [t("platformOnboarding.market.location"), locationLabel(a)],
+    [
+      t("platformOnboarding.details.coordinates"),
+      a.latitude && a.longitude
+        ? `${a.latitude.toFixed(5)}, ${a.longitude.toFixed(5)}`
+        : "-",
+    ],
+    [
+      table("planDomain"),
+      `${planLabel(a.planId)} / ${a.assignedSubdomain || "-"}`,
+    ],
+    [table("submittedAt"), formatDate(a.createdAt)],
+    [t("platformOnboarding.details.reference"), a.id],
+  ];
+});
 
 function planLabel(planId: OnboardingApplication["planId"]) {
   return (

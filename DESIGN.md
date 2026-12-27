@@ -1,82 +1,89 @@
 ---
 version: alpha
-name: MakanMakan
-description: Apple-Native Soft Minimalism visual identity for a serverless restaurant platform spanning customer ordering, admin operations, onboarding, and kitchen display, built on the project's ios-* Tailwind tokens.
+name: MakanMasak
+description: Apple-Native Soft Minimalism for a restaurant platform (customer ordering, admin, kitchen display, management portal, onboarding), in light and dark, built on the tokens in design-tokens.js and the shared styles in packages/shared/styles/app-ui.css.
 colors:
+  # Neutrals, light then dark. Text greys are darker than the iOS originals so
+  # they clear 4.5:1 on every surface they can sit on.
+  background: "#F2F2F7"
+  background-dark: "#101012"
+  surface: "#FFFFFF"
+  surface-dark: "#1C1C1E"
+  surface-raised-dark: "#2C2C2E"
+  text: "#1C1C1E"
+  text-dark: "#F2F2F7"
+  secondary-text: "#5F5F64"
+  secondary-text-dark: "#AEAEB2"
+  tertiary-text: "#6C6C71"
+  tertiary-text-dark: "#98989D"
+  separator: "#E5E5EA"
+  separator-dark: "#38383A"
+  on-primary: "#FFFFFF"
+  # The five hues: fills, dots, bars and chart series.
   ios-blue: "#007AFF"
   ios-green: "#34C759"
   ios-orange: "#FF9500"
   ios-red: "#FF3B30"
   ios-teal: "#30B0C7"
-  customer-accent: "#2563EB"
+  # The same hues as text, and as the tint behind that text.
+  ios-blue-ink: "#0A5FC2"
+  ios-green-ink: "#167E3B"
+  ios-orange-ink: "#A35C04"
+  ios-red-ink: "#C1271D"
+  ios-teal-ink: "#0D788B"
+  ios-blue-soft: "#E3F2FD"
+  ios-green-soft: "#E8F8ED"
+  ios-orange-soft: "#FFF3E0"
+  ios-red-soft: "#FFEBE9"
+  ios-teal-soft: "#E4F5F9"
+  # One accent per app: button fill, then hover.
+  customer-accent: "#0465D0"
+  customer-accent-hover: "#084E9D"
+  kitchen-accent: "#0465D0"
+  kitchen-accent-hover: "#084E9D"
   admin-accent: "#B7440A"
   admin-accent-hover: "#92370E"
-  portal-accent: "#15803D"
-  background: "#F2F2F7"
-  surface: "#FFFFFF"
-  text: "#1C1C1E"
-  secondary-text: "#8E8E93"
-  tertiary-text: "#AEAEB2"
-  separator: "#E5E5EA"
-  badge-blue-soft: "#E3F2FD"
-  badge-orange-soft: "#FFF3E0"
-  # Generated 50-950 ramps for the five hues above, defined once in
-  # design-tokens.js at the repo root and substituted for Tailwind's stock
-  # blue/green/orange/red/teal in every app. Step 500 is always the exact iOS
-  # value listed above; 700+ is the text step, 500/600 are fill steps.
-  blue-100: "#E0EFFF"
-  blue-500: "#007AFF"
-  blue-700: "#084E9D"
-  green-100: "#E7F8EB"
-  green-500: "#34C759"
-  green-700: "#267B3D"
-  orange-100: "#FFF2E0"
-  orange-500: "#FF9500"
-  orange-700: "#9B5E09"
-  red-100: "#FFE7E6"
-  red-500: "#FF3B30"
-  red-700: "#9B2A25"
-  teal-100: "#E6F6F8"
-  teal-500: "#30B0C7"
-  teal-700: "#236E7D"
-  on-primary: "#FFFFFF"
+  portal-accent: "#157E3C"
+  portal-accent-hover: "#166534"
+  onboarding-accent: "#B04F09"
+  onboarding-accent-hover: "#8F430C"
+  danger: "#D0332B"
+  danger-hover: "#9B2A25"
 typography:
-  h1:
-    fontFamily: Inter
-    fontSize: 2rem
+  # The system font on every platform. Nothing is downloaded.
+  page-title:
+    fontFamily: system-ui
+    fontSize: 1.625rem
     fontWeight: 700
-    lineHeight: 2.5rem
-  h2:
-    fontFamily: Inter
-    fontSize: 1.5rem
-    fontWeight: 700
-    lineHeight: 2rem
-  body-md:
-    fontFamily: Inter
+    lineHeight: 1.3
+  section-title:
+    fontFamily: system-ui
     fontSize: 1rem
-    fontWeight: 400
+    fontWeight: 600
     lineHeight: 1.5rem
-  body-sm:
-    fontFamily: Inter
+  figure:
+    fontFamily: system-ui
+    fontSize: 1.5rem
+    fontWeight: 600
+    lineHeight: 1.25
+  body:
+    fontFamily: system-ui
     fontSize: 0.875rem
     fontWeight: 400
     lineHeight: 1.25rem
   label:
-    fontFamily: Inter
+    fontFamily: system-ui
     fontSize: 0.875rem
     fontWeight: 500
     lineHeight: 1.25rem
-  timer:
-    fontFamily: JetBrains Mono
-    fontSize: 1.125rem
-    fontWeight: 700
-    lineHeight: 1.75rem
+  badge:
+    fontFamily: system-ui
+    fontSize: 0.75rem
+    fontWeight: 600
+    lineHeight: 1.25rem
 rounded:
-  sm: 4px
-  md: 8px
-  lg: 12px
-  xl: 16px
-  2xl: 24px
+  field: 12px
+  card: 16px
   full: 9999px
 spacing:
   xs: 4px
@@ -88,211 +95,217 @@ spacing:
 shadow:
   card-sm: "0 2px 8px rgba(0,0,0,0.04)"
   card: "0 4px 16px rgba(0,0,0,0.06)"
-  card-lg: "0 8px 30px rgba(0,0,0,0.08)"
+  float: "0 8px 30px rgba(0,0,0,0.08)"
 components:
-  app-shell:
-    backgroundColor: "{colors.background}"
-    textColor: "{colors.text}"
-    typography: "{typography.body-md}"
   button-primary:
-    backgroundColor: "{colors.ios-blue}"
+    backgroundColor: "the app's accent"
     textColor: "{colors.on-primary}"
     typography: "{typography.label}"
     rounded: "{rounded.full}"
-    padding: 12px
-    height: "{spacing.touch}"
-  button-customer:
-    backgroundColor: "{colors.customer-accent}"
-    textColor: "{colors.on-primary}"
-    typography: "{typography.label}"
-    rounded: "{rounded.full}"
-    padding: 12px
-    height: "{spacing.touch}"
-  button-admin:
-    backgroundColor: "{colors.admin-accent}"
-    textColor: "{colors.on-primary}"
-    typography: "{typography.label}"
-    rounded: "{rounded.full}"
-    padding: 12px
-    height: "{spacing.touch}"
-  button-admin-hover:
-    backgroundColor: "{colors.admin-accent-hover}"
-    textColor: "{colors.on-primary}"
-  button-kitchen-start:
-    backgroundColor: "{colors.ios-blue}"
-    textColor: "{colors.on-primary}"
-    typography: "{typography.label}"
-    rounded: "{rounded.full}"
-    padding: 16px
-    height: "{spacing.touch}"
-  button-kitchen-ready:
-    backgroundColor: "{colors.ios-green}"
-    textColor: "{colors.on-primary}"
-    typography: "{typography.label}"
-    rounded: "{rounded.full}"
-    padding: 16px
-    height: "{spacing.touch}"
-  button-urgent:
-    backgroundColor: "{colors.ios-red}"
-    textColor: "{colors.on-primary}"
-    typography: "{typography.label}"
-    rounded: "{rounded.full}"
-    padding: 16px
     height: "{spacing.touch}"
   button-secondary:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.secondary-text}"
+    backgroundColor: "rgb(120 120 128 / 12%)"
+    textColor: "{colors.text}"
     typography: "{typography.label}"
     rounded: "{rounded.full}"
-    padding: 12px
+    height: "{spacing.touch}"
+  button-danger:
+    backgroundColor: "{colors.danger}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.label}"
+    rounded: "{rounded.full}"
     height: "{spacing.touch}"
   card:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.xl}"
+    rounded: "{rounded.card}"
     shadow: "{shadow.card}"
     padding: 16px
-  customer-card:
+  field:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.2xl}"
-    shadow: "{shadow.card-sm}"
-    padding: 16px
-  kitchen-order-card:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.text}"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.2xl}"
-    shadow: "{shadow.card}"
-    padding: 24px
-  input:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.text}"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.md}"
-    padding: 12px
+    rounded: "{rounded.field}"
     height: "{spacing.touch}"
   badge-info:
-    backgroundColor: "{colors.badge-blue-soft}"
-    textColor: "{colors.ios-blue}"
-    typography: "{typography.body-sm}"
+    backgroundColor: "{colors.ios-blue-soft}"
+    textColor: "{colors.ios-blue-ink}"
+    typography: "{typography.badge}"
     rounded: "{rounded.full}"
-    padding: 8px
+  badge-success:
+    backgroundColor: "{colors.ios-green-soft}"
+    textColor: "{colors.ios-green-ink}"
+    typography: "{typography.badge}"
+    rounded: "{rounded.full}"
   badge-warning:
-    backgroundColor: "{colors.badge-orange-soft}"
-    textColor: "{colors.ios-orange}"
-    typography: "{typography.body-sm}"
+    backgroundColor: "{colors.ios-orange-soft}"
+    textColor: "{colors.ios-orange-ink}"
+    typography: "{typography.badge}"
     rounded: "{rounded.full}"
-    padding: 8px
-  badge-urgent:
-    backgroundColor: "{colors.ios-red}"
-    textColor: "{colors.on-primary}"
-    typography: "{typography.body-sm}"
+  badge-danger:
+    backgroundColor: "{colors.ios-red-soft}"
+    textColor: "{colors.ios-red-ink}"
+    typography: "{typography.badge}"
     rounded: "{rounded.full}"
-    padding: 8px
-  metadata:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.secondary-text}"
-    typography: "{typography.body-sm}"
-  divider:
-    backgroundColor: "{colors.separator}"
-    height: 1px
 ---
 
 ## Overview
 
-MakanMakan follows an **Apple-Native Soft Minimalism** design language (the system mandated in `docs/UIUX-design-system.md`). It should feel calm, fast, operational, and trustworthy across several related environments: guests ordering from phones, restaurant staff managing tables and menus, onboarding flows for new restaurants, and kitchen displays that need high visibility under time pressure.
+MakanMasak follows an **Apple-Native Soft Minimalism** design language. It should feel calm, fast and trustworthy to people who are working: guests ordering from phones, staff running a floor, a kitchen under time pressure, owners reading their numbers at night.
 
-The foundation is shared and neutral — iOS system gray surfaces, soft shadows instead of borders, rounded cards, and pill controls. On top of that foundation each workflow carries a context accent: the customer flow leans blue, admin/management leans warm orange, the onboarding app uses Cloudflare orange, the management portal leans green, and kitchen execution uses the pure iOS semantic palette (blue to start, green when ready, red when urgent).
+All five apps share one foundation: grey canvas, white surfaces, soft shadows, pill controls, the system font. What differs is the accent and the density. The page's content is the loudest thing on it; controls, navigation and decoration are quieter.
+
+Three files hold the system, and a change to it starts in one of them:
+
+| File | Holds |
+| --- | --- |
+| `design-tokens.js` | Every colour, in light and dark, and the Tailwind preset `uiPreset({ primary, accent })` all five apps use |
+| `packages/shared/styles/app-ui.css` | Buttons, fields, surfaces and page parts |
+| `packages/shared/components/` | Dialog, confirmation, theme and language controls, brand mark |
+
+`docs/UIUX-design-system.md` is the long form in Chinese: page patterns, states, motion and the review checklist.
+
+## Light and dark
+
+Every app has both themes. The theme follows the device until someone uses `ThemeToggle`, and the choice is kept on that device. Printed pages are always light.
+
+**Write no `dark:` variants.** The preset switches each colour per utility: `bg-white` is a card and darkens, `text-white` sits on a coloured button and does not. Ordinary class names therefore work in both themes, and `tests/unit/design-tokens.test.ts` measures every text colour on every surface it can sit on.
+
+In dark mode shadows do not show, so surfaces separate by lightness: canvas `#101012`, card `#1C1C1E`, dialog or menu `#2C2C2E`.
+
+Things that do not switch by themselves:
+
+- `ring-<colour>` utilities. Use `ring-[color:var(--ui-paper)]` or another `--ui-*` value.
+- `theme("colors…")` inside a `<style>` block. Use the `--ui-*` variables.
+- A white thumb or knob drawn with a pseudo-element. It should stay white.
+- QR codes. Put them in `.ui-qr`, which stays white, because scanners need dark on light.
 
 ## Colors
 
-The base interface is built from white cards floating on a soft iOS-gray background, separated by light shadows and hairline separators rather than hard borders. Text is near-black (`#1C1C1E`), never pure black.
+Colour carries meaning, so there is little of it. The accent marks the main action, the current selection and links. The five hues mark states. Everything else is ink on paper.
 
-- **iOS Blue (#007AFF):** Primary action, links, and the kitchen "start" state.
-- **iOS Green (#34C759):** Success, completion, and the kitchen "ready" state.
-- **iOS Orange (#FF9500):** Warning, pending, and delayed states.
-- **iOS Red (#FF3B30):** Errors, urgent timing, destructive actions, and disconnected states.
-- **iOS Teal (#30B0C7):** Data visualization accents (rings, charts).
-- **Customer accent (#2563EB):** Deeper blue used by the customer app's primary CTA. (Called an "indigo override" in earlier revisions; it is a blue, and naming it indigo is what licensed a drift into actual indigo elsewhere.)
-- **Admin accent (#B7440A):** Warm management accent for owner/admin dashboards.
-- **Onboarding accent (#F38020):** Cloudflare orange, the onboarding app's `primary-500`, used for button and brand fills. It is 2.65:1 on white, so text on white uses `primary-700` (#B04F09, 5.3:1) or darker, never 500.
-- **Portal accent (#15803D):** Green theme for the management portal.
-- **Secondary text (#8E8E93) / Tertiary text (#AEAEB2):** Captions, metadata, and disabled states.
+- **Blue (#007AFF):** under way, information, the first chart series.
+- **Green (#34C759):** done, ready, paid.
+- **Orange (#FF9500):** waiting for someone, needs attention.
+- **Red (#FF3B30):** late, failed, called off, destructive.
+- **Teal (#30B0C7):** a second neutral series in charts.
 
-Do not let a single accent dominate every app. Use the accent that matches the workflow, keep the iOS neutrals (`#F2F2F7` background, `#FFFFFF` cards, `#E5E5EA` separators) as the shared language, and reserve red for states that genuinely require attention.
+Each app has one accent for buttons and selection:
 
-**These five hues are the whole palette.** There is no purple, indigo, violet, fuchsia or pink in this system — purple/indigo gradients and cyan-on-dark are the most recognisable signature of generated UI, and an operational dashboard should not look like one. When a stat tile or chart series needs "another colour", it takes the next hue from the palette; when it needs an eighth, that is the signal to stop encoding meaning in colour and use labels or grouping instead.
+| App | Accent | Why |
+| --- | --- | --- |
+| Customer, kitchen | `#0465D0` (blue 600) | iOS blue one step darker: white text on `#007AFF` is only 4.02:1 |
+| Admin | `#B7440A` | Warm, distinct from the customer app |
+| Management portal | `#157E3C` | Tells platform staff they are not in a shop's dashboard |
+| Onboarding | `#B04F09` (Cloudflare orange 700) | `#F38020` itself is 2.65:1 on white, so it is for large type and icons only |
 
-`design-tokens.js` at the repo root is the single source of truth. It defines the neutrals, the five hues, and full 50–950 ramps, and every app's `tailwind.config.js` imports it — so `bg-green-100` renders iOS green in all five apps and cannot drift between them. It also aliases the hues that mean the same thing here (`amber` and `yellow` are warnings, so they resolve to orange; `emerald` is success, so it resolves to green; `sky` to blue, `cyan` to teal). `purple`, `indigo`, `violet`, `fuchsia` and `pink` are deliberately _not_ aliased: they are removed from source instead, because markup that says "purple" while the screen shows teal is worse than the drift it replaces.
+**These five hues are the whole palette.** There is no purple, indigo, violet, fuchsia or pink. When a chart needs another colour it takes the next one in `CHART_SERIES_COLORS`; when it needs a ninth, use labels or grouping instead.
 
-For text, use the 700 step on white or on a 50/100 tint (all five clear 4.5:1); 500 and 600 are fill steps for buttons, bars and dots. Multi-series charts use `CHART_SERIES_COLORS` from `@makanmasak/shared/utils/chart-palette`, never per-chart hexes.
+**Never write a hex into a class name.** `bg-[#007AFF]` skips the theme, so it neither follows a retuned hue nor darkens. `scripts/check-design-palette.cjs` rejects it.
 
-**Never write a hex into a class name.** `bg-[#007AFF]` is not a slightly worse spelling of `bg-ios-blue` — Tailwind's arbitrary-value syntax compiles the hex straight into CSS without consulting the theme, so `design-tokens.js` has no say over it at all. Retune a hue and every `bg-blue-500` follows while every `bg-[#007AFF]` silently stays behind, which is the same drift this section exists to prevent, wearing the right colour. `scripts/check-design-palette.cjs` rejects the syntax outright.
-
-The vocabulary that replaces it:
-
-| Need | Token |
+| Need | Use |
 | --- | --- |
-| Surfaces | `bg-ios-bg` (#F2F2F7), `bg-ios-card` (#FFFFFF) |
-| Text | `text-ios-text` (#1C1C1E), `text-ios-secondary` (#8E8E93), `text-ios-tertiary` (#AEAEB2) |
-| Hairlines | `border-ios-separator` (#E5E5EA) |
-| Hue fill | `bg-ios-blue`, `-green`, `-orange`, `-red`, `-teal` |
-| Badge/tile tint | `bg-ios-blue-soft` and the matching `-green/-orange/-red/-teal` |
-| Text on that tint | `text-ios-blue-deep` — the paired ink, contrast-checked in `design-tokens.js` |
-| Hover / pressed | the next ramp step: `bg-ios-blue hover:bg-blue-600` |
+| Surfaces | `bg-ios-bg` canvas, `bg-white` card, `bg-ios-raised` dialog or menu |
+| Text | `text-ios-text`, `text-ios-secondary`, `text-ios-tertiary` |
+| Hairlines | `border-ios-separator`, `divide-ios-separator` |
+| Main action, selection | `btn-primary`, `bg-primary-600` or `-700`, `text-primary-600` or `-700` |
+| Hue as a bar, dot or chart mark | `bg-ios-blue`, `-green`, `-orange`, `-red`, `-teal` |
+| Hue as text | `text-ios-blue` and so on; the text utilities already resolve to the ink that clears 4.5:1 |
+| Tint behind such text | `bg-ios-blue-soft` and so on |
 
-A text weight between `ios-text` and `ios-secondary` is an opacity step on the token — `text-ios-text/85`, `/70`, `/60` — not a fourth grey. Opacity modifiers must land on Tailwind's scale, which is multiples of 5: `/8` and `/3` are silently dropped and render nothing at all.
+Do not put white text on `bg-ios-*`; those are marks, not buttons. Bars that show data use a hue, not the app's accent, so that data does not look clickable. Opacity modifiers must be multiples of 5: `/8` renders nothing.
 
-A colour genuinely outside all of the above belongs in `design-tokens.js` and in this file first, and only then in a class name.
+### Order status
+
+One status has one word and one colour in every app. `orderStatusBadge(status)` from `@makanmasak/shared/utils/order-status` returns the classes.
+
+| Status                            | Colour | Meaning              |
+| --------------------------------- | ------ | -------------------- |
+| pending                           | orange | Waiting for the shop |
+| confirmed, preparing (製作中)     | blue   | Under way            |
+| ready, delivered, completed, paid | green  | Done                 |
+| cancelled, refunded               | red    | Called off           |
 
 ## Typography
 
-Use **Inter** as the primary UI typeface with system fallbacks (`-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto`). Keep text clear and compact because the product is task-heavy. Headings are direct and readable, not decorative. Labels use medium weight (500) to make forms and controls scannable.
+The **system font** on every platform. No app downloads a font. Figures that line up or change use `tabular-nums`; there is no separate typeface for timers.
 
-Use **JetBrains Mono** (mono fallback `Fira Code, Menlo, Monaco`) only for timers, keyboard hints, identifiers, and diagnostic values where alignment matters.
+- One page title per screen, and it appears once: not in a top bar, a breadcrumb and a heading at the same time.
+- Section titles are `text-base font-semibold`. Size and weight make the difference, not colour or capitals.
+- Large type is for the one thing the screen is about: the queue number, the table on a kitchen ticket, the amount to collect.
+- Body text wraps at about 70 characters.
 
 ## Layout
 
-Default spacing follows the Tailwind scale present in the apps: 8px for tight relationships, 16px for normal component padding, 24px for grouped operational content, and 32px for page-level separation.
+- **Admin and portal:** the shell pads the page. A page is `.ui-page`, which spaces its sections by 24px. Lists come before forms; a form that is not the page's purpose opens in a dialog.
+- **Customer:** one column at phone width, `AppBar` on top, the main action at the bottom within thumb reach. From 1024px the cart sits beside the menu.
+- **Kitchen:** columns of tickets with stable sizes, readable from two metres.
 
-Customer flows are mobile-first and should respect safe-area padding. Admin screens prioritize dense but organized tables, filters, and forms. Kitchen screens use larger touch targets, strong column structure, and stable card dimensions so order boards do not shift unexpectedly.
+Use `gap` in flex and grid containers rather than `space-y-*`, which also counts hidden children. More space goes above a heading than below it.
 
 ## Elevation & Depth
 
-Separate surfaces with **soft shadows, not borders** — this is the core of the soft-minimalism language. Cards use white backgrounds on the gray app background with shadows capped at ~8% opacity:
+Surfaces separate by soft shadow and lightness, not by boxes with borders. Shadow opacity stays at or below 8% in light mode.
 
-- `card-sm` `0 2px 8px rgba(0,0,0,0.04)` for resting cards
-- `card` `0 4px 16px rgba(0,0,0,0.06)` for primary cards
-- `card-lg` `0 8px 30px rgba(0,0,0,0.08)` for floating/elevated surfaces
+- `shadow-card-sm` for small resting pieces
+- `shadow-card` for cards; `.ui-panel` already has it
+- `shadow-ios-float` for menus, dialogs and toasts
 
-Avoid hard 1px borders for separation, deep stacked surfaces, and shadows heavier than 8%. Glass effects and gradients should be reserved for transient overlays or PWA prompts, **never core operational layouts** — a dashboard hero card, a score card and a chart highlight tile all take a flat fill from the palette, not a two-stop gradient.
+Rows inside a card are divided by hairlines. Do not put a card inside a card. No gradients, no glass on working screens.
 
 ## Shapes
 
-Cards use generous radii: `rounded-2xl` (24px) for customer and kitchen cards, `xl` (16px) for standard cards. Inputs and dense admin controls use 8px. **Buttons, badges, tags, and pills are fully rounded (`rounded-full`)** — pill shape is the default control shape across all apps.
+Cards 16px, fields 12px, buttons, badges and switches fully round. A coloured bar down one side of a rounded card is not part of this system; use a badge or the colour of the figure.
 
-Touch targets must be at least 44px high. Kitchen buttons keep stronger padding for clear hit areas under time pressure.
+Every tap target is at least 44px. A global rule sets it for buttons and fields; a link that stands alone needs `inline-flex min-h-11 items-center`. To make a whole row tappable, lay a button over it (`absolute inset-0` with an `aria-label`).
 
 ## Components
 
-Buttons are pill-shaped and pair semantic color with workflow context: iOS blue for primary/customer/kitchen-start actions, orange for admin emphasis, green for completion/kitchen-ready, red for urgent or destructive actions, and white for secondary actions.
+Use the shared class or component before writing utilities. Classes come from `app-ui.css`:
 
-Cards stay functional and soft. Customer cards are larger and softer for mobile readability; admin cards are tighter and table-friendly; kitchen order cards emphasize status with color, timing, and predictable placement, switching to a red-tinted urgent treatment under time pressure.
+| Need | Use |
+| --- | --- |
+| Buttons | `btn-primary` (one per view), `btn-secondary`, `btn-danger`, `btn-ghost`; add `btn-sm`, `btn-lg`, `btn-icon` |
+| Text link | `ui-link` |
+| Fields | plain `input`, `select`, `textarea`, styled globally; `label`, `ui-field-error`, `aria-invalid` |
+| On/off that applies at once | `<input type="checkbox" role="switch" class="ui-switch">` |
+| Quantity | `ui-stepper` |
+| Segmented control | `ui-tabs`, with `aria-selected`, `aria-pressed` or `aria-current` on the current one |
+| Choices that can be on (filters, sizes, times) | `btn-secondary` with `aria-pressed`; no checkbox inside a pill |
+| Card | `ui-panel` |
+| Status | `badge` with `-info`, `-success`, `-warning`, `-danger` |
+| Page | `ui-page`, `ui-page-heading`, `ui-toolbar` |
+| Figures side by side | `ui-stat-strip` holding `ui-stat` and `ui-stat-value` |
+| Table | `ui-table-scroll` around the table |
+| Loading | `ui-skeleton` in the shape of what is coming |
+| Nothing to show | `ui-empty-state` with an icon, a title, a sentence and a button; if it failed to load, `LoadError` below |
+| Navigation, pop-up menu | `ui-nav-item`, `ui-nav-heading`, `ui-menu`, `ui-menu-item` |
 
-Inputs use white surfaces and an `#007AFF` focus ring. Badges communicate state through soft pastel backgrounds with saturated text (e.g. `#E3F2FD` background + `#007AFF` text for info, `#FFF3E0` + `#FF9500` for warning). Timers use monospace text and move from neutral to orange to red as time pressure increases.
+Vue components from `@makanmasak/shared/components`:
+
+- **`AppDialog`** is every dialog: a sheet from the bottom on phones, centred from tablet width up. It traps focus, closes with Escape, and with Android's Back where the browser supports it. Dialogs stack in the order they open, so none needs a `z-index`.
+- **`ConfirmDialog`** with `useConfirmModal().confirm({ … })` asks before anything that cannot be undone. It is mounted once per app.
+- **`LoadError`** stands in for content that did not load: a title naming what failed and a retry button. Never show the empty state for a failed request.
+- **`ThemeToggle`**, **`LanguageSwitcher`**, **`BrandMark`**.
+
+## States
+
+Every screen that loads something has four states: loading (skeleton), empty (what will appear here and how to make it appear), failed (what happened, with a retry button) and filled. A failed refresh keeps what was already on screen. A figure that never loaded is a dash (–), never 0.
+
+- A button that sends something says so while it sends, and cannot be pressed twice.
+- Wrong fields are marked in place, the first one gets the focus, and nothing typed is lost.
+- Success that is visible on the page needs no toast.
+- Deleting, cancelling, refunding and disconnecting ask first. The question names the thing, and the buttons name the outcome ("Keep booking", "Cancel anyway"), never "Yes" and "No".
+
+## Motion
+
+200 to 350ms, ease-out, and only to show where something came from or that a tap registered. `prefers-reduced-motion` turns it off globally.
 
 ## Do's and Don'ts
 
-- Do keep app-specific accents tied to workflow context, on a shared iOS-neutral foundation.
-- Do use soft shadows and `#E5E5EA` separators instead of hard borders.
-- Do keep buttons and badges pill-shaped (`rounded-full`).
-- Do maintain 44px minimum touch targets for mobile and kitchen interactions.
-- Do use `#1C1C1E` for text — never pure black.
-- Don't mix the blue, orange, and green accents in one control group unless the meanings are distinct.
-- Don't use red for normal emphasis.
-- Don't exceed 8% shadow opacity or use hard borders for layout separation.
-- Don't add new typefaces unless the full product adopts them.
-- Don't make operational dashboards look like marketing pages.
+- Do use one primary button per view.
+- Do write every string in the six languages, and format money with the amount's own currency.
+- Do check both themes and a 390px-wide screen before calling a page finished.
+- Don't use emoji or text characters as icons. Use Lucide or Heroicons, outline.
+- Don't use red for emphasis, or the accent for decoration.
+- Don't add a typeface, a hue or a third button style.
+- Don't make working screens look like marketing pages: no hero numbers, no small capitals above headings, no decorative badges.

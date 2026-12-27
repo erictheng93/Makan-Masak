@@ -16,9 +16,6 @@ vi.mock("vue-toastification", () => ({
   useToast: () => ({ success: vi.fn(), error: vi.fn() }),
 }));
 vi.mock("@/i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
-vi.mock("@/stores/settings", () => ({
-  useSettingsStore: () => ({ initialize: vi.fn() }),
-}));
 vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({
     isAuthenticated: false,
@@ -116,5 +113,25 @@ describe("kitchen LoginView shop mode", () => {
     expect(login).toHaveBeenCalledWith(
       expect.not.objectContaining({ shop: expect.anything() }),
     );
+  });
+});
+
+describe("kitchen LoginView empty fields", () => {
+  it("keeps the button usable and says which fields are missing", async () => {
+    const wrapper = mount(LoginView);
+    await flushPromises();
+    const button = wrapper.get('button[type="submit"]');
+    expect(button.attributes("disabled")).toBeUndefined();
+
+    await wrapper.find("form").trigger("submit");
+
+    expect(login).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("login.usernameRequired");
+    expect(wrapper.text()).toContain("login.passwordRequired");
+    expect(wrapper.get("#username").attributes("aria-invalid")).toBe("true");
+    expect(wrapper.get("#password").attributes("aria-invalid")).toBe("true");
+
+    await wrapper.find("#username").setValue("chef1");
+    expect(wrapper.text()).not.toContain("login.usernameRequired");
   });
 });

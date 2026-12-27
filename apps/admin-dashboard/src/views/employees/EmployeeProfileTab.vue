@@ -1,176 +1,92 @@
 <template>
-  <div class="ui-page space-y-6">
-    <!-- Quick Stats -->
-    <div class="admin-stat-strip grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <div class="bg-ios-bg rounded-2xl p-4">
-        <div class="flex items-center gap-3">
-          <div
-            class="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center"
-          >
-            <Clock class="w-5 h-5 text-blue-700" />
-          </div>
-          <div>
-            <p class="text-xs text-ios-text/70">
-              {{ t("employees.profile.upcomingShifts") }}
-            </p>
-            <p class="text-xl font-bold text-ios-text">
-              {{ upcomingShiftsCount }}
-            </p>
-          </div>
-        </div>
+  <div class="space-y-6">
+    <dl class="ui-stat-strip grid-cols-3">
+      <div class="ui-stat">
+        <dt>{{ t("employees.profile.upcomingShifts") }}</dt>
+        <dd class="ui-stat-value">{{ upcomingShiftsCount }}</dd>
       </div>
-      <div class="bg-ios-bg rounded-2xl p-4">
-        <div class="flex items-center gap-3">
-          <div
-            class="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center"
-          >
-            <CalendarCheck class="w-5 h-5 text-emerald-700" />
-          </div>
-          <div>
-            <p class="text-xs text-ios-text/70">
-              {{ t("employees.profile.completedShifts") }}
-            </p>
-            <p class="text-xl font-bold text-emerald-700">
-              {{ completedShiftsCount }}
-            </p>
-          </div>
-        </div>
+      <div class="ui-stat">
+        <dt>{{ t("employees.profile.completedShifts") }}</dt>
+        <dd class="ui-stat-value">{{ completedShiftsCount }}</dd>
       </div>
-      <div class="bg-ios-bg rounded-2xl p-4">
-        <div class="flex items-center gap-3">
-          <div
-            class="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center"
-          >
-            <CalendarOff class="w-5 h-5 text-amber-700" />
-          </div>
-          <div>
-            <p class="text-xs text-ios-text/70">
-              {{ t("employees.profile.pendingLeave") }}
-            </p>
-            <p class="text-xl font-bold text-amber-700">
-              {{ pendingLeaveCount }}
-            </p>
-          </div>
-        </div>
+      <div class="ui-stat">
+        <dt>{{ t("employees.profile.pendingLeave") }}</dt>
+        <dd
+          class="ui-stat-value"
+          :class="pendingLeaveCount > 0 && 'text-ios-orange'"
+        >
+          {{ pendingLeaveCount }}
+        </dd>
       </div>
-    </div>
+    </dl>
 
-    <!-- Basic Info Card -->
-    <div>
-      <h3 class="text-sm font-semibold text-ios-text mb-3">
+    <section class="ui-panel">
+      <h2 class="p-4 text-base font-semibold">
         {{ t("employees.profile.basicInfo") }}
-      </h3>
-      <div class="bg-ios-bg rounded-2xl divide-y divide-white/80">
-        <div class="ui-toolbar flex justify-between items-center px-4 py-3">
-          <span class="text-sm text-ios-text/70">{{
-            t("users.modal.usernameLabel")
-          }}</span>
-          <span
-            class="min-w-0 max-w-full [overflow-wrap:anywhere] text-sm font-medium text-ios-text"
-            >{{ employee?.username }}</span
-          >
+      </h2>
+      <dl class="divide-y divide-ios-separator text-sm">
+        <div
+          v-for="[label, value] in basicInfo"
+          :key="label"
+          class="flex flex-wrap justify-between gap-x-3 px-4 py-3"
+        >
+          <dt class="text-ios-secondary">{{ label }}</dt>
+          <dd class="min-w-0 [overflow-wrap:anywhere]">{{ value }}</dd>
         </div>
-        <div class="ui-toolbar flex justify-between items-center px-4 py-3">
-          <span class="text-sm text-ios-text/70">{{
-            t("users.modal.fullNameLabel")
-          }}</span>
-          <span
-            class="min-w-0 max-w-full [overflow-wrap:anywhere] text-sm font-medium text-ios-text"
-            >{{ employee?.fullName || "-" }}</span
-          >
-        </div>
-        <div class="ui-toolbar flex justify-between items-center px-4 py-3">
-          <span class="text-sm text-ios-text/70">Email</span>
-          <span
-            class="min-w-0 max-w-full [overflow-wrap:anywhere] text-sm font-medium text-ios-text"
-            >{{ employee?.email || "-" }}</span
-          >
-        </div>
-        <div class="ui-toolbar flex justify-between items-center px-4 py-3">
-          <span class="text-sm text-ios-text/70">{{
-            t("users.table.joinDate")
-          }}</span>
-          <span
-            class="min-w-0 max-w-full [overflow-wrap:anywhere] text-sm font-medium text-ios-text"
-            >{{
-              employee?.createdAt ? formatDate(employee.createdAt) : "-"
-            }}</span
-          >
-        </div>
-        <div class="ui-toolbar flex justify-between items-center px-4 py-3">
-          <span class="text-sm text-ios-text/70">{{
-            t("users.table.lastLogin")
-          }}</span>
-          <span
-            class="min-w-0 max-w-full [overflow-wrap:anywhere] text-sm font-medium text-ios-text"
-            >{{
-              employee?.lastLoginAt
-                ? formatDateTime(employee.lastLoginAt)
-                : t("users.table.neverLoggedIn")
-            }}</span
-          >
-        </div>
-      </div>
-    </div>
+      </dl>
+    </section>
 
-    <!-- Recent Activity -->
-    <div>
-      <h3 class="text-sm font-semibold text-ios-text mb-3">
+    <section class="ui-panel">
+      <h2 class="p-4 text-base font-semibold">
         {{ t("employees.profile.recentActivity") }}
-      </h3>
+      </h2>
       <div
         v-if="schedulesLoading || leavesLoading"
-        class="flex items-center justify-center py-8"
+        class="space-y-3 p-4 pt-0"
+        role="status"
+        :aria-label="t('common.loading')"
       >
-        <div
-          class="w-6 h-6 border-2 border-ios-blue border-t-transparent rounded-full animate-spin"
-        />
+        <div v-for="n in 3" :key="n" class="ui-skeleton h-12" />
       </div>
-      <div v-else-if="recentActivity.length === 0" class="text-center py-8">
-        <Activity class="mx-auto w-8 h-8 text-ios-text/15 mb-2" />
-        <p class="text-xs text-ios-text/70">
-          {{ t("employees.profile.noActivity") }}
-        </p>
+      <LoadError
+        v-else-if="!schedules || !leaveRequests"
+        :title="t('common.loadFailed')"
+        @retry="$emit('retry')"
+      />
+      <div v-else-if="recentActivity.length === 0" class="ui-empty-state">
+        <Activity aria-hidden="true" />
+        <p>{{ t("employees.profile.noActivity") }}</p>
       </div>
-      <div v-else class="space-y-2">
-        <div
-          v-for="(item, idx) in recentActivity"
-          :key="idx"
-          class="flex items-center gap-3 p-3 bg-ios-bg rounded-xl"
+      <ul v-else class="divide-y divide-ios-separator">
+        <li
+          v-for="item in recentActivity"
+          :key="item.key"
+          class="flex items-center justify-between gap-3 px-4 py-3"
         >
-          <div
-            class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-            :class="item.bgClass"
-          >
-            <component
-              :is="item.icon"
-              class="w-4 h-4"
-              :class="item.iconClass"
-            />
+          <div class="min-w-0">
+            <p class="text-sm">{{ item.title }}</p>
+            <p class="text-xs text-ios-secondary">{{ item.subtitle }}</p>
           </div>
-          <div class="flex-1 min-w-0">
-            <p class="text-sm text-ios-text">{{ item.title }}</p>
-            <p class="text-xs text-ios-text/70">{{ item.subtitle }}</p>
-          </div>
-          <span
-            class="px-2 py-0.5 rounded-full text-[10px] font-medium flex-shrink-0"
-            :class="item.badgeClass"
-          >
-            {{ item.badge }}
-          </span>
-        </div>
-      </div>
-    </div>
+          <span :class="item.badgeClass">{{ item.badge }}</span>
+        </li>
+      </ul>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, type Component } from "vue";
+import { computed } from "vue";
 import { useI18n } from "@/i18n";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import type { Employee, LeaveBalance, LeaveRequest } from "@/types/employee";
 import type { EmployeeSchedule } from "@/types/scheduling";
-import { Clock, CalendarCheck, CalendarOff, Activity } from "lucide-vue-next";
+import { Activity } from "lucide-vue-next";
+import { leaveStatusBadge } from "@/components/leaves/leaveStatus";
+import {
+  scheduleStatusBadge,
+  scheduleStatusText,
+} from "@/components/employees/scheduleStatus";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 const props = defineProps<{
   employee?: Employee | null;
@@ -180,6 +96,7 @@ const props = defineProps<{
   schedulesLoading?: boolean;
   leavesLoading?: boolean;
 }>();
+defineEmits<{ retry: [] }>();
 
 const { t } = useI18n();
 const { formatDate, formatDateTime } = useDateFormatter();
@@ -201,89 +118,41 @@ const pendingLeaveCount = computed(() => {
     .length;
 });
 
+const basicInfo = computed(() => {
+  const e = props.employee;
+  return [
+    [t("users.modal.usernameLabel"), e?.username],
+    [t("users.modal.fullNameLabel"), e?.fullName || "-"],
+    ["Email", e?.email || "-"],
+    [t("users.table.joinDate"), e?.createdAt ? formatDate(e.createdAt) : "-"],
+    [
+      t("users.table.lastLogin"),
+      e?.lastLoginAt
+        ? formatDateTime(e.lastLoginAt)
+        : t("users.table.neverLoggedIn"),
+    ],
+  ];
+});
+
 const recentActivity = computed(() => {
-  const items: Array<{
-    title: string;
-    subtitle: string;
-    badge: string;
-    badgeClass: string;
-    icon: Component;
-    bgClass: string;
-    iconClass: string;
-    date: Date;
-  }> = [];
-
-  // Recent schedules
-  for (const s of (props.schedules || []).slice(0, 5)) {
-    const statusMap: Record<string, { badge: string; badgeClass: string }> = {
-      completed: {
-        badge: t("employees.activity.completed"),
-        badgeClass: "bg-emerald-50 text-emerald-700",
-      },
-      scheduled: {
-        badge: t("employees.activity.scheduled"),
-        badgeClass: "bg-blue-50 text-blue-700",
-      },
-      confirmed: {
-        badge: t("employees.activity.confirmed"),
-        badgeClass: "bg-teal-50 text-teal-700",
-      },
-      cancelled: {
-        badge: t("employees.activity.cancelled"),
-        badgeClass: "bg-red-50 text-red-700",
-      },
-    };
-    const status = statusMap[s.status] || {
-      badge: s.status,
-      badgeClass: "bg-gray-50 text-gray-700",
-    };
-    items.push({
-      title: `${t("employees.activity.shift")} ${s.startTime || ""} - ${s.endTime || ""}`,
-      subtitle: formatDate(s.workDate),
-      ...status,
-      icon: Clock,
-      bgClass: "bg-blue-50",
-      iconClass: "text-blue-700",
-      date: new Date(s.workDate),
-    });
-  }
-
-  // Recent leave requests
-  for (const r of (props.leaveRequests || []).slice(0, 5)) {
-    const statusMap: Record<string, { badge: string; badgeClass: string }> = {
-      pending: {
-        badge: t("employees.activity.pending"),
-        badgeClass: "bg-amber-50 text-amber-700",
-      },
-      approved: {
-        badge: t("employees.activity.approved"),
-        badgeClass: "bg-emerald-50 text-emerald-700",
-      },
-      rejected: {
-        badge: t("employees.activity.rejected"),
-        badgeClass: "bg-red-50 text-red-700",
-      },
-      cancelled: {
-        badge: t("employees.activity.cancelled"),
-        badgeClass: "bg-gray-50 text-gray-700",
-      },
-    };
-    const status = statusMap[r.status] || {
-      badge: r.status,
-      badgeClass: "bg-gray-50 text-gray-700",
-    };
-    items.push({
-      title: `${t("employees.activity.leave")} ${r.leaveType?.name || ""}`,
-      subtitle: `${formatDate(r.startDate)} - ${formatDate(r.endDate)}`,
-      ...status,
-      icon: CalendarOff,
-      bgClass: "bg-amber-50",
-      iconClass: "text-amber-700",
-      date: new Date(r.createdAt),
-    });
-  }
-
-  // Sort by date desc and take top 8
-  return items.sort((a, b) => b.date.getTime() - a.date.getTime()).slice(0, 8);
+  const shifts = (props.schedules || []).slice(0, 5).map((s) => ({
+    key: `shift-${s.id}`,
+    title: `${t("employees.activity.shift")} ${s.startTime || ""} - ${s.endTime || ""}`,
+    subtitle: formatDate(s.workDate),
+    badge: scheduleStatusText(s.status, t),
+    badgeClass: scheduleStatusBadge(s.status),
+    date: new Date(s.workDate),
+  }));
+  const leaves = (props.leaveRequests || []).slice(0, 5).map((r) => ({
+    key: `leave-${r.id}`,
+    title: `${t("employees.activity.leave")} ${r.leaveType?.name || ""}`,
+    subtitle: `${formatDate(r.startDate)} - ${formatDate(r.endDate)}`,
+    badge: t(`leaves.status.${r.status}`),
+    badgeClass: leaveStatusBadge(r.status),
+    date: new Date(r.createdAt),
+  }));
+  return [...shifts, ...leaves]
+    .sort((a, b) => b.date.getTime() - a.date.getTime())
+    .slice(0, 8);
 });
 </script>

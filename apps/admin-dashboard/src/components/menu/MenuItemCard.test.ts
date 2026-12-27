@@ -55,6 +55,20 @@ describe("admin MenuItemCard", () => {
     expect(wrapper.find('[data-testid="favorite-count"]').exists()).toBe(false);
   });
 
+  it.each([
+    [{ isAvailable: true }, undefined],
+    [{ isAvailable: false }, "menu.soldOut"],
+    [{ isAvailable: true, inventoryCount: 0 }, "menu.outOfStock"],
+  ])("names only what differs from normal: %o", (overrides, label) => {
+    const wrapper = mount(MenuItemCard, {
+      props: { item: buildItem(overrides) },
+    });
+
+    expect(wrapper.text()).not.toContain("menu.available");
+    for (const key of ["menu.soldOut", "menu.outOfStock"])
+      expect(wrapper.text().includes(key)).toBe(key === label);
+  });
+
   describe("compact (phone) row", () => {
     it("shows name, price and a one-tap sale switch with accessible names", async () => {
       const wrapper = mount(MenuItemCard, {
@@ -65,10 +79,10 @@ describe("admin MenuItemCard", () => {
       expect(wrapper.text()).toContain("$120");
       const toggle = wrapper.get('[data-testid="admin-menu-item-toggle-10"]');
       expect(toggle.attributes("role")).toBe("switch");
-      expect(toggle.attributes("aria-checked")).toBe("true");
-      expect(toggle.attributes("aria-label")).toBe("menu.actionUnpublish");
+      expect((toggle.element as HTMLInputElement).checked).toBe(true);
+      expect(toggle.attributes("aria-label")).toBe("海南雞飯 menu.available");
 
-      await toggle.trigger("click");
+      await toggle.trigger("change");
       expect(wrapper.emitted("toggle-status")).toHaveLength(1);
     });
 

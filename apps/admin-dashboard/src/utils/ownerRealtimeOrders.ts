@@ -13,29 +13,49 @@ export interface OwnerActiveOrder {
     id?: number | null;
     number?: string | null;
   } | null;
+  orderType?: string | null;
+  deliveryInfo?: { type?: string | null } | null;
   createdAt: Date | string | number;
   items?: Array<unknown>;
 }
 
 export interface OwnerRealtimeOrder {
   id: number | string;
-  tableNumber: string;
+  orderNumber: string;
+  /** The table, or how the order leaves the shop. */
+  place: string;
   items: number;
   status: string;
   time: string;
 }
 
-export function getOwnerOrderTableLabel(order: {
-  orderNumber: string;
-  tableId?: number | null;
-  tableNumber?: string | null;
-  table?: { number?: string | null } | null;
-}): string {
-  return (
+const TYPE_KEYS: Record<string, string> = {
+  dine_in: "orders.type.dineIn",
+  takeaway: "orders.type.takeaway",
+  delivery: "orders.type.delivery",
+};
+
+export function getOwnerOrderPlace(
+  order: Partial<
+    Pick<
+      OwnerActiveOrder,
+      "table" | "tableNumber" | "tableId" | "orderType" | "deliveryInfo"
+    >
+  >,
+  t: Translate,
+): string {
+  const table =
     order.table?.number?.trim() ||
     order.tableNumber?.trim() ||
-    order.orderNumber
-  );
+    order.tableId?.toString();
+  if (table) return `${t("owner.tableNumber")} ${table}`;
+
+  const type =
+    order.deliveryInfo?.type ??
+    (order.orderType === "table" || order.orderType === "seat"
+      ? "dine_in"
+      : "takeaway");
+  return t(TYPE_KEYS[type] ?? TYPE_KEYS.takeaway);
 }
 
 export function formatOwnerOrderTime(
@@ -82,7 +102,8 @@ export function toOwnerRealtimeOrder(
 ): OwnerRealtimeOrder {
   return {
     id: order.id,
-    tableNumber: getOwnerOrderTableLabel(order),
+    orderNumber: order.orderNumber,
+    place: getOwnerOrderPlace(order, t),
     items: order.items?.length ?? 0,
     status: order.status,
     time: formatOwnerOrderTime(order.createdAt, t, now),

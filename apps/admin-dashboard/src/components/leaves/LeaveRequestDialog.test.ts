@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 
-import { mount } from "@vue/test-utils";
+import { config, mount } from "@vue/test-utils";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import LeaveRequestDialog from "./LeaveRequestDialog.vue";
 import type { LeaveRequestFormData } from "./LeaveRequestDialog.vue";
+
+config.global.stubs = { teleport: true };
 
 vi.mock("@/i18n", () => ({
   useI18n: () => ({ t: (key: string) => key }),
@@ -44,7 +46,7 @@ async function fillRequiredFields(
 }
 
 const submitButton = (wrapper: ReturnType<typeof mountDialog>) =>
-  wrapper.get(".btn-submit");
+  wrapper.get('[data-testid="leave-request-submit"]');
 
 // The first mount of this dialog in a worker, and the first `setValue` on top
 // of it, are one-offs that used to land in whichever timed body reached them
@@ -144,5 +146,21 @@ describe("LeaveRequestDialog documentation requirement (#343)", () => {
     await wrapper.get("form").trigger("submit");
     const payload = wrapper.emitted("submit")?.[0][0] as LeaveRequestFormData;
     expect(payload.attachmentUrl).toBeUndefined();
+  });
+});
+
+describe("LeaveRequestDialog warnings", () => {
+  it("warns about the balance once, however often the dates change", async () => {
+    const wrapper = mountDialog(false);
+    await wrapper.setProps({
+      balances: [{ leaveTypeId: 1, remainingDays: 0 }],
+    });
+    await fillRequiredFields(wrapper);
+    await wrapper.findAll('input[type="date"]')[1].setValue("2026-10-02");
+
+    const warnings = wrapper
+      .text()
+      .split("leaves.warnings.insufficientBalance");
+    expect(warnings).toHaveLength(2);
   });
 });

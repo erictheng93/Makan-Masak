@@ -277,6 +277,7 @@ export interface OrderItemMenuItem {
   nameEn?: string | null;
   description?: string | null;
   imageUrl?: string | null;
+  preparationTime?: number | null;
   price?: number;
 }
 

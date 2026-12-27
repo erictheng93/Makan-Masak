@@ -165,7 +165,7 @@ async function submitOrder(page, submit) {
     { timeout: LIVE_MS },
   );
   await submit.click();
-  const confirm = page.getByTestId("confirmation-confirm");
+  const confirm = page.getByTestId("confirm-modal-confirm");
   if (await confirm.isVisible({ timeout: 3000 }).catch(() => false)) {
     await confirm.click();
   }
@@ -183,10 +183,9 @@ async function shopCodeOrder(qrUrl, itemId, fulfilment) {
   const page = await dinerPage();
   await page.goto(onCustomerApp(qrUrl), { waitUntil: "networkidle" });
   await page
-    .locator("label")
-    .filter({ has: page.getByRole("radio", { name: fulfilment }) })
+    .locator("main")
+    .getByRole("button", { name: fulfilment })
     .click({ timeout: LIVE_MS });
-  await page.getByTestId("continue-btn").click();
   await page.getByTestId(`menu-item-add-${itemId}`).click({ timeout: LIVE_MS });
   await page.getByTestId("cart-btn").click();
   const cart = page.getByTestId("shop-cart-modal");
@@ -453,7 +452,7 @@ try {
     await page
       .getByRole("button", { name: /取消訂單/ })
       .click({ timeout: LIVE_MS });
-    await page.getByTestId("confirmation-confirm").click();
+    await page.getByTestId("confirm-modal-confirm").click();
     return waitForStatus(page, "已取消");
   });
 

@@ -6,7 +6,7 @@ import ForgotPasswordView from "./ForgotPasswordView.vue";
 import { api } from "@/services/api";
 
 vi.mock("@/i18n", () => ({
-  useI18n: () => ({ t: (key: string) => key }),
+  useI18n: () => ({ t: (key: string) => key, supportedLocales: [] }),
 }));
 
 const route = vi.hoisted(() => ({ query: {} as Record<string, string> }));

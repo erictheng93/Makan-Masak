@@ -182,5 +182,50 @@ describe("ShopReviewsSection", () => {
     expect(wrapper.find('[data-testid="shop-reviews-error"]').exists()).toBe(
       true,
     );
+
+    vi.mocked(orderApi.getRestaurantReviews).mockResolvedValueOnce(
+      buildPage([buildPublicReview()]),
+    );
+    await wrapper.get('[data-testid="shop-reviews-retry"]').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="shop-reviews-error"]').exists()).toBe(
+      false,
+    );
+    expect(wrapper.text()).toContain("很好吃");
+  });
+
+  it("keeps the reviews already read when the next page fails", async () => {
+    vi.mocked(orderApi.getRestaurantReviews)
+      .mockResolvedValueOnce(
+        buildPage([buildPublicReview()], { total: 2, totalPages: 2 }),
+      )
+      .mockRejectedValueOnce(new Error("boom"))
+      .mockResolvedValueOnce(
+        buildPage([buildPublicReview({ id: "review-2", content: "第二頁" })], {
+          page: 2,
+          total: 2,
+          totalPages: 2,
+        }),
+      );
+
+    const wrapper = mountSection();
+    await wrapper.get('[data-testid="shop-reviews-toggle"]').trigger("click");
+    await flushPromises();
+    await wrapper
+      .get('[data-testid="shop-reviews-load-more"]')
+      .trigger("click");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("很好吃");
+    await wrapper.get('[data-testid="shop-reviews-retry"]').trigger("click");
+    await flushPromises();
+
+    expect(orderApi.getRestaurantReviews).toHaveBeenLastCalledWith(
+      "restaurant-1",
+      expect.objectContaining({ page: 2 }),
+    );
+    expect(wrapper.text()).toContain("很好吃");
+    expect(wrapper.text()).toContain("第二頁");
   });
 });

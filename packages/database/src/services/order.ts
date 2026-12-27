@@ -80,6 +80,8 @@ const cancellableOrderStatuses = CANCELLABLE_ORDER_STATUSES;
 // A diner may back out only until the kitchen starts.
 const dinerCancellableOrderStatuses = ["pending", "confirmed"];
 const preOrderStatuses = ["waiting", "called", "confirmed"];
+// Statuses an order passes through, so only ever a small part of the history.
+const openOrderStatuses = ["pending", "confirmed", "preparing", "ready"];
 
 // `status` is a workflow state, not proof that no money has moved. The POS
 // intentionally supports collecting payment without closing the ticket, so a
@@ -154,6 +156,7 @@ export const orderMenuItemSummaryColumns = {
   nameEn: true,
   description: true,
   imageUrl: true,
+  preparationTime: true,
 } as const;
 
 export interface CreateOrderData {
@@ -211,6 +214,8 @@ export interface UpdateOrderStatusData {
   status: string;
   notes?: string;
   expectedVersion?: number;
+  /** Set by the kitchen, which moves the parent after one dish changed. */
+  keepItemStatuses?: boolean;
 }
 
 export interface OrderFilters {
@@ -477,19 +482,21 @@ function resolveCatalogCustomizations(
 
   if (selected?.options?.length) {
     const groups = catalogOptions.customizations ?? [];
-    const seenChoiceIds = new Set<string>();
+    // Keyed with the group: the menu form reuses "choice-1" in every group.
+    const seenChoices = new Set<string>();
     customizations.options = selected.options.map((selectedOption) => {
       const { group, choice } = findCatalogChoice(
         groups,
         selectedOption,
         menuItem.id,
       );
-      if (seenChoiceIds.has(choice.id)) {
+      const choiceKey = `${group.id}/${choice.id}`;
+      if (seenChoices.has(choiceKey)) {
         throw new Error(
           `Duplicate customization choice ${choice.id} for menu item ${menuItem.id}`,
         );
       }
-      seenChoiceIds.add(choice.id);
+      seenChoices.add(choiceKey);
 
       assertChoiceAvailable(choice, `choice ${choice.id}`, menuItem.id);
 
@@ -1118,10 +1125,18 @@ export class OrderService extends BaseService {
         items: items.map((item) => {
           const menu = menuItemMap.get(item.menuItemId);
           if (!menu) return item;
-          const { id, name, nameEn, description, imageUrl } = menu;
+          const { id, name, nameEn, description, imageUrl, preparationTime } =
+            menu;
           return {
             ...item,
-            menuItem: { id, name, nameEn, description, imageUrl },
+            menuItem: {
+              id,
+              name,
+              nameEn,
+              description,
+              imageUrl,
+              preparationTime,
+            },
           };
         }),
       });
@@ -2108,6 +2123,15 @@ export class OrderService extends BaseService {
       const sortDirection = filters.sortOrder === "asc" ? asc : desc;
       const sortColumn =
         ORDER_SORT_COLUMNS[filters.sortBy ?? "createdAt"] ?? orders.createdAt;
+      // Unary + hides the sort column from the planner, which would otherwise
+      // walk all history in date order to find a few open rows. Listing several
+      // statuses is the only case that does; one status reads them in order.
+      const openOnly =
+        !!filters.restaurantId &&
+        Array.isArray(filters.status) &&
+        filters.status.length > 1 &&
+        filters.status.every((status) => openOrderStatuses.includes(status));
+      const sortKey = openOnly ? sql`+${sortColumn}` : sortColumn;
 
       const [orderList, countResult] = await this.db.batch([
         this.db.query.orders.findMany({
@@ -2127,7 +2151,7 @@ export class OrderService extends BaseService {
               },
             },
           },
-          orderBy: sortDirection(sortColumn),
+          orderBy: sortDirection(sortKey),
           limit,
           offset,
         }),
@@ -2209,6 +2233,32 @@ export class OrderService extends BaseService {
           throw new Error("Order version conflict");
         }
         throw new Error("Order not found");
+      }
+
+      // Moved directly (not dish by dish), so the dishes follow the order.
+      if (
+        !data.keepItemStatuses &&
+        (data.status === ORDER_STATUS.PREPARING ||
+          data.status === ORDER_STATUS.READY)
+      ) {
+        const now = new Date();
+        const ready = data.status === ORDER_STATUS.READY;
+        await this.db
+          .update(orderItems)
+          .set({
+            status: ready ? "ready" : "preparing",
+            updatedAt: now,
+            ...(ready ? { preparedAt: now } : {}),
+          })
+          .where(
+            and(
+              eq(orderItems.orderId, id),
+              inArray(
+                orderItems.status,
+                ready ? ["pending", "preparing"] : ["pending"],
+              ),
+            ),
+          );
       }
 
       // 如果訂單完成，釋放桌子（僅限有桌號的訂單）。送達不等於吃完：

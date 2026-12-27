@@ -15,6 +15,12 @@ const enUS: Messages = {
     pleaseSelect: "Please Select",
     unknown: "Unknown",
     processing: "Processing...",
+    loadFailed: "Could not load the data. Please try again.",
+    retry: "Retry",
+    noData: "No data yet",
+    clearFilters: "Clear filters",
+    optional: "(optional)",
+    saving: "Saving...",
   },
 
   nav: {
@@ -28,6 +34,7 @@ const enUS: Messages = {
   },
 
   layout: {
+    logout: "Sign out",
     managementPortal: "Management Portal",
     version: "Version {version}",
   },
@@ -249,6 +256,7 @@ const enUS: Messages = {
       title: "License Information",
       empty: "No license records",
     },
+    deploy: "Deploy",
   },
 
   licenses: {
@@ -288,6 +296,7 @@ const enUS: Messages = {
     toast: {
       generateSuccess: "License generated successfully",
       generateFailed: "Failed to generate license",
+      upgradeSuccess: "License upgraded",
     },
     modal: {
       title: "Generate License",
@@ -302,6 +311,10 @@ const enUS: Messages = {
       validityMonthsHint:
         "Enter 1 to 36 months. Generating a license replaces the current key.",
     },
+    discardTitle: "Discard this license?",
+    discard: "Discard",
+    upgradeTitle: "Upgrade license?",
+    emptyHint: "License keys appear here once generated.",
   },
 
   deployments: {
@@ -316,6 +329,7 @@ const enUS: Messages = {
       selectTenants: "Select Tenants",
       currentVersionLabel: "Current version:",
       notDeployed: "Not deployed",
+      noTenants: "There are no active tenants to deploy to.",
     },
     status: {
       pending: "Pending",
@@ -336,6 +350,7 @@ const enUS: Messages = {
     recent: {
       title: "Recent Deployments",
       empty: "No deployment records",
+      emptyHint: "Deployed versions appear here.",
     },
   },
 
@@ -360,6 +375,7 @@ const enUS: Messages = {
     all: {
       title: "All Tenants",
       empty: "No health check data",
+      emptyHint: "Results appear here after tenants have been checked.",
     },
     column: {
       tenant: "Tenant",
@@ -400,6 +416,40 @@ const enUS: Messages = {
     },
     actions: { save: "Save", clear: "Clear" },
     toast: { saved: "Policy saved", cleared: "Policy cleared" },
+    unsaved: "Unsaved",
+    discard: {
+      title: "Discard unsaved changes?",
+      message:
+        "The ticks and rates you have not saved on this page will be lost.",
+      confirm: "Discard changes",
+    },
+    unknownCountryTitle: "Save this policy anyway?",
+    saveAnyway: "Save anyway",
+    options: {
+      menu_management: "Menu Management",
+      table_management: "Table Management",
+      online_ordering: "Online Ordering",
+      kitchen_display: "Kitchen Display",
+      receipt_printing: "Receipt Printing",
+      coupons: "Coupons",
+      reservations: "Reservations",
+      analytics: "Analytics",
+      ai_analytics: "AI Analytics",
+      platform_integration: "Platform Integration",
+      loyalty: "Loyalty",
+      pos: "POS",
+      inventory: "Inventory",
+      staff_management: "Staff Management",
+      basic: "Basic",
+      pro: "Pro",
+      enterprise: "Enterprise",
+      stripe: "Stripe",
+      linepay: "LINE Pay",
+      ecpay: "ECPay",
+      newebpay: "NewebPay",
+      tng: "Touch 'n Go",
+      grabpay: "GrabPay",
+    },
   },
 
   notFound: {
@@ -408,6 +458,141 @@ const enUS: Messages = {
     description:
       "The page you visited may have been removed or is temporarily unavailable",
     backHome: "Back to Home",
+  },
+  login: {
+    title: "Sign in to the management portal",
+    hint: "Sign in to the admin dashboard as a platform administrator, then paste that session's token here. It stops working when you sign out of the dashboard.",
+    token: "API admin token",
+    submit: "Sign in",
+    submitting: "Signing in...",
+    tokenRequired: "Enter the API admin token",
+    failed:
+      "Sign-in failed. Check that the token is still valid and belongs to a platform administrator.",
+  },
+  markets: {
+    create: "New market",
+    subtitle:
+      "Manage the night markets and districts customers see in discovery.",
+    applyFilters: "Filter",
+    edit: "Edit {name}",
+    stallNumber: "Stall number",
+    primary: "Make this the restaurant's primary market",
+    type: {
+      night_market: "Night market",
+      commercial_district: "Commercial district",
+      food_court: "Food court",
+      event_venue: "Event venue",
+    },
+    empty: {
+      title: "No matching markets",
+      hint: "Try another city or district, or add a market.",
+    },
+    field: {
+      name: "Market name",
+      slug: "URL name",
+      slugHint:
+        "Lowercase letters, digits and hyphens, e.g. fengjia-night-market.",
+      type: "Type",
+      city: "City",
+      district: "District",
+      address: "Address",
+      latitude: "Latitude",
+      longitude: "Longitude",
+      description: "Description",
+      tags: "Tags (comma separated)",
+      bannerUrl: "Banner image URL",
+      logoUrl: "Logo image URL",
+      imageUrls: "Gallery image URLs (one per line)",
+    },
+    form: {
+      editTitle: "Edit market",
+      publicHint: "These details are public on the customer discovery pages.",
+      basics: "Basics",
+      location: "Location",
+      hours: "Opening hours",
+      opens: "opening time",
+      closes: "closing time",
+      closed: "Closed",
+      presentation: "Description and images",
+      save: "Save market",
+    },
+    discard: {
+      title: "Discard unsaved changes?",
+      message: "What you typed will be lost when this closes.",
+      confirm: "Discard",
+    },
+    delete: {
+      title: "Delete {name}",
+      message:
+        "The market is deactivated and customers no longer see it in discovery.",
+      confirm: "Delete market",
+    },
+    requests: {
+      title: "Join requests to review",
+      pending: "Pending",
+      approve: "Approve",
+      reject: "Reject",
+    },
+    vendors: {
+      manage: "Vendors",
+      title: "Vendors in {name}",
+      one: "Add or remove a restaurant",
+      searchPlaceholder: "Search restaurant name or area",
+      search: "Search",
+      searchHint: "Type at least 2 characters, then pick one result.",
+      noMatch: "No matching restaurants available for this market.",
+      attach: "Add to market",
+      remove: "Remove from market",
+    },
+    import: {
+      title: "Bulk import from CSV",
+      label: "CSV content",
+      hint: "The first line names the columns. Preview first; importing needs no blocking issues.",
+      template: "Fill in template",
+      preview: "Preview",
+      submit: "Import vendors",
+      importing: "Importing...",
+      wouldCreate:
+        "Would create {restaurants} restaurants and attach {vendors} vendors",
+      created:
+        "Created {restaurants} restaurants and attached {vendors} vendors",
+      skipped: "Skipped {count} rows",
+      pageReady: "Public page is ready ({score}%)",
+      pageNeedsSetup: "Public page still needs setup ({score}%)",
+      issues: "{count} issues ({blocking} blocking, {warning} warnings)",
+      row: "Row {row}: {message}",
+      errors: {
+        empty: "The CSV is empty",
+        unknownHeader: "Unknown header: {header}",
+        missingIdentityColumn: "The CSV needs a restaurantId or name column",
+        rowIdentity: "Row {row}: restaurantId or name is required",
+        noVendors: "The CSV has no vendors to import",
+      },
+      readiness: {
+        title: "Search readiness after import",
+        hint: "Use these gaps to prioritize menu, product, service and stall number cleanup.",
+        searchableItems: "Searchable items",
+        publicServices: "Public services",
+        missingItems: "Missing searchable items",
+        missingServices: "Missing services",
+        missingStalls: "Missing stall numbers",
+        noEntrypoint: "No search entrypoint",
+        unsearchable: "Vendors without searchable products or services",
+        products: "Open menu",
+        services: "Open services",
+      },
+    },
+    toast: {
+      created: "Market created",
+      updated: "Market updated",
+      deleted: "Market deleted",
+      vendorAttached: "Added {name} to the market",
+      vendorRemoved: "Removed {name} from the market",
+      previewReady: "Preview ready",
+      imported: "Vendors imported",
+      requestApproved: "Join request approved",
+      requestRejected: "Join request rejected",
+    },
   },
 };
 

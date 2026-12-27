@@ -1,68 +1,56 @@
 <template>
-  <div class="bg-white rounded-lg shadow p-6">
-    <div class="flex justify-between items-center mb-4">
-      <h3 class="text-lg font-semibold text-gray-900">
+  <section class="ui-panel">
+    <div class="ui-toolbar justify-between p-4">
+      <h2 class="text-base font-semibold">
         {{ t("forecast.procurementList") }}
-      </h3>
-      <button
-        class="flex items-center px-3 py-1.5 text-sm bg-green-600 text-white rounded-lg hover:bg-green-700"
-        @click="exportCSV"
-      >
+      </h2>
+      <button type="button" class="btn-secondary" @click="exportCSV">
         {{ t("forecast.exportCSV") }}
       </button>
     </div>
 
-    <div
+    <p
       v-if="groupedItems.length === 0"
-      class="text-center py-6 text-gray-400 text-sm"
+      class="p-4 pt-0 text-sm text-ios-secondary"
     >
       {{ t("forecast.noProcurementData") }}
-    </div>
+    </p>
 
-    <div
-      v-for="group in groupedItems"
-      :key="group.supplier"
-      class="mb-6 last:mb-0"
-    >
-      <h4
-        class="text-sm font-medium text-gray-700 mb-2 bg-gray-50 px-3 py-2 rounded"
-      >
-        {{ group.supplier || t("forecast.noSupplier") }}
-      </h4>
-      <table class="min-w-full">
-        <tbody>
-          <tr
+    <div v-else class="space-y-4 p-4 pt-0 text-sm">
+      <div v-for="group in groupedItems" :key="group.supplier">
+        <h3 class="font-semibold">
+          {{ group.supplier || t("forecast.noSupplier") }}
+        </h3>
+        <ul class="divide-y divide-ios-separator">
+          <li
             v-for="item in group.items"
             :key="item.ingredientId"
-            class="border-b border-gray-100 last:border-b-0"
+            class="flex justify-between gap-3 py-2"
           >
-            <td class="py-2 text-sm text-gray-900">
-              {{ item.ingredientName }}
-            </td>
-            <td class="py-2 text-sm text-right text-red-600 font-medium">
+            <span class="min-w-0 flex-1">{{ item.ingredientName }}</span>
+            <span class="tabular-nums text-ios-red">
               {{ item.gap }} {{ item.unit }}
-            </td>
-            <td class="py-2 text-sm text-right text-gray-500">
+            </span>
+            <span class="w-24 text-end tabular-nums text-ios-secondary">
               {{
                 item.estimatedCost != null
                   ? formatPrice(item.estimatedCost)
                   : "-"
               }}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-      <div class="text-right text-sm font-medium text-gray-700 mt-1 px-2">
-        {{ t("forecast.subtotal") }}: {{ formatPrice(group.totalCost) }}
+            </span>
+          </li>
+        </ul>
+        <p class="border-t border-ios-separator pt-2 text-end">
+          {{ t("forecast.subtotal") }}: {{ formatPrice(group.totalCost) }}
+        </p>
       </div>
-    </div>
-
-    <div v-if="groupedItems.length > 0" class="mt-4 pt-4 border-t text-right">
-      <span class="text-lg font-bold text-gray-900">
+      <p
+        class="border-t-2 border-ios-separator pt-3 text-end text-base font-semibold"
+      >
         {{ t("forecast.totalEstimatedCost") }}: {{ formatPrice(totalCost) }}
-      </span>
+      </p>
     </div>
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">

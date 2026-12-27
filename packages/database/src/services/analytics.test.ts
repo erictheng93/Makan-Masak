@@ -986,8 +986,10 @@ describe("AnalyticsService order analytics", () => {
       {} as never,
     ).getOrderAnalytics(window);
 
-    expect(result.revenueGrowth).toEqual(growth(0));
-    expect(result.orderGrowth).toBe(0);
+    // Not 0: that would say the period went exactly like the one before.
+    expect(result.revenueGrowth).toEqual([]);
+    expect(result.averageOrderValueGrowth).toEqual([]);
+    expect(result.orderGrowth).toBeNull();
   });
 });
 
@@ -1246,6 +1248,44 @@ describe("AnalyticsService table analytics", () => {
         },
       ),
     ]);
+  });
+
+  it("counts today's completed orders, leaving cancelled ones out of both figures", async () => {
+    const now = new Date().toISOString();
+    await testDb.drizzle
+      .insert(orders)
+      .values(
+        (["delivered", "paid", "preparing", "cancelled"] as const).map(
+          (status) =>
+            order(`today-${status}`, `TD-${status}`, now, 10000, { status }),
+        ),
+      );
+    const service = new AnalyticsService(testDb.bindings.DB, {} as never);
+
+    const { summary } = await service.getDashboardData("analytics-restaurant");
+
+    expect(summary).toMatchObject({ todayOrders: 3, completedOrders: 2 });
+  });
+
+  it("averages today's revenue over the paid orders, as the reports do", async () => {
+    const now = new Date().toISOString();
+    await testDb.drizzle.insert(orders).values([
+      order("today-paid-1", "TP-1", now, 10000),
+      order("today-paid-2", "TP-2", now, 20000),
+      order("today-unpaid", "TP-3", now, 90000, {
+        status: "preparing",
+        paymentStatus: "pending",
+      }),
+    ]);
+    const service = new AnalyticsService(testDb.bindings.DB, {} as never);
+
+    const { summary } = await service.getDashboardData("analytics-restaurant");
+
+    expect(summary).toMatchObject({
+      todayRevenue: 300,
+      todayOrders: 3,
+      averageOrderValue: 150,
+    });
   });
 
   it("keeps live tables but excludes revenue outside the reporting window", async () => {

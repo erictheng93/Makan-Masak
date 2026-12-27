@@ -28,6 +28,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": resolve(__dirname, "./src"),
+      "@makanmasak/shared": resolve(__dirname, "../../packages/shared"),
       // @makanmasak/i18n publishes its exports from dist/, which nothing builds
       // before `vite dev` or a bare `vitest run`. Resolving it from source is
       // what keeps a fresh worktree working without a prior workspace build
@@ -54,6 +55,7 @@ export default defineConfig({
         "../../packages/shared-types/src",
       ),
     },
+    dedupe: ["pinia", "vue", "vue-router"],
   },
   define: {
     "import.meta.env.MODE": '"test"',

@@ -11,7 +11,6 @@ const enUS: Messages = {
     upcomingTitle: "Upcoming shifts",
     requestsTitle: "My swap requests",
     loading: "Loading…",
-    retry: "Try again",
     noShifts: "No shifts scheduled",
     noShiftsHint: "Shifts appear here once your manager schedules them",
     noRequests: "You have not sent any swap requests yet",
@@ -113,6 +112,8 @@ const enUS: Messages = {
   },
 
   login: {
+    usernameRequired: "Enter your username",
+    passwordRequired: "Enter your password",
     title: "Kitchen Display System",
     subtitle: "Kitchen Display System",
     username: "Username",
@@ -170,6 +171,7 @@ const enUS: Messages = {
   },
 
   kitchen: {
+    queuedOffline: "Queued. It will be sent when you are back online.",
     systemName: "Kitchen System",
     noOrders: "No orders at the moment",
     newOrdersHint: "New orders will appear here",
@@ -202,11 +204,9 @@ const enUS: Messages = {
     itemCompleted: "Completed",
     startPreparing: "Start Preparing",
     markComplete: "Mark Complete",
-    markCompleteBtn: "✓ Mark Complete",
-    served: "Served",
+    markCompleteBtn: "Mark Complete",
+    awaitingPickup: "Waiting for pickup",
     viewDetails: "View Details",
-    deliveryInfo: "🛵 Delivery Info",
-    takeawayNote: "🛍️ Takeaway — Please prepare packaging",
     notes: "Notes:",
     startAll: "Start All",
     completeAll: "All Completed",
@@ -261,21 +261,12 @@ const enUS: Messages = {
 
   filters: {
     all: "All",
-    pending: "Pending",
-    preparing: "Preparing",
-    completed: "Done",
     urgent: "Urgent",
-    takeawayDelivery: "🛍️🛵 Takeaway/Delivery",
     searchPlaceholder: "Search order number, customer, table, items...",
-    overdue: "Overdue",
-    hasNotes: "Has Notes",
-    hasCustomization: "Customized",
-    activeFilters: " filters",
     matchCount: "Matched",
     matchUnit: " results",
     collapseFilters: "Collapse Filters",
     expandFilters: "More Filters",
-    orderStatus: "Order Status",
     priority: "Priority",
     orderType: "Order Type",
     orderSource: "Order Source",
@@ -285,11 +276,8 @@ const enUS: Messages = {
     otherFilters: "Other Filters",
     hasOrderNotes: "Has Order Notes",
     hasCustomizationReq: "Has Customization",
-    confirmed: "Confirmed",
-    readyStatus: "Ready",
     priorityNormal: "Normal",
     priorityImportant: "Important",
-    priorityUrgent: "Urgent",
     sourceSelf: "In-house",
   },
 
@@ -359,11 +347,6 @@ const enUS: Messages = {
     showEstimatedTime: "Show Estimated Time",
     audioNotifications: "Audio Notifications",
     volume: "Volume",
-    notificationSound: "Notification Sound",
-    soundDefault: "Default",
-    soundCrisp: "Crisp Bell",
-    soundBell: "Bell",
-    soundChime: "Chime",
     urgentTime: "Urgent Time",
     autoRefreshInterval: "Auto Refresh Interval",
     min: "min",
@@ -397,13 +380,6 @@ const enUS: Messages = {
     cancel: "Cancel",
   },
 
-  stats: {
-    pending: "Pending",
-    preparing: "Preparing",
-    completed: "Completed",
-    urgentOrders: "Urgent",
-  },
-
   offlineStatus: {
     actionsDiscarded:
       "{count} offline action(s) were discarded because the order changed or was cancelled. Please check the board.",
@@ -423,8 +399,6 @@ const enUS: Messages = {
 
   shortcuts: {
     title: "Keyboard Shortcuts",
-    markComplete: "Mark Complete",
-    startPreparing: "Start Preparing",
     audioToggle: "Toggle Audio",
     audioToggleOn: "Enable Audio",
     audioToggleOff: "Mute Audio",

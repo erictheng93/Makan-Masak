@@ -1,370 +1,237 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useHealthStore } from "@/stores/health";
 import { RouterLink } from "vue-router";
-import {
-  ArrowPathIcon,
-  CheckCircleIcon,
-  ExclamationTriangleIcon,
-  XCircleIcon,
-} from "@heroicons/vue/24/outline";
+import { ArrowPathIcon, HeartIcon } from "@heroicons/vue/24/outline";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useI18n } from "@/i18n";
-import type { HealthStatus } from "@/types";
+import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
+import { healthStatusBadge, healthStatusLabel } from "@/utils/status";
+import type { HealthCheck } from "@/types";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const healthStore = useHealthStore();
+const isCompact = useIsCompactViewport();
 const refreshing = ref(false);
+const failed = ref(false);
 
-// 健康狀態標籤 (i18n 版本)
-const getHealthStatusLabel = (status: HealthStatus) => {
-  if (status === "unknown") return t("common.unknown");
-  const key = `health.status.${status}`;
-  const label = t(key);
-  return label === key ? status : label;
-};
+const COMPONENTS = ["api", "database", "cache", "storage"] as const;
 
-// 載入資料
-onMounted(() => healthStore.fetchAllHealthChecks());
-
-// 刷新資料
-const handleRefresh = async () => {
+const load = async () => {
   refreshing.value = true;
   try {
     await healthStore.fetchAllHealthChecks();
+    failed.value = false;
+  } catch {
+    failed.value = true;
   } finally {
     refreshing.value = false;
   }
 };
+onMounted(load);
+
+/** Something has been measured; until then a figure is a dash, not a zero. */
+const known = computed(() => healthStore.lastUpdated !== null);
+
+/** Problems first, so nobody has to look for them. */
+const rank = { down: 0, degraded: 1, unknown: 2, healthy: 3 };
+const checks = computed(() =>
+  [...healthStore.healthChecks].sort((a, b) => rank[a.status] - rank[b.status]),
+);
+const measured = computed(() =>
+  healthStore.healthChecks.some((check) => check.responseTimeMs !== undefined),
+);
+const everChecked = computed(() =>
+  healthStore.healthChecks.some((check) => check.checkedAt),
+);
+const hasDetails = computed(() =>
+  healthStore.healthChecks.some((check) => check.details),
+);
+
+const counts = computed(() => [
+  { status: "healthy", value: healthStore.healthyCount, tone: "" },
+  {
+    status: "degraded",
+    value: healthStore.degradedCount,
+    tone: "text-ios-orange",
+  },
+  { status: "down", value: healthStore.downCount, tone: "text-ios-red" },
+]);
+
+const responseTime = (check: HealthCheck) =>
+  check.responseTimeMs !== undefined
+    ? `${check.responseTimeMs} ms`
+    : t("common.noData");
+const checkedAt = (check: HealthCheck) =>
+  check.checkedAt
+    ? new Date(check.checkedAt).toLocaleString(locale.value)
+    : t("common.noData");
 </script>
 
 <template>
-  <div
-    class="portal-page ui-page space-y-6"
-    data-testid="management-health-page"
-  >
-    <!-- 頁面標題 -->
-    <div class="portal-heading ui-page-heading">
-      <div>
-        <h1 class="text-2xl font-bold text-gray-900">
-          {{ t("health.title") }}
-        </h1>
-        <p class="mt-1 text-sm text-gray-500">{{ t("health.subtitle") }}</p>
-      </div>
-      <div class="flex flex-wrap items-center gap-3">
-        <p v-if="healthStore.lastUpdated" class="text-sm text-gray-600">
-          {{ t("health.lastUpdated") }}
-          {{ healthStore.lastUpdated.toLocaleTimeString() }}
-        </p>
-        <button
-          type="button"
-          class="btn btn-secondary"
-          :disabled="refreshing"
-          @click="handleRefresh"
-        >
-          <ArrowPathIcon
-            class="h-5 w-5 mr-2"
-            :class="{ 'animate-spin': refreshing }"
-          />
-          {{ refreshing ? t("health.refreshing") : t("health.refresh") }}
-        </button>
-      </div>
-    </div>
+  <div class="ui-page" data-testid="management-health-page">
+    <header class="ui-page-heading">
+      <h1>{{ t("health.title") }}</h1>
+      <button
+        type="button"
+        class="btn-secondary"
+        :disabled="refreshing"
+        @click="load"
+      >
+        <ArrowPathIcon
+          class="h-4 w-4"
+          :class="{ 'animate-spin': refreshing }"
+          aria-hidden="true"
+        />
+        {{ refreshing ? t("health.refreshing") : t("health.refresh") }}
+      </button>
+      <p>
+        {{ t("health.subtitle") }}
+        <template v-if="healthStore.lastUpdated">
+          · {{ t("health.lastUpdated") }}
+          {{ healthStore.lastUpdated.toLocaleTimeString(locale) }}
+        </template>
+      </p>
+    </header>
 
-    <!-- 狀態統計 -->
-    <div class="ui-stat-strip">
-      <!-- 總體狀態 -->
-      <div class="ui-stat">
-        <div class="flex items-center">
-          <div
-            class="rounded-full p-3"
-            :class="{
-              'bg-green-100': healthStore.overallStatus === 'healthy',
-              'bg-yellow-100': healthStore.overallStatus === 'degraded',
-              'bg-red-100': healthStore.overallStatus === 'down',
-              'bg-gray-100': healthStore.overallStatus === 'unknown',
-            }"
-          >
-            <CheckCircleIcon
-              v-if="healthStore.overallStatus === 'healthy'"
-              class="h-6 w-6 text-green-600"
-            />
-            <ExclamationTriangleIcon
-              v-else-if="healthStore.overallStatus === 'degraded'"
-              class="h-6 w-6 text-yellow-600"
-            />
-            <XCircleIcon
-              v-else
-              class="h-6 w-6"
-              :class="{
-                'text-red-600': healthStore.overallStatus === 'down',
-                'text-gray-600': healthStore.overallStatus === 'unknown',
-              }"
-            />
-          </div>
-          <div class="ml-4">
-            <p class="text-sm font-medium text-gray-500">
-              {{ t("health.overall") }}
-            </p>
-            <p class="text-lg font-semibold text-gray-900">
-              {{ getHealthStatusLabel(healthStore.overallStatus) }}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <!-- 正常 -->
-      <div class="ui-stat">
-        <div class="flex items-center">
-          <div class="rounded-full bg-green-100 p-3">
-            <CheckCircleIcon class="h-6 w-6 text-green-600" />
-          </div>
-          <div class="ml-4">
-            <p class="text-sm font-medium text-gray-500">
-              {{ t("health.status.healthy") }}
-            </p>
-            <p class="text-2xl font-semibold text-gray-900">
-              {{ healthStore.healthyCount }}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <!-- 降級 -->
-      <div class="ui-stat">
-        <div class="flex items-center">
-          <div class="rounded-full bg-yellow-100 p-3">
-            <ExclamationTriangleIcon class="h-6 w-6 text-yellow-600" />
-          </div>
-          <div class="ml-4">
-            <p class="text-sm font-medium text-gray-500">
-              {{ t("health.status.degraded") }}
-            </p>
-            <p class="text-2xl font-semibold text-gray-900">
-              {{ healthStore.degradedCount }}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <!-- 離線 -->
-      <div class="ui-stat">
-        <div class="flex items-center">
-          <div class="rounded-full bg-red-100 p-3">
-            <XCircleIcon class="h-6 w-6 text-red-600" />
-          </div>
-          <div class="ml-4">
-            <p class="text-sm font-medium text-gray-500">
-              {{ t("health.status.down") }}
-            </p>
-            <p class="text-2xl font-semibold text-gray-900">
-              {{ healthStore.downCount }}
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 平均回應時間 -->
-    <div class="card">
-      <div class="ui-toolbar portal-heading">
-        <div>
-          <h3 class="text-lg font-semibold text-gray-900">
-            {{ t("health.avgResponseTime") }}
-          </h3>
-          <p class="text-3xl font-bold text-gray-900 mt-2">
-            {{ healthStore.averageResponseTime }}
-            <span class="text-lg font-normal text-gray-500">ms</span>
-          </p>
-        </div>
-      </div>
-    </div>
-
-    <!-- 問題租戶列表 -->
+    <LoadError
+      v-if="failed && !known"
+      class="ui-panel"
+      :title="t('common.loadFailed')"
+      :busy="refreshing"
+      @retry="load"
+    />
     <div
-      v-if="healthStore.downCount > 0 || healthStore.degradedCount > 0"
-      class="card"
+      v-else-if="failed"
+      class="ui-panel flex flex-wrap items-center justify-between gap-3 p-4"
+      role="alert"
     >
-      <h3 class="card-header text-red-600">
-        {{ t("health.attention.title") }}
-      </h3>
-      <div class="space-y-3">
-        <!-- 離線 -->
-        <div
-          v-for="check in healthStore.groupedByStatus.down"
-          :key="check.id"
-          class="flex flex-wrap items-center justify-between gap-4 p-4 bg-red-50 rounded-lg"
-        >
-          <div class="flex items-center">
-            <XCircleIcon class="h-6 w-6 text-red-500" />
-            <div class="ml-3">
-              <p class="font-medium text-gray-900">
-                {{ check.tenantName || check.tenantId }}
-              </p>
-              <p class="text-sm text-gray-500">
-                {{ t("health.attention.serviceDown") }}
-              </p>
-            </div>
-          </div>
-          <RouterLink
-            :to="`/tenants/${check.tenantId}`"
-            class="btn btn-sm btn-secondary"
-          >
-            {{ t("common.viewDetails") }}
-          </RouterLink>
-        </div>
-
-        <!-- 降級 -->
-        <div
-          v-for="check in healthStore.groupedByStatus.degraded"
-          :key="check.id"
-          class="flex flex-wrap items-center justify-between gap-4 p-4 bg-yellow-50 rounded-lg"
-        >
-          <div class="flex items-center">
-            <ExclamationTriangleIcon class="h-6 w-6 text-yellow-500" />
-            <div class="ml-3">
-              <p class="font-medium text-gray-900">
-                {{ check.tenantName || check.tenantId }}
-              </p>
-              <p class="text-sm text-gray-500">
-                {{ t("health.attention.serviceDegraded") }}
-                <span v-if="check.responseTimeMs" class="ml-2">
-                  ({{ check.responseTimeMs }}ms)
-                </span>
-              </p>
-            </div>
-          </div>
-          <RouterLink
-            :to="`/tenants/${check.tenantId}`"
-            class="btn btn-sm btn-secondary"
-          >
-            {{ t("common.viewDetails") }}
-          </RouterLink>
-        </div>
-      </div>
+      <p class="text-sm">{{ t("common.loadFailed") }}</p>
+      <button type="button" class="btn-secondary" @click="load">
+        {{ t("common.retry") }}
+      </button>
     </div>
 
-    <!-- 所有租戶健康狀態 -->
-    <div class="card">
-      <h3 class="card-header">{{ t("health.all.title") }}</h3>
-      <div v-if="healthStore.loading" class="text-center py-8">
-        <div class="loading-spinner mx-auto" />
-        <p class="mt-2 text-sm text-gray-500">{{ t("common.loading") }}</p>
+    <dl v-if="!failed || known" class="ui-stat-strip">
+      <div v-for="count in counts" :key="count.status" class="ui-stat">
+        <dt>{{ t(`health.status.${count.status}`) }}</dt>
+        <dd class="ui-stat-value" :class="count.value > 0 && count.tone">
+          {{ known ? count.value : "–" }}
+        </dd>
       </div>
+      <div class="ui-stat">
+        <dt>{{ t("health.avgResponseTime") }}</dt>
+        <dd v-if="measured" class="ui-stat-value">
+          {{ healthStore.averageResponseTime }} ms
+        </dd>
+        <dd v-else class="ui-stat-value text-ios-secondary">
+          {{ known ? t("common.noData") : "–" }}
+        </dd>
+      </div>
+    </dl>
+
+    <section v-if="!failed || known" class="ui-panel">
+      <h2 class="p-4 text-base font-semibold">{{ t("health.all.title") }}</h2>
 
       <div
-        v-else-if="healthStore.healthChecks.length === 0"
-        class="text-center py-8"
+        v-if="healthStore.loading && !checks.length"
+        class="space-y-3 p-4 pt-0"
+        role="status"
+        :aria-label="t('common.loading')"
       >
-        <p class="text-sm text-gray-500">{{ t("health.all.empty") }}</p>
+        <div v-for="n in 4" :key="n" class="ui-skeleton h-12" />
       </div>
 
-      <div v-else class="ui-table-scroll overflow-x-auto">
-        <table class="table">
+      <div v-else-if="!checks.length" class="ui-empty-state">
+        <HeartIcon aria-hidden="true" />
+        <h3>{{ t("health.all.empty") }}</h3>
+        <p>{{ t("health.all.emptyHint") }}</p>
+      </div>
+
+      <ul
+        v-else-if="isCompact"
+        class="divide-y divide-ios-separator border-t border-ios-separator"
+      >
+        <li v-for="check in checks" :key="check.id" class="p-4">
+          <div class="flex items-center justify-between gap-3">
+            <RouterLink
+              :to="`/tenants/${check.tenantId}`"
+              class="ui-link flex min-h-11 min-w-0 items-center truncate"
+            >
+              {{ check.tenantName || check.tenantId }}
+            </RouterLink>
+            <span :class="healthStatusBadge(check.status)">
+              {{ healthStatusLabel(t, check.status) }}
+            </span>
+          </div>
+          <p v-if="check.checkedAt" class="text-xs text-ios-secondary">
+            {{ t("health.column.responseTime") }}: {{ responseTime(check) }} ·
+            {{ t("health.column.checkedAt") }}: {{ checkedAt(check) }}
+          </p>
+          <p v-if="check.details" class="mt-2 flex flex-wrap gap-2">
+            <template v-for="part in COMPONENTS" :key="part">
+              <span
+                v-if="check.details[part]"
+                :class="healthStatusBadge(check.details[part]!)"
+              >
+                {{ t(`health.column.${part}`) }}
+                {{ healthStatusLabel(t, check.details[part]!) }}
+              </span>
+            </template>
+          </p>
+        </li>
+      </ul>
+
+      <div v-else class="ui-table-scroll">
+        <table>
           <thead>
             <tr>
               <th>{{ t("health.column.tenant") }}</th>
               <th>{{ t("health.column.status") }}</th>
-              <th>{{ t("health.column.responseTime") }}</th>
-              <th>{{ t("health.column.api") }}</th>
-              <th>{{ t("health.column.database") }}</th>
-              <th>{{ t("health.column.cache") }}</th>
-              <th>{{ t("health.column.storage") }}</th>
-              <th>{{ t("health.column.checkedAt") }}</th>
+              <th v-if="measured" class="text-end">
+                {{ t("health.column.responseTime") }}
+              </th>
+              <template v-if="hasDetails">
+                <th v-for="part in COMPONENTS" :key="part">
+                  {{ t(`health.column.${part}`) }}
+                </th>
+              </template>
+              <th v-if="everChecked">{{ t("health.column.checkedAt") }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-gray-200">
-            <tr v-for="check in healthStore.healthChecks" :key="check.id">
+          <tbody>
+            <tr v-for="check in checks" :key="check.id">
               <td>
-                <RouterLink
-                  :to="`/tenants/${check.tenantId}`"
-                  class="font-medium text-primary-600 hover:text-primary-700"
-                >
+                <RouterLink :to="`/tenants/${check.tenantId}`" class="ui-link">
                   {{ check.tenantName || check.tenantId }}
                 </RouterLink>
               </td>
               <td>
-                <span
-                  class="badge"
-                  :class="{
-                    'badge-success': check.status === 'healthy',
-                    'badge-warning': check.status === 'degraded',
-                    'badge-danger': check.status === 'down',
-                    'badge-gray': check.status === 'unknown',
-                  }"
-                >
-                  {{ getHealthStatusLabel(check.status) }}
+                <span :class="healthStatusBadge(check.status)">
+                  {{ healthStatusLabel(t, check.status) }}
                 </span>
               </td>
-              <td>
-                {{ check.responseTimeMs ? `${check.responseTimeMs}ms` : "-" }}
+              <td v-if="measured" class="text-end">
+                {{ responseTime(check) }}
               </td>
-              <td>
-                <span
-                  v-if="check.details?.api"
-                  class="badge"
-                  :class="{
-                    'badge-success': check.details.api === 'healthy',
-                    'badge-warning': check.details.api === 'degraded',
-                    'badge-danger': check.details.api === 'down',
-                  }"
-                >
-                  {{ getHealthStatusLabel(check.details.api) }}
-                </span>
-                <span v-else class="text-gray-400">-</span>
-              </td>
-              <td>
-                <span
-                  v-if="check.details?.database"
-                  class="badge"
-                  :class="{
-                    'badge-success': check.details.database === 'healthy',
-                    'badge-warning': check.details.database === 'degraded',
-                    'badge-danger': check.details.database === 'down',
-                  }"
-                >
-                  {{ getHealthStatusLabel(check.details.database) }}
-                </span>
-                <span v-else class="text-gray-400">-</span>
-              </td>
-              <td>
-                <span
-                  v-if="check.details?.cache"
-                  class="badge"
-                  :class="{
-                    'badge-success': check.details.cache === 'healthy',
-                    'badge-warning': check.details.cache === 'degraded',
-                    'badge-danger': check.details.cache === 'down',
-                  }"
-                >
-                  {{ getHealthStatusLabel(check.details.cache) }}
-                </span>
-                <span v-else class="text-gray-400">-</span>
-              </td>
-              <td>
-                <span
-                  v-if="check.details?.storage"
-                  class="badge"
-                  :class="{
-                    'badge-success': check.details.storage === 'healthy',
-                    'badge-warning': check.details.storage === 'degraded',
-                    'badge-danger': check.details.storage === 'down',
-                  }"
-                >
-                  {{ getHealthStatusLabel(check.details.storage) }}
-                </span>
-                <span v-else class="text-gray-400">-</span>
-              </td>
-              <td class="text-gray-500">
-                {{
-                  check.checkedAt
-                    ? new Date(check.checkedAt).toLocaleString()
-                    : "-"
-                }}
+              <template v-if="hasDetails">
+                <td v-for="part in COMPONENTS" :key="part">
+                  <span
+                    v-if="check.details?.[part]"
+                    :class="healthStatusBadge(check.details[part]!)"
+                  >
+                    {{ healthStatusLabel(t, check.details[part]!) }}
+                  </span>
+                  <span v-else class="text-ios-tertiary">-</span>
+                </td>
+              </template>
+              <td v-if="everChecked" class="text-ios-secondary">
+                {{ checkedAt(check) }}
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-    </div>
+    </section>
   </div>
 </template>

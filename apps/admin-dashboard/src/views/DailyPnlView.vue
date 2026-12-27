@@ -1,495 +1,445 @@
 <template>
-  <div class="pnl-print-page ui-page min-h-screen bg-ios-bg p-4 md:p-6">
-    <div class="mx-auto max-w-3xl">
-      <header class="mb-4">
-        <h1 class="ui-page-heading text-[22px] font-bold text-ios-text">
-          {{ t("dailyPnl.title") }}
-        </h1>
-        <p class="pnl-noprint mt-1 text-[13px] text-ios-secondary">
-          {{ t("dailyPnl.description") }}
+  <!-- A statement is one column; the range table needs the width. -->
+  <div class="ui-page pnl-print-page" :class="mode === 'day' && '!max-w-3xl'">
+    <header class="ui-page-heading">
+      <h1>
+        {{ t("dailyPnl.title") }}
+      </h1>
+      <p class="pnl-noprint">
+        {{ t("dailyPnl.description") }}
+      </p>
+      <p data-testid="pnl-print-period" class="pnl-print-only">
+        {{ printPeriod }}
+      </p>
+    </header>
+
+    <!-- Same place in both modes; only the date input comes and goes. -->
+    <div class="pnl-noprint ui-toolbar">
+      <div class="ui-tabs" role="group" :aria-label="t('dailyPnl.mode.label')">
+        <button
+          v-for="option in modes"
+          :key="option.id"
+          type="button"
+          :data-testid="`pnl-mode-${option.id}`"
+          :aria-pressed="mode === option.id"
+          @click="mode = option.id"
+        >
+          {{ option.label }}
+        </button>
+      </div>
+      <label v-if="mode === 'day'" class="flex items-center gap-2 text-sm">
+        {{ t("dailyPnl.date") }}
+        <input
+          v-model="date"
+          type="date"
+          :max="today"
+          required
+          data-testid="pnl-date"
+        />
+      </label>
+      <button
+        v-if="restaurantId"
+        type="button"
+        data-testid="pnl-rates-open"
+        :aria-expanded="ratesOpen"
+        class="btn-secondary"
+        @click="ratesOpen = !ratesOpen"
+      >
+        {{ t("dailyPnl.rates.open") }}
+      </button>
+      <div
+        v-if="restaurantId && exportReady"
+        role="group"
+        :aria-label="t('dailyPnl.export.label')"
+        class="ms-auto flex items-center gap-2"
+      >
+        <span class="text-xs text-ios-secondary">
+          {{ t("dailyPnl.export.label") }}
+        </span>
+        <button
+          type="button"
+          data-testid="pnl-export-csv"
+          class="btn-secondary"
+          @click="exportCsv"
+        >
+          {{ t("dailyPnl.export.csv") }}
+        </button>
+        <button
+          type="button"
+          data-testid="pnl-export-xlsx"
+          class="btn-secondary"
+          @click="exportXlsx"
+        >
+          {{ t("dailyPnl.export.excel") }}
+        </button>
+        <button
+          type="button"
+          data-testid="pnl-print"
+          class="btn-secondary"
+          @click="printPage"
+        >
+          {{ t("dailyPnl.export.print") }}
+        </button>
+      </div>
+    </div>
+
+    <PnlRatesForm
+      v-if="ratesOpen && restaurantId"
+      :restaurant-id="restaurantId"
+      :today="today"
+      @close="ratesOpen = false"
+      @saved="onRatesSaved"
+    />
+
+    <div
+      v-if="!restaurantId"
+      data-testid="pnl-no-restaurant"
+      class="ui-panel ui-empty-state"
+    >
+      <p>{{ t("dailyPnl.noRestaurant") }}</p>
+    </div>
+
+    <PnlRangePanel
+      v-else-if="mode === 'range'"
+      :restaurant-id="restaurantId"
+      :today="today"
+      :refresh-key="rangeKey"
+      @pick="pickDay"
+      @loaded="rangeData = $event"
+    />
+
+    <div
+      v-else-if="statement === null && isLoading"
+      data-testid="pnl-loading"
+      class="ui-panel space-y-3 p-4"
+      role="status"
+      :aria-label="t('common.loading')"
+    >
+      <div v-for="n in 8" :key="n" class="ui-skeleton h-6" />
+    </div>
+
+    <LoadError
+      v-else-if="statement === null"
+      class="ui-panel"
+      data-testid="pnl-error"
+      :title="t('dailyPnl.errors.loadFailed')"
+      @retry="load()"
+    />
+
+    <template v-else>
+      <div
+        v-if="statement.cogs.itemsMissingCost > 0"
+        role="status"
+        data-testid="pnl-missing-cost"
+        class="ui-panel ui-toolbar justify-between p-4 text-sm text-ios-orange"
+      >
+        <span>
+          {{
+            t("dailyPnl.warning.missingCost", {
+              count: statement.cogs.itemsMissingCost,
+            })
+          }}
+        </span>
+        <RouterLink to="/dashboard/menu" class="ui-link pnl-noprint">
+          {{ t("dailyPnl.warning.manageMenu") }}
+        </RouterLink>
+      </div>
+
+      <section data-testid="pnl-statement" class="ui-panel p-4 sm:p-6">
+        <h2 class="text-base font-semibold">
+          {{ t("dailyPnl.revenue.title") }}
+        </h2>
+        <dl class="mt-2 text-sm">
+          <div class="flex justify-between py-1.5">
+            <dt>
+              {{ t("dailyPnl.revenue.grossSales") }}
+            </dt>
+            <dd data-testid="pnl-gross-sales" class="tabular-nums">
+              {{ money(statement.revenue.grossSalesCents) }}
+            </dd>
+          </div>
+          <div class="flex justify-between py-1.5">
+            <dt>− {{ t("dailyPnl.revenue.discount") }}</dt>
+            <dd class="tabular-nums">
+              {{ money(statement.revenue.discountCents) }}
+            </dd>
+          </div>
+          <div class="flex justify-between py-1.5">
+            <dt>− {{ t("dailyPnl.revenue.refund") }}</dt>
+            <dd class="tabular-nums">
+              {{ money(statement.revenue.refundCents) }}
+            </dd>
+          </div>
+          <template v-if="statement.revenue.taxCents > 0">
+            <div class="flex justify-between py-1.5">
+              <dt>
+                {{ t("dailyPnl.revenue.collected") }}
+              </dt>
+              <dd data-testid="pnl-collected" class="tabular-nums">
+                {{ money(statement.revenue.collectedCents) }}
+              </dd>
+            </div>
+            <div class="flex justify-between py-1.5">
+              <dt>− {{ t("dailyPnl.revenue.tax") }}</dt>
+              <dd data-testid="pnl-tax" class="tabular-nums">
+                {{ money(statement.revenue.taxCents) }}
+              </dd>
+            </div>
+          </template>
+          <div
+            class="flex justify-between border-t border-ios-separator py-2 font-semibold"
+          >
+            <dt>= {{ netRevenueLabel }}</dt>
+            <dd data-testid="pnl-net-revenue" class="tabular-nums">
+              {{ money(statement.revenue.netRevenueCents) }}
+            </dd>
+          </div>
+        </dl>
+        <p class="mt-2 text-xs text-ios-secondary">
+          {{
+            t("dailyPnl.revenue.serviceMemo", {
+              service: money(statement.revenue.serviceChargeCents),
+            })
+          }}
+          ·
+          <span data-testid="pnl-order-count">
+            {{
+              t("dailyPnl.revenue.orders", {
+                count: statement.revenue.orderCount,
+              })
+            }}
+          </span>
         </p>
         <p
-          data-testid="pnl-print-period"
-          class="pnl-print-only mt-1 text-[14px] text-ios-text"
+          v-if="statement.revenue.taxCents > 0"
+          data-testid="pnl-collected-note"
+          class="mt-1 text-xs text-ios-secondary"
         >
-          {{ printPeriod }}
+          {{ t("dailyPnl.revenue.collectedNote") }}
         </p>
-      </header>
 
-      <!-- Same place in both modes; only the date input comes and goes. -->
-      <div class="pnl-noprint mb-4 flex flex-wrap items-end gap-3">
-        <div
-          role="group"
-          :aria-label="t('dailyPnl.mode.label')"
-          class="flex rounded-full bg-white p-1 shadow-ios-sm"
-        >
-          <button
-            v-for="option in modes"
-            :key="option.id"
-            type="button"
-            :data-testid="`pnl-mode-${option.id}`"
-            :aria-pressed="mode === option.id"
-            class="rounded-full px-4 py-1.5 text-[13px] font-semibold transition-colors duration-200"
-            :class="
-              mode === option.id ? 'bg-ios-blue text-white' : 'text-ios-text'
-            "
-            @click="mode = option.id"
-          >
-            {{ option.label }}
-          </button>
-        </div>
-        <button
-          v-if="restaurantId"
-          type="button"
-          data-testid="pnl-rates-open"
-          :aria-expanded="ratesOpen"
-          class="rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-ios-text shadow-ios-sm transition-colors duration-200"
-          @click="ratesOpen = !ratesOpen"
-        >
-          {{ t("dailyPnl.rates.open") }}
-        </button>
-        <label
-          v-if="mode === 'day'"
-          class="text-[12px] font-medium text-ios-secondary"
-        >
-          {{ t("dailyPnl.date") }}
-          <input
-            v-model="date"
-            type="date"
-            :max="today"
-            required
-            data-testid="pnl-date"
-            class="mt-1 block rounded-xl bg-white px-3 py-2 text-[14px] text-ios-text shadow-ios-sm outline-none"
-          />
-        </label>
-        <div
-          v-if="restaurantId && exportReady"
-          role="group"
-          :aria-label="t('dailyPnl.export.label')"
-          class="ml-auto flex items-center gap-2"
-        >
-          <span class="text-[12px] font-medium text-ios-secondary">
-            {{ t("dailyPnl.export.label") }}
-          </span>
-          <button
-            type="button"
-            data-testid="pnl-export-csv"
-            class="rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-ios-text shadow-ios-sm transition-colors duration-200"
-            @click="exportCsv"
-          >
-            {{ t("dailyPnl.export.csv") }}
-          </button>
-          <button
-            type="button"
-            data-testid="pnl-export-xlsx"
-            class="rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-ios-text shadow-ios-sm transition-colors duration-200"
-            @click="exportXlsx"
-          >
-            {{ t("dailyPnl.export.excel") }}
-          </button>
-          <button
-            type="button"
-            data-testid="pnl-print"
-            class="rounded-full bg-ios-blue px-4 py-2 text-[13px] font-semibold text-white transition-colors duration-200"
-            @click="printPage"
-          >
-            {{ t("dailyPnl.export.print") }}
-          </button>
-        </div>
-      </div>
-
-      <PnlRatesForm
-        v-if="ratesOpen && restaurantId"
-        :restaurant-id="restaurantId"
-        :today="today"
-        @close="ratesOpen = false"
-        @saved="onRatesSaved"
-      />
-
-      <div
-        v-if="!restaurantId"
-        data-testid="pnl-no-restaurant"
-        class="ui-panel rounded-3xl bg-white p-10 text-center text-[15px] font-semibold text-ios-text shadow-ios-sm"
-      >
-        {{ t("dailyPnl.noRestaurant") }}
-      </div>
-
-      <PnlRangePanel
-        v-else-if="mode === 'range'"
-        :restaurant-id="restaurantId"
-        :today="today"
-        :refresh-key="rangeKey"
-        @pick="pickDay"
-        @loaded="rangeData = $event"
-      />
-
-      <div
-        v-else-if="statement === null && isLoading"
-        data-testid="pnl-loading"
-        class="ui-panel rounded-3xl bg-white p-10 text-center text-[14px] text-ios-secondary shadow-ios-sm"
-      >
-        {{ t("common.loading") }}
-      </div>
-
-      <div
-        v-else-if="statement === null"
-        role="alert"
-        data-testid="pnl-error"
-        class="ui-panel rounded-3xl bg-white p-10 text-center shadow-ios-sm"
-      >
-        <p class="text-[15px] font-semibold text-ios-text">
-          {{ t("dailyPnl.errors.loadFailed") }}
-        </p>
-        <button
-          type="button"
-          data-testid="pnl-retry"
-          class="mt-4 rounded-full bg-ios-blue px-5 py-2 text-[14px] font-semibold text-white transition-colors duration-200"
-          @click="load()"
-        >
-          {{ t("common.retry") }}
-        </button>
-      </div>
-
-      <template v-else>
-        <div
-          v-if="statement.cogs.itemsMissingCost > 0"
-          role="status"
-          data-testid="pnl-missing-cost"
-          class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-ios-orange-soft px-4 py-3 text-[13px] font-medium text-ios-orange-deep"
-        >
-          <span>
-            {{
-              t("dailyPnl.warning.missingCost", {
-                count: statement.cogs.itemsMissingCost,
-              })
-            }}
-          </span>
-          <RouterLink
-            to="/dashboard/menu"
-            class="font-semibold underline underline-offset-2"
-          >
-            {{ t("dailyPnl.warning.manageMenu") }}
-          </RouterLink>
-        </div>
-
-        <section
-          data-testid="pnl-statement"
-          class="ui-panel rounded-3xl bg-white p-5 shadow-ios-card"
-        >
-          <h2 class="text-[15px] font-bold text-ios-text">
-            {{ t("dailyPnl.revenue.title") }}
-          </h2>
-          <dl class="mt-2 text-[14px]">
-            <div class="flex justify-between py-1.5">
-              <dt class="text-ios-text">
-                {{ t("dailyPnl.revenue.grossSales") }}
-              </dt>
-              <dd data-testid="pnl-gross-sales" class="tabular-nums">
-                {{ money(statement.revenue.grossSalesCents) }}
-              </dd>
-            </div>
-            <div class="flex justify-between py-1.5">
-              <dt class="text-ios-text">
-                − {{ t("dailyPnl.revenue.discount") }}
-              </dt>
-              <dd class="tabular-nums">
-                {{ money(statement.revenue.discountCents) }}
-              </dd>
-            </div>
-            <div class="flex justify-between py-1.5">
-              <dt class="text-ios-text">
-                − {{ t("dailyPnl.revenue.refund") }}
-              </dt>
-              <dd class="tabular-nums">
-                {{ money(statement.revenue.refundCents) }}
-              </dd>
-            </div>
-            <template v-if="statement.revenue.taxCents > 0">
-              <div class="flex justify-between py-1.5">
-                <dt class="text-ios-text">
-                  {{ t("dailyPnl.revenue.collected") }}
-                </dt>
-                <dd data-testid="pnl-collected" class="tabular-nums">
-                  {{ money(statement.revenue.collectedCents) }}
-                </dd>
-              </div>
-              <div class="flex justify-between py-1.5">
-                <dt class="text-ios-text">− {{ t("dailyPnl.revenue.tax") }}</dt>
-                <dd data-testid="pnl-tax" class="tabular-nums">
-                  {{ money(statement.revenue.taxCents) }}
-                </dd>
-              </div>
-            </template>
-            <div
-              class="flex justify-between rounded-xl bg-ios-bg px-3 py-2 font-bold"
-            >
-              <dt class="text-ios-text">= {{ netRevenueLabel }}</dt>
-              <dd data-testid="pnl-net-revenue" class="tabular-nums">
-                {{ money(statement.revenue.netRevenueCents) }}
-              </dd>
-            </div>
-          </dl>
-          <p class="mt-2 text-[12px] text-ios-secondary">
-            {{
-              t("dailyPnl.revenue.serviceMemo", {
-                service: money(statement.revenue.serviceChargeCents),
-              })
-            }}
-            ·
-            <span data-testid="pnl-order-count">
-              {{
-                t("dailyPnl.revenue.orders", {
-                  count: statement.revenue.orderCount,
-                })
-              }}
-            </span>
-          </p>
-          <p
-            v-if="statement.revenue.taxCents > 0"
-            data-testid="pnl-collected-note"
-            class="mt-1 text-[12px] text-ios-secondary"
-          >
-            {{ t("dailyPnl.revenue.collectedNote") }}
-          </p>
-
-          <dl class="mt-1 text-[14px]">
-            <div class="flex justify-between py-1.5">
-              <dt class="text-ios-text">− {{ t("dailyPnl.cogs.title") }}</dt>
-              <dd data-testid="pnl-cogs" class="tabular-nums">
-                {{ money(statement.cogs.totalCents) }}
-              </dd>
-            </div>
-            <div
-              class="flex justify-between rounded-xl bg-ios-bg px-3 py-2 font-bold"
-            >
-              <dt class="text-ios-text">
-                = {{ t("dailyPnl.cogs.grossProfit") }}
-              </dt>
-              <dd data-testid="pnl-gross-profit" class="tabular-nums">
-                {{ money(statement.grossProfitCents) }}
-              </dd>
-            </div>
-            <div class="flex justify-between px-3 py-1.5 text-ios-secondary">
-              <dt>{{ t("dailyPnl.cogs.grossMargin") }}</dt>
-              <dd data-testid="pnl-gross-margin" class="tabular-nums">
-                {{ grossMarginLabel }}
-              </dd>
-            </div>
-          </dl>
-          <p class="mt-2 text-[12px] text-ios-secondary">
-            {{ t("dailyPnl.costNote") }}
-          </p>
-
-          <dl class="mt-3 text-[14px]">
-            <div
-              v-if="!statement.fees.configured"
-              data-testid="pnl-fees-unconfigured"
-              class="py-1.5 text-[13px] text-ios-secondary"
-            >
-              {{ t("dailyPnl.fees.notConfigured") }}
-              <button
-                type="button"
-                data-testid="pnl-fees-setup"
-                class="pnl-noprint font-semibold text-ios-blue underline underline-offset-2"
-                @click="ratesOpen = true"
-              >
-                {{ t("dailyPnl.fees.setRates") }}
-              </button>
-            </div>
-            <template v-else>
-              <div class="flex justify-between py-1.5">
-                <dt class="text-ios-text">
-                  − {{ t("dailyPnl.fees.payment") }}
-                </dt>
-                <dd data-testid="pnl-payment-fee" class="tabular-nums">
-                  {{ money(statement.fees.paymentFeeCents) }}
-                </dd>
-              </div>
-              <div class="flex justify-between py-1.5">
-                <dt class="text-ios-text">
-                  − {{ t("dailyPnl.fees.platform") }}
-                </dt>
-                <dd data-testid="pnl-platform-commission" class="tabular-nums">
-                  {{ money(statement.fees.platformCommissionCents) }}
-                </dd>
-              </div>
-            </template>
-            <div class="flex justify-between py-1.5">
-              <dt class="text-ios-text">− {{ t("dailyPnl.labor.title") }}</dt>
-              <dd data-testid="pnl-labor" class="tabular-nums">
-                {{ money(statement.labor.costCents) }}
-              </dd>
-            </div>
-            <div class="flex justify-between py-1.5">
-              <dt class="text-ios-text">
-                − {{ t("dailyPnl.expenses.title") }}
-              </dt>
-              <dd data-testid="pnl-expenses-total" class="tabular-nums">
-                {{ money(statement.expenses.totalCents) }}
-              </dd>
-            </div>
-            <div
-              v-for="row in statement.expenses.byCategory"
-              :key="row.category"
-              class="flex justify-between py-1 pl-5 text-[13px] text-ios-secondary"
-            >
-              <dt>{{ categoryLabel(row.category) }}</dt>
-              <dd class="tabular-nums">{{ money(row.amountCents) }}</dd>
-            </div>
-          </dl>
-          <p
-            v-if="statement.labor.shiftsMissingRate > 0"
-            data-testid="pnl-labor-missing-rate"
-            class="mt-1 text-[12px] text-ios-secondary"
-          >
-            {{
-              t("dailyPnl.labor.missingRate", {
-                count: statement.labor.shiftsMissingRate,
-              })
-            }}
-            <RouterLink
-              to="/dashboard/employees"
-              data-testid="pnl-labor-set-wage"
-              class="pnl-noprint font-semibold text-ios-blue underline underline-offset-2"
-            >
-              {{ t("dailyPnl.labor.setWage") }}
-            </RouterLink>
-          </p>
-
+        <dl class="mt-1 text-sm">
+          <div class="flex justify-between py-1.5">
+            <dt>− {{ t("dailyPnl.cogs.title") }}</dt>
+            <dd data-testid="pnl-cogs" class="tabular-nums">
+              {{ money(statement.cogs.totalCents) }}
+            </dd>
+          </div>
           <div
-            data-testid="pnl-net-profit"
-            :data-status="netStatus"
-            class="mt-6 flex items-center justify-between rounded-2xl px-4 py-4"
-            :class="netClass"
+            class="flex justify-between border-t border-ios-separator py-2 font-semibold"
           >
-            <div class="flex items-center gap-2">
-              <span class="text-[15px] font-bold">
-                {{ t("dailyPnl.net.title") }}
-              </span>
-              <span
-                data-testid="pnl-net-label"
-                class="rounded-full bg-white px-2.5 py-0.5 text-[12px] font-bold"
-              >
-                {{ netLabel }}
-              </span>
-            </div>
-            <span
-              data-testid="pnl-net-amount"
-              class="text-[22px] font-bold tabular-nums"
+            <dt>= {{ t("dailyPnl.cogs.grossProfit") }}</dt>
+            <dd data-testid="pnl-gross-profit" class="tabular-nums">
+              {{ money(statement.grossProfitCents) }}
+            </dd>
+          </div>
+          <div class="flex justify-between py-1.5 text-ios-secondary">
+            <dt>{{ t("dailyPnl.cogs.grossMargin") }}</dt>
+            <dd data-testid="pnl-gross-margin" class="tabular-nums">
+              {{ grossMarginLabel }}
+            </dd>
+          </div>
+        </dl>
+        <p class="mt-2 text-xs text-ios-secondary">
+          {{ t("dailyPnl.costNote") }}
+        </p>
+
+        <dl class="mt-3 text-sm">
+          <div
+            v-if="!statement.fees.configured"
+            data-testid="pnl-fees-unconfigured"
+            class="py-1.5 text-sm text-ios-secondary"
+          >
+            {{ t("dailyPnl.fees.notConfigured") }}
+            <button
+              type="button"
+              data-testid="pnl-fees-setup"
+              class="ui-link pnl-noprint"
+              @click="ratesOpen = true"
             >
-              {{ money(statement.netProfitCents) }}
+              {{ t("dailyPnl.fees.setRates") }}
+            </button>
+          </div>
+          <template v-else>
+            <div class="flex justify-between py-1.5">
+              <dt>− {{ t("dailyPnl.fees.payment") }}</dt>
+              <dd data-testid="pnl-payment-fee" class="tabular-nums">
+                {{ money(statement.fees.paymentFeeCents) }}
+              </dd>
+            </div>
+            <div class="flex justify-between py-1.5">
+              <dt>− {{ t("dailyPnl.fees.platform") }}</dt>
+              <dd data-testid="pnl-platform-commission" class="tabular-nums">
+                {{ money(statement.fees.platformCommissionCents) }}
+              </dd>
+            </div>
+          </template>
+          <div class="flex justify-between py-1.5">
+            <dt>− {{ t("dailyPnl.labor.title") }}</dt>
+            <dd data-testid="pnl-labor" class="tabular-nums">
+              {{ money(statement.labor.costCents) }}
+            </dd>
+          </div>
+          <div class="flex justify-between py-1.5">
+            <dt>− {{ t("dailyPnl.expenses.title") }}</dt>
+            <dd data-testid="pnl-expenses-total" class="tabular-nums">
+              {{ money(statement.expenses.totalCents) }}
+            </dd>
+          </div>
+          <div
+            v-for="row in statement.expenses.byCategory"
+            :key="row.category"
+            class="flex justify-between py-1 ps-5 text-ios-secondary"
+          >
+            <dt>{{ categoryLabel(row.category) }}</dt>
+            <dd class="tabular-nums">{{ money(row.amountCents) }}</dd>
+          </div>
+        </dl>
+        <p
+          v-if="statement.labor.shiftsMissingRate > 0"
+          data-testid="pnl-labor-missing-rate"
+          class="mt-1 text-xs text-ios-secondary"
+        >
+          {{
+            t("dailyPnl.labor.missingRate", {
+              count: statement.labor.shiftsMissingRate,
+            })
+          }}
+          <RouterLink
+            to="/dashboard/employees"
+            data-testid="pnl-labor-set-wage"
+            class="ui-link pnl-noprint"
+          >
+            {{ t("dailyPnl.labor.setWage") }}
+          </RouterLink>
+        </p>
+
+        <div
+          data-testid="pnl-net-profit"
+          :data-status="netStatus"
+          class="mt-4 flex items-center justify-between gap-3 border-t-2 border-ios-separator pt-4"
+        >
+          <div class="flex items-center gap-2">
+            <span class="text-base font-semibold">
+              {{ t("dailyPnl.net.title") }}
+            </span>
+            <span data-testid="pnl-net-label" :class="netBadge">
+              {{ netLabel }}
             </span>
           </div>
-        </section>
-
-        <section class="ui-panel mt-4 rounded-3xl bg-white p-5 shadow-ios-sm">
-          <h2 class="text-[15px] font-bold text-ios-text">
-            {{ t("dailyPnl.expenses.entryTitle") }}
-          </h2>
-
-          <ul
-            v-if="statement.expenses.items.length > 0"
-            data-testid="pnl-expense-list"
-            class="mt-2"
+          <span
+            data-testid="pnl-net-amount"
+            class="text-3xl font-semibold tabular-nums"
+            :class="netStatus === 'loss' && 'text-ios-red'"
           >
-            <li
-              v-for="expense in statement.expenses.items"
-              :key="expense.id"
-              :data-testid="`pnl-expense-${expense.id}`"
-              class="flex items-center justify-between gap-3 py-2 text-[14px]"
-            >
-              <div class="min-w-0">
-                <p class="font-medium text-ios-text">
-                  {{ categoryLabel(expense.category) }}
-                </p>
-                <p
-                  v-if="expense.note"
-                  class="truncate text-[12px] text-ios-secondary"
-                >
-                  {{ expense.note }}
-                </p>
-              </div>
-              <div class="flex shrink-0 items-center gap-2">
-                <span class="tabular-nums">{{
-                  money(expense.amountCents)
-                }}</span>
-                <button
-                  type="button"
-                  :data-testid="`pnl-expense-delete-${expense.id}`"
-                  :aria-label="`${t('dailyPnl.expenses.delete')}: ${categoryLabel(expense.category)} ${money(expense.amountCents)}`"
-                  :disabled="busy"
-                  class="pnl-noprint rounded-full p-2 text-ios-red transition-colors duration-200 hover:bg-ios-red-soft disabled:opacity-50"
-                  @click="removeExpense(expense)"
-                >
-                  <Trash2 class="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            </li>
-          </ul>
-          <p v-else class="mt-2 text-[13px] text-ios-secondary">
-            {{ t("dailyPnl.expenses.empty") }}
-          </p>
+            {{ money(statement.netProfitCents) }}
+          </span>
+        </div>
+      </section>
 
-          <form
-            data-testid="pnl-expense-form"
-            class="pnl-noprint mt-4 flex flex-wrap items-end gap-3"
-            @submit.prevent="submitExpense"
+      <section class="ui-panel p-4 sm:p-6">
+        <h2 class="text-base font-semibold">
+          {{ t("dailyPnl.expenses.entryTitle") }}
+        </h2>
+
+        <ul
+          v-if="statement.expenses.items.length > 0"
+          data-testid="pnl-expense-list"
+          class="mt-2 divide-y divide-ios-separator"
+        >
+          <li
+            v-for="expense in statement.expenses.items"
+            :key="expense.id"
+            :data-testid="`pnl-expense-${expense.id}`"
+            class="flex items-center justify-between gap-3 py-2 text-sm"
           >
-            <label class="text-[12px] font-medium text-ios-secondary">
-              {{ t("dailyPnl.expenses.category") }}
-              <select
-                v-model="form.category"
-                data-testid="pnl-expense-category"
-                class="mt-1 block rounded-xl bg-ios-bg px-3 py-2 text-[14px] text-ios-text outline-none"
+            <div class="min-w-0">
+              <p class="font-medium">
+                {{ categoryLabel(expense.category) }}
+              </p>
+              <p
+                v-if="expense.note"
+                class="truncate text-xs text-ios-secondary"
               >
-                <option
-                  v-for="category in EXPENSE_CATEGORIES"
-                  :key="category"
-                  :value="category"
-                >
-                  {{ categoryLabel(category) }}
-                </option>
-              </select>
-            </label>
-            <label class="text-[12px] font-medium text-ios-secondary">
-              {{ t("dailyPnl.expenses.amount", { symbol: currencySymbol }) }}
-              <input
-                v-model.number="form.amount"
-                type="number"
-                min="0"
-                :step="amountStep"
-                inputmode="decimal"
-                data-testid="pnl-expense-amount"
-                class="mt-1 block w-36 rounded-xl bg-ios-bg px-3 py-2 text-[14px] text-ios-text outline-none"
-              />
-            </label>
-            <label
-              class="min-w-[140px] flex-1 text-[12px] font-medium text-ios-secondary"
+                {{ expense.note }}
+              </p>
+            </div>
+            <div class="flex shrink-0 items-center gap-2">
+              <span class="tabular-nums">{{ money(expense.amountCents) }}</span>
+              <button
+                type="button"
+                :data-testid="`pnl-expense-delete-${expense.id}`"
+                :aria-label="`${t('dailyPnl.expenses.delete')}: ${categoryLabel(expense.category)} ${money(expense.amountCents)}`"
+                :disabled="busy"
+                class="btn-ghost btn-icon text-ios-red pnl-noprint"
+                @click="removeExpense(expense)"
+              >
+                <Trash2 class="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </li>
+        </ul>
+        <p v-else class="mt-2 text-sm text-ios-secondary">
+          {{ t("dailyPnl.expenses.empty") }}
+        </p>
+
+        <form
+          data-testid="pnl-expense-form"
+          class="pnl-noprint ui-toolbar mt-4 items-end"
+          @submit.prevent="submitExpense"
+        >
+          <label class="label !mb-0">
+            {{ t("dailyPnl.expenses.category") }}
+            <select
+              v-model="form.category"
+              data-testid="pnl-expense-category"
+              class="mt-1"
             >
-              {{ t("dailyPnl.expenses.note") }}
-              <input
-                v-model="form.note"
-                type="text"
-                maxlength="200"
-                data-testid="pnl-expense-note"
-                class="mt-1 block w-full rounded-xl bg-ios-bg px-3 py-2 text-[14px] text-ios-text outline-none"
-              />
-            </label>
-            <button
-              type="submit"
-              data-testid="pnl-expense-add"
-              :disabled="busy"
-              class="rounded-full bg-ios-blue px-5 py-2 text-[14px] font-semibold text-white transition-colors duration-200 disabled:opacity-50"
-            >
-              {{ t("dailyPnl.expenses.add") }}
-            </button>
-          </form>
-          <p class="pnl-noprint mt-3 text-[12px] text-ios-secondary">
-            {{ t("dailyPnl.labor.expenseNote") }}
-          </p>
-        </section>
-      </template>
-    </div>
+              <option
+                v-for="category in EXPENSE_CATEGORIES"
+                :key="category"
+                :value="category"
+              >
+                {{ categoryLabel(category) }}
+              </option>
+            </select>
+          </label>
+          <label class="label !mb-0">
+            {{ t("dailyPnl.expenses.amount", { symbol: currencySymbol }) }}
+            <input
+              v-model.number="form.amount"
+              type="number"
+              min="0"
+              :step="amountStep"
+              inputmode="decimal"
+              data-testid="pnl-expense-amount"
+              class="mt-1 w-36"
+            />
+          </label>
+          <label class="label !mb-0 min-w-36 flex-1">
+            {{ t("dailyPnl.expenses.note") }}
+            <input
+              v-model="form.note"
+              type="text"
+              maxlength="200"
+              data-testid="pnl-expense-note"
+              class="mt-1 w-full"
+            />
+          </label>
+          <button
+            type="submit"
+            data-testid="pnl-expense-add"
+            :disabled="busy"
+            class="btn-primary"
+          >
+            {{ t("dailyPnl.expenses.add") }}
+          </button>
+        </form>
+        <p class="pnl-noprint mt-3 text-xs text-ios-secondary">
+          {{ t("dailyPnl.labor.expenseNote") }}
+        </p>
+      </section>
+    </template>
   </div>
 </template>
 
@@ -506,7 +456,8 @@ import {
   roundToCurrencyCents,
 } from "@makanmasak/utils";
 import { useI18n } from "@/i18n";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useAuthStore } from "@/stores/auth";
 import {
   EXPENSE_CATEGORIES,
@@ -520,7 +471,6 @@ import PnlRangePanel from "@/components/pnl/PnlRangePanel.vue";
 import PnlRatesForm from "@/components/pnl/PnlRatesForm.vue";
 import { extractApiErrorCode } from "@/utils/errorHandler";
 import {
-  PNL_STATUS_CLASS,
   buildPnlDayCsv,
   buildPnlDaySheet,
   buildPnlRangeCsv,
@@ -528,6 +478,7 @@ import {
   downloadCsv,
   downloadXlsx,
   formatPnlMoney,
+  PNL_STATUS_BADGE,
   pnlStatus,
   pnlStatusLabel,
 } from "@/utils/pnl";
@@ -583,7 +534,7 @@ const amountStep = computed(() =>
 const netStatus = computed(() =>
   pnlStatus(statement.value?.netProfitCents ?? 0),
 );
-const netClass = computed(() => PNL_STATUS_CLASS[netStatus.value]);
+const netBadge = computed(() => PNL_STATUS_BADGE[netStatus.value]);
 const netLabel = computed(() => pnlStatusLabel(netStatus.value, t));
 
 const grossMarginLabel = computed(() => {

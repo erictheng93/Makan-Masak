@@ -2,83 +2,90 @@
   <section
     v-if="showChecklist"
     data-testid="owner-setup-checklist"
-    class="rounded-2xl bg-white p-6 shadow-ios-card"
+    class="ui-panel"
     aria-labelledby="owner-setup-checklist-title"
   >
-    <div class="flex items-start justify-between gap-4">
-      <div>
-        <h2
-          id="owner-setup-checklist-title"
-          class="text-lg font-semibold text-ios-text"
-        >
-          {{ t("dashboard.setupChecklist.title") }}
-        </h2>
-        <p class="mt-1 text-sm text-ios-secondary">
-          {{ t("dashboard.setupChecklist.description") }}
-        </p>
-      </div>
+    <div class="ui-toolbar justify-between p-4 pb-0">
+      <h2 id="owner-setup-checklist-title" class="text-base font-semibold">
+        {{ t("dashboard.setupChecklist.title") }}
+      </h2>
       <button
         data-testid="setup-checklist-dismiss"
         type="button"
-        class="min-h-11 rounded-full px-3 text-sm font-medium text-ios-secondary transition-colors hover:bg-ios-bg focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
+        class="btn-ghost btn-sm"
         @click="dismiss"
       >
         {{ t("dashboard.setupChecklist.dismiss") }}
       </button>
     </div>
+    <p class="px-4 text-xs text-ios-secondary">
+      {{ t("dashboard.setupChecklist.description") }}
+    </p>
 
-    <ul class="mt-4 grid gap-3 sm:grid-cols-2" role="list">
-      <li
-        v-for="item in checklist"
-        :key="item.key"
-        :data-testid="`setup-checklist-${item.key}`"
-        :data-status="item.state"
-        class="flex items-center justify-between gap-3 rounded-2xl bg-ios-bg px-4 py-3"
-      >
-        <div class="flex min-w-0 items-center gap-3">
-          <span
-            aria-hidden="true"
-            class="flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
-            :class="statusIconClass(item.state)"
-          >
-            {{ statusIcon(item.state) }}
-          </span>
+    <div
+      v-if="!loaded"
+      class="space-y-2 p-4"
+      role="status"
+      :aria-label="t('common.loading')"
+    >
+      <div v-for="n in 3" :key="n" class="ui-skeleton h-11" />
+    </div>
+
+    <template v-else>
+      <ul class="mt-2 divide-y divide-ios-separator px-4" role="list">
+        <li
+          v-for="item in openItems"
+          :key="item.key"
+          :data-testid="`setup-checklist-${item.key}`"
+          :data-status="item.state"
+          class="flex items-center justify-between gap-3 py-2"
+        >
           <div class="min-w-0">
-            <p class="text-sm font-medium text-ios-text">{{ item.label }}</p>
+            <p class="text-sm font-medium">{{ item.label }}</p>
             <p
               v-if="item.hint && item.state === 'incomplete'"
               :data-testid="`setup-checklist-${item.key}-hint`"
-              class="mt-0.5 text-xs text-ios-secondary"
+              class="text-xs text-ios-secondary"
             >
               {{ item.hint }}
             </p>
-            <p
-              v-if="item.state === 'unknown'"
-              class="mt-0.5 text-xs text-ios-secondary"
-            >
+            <p v-if="item.state === 'unknown'" class="text-xs text-ios-red">
               {{ t("dashboard.setupChecklist.unableToVerify") }}
             </p>
           </div>
-        </div>
+          <button
+            :data-testid="`setup-checklist-${item.key}-action`"
+            type="button"
+            class="btn-secondary btn-sm shrink-0"
+            @click="navigate(item.to)"
+          >
+            {{
+              item.state === "unknown"
+                ? t("dashboard.setupChecklist.check")
+                : t("dashboard.setupChecklist.complete")
+            }}
+          </button>
+        </li>
+      </ul>
 
-        <button
-          v-if="item.state !== 'complete'"
-          :data-testid="`setup-checklist-${item.key}-action`"
-          type="button"
-          class="min-h-11 shrink-0 rounded-full bg-ios-blue px-4 text-sm font-medium text-white transition-colors hover:bg-ios-blue/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue focus-visible:ring-offset-2"
-          @click="navigate(item.to)"
-        >
+      <details v-if="doneItems.length" class="px-4 pb-2">
+        <summary class="cursor-pointer py-3 text-xs text-ios-secondary">
           {{
-            item.state === "unknown"
-              ? t("dashboard.setupChecklist.check")
-              : t("dashboard.setupChecklist.complete")
+            t("dashboard.setupChecklist.doneCount", { count: doneItems.length })
           }}
-        </button>
-        <span v-else class="shrink-0 text-sm font-medium text-ios-green">
-          {{ t("dashboard.setupChecklist.done") }}
-        </span>
-      </li>
-    </ul>
+        </summary>
+        <ul class="space-y-1 pb-2 text-xs text-ios-secondary">
+          <li
+            v-for="item in doneItems"
+            :key="item.key"
+            :data-testid="`setup-checklist-${item.key}`"
+            :data-status="item.state"
+          >
+            {{ item.label }}
+          </li>
+        </ul>
+      </details>
+    </template>
   </section>
 </template>
 
@@ -111,6 +118,7 @@ const authStore = useAuthStore();
 
 const setupChecks = ref<Record<string, ChecklistState>>({});
 const dismissed = ref(false);
+const loaded = ref(false);
 
 const checklist = computed(() => [
   {
@@ -146,6 +154,13 @@ const checklist = computed(() => [
   },
 ]);
 
+const openItems = computed(() =>
+  checklist.value.filter((item) => item.state !== "complete"),
+);
+const doneItems = computed(() =>
+  checklist.value.filter((item) => item.state === "complete"),
+);
+
 const storageKey = computed(() =>
   authStore.restaurantId
     ? `makanmasak:setup-checklist-dismissed:${authStore.restaurantId}`
@@ -158,9 +173,10 @@ const showChecklist = computed(
     authStore.hasRestaurantContext &&
     !dismissed.value &&
     // Adding employees is explicitly optional, so it cannot keep the card open.
-    checklist.value.some(
-      (item) => item.key !== "staff" && item.state !== "complete",
-    ),
+    (!loaded.value ||
+      checklist.value.some(
+        (item) => item.key !== "staff" && item.state !== "complete",
+      )),
 );
 
 function wasDismissed() {
@@ -201,18 +217,6 @@ function profileIsComplete(profile: RestaurantProfile | null) {
     !profile.district.startsWith("onboarding-") &&
     Object.keys(profile.businessHours ?? {}).length > 0,
   );
-}
-
-function statusIcon(state: ChecklistState) {
-  if (state === "complete") return "✓";
-  return state === "unknown" ? "?" : "!";
-}
-
-function statusIconClass(state: ChecklistState) {
-  if (state === "complete") return "bg-ios-green/10 text-ios-green";
-  return state === "unknown"
-    ? "bg-ios-red/10 text-ios-red"
-    : "bg-ios-orange/10 text-ios-orange";
 }
 
 function navigate(to: string) {
@@ -280,6 +284,7 @@ async function loadChecklist() {
           ? "complete"
           : "incomplete",
   };
+  loaded.value = true;
 }
 
 onMounted(() => {

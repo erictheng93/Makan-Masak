@@ -1,101 +1,97 @@
 <template>
-  <section
-    v-if="hasReviews"
-    data-testid="shop-reviews"
-    class="rounded-2xl bg-ios-card px-4 py-3 shadow-card-sm"
-  >
+  <section v-if="hasReviews" data-testid="shop-reviews" class="ui-panel p-4">
     <div class="flex items-center justify-between gap-3">
-      <div data-testid="shop-reviews-summary" class="flex items-center gap-2">
+      <div
+        data-testid="shop-reviews-summary"
+        class="flex flex-wrap items-center gap-x-2 text-sm"
+      >
         <StarRating :rating="rating ?? 0" size-class="w-4 h-4" />
-        <span class="text-sm font-semibold text-ios-text">
-          {{ ratingLabel }}
-        </span>
-        <span class="text-sm text-ios-secondary">
+        <span class="font-semibold">{{ ratingLabel }}</span>
+        <span class="text-ios-secondary">
           {{ tWithParams("review.shopReviewCount", { count: reviewCount }) }}
         </span>
       </div>
       <button
         type="button"
         data-testid="shop-reviews-toggle"
-        class="shrink-0 rounded-full bg-ios-blue/10 px-3 py-1.5 text-sm font-semibold text-ios-blue transition-transform duration-200 ease-out active:scale-[0.98]"
+        class="btn-secondary btn-sm shrink-0"
+        :aria-expanded="isOpen ? 'true' : 'false'"
         @click="toggle"
       >
         {{ isOpen ? t("review.hide") : t("review.viewAll") }}
       </button>
     </div>
 
-    <div v-if="isOpen" class="mt-3 space-y-3">
-      <p
-        v-if="isLoading && reviews.length === 0"
-        class="text-sm text-ios-secondary"
+    <div v-if="isOpen" class="mt-3 text-sm">
+      <ul
+        v-if="reviews.length > 0"
+        data-testid="shop-reviews-list"
+        class="divide-y divide-ios-separator border-t border-ios-separator"
       >
-        {{ t("review.loading") }}
-      </p>
-
-      <p
-        v-else-if="loadFailed"
-        data-testid="shop-reviews-error"
-        class="text-sm text-ios-secondary"
-      >
-        {{ t("review.loadFailed") }}
-      </p>
-
-      <p
-        v-else-if="reviews.length === 0"
-        data-testid="shop-reviews-empty"
-        class="text-sm text-ios-secondary"
-      >
-        {{ t("review.empty") }}
-      </p>
-
-      <ul v-else data-testid="shop-reviews-list" class="space-y-3">
         <li
           v-for="item in reviews"
           :key="item.id"
           :data-testid="`shop-review-${item.id}`"
-          class="rounded-2xl bg-ios-bg px-4 py-3"
+          class="py-3"
         >
           <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2">
-              <StarRating :rating="item.rating" size-class="w-3.5 h-3.5" />
-              <span class="text-sm font-medium text-ios-text">
-                {{ item.authorName || t("review.anonymous") }}
-              </span>
-            </div>
-            <span class="shrink-0 text-xs text-ios-tertiary">
+            <span class="font-medium">
+              {{ item.authorName || t("review.anonymous") }}
+            </span>
+            <span class="shrink-0 text-xs text-ios-secondary">
               {{ formatDate(item.createdAt) }}
             </span>
           </div>
-
-          <p
-            v-if="item.content"
-            class="mt-2 whitespace-pre-line text-sm leading-relaxed text-ios-text"
-          >
+          <StarRating
+            class="mt-1"
+            :rating="item.rating"
+            size-class="w-3.5 h-3.5"
+          />
+          <p v-if="item.content" class="mt-1 whitespace-pre-line">
             {{ item.content }}
           </p>
-
-          <div
+          <p
             v-if="item.reply"
-            class="mt-2 rounded-xl bg-ios-blue/5 px-3 py-2"
+            class="mt-2 whitespace-pre-line pl-4 text-ios-secondary"
           >
-            <p class="text-xs font-semibold text-ios-blue">
-              {{ t("review.replyLabel") }}
-            </p>
-            <p
-              class="mt-0.5 whitespace-pre-line text-sm leading-relaxed text-ios-text"
-            >
-              {{ item.reply.content }}
-            </p>
-          </div>
+            <span class="font-semibold">{{ t("review.replyLabel") }}</span>
+            {{ item.reply.content }}
+          </p>
         </li>
       </ul>
 
+      <div
+        v-if="loadFailed"
+        data-testid="shop-reviews-error"
+        role="alert"
+        class="flex items-center justify-between gap-3 text-ios-secondary"
+      >
+        {{ t("review.loadFailed") }}
+        <button
+          type="button"
+          data-testid="shop-reviews-retry"
+          class="btn-secondary btn-sm shrink-0"
+          @click="loadPage(page + 1)"
+        >
+          {{ t("common.retry") }}
+        </button>
+      </div>
+
+      <p
+        v-else-if="reviews.length === 0"
+        :data-testid="isLoading ? undefined : 'shop-reviews-empty'"
+        role="status"
+        class="text-ios-secondary"
+      >
+        {{ isLoading ? t("review.loading") : t("review.empty") }}
+      </p>
+
       <button
-        v-if="hasMore && !loadFailed"
+        v-else-if="hasMore"
         type="button"
         data-testid="shop-reviews-load-more"
         :disabled="isLoading"
-        class="w-full rounded-full bg-ios-bg py-2.5 text-sm font-semibold text-ios-blue transition-transform duration-200 ease-out active:scale-[0.98] disabled:opacity-40"
+        class="btn-secondary w-full"
         @click="loadPage(page + 1)"
       >
         {{ isLoading ? t("review.loading") : t("review.loadMore") }}

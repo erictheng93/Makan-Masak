@@ -1,7 +1,10 @@
+import { onlineManager } from "@tanstack/vue-query";
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import OrderTypeLandingView from "@/views/OrderTypeLandingView.vue";
 import { menuApi } from "@/services/menuApi";
+import { prepareMenu } from "@/services/prefetchMenu";
+import { queryClient } from "@/services/queryClient";
 import { shopQrApi } from "@/services/shopQrApi";
 
 const routerPush = vi.hoisted(() => vi.fn());
@@ -18,6 +21,10 @@ vi.mock("vue-router", () => ({
   useRouter: () => ({ push: routerPush }),
 }));
 
+vi.mock("@/components/AppBar.vue", () => ({
+  default: { props: ["title"], template: "<header>{{ title }}</header>" },
+}));
+
 vi.mock("@/composables/useI18n", () => ({
   useI18n: () => ({
     t: (key: string) => key,
@@ -27,7 +34,6 @@ vi.mock("@/composables/useI18n", () => ({
 vi.mock("@/stores/shopCart", () => ({
   useShopCartStore: () => ({
     setFulfillmentType: vi.fn(),
-    setDeliveryFee: vi.fn(),
   }),
 }));
 
@@ -43,9 +49,16 @@ vi.mock("@/services/shopQrApi", () => ({
   },
 }));
 
+vi.mock("@/services/prefetchMenu", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/prefetchMenu")>()),
+  prepareMenu: vi.fn(),
+}));
+
 describe("OrderTypeLandingView", () => {
   beforeEach(() => {
     routerPush.mockReset();
+    vi.mocked(prepareMenu).mockReset();
+    queryClient.clear();
     vi.mocked(shopQrApi.verify).mockReset();
     vi.mocked(shopQrApi.verify).mockResolvedValue({
       valid: true,
@@ -75,24 +88,45 @@ describe("OrderTypeLandingView", () => {
     } as never);
   });
 
+  it("gets the menu ready while the diner chooses", async () => {
+    const wrapper = mount(OrderTypeLandingView, {
+      props: { restaurantId: "restaurant-1" },
+    });
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="order-type-dine-in"]').exists()).toBe(
+      true,
+    );
+    expect(prepareMenu).toHaveBeenCalledExactlyOnceWith("restaurant-1");
+  });
+
+  it("says the shop did not load when the diner is offline", async () => {
+    onlineManager.setOnline(false);
+    vi.mocked(menuApi.getRestaurant).mockRejectedValue(new Error("offline"));
+
+    const wrapper = mount(OrderTypeLandingView, {
+      props: { restaurantId: "restaurant-1" },
+    });
+    await flushPromises();
+    onlineManager.setOnline(true);
+
+    expect(wrapper.text()).toContain("toast.restaurantLoadFailed");
+    expect(prepareMenu).not.toHaveBeenCalled();
+  });
+
   it("preserves market item deep-link query when dine-in opens the shop menu", async () => {
     const wrapper = mount(OrderTypeLandingView, {
       props: { restaurantId: "restaurant-1" },
     });
 
     await vi.waitFor(() => {
-      expect(wrapper.find('[data-testid="continue-btn"]').exists()).toBe(true);
+      expect(wrapper.find('[data-testid="order-type-dine-in"]').exists()).toBe(
+        true,
+      );
     });
-    const choices = wrapper.findAll('input[type="radio"]');
-    expect(choices).toHaveLength(3);
-    expect(
-      choices.filter((choice) => (choice.element as HTMLInputElement).checked),
-    ).toHaveLength(1);
-    await choices[1].setValue(true);
-    expect((choices[1].element as HTMLInputElement).checked).toBe(true);
-    expect((choices[0].element as HTMLInputElement).checked).toBe(false);
-    await choices[0].setValue(true);
-    await wrapper.get('[data-testid="continue-btn"]').trigger("click");
+    // One tap on a method goes on: there is no second button to press.
+    expect(wrapper.findAll('[data-testid^="order-type-"]')).toHaveLength(3);
+    await wrapper.get('[data-testid="order-type-dine-in"]').trigger("click");
 
     expect(routerPush).toHaveBeenCalledWith({
       name: "ShopMenu",
@@ -120,9 +154,11 @@ describe("OrderTypeLandingView", () => {
     });
 
     await vi.waitFor(() => {
-      expect(wrapper.find('[data-testid="continue-btn"]').exists()).toBe(true);
+      expect(wrapper.find('[data-testid="order-type-dine-in"]').exists()).toBe(
+        true,
+      );
     });
-    await wrapper.get('[data-testid="continue-btn"]').trigger("click");
+    await wrapper.get('[data-testid="order-type-dine-in"]').trigger("click");
 
     expect(routerPush).toHaveBeenCalledWith({
       name: "ShopMenu",
@@ -161,7 +197,9 @@ describe("OrderTypeLandingView", () => {
 
     expect(wrapper.text()).toContain("orderTypeLanding.noMethodsDescription");
     expect(wrapper.text()).not.toContain("Provisioned from onboarding");
-    expect(wrapper.find('[data-testid="continue-btn"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="order-type-dine-in"]').exists()).toBe(
+      false,
+    );
   });
 
   it("hides descriptions explicitly marked as onboarding placeholders", async () => {
@@ -184,7 +222,9 @@ describe("OrderTypeLandingView", () => {
     });
 
     await vi.waitFor(() => {
-      expect(wrapper.find('[data-testid="continue-btn"]').exists()).toBe(true);
+      expect(wrapper.find('[data-testid="order-type-dine-in"]').exists()).toBe(
+        true,
+      );
     });
 
     expect(wrapper.text()).toContain("市場入口店");
@@ -205,6 +245,7 @@ describe("OrderTypeLandingView", () => {
       expect(wrapper.find('[data-testid="shop-entry-blocked"]').exists()).toBe(
         true,
       );
+      expect(prepareMenu).not.toHaveBeenCalled();
       return wrapper;
     }
 
@@ -220,7 +261,9 @@ describe("OrderTypeLandingView", () => {
           .attributes("data-block-reason"),
       ).toBe("qrRevoked");
       expect(wrapper.text()).toContain("orderTypeLanding.qrRevokedTitle");
-      expect(wrapper.find('[data-testid="continue-btn"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="order-type-dine-in"]').exists()).toBe(
+        false,
+      );
     });
 
     it("blocks a QR that verifies against a different restaurant", async () => {
@@ -282,7 +325,9 @@ describe("OrderTypeLandingView", () => {
           .attributes("data-block-reason"),
       ).toBe("shopDisabled");
       expect(wrapper.text()).toContain("orderTypeLanding.shopDisabledTitle");
-      expect(wrapper.find('[data-testid="continue-btn"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="order-type-dine-in"]').exists()).toBe(
+        false,
+      );
     });
 
     it("offers a retry rather than a verdict when verification cannot be reached", async () => {
@@ -316,16 +361,13 @@ describe("OrderTypeLandingView", () => {
       } as never);
     }
 
-    async function clickContinue() {
+    async function choose(type: string) {
       const wrapper = mount(OrderTypeLandingView, {
         props: { restaurantId: "restaurant-1" },
       });
-      await vi.waitFor(() => {
-        expect(wrapper.find('[data-testid="continue-btn"]').exists()).toBe(
-          true,
-        );
-      });
-      await wrapper.get('[data-testid="continue-btn"]').trigger("click");
+      await flushPromises();
+      await wrapper.get(`[data-testid="order-type-${type}"]`).trigger("click");
+      return wrapper;
     }
 
     it("goes straight to the menu for takeaway", async () => {
@@ -333,7 +375,7 @@ describe("OrderTypeLandingView", () => {
       // number is the pickup identifier.
       mockShop();
 
-      await clickContinue();
+      await choose("takeaway");
 
       expect(routerPush).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -346,7 +388,7 @@ describe("OrderTypeLandingView", () => {
     it("goes straight to the menu for dine-in", async () => {
       mockShop({ enableDineIn: true, enableTakeaway: false });
 
-      await clickContinue();
+      await choose("dine-in");
 
       expect(routerPush).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -354,6 +396,16 @@ describe("OrderTypeLandingView", () => {
           query: expect.objectContaining({ fulfillmentType: "dine-in" }),
         }),
       );
+    });
+
+    it("says why a method cannot be chosen", async () => {
+      mockShop();
+
+      const wrapper = await choose("takeaway");
+      const dineIn = wrapper.get('[data-testid="order-type-dine-in"]');
+
+      expect(dineIn.attributes("disabled")).toBeDefined();
+      expect(dineIn.text()).toContain("orderTypeLanding.methodUnavailable");
     });
   });
 });

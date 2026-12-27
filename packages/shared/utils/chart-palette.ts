@@ -1,12 +1,11 @@
 /**
  * Categorical palette for multi-series charts.
  *
- * DESIGN.md names iOS teal as *the* data-visualisation accent, which answers
- * "what colour is this ring" but not "what eight colours does a stacked shift
- * chart use". Before this existed each chart picked its own hexes — the shift
- * distribution chart alone shipped Tailwind blue/emerald/amber/violet/red/cyan/
- * pink/gray, none of them from the palette, and the trend chart used a
- * different set again.
+ * A single series takes the first colour; this answers "what eight colours does
+ * a stacked shift chart use". Before this existed each chart picked its own
+ * hexes — the shift distribution chart alone shipped Tailwind blue/emerald/
+ * amber/violet/red/cyan/pink/gray, none of them from the palette, and the trend
+ * chart used a different set again.
  *
  * These are the five iOS system hues first, then the 700 steps of the three
  * that stay legible when darkened. Everything here is a value the design system

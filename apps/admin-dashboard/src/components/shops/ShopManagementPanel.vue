@@ -1,104 +1,81 @@
 <template>
-  <div
-    class="ui-panel bg-white rounded-2xl shadow-[0_1px_8px_rgba(0,0,0,0.06)]"
-    data-testid="shop-management-panel"
-  >
-    <div class="px-6 py-4">
-      <h2 class="text-lg font-semibold text-ios-text">
-        {{ t("shopManagement.title") }}
-      </h2>
-      <p class="text-sm text-ios-secondary">
+  <section class="ui-panel" data-testid="shop-management-panel">
+    <div class="p-4">
+      <h2 class="text-base font-semibold">{{ t("shopManagement.title") }}</h2>
+      <p class="mt-1 text-sm text-ios-secondary">
         {{ t("shopManagement.description") }}
       </p>
     </div>
-    <div class="ui-table-scroll overflow-x-auto">
-      <table class="w-full text-sm">
-        <thead class="bg-ios-bg">
-          <tr>
-            <th
-              class="px-6 py-3 text-left text-xs font-medium text-ios-secondary"
-            >
-              {{ t("shopManagement.name") }}
-            </th>
-            <th
-              class="px-6 py-3 text-left text-xs font-medium text-ios-secondary"
-            >
-              {{ t("shopManagement.slug") }}
-            </th>
-            <th
-              class="px-6 py-3 text-left text-xs font-medium text-ios-secondary"
-            >
-              {{ t("shopManagement.status") }}
-            </th>
-            <th
-              v-if="canManage"
-              class="px-6 py-3 text-right text-xs font-medium text-ios-secondary"
-            >
-              {{ t("accountManagement.actionsCol") }}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="shop in shops"
-            :key="shop.id"
-            :data-testid="`shop-row-${shop.id}`"
-            :data-status="shop.isActive === false ? 'inactive' : 'active'"
-          >
-            <td class="px-6 py-3 text-ios-text">
-              {{ shop.name }}
-              <span
-                v-if="shop.isDemo"
-                class="ml-2 px-2 py-0.5 rounded-full text-xs bg-ios-orange-soft text-ios-orange-deep"
-              >
-                {{ t("shopManagement.demo") }}
-              </span>
-            </td>
-            <td class="px-6 py-3 text-ios-secondary font-mono">
-              {{ shop.loginSlug || "-" }}
-            </td>
-            <td class="px-6 py-3">
-              <span
-                class="px-2.5 py-0.5 rounded-full text-xs"
-                :class="
-                  shop.isActive === false
-                    ? 'bg-ios-bg text-ios-secondary'
-                    : 'bg-ios-green-soft text-ios-green-deep'
-                "
-              >
-                {{
-                  shop.isActive === false
-                    ? t("shopManagement.deactivated")
-                    : t("shopManagement.active")
-                }}
-              </span>
-            </td>
-            <td v-if="canManage" class="px-6 py-3 text-right">
-              <template v-if="!shop.isDemo">
-                <button
-                  v-if="shop.isActive !== false"
-                  type="button"
-                  :data-testid="`shop-deactivate-${shop.id}`"
-                  class="px-4 py-1.5 rounded-full text-[13px] font-semibold text-ios-orange-deep bg-ios-orange-soft hover:opacity-80 transition-opacity"
-                  @click="deactivate(shop)"
-                >
-                  {{ t("shopManagement.deactivate") }}
-                </button>
-                <button
-                  v-else
-                  type="button"
-                  :data-testid="`shop-delete-${shop.id}`"
-                  class="px-4 py-1.5 rounded-full text-[13px] font-semibold text-ios-red-deep bg-ios-red-soft hover:opacity-80 transition-opacity"
-                  @click="deleteTarget = shop"
-                >
-                  {{ t("shopManagement.deletePermanently") }}
-                </button>
-              </template>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+
+    <LoadError
+      v-if="loadError"
+      :title="t('shopManagement.loadFailed')"
+      @retry="load"
+    />
+    <div
+      v-else-if="loading"
+      class="space-y-3 p-4 pt-0"
+      role="status"
+      :aria-label="t('common.loading')"
+    >
+      <div v-for="n in 3" :key="n" class="ui-skeleton h-12" />
     </div>
+    <ul
+      v-else
+      class="divide-y divide-ios-separator border-t border-ios-separator"
+    >
+      <li
+        v-for="shop in shops"
+        :key="shop.id"
+        :data-testid="`shop-row-${shop.id}`"
+        :data-status="shop.isActive === false ? 'inactive' : 'active'"
+        class="flex items-center gap-3 p-4"
+      >
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-sm font-semibold [overflow-wrap:anywhere]">
+              {{ shop.name }}
+            </span>
+            <span
+              class="badge"
+              :class="shop.isActive !== false && 'badge-success'"
+            >
+              {{
+                shop.isActive === false
+                  ? t("shopManagement.deactivated")
+                  : t("shopManagement.active")
+              }}
+            </span>
+            <span v-if="shop.isDemo" class="badge badge-warning">
+              {{ t("shopManagement.demo") }}
+            </span>
+          </div>
+          <p class="text-xs text-ios-secondary [overflow-wrap:anywhere]">
+            {{ t("shopManagement.slug") }} {{ shop.loginSlug || "—" }}
+          </p>
+        </div>
+        <template v-if="canManage && !shop.isDemo">
+          <button
+            v-if="shop.isActive !== false"
+            type="button"
+            :data-testid="`shop-deactivate-${shop.id}`"
+            class="btn-secondary btn-sm shrink-0"
+            @click="deactivate(shop)"
+          >
+            {{ t("shopManagement.deactivate") }}
+          </button>
+          <button
+            v-else
+            type="button"
+            :data-testid="`shop-delete-${shop.id}`"
+            class="btn-secondary btn-sm shrink-0 text-ios-red"
+            @click="deleteTarget = shop"
+          >
+            {{ t("shopManagement.deletePermanently") }}
+          </button>
+        </template>
+      </li>
+    </ul>
 
     <PermanentDeleteShopModal
       v-if="canManage"
@@ -106,7 +83,7 @@
       @close="deleteTarget = null"
       @deleted="onDeleted"
     />
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -114,8 +91,9 @@ import { onMounted, ref } from "vue";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
 import { api, unwrapApiList } from "@/services/api";
-import { useConfirmModal } from "@/composables/useConfirmModal";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import PermanentDeleteShopModal from "./PermanentDeleteShopModal.vue";
 
 interface Shop {
@@ -136,19 +114,25 @@ const { confirm } = useConfirmModal();
 const shops = ref<Shop[]>([]);
 const deleteTarget = ref<Shop | null>(null);
 
-onMounted(async () => {
+const loading = ref(true);
+const loadError = ref(false);
+
+async function load() {
+  loading.value = true;
+  loadError.value = false;
   try {
     const res = await api.get<Shop[]>("/restaurants", {
       params: { includeInactive: true, limit: 100 },
     });
     shops.value = unwrapApiList<Shop>(res.data?.data);
-  } catch (e) {
-    toast.error(
-      resolveUserFacingError(e, t, { fallbackKey: "shopManagement.loadFailed" })
-        .message,
-    );
+  } catch {
+    loadError.value = true;
+  } finally {
+    loading.value = false;
   }
-});
+}
+
+onMounted(load);
 
 async function deactivate(shop: Shop) {
   const ok = await confirm({

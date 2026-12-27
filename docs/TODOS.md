@@ -822,15 +822,14 @@ cache headers — worth adding once product download-caching rules exist.
 
 ## repository cleanup
 
-### Twelve stale `.disabled` / `.old` / scratch files are still tracked
+### Eleven stale `.disabled` / `.old` / scratch files are still tracked
 
-**Priority:** P3 **Status:** Open (absorbed 2026-09-05; count re-verified today — the original list of 18 is down to 12, and `WaitingListView.vue.old` has gone since the 2026-07-05 pass)
+**Priority:** P3 **Status:** Open (absorbed 2026-09-05; count re-verified today — the original list of 18 is down to 11; `ReservationView.vue.old` went on 2026-12-27)
 
 **Files:**
 
 - `apps/api/src/examples/StripeIntegrationExample.ts.disabled`, `PaymentSystemUsage.ts.disabled`
 - `packages/database/migrations/` — `0010_index_optimization.sql.disabled`, `0039_9_cleanup_new_tables.sql.disabled`, `0040_comprehensive_restaurant_id_migration.sql.disabled`, `0041_remaining_tables_structure.sql.disabled`, `0042_migrate_data_part1.sql.disabled`, `0043_migrate_data_part2.sql.disabled`, `0044_cleanup_and_rename.sql.old`
-- `apps/admin-dashboard/src/views/ReservationView.vue.old`
 - `apps/kitchen-display/priority3-final-status.txt`, `order-workflow-errors.txt`
 
 **Note before deleting the migration ones:** they sit on

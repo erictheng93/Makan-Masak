@@ -1,181 +1,99 @@
 <template>
-  <div class="kitchen-page ui-page bg-ios-bg min-h-screen px-5 pt-6 pb-10">
-    <!-- Header Row -->
-    <div class="kitchen-page-heading ui-page-heading">
-      <button
-        :aria-label="t('common.back')"
-        class="w-11 h-11 rounded-full bg-white shadow-card-sm flex items-center justify-center flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
-        @click="$router.back()"
-      >
-        <ArrowLeft class="w-5 h-5 text-ios-text" />
-      </button>
-      <h1 class="text-2xl font-extrabold text-ios-text flex-1">
-        {{ t("history.title") }}
-      </h1>
-
-      <!-- iOS Segmented Control -->
-      <div
-        class="ui-tabs bg-white rounded-full p-1 inline-flex gap-0.5 shadow-card-sm"
-      >
+  <div class="kitchen-page ui-page mx-auto min-h-screen !max-w-3xl px-4 py-6">
+    <PageHeading :title="t('history.title')">
+      <div class="ui-tabs" role="group">
         <button
           v-for="tab in tabs"
           :key="tab.key"
+          type="button"
           :aria-pressed="activeTab === tab.key"
-          class="px-3.5 py-1.5 text-sm rounded-full transition-all duration-200"
-          :class="
-            activeTab === tab.key
-              ? 'bg-blue-700 text-white font-semibold shadow-card-sm'
-              : 'text-ios-secondary font-medium'
-          "
           @click="activeTab = tab.key"
         >
           {{ tab.label }}
         </button>
       </div>
-    </div>
+    </PageHeading>
 
-    <!-- Summary Card -->
-    <div
-      v-if="!loading && !loadError"
-      data-testid="history-summary"
-      class="mt-5"
-    >
-      <div class="history-stats ui-stat-strip">
-        <!-- Total Orders -->
-        <div class="ui-stat flex flex-col items-center">
-          <span class="text-2xl font-extrabold text-ios-text">{{
-            summary.total
-          }}</span>
-          <span class="text-xs text-ios-secondary mt-0.5">{{
-            t("history.totalOrders")
-          }}</span>
-        </div>
-        <!-- Avg Cooking Time -->
-        <div class="ui-stat flex flex-col items-center">
-          <span class="text-2xl font-extrabold text-ios-green">{{
-            summary.avgCookingTime
-          }}</span>
-          <span class="text-xs text-ios-secondary mt-0.5">{{
-            t("history.avgPrepTime")
-          }}</span>
-        </div>
-        <!-- On-time Rate -->
-        <div class="ui-stat flex flex-col items-center">
-          <span class="text-2xl font-extrabold text-ios-blue"
-            >{{ summary.onTimeRate }}%</span
-          >
-          <span class="text-xs text-ios-secondary mt-0.5">{{
-            t("history.onTimeRate")
-          }}</span>
-        </div>
-      </div>
+    <div v-if="loading" role="status" class="space-y-4">
+      <span class="sr-only">{{ t("common.loading") }}</span>
+      <div class="ui-skeleton h-24" />
+      <div class="ui-skeleton h-64" />
     </div>
-
-    <div
-      v-if="loading"
-      role="status"
-      class="ui-empty-state mt-5 bg-white rounded-3xl p-10 text-center"
-    >
-      <div class="loading-spinner w-8 h-8 mx-auto mb-4" aria-hidden="true" />
-      {{ t("common.loading") }}
-    </div>
-    <div
+    <LoadError
       v-else-if="loadError"
-      role="alert"
-      class="ui-empty-state mt-5 bg-white rounded-3xl p-8 text-center"
-    >
-      <p class="font-semibold text-red-700">{{ loadError }}</p>
-      <button
-        data-testid="history-retry"
-        class="btn-kitchen btn-kitchen-primary mt-4"
-        @click="loadOrders"
-      >
-        {{ t("common.retry") }}
-      </button>
-    </div>
-    <!-- Order List -->
-    <div
-      v-else-if="filteredOrders.length > 0"
-      class="bg-white rounded-2xl shadow-card overflow-hidden mt-4"
-    >
-      <div
-        v-for="order in filteredOrders"
-        :key="order.id"
-        class="flex items-center justify-between py-3.5 px-4 border-b border-ios-bg last:border-b-0"
-      >
-        <!-- Left: info -->
-        <div class="flex flex-col gap-0.5 min-w-0">
-          <div class="flex items-center gap-2 flex-wrap">
-            <!-- Order Number -->
-            <span
-              class="text-base font-extrabold"
-              :class="
-                order.status === 'cancelled'
-                  ? 'text-ios-secondary line-through'
-                  : 'text-ios-text'
-              "
-            >
-              {{ order.orderNumber }}
-            </span>
-            <!-- Status Badge -->
-            <span
-              class="text-xs font-semibold px-2 py-0.5 rounded-full"
-              :class="statusBadgeClass(order.status)"
-            >
-              {{ statusLabel(order.status) }}
-            </span>
-            <!-- Type Badge -->
-            <span
-              v-if="order.deliveryInfo?.type"
-              class="text-xs font-semibold px-2 py-0.5 rounded-full bg-ios-bg"
-              :class="
-                order.status === 'cancelled'
-                  ? 'text-ios-tertiary'
-                  : 'text-ios-secondary'
-              "
-            >
-              {{ typeLabel(order.deliveryInfo.type) }}
-            </span>
-          </div>
-          <!-- Second line: table, items, cooking time -->
-          <div
-            class="flex items-center gap-2 text-xs text-ios-secondary flex-wrap"
-          >
-            <span v-if="order.tableName">{{ order.tableName }}</span>
-            <span
-              v-if="order.tableName && order.totalItems"
-              class="text-ios-tertiary"
-              >·</span
-            >
-            <span>{{ order.totalItems }} {{ t("common.items") }}</span>
-            <span class="text-ios-tertiary">·</span>
-            <span>{{ orderCookingTime(order) }} min</span>
-          </div>
+      class="ui-panel"
+      :title="loadError"
+      @retry="loadOrders"
+    />
+    <template v-else>
+      <div data-testid="history-summary" class="ui-stat-strip !grid-cols-3">
+        <div class="ui-stat">
+          {{ t("history.totalOrders") }}
+          <span class="ui-stat-value">{{ summary.total }}</span>
         </div>
-
-        <!-- Right: timestamp -->
-        <div class="text-xs text-ios-secondary flex-shrink-0 ml-3">
-          {{ formatTime(order.createdAt) }}
+        <div class="ui-stat">
+          {{ t("history.avgPrepTime") }}
+          <span class="ui-stat-value">{{ summary.avgCookingTime ?? "—" }}</span>
+        </div>
+        <div class="ui-stat">
+          {{ t("history.onTimeRate") }}
+          <span class="ui-stat-value">
+            {{ summary.onTimeRate === null ? "—" : `${summary.onTimeRate}%` }}
+          </span>
         </div>
       </div>
-    </div>
 
-    <!-- Empty State -->
-    <div v-else class="flex flex-col items-center justify-center py-16">
-      <Inbox class="w-12 h-12 text-ios-tertiary" />
-      <p class="text-base font-semibold text-ios-text mt-4">
-        {{ t("history.noRecords") }}
-      </p>
-      <p class="text-sm text-ios-secondary mt-1">
-        {{ t("history.noRecordsHint") }}
-      </p>
-    </div>
+      <ul
+        v-if="filteredOrders.length > 0"
+        class="ui-panel divide-y divide-ios-separator"
+      >
+        <li
+          v-for="order in filteredOrders"
+          :key="order.id"
+          class="flex items-start justify-between gap-3 p-4"
+        >
+          <div class="min-w-0">
+            <p
+              class="flex flex-wrap items-center gap-2 text-base font-semibold"
+            >
+              <span
+                :class="{
+                  'text-ios-secondary line-through':
+                    order.status === 'cancelled',
+                }"
+              >
+                {{ placeLabel(order) }}
+              </span>
+              <span :class="orderStatusBadge(order.status)">
+                {{ statusLabel(order.status) }}
+              </span>
+            </p>
+            <p class="mt-1 text-sm text-ios-secondary">
+              {{ detailLine(order) }}
+            </p>
+          </div>
+          <span class="shrink-0 text-sm tabular-nums text-ios-secondary">
+            {{ formatTime(order.createdAt) }}
+          </span>
+        </li>
+      </ul>
+
+      <div v-else class="ui-panel ui-empty-state">
+        <Inbox aria-hidden="true" />
+        <h2>{{ t("history.noRecords") }}</h2>
+        <p>{{ t("history.noRecordsHint") }}</p>
+      </div>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
-import { ArrowLeft, Inbox } from "lucide-vue-next";
+import { Inbox } from "lucide-vue-next";
+import { orderStatusBadge } from "@makanmasak/shared/utils/order-status";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
+import PageHeading from "@/components/layout/PageHeading.vue";
+import { tableLabel } from "@/utils/table";
 import { useAuthStore } from "@/stores/auth";
 import { useI18n } from "@/i18n";
 import { kitchenApi } from "@/services/kitchenApi";
@@ -292,7 +210,7 @@ const summary = computed(() => {
     });
   });
   const avgCookingTime =
-    cookCount > 0 ? Math.round(totalCookSecs / cookCount) : 0;
+    cookCount > 0 ? Math.round(totalCookSecs / cookCount) : null;
 
   // On-time rate: completed orders (delivered/paid) that were finished within estimatedTime
   const completedOrders = orders.filter(
@@ -306,7 +224,7 @@ const summary = computed(() => {
   const onTimeRate =
     completedOrders.length > 0
       ? Math.round((onTimeCount / completedOrders.length) * 100)
-      : 0;
+      : null;
 
   return { total, avgCookingTime, onTimeRate };
 });
@@ -343,15 +261,6 @@ const statusLabels = computed<Record<OrderStatus, string>>(() => ({
   refunded: t("orderStatus.refunded"),
 }));
 
-function statusBadgeClass(status: OrderStatus): string {
-  if (status === "cancelled" || status === "refunded")
-    return "bg-ios-bg text-ios-tertiary";
-  if (status === "ready" || status === "delivered" || status === "paid")
-    return "bg-ios-green/10 text-ios-green";
-  if (status === "preparing") return "bg-ios-orange/10 text-ios-orange";
-  return "bg-ios-blue/10 text-ios-blue";
-}
-
 function typeLabel(type: string): string {
   return orderTypeLabels.value[type] ?? type;
 }
@@ -361,6 +270,27 @@ const orderTypeLabels = computed<Record<string, string>>(() => ({
   takeaway: t("orderType.takeaway"),
   delivery: t("orderType.delivery"),
 }));
+
+function placeLabel(order: KitchenOrder): string {
+  const table = tableLabel(order.tableName);
+  if (table !== undefined) return `${t("filters.tableNumber")} ${table}`;
+  return typeLabel(order.deliveryInfo?.type ?? "takeaway");
+}
+
+/** Order number, type (unless it already heads the row), size and time taken. */
+function detailLine(order: KitchenOrder): string {
+  const minutes = orderCookingTime(order);
+  return [
+    order.orderNumber,
+    tableLabel(order.tableName) !== undefined && order.deliveryInfo?.type
+      ? typeLabel(order.deliveryInfo.type)
+      : "",
+    `${order.totalItems} ${t("common.items")}`,
+    minutes ? `${minutes} ${t("time.minutes")}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 
 // ── Time formatter ────────────────────────────────────────────────────────────
 function formatTime(isoString: string): string {
@@ -376,13 +306,3 @@ function formatTime(isoString: string): string {
   }
 }
 </script>
-
-<style scoped>
-/* This summary stays in three columns, including on phones. */
-.history-stats > .ui-stat {
-  border-block-start: 0;
-}
-.history-stats > .ui-stat + .ui-stat {
-  border-inline-start: 1px solid var(--ui-separator);
-}
-</style>

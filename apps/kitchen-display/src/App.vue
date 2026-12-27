@@ -1,108 +1,62 @@
 <template>
   <div id="app" class="min-h-screen bg-ios-bg">
-    <!-- Global Error Boundary -->
     <ErrorBoundary>
-      <!-- 主要內容 -->
       <router-view />
-
-      <!-- 音效控制 -->
-      <button
-        data-testid="kitchen-audio-toggle"
-        :data-audio-enabled="audioEnabled ? 'true' : 'false'"
-        class="audio-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
-        :title="
-          audioEnabled
-            ? t('shortcuts.audioToggleOff')
-            : t('shortcuts.audioToggleOn')
-        "
-        :aria-label="
-          audioEnabled
-            ? t('shortcuts.audioToggleOff')
-            : t('shortcuts.audioToggleOn')
-        "
-        @click="toggleAudio"
-      >
-        <component
-          :is="audioEnabled ? SpeakerWaveIcon : SpeakerXMarkIcon"
-          class="w-6 h-6 text-gray-600"
-        />
-      </button>
-
-      <!-- 鍵盤快捷鍵幫助（可選顯示） -->
-      <div
-        v-if="showKeyboardHelp"
-        class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4"
-        @click="showKeyboardHelp = false"
-      >
-        <div class="bg-white rounded-xl p-6 max-w-md w-full">
-          <h3 class="text-lg font-semibold mb-4">{{ t("shortcuts.title") }}</h3>
-          <div class="space-y-2 text-sm">
-            <div class="flex justify-between">
-              <span>{{ t("shortcuts.markComplete") }}</span>
-              <span class="keyboard-hint">Space</span>
-            </div>
-            <div class="flex justify-between">
-              <span>{{ t("shortcuts.startPreparing") }}</span>
-              <span class="keyboard-hint">Enter</span>
-            </div>
-            <div class="flex justify-between">
-              <span>{{ t("shortcuts.audioToggle") }}</span>
-              <span class="keyboard-hint">M</span>
-            </div>
-            <div class="flex justify-between">
-              <span>{{ t("shortcuts.fullscreen") }}</span>
-              <span class="keyboard-hint">F</span>
-            </div>
-            <div class="flex justify-between">
-              <span>{{ t("shortcuts.help") }}</span>
-              <span class="keyboard-hint">?</span>
-            </div>
-          </div>
-        </div>
-      </div>
     </ErrorBoundary>
 
-    <!-- 全域確認彈窗 -->
-    <ConfirmModal />
+    <AppDialog
+      :open="showKeyboardHelp"
+      :title="t('shortcuts.title')"
+      size="sm"
+      @close="showKeyboardHelp = false"
+    >
+      <dl class="space-y-3 text-sm">
+        <div
+          v-for="[key, label] in SHORTCUTS"
+          :key="key"
+          class="flex items-center justify-between gap-4"
+        >
+          <dt>{{ t(label) }}</dt>
+          <dd class="keyboard-hint">{{ key }}</dd>
+        </div>
+      </dl>
+    </AppDialog>
+    <ConfirmDialog />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from "vue";
-import {
-  Volume2 as SpeakerWaveIcon,
-  VolumeX as SpeakerXMarkIcon,
-} from "lucide-vue-next";
+import { ref, onMounted, onUnmounted, provide } from "vue";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import ConfirmDialog from "@makanmasak/shared/components/ConfirmDialog.vue";
+import { uiLocaleKey } from "@makanmasak/shared/utils/ui-labels";
 import { useI18n } from "@/i18n";
-
-const { t } = useI18n();
 import { useSettingsStore } from "@/stores/settings";
-import { storeToRefs } from "pinia";
 import ErrorBoundary from "@/components/error/ErrorBoundary.vue";
-import ConfirmModal from "@/components/common/ConfirmModal.vue";
 import { useGlobalErrorHandler } from "@/composables/useErrorHandling";
 
-// Store
+const { t, locale } = useI18n();
+provide(uiLocaleKey, locale);
 const settingsStore = useSettingsStore();
-const { audioEnabled } = storeToRefs(settingsStore);
 
 // Global error handling
 const { setupGlobalHandlers } = useGlobalErrorHandler();
 
-// Local state
+const SHORTCUTS = [
+  ["M", "shortcuts.audioToggle"],
+  ["F", "shortcuts.fullscreen"],
+  ["?", "shortcuts.help"],
+] as const;
 const showKeyboardHelp = ref(false);
-
-// Methods
-const toggleAudio = () => {
-  settingsStore.toggleAudio();
-};
 
 // Keyboard shortcuts
 const handleKeyDown = (event: KeyboardEvent) => {
+  // Ctrl+F and friends belong to the browser.
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
   // 避免在輸入框中觸發快捷鍵
   if (
-    event.target instanceof HTMLInputElement ||
-    event.target instanceof HTMLTextAreaElement
+    event.target instanceof HTMLElement &&
+    event.target.matches("input, textarea, select")
   ) {
     return;
   }
@@ -111,7 +65,7 @@ const handleKeyDown = (event: KeyboardEvent) => {
     case "m":
     case "M":
       event.preventDefault();
-      toggleAudio();
+      settingsStore.toggleAudio();
       break;
     case "?":
       event.preventDefault();
@@ -127,9 +81,6 @@ const handleKeyDown = (event: KeyboardEvent) => {
         document.documentElement.requestFullscreen();
       }
       break;
-    case "Escape":
-      showKeyboardHelp.value = false;
-      break;
   }
 };
 
@@ -144,3 +95,16 @@ onUnmounted(() => {
   document.removeEventListener("keydown", handleKeyDown);
 });
 </script>
+
+<style>
+/* Wall screens already start at 18px or 20px (main.css), so "large" and
+   "extra large" have to start above that to change anything there. */
+@media (min-width: 1920px) {
+  html.text-lg {
+    font-size: 1.25rem;
+  }
+  html.text-xl {
+    font-size: 1.5rem;
+  }
+}
+</style>

@@ -1,229 +1,94 @@
 <template>
-  <div class="space-y-4">
-    <!-- Metadata card -->
-    <div class="bg-white rounded-2xl p-5 shadow-sm">
-      <!-- Edit mode -->
-      <template v-if="isEditingFeedback">
-        <div class="space-y-4">
-          <div>
-            <label class="block text-xs font-medium text-ios-secondary mb-1">{{
-              t("feedback.subjectLabel")
-            }}</label>
-            <input
-              v-model="editForm.subject"
-              type="text"
-              maxlength="200"
-              class="w-full px-3 py-2 bg-gray-50 border-0 rounded-xl text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30 focus:bg-white transition-all"
-            />
-            <span class="text-[10px] text-ios-secondary mt-0.5 block text-right"
-              >{{ editForm.subject.length }}/200</span
-            >
-          </div>
-          <div class="flex flex-wrap gap-3">
-            <div class="flex-1 min-w-[120px]">
-              <label
-                class="block text-xs font-medium text-ios-secondary mb-1"
-                >{{ t("feedback.typeLabel") }}</label
-              >
-              <select
-                v-model="editForm.category"
-                class="w-full px-3 py-2 bg-gray-50 border-0 rounded-xl text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30 transition-all"
-              >
-                <option
-                  v-for="cat in feedbackCategories"
-                  :key="cat"
-                  :value="cat"
-                >
-                  {{ t(`feedback.categories.${cat}`) }}
-                </option>
-              </select>
-            </div>
-            <div class="flex-1 min-w-[120px]">
-              <label
-                class="block text-xs font-medium text-ios-secondary mb-1"
-                >{{ t("feedback.priorityLabel") }}</label
-              >
-              <select
-                v-model="editForm.priority"
-                class="w-full px-3 py-2 bg-gray-50 border-0 rounded-xl text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30 transition-all"
-              >
-                <option v-for="p in feedbackPriorities" :key="p" :value="p">
-                  {{ t(`feedback.priorities.${p}`) }}
-                </option>
-              </select>
-            </div>
-            <div class="flex-1 min-w-[120px]">
-              <label
-                class="block text-xs font-medium text-ios-secondary mb-1"
-                >{{ t("feedback.moduleLabel") }}</label
-              >
-              <select
-                v-model="editForm.relatedModule"
-                class="w-full px-3 py-2 bg-gray-50 border-0 rounded-xl text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30 transition-all"
-              >
-                <option v-for="m in feedbackModules" :key="m" :value="m">
-                  {{ t(`feedback.modules.${m}`) }}
-                </option>
-              </select>
-            </div>
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-ios-secondary mb-1">{{
-              t("feedback.descriptionLabel")
-            }}</label>
-            <textarea
-              v-model="editForm.description"
-              rows="4"
-              maxlength="5000"
-              class="w-full px-3 py-2 bg-gray-50 border-0 rounded-xl text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30 focus:bg-white transition-all resize-none"
-            />
-            <span class="text-[10px] text-ios-secondary mt-0.5 block text-right"
-              >{{ editForm.description.length }}/5000</span
-            >
-          </div>
-          <div class="flex items-center gap-2">
-            <button
-              :disabled="!isEditFormValid"
-              class="px-4 py-1.5 rounded-full text-xs font-semibold bg-ios-blue text-white hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-              @click="handleSaveFeedback"
-            >
-              {{ t("feedback.saveEdit") }}
-            </button>
-            <button
-              class="px-4 py-1.5 rounded-full text-xs font-semibold bg-gray-100 text-ios-text/85 hover:bg-gray-200 transition-all"
-              @click="cancelFeedbackEdit"
-            >
-              {{ t("feedback.cancelEdit") }}
-            </button>
-          </div>
+  <div class="space-y-5">
+    <form
+      v-if="isEditingFeedback"
+      class="space-y-4"
+      @submit.prevent="handleSaveFeedback"
+    >
+      <div>
+        <label class="label" for="feedback-edit-subject">{{
+          t("feedback.subjectLabel")
+        }}</label>
+        <input
+          id="feedback-edit-subject"
+          v-model="editForm.subject"
+          type="text"
+          maxlength="200"
+          class="w-full"
+        />
+      </div>
+      <div class="grid gap-4 sm:grid-cols-3">
+        <div v-for="field in EDIT_SELECTS" :key="field.key">
+          <label class="label" :for="`feedback-edit-${field.key}`">{{
+            t(field.label)
+          }}</label>
+          <select
+            :id="`feedback-edit-${field.key}`"
+            v-model="editForm[field.key]"
+            class="w-full"
+          >
+            <option v-for="value in field.values" :key="value" :value="value">
+              {{ t(`feedback.${field.messages}.${value}`) }}
+            </option>
+          </select>
         </div>
-      </template>
+      </div>
+      <div>
+        <label class="label" for="feedback-edit-description">{{
+          t("feedback.descriptionLabel")
+        }}</label>
+        <textarea
+          id="feedback-edit-description"
+          v-model="editForm.description"
+          rows="4"
+          maxlength="5000"
+          class="w-full resize-none"
+        />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" class="btn-secondary" @click="cancelFeedbackEdit">
+          {{ t("feedback.cancelEdit") }}
+        </button>
+        <button type="submit" class="btn-primary" :disabled="!isEditFormValid">
+          {{ t("feedback.saveEdit") }}
+        </button>
+      </div>
+    </form>
 
-      <!-- Read-only mode -->
-      <template v-else>
-        <div class="flex items-start justify-between gap-3 mb-4">
-          <div class="flex-1">
-            <h2 class="text-lg font-semibold text-ios-text mb-1">
-              {{ feedback.subject }}
-            </h2>
-            <div class="flex flex-wrap items-center gap-2 mt-2">
-              <span
-                class="px-2.5 py-0.5 rounded-full text-xs font-medium"
-                :class="categoryClass(feedback.category)"
-              >
-                {{ t(`feedback.categories.${feedback.category}`) }}
-              </span>
-              <span
-                class="px-2.5 py-0.5 rounded-full text-xs font-semibold"
-                :class="priorityClass(feedback.priority)"
-              >
-                {{ t(`feedback.priorities.${feedback.priority}`) }}
-              </span>
-              <span
-                class="px-2.5 py-0.5 rounded-full text-xs font-semibold"
-                :class="statusClass(feedback.status)"
-              >
-                {{ t(`feedback.statuses.${feedback.status}`) }}
-              </span>
-              <span
-                class="px-2.5 py-0.5 rounded-full text-xs bg-gray-100 text-ios-text/85"
-              >
-                {{ t(`feedback.modules.${feedback.relatedModule}`) }}
-              </span>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-2 flex-shrink-0">
-            <!-- Edit / Delete feedback buttons -->
-            <template v-if="canEditFeedback">
-              <button
-                class="p-1.5 rounded-xl text-ios-secondary hover:text-ios-blue hover:bg-ios-blue/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
-                :title="t('feedback.editFeedback')"
-                :aria-label="t('feedback.editFeedback')"
-                @click="startFeedbackEdit"
-              >
-                <Pencil class="w-4 h-4" />
-              </button>
-              <button
-                class="p-1.5 rounded-xl text-ios-secondary hover:text-ios-red hover:bg-ios-red/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
-                :title="t('feedback.deleteFeedback')"
-                :aria-label="t('feedback.deleteFeedback')"
-                @click="isDeletingFeedback = true"
-              >
-                <Trash2 class="w-4 h-4" />
-              </button>
-            </template>
-            <!-- Admin: status update -->
-            <select
-              v-if="isAdmin"
-              :value="feedback.status"
-              class="px-3 py-1.5 bg-gray-50 border-0 rounded-xl text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30 transition-all"
-              @change="handleStatusChange"
-            >
-              <option value="open">{{ t("feedback.statuses.open") }}</option>
-              <option value="in_progress">
-                {{ t("feedback.statuses.in_progress") }}
-              </option>
-              <option value="resolved">
-                {{ t("feedback.statuses.resolved") }}
-              </option>
-              <option value="closed">
-                {{ t("feedback.statuses.closed") }}
-              </option>
-            </select>
-          </div>
-        </div>
-
-        <p class="text-sm text-ios-text/85 leading-relaxed whitespace-pre-wrap">
-          {{ feedback.description }}
-        </p>
-
-        <!-- Delete confirmation -->
-        <div
-          v-if="isDeletingFeedback"
-          class="mt-3 p-3 bg-ios-red/5 rounded-xl flex items-center justify-between gap-3"
-        >
-          <p class="text-sm text-ios-red font-medium">
-            {{ t("feedback.deleteConfirm") }}
-          </p>
-          <div class="flex gap-2 flex-shrink-0">
-            <button
-              class="px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-ios-text/85 hover:bg-gray-200 transition-all"
-              @click="isDeletingFeedback = false"
-            >
-              {{ t("feedback.cancelEdit") }}
-            </button>
-            <button
-              class="px-3 py-1 rounded-full text-xs font-semibold bg-ios-red text-white hover:bg-red-600 transition-all"
-              @click="handleDeleteFeedback"
-            >
-              {{ t("feedback.confirmDelete") }}
-            </button>
-          </div>
-        </div>
-      </template>
-
-      <!-- Metadata footer -->
-      <div
-        class="mt-4 pt-4 border-t border-gray-100 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ios-secondary"
-      >
-        <span v-if="feedback.restaurant">
-          🏪 {{ feedback.restaurant.name }}
+    <div v-else class="space-y-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <span :class="statusBadge(feedback.status)">
+          {{ t(`feedback.statuses.${feedback.status}`) }}
         </span>
-        <span v-if="feedback.user">
-          👤 {{ feedback.user.fullName || feedback.user.username }}
+        <span :class="priorityBadge(feedback.priority)">
+          {{ t(`feedback.priorities.${feedback.priority}`) }}
         </span>
-        <span>{{ formatDate(feedback.createdAt) }}</span>
-        <span v-if="feedback.resolvedAt" class="text-ios-green">
-          ✓ {{ t("feedback.resolvedAt") }} {{ formatDate(feedback.resolvedAt) }}
+        <span class="text-xs text-ios-secondary">
+          {{ t(`feedback.categories.${feedback.category}`) }} ·
+          {{ t(`feedback.modules.${feedback.relatedModule}`) }}
         </span>
       </div>
+      <p class="whitespace-pre-wrap break-words text-sm leading-relaxed">
+        {{ feedback.description }}
+      </p>
+      <p class="text-xs text-ios-secondary">
+        <template v-if="feedback.restaurant">
+          {{ feedback.restaurant.name }} ·
+        </template>
+        <template v-if="feedback.user">
+          {{ feedback.user.fullName || feedback.user.username }} ·
+        </template>
+        {{ formatDateTime(feedback.createdAt) }}
+        <template v-if="feedback.resolvedAt">
+          · {{ t("feedback.resolvedAt") }}
+          {{ formatDateTime(feedback.resolvedAt) }}
+        </template>
+      </p>
 
-      <!-- Attachments -->
       <div
         v-if="safeAttachmentUrls.length"
         data-testid="feedback-attachments"
-        class="mt-3 flex flex-wrap gap-2"
+        class="flex flex-wrap gap-x-4 gap-y-2"
       >
         <a
           v-for="(url, i) in safeAttachmentUrls"
@@ -231,167 +96,171 @@
           :href="url"
           target="_blank"
           rel="noopener noreferrer"
-          class="flex items-center gap-1.5 px-3 py-1.5 bg-ios-blue/10 text-ios-blue rounded-lg text-xs font-medium hover:bg-ios-blue/20 transition-colors"
+          class="ui-link inline-flex min-h-11 items-center gap-1.5"
         >
-          <Paperclip class="w-3 h-3" />
+          <Paperclip class="h-4 w-4" aria-hidden="true" />
           {{ t("feedback.attachment") }} {{ i + 1 }}
         </a>
       </div>
+
+      <div v-if="isAdmin || canEditFeedback" class="ui-toolbar">
+        <select
+          v-if="isAdmin"
+          :value="feedback.status"
+          :aria-label="t('feedback.allStatuses')"
+          @change="handleStatusChange"
+        >
+          <option v-for="status in STATUSES" :key="status" :value="status">
+            {{ t(`feedback.statuses.${status}`) }}
+          </option>
+        </select>
+        <template v-if="canEditFeedback">
+          <button
+            type="button"
+            class="btn-ghost btn-icon ms-auto"
+            :title="t('feedback.editFeedback')"
+            :aria-label="t('feedback.editFeedback')"
+            @click="startFeedbackEdit"
+          >
+            <Pencil class="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            class="btn-ghost btn-icon text-ios-red"
+            :title="t('feedback.deleteFeedback')"
+            :aria-label="t('feedback.deleteFeedback')"
+            @click="handleDeleteFeedback"
+          >
+            <Trash2 class="h-4 w-4" aria-hidden="true" />
+          </button>
+        </template>
+      </div>
     </div>
 
-    <!-- Responses thread -->
-    <div class="bg-white rounded-2xl shadow-sm overflow-hidden">
-      <div class="px-5 py-4 border-b border-gray-100">
-        <h3 class="text-sm font-semibold text-ios-text">
-          {{ t("feedback.replies") }}
-          <span class="ml-1 text-ios-secondary font-normal">
-            ({{ visibleResponses.length }})
-          </span>
-        </h3>
-      </div>
+    <section class="border-t border-ios-separator pt-4">
+      <h3 class="text-sm font-semibold">
+        {{ t("feedback.replies") }}
+        <span class="font-normal text-ios-secondary">
+          ({{ visibleResponses.length }})
+        </span>
+      </h3>
 
-      <div v-if="visibleResponses.length" class="divide-y divide-gray-50">
-        <div
+      <ul v-if="visibleResponses.length" class="divide-y divide-ios-separator">
+        <li
           v-for="response in visibleResponses"
           :key="response.id"
-          class="px-5 py-4"
-          :class="response.isInternal ? 'bg-amber-50/50' : ''"
+          class="py-3"
         >
-          <div class="flex items-start gap-3">
-            <div
-              class="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold"
-              :class="
-                response.isInternal
-                  ? 'bg-amber-100 text-amber-700'
-                  : isAdminUser(response.userId)
-                    ? 'bg-ios-blue/10 text-ios-blue'
-                    : 'bg-gray-100 text-ios-text/85'
-              "
-            >
-              {{ getInitials(response.user) }}
-            </div>
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-2 mb-1">
-                <span class="text-xs font-semibold text-ios-text">
-                  {{
-                    response.user?.fullName || response.user?.username || "—"
-                  }}
-                </span>
-                <span
-                  v-if="response.isInternal"
-                  class="px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded text-[10px] font-medium"
-                >
-                  {{ t("feedback.internalNote") }}
-                </span>
-                <span class="text-[10px] text-ios-secondary ml-auto">
-                  {{ formatDate(response.createdAt) }}
-                </span>
-                <!-- Edit / Delete actions (own reply or admin) -->
-                <template v-if="canEditResponse(response)">
-                  <button
-                    v-if="editingResponseId !== response.id"
-                    class="p-1 rounded-lg text-ios-secondary hover:text-ios-blue hover:bg-ios-blue/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
-                    :title="t('feedback.editReply')"
-                    :aria-label="t('feedback.editReply')"
-                    @click="startEdit(response)"
-                  >
-                    <Pencil class="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    class="p-1 rounded-lg text-ios-secondary hover:text-ios-red hover:bg-ios-red/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
-                    :title="t('feedback.deleteReply')"
-                    :aria-label="t('feedback.deleteReply')"
-                    @click="handleDeleteResponse(response.id)"
-                  >
-                    <Trash2 class="w-3.5 h-3.5" />
-                  </button>
-                </template>
-              </div>
-
-              <!-- Inline edit mode -->
-              <template v-if="editingResponseId === response.id">
-                <textarea
-                  v-model="editingMessage"
-                  rows="3"
-                  maxlength="2000"
-                  class="w-full px-3 py-2 bg-gray-50 border border-ios-blue/30 rounded-xl text-sm text-ios-text focus:ring-2 focus:ring-ios-blue/30 focus:bg-white transition-all resize-none"
-                />
-                <div class="flex items-center gap-2 mt-2">
-                  <button
-                    :disabled="
-                      !editingMessage.trim() ||
-                      editingMessage === response.message
-                    "
-                    class="px-3 py-1 rounded-full text-xs font-semibold bg-ios-blue text-white hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-                    @click="handleUpdateResponse(response.id)"
-                  >
-                    {{ t("feedback.saveEdit") }}
-                  </button>
-                  <button
-                    class="px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-ios-text/85 hover:bg-gray-200 transition-all"
-                    @click="cancelEdit"
-                  >
-                    {{ t("feedback.cancelEdit") }}
-                  </button>
-                </div>
-              </template>
-              <p
-                v-else
-                class="text-sm text-ios-text/85 leading-relaxed whitespace-pre-wrap"
+          <div class="flex items-center gap-2">
+            <p class="min-w-0 flex-1 text-xs text-ios-secondary">
+              <span class="font-semibold text-ios-text">
+                {{ response.user?.fullName || response.user?.username || "—" }}
+              </span>
+              · {{ formatDateTime(response.createdAt) }}
+            </p>
+            <span v-if="response.isInternal" class="badge badge-warning">
+              {{ t("feedback.internalNote") }}
+            </span>
+            <template v-if="canEditResponse(response)">
+              <button
+                v-if="editingResponseId !== response.id"
+                type="button"
+                class="btn-ghost btn-icon"
+                :title="t('feedback.editReply')"
+                :aria-label="t('feedback.editReply')"
+                @click="startEdit(response)"
               >
-                {{ response.message }}
-              </p>
-            </div>
+                <Pencil class="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                class="btn-ghost btn-icon"
+                :title="t('feedback.deleteReply')"
+                :aria-label="t('feedback.deleteReply')"
+                @click="handleDeleteResponse(response.id)"
+              >
+                <Trash2 class="h-4 w-4" aria-hidden="true" />
+              </button>
+            </template>
           </div>
-        </div>
-      </div>
 
-      <div v-else class="px-5 py-10 text-center">
-        <MessageCircle class="w-10 h-10 text-ios-tertiary mx-auto mb-2" />
-        <p class="text-sm text-ios-secondary">{{ t("feedback.noReplies") }}</p>
-      </div>
+          <template v-if="editingResponseId === response.id">
+            <textarea
+              v-model="editingMessage"
+              rows="3"
+              maxlength="2000"
+              class="w-full resize-none"
+              :aria-label="t('feedback.editReply')"
+            />
+            <div class="mt-2 flex justify-end gap-2">
+              <button
+                type="button"
+                class="btn-secondary btn-sm"
+                @click="cancelEdit"
+              >
+                {{ t("feedback.cancelEdit") }}
+              </button>
+              <button
+                type="button"
+                :disabled="
+                  !editingMessage.trim() || editingMessage === response.message
+                "
+                class="btn-primary btn-sm"
+                @click="handleUpdateResponse(response.id)"
+              >
+                {{ t("feedback.saveEdit") }}
+              </button>
+            </div>
+          </template>
+          <p
+            v-else
+            class="whitespace-pre-wrap break-words text-sm leading-relaxed"
+          >
+            {{ response.message }}
+          </p>
+        </li>
+      </ul>
+      <p v-else class="py-3 text-sm text-ios-secondary">
+        {{ t("feedback.noReplies") }}
+      </p>
 
-      <!-- Reply input -->
-      <div class="px-5 py-4 border-t border-gray-100 space-y-3">
+      <div class="space-y-3">
         <textarea
           v-model="replyMessage"
           :placeholder="t('feedback.replyPlaceholder')"
+          :aria-label="t('feedback.replyPlaceholder')"
           rows="3"
           maxlength="2000"
-          class="w-full px-4 py-2.5 bg-gray-50 border-0 rounded-xl text-sm text-ios-text placeholder-ios-secondary focus:ring-2 focus:ring-ios-blue/30 focus:bg-white transition-all resize-none"
+          class="w-full resize-none"
         />
-        <div class="flex items-center justify-between gap-3">
-          <label v-if="isAdmin" class="flex items-center gap-2 cursor-pointer">
-            <input
-              v-model="replyIsInternal"
-              type="checkbox"
-              class="w-4 h-4 rounded text-amber-500 focus:ring-amber-400"
-            />
-            <span class="text-xs text-ios-text/85">{{
-              t("feedback.markInternal")
-            }}</span>
+        <div class="flex flex-wrap items-center justify-end gap-3">
+          <label v-if="isAdmin" class="me-auto flex items-center gap-2">
+            <input v-model="replyIsInternal" type="checkbox" />
+            <span class="text-xs">{{ t("feedback.markInternal") }}</span>
           </label>
-          <div v-else />
           <button
-            :disabled="!replyMessage.trim()"
-            class="px-5 py-2 rounded-full text-sm font-semibold bg-ios-blue text-white hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200"
+            type="button"
+            :disabled="isReplying || !replyMessage.trim()"
+            class="btn-primary"
             @click="handleReply"
           >
             {{ t("feedback.sendReply") }}
           </button>
         </div>
       </div>
-    </div>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed } from "vue";
-import { Paperclip, Pencil, Trash2, MessageCircle } from "lucide-vue-next";
+import { Paperclip, Pencil, Trash2 } from "lucide-vue-next";
+import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
+import { priorityBadge, statusBadge } from "./badges";
 import { useI18n } from "@/i18n";
+import { useDateFormatter } from "@/composables/useDateFormatter";
 import { useAuthStore } from "@/stores/auth";
 import { UserRole } from "@/types";
-import type { UserId } from "@/types/api-user";
 import { useFeedback } from "@/composables/useFeedback";
 import { safeExternalHref } from "@/utils/safeExternalHref";
 import type {
@@ -400,26 +269,44 @@ import type {
   UpdateFeedbackPayload,
 } from "@/composables/useFeedback";
 
-const feedbackCategories = [
-  "bug_report",
-  "feature_request",
-  "usability",
-  "performance",
-  "billing",
-  "other",
-] as const;
-const feedbackPriorities = ["low", "medium", "high", "urgent"] as const;
-const feedbackModules = [
-  "menu",
-  "orders",
-  "pos",
-  "tables",
-  "reservations",
-  "scheduling",
-  "analytics",
-  "settings",
-  "integrations",
-  "other",
+const STATUSES = ["open", "in_progress", "resolved", "closed"];
+const EDIT_SELECTS = [
+  {
+    key: "category",
+    label: "feedback.typeLabel",
+    messages: "categories",
+    values: [
+      "bug_report",
+      "feature_request",
+      "usability",
+      "performance",
+      "billing",
+      "other",
+    ],
+  },
+  {
+    key: "priority",
+    label: "feedback.priorityLabel",
+    messages: "priorities",
+    values: ["low", "medium", "high", "urgent"],
+  },
+  {
+    key: "relatedModule",
+    label: "feedback.moduleLabel",
+    messages: "modules",
+    values: [
+      "menu",
+      "orders",
+      "pos",
+      "tables",
+      "reservations",
+      "scheduling",
+      "analytics",
+      "settings",
+      "integrations",
+      "other",
+    ],
+  },
 ] as const;
 
 const props = defineProps<{ feedback: FeedbackItem }>();
@@ -433,6 +320,8 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const { formatDateTime } = useDateFormatter();
+const { confirm } = useConfirmModal();
 const authStore = useAuthStore();
 const {
   addResponse,
@@ -454,7 +343,6 @@ const editingMessage = ref("");
 
 // Feedback edit state
 const isEditingFeedback = ref(false);
-const isDeletingFeedback = ref(false);
 const editForm = reactive({
   subject: "",
   description: "",
@@ -511,9 +399,16 @@ async function handleSaveFeedback() {
   isEditingFeedback.value = false;
 }
 
+const confirmDelete = (title: string, message: string) =>
+  confirm({ title, message, confirmLabel: t("feedback.confirmDelete") });
+
 async function handleDeleteFeedback() {
+  const confirmed = await confirmDelete(
+    t("feedback.deleteFeedback"),
+    t("feedback.deleteConfirm"),
+  );
+  if (!confirmed) return;
   await deleteFeedback(props.feedback.id);
-  isDeletingFeedback.value = false;
   emit("feedbackDeleted");
 }
 
@@ -524,11 +419,6 @@ const safeAttachmentUrls = computed(() =>
     return href ? [href] : [];
   }),
 );
-
-function isAdminUser(userId: UserId) {
-  // A heuristic — admin responses are those from non-restaurant users
-  return userId !== props.feedback.userId;
-}
 
 function canEditResponse(response: FeedbackResponseItem): boolean {
   if (isAdmin.value) return true;
@@ -557,53 +447,13 @@ async function handleUpdateResponse(responseId: number) {
 }
 
 async function handleDeleteResponse(responseId: number) {
+  const confirmed = await confirmDelete(
+    t("feedback.deleteReply"),
+    t("feedback.deleteReplyConfirm"),
+  );
+  if (!confirmed) return;
   await deleteResponse(props.feedback.id, responseId);
   emit("replyDeleted", responseId);
-}
-
-function getInitials(
-  user?: { username: string; fullName?: string } | null,
-): string {
-  if (!user) return "?";
-  const name = user.fullName || user.username;
-  return name.slice(0, 2).toUpperCase();
-}
-
-function formatDate(ts: string | number | null): string {
-  if (!ts) return "—";
-  return new Date(ts).toLocaleString();
-}
-
-function categoryClass(cat: string): string {
-  const map: Record<string, string> = {
-    bug_report: "bg-ios-red/10 text-ios-red",
-    feature_request: "bg-ios-green/10 text-ios-green",
-    usability: "bg-ios-blue/10 text-ios-blue",
-    performance: "bg-ios-orange/10 text-ios-orange",
-    billing: "bg-teal-100 text-teal-700",
-    other: "bg-gray-100 text-ios-text/85",
-  };
-  return map[cat] ?? "bg-gray-100 text-ios-text/85";
-}
-
-function priorityClass(p: string): string {
-  const map: Record<string, string> = {
-    low: "bg-gray-100 text-ios-secondary",
-    medium: "bg-ios-blue/10 text-ios-blue",
-    high: "bg-ios-orange/10 text-ios-orange",
-    urgent: "bg-ios-red/10 text-ios-red",
-  };
-  return map[p] ?? "bg-gray-100 text-ios-text/85";
-}
-
-function statusClass(s: string): string {
-  const map: Record<string, string> = {
-    open: "bg-ios-blue/10 text-ios-blue",
-    in_progress: "bg-ios-orange/10 text-ios-orange",
-    resolved: "bg-ios-green/10 text-ios-green",
-    closed: "bg-gray-100 text-ios-secondary",
-  };
-  return map[s] ?? "bg-gray-100 text-ios-text/85";
 }
 
 async function handleStatusChange(e: Event) {
@@ -612,13 +462,20 @@ async function handleStatusChange(e: Event) {
   emit("statusChanged", status);
 }
 
+const isReplying = ref(false);
+
 async function handleReply() {
-  if (!replyMessage.value.trim()) return;
-  await addResponse(
-    props.feedback.id,
-    replyMessage.value.trim(),
-    replyIsInternal.value,
-  );
+  if (isReplying.value || !replyMessage.value.trim()) return;
+  isReplying.value = true;
+  try {
+    await addResponse(
+      props.feedback.id,
+      replyMessage.value.trim(),
+      replyIsInternal.value,
+    );
+  } finally {
+    isReplying.value = false;
+  }
   replyMessage.value = "";
   replyIsInternal.value = false;
   emit("replyAdded");

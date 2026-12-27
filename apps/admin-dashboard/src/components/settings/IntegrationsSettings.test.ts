@@ -6,6 +6,13 @@ import type { Component } from "vue";
 
 const apiGet = vi.hoisted(() => vi.fn());
 const apiDelete = vi.hoisted(() => vi.fn());
+const apiPut = vi.hoisted(() => vi.fn());
+const confirmModal = vi.hoisted(() => vi.fn());
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
+  useConfirmModal: () => ({ confirm: confirmModal }),
+}));
+vi.mock("vue-toastification", () => ({ useToast: () => toast }));
 const access = vi.hoisted(() => ({
   isLoaded: true,
   effectiveModules: {} as Record<string, boolean>,
@@ -19,7 +26,7 @@ vi.mock("@makanmasak/shared/stores/moduleAccess", () => ({
 }));
 vi.mock("@/services/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/services/api")>()),
-  apiClient: { get: apiGet, delete: apiDelete, post: vi.fn(), put: vi.fn() },
+  apiClient: { get: apiGet, delete: apiDelete, post: vi.fn(), put: apiPut },
 }));
 
 let IntegrationsSettings: Component;
@@ -73,15 +80,16 @@ describe("IntegrationsSettings without the platform_integration module", () => {
     expect(wrapper.text()).not.toContain("Foodpanda");
     expect(wrapper.text()).not.toContain("Webhook");
 
+    confirmModal.mockResolvedValueOnce(false);
     const button = wrapper
       .findAll("button")
       .find((b) => b.text() === "中斷連線")!;
     await button.trigger("click");
     await flushPromises();
-    const confirm = wrapper
-      .findAll("button")
-      .find((b) => b.text() === "確認中斷連線")!;
-    await confirm.trigger("click");
+    expect(apiDelete).not.toHaveBeenCalled();
+
+    confirmModal.mockResolvedValueOnce(true);
+    await button.trigger("click");
     await flushPromises();
 
     expect(apiDelete).toHaveBeenCalledOnce();
@@ -114,5 +122,29 @@ describe("IntegrationsSettings without the platform_integration module", () => {
     expect(
       wrapper.find('[data-testid="integration-orders-continue"]').exists(),
     ).toBe(false);
+  });
+
+  it("says a switch was saved, and puts it back when saving failed", async () => {
+    access.effectiveModules = { platform_integration: true };
+    apiGet.mockResolvedValue(connected(true));
+    const wrapper = await mountIt();
+    const autoAccept = () =>
+      wrapper.get<HTMLInputElement>('[data-testid="uber-auto-accept"]');
+
+    apiPut.mockResolvedValueOnce({});
+    await autoAccept().setValue(false);
+    await flushPromises();
+    expect(apiPut).toHaveBeenCalledWith(
+      "/integrations/shop-1/uber_eats",
+      expect.objectContaining({ autoAcceptOrders: false }),
+    );
+    expect(toast.success).toHaveBeenCalledOnce();
+    expect(autoAccept().element.checked).toBe(false);
+
+    apiPut.mockRejectedValueOnce(new Error("offline"));
+    await autoAccept().setValue(true);
+    await flushPromises();
+    expect(toast.error).toHaveBeenCalledOnce();
+    expect(autoAccept().element.checked).toBe(false);
   });
 });

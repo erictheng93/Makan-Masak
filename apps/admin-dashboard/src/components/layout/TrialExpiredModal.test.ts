@@ -17,20 +17,24 @@ vi.mock("@/stores/auth", () => ({
 }));
 vi.mock("@/i18n", () => ({ useI18n: () => ({ t: (k: string) => k }) }));
 
-const showModal = vi.fn(function (this: HTMLDialogElement) {
-  this.setAttribute("open", "");
-});
-
-// Shared refs drive every live instance, so leftovers would fire showModal.
+// Shared refs drive every live instance, so leftovers would open as well.
 const mounted: VueWrapper[] = [];
 
 function mountModal() {
   const wrapper = mount(TrialExpiredModal, {
-    global: { stubs: { "router-link": { template: "<a><slot /></a>" } } },
+    global: {
+      stubs: {
+        teleport: true,
+        "router-link": { template: "<a><slot /></a>" },
+      },
+    },
   });
   mounted.push(wrapper);
   return wrapper;
 }
+
+const isOpen = (wrapper: VueWrapper) =>
+  wrapper.find('[role="dialog"][aria-modal="true"]').exists();
 
 describe("TrialExpiredModal", () => {
   afterEach(() => {
@@ -39,42 +43,49 @@ describe("TrialExpiredModal", () => {
 
   beforeEach(() => {
     sessionStorage.clear();
-    showModal.mockClear();
     isTrialExpired.value = true;
     user.value = { role: UserRole.OWNER };
-    HTMLDialogElement.prototype.showModal = showModal;
-    HTMLDialogElement.prototype.close = function () {
-      this.removeAttribute("open");
-      this.dispatchEvent(new Event("close"));
-    };
   });
 
-  it("opens once for an owner whose trial has expired", async () => {
-    mountModal();
-    await nextTick();
-    expect(showModal).toHaveBeenCalledOnce();
-  });
-
-  it("does not reopen after it was dismissed in this login session", async () => {
+  it("opens for an owner whose trial has expired", async () => {
     const wrapper = mountModal();
-    await wrapper
-      .get('[data-testid="trial-expired-modal-continue"]')
-      .trigger("click");
-    expect(sessionStorage.getItem("trial_expired_modal_seen")).toBe("1");
-
-    showModal.mockClear();
-    mountModal(); // e.g. a page reload within the same session
     await nextTick();
-    expect(showModal).not.toHaveBeenCalled();
+    expect(isOpen(wrapper)).toBe(true);
   });
+
+  it("opens when the plan arrives after the page", async () => {
+    isTrialExpired.value = false;
+    const wrapper = mountModal();
+    await nextTick();
+    expect(isOpen(wrapper)).toBe(false);
+
+    isTrialExpired.value = true;
+    await nextTick();
+    expect(isOpen(wrapper)).toBe(true);
+  });
+
+  it.each(["trial-expired-modal-continue", "trial-expired-modal-action"])(
+    "stays closed in this login session after %s",
+    async (testid) => {
+      const wrapper = mountModal();
+      await nextTick();
+      await wrapper.get(`[data-testid="${testid}"]`).trigger("click");
+      expect(isOpen(wrapper)).toBe(false);
+      expect(sessionStorage.getItem("trial_expired_modal_seen")).toBe("1");
+
+      const reloaded = mountModal();
+      await nextTick();
+      expect(isOpen(reloaded)).toBe(false);
+    },
+  );
 
   it.each([
     ["trial still running", () => (isTrialExpired.value = false)],
     ["not an owner", () => (user.value = { role: UserRole.CHEF })],
   ])("stays closed when %s", async (_label, arrange) => {
     arrange();
-    mountModal();
+    const wrapper = mountModal();
     await nextTick();
-    expect(showModal).not.toHaveBeenCalled();
+    expect(isOpen(wrapper)).toBe(false);
   });
 });

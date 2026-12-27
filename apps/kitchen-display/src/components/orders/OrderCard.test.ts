@@ -200,7 +200,7 @@ describe("OrderCard", () => {
       global: { plugins: [createPinia()] },
     });
 
-    expect(wrapper.text()).toContain("URGENT");
+    expect(wrapper.text()).toContain("緊急");
     expect(wrapper.text()).toContain("Foodpanda");
     expect(wrapper.text()).toContain("Mei");
     expect(wrapper.text()).toContain("1 Market Road");

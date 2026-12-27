@@ -19,11 +19,9 @@
     "deploy:prod": "node ../../scripts/pages-deploy.cjs --project makanmasak-kitchen"
   },
   "dependencies": {
-    "@headlessui/vue": "^1.7.0",
     "@makanmasak/auth-client": "workspace:*",
     "@makanmasak/i18n": "workspace:*",
     "@makanmasak/shared": "workspace:*",
-    "@tanstack/vue-query": "^5.102.8",
     "@vue/devtools-api": "^8.2.1",
     "@vueuse/core": "^15.1.0",
     "@vueuse/integrations": "^10.7.0",

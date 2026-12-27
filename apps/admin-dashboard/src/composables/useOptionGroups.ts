@@ -87,6 +87,7 @@ export function useOptionGroups() {
 
   const groups = ref<OptionGroupData[]>([]);
   const isLoading = ref(false);
+  const loadFailed = ref(false);
 
   const normalizeGroup = (raw: OptionGroupData): OptionGroupData => ({
     id: raw.id,
@@ -117,6 +118,7 @@ export function useOptionGroups() {
   const fetchGroups = async () => {
     if (!authStore.restaurantId) return;
     isLoading.value = true;
+    loadFailed.value = false;
     try {
       const response = await api.get<OptionGroupData[]>(
         `/menu/${authStore.restaurantId}/option-groups`,
@@ -125,6 +127,7 @@ export function useOptionGroups() {
       groups.value = Array.isArray(payload) ? payload.map(normalizeGroup) : [];
     } catch (error) {
       console.error("Failed to fetch option groups:", error);
+      loadFailed.value = true;
       toast.error(t("optionGroups.errors.fetchFailed"));
     } finally {
       isLoading.value = false;
@@ -310,6 +313,7 @@ export function useOptionGroups() {
   return {
     groups,
     isLoading,
+    loadFailed,
     fetchGroups,
     fetchItemGroups,
     saveItemGroups,

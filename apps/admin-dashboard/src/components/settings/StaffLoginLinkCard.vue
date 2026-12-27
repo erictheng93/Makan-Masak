@@ -1,25 +1,30 @@
 <template>
-  <div class="bg-white rounded-lg shadow p-6" data-testid="staff-login-card">
-    <h3 class="text-lg font-semibold text-gray-900 mb-1">
-      {{ t("settings.staffLogin.title") }}
-    </h3>
-    <p class="text-sm text-gray-600 mb-4">
-      {{ t("settings.staffLogin.description") }}
-    </p>
+  <div class="ui-panel space-y-4 p-4 sm:p-6" data-testid="staff-login-card">
+    <header>
+      <h2 class="text-base font-semibold">
+        {{ t("settings.staffLogin.title") }}
+      </h2>
+      <p class="mt-1 text-sm text-ios-secondary">
+        {{ t("settings.staffLogin.description") }}
+      </p>
+    </header>
 
-    <div v-if="current" class="space-y-3 mb-6">
+    <div v-if="current" class="space-y-3">
       <div v-for="link in links" :key="link.id">
-        <label class="form-label">{{ link.label }}</label>
+        <label class="label" :for="`staff-login-${link.id}`">
+          {{ link.label }}
+        </label>
         <div class="flex items-center gap-2">
           <input
+            :id="`staff-login-${link.id}`"
             :value="link.url"
             readonly
-            class="form-input flex-1"
+            class="min-w-0 flex-1"
             :data-testid="`staff-login-${link.id}-url`"
           />
           <button
             type="button"
-            class="btn-secondary rounded-full"
+            class="btn-secondary shrink-0"
             :data-testid="`staff-login-${link.id}-copy`"
             @click="copy(link.url)"
           >
@@ -28,28 +33,29 @@
         </div>
       </div>
     </div>
-    <p v-else class="text-sm text-gray-500 mb-6">
+    <p v-else class="text-sm text-ios-secondary">
       {{ t("settings.staffLogin.notSet") }}
     </p>
 
-    <form class="space-y-2" @submit.prevent="save">
-      <label for="login-slug" class="form-label">{{
-        t("settings.staffLogin.code")
-      }}</label>
+    <form @submit.prevent="save">
+      <label for="login-slug" class="label">
+        {{ t("settings.staffLogin.code") }}
+      </label>
       <div class="flex items-center gap-2">
         <input
           id="login-slug"
           v-model.trim="draft"
           type="text"
           autocomplete="off"
-          class="form-input flex-1"
-          :class="{ 'border-red-500': fieldError }"
+          class="min-w-0 flex-1"
+          :aria-invalid="Boolean(fieldError)"
+          aria-describedby="login-slug-note"
           data-testid="staff-login-slug-input"
           @input="fieldError = ''"
         />
         <button
           type="submit"
-          class="btn-primary rounded-full"
+          class="btn-primary shrink-0"
           :disabled="saving || draft === current"
           data-testid="staff-login-save"
         >
@@ -58,15 +64,16 @@
       </div>
       <p
         v-if="fieldError"
-        class="text-sm text-red-600"
+        id="login-slug-note"
+        class="ui-field-error"
         data-testid="staff-login-slug-error"
       >
         {{ fieldError }}
       </p>
-      <p v-else class="text-xs text-gray-500">
+      <p v-else id="login-slug-note" class="mt-1 text-xs text-ios-secondary">
         {{ t("settings.staffLogin.codeHint") }}
       </p>
-      <p v-if="current" class="text-xs text-orange-600">
+      <p v-if="current" class="mt-1 text-xs text-ios-orange">
         {{ t("settings.staffLogin.changeWarning") }}
       </p>
     </form>

@@ -183,4 +183,19 @@ describe("RegisterView", () => {
     expect(storeMocks.register).not.toHaveBeenCalled();
     expect(wrapper.text()).toContain("validation.minLength");
   });
+
+  it("puts the cursor in the first field that is wrong", async () => {
+    const wrapper = mount(RegisterView, {
+      attachTo: document.body,
+      global: { stubs: { RouterLink: true } },
+    });
+    await wrapper
+      .find('[data-testid="identifier-input"]')
+      .setValue("hock@example.com");
+    await wrapper.find("form").trigger("submit");
+    await flushPromises();
+
+    expect(document.activeElement?.id).toBe("displayName");
+    wrapper.unmount();
+  });
 });

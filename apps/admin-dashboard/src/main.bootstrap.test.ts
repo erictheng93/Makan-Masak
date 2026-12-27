@@ -20,13 +20,17 @@ const ROUTER = { __marker: "router" };
 
 vi.mock("./router", () => ({ router: ROUTER }));
 vi.mock("./App.vue", () => ({ default: {} }));
-vi.mock("@/components/ErrorDisplay.vue", () => ({ default: {} }));
 vi.mock("vue-toastification", () => ({ default: { __marker: "toast" } }));
 vi.mock("vue-toastification/dist/index.css", () => ({}));
 vi.mock("./assets/css/main.css", () => ({}));
 
 vi.mock("./i18n", () => ({
   initI18n: vi.fn(async () => void events.push("i18n")),
+}));
+
+// It builds a ref, which the "vue" mock below does not have.
+vi.mock("@makanmasak/shared/composables/useTheme", () => ({
+  initTheme: vi.fn(),
 }));
 
 vi.mock("@/utils/errorHandler", () => ({

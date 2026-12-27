@@ -1,317 +1,195 @@
 <template>
-  <div
-    class="ui-page min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8"
+  <AuthShell
+    :title="isSetup ? t('auth.setupTitle') : t('pages.resetPassword')"
+    :subtitle="isSetup ? t('auth.setupSubtitle') : undefined"
   >
-    <div class="max-w-md w-full space-y-8">
-      <!-- Header -->
-      <div class="text-center">
-        <div
-          class="mx-auto w-16 h-16 bg-primary-600 rounded-xl flex items-center justify-center mb-4"
-        >
-          <span class="text-white font-bold text-2xl">M</span>
-        </div>
-        <p class="text-sm font-semibold text-primary-700">MakanMasak</p>
-        <h1 class="ui-page-heading mt-3 text-2xl font-bold text-ios-text">
-          {{ isSetup ? t("auth.setupTitle") : t("pages.resetPassword") }}
-        </h1>
-        <p class="mt-2 text-sm text-gray-600">
-          {{
-            isSetup ? t("auth.setupSubtitle") : t("auth.resetPasswordSubtitle")
-          }}
-        </p>
-      </div>
-
-      <!-- Verifying Token -->
+    <div class="ui-panel p-4 sm:p-6">
       <div
         v-if="verifying"
         role="status"
         :aria-label="t('auth.verifyingLink')"
-        class="mt-8 space-y-6"
+        class="space-y-3"
       >
-        <div class="bg-blue-50 border border-blue-200 rounded-lg p-6">
-          <div class="flex items-center justify-center">
-            <div
-              class="animate-spin rounded-full h-8 w-8 border-4 border-blue-600 border-t-transparent"
-            />
-            <p class="ml-3 text-sm text-blue-800">
-              {{ t("auth.verifyingLink") }}
-            </p>
-          </div>
-        </div>
+        <div v-for="n in 3" :key="n" class="ui-skeleton h-11" />
       </div>
 
-      <!-- Token Error -->
       <div
         v-else-if="tokenError"
         role="alert"
         aria-labelledby="password-reset-invalid"
-        class="mt-8 space-y-6"
+        class="space-y-2 text-center text-sm"
       >
-        <div class="bg-red-50 border border-red-200 rounded-lg p-6">
-          <div class="flex items-start">
-            <div
-              class="flex-shrink-0 w-10 h-10 bg-red-100 rounded-full flex items-center justify-center"
-            >
-              <AlertCircle class="w-6 h-6 text-red-700" />
-            </div>
-            <div class="ml-4 flex-1">
-              <h3
-                id="password-reset-invalid"
-                class="text-lg font-medium text-red-900"
-              >
-                {{ t("auth.linkInvalid") }}
-              </h3>
-              <p class="mt-2 text-sm text-red-700">
-                {{ tokenError }}
-              </p>
-              <p class="mt-3 text-sm text-red-700">
-                {{ t("auth.linkInvalidMessage") }}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div class="flex flex-col sm:flex-row gap-3">
-          <router-link
-            :to="forgotPasswordTo"
-            class="flex-1 btn-primary text-center"
-          >
-            {{ t("auth.resendResetEmail") }}
-          </router-link>
-          <router-link
-            :to="loginTo"
-            class="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 text-center"
-          >
-            {{ t("auth.returnToLogin") }}
-          </router-link>
-        </div>
+        <p id="password-reset-invalid" class="text-base font-semibold">
+          {{ tokenError }}
+        </p>
+        <router-link :to="forgotPasswordTo" class="btn-primary mt-2 w-full">
+          {{ t("auth.resendResetEmail") }}
+        </router-link>
+        <router-link :to="loginTo" class="ui-link inline-block pt-2">
+          {{ t("auth.returnToLogin") }}
+        </router-link>
       </div>
 
-      <!-- Success State -->
       <div
         v-else-if="success"
         role="status"
         aria-labelledby="password-reset-success"
-        class="mt-8 space-y-6"
+        class="space-y-2 text-center text-sm"
       >
-        <div class="bg-green-50 border border-green-200 rounded-lg p-6">
-          <div class="flex items-start">
-            <div
-              class="flex-shrink-0 w-10 h-10 bg-green-100 rounded-full flex items-center justify-center"
-            >
-              <CheckCircle class="w-6 h-6 text-green-700" />
-            </div>
-            <div class="ml-4 flex-1">
-              <h3
-                id="password-reset-success"
-                class="text-lg font-medium text-green-900"
-              >
-                {{ isSetup ? t("auth.setupSuccess") : t("auth.resetSuccess") }}
-              </h3>
-              <p class="mt-2 text-sm text-green-700">
-                {{
-                  isSetup
-                    ? t("auth.setupSuccessMessage")
-                    : t("auth.resetSuccessMessage")
-                }}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div class="text-center">
-          <router-link :to="loginTo" class="w-full btn-primary inline-block">
-            {{ t("auth.goToLogin") }}
-          </router-link>
-        </div>
-      </div>
-
-      <!-- Reset Password Form -->
-      <form v-else class="mt-8 space-y-6" @submit.prevent="handleSubmit">
-        <!-- User Info -->
-        <div
-          v-if="maskedEmail"
-          class="bg-gray-50 rounded-lg p-4 border border-gray-200"
-        >
-          <div class="flex items-center">
-            <div
-              class="flex-shrink-0 w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center"
-            >
-              <User class="w-5 h-5 text-gray-600" />
-            </div>
-            <div class="ml-3">
-              <p class="text-xs text-gray-500">
-                {{ isSetup ? t("auth.setupAccount") : t("auth.resetAccount") }}
-              </p>
-              <p class="text-sm font-medium text-gray-900">{{ maskedEmail }}</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="space-y-4">
-          <!-- New Password -->
-          <div>
-            <label for="new-password" class="form-label">{{
-              t("auth.newPassword")
-            }}</label>
-            <div class="relative">
-              <input
-                id="new-password"
-                v-model="form.newPassword"
-                :type="showPassword ? 'text' : 'password'"
-                required
-                autocomplete="new-password"
-                class="form-input pr-10"
-                :class="{ 'border-red-500': errors.newPassword }"
-                :placeholder="t('auth.newPasswordPlaceholder')"
-                :disabled="isLoading"
-              />
-              <button
-                :aria-label="
-                  showPassword ? t('a11y.hidePassword') : t('a11y.showPassword')
-                "
-                type="button"
-                class="absolute inset-y-0 right-0 pr-3 flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
-                tabindex="-1"
-                @click="showPassword = !showPassword"
-              >
-                <Eye v-if="showPassword" class="w-4 h-4 text-gray-400" />
-                <EyeOff v-else class="w-4 h-4 text-gray-400" />
-              </button>
-            </div>
-            <p v-if="errors.newPassword" class="mt-1 text-sm text-red-700">
-              {{ errors.newPassword }}
-            </p>
-
-            <!-- Password Strength Indicator -->
-            <div v-if="form.newPassword" class="mt-2">
-              <div class="ui-toolbar flex items-center justify-between mb-1">
-                <span class="text-xs text-gray-600">{{
-                  t("auth.passwordStrength")
-                }}</span>
-                <span
-                  class="text-xs font-medium"
-                  :class="passwordStrengthTextColor"
-                >
-                  {{ passwordStrengthText }}
-                </span>
-              </div>
-              <div class="w-full bg-gray-200 rounded-full h-2">
-                <div
-                  class="h-2 rounded-full transition-all duration-300"
-                  :class="passwordStrengthColor"
-                  :style="{ width: `${(passwordStrength / 5) * 100}%` }"
-                />
-              </div>
-            </div>
-
-            <!-- Shown before typing, so the rule is known up front. After a
-                 rejected submit, whatever is still missing turns red. -->
-            <ul class="mt-2 space-y-1">
-              <li
-                v-for="req in visibleRequirements"
-                :key="req.key"
-                class="text-xs flex items-center"
-                :data-requirement="req.key"
-                :data-status="req.met ? 'met' : 'missing'"
-                :class="
-                  req.met
-                    ? 'text-green-700'
-                    : submitAttempted
-                      ? 'text-red-700'
-                      : 'text-gray-500'
-                "
-              >
-                <Check v-if="req.met" class="w-3 h-3 mr-1" />
-                <X v-else class="w-3 h-3 mr-1" />
-                {{ req.label }}
-              </li>
-            </ul>
-          </div>
-
-          <!-- Confirm Password -->
-          <div>
-            <label for="confirm-password" class="form-label">{{
-              t("auth.confirmPassword")
-            }}</label>
-            <div class="relative">
-              <input
-                id="confirm-password"
-                v-model="form.confirmPassword"
-                :type="showConfirmPassword ? 'text' : 'password'"
-                required
-                autocomplete="new-password"
-                class="form-input pr-10"
-                :class="{ 'border-red-500': errors.confirmPassword }"
-                :placeholder="t('auth.confirmPasswordPlaceholder')"
-                :disabled="isLoading"
-              />
-              <button
-                :aria-label="
-                  showConfirmPassword
-                    ? t('a11y.hidePassword')
-                    : t('a11y.showPassword')
-                "
-                type="button"
-                class="absolute inset-y-0 right-0 pr-3 flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
-                tabindex="-1"
-                @click="showConfirmPassword = !showConfirmPassword"
-              >
-                <Eye v-if="showConfirmPassword" class="w-4 h-4 text-gray-400" />
-                <EyeOff v-else class="w-4 h-4 text-gray-400" />
-              </button>
-            </div>
-            <p v-if="errors.confirmPassword" class="mt-1 text-sm text-red-700">
-              {{ errors.confirmPassword }}
-            </p>
-          </div>
-        </div>
-
-        <!-- Error Message -->
-        <div
-          v-if="error"
-          class="bg-red-50 border border-red-200 rounded-lg p-4"
-        >
-          <div class="flex items-center">
-            <AlertCircle class="w-5 h-5 text-red-700 mr-2" />
-            <p class="text-sm text-red-800">
-              {{ error }}
-            </p>
-          </div>
-        </div>
-
-        <!-- Submit Button -->
-        <div>
-          <button
-            type="submit"
-            :disabled="isLoading || passwordStrength < 1"
-            class="w-full btn-primary"
-            :class="{
-              'opacity-50 cursor-not-allowed':
-                isLoading || passwordStrength < 1,
-            }"
-          >
-            <span v-if="isLoading" class="flex items-center justify-center">
-              <div
-                class="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2"
-              />
-              {{ t("auth.resetting") }}
-            </span>
-            <span v-else>{{
-              isSetup ? t("auth.setupBtn") : t("auth.resetPasswordBtn")
-            }}</span>
-          </button>
-        </div>
-      </form>
-
-      <!-- Footer -->
-      <div class="text-center">
-        <p class="text-xs text-gray-500">
-          © 2026 MakanMasak. All rights reserved.
+        <h2 id="password-reset-success" class="text-base font-semibold">
+          {{ isSetup ? t("auth.setupSuccess") : t("auth.resetSuccess") }}
+        </h2>
+        <p class="text-ios-secondary">
+          {{
+            isSetup
+              ? t("auth.setupSuccessMessage")
+              : t("auth.resetSuccessMessage")
+          }}
         </p>
+        <router-link :to="loginTo" class="btn-primary mt-2 w-full">
+          {{ t("auth.goToLogin") }}
+        </router-link>
       </div>
+
+      <form v-else class="space-y-4" @submit.prevent="handleSubmit">
+        <p v-if="maskedEmail" class="text-sm text-ios-secondary">
+          {{ isSetup ? t("auth.setupAccount") : t("auth.resetAccount") }}
+          <span class="block break-all font-semibold text-ios-text">
+            {{ maskedEmail }}
+          </span>
+        </p>
+
+        <div>
+          <label for="new-password" class="label">{{
+            t("auth.newPassword")
+          }}</label>
+          <div class="relative">
+            <input
+              id="new-password"
+              v-model="form.newPassword"
+              :type="showPassword ? 'text' : 'password'"
+              required
+              autocomplete="new-password"
+              class="w-full pr-12"
+              :aria-invalid="!!errors.newPassword"
+              :aria-describedby="
+                errors.newPassword
+                  ? 'new-password-error password-rules'
+                  : 'password-rules'
+              "
+              :disabled="isLoading"
+            />
+            <button
+              type="button"
+              class="btn-ghost btn-icon absolute inset-y-0 right-0"
+              :aria-label="
+                showPassword ? t('a11y.hidePassword') : t('a11y.showPassword')
+              "
+              @click="showPassword = !showPassword"
+            >
+              <Eye v-if="showPassword" class="h-4 w-4" aria-hidden="true" />
+              <EyeOff v-else class="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+          <p
+            v-if="errors.newPassword"
+            id="new-password-error"
+            class="ui-field-error"
+          >
+            {{ errors.newPassword }}
+          </p>
+
+          <!-- Shown before typing, so the rule is known up front. After a
+               rejected submit, whatever is still missing turns red. -->
+          <ul id="password-rules" class="mt-2 space-y-1">
+            <li
+              v-for="req in visibleRequirements"
+              :key="req.key"
+              class="flex items-center gap-2 text-xs"
+              :data-requirement="req.key"
+              :data-status="req.met ? 'met' : 'missing'"
+              :class="
+                req.met
+                  ? 'text-ios-green'
+                  : submitAttempted
+                    ? 'text-ios-red'
+                    : 'text-ios-secondary'
+              "
+            >
+              <Check
+                v-if="req.met"
+                class="h-4 w-4 shrink-0"
+                aria-hidden="true"
+              />
+              <Circle v-else class="h-4 w-4 shrink-0" aria-hidden="true" />
+              {{ req.label }}
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <label for="confirm-password" class="label">{{
+            t("auth.confirmPassword")
+          }}</label>
+          <div class="relative">
+            <input
+              id="confirm-password"
+              v-model="form.confirmPassword"
+              :type="showConfirmPassword ? 'text' : 'password'"
+              required
+              autocomplete="new-password"
+              class="w-full pr-12"
+              :aria-invalid="!!errors.confirmPassword"
+              :aria-describedby="
+                errors.confirmPassword ? 'confirm-password-error' : undefined
+              "
+              :disabled="isLoading"
+            />
+            <button
+              type="button"
+              class="btn-ghost btn-icon absolute inset-y-0 right-0"
+              :aria-label="
+                showConfirmPassword
+                  ? t('a11y.hidePassword')
+                  : t('a11y.showPassword')
+              "
+              @click="showConfirmPassword = !showConfirmPassword"
+            >
+              <Eye
+                v-if="showConfirmPassword"
+                class="h-4 w-4"
+                aria-hidden="true"
+              />
+              <EyeOff v-else class="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+          <p
+            v-if="errors.confirmPassword"
+            id="confirm-password-error"
+            class="ui-field-error"
+          >
+            {{ errors.confirmPassword }}
+          </p>
+        </div>
+
+        <p v-if="error" role="alert" class="ui-field-error">{{ error }}</p>
+
+        <button
+          type="submit"
+          :disabled="isLoading || !hasMetRequirement"
+          class="btn-primary w-full"
+        >
+          {{
+            isLoading
+              ? t("auth.resetting")
+              : isSetup
+                ? t("auth.setupBtn")
+                : t("auth.resetPasswordBtn")
+          }}
+        </button>
+      </form>
     </div>
-  </div>
+  </AuthShell>
 </template>
 
 <script setup lang="ts">
@@ -325,15 +203,8 @@ import {
   parseShopSlug,
 } from "@/utils/loginShop";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
-import {
-  Eye,
-  EyeOff,
-  AlertCircle,
-  CheckCircle,
-  User,
-  Check,
-  X,
-} from "lucide-vue-next";
+import { Eye, EyeOff, Check, Circle } from "lucide-vue-next";
+import AuthShell from "@/components/auth/AuthShell.vue";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -447,39 +318,10 @@ const missingRequirements = computed(() =>
   passwordRequirements.value.filter((req) => !req.met),
 );
 
-// Counts the five listed conditions, so "Very Strong" means the API accepts it.
-const passwordStrength = computed(
-  () =>
-    passwordRequirements.value.filter((req) => req.met && !req.onlyWhenMissing)
-      .length,
+// The button stays off until at least one of the listed conditions is met.
+const hasMetRequirement = computed(() =>
+  passwordRequirements.value.some((req) => req.met && !req.onlyWhenMissing),
 );
-
-const passwordStrengthText = computed(() => {
-  const strength = passwordStrength.value;
-  if (strength <= 1) return t("auth.strengthWeak");
-  if (strength <= 2) return t("auth.strengthMedium");
-  if (strength <= 3) return t("auth.strengthGood");
-  if (strength <= 4) return t("auth.strengthStrong");
-  return t("auth.strengthVeryStrong");
-});
-
-const passwordStrengthColor = computed(() => {
-  const strength = passwordStrength.value;
-  if (strength <= 1) return "bg-red-500";
-  if (strength <= 2) return "bg-orange-500";
-  if (strength <= 3) return "bg-yellow-500";
-  if (strength <= 4) return "bg-blue-500";
-  return "bg-green-500";
-});
-
-const passwordStrengthTextColor = computed(() => {
-  const strength = passwordStrength.value;
-  if (strength <= 1) return "text-red-700";
-  if (strength <= 2) return "text-orange-700";
-  if (strength <= 3) return "text-yellow-700";
-  if (strength <= 4) return "text-blue-700";
-  return "text-green-700";
-});
 
 const verifyToken = async () => {
   try {
@@ -502,8 +344,12 @@ const verifyToken = async () => {
         { response: { status: response.status, data } },
         t,
         {
-          codeKeys: passwordResetCodeKeys,
-          fallbackKey: "auth.tokenInvalid",
+          // Here a validation error is about the token, not a password.
+          codeKeys: {
+            ...passwordResetCodeKeys,
+            VALIDATION_ERROR: "auth.resetTokenInvalid",
+          },
+          fallbackKey: "auth.resetTokenInvalid",
         },
       ).message;
     }

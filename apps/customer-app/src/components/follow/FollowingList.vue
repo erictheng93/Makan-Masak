@@ -1,11 +1,8 @@
 <template>
-  <section
-    data-testid="following-section"
-    class="rounded-2xl bg-ios-card p-6 shadow-ios-card"
-  >
-    <h3 class="text-lg font-semibold text-ios-text">
+  <section data-testid="following-section" class="ui-panel p-4">
+    <h2 class="text-base font-semibold">
       {{ t("follow.sectionTitle") }}
-    </h3>
+    </h2>
     <p class="mt-1 text-sm text-ios-secondary">{{ t("follow.sectionHint") }}</p>
 
     <p
@@ -18,7 +15,7 @@
     <p
       v-else-if="loadFailed"
       data-testid="following-load-error"
-      class="mt-4 text-sm text-ios-red-deep"
+      class="mt-4 text-sm text-ios-red"
     >
       {{ t("follow.loadFailed") }}
     </p>
@@ -31,20 +28,20 @@
     </p>
     <div v-else class="mt-4 space-y-5">
       <div v-if="followedMarkets.length">
-        <h4 class="text-sm font-semibold text-ios-secondary">
+        <h3 class="text-sm text-ios-secondary">
           {{ t("follow.marketsHeading") }}
-        </h4>
-        <ul class="mt-2 space-y-2">
+        </h3>
+        <ul class="divide-y divide-ios-separator">
           <li
             v-for="row in followedMarkets"
             :key="row.targetId"
             :data-testid="`following-market-${row.targetId}`"
-            class="flex items-center justify-between gap-3 rounded-2xl bg-ios-bg px-4 py-3"
+            class="flex min-h-14 items-center justify-between gap-3 py-1"
           >
             <RouterLink
               v-if="marketOf(row.targetId)"
               :to="`/markets/${marketOf(row.targetId)?.slug}`"
-              class="min-w-0 flex-1 truncate text-sm font-medium text-ios-blue"
+              class="ui-link min-w-0 flex-1 truncate"
             >
               {{ marketOf(row.targetId)?.name }}
             </RouterLink>
@@ -57,7 +54,7 @@
             <button
               type="button"
               :data-testid="`following-unfollow-market-${row.targetId}`"
-              class="shrink-0 rounded-full bg-ios-red-soft px-3 py-1 text-xs font-medium text-ios-red-deep transition-colors duration-200 ease-out disabled:opacity-60"
+              class="btn-ghost btn-sm -mr-3 shrink-0 !text-ios-red"
               :disabled="busyKeys.has(`market:${row.targetId}`)"
               @click="unfollowTarget('market', row.targetId)"
             >
@@ -68,20 +65,20 @@
       </div>
 
       <div v-if="followedRestaurants.length">
-        <h4 class="text-sm font-semibold text-ios-secondary">
+        <h3 class="text-sm text-ios-secondary">
           {{ t("follow.restaurantsHeading") }}
-        </h4>
-        <ul class="mt-2 space-y-2">
+        </h3>
+        <ul class="divide-y divide-ios-separator">
           <li
             v-for="row in followedRestaurants"
             :key="row.targetId"
             :data-testid="`following-restaurant-${row.targetId}`"
-            class="flex items-center justify-between gap-3 rounded-2xl bg-ios-bg px-4 py-3"
+            class="flex min-h-14 items-center justify-between gap-3 py-1"
           >
             <RouterLink
               v-if="restaurantNames[row.targetId]"
               :to="`/restaurant/${row.targetId}/shop/order-type`"
-              class="min-w-0 flex-1 truncate text-sm font-medium text-ios-blue"
+              class="ui-link min-w-0 flex-1 truncate"
             >
               {{ restaurantNames[row.targetId] }}
             </RouterLink>
@@ -94,7 +91,7 @@
             <button
               type="button"
               :data-testid="`following-unfollow-restaurant-${row.targetId}`"
-              class="shrink-0 rounded-full bg-ios-red-soft px-3 py-1 text-xs font-medium text-ios-red-deep transition-colors duration-200 ease-out disabled:opacity-60"
+              class="btn-ghost btn-sm -mr-3 shrink-0 !text-ios-red"
               :disabled="busyKeys.has(`restaurant:${row.targetId}`)"
               @click="unfollowTarget('restaurant', row.targetId)"
             >
@@ -108,7 +105,7 @@
     <p
       v-if="actionFailed"
       data-testid="following-action-error"
-      class="mt-4 text-sm text-ios-red-deep"
+      class="mt-4 text-sm text-ios-red"
     >
       {{ t("follow.unfollowFailed") }}
     </p>

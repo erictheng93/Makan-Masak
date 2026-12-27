@@ -1,20 +1,14 @@
 <template>
-  <section
-    class="rounded-2xl bg-white p-6 shadow-[0_2px_8px_rgba(0,0,0,0.06)]"
-    data-testid="change-password-card"
-  >
-    <h3 class="text-lg font-semibold text-ios-text mb-1">
+  <section class="ui-panel p-4 sm:p-6" data-testid="change-password-card">
+    <h2 class="text-base font-semibold">
       {{ t("settings.security.changePassword.title") }}
-    </h3>
-    <p class="text-sm text-ios-text/60 mb-4">
+    </h2>
+    <p class="mb-4 mt-1 text-sm text-ios-secondary">
       {{ t("settings.security.changePassword.description") }}
     </p>
-    <form class="space-y-4 max-w-md" @submit.prevent="submit">
+    <form class="max-w-md space-y-4" @submit.prevent="submit">
       <div>
-        <label
-          for="change-password-current"
-          class="block text-sm font-medium text-ios-text/70 mb-1"
-        >
+        <label for="change-password-current" class="label">
           {{ t("settings.security.changePassword.current") }}
         </label>
         <input
@@ -24,14 +18,11 @@
           type="password"
           autocomplete="current-password"
           required
-          class="w-full px-3.5 py-2.5 bg-ios-bg border-none rounded-xl text-ios-text focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:bg-white transition-all"
+          class="w-full"
         />
       </div>
       <div>
-        <label
-          for="change-password-new"
-          class="block text-sm font-medium text-ios-text/70 mb-1"
-        >
+        <label for="change-password-new" class="label">
           {{ t("settings.security.changePassword.new") }}
         </label>
         <input
@@ -41,17 +32,14 @@
           type="password"
           autocomplete="new-password"
           required
-          class="w-full px-3.5 py-2.5 bg-ios-bg border-none rounded-xl text-ios-text focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:bg-white transition-all"
+          class="w-full"
         />
-        <p class="mt-1 text-xs text-ios-text/50">
+        <p class="mt-1 text-xs text-ios-secondary">
           {{ t("accountManagement.passwordStrength") }}
         </p>
       </div>
       <div>
-        <label
-          for="change-password-confirm"
-          class="block text-sm font-medium text-ios-text/70 mb-1"
-        >
+        <label for="change-password-confirm" class="label">
           {{ t("settings.security.changePassword.confirm") }}
         </label>
         <input
@@ -61,7 +49,7 @@
           type="password"
           autocomplete="new-password"
           required
-          class="w-full px-3.5 py-2.5 bg-ios-bg border-none rounded-xl text-ios-text focus:shadow-[0_0_0_2px_rgba(0,122,255,0.25)] focus:bg-white transition-all"
+          class="w-full"
         />
       </div>
       <p
@@ -76,9 +64,13 @@
         type="submit"
         data-testid="change-password-submit"
         :disabled="saving"
-        class="px-5 py-2 rounded-full text-[13px] font-semibold bg-ios-blue text-white hover:opacity-90 transition-opacity disabled:opacity-50"
+        class="btn-primary"
       >
-        {{ t("settings.security.changePassword.submit") }}
+        {{
+          saving
+            ? t("settings.qrcode.saving")
+            : t("settings.security.changePassword.submit")
+        }}
       </button>
     </form>
   </section>

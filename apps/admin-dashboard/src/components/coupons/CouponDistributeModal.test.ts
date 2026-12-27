@@ -53,6 +53,14 @@ const coupon: Coupon = {
   createdAt: "2026-01-01T00:00:00.000Z",
 };
 
+// AppDialog teleports to <body>.
+function mountModal() {
+  return mount(CouponDistributeModal, {
+    props: { coupon },
+    global: { stubs: { teleport: true } },
+  });
+}
+
 describe("CouponDistributeModal", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -63,7 +71,7 @@ describe("CouponDistributeModal", () => {
   });
 
   it("shows the empty state when the coupon has never been distributed", async () => {
-    const wrapper = mount(CouponDistributeModal, { props: { coupon } });
+    const wrapper = mountModal();
     await flushPromises();
 
     expect(api.get).toHaveBeenCalledWith("/coupons/7/distributions");
@@ -87,7 +95,7 @@ describe("CouponDistributeModal", () => {
         },
       ]),
     );
-    const wrapper = mount(CouponDistributeModal, { props: { coupon } });
+    const wrapper = mountModal();
     await flushPromises();
 
     const rows = wrapper.findAll('[data-testid="distribute-history"] tbody tr');
@@ -97,7 +105,7 @@ describe("CouponDistributeModal", () => {
   });
 
   it("will not submit a specific-customer batch with no customers listed", async () => {
-    const wrapper = mount(CouponDistributeModal, { props: { coupon } });
+    const wrapper = mountModal();
     await flushPromises();
 
     await wrapper
@@ -106,17 +114,17 @@ describe("CouponDistributeModal", () => {
     const submit = wrapper.get('[data-testid="distribute-submit"]');
     expect(submit.attributes("disabled")).toBeDefined();
 
-    await submit.trigger("click");
+    await wrapper.get("form").trigger("submit");
     expect(api.post).not.toHaveBeenCalled();
   });
 
   it("sends the criteria the chosen audience needs and reports the counts", async () => {
-    const wrapper = mount(CouponDistributeModal, { props: { coupon } });
+    const wrapper = mountModal();
     await flushPromises();
 
     await wrapper.get('[data-testid="distribute-target-type"]').setValue("vip");
     await wrapper.get('[data-testid="distribute-min-orders"]').setValue("3");
-    await wrapper.get('[data-testid="distribute-submit"]').trigger("click");
+    await wrapper.get("form").trigger("submit");
     await flushPromises();
 
     expect(api.post).toHaveBeenCalledWith(
@@ -139,9 +147,9 @@ describe("CouponDistributeModal", () => {
     );
     vi.mocked(api.post).mockRejectedValue(new Error("400"));
 
-    const wrapper = mount(CouponDistributeModal, { props: { coupon } });
+    const wrapper = mountModal();
     await flushPromises();
-    await wrapper.get('[data-testid="distribute-submit"]').trigger("click");
+    await wrapper.get("form").trigger("submit");
     await flushPromises();
 
     expect(toast.error).toHaveBeenCalledWith(

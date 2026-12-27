@@ -1,7 +1,13 @@
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
-import { z } from "zod";
-import { SelectedCustomizationsSchema } from "./customizations-schema";
+import * as z from "zod/mini";
+import { CartItemSchema } from "./customizations-schema";
+import {
+  cartLineId,
+  cartUnitPrice,
+  freeLineId,
+  sameLine,
+} from "@/utils/cart-line";
 import type {
   MenuItem,
   SelectedCustomizations,
@@ -9,33 +15,12 @@ import type {
 } from "@makanmasak/shared-types";
 
 // Zod schemas for localStorage validation (XSS prevention)
-// Using passthrough() to allow additional fields while validating critical ones
-const MenuItemSchema = z
-  .object({
-    id: z.number().int().positive(),
-    name: z.string().min(1).max(200),
-    price: z.number().min(0),
-  })
-  .loose(); // Allow additional MenuItem fields
-
-const CartItemSchema = z
-  .object({
-    id: z.string().min(1).max(500),
-    menuItem: MenuItemSchema,
-    quantity: z.number().int().min(1).max(100),
-    customizations: SelectedCustomizationsSchema,
-    notes: z.string().max(500).optional(),
-    price: z.number().min(0),
-    totalPrice: z.number().min(0),
-  })
-  .loose(); // Allow additional CartItem fields
-
 const CartDataSchema = z.object({
-  items: z.array(CartItemSchema).max(100),
-  restaurantId: z.string().min(1),
-  tableId: z.number().int().positive(),
-  seatId: z.number().int().positive().optional(),
-  timestamp: z.number().int().positive(),
+  items: z.array(CartItemSchema).check(z.maxLength(100)),
+  restaurantId: z.string().check(z.minLength(1)),
+  tableId: z.int().check(z.positive()),
+  seatId: z.optional(z.int().check(z.positive())),
+  timestamp: z.int().check(z.positive()),
 });
 
 export const useCartStore = defineStore("cart", () => {
@@ -94,21 +79,25 @@ export const useCartStore = defineStore("cart", () => {
     notes?: string,
   ) => {
     // 計算客製化後的價格
-    const unitPrice = calculatePrice(menuItem, customizations);
-
-    // 生成唯一ID（基於菜品ID + 客製化選項）
-    const id = generateCartItemId(menuItem.id, customizations, notes);
+    const unitPrice = cartUnitPrice(menuItem, customizations);
 
     // 檢查是否已存在相同配置的項目
-    const existingItem = getItemById(id);
+    const existingItem = sameLine(items.value, {
+      menuItem,
+      customizations,
+      notes,
+    });
 
     if (existingItem) {
       // 更新數量
-      updateQuantity(id, existingItem.quantity + quantity);
+      updateQuantity(existingItem.id, existingItem.quantity + quantity);
     } else {
       // 新增項目
       const cartItem: CartItem = {
-        id,
+        id: freeLineId(
+          items.value,
+          cartLineId(menuItem.id, customizations, notes),
+        ),
         menuItem,
         quantity,
         customizations,
@@ -144,6 +133,18 @@ export const useCartStore = defineStore("cart", () => {
     }
   };
 
+  /** Undo of removeItem: the same line, back where it was. */
+  const restoreItem = (line: CartItem, index: number) => {
+    const again = sameLine(items.value, line);
+    if (again) {
+      updateQuantity(again.id, Math.min(99, again.quantity + line.quantity));
+      return;
+    }
+    const id = freeLineId(items.value, line.id);
+    items.value.splice(index, 0, { ...line, id });
+    saveCart();
+  };
+
   const clearCart = () => {
     const storageKey = getCartStorageKey();
     items.value = [];
@@ -162,70 +163,6 @@ export const useCartStore = defineStore("cart", () => {
   };
 
   // Helper functions
-  const calculatePrice = (
-    menuItem: MenuItem,
-    customizations?: SelectedCustomizations,
-  ): number => {
-    let price = menuItem.price;
-
-    if (!customizations) return price;
-
-    // 計算尺寸價格調整
-    if (customizations.size) {
-      price += customizations.size.priceAdjustment || 0;
-    }
-
-    // 計算客製化選項價格
-    if (customizations.options && customizations.options.length > 0) {
-      for (const option of customizations.options) {
-        price += option.priceAdjustment || 0;
-      }
-    }
-
-    // 計算加購項目價格
-    if (customizations.addOns && customizations.addOns.length > 0) {
-      for (const addOn of customizations.addOns) {
-        price += addOn.unitPrice;
-      }
-    }
-
-    return Math.max(0, price); // 確保價格不為負數
-  };
-
-  const generateCartItemId = (
-    menuItemId: number,
-    customizations?: SelectedCustomizations,
-    notes?: string,
-  ): string => {
-    const parts = [menuItemId.toString()];
-
-    if (customizations) {
-      if (customizations.size) parts.push(`size:${customizations.size.id}`);
-
-      if (customizations.options && customizations.options.length > 0) {
-        const optionIds = customizations.options
-          .map((opt) => opt.id)
-          .sort()
-          .join(",");
-        parts.push(`options:${optionIds}`);
-      }
-
-      if (customizations.addOns && customizations.addOns.length > 0) {
-        const addonIds = customizations.addOns
-          .map((addon) => addon.id)
-          .sort()
-          .join(",");
-        parts.push(`addons:${addonIds}`);
-      }
-    }
-
-    if (notes?.trim()) {
-      parts.push(`notes:${notes.trim()}`);
-    }
-
-    return parts.join("|");
-  };
-
   const getCartStorageKey = () => {
     const baseKey = `makanmakan_cart_${restaurantId.value}_${tableId.value}`;
     return seatId.value ? `${baseKey}_seat_${seatId.value}` : baseKey;
@@ -305,6 +242,7 @@ export const useCartStore = defineStore("cart", () => {
     addItem,
     updateQuantity,
     removeItem,
+    restoreItem,
     clearCart,
     updateItemNotes,
   };

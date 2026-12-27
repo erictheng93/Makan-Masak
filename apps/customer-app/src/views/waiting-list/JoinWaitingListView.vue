@@ -1,125 +1,137 @@
 <template>
-  <div class="customer-shell min-h-screen bg-ios-bg text-ios-text">
-    <main class="max-w-md mx-auto px-4 py-8 space-y-5">
-      <section class="bg-white rounded-2xl shadow-card p-6 animate-slide-up">
-        <div class="flex items-center gap-3 mb-6">
-          <div
-            class="w-11 h-11 rounded-full bg-ios-blue/10 flex items-center justify-center text-ios-blue"
-          >
-            <QueueListIcon class="w-6 h-6" />
-          </div>
-          <div>
-            <h1 class="text-2xl font-semibold text-ios-text">
-              {{ t("waitingList.join.title") }}
-            </h1>
-            <p class="text-sm text-ios-secondary">
-              {{ t("waitingList.join.subtitle") }}
-            </p>
-          </div>
-        </div>
+  <div class="customer-shell min-h-screen bg-ios-bg">
+    <AppBar
+      :title="t('waitingList.join.title')"
+      :subtitle="shop?.name"
+      @back="goToShop"
+    />
 
-        <ModuleUnavailable
-          v-if="moduleUnavailable"
-          :message="t(moduleUnavailableI18nKey('waitingList'))"
+    <main class="mx-auto w-full max-w-md space-y-6 px-4 py-6">
+      <ModuleUnavailable
+        v-if="moduleUnavailable"
+        :message="t(moduleUnavailableI18nKey('waitingList'))"
+      />
+
+      <template v-else>
+        <div
+          v-if="isLoadingQueue"
+          class="ui-skeleton h-20"
+          aria-hidden="true"
         />
         <section
           v-else-if="queueStatus || waitEstimate"
           data-testid="queue-summary"
-          class="bg-ios-bg rounded-2xl p-5 grid grid-cols-2 gap-4 animate-slide-up"
+          class="px-1"
+          aria-live="polite"
         >
-          <div>
-            <p class="text-xs text-ios-secondary">
-              {{ t("waitingList.join.nowWaiting") }}
-            </p>
-            <p class="mt-1 text-2xl font-semibold text-ios-text">
-              {{ queueStatus?.totalWaiting ?? "-" }}
-            </p>
-          </div>
-          <div>
-            <p class="text-xs text-ios-secondary">
-              {{ t("waitingList.join.estimatedWait") }}
-            </p>
-            <p class="mt-1 text-2xl font-semibold text-ios-text">
-              {{
-                tWithParams("waitingList.minutesShort", {
-                  minutes:
-                    waitEstimate?.estimatedWaitMinutes ??
-                    queueStatus?.averageWaitMinutes ??
-                    "-",
-                })
-              }}
-            </p>
-          </div>
+          <p v-if="queueStatus" class="text-3xl font-semibold tabular-nums">
+            {{
+              tWithParams("waitingList.join.partiesWaiting", {
+                count: queueStatus.totalWaiting,
+              })
+            }}
+          </p>
+          <p
+            v-if="estimateMinutes != null"
+            class="mt-1 text-xl text-ios-secondary tabular-nums"
+          >
+            {{
+              tWithParams("waitingList.join.waitAbout", {
+                minutes: estimateMinutes,
+              })
+            }}
+          </p>
         </section>
+
         <form
-          v-if="!moduleUnavailable"
-          class="space-y-4"
+          class="ui-panel space-y-4 p-4 sm:p-6"
+          novalidate
           @submit.prevent="handleJoin"
         >
-          <label class="block">
-            <span class="text-sm font-medium text-ios-text">{{
-              t("waitingList.form.name")
-            }}</span>
-            <input
-              v-model.trim="customerName"
-              data-testid="customer-name-input"
-              class="mt-2 w-full rounded-2xl border-0 bg-ios-bg px-4 py-3 text-ios-text placeholder:text-ios-tertiary focus:ring-2 focus:ring-ios-blue transition-shadow duration-200 ease-out"
-              autocomplete="name"
-              :placeholder="t('waitingList.form.namePlaceholder')"
-              required
-            />
-          </label>
+          <FormField
+            id="wait-name"
+            v-model="customerName"
+            data-testid="customer-name-input"
+            :label="t('waitingList.form.name')"
+            :error="nameError"
+            autocomplete="name"
+            required
+          />
+          <FormField
+            id="wait-phone"
+            v-model="customerPhone"
+            data-testid="customer-phone-input"
+            :label="t('waitingList.form.phone')"
+            :error="phoneError"
+            type="tel"
+            autocomplete="tel"
+            :placeholder="t('waitingList.form.phonePlaceholder')"
+            required
+          />
 
-          <label class="block">
-            <span class="text-sm font-medium text-ios-text">{{
-              t("waitingList.form.phone")
-            }}</span>
-            <input
-              v-model.trim="customerPhone"
-              data-testid="customer-phone-input"
-              class="mt-2 w-full rounded-2xl border-0 bg-ios-bg px-4 py-3 text-ios-text placeholder:text-ios-tertiary focus:ring-2 focus:ring-ios-blue transition-shadow duration-200 ease-out"
-              inputmode="tel"
-              autocomplete="tel"
-              :placeholder="t('waitingList.form.phonePlaceholder')"
-              required
-            />
-          </label>
+          <fieldset>
+            <legend class="label">{{ t("waitingList.form.partySize") }}</legend>
+            <div class="grid grid-cols-4 gap-2">
+              <button
+                v-for="size in partySizes"
+                :key="size"
+                type="button"
+                class="btn-secondary tabular-nums"
+                :data-testid="`party-size-${size}`"
+                :aria-pressed="partySize === size"
+                :aria-label="
+                  tWithParams('waitingList.form.partySizeOption', { size })
+                "
+                @click="partySize = size"
+              >
+                {{ size }}
+              </button>
+            </div>
+          </fieldset>
 
-          <label class="block">
-            <span class="text-sm font-medium text-ios-text">{{
-              t("waitingList.form.partySize")
-            }}</span>
-            <select
-              v-model.number="partySize"
-              data-testid="party-size-select"
-              class="mt-2 w-full rounded-2xl border-0 bg-ios-bg px-4 py-3 text-ios-text focus:ring-2 focus:ring-ios-blue transition-shadow duration-200 ease-out"
-            >
-              <option v-for="size in partySizes" :key="size" :value="size">
-                {{ tWithParams("waitingList.form.partySizeOption", { size }) }}
-              </option>
-            </select>
-          </label>
-
-          <label class="block">
-            <span class="text-sm font-medium text-ios-text">{{
-              t("waitingList.form.notes")
-            }}</span>
-            <textarea
-              v-model.trim="notes"
-              data-testid="notes-input"
-              class="mt-2 w-full rounded-2xl border-0 bg-ios-bg px-4 py-3 text-ios-text placeholder:text-ios-tertiary focus:ring-2 focus:ring-ios-blue transition-shadow duration-200 ease-out"
-              rows="3"
-              :placeholder="t('waitingList.form.notesPlaceholder')"
-            />
-          </label>
+          <FormField
+            v-if="showNotes"
+            id="wait-notes"
+            v-model="notes"
+            data-testid="notes-input"
+            :label="t('waitingList.form.notes')"
+            :placeholder="t('waitingList.form.notesPlaceholder')"
+            multiline
+            rows="2"
+            maxlength="500"
+          />
+          <button
+            v-else
+            type="button"
+            class="btn-ghost -ml-3"
+            data-testid="notes-toggle"
+            @click="showNotes = true"
+          >
+            <PlusIcon class="h-4 w-4" aria-hidden="true" />
+            {{ t("waitingList.form.addNotes") }}
+          </button>
 
           <p
             v-if="formMessage"
             data-testid="form-message"
-            class="text-sm text-ios-red"
+            class="ui-field-error"
+            role="alert"
           >
             {{ formMessage }}
           </p>
+
+          <button
+            data-testid="join-button"
+            class="btn-primary btn-lg w-full"
+            type="submit"
+            :disabled="isSubmitting"
+          >
+            {{
+              isSubmitting
+                ? t("waitingList.join.submitting")
+                : t("waitingList.join.submit")
+            }}
+          </button>
 
           <!-- Joining silently enrolled the customer in push. While web push is
                unlaunched that enrollment is skipped, so say so rather than let
@@ -131,54 +143,47 @@
             v-if="pushUnavailable"
             data-testid="waiting-list-push-unavailable"
             data-disabled="true"
-            class="text-sm text-ios-secondary"
+            class="text-xs text-ios-secondary"
           >
-            {{ PUSH_UNAVAILABLE_NOTE }}
+            {{ t("waitingList.join.pushUnavailable") }}
           </p>
-
-          <div class="space-y-3 pt-2">
-            <button
-              data-testid="join-button"
-              class="w-full rounded-full bg-ios-blue px-5 py-3.5 font-semibold text-white active:scale-[0.98] transition-transform duration-200 ease-out disabled:opacity-60"
-              type="submit"
-              :disabled="isSubmitting"
-            >
-              {{ t("waitingList.join.submit") }}
-            </button>
-            <button
-              data-testid="lookup-button"
-              class="w-full rounded-full bg-white px-5 py-3.5 font-semibold text-ios-blue shadow-card-sm active:scale-[0.98] transition-transform duration-200 ease-out disabled:opacity-60"
-              type="button"
-              :disabled="isSubmitting"
-              @click="handleLookup"
-            >
-              {{ t("waitingList.join.lookup") }}
-            </button>
-            <button
-              data-testid="history-button"
-              class="w-full rounded-full bg-white px-5 py-3.5 font-semibold text-ios-text shadow-card-sm active:scale-[0.98] transition-transform duration-200 ease-out disabled:opacity-60"
-              type="button"
-              :disabled="isSubmitting"
-              @click="handleHistory"
-            >
-              {{ t("waitingList.join.history") }}
-            </button>
-          </div>
         </form>
-      </section>
+
+        <div class="flex flex-col items-center">
+          <button
+            data-testid="history-button"
+            class="btn-ghost"
+            type="button"
+            @click="handleHistory"
+          >
+            {{ t("waitingList.join.history") }}
+          </button>
+          <button
+            data-testid="lookup-button"
+            class="btn-ghost"
+            type="button"
+            :disabled="isSubmitting"
+            @click="handleLookup"
+          >
+            {{ t("waitingList.join.lookup") }}
+          </button>
+        </div>
+      </template>
     </main>
   </div>
 </template>
-
 <script setup lang="ts">
+import AppBar from "@/components/AppBar.vue";
+import FormField from "@/components/FormField.vue";
 import ModuleUnavailable from "@/components/ModuleUnavailable.vue";
 import {
   isModuleNotEnabled,
   moduleUnavailableI18nKey,
 } from "@/utils/module-unavailable";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
-import { QueueListIcon } from "@heroicons/vue/24/outline";
+import { PlusIcon } from "@heroicons/vue/24/outline";
+import { useShopInfo } from "@/composables/useShopInfo";
 import { useI18n } from "@/composables/useI18n";
 import {
   isTerminalWaitingStatus,
@@ -204,20 +209,17 @@ const router = useRouter();
 const { t, tWithParams } = useI18n();
 const { isDisabled } = useFeatureAvailability();
 
-/**
- * TODO(i18n): hard-coded zh-TW because the customer-app locale files were being
- * edited in a concurrent change when this landed, and no existing key carries a
- * "not yet available" string. Move to a `waitingList.*` key with the rest.
- */
-const PUSH_UNAVAILABLE_NOTE =
-  "推播通知尚未開放，請留在本頁或用手機號碼查詢候位";
-
 const pushUnavailable = computed(() => isDisabled("customerWebPush"));
 
+const shop = useShopInfo(props.restaurantId);
 const customerName = ref("");
 const customerPhone = ref("");
 const partySize = ref(2);
 const notes = ref("");
+const showNotes = ref(false);
+const nameError = ref("");
+const phoneError = ref("");
+const isLoadingQueue = ref(true);
 const queueStatus = ref<QueueStatus | null>(null);
 const waitEstimate = ref<WaitTimeEstimateResult | null>(null);
 const formMessage = ref("");
@@ -230,7 +232,11 @@ const normalizedPhone = computed(() =>
   customerPhone.value.replace(/[-\s]/g, ""),
 );
 
-const isValidPhone = () => /^09\d{8}$/.test(normalizedPhone.value);
+const estimateMinutes = computed(
+  () =>
+    waitEstimate.value?.estimatedWaitMinutes ??
+    queueStatus.value?.averageWaitMinutes,
+);
 
 const ticketPath = (ticketId: string) =>
   `/r/${props.restaurantId}/wait-list/${ticketId}`;
@@ -270,18 +276,24 @@ const enrollWaitingListPush = async () => {
   }
 };
 
-const validatePhoneOrMessage = () => {
-  if (isValidPhone()) {
-    formMessage.value = "";
-    return true;
-  }
-
-  formMessage.value = t("waitingList.errors.invalidPhone");
+// Says what is wrong at each field and puts the cursor on the first one.
+const validate = (needsName: boolean) => {
+  formMessage.value = "";
+  nameError.value =
+    needsName && !customerName.value.trim()
+      ? t("waitingList.errors.nameRequired")
+      : "";
+  phoneError.value = /^09\d{8}$/.test(normalizedPhone.value)
+    ? ""
+    : t("waitingList.errors.invalidPhone");
+  if (!nameError.value && !phoneError.value) return true;
+  const first = nameError.value ? "wait-name" : "wait-phone";
+  void nextTick(() => document.getElementById(first)?.focus());
   return false;
 };
 
 const handleJoin = async () => {
-  if (!validatePhoneOrMessage()) {
+  if (isSubmitting.value || !validate(true)) {
     return;
   }
 
@@ -291,10 +303,10 @@ const handleJoin = async () => {
   try {
     const request: JoinWaitingListRequest = {
       restaurantId: props.restaurantId,
-      customerName: customerName.value,
+      customerName: customerName.value.trim(),
       customerPhone: normalizedPhone.value,
       partySize: partySize.value,
-      notes: notes.value || undefined,
+      notes: notes.value.trim() || undefined,
     };
     const ticket = await waitingListApi.join(request);
     // The ticket first: awaiting enrollment left a diner who had not answered
@@ -321,7 +333,7 @@ const handleJoin = async () => {
 };
 
 const handleLookup = async () => {
-  if (!validatePhoneOrMessage()) {
+  if (!validate(false)) {
     return;
   }
 
@@ -365,6 +377,13 @@ const handleLookup = async () => {
   } finally {
     isSubmitting.value = false;
   }
+};
+
+const goToShop = () => {
+  void router.push({
+    name: "ShopMenu",
+    params: { restaurantId: props.restaurantId },
+  });
 };
 
 const handleHistory = () => {
@@ -433,5 +452,6 @@ onMounted(async () => {
   if (!restored) {
     await loadQueueSnapshot();
   }
+  isLoadingQueue.value = false;
 });
 </script>

@@ -75,6 +75,14 @@ describe("Header", () => {
     ).toBe(true);
   });
 
+  it("opens the notification panel", async () => {
+    const wrapper = mountHeader();
+    await wrapper
+      .get('button[aria-label="a11y.notifications"]')
+      .trigger("click");
+    expect(wrapper.emitted("toggle-notifications")).toHaveLength(1);
+  });
+
   it.each([
     ["connected", "header.realtime.connected"],
     ["connecting", "header.realtime.connecting"],

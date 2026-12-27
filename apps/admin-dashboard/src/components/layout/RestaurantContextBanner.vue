@@ -1,18 +1,20 @@
 <template>
   <div
     v-if="authStore.isAdminRole && authStore.hasRestaurantContext"
-    class="bg-amber-500 text-amber-900 px-4 py-2 flex items-center justify-between"
+    class="mx-4 mt-2 flex items-center justify-between gap-3 rounded-2xl bg-ios-orange-soft py-1 pl-4 pr-1 text-sm font-medium text-ios-orange-deep sm:mx-6"
   >
-    <div class="flex items-center space-x-2 text-sm font-medium">
-      <Store class="w-4 h-4" />
-      <span>Currently managing: {{ authStore.selectedRestaurantName }}</span>
-    </div>
-    <button
-      class="flex items-center space-x-1 px-3 py-1 text-sm font-medium bg-amber-600 hover:bg-amber-700 text-white rounded transition-colors"
-      @click="exitRestaurant"
-    >
-      <X class="w-3 h-3" />
-      <span>Exit</span>
+    <span class="flex min-w-0 items-center gap-2">
+      <Store class="h-4 w-4 shrink-0" />
+      <span class="truncate">
+        {{
+          t("nav.managingRestaurant", {
+            name: authStore.selectedRestaurantName ?? "",
+          })
+        }}
+      </span>
+    </span>
+    <button type="button" class="btn-ghost shrink-0" @click="exitRestaurant">
+      {{ t("nav.exitRestaurant") }}
     </button>
   </div>
 </template>
@@ -20,10 +22,12 @@
 <script setup lang="ts">
 import { useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
-import { Store, X } from "lucide-vue-next";
+import { useI18n } from "@/i18n";
+import { Store } from "lucide-vue-next";
 
 const router = useRouter();
 const authStore = useAuthStore();
+const { t } = useI18n();
 
 const exitRestaurant = () => {
   authStore.clearRestaurant();

@@ -1,385 +1,97 @@
 <template>
-  <div class="bg-white rounded-2xl shadow-sm p-4">
-    <!-- Search Bar -->
-    <div class="mb-3">
-      <div class="relative">
-        <div
-          class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"
-        >
-          <Search class="h-4 w-4 text-ios-secondary" />
-        </div>
+  <div class="space-y-3">
+    <div class="flex flex-wrap items-center gap-3">
+      <div class="relative min-w-[16rem] flex-1">
+        <Search
+          class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ios-secondary"
+          aria-hidden="true"
+        />
         <input
           v-model="searchText"
-          type="text"
-          class="block w-full pl-9 pr-9 py-2 bg-ios-bg rounded-xl text-sm text-ios-text placeholder-ios-secondary focus:outline-none focus:ring-2 focus:ring-ios-blue/30 transition"
+          type="search"
+          class="w-full !pl-9"
           :placeholder="t('filters.searchPlaceholder')"
-          @input="updateSearch"
+          :aria-label="t('filters.searchPlaceholder')"
         />
-        <div
-          v-if="searchText"
-          class="absolute inset-y-0 right-0 pr-3 flex items-center"
-        >
+      </div>
+      <button
+        type="button"
+        class="btn-secondary"
+        data-testid="filters-more"
+        :aria-expanded="showFilters"
+        @click="showFilters = !showFilters"
+      >
+        <SlidersHorizontal class="h-4 w-4" aria-hidden="true" />
+        {{
+          showFilters
+            ? t("filters.collapseFilters")
+            : t("filters.expandFilters")
+        }}
+      </button>
+    </div>
+
+    <div class="flex gap-2 overflow-x-auto py-0.5 [&>button]:shrink-0">
+      <button
+        v-for="pill in pills"
+        :key="pill.label"
+        type="button"
+        class="btn-secondary"
+        :aria-pressed="pill.active"
+        @click="pill.toggle()"
+      >
+        {{ pill.label }}
+        <span v-if="pill.count !== undefined" class="tabular-nums">
+          {{ pill.count }}
+        </span>
+      </button>
+    </div>
+
+    <p
+      v-if="hasActiveFilters"
+      class="flex flex-wrap items-center gap-x-3 text-sm text-ios-secondary"
+    >
+      <span>
+        {{ t("filters.matchCount") }} {{ filteredCount }}
+        {{ t("filters.matchUnit") }}
+      </span>
+      <button type="button" class="btn-ghost btn-sm" @click="clearFilters">
+        {{ t("common.clearAll") }}
+      </button>
+    </p>
+
+    <div v-if="showFilters" class="ui-panel space-y-4 p-4">
+      <fieldset v-for="group in groups" :key="group.label">
+        <legend class="label">{{ group.label }}</legend>
+        <div class="flex flex-wrap gap-2">
           <button
-            :aria-label="t('a11y.clearSearch')"
-            class="text-ios-secondary hover:text-ios-text transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
-            @click="clearSearch"
+            v-for="option in group.options"
+            :key="option.label"
+            type="button"
+            class="btn-secondary"
+            :aria-pressed="option.active"
+            @click="option.toggle()"
           >
-            <X class="w-4 h-4" />
+            {{ option.label }}
           </button>
         </div>
-      </div>
-    </div>
+      </fieldset>
 
-    <!-- Status Pill Row -->
-    <div
-      class="flex gap-2 overflow-x-auto pb-1 scrollbar-none [&>button]:shrink-0"
-    >
-      <!-- 全部 pill -->
-      <button
-        :class="[
-          'rounded-full px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap cursor-pointer transition-all duration-200',
-          selectedStatuses.length === 0 && selectedPriorities.length === 0
-            ? 'bg-blue-700 text-white shadow-sm'
-            : 'bg-ios-bg text-ios-text hover:bg-ios-blue/10',
-        ]"
-        @click="clearStatusFilters"
-      >
-        {{ t("filters.all") }} ({{ props.orders.length }})
-      </button>
-
-      <!-- 待處理 pill (status 1 = confirmed/pending) -->
-      <button
-        :class="[
-          'rounded-full px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap cursor-pointer transition-all duration-200',
-          selectedStatuses.includes('confirmed')
-            ? 'bg-blue-700 text-white shadow-sm'
-            : 'bg-ios-orange-soft text-ios-orange hover:opacity-80',
-        ]"
-        @click="toggleStatusFilter('confirmed')"
-      >
-        {{ t("filters.pending") }} ({{ pendingCount }})
-      </button>
-
-      <!-- 製作中 pill (status 2) -->
-      <button
-        :class="[
-          'rounded-full px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap cursor-pointer transition-all duration-200',
-          selectedStatuses.includes('preparing')
-            ? 'bg-blue-700 text-white shadow-sm'
-            : 'bg-ios-blue-soft text-ios-blue hover:opacity-80',
-        ]"
-        @click="toggleStatusFilter('preparing')"
-      >
-        {{ t("filters.preparing") }} ({{ preparingCount }})
-      </button>
-
-      <!-- 完成 pill (status 3) -->
-      <button
-        :class="[
-          'rounded-full px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap cursor-pointer transition-all duration-200',
-          selectedStatuses.includes('ready')
-            ? 'bg-blue-700 text-white shadow-sm'
-            : 'bg-ios-green-soft text-ios-green hover:opacity-80',
-        ]"
-        @click="toggleStatusFilter('ready')"
-      >
-        {{ t("filters.completed") }} ({{ doneCount }})
-      </button>
-
-      <!-- 緊急 pill -->
-      <button
-        :class="[
-          'rounded-full px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap cursor-pointer transition-all duration-200',
-          selectedPriorities.includes('urgent')
-            ? 'bg-red-700 text-white shadow-sm'
-            : 'bg-ios-red-soft text-ios-red hover:opacity-80',
-        ]"
-        @click="toggleUrgentFilter"
-      >
-        {{ t("filters.urgent") }} ({{ urgentCount }})
-      </button>
-
-      <!-- Divider -->
-      <div class="w-px bg-ios-separator self-stretch mx-0.5 flex-shrink-0" />
-
-      <!-- Quick filter pills -->
-      <button
-        v-for="(filter, key) in quickFilters"
-        :key="key"
-        :class="[
-          'rounded-full px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap cursor-pointer transition-all duration-200 flex items-center gap-1.5',
-          filter.active
-            ? 'bg-blue-700 text-white shadow-sm'
-            : 'bg-ios-bg text-ios-text hover:bg-ios-blue/10',
-        ]"
-        @click="applyQuickFilter(key)"
-      >
-        <component :is="filter.icon" class="w-3.5 h-3.5" />
-        {{ filter.label }}
-      </button>
-
-      <!-- 外帶/外送 quick pill -->
-      <button
-        :class="[
-          'rounded-full px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap cursor-pointer transition-all duration-200',
-          isTakeawayDeliveryActive
-            ? 'bg-orange-700 text-white shadow-sm'
-            : 'bg-ios-orange-soft text-ios-orange hover:opacity-80',
-        ]"
-        @click="toggleTakeawayDeliveryFilter"
-      >
-        {{ t("filters.takeawayDelivery") }}
-      </button>
-    </div>
-
-    <!-- Expand / collapse row -->
-    <div class="flex items-center justify-between mt-3">
-      <div class="flex items-center gap-2">
-        <span
-          v-if="hasActiveFilters"
-          class="px-2.5 py-0.5 bg-ios-blue/10 text-ios-blue rounded-full text-xs font-semibold"
-        >
-          {{ activeFilterCount }} {{ t("filters.activeFilters") }}
-        </span>
-        <span v-if="hasActiveFilters" class="text-xs text-ios-secondary">
-          {{ t("filters.matchCount") }}
-          <span class="font-semibold text-ios-text">{{ filteredCount }}</span>
-          {{ t("filters.matchUnit") }}
-        </span>
-      </div>
-      <div class="flex items-center gap-2">
-        <button
-          v-if="hasActiveFilters"
-          class="text-xs text-ios-red font-semibold hover:opacity-70 transition-opacity"
-          @click="clearAllFilters"
-        >
-          {{ t("common.clearAll") }}
-        </button>
-        <button
-          class="p-1.5 text-ios-secondary hover:text-ios-text rounded-lg hover:bg-ios-bg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
-          :title="
-            showFilters
-              ? t('filters.collapseFilters')
-              : t('filters.expandFilters')
-          "
-          :aria-label="
-            showFilters
-              ? t('filters.collapseFilters')
-              : t('filters.expandFilters')
-          "
-          @click="showFilters = !showFilters"
-        >
-          <ChevronDown v-if="!showFilters" class="w-4 h-4" />
-          <ChevronUp v-else class="w-4 h-4" />
-        </button>
-      </div>
-    </div>
-
-    <!-- Detailed Filters (collapsible) -->
-    <div
-      v-if="showFilters"
-      class="mt-4 space-y-4 border-t border-ios-separator pt-4"
-    >
-      <!-- Status Filter -->
-      <div>
-        <label
-          class="block text-xs font-semibold text-ios-secondary mb-2 uppercase tracking-wide"
-          >{{ t("filters.orderStatus") }}</label
-        >
-        <div class="flex flex-wrap gap-2">
-          <label
-            v-for="status in statusOptions"
-            :key="status.value"
-            class="flex items-center gap-2 cursor-pointer"
-          >
-            <input
-              v-model="selectedStatuses"
-              :value="status.value"
-              type="checkbox"
-              class="rounded border-ios-separator text-ios-blue focus:ring-ios-blue/30"
-            />
-            <span class="text-sm text-ios-text">{{ status.label }}</span>
-            <span :class="status.badgeClass">{{ status.count || 0 }}</span>
-          </label>
-        </div>
-      </div>
-
-      <!-- Priority Filter -->
-      <div>
-        <label
-          class="block text-xs font-semibold text-ios-secondary mb-2 uppercase tracking-wide"
-          >{{ t("filters.priority") }}</label
-        >
-        <div class="flex flex-wrap gap-2">
-          <label
-            v-for="priority in priorityOptions"
-            :key="priority.value"
-            class="flex items-center gap-2 cursor-pointer"
-          >
-            <input
-              v-model="selectedPriorities"
-              :value="priority.value"
-              type="checkbox"
-              class="rounded border-ios-separator text-ios-blue focus:ring-ios-blue/30"
-            />
-            <span class="text-sm text-ios-text">{{ priority.label }}</span>
-            <span :class="priority.badgeClass">{{ priority.count || 0 }}</span>
-          </label>
-        </div>
-      </div>
-
-      <!-- Order Type Filter -->
-      <div>
-        <h4
-          class="text-xs font-semibold text-ios-secondary mb-2 uppercase tracking-wide"
-        >
-          {{ t("filters.orderType") }}
-        </h4>
-        <div class="flex flex-wrap gap-2">
-          <label
-            v-for="type in orderTypeOptions"
-            :key="type.value"
-            :class="[
-              'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium cursor-pointer transition-all duration-200',
-              selectedOrderTypes.includes(type.value)
-                ? type.activeClass
-                : 'bg-ios-bg text-ios-text hover:bg-ios-blue/10',
-            ]"
-          >
-            <input
-              v-model="selectedOrderTypes"
-              type="checkbox"
-              :value="type.value"
-              class="sr-only"
-            />
-            {{ type.emoji }} {{ type.label }}
-          </label>
-        </div>
-      </div>
-
-      <!-- Platform Source Filter -->
-      <div>
-        <h4
-          class="text-xs font-semibold text-ios-secondary mb-2 uppercase tracking-wide"
-        >
-          {{ t("filters.orderSource") }}
-        </h4>
-        <div class="flex flex-wrap gap-2">
-          <label
-            v-for="source in orderSourceOptions"
-            :key="source.value"
-            :class="[
-              'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium cursor-pointer transition-all duration-200',
-              selectedOrderSources.includes(source.value)
-                ? source.activeClass
-                : 'bg-ios-bg text-ios-text hover:bg-ios-blue/10',
-            ]"
-          >
-            <input
-              v-model="selectedOrderSources"
-              type="checkbox"
-              :value="source.value"
-              class="sr-only"
-            />
-            {{ source.emoji }} {{ source.label }}
-          </label>
-        </div>
-      </div>
-
-      <!-- Time Range Filter -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label
-            class="block text-xs font-semibold text-ios-secondary mb-1 uppercase tracking-wide"
-            >{{ t("filters.minWaitTime") }}</label
-          >
+      <div class="flex flex-wrap gap-4">
+        <div v-for="field in waitFields" :key="field.id">
+          <label class="label" :for="field.id">{{ field.label }}</label>
           <div class="flex items-center gap-2">
             <input
-              v-model.number="minElapsedTime"
+              :id="field.id"
+              :value="filters[field.key] ?? ''"
               type="number"
               min="0"
-              max="120"
-              class="w-20 px-2 py-1.5 bg-ios-bg border-0 rounded-xl text-sm text-ios-text focus:outline-none focus:ring-2 focus:ring-ios-blue/30"
+              class="w-24"
+              @input="setWait(field.key, $event)"
             />
-            <span class="text-sm text-ios-secondary">{{
-              t("common.minutes")
-            }}</span>
+            <span class="text-sm text-ios-secondary">
+              {{ t("common.minutes") }}
+            </span>
           </div>
-        </div>
-        <div>
-          <label
-            class="block text-xs font-semibold text-ios-secondary mb-1 uppercase tracking-wide"
-            >{{ t("filters.maxWaitTime") }}</label
-          >
-          <div class="flex items-center gap-2">
-            <input
-              v-model.number="maxElapsedTime"
-              type="number"
-              min="0"
-              max="120"
-              class="w-20 px-2 py-1.5 bg-ios-bg border-0 rounded-xl text-sm text-ios-text focus:outline-none focus:ring-2 focus:ring-ios-blue/30"
-            />
-            <span class="text-sm text-ios-secondary">{{
-              t("common.minutes")
-            }}</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Table Filter -->
-      <div v-if="availableTables.length > 0">
-        <label
-          class="block text-xs font-semibold text-ios-secondary mb-2 uppercase tracking-wide"
-          >{{ t("filters.tableNumber") }}</label
-        >
-        <div class="flex flex-wrap gap-2">
-          <label
-            v-for="table in availableTables"
-            :key="table.id"
-            class="flex items-center gap-2 cursor-pointer"
-          >
-            <input
-              v-model="selectedTables"
-              :value="table.id"
-              type="checkbox"
-              class="rounded border-ios-separator text-ios-blue focus:ring-ios-blue/30"
-            />
-            <span class="text-sm text-ios-text">{{ table.name }}</span>
-            <span
-              class="px-2 py-0.5 bg-ios-bg text-ios-secondary rounded-full text-xs font-medium"
-              >{{ table.count }}</span
-            >
-          </label>
-        </div>
-      </div>
-
-      <!-- Additional Filters -->
-      <div>
-        <label
-          class="block text-xs font-semibold text-ios-secondary mb-2 uppercase tracking-wide"
-          >{{ t("filters.otherFilters") }}</label
-        >
-        <div class="space-y-2">
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input
-              v-model="hasNotesFilter"
-              type="checkbox"
-              class="rounded border-ios-separator text-ios-blue focus:ring-ios-blue/30"
-            />
-            <span class="text-sm text-ios-text">{{
-              t("filters.hasOrderNotes")
-            }}</span>
-          </label>
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input
-              v-model="hasCustomizationsFilter"
-              type="checkbox"
-              class="rounded border-ios-separator text-ios-blue focus:ring-ios-blue/30"
-            />
-            <span class="text-sm text-ios-text">{{
-              t("filters.hasCustomizationReq")
-            }}</span>
-          </label>
         </div>
       </div>
     </div>
@@ -387,22 +99,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from "vue";
-import {
-  Search,
-  X,
-  ChevronDown,
-  ChevronUp,
-  Clock,
-  MessageCircleMore,
-  Settings2,
-} from "lucide-vue-next";
+import { ref, computed } from "vue";
+import { Search, SlidersHorizontal } from "lucide-vue-next";
 import { useI18n } from "@/i18n";
 import { useOrderManagementStore } from "@/stores/orderManagement";
+import type { OrderFilter } from "@/stores/orderManagement";
 import { storeToRefs } from "pinia";
-import type { KitchenOrder, OrderStatus } from "@/types";
+import type { KitchenOrder } from "@/types";
+import { tableLabel } from "@/utils/table";
 
-// Props
 interface Props {
   orders: KitchenOrder[];
   filteredCount: number;
@@ -412,340 +117,156 @@ const props = defineProps<Props>();
 
 const { t } = useI18n();
 
-// Store
-const orderManagementStore = useOrderManagementStore();
-const { hasActiveFilters } = storeToRefs(orderManagementStore);
+// The store is the only copy: the filter stays applied while this is unmounted.
+const store = useOrderManagementStore();
+const { filters, hasActiveFilters } = storeToRefs(store);
+const { setFilter, clearFilters } = store;
 
-// Local state
 const showFilters = ref(false);
-const searchText = ref("");
-const selectedStatuses = ref<OrderStatus[]>([]);
-const selectedPriorities = ref<Array<"normal" | "high" | "urgent">>([]);
-const selectedTables = ref<number[]>([]);
-const selectedOrderTypes = ref<string[]>([]);
-const selectedOrderSources = ref<string[]>([]);
-const minElapsedTime = ref<number>();
-const maxElapsedTime = ref<number>();
-const hasNotesFilter = ref(false);
-const hasCustomizationsFilter = ref(false);
 
-const orderTypeOptions = computed(() => [
-  {
-    value: "dine_in",
-    label: t("orderType.dineIn"),
-    emoji: "🪑",
-    activeClass: "bg-ios-blue-soft text-ios-blue",
-  },
-  {
-    value: "takeaway",
-    label: t("orderType.takeaway"),
-    emoji: "🛍️",
-    activeClass: "bg-green-100 text-green-700",
-  },
-  {
-    value: "delivery",
-    label: t("orderType.delivery"),
-    emoji: "🛵",
-    activeClass: "bg-orange-100 text-orange-700",
-  },
-]);
-
-const orderSourceOptions = computed(() => [
-  {
-    value: "direct",
-    label: t("filters.sourceSelf"),
-    emoji: "\uD83C\uDFE0",
-    activeClass: "bg-ios-blue-soft text-ios-blue",
-  },
-  {
-    value: "market_checkout",
-    label: t("platform.marketCheckout"),
-    emoji: "\uD83C\uDFEE",
-    activeClass: "bg-orange-100 text-orange-700",
-  },
-  {
-    value: "uber_eats",
-    label: t("platform.uberEats"),
-    emoji: "\uD83D\uDFE2",
-    activeClass: "bg-green-100 text-green-700",
-  },
-  {
-    value: "foodpanda",
-    label: t("platform.foodpanda"),
-    emoji: "\uD83E\uDE77",
-    activeClass: "bg-teal-100 text-teal-700",
-  },
-]);
-
-// Computed counts for the pill row
-const pendingCount = computed(
-  () => props.orders.filter((o) => o.status === "confirmed").length,
-);
-const preparingCount = computed(
-  () => props.orders.filter((o) => o.status === "preparing").length,
-);
-const doneCount = computed(
-  () => props.orders.filter((o) => o.status === "ready").length,
-);
-const urgentCount = computed(
-  () => props.orders.filter((o) => o.priority === "urgent").length,
-);
-
-// Computed
-const activeFilterCount = computed(() => {
-  let count = 0;
-  if (searchText.value) count++;
-  if (selectedStatuses.value.length > 0) count++;
-  if (selectedPriorities.value.length > 0) count++;
-  if (selectedTables.value.length > 0) count++;
-  if (selectedOrderTypes.value.length > 0) count++;
-  if (selectedOrderSources.value.length > 0) count++;
-  if (minElapsedTime.value !== undefined) count++;
-  if (maxElapsedTime.value !== undefined) count++;
-  if (hasNotesFilter.value) count++;
-  if (hasCustomizationsFilter.value) count++;
-  return count;
+const searchText = computed({
+  get: () => filters.value.searchText ?? "",
+  set: (value) => setFilter("searchText", value || undefined),
 });
 
-const isTakeawayDeliveryActive = computed(
-  () =>
-    selectedOrderTypes.value.includes("takeaway") &&
-    selectedOrderTypes.value.includes("delivery") &&
-    !selectedOrderTypes.value.includes("dine_in"),
-);
+type ListKey =
+  | "status"
+  | "priority"
+  | "tableIds"
+  | "orderTypes"
+  | "orderSources";
 
-const statusOptions = computed(() => [
-  {
-    value: "confirmed" as OrderStatus,
-    label: t("filters.confirmed"),
-    count: props.orders.filter((o) => o.status === "confirmed").length,
-    badgeClass:
-      "px-2 py-0.5 bg-ios-orange-soft text-ios-orange rounded-full text-xs font-medium",
-  },
-  {
-    value: "preparing" as OrderStatus,
-    label: t("filters.preparing"),
-    count: props.orders.filter((o) => o.status === "preparing").length,
-    badgeClass:
-      "px-2 py-0.5 bg-ios-blue-soft text-ios-blue rounded-full text-xs font-medium",
-  },
-  {
-    value: "ready" as OrderStatus,
-    label: t("filters.readyStatus"),
-    count: props.orders.filter((o) => o.status === "ready").length,
-    badgeClass:
-      "px-2 py-0.5 bg-ios-green-soft text-ios-green rounded-full text-xs font-medium",
-  },
-]);
+/** One on/off choice inside a list filter. */
+const choice = <K extends ListKey>(
+  key: K,
+  value: NonNullable<OrderFilter[K]>[number],
+  label: string,
+  count?: number,
+) => {
+  const list = (filters.value[key] ?? []) as (typeof value)[];
+  const active = list.includes(value);
+  return {
+    label,
+    count,
+    active,
+    toggle: () => {
+      const next = active
+        ? list.filter((entry) => entry !== value)
+        : [...list, value];
+      setFilter(key, (next.length ? next : undefined) as OrderFilter[K]);
+    },
+  };
+};
 
-const priorityOptions = computed(() => [
-  {
-    value: "normal",
-    label: t("filters.priorityNormal"),
-    count: props.orders.filter((o) => o.priority === "normal").length,
-    badgeClass:
-      "px-2 py-0.5 bg-ios-bg text-ios-secondary rounded-full text-xs font-medium",
-  },
-  {
-    value: "high",
-    label: t("filters.priorityImportant"),
-    count: props.orders.filter((o) => o.priority === "high").length,
-    badgeClass:
-      "px-2 py-0.5 bg-ios-orange-soft text-ios-orange rounded-full text-xs font-medium",
-  },
-  {
-    value: "urgent",
-    label: t("filters.priorityUrgent"),
-    count: props.orders.filter((o) => o.priority === "urgent").length,
-    badgeClass:
-      "px-2 py-0.5 bg-ios-red-soft text-ios-red rounded-full text-xs font-medium",
-  },
-]);
-
-const availableTables = computed(() => {
-  const tableMap = new Map<
-    number,
-    { id: number; name: string; count: number }
-  >();
-
-  props.orders.forEach((order) => {
-    if (order.tableId === undefined || order.tableName === undefined) return;
-    const existing = tableMap.get(order.tableId);
-    if (existing) {
-      existing.count++;
-    } else {
-      tableMap.set(order.tableId, {
-        id: order.tableId,
-        name: order.tableName,
-        count: 1,
-      });
-    }
-  });
-
-  return Array.from(tableMap.values()).sort((a, b) => a.id - b.id);
+const flag = (key: "hasNotes" | "hasCustomizations", label: string) => ({
+  label,
+  count: undefined,
+  active: filters.value[key] === true,
+  toggle: () => setFilter(key, filters.value[key] ? undefined : true),
 });
 
-const quickFilters = computed(() => ({
-  overdue: {
-    label: t("filters.overdue"),
-    icon: Clock,
-    active: minElapsedTime.value === 15,
+const count = (matches: (order: KitchenOrder) => boolean) =>
+  props.orders.filter(matches).length;
+
+const pills = computed(() => [
+  {
+    label: t("filters.all"),
+    count: props.orders.length,
+    active: !filters.value.status && !filters.value.priority,
+    toggle: () => {
+      setFilter("status", undefined);
+      setFilter("priority", undefined);
+    },
   },
-  withNotes: {
-    label: t("filters.hasNotes"),
-    icon: MessageCircleMore,
-    active: hasNotesFilter.value,
-  },
-  customized: {
-    label: t("filters.hasCustomization"),
-    icon: Settings2,
-    active: hasCustomizationsFilter.value,
-  },
-}));
-
-// Methods
-const updateSearch = () => {
-  orderManagementStore.setFilter("searchText", searchText.value);
-};
-
-const clearSearch = () => {
-  searchText.value = "";
-  updateSearch();
-};
-
-const clearStatusFilters = () => {
-  selectedStatuses.value = [];
-  selectedPriorities.value = [];
-};
-
-const toggleStatusFilter = (status: OrderStatus) => {
-  if (selectedStatuses.value.includes(status)) {
-    selectedStatuses.value = selectedStatuses.value.filter((s) => s !== status);
-  } else {
-    selectedStatuses.value = [...selectedStatuses.value, status];
-  }
-};
-
-const toggleUrgentFilter = () => {
-  if (selectedPriorities.value.includes("urgent")) {
-    selectedPriorities.value = selectedPriorities.value.filter(
-      (p) => p !== "urgent",
-    );
-  } else {
-    selectedPriorities.value = [...selectedPriorities.value, "urgent"];
-  }
-};
-
-const applyQuickFilter = (filterKey: string) => {
-  switch (filterKey) {
-    case "urgent":
-      if (selectedPriorities.value.includes("urgent")) {
-        selectedPriorities.value = selectedPriorities.value.filter(
-          (p) => p !== "urgent",
-        );
-      } else {
-        selectedPriorities.value = ["urgent"];
-      }
-      break;
-    case "preparing":
-      if (selectedStatuses.value.includes("preparing")) {
-        selectedStatuses.value = selectedStatuses.value.filter(
-          (s) => s !== "preparing",
-        );
-      } else {
-        selectedStatuses.value = ["preparing"];
-      }
-      break;
-    case "overdue":
-      if (minElapsedTime.value === 15) {
-        minElapsedTime.value = undefined;
-      } else {
-        minElapsedTime.value = 15;
-      }
-      break;
-    case "withNotes":
-      hasNotesFilter.value = !hasNotesFilter.value;
-      break;
-    case "customized":
-      hasCustomizationsFilter.value = !hasCustomizationsFilter.value;
-      break;
-  }
-};
-
-const clearAllFilters = () => {
-  searchText.value = "";
-  selectedStatuses.value = [];
-  selectedPriorities.value = [];
-  selectedTables.value = [];
-  selectedOrderTypes.value = [];
-  selectedOrderSources.value = [];
-  minElapsedTime.value = undefined;
-  maxElapsedTime.value = undefined;
-  hasNotesFilter.value = false;
-  hasCustomizationsFilter.value = false;
-  orderManagementStore.clearFilters();
-};
-
-const toggleTakeawayDeliveryFilter = () => {
-  if (isTakeawayDeliveryActive.value) {
-    selectedOrderTypes.value = [];
-  } else {
-    selectedOrderTypes.value = ["takeaway", "delivery"];
-  }
-};
-
-// Watch for changes and update store
-watch(selectedStatuses, (newValue) => {
-  orderManagementStore.setFilter(
+  choice(
     "status",
-    newValue.length > 0 ? newValue : undefined,
-  );
-});
-
-watch(selectedPriorities, (newValue) => {
-  orderManagementStore.setFilter(
+    "confirmed",
+    t("kanban.pendingColumn"),
+    count((o) => o.status === "confirmed"),
+  ),
+  choice(
+    "status",
+    "preparing",
+    t("kanban.preparingColumn"),
+    count((o) => o.status === "preparing"),
+  ),
+  choice(
+    "status",
+    "ready",
+    t("kanban.readyColumn"),
+    count((o) => o.status === "ready"),
+  ),
+  choice(
     "priority",
-    newValue.length > 0 ? newValue : undefined,
+    "urgent",
+    t("filters.urgent"),
+    count((o) => o.priority === "urgent"),
+  ),
+]);
+
+const waitFields = computed(() => [
+  {
+    id: "filter-min-wait",
+    key: "minElapsedTime" as const,
+    label: t("filters.minWaitTime"),
+  },
+  {
+    id: "filter-max-wait",
+    key: "maxElapsedTime" as const,
+    label: t("filters.maxWaitTime"),
+  },
+]);
+
+const setWait = (key: "minElapsedTime" | "maxElapsedTime", event: Event) => {
+  const { value } = event.target as HTMLInputElement;
+  setFilter(key, value === "" ? undefined : Number(value));
+};
+
+const groups = computed(() => {
+  const tables = new Map(
+    props.orders.flatMap((o) => {
+      const name = tableLabel(o.tableName);
+      return o.tableId !== undefined && name !== undefined
+        ? [[o.tableId, name] as const]
+        : [];
+    }),
   );
-});
-
-watch(selectedTables, (newValue) => {
-  orderManagementStore.setFilter(
-    "tableIds",
-    newValue.length > 0 ? newValue : undefined,
-  );
-});
-
-watch(minElapsedTime, (newValue) => {
-  orderManagementStore.setFilter("minElapsedTime", newValue);
-});
-
-watch(maxElapsedTime, (newValue) => {
-  orderManagementStore.setFilter("maxElapsedTime", newValue);
-});
-
-watch(hasNotesFilter, (newValue) => {
-  orderManagementStore.setFilter("hasNotes", newValue ? true : undefined);
-});
-
-watch(hasCustomizationsFilter, (newValue) => {
-  orderManagementStore.setFilter(
-    "hasCustomizations",
-    newValue ? true : undefined,
-  );
-});
-
-watch(selectedOrderTypes, (newValue) => {
-  orderManagementStore.setFilter(
-    "orderTypes",
-    newValue.length > 0 ? newValue : undefined,
-  );
-});
-
-watch(selectedOrderSources, (newValue) => {
-  orderManagementStore.setFilter(
-    "orderSources",
-    newValue.length > 0 ? newValue : undefined,
-  );
+  return [
+    {
+      label: t("filters.priority"),
+      options: [
+        choice("priority", "normal", t("filters.priorityNormal")),
+        choice("priority", "high", t("filters.priorityImportant")),
+      ],
+    },
+    {
+      label: t("filters.orderType"),
+      options: [
+        choice("orderTypes", "dine_in", t("orderType.dineIn")),
+        choice("orderTypes", "takeaway", t("orderType.takeaway")),
+        choice("orderTypes", "delivery", t("orderType.delivery")),
+      ],
+    },
+    {
+      label: t("filters.orderSource"),
+      options: [
+        choice("orderSources", "direct", t("filters.sourceSelf")),
+        choice("orderSources", "market_checkout", t("platform.marketCheckout")),
+        choice("orderSources", "uber_eats", t("platform.uberEats")),
+        choice("orderSources", "foodpanda", t("platform.foodpanda")),
+      ],
+    },
+    {
+      label: t("filters.tableNumber"),
+      options: [...tables].map(([id, name]) => choice("tableIds", id, name)),
+    },
+    {
+      label: t("filters.otherFilters"),
+      options: [
+        flag("hasNotes", t("filters.hasOrderNotes")),
+        flag("hasCustomizations", t("filters.hasCustomizationReq")),
+      ],
+    },
+  ].filter((group) => group.options.length > 0);
 });
 </script>

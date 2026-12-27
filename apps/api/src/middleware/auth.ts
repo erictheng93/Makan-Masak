@@ -101,6 +101,8 @@ const UUID_V7_PATTERN =
 declare module "hono" {
   interface ContextVariableMap {
     verifiedJwt?: { token: string; payload: JwtPayload | string };
+    /** What this request already read to accept a staff token. */
+    staffLookup?: { token: string; userRecord: TokenUserRecord };
     user: AuthUser;
     customer: AuthCustomer;
   }
@@ -290,13 +292,18 @@ async function authenticateStaffToken(
 
   const decoded = requestJwt(c, token);
 
+  // A mount-wide middleware and the route's own both run. The second reuses the
+  // first's reads (not blacklisted, this principal) and repeats every check.
+  const earlier = c.get("staffLookup");
+  const known = earlier?.token === token ? earlier.userRecord : undefined;
+
   // A bad signature must never reach KV. Preserve blacklist precedence
   // even for expired tokens, without fetching a user for invalid claims.
   const now = Math.floor(Date.now() / 1000);
   const [blacklist, lookup] = await Promise.allSettled([
-    c.env.TOKEN_BLACKLIST?.get(`token:${token}`),
+    known ? null : c.env.TOKEN_BLACKLIST?.get(`token:${token}`),
     isAuthTokenPayload(decoded) && decoded.exp > now
-      ? loadTokenUser(c, tokenPrincipal(decoded), token)
+      ? (known ?? loadTokenUser(c, tokenPrincipal(decoded), token))
       : null,
   ]);
   if (blacklist.status === "rejected") throw blacklist.reason;
@@ -351,6 +358,8 @@ async function authenticateStaffToken(
   if (!userRecord.sessionValid) {
     throw unauthorized("Session has been invalidated", "TOKEN_INVALIDATED");
   }
+
+  c.set("staffLookup", { token, userRecord });
 
   if (
     userRecord.adminTier === "support" &&

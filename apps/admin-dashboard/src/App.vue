@@ -2,19 +2,22 @@
   <div id="app" class="min-h-screen">
     <NavigationProgress />
     <router-view />
-    <ConfirmModal />
+    <ConfirmDialog />
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted } from "vue";
+import { onMounted, provide } from "vue";
 import { useRouter } from "vue-router";
+import ConfirmDialog from "@makanmasak/shared/components/ConfirmDialog.vue";
+import { uiLocaleKey } from "@makanmasak/shared/utils/ui-labels";
 import { useAuthStore } from "@/stores/auth";
+import { useI18n } from "@/i18n";
 import NavigationProgress from "@/components/layout/NavigationProgress.vue";
-import ConfirmModal from "@/components/common/ConfirmModal.vue";
 
 const authStore = useAuthStore();
 const router = useRouter();
+provide(uiLocaleKey, useI18n().locale);
 
 onMounted(async () => {
   // Skip auth check on public pages (login, forgot-password, etc.)

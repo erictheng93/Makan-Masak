@@ -48,6 +48,8 @@ vi.mock("@/composables/useEmployeeList", () => ({
     archivedUsers: ref([]),
     isLoading: ref(false),
     archivedLoading: ref(false),
+    error: ref(null),
+    archivedError: ref(null),
     stats: ref({
       owner: 0,
       chef: 0,
@@ -64,7 +66,11 @@ async function openAndSubmit() {
   const wrapper = mount(EmployeeManagementView, {
     attachTo: document.body,
     global: {
-      stubs: { RouterLink: { template: "<a><slot /></a>" }, RouterView: true },
+      stubs: {
+        RouterLink: { template: "<a><slot /></a>" },
+        RouterView: true,
+        teleport: true,
+      },
     },
   });
   await wrapper.find("button").trigger("click"); // header "add employee"
@@ -82,15 +88,26 @@ describe("EmployeeManagementView save", () => {
     document.body.innerHTML = "";
   });
 
-  it("tells the owner which link the new employee signs in at", async () => {
+  it("shows the new login once, with its link and a copy button", async () => {
     createUser.mockResolvedValue(undefined);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
     const wrapper = await openAndSubmit();
     await flushPromises();
 
-    expect(toastSuccess).toHaveBeenCalledOnce();
-    expect(toastSuccess).toHaveBeenCalledWith(
-      expect.stringContaining(`${window.location.origin}/s/noodle-bar`),
-    );
+    const login = wrapper.get('[data-testid="created-login"]');
+    const url = `${window.location.origin}/s/noodle-bar`;
+    expect(login.text()).toContain(url);
+    expect(login.text()).toContain("newbie");
+    expect(login.text()).toContain("QaTemp@2026xyz");
+
+    await wrapper.get('[data-testid="created-login-copy"]').trigger("click");
+    expect(writeText).toHaveBeenCalledOnce();
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining(url));
+
+    await wrapper.get('[data-testid="created-login-done"]').trigger("click");
+    expect(wrapper.find('[data-testid="created-login"]').exists()).toBe(false);
+    vi.unstubAllGlobals();
     wrapper.unmount();
   });
 

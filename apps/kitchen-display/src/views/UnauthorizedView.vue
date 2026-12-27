@@ -4,16 +4,13 @@
   >
     <div class="ui-empty-state text-center max-w-md">
       <ShieldX class="w-12 h-12 text-ios-tertiary mx-auto" />
-      <h1 class="text-[22px] font-bold text-ios-text mt-4">
+      <h1 class="text-2xl font-bold text-ios-text mt-4">
         {{ t("errorPages.unauthorizedTitle") }}
       </h1>
       <p class="text-sm text-ios-secondary mt-2">
         {{ t("errorPages.unauthorizedDescription") }}
       </p>
-      <button
-        class="bg-blue-700 text-white rounded-full px-6 py-3 font-bold mt-6 min-h-[44px]"
-        @click="handleLogin"
-      >
+      <button class="btn-primary btn-lg mt-6" @click="handleLogin">
         {{ t("errorPages.reLogin") }}
       </button>
     </div>

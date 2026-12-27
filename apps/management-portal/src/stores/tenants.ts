@@ -185,8 +185,9 @@ export const useTenantsStore = defineStore("tenants", () => {
     error.value = null;
     try {
       const result = await tenantsApi.create(data);
-      // 核准後才有租戶列；重抓列表即可，申請本身不在租戶列表裡
-      if (result.approval) await fetchTenants();
+      // 核准後才有租戶列；重抓列表即可，申請本身不在租戶列表裡。
+      // 列表重抓失敗不代表建立失敗：error 已記錄，列表頁會提供重試。
+      if (result.approval) await fetchTenants().catch(() => {});
       return result;
     } catch (e) {
       error.value = e instanceof Error ? e.message : "創建租戶失敗";

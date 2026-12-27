@@ -1073,6 +1073,8 @@ describe("RealtimeSession message, routing, and validation behavior", () => {
     itemStatusEvent.type = RealtimeEventType.ORDER_ITEM_STATUS_UPDATE;
     const kitchenItemEvent = event("kitchen-item");
     kitchenItemEvent.type = RealtimeEventType.KITCHEN_ITEM_STATUS;
+    const claimEvent = event("claim");
+    claimEvent.type = RealtimeEventType.ORDER_DELIVERY_CLAIMED;
     const tableStatusEvent = event("table-status");
     tableStatusEvent.type = RealtimeEventType.TABLE_STATUS_UPDATE;
     const tableServiceEvent = event("table-service");
@@ -1103,6 +1105,15 @@ describe("RealtimeSession message, routing, and validation behavior", () => {
         ),
       ).toBe(false);
     }
+    for (const member of [staff, admin]) {
+      expect(
+        internals(session).shouldSendEventToConnection(claimEvent, member),
+      ).toBe(true);
+    }
+    // Who carries the dish is the shop's business, not the diner's.
+    expect(
+      internals(session).shouldSendEventToConnection(claimEvent, bound),
+    ).toBe(false);
     expect(
       internals(session).shouldSendEventToConnection(itemStatusEvent, staff),
     ).toBe(true);

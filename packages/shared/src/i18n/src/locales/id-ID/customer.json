@@ -38,8 +38,7 @@
     "manualInput": "Input Manual",
     "restaurantId": "ID Restoran",
     "tableId": "ID Meja",
-    "recentOrders": "Pesanan Terbaru",
-    "noRecentOrders": "Tidak ada pesanan terbaru",
+    "recentRestaurants": "Restoran yang baru dikunjungi",
     "discoverFood": "Jelajahi Makanan",
     "features": {
       "title": "Fitur Kami",
@@ -49,7 +48,8 @@
       "realtimeDesc": "Lacak status pesanan Anda secara real-time",
       "payment": "Berbagai Pembayaran",
       "paymentDesc": "Mendukung tunai, kartu kredit, dan berbagai metode pembayaran"
-    }
+    },
+    "activeOrder": "Pesanan sedang berlangsung"
   },
   "qrScan": {
     "title": "Pindai Kode QR",
@@ -133,9 +133,8 @@
     "clearConfirm": "Apakah Anda yakin ingin mengosongkan keranjang?",
     "updateQuantity": "Perbarui Jumlah",
     "remove": "Hapus",
-    "addNotes": "Tambah",
-    "editNotes": "Edit",
-    "hideNotes": "Sembunyikan",
+    "addNotes": "Tambah catatan",
+    "editNotes": "Ubah catatan",
     "notes": "Catatan",
     "itemTotal": "Total Item",
     "couponCode": "Kode Kupon",
@@ -143,26 +142,21 @@
     "applyCoupon": "Terapkan",
     "removeCoupon": "Hapus Kupon",
     "coupons": "Kupon",
-    "viewAvailable": "Lihat Kupon Tersedia",
-    "availableCoupons": "Kupon Tersedia",
     "noCouponsAvailable": "Tidak ada kupon tersedia",
-    "orEnterCode": "Atau masukkan kode kupon secara manual",
     "saving": "Hemat",
     "minOrder": "Pesanan Minimum",
     "maxDiscount": "Diskon Maksimum",
     "validUntil": "Berlaku Hingga",
-    "percentage": "Diskon Persentase",
-    "fixedAmount": "Diskon Jumlah Tetap",
-    "recommendedForYou": "Direkomendasikan untuk Anda",
     "potentialSaving": "Potensi Penghematan",
-    "use": "Gunakan",
-    "minimumOrderShortfall": "Tambahkan {amount} lagi untuk memesan",
-    "minimumOrderMet": "Jumlah pesanan minimum tercapai ✓",
-    "minimumOrderNote": "Pesanan minimum: {amount}",
+    "minimumOrderShortfall": "Pesanan minimum {minimum}. Tambahkan {amount} lagi untuk memesan.",
     "couponSaving": "Kupon diterapkan! Hemat {amount}",
     "confirmOrderMessage": "Anda akan mengirim pesanan senilai {amount}. Apakah Anda ingin melanjutkan?",
     "legalPrefix": "Dengan mengirim pesanan ini, Anda menyetujui",
-    "legalConjunction": "dan"
+    "legalConjunction": "dan",
+    "undo": "Urungkan",
+    "done": "Selesai",
+    "useCoupon": "Gunakan kupon",
+    "couponBlocked": "Kupon ini tidak bisa dipakai sekarang. Hapus kupon untuk memesan."
   },
   "order": {
     "title": "Konfirmasi Pesanan",
@@ -270,7 +264,11 @@
     "browseMenu": "Jelajahi Menu",
     "viewRestaurantMenu": "Lihat menu restoran",
     "accountSettings": "Pengaturan Akun",
-    "logoutAccount": "Keluar Akun"
+    "logoutAccount": "Keluar Akun",
+    "myData": "Data saya",
+    "appearance": "Tampilan dan bahasa",
+    "darkMode": "Mode gelap",
+    "waitingNotify": "Notifikasi daftar tunggu"
   },
   "errors": {
     "general": "Terjadi Kesalahan",
@@ -451,7 +449,9 @@
     "otpRecoverySwitchedAccount": "Nomor telepon ini milik akun lain, jadi Anda sekarang masuk ke akun tersebut.",
     "forgotPasswordHint": "Masukkan ponsel atau email yang Anda daftarkan dan kami akan mengirim tautan atur ulang.",
     "resetPasswordHint": "Pilih kata sandi baru.",
-    "enterNewPassword": "Masukkan kata sandi baru"
+    "enterNewPassword": "Masukkan kata sandi baru",
+    "showPassword": "Tampilkan kata sandi",
+    "hidePassword": "Sembunyikan kata sandi"
   },
   "toast": {
     "orderSubmitSuccess": "Pesanan berhasil dikirim!",
@@ -524,9 +524,7 @@
     "loadingOrder": "Memuat informasi pesanan...",
     "loadFailed": "Pemuatan gagal",
     "reload": "Muat Ulang",
-    "orderProgress": "Kemajuan Pesanan",
     "estimatedMinutes": "Perkiraan {minutes} menit lagi",
-    "orderTimeline": "Timeline Pesanan",
     "orderDetails": "Detail Pesanan",
     "orderTime": "Waktu Pesanan",
     "customerName": "Nama Pelanggan",
@@ -536,7 +534,7 @@
     "cancelOrder": "Batalkan Pesanan",
     "continueOrdering": "Lanjut Memesan",
     "confirmCancel": "Konfirmasi Pembatalan",
-    "confirmCancelMessage": "Apakah Anda yakin ingin membatalkan pesanan ini? Tindakan ini tidak dapat dibatalkan.",
+    "confirmCancelMessage": "Dapur tidak akan membuat pesanan ini. Tindakan ini tidak dapat dibatalkan.",
     "confirmCancelBtn": "Konfirmasi Batal",
     "keepOrder": "Pertahankan Pesanan",
     "reconnecting": "Koneksi terputus, menghubungkan kembali...",
@@ -580,7 +578,30 @@
       "paid": "Selesai",
       "refunded": "Dikembalikan",
       "unknown": "Status tidak diketahui"
-    }
+    },
+    "stepDone": "Selesai",
+    "pickupNumber": "Nomor ambil",
+    "takeaway": {
+      "readyStep": "Siap diambil",
+      "readyDesc": "Pesanan Anda siap diambil",
+      "servedStatus": "Sudah diambil",
+      "servedDesc": "Pesanan sudah Anda ambil. Selamat menikmati!"
+    },
+    "delivery": {
+      "outStatus": "Sedang diantar",
+      "outDesc": "Pesanan Anda sedang dalam perjalanan",
+      "servedDesc": "Pesanan Anda sudah diantar"
+    },
+    "paymentState": "Pembayaran",
+    "payment": {
+      "pending": "Belum dibayar",
+      "completed": "Sudah dibayar",
+      "failed": "Pembayaran gagal",
+      "refunded": "Dana dikembalikan",
+      "partial_refunded": "Dikembalikan sebagian"
+    },
+    "orderTimeline": "Timeline Pesanan",
+    "orderProgress": "Kemajuan Pesanan"
   },
   "orderHistory": {
     "title": "Pesanan Saya",
@@ -615,28 +636,32 @@
     "pageInfo": "Halaman {current} / {total} ({count} catatan)",
     "confirmCancelOrder": "Apakah Anda yakin ingin membatalkan pesanan ini?",
     "confirmLogout": "Apakah Anda yakin ingin keluar?",
-    "customerCancelled": "Pelanggan membatalkan"
+    "customerCancelled": "Pelanggan membatalkan",
+    "loadFailed": "Pesanan tidak bisa dimuat",
+    "loadFailedDesc": "Periksa koneksi lalu coba lagi.",
+    "noMatches": "Tidak ada pesanan yang cocok dengan filter"
   },
   "shopCart": {
     "title": "Keranjang Belanja",
     "empty": "Keranjang kosong",
+    "emptyHint": "Menu yang Anda tambahkan akan muncul di sini",
     "pickupMethod": "Metode Pengambilan",
-    "takeaway": "🛍️ Bawa Pulang",
-    "delivery": "🛵 Pengiriman",
-    "deliveryAddress": "Alamat Pengiriman *",
+    "takeaway": "Bawa Pulang",
+    "delivery": "Pengiriman",
+    "deliveryAddress": "Alamat Pengiriman",
     "deliveryAddressPlaceholder": "Masukkan alamat pengiriman...",
-    "contactPhone": "Telepon Kontak *",
+    "contactPhone": "Telepon Kontak",
     "contactPhonePlaceholder": "0812-345-6789",
-    "deliveryNotes": "Catatan Pengiriman",
+    "deliveryNotes": "Catatan Pengiriman (opsional)",
     "deliveryNotesPlaceholder": "Kode gedung, taruh di depan pintu...",
     "estimatedPickup": "Perkiraan Waktu Pengambilan",
-    "estimatedTime": "Sekitar 15-20 menit",
+    "estimatedTime": "Sekitar {minutes} menit",
     "notes": "Catatan:",
     "subtotal": "Subtotal",
     "deliveryFee": "Biaya Pengiriman",
     "total": "Total",
     "confirmOrder": "Konfirmasi Pesanan",
-    "processing": "Memproses...",
+    "processing": "Mengirim pesanan...",
     "orderingUnavailable": "Toko ini tidak dapat menerima pesanan saat ini."
   },
   "errorBoundary": {
@@ -669,35 +694,69 @@
   "qrScanView": {
     "title": "Pindai Kode QR",
     "instruction": "Silakan sejajarkan kode QR dalam bingkai pemindaian",
-    "manualInputLink": "Tidak bisa memindai? Klik di sini untuk input manual",
     "scanFailed": "Pemindaian Gagal",
     "processing": "Memproses...",
     "startingCamera": "Memulai kamera...",
-    "aimAtQR": "Silakan arahkan ke kode QR"
+    "type": {
+      "market": "Kode QR pasar malam",
+      "shop": "Kode QR toko",
+      "table": "Kode QR meja",
+      "seat": "Kode QR kursi"
+    },
+    "camera": {
+      "denied": {
+        "title": "Akses kamera diblokir",
+        "help": "Izinkan kamera di setelan situs browser Anda lalu coba lagi, atau masukkan secara manual."
+      },
+      "notFound": {
+        "title": "Kamera tidak ditemukan",
+        "help": "Perangkat ini tidak memiliki kamera. Masukkan secara manual."
+      },
+      "inUse": {
+        "title": "Kamera sedang dipakai",
+        "help": "Tutup aplikasi atau tab lain yang memakai kamera, lalu coba lagi."
+      },
+      "unsupported": {
+        "title": "Browser ini tidak mendukung kamera",
+        "help": "Coba browser lain, atau masukkan secara manual."
+      },
+      "failed": {
+        "title": "Kamera gagal dimulai",
+        "help": "Coba lagi. Jika masih gagal, masukkan secara manual."
+      }
+    }
   },
   "shopMenu": {
     "loadingMenu": "Memuat menu...",
     "loadFailed": "Pemuatan gagal",
     "reload": "Muat Ulang",
     "searchPlaceholder": "Cari hidangan...",
-    "recommended": "🌟 Rekomendasi",
-    "noItemsInCategory": "Tidak ada item tersedia di kategori ini",
+    "recommended": "Rekomendasi",
     "noResults": "Tidak ada hidangan ditemukan",
     "tryOtherKeywords": "Coba kata kunci lain",
     "viewCart": "Lihat Keranjang",
-    "shopOrdering": "Pemesanan Toko",
     "locatedTo": "Menuju ke {target}",
-    "viewingShop": "Melihat menu dan layanan toko ini",
     "targetService": "Layanan: {name}",
     "targetProduct": "Produk: {name}",
     "targetDish": "Hidangan: {name}",
     "qrRevokedTitle": "Kode QR ini kedaluwarsa, pemesanan dijeda",
     "qrRevokedDescription": "Menu masih bisa dilihat. Untuk memesan, mintalah kode QR terbaru kepada staf.",
     "shopDisabledTitle": "Toko ini menghentikan sementara pemesanan online",
-    "shopDisabledDescription": "Menu masih bisa dilihat. Untuk memesan, silakan bicara langsung dengan staf."
+    "shopDisabledDescription": "Menu masih bisa dilihat. Untuk memesan, silakan bicara langsung dengan staf.",
+    "returnTo": "Kembali ke {place}",
+    "previousPage": "halaman sebelumnya",
+    "shop": "Toko",
+    "clearSearch": "Hapus pencarian",
+    "loadFailedDesc": "Periksa koneksi Anda, lalu coba lagi.",
+    "servicesTitle": "Layanan",
+    "marketsTitle": "Pasar tempat toko ini berada",
+    "noDishesTitle": "Menu belum tersedia",
+    "noDishesDescription": "Belum ada yang bisa dipesan saat ini. Silakan kembali lagi nanti.",
+    "noServicesTitle": "Belum ada layanan publik",
+    "noServicesDescription": "Toko ini tidak membuka pemesanan, pengantaran, atau layanan lain di sini. Menu tetap bisa dilihat.",
+    "invalidTable": "Nomor meja ini tidak valid atau sudah tidak dipakai. Silakan pindai ulang kode QR."
   },
   "menuItemCard": {
-    "featured": "⭐ Pilihan Istimewa",
     "unavailable": "Tidak Tersedia",
     "soldOut": "Habis",
     "addToCart": "Tambah",
@@ -705,7 +764,6 @@
     "orderedCount": "{count} orang telah memesan"
   },
   "menuItemModal": {
-    "featured": "⭐ Pilihan Istimewa",
     "quantity": "Jumlah",
     "notesLabel": "Catatan (opsional)",
     "notesPlaceholder": "Ada permintaan khusus? Mis: tidak pedas, kurang es...",
@@ -727,19 +785,19 @@
   },
   "orderTypeLanding": {
     "selectMethod": "Pilih jenis pesanan",
-    "dineIn": "Makan di tempat Dine-in",
+    "dineIn": "Makan di tempat",
     "dineInDesc": "Makan di restoran",
-    "takeaway": "Bawa Pulang Takeaway",
+    "takeaway": "Bawa Pulang",
     "takeawayDesc": "Ambil di toko",
-    "delivery": "Pengiriman Delivery",
+    "delivery": "Pengiriman",
     "deliveryDesc": "Kirim ke alamat Anda",
     "noMethodsTitle": "Pemesanan belum tersedia",
     "noMethodsDescription": "Restoran ini masih menyiapkan jenis pesanan yang tersedia. Silakan coba lagi nanti atau hubungi restoran.",
-    "continue": "Lanjutkan",
     "qrRevokedTitle": "Kode QR ini sudah tidak berlaku",
     "qrRevokedDescription": "Toko telah menerbitkan kode QR baru. Mintalah stiker atau tautan terbaru kepada staf.",
     "shopDisabledTitle": "Pemesanan lewat QR sedang dimatikan",
-    "shopDisabledDescription": "Toko ini menghentikan sementara pemesanan online. Silakan pesan langsung ke staf."
+    "shopDisabledDescription": "Toko ini menghentikan sementara pemesanan online. Silakan pesan langsung ke staf.",
+    "methodUnavailable": "Belum tersedia di toko ini"
   },
   "group": {
     "sharedCart": "Keranjang Grup",
@@ -853,7 +911,12 @@
     "removedTitle": "Anda dikeluarkan dari pesanan grup ini",
     "removedDesc": "Host mengeluarkan Anda, dan hidangan Anda ikut dihapus. Untuk bergabung lagi, pindai ulang kode QR undangan.",
     "removedMenuHint": "Hidangan yang Anda tambahkan sekarang masuk ke keranjang Anda sendiri, bukan grup.",
-    "cartFull": "Keranjang grup sudah penuh (maksimal 100 baris). Hapus beberapa pesanan dulu."
+    "cartFull": "Keranjang grup sudah penuh (maksimal 100 baris). Hapus beberapa pesanan dulu.",
+    "pageTitle": "Pesanan grup {name}",
+    "submitConfirm": "Setelah dikirim, tidak ada yang bisa mengubah pesanan.",
+    "removeItem": "Hapus",
+    "decreaseItem": "Kurangi",
+    "increaseItem": "Tambah"
   },
   "messages": {
     "networkError": "Koneksi jaringan gagal, periksa koneksi Anda",
@@ -912,7 +975,15 @@
     "searchFailed": "Pencarian gagal. Silakan coba lagi.",
     "browseFailed": "Tidak dapat memuat daftar restoran. Silakan coba lagi.",
     "popularFailed": "Tidak dapat memuat pilihan populer. Silakan coba lagi.",
-    "takeawayUnavailable": "Bawa pulang belum tersedia langsung dari halaman Jelajah."
+    "takeawayUnavailable": "Bawa pulang belum tersedia langsung dari halaman Jelajah.",
+    "searchResults": "Hasil pencarian",
+    "viewProduct": "Lihat produk",
+    "takeawayNow": "Pesan bawa pulang",
+    "atMarket": "Di {name}",
+    "chooseMarket": "Pilih pasar atau kawasan",
+    "serviceType": "Jenis layanan",
+    "noResultsFor": "Tidak ada hasil untuk “{query}”",
+    "removeFilter": "Hapus filter: {name}"
   },
   "groupJoin": {
     "loading": "Memuat pesanan grup...",
@@ -920,7 +991,6 @@
     "notFoundDesc": "Tautan berbagi ini mungkin sudah kedaluwarsa atau dibatalkan.",
     "loadFailedTitle": "Tidak dapat memuat pesanan grup",
     "loadFailed": "Tidak dapat memuat pesanan grup ini.",
-    "retry": "Coba lagi",
     "label": "Pesanan grup",
     "hostOrdering": "{hostName} mengajak Anda memesan",
     "members": "Anggota",
@@ -937,7 +1007,8 @@
     "fulfillmentDelivery": "Pengantaran",
     "fulfillmentPickup": "Bawa pulang",
     "defaultMemberName": "Anggota {n}",
-    "nameTaken": "Nama itu sudah dipakai di grup ini. Coba nama lain."
+    "nameTaken": "Nama itu sudah dipakai di grup ini. Coba nama lain.",
+    "restaurant": "Restoran"
   },
   "footer": {
     "copyright": "© {year} MakanMasak. Hak cipta dilindungi."
@@ -965,7 +1036,7 @@
     "notes": "Catatan",
     "create": "Buat pemesanan",
     "created": "Pemesanan dibuat",
-    "confirmationCode": "Kode konfirmasi:",
+    "confirmationCode": "Kode konfirmasi",
     "amountDue": "Jumlah tagihan",
     "status": "Status",
     "paymentStatusLabel": "Status pembayaran",
@@ -1030,7 +1101,25 @@
       "CREDIT_CARD_NOT_FOUND": "Kartu kredit toko tidak ditemukan. Periksa ID kartu.",
       "CREDIT_CARD_LOCKED": "Kartu ini terkunci. Hubungi toko.",
       "CREDIT_CARD_INACTIVE": "Kartu ini tidak aktif. Hubungi toko."
-    }
+    },
+    "when": "Waktu",
+    "who": "Data Anda",
+    "slotFull": "Penuh",
+    "summary": "{date} {time}, {count} orang",
+    "summaryPending": "Pilih waktu dulu",
+    "emailOptional": "Email (opsional)",
+    "nameRequired": "Masukkan nama Anda.",
+    "phoneInvalid": "Masukkan nomor telepon yang bisa dihubungi.",
+    "emailInvalid": "Alamat email tidak valid.",
+    "creating": "Mengirim...",
+    "newBooking": "Buat pemesanan lain",
+    "howToCancel": "Untuk membatalkan, cari di bawah dengan kode konfirmasi.",
+    "venueRule": "Bayar di tempat.",
+    "prepayRule": "Pembayaran harus dilakukan di muka.",
+    "depositRule": "Diperlukan uang muka {amount}.",
+    "cancelMessage": "Tindakan ini tidak dapat dibatalkan. Waktu ini akan dibuka untuk orang lain.",
+    "cancelAnyway": "Tetap batalkan",
+    "keep": "Pertahankan reservasi"
   },
   "markets": {
     "loadListFailed": "Tidak dapat memuat daftar pasar. Silakan coba lagi.",
@@ -1111,7 +1200,9 @@
       "emptyFilteredDesc": "Hapus filter, atau cari berdasarkan kota atau distrik.",
       "emptyNoDataDesc": "Pasar, kawasan dan lapak akan muncul di sini setelah diterbitkan.",
       "loadMoreMarkets": "Muat lebih banyak pasar",
-      "checkoutStallCount": "{count} lapak ·"
+      "checkoutStallCount": "{count} lapak ·",
+      "emptyQuery": "Tidak ada pasar yang cocok dengan “{query}”",
+      "locationFailed": "Lokasi Anda tidak dapat dibaca. Periksa izin lokasi."
     },
     "checkoutStatus": {
       "pending": "Menunggu pembayaran",
@@ -1134,7 +1225,8 @@
     "hero": {
       "gallery": "Foto pasar",
       "galleryAlt": "Foto {name}",
-      "openingHours": "Jam buka"
+      "openingHours": "Jam buka",
+      "about": "Jam buka dan info"
     },
     "map": {
       "title": "Lokasi pasar",
@@ -1166,18 +1258,17 @@
       "primaryVendor": "Lapak utama",
       "contactVendor": "Hubungi lapak",
       "notOpenToday": "Not open today",
-      "loadMoreVendors": "Muat lebih banyak lapak"
+      "loadMoreVendors": "Muat lebih banyak lapak",
+      "title": "Kios",
+      "emptyQuery": "Tidak ada kios yang cocok dengan “{query}”"
     },
     "search": {
-      "title": "Cari produk, layanan dan lapak",
-      "subtitle": "Cari di pasar ini berdasarkan produk, layanan, nama lapak atau nomor lapak.",
+      "title": "Cari makanan",
       "placeholder": "Produk, layanan, nama atau nomor lapak",
       "takeawayOnly": "Hanya bawa pulang",
       "deliveryOnly": "Hanya diantar",
       "allCategories": "Semua kategori",
       "allServices": "Semua layanan",
-      "activeFilters": "Filter saat ini",
-      "browseAll": "Menjelajahi semua produk dan layanan di pasar ini",
       "searching": "Mencari...",
       "viewVendorList": "Lihat daftar lapak",
       "viewAvailableServices": "Lihat layanan tersedia",
@@ -1236,21 +1327,16 @@
       "coverageProducts": "{count} produk",
       "coverageServices": "{count} layanan",
       "exploreTitle": "Jelajahi pasar ini",
-      "popularDishes": "Hidangan populer",
-      "popularProducts": "Produk populer",
-      "stallServices": "Layanan lapak",
       "cartTitle": "Keranjang pasar",
       "cartSummary": "{vendors} lapak, {items} item",
+      "cartSubtotalNote": "Lapak dapat menambahkan biaya layanan dan pajak. Jumlah yang harus dibayar tampil setelah dikirim.",
       "vendorItemCount": "{count} item",
       "phoneLastDigits": "3 digit akhir telepon",
       "submitting": "Mengirim",
-      "submit": "Kirim",
+      "submit": "Buat Pesanan",
       "checkoutDisabledHint": "Checkout multi-lapak belum dibuka. Pesan di tiap lapak secara terpisah dulu.",
       "checkoutMinVendors": "Checkout multi-lapak butuh minimal 2 lapak.",
-      "checkoutSubmitted": "{count} pesanan lapak terkirim.",
       "contactTitle": "FAQ & kontak",
-      "close": "Tutup",
-      "contactLoading": "Memuat informasi kontak...",
       "faqPlaceholder": "Cari FAQ",
       "faqEmpty": "Tidak ada FAQ yang cocok.",
       "faqNone": "Belum ada FAQ.",
@@ -1259,7 +1345,8 @@
       "favoriteSyncFailed": "Tidak dapat menyinkronkan status ikutan pasar. Silakan coba lagi.",
       "checkoutSuccess": "Pesanan pasar terkirim",
       "vendorNotOpenToday": "A stall in your cart is not open today and was removed. Please review and check out again.",
-      "checkoutFailed": "Tidak dapat mengirim pesanan pasar"
+      "checkoutFailed": "Tidak dapat mengirim pesanan pasar",
+      "findFood": "Makanan"
     },
     "checkout": {
       "back": "Kembali ke pasar",
@@ -1418,12 +1505,14 @@
     "quietHoursIncomplete": "Tetapkan jam mulai dan jam selesai bersama-sama, atau hapus keduanya",
     "pushRequiredTitle": "Push belum diaktifkan",
     "pushRequiredHint": "Notifikasi pemasaran memerlukan push aktif di perangkat ini terlebih dahulu",
-    "pushPermissionDenied": "Izin push tidak diberikan",
+    "pushPermissionDenied": "Browser Anda memblokir notifikasi. Izinkan di setelan situs, lalu muat ulang halaman ini.",
     "pushEnabled": "Push telah diaktifkan",
     "pushFailed": "Push gagal diaktifkan",
     "saved": "Pengaturan disimpan",
     "saveFailed": "Pengaturan gagal disimpan. Silakan coba lagi.",
-    "loadFailed": "Pengaturan gagal dimuat. Silakan coba lagi."
+    "loadFailed": "Pengaturan gagal dimuat. Silakan coba lagi.",
+    "enablePush": "Aktifkan notifikasi",
+    "pushUnavailable": "Belum tersedia"
   },
   "demoShop": {
     "bannerTitle": "Ini adalah restoran demo",

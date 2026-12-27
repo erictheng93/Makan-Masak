@@ -2,16 +2,16 @@
   <section
     v-if="hasMarketCoordinates"
     data-testid="market-location-map"
-    class="space-y-4 rounded-xl border border-gray-200 bg-white p-4"
+    class="ui-panel space-y-3 p-4"
   >
     <div class="flex items-start justify-between gap-3">
       <div>
-        <h2 class="text-base font-semibold text-gray-900">
+        <h2 class="text-base font-semibold">
           {{ t("markets.map.title") }}
         </h2>
         <p
           data-testid="market-location-address"
-          class="mt-1 text-sm leading-5 text-gray-500"
+          class="text-sm text-ios-secondary"
         >
           {{ market.address || `${market.city}${market.district}` }}
         </p>
@@ -21,8 +21,9 @@
         :href="navigationUrl"
         target="_blank"
         rel="noopener noreferrer"
-        class="shrink-0 rounded-lg bg-ios-blue px-3 py-2 text-sm font-semibold text-white"
+        class="btn-secondary btn-sm shrink-0"
       >
+        <MapPinIcon class="h-4 w-4" aria-hidden="true" />
         {{ t("markets.map.navigate") }}
       </a>
     </div>
@@ -31,22 +32,22 @@
       v-if="mapConfigured"
       ref="mapContainer"
       data-testid="market-location-map-canvas"
-      class="h-72 overflow-hidden rounded-lg border border-gray-200 bg-gray-100"
+      class="h-72 overflow-hidden rounded-xl bg-ios-bg"
       :aria-label="t('markets.map.canvasLabel')"
     ></div>
-    <p v-if="mapLoadError" class="text-sm text-gray-500">
+    <p v-if="mapLoadError" class="text-sm text-ios-secondary">
       {{ t("markets.map.loadError") }}
     </p>
 
-    <div class="flex flex-wrap gap-2 text-xs text-gray-500">
-      <span class="rounded bg-gray-50 px-2 py-1">
+    <div class="flex flex-wrap gap-x-3 text-xs text-ios-secondary">
+      <span v-if="plottedVendorCount > 0">
         {{
           tWithParams("markets.map.vendorCoords", {
             count: plottedVendorCount,
           })
         }}
       </span>
-      <span v-if="market.boundaryGeojson" class="rounded bg-gray-50 px-2 py-1">
+      <span v-if="market.boundaryGeojson">
         {{ t("markets.map.boundaryMarked") }}
       </span>
     </div>
@@ -56,6 +57,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import "maplibre-gl/dist/maplibre-gl.css";
+import { MapPinIcon } from "@heroicons/vue/24/outline";
 import type * as MapLibreGL from "maplibre-gl";
 import type {
   LngLatLike,
@@ -67,6 +69,10 @@ import type {
   MarketGeoJsonBoundary,
   MarketVendor,
 } from "@/services/marketsApi";
+import {
+  CHART_NEUTRAL_COLOR,
+  CHART_SERIES_COLORS,
+} from "@makanmasak/shared/utils/chart-palette";
 import { loadMarketMapRuntime } from "./mapRuntime";
 import { useI18n } from "@/composables/useI18n";
 
@@ -260,7 +266,7 @@ function renderBoundary() {
     type: "fill",
     source: "market-boundary",
     paint: {
-      "fill-color": "#2563eb",
+      "fill-color": CHART_SERIES_COLORS[0],
       "fill-opacity": 0.12,
     },
   });
@@ -269,7 +275,7 @@ function renderBoundary() {
     type: "line",
     source: "market-boundary",
     paint: {
-      "line-color": "#2563eb",
+      "line-color": CHART_SERIES_COLORS[0],
       "line-width": 2,
     },
   });
@@ -278,7 +284,7 @@ function renderBoundary() {
 function renderMarkers(maplibregl: typeof MapLibreGL) {
   if (!map) return;
 
-  new maplibregl.Marker({ color: "#2563eb" })
+  new maplibregl.Marker({ color: CHART_SERIES_COLORS[0] })
     .setLngLat([props.market.longitude, props.market.latitude])
     .setPopup(new maplibregl.Popup({ offset: 16 }).setText(props.market.name))
     .addTo(map);
@@ -291,7 +297,7 @@ function renderMarkers(maplibregl: typeof MapLibreGL) {
         })
       : vendor.name;
     new maplibregl.Marker({
-      color: vendor.isOpen ? "#2da34c" : "#6b7280",
+      color: vendor.isOpen ? CHART_SERIES_COLORS[1] : CHART_NEUTRAL_COLOR,
       scale: 0.82,
     })
       .setLngLat([vendor.longitude as number, vendor.latitude as number])
@@ -351,3 +357,11 @@ function boundaryCoordinates(boundary?: MarketGeoJsonBoundary | null) {
   return positions;
 }
 </script>
+
+<style scoped>
+/* The map stays light in both themes, so its popups must too. */
+:deep(.maplibregl-popup-content) {
+  color: CanvasText;
+  color-scheme: light;
+}
+</style>

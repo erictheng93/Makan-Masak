@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { flushPromises, mount } from "@vue/test-utils";
+import { config, flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import IngredientsView from "./IngredientsView.vue";
 import type { IngredientDefinitionResponse } from "@makanmasak/shared-types";
@@ -35,7 +35,7 @@ vi.mock("@/i18n", () => ({
 vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({ restaurantId: "restaurant-1" }),
 }));
-vi.mock("@/composables/useConfirmModal", () => ({
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
   useConfirmModal: () => ({ confirm: vi.fn() }),
 }));
 // Echo the fallback key so each test records which one its path uses — a key
@@ -47,6 +47,12 @@ vi.mock("@makanmasak/shared/utils/user-facing-error", () => ({
     _t: unknown,
     options: { fallbackKey: string },
   ) => ({ message: options.fallbackKey }),
+}));
+
+config.global.stubs = { teleport: true };
+
+vi.mock("vue-toastification", () => ({
+  useToast: () => ({ success: vi.fn(), error: vi.fn() }),
 }));
 
 function ingredient(id: number, name: string): IngredientDefinitionResponse {
@@ -96,6 +102,17 @@ async function openDish(wrapper: ReturnType<typeof mountView>) {
   await wrapper.get('[data-testid="edit-recipe-10"]').trigger("click");
   await flushPromises();
 }
+
+it("names what did not load above the reason", async () => {
+  ingredientApi.list.mockRejectedValueOnce({ response: { status: 500 } });
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  const wrapper = mountView();
+  await flushPromises();
+  const problem = wrapper.get('[role="alert"]');
+  expect(problem.get("h2").text()).toBe("ingredients.loadFailed");
+  expect(problem.text()).toContain("common.loadFailed");
+  logged.mockRestore();
+});
 
 describe("IngredientsView recipe editing", () => {
   beforeEach(() => {

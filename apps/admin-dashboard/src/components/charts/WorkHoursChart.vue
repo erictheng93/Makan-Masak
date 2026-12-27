@@ -1,56 +1,70 @@
 <template>
-  <div class="work-hours-chart">
-    <div class="chart-header">
-      <h3 class="chart-title">
-        <span class="icon">📊</span>
-        {{ t("scheduling.stats.totalHours") }}
-      </h3>
-      <div class="chart-filters">
+  <section class="ui-panel">
+    <div class="ui-toolbar justify-between p-4">
+      <h2 class="text-base font-semibold">
+        {{ t("charts.workHours.title") }}
+      </h2>
+      <div class="ui-toolbar">
         <select
           v-model="selectedPeriod"
-          class="period-select"
-          @change="updateChart"
+          :aria-label="t('scheduling.filters.dateRange')"
+          @change="fetchData"
         >
           <option value="week">{{ t("scheduling.stats.thisWeek") }}</option>
           <option value="month">{{ t("scheduling.stats.thisMonth") }}</option>
-          <option value="custom">
-            {{ t("charts.workHours.customPeriod") }}
-          </option>
         </select>
-        <select v-model="chartType" class="type-select">
-          <option value="bar">{{ t("charts.workHours.barChart") }}</option>
-          <option value="line">{{ t("charts.workHours.lineChart") }}</option>
-        </select>
+        <div class="ui-tabs">
+          <button
+            v-for="type in ['bar', 'line'] as const"
+            :key="type"
+            type="button"
+            :aria-pressed="chartType === type"
+            @click="chartType = type"
+          >
+            {{ t(`charts.workHours.${type}Chart`) }}
+          </button>
+        </div>
       </div>
     </div>
 
-    <div class="stats-summary">
-      <div class="stat-card">
-        <div class="stat-label">{{ t("charts.workHours.totalHours") }}</div>
-        <div class="stat-value">
-          {{ totalHours.toFixed(1) }}{{ t("charts.workHours.hoursUnit") }}
-        </div>
+    <dl class="flex flex-wrap gap-x-10 gap-y-3 px-4 pb-4">
+      <div>
+        <dt class="text-xs text-ios-secondary">
+          {{ t("charts.workHours.totalHours") }}
+        </dt>
+        <dd class="text-2xl font-semibold tabular-nums">
+          {{ figure(totalHours.toFixed(1) + t("charts.workHours.hoursUnit")) }}
+        </dd>
       </div>
-      <div class="stat-card">
-        <div class="stat-label">{{ t("charts.workHours.averageHours") }}</div>
-        <div class="stat-value">
-          {{ averageHours.toFixed(1) }}{{ t("charts.workHours.hoursUnit") }}
-        </div>
+      <div>
+        <dt class="text-xs text-ios-secondary">
+          {{ t("charts.workHours.averageHours") }}
+        </dt>
+        <dd class="text-2xl font-semibold tabular-nums">
+          {{
+            figure(averageHours.toFixed(1) + t("charts.workHours.hoursUnit"))
+          }}
+        </dd>
       </div>
-      <div class="stat-card">
-        <div class="stat-label">{{ t("charts.workHours.employeeCount") }}</div>
-        <div class="stat-value">{{ employeeCount }}</div>
+      <div>
+        <dt class="text-xs text-ios-secondary">
+          {{ t("charts.workHours.employeeCount") }}
+        </dt>
+        <dd class="text-2xl font-semibold tabular-nums">
+          {{ figure(String(employeeCount)) }}
+        </dd>
       </div>
-    </div>
+    </dl>
 
-    <BaseChart
-      :type="chartType"
-      :data="chartData"
-      :height="350"
-      :is-loading="isLoading"
-      :error="error"
-    />
-  </div>
+    <div class="px-4 pb-4">
+      <BaseChart
+        :type="chartType"
+        :data="chartData"
+        :is-loading="isLoading"
+        :error="error"
+      />
+    </div>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -60,6 +74,7 @@ import { useI18n } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
 import { schedulingService } from "@/services/schedulingService";
 import BaseChart from "./BaseChart.vue";
+import { chartSeriesColor } from "@makanmasak/shared/utils/chart-palette";
 
 interface EmployeeHours {
   employeeId: string;
@@ -89,11 +104,15 @@ const props = withDefaults(defineProps<Props>(), {
 const { t } = useI18n();
 const authStore = useAuthStore();
 
-const selectedPeriod = ref<"week" | "month" | "custom">("week");
+const selectedPeriod = ref<"week" | "month">("week");
 const chartType = ref<"bar" | "line">("bar");
 const isLoading = ref(false);
 const error = ref("");
 const workHoursData = ref<EmployeeHours[]>(props.data);
+
+/** A dash until the report has loaded: zero hours would be a claim. */
+const figure = (value: string) =>
+  error.value || (isLoading.value && !workHoursData.value.length) ? "—" : value;
 
 // 統計數據
 const totalHours = computed(() => {
@@ -127,13 +146,8 @@ const chartData = computed(() => {
       {
         label: t("scheduling.columns.hours"),
         data: top10.map((item) => item.hours),
-        backgroundColor: top10.map((_, index) => {
-          // 漸變配色
-          const hue = 210 - index * 15;
-          return `hsl(${hue}, 70%, 60%)`;
-        }),
-        borderColor: "#007aff",
-        borderWidth: 0,
+        backgroundColor: chartSeriesColor(0),
+        borderColor: chartSeriesColor(0),
       },
     ],
   };
@@ -186,9 +200,7 @@ const fetchData = async () => {
   }
 };
 
-const updateChart = () => {
-  fetchData();
-};
+defineExpose({ refresh: fetchData });
 
 onMounted(() => {
   if (props.autoFetch) {
@@ -198,116 +210,3 @@ onMounted(() => {
   }
 });
 </script>
-
-<style scoped>
-.work-hours-chart {
-  background: white;
-  border-radius: 16px;
-  padding: 24px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-}
-
-.chart-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-}
-
-.chart-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 20px;
-  font-weight: 600;
-  color: #1f2937;
-  margin: 0;
-}
-
-.chart-title .icon {
-  font-size: 24px;
-}
-
-.chart-filters {
-  display: flex;
-  gap: 10px;
-}
-
-.period-select,
-.type-select {
-  padding: 8px 12px;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  font-size: 14px;
-  color: #374151;
-  background: white;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.period-select:hover,
-.type-select:hover {
-  border-color: #007aff;
-}
-
-.period-select:focus,
-.type-select:focus {
-  outline: none;
-  border-color: #007aff;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-}
-
-.stats-summary {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 16px;
-  margin-bottom: 24px;
-}
-
-.stat-card {
-  background: #007aff;
-  padding: 16px;
-  border-radius: 12px;
-  color: white;
-}
-
-.stat-card:nth-child(2) {
-  background: #34c759;
-}
-
-.stat-card:nth-child(3) {
-  background: #ff9500;
-}
-
-.stat-label {
-  font-size: 13px;
-  opacity: 0.9;
-  margin-bottom: 8px;
-}
-
-.stat-value {
-  font-size: 28px;
-  font-weight: 700;
-}
-
-@media (max-width: 768px) {
-  .chart-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-  }
-
-  .chart-filters {
-    width: 100%;
-  }
-
-  .period-select,
-  .type-select {
-    flex: 1;
-  }
-
-  .stats-summary {
-    grid-template-columns: 1fr;
-  }
-}
-</style>

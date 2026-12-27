@@ -186,7 +186,11 @@ describe("orders store actions", () => {
       1001,
       [501],
     );
-    expect(kitchenApi.markAllItemsReady).not.toHaveBeenCalled();
+    expect(kitchenApi.markAllItemsReady).toHaveBeenCalledExactlyOnceWith(
+      "restaurant-1",
+      1001,
+      [501],
+    );
   });
 
   it("keeps direct item helpers from inferring a parent order status", () => {

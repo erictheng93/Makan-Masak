@@ -20,7 +20,7 @@ vi.mock("@/composables/useDateFormatter", () => ({
   useDateFormatter: () => ({ formatDateTime: (v: string) => v }),
 }));
 const confirm = vi.hoisted(() => vi.fn());
-vi.mock("@/composables/useConfirmModal", () => ({
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
   useConfirmModal: () => ({ confirm }),
 }));
 
@@ -96,6 +96,33 @@ describe("EmployeeListTab at a compact viewport", () => {
   });
 });
 
+describe("EmployeeListTab when a roster does not load", () => {
+  it("offers the current staff again instead of an empty roster", async () => {
+    const wrapper = mount(EmployeeListTab, {
+      props: { usersWithStatus: [], loadError: "no connection" },
+    });
+    expect(wrapper.get('[role="alert"] h2').text()).toBe(
+      "errors.loadUsersFailed",
+    );
+    expect(wrapper.get('[role="alert"]').text()).toContain("no connection");
+    expect(wrapper.text()).not.toContain("users.empty.title");
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
+    expect(wrapper.emitted("refresh")).toHaveLength(1);
+  });
+
+  it("does the same for departed staff, apart from the current ones", async () => {
+    const wrapper = mount(EmployeeListTab, {
+      props: { usersWithStatus: [buildUser()], archivedError: "no connection" },
+    });
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    await wrapper.findAll("button[aria-pressed]")[1].trigger("click");
+    expect(wrapper.get('[role="alert"]').text()).toContain("no connection");
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
+    // Once on opening the tab, once more here.
+    expect(wrapper.emitted("loadArchived")).toHaveLength(2);
+  });
+});
+
 // Disabling signs the employee out of every device mid-shift and re-enabling
 // does not restore those sessions, so it must be confirmed (enabling need not).
 describe("EmployeeListTab disable confirmation", () => {
@@ -145,6 +172,23 @@ describe("EmployeeListTab disable confirmation", () => {
 
     expect(confirm).not.toHaveBeenCalled();
     expect(wrapper.emitted("toggleStatus")).toHaveLength(1);
+  });
+});
+
+describe("EmployeeListTab figures", () => {
+  it("counts only people who can still sign in as active staff", () => {
+    const wrapper = mount(EmployeeListTab, {
+      props: {
+        usersWithStatus: [
+          buildUser({ id: "a" }),
+          buildUser({ id: "b", status: "inactive", isActive: false }),
+        ],
+      },
+    });
+
+    expect(
+      wrapper.get('[data-testid="employee-stats"] > div').text(),
+    ).toContain("1");
   });
 });
 

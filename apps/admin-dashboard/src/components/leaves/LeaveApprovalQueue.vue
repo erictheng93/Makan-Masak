@@ -1,40 +1,34 @@
 <template>
-  <div class="space-y-3">
-    <!-- Empty state -->
-    <div
-      v-if="sortedRequests.length === 0"
-      class="flex flex-col items-center justify-center py-20 text-center"
-    >
-      <div
-        class="w-16 h-16 rounded-full bg-ios-green/10 flex items-center justify-center mb-4"
-      >
-        <CheckCircle class="w-8 h-8 text-ios-green" />
-      </div>
-      <p class="text-sm font-semibold text-ios-text/60">
-        目前沒有待審核的請假申請
-      </p>
-      <p class="text-xs text-ios-text/40 mt-1">所有請假申請均已處理完畢</p>
+  <section class="ui-panel">
+    <div v-if="sortedRequests.length === 0" class="ui-empty-state">
+      <CheckCircle aria-hidden="true" />
+      <h2>{{ t("leaves.card.emptyTitle") }}</h2>
+      <p>{{ t("leaves.card.emptyHint") }}</p>
     </div>
 
-    <!-- Decision cards sorted by urgency -->
-    <LeaveDecisionCard
-      v-for="request in sortedRequests"
-      :key="request.id"
-      :request="request"
-      :balance="getBalance(request)"
-      :team-leaves="teamLeaves"
-      :schedule-count="scheduleCount"
-      :staffing-threshold="staffingThreshold"
-      @approve="(id) => emit('approve', id)"
-      @reject="(id, reason) => emit('reject', id, reason)"
-    />
-  </div>
+    <!-- Most urgent first -->
+    <div v-else class="divide-y divide-ios-separator">
+      <LeaveDecisionCard
+        v-for="request in sortedRequests"
+        :key="request.id"
+        :request="request"
+        :balance="getBalance(request)"
+        :team-leaves="teamLeaves"
+        :schedule-count="scheduleCount"
+        :staffing-threshold="staffingThreshold"
+        :busy="busyId === request.id"
+        @approve="(id) => emit('approve', id)"
+        @reject="(id, reason) => emit('reject', id, reason)"
+      />
+    </div>
+  </section>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
 import { CheckCircle } from "lucide-vue-next";
 import LeaveDecisionCard from "./LeaveDecisionCard.vue";
+import { useI18n } from "@/i18n";
 import { useLeaveConflict } from "@/composables/useLeaveConflict";
 import type { LeaveRequest, LeaveBalance } from "@/services/leavesService";
 
@@ -44,8 +38,11 @@ interface Props {
   teamLeaves: LeaveRequest[];
   scheduleCount?: Record<string, number>;
   staffingThreshold?: number;
+  /** The request whose decision is being saved. */
+  busyId?: number | null;
 }
 
+const { t } = useI18n();
 const props = defineProps<Props>();
 
 const emit = defineEmits<{

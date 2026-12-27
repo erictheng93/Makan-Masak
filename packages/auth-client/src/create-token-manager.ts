@@ -1,4 +1,4 @@
-import { getRefreshDelay } from "@makanmasak/utils";
+import { getRefreshDelay } from "@makanmasak/utils/token";
 import type { TokenManager, TokenManagerConfig } from "./types";
 
 /**

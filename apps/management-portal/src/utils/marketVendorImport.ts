@@ -1,8 +1,20 @@
 import type { MarketVendorImportInput } from "@/types";
 
+/** `code` 對應 `markets.import.errors.*`，其餘欄位是訊息參數。 */
+export interface MarketVendorImportParseError {
+  code:
+    | "empty"
+    | "unknownHeader"
+    | "missingIdentityColumn"
+    | "rowIdentity"
+    | "noVendors";
+  header?: string;
+  row?: number;
+}
+
 export interface MarketVendorImportParseResult {
   vendors: MarketVendorImportInput[];
-  errors: string[];
+  errors: MarketVendorImportParseError[];
 }
 
 const requiredHeaders = new Set(["restaurantId", "name"]);
@@ -40,19 +52,19 @@ export function parseMarketVendorImport(
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
-  if (lines.length === 0) return { vendors: [], errors: ["CSV is empty"] };
+  if (lines.length === 0) return { vendors: [], errors: [{ code: "empty" }] };
 
   const headers = parseCsvLine(lines[0]);
-  const errors: string[] = [];
+  const errors: MarketVendorImportParseError[] = [];
   const vendors: MarketVendorImportInput[] = [];
 
   for (const header of headers) {
     if (!allowedHeaders.has(header)) {
-      errors.push(`Unknown header: ${header}`);
+      errors.push({ code: "unknownHeader", header });
     }
   }
   if (!headers.some((header) => requiredHeaders.has(header))) {
-    errors.push("CSV must include restaurantId or name");
+    errors.push({ code: "missingIdentityColumn" });
   }
 
   for (const [lineIndex, line] of lines.slice(1).entries()) {
@@ -63,13 +75,13 @@ export function parseMarketVendorImport(
     );
     const vendor = rowToVendor(row);
     if (!vendor.restaurantId && !vendor.name) {
-      errors.push(`Row ${rowNumber}: restaurantId or name is required`);
+      errors.push({ code: "rowIdentity", row: rowNumber });
       continue;
     }
     vendors.push(vendor);
   }
 
-  if (vendors.length === 0) errors.push("CSV has no importable vendors");
+  if (vendors.length === 0) errors.push({ code: "noVendors" });
 
   return { vendors, errors };
 }

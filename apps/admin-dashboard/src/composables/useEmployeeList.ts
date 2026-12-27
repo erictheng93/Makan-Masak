@@ -30,6 +30,10 @@ const clockedInLoading = ref(false);
 const schedulesLoading = ref(false);
 const leaveLoading = ref(false);
 const error = ref<string | null>(null);
+const archivedError = ref<string | null>(null);
+// Today's reads that have no answer: an empty list says nothing then.
+const failedToday = ref(new Set<"clockedIn" | "schedules" | "leaves">());
+const todayFailed = computed(() => failedToday.value.size > 0);
 
 interface TodayLeaveRequest {
   employeeId: UserId;
@@ -162,7 +166,9 @@ export function useEmployeeList() {
     try {
       clockedInList.value =
         await schedulingService.getClockedInEmployees(restaurantId);
+      failedToday.value.delete("clockedIn");
     } catch (e) {
+      failedToday.value.add("clockedIn");
       console.error("Failed to fetch clocked-in employees:", e);
     } finally {
       clockedInLoading.value = false;
@@ -205,7 +211,9 @@ export function useEmployeeList() {
         }
       }
       todaySchedules.value = collected;
+      failedToday.value.delete("schedules");
     } catch (e) {
+      failedToday.value.add("schedules");
       console.error("Failed to fetch today schedules:", e);
     } finally {
       schedulesLoading.value = false;
@@ -235,7 +243,9 @@ export function useEmployeeList() {
           request.leaveType?.name ?? request.leaveTypeName ?? "Leave",
         endDate: request.endDate,
       }));
+      failedToday.value.delete("leaves");
     } catch (e) {
+      failedToday.value.add("leaves");
       console.error("Failed to fetch today leaves:", e);
     } finally {
       leaveLoading.value = false;
@@ -326,6 +336,7 @@ export function useEmployeeList() {
 
   const fetchArchivedUsers = async () => {
     archivedLoading.value = true;
+    archivedError.value = null;
     try {
       const response = await api.get(
         buildUsersUrl(authStore.restaurantId, "only"),
@@ -337,7 +348,7 @@ export function useEmployeeList() {
         (user) => mapApiUser(user as ApiUser),
       );
     } catch (e: unknown) {
-      error.value = resolveUserFacingError(e, t, {
+      archivedError.value = resolveUserFacingError(e, t, {
         fallbackKey: "errors.loadUsersFailed",
       }).message;
       console.error("Failed to fetch archived users:", e);
@@ -374,6 +385,8 @@ export function useEmployeeList() {
     schedulesLoading,
     leaveLoading,
     error,
+    archivedError,
+    todayFailed,
 
     // Methods
     fetchAll,

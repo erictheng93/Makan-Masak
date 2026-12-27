@@ -30,7 +30,7 @@
       <button
         type="button"
         data-testid="order-review-cta"
-        class="shrink-0 rounded-full bg-ios-blue/10 px-4 py-2 text-sm font-semibold text-ios-blue transition-transform duration-200 ease-out active:scale-[0.98]"
+        class="btn-secondary shrink-0"
         @click="showForm = true"
       >
         {{ t("review.cta") }}
@@ -86,7 +86,7 @@ const props = withDefaults(
 
 const SURFACE_CLASSES: Record<"plain" | "card" | "inset", string> = {
   plain: "",
-  card: "rounded-2xl bg-ios-card p-6 shadow-card",
+  card: "ui-panel p-4",
   inset: "mt-4 border-t border-ios-separator pt-4",
 };
 

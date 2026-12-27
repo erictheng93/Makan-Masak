@@ -44,15 +44,21 @@ export const waitingListViVn = {
       partySizeOption: "{size} người",
       notes: "Ghi chú",
       notesPlaceholder: "Yêu cầu thêm (tùy chọn)",
+      addNotes: "Thêm ghi chú",
     },
     join: {
       title: "Tham gia danh sách chờ",
       subtitle: "Lấy số và theo dõi trạng thái bàn của bạn.",
-      submit: "Vào hàng chờ",
-      lookup: "Tra cứu vé của tôi",
-      history: "Xem lịch sử",
+      submit: "Lấy số",
+      lookup: "Đã có số? Tra cứu bằng số điện thoại",
+      history: "Số trước đây của tôi",
       nowWaiting: "Đang chờ",
       estimatedWait: "Thời gian chờ ước tính",
+      partiesWaiting: "{count} nhóm đang chờ",
+      waitAbout: "Khoảng {minutes} phút",
+      submitting: "Đang lấy số...",
+      pushUnavailable:
+        "Thông báo đẩy chưa mở. Vui lòng ở lại trang này hoặc tra cứu số bằng điện thoại.",
     },
     history: {
       title: "Lịch sử chờ",
@@ -63,6 +69,7 @@ export const waitingListViVn = {
       loadFailed: "Không thể tải lịch sử chờ.",
       partySummary: "{size} khách",
       openTicket: "Mở vé",
+      emptyHint: "Các số đã lấy bằng số điện thoại này sẽ hiện ở đây.",
     },
     ticket: {
       title: "Vé chờ của tôi",
@@ -73,11 +80,28 @@ export const waitingListViVn = {
       confirmArrival: "Xác nhận đã đến",
       preOrder: "Đặt món trước",
       cancel: "Hủy vé",
+      keep: "Giữ số",
       cancelAnyway: "Vẫn hủy vé",
       paidPreOrderNotice:
         "Món đặt trước của bạn đã được thanh toán. Hủy vé không hủy món và không tự động hoàn tiền. Vui lòng liên hệ nhân viên.",
       rejoin: "Lấy số mới",
       backHome: "Về trang chủ",
+      aheadCount: "Còn {count} nhóm phía trước",
+      nextUp: "Bạn là nhóm tiếp theo",
+      updateHint:
+        "Hãy giữ trang này mở. Trang sẽ tự cập nhật khi đến lượt bạn.",
+      calledTitle: "Đến lượt bạn",
+      calledTable: "Mời đến bàn {table}",
+      calledUntil: "Xác nhận đã đến trước {time}",
+      confirmedHint: "Đã xác nhận. Vui lòng đưa số cho nhân viên.",
+      cancelMessage: "Số này sẽ bị hủy. Muốn xếp hàng lại bạn phải lấy số mới.",
+      ended: {
+        seated: "Bạn đã vào bàn. Chúc ngon miệng.",
+        cancelled: "Số này đã hủy. Lấy số mới để xếp hàng lại.",
+        expired: "Đã quá thời gian giữ, số hết hiệu lực. Vui lòng lấy số mới.",
+        no_show:
+          "Bạn không có mặt khi được gọi, số đã hủy. Vui lòng lấy số mới.",
+      },
     },
     errors: {
       invalidPhone: "Nhập số di động Đài Loan bắt đầu bằng 09.",
@@ -89,6 +113,9 @@ export const waitingListViVn = {
       cancelFailed: "Không thể hủy vé này.",
       confirmFailed: "Không thể xác nhận đã đến.",
       estimateFailed: "Không thể cập nhật thời gian chờ dự kiến.",
+      nameRequired: "Vui lòng nhập tên.",
+      ticketLoadHint: "Kiểm tra kết nối rồi thử lại.",
+      refreshFailed: "Chưa thể cập nhật, chúng tôi sẽ thử lại.",
     },
   },
 };

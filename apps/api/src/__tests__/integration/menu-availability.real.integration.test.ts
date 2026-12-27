@@ -84,9 +84,7 @@ describe("menu availability — real D1", () => {
         fetch: async (_url: string, init: RequestInit) => {
           const event = JSON.parse(String(init.body));
           events.push({ room, event });
-          const fresh = await new MenuService(app.env).getMenu(restaurant.id, {
-            skipCache: true,
-          });
+          const fresh = await new MenuService(app.env).getMenu(restaurant.id);
           observed.push(
             !!fresh?.menuItems.some((item) => item.id === fixture.id),
           );
@@ -95,7 +93,6 @@ describe("menu availability — real D1", () => {
       }),
     } as unknown as DurableObjectNamespace;
     const service = new MenuService(app.env);
-    await service.getMenu(restaurant.id); // warm query cache
     await service.updateMenuItem(fixture.id, { isAvailable: false });
     expect(observed).toEqual([false, false, false]);
     expect(events.map((event) => event.room)).toEqual([

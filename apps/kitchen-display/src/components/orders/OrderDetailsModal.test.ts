@@ -95,7 +95,7 @@ describe("OrderDetailsModal", () => {
 
     await flushPromises();
     expect(modal().text()).toContain("A001");
-    expect(modal().text()).toContain("Table 8");
+    expect(modal().text()).toContain("桌 8");
     expect(modal().text()).toContain("外送");
     expect(modal().text()).toContain("等待 1時5分");
     expect(modal().text()).toContain("待處理");
@@ -147,7 +147,7 @@ describe("OrderDetailsModal", () => {
     });
 
     await flushPromises();
-    await modal().find("button.w-full").trigger("click");
+    await modal().get('[data-testid="order-details-bulk"]').trigger("click");
 
     expect(wrapper.emitted("update-status")).toEqual([
       [1001, 501, "preparing"],
@@ -155,30 +155,22 @@ describe("OrderDetailsModal", () => {
     ]);
   });
 
-  it("shows completed action state and closes when all items are ready", async () => {
+  it("says so, with nothing left to press, when all items are ready", async () => {
     const completedOrder: KitchenOrder = {
       ...order,
       items: order.items.map((item) => ({ ...item, status: "ready" })),
     };
 
-    const wrapper = mount(OrderDetailsModal, {
+    mount(OrderDetailsModal, {
       props: { order: completedOrder, show: true },
-      global: {
-        stubs: {
-          Transition: false,
-        },
-      },
+      global: { stubs: { Transition: false } },
     });
 
     await flushPromises();
-    const footerButton = modal().find("button.w-full");
-
-    expect(footerButton.text()).toBe("全部已完成");
-
-    await footerButton.trigger("click");
-
-    expect(wrapper.emitted("update-status")).toBeUndefined();
-    expect(wrapper.emitted("close")).toEqual([[]]);
+    expect(modal().text()).toContain("全部已完成");
+    expect(modal().find('[data-testid="order-details-bulk"]').exists()).toBe(
+      false,
+    );
   });
 
   it("does not render modal content when hidden", async () => {

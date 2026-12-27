@@ -56,6 +56,7 @@ const idID: Messages = {
         unsupported:
           "Browser ini tidak mendukung geolokasi. Masukkan koordinat secara manual.",
         useCurrent: "Gunakan Lokasi Saat Ini",
+        manual: "Masukkan koordinat secara manual",
       },
       submit: "Kirim pengajuan",
       subdomain: {
@@ -107,6 +108,7 @@ const idID: Messages = {
       phoneInvalid: "Nomor telepon harus 8 sampai 20 karakter",
       subdomainTooShort: "Minimal harus 3 karakter",
     },
+    hint: "Semua kolom wajib diisi kecuali yang ditandai opsional.",
   },
   common: {
     back: "Kembali",
@@ -131,7 +133,7 @@ const idID: Messages = {
       title: "Dari pesanan sampai ke meja, sekilas",
       subtitle:
         "Ini adalah tampilan asli sistem, dengan toko dan pesanan contoh.",
-      tryDemo: "Coba restoran demo →",
+      tryDemo: "Coba restoran demo",
       tryDemoHint:
         "Buka di ponsel Anda, seperti tamu yang memindai kode. Tidak ada pesanan yang benar-benar dikirim.",
       steps: {
@@ -186,7 +188,7 @@ const idID: Messages = {
     },
     hero: {
       ctaApply: "Lamar Sekarang",
-      ctaTour: "Lihat cara kerjanya ↓",
+      ctaTour: "Lihat cara kerjanya",
       subtitle:
         "Dikelola Platform · Data Aman · Ditinjau dan Diaktifkan oleh Tim Kami",
       titleLine1: "Bangun Restoran Anda",
@@ -288,6 +290,11 @@ const idID: Messages = {
       provisioning: "Sedang Disiapkan",
       completed: "Diaktifkan",
       rejected: "Tidak Disetujui",
+    },
+    steps: {
+      submitted: "Permohonan terkirim",
+      review: "Peninjauan platform",
+      activation: "Aktivasi akun",
     },
   },
 };

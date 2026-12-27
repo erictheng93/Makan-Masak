@@ -58,12 +58,57 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("mapDashboardPayload", () => {
+  it("computes the completion rate as a fraction of today's orders", () => {
+    const summary = {
+      todayRevenue: 0,
+      todayOrders: 4,
+      completedOrders: 3,
+      monthRevenue: 0,
+      monthOrders: 4,
+      growthRates: { revenueGrowth: 0, orderGrowth: 0 },
+    };
+    const payload = {
+      summary,
+      recentOrders: [],
+      topSellingItems: [],
+      tableStatus: { occupied: 0, available: 0, total: 0 },
+    };
+
+    expect(mapDashboardPayload(payload).completionRate).toBe(0.75);
+    // No orders yet: there is no rate to give, so not 0%.
+    expect(
+      mapDashboardPayload({
+        ...payload,
+        summary: { ...summary, todayOrders: 0, completedOrders: 0 },
+      }).completionRate,
+    ).toBeNull();
+  });
+
+  it("leaves the figures an older API does not send unknown, not zero", () => {
+    expect(
+      mapDashboardPayload({
+        summary: {
+          todayRevenue: 1000,
+          todayOrders: 4,
+          monthRevenue: 1000,
+          monthOrders: 4,
+          growthRates: { revenueGrowth: 0, orderGrowth: 0 },
+        },
+        recentOrders: [],
+        topSellingItems: [],
+        tableStatus: { occupied: 0, available: 0, total: 0 },
+      }),
+    ).toMatchObject({ averageOrderValue: null, completionRate: null });
+  });
+
   it("maps the complete analytics dashboard payload for the legacy dashboard", () => {
     expect(
       mapDashboardPayload({
         summary: {
           todayRevenue: 1250,
           todayOrders: 5,
+          // Two of the five are still unpaid, so not 1250 / 5.
+          averageOrderValue: 416.67,
           monthRevenue: 12_500,
           monthOrders: 50,
           growthRates: { revenueGrowth: 12, orderGrowth: 8 },
@@ -82,7 +127,7 @@ describe("mapDashboardPayload", () => {
     ).toMatchObject({
       todayRevenue: 1250,
       todayOrders: 5,
-      averageOrderValue: 250,
+      averageOrderValue: 416.67,
       topMenuItems: [{ id: 7, name: "Nasi Lemak", quantity: 4, revenue: 800 }],
     });
   });
@@ -163,6 +208,30 @@ describe("dashboard analytics charts", () => {
     await Promise.all([orders, revenue]);
     expect(store.revenueChart[0].value).toBe(2);
     expect(store.ordersChart[0].value).toBe(1);
+  });
+
+  it("reports a chart that could not be read and never leaves another period's points under the new one", async () => {
+    const store = useDashboardStore();
+    vi.mocked(api.get).mockResolvedValueOnce(
+      axiosResponse({ success: true, data: [{ value: 1 }] }),
+    );
+    await store.fetchRevenueAnalytics("daily");
+    expect(store.failedCharts.revenue).toBe(false);
+
+    vi.mocked(api.get).mockRejectedValueOnce(new Error("offline"));
+    await store.fetchRevenueAnalytics("daily");
+    expect(store.failedCharts).toEqual({ revenue: true, orders: false });
+    expect(store.revenueChart).toHaveLength(1);
+
+    vi.mocked(api.get).mockRejectedValueOnce(new Error("offline"));
+    await store.fetchRevenueAnalytics("monthly");
+    expect(store.revenueChart).toEqual([]);
+
+    vi.mocked(api.get).mockResolvedValueOnce(
+      axiosResponse({ success: true, data: [] }),
+    );
+    await store.fetchRevenueAnalytics("monthly");
+    expect(store.failedCharts.revenue).toBe(false);
   });
 
   it("bounds revenue and order chart requests to the selected Taipei period", async () => {
@@ -264,5 +333,37 @@ describe("dashboard analytics access errors", () => {
     await store.fetchDashboardStats();
 
     expect(store.error).toBe("errors.subscription.moduleNotEnabled");
+  });
+});
+
+describe("fetchWaitingOrders", () => {
+  it("counts the orders nobody has confirmed yet", async () => {
+    vi.mocked(api.get).mockResolvedValue(
+      axiosResponse({
+        success: true,
+        data: [
+          { status: "pending" },
+          { status: "preparing" },
+          { status: "pending" },
+        ],
+      }),
+    );
+    const store = useDashboardStore();
+
+    await store.fetchWaitingOrders();
+
+    expect(api.get).toHaveBeenCalledWith(
+      "/orders/active?restaurantId=restaurant-1",
+    );
+    expect(store.waitingOrders).toBe(2);
+  });
+
+  it("stays unknown, not zero, when the read fails", async () => {
+    vi.mocked(api.get).mockRejectedValue(new Error("offline"));
+    const store = useDashboardStore();
+
+    await store.fetchWaitingOrders();
+
+    expect(store.waitingOrders).toBeNull();
   });
 });

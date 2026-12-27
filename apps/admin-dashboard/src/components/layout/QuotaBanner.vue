@@ -1,5 +1,5 @@
 <template>
-  <div v-if="alerts.length" class="mx-4 mt-4 space-y-2">
+  <div v-if="alerts.length" class="mx-4 mt-2 sm:mx-6 space-y-2">
     <div
       v-for="alert in alerts"
       :key="alert.meter.meterKey"
@@ -14,11 +14,10 @@
       :data-state="alert.meter.state"
     >
       <span>{{ alert.text }}</span>
-      <div class="flex shrink-0 items-center gap-2">
+      <div class="ml-auto flex shrink-0 items-center gap-2">
         <router-link
           :to="{ name: 'Billing', hash: '#plans' }"
-          class="rounded-full px-4 py-1.5 font-medium text-white"
-          :class="alert.meter.state === 'over' ? 'bg-ios-red' : 'bg-ios-orange'"
+          class="btn-primary"
           data-testid="quota-banner-action"
         >
           {{ t("billing.quota.viewPlans") }}
@@ -26,12 +25,12 @@
         <button
           v-if="alert.meter.state === 'warning'"
           type="button"
-          class="rounded-full px-3 py-1.5 font-medium"
+          class="btn-ghost btn-icon"
           :aria-label="t('common.close')"
           data-testid="quota-banner-dismiss"
           @click="dismiss(alert.meter.meterKey)"
         >
-          ✕
+          <X class="h-4 w-4" />
         </button>
       </div>
     </div>
@@ -39,6 +38,7 @@
 </template>
 
 <script setup lang="ts">
+import { X } from "lucide-vue-next";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";

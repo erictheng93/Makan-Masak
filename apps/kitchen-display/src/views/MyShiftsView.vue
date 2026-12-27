@@ -1,277 +1,195 @@
 <template>
-  <div class="kitchen-page ui-page bg-ios-bg min-h-screen">
-    <!-- Header -->
-    <div class="kitchen-page-heading ui-page-heading px-4 pt-6 pb-4">
-      <button
-        class="w-11 h-11 rounded-full bg-white shadow-card-sm flex items-center justify-center flex-shrink-0"
-        :aria-label="t('common.back')"
-        @click="$router.back()"
-      >
-        <ArrowLeft class="w-5 h-5 text-ios-text" />
-      </button>
-      <h1 class="text-2xl font-extrabold text-ios-text">
-        {{ t("myShifts.title") }}
-      </h1>
-    </div>
+  <div class="kitchen-page ui-page mx-auto min-h-screen !max-w-3xl px-4 py-6">
+    <PageHeading
+      :title="t('myShifts.title')"
+      :subtitle="t('myShifts.subtitle')"
+    />
 
-    <div class="px-4 pb-10 max-w-2xl mx-auto space-y-6">
-      <p class="text-sm text-ios-secondary px-1">
-        {{ t("myShifts.subtitle") }}
-      </p>
+    <!-- Page-level error (module gate, session, network) -->
+    <LoadError
+      v-if="loadError"
+      class="ui-panel"
+      data-testid="my-shifts-error"
+      :title="t('myShifts.loadFailed')"
+      :hint="loadError"
+      @retry="loadAll"
+    />
 
-      <!-- Page-level error (module gate, session, network) -->
-      <div
-        v-if="loadError"
-        data-testid="my-shifts-error"
-        class="bg-white rounded-2xl shadow-card-sm p-5"
-      >
-        <p class="text-[15px] font-semibold text-ios-text">{{ loadError }}</p>
-        <button
-          class="mt-3 rounded-full bg-blue-700 px-4 py-2 text-sm font-semibold text-white active:scale-95 transition-all duration-200"
-          @click="loadAll"
-        >
-          {{ t("myShifts.retry") }}
-        </button>
+    <section v-if="isKnown" class="ui-panel">
+      <h2 class="p-4 text-base font-semibold">
+        {{ t("myShifts.upcomingTitle") }}
+      </h2>
+
+      <div v-if="loading" role="status" class="p-4 pt-0">
+        <span class="sr-only">{{ t("myShifts.loading") }}</span>
+        <div class="ui-skeleton h-24" />
       </div>
-
-      <!-- ── Upcoming shifts ──────────────────────────────── -->
-      <section>
-        <div
-          class="text-xs font-semibold text-ios-secondary uppercase px-4 mb-1.5 tracking-wide"
-        >
-          {{ t("myShifts.upcomingTitle") }}
-        </div>
-
-        <div
-          v-if="loading"
-          class="bg-white rounded-2xl shadow-card-sm p-8 text-center"
-        >
-          <p class="text-sm text-ios-secondary">{{ t("myShifts.loading") }}</p>
-        </div>
-
-        <div
-          v-else-if="eligibleShifts.length === 0"
-          data-testid="my-shifts-empty"
-          class="bg-white rounded-2xl shadow-card-sm p-8 text-center"
-        >
-          <p class="text-[15px] font-semibold text-ios-text">
-            {{ t("myShifts.noShifts") }}
-          </p>
-          <p class="mt-1 text-sm text-ios-secondary">
-            {{ t("myShifts.noShiftsHint") }}
-          </p>
-        </div>
-
-        <ul v-else class="space-y-3">
-          <li
-            v-for="shift in eligibleShifts"
-            :key="shift.id"
-            data-testid="my-shift-row"
-            class="bg-white rounded-2xl shadow-card-sm p-5 flex items-center justify-between gap-3"
-          >
-            <div class="min-w-0">
-              <p class="text-[15px] font-semibold text-ios-text">
-                {{ shift.workDate }}
-              </p>
-              <p class="mt-0.5 text-sm text-ios-secondary font-mono">
-                {{ shift.startTime }} – {{ shift.endTime }}
-              </p>
-            </div>
-            <span
-              v-if="pendingScheduleIds.has(shift.id)"
-              data-status="swap-pending"
-              class="rounded-full bg-ios-orange-soft px-3 py-1 text-xs font-semibold text-ios-orange-deep flex-shrink-0"
-            >
-              {{ t("myShifts.alreadyRequested") }}
-            </span>
-            <button
-              v-else
-              data-testid="request-swap-button"
-              class="rounded-full bg-blue-700 px-4 py-2 text-sm font-semibold text-white flex-shrink-0 active:scale-95 transition-all duration-200"
-              @click="openForm(shift)"
-            >
-              {{ t("myShifts.requestSwap") }}
-            </button>
-          </li>
-        </ul>
-      </section>
-
-      <!-- ── My requests ──────────────────────────────────── -->
-      <section>
-        <div
-          class="text-xs font-semibold text-ios-secondary uppercase px-4 mb-1.5 tracking-wide"
-        >
-          {{ t("myShifts.requestsTitle") }}
-        </div>
-
-        <div
-          v-if="!loading && myRequests.length === 0"
-          data-testid="my-requests-empty"
-          class="bg-white rounded-2xl shadow-card-sm p-8 text-center"
-        >
-          <p class="text-sm text-ios-secondary">
-            {{ t("myShifts.noRequests") }}
-          </p>
-        </div>
-
-        <ul v-else-if="!loading" class="space-y-3">
-          <li
-            v-for="request in myRequests"
-            :key="request.id"
-            data-testid="my-request-row"
-            :data-status="request.status"
-            class="bg-white rounded-2xl shadow-card-sm p-5"
-          >
-            <div class="flex flex-wrap items-center gap-2">
-              <span
-                class="rounded-full bg-ios-blue-soft px-3 py-1 text-xs font-semibold text-ios-blue-deep"
-              >
-                {{ t(`myShifts.type.${request.requestType}`) }}
-              </span>
-              <span
-                class="rounded-full px-3 py-1 text-xs font-semibold"
-                :class="statusPillClass(request.status)"
-              >
-                {{ t(`myShifts.status.${request.status}`) }}
-              </span>
-              <span class="ml-auto text-xs text-ios-secondary">
-                {{ shiftLabel(request.requesterScheduleId) }}
-              </span>
-            </div>
-
-            <p class="mt-3 text-sm text-ios-text leading-relaxed">
-              {{ request.reason }}
-            </p>
-            <p
-              v-if="request.rejectionReason"
-              class="mt-2 text-sm text-ios-red-deep"
-            >
-              {{ t("myShifts.rejectionReason") }}: {{ request.rejectionReason }}
-            </p>
-
-            <button
-              v-if="request.status === 'pending'"
-              data-testid="cancel-request-button"
-              class="mt-4 rounded-full bg-ios-bg px-4 py-2 text-sm font-semibold text-ios-red active:scale-95 transition-all duration-200"
-              @click="cancelRequest(request)"
-            >
-              {{ t("myShifts.cancelRequest") }}
-            </button>
-          </li>
-        </ul>
-      </section>
-    </div>
-
-    <!-- ── Request form ───────────────────────────────────── -->
-    <Dialog
-      :open="!!formShift"
-      :initial-focus="formHeading"
-      class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/30"
-      @close="closeForm"
-    >
-      <DialogPanel
-        v-if="formShift"
-        data-testid="swap-form"
-        class="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-6 shadow-card-lg max-h-[90dvh] overflow-y-auto"
+      <div
+        v-else-if="eligibleShifts.length === 0"
+        data-testid="my-shifts-empty"
+        class="ui-empty-state"
       >
-        <DialogTitle as="template">
-          <h2
-            ref="formHeading"
-            tabindex="-1"
-            class="text-lg font-bold text-ios-text"
+        <CalendarClock aria-hidden="true" />
+        <h3>{{ t("myShifts.noShifts") }}</h3>
+        <p>{{ t("myShifts.noShiftsHint") }}</p>
+      </div>
+      <ul v-else class="divide-y divide-ios-separator">
+        <li
+          v-for="shift in eligibleShifts"
+          :key="shift.id"
+          data-testid="my-shift-row"
+          class="flex flex-wrap items-center justify-between gap-3 p-4"
+        >
+          <div>
+            <p class="text-base font-semibold">{{ shift.workDate }}</p>
+            <p class="text-sm tabular-nums text-ios-secondary">
+              {{ shift.startTime }} – {{ shift.endTime }}
+            </p>
+          </div>
+          <span
+            v-if="pendingScheduleIds.has(shift.id)"
+            data-status="swap-pending"
+            class="badge badge-warning"
           >
-            {{ t("myShifts.formTitle") }}
-          </h2>
-        </DialogTitle>
-        <p class="mt-1 text-sm text-ios-secondary">
+            {{ t("myShifts.alreadyRequested") }}
+          </span>
+          <button
+            v-else
+            type="button"
+            data-testid="request-swap-button"
+            class="btn-secondary"
+            @click="openForm(shift)"
+          >
+            {{ t("myShifts.requestSwap") }}
+          </button>
+        </li>
+      </ul>
+    </section>
+
+    <section v-if="isKnown && !loading" class="ui-panel">
+      <h2 class="p-4 text-base font-semibold">
+        {{ t("myShifts.requestsTitle") }}
+      </h2>
+
+      <p
+        v-if="myRequests.length === 0"
+        data-testid="my-requests-empty"
+        class="px-4 pb-6 text-sm text-ios-secondary"
+      >
+        {{ t("myShifts.noRequests") }}
+      </p>
+      <ul v-else class="divide-y divide-ios-separator">
+        <li
+          v-for="request in myRequests"
+          :key="request.id"
+          data-testid="my-request-row"
+          :data-status="request.status"
+          class="p-4"
+        >
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="badge">
+              {{ t(`myShifts.type.${request.requestType}`) }}
+            </span>
+            <span :class="statusBadge(request.status)">
+              {{ t(`myShifts.status.${request.status}`) }}
+            </span>
+            <span class="ml-auto text-sm text-ios-secondary">
+              {{ shiftLabel(request.requesterScheduleId) }}
+            </span>
+          </div>
+
+          <p class="mt-2 text-sm leading-relaxed">{{ request.reason }}</p>
+          <p v-if="request.rejectionReason" class="mt-2 text-sm text-ios-red">
+            {{ t("myShifts.rejectionReason") }}: {{ request.rejectionReason }}
+          </p>
+
+          <button
+            v-if="request.status === 'pending'"
+            type="button"
+            data-testid="cancel-request-button"
+            class="btn-secondary mt-3 text-ios-red"
+            @click="cancelRequest(request)"
+          >
+            {{ t("myShifts.cancelRequest") }}
+          </button>
+        </li>
+      </ul>
+    </section>
+
+    <AppDialog
+      :open="!!formShift"
+      :title="t('myShifts.formTitle')"
+      data-testid="swap-form"
+      form
+      persistent
+      @close="closeForm"
+      @submit="submit"
+    >
+      <div v-if="formShift" class="space-y-4">
+        <p class="text-sm text-ios-secondary">
           {{ formShift.workDate }} · {{ formShift.startTime }} –
           {{ formShift.endTime }}
         </p>
 
-        <div
-          class="mt-5 text-xs font-semibold text-ios-secondary uppercase tracking-wide"
-        >
-          {{ t("myShifts.typeLabel") }}
-        </div>
-        <div class="mt-2 flex gap-2">
-          <button
-            v-for="option in requestTypes"
-            :key="option"
-            class="flex-1 rounded-full px-3 py-2 text-sm font-semibold transition-all duration-200"
-            :class="
-              form.requestType === option
-                ? 'bg-blue-700 text-white'
-                : 'bg-ios-bg text-ios-secondary'
-            "
-            @click="form.requestType = option"
+        <div v-for="group in choices" :key="group.key">
+          <span :id="`swap-${group.key}`" class="label">{{ group.label }}</span>
+          <div
+            class="ui-tabs"
+            role="group"
+            :aria-labelledby="`swap-${group.key}`"
           >
-            {{ t(`myShifts.type.${option}`) }}
-          </button>
+            <button
+              v-for="option in group.options"
+              :key="option.value"
+              type="button"
+              :aria-pressed="option.active"
+              @click="option.pick()"
+            >
+              {{ option.label }}
+            </button>
+          </div>
         </div>
 
-        <div
-          class="mt-5 text-xs font-semibold text-ios-secondary uppercase tracking-wide"
-        >
-          {{ t("myShifts.urgencyLabel") }}
-        </div>
-        <div class="mt-2 flex gap-2">
-          <button
-            v-for="option in urgencies"
-            :key="option"
-            class="flex-1 rounded-full px-2 py-2 text-sm font-semibold transition-all duration-200"
-            :class="
-              form.urgency === option
-                ? 'bg-blue-700 text-white'
-                : 'bg-ios-bg text-ios-secondary'
-            "
-            @click="form.urgency = option"
+        <div>
+          <label for="swap-reason" class="label">
+            {{ t("myShifts.reasonLabel") }}
+          </label>
+          <textarea
+            id="swap-reason"
+            v-model="form.reason"
+            data-testid="swap-reason"
+            rows="3"
+            maxlength="500"
+            :placeholder="t('myShifts.reasonPlaceholder')"
+            :aria-invalid="!!formError"
+            :aria-describedby="formError ? 'swap-error' : undefined"
+            class="w-full"
+          />
+          <p
+            v-if="formError"
+            id="swap-error"
+            data-testid="swap-form-error"
+            class="ui-field-error"
           >
-            {{ t(`myShifts.urgency.${option}`) }}
-          </button>
+            {{ formError }}
+          </p>
         </div>
+      </div>
 
-        <label
-          for="swap-reason"
-          class="mt-5 block text-xs font-semibold text-ios-secondary uppercase tracking-wide"
+      <template #footer>
+        <button type="button" class="btn-secondary" @click="closeForm">
+          {{ t("myShifts.cancel") }}
+        </button>
+        <button
+          type="submit"
+          data-testid="swap-submit"
+          :disabled="submitting"
+          class="btn-primary"
         >
-          {{ t("myShifts.reasonLabel") }}
-        </label>
-        <textarea
-          id="swap-reason"
-          v-model="form.reason"
-          data-testid="swap-reason"
-          rows="3"
-          maxlength="500"
-          :placeholder="t('myShifts.reasonPlaceholder')"
-          class="mt-2 w-full rounded-2xl bg-ios-bg px-4 py-3 text-sm text-ios-text placeholder:text-ios-tertiary focus:outline-none focus:ring-2 focus:ring-ios-blue"
-        />
-
-        <p
-          v-if="formError"
-          data-testid="swap-form-error"
-          class="mt-3 text-sm font-semibold text-ios-red"
-        >
-          {{ formError }}
-        </p>
-
-        <div class="mt-6 flex gap-3">
-          <button
-            class="flex-1 rounded-full bg-ios-bg px-4 py-3 text-sm font-semibold text-ios-secondary active:scale-95 transition-all duration-200"
-            @click="closeForm"
-          >
-            {{ t("myShifts.cancel") }}
-          </button>
-          <button
-            data-testid="swap-submit"
-            :disabled="submitting"
-            class="flex-1 rounded-full bg-blue-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50 active:scale-95 transition-all duration-200"
-            @click="submit"
-          >
-            {{ submitting ? t("myShifts.submitting") : t("myShifts.submit") }}
-          </button>
-        </div>
-      </DialogPanel>
-    </Dialog>
+          {{ submitting ? t("myShifts.submitting") : t("myShifts.submit") }}
+        </button>
+      </template>
+    </AppDialog>
   </div>
 </template>
 
@@ -288,8 +206,10 @@
  * reads another employee's schedule.
  */
 import { computed, onMounted, reactive, ref } from "vue";
-import { Dialog, DialogPanel, DialogTitle } from "@headlessui/vue";
-import { ArrowLeft } from "lucide-vue-next";
+import { CalendarClock } from "lucide-vue-next";
+import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
+import LoadError from "@makanmasak/shared/components/LoadError.vue";
+import PageHeading from "@/components/layout/PageHeading.vue";
 import { useToast } from "vue-toastification";
 import { useI18n } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
@@ -316,7 +236,10 @@ const formError = ref("");
 const shifts = ref<MyShift[]>([]);
 const myRequests = ref<MySwapRequest[]>([]);
 const formShift = ref<MyShift | null>(null);
-const formHeading = ref<HTMLElement | null>(null);
+/** After a failed first load, "none" would be a guess. */
+const isKnown = computed(
+  () => !loadError.value || shifts.value.length + myRequests.value.length > 0,
+);
 
 const form = reactive({
   requestType: "swap" as SwapRequestType,
@@ -363,23 +286,41 @@ const shiftById = computed(
 
 function shiftLabel(scheduleId: number): string {
   const shift = shiftById.value.get(scheduleId);
-  // A request can outlive the window we load, so fall back to the raw id.
-  return shift ? `${shift.workDate} ${shift.startTime}` : `#${scheduleId}`;
+  // A request can outlive the window we load; an internal id helps nobody.
+  return shift ? `${shift.workDate} ${shift.startTime}` : "";
 }
 
-function statusPillClass(status: MySwapRequest["status"]): string {
-  switch (status) {
-    case "approved":
-      return "bg-ios-green-soft text-ios-green-deep";
-    case "rejected":
-    case "expired":
-      return "bg-ios-red-soft text-ios-red-deep";
-    case "cancelled":
-      return "bg-ios-bg text-ios-secondary";
-    default:
-      return "bg-ios-orange-soft text-ios-orange-deep";
-  }
-}
+const STATUS_TONES: Partial<Record<MySwapRequest["status"], string>> = {
+  approved: "badge-success",
+  rejected: "badge-danger",
+  expired: "badge-danger",
+  cancelled: "",
+};
+const statusBadge = (status: MySwapRequest["status"]) =>
+  `badge ${STATUS_TONES[status] ?? "badge-warning"}`;
+
+const choices = computed(() => [
+  {
+    key: "type",
+    label: t("myShifts.typeLabel"),
+    options: requestTypes.map((value) => ({
+      value,
+      label: t(`myShifts.type.${value}`),
+      active: form.requestType === value,
+      pick: () => (form.requestType = value),
+    })),
+  },
+  {
+    key: "urgency",
+    label: t("myShifts.urgencyLabel"),
+    options: urgencies.map((value) => ({
+      value,
+      label: t(`myShifts.urgency.${value}`),
+      active: form.urgency === value,
+      pick: () => (form.urgency = value),
+    })),
+  },
+]);
 
 async function loadAll() {
   const restaurantId = authStore.restaurantId;

@@ -3,20 +3,22 @@ import { createPinia } from "pinia";
 import { router } from "./router";
 import App from "./App.vue";
 import { setupGlobalErrorHandler, errorHandler } from "@/utils/errorHandler";
-import ErrorDisplay from "@/components/ErrorDisplay.vue";
 import { initI18n } from "./i18n";
 import { useAuthStore } from "@/stores/auth";
 import {
   configureModuleAccess,
   useModuleAccessStore,
 } from "@makanmasak/shared/stores/moduleAccess";
+import { initTheme } from "@makanmasak/shared/composables/useTheme";
 import { resolveApiBase } from "@/services/api";
 import { getAuthToken } from "@/utils/authTokenProvider";
 import Toast from "vue-toastification";
+import { skipRepeatedToast } from "@makanmasak/shared/utils/toast";
 import "vue-toastification/dist/index.css";
 import "./assets/css/main.css";
 
 async function bootstrap() {
+  initTheme();
   const translations = initI18n();
 
   // The shared store defaults to a same-origin base, which is only correct in
@@ -35,6 +37,7 @@ async function bootstrap() {
 
   app.use(pinia);
   app.use(Toast, {
+    filterBeforeCreate: skipRepeatedToast,
     position: "top-right",
     timeout: 3000,
     closeOnClick: true,
@@ -46,9 +49,6 @@ async function bootstrap() {
     icon: true,
     rtl: false,
   });
-
-  // 註冊全局組件
-  app.component("ErrorDisplay", ErrorDisplay);
 
   const authStore = useAuthStore();
 

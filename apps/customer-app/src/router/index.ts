@@ -16,6 +16,9 @@ import {
 // (18,994 console errors in one observed run). Living in the entry bundle,
 // which by definition already loaded, is what makes it able to render at all.
 import ErrorView from "@/views/ErrorView.vue";
+// Eager too: every table sticker opens here, and fetching it separately costs
+// the diner a round trip before the code can be checked.
+import SignedOrderEntryView from "@/views/SignedOrderEntryView.vue";
 
 const FALLBACK_DOCUMENT_TITLE = "MakanMasak";
 
@@ -132,7 +135,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: "/order",
     name: "SignedOrderEntry",
-    component: () => import("@/views/SignedOrderEntryView.vue"),
+    component: SignedOrderEntryView,
     meta: {
       titleKey: "navigation.browseMenu",
     },
@@ -379,6 +382,9 @@ const router = createRouter({
         el: to.hash,
         behavior: "smooth",
       };
+    } else if (to.path === from.path) {
+      // Only the query changed: a filter or a search inside the page.
+      return false;
     } else {
       return { top: 0 };
     }

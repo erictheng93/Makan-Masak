@@ -1,3 +1,7 @@
+import { and, eq, or, type SQL } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
+import { orders } from "@makanmasak/database";
+import { isValidUUID } from "@makanmasak/utils";
 import { ApiError } from "../utils/api-error";
 
 export type OrderIdentifier = string | number;
@@ -54,22 +58,36 @@ export async function resolveOrderIdentity(
       400,
     );
   }
-  const sql = restaurantId
-    ? "SELECT `id`, `order_number`, `restaurant_id` FROM `orders` WHERE `restaurant_id` = ? AND (`id` = ? OR `order_number` = ? OR `client_mutation_id` = ?) LIMIT 1"
-    : "SELECT `id`, `order_number`, `restaurant_id` FROM `orders` WHERE `id` = ? OR `order_number` = ? OR `client_mutation_id` = ? LIMIT 1";
-  const statement = db.prepare(sql);
-  const row = restaurantId
-    ? await statement
-        .bind(
-          restaurantId,
-          lookup.lookupKey,
-          lookup.lookupKey,
-          lookup.lookupKey,
-        )
-        .first<OrderIdentityRow>()
-    : await statement
-        .bind(lookup.lookupKey, lookup.lookupKey, lookup.lookupKey)
-        .first<OrderIdentityRow>();
+  const key = lookup.lookupKey;
+  const orderDb = drizzle(db);
+  const find = async (match: SQL | undefined) => {
+    const [found] = await orderDb
+      .select({
+        id: orders.id,
+        order_number: orders.orderNumber,
+        restaurant_id: orders.restaurantId,
+      })
+      .from(orders)
+      .where(
+        and(
+          match,
+          restaurantId ? eq(orders.restaurantId, restaurantId) : undefined,
+        ),
+      )
+      .limit(1);
+    return found;
+  };
+
+  // ORed with the aliases, an id lookup walks the restaurant's order history.
+  const row =
+    (isValidUUID(key) ? await find(eq(orders.id, key)) : undefined) ??
+    (await find(
+      or(
+        eq(orders.id, key),
+        eq(orders.orderNumber, key),
+        eq(orders.clientMutationId, key),
+      ),
+    ));
 
   if (!row) {
     throw new ApiError("ORDER_NOT_FOUND", "Order not found", 404);

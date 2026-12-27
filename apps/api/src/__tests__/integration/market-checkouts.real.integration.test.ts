@@ -1861,6 +1861,31 @@ describe("Market checkouts API - real integration", () => {
       });
     });
 
+    it("tells the admin lists what currency an unpaid checkout is in", async () => {
+      const created = await createPayableCheckout("MYR");
+      const adminToken = await testApp.authHelper.adminToken();
+      const read = async <T>(path: string) =>
+        readData<T>(
+          await testApp.app.fetch(
+            new Request(`https://test/api/v1/market-checkouts/admin${path}`, {
+              headers: { authorization: `Bearer ${adminToken}` },
+            }),
+          ),
+        );
+
+      const list = await read<AdminCheckoutList>("");
+      expect(list.checkouts).toEqual([
+        expect.objectContaining({ id: created.checkout.id, currency: "MYR" }),
+      ]);
+      expect(await read("/summary")).toMatchObject({
+        currency: "MYR",
+        topMarkets: [{ currency: "MYR" }],
+      });
+      expect(await read("/vendors")).toMatchObject({
+        vendors: [{ currency: "MYR" }, { currency: "MYR" }],
+      });
+    });
+
     it("defaults a vendor with no currency setting to TWD", async () => {
       const created = await createPayableCheckout(undefined);
       const twdCard = await issueCreditCard(testApp, 50000, "TWD");

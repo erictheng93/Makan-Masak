@@ -1533,8 +1533,8 @@ test.describe("Real system workflows", () => {
       );
 
       await page.getByTestId("submit-order-btn").click();
-      await expect(page.getByTestId("confirmation-modal")).toBeVisible();
-      await page.getByTestId("confirmation-confirm").click();
+      await expect(page.getByTestId("confirm-modal")).toBeVisible();
+      await page.getByTestId("confirm-modal-confirm").click();
 
       const createResponse = await createResponsePromise;
       const createBody = (await createResponse.json()) as GuestOrderResponse;
@@ -1757,6 +1757,7 @@ test.describe("Real system workflows", () => {
             ) && response.request().method() === "POST",
       );
       await page.getByTestId("service-booking-cancel").click();
+      await page.getByTestId("confirm-modal-confirm").click();
       const cancelResponse = await cancelResponsePromise;
       expect(
         cancelResponse.ok(),
@@ -1809,6 +1810,7 @@ test.describe("Real system workflows", () => {
         }),
       ]);
 
+      await page.getByTestId("cart-btn").click();
       await expect(page.getByTestId("market-cart-summary")).toBeVisible();
       await expect(page.getByTestId("market-cart-summary")).toContainText(
         /2 個攤位|2 stalls/,
@@ -1944,7 +1946,7 @@ test.describe("Real system workflows", () => {
       await expect(page.getByTestId("order-timeline")).toBeVisible();
       if (orderNumber) {
         await expect(
-          page.getByText(orderNumber, { exact: true }),
+          page.getByText(orderNumber, { exact: true }).first(),
         ).toBeVisible();
       }
       await expect(page.locator("vite-error-overlay")).toHaveCount(0);
@@ -2409,7 +2411,7 @@ test.describe("Real system workflows", () => {
             .includes(`/api/v1/menu/categories/${createdCategoryId}`) &&
           response.request().method() === "DELETE",
       );
-      await page.getByTestId("admin-delete-confirm").click();
+      await page.getByTestId("confirm-modal-confirm").click();
       const deleteResponse = await deleteResponsePromise;
       expect(
         deleteResponse.ok(),
@@ -3092,6 +3094,7 @@ test.describe("Real system workflows", () => {
       await page.getByTestId("onboarding-country").selectOption("TW");
       await expect(page.getByTestId("onboarding-city")).toBeEnabled();
       await page.getByTestId("onboarding-city").selectOption("臺中市");
+      await page.getByTestId("onboarding-coordinates-toggle").click();
       await page.getByTestId("onboarding-latitude").fill("24.147736");
       await page.getByTestId("onboarding-longitude").fill("120.673648");
 

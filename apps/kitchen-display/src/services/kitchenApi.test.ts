@@ -341,7 +341,7 @@ describe("history response states", () => {
     mockApi.get.mockResolvedValueOnce({
       data: { data: { pending: [], preparing: [], ready: [] } },
     });
-    await wrapper.get('[data-testid="history-retry"]').trigger("click");
+    await wrapper.get('[data-testid="load-error-retry"]').trigger("click");
     await flushPromises();
     expect(wrapper.text()).toContain("尚無訂單紀錄");
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
