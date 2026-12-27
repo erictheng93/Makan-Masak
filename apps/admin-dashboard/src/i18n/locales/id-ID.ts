@@ -5203,6 +5203,9 @@ const idID: Messages = {
     availableSeats: "Kursi Tersedia",
   },
   couponForm: {
+    scope: "Berlaku di",
+    scopeShop: "Hanya {name}",
+    scopeAll: "Semua toko di platform",
     clearIncompatible: "Hapus pembatasan",
     incompatibleCoupons: "Tidak dapat digabung dengan",
     incompatibleHint:

@@ -5171,6 +5171,9 @@ const viVN: Messages = {
     availableSeats: "Ghế trống",
   },
   couponForm: {
+    scope: "Áp dụng tại",
+    scopeShop: "Chỉ {name}",
+    scopeAll: "Tất cả cửa hàng trên nền tảng",
     clearIncompatible: "Xóa hạn chế",
     incompatibleCoupons: "Không được kết hợp với",
     incompatibleHint:

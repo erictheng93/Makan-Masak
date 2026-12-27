@@ -82,6 +82,7 @@ export const updateCouponSchema = z.lazy(() =>
 export const couponFiltersSchema = z.lazy(() =>
   z.object({
     restaurantId: z.string().optional(),
+    scope: z.literal("platform").optional(),
     isActive: z.boolean().optional(),
     isVisible: z.boolean().optional(),
     discountType: z.enum(["percentage", "fixed"]).optional(),
