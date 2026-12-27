@@ -1204,6 +1204,7 @@ export class AuthService implements IAuthService {
         action: auditLogs.action,
         accountId: auditLogs.resourceId,
         username: users.username,
+        restaurantName: restaurants.name,
         ipAddress: auditLogs.ipAddress,
         userAgent: auditLogs.userAgent,
         changes: auditLogs.changes,
@@ -1211,6 +1212,7 @@ export class AuthService implements IAuthService {
       })
       .from(auditLogs)
       .leftJoin(users, eq(users.id, auditLogs.resourceId))
+      .leftJoin(restaurants, eq(restaurants.id, users.restaurantId))
       .where(
         and(
           inArray(auditLogs.action, actions),
@@ -1226,6 +1228,7 @@ export class AuthService implements IAuthService {
       ...SECURITY_ACTIONS[row.action],
       userId: row.accountId ?? undefined,
       username: row.username ?? undefined,
+      restaurantName: row.restaurantName ?? undefined,
       ipAddress: row.ipAddress ?? undefined,
       userAgent: row.userAgent ?? undefined,
       metadata: row.changes?.metadata,

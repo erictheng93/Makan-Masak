@@ -191,7 +191,7 @@ import {
 } from "@heroicons/vue/24/outline";
 import { useI18n } from "@/i18n";
 import { useCurrency } from "@/composables/useCurrency";
-import { useDateFormatter } from "@/composables/useDateFormatter";
+import { dayEdge, useDateFormatter } from "@/composables/useDateFormatter";
 import { useAuthStore } from "@/stores/auth";
 import {
   auditLogService,
@@ -446,13 +446,6 @@ const days = computed(() => {
   return groups;
 });
 
-/** The picked day in the viewer's own timezone, not UTC midnight. */
-function dayEdge(value: string, edge: (date: Date) => Date) {
-  const [year, month, day] = value.split("-").map(Number);
-  if (!year || !month || !day) return undefined;
-  return edge(new Date(year, month - 1, day)).getTime();
-}
-
 let latestRequest = 0;
 
 async function load(nextPage: number): Promise<void> {
@@ -468,8 +461,8 @@ async function load(nextPage: number): Promise<void> {
     const result = await auditLogService.list(id, {
       page: nextPage,
       category: category.value ?? undefined,
-      from: dayEdge(fromDate.value, startOfDay),
-      to: dayEdge(toDate.value, endOfDay),
+      from: dayEdge(fromDate.value, startOfDay)?.getTime(),
+      to: dayEdge(toDate.value, endOfDay)?.getTime(),
     });
     if (request !== latestRequest) return;
     logs.value = result.logs;

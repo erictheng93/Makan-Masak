@@ -2414,6 +2414,7 @@ const viVN: Messages = {
     platformCustomers: "Khách hàng nền tảng",
     platformTenants: "Khách thuê",
     platformPolicies: "Chính sách khu vực",
+    platformSecurity: "Nhật ký bảo mật",
   },
   platform: {
     title: "Tổng quan nền tảng",
@@ -4628,6 +4629,33 @@ const viVN: Messages = {
       newebpay: "NewebPay",
       tng: "Touch 'n Go",
       grabpay: "GrabPay",
+    },
+  },
+  platformSecurity: {
+    description:
+      "Các lần đăng nhập và sự kiện bảo mật của mọi tài khoản quán và nền tảng, lưu trong 90 ngày.",
+    allEvents: "Tất cả sự kiện",
+    empty: "Chưa có sự kiện bảo mật nào",
+    loadFailed: "Không thể tải nhật ký bảo mật",
+    unknownAccount: "Không có tài khoản này",
+    columns: {
+      time: "Thời gian",
+      event: "Sự kiện",
+      account: "Tài khoản",
+      ip: "Địa chỉ IP",
+      device: "Thiết bị",
+    },
+    types: {
+      LOGIN: "Đăng nhập",
+      LOGIN_FAILED: "Đăng nhập thất bại",
+      ACCOUNT_LOCKED: "Tài khoản bị khóa",
+      LOGOUT: "Đăng xuất",
+      PASSWORD_CHANGED: "Đổi mật khẩu",
+      PASSWORD_RESET_REQUESTED: "Yêu cầu đặt lại mật khẩu",
+      PASSWORD_RESET_COMPLETED: "Đã đặt lại mật khẩu",
+      EMAIL_VERIFIED: "Đã xác minh email",
+      OAUTH_IDENTITY_LINKED: "Liên kết đăng nhập bên thứ ba",
+      OAUTH_IDENTITY_UNLINKED: "Gỡ đăng nhập bên thứ ba",
     },
   },
   platformCustomers: {

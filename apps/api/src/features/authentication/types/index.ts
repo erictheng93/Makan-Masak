@@ -277,6 +277,8 @@ export interface SecurityEvent {
     | "OAUTH_IDENTITY_UNLINKED";
   userId?: string;
   username?: string;
+  /** Usernames repeat across shops. */
+  restaurantName?: string;
   ipAddress?: string;
   userAgent?: string;
   location?: LocationInfo;

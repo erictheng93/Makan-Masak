@@ -630,6 +630,7 @@ describe("audit coverage for staff, payments and shop setup (real D1)", () => {
           type: "ACCOUNT_LOCKED",
           userId: staff.id,
           username: staff.username,
+          restaurantName: "Audit Cafe",
           ipAddress: "203.0.113.7",
           severity: "HIGH",
           timestamp: lastNight.toISOString(),

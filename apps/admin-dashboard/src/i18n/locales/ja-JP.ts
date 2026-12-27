@@ -2418,6 +2418,7 @@ const jaJP: Messages = {
     platformCustomers: "プラットフォーム顧客",
     platformTenants: "テナント管理",
     platformPolicies: "地域ポリシー",
+    platformSecurity: "セキュリティ履歴",
   },
   platform: {
     title: "プラットフォーム概要",
@@ -4642,6 +4643,33 @@ const jaJP: Messages = {
       newebpay: "NewebPay",
       tng: "Touch 'n Go",
       grabpay: "GrabPay",
+    },
+  },
+  platformSecurity: {
+    description:
+      "全店舗とプラットフォームのアカウントのログインとセキュリティイベントです。90日間保存されます。",
+    allEvents: "すべてのイベント",
+    empty: "セキュリティ履歴はまだありません",
+    loadFailed: "セキュリティ履歴を読み込めませんでした",
+    unknownAccount: "該当アカウントなし",
+    columns: {
+      time: "日時",
+      event: "イベント",
+      account: "アカウント",
+      ip: "IPアドレス",
+      device: "端末",
+    },
+    types: {
+      LOGIN: "ログイン",
+      LOGIN_FAILED: "ログイン失敗",
+      ACCOUNT_LOCKED: "アカウントロック",
+      LOGOUT: "ログアウト",
+      PASSWORD_CHANGED: "パスワード変更",
+      PASSWORD_RESET_REQUESTED: "パスワード再設定の申請",
+      PASSWORD_RESET_COMPLETED: "パスワード再設定の完了",
+      EMAIL_VERIFIED: "メール認証",
+      OAUTH_IDENTITY_LINKED: "外部ログインの連携",
+      OAUTH_IDENTITY_UNLINKED: "外部ログインの解除",
     },
   },
   platformCustomers: {
