@@ -1568,7 +1568,11 @@ export class GroupOrdersService implements IGroupOrderService {
    * so the route's global handler answers with its own code, status and
    * details (#359).
    */
-  async finalizeGroupOrder(groupOrderId: string): Promise<{
+  /** `onOrderStored` runs once the real order exists, even if the split fails. */
+  async finalizeGroupOrder(
+    groupOrderId: string,
+    onOrderStored?: (orderId: string) => Promise<void>,
+  ): Promise<{
     success: boolean;
     data?: { masterOrderId: string; status: "completed" };
     error?: string;
@@ -1839,6 +1843,7 @@ export class GroupOrdersService implements IGroupOrderService {
           updatedAt: new Date(),
         })
         .where(eq(groupOrders.id, groupOrderId));
+      await onOrderStored?.(masterOrderId);
 
       const splitResult = await this.splitBill(
         groupOrderId,

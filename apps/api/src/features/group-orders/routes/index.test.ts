@@ -145,6 +145,9 @@ vi.mock("../../guest-orders/services/guest-order-throttle", () => ({
   enforceGuestOrderThrottle: dineIn.enforceGuestOrderThrottle,
 }));
 
+vi.mock("../../orders/services/OrdersService", () => ({
+  OrdersService: class {},
+}));
 vi.mock("@makanmasak/database", () => ({
   restaurants: { id: "id" },
   createDatabase: () => ({
@@ -856,7 +859,10 @@ describe("group orders routes", () => {
       data: { masterOrderId: "order-1", status: "completed" },
     });
     expect(isHostSession).toHaveBeenCalledWith(groupOrderId, "host-session");
-    expect(finalizeGroupOrder).toHaveBeenCalledWith(groupOrderId);
+    expect(finalizeGroupOrder).toHaveBeenCalledWith(
+      groupOrderId,
+      expect.any(Function),
+    );
     // Every other diner's open page learns of the submit only from this.
     expect(broadcastEvent).toHaveBeenCalledWith(
       "customer",
@@ -1021,7 +1027,10 @@ describe("group orders routes", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(finalizeGroupOrder).toHaveBeenCalledWith(groupOrderId);
+    expect(finalizeGroupOrder).toHaveBeenCalledWith(
+      groupOrderId,
+      expect.any(Function),
+    );
     expect(isHostSession).not.toHaveBeenCalled();
   });
 

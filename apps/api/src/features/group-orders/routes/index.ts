@@ -35,6 +35,7 @@ import type { Env } from "../../../types/env";
 import { RealtimeEventType } from "@makanmasak/shared-types";
 import {
   broadcastGroupOrderEvent,
+  receiveGroupOrder,
   requireNonEmptyString,
 } from "../services/group-order-broadcast";
 import {
@@ -687,7 +688,10 @@ app.post(
       throw forbidden("Only the group host can lock this order");
     }
 
-    const result = await groupOrderService.finalizeGroupOrder(groupOrderId);
+    const result = await groupOrderService.finalizeGroupOrder(
+      groupOrderId,
+      receiveGroupOrder(c.env, getWaitUntil(c)),
+    );
 
     if (!result.success) {
       throw badRequest(result.error ?? "Failed to finalize group order");
@@ -819,7 +823,10 @@ app.post(
       throw forbidden("Access denied: can only finalize own restaurant orders");
     }
 
-    const result = await groupOrderService.finalizeGroupOrder(groupOrderId);
+    const result = await groupOrderService.finalizeGroupOrder(
+      groupOrderId,
+      receiveGroupOrder(c.env, getWaitUntil(c)),
+    );
     if (!result.success) {
       throw badRequest(result.error ?? "Failed to finalize group order");
     }

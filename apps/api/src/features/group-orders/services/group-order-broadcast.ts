@@ -2,6 +2,7 @@ import { RealtimeBroadcastService } from "@makanmasak/database";
 import { isValidRealtimeEvent } from "@makanmasak/shared-types";
 import type { GroupOrderEvent } from "@makanmasak/shared-types";
 import type { Env } from "../../../types/env";
+import { OrdersService } from "../../orders/services/OrdersService";
 
 type GroupOrderRealtimePayload = Record<string, unknown> & {
   groupOrderId?: string;
@@ -51,3 +52,20 @@ export function requireNonEmptyString(value: unknown, field: string): string {
   }
   return value;
 }
+
+/**
+ * Hands a group's stored order to the shop as any other new order. The order
+ * exists whatever happens here, so a failure must not fail the group: staff
+ * can still find and confirm it.
+ */
+export const receiveGroupOrder =
+  (env: Env, defer?: (work: Promise<unknown>) => void) =>
+  async (orderId: string): Promise<void> => {
+    try {
+      const orders = new OrdersService(env);
+      const order = await orders.getOrder(orderId);
+      if (order) await orders.receiveNewOrder(order, { defer });
+    } catch (error) {
+      console.error("groupOrder.receive.failed", { orderId, error });
+    }
+  };

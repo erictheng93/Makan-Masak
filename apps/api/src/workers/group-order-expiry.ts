@@ -26,7 +26,10 @@ import type { GroupOrderStatus } from "../features/group-orders/types";
 import type { Env } from "../types/env";
 import { withD1Retry } from "../utils/d1-retry";
 import { RealtimeEventType } from "@makanmasak/shared-types";
-import { broadcastGroupOrderEvent } from "../features/group-orders/services/group-order-broadcast";
+import {
+  broadcastGroupOrderEvent,
+  receiveGroupOrder,
+} from "../features/group-orders/services/group-order-broadcast";
 
 export const GROUP_ORDER_EXPIRY_CRON = "*/5 * * * *";
 export const GROUP_ORDER_EXPIRY_WARNING_MS = 5 * 60 * 1000;
@@ -305,6 +308,7 @@ export async function sweepExpiringGroupOrders(
 
       const finalizeResult = await serviceFactory(env).finalizeGroupOrder(
         groupOrder.id,
+        receiveGroupOrder(env),
       );
 
       // An expired group with nothing in it was abandoned, not broken.
