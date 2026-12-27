@@ -76,7 +76,7 @@ else
         frontend=true
         integration=true
         ;;
-      apps/management-portal/* | apps/onboarding-app/*)
+      apps/onboarding-app/*)
         app=true
         frontend=true
         ;;

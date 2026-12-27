@@ -31,9 +31,8 @@ MakanMasak is a modern, serverless restaurant management system built on Cloudfl
 | `apps/image-processor` | Cloudflare Worker (wrangler) | 8790 | Cloudflare Images transforms |
 | `apps/backup-scheduler` | Cloudflare Worker (cron) | — | Scheduled backup trigger |
 | `apps/customer-app` | Vite (Vue) | 3000 | Customer-facing ordering UI |
-| `apps/admin-dashboard` | Vite (Vue) | 3001 | Restaurant admin/staff UI |
+| `apps/admin-dashboard` | Vite (Vue) | 3001 | Restaurant admin/staff UI, plus platform admin pages under `/dashboard/platform/*` (role 0) |
 | `apps/kitchen-display` | Vite (Vue) | 3002 | Kitchen display system |
-| `apps/management-portal` | Vite (Vue) | 3010 | Platform management portal |
 | `apps/onboarding-app` | Vite (Vue) | 3011 | Tenant onboarding flow |
 | `apps/print-agent` | Local Node.js (tsx) | 3003 (HTTP), 3004 (WS) | ESC/POS print daemon |
 
@@ -252,16 +251,13 @@ Put these in `.env.local` or the Cloudflare secret store — never in any commit
 
 **Frontend dev defaults (committed):**
 
-There are **5 Vite apps** in `apps/`. Three of them ship a team-shared `.env.development` checked into the repo so that `pnpm dev` works out of the box with no `cp` step:
+There are **4 Vite apps** in `apps/`. Three of them ship a team-shared `.env.development` checked into the repo so that `pnpm dev` works out of the box with no `cp` step:
 
 - `apps/customer-app/.env.development` (port 3000)
 - `apps/admin-dashboard/.env.development` (port 3001)
 - `apps/kitchen-display/.env.development` (port 3002)
 
-The remaining two Vite apps do **not** currently ship a `.env.development` — they either rely on Vite defaults or read from `.env.development.local` only:
-
-- `apps/management-portal` (port 3010)
-- `apps/onboarding-app` (port 3011)
+`apps/onboarding-app` (port 3011) does **not** ship a `.env.development`; it relies on Vite defaults or `.env.development.local`.
 
 These committed `.env.development` files only contain localhost URLs (API proxy path, local WS ports) and feature flags — zero secrets.
 
@@ -352,7 +348,7 @@ the push touches no path CI would run them for. It decides with CI's own
 `origin/main` plus uncommitted and untracked files, so the two cannot drift.
 Every app with a real-D1 suite counts, `admin-dashboard`, `customer-app` and
 `kitchen-display` included; in practice the skip fires for docs, `scripts/`
-and `management-portal` / `onboarding-app` changes. `VERIFY_REAL_INTEGRATION=1`
+and `onboarding-app` changes. `VERIFY_REAL_INTEGRATION=1`
 forces the suites.
 
 Run `pnpm verify:push` *after* committing. lint-staged reformats on commit,
@@ -525,7 +521,7 @@ Two layouts, and they are not interchangeable:
 | Packages | `typescript` | `@typescript/native` |
 | --- | --- | --- |
 | root, the Workers apps, and every package whose scripts run `tsc` | `npm:@typescript/typescript6@^6.0.2` | `npm:typescript@^7.0.2` |
-| the five Vue apps and `packages/shared` (they run `vue-tsc`) | `^6.0.3` (plain TS 6) | not declared |
+| the four Vue apps and `packages/shared` (they run `vue-tsc`) | `^6.0.3` (plain TS 6) | not declared |
 
 - **Who uses TS 6:** typescript-eslint (peer `<6.1.0`), vue-tsc/Volar, and tsup's `dts`
   build. `@typescript/typescript6` ships only a `tsc6` binary, so `tsc` stays TS 7.
@@ -695,7 +691,7 @@ Consequences, in order of how often they get forgotten:
 
 ### UI/UX Design System (Enforced)
 
-All frontend UI design and implementation MUST follow the **Apple-Native Soft Minimalism** design system. `DESIGN.md` at the repo root states the tokens, components and rules; `docs/UIUX-design-system.md` is the long form in Chinese, with page patterns and the review checklist. The values live in `design-tokens.js` (colours, light and dark) and `packages/shared/styles/app-ui.css` (controls, surfaces, page parts), shared by all five Vue apps.
+All frontend UI design and implementation MUST follow the **Apple-Native Soft Minimalism** design system. `DESIGN.md` at the repo root states the tokens, components and rules; `docs/UIUX-design-system.md` is the long form in Chinese, with page patterns and the review checklist. The values live in `design-tokens.js` (colours, light and dark) and `packages/shared/styles/app-ui.css` (controls, surfaces, page parts), shared by all four Vue apps.
 
 `pnpm check:design-palette` enforces the palette — from `.husky/pre-commit`, from `pnpm verify:push`, and from CI. It rejects the hues the system does not have (purple, indigo, violet, fuchsia, pink) and raw hex duplicates of a token, so reach for a token rather than a literal colour.
 

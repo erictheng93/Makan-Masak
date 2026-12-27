@@ -26,7 +26,6 @@ const pagesApps = [
   "apps/customer-app",
   "apps/admin-dashboard",
   "apps/kitchen-display",
-  "apps/management-portal",
   "apps/onboarding-app",
 ] as const;
 

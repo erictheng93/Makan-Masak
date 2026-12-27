@@ -25,7 +25,7 @@
 
 ## 📸 視覺回歸測試
 
-使用 **Playwright 原生 `toHaveScreenshot()`** 進行視覺回歸測試，涵蓋全部 5 個前端應用。不依賴外部付費服務。
+使用 **Playwright 原生 `toHaveScreenshot()`** 進行視覺回歸測試，涵蓋全部 4 個前端應用。不依賴外部付費服務。
 
 > ⚠️ **準確性提醒（2026-07-05）**：架構描述（config/腳本）仍然正確，但
 > `tests/visual/` 整個目錄已於 commit `b936600f`（2026-05-25,「remove
@@ -67,9 +67,8 @@ pnpm test:visual:update
 | `admin-dashboard.visual.ts`   | Admin Dashboard   | 10     |
 | `customer-app.visual.ts`      | Customer App      | 8      |
 | `kitchen-display.visual.ts`   | Kitchen Display   | 4      |
-| `management-portal.visual.ts` | Management Portal | 4      |
 | `onboarding-app.visual.ts`    | Onboarding App    | 4      |
-| `design-system.visual.ts`     | 全部 5 個 App     | 5      |
+| `design-system.visual.ts`     | 全部 4 個 App     | 4      |
 
 每個頁面在 3 個 viewport（Desktop 1440px / Tablet 768px / Mobile 375px）下截圖。
 

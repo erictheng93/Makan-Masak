@@ -1,5 +1,5 @@
 /*
- * Shared UI foundation for the five apps: controls, surfaces and page parts.
+ * Shared UI foundation for the four apps: controls, surfaces and page parts.
  * Colours come from the preset in design-tokens.js, which switches them between
  * light and dark; each app only supplies its accent there.
  */

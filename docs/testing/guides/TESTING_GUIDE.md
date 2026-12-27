@@ -305,7 +305,7 @@ tests/e2e/
 
 ### 核心測試場景
 
-各模組（customer-app、admin-dashboard、kitchen-display、management-portal、
+各模組（customer-app、admin-dashboard、kitchen-display、
 onboarding-app）的 smoke / unit / real-integration / real-browser-workflow
 覆蓋矩陣，請見 `docs/testing/CORE_WORKFLOW_TEST_MATRIX.md` ——
 該文件持續更新，這裡不重複維護一份會過時的副本。

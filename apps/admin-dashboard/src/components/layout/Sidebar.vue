@@ -169,6 +169,8 @@ import {
   History,
   ChevronDown,
   ListChecks,
+  SlidersHorizontal,
+  Store,
 } from "lucide-vue-next";
 
 interface Props {
@@ -225,6 +227,8 @@ const platformItemNames = new Set([
   "platform-markets",
   "platform-market-checkouts",
   "platform-onboarding",
+  "platform-tenants",
+  "platform-policies",
   "monitoring",
   "settings",
   "account-management",
@@ -289,6 +293,22 @@ const navigationItems = computed(() => {
       path: "/dashboard/platform/onboarding",
       label: t("pages.platformOnboarding"),
       icon: UserPlus,
+      visible: authStore.isAdminRole,
+      group: "platform",
+    },
+    {
+      name: "platform-tenants",
+      path: "/dashboard/platform/tenants",
+      label: t("pages.platformTenants"),
+      icon: Store,
+      visible: authStore.isAdminRole,
+      group: "platform",
+    },
+    {
+      name: "platform-policies",
+      path: "/dashboard/platform/policies",
+      label: t("pages.platformPolicies"),
+      icon: SlidersHorizontal,
       visible: authStore.isAdminRole,
       group: "platform",
     },

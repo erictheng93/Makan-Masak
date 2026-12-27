@@ -53,7 +53,7 @@ jobs:
       - name: 📥 Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: 🏗️ Build 5 frontend apps (scoped)
+      - name: 🏗️ Build 4 frontend apps (scoped)
         env:
           VITE_API_BASE_URL: /api/v1
         run: |
@@ -61,7 +61,6 @@ jobs:
             --filter=makanmasak-customer-app \
             --filter=makanmasak-admin-dashboard \
             --filter=makanmasak-kitchen-display \
-            --filter=@makanmasak/management-portal \
             --filter=makanmasak-onboarding-app
 
       - name: 🚀 Start preview servers
@@ -70,12 +69,11 @@ jobs:
           (cd apps/customer-app      && pnpm exec vite preview --port 3000 --host 0.0.0.0 > /tmp/preview-logs/customer.log   2>&1 &)
           (cd apps/admin-dashboard   && pnpm exec vite preview --port 3001 --host 0.0.0.0 > /tmp/preview-logs/admin.log      2>&1 &)
           (cd apps/kitchen-display   && pnpm exec vite preview --port 3002 --host 0.0.0.0 > /tmp/preview-logs/kitchen.log    2>&1 &)
-          (cd apps/management-portal && pnpm exec vite preview --port 3010 --host 0.0.0.0 > /tmp/preview-logs/management.log 2>&1 &)
           (cd apps/onboarding-app    && pnpm exec vite preview --port 3011 --host 0.0.0.0 > /tmp/preview-logs/onboarding.log 2>&1 &)
 
       - name: ⏳ Wait for preview servers
         run: |
-          for port in 3000 3001 3002 3010 3011; do
+          for port in 3000 3001 3002 3011; do
             elapsed=0
             until curl -sf "http://localhost:${port}" >/dev/null 2>&1; do
               if [ "${elapsed}" -ge 180 ]; then

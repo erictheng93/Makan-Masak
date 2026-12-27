@@ -35,7 +35,6 @@ const ROOTS = [
   "apps/admin-dashboard/src",
   "apps/customer-app/src",
   "apps/kitchen-display/src",
-  "apps/management-portal/src",
   "apps/onboarding-app/src",
 ];
 

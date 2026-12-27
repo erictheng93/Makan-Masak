@@ -6,11 +6,9 @@ import {
 } from "@playwright/test";
 import { randomInt, randomUUID } from "node:crypto";
 import {
-  createLocalManagementToken,
   firstAvailableMenuItemId,
   isLocalSmokeApi,
   localManagementApiUrlFallback,
-  localManagementPortalUrlFallback,
   localOnboardingUrlFallback,
   optionalEnv,
   resolveLocalSmokeFixtureIds,
@@ -38,11 +36,6 @@ const KITCHEN_URL =
   optionalEnv("WORKFLOW_KITCHEN_URL") || optionalEnv("SMOKE_KITCHEN_URL");
 const ENABLE_LOCAL_MANAGEMENT_WORKFLOWS =
   optionalEnv("WORKFLOW_ENABLE_LOCAL_MANAGEMENT") === "1";
-const MANAGEMENT_PORTAL_URL =
-  optionalEnv("WORKFLOW_MANAGEMENT_PORTAL_URL") ||
-  (ENABLE_LOCAL_MANAGEMENT_WORKFLOWS
-    ? localManagementPortalUrlFallback(API_URL)
-    : undefined);
 const ONBOARDING_URL =
   optionalEnv("WORKFLOW_ONBOARDING_URL") ||
   (ENABLE_LOCAL_MANAGEMENT_WORKFLOWS
@@ -56,17 +49,6 @@ const MANAGEMENT_API_URL =
   (ENABLE_LOCAL_MANAGEMENT_WORKFLOWS
     ? localManagementApiUrlFallback(API_URL)
     : undefined);
-const MANAGEMENT_API_ORIGIN_URL = MANAGEMENT_API_URL?.replace(
-  /\/api\/v1\/?$/,
-  "",
-);
-const MANAGEMENT_WORKFLOW_API_URL =
-  MANAGEMENT_API_URL ||
-  optionalEnv("WORKFLOW_MANAGEMENT_PORTAL_API_URL") ||
-  (MANAGEMENT_PORTAL_URL
-    ? new URL("/api/v1", MANAGEMENT_PORTAL_URL).toString().replace(/\/$/, "")
-    : undefined);
-
 /**
  * Local fallbacks are owner1/owner123 — the account scripts/seed-local.sql
  * creates, and the same pair tests/e2e/admin/admin-e2e.ts falls back to.
@@ -92,14 +74,6 @@ const SERVICE_PASSWORD =
   (IS_LOCAL_API ? "service123" : undefined);
 const CHEF_USERNAME = optionalEnv("WORKFLOW_CHEF_USERNAME");
 const CHEF_PASSWORD = optionalEnv("WORKFLOW_CHEF_PASSWORD");
-const MANAGEMENT_TOKEN =
-  optionalEnv("WORKFLOW_MANAGEMENT_TOKEN") ||
-  (ENABLE_LOCAL_MANAGEMENT_WORKFLOWS
-    ? createLocalManagementToken({
-        managementApiUrl: MANAGEMENT_API_URL,
-        jwtSecret: optionalEnv("WORKFLOW_MANAGEMENT_JWT_SECRET"),
-      })
-    : undefined);
 const RESTAURANT_ID =
   optionalEnv("WORKFLOW_RESTAURANT_ID") || optionalEnv("SMOKE_RESTAURANT_ID");
 const MENU_ITEM_ID = Number(
@@ -153,10 +127,6 @@ function randomPhoneLastDigits() {
 
 function randomTaiwanPhone() {
   return `0912${randomInt(100000, 1000000)}`;
-}
-
-function randomUsPhone() {
-  return `+1555${randomInt(1000000, 10000000)}`;
 }
 
 interface MenuItemCandidate {
@@ -317,44 +287,6 @@ interface KitchenOrdersBody {
       id?: string;
       items?: Array<{ id?: number; status?: string }>;
     }>;
-  };
-}
-
-interface ManagementTenantSummary {
-  id?: string;
-  businessName?: string;
-  contactEmail?: string;
-  contactPhone?: string;
-  subdomain?: string;
-  licenseTier?: string;
-  status?: string;
-}
-
-interface ManagementTenantsBody {
-  data?: ManagementTenantSummary[];
-  pagination?: unknown;
-}
-
-interface ManagementTenantBody {
-  success?: boolean;
-  data?: ManagementTenantSummary & {
-    contactEmail?: string;
-    contactPhone?: string;
-    subdomain?: string;
-    licenseTier?: string;
-    status?: string;
-  };
-}
-
-interface OperatorOnboardingBody {
-  success?: boolean;
-  data?: {
-    application?: { id?: string };
-    approval?: {
-      tenantId?: string;
-      ownerAccount?: { setupPasswordLink?: string };
-    } | null;
-    approvalError?: { code: string; message: string };
   };
 }
 
@@ -1067,101 +999,6 @@ async function installKitchenBrowserRuntimeHooks(page: Page) {
   });
 }
 
-async function installManagementSession(page: Page, token: string) {
-  await page.addInitScript((managementToken) => {
-    window.sessionStorage.setItem("management_token", managementToken);
-  }, token);
-}
-
-async function fetchManagementTenant(
-  token: string,
-): Promise<ManagementTenantSummary | undefined> {
-  if (!MANAGEMENT_WORKFLOW_API_URL) return undefined;
-
-  const response = await fetch(`${MANAGEMENT_WORKFLOW_API_URL}/tenants`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  expect(response.ok, `management tenants status ${response.status}`).toBe(
-    true,
-  );
-
-  const body = (await response.json()) as ManagementTenantsBody;
-  return body.data?.find((tenant) => tenant.id);
-}
-
-async function fetchManagementTenantById(
-  tenantId: string,
-  token: string,
-): Promise<ManagementTenantBody> {
-  expect(
-    MANAGEMENT_WORKFLOW_API_URL,
-    "management workflow API URL",
-  ).toBeTruthy();
-
-  const response = await fetch(
-    `${MANAGEMENT_WORKFLOW_API_URL}/tenants/${tenantId}`,
-    {
-      headers: { Authorization: `Bearer ${token}` },
-    },
-  );
-  expect(response.ok, `management tenant get status ${response.status}`).toBe(
-    true,
-  );
-  return (await response.json()) as ManagementTenantBody;
-}
-
-async function createManagementTenantFixture(token: string): Promise<{
-  id: string;
-  applicationId: string;
-  businessName: string;
-}> {
-  expect(
-    MANAGEMENT_WORKFLOW_API_URL,
-    "management workflow API URL",
-  ).toBeTruthy();
-
-  const suffix = randomSuffix();
-  const businessName = `Workflow Detail Tenant ${suffix}`;
-  // Tenants only come from onboarding approval, which also creates the
-  // platform restaurant and owner; purgeOnboardingApplication removes them all.
-  const response = await fetch(
-    `${MANAGEMENT_WORKFLOW_API_URL}/admin/onboarding/applications`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        businessName,
-        contactName: `Workflow Owner ${suffix}`,
-        contactEmail: `workflow-detail-${suffix}@example.com`,
-        contactPhone: randomUsPhone(),
-        city: "台中市",
-        countryCode: "TW",
-        latitude: 24.1477,
-        longitude: 120.6736,
-        planId: "standard",
-        approveImmediately: true,
-      }),
-    },
-  );
-  expect(
-    response.ok,
-    `management tenant fixture create status ${response.status}`,
-  ).toBe(true);
-
-  const body = (await response.json()) as OperatorOnboardingBody;
-  const id = body.data?.approval?.tenantId;
-  expect(typeof id, "management tenant fixture id").toBe("string");
-  const applicationId = body.data?.application?.id;
-  expect(typeof applicationId, "management tenant fixture application").toBe(
-    "string",
-  );
-
-  return { id: id!, applicationId: applicationId!, businessName };
-}
-
 /**
  * Removes an onboarding application and everything its approval provisioned
  * (restaurant, owner, subscriptions, tenant). A soft assertion, so a leak is
@@ -1219,36 +1056,6 @@ async function managementTokenFromPlatformAdmin(
   };
   expect(exchangeBody.data?.token).toBeTruthy();
   return exchangeBody.data!.token!;
-}
-
-let derivedManagementTokenPromise: Promise<string> | undefined;
-
-/**
- * The token the management portal tests sign in with.
- *
- * WORKFLOW_MANAGEMENT_TOKEN (or the local HMAC token under
- * WORKFLOW_ENABLE_LOCAL_MANAGEMENT) wins when set. Otherwise, against a local
- * API with the management API and portal configured, mint one the way a real
- * operator gets theirs - seeded platform admin login, then /auth/exchange - so
- * the nightly needs no secret and no knowledge of the Worker's JWT secret. The
- * exchanged token is bound to that login's session, so it is minted once and
- * shared by the five portal tests rather than logging in per test.
- *
- * Returns undefined, and the caller skips, when nothing could be configured.
- * A configured exchange that fails is a failure, not a skip.
- */
-async function resolveManagementToken(): Promise<string | undefined> {
-  if (MANAGEMENT_TOKEN) return MANAGEMENT_TOKEN;
-  if (!MANAGEMENT_PORTAL_URL || !MANAGEMENT_API_URL || !IS_LOCAL_API) {
-    return undefined;
-  }
-  derivedManagementTokenPromise ??= managementTokenFromPlatformAdmin(
-    MANAGEMENT_API_URL,
-  ).catch((error: unknown) => {
-    derivedManagementTokenPromise = undefined;
-    throw error;
-  });
-  return derivedManagementTokenPromise;
 }
 
 async function confirmOrder(orderId: string, token: string) {
@@ -2768,303 +2575,6 @@ test.describe("Real system workflows", () => {
     }
   });
 
-  test("management portal health page loads data from the management API", async ({
-    page,
-  }) => {
-    const managementToken = await resolveManagementToken();
-    skipWhen(
-      !MANAGEMENT_PORTAL_URL || !managementToken,
-      "WORKFLOW_MANAGEMENT_PORTAL_URL and a management token (WORKFLOW_MANAGEMENT_TOKEN, or WORKFLOW_MANAGEMENT_API_URL against a local API) are required",
-    );
-
-    await installManagementSession(page, managementToken!);
-
-    const healthResponse = page.waitForResponse(
-      (response) => response.url().includes("/api/v1/health") && response.ok(),
-    );
-
-    await page.goto(`${MANAGEMENT_PORTAL_URL}/health`, {
-      waitUntil: "domcontentloaded",
-    });
-
-    await healthResponse;
-    await expect(page.getByTestId("management-health-page")).toBeVisible();
-    await expect(page.locator("vite-error-overlay")).toHaveCount(0);
-  });
-
-  test("management portal tenants page loads tenant data from the management API", async ({
-    page,
-  }) => {
-    const managementToken = await resolveManagementToken();
-    skipWhen(
-      !MANAGEMENT_PORTAL_URL || !managementToken,
-      "WORKFLOW_MANAGEMENT_PORTAL_URL and a management token (WORKFLOW_MANAGEMENT_TOKEN, or WORKFLOW_MANAGEMENT_API_URL against a local API) are required",
-    );
-
-    await installManagementSession(page, managementToken!);
-
-    const tenantsResponse = page.waitForResponse(
-      (response) => response.url().includes("/api/v1/tenants") && response.ok(),
-    );
-
-    await page.goto(`${MANAGEMENT_PORTAL_URL}/tenants`, {
-      waitUntil: "domcontentloaded",
-    });
-
-    await tenantsResponse;
-    await expect(page.getByTestId("management-tenants-page")).toBeVisible();
-    await expect(page.locator("vite-error-overlay")).toHaveCount(0);
-  });
-
-  test("management portal creates a real tenant from the browser and reads it back from the management API", async ({
-    page,
-  }) => {
-    const managementToken = await resolveManagementToken();
-    skipWhen(
-      !MANAGEMENT_PORTAL_URL ||
-        !managementToken ||
-        !MANAGEMENT_WORKFLOW_API_URL,
-      "WORKFLOW_MANAGEMENT_PORTAL_URL, a management token (WORKFLOW_MANAGEMENT_TOKEN, or WORKFLOW_MANAGEMENT_API_URL against a local API), and management API URL are required",
-    );
-
-    const suffix = randomSuffix();
-    const businessName = `Workflow Tenant ${suffix}`;
-    const contactEmail = `workflow-${suffix}@example.com`;
-    const contactPhone = randomUsPhone();
-    let createdTenantId: string | undefined;
-    let createdApplicationId: string | undefined;
-
-    await installManagementSession(page, managementToken!);
-
-    try {
-      const tenantsResponse = page.waitForResponse(
-        (response) =>
-          response.url().includes("/api/v1/tenants") &&
-          response.request().method() === "GET" &&
-          response.ok(),
-      );
-
-      await page.goto(`${MANAGEMENT_PORTAL_URL}/tenants`, {
-        waitUntil: "domcontentloaded",
-      });
-      await tenantsResponse;
-
-      await page.getByTestId("management-tenant-create-open").click();
-      await expect(
-        page.getByTestId("management-tenant-create-modal"),
-      ).toBeVisible();
-      await page
-        .getByTestId("management-tenant-business-name")
-        .fill(businessName);
-      await page
-        .getByTestId("management-tenant-contact-name")
-        .fill(`Workflow Owner ${suffix}`);
-      await page
-        .getByTestId("management-tenant-contact-email")
-        .fill(contactEmail);
-      await page
-        .getByTestId("management-tenant-contact-phone")
-        .fill(contactPhone);
-      await page.getByTestId("management-tenant-country").selectOption("TW");
-      await page.getByTestId("management-tenant-city").selectOption("台中市");
-      await page.getByTestId("management-tenant-latitude").fill("24.1477");
-      await page.getByTestId("management-tenant-longitude").fill("120.6736");
-      await page.getByTestId("management-tenant-license-professional").check();
-      await expect(
-        page.getByTestId("management-tenant-approve-immediately"),
-      ).toBeChecked();
-
-      const createResponsePromise = page.waitForResponse(
-        (response) =>
-          response.url().includes("/api/v1/admin/onboarding/applications") &&
-          response.request().method() === "POST",
-      );
-      await page.getByTestId("management-tenant-create-submit").click();
-      const createResponse = await createResponsePromise;
-      expect(
-        createResponse.ok(),
-        `management tenant create ${createResponse.status()}`,
-      ).toBe(true);
-      const createBody =
-        (await createResponse.json()) as OperatorOnboardingBody;
-      createdApplicationId = createBody.data?.application?.id;
-      expect(createBody.data?.approvalError, "approval error").toBeUndefined();
-      createdTenantId = createBody.data?.approval?.tenantId;
-      expect(typeof createdTenantId, "created tenant id").toBe("string");
-
-      await expect(
-        page.getByTestId("management-tenant-create-result"),
-      ).toHaveAttribute("data-status", "approved");
-      await expect(
-        page.getByTestId("management-tenant-setup-link"),
-      ).toHaveValue(/^https?:\/\//);
-      await page.getByTestId("management-tenant-create-done").click();
-
-      await expect(
-        page.locator(
-          `[data-testid="management-tenant-row"][data-tenant-id="${createdTenantId}"]`,
-        ),
-      ).toContainText(businessName);
-
-      const createdTenant = await fetchManagementTenantById(
-        createdTenantId!,
-        managementToken!,
-      );
-      expect(createdTenant.data).toMatchObject({
-        id: createdTenantId,
-        businessName,
-        contactEmail,
-        contactPhone,
-        licenseTier: "professional",
-      });
-      await expect(page.locator("vite-error-overlay")).toHaveCount(0);
-    } finally {
-      if (createdApplicationId) {
-        await purgeOnboardingApplication(
-          MANAGEMENT_WORKFLOW_API_URL!,
-          createdApplicationId,
-          managementToken!,
-        );
-      }
-    }
-  });
-
-  test("management portal tenant detail loads tenant resources, deployments, health, and licenses from the management API", async ({
-    page,
-  }) => {
-    const managementToken = await resolveManagementToken();
-    skipWhen(
-      !MANAGEMENT_PORTAL_URL ||
-        !managementToken ||
-        !MANAGEMENT_WORKFLOW_API_URL,
-      "WORKFLOW_MANAGEMENT_PORTAL_URL and a management token (WORKFLOW_MANAGEMENT_TOKEN, or WORKFLOW_MANAGEMENT_API_URL against a local API) are required",
-    );
-
-    let createdApplicationId: string | undefined;
-    let tenant = await fetchManagementTenant(managementToken!);
-    if (!tenant?.id) {
-      const fixture = await createManagementTenantFixture(managementToken!);
-      createdApplicationId = fixture.applicationId;
-      tenant = {
-        id: fixture.id,
-        businessName: fixture.businessName,
-      };
-    }
-
-    await installManagementSession(page, managementToken!);
-
-    try {
-      const tenantResponse = page.waitForResponse(
-        (response) =>
-          response.url().includes(`/api/v1/tenants/${tenant!.id}`) &&
-          response.ok(),
-      );
-      const resourcesResponse = page.waitForResponse(
-        (response) =>
-          response.url().includes(`/api/v1/tenants/${tenant!.id}/resources`) &&
-          response.ok(),
-      );
-      const deploymentsResponse = page.waitForResponse(
-        (response) =>
-          response
-            .url()
-            .includes(`/api/v1/deployments/${tenant!.id}/history`) &&
-          response.ok(),
-      );
-      const healthResponse = page.waitForResponse(
-        (response) =>
-          response.url().includes(`/api/v1/health/tenants/${tenant!.id}`) &&
-          response.ok(),
-      );
-      const licensesResponse = page.waitForResponse(
-        (response) =>
-          response.url().includes(`/api/v1/licenses/${tenant!.id}`) &&
-          response.ok(),
-      );
-
-      await page.goto(`${MANAGEMENT_PORTAL_URL}/tenants/${tenant!.id}`, {
-        waitUntil: "domcontentloaded",
-      });
-
-      await Promise.all([
-        tenantResponse,
-        resourcesResponse,
-        deploymentsResponse,
-        healthResponse,
-        licensesResponse,
-      ]);
-      await expect(
-        page.getByTestId("management-tenant-detail-page"),
-      ).toBeVisible();
-      await expect(
-        page.getByTestId("management-tenant-overview"),
-      ).toBeVisible();
-      if (tenant!.businessName) {
-        await expect(
-          page.getByText(tenant!.businessName).first(),
-        ).toBeVisible();
-      }
-
-      await page.getByTestId("management-tenant-tab-deployments").click();
-      await expect(
-        page.getByTestId("management-tenant-deployments"),
-      ).toBeVisible();
-      await page.getByTestId("management-tenant-tab-health").click();
-      await expect(page.getByTestId("management-tenant-health")).toBeVisible();
-      await page.getByTestId("management-tenant-tab-license").click();
-      await expect(page.getByTestId("management-tenant-license")).toBeVisible();
-      await expect(page.locator("vite-error-overlay")).toHaveCount(0);
-    } finally {
-      if (createdApplicationId) {
-        await purgeOnboardingApplication(
-          MANAGEMENT_WORKFLOW_API_URL!,
-          createdApplicationId,
-          managementToken!,
-        );
-      }
-    }
-  });
-
-  test("management portal deployments, licenses, and markets pages load from management APIs", async ({
-    page,
-  }) => {
-    const managementToken = await resolveManagementToken();
-    skipWhen(
-      !MANAGEMENT_PORTAL_URL || !managementToken,
-      "WORKFLOW_MANAGEMENT_PORTAL_URL and a management token (WORKFLOW_MANAGEMENT_TOKEN, or WORKFLOW_MANAGEMENT_API_URL against a local API) are required",
-    );
-
-    await installManagementSession(page, managementToken!);
-
-    const deploymentsTenantsResponse = page.waitForResponse(
-      (response) => response.url().includes("/api/v1/tenants") && response.ok(),
-    );
-    await page.goto(`${MANAGEMENT_PORTAL_URL}/deployments`, {
-      waitUntil: "domcontentloaded",
-    });
-    await deploymentsTenantsResponse;
-    await expect(page.getByTestId("management-deployments-page")).toBeVisible();
-
-    const licensesTenantsResponse = page.waitForResponse(
-      (response) => response.url().includes("/api/v1/tenants") && response.ok(),
-    );
-    await page.goto(`${MANAGEMENT_PORTAL_URL}/licenses`, {
-      waitUntil: "domcontentloaded",
-    });
-    await licensesTenantsResponse;
-    await expect(page.getByTestId("management-licenses-page")).toBeVisible();
-
-    const marketsResponse = page.waitForResponse(
-      (response) => response.url().includes("/api/v1/markets") && response.ok(),
-    );
-    await page.goto(`${MANAGEMENT_PORTAL_URL}/markets`, {
-      waitUntil: "domcontentloaded",
-    });
-    await marketsResponse;
-    await expect(page.getByTestId("management-markets-page")).toBeVisible();
-    await expect(page.locator("vite-error-overlay")).toHaveCount(0);
-  });
-
   test("onboarding application activates an owner who can log in", async ({
     page,
   }) => {
@@ -3199,6 +2709,34 @@ test.describe("Real system workflows", () => {
         );
       }
     }
+  });
+
+  test("platform admin opens tenants and region policies from the management API", async ({
+    page,
+  }) => {
+    skipWhen(
+      !ADMIN_URL || !MANAGEMENT_API_URL,
+      "WORKFLOW_ADMIN_URL/SMOKE_ADMIN_URL and WORKFLOW_MANAGEMENT_API_URL are required",
+    );
+
+    const adminLogin = await smokeLogin(API_URL, "admin", "admin123");
+    assertLoginData(adminLogin, "seeded platform admin login is required");
+    await installAdminSession(page, adminLogin);
+
+    // Retried whole: a local SQLITE_BUSY in auth bounces the page to /login.
+    await expect(async () => {
+      await page.goto(`${ADMIN_URL}/dashboard/platform/tenants`);
+      await expect(
+        page.locator('[data-testid^="tenant-row-"]').first(),
+      ).toBeVisible({ timeout: 8_000 });
+    }).toPass({ timeout: 30_000 });
+
+    await expect(async () => {
+      await page.goto(`${ADMIN_URL}/dashboard/platform/policies`);
+      await expect(page.getByTestId("policy-row-modules.disabled")).toBeVisible(
+        { timeout: 8_000 },
+      );
+    }).toPass({ timeout: 30_000 });
   });
 
   test("account management adds an owner to an existing restaurant who can log in", async ({

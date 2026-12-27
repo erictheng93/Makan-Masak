@@ -60,7 +60,6 @@ makanmakan/
 │   ├── admin-dashboard/           # 管理後台 (Vue 3 + Cloudflare Pages)
 │   ├── kitchen-display/           # 廚房顯示 (Vue 3 + Cloudflare Pages)
 │   ├── onboarding-app/            # 入職引導應用
-│   ├── management-portal/         # 管理入口
 │   ├── management-api/            # 管理 API
 │   ├── realtime/                  # 即時通訊 (Durable Objects)
 │   ├── image-processor/           # 圖片處理 (Workers + R2)
@@ -169,4 +168,4 @@ pnpm deploy:prod          # 部署到 production
 **最後更新**: 2026-07-05
 **功能模組**: 48
 **API 端點**: 400+
-**前端應用**: 5 (customer, admin, kitchen, management-portal, onboarding)
+**前端應用**: 4 (customer, admin, kitchen, onboarding)

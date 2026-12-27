@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="MakanMasak complete system handbook (English): operations, integration, API, data dictionary, deployment and maintenance for the 11 apps and services."
+      content="MakanMasak complete system handbook (English): operations, integration, API, data dictionary, deployment and maintenance for the 10 apps and services."
     />
     <title>MakanMasak Complete System Handbook</title>
     <link rel="icon" href="data:," />
@@ -734,9 +734,7 @@
               <li>
                 <a href="#onboarding">Part 11 · Onboarding App (Store Applications)</a>
               </li>
-              <li>
-                <a href="#management">Part 12 · Management Portal (Platform Control Plane)</a>
-              </li>
+              <li> <a href="#management">Part 12 · Platform Control Plane</a> </li>
               <li>
                 <a href="#api">Part 13 · Integrating the Main API and Management API</a>
               </li>
@@ -821,7 +819,7 @@
           <p>
             The repository already holds a considerable amount of documentation,
             but as of this inventory there is no single, continuously readable
-            HTML handbook that covers all 11 applications and services. The
+            HTML handbook that covers all 10 applications and services. The
             existing Traditional Chinese role guides are detailed, with a main
             update date of 2025-10-26; the flow-level documents are newer but
             are scattered across 17 Markdown files and several verification
@@ -973,7 +971,7 @@
           <header>
             <h2 id="map-heading">Part 2 · System Overview and App Responsibilities</h2>
             <p class="lead">
-              Five front ends, five Cloudflare Workers, plus one in-store print
+              Four front ends, five Cloudflare Workers, plus one in-store print
               agent.
             </p>
           </header>
@@ -1032,15 +1030,6 @@
                     Kitchen item and order preparation, offline action sync
                   </td>
                   <td>Main API; realtime; local offline storage.</td>
-                </tr>
-                <tr>
-                  <td>management-portal</td>
-                  <td>http://localhost:3010</td>
-                  <td>
-                    Tenants, licenses, deployments, health, markets and region
-                    policy
-                  </td>
-                  <td>management-api; a separate management token.</td>
                 </tr>
                 <tr>
                   <td>onboarding-app</td>
@@ -1130,17 +1119,8 @@
             files, not menu prices; management-api handles the control plane and
             does not replace the main API's store endpoints.
           </p>
-          <h3>Why two "management" front ends coexist</h3>
-          <p>
-            Admin Dashboard manages the business: restaurants, menus, orders,
-            members, POS, platform merchant recruitment and subscriptions.
-            Management Portal manages the control plane: tenants, licenses,
-            health, deployments and region policy. Onboarding review lives in
-            Admin Dashboard at <code>/dashboard/platform/onboarding</code>, not
-            in Management Portal. Platform market management has different entry
-            points in the two services, so confirm which set of resources you
-            need before integrating.
-          </p>
+          <h3>Where platform management happens</h3>
+          <p>Admin Dashboard manages the business: restaurants, menus, orders, members, POS, platform merchant recruitment and subscriptions. Platform admins also manage tenants (<code>/dashboard/platform/tenants</code>) and region policy (<code>/dashboard/platform/policies</code>) there. Onboarding review is at <code>/dashboard/platform/onboarding</code>. Platform market management has different entry points in the main API and the management API, so confirm which set of resources you need before integrating.</p>
           <h3>Deployment model and URLs</h3>
           <p>
             The currently configured default is the centrally managed platform
@@ -1191,15 +1171,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td>0</td>
-                  <td>Platform Admin</td>
-                  <td>Admin Dashboard / Management Portal</td>
-                  <td>
-                    Platform-wide and cross-restaurant operations; store pages
-                    still require a selected restaurant context.
-                  </td>
-                </tr>
+                <tr> <td>0</td> <td>Platform Admin</td> <td>Admin Dashboard</td> <td> Platform-wide and cross-restaurant operations; store pages still require a selected restaurant context. </td> </tr>
                 <tr>
                   <td>1</td>
                   <td>Shop Owner</td>
@@ -2475,17 +2447,7 @@
             </li>
           </ul>
           <h3>Pages for Platform Admins in the same app</h3>
-          <p>
-            <code>/dashboard/platform</code>
-            is the platform overview; <code>/platform/markets</code>,
-            <code>/platform/market-checkouts</code>,
-            <code>/platform/customers</code>,
-            <code>/platform/onboarding</code>
-            all sit under dashboard and handle business-side platform
-            management. There are also <code>/dashboard/account-management</code>
-            and <code>/dashboard/subscriptions</code>. These are not the same
-            resources as the Management Portal's tenants / licenses pages.
-          </p>
+          <p> <code>/dashboard/platform</code> is the platform overview; <code>/platform/markets</code>, <code>/platform/market-checkouts</code>, <code>/platform/customers</code>, <code>/platform/onboarding</code> all sit under dashboard and handle business-side platform management. There are also <code>/dashboard/account-management</code> and <code>/dashboard/subscriptions</code>.</p>
           <h3>Entry points and redirects not listed on the map</h3>
           <ul>
             <li>
@@ -3500,13 +3462,7 @@ difference    = counted cash − expected cash</code></pre>
             </li>
           </ol>
           <h3>Where platform review happens</h3>
-          <p>
-            Platform Admins review in Admin Dashboard at
-            <code>/dashboard/platform/onboarding</code>. The front end first
-            exchanges a role 0 staff token for a management token, then calls the
-            management API. Management Portal provides no application review
-            entry point.
-          </p>
+          <p> Platform Admins review in Admin Dashboard at <code>/dashboard/platform/onboarding</code>. The front end first exchanges a role 0 staff token for a management token, then calls the management API.</p>
           <h3>What the system creates after approval</h3>
           <div class="flow">
             <span>Application submitted</span
@@ -3655,13 +3611,8 @@ difference    = counted cash − expected cash</code></pre>
 
         <article id="management" aria-labelledby="management-heading">
           <header>
-            <h2 id="management-heading">
-              Part 12 · Management Portal (Platform Control Plane)
-            </h2>
-            <p class="lead">
-              Manages tenants and platform resources; separate from the store
-              back office and from customer identity.
-            </p>
+            <h2 id="management-heading"> Part 12 · Platform Control Plane </h2>
+            <p class="lead">Platform admins manage tenants and region policy in Admin Dashboard (role 0 only); separate from store operations and customer identity.</p>
           </header>
           <h3>Page map</h3>
           <div
@@ -3679,63 +3630,8 @@ difference    = counted cash − expected cash</code></pre>
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td>/login</td>
-                  <td>Obtain a management session with a platform admin identity</td>
-                  <td>
-                    Exchange using a valid role 0 staff token, not a Shop Owner
-                    account.
-                  </td>
-                </tr>
-                <tr>
-                  <td>/</td>
-                  <td>Platform overview</td>
-                  <td>Check the data source and time.</td>
-                </tr>
-                <tr>
-                  <td>/tenants, /tenants/:id</td>
-                  <td>Tenants and resources</td>
-                  <td>
-                    tenantId is not restaurantId; create, modify and terminate
-                    (soft delete) have different effects.
-                  </td>
-                </tr>
-                <tr>
-                  <td>/licenses</td>
-                  <td>License lookup, generation, renewal / upgrade</td>
-                  <td>Different from the shop subscription module.</td>
-                </tr>
-                <tr>
-                  <td>/deployments</td>
-                  <td>Deploy / update / history</td>
-                  <td>
-                    There are currently contract and failure-count gaps, see
-                    below.
-                  </td>
-                </tr>
-                <tr>
-                  <td>/health</td>
-                  <td>Tenant health and alerts</td>
-                  <td>
-                    Confirm HTTP liveness, D1 / KV dependencies and business
-                    flows separately.
-                  </td>
-                </tr>
-                <tr>
-                  <td>/markets</td>
-                  <td>Control-plane markets</td>
-                  <td>
-                    Do not mix with the main API's admin markets endpoints.
-                  </td>
-                </tr>
-                <tr>
-                  <td>/policies</td>
-                  <td>Region policy</td>
-                  <td>
-                    Country modules and payment policy can be an upper limit
-                    beyond the plan.
-                  </td>
-                </tr>
+                <tr> <td>/dashboard/platform/tenants</td> <td>Tenants</td> <td> Read-only; tenantId is not restaurantId. New tenants come from onboarding approval. </td> </tr>
+                <tr> <td>/dashboard/platform/policies</td> <td>Region policy</td> <td> Country modules and payment policy can be an upper limit beyond the plan. </td> </tr>
               </tbody>
             </table>
           </div>
@@ -3759,15 +3655,7 @@ difference    = counted cash − expected cash</code></pre>
               permissions in the corresponding store app.
             </li>
           </ol>
-          <p>
-            The management token uses a separate issuer / audience, and its TTL is
-            a hard-coded 1-hour constant in routes/auth.ts that cannot be changed
-            by configuration; the portal keeps it in sessionStorage and clears it
-            after expiry. The current management API also checks the latest
-            platform Admin identity and the linked session, so the old
-            documents' claim that "tokens are revoked by TTL alone" cannot be
-            relied on.
-          </p>
+          <p> The management token uses a separate issuer / audience, and its TTL is a hard-coded 1-hour constant in routes/auth.ts that cannot be changed by configuration. The current management API also checks the latest platform Admin identity and the linked session, so the old documents' claim that "tokens are revoked by TTL alone" cannot be relied on. </p>
           <h3>Licenses are different from restaurant subscriptions</h3>
           <p>
             A license is for tenant / deployment authorization;
@@ -3791,18 +3679,8 @@ difference    = counted cash − expected cash</code></pre>
             data, the retention policy and the account-disabling process; do not
             treat a single DELETE as a whole-system cleanup.
           </p>
-          <h3>Known limitations of the deployment UI at present</h3>
-          <p>
-            The current source still shows the portal tenants store sending
-            <code>{tenantId, version}</code> to deploy, while the back-end
-            contract requires <code>targetVersion</code>. There are also the
-            documented problems that the provision response type does not match
-            the actual payload, and that VersionSync miscounts a resolved failure
-            as completed. For this reason this handbook does not treat the Portal
-            deploy button as a reliable production deployment flow; use the
-            repository deployment procedure in Part 18, and first confirm the
-            release and verification.
-          </p>
+          <h3>Features without a UI</h3>
+          <p>Deployments, licenses, tenant health and tenant resources have no UI, because no customer runs an independent deployment. Their management-api routes remain.</p>
           <h3>Markets and region policy</h3>
           <p>
             The platform control plane can maintain policies and markets. A module
@@ -3815,45 +3693,9 @@ difference    = counted cash − expected cash</code></pre>
             behavior of existing transactions.
           </p>
           <h3>Other platform operations work</h3>
-          <p>
-            management-api's public mounts are only /auth, /onboarding, /markets
-            and /licenses/verify, and the rest are protected by the management
-            Bearer; the Portal's /markets page is the operating interface for the
-            market control plane. management-api production has one cron
-            <code>30 18 * * *</code>, which runs the onboarding audit archive;
-            backup-scheduler additionally has an ANALYTICS binding.
-          </p>
-          <p>
-            The main API's Admin pages handle market stall review, cross-vendor
-            reconciliation / refunds, the platform customer directory, shop
-            subscriptions and announcements; Management Portal covers only the
-            control plane. provider_split reconciliation and child_transactions
-            reconciliation do not have the same capabilities; formal
-            reconciliation also needs provider transaction and settlement
-            evidence.
-          </p>
-          <p class="sources">
-            Verified against: <a href="../../../apps/management-portal/src/router/index.ts"
-              >apps/management-portal/src/router/index.ts</a
-            >
-            ·
-            <a href="../../../apps/management-portal/src/services/auth.ts"
-              >apps/management-portal/src/services/auth.ts</a
-            >
-            ·
-            <a href="../../../apps/management-portal/src/stores/tenants.ts"
-              >apps/management-portal/src/stores/tenants.ts</a
-            >
-            ·
-            <a href="../../../apps/management-api/src/middleware/auth.ts"
-              >apps/management-api/src/middleware/auth.ts</a
-            >
-            ·
-            <a
-              href="../../../docs/investigations/2026-10-04-platform-flow-verification.html"
-              >docs/investigations/2026-10-04-platform-flow-verification.html</a
-            >
-          </p>
+          <p> management-api's public mounts are only /auth, /onboarding, /markets and /licenses/verify, and the rest are protected by the management Bearer. management-api production has one cron <code>30 18 * * *</code>, which runs the onboarding audit archive; backup-scheduler additionally has an ANALYTICS binding. </p>
+          <p> The main API's Admin pages handle market stall review, cross-vendor reconciliation / refunds, the platform customer directory, shop subscriptions and announcements. provider_split reconciliation and child_transactions reconciliation do not have the same capabilities; formal reconciliation also needs provider transaction and settlement evidence. </p>
+          <p class="sources"> Verified against: <a href="../../../apps/management-api/src/middleware/auth.ts" >apps/management-api/src/middleware/auth.ts</a > · <a href="../../../docs/investigations/2026-10-04-platform-flow-verification.html" >docs/investigations/2026-10-04-platform-flow-verification.html</a > </p>
           <p class="back"><a href="#contents">Back to contents</a></p>
         </article>
 
@@ -5208,20 +5050,13 @@ pnpm dev</code></pre>
 pnpm dev:customer
 pnpm dev:admin
 pnpm dev:kitchen
-pnpm dev:management:all
+pnpm dev:management-api
 pnpm dev:print-agent
 
 # Apps without a shortcut command can use a workspace filter
 pnpm --filter ./apps/onboarding-app dev
 pnpm --filter @makanmasak/realtime dev</code></pre>
-          <p>
-            customer / admin / kitchen have committed .env.development and example
-            files, and personal overrides use .env.development.local.
-            management-portal and onboarding follow the existing defaults / local
-            configuration. The Vite proxy lets the front end work with the local
-            API; production does not automatically use the development proxy, and
-            the build configuration must point at the deployment URL.
-          </p>
+          <p> customer / admin / kitchen have committed .env.development and example files, and personal overrides use .env.development.local. onboarding follows the existing defaults / local configuration. The Vite proxy lets the front end work with the local API; production does not automatically use the development proxy, and the build configuration must point at the deployment URL. </p>
           <h3>Testing and inner-loop checks</h3>
           <div
             class="table-scroll"
@@ -5942,17 +5777,6 @@ pnpm --filter @makanmasak/realtime dev</code></pre>
                   </td>
                 </tr>
                 <tr>
-                  <td>Portal deployment / batch update</td>
-                  <td>
-                    Still has the version contract and returned failure counting
-                    gaps
-                  </td>
-                  <td>
-                    Fix the contract and verify real Cloudflare deployment /
-                    rollback.
-                  </td>
-                </tr>
-                <tr>
                   <td>Tenant automatic backup</td>
                   <td>Flag off, crons empty; legacy path gaps</td>
                   <td>
@@ -6191,7 +6015,7 @@ pnpm --filter @makanmasak/realtime dev</code></pre>
           </p>
           <p>
             This handbook covers the responsibilities, entry points, operations,
-            dependencies, errors and technical seams of all 11 apps / services; it
+            dependencies, errors and technical seams of all 10 apps / services; it
             is not a replacement for an online Swagger of every field. The
             appendices give the current literal registrations and schema fields,
             while payload rules, SQL-only constraints and the actual deployment

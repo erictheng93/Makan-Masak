@@ -20,12 +20,6 @@
       "unreachableOther": [],
       "needsReview": []
     },
-    "apps/management-portal": {
-      "unreachableViews": [],
-      "unreachableComponents": [],
-      "unreachableOther": [],
-      "needsReview": []
-    },
     "apps/onboarding-app": {
       "unreachableViews": [],
       "unreachableComponents": [],
