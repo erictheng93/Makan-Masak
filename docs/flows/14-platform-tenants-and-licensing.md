@@ -9,7 +9,9 @@
 控制平面。租戶清單、資源配額、授權金鑰、部署與版本更新，全部住在
 `apps/management-api`（`:8789`），與各店營運用的主 API 分開部署。
 
-Management Portal（`:3010`）是它的前端。
+操作介面在 Admin Dashboard，僅 role 0：租戶 `/dashboard/platform/tenants`、地區政策
+`/dashboard/platform/policies`。部署、授權、租戶健康與租戶資源目前沒有操作介面（沒有任何客戶
+執行獨立部署），management-api 的路由仍然保留。
 
 ## 2. 認證模型
 
@@ -100,12 +102,11 @@ Management Portal（`:3010`）是它的前端。
 - `apps/management-api/src/middleware/auth.ts` — `managementAuthMiddleware`、claim 檢查
 - `apps/management-api/src/routes/tenants.ts`、`licenses.ts`、`deployments.ts`、`updates.ts`、`health.ts`
 - `apps/management-api/src/services/TenantService.ts`、`ProvisioningService.ts`、`MigrationService.ts`、`VersionSyncService.ts`
-- `apps/management-portal/src/` — 前端
+- `apps/admin-dashboard/src/` — 租戶與地區政策頁面
 
 **測試**
 
 - `apps/management-api/src/services/TenantService.test.ts`、`VersionSyncService.test.ts`
-- `tests/e2e/integration/real-workflows.spec.ts` — 健康、租戶列表／建立／明細、部署、授權、市集頁載入
 
 ## 9. 已知缺口
 

@@ -70,7 +70,7 @@ MakanMasak is a serverless, multi-tenant **night-market / 商圈 marketplace pla
 
 ### Platform
 
-- **Hybrid Multi-tenant Deployment** - Management portal + API for tenant provisioning and licensing
+- **Hybrid Multi-tenant Deployment** - Management API for tenant provisioning and licensing; platform admins manage tenants and region policy in the admin dashboard
 - **6-language i18n** - zh-TW, zh-CN, en-US, ja-JP, vi-VN, id-ID
 - **Automated Backups** - D1 to R2 scheduled backup with recovery
 - **Local Print Agent** - Receipt printing via Express + WebSocket
@@ -120,7 +120,6 @@ On the customer home page, choose **Manual Input** and search for **MakanMasak D
 Customer App:       http://localhost:3000
 Admin Dashboard:    http://localhost:3001
 Kitchen Display:    http://localhost:3002
-Management Portal:  http://localhost:3010
 Onboarding App:     http://localhost:3011
 API (Workers):      http://localhost:8787
 ```
@@ -165,7 +164,6 @@ Makan-Masak/
 │   ├── kitchen-display/       # Kitchen display system (Vue 3)
 │   ├── api/                   # Main API (Cloudflare Workers)
 │   ├── realtime/              # Real-time services (Durable Objects)
-│   ├── management-portal/     # Multi-tenant management UI (Vue 3)
 │   ├── management-api/        # Tenant management API (Workers)
 │   ├── onboarding-app/        # New customer onboarding (Vue 3)
 │   ├── backup-scheduler/      # Scheduled D1 backup (Workers Cron)

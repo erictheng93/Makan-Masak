@@ -564,6 +564,10 @@ export const marketsService = {
     return unwrapApiPayload<{ market: MarketListItem }>(response.data).market;
   },
 
+  async deleteMarket(marketId: string): Promise<void> {
+    await api.delete(`/admin/markets/${marketId}`);
+  },
+
   async createMarket(input: CreateMarketInput): Promise<MarketListItem> {
     const response = await api.post<{ market: MarketListItem }>(
       "/admin/markets",

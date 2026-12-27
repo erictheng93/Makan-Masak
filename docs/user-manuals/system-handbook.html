@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="MakanMasak繁體中文完整系統手冊：11個App與服務的操作、串接、API、資料字典、部署與維運。"
+      content="MakanMasak繁體中文完整系統手冊：10個App與服務的操作、串接、API、資料字典、部署與維運。"
     />
     <title>MakanMasak 完整系統手冊</title>
     <link rel="icon" href="data:," />
@@ -734,9 +734,7 @@
               <li>
                 <a href="#onboarding">Part 11 · Onboarding App 開店申請</a>
               </li>
-              <li>
-                <a href="#management">Part 12 · Management Portal 平台控制面</a>
-              </li>
+              <li> <a href="#management">Part 12 · 平台控制面</a> </li>
               <li>
                 <a href="#api">Part 13 · 主 API 與 Management API 串接</a>
               </li>
@@ -817,7 +815,7 @@
           <h3>文件盤點的結論</h3>
           <p>
             儲存庫已有相當多文件，但截至本次盤點，沒有一份可連續閱讀、涵蓋全部
-            11 個應用與服務的整合 HTML
+            10 個應用與服務的整合 HTML
             手冊。既有繁中角色指南很詳細，主要更新日期為
             2025-10-26；流程層較新，卻散落在 17 個 Markdown
             文件及多份驗證報告中。本手冊把操作、串接、開發與維運整合為同一條閱讀路線。
@@ -946,7 +944,7 @@
           <header>
             <h2 id="map-heading">Part 2 · 系統全貌與 App 分工</h2>
             <p class="lead">
-              五個前端、五個 Cloudflare Worker，加上一個店內列印代理。
+              四個前端、五個 Cloudflare Worker，加上一個店內列印代理。
             </p>
           </header>
           <h3>產品模型</h3>
@@ -990,12 +988,6 @@
                   <td>http://localhost:3002</td>
                   <td>廚房品項與訂單製作、離線動作同步</td>
                   <td>主 API；realtime；本機離線儲存。</td>
-                </tr>
-                <tr>
-                  <td>management-portal</td>
-                  <td>http://localhost:3010</td>
-                  <td>租戶、授權、部署、健康、市集與地區政策</td>
-                  <td>management-api；獨立管理權杖。</td>
                 </tr>
                 <tr>
                   <td>onboarding-app</td>
@@ -1062,15 +1054,8 @@
             API；不可只因看板沒有更新，就判斷下單或收款失敗。圖片服務負責圖檔，不負責菜單價格；management-api
             負責控制面，不取代主 API 的店務端點。
           </p>
-          <h3>兩個「管理」前端為何並存</h3>
-          <p>
-            Admin Dashboard
-            管的是業務：餐廳、菜單、訂單、會員、POS、平台招商與訂閱。Management
-            Portal 管的是控制面：租戶、授權、健康、部署、地區政策。入駐審核位於
-            Admin Dashboard 的 <code>/dashboard/platform/onboarding</code>，並非
-            Management
-            Portal。平台市集管理在兩個服務有不同入口，串接前必須確認需要哪一套資源。
-          </p>
+          <h3>平台管理在哪裡操作</h3>
+          <p>Admin Dashboard 管的是業務：餐廳、菜單、訂單、會員、POS、平台招商與訂閱。平台管理員也在這裡管理租戶（<code>/dashboard/platform/tenants</code>）與地區政策（<code>/dashboard/platform/policies</code>）。入駐審核位於 <code>/dashboard/platform/onboarding</code>。平台市集管理在主 API 與管理 API 有不同入口，串接前必須確認需要哪一套資源。</p>
           <h3>部署模型與網址</h3>
           <p>
             目前配置的預設是平台集中管理的
@@ -1117,12 +1102,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td>0</td>
-                  <td>平台管理員 Admin</td>
-                  <td>Admin Dashboard／Management Portal</td>
-                  <td>平台與跨店操作；店務頁仍需選定餐廳 context。</td>
-                </tr>
+                <tr> <td>0</td> <td>平台管理員 Admin</td> <td>Admin Dashboard</td> <td>平台與跨店操作；店務頁仍需選定餐廳 context。</td> </tr>
                 <tr>
                   <td>1</td>
                   <td>店主 Owner</td>
@@ -2069,16 +2049,7 @@
             </li>
           </ul>
           <h3>平台管理員在同一 App 的頁面</h3>
-          <p>
-            <code>/dashboard/platform</code>
-            是平台總覽；<code>/platform/markets</code>、<code>/platform/market-checkouts</code>、<code>/platform/customers</code>、<code
-              >/platform/onboarding</code
-            >
-            均在 dashboard 下，負責業務側平台管理。另有
-            <code>/dashboard/account-management</code> 與
-            <code>/dashboard/subscriptions</code>。這些與 Management Portal 的
-            tenants／licenses 頁不是同一個資源。
-          </p>
+          <p> <code>/dashboard/platform</code> 是平台總覽；<code>/platform/markets</code>、<code>/platform/market-checkouts</code>、<code>/platform/customers</code>、<code >/platform/onboarding</code > 均在 dashboard 下，負責業務側平台管理。另有 <code>/dashboard/account-management</code> 與 <code>/dashboard/subscriptions</code>。</p>
           <h3>未列於地圖的入口與 redirect</h3>
           <ul>
             <li>
@@ -2809,12 +2780,7 @@
             </li>
           </ol>
           <h3>平台審核的位置</h3>
-          <p>
-            平台管理員在 Admin Dashboard
-            <code>/dashboard/platform/onboarding</code> 審核。前端先用 role 0
-            staff token 換 management token，再調用管理API。Management Portal
-            不提供申請審核入口。
-          </p>
+          <p> 平台管理員在 Admin Dashboard <code>/dashboard/platform/onboarding</code> 審核。前端先用 role 0 staff token 換 management token，再調用管理API。</p>
           <h3>核准後系統建立什麼</h3>
           <div class="flow">
             <span>申請 submitted</span><span>核准 → provisioning</span
@@ -2931,10 +2897,8 @@
         </article>
         <article id="management" aria-labelledby="management-heading">
           <header>
-            <h2 id="management-heading">
-              Part 12 · Management Portal 平台控制面
-            </h2>
-            <p class="lead">管理租戶與平台資源；與店務後台和顧客身分分開。</p>
+            <h2 id="management-heading"> Part 12 · 平台控制面 </h2>
+            <p class="lead">平台管理員在 Admin Dashboard 管理租戶與地區政策（僅 role 0）；與店務操作和顧客身分分開。</p>
           </header>
           <h3>頁面地圖</h3>
           <div
@@ -2952,48 +2916,8 @@
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td>/login</td>
-                  <td>以平台管理身分取得management session</td>
-                  <td>用有效role 0 staff token交換，非店主賬號。</td>
-                </tr>
-                <tr>
-                  <td>/</td>
-                  <td>平台總覽</td>
-                  <td>核對數據來源與時間。</td>
-                </tr>
-                <tr>
-                  <td>/tenants、/tenants/:id</td>
-                  <td>租戶與資源</td>
-                  <td>
-                    tenantId不是restaurantId；建立、修改、終止（軟刪除）有不同影響。
-                  </td>
-                </tr>
-                <tr>
-                  <td>/licenses</td>
-                  <td>授權查詢、產生、續約／升級</td>
-                  <td>與shop subscription模塊不同。</td>
-                </tr>
-                <tr>
-                  <td>/deployments</td>
-                  <td>部署／更新／歷史</td>
-                  <td>目前已有契約與失敗計數缺口，見下文。</td>
-                </tr>
-                <tr>
-                  <td>/health</td>
-                  <td>租戶健康與告警</td>
-                  <td>HTTP存活、D1／KV相依與業務流程分別確認。</td>
-                </tr>
-                <tr>
-                  <td>/markets</td>
-                  <td>控制面市集</td>
-                  <td>不要與主API的admin markets端點混用。</td>
-                </tr>
-                <tr>
-                  <td>/policies</td>
-                  <td>地區政策</td>
-                  <td>國家模塊與付款政策可成為方案之外的上限。</td>
-                </tr>
+                <tr> <td>/dashboard/platform/tenants</td> <td>租戶</td> <td> 僅供查詢；tenantId不是restaurantId。新租戶由入駐審核建立。 </td> </tr>
+                <tr> <td>/dashboard/platform/policies</td> <td>地區政策</td> <td>國家模塊與付款政策可成為方案之外的上限。</td> </tr>
               </tbody>
             </table>
           </div>
@@ -3012,10 +2936,7 @@
             </li>
             <li>保存後讀回結果，並在對應店務App核對實際權限。</li>
           </ol>
-          <p>
-            management token
-            使用獨立issuer／audience，TTL是routes/auth.ts內寫死的1小時常數，不能以設定調整；portal放在sessionStorage，並在過期後清除。當前管理API還會核對最新平台Admin身份與關聯session，不能沿用舊文件「只靠TTL收回權杖」的說法。
-          </p>
+          <p> management token 使用獨立issuer／audience，TTL是routes/auth.ts內寫死的1小時常數，不能以設定調整。當前管理API還會核對最新平台Admin身份與關聯session，不能沿用舊文件「只靠TTL收回權杖」的說法。 </p>
           <h3>授權與店家訂閱不同</h3>
           <p>
             license 用於租戶／部署的授權；shop_subscriptions
@@ -3028,52 +2949,16 @@
           <p>
             租戶的DELETE實為軟刪除：<code>TenantService.deleteTenant</code>只在MANAGEMENT_DB把<code>tenants.status</code>設為<code>terminated</code>，不碰PLATFORM_DB，不停用餐廳或店主帳號，也不撤銷任何session。它並不清掉平台餐廳、訂單、收款與檔案。處理停業或資料刪除前先確定關聯數據、保留政策與帳號停用流程；不要把一個DELETE當作全系統清理。
           </p>
-          <h3>部署UI目前的已知限制</h3>
-          <p>
-            本次源碼仍可見portal tenants store向deploy送
-            <code>{tenantId, version}</code>，後端contract要求
-            <code>targetVersion</code
-            >。另有provision回應型別與實際payload不一致，以及VersionSync將resolved
-            failure誤計為completed的已記錄問題。因此本手冊不把Portal部署按鈕當成可靠的正式部署流程；使用Part
-            18的repository部署程序，先確認發佈與驗證。
-          </p>
+          <h3>沒有操作介面的功能</h3>
+          <p>部署、授權、租戶健康與租戶資源目前沒有操作介面，因為沒有任何客戶執行獨立部署。management-api 的相關路由仍然保留。</p>
           <h3>市集與地區政策</h3>
           <p>
             平台控制面可維護政策與市集。國家層禁用模塊是上限，單店方案與override不能重新啓用。主API通過策略resolver讀取有效配置；資料無效／讀取失敗可能503，不應默默放行。調政策需驗同國家多店、快取失效、不同付款模式與既有交易行為。
           </p>
           <h3>平台營運的其他工作</h3>
-          <p>
-            management-api的公開掛載只有/auth、/onboarding、/markets與/licenses/verify，其餘受management
-            Bearer保護；Portal的/markets頁是市集控制面的操作介面。management-api production有一條cron
-            <code>30 18 * * *</code>，執行onboarding稽核封存（audit
-            archive）；backup-scheduler另有ANALYTICS binding。
-          </p>
-          <p>
-            主API的Admin頁負責市集攤位審核、跨攤對帳／退款、平台顧客目錄、shop訂閱與公告；Management
-            Portal只覆蓋控制面。provider_split對帳和child_transactions對帳能力不相同；正式對帳還需供應商交易與結算證據。
-          </p>
-          <p class="sources">
-            核對來源：<a href="../../apps/management-portal/src/router/index.ts"
-              >apps/management-portal/src/router/index.ts</a
-            >
-            ·
-            <a href="../../apps/management-portal/src/services/auth.ts"
-              >apps/management-portal/src/services/auth.ts</a
-            >
-            ·
-            <a href="../../apps/management-portal/src/stores/tenants.ts"
-              >apps/management-portal/src/stores/tenants.ts</a
-            >
-            ·
-            <a href="../../apps/management-api/src/middleware/auth.ts"
-              >apps/management-api/src/middleware/auth.ts</a
-            >
-            ·
-            <a
-              href="../../docs/investigations/2026-10-04-platform-flow-verification.html"
-              >docs/investigations/2026-10-04-platform-flow-verification.html</a
-            >
-          </p>
+          <p> management-api的公開掛載只有/auth、/onboarding、/markets與/licenses/verify，其餘受management Bearer保護。management-api production有一條cron <code>30 18 * * *</code>，執行onboarding稽核封存（audit archive）；backup-scheduler另有ANALYTICS binding。 </p>
+          <p> 主API的Admin頁負責市集攤位審核、跨攤對帳／退款、平台顧客目錄、shop訂閱與公告。provider_split對帳和child_transactions對帳能力不相同；正式對帳還需供應商交易與結算證據。 </p>
+          <p class="sources"> 核對來源：<a href="../../apps/management-api/src/middleware/auth.ts" >apps/management-api/src/middleware/auth.ts</a > · <a href="../../docs/investigations/2026-10-04-platform-flow-verification.html" >docs/investigations/2026-10-04-platform-flow-verification.html</a > </p>
           <p class="back"><a href="#contents">回到目錄</a></p>
         </article>
         <article id="api" aria-labelledby="api-heading">
@@ -4128,16 +4013,13 @@ pnpm dev</code></pre>
 pnpm dev:customer
 pnpm dev:admin
 pnpm dev:kitchen
-pnpm dev:management:all
+pnpm dev:management-api
 pnpm dev:print-agent
 
 # 沒有快捷指令的App可用workspace filter
 pnpm --filter ./apps/onboarding-app dev
 pnpm --filter @makanmasak/realtime dev</code></pre>
-          <p>
-            customer／admin／kitchen有提交的.env.development與example，個別覆寫用.env.development.local。management-portal與onboarding依現有defaults／local配置。Vite
-            proxy讓前端和localAPI協作；production沒有自動使用開發proxy，build配置必須對準部署URL。
-          </p>
+          <p> customer／admin／kitchen有提交的.env.development與example，個別覆寫用.env.development.local。onboarding依現有defaults／local配置。Vite proxy讓前端和localAPI協作；production沒有自動使用開發proxy，build配置必須對準部署URL。 </p>
           <h3>測試與內圈檢查</h3>
           <div
             class="table-scroll"
@@ -4633,11 +4515,6 @@ pnpm --filter @makanmasak/realtime dev</code></pre>
                   <td>各實際機型中文、紙、切刀、斷線/不確定重印驗收。</td>
                 </tr>
                 <tr>
-                  <td>Portal部署／批次更新</td>
-                  <td>仍有version契約與returned failure計數缺口</td>
-                  <td>修contract並驗證真實Cloudflare部署/回滾。</td>
-                </tr>
-                <tr>
                   <td>租戶自動備份</td>
                   <td>flag關閉、crons空；legacy路徑缺口</td>
                   <td>統一服務與持久化契約、真備份恢復和排程。</td>
@@ -4800,7 +4677,7 @@ pnpm --filter @makanmasak/realtime dev</code></pre>
             代碼結構使用codebase-memory（Tier2）與原始碼讀回；配置／literal路由／non-code文檔直接讀取。證據路徑有coverage檢查，圖索引best-effort不能證明完全無遺漏。主文交叉核對現行router、auth、訂單、KitchenService、PaymentService、moduleGate、feature-adoption與wrangler；近期investigations提供有日期的驗證限制。
           </p>
           <p>
-            本手冊覆蓋所有11個App／服務的責任、入口、操作、依賴、錯誤與技術接縫；不是每個字段的在線Swagger替代品。附錄給出目前literal註冊與schema字段，payload規則、SQL-onlyconstraint與實際部署仍以對應source／migration／runbook為權威。
+            本手冊覆蓋所有10個App／服務的責任、入口、操作、依賴、錯誤與技術接縫；不是每個字段的在線Swagger替代品。附錄給出目前literal註冊與schema字段，payload規則、SQL-onlyconstraint與實際部署仍以對應source／migration／runbook為權威。
           </p>
           <p class="back"><a href="#contents">回到目錄</a></p>
         </article>

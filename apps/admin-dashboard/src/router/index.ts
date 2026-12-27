@@ -135,6 +135,24 @@ const routes: RouteRecordRaw[] = [
         },
       },
       {
+        path: "platform/tenants",
+        name: "PlatformTenants",
+        component: () => import("@/views/PlatformTenantsView.vue"),
+        meta: {
+          titleKey: "pages.platformTenants",
+          roles: [UserRole.ADMIN],
+        },
+      },
+      {
+        path: "platform/policies",
+        name: "PlatformPolicies",
+        component: () => import("@/views/PlatformPoliciesView.vue"),
+        meta: {
+          titleKey: "pages.platformPolicies",
+          roles: [UserRole.ADMIN],
+        },
+      },
+      {
         path: "platform/onboarding",
         name: "PlatformOnboardingApplications",
         component: () =>
@@ -684,6 +702,8 @@ export const adminRestaurantOptionalRoutes = [
   "PlatformMarkets",
   "PlatformMarketCheckouts",
   "PlatformOnboardingApplications",
+  "PlatformTenants",
+  "PlatformPolicies",
   "PlatformCustomers",
   "Monitoring",
   "Settings",

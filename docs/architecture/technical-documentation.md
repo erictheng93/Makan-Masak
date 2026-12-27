@@ -753,7 +753,6 @@ makanmakan/
 │   ├── customer-app/          # 消費者前端 (Vite/Vue)
 │   ├── admin-dashboard/       # 管理後台 (Vite/Vue)
 │   ├── kitchen-display/       # 廚房顯示系統 (Vite/Vue)
-│   ├── management-portal/     # 平台管理入口 (Vite/Vue)
 │   ├── onboarding-app/        # 租戶 onboarding 流程 (Vite/Vue)
 │   ├── api/                   # 主要公開/管理 API (Cloudflare Workers)
 │   ├── management-api/        # 平台管理控制面 API (Cloudflare Workers)

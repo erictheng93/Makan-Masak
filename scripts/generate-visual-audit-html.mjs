@@ -61,13 +61,6 @@ const APPS = [
     desc: "廚房顯示系統 — 廚師登入 + 訂單看板",
   },
   {
-    key: "management-portal",
-    label: "Management Portal",
-    color: "#AF52DE",
-    port: 3010,
-    desc: "平台管理後台 — dashboard + tenants + health",
-  },
-  {
     key: "onboarding-app",
     label: "Onboarding App",
     color: "#FF2D55",

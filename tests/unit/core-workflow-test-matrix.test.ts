@@ -21,7 +21,6 @@ const requiredModules = [
   "customer-app",
   "admin-dashboard",
   "kitchen-display",
-  "management-portal",
   "onboarding-app",
 ] as const;
 

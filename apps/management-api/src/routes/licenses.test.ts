@@ -12,7 +12,7 @@ function createEnv(): ManagementEnv {
     NODE_ENV: "test",
     API_VERSION: "v1",
     API_BASE_URL: "http://localhost",
-    CORS_ORIGIN: "http://localhost:3010",
+    CORS_ORIGIN: "https://admin.makanmasak.com",
     LOG_LEVEL: "error",
     JWT_SECRET: "test-secret",
     CF_API_TOKEN: "test-token",

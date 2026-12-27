@@ -38,7 +38,6 @@ coverage/
 !apps/admin-dashboard/.env.production
 !apps/customer-app/.env.production
 !apps/kitchen-display/.env.production
-!apps/management-portal/.env.production
 !apps/onboarding-app/.env.production
 
 # IDE files

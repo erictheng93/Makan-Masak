@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Kumpletong gabay sa sistema ng MakanMasak (Filipino): operasyon, integrasyon, API, data dictionary, deployment at maintenance ng 11 app at serbisyo."
+      content="Kumpletong gabay sa sistema ng MakanMasak (Filipino): operasyon, integrasyon, API, data dictionary, deployment at maintenance ng 10 app at serbisyo."
     />
     <title>Kumpletong Gabay sa Sistema ng MakanMasak</title>
     <link rel="icon" href="data:," />
@@ -734,9 +734,7 @@
               <li>
                 <a href="#onboarding">Part 11 · Onboarding App, Aplikasyon sa Pagbubukas ng Tindahan</a>
               </li>
-              <li>
-                <a href="#management">Part 12 · Management Portal, Control Plane ng Platform</a>
-              </li>
+              <li> <a href="#management">Part 12 · Control Plane ng Platform</a> </li>
               <li>
                 <a href="#api">Part 13 · Pangunahing API at Integrasyon sa Management API</a>
               </li>
@@ -817,7 +815,7 @@
           <h3>Konklusyon ng imbentaryo ng mga dokumento</h3>
           <p>
             Marami nang dokumento sa repository, pero sa pagkakataong ito ng imbentaryo, walang iisang tuloy-tuloy na basahing integrated na HTML
-            na gabay na sumasaklaw sa lahat ng 11 application at serbisyo. Detalyado ang mga kasalukuyang role guide sa Tradisyunal na Tsino, at ang
+            na gabay na sumasaklaw sa lahat ng 10 application at serbisyo. Detalyado ang mga kasalukuyang role guide sa Tradisyunal na Tsino, at ang
             pangunahing petsa ng update ay
             2025-10-26; mas bago ang antas ng mga proseso, ngunit nakakalat sa 17 Markdown
             na dokumento at ilang ulat ng verification. Pinagsasama ng gabay na ito ang operasyon, integrasyon, development at maintenance sa iisang landas ng pagbabasa.
@@ -945,7 +943,7 @@
           <header>
             <h2 id="map-heading">Part 2 · Pangkalahatang-tanaw ng Sistema at Hatian ng mga App</h2>
             <p class="lead">
-              Limang frontend, limang Cloudflare Worker, at isang in-store na print agent.
+              Apat na frontend, limang Cloudflare Worker, at isang in-store na print agent.
             </p>
           </header>
           <h3>Product model</h3>
@@ -989,12 +987,6 @@
                   <td>http://localhost:3002</td>
                   <td>Paghahanda ng item at order sa kusina, pag-sync ng mga offline na aksyon</td>
                   <td>Pangunahing API; realtime; lokal na offline storage.</td>
-                </tr>
-                <tr>
-                  <td>management-portal</td>
-                  <td>http://localhost:3010</td>
-                  <td>Tenant, license, deployment, health, market at patakaran ng rehiyon</td>
-                  <td>management-api; hiwalay na management token.</td>
                 </tr>
                 <tr>
                   <td>onboarding-app</td>
@@ -1061,14 +1053,8 @@
             ang API; huwag ipalagay na nabigo ang pag-order o pagsingil dahil lang hindi nag-update ang board. Ang image service ang may hawak ng mga image file, hindi ng presyo sa menu; ang management-api
             ang may hawak ng control plane at hindi pumapalit sa mga endpoint ng pangunahing API para sa operasyon ng tindahan.
           </p>
-          <h3>Bakit magkasabay ang dalawang frontend na "pamamahala"</h3>
-          <p>
-            Ang Admin Dashboard
-            ay para sa negosyo: restaurant, menu, order, member, POS, pagre-recruit at subscription ng platform. Ang Management
-            Portal naman ay para sa control plane: tenant, license, health, deployment, patakaran ng rehiyon. Ang onboarding review ay nasa
-            <code>/dashboard/platform/onboarding</code> ng Admin Dashboard, hindi sa Management
-            Portal. May magkaibang entry point sa dalawang serbisyo ang pamamahala ng platform market, kaya bago mag-integrate ay dapat kumpirmahin kung aling set ng resource ang kailangan.
-          </p>
+          <h3>Saan ginagawa ang pamamahala ng platform</h3>
+          <p>Ang Admin Dashboard ay para sa negosyo: restaurant, menu, order, member, POS, pagre-recruit at subscription ng platform. Dito rin pinangangasiwaan ng Platform Admin ang tenant (<code>/dashboard/platform/tenants</code>) at patakaran ng rehiyon (<code>/dashboard/platform/policies</code>). Ang onboarding review ay nasa <code>/dashboard/platform/onboarding</code>. May magkaibang entry point sa pangunahing API at management API ang pamamahala ng platform market, kaya bago mag-integrate ay dapat kumpirmahin kung aling set ng resource ang kailangan.</p>
           <h3>Deployment model at mga URL</h3>
           <p>
             Ang kasalukuyang naka-configure na default ay ang sentralisadong platform-managed
@@ -1115,12 +1101,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td>0</td>
-                  <td>Platform Admin</td>
-                  <td>Admin Dashboard／Management Portal</td>
-                  <td>Operasyon ng platform at cross-restaurant; kailangan pa rin ng piniling restaurant context sa mga page ng operasyon ng tindahan.</td>
-                </tr>
+                <tr> <td>0</td> <td>Platform Admin</td> <td>Admin Dashboard</td> <td>Operasyon ng platform at cross-restaurant; kailangan pa rin ng piniling restaurant context sa mga page ng operasyon ng tindahan.</td> </tr>
                 <tr>
                   <td>1</td>
                   <td>May-ari ng Restaurant (Owner)</td>
@@ -2054,15 +2035,7 @@
             </li>
           </ul>
           <h3>Mga page ng Platform Admin sa iisang App</h3>
-          <p>
-            Ang <code>/dashboard/platform</code>
-            ay pangkalahatang-tanaw ng platform; ang <code>/platform/markets</code>, <code>/platform/market-checkouts</code>, <code>/platform/customers</code>, <code
-              >/platform/onboarding</code
-            >
-            ay lahat nasa ilalim ng dashboard, at responsable sa pamamahala ng platform sa panig ng negosyo. Mayroon ding
-            <code>/dashboard/account-management</code> at
-            <code>/dashboard/subscriptions</code>. Hindi iisang resource ang mga ito at ang tenants／licenses page ng Management Portal.
-          </p>
+          <p> Ang <code>/dashboard/platform</code> ay pangkalahatang-tanaw ng platform; ang <code>/platform/markets</code>, <code>/platform/market-checkouts</code>, <code>/platform/customers</code>, <code >/platform/onboarding</code > ay lahat nasa ilalim ng dashboard, at responsable sa pamamahala ng platform sa panig ng negosyo. Mayroon ding <code>/dashboard/account-management</code> at <code>/dashboard/subscriptions</code>.</p>
           <h3>Mga entry point at redirect na wala sa mapa</h3>
           <ul>
             <li>
@@ -2785,12 +2758,7 @@ Diperensya      = aktwal na nabilang na cash − inaasahang cash</code></pre>
             </li>
           </ol>
           <h3>Saan ginagawa ang pagsusuri ng platform</h3>
-          <p>
-            Nagsusuri ang Platform Admin sa
-            <code>/dashboard/platform/onboarding</code> ng Admin Dashboard. Ang frontend ay unang magpapalit ng role 0
-            staff token sa management token, at saka tatawag sa management API. Ang Management Portal
-            ay hindi nagbibigay ng entry point para sa pagsusuri ng aplikasyon.
-          </p>
+          <p> Nagsusuri ang Platform Admin sa <code>/dashboard/platform/onboarding</code> ng Admin Dashboard. Ang frontend ay unang magpapalit ng role 0 staff token sa management token, at saka tatawag sa management API.</p>
           <h3>Ano ang itinatatag ng system pagkatapos ng pag-apruba</h3>
           <div class="flow">
             <span>Aplikasyon submitted</span><span>Pag-apruba → provisioning</span
@@ -2907,10 +2875,8 @@ Diperensya      = aktwal na nabilang na cash − inaasahang cash</code></pre>
         </article>
         <article id="management" aria-labelledby="management-heading">
           <header>
-            <h2 id="management-heading">
-              Part 12 · Management Portal, Control Plane ng Platform
-            </h2>
-            <p class="lead">Nangangasiwa ng tenant at mga resource ng platform; hiwalay sa back office ng restaurant at sa identity ng customer.</p>
+            <h2 id="management-heading"> Part 12 · Control Plane ng Platform </h2>
+            <p class="lead">Pinangangasiwaan ng Platform Admin ang tenant at patakaran ng rehiyon sa Admin Dashboard (role 0 lang); hiwalay sa operasyon ng tindahan at sa identity ng customer.</p>
           </header>
           <h3>Mapa ng mga page</h3>
           <div
@@ -2928,48 +2894,8 @@ Diperensya      = aktwal na nabilang na cash − inaasahang cash</code></pre>
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td>/login</td>
-                  <td>Kumuha ng management session bilang platform administrator</td>
-                  <td>Makipagpalitan gamit ang valid na role 0 staff token, hindi account ng May-ari ng Restaurant.</td>
-                </tr>
-                <tr>
-                  <td>/</td>
-                  <td>Pangkalahatang-tanaw ng platform</td>
-                  <td>Suriin ang pinagmulan at oras ng data.</td>
-                </tr>
-                <tr>
-                  <td>/tenants, /tenants/:id</td>
-                  <td>Tenant at mga resource</td>
-                  <td>
-                    Ang tenantId ay hindi restaurantId; magkakaiba ang epekto ng paglikha, pagbabago at pagtatapos (soft delete).
-                  </td>
-                </tr>
-                <tr>
-                  <td>/licenses</td>
-                  <td>Pag-query, paggawa, renewal／upgrade ng license</td>
-                  <td>Iba sa shop subscription module.</td>
-                </tr>
-                <tr>
-                  <td>/deployments</td>
-                  <td>Deployment／update／kasaysayan</td>
-                  <td>Sa ngayon ay may kakulangan sa kontrata at bilang ng pagkabigo, tingnan sa ibaba.</td>
-                </tr>
-                <tr>
-                  <td>/health</td>
-                  <td>Health ng tenant at mga alerto</td>
-                  <td>Hiwalay na kumpirmahin ang HTTP liveness, dependency ng D1／KV at business flow.</td>
-                </tr>
-                <tr>
-                  <td>/markets</td>
-                  <td>Market ng control plane</td>
-                  <td>Huwag ihalo sa mga admin markets endpoint ng pangunahing API.</td>
-                </tr>
-                <tr>
-                  <td>/policies</td>
-                  <td>Patakaran ng rehiyon</td>
-                  <td>Ang module ng bansa at patakaran sa bayad ay maaaring maging pinakamataas na limitasyon bukod sa plan.</td>
-                </tr>
+                <tr> <td>/dashboard/platform/tenants</td> <td>Tenant</td> <td> Para sa pagtingin lamang; ang tenantId ay hindi restaurantId. Ang bagong tenant ay nagmumula sa pag-apruba ng onboarding. </td> </tr>
+                <tr> <td>/dashboard/platform/policies</td> <td>Patakaran ng rehiyon</td> <td>Ang module ng bansa at patakaran sa bayad ay maaaring maging pinakamataas na limitasyon bukod sa plan.</td> </tr>
               </tbody>
             </table>
           </div>
@@ -2988,10 +2914,7 @@ Diperensya      = aktwal na nabilang na cash − inaasahang cash</code></pre>
             </li>
             <li>Pagkatapos i-save, basahin muli ang resulta at suriin ang aktwal na pahintulot sa katumbas na App ng operasyon ng tindahan.</li>
           </ol>
-          <p>
-            Ang management token
-            ay gumagamit ng hiwalay na issuer／audience, at ang TTL ay hardcoded na 1 oras na constant sa routes/auth.ts, hindi maaaring baguhin sa setting; inilalagay ito ng portal sa sessionStorage at nililinis pagkatapos mag-expire. Sinusuri rin ng kasalukuyang management API ang pinakabagong identity ng Platform Admin at ang kaugnay na session, kaya hindi na magagamit ang sinasabi ng lumang dokumento na "TTL lang ang bumabawi sa token".
-          </p>
+          <p> Ang management token ay gumagamit ng hiwalay na issuer／audience, at ang TTL ay hardcoded na 1 oras na constant sa routes/auth.ts, hindi maaaring baguhin sa setting. Sinusuri rin ng kasalukuyang management API ang pinakabagong identity ng Platform Admin at ang kaugnay na session, kaya hindi na magagamit ang sinasabi ng lumang dokumento na "TTL lang ang bumabawi sa token". </p>
           <h3>Magkaiba ang license at subscription ng restaurant</h3>
           <p>
             Ang license ay para sa awtorisasyon ng tenant／deployment; ang shop_subscriptions
@@ -3004,52 +2927,16 @@ Diperensya      = aktwal na nabilang na cash − inaasahang cash</code></pre>
           <p>
             Ang DELETE ng tenant ay soft delete sa katotohanan: ang <code>TenantService.deleteTenant</code> ay itinatakda lang sa MANAGEMENT_DB ang <code>tenants.status</code> bilang <code>terminated</code>, hindi ginagalaw ang PLATFORM_DB, hindi dini-disable ang restaurant o account ng May-ari ng Restaurant, at hindi nagre-revoke ng anumang session. Hindi nito nililinis ang platform restaurant, order, koleksyon ng bayad at mga file. Bago asikasuhin ang pagsasara ng negosyo o pagbura ng data, tukuyin muna ang kaugnay na data, patakaran sa retention at proseso ng pag-disable ng account; huwag ituring na paglilinis ng buong sistema ang isang DELETE.
           </p>
-          <h3>Mga kilalang limitasyon ng deployment UI sa ngayon</h3>
-          <p>
-            Sa source na ito ay nakikita pa rin na ang portal tenants store ay nagpapadala sa deploy ng
-            <code>{tenantId, version}</code>, habang ang kontrata ng backend ay nangangailangan ng
-            <code>targetVersion</code
-            >. Mayroon ding mga naitalang problema: hindi tugma ang response type ng provision sa aktwal na payload, at ang VersionSync ay maling binibilang na completed ang resolved
-            failure. Kaya hindi itinuturing ng gabay na ito na maaasahang opisyal na deployment flow ang deploy button ng Portal; gamitin ang repository deployment procedure ng Part
-            18, at kumpirmahin muna ang release at verification.
-          </p>
+          <h3>Mga feature na walang UI</h3>
+          <p>Walang UI ang deployment, license, health ng tenant at resource ng tenant, dahil walang customer na nagpapatakbo ng sariling deployment. Nananatili ang mga route ng management-api.</p>
           <h3>Market at patakaran ng rehiyon</h3>
           <p>
             Ang control plane ng platform ay maaaring mamahala ng patakaran at market. Ang module na naka-disable sa antas ng bansa ay pinakamataas na limitasyon, at hindi ito maaaring muling i-enable ng plan ng iisang tindahan at override. Binabasa ng pangunahing API ang epektibong configuration sa pamamagitan ng policy resolver; kapag invalid ang data／nabigo ang pagbasa, maaaring 503, at hindi dapat tahimik na payagan. Sa pag-aayos ng patakaran, suriin ang maraming tindahan sa iisang bansa, cache invalidation, iba't ibang payment mode at ang pag-uugali ng umiiral na transaksyon.
           </p>
           <h3>Iba pang gawain sa operasyon ng platform</h3>
-          <p>
-            Ang pampublikong mount ng management-api ay /auth, /onboarding, /markets at /licenses/verify lamang, at ang iba ay protektado ng management
-            Bearer; ang /markets page ng Portal ay interface ng operasyon ng market control plane. Ang management-api production ay may isang cron
-            <code>30 18 * * *</code>, na nagsasagawa ng pag-archive ng onboarding audit (audit
-            archive); ang backup-scheduler ay may hiwalay na ANALYTICS binding.
-          </p>
-          <p>
-            Ang Admin page ng pangunahing API ang responsable sa pagsusuri ng market stall, cross-stall reconciliation／refund, direktoryo ng customer ng platform, shop subscription at anunsyo; ang Management
-            Portal ay sumasaklaw lang sa control plane. Magkaiba ang kakayahan ng provider_split reconciliation at child_transactions reconciliation; ang opisyal na reconciliation ay nangangailangan pa ng ebidensya ng transaksyon at settlement mula sa provider.
-          </p>
-          <p class="sources">
-            Mga pinagmulan ng pagsusuri: <a href="../../../apps/management-portal/src/router/index.ts"
-              >apps/management-portal/src/router/index.ts</a
-            >
-            ·
-            <a href="../../../apps/management-portal/src/services/auth.ts"
-              >apps/management-portal/src/services/auth.ts</a
-            >
-            ·
-            <a href="../../../apps/management-portal/src/stores/tenants.ts"
-              >apps/management-portal/src/stores/tenants.ts</a
-            >
-            ·
-            <a href="../../../apps/management-api/src/middleware/auth.ts"
-              >apps/management-api/src/middleware/auth.ts</a
-            >
-            ·
-            <a
-              href="../../../docs/investigations/2026-10-04-platform-flow-verification.html"
-              >docs/investigations/2026-10-04-platform-flow-verification.html</a
-            >
-          </p>
+          <p> Ang pampublikong mount ng management-api ay /auth, /onboarding, /markets at /licenses/verify lamang, at ang iba ay protektado ng management Bearer. Ang management-api production ay may isang cron <code>30 18 * * *</code>, na nagsasagawa ng pag-archive ng onboarding audit (audit archive); ang backup-scheduler ay may hiwalay na ANALYTICS binding. </p>
+          <p> Ang Admin page ng pangunahing API ang responsable sa pagsusuri ng market stall, cross-stall reconciliation／refund, direktoryo ng customer ng platform, shop subscription at anunsyo. Magkaiba ang kakayahan ng provider_split reconciliation at child_transactions reconciliation; ang opisyal na reconciliation ay nangangailangan pa ng ebidensya ng transaksyon at settlement mula sa provider. </p>
+          <p class="sources"> Mga pinagmulan ng pagsusuri: <a href="../../../apps/management-api/src/middleware/auth.ts" >apps/management-api/src/middleware/auth.ts</a > · <a href="../../../docs/investigations/2026-10-04-platform-flow-verification.html" >docs/investigations/2026-10-04-platform-flow-verification.html</a > </p>
           <p class="back"><a href="#contents">Bumalik sa talaan ng nilalaman</a></p>
         </article>
         <article id="api" aria-labelledby="api-heading">
@@ -4103,16 +3990,13 @@ pnpm dev</code></pre>
 pnpm dev:customer
 pnpm dev:admin
 pnpm dev:kitchen
-pnpm dev:management:all
+pnpm dev:management-api
 pnpm dev:print-agent
 
 # Para sa mga App na walang shortcut command, gamitin ang workspace filter
 pnpm --filter ./apps/onboarding-app dev
 pnpm --filter @makanmasak/realtime dev</code></pre>
-          <p>
-            Ang customer／admin／kitchen ay may naka-commit na .env.development at example; para sa indibidwal na override, gamitin ang .env.development.local. Ang management-portal at onboarding ay ayon sa umiiral na defaults／lokal na configuration. Ang Vite
-            proxy ang nagpapagana sa frontend at local API nang magkasama; hindi awtomatikong ginagamit sa production ang development proxy, at ang build configuration ay dapat itutok sa deployment URL.
-          </p>
+          <p> Ang customer／admin／kitchen ay may naka-commit na .env.development at example; para sa indibidwal na override, gamitin ang .env.development.local. Ang onboarding ay ayon sa umiiral na defaults／lokal na configuration. Ang Vite proxy ang nagpapagana sa frontend at local API nang magkasama; hindi awtomatikong ginagamit sa production ang development proxy, at ang build configuration ay dapat itutok sa deployment URL. </p>
           <h3>Testing at inner-loop na pagsusuri</h3>
           <div
             class="table-scroll"
@@ -4608,11 +4492,6 @@ pnpm --filter @makanmasak/realtime dev</code></pre>
                   <td>Acceptance ng Tsino, papel, cutter, pagkaputol/hindi tiyak na reprint sa bawat aktwal na modelo.</td>
                 </tr>
                 <tr>
-                  <td>Portal deployment／batch update</td>
-                  <td>May natitirang kakulangan sa version contract at sa bilang ng returned failure</td>
-                  <td>Ayusin ang contract at i-verify ang tunay na Cloudflare deployment/rollback.</td>
-                </tr>
-                <tr>
                   <td>Awtomatikong backup ng tenant</td>
                   <td>Naka-off ang flag, walang laman ang crons; may kakulangan sa legacy path</td>
                   <td>Pinag-isang service at persistence contract, tunay na backup restore at schedule.</td>
@@ -4775,7 +4654,7 @@ pnpm --filter @makanmasak/realtime dev</code></pre>
             Ang istruktura ng code ay gumagamit ng codebase-memory (Tier2) at pagbasa muli ng source; ang configuration／literal na route／non-code na dokumento ay direktang binasa. May coverage check ang mga path ng ebidensya, at ang graph index na best-effort ay hindi makapagpapatunay na walang naiwan. Ang pangunahing teksto ay nag-cross-check sa kasalukuyang router, auth, order, KitchenService, PaymentService, moduleGate, feature-adoption at wrangler; ang mga kamakailang investigation ang nagbibigay ng may petsang limitasyon ng verification.
           </p>
           <p>
-            Sinasaklaw ng gabay na ito ang responsibilidad, entry point, operasyon, dependency, error at teknikal na tahi ng lahat ng 11 App／serbisyo; hindi ito kapalit ng online Swagger para sa bawat field. Ibinibigay ng apendiks ang kasalukuyang literal na rehistro at mga field ng schema, ngunit ang mga patakaran ng payload, SQL-only na constraint at aktwal na deployment ay nananatiling nasa awtoridad ng katumbas na source／migration／runbook.
+            Sinasaklaw ng gabay na ito ang responsibilidad, entry point, operasyon, dependency, error at teknikal na tahi ng lahat ng 10 App／serbisyo; hindi ito kapalit ng online Swagger para sa bawat field. Ibinibigay ng apendiks ang kasalukuyang literal na rehistro at mga field ng schema, ngunit ang mga patakaran ng payload, SQL-only na constraint at aktwal na deployment ay nananatiling nasa awtoridad ng katumbas na source／migration／runbook.
           </p>
           <p class="back"><a href="#contents">Bumalik sa talaan ng nilalaman</a></p>
         </article>

@@ -19,12 +19,7 @@ import { fileURLToPath } from "node:url";
 const ROOT_DIR = fileURLToPath(new URL("../..", import.meta.url)).slice(0, -1);
 
 const repo = ROOT_DIR;
-const apps = [
-  "admin-dashboard",
-  "kitchen-display",
-  "onboarding-app",
-  "management-portal",
-];
+const apps = ["admin-dashboard", "kitchen-display", "onboarding-app"];
 const locales = ["en-US", "zh-CN", "ja-JP", "vi-VN", "ms-MY", "id-ID"];
 const original = `import type { Messages } from "../types";
 // Translator notes

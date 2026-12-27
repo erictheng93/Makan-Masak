@@ -46,10 +46,6 @@ const APPS: AppLocaleConfig[] = [
     name: "onboarding-app",
     localeDir: "apps/onboarding-app/src/i18n/locales",
   },
-  {
-    name: "management-portal",
-    localeDir: "apps/management-portal/src/i18n/locales",
-  },
 ];
 
 const SOURCE_LOCALE: Locale = "zh-TW";

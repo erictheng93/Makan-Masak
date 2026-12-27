@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: MakanMasak
-description: Apple-Native Soft Minimalism for a restaurant platform (customer ordering, admin, kitchen display, management portal, onboarding), in light and dark, built on the tokens in design-tokens.js and the shared styles in packages/shared/styles/app-ui.css.
+description: Apple-Native Soft Minimalism for a restaurant platform (customer ordering, admin, kitchen display, onboarding), in light and dark, built on the tokens in design-tokens.js and the shared styles in packages/shared/styles/app-ui.css.
 colors:
   # Neutrals, light then dark. Text greys are darker than the iOS originals so
   # they clear 4.5:1 on every surface they can sit on.
@@ -43,8 +43,6 @@ colors:
   kitchen-accent-hover: "#084E9D"
   admin-accent: "#B7440A"
   admin-accent-hover: "#92370E"
-  portal-accent: "#157E3C"
-  portal-accent-hover: "#166534"
   onboarding-accent: "#B04F09"
   onboarding-accent-hover: "#8F430C"
   danger: "#D0332B"
@@ -152,13 +150,13 @@ components:
 
 MakanMasak follows an **Apple-Native Soft Minimalism** design language. It should feel calm, fast and trustworthy to people who are working: guests ordering from phones, staff running a floor, a kitchen under time pressure, owners reading their numbers at night.
 
-All five apps share one foundation: grey canvas, white surfaces, soft shadows, pill controls, the system font. What differs is the accent and the density. The page's content is the loudest thing on it; controls, navigation and decoration are quieter.
+All four apps share one foundation: grey canvas, white surfaces, soft shadows, pill controls, the system font. What differs is the accent and the density. The page's content is the loudest thing on it; controls, navigation and decoration are quieter.
 
 Three files hold the system, and a change to it starts in one of them:
 
 | File | Holds |
 | --- | --- |
-| `design-tokens.js` | Every colour, in light and dark, and the Tailwind preset `uiPreset({ primary, accent })` all five apps use |
+| `design-tokens.js` | Every colour, in light and dark, and the Tailwind preset `uiPreset({ primary, accent })` all four apps use |
 | `packages/shared/styles/app-ui.css` | Buttons, fields, surfaces and page parts |
 | `packages/shared/components/` | Dialog, confirmation, theme and language controls, brand mark |
 
@@ -195,7 +193,6 @@ Each app has one accent for buttons and selection:
 | --- | --- | --- |
 | Customer, kitchen | `#0465D0` (blue 600) | iOS blue one step darker: white text on `#007AFF` is only 4.02:1 |
 | Admin | `#B7440A` | Warm, distinct from the customer app |
-| Management portal | `#157E3C` | Tells platform staff they are not in a shop's dashboard |
 | Onboarding | `#B04F09` (Cloudflare orange 700) | `#F38020` itself is 2.65:1 on white, so it is for large type and icons only |
 
 **These five hues are the whole palette.** There is no purple, indigo, violet, fuchsia or pink. When a chart needs another colour it takes the next one in `CHART_SERIES_COLORS`; when it needs a ninth, use labels or grouping instead.
@@ -236,7 +233,7 @@ The **system font** on every platform. No app downloads a font. Figures that lin
 
 ## Layout
 
-- **Admin and portal:** the shell pads the page. A page is `.ui-page`, which spaces its sections by 24px. Lists come before forms; a form that is not the page's purpose opens in a dialog.
+- **Admin:** the shell pads the page. A page is `.ui-page`, which spaces its sections by 24px. Lists come before forms; a form that is not the page's purpose opens in a dialog.
 - **Customer:** one column at phone width, `AppBar` on top, the main action at the bottom within thumb reach. From 1024px the cart sits beside the menu.
 - **Kitchen:** columns of tickets with stable sizes, readable from two metres.
 

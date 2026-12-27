@@ -16,7 +16,6 @@ locales that were previously stubbed:
 - `apps/admin-dashboard`: `en-US`, `zh-CN`, `ja-JP`, `vi-VN`, `id-ID`
 - `apps/kitchen-display`: `zh-CN`, `vi-VN`, `ms-MY`, `id-ID`
 - `apps/onboarding-app`: `zh-CN`, `vi-VN`, `ms-MY`, `id-ID`
-- `apps/management-portal`: `zh-CN`, `vi-VN`, `ms-MY`, `id-ID`
 
 Each row contains the app name, dot-path key, Traditional Chinese source text,
 an English secondary source (empty for admin, where `en-US` is a target), and

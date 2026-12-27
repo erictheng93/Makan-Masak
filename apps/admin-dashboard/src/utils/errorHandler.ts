@@ -86,6 +86,8 @@ export function isSubscriptionErrorCode(
 export const DEDICATED_UI_ERROR_CODES = [
   "COUPON_CODE_EXISTS",
   "MENU_ITEM_MODIFIED",
+  // PlatformPoliciesView answers this one with a confirm dialog.
+  "POLICY_BLOCKED_BY_UNKNOWN_COUNTRY",
   "GROUP_ORDER_FINALIZATION_RECOVERY_IN_PROGRESS",
   "GROUP_ORDER_FINALIZATION_RECOVERY_RECLAIMED",
   // 店家尚未串接外送平台是正常狀態，IntegrationsSettings 以「未連接」卡片呈現。

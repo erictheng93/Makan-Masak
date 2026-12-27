@@ -2532,6 +2532,8 @@ const idID: Messages = {
     platformMarkets: "Kualitas Pasar",
     platformOnboarding: "Pengajuan Toko",
     platformCustomers: "Pelanggan Platform",
+    platformTenants: "Penyewa",
+    platformPolicies: "Kebijakan wilayah",
   },
   platform: {
     title: "Ikhtisar Platform",
@@ -4569,6 +4571,90 @@ const idID: Messages = {
   },
   // 平台顧客目錄（#299 A4，規格 §7.2／§12.3）。跨店視角，只有 role 0 看得到；
   // 各店自己的標籤與備註不在這裡，那是租戶私有資料。
+  platformTenants: {
+    subtitle: "Semua toko yang sudah aktif beserta kontaknya",
+    search: "Cari",
+    searchPlaceholder: "Nama bisnis, email, atau subdomain",
+    allStatuses: "Semua status",
+    empty: "Tidak ada penyewa yang cocok",
+    loadFailed: "Gagal memuat penyewa",
+    columns: {
+      business: "Bisnis",
+      contact: "Kontak",
+      owner: "Akun pemilik",
+      status: "Status",
+      createdAt: "Dibuat",
+    },
+    status: {
+      active: "Aktif",
+      pending: "Tertunda",
+      provisioning: "Penyiapan",
+      suspended: "Ditangguhkan",
+      terminated: "Dihentikan",
+    },
+  },
+  platformPolicies: {
+    subtitle:
+      "Atur modul, pembayaran, paket, dan biaya per negara atau pasar. Item yang belum diatur mewarisi tingkat di atasnya.",
+    countries: { TW: "Taiwan", MY: "Malaysia" },
+    scope: { market: "Pasar", marketPlaceholder: "Pilih pasar…" },
+    unknownCountryWarning:
+      "{count} toko belum memiliki negara, sehingga kebijakan negara tidak berlaku bagi mereka. Jalankan pengisian negara terlebih dahulu.",
+    confirmUnknownCountry:
+      "{count} toko tidak memiliki negara dan tidak akan mengikuti kebijakan ini. Tetap simpan?",
+    loadFailed: "Gagal memuat kebijakan wilayah",
+    inherited: "Belum diatur — mewarisi tingkat di atasnya",
+    merge: {
+      ceiling_deny: "Batas: mati jika tingkat mana pun mematikannya",
+      ceiling_allow: "Batas: hanya item dalam daftar yang diizinkan",
+      default: "Bawaan: toko dapat menimpa",
+      platform_cap: "Khusus platform: toko tidak dapat mengubah",
+    },
+    keys: {
+      modules_disabled: "Modul yang dinonaktifkan",
+      payments_allowed_providers: "Penyedia pembayaran online yang diizinkan",
+      pricing_default_tax_rate_bps: "Tarif pajak bawaan",
+      pricing_default_service_charge_rate_bps: "Tarif biaya layanan bawaan",
+      plans_allowed_tiers: "Paket berbayar yang dijual",
+      platform_max_fee_rate_bps: "Batas biaya platform pasar",
+    },
+    actions: { save: "Simpan", clear: "Hapus" },
+    toast: { saved: "Kebijakan disimpan", cleared: "Kebijakan dihapus" },
+    unsaved: "Belum disimpan",
+    discard: {
+      title: "Buang perubahan yang belum disimpan?",
+      message:
+        "Pilihan dan tarif yang belum disimpan di halaman ini akan hilang.",
+      confirm: "Buang perubahan",
+    },
+    unknownCountryTitle: "Tetap simpan kebijakan ini?",
+    saveAnyway: "Tetap simpan",
+    options: {
+      menu_management: "Manajemen Menu",
+      table_management: "Manajemen Meja",
+      online_ordering: "Pemesanan Daring",
+      kitchen_display: "Tampilan Dapur",
+      receipt_printing: "Pencetakan Struk",
+      coupons: "Kupon",
+      reservations: "Reservasi",
+      analytics: "Analisis",
+      ai_analytics: "Analisis AI",
+      platform_integration: "Integrasi Platform",
+      loyalty: "Loyalitas",
+      pos: "Kasir POS",
+      inventory: "Inventaris",
+      staff_management: "Manajemen Staf",
+      basic: "Dasar",
+      pro: "Profesional",
+      enterprise: "Perusahaan",
+      stripe: "Stripe",
+      linepay: "LINE Pay",
+      ecpay: "ECPay",
+      newebpay: "NewebPay",
+      tng: "Touch 'n Go",
+      grabpay: "GrabPay",
+    },
+  },
   platformCustomers: {
     subtitle:
       "Pelanggan dan pembelanjaan di seluruh toko (khusus admin platform)",
@@ -7061,6 +7147,7 @@ const idID: Messages = {
       qrBusy: "Membuat...",
       poster: "Poster",
       broadcast: "Notifikasi",
+      delete: "Hapus",
       edit: "Ubah",
     },
     empty: {
@@ -7113,6 +7200,12 @@ const idID: Messages = {
       stallNumbers: "Tambah nomor lapak",
       mapPositions: "Atur posisi",
       mapLayout: "Atur peta",
+    },
+    delete: {
+      title: "Hapus “{name}”",
+      message:
+        "Halaman pasar langsung nonaktif dan tidak dapat dipulihkan dari sini. Toko di dalamnya tidak dihapus.",
+      confirm: "Hapus pasar",
     },
     broadcast: {
       title: "Notifikasi pasar {name}",

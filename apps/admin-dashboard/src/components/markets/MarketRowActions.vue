@@ -39,6 +39,16 @@
     >
       {{ t("platformMarkets.table.broadcast") }}
     </button>
+    <button
+      v-if="deletable"
+      type="button"
+      :data-testid="`delete-market-${market.id}`"
+      class="btn-ghost btn-sm text-ios-red"
+      :disabled="deleting"
+      @click="emit('delete')"
+    >
+      {{ t("platformMarkets.table.delete") }}
+    </button>
   </div>
 </template>
 
@@ -46,13 +56,19 @@
 import type { MarketListItem } from "@/services/marketsService";
 import { useI18n } from "@/i18n";
 
-defineProps<{ market: MarketListItem; busy: boolean }>();
+defineProps<{
+  market: MarketListItem;
+  busy: boolean;
+  deletable: boolean;
+  deleting: boolean;
+}>();
 const emit = defineEmits<{
   details: [];
   edit: [];
   qr: [];
   poster: [];
   broadcast: [];
+  delete: [];
 }>();
 const { t } = useI18n();
 </script>

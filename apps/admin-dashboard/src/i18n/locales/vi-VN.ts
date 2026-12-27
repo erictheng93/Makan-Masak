@@ -2412,6 +2412,8 @@ const viVN: Messages = {
     platformMarkets: "Chất lượng chợ",
     platformOnboarding: "Đơn đăng ký cửa hàng",
     platformCustomers: "Khách hàng nền tảng",
+    platformTenants: "Khách thuê",
+    platformPolicies: "Chính sách khu vực",
   },
   platform: {
     title: "Tổng quan nền tảng",
@@ -4542,6 +4544,90 @@ const viVN: Messages = {
   },
   // 平台顧客目錄（#299 A4，規格 §7.2／§12.3）。跨店視角，只有 role 0 看得到；
   // 各店自己的標籤與備註不在這裡，那是租戶私有資料。
+  platformTenants: {
+    subtitle: "Tất cả cửa hàng đã kích hoạt và người liên hệ",
+    search: "Tìm kiếm",
+    searchPlaceholder: "Tên doanh nghiệp, email hoặc tên miền phụ",
+    allStatuses: "Tất cả trạng thái",
+    empty: "Không có khách thuê phù hợp",
+    loadFailed: "Không tải được danh sách khách thuê",
+    columns: {
+      business: "Doanh nghiệp",
+      contact: "Liên hệ",
+      owner: "Tài khoản chủ",
+      status: "Trạng thái",
+      createdAt: "Ngày tạo",
+    },
+    status: {
+      active: "Đang hoạt động",
+      pending: "Đang chờ",
+      provisioning: "Đang thiết lập",
+      suspended: "Tạm ngưng",
+      terminated: "Đã chấm dứt",
+    },
+  },
+  platformPolicies: {
+    subtitle:
+      "Thiết lập mô-đun, thanh toán, gói và phí theo quốc gia hoặc chợ. Mục chưa thiết lập sẽ kế thừa từ cấp trên.",
+    countries: { TW: "Đài Loan", MY: "Malaysia" },
+    scope: { market: "Chợ", marketPlaceholder: "Chọn chợ…" },
+    unknownCountryWarning:
+      "{count} cửa hàng chưa có quốc gia nên chính sách quốc gia không áp dụng. Hãy chạy bổ sung quốc gia trước.",
+    confirmUnknownCountry:
+      "{count} cửa hàng chưa có quốc gia và sẽ không tuân theo chính sách này. Vẫn lưu?",
+    loadFailed: "Không tải được chính sách khu vực",
+    inherited: "Chưa thiết lập — kế thừa từ cấp trên",
+    merge: {
+      ceiling_deny: "Giới hạn: tắt nếu bất kỳ cấp nào tắt",
+      ceiling_allow: "Giới hạn: chỉ cho phép các mục trong danh sách",
+      default: "Mặc định: cửa hàng có thể ghi đè",
+      platform_cap: "Chỉ nền tảng: cửa hàng không thể thay đổi",
+    },
+    keys: {
+      modules_disabled: "Mô-đun bị tắt",
+      payments_allowed_providers:
+        "Nhà cung cấp thanh toán trực tuyến được phép",
+      pricing_default_tax_rate_bps: "Thuế suất mặc định",
+      pricing_default_service_charge_rate_bps: "Phí dịch vụ mặc định",
+      plans_allowed_tiers: "Gói trả phí được bán",
+      platform_max_fee_rate_bps: "Mức trần phí nền tảng của chợ",
+    },
+    actions: { save: "Lưu", clear: "Xóa" },
+    toast: { saved: "Đã lưu chính sách", cleared: "Đã xóa chính sách" },
+    unsaved: "Chưa lưu",
+    discard: {
+      title: "Bỏ các thay đổi chưa lưu?",
+      message: "Các lựa chọn và mức phí chưa lưu trên trang này sẽ bị mất.",
+      confirm: "Bỏ thay đổi",
+    },
+    unknownCountryTitle: "Vẫn lưu chính sách này?",
+    saveAnyway: "Vẫn lưu",
+    options: {
+      menu_management: "Quản lý thực đơn",
+      table_management: "Quản lý bàn",
+      online_ordering: "Đặt hàng trực tuyến",
+      kitchen_display: "Màn hình bếp",
+      receipt_printing: "In biên lai",
+      coupons: "Phiếu giảm giá",
+      reservations: "Đặt chỗ",
+      analytics: "Phân tích",
+      ai_analytics: "Phân tích AI",
+      platform_integration: "Tích hợp nền tảng",
+      loyalty: "Chương trình thân thiết",
+      pos: "Thu ngân POS",
+      inventory: "Kho nguyên liệu",
+      staff_management: "Quản lý nhân sự",
+      basic: "Cơ bản",
+      pro: "Chuyên nghiệp",
+      enterprise: "Doanh nghiệp",
+      stripe: "Stripe",
+      linepay: "LINE Pay",
+      ecpay: "ECPay",
+      newebpay: "NewebPay",
+      tng: "Touch 'n Go",
+      grabpay: "GrabPay",
+    },
+  },
   platformCustomers: {
     subtitle:
       "Khách hàng và chi tiêu trên toàn bộ cửa hàng (chỉ quản trị nền tảng)",
@@ -7012,6 +7098,7 @@ const viVN: Messages = {
       qrBusy: "Đang tạo",
       poster: "Áp phích",
       broadcast: "Thông báo",
+      delete: "Xóa",
       edit: "Sửa",
     },
     empty: {
@@ -7064,6 +7151,12 @@ const viVN: Messages = {
       stallNumbers: "Thêm số gian",
       mapPositions: "Đặt vị trí",
       mapLayout: "Cài bản đồ",
+    },
+    delete: {
+      title: "Xóa “{name}”",
+      message:
+        "Trang chợ sẽ ngừng hiển thị ngay và không thể khôi phục từ đây. Các cửa hàng trong chợ không bị xóa.",
+      confirm: "Xóa chợ",
     },
     broadcast: {
       title: "Thông báo của chợ {name}",

@@ -1,7 +1,7 @@
 /**
- * Shared design tokens — the single source of truth for colour across all five
+ * Shared design tokens — the single source of truth for colour across all four
  * Vite apps. Every app's `tailwind.config.js` imports from here, so a hue is
- * defined once and cannot drift between admin, customer, kitchen, portal and
+ * defined once and cannot drift between admin, customer, kitchen and
  * onboarding.
  *
  * The values come from DESIGN.md ("Apple-Native Soft Minimalism") and
@@ -93,7 +93,7 @@ export const iosLegacyAliases = {
  * These exist so the ramps can be substituted for Tailwind's stock `blue`,
  * `green`, `orange`, `red` and friends below, which is what actually unifies the
  * product: ~3,400 existing `bg-green-100` / `text-red-700` / `hover:bg-blue-700`
- * class names across five apps keep working and simply start rendering the iOS
+ * class names across four apps keep working and simply start rendering the iOS
  * palette. Rewriting those call sites by hand would have touched 160 files and
  * would have flattened every shade relationship (a `bg-blue-600` next to a
  * `hover:bg-blue-700` collapses to one colour if both map to a single token).
@@ -332,7 +332,7 @@ const hueText = (ramp) => ({
 });
 
 /**
- * Tailwind preset shared by the five apps.
+ * Tailwind preset shared by the four apps.
  *
  * `primary` is the app's accent ramp. `accent` is the step that fills buttons
  * under white text; the next step is its hover.

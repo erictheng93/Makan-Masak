@@ -3,7 +3,6 @@ import { RAMPS, uiPreset } from "../../design-tokens.js";
 import admin from "../../apps/admin-dashboard/tailwind.config.js";
 import customer from "../../apps/customer-app/tailwind.config.js";
 import kitchen from "../../apps/kitchen-display/tailwind.config.js";
-import portal from "../../apps/management-portal/tailwind.config.js";
 import onboarding from "../../apps/onboarding-app/tailwind.config.js";
 
 type Vars = Record<string, string>;
@@ -28,7 +27,7 @@ function contrast(a: string, b: string) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const apps = { admin, customer, kitchen, portal, onboarding };
+const apps = { admin, customer, kitchen, onboarding };
 
 describe.each(Object.entries(apps))("%s theme", (_app, config) => {
   const themes = themesOf(config.presets?.[0] as ReturnType<typeof uiPreset>);

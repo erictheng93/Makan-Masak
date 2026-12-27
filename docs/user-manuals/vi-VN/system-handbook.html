@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Sổ tay hệ thống đầy đủ MakanMasak (tiếng Việt): vận hành, tích hợp, API, từ điển dữ liệu, triển khai và bảo trì của 11 ứng dụng và dịch vụ."
+      content="Sổ tay hệ thống đầy đủ MakanMasak (tiếng Việt): vận hành, tích hợp, API, từ điển dữ liệu, triển khai và bảo trì của 10 ứng dụng và dịch vụ."
     />
     <title>Sổ tay hệ thống đầy đủ MakanMasak</title>
     <link rel="icon" href="data:," />
@@ -734,9 +734,7 @@
               <li>
                 <a href="#onboarding">Part 11 · Onboarding App đăng ký mở quán</a>
               </li>
-              <li>
-                <a href="#management">Part 12 · Management Portal mặt phẳng điều khiển nền tảng</a>
-              </li>
+              <li> <a href="#management">Part 12 · Mặt phẳng điều khiển nền tảng</a> </li>
               <li>
                 <a href="#api">Part 13 · Tích hợp API chính và Management API</a>
               </li>
@@ -818,7 +816,7 @@
           <p>
             Kho mã đã có khá nhiều tài liệu, nhưng tính đến đợt rà soát này, chưa có
             tài liệu nào đọc liền mạch được và bao quát toàn bộ
-            11 ứng dụng và dịch vụ dưới dạng sổ tay HTML
+            10 ứng dụng và dịch vụ dưới dạng sổ tay HTML
             tích hợp. Các hướng dẫn theo vai trò bằng tiếng Trung phồn thể hiện có rất chi tiết, ngày cập nhật chính là
             2025-10-26; phần luồng nghiệp vụ mới hơn nhưng nằm rải rác trong 17 tệp Markdown
             và nhiều báo cáo kiểm chứng. Sổ tay này gộp thao tác, tích hợp, phát triển và vận hành thành một lộ trình đọc duy nhất.
@@ -947,7 +945,7 @@
           <header>
             <h2 id="map-heading">Part 2 · Toàn cảnh hệ thống và phân vai các App</h2>
             <p class="lead">
-              Năm giao diện frontend, năm Cloudflare Worker, cộng thêm một tác nhân in tại quán.
+              Bốn giao diện frontend, năm Cloudflare Worker, cộng thêm một tác nhân in tại quán.
             </p>
           </header>
           <h3>Mô hình sản phẩm</h3>
@@ -991,12 +989,6 @@
                   <td>http://localhost:3002</td>
                   <td>Chế biến món và đơn hàng trong bếp, đồng bộ thao tác ngoại tuyến</td>
                   <td>API chính; realtime; bộ nhớ ngoại tuyến cục bộ.</td>
-                </tr>
-                <tr>
-                  <td>management-portal</td>
-                  <td>http://localhost:3010</td>
-                  <td>Tenant, giấy phép, triển khai, tình trạng hệ thống, chợ và chính sách khu vực</td>
-                  <td>management-api; token quản trị độc lập.</td>
                 </tr>
                 <tr>
                   <td>onboarding-app</td>
@@ -1063,15 +1055,8 @@
             API; không được chỉ vì bảng theo dõi không cập nhật mà kết luận đặt món hay thu tiền thất bại. Dịch vụ hình ảnh chỉ lo tệp ảnh, không lo giá thực đơn; management-api
             lo mặt phẳng điều khiển, không thay thế các endpoint nghiệp vụ của API chính.
           </p>
-          <h3>Vì sao có hai giao diện "quản lý" cùng tồn tại</h3>
-          <p>
-            Admin Dashboard
-            quản lý nghiệp vụ: nhà hàng, thực đơn, đơn hàng, thành viên, POS, thu hút nhà hàng của nền tảng và đăng ký dịch vụ. Management
-            Portal quản lý mặt phẳng điều khiển: tenant, giấy phép, tình trạng hệ thống, triển khai, chính sách khu vực. Việc duyệt hồ sơ tiếp nhận nằm ở
-            <code>/dashboard/platform/onboarding</code> của Admin Dashboard, không phải
-            Management
-            Portal. Việc quản lý chợ của nền tảng có lối vào khác nhau ở hai dịch vụ, trước khi tích hợp phải xác nhận cần dùng bộ tài nguyên nào.
-          </p>
+          <h3>Quản lý nền tảng được thực hiện ở đâu</h3>
+          <p>Admin Dashboard quản lý nghiệp vụ: nhà hàng, thực đơn, đơn hàng, thành viên, POS, thu hút nhà hàng của nền tảng và đăng ký dịch vụ. Quản trị viên nền tảng cũng quản lý tenant (<code>/dashboard/platform/tenants</code>) và chính sách khu vực (<code>/dashboard/platform/policies</code>) tại đây. Việc duyệt hồ sơ tiếp nhận nằm ở <code>/dashboard/platform/onboarding</code>. Việc quản lý chợ của nền tảng có lối vào khác nhau ở API chính và API quản lý, trước khi tích hợp phải xác nhận cần dùng bộ tài nguyên nào.</p>
           <h3>Mô hình triển khai và địa chỉ</h3>
           <p>
             Mặc định hiện được cấu hình là
@@ -1117,12 +1102,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td>0</td>
-                  <td>Quản trị viên nền tảng Admin</td>
-                  <td>Admin Dashboard／Management Portal</td>
-                  <td>Thao tác của nền tảng và liên nhà hàng; các trang nghiệp vụ quán vẫn cần chọn context nhà hàng.</td>
-                </tr>
+                <tr> <td>0</td> <td>Quản trị viên nền tảng Admin</td> <td>Admin Dashboard</td> <td>Thao tác của nền tảng và liên nhà hàng; các trang nghiệp vụ quán vẫn cần chọn context nhà hàng.</td> </tr>
                 <tr>
                   <td>1</td>
                   <td>Chủ nhà hàng Owner</td>
@@ -2067,16 +2047,7 @@
             </li>
           </ul>
           <h3>Các trang của quản trị viên nền tảng trong cùng App</h3>
-          <p>
-            <code>/dashboard/platform</code>
-            là tổng quan nền tảng; <code>/platform/markets</code>、<code>/platform/market-checkouts</code>、<code>/platform/customers</code>、<code
-              >/platform/onboarding</code
-            >
-            đều nằm dưới dashboard, phụ trách quản lý nền tảng ở phía nghiệp vụ. Ngoài ra còn
-            <code>/dashboard/account-management</code> và
-            <code>/dashboard/subscriptions</code>. Những trang này không cùng một tài nguyên với các trang
-            tenants／licenses của Management Portal.
-          </p>
+          <p> <code>/dashboard/platform</code> là tổng quan nền tảng; <code>/platform/markets</code>、<code>/platform/market-checkouts</code>、<code>/platform/customers</code>、<code >/platform/onboarding</code > đều nằm dưới dashboard, phụ trách quản lý nền tảng ở phía nghiệp vụ. Ngoài ra còn <code>/dashboard/account-management</code> và <code>/dashboard/subscriptions</code>.</p>
           <h3>Lối vào và redirect chưa liệt kê trên bản đồ</h3>
           <ul>
             <li>
@@ -2804,12 +2775,7 @@ Chênh lệch       = Tiền mặt kiểm đếm thực tế − Tiền mặt d�
             </li>
           </ol>
           <h3>Vị trí duyệt của nền tảng</h3>
-          <p>
-            Quản trị viên nền tảng duyệt tại <code>/dashboard/platform/onboarding</code>
-            của Admin Dashboard. Frontend trước tiên dùng staff token role 0
-            để đổi lấy management token, rồi gọi API quản lý. Management Portal
-            không cung cấp lối vào duyệt hồ sơ.
-          </p>
+          <p> Quản trị viên nền tảng duyệt tại <code>/dashboard/platform/onboarding</code> của Admin Dashboard. Frontend trước tiên dùng staff token role 0 để đổi lấy management token, rồi gọi API quản lý.</p>
           <h3>Sau khi duyệt, hệ thống tạo ra những gì</h3>
           <div class="flow">
             <span>Hồ sơ submitted</span><span>Duyệt → provisioning</span
@@ -2925,10 +2891,8 @@ Chênh lệch       = Tiền mặt kiểm đếm thực tế − Tiền mặt d�
         </article>
         <article id="management" aria-labelledby="management-heading">
           <header>
-            <h2 id="management-heading">
-              Part 12 · Management Portal mặt phẳng điều khiển nền tảng
-            </h2>
-            <p class="lead">Quản lý tenant và tài nguyên nền tảng; tách biệt với trang quản trị nhà hàng và danh tính khách hàng.</p>
+            <h2 id="management-heading"> Part 12 · Mặt phẳng điều khiển nền tảng </h2>
+            <p class="lead">Quản trị viên nền tảng quản lý tenant và chính sách khu vực trong Admin Dashboard (chỉ role 0); tách biệt với vận hành nhà hàng và danh tính khách hàng.</p>
           </header>
           <h3>Bản đồ trang</h3>
           <div
@@ -2946,48 +2910,8 @@ Chênh lệch       = Tiền mặt kiểm đếm thực tế − Tiền mặt d�
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td>/login</td>
-                  <td>Lấy management session bằng danh tính quản trị nền tảng</td>
-                  <td>Dùng staff token role 0 hợp lệ để đổi, không phải tài khoản chủ nhà hàng.</td>
-                </tr>
-                <tr>
-                  <td>/</td>
-                  <td>Tổng quan nền tảng</td>
-                  <td>Đối chiếu nguồn dữ liệu và thời gian.</td>
-                </tr>
-                <tr>
-                  <td>/tenants、/tenants/:id</td>
-                  <td>Tenant và tài nguyên</td>
-                  <td>
-                    tenantId không phải restaurantId; tạo, sửa, chấm dứt (xóa mềm) có ảnh hưởng khác nhau.
-                  </td>
-                </tr>
-                <tr>
-                  <td>/licenses</td>
-                  <td>Tra cứu, tạo, gia hạn／nâng cấp giấy phép</td>
-                  <td>Khác với mô-đun shop subscription.</td>
-                </tr>
-                <tr>
-                  <td>/deployments</td>
-                  <td>Triển khai／cập nhật／lịch sử</td>
-                  <td>Hiện có khoảng trống về hợp đồng và đếm thất bại, xem phần dưới.</td>
-                </tr>
-                <tr>
-                  <td>/health</td>
-                  <td>Tình trạng tenant và cảnh báo</td>
-                  <td>Xác nhận riêng HTTP còn sống, phụ thuộc D1／KV và luồng nghiệp vụ.</td>
-                </tr>
-                <tr>
-                  <td>/markets</td>
-                  <td>Chợ của mặt phẳng điều khiển</td>
-                  <td>Không dùng lẫn với endpoint admin markets của API chính.</td>
-                </tr>
-                <tr>
-                  <td>/policies</td>
-                  <td>Chính sách khu vực</td>
-                  <td>Mô-đun cấp quốc gia và chính sách thanh toán có thể trở thành giới hạn trên ngoài gói dịch vụ.</td>
-                </tr>
+                <tr> <td>/dashboard/platform/tenants</td> <td>Tenant</td> <td> Chỉ để xem; tenantId không phải restaurantId. Tenant mới được tạo khi duyệt đơn đăng ký. </td> </tr>
+                <tr> <td>/dashboard/platform/policies</td> <td>Chính sách khu vực</td> <td>Mô-đun cấp quốc gia và chính sách thanh toán có thể trở thành giới hạn trên ngoài gói dịch vụ.</td> </tr>
               </tbody>
             </table>
           </div>
@@ -3006,10 +2930,7 @@ Chênh lệch       = Tiền mặt kiểm đếm thực tế − Tiền mặt d�
             </li>
             <li>Sau khi lưu đọc lại kết quả, và đối chiếu quyền thực tế trong App nghiệp vụ tương ứng.</li>
           </ol>
-          <p>
-            management token
-            dùng issuer／audience độc lập, TTL là hằng số 1 giờ được viết cứng trong routes/auth.ts, không thể điều chỉnh bằng thiết lập; portal đặt trong sessionStorage và xóa sau khi hết hạn. API quản lý hiện tại còn đối chiếu danh tính Admin nền tảng mới nhất và session liên kết, không thể dùng cách nói trong tài liệu cũ "chỉ dựa vào TTL để thu hồi token".
-          </p>
+          <p> management token dùng issuer／audience độc lập, TTL là hằng số 1 giờ được viết cứng trong routes/auth.ts, không thể điều chỉnh bằng thiết lập. API quản lý hiện tại còn đối chiếu danh tính Admin nền tảng mới nhất và session liên kết, không thể dùng cách nói trong tài liệu cũ "chỉ dựa vào TTL để thu hồi token". </p>
           <h3>Giấy phép khác với đăng ký dịch vụ của nhà hàng</h3>
           <p>
             license dùng cho ủy quyền của tenant／triển khai; shop_subscriptions
@@ -3022,52 +2943,16 @@ Chênh lệch       = Tiền mặt kiểm đếm thực tế − Tiền mặt d�
           <p>
             DELETE của tenant thực chất là xóa mềm: <code>TenantService.deleteTenant</code> chỉ đặt <code>tenants.status</code> thành <code>terminated</code> trong MANAGEMENT_DB, không đụng đến PLATFORM_DB, không vô hiệu hóa nhà hàng hay tài khoản chủ nhà hàng, cũng không thu hồi bất kỳ session nào. Nó không xóa nhà hàng, đơn hàng, thu tiền và tệp của nền tảng. Trước khi xử lý ngừng kinh doanh hoặc xóa dữ liệu, phải xác định dữ liệu liên quan, chính sách lưu giữ và quy trình vô hiệu hóa tài khoản; đừng coi một DELETE là dọn dẹp toàn hệ thống.
           </p>
-          <h3>Các giới hạn đã biết hiện tại của UI triển khai</h3>
-          <p>
-            Mã nguồn lần này vẫn thấy tenants store của portal gửi
-            <code>{tenantId, version}</code> đến deploy, còn contract phía backend yêu cầu
-            <code>targetVersion</code
-            >. Ngoài ra còn có các vấn đề đã ghi nhận: kiểu phản hồi provision không khớp với payload thực tế, và VersionSync tính nhầm resolved
-            failure thành completed. Vì vậy sổ tay này không coi nút triển khai của Portal là quy trình triển khai chính thức đáng tin cậy; hãy dùng quy trình triển khai repository ở Part
-            18, xác nhận phát hành và kiểm chứng trước.
-          </p>
+          <h3>Chức năng không có giao diện</h3>
+          <p>Triển khai, giấy phép, tình trạng tenant và tài nguyên tenant không có giao diện, vì không có khách hàng nào chạy bản triển khai độc lập. Các route của management-api vẫn còn.</p>
           <h3>Chợ và chính sách khu vực</h3>
           <p>
             Mặt phẳng điều khiển nền tảng có thể duy trì chính sách và chợ. Mô-đun bị vô hiệu hóa ở cấp quốc gia là giới hạn trên, gói của từng nhà hàng và override không thể bật lại. API chính đọc cấu hình hiệu lực qua policy resolver; dữ liệu không hợp lệ／đọc thất bại có thể trả 503, không nên lặng lẽ cho qua. Khi điều chỉnh chính sách cần kiểm chứng nhiều nhà hàng cùng quốc gia, vô hiệu hóa cache, các chế độ thanh toán khác nhau và hành vi của giao dịch hiện có.
           </p>
           <h3>Các công việc vận hành nền tảng khác</h3>
-          <p>
-            Các điểm mount công khai của management-api chỉ có /auth, /onboarding, /markets và /licenses/verify, phần còn lại được bảo vệ bằng management
-            Bearer; trang /markets của Portal là giao diện thao tác của mặt phẳng điều khiển chợ. management-api production có một cron
-            <code>30 18 * * *</code>, thực hiện lưu trữ kiểm toán onboarding (audit
-            archive); backup-scheduler còn có ANALYTICS binding.
-          </p>
-          <p>
-            Các trang Admin của API chính phụ trách duyệt quầy trong chợ, đối soát／hoàn tiền nhiều quầy, danh mục khách hàng nền tảng, đăng ký dịch vụ shop và thông báo; Management
-            Portal chỉ bao phủ mặt phẳng điều khiển. Khả năng đối soát provider_split và child_transactions không giống nhau; đối soát chính thức còn cần bằng chứng giao dịch và quyết toán từ nhà cung cấp.
-          </p>
-          <p class="sources">
-            Nguồn đối chiếu: <a href="../../../apps/management-portal/src/router/index.ts"
-              >apps/management-portal/src/router/index.ts</a
-            >
-            ·
-            <a href="../../../apps/management-portal/src/services/auth.ts"
-              >apps/management-portal/src/services/auth.ts</a
-            >
-            ·
-            <a href="../../../apps/management-portal/src/stores/tenants.ts"
-              >apps/management-portal/src/stores/tenants.ts</a
-            >
-            ·
-            <a href="../../../apps/management-api/src/middleware/auth.ts"
-              >apps/management-api/src/middleware/auth.ts</a
-            >
-            ·
-            <a
-              href="../../../docs/investigations/2026-10-04-platform-flow-verification.html"
-              >docs/investigations/2026-10-04-platform-flow-verification.html</a
-            >
-          </p>
+          <p> Các điểm mount công khai của management-api chỉ có /auth, /onboarding, /markets và /licenses/verify, phần còn lại được bảo vệ bằng management Bearer. management-api production có một cron <code>30 18 * * *</code>, thực hiện lưu trữ kiểm toán onboarding (audit archive); backup-scheduler còn có ANALYTICS binding. </p>
+          <p> Các trang Admin của API chính phụ trách duyệt quầy trong chợ, đối soát／hoàn tiền nhiều quầy, danh mục khách hàng nền tảng, đăng ký dịch vụ shop và thông báo. Khả năng đối soát provider_split và child_transactions không giống nhau; đối soát chính thức còn cần bằng chứng giao dịch và quyết toán từ nhà cung cấp. </p>
+          <p class="sources"> Nguồn đối chiếu: <a href="../../../apps/management-api/src/middleware/auth.ts" >apps/management-api/src/middleware/auth.ts</a > · <a href="../../../docs/investigations/2026-10-04-platform-flow-verification.html" >docs/investigations/2026-10-04-platform-flow-verification.html</a > </p>
           <p class="back"><a href="#contents">Về mục lục</a></p>
         </article>
         <article id="api" aria-labelledby="api-heading">
@@ -4122,16 +4007,13 @@ pnpm dev</code></pre>
 pnpm dev:customer
 pnpm dev:admin
 pnpm dev:kitchen
-pnpm dev:management:all
+pnpm dev:management-api
 pnpm dev:print-agent
 
 # App không có lệnh tắt có thể dùng workspace filter
 pnpm --filter ./apps/onboarding-app dev
 pnpm --filter @makanmasak/realtime dev</code></pre>
-          <p>
-            customer／admin／kitchen có .env.development và example đã commit, ghi đè riêng lẻ dùng .env.development.local. management-portal và onboarding theo defaults／cấu hình local hiện có. Vite
-            proxy giúp frontend và API cục bộ phối hợp; production không tự động dùng proxy phát triển, cấu hình build phải nhắm đúng URL triển khai.
-          </p>
+          <p> customer／admin／kitchen có .env.development và example đã commit, ghi đè riêng lẻ dùng .env.development.local. onboarding theo defaults／cấu hình local hiện có. Vite proxy giúp frontend và API cục bộ phối hợp; production không tự động dùng proxy phát triển, cấu hình build phải nhắm đúng URL triển khai. </p>
           <h3>Kiểm thử và kiểm tra vòng trong</h3>
           <div
             class="table-scroll"
@@ -4627,11 +4509,6 @@ pnpm --filter @makanmasak/realtime dev</code></pre>
                   <td>Nghiệm thu chữ Hán, giấy, dao cắt, ngắt kết nối/in lại không chắc chắn của từng model thực tế.</td>
                 </tr>
                 <tr>
-                  <td>Triển khai／cập nhật hàng loạt của Portal</td>
-                  <td>Vẫn còn khoảng trống hợp đồng version và đếm returned failure</td>
-                  <td>Sửa contract và kiểm chứng triển khai/rollback Cloudflare thật.</td>
-                </tr>
-                <tr>
                   <td>Sao lưu tự động tenant</td>
                   <td>flag tắt, crons rỗng; khoảng trống đường legacy</td>
                   <td>Hợp đồng dịch vụ và lưu bền vững thống nhất, sao lưu khôi phục thật và lịch chạy.</td>
@@ -4794,7 +4671,7 @@ pnpm --filter @makanmasak/realtime dev</code></pre>
             Cấu trúc mã dùng codebase-memory (Tier2) và đọc lại mã nguồn; cấu hình／route literal／tài liệu non-code được đọc trực tiếp. Đường dẫn bằng chứng có kiểm tra coverage, chỉ mục đồ thị best-effort không thể chứng minh hoàn toàn không sót. Phần chính đối chiếu chéo router, auth, đơn hàng, KitchenService, PaymentService, moduleGate, feature-adoption và wrangler hiện hành; các investigations gần đây cung cấp các giới hạn kiểm chứng có ghi ngày.
           </p>
           <p>
-            Sổ tay này bao phủ trách nhiệm, lối vào, thao tác, phụ thuộc, lỗi và các điểm nối kỹ thuật của toàn bộ 11 App／dịch vụ; không phải thứ thay thế Swagger trực tuyến cho từng trường. Phụ lục đưa ra các đăng ký literal và trường schema hiện tại, quy tắc payload, SQL-only constraint và triển khai thực tế vẫn lấy source／migration／runbook tương ứng làm thẩm quyền.
+            Sổ tay này bao phủ trách nhiệm, lối vào, thao tác, phụ thuộc, lỗi và các điểm nối kỹ thuật của toàn bộ 10 App／dịch vụ; không phải thứ thay thế Swagger trực tuyến cho từng trường. Phụ lục đưa ra các đăng ký literal và trường schema hiện tại, quy tắc payload, SQL-only constraint và triển khai thực tế vẫn lấy source／migration／runbook tương ứng làm thẩm quyền.
           </p>
           <p class="back"><a href="#contents">Về mục lục</a></p>
         </article>

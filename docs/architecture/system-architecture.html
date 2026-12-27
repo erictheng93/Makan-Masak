@@ -164,7 +164,7 @@ td.n{color:var(--ink-3)}
   <header class="mast">
     <div>
       <h1>系統架構</h1>
-      <p>11 個應用、5 個 Worker、9 個共用套件，以及它們實際綁定的 Cloudflare 資源。
+      <p>10 個應用、5 個 Worker、9 個共用套件，以及它們實際綁定的 Cloudflare 資源。
          內容取自各 app 的 <code>wrangler.toml</code> 與 <code>package.json</code>，不是示意圖。</p>
     </div>
     <div class="stamp">
@@ -178,7 +178,7 @@ td.n{color:var(--ink-3)}
   <section class="lane" style="--ac:var(--front); --ac-ink:var(--front-ink)">
     <div class="rail">前端</div>
     <div class="lane-body">
-      <h2 class="lane-h">Cloudflare Pages <span>5 個 Vue 3 + TypeScript SPA，各自獨立部署</span></h2>
+      <h2 class="lane-h">Cloudflare Pages <span>4 個 Vue 3 + TypeScript SPA，各自獨立部署</span></h2>
       <div class="grid">
         <div class="card">
           <h3>顧客端</h3>
@@ -189,7 +189,7 @@ td.n{color:var(--ink-3)}
         <div class="card">
           <h3>店家後台</h3>
           <div class="sub">admin-dashboard · :3001</div>
-          <p>店務、菜單、人事、分析、POS 收銀、送菜。</p>
+          <p>店務、菜單、人事、分析、POS 收銀、送菜；平台管理者的租戶與地區政策。</p>
           <div class="tags"><span class="tag">admin.makanmasak.com</span></div>
         </div>
         <div class="card">
@@ -197,12 +197,6 @@ td.n{color:var(--ink-3)}
           <div class="sub">kitchen-display · :3002</div>
           <p>工作佇列、逐項出餐，含離線佇列與重放。</p>
           <div class="tags"><span class="tag">kitchen.makanmasak.com</span></div>
-        </div>
-        <div class="card">
-          <h3>管理總控台</h3>
-          <div class="sub">management-portal · :3010</div>
-          <p>租戶、授權、部署、平台監控。</p>
-          <div class="tags"><span class="tag">management.makanmasak.com</span></div>
         </div>
         <div class="card">
           <h3>入駐申請</h3>

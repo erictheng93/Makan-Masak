@@ -13,9 +13,8 @@ import { CORS_ALLOWED_REQUEST_HEADERS } from "../../apps/api/src/middleware/cors
  * while CI stayed green.
  *
  * This reads the frontends that call apps/api and requires every header name
- * they set to be on CORS_ALLOWED_REQUEST_HEADERS. management-portal and
- * onboarding-app are left out on purpose: they call apps/management-api, which
- * keeps its own list.
+ * they set to be on CORS_ALLOWED_REQUEST_HEADERS. onboarding-app is left out
+ * on purpose: it calls apps/management-api, which keeps its own list.
  */
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 
