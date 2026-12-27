@@ -165,7 +165,7 @@ curl -H "Origin: https://admin.yourdomain.com" \
       `payment_audit_log` — there is no single unified `audit_logs` table,
       check `packages/database/src/schema/` for the relevant one)
 - [ ] Check failed authentication attempts
-      (`GET /api/v1/auth/security-events` covers the last hour only)
+      (`GET /api/v1/auth/security-events`, e.g. `?severity=HIGH&startDate=…`)
 - [ ] Monitor `TOKEN_BLACKLIST` KV size
 
 #### Monthly Security Review

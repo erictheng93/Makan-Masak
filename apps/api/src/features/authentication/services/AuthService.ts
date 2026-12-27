@@ -3,7 +3,7 @@
  * Business logic for authentication feature
  */
 
-import { AUDIT_ACTIONS, recordAudit } from "@makanmasak/database";
+import { AUDIT_ACTIONS, auditLogs, recordAudit } from "@makanmasak/database";
 import type { Env } from "../../../shared/types";
 import { getDatabaseConnection } from "../../../core/database";
 import { KVCacheService } from "../../../core/cache";
@@ -28,7 +28,7 @@ import {
   sql,
   users,
 } from "@makanmasak/database";
-import { gt } from "drizzle-orm";
+import { desc, gt, gte, inArray, lte } from "drizzle-orm";
 
 // Import types
 import type {
@@ -42,7 +42,9 @@ import type {
   DeviceInfo,
   LocationInfo,
   TwoFactorBackupCodes,
+  NewSecurityEvent,
   SecurityEvent,
+  SecurityEventQuery,
   AccountSecurity,
   AuthStatistics,
   IAuthService,
@@ -85,6 +87,38 @@ function loginRateLimitKeys(
 
 /** The account lockout counter: one per resolved users.id, shop-agnostic. */
 const accountFailureKey = (userId: string) => `failed-login-user:${userId}`;
+
+/** How each `audit_logs` action reads to whoever watches account security. */
+const SECURITY_ACTIONS: Record<
+  string,
+  Pick<SecurityEvent, "type" | "severity">
+> = {
+  [AUDIT_ACTIONS.LOGIN]: { type: "LOGIN", severity: "LOW" },
+  [AUDIT_ACTIONS.LOGIN_FAILED]: { type: "LOGIN_FAILED", severity: "MEDIUM" },
+  [AUDIT_ACTIONS.LOGOUT]: { type: "LOGOUT", severity: "LOW" },
+  [AUDIT_ACTIONS.ACCOUNT_LOCKED]: { type: "ACCOUNT_LOCKED", severity: "HIGH" },
+  [AUDIT_ACTIONS.PASSWORD_CHANGE]: {
+    type: "PASSWORD_CHANGED",
+    severity: "MEDIUM",
+  },
+  [AUDIT_ACTIONS.PASSWORD_RESET_REQUESTED]: {
+    type: "PASSWORD_RESET_REQUESTED",
+    severity: "MEDIUM",
+  },
+  [AUDIT_ACTIONS.PASSWORD_RESET_COMPLETED]: {
+    type: "PASSWORD_RESET_COMPLETED",
+    severity: "MEDIUM",
+  },
+  [AUDIT_ACTIONS.EMAIL_VERIFIED]: { type: "EMAIL_VERIFIED", severity: "LOW" },
+  [AUDIT_ACTIONS.OAUTH_IDENTITY_LINKED]: {
+    type: "OAUTH_IDENTITY_LINKED",
+    severity: "MEDIUM",
+  },
+  [AUDIT_ACTIONS.OAUTH_IDENTITY_UNLINKED]: {
+    type: "OAUTH_IDENTITY_UNLINKED",
+    severity: "MEDIUM",
+  },
+};
 
 export class AuthService implements IAuthService {
   private db: ReturnType<typeof getDatabaseConnection>;
@@ -136,17 +170,10 @@ export class AuthService implements IAuthService {
     const timer = this.performance.startTimer("auth.login");
 
     try {
+      let lockedAccountId: string | undefined;
       // Rate limiting check
       const lockedOut = async (error: string): Promise<AuthResult> => {
-        await this.logSecurityEvent({
-          type: "ACCOUNT_LOCKED",
-          username: data.username,
-          ipAddress: data.deviceInfo?.ipAddress,
-          userAgent: data.deviceInfo?.userAgent,
-          location: data.location,
-          metadata: { reason: "login_rate_limit" },
-          severity: "HIGH",
-        });
+        await this.logLockout(lockedAccountId, data.deviceInfo);
         this.performance.recordMetric("auth.login.rate_limited", 1);
 
         return { success: false, reason: "rate_limited", error };
@@ -173,6 +200,7 @@ export class AuthService implements IAuthService {
             data.deviceInfo?.ipAddress,
             data.shop,
           );
+          if (!attemptReserved) lockedAccountId = userId;
           return !attemptReserved;
         },
       });
@@ -203,13 +231,9 @@ export class AuthService implements IAuthService {
             this.logSecurityEvent({
               type: "LOGIN",
               userId: result.user.id,
-              username: result.user.username,
               ipAddress: data.deviceInfo?.ipAddress,
               userAgent: data.deviceInfo?.userAgent,
-              location: data.location,
-              severity: "LOW",
             }),
-            this.auditLogin(result.user.id, true, data.deviceInfo),
             this.clearFailedLoginAttempts(
               result.user.username,
               data.deviceInfo?.ipAddress,
@@ -238,23 +262,14 @@ export class AuthService implements IAuthService {
                   data.deviceInfo?.ipAddress,
                   data.shop,
                 ),
+            // An unknown username is left out: it may be a password typed in
+            // that field.
             this.logSecurityEvent({
               type: "LOGIN_FAILED",
-              username: data.username,
+              userId: dbResult.failedAccountId,
               ipAddress: data.deviceInfo?.ipAddress,
               userAgent: data.deviceInfo?.userAgent,
-              location: data.location,
-              severity: "MEDIUM",
             }),
-            // Only a wrong password on a real account: an unknown username has
-            // no shop to report to, and may be a password typed in that field.
-            dbResult.failedAccountId
-              ? this.auditLogin(
-                  dbResult.failedAccountId,
-                  false,
-                  data.deviceInfo,
-                )
-              : undefined,
           ]),
         );
 
@@ -271,10 +286,8 @@ export class AuthService implements IAuthService {
       // Log security event for system errors
       await this.logSecurityEvent({
         type: "LOGIN_FAILED",
-        username: data.username,
         ipAddress: data.deviceInfo?.ipAddress,
-        metadata: { error: (error as Error).message },
-        severity: "HIGH",
+        metadata: { reason: "system_error" },
       });
 
       throw error;
@@ -284,34 +297,29 @@ export class AuthService implements IAuthService {
     }
   }
 
-  /** One `audit_logs` row per attempt; the weekly cron drops it at 90 days. */
-  private async auditLogin(
-    userId: string,
-    success: boolean,
+  /** A blocked client can retry all day: one row per account, IP and window. */
+  private async logLockout(
+    userId: string | undefined,
     deviceInfo?: DeviceInfo,
   ): Promise<void> {
+    const ipAddress = deviceInfo?.ipAddress;
     try {
-      const [account] = await this.db
-        .select({ restaurantId: users.restaurantId })
-        .from(users)
-        .where(eq(users.id, userId));
-      await recordAudit(this.db, [
-        {
-          // Nobody proved who they are when the password was wrong.
-          userId: success ? userId : null,
-          restaurantId: account?.restaurantId ?? null,
-          action: success ? AUDIT_ACTIONS.LOGIN : AUDIT_ACTIONS.LOGIN_FAILED,
-          resource: "logins",
-          resourceId: userId,
-          description: success ? "Signed in" : "Wrong password",
-          ipAddress: deviceInfo?.ipAddress,
-          userAgent: deviceInfo?.userAgent,
-          success,
-        },
-      ]);
+      const first = await this.counters.increment(
+        `lockout-logged:${userId ?? ""}:${ipAddress ?? "unknown"}`,
+        { limit: 1, expirationTtl: LOGIN_RATE_LIMIT_TTL_SECONDS },
+      );
+      if (first === null) return;
     } catch (error) {
-      this.logger.error("Failed to audit login", error as Error, { userId });
+      this.logger.error("Failed to count lockout", error as Error);
+      return;
     }
+    await this.logSecurityEvent({
+      type: "ACCOUNT_LOCKED",
+      userId,
+      ipAddress,
+      userAgent: deviceInfo?.userAgent,
+      metadata: { reason: "login_rate_limit" },
+    });
   }
 
   /** Maps the database layer's login result onto this feature's shape. */
@@ -362,14 +370,10 @@ export class AuthService implements IAuthService {
           this.logSecurityEvent({
             type: "LOGIN",
             userId: result.user.id,
-            username: result.user.username,
             ipAddress: ctx.deviceInfo?.ipAddress,
             userAgent: ctx.deviceInfo?.userAgent,
-            location: ctx.location,
             metadata: { method: "oauth", provider },
-            severity: "LOW",
           }),
-          this.auditLogin(result.user.id, true, ctx.deviceInfo),
         ]),
       );
     } else {
@@ -379,9 +383,7 @@ export class AuthService implements IAuthService {
           userId,
           ipAddress: ctx.deviceInfo?.ipAddress,
           userAgent: ctx.deviceInfo?.userAgent,
-          location: ctx.location,
           metadata: { method: "oauth", provider },
-          severity: "MEDIUM",
         }),
       );
     }
@@ -540,13 +542,14 @@ export class AuthService implements IAuthService {
           await this.cache.delete(`token:${token}`);
         }
 
-        // Log security event
-        await this.logSecurityEvent({
-          type: "LOGOUT",
-          userId,
-          metadata: { allSessions },
-          severity: "LOW",
-        });
+        // POST /logout audits a single sign-out itself, with the caller's IP.
+        if (allSessions) {
+          await this.logSecurityEvent({
+            type: "LOGOUT",
+            userId,
+            metadata: { allSessions },
+          });
+        }
 
         this.logger.info("User logout successful", { userId, allSessions });
         this.performance.recordMetric("auth.logout.success", 1);
@@ -810,13 +813,6 @@ export class AuthService implements IAuthService {
       );
 
       if (result.success) {
-        // Log security event
-        await this.logSecurityEvent({
-          type: "PASSWORD_CHANGED",
-          userId,
-          severity: "MEDIUM",
-        });
-
         // Clear user caches
         await this.cache.delete(`user-profile:${userId}`);
         await this.cache.clear(`user-session:${userId}`);
@@ -914,7 +910,6 @@ export class AuthService implements IAuthService {
           type: "LOGOUT",
           userId,
           metadata: { sessionId, terminated: true },
-          severity: "LOW",
         });
       }
 
@@ -1019,11 +1014,11 @@ export class AuthService implements IAuthService {
       method: resetTarget.method,
     });
 
-    if (result.success) {
+    // No userId: no such account, so nothing was sent and nothing happened.
+    if (result.success && result.userId) {
       await this.logSecurityEvent({
         type: "PASSWORD_RESET_REQUESTED",
-        username: identifier,
-        severity: "MEDIUM",
+        userId: result.userId,
       });
     }
 
@@ -1097,7 +1092,7 @@ export class AuthService implements IAuthService {
     if (result.success) {
       await this.logSecurityEvent({
         type: "PASSWORD_RESET_COMPLETED",
-        severity: "MEDIUM",
+        userId: result.userId,
       });
     }
 
@@ -1139,7 +1134,6 @@ export class AuthService implements IAuthService {
       await this.logSecurityEvent({
         type: "EMAIL_VERIFIED",
         userId: result.userId,
-        severity: "LOW",
       });
     }
 
@@ -1147,55 +1141,96 @@ export class AuthService implements IAuthService {
   }
 
   // Security and Monitoring Methods
-  async logSecurityEvent(
-    event: Omit<SecurityEvent, "timestamp">,
-  ): Promise<void> {
+  /** One `audit_logs` row; the weekly cron drops it at 90 days. */
+  async logSecurityEvent(event: NewSecurityEvent): Promise<void> {
     try {
-      const securityEvent: SecurityEvent = {
-        ...event,
-        timestamp: new Date(),
-      };
-
-      // Store in cache for quick access
-      // KV lists keys lexically. Reverse the timestamp so the first page is newest.
-      const eventKey = `security-event:v2:${Number.MAX_SAFE_INTEGER - Date.now()}:${crypto.randomUUID()}`;
-      await this.cache.set(eventKey, securityEvent, CACHE_TTL.LONG);
-
-      this.logger.info("Security event logged", {
-        type: securityEvent.type,
-        userId: securityEvent.userId,
-        severity: securityEvent.severity,
-        timestamp: securityEvent.timestamp.toISOString(),
-      });
+      const [action] = Object.entries(SECURITY_ACTIONS).find(
+        ([, { type }]) => type === event.type,
+      ) ?? [event.type.toLowerCase()];
+      // The shop sees its own sign-ins; the rest is for platform staff.
+      const shopSees =
+        action === AUDIT_ACTIONS.LOGIN ||
+        action === AUDIT_ACTIONS.LOGIN_FAILED ||
+        action === AUDIT_ACTIONS.LOGOUT;
+      const [account] =
+        shopSees && event.userId
+          ? await this.db
+              .select({ restaurantId: users.restaurantId })
+              .from(users)
+              .where(eq(users.id, event.userId))
+          : [];
+      const success =
+        event.type !== "LOGIN_FAILED" && event.type !== "ACCOUNT_LOCKED";
+      await recordAudit(this.db, [
+        {
+          // Only a completed sign-in or sign-out proves who acted.
+          userId: shopSees && success ? event.userId : null,
+          restaurantId: account?.restaurantId ?? null,
+          action,
+          resource: "logins",
+          resourceId: event.userId,
+          description: event.type,
+          changes: event.metadata ? { metadata: event.metadata } : undefined,
+          ipAddress: event.ipAddress,
+          userAgent: event.userAgent,
+          success,
+        },
+      ]);
     } catch (error) {
       this.logger.error("Failed to log security event", error as Error, {
-        event,
+        type: event.type,
       });
     }
   }
 
-  async getSecurityEvents(
-    userId?: string,
+  /** Newest first. */
+  async getSecurityEvents({
+    type,
+    severity,
+    startDate,
+    endDate,
+    page = 1,
     limit = 50,
-  ): Promise<SecurityEvent[]> {
-    const events: SecurityEvent[] = [];
-    let cursor: string | undefined;
-    do {
-      const page = await this.env.CACHE_KV.list({
-        prefix: "security-event:v2:",
-        limit: Math.min(100, limit - events.length),
-        cursor,
-      });
-      const rows = await Promise.all(
-        page.keys.map(({ name }) => this.cache.get<SecurityEvent>(name)),
-      );
-      for (const event of rows) {
-        if (event && (!userId || event.userId === userId))
-          events.push({ ...event, timestamp: new Date(event.timestamp) });
-      }
-      cursor = page.list_complete ? undefined : page.cursor;
-    } while (cursor && events.length < limit);
-    return events;
+  }: SecurityEventQuery = {}): Promise<SecurityEvent[]> {
+    const actions = Object.entries(SECURITY_ACTIONS)
+      .filter(
+        ([, entry]) =>
+          (!type || entry.type === type) &&
+          (!severity || entry.severity === severity),
+      )
+      .map(([action]) => action);
+    const rows = await this.db
+      .select({
+        action: auditLogs.action,
+        accountId: auditLogs.resourceId,
+        username: users.username,
+        ipAddress: auditLogs.ipAddress,
+        userAgent: auditLogs.userAgent,
+        changes: auditLogs.changes,
+        createdAt: auditLogs.createdAt,
+      })
+      .from(auditLogs)
+      .leftJoin(users, eq(users.id, auditLogs.resourceId))
+      .where(
+        and(
+          inArray(auditLogs.action, actions),
+          startDate ? gte(auditLogs.createdAt, new Date(startDate)) : undefined,
+          endDate ? lte(auditLogs.createdAt, new Date(endDate)) : undefined,
+        ),
+      )
+      .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
+      .limit(limit)
+      .offset((page - 1) * limit);
+
+    return rows.map((row) => ({
+      ...SECURITY_ACTIONS[row.action],
+      userId: row.accountId ?? undefined,
+      username: row.username ?? undefined,
+      ipAddress: row.ipAddress ?? undefined,
+      userAgent: row.userAgent ?? undefined,
+      metadata: row.changes?.metadata,
+      timestamp: row.createdAt,
+    }));
   }
 
   async checkAccountSecurity(userId: string): Promise<AccountSecurity> {
@@ -1259,7 +1294,7 @@ export class AuthService implements IAuthService {
       dailyLogins: dailyLoginsResult?.total || 0,
       uniqueDevices: uniqueDevicesResult?.total || 0,
       platformDistribution,
-      recentSecurityEvents: await this.getSecurityEvents(undefined, 10),
+      recentSecurityEvents: await this.getSecurityEvents({ limit: 10 }),
     };
   }
 

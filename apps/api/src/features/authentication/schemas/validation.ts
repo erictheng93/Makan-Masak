@@ -342,6 +342,8 @@ const securityEventsQuerySchema = z.lazy(() =>
         "PASSWORD_RESET_REQUESTED",
         "PASSWORD_RESET_COMPLETED",
         "EMAIL_VERIFIED",
+        "OAUTH_IDENTITY_LINKED",
+        "OAUTH_IDENTITY_UNLINKED",
       ])
       .optional(),
     startDate: z.iso.datetime().optional(),

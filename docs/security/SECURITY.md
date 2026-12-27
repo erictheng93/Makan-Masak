@@ -117,7 +117,7 @@ Each app's `wrangler.toml` declares its own D1/KV/R2/Queue bindings — see
 `apps/api/wrangler.toml` for the primary API's `DB`, `CACHE_KV`,
 `RATE_LIMIT_KV`, `BACKUP_KV`, `TOKEN_BLACKLIST`, and `BACKUP_STORAGE`
 bindings. Resource IDs are real (no `REPLACE_ME__PRODUCTION` placeholders
-remain as of 2026-09-05) — see `docs/TODOS.md` § authentication.
+remain as of 2026-09-05).
 
 ## 🔍 Security Monitoring
 
@@ -127,9 +127,9 @@ remain as of 2026-09-05) — see `docs/TODOS.md` § authentication.
   unified table — check `packages/database/src/schema/` for the specific
   table backing any given feature before writing queries against it.
 - Monitor for unusual login patterns via `apps/api/src/features/auth`'s
-  statistics endpoints. `GET /api/v1/auth/security-events` returns the newest
-  recorded events, but KV keeps them for one hour only, so it is not an audit
-  log.
+  statistics endpoints. `GET /api/v1/auth/security-events` lists sign-ins,
+  failures, lockouts and account changes from `audit_logs`, kept for 90 days.
+  Filter with `type`, `severity`, `startDate`, `endDate`, `page` and `limit`.
 
 ### Error Monitoring
 
@@ -146,7 +146,7 @@ remain as of 2026-09-05) — see `docs/TODOS.md` § authentication.
 
 - [ ] Review access logs for suspicious activity
 - [ ] Check for failed authentication attempts
-      (`GET /api/v1/auth/security-events` covers the last hour only)
+      (`GET /api/v1/auth/security-events`, e.g. `?severity=HIGH&startDate=…`)
 - [ ] Monitor error rates and patterns
 
 #### Monthly

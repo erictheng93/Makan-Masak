@@ -45,6 +45,7 @@ const mocks = vi.hoisted(() => {
   };
 
   return {
+    recordAudit: vi.fn(),
     dbAuthService,
     verificationService,
     cache,
@@ -83,6 +84,7 @@ vi.mock("@makanmasak/database", async (importOriginal) => {
 
   return {
     ...actual,
+    recordAudit: mocks.recordAudit,
     AuthService: vi.fn(function AuthService() {
       return mocks.dbAuthService;
     }),
@@ -98,12 +100,7 @@ function createService(waitUntil?: (work: Promise<unknown>) => void) {
   return new AuthService(
     {
       DB: {} as D1Database,
-      CACHE_KV: {
-        list: async () => ({
-          keys: [{ name: "security-event:v2:test" }],
-          list_complete: true,
-        }),
-      } as unknown as KVNamespace,
+      CACHE_KV: {} as KVNamespace,
     } as Env,
     waitUntil,
   );
@@ -132,6 +129,24 @@ function mockSelectRows(rows: unknown[]) {
   mocks.db.select.mockReturnValueOnce({
     from: vi.fn(() => chain),
   });
+}
+
+/** The security event listing, which ends in limit().offset(). */
+function mockSelectEvents(rows: unknown[]) {
+  const chain = {
+    leftJoin: vi.fn(() => chain),
+    where: vi.fn(() => chain),
+    orderBy: vi.fn(() => chain),
+    limit: vi.fn(() => chain),
+    offset: vi.fn(async () => rows),
+  };
+  mocks.db.select.mockReturnValueOnce({ from: vi.fn(() => chain) });
+}
+
+function expectAudited(row: Record<string, unknown>) {
+  expect(mocks.recordAudit).toHaveBeenCalledWith(expect.anything(), [
+    expect.objectContaining({ resource: "logins", ...row }),
+  ]);
 }
 
 /** The reset-target lookup: select().from().leftJoin().where().limit().all(). */
@@ -436,6 +451,7 @@ describe("AuthService", () => {
       },
     });
 
+    mockSelectRows([{ restaurantId: "restaurant-1" }]);
     const result = await createService().login({
       username: "owner",
       password: "secret",
@@ -468,17 +484,13 @@ describe("AuthService", () => {
         ([key]) => !String(key).includes("access-token"),
       ),
     ).toBe(true);
-    expect(mocks.cache.set).toHaveBeenCalledWith(
-      expect.stringMatching(/^security-event:v2:\d+:/),
-      expect.objectContaining({
-        type: "LOGIN",
-        userId: "user-7",
-        username: "owner",
-        ipAddress: "203.0.113.10",
-        severity: "LOW",
-      }),
-      expect.any(Number),
-    );
+    expectAudited({
+      action: "login",
+      userId: "user-7",
+      resourceId: "user-7",
+      restaurantId: "restaurant-1",
+      ipAddress: "203.0.113.10",
+    });
     // Exact keys, so these must be point deletes. clear() treats its argument
     // as a prefix and runs a paginated kv.list() to find what to remove.
     expect(mocks.counters.delete).toHaveBeenCalledWith(
@@ -521,15 +533,12 @@ describe("AuthService", () => {
       ["failed-login::owner:203.0.113.10", { limit: 10, expirationTtl: 900 }],
       ["failed-login-ip:203.0.113.10", { limit: 10, expirationTtl: 900 }],
     ]);
-    expect(mocks.cache.set).toHaveBeenCalledWith(
-      expect.stringMatching(/^security-event:v2:\d+:/),
-      expect.objectContaining({
-        type: "LOGIN_FAILED",
-        username: "owner",
-        severity: "MEDIUM",
-      }),
-      expect.any(Number),
-    );
+    expectAudited({
+      action: "login_failed",
+      resourceId: undefined,
+      ipAddress: "203.0.113.10",
+      success: false,
+    });
     expect(mocks.performance.recordMetric).toHaveBeenCalledWith(
       "auth.login.failed",
       1,
@@ -551,16 +560,7 @@ describe("AuthService", () => {
     });
 
     expect(mocks.dbAuthService.login).not.toHaveBeenCalled();
-    expect(mocks.cache.set).toHaveBeenCalledWith(
-      expect.stringMatching(/^security-event:v2:\d+:/),
-      expect.objectContaining({
-        type: "ACCOUNT_LOCKED",
-        username: "owner",
-        ipAddress: "203.0.113.10",
-        severity: "HIGH",
-      }),
-      expect.any(Number),
-    );
+    expectAudited({ action: "account_locked", ipAddress: "203.0.113.10" });
   });
 
   it("blocks a locked account after the shop-scoped lookup, before password verification", async () => {
@@ -588,8 +588,11 @@ describe("AuthService", () => {
     });
 
     expect(mocks.counters.get).toHaveBeenCalledWith("failed-login-user:user-7");
-    // A locked attempt is refused without counting.
-    expect(mocks.counters.increment).not.toHaveBeenCalled();
+    // A locked attempt is refused without counting; only its log entry is.
+    expect(mocks.counters.increment.mock.calls).toEqual([
+      ["lockout-logged:user-7:203.0.113.10", { limit: 1, expirationTtl: 900 }],
+    ]);
+    expectAudited({ action: "account_locked", resourceId: "user-7" });
   });
 
   it("blocks one IP across different usernames before password verification", async () => {
@@ -697,14 +700,13 @@ describe("AuthService", () => {
 
     await expect(service.logout("user-7", "access-token")).resolves.toBe(true);
     expect(mocks.cache.delete).toHaveBeenCalledWith("token:access-token");
-    expect(mocks.cache.set).toHaveBeenCalledWith(
-      expect.stringMatching(/^security-event:v2:\d+:/),
-      expect.objectContaining({ type: "LOGOUT", userId: "user-7" }),
-      expect.any(Number),
-    );
+    // The route audits this one, with the caller's IP.
+    expect(mocks.recordAudit).not.toHaveBeenCalled();
 
     mocks.dbAuthService.logout.mockResolvedValueOnce(true);
+    mockSelectRows([]);
     await expect(service.logout("user-7", undefined, true)).resolves.toBe(true);
+    expectAudited({ action: "logout", resourceId: "user-7" });
     expect(mocks.cache.clear).toHaveBeenCalledWith("user-session:user-7");
 
     mocks.dbAuthService.logout.mockRejectedValueOnce(new Error("db down"));
@@ -870,6 +872,24 @@ describe("AuthService", () => {
     });
   });
 
+  it("records a reset for a real account without telling the caller it exists", async () => {
+    mocks.verificationService.requestPasswordReset
+      .mockResolvedValueOnce({ success: true, userId: "user-7" })
+      .mockResolvedValueOnce({ success: true });
+    const service = createService();
+
+    const real = await service.requestPasswordReset("owner@example.test");
+    expectAudited({
+      action: "password_reset_requested",
+      userId: null,
+      resourceId: "user-7",
+    });
+    const missing = await service.requestPasswordReset("nobody@example.test");
+
+    expect(real).toEqual(missing);
+    expect(mocks.recordAudit).toHaveBeenCalledOnce();
+  });
+
   it("sends nothing when a username matches accounts at several shops", async () => {
     mockSelectResetMatches([
       { email: "a@example.test", phone: null },
@@ -930,10 +950,6 @@ describe("AuthService", () => {
     const service = createService();
 
     mocks.counters.get.mockResolvedValueOnce("5");
-    mocks.cache.get.mockResolvedValueOnce({
-      type: "LOGIN",
-      timestamp: "2026-01-01T00:00:00Z",
-    });
     await expect(service.checkAccountSecurity("user-7")).resolves.toMatchObject(
       {
         failedLoginAttempts: 5,
@@ -952,6 +968,9 @@ describe("AuthService", () => {
       { platform: "web", total: 8 },
     ]);
     mockSelectRows([{ total: 9 }]);
+    mockSelectEvents([
+      { action: "login", createdAt: new Date("2026-01-01T00:00:00Z") },
+    ]);
 
     await expect(service.getAuthStatistics("7d")).resolves.toEqual({
       totalUsers: 20,
@@ -960,7 +979,11 @@ describe("AuthService", () => {
       uniqueDevices: 9,
       platformDistribution: { ios: 4, web: 8 },
       recentSecurityEvents: [
-        { type: "LOGIN", timestamp: new Date("2026-01-01T00:00:00Z") },
+        {
+          type: "LOGIN",
+          severity: "LOW",
+          timestamp: new Date("2026-01-01T00:00:00Z"),
+        },
       ],
     });
   });

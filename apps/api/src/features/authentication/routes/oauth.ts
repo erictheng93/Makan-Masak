@@ -394,7 +394,7 @@ export function createStaffOAuthRoutes(
       const db = getDb(c.env);
       const now = Date.now();
       const auth = deps.AuthService(c.env, deps.getWaitUntil(c));
-      const { deviceInfo, location } = deps.extractRequestInfo(c);
+      const { deviceInfo } = deps.extractRequestInfo(c);
 
       if (requestState.linkUserId) {
         const { id } = await linkIdentity(db, {
@@ -414,9 +414,7 @@ export function createStaffOAuthRoutes(
           userId: requestState.linkUserId,
           ipAddress: deviceInfo.ipAddress,
           userAgent: deviceInfo.userAgent,
-          location,
           metadata: { provider, identityId: id },
-          severity: "MEDIUM",
         });
         return back({ oauth_linked: provider }, path);
       }
@@ -582,15 +580,13 @@ export function createStaffOAuthRoutes(
       c.req.param("id") ?? "",
       Date.now(),
     );
-    const { deviceInfo, location } = deps.extractRequestInfo(c);
+    const { deviceInfo } = deps.extractRequestInfo(c);
     await deps.AuthService(c.env, deps.getWaitUntil(c)).logSecurityEvent({
       type: "OAUTH_IDENTITY_UNLINKED",
       userId: String(user.id),
       ipAddress: deviceInfo.ipAddress,
       userAgent: deviceInfo.userAgent,
-      location,
       metadata: { provider },
-      severity: "MEDIUM",
     });
     return c.json({ success: true, data: { revoked: true } });
   });

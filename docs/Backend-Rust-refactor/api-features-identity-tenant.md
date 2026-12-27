@@ -91,7 +91,7 @@ event logging; the actual bcrypt/JWT logic lives in
 | POST | `/api/v1/auth/reset-password` | public | Reset password by token | `{token,newPassword}` | `{success,message}` — **collides with verification module** |
 | POST | `/api/v1/auth/verify-email` | public | Verify email by token | `{token}` | `{success,message}` — **collides with verification module** |
 | GET | `/api/v1/auth/stats` | role 0 | Auth usage statistics | `?timeRange=24h\|7d\|30d\|90d\|1y` | `{success,data:AuthStatistics}` |
-| GET | `/api/v1/auth/security-events` | role 0 | Security event log (own or all if admin) | `?page=&limit=&severity=&type=&startDate=&endDate=` (schema accepts all six; handler currently uses only `limit`) | `{success,data:SecurityEvent[]}`, newest first |
+| GET | `/api/v1/auth/security-events` | role 0 | Security event log (own or all if admin) | `?page=&limit=&severity=&type=&startDate=&endDate=` | `{success,data:SecurityEvent[]}`, newest first |
 | POST | `/api/v1/auth/guest-token` | public | Issue a KV-backed guest token for shop-QR ordering | `{restaurantId, phoneLastDigits}` (3–4 digits) | `{success,token,expiresIn:14400}` |
 | GET | `/api/v1/auth/health` | public | Feature health check | — | health object (not the unified envelope) |
 
@@ -142,8 +142,8 @@ otherwise dead code on these three paths.
 7. Insert a new `sessions` row (id = `crypto.randomUUID()`), update
    `users.lastLoginAt`.
 8. Feature layer additionally: caches `user-session:{userId}:{accessToken}` in
-   KV, logs a `SecurityEvent` (`LOGIN` or `LOGIN_FAILED`) into KV (not a DB
-   table — see Data section), records `SimplePerformanceTracker` metrics.
+   KV, logs a `SecurityEvent` (`LOGIN` or `LOGIN_FAILED`) into
+   `audit_logs`, records `SimplePerformanceTracker` metrics.
 
 **JWT claims** (`accessTokenPayload`, `packages/database/src/services/auth.ts:58`):
 `{ sub: userId (UUID v7), username, role, restaurantId, tv: tokenVersion, jti: uuid }`,
@@ -190,10 +190,11 @@ and stores `{restaurantId, phoneLastDigits, createdAt}` in `CACHE_KV` under
 a lightweight KV-only session for shop-QR customers who haven't gone through
 phone-OTP.
 
-**Security events** are written to KV by `logSecurityEvent` under
-`security-event:v2:{reversed timestamp}:{uuid}` with `CACHE_TTL.LONG` (one hour), so a
-key listing returns the newest first. `/auth/security-events` and `/auth/stats`
-(`recentSecurityEvents`) read them back; expired events are gone.
+**Security events** are `audit_logs` rows with `resource = 'logins'` (plus
+`password_change`), written by `logSecurityEvent` and dropped after 90 days.
+`/auth/security-events` and `/auth/stats` (`recentSecurityEvents`) read them
+back, newest first. A failed sign-in for an unknown username keeps the IP but
+not the name, which may be a mistyped password.
 
 **Password reset / email verification** delegate to
 `VerificationService` (`packages/database/src/services/VerificationService.ts`,
