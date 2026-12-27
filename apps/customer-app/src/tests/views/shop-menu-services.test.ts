@@ -125,10 +125,6 @@ vi.mock("@/components/MenuItemModal.vue", () => ({
   default: { template: "<div />" },
 }));
 
-vi.mock("@/components/CustomizationModal.vue", () => ({
-  default: { template: "<div />" },
-}));
-
 vi.mock("@/components/ShopCartModal.vue", () => ({
   default: { template: "<div />" },
 }));
@@ -337,7 +333,6 @@ describe("ShopMenuView service items", () => {
       global: {
         stubs: {
           MenuItemModal: true,
-          CustomizationModal: true,
           ShopCartModal: true,
           DesktopCartPanel: true,
         },
@@ -367,7 +362,6 @@ describe("ShopMenuView service items", () => {
       global: {
         stubs: {
           MenuItemModal: true,
-          CustomizationModal: true,
           ShopCartModal: true,
           DesktopCartPanel: true,
         },
@@ -421,7 +415,6 @@ describe("ShopMenuView service items", () => {
       global: {
         stubs: {
           MenuItemModal: true,
-          CustomizationModal: true,
           ShopCartModal: true,
           DesktopCartPanel: true,
         },
@@ -444,7 +437,6 @@ describe("ShopMenuView service items", () => {
       global: {
         stubs: {
           MenuItemModal: true,
-          CustomizationModal: true,
           ShopCartModal: true,
           DesktopCartPanel: true,
         },
@@ -471,7 +463,6 @@ describe("ShopMenuView service items", () => {
       global: {
         stubs: {
           MenuItemModal: true,
-          CustomizationModal: true,
           ShopCartModal: true,
           DesktopCartPanel: true,
         },
@@ -503,7 +494,6 @@ describe("ShopMenuView service items", () => {
         stubs: {
           MenuItemCard: true,
           MenuItemModal: true,
-          CustomizationModal: true,
           ShopCartModal: true,
           DesktopCartPanel: true,
         },
@@ -527,7 +517,6 @@ describe("ShopMenuView service items", () => {
       global: {
         stubs: {
           MenuItemModal: true,
-          CustomizationModal: true,
           ShopCartModal: true,
           DesktopCartPanel: true,
         },
@@ -571,7 +560,6 @@ describe("ShopMenuView service items", () => {
       global: {
         stubs: {
           MenuItemModal: true,
-          CustomizationModal: true,
           ShopCartModal: true,
           DesktopCartPanel: true,
         },
@@ -619,7 +607,6 @@ describe("ShopMenuView service items", () => {
       global: {
         stubs: {
           MenuItemModal: true,
-          CustomizationModal: true,
           ShopCartModal: true,
           DesktopCartPanel: true,
         },
@@ -646,7 +633,6 @@ describe("ShopMenuView service items", () => {
         stubs: {
           MenuItemCard: true,
           MenuItemModal: true,
-          CustomizationModal: true,
           ShopCartModal: true,
           DesktopCartPanel: true,
         },
@@ -681,7 +667,6 @@ describe("ShopMenuView service items", () => {
       props: { restaurantId: "restaurant-1", linkedItemId: "42" },
       global: {
         stubs: {
-          CustomizationModal: true,
           ShopCartModal: true,
           DesktopCartPanel: true,
         },
@@ -705,7 +690,6 @@ describe("ShopMenuView service items", () => {
         stubs: {
           MenuItemCard: true,
           MenuItemModal: true,
-          CustomizationModal: true,
           ShopCartModal: true,
           DesktopCartPanel: true,
         },
@@ -731,7 +715,6 @@ describe("ShopMenuView service items", () => {
       global: {
         stubs: {
           MenuItemModal: true,
-          CustomizationModal: true,
           ShopCartModal: true,
           DesktopCartPanel: true,
         },
@@ -849,7 +832,6 @@ describe("ShopMenuView service items", () => {
       global: {
         stubs: {
           MenuItemModal: true,
-          CustomizationModal: true,
           ShopCartModal: true,
           DesktopCartPanel: true,
         },
@@ -916,7 +898,6 @@ describe("ShopMenuView service items", () => {
       global: {
         stubs: {
           MenuItemModal: true,
-          CustomizationModal: true,
           ShopCartModal: true,
           DesktopCartPanel: true,
         },
@@ -943,7 +924,6 @@ describe("ShopMenuView service items", () => {
         stubs: {
           MenuItemCard: true,
           MenuItemModal: true,
-          CustomizationModal: true,
           ShopCartModal: true,
           DesktopCartPanel: true,
         },
