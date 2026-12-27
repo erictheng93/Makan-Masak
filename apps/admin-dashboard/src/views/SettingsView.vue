@@ -399,7 +399,11 @@
                   v-model="settings.orders.serviceChargeOnTakeaway"
                   data-testid="settings-service-charge-on-takeaway"
                   :label="t('settings.orders.serviceChargeOnTakeaway')"
-                  :hint="t('settings.orders.serviceChargeOnTakeawayHint')"
+                />
+                <SettingSwitch
+                  v-model="settings.orders.serviceChargeOnDelivery"
+                  data-testid="settings-service-charge-on-delivery"
+                  :label="t('settings.orders.serviceChargeOnDelivery')"
                 />
                 <div class="pt-4">
                   <label class="label" for="settings-retention">
@@ -1023,7 +1027,8 @@ const settings = reactive({
     // boundary in both directions; nothing else in this file divides by 100.
     taxRatePercent: 0,
     serviceChargeRatePercent: 0,
-    serviceChargeOnTakeaway: true,
+    serviceChargeOnTakeaway: false,
+    serviceChargeOnDelivery: false,
   },
   tables: {
     prefix: "T",
@@ -1313,6 +1318,7 @@ const saveSettings = async () => {
             settings.orders.serviceChargeRatePercent,
           ),
           serviceChargeOnTakeaway: settings.orders.serviceChargeOnTakeaway,
+          serviceChargeOnDelivery: settings.orders.serviceChargeOnDelivery,
 
           // Console preferences with no server behaviour, kept under one key so
           // the flat namespace above stays "settings the server acts on".
@@ -1396,6 +1402,7 @@ const loadSettings = async () => {
           taxRate?: number;
           serviceChargeRate?: number;
           serviceChargeOnTakeaway?: boolean;
+          serviceChargeOnDelivery?: boolean;
           adminConsole?: {
             language?: string;
             autoLogoutMinutes?: number;
@@ -1495,7 +1502,9 @@ const loadSettings = async () => {
           );
         }
         settings.orders.serviceChargeOnTakeaway =
-          data.settings.serviceChargeOnTakeaway !== false;
+          data.settings.serviceChargeOnTakeaway === true;
+        settings.orders.serviceChargeOnDelivery =
+          data.settings.serviceChargeOnDelivery === true;
         // Console preferences. Each group is merged rather than assigned so a
         // payload written by an older build, missing keys this one expects,
         // leaves the defaults in place instead of turning them undefined.

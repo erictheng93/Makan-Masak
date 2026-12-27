@@ -135,10 +135,11 @@ export async function resolvePricingRates(
           taxRate?: number | null;
           serviceChargeRate?: number | null;
           serviceChargeOnTakeaway?: boolean;
+          serviceChargeOnDelivery?: boolean;
         }
       | null
       | undefined;
-    /** How the diner gets the food; a shop can waive the charge for takeaway. */
+    /** How the diner gets the food; it decides whether the charge applies. */
     fulfillment?: string;
   },
 ): Promise<{ taxRate: number; serviceChargeRate: number }> {

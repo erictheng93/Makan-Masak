@@ -707,38 +707,44 @@ describe("SettingsView guest ordering availability", () => {
     expect(body.settings.serviceChargeRate).toBe(0.1);
   });
 
-  it("lets the shop leave the service charge off takeaway", async () => {
-    const wrapper = await mountSettings();
-    const charged = wrapper.get<HTMLInputElement>(
-      '[data-testid="settings-service-charge-on-takeaway"]',
+  const chargeSwitch = (
+    wrapper: Awaited<ReturnType<typeof mountSettings>>,
+    way: "takeaway" | "delivery",
+  ) =>
+    wrapper.get<HTMLInputElement>(
+      `[data-testid="settings-service-charge-on-${way}"]`,
     );
-    // Shops that never chose keep charging it.
-    expect(charged.element.checked).toBe(true);
 
-    await charged.setValue(false);
+  it("lets the shop charge takeaway without charging delivery", async () => {
+    const wrapper = await mountSettings();
+    // Neither pays it until the shop says so.
+    expect(chargeSwitch(wrapper, "takeaway").element.checked).toBe(false);
+    expect(chargeSwitch(wrapper, "delivery").element.checked).toBe(false);
+
+    await chargeSwitch(wrapper, "takeaway").setValue(true);
     await editAndSave(wrapper);
     await flushPromises();
 
     expect(vi.mocked(api.put).mock.calls[0][1]).toMatchObject({
-      settings: { serviceChargeOnTakeaway: false },
+      settings: {
+        serviceChargeOnTakeaway: true,
+        serviceChargeOnDelivery: false,
+      },
     });
   });
 
-  it("shows that the shop left the service charge off takeaway", async () => {
+  it("shows what the shop chose for delivery", async () => {
     vi.mocked(api.get).mockImplementation(async (url: string) =>
       apiGetResponse(
         url === "/restaurants/restaurant-1"
-          ? { name: "雞排攤", settings: { serviceChargeOnTakeaway: false } }
+          ? { name: "雞排攤", settings: { serviceChargeOnDelivery: true } }
           : {},
       ),
     );
     const wrapper = await mountSettings();
 
-    expect(
-      wrapper.get<HTMLInputElement>(
-        '[data-testid="settings-service-charge-on-takeaway"]',
-      ).element.checked,
-    ).toBe(false);
+    expect(chargeSwitch(wrapper, "delivery").element.checked).toBe(true);
+    expect(chargeSwitch(wrapper, "takeaway").element.checked).toBe(false);
   });
 
   it("reads a stored fraction back as the percentage the owner entered", async () => {

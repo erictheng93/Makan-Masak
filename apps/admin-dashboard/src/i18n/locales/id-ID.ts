@@ -3656,10 +3656,8 @@ const idID: Messages = {
       serviceChargeRate: "Biaya layanan",
       serviceChargeHint:
         "Diterapkan pada subtotal pesanan. Setel 0 untuk tanpa biaya layanan.",
-      serviceChargeOnTakeaway:
-        "Kenakan biaya layanan untuk bawa pulang dan pesan antar",
-      serviceChargeOnTakeawayHint:
-        "Jika dimatikan, hanya pesanan makan di tempat yang dikenai.",
+      serviceChargeOnTakeaway: "Kenakan biaya layanan untuk bawa pulang",
+      serviceChargeOnDelivery: "Kenakan biaya layanan untuk pesan antar",
       title: "Alur Pesanan",
       acceptGuestOrders: "Terima pesanan QR pelanggan",
       acceptGuestOrdersDesc:

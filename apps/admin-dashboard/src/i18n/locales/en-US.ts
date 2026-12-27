@@ -3637,9 +3637,8 @@ const enUS: Messages = {
       serviceChargeRate: "Service charge",
       serviceChargeHint:
         "Applied to the order subtotal. Set to 0 for no service charge.",
-      serviceChargeOnTakeaway:
-        "Charge the service charge on takeaway and delivery",
-      serviceChargeOnTakeawayHint: "When off, only dine-in orders pay it.",
+      serviceChargeOnTakeaway: "Charge the service charge on takeaway",
+      serviceChargeOnDelivery: "Charge the service charge on delivery",
       title: "Order Workflow",
       acceptGuestOrders: "Accept customer QR orders",
       acceptGuestOrdersDesc:

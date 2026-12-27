@@ -13,6 +13,7 @@ interface ChargeSettings {
   taxRate?: unknown;
   serviceChargeRate?: unknown;
   serviceChargeOnTakeaway?: unknown;
+  serviceChargeOnDelivery?: unknown;
   deliveryFee?: unknown;
   minOrderAmount?: unknown;
 }

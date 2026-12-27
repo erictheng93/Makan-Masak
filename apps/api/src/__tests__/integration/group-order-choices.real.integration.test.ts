@@ -192,8 +192,8 @@ describe("choices in a group order", () => {
 
 describe("service charge on a group's takeaway", () => {
   it.each([
-    [undefined, 2000],
-    [false, 0],
+    [undefined, 0],
+    [true, 2000],
   ])(
     "switch %s",
     async (serviceChargeOnTakeaway, expected) => {

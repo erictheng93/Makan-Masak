@@ -403,7 +403,7 @@ describe("GroupOrderView", () => {
         fulfillmentType,
       };
       vi.spyOn(menuApi, "getRestaurant").mockResolvedValueOnce({
-        settings: { serviceChargeRate: 0.1, serviceChargeOnTakeaway: false },
+        settings: { serviceChargeRate: 0.1 },
       } as never);
       mount(GroupOrderView, {
         ...mountOptions,

@@ -137,6 +137,7 @@ describe("OrderService delivery orders", () => {
           settings: {
             taxRate: 0.1,
             serviceChargeRate: 0.1,
+            serviceChargeOnDelivery: true,
             minOrderAmount: 0,
             enableDelivery: true,
             deliveryFee: 5,
@@ -157,21 +158,23 @@ describe("OrderService delivery orders", () => {
     });
 
     it.each([
-      ["dine_in", undefined, 1],
-      ["dine_in", false, 1],
-      ["takeaway", undefined, 1],
-      ["takeaway", false, 0],
-      ["delivery", false, 0],
+      ["dine_in", {}, 1],
+      ["takeaway", {}, 0],
+      ["takeaway", { serviceChargeOnTakeaway: true }, 1],
+      ["takeaway", { serviceChargeOnDelivery: true }, 0],
+      ["delivery", {}, 0],
+      ["delivery", { serviceChargeOnDelivery: true }, 1],
+      ["delivery", { serviceChargeOnTakeaway: true }, 0],
     ] as const)(
-      "%s with the takeaway service charge set to %s charges %s",
-      async (type, serviceChargeOnTakeaway, expected) => {
+      "%s in a shop that chose %j pays a service charge of %s",
+      async (type, choice, expected) => {
         await seedShop({ enableDelivery: true });
         await testDb.drizzle
           .update(restaurants)
           .set({
             settings: {
               serviceChargeRate: 0.1,
-              serviceChargeOnTakeaway,
+              ...choice,
               enableDelivery: true,
             },
           })
@@ -194,7 +197,7 @@ describe("OrderService delivery orders", () => {
       await testDb.drizzle
         .update(restaurants)
         .set({
-          settings: { serviceChargeRate: 0.04, serviceChargeOnTakeaway: false },
+          settings: { serviceChargeRate: 0.04 },
         })
         .where(eq(restaurants.id, restaurantId));
 

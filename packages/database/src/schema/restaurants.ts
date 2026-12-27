@@ -95,8 +95,9 @@ export const restaurants = sqliteTable(
       currency?: string;
       taxRate?: number;
       serviceChargeRate?: number;
-      /** False leaves the charge off takeaway and delivery; unset charges it. */
+      /** Dine-in always pays the charge; these two only when set to true. */
       serviceChargeOnTakeaway?: boolean;
+      serviceChargeOnDelivery?: boolean;
       minOrderAmount?: number;
       maxOrderAmount?: number;
       orderTimeoutMinutes?: number;
