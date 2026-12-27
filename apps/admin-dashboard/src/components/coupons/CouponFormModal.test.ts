@@ -185,4 +185,80 @@ describe("CouponFormModal", () => {
       ).toBe("0.00");
     });
   });
+
+  describe("which shops a new coupon is for", () => {
+    const listed = [
+      { ...coupon(), id: 2, code: "SHOP", restaurantId: "shop" },
+      { ...coupon(), id: 3, code: "EVERYWHERE", restaurantId: null },
+    ];
+
+    async function mountNew(props: Record<string, unknown> = {}) {
+      apiGet.mockResolvedValueOnce({
+        data: { data: listed, pagination: { total: 2 } },
+      });
+      const wrapper = mount(CouponFormModal, {
+        global,
+        props: {
+          restaurantId: "shop",
+          restaurantName: "Noodle Bar",
+          canChooseScope: true,
+          ...props,
+        },
+      });
+      await flushPromises();
+      await wrapper.get('[data-testid="coupon-name"]').setValue("Ten off");
+      await wrapper.get('[data-testid="coupon-code"]').setValue("TEN");
+      await wrapper
+        .get('[data-testid="coupon-discount-type"]')
+        .setValue("percentage");
+      await wrapper.get('[data-testid="coupon-discount-value"]').setValue(10);
+      return wrapper;
+    }
+
+    it("defaults to the shop a platform admin is managing", async () => {
+      const wrapper = await mountNew();
+      await wrapper.find("form").trigger("submit");
+      expect(wrapper.emitted("save")![0][0]).toMatchObject({
+        restaurantId: "shop",
+      });
+    });
+
+    it("covers every shop only when the admin picks that", async () => {
+      const wrapper = await mountNew();
+      await wrapper.get('[data-testid="incompatible-2"]').setValue(true);
+      await wrapper.get('[data-testid="coupon-scope-all"]').setValue(true);
+      expect(wrapper.find('[data-testid="incompatible-2"]').exists()).toBe(
+        false,
+      );
+      expect(wrapper.find('[data-testid="incompatible-3"]').exists()).toBe(
+        true,
+      );
+      await wrapper.find("form").trigger("submit");
+      const saved = wrapper.emitted("save")![0][0];
+      expect(saved).not.toHaveProperty("restaurantId");
+      expect(saved).toMatchObject({ incompatibleCouponIds: [] });
+    });
+
+    it("makes an admin with no shop selected choose before saving", async () => {
+      const wrapper = await mountNew({ restaurantId: undefined });
+      await wrapper.find("form").trigger("submit");
+      expect(wrapper.emitted("save")).toBeUndefined();
+      await wrapper.get('[data-testid="coupon-scope-all"]').setValue(true);
+      await wrapper.find("form").trigger("submit");
+      expect(wrapper.emitted("save")).toHaveLength(1);
+    });
+
+    it("does not offer the choice to owners or on an existing coupon", async () => {
+      const owner = await mountNew({ canChooseScope: false });
+      expect(owner.find('[data-testid="coupon-scope-all"]').exists()).toBe(
+        false,
+      );
+      const editing = await mountNew({ coupon: coupon() });
+      expect(editing.find('[data-testid="coupon-scope-all"]').exists()).toBe(
+        false,
+      );
+      await editing.find("form").trigger("submit");
+      expect(editing.emitted("save")![0][0]).not.toHaveProperty("restaurantId");
+    });
+  });
 });

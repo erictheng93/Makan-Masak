@@ -5186,6 +5186,9 @@ const jaJP: Messages = {
     availableSeats: "空席数",
   },
   couponForm: {
+    scope: "対象店舗",
+    scopeShop: "「{name}」のみ",
+    scopeAll: "すべての店舗（プラットフォーム全体）",
     clearIncompatible: "併用制限を解除",
     incompatibleCoupons: "併用できないクーポン",
     incompatibleHint:

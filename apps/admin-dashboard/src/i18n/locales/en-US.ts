@@ -5178,6 +5178,9 @@ const enUS: Messages = {
     availableSeats: "Available Seats",
   },
   couponForm: {
+    scope: "Valid at",
+    scopeShop: "Only {name}",
+    scopeAll: "Every shop on the platform",
     clearIncompatible: "Clear restrictions",
     incompatibleCoupons: "Cannot combine with",
     incompatibleHint:

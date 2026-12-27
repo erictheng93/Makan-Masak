@@ -15,6 +15,43 @@
         <h3 class="text-base font-semibold sm:col-span-2">
           {{ t("couponForm.basicInfo") }}
         </h3>
+        <fieldset v-if="choosesScope" class="sm:col-span-2">
+          <legend class="label">
+            {{ t("couponForm.scope") }}
+            <span class="text-ios-red" aria-hidden="true">*</span>
+          </legend>
+          <label
+            v-if="restaurantId"
+            class="flex min-h-11 items-center gap-3 text-sm"
+          >
+            <input
+              v-model="scope"
+              type="radio"
+              name="coupon-scope"
+              value="shop"
+              required
+              data-testid="coupon-scope-shop"
+            />
+            <span class="min-w-0 [overflow-wrap:anywhere]">
+              {{
+                t("couponForm.scopeShop", {
+                  name: restaurantName || restaurantId,
+                })
+              }}
+            </span>
+          </label>
+          <label class="flex min-h-11 items-center gap-3 text-sm">
+            <input
+              v-model="scope"
+              type="radio"
+              name="coupon-scope"
+              value="all"
+              required
+              data-testid="coupon-scope-all"
+            />
+            {{ t("couponForm.scopeAll") }}
+          </label>
+        </fieldset>
         <div class="sm:col-span-2">
           <label class="label" for="coupon-name">
             {{ t("couponForm.couponName") }}
@@ -211,7 +248,7 @@
             </button>
           </p>
           <label
-            v-for="option in couponOptions"
+            v-for="option in selectableCoupons"
             :key="option.id"
             class="flex min-h-11 items-center gap-3 text-sm"
           >
@@ -409,6 +446,9 @@ interface Props {
   /** The parent's write is in flight (the modal only emits `save`). */
   saving?: boolean;
   restaurantId?: string;
+  restaurantName?: string;
+  /** Platform admins pick one shop or every shop; the API pins owners to theirs. */
+  canChooseScope?: boolean;
   coupon?: Pick<
     Coupon,
     | "id"
@@ -434,6 +474,8 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 interface CouponSavePayload {
+  /** Left out for a coupon that is valid at every shop. */
+  restaurantId?: string;
   name: string;
   code: string;
   description: string;
@@ -505,6 +547,17 @@ const loadCouponOptions = async (page = 1) => {
 
 // Computed
 const isEditing = computed(() => !!props.coupon);
+const choosesScope = computed(() => props.canChooseScope && !isEditing.value);
+const scope = ref<"shop" | "all" | "">(props.restaurantId ? "shop" : "");
+
+// The API only accepts exclusions between coupons of the same scope.
+const selectableCoupons = computed(() =>
+  choosesScope.value
+    ? couponOptions.value.filter(
+        (coupon) => !coupon.restaurantId === (scope.value === "all"),
+      )
+    : couponOptions.value,
+);
 
 const isFormValid = computed(() => {
   return (
@@ -514,7 +567,8 @@ const isFormValid = computed(() => {
     form.value.discountValue > 0 &&
     form.value.validFrom &&
     form.value.validTo &&
-    !endsBeforeStart.value
+    !endsBeforeStart.value &&
+    (!choosesScope.value || scope.value)
   );
 });
 
@@ -580,6 +634,9 @@ const handleSubmit = () => {
 
   const submitData = {
     ...form.value,
+    ...(choosesScope.value && scope.value === "shop"
+      ? { restaurantId: props.restaurantId }
+      : {}),
     validFrom: new Date(form.value.validFrom).toISOString(), // Full ISO 8601 with Z
     validTo: new Date(form.value.validTo).toISOString(),
     // Null is intentional: it clears a previously configured cap.
@@ -599,6 +656,9 @@ const handleSubmit = () => {
 };
 
 // Watchers
+watch(scope, () => {
+  form.value.incompatibleCouponIds = [];
+});
 watch(
   () => form.value.discountType,
   (newType) => {

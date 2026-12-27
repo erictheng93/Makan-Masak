@@ -5160,6 +5160,9 @@ const zhTWCore = {
 
   // 優惠券表單
   couponForm: {
+    scope: "適用店家",
+    scopeShop: "只限「{name}」",
+    scopeAll: "所有店家（全平台）",
     clearIncompatible: "清除互斥設定",
     incompatibleCoupons: "不可併用的優惠券",
     incompatibleHint:

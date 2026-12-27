@@ -315,10 +315,10 @@
       <CouponFormModal
         :coupon="editingCoupon || undefined"
         :restaurant-id="
-          editingCoupon?.restaurantId ||
-          authStore.user?.restaurantId ||
-          undefined
+          editingCoupon?.restaurantId || authStore.restaurantId || undefined
         "
+        :restaurant-name="authStore.selectedRestaurantName ?? undefined"
+        :can-choose-scope="isAdmin"
         :saving="saveAction.pending.value"
         @close="closeModal"
         @save="handleSaveCoupon"

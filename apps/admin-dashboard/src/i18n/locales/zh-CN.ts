@@ -5035,6 +5035,9 @@ const zhCN: Messages = {
     availableSeats: "可用座位",
   },
   couponForm: {
+    scope: "适用店铺",
+    scopeShop: "仅限“{name}”",
+    scopeAll: "所有店铺（全平台）",
     clearIncompatible: "清除互斥设置",
     incompatibleCoupons: "不可叠加的优惠券",
     incompatibleHint:

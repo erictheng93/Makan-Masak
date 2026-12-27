@@ -56,7 +56,11 @@ vi.mock("@/composables/useDateFormatter", () => ({
   useDateFormatter: () => ({ formatDate: (value: string) => value }),
 }));
 vi.mock("@/stores/auth", () => ({
-  useAuthStore: () => ({ user: { role: 0 } }),
+  useAuthStore: () => ({
+    user: { role: 0 },
+    restaurantId: "shop-1",
+    selectedRestaurantName: "Noodle Bar",
+  }),
 }));
 vi.mock("vue-toastification", () => ({ useToast: () => toast }));
 vi.mock("@/utils/errorHandler", () => ({
@@ -76,6 +80,7 @@ vi.mock("@/composables/useAsyncModals", async () => {
     useAsyncModals: () => ({
       CouponFormModal: defineComponent({
         name: "CouponFormModal",
+        props: ["restaurantId", "restaurantName", "canChooseScope"],
         emits: ["save", "close"],
         template:
           '<button data-testid="coupon-form-save" @click="$emit(\'save\', {})" />',
@@ -459,6 +464,20 @@ describe("CouponsView", () => {
       ]) {
         expect(card.text()).toContain(text);
       }
+    });
+  });
+
+  it("gives the form the shop a platform admin is managing", async () => {
+    const wrapper = mountCoupons();
+    await flushPromises();
+    await wrapper.get('[data-testid="open-create-coupon"]').trigger("click");
+    await flushPromises();
+    expect(
+      wrapper.getComponent({ name: "CouponFormModal" }).props(),
+    ).toMatchObject({
+      restaurantId: "shop-1",
+      restaurantName: "Noodle Bar",
+      canChooseScope: true,
     });
   });
 });
