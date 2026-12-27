@@ -448,7 +448,7 @@ const dashboardSummary = ref<{
   todayOrders: number;
   monthRevenue: number;
   monthOrders: number;
-  growthRates: { revenueGrowth: number; orderGrowth: number };
+  growthRates: { revenueGrowth: number | null; orderGrowth: number | null };
 }>({
   todayRevenue: 0,
   todayOrders: 0,

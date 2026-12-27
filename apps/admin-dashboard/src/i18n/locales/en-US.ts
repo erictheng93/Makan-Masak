@@ -3079,6 +3079,7 @@ const enUS: Messages = {
     kpi: {
       todayRevenue: "Today's Revenue",
       todayOrders: "Today's Orders",
+      monthOverMonth: "This month vs last",
       onShift: "On Shift",
       overallEfficiency: "Overall Efficiency",
       normal: "Normal",

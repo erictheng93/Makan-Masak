@@ -3097,6 +3097,7 @@ const idID: Messages = {
     kpi: {
       todayRevenue: "Pendapatan Hari Ini",
       todayOrders: "Pesanan Hari Ini",
+      monthOverMonth: "Bulan ini vs bulan lalu",
       onShift: "Sedang Bertugas",
       overallEfficiency: "Efisiensi Keseluruhan",
       normal: "Normal",

@@ -3112,6 +3112,7 @@ const zhTWCore = {
     kpi: {
       todayRevenue: "今日營收",
       todayOrders: "今日訂單",
+      monthOverMonth: "本月較上月",
       onShift: "目前在班",
       overallEfficiency: "整體效率",
       normal: "正常",

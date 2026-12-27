@@ -36,8 +36,8 @@ export interface DashboardSummary {
   monthRevenue: number;
   monthOrders: number;
   growthRates: {
-    revenueGrowth: number;
-    orderGrowth: number;
+    revenueGrowth: number | null;
+    orderGrowth: number | null;
   };
 }
 
