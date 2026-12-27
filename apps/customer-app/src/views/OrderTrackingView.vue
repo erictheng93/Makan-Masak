@@ -116,6 +116,16 @@
               </dd>
             </div>
             <div
+              v-if="(order.deliveryInfo?.deliveryFee ?? 0) > 0"
+              data-testid="order-delivery-fee"
+              class="flex justify-between gap-3 text-ios-secondary"
+            >
+              <dt>{{ t("shopCart.deliveryFee") }}</dt>
+              <dd class="tabular-nums">
+                {{ formatPrice(order.deliveryInfo?.deliveryFee ?? 0) }}
+              </dd>
+            </div>
+            <div
               v-for="coupon in order.appliedCoupons ?? []"
               :key="coupon.couponId"
               class="flex justify-between gap-3 text-ios-green-deep"
