@@ -5,7 +5,7 @@ it("strips adjacent dangerous attribution attributes and preserves HTTPS credits
   const control = new AttributionControl({
     customAttribution: [
       '<details open onload="1" ontoggle="alert(1)">Market</details>',
-      '<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      '<a href="https://www.openstreetmap.org/copyright" onload="1" ontoggle="alert(1)">OpenStreetMap</a>',
     ],
   });
   const canvas = document.createElement("div");
@@ -31,17 +31,12 @@ it("strips adjacent dangerous attribution attributes and preserves HTTPS credits
     element.querySelector('a[href="https://www.openstreetmap.org/copyright"]')
       ?.textContent,
   ).toBe("OpenStreetMap");
-  const details = element.querySelector("details");
+  expect(element.querySelector("details")).toBeNull();
+  expect(element.querySelector("[onload], [ontoggle], [onclick]")).toBeNull();
   const unsafeLink = Array.from(element.querySelectorAll("a")).find(
     (link) => link.textContent === "Unsafe",
   );
-  expect(details?.hasAttribute("open")).toBe(true);
-  expect([
-    details?.getAttribute("onload"),
-    details?.getAttribute("ontoggle"),
-    unsafeLink?.getAttribute("href"),
-    unsafeLink?.getAttribute("onclick"),
-  ]).toEqual([null, null, null, null]);
+  expect(unsafeLink?.getAttribute("href")).toBeNull();
 
   control.onRemove();
 });
