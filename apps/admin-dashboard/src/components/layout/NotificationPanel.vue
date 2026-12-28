@@ -78,7 +78,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted } from "vue";
 import { useRouter } from "vue-router";
-import { Volume2, VolumeX, X } from "lucide-vue-next";
+import { Volume2, VolumeX, X } from "@lucide/vue";
 import { useI18n } from "@/i18n";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import { useAuthStore } from "@/stores/auth";

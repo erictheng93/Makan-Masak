@@ -23,7 +23,7 @@
 import { useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import { useI18n } from "@/i18n";
-import { Store } from "lucide-vue-next";
+import { Store } from "@lucide/vue";
 
 const router = useRouter();
 const authStore = useAuthStore();

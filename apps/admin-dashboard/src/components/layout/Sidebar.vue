@@ -172,7 +172,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Store,
-} from "lucide-vue-next";
+} from "@lucide/vue";
 
 interface Props {
   isCollapsed: boolean;

@@ -207,7 +207,7 @@ import {
   MapPin,
   Phone,
   MessageSquare,
-} from "lucide-vue-next";
+} from "@lucide/vue";
 import { computed } from "vue";
 import { useI18n } from "@/i18n";
 import { useSettingsStore } from "@/stores/settings";

@@ -195,13 +195,13 @@ them has a snapshot.
 ### Prerequisites
 
 - Node.js 22.19+ (`package.json` engines requires `>=22.19.0`). The floor is
-  set by the dependency graph, not by our code: `wrangler@4.175.0` requires
+  set by the dependency graph, not by our code: `wrangler@4.177.0` requires
   `>=22.19.0`, and with `engineStrict` on, pnpm refuses to install under
   22.18. Because `pnpm run` reinstalls when `node_modules` is stale, that
   surfaces as `ERR_PNPM_UNSUPPORTED_ENGINE` from `pnpm verify:push` before a
   single check runs. After a dependency bump, recompute the floor from every
   `engines` range in `pnpm-lock.yaml` rather than trusting this number.
-- pnpm 12 (required — repo pins `pnpm@12.30.1` via `packageManager`; engines floor is `>=8.0.0`, enforced by `engineStrict` in `pnpm-workspace.yaml`)
+- pnpm 12 (required — repo pins `pnpm@12.31.0` via `packageManager`; engines floor is `>=8.0.0`, enforced by `engineStrict` in `pnpm-workspace.yaml`)
 
   **Every pnpm setting lives in `pnpm-workspace.yaml`.** pnpm 11 stopped reading
   `package.json#pnpm` and restricted `.npmrc` to auth and registry settings, and

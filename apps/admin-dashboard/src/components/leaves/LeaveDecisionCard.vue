@@ -178,7 +178,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from "vue";
-import { AlertTriangle, Check, ChevronDown, Paperclip } from "lucide-vue-next";
+import { AlertTriangle, Check, ChevronDown, Paperclip } from "@lucide/vue";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import LeaveTimelineStrip from "./LeaveTimelineStrip.vue";
 import { useI18n } from "@/i18n";

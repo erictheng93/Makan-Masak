@@ -100,7 +100,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { CheckIcon, MessageSquare } from "lucide-vue-next";
+import { CheckIcon, MessageSquare } from "@lucide/vue";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import { orderStatusBadge } from "@makanmasak/shared/utils/order-status";
 import { tableLabel } from "@/utils/table";

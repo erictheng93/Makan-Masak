@@ -206,7 +206,7 @@
  * reads another employee's schedule.
  */
 import { computed, onMounted, reactive, ref } from "vue";
-import { CalendarClock } from "lucide-vue-next";
+import { CalendarClock } from "@lucide/vue";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import PageHeading from "@/components/layout/PageHeading.vue";

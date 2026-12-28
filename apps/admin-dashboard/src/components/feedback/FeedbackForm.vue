@@ -128,7 +128,7 @@ import {
   Zap,
   CreditCard,
   HelpCircle,
-} from "lucide-vue-next";
+} from "@lucide/vue";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import { useI18n } from "@/i18n";
 import { useFeedback, type FeedbackItem } from "@/composables/useFeedback";

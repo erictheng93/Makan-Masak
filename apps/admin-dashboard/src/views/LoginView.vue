@@ -195,7 +195,7 @@ import {
   parseShopSlug,
 } from "@/utils/loginShop";
 import { UserRole } from "@/types";
-import { Eye, EyeOff } from "lucide-vue-next";
+import { Eye, EyeOff } from "@lucide/vue";
 import AuthShell from "@/components/auth/AuthShell.vue";
 import { getInitialLoginCredentials } from "./loginDefaults";
 

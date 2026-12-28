@@ -22,7 +22,7 @@ import { ref, onMounted, onUnmounted, watch } from "vue";
 import { Chart as ChartJS } from "chart.js";
 import "@/utils/chartRegistry";
 import { chartSeriesColor } from "@makanmasak/shared/utils/chart-palette";
-import { BarChart3 } from "lucide-vue-next";
+import { BarChart3 } from "@lucide/vue";
 import { useI18n } from "@/i18n";
 
 const { t } = useI18n();

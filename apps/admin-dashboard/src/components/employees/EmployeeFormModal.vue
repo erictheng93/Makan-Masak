@@ -205,7 +205,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
-import { Eye, EyeOff } from "lucide-vue-next";
+import { Eye, EyeOff } from "@lucide/vue";
 import { useI18n } from "@/i18n";
 import { useCurrency } from "@/composables/useCurrency";
 import type { Employee, EmployeeFormData } from "@/types/employee";

@@ -148,7 +148,7 @@
 
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import { Gauge, RefreshCw } from "lucide-vue-next";
+import { Gauge, RefreshCw } from "@lucide/vue";
 import {
   subscriptionService,
   type MeterKey,

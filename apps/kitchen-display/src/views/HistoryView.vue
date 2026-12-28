@@ -89,7 +89,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
-import { Inbox } from "lucide-vue-next";
+import { Inbox } from "@lucide/vue";
 import { orderStatusBadge } from "@makanmasak/shared/utils/order-status";
 import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import PageHeading from "@/components/layout/PageHeading.vue";

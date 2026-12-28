@@ -18,7 +18,7 @@
 </template>
 
 <script setup lang="ts">
-import { ShieldX } from "lucide-vue-next";
+import { ShieldX } from "@lucide/vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "@/i18n";
 

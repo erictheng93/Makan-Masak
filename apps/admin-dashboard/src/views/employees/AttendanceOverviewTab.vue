@@ -165,7 +165,7 @@ import { useEmployeeList } from "@/composables/useEmployeeList";
 import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import ClockInOutPanel from "@/components/scheduling/ClockInOutPanel.vue";
 import { useDateFormatter } from "@/composables/useDateFormatter";
-import { Clock } from "lucide-vue-next";
+import { Clock } from "@lucide/vue";
 import type { EmployeeWithStatus } from "@/types/employee";
 import type { UserId } from "@/types/api-user";
 

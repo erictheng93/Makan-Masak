@@ -19,22 +19,22 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@hono/zod-validator": "^0.9.2",
+    "@hono/zod-validator": "^0.9.3",
     "@makanmasak/utils": "workspace:*",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
-    "hono": "^5.0.5",
+    "hono": "^5.0.6",
     "pinyin-pro": "^3.28.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261006.1",
+    "@cloudflare/workers-types": "^5.20261223.1",
     "@makanmasak/database": "workspace:*",
     "@makanmasak/shared-types": "workspace:*",
     "@types/node": "^25.0.5",
     "@typescript/native": "npm:typescript@^7.0.2",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vitest": "^5.1.2",
-    "wrangler": "^4.175.0"
+    "wrangler": "^4.177.0"
   }
 }

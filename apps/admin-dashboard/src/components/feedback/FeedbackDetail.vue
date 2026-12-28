@@ -254,7 +254,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed } from "vue";
-import { Paperclip, Pencil, Trash2 } from "lucide-vue-next";
+import { Paperclip, Pencil, Trash2 } from "@lucide/vue";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { priorityBadge, statusBadge } from "./badges";
 import { useI18n } from "@/i18n";

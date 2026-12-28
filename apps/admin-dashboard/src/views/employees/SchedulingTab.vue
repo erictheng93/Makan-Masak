@@ -221,12 +221,7 @@
 <script setup lang="ts">
 import { fetchAllPages } from "@/utils/fetchAllPages";
 import { ref, computed, onMounted, watch } from "vue";
-import {
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  Settings,
-} from "lucide-vue-next";
+import { CalendarDays, ChevronLeft, ChevronRight, Settings } from "@lucide/vue";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";

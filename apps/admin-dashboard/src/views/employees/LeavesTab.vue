@@ -254,7 +254,7 @@ import { schedulingService } from "@/services/schedulingService";
 import { toLocalDateStr } from "@/utils/dateUtils";
 import { fetchAllPages } from "@/utils/fetchAllPages";
 import { ref, computed, onMounted } from "vue";
-import { CalendarOff, Plus } from "lucide-vue-next";
+import { CalendarOff, Plus } from "@lucide/vue";
 import { useToast } from "vue-toastification";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useAuthStore } from "@/stores/auth";

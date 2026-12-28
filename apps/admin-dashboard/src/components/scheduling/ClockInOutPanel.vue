@@ -185,7 +185,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from "vue";
-import { CalendarOff, CheckCircle2, LogIn, LogOut } from "lucide-vue-next";
+import { CalendarOff, CheckCircle2, LogIn, LogOut } from "@lucide/vue";
 import { useToast } from "vue-toastification";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import {

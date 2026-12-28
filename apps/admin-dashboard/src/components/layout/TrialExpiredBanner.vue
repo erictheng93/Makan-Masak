@@ -36,7 +36,7 @@
 </template>
 
 <script setup lang="ts">
-import { X } from "lucide-vue-next";
+import { X } from "@lucide/vue";
 import { computed, ref } from "vue";
 import { useModuleAccess } from "@makanmasak/shared/composables/useModuleAccess";
 import { useI18n } from "@/i18n";

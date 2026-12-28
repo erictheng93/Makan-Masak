@@ -124,7 +124,7 @@ import { UserRole } from "@/types";
 import { extractApiErrorCode } from "@/utils/errorHandler";
 import { isRecord } from "@makanmasak/shared/utils/unknown";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
-import { Plus } from "lucide-vue-next";
+import { Plus } from "@lucide/vue";
 
 const route = useRoute();
 // One person's pages are child routes and bring their own heading and tabs.

@@ -60,7 +60,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { Package } from "lucide-vue-next";
+import { Package } from "@lucide/vue";
 import { useI18n } from "@/i18n";
 import { useCurrency } from "@/composables/useCurrency";
 

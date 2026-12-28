@@ -332,7 +332,7 @@
 import { computed, nextTick, onMounted, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import { useToast } from "vue-toastification";
-import { Check } from "lucide-vue-next";
+import { Check } from "@lucide/vue";
 import { useModuleAccess } from "@makanmasak/shared/composables/useModuleAccess";
 import { useI18n } from "@/i18n";
 import { api } from "@/services/api";

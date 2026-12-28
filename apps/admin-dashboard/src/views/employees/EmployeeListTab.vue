@@ -236,7 +236,7 @@ import { useEmployeeDisplay } from "@/composables/useEmployeeDisplay";
 import ListPagination from "@/components/common/ListPagination.vue";
 import type { Employee, EmployeeWithStatus } from "@/types/employee";
 import type { UserId } from "@/types/api-user";
-import { Search, Users } from "lucide-vue-next";
+import { Search, Users } from "@lucide/vue";
 import EmployeeRowActions from "@/components/employees/EmployeeRowActions.vue";
 import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";

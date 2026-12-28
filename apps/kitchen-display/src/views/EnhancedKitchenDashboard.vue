@@ -115,7 +115,7 @@ import { ref, computed, watch, onMounted, onUnmounted } from "vue";
 import { storeToRefs } from "pinia";
 import { useRouter } from "vue-router";
 import { useToast } from "vue-toastification";
-import { ClipboardList } from "lucide-vue-next";
+import { ClipboardList } from "@lucide/vue";
 import { RealtimeEventType } from "@makanmasak/shared-types";
 import type { RealtimeEvent } from "@makanmasak/shared-types";
 import { useAuthStore } from "@/stores/auth";
