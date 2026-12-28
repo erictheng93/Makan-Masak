@@ -1,4 +1,4 @@
-import { Miniflare } from "miniflare";
+import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -130,12 +130,14 @@ async function createFreshTestDatabase(input: {
   let lastErr: unknown;
   for (let attempt = 0; attempt < 3; attempt++) {
     const mf = new Miniflare({
-      modules: true,
-      script: "export default {};",
-      d1Databases: { DB: input.databaseId },
-      d1Persist: input.persistPath,
-      kvNamespaces: ["CACHE_KV", "TOKEN_BLACKLIST", "RATE_LIMIT_KV"],
-      r2Buckets: ["IMAGES_BUCKET", "BACKUP_STORAGE"],
+      ...convertV4MiniflareOptions({
+        modules: true,
+        script: "export default {};",
+        d1Databases: { DB: input.databaseId },
+        kvNamespaces: ["CACHE_KV", "TOKEN_BLACKLIST", "RATE_LIMIT_KV"],
+        r2Buckets: ["IMAGES_BUCKET", "BACKUP_STORAGE"],
+      }),
+      resourcePersistencePath: input.persistPath,
     });
     try {
       const bindings = await withDiagnosticTimeout(
@@ -295,7 +297,8 @@ async function ensureMigratedBaseline(): Promise<string> {
   const cacheRoot = path.join(os.tmpdir(), "makanmakan-real-d1-cache");
   fs.mkdirSync(cacheRoot, { recursive: true });
 
-  const cacheKey = migrationsHash();
+  // Miniflare 5 stores D1 under a subdirectory of the persistence root.
+  const cacheKey = `mf5-${migrationsHash()}`;
   const baselinePath = path.join(cacheRoot, cacheKey);
   const readyFile = readyFileFor(baselinePath);
   const lockPath = `${baselinePath}.lock`;

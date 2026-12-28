@@ -12,8 +12,7 @@
     },
     "./testing": {
       "types": "./dist/testing/index.d.ts",
-      "import": "./dist/testing/index.mjs",
-      "require": "./dist/testing/index.js"
+      "default": "./dist/testing/index.mjs"
     }
   },
   "scripts": {
@@ -42,8 +41,8 @@
     "@typescript/native": "npm:typescript@^7.0.2",
     "cross-env": "^10.1.0",
     "drizzle-kit": "^0.31.11",
-    "miniflare": "^4.20260730.0",
-    "tsup": "^8.0.0",
+    "miniflare": "^5.20261217.1",
+    "tsup": "^9.0.0",
     "tsx": "^4.0.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vitest": "^5.1.2"
