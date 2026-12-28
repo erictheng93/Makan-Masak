@@ -30,7 +30,7 @@
     "pinia": "^4.1.1",
     "sortablejs": "^1.15.7",
     "vue": "^3.5.48",
-    "vue-router": "^5.7.6",
+    "vue-router": "^5.7.7",
     "vue-toastification": "^2.0.0-rc.5"
   },
   "devDependencies": {
@@ -45,7 +45,7 @@
     "tailwindcss": "^3.4.0",
     "terser": "^5.51.3",
     "typescript": "^6.0.3",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2",
     "vue-tsc": "^3.0.6",
     "wrangler": "^4.175.0"

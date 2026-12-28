@@ -26,7 +26,7 @@
     "@types/cors": "^2.8.13",
     "@types/express": "^5.0.6",
     "@types/node": "^25.0.5",
-    "@types/ws": "^8.5.5",
+    "@types/ws": "^8.18.2",
     "@typescript/native": "npm:typescript@^7.0.2",
     "@vitest/coverage-v8": "^5.1.2",
     "tsx": "^4.21.0",
