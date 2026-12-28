@@ -106,8 +106,15 @@ const stats = {
 };
 
 // AppDialog teleports to <body>.
-const mountView = () =>
-  mount(GroupOrdersView, { global: { stubs: { teleport: true } } });
+const mountView = () => {
+  const wrapper = mount(GroupOrdersView, {
+    global: { stubs: { teleport: true } },
+  });
+  // jsdom matches the narrow-screen query but has no scrolling implementation.
+  wrapper.get<HTMLElement>({ ref: "detailsPanel" }).element.scrollIntoView =
+    vi.fn();
+  return wrapper;
+};
 
 const apiError = (code: string, status: number) => ({
   response: {
