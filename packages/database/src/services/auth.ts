@@ -1,10 +1,11 @@
 import * as bcrypt from "bcryptjs";
 import { and, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
-import type { JwtPayload } from "jsonwebtoken";
-import { JsonWebTokenError, sign, verify } from "jsonwebtoken";
+import jwt, { type JwtPayload } from "jsonwebtoken";
 import { restaurants, sessions, users } from "../schema";
 import { BaseService } from "./base";
+
+const { JsonWebTokenError, sign, verify } = jwt;
 
 export interface LoginData {
   username: string;

@@ -955,6 +955,7 @@ describe("SettingsView shop QR management", () => {
 
   it("does not show desktop notification controls on the QR Code tab", async () => {
     const wrapper = mount(SettingsView, {
+      attachTo: document.body,
       global: {
         stubs: settingsStubs,
       },
@@ -970,6 +971,7 @@ describe("SettingsView shop QR management", () => {
       );
 
     expect(desktopCheckbox?.isVisible()).toBe(false);
+    wrapper.unmount();
   });
 
   it("blocks enabling shop mode until at least one fulfillment method is enabled", async () => {

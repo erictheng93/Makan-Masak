@@ -138,8 +138,6 @@ const startCamera = async () => {
   cleanup();
   problem.value = null;
   await initializeCamera();
-  // The reader opens the camera itself: after a refusal it would only ask
-  // again and bury the reason under "scan failed".
   if (!problem.value) startScanning();
 };
 
@@ -165,18 +163,20 @@ const initializeCamera = async () => {
 
     stream.value = await navigator.mediaDevices.getUserMedia(constraints);
 
-    if (videoElement.value) {
-      videoElement.value.srcObject = stream.value;
-      await videoElement.value.play();
+    // The user can leave while the permission prompt is still open.
+    if (!videoElement.value) {
+      cleanup();
+      return;
     }
 
     // 檢查是否支援閃光燈
     const track = stream.value.getVideoTracks()[0];
-    const capabilities = track.getCapabilities();
+    const capabilities = track.getCapabilities?.() ?? {};
     flashSupported.value = "torch" in capabilities;
 
     scanStatus.value = t("qrScanView.instruction");
   } catch (err) {
+    cleanup();
     console.error("相機初始化失敗:", err);
     handleCameraError(err);
   } finally {
@@ -185,24 +185,20 @@ const initializeCamera = async () => {
 };
 
 const startScanning = () => {
-  if (!videoElement.value) return;
+  if (!videoElement.value || !stream.value) return;
 
   qrReader.value = new BrowserQRCodeReader();
 
   qrReader.value
-    .decodeFromVideoDevice(
-      null, // 使用預設相機
-      videoElement.value,
-      (result, error) => {
-        if (result) {
-          handleQRCodeDetected(result.getText());
-        }
+    .decodeFromStream(stream.value, videoElement.value, (result, error) => {
+      if (result) {
+        handleQRCodeDetected(result.getText());
+      }
 
-        if (error && !(error.name === "NotFoundException")) {
-          console.error("QR掃描錯誤:", error);
-        }
-      },
-    )
+      if (error && !(error.name === "NotFoundException")) {
+        console.error("QR掃描錯誤:", error);
+      }
+    })
     .catch((err) => {
       console.error("開始掃描失敗:", err);
       setError(t("toast.scanFailed"));
@@ -420,10 +416,12 @@ const handleRestaurantSelected = ({
 const cleanup = () => {
   if (qrReader.value) {
     qrReader.value.reset();
+    qrReader.value = undefined;
   }
 
   if (stream.value) {
     stream.value.getTracks().forEach((track) => track.stop());
+    stream.value = undefined;
   }
 };
 </script>

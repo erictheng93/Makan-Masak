@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import QRScanView from "@/views/QRScanView.vue";
 
 const reader = vi.hoisted(() => ({
-  decodeFromVideoDevice: vi.fn(async () => undefined),
+  decodeFromStream: vi.fn(async () => undefined),
   reset: vi.fn(),
 }));
 
@@ -31,8 +31,9 @@ vi.mock("@/components/ManualInputModal.vue", () => ({
 }));
 
 const getUserMedia = vi.fn();
+const stop = vi.fn();
 const stream = {
-  getTracks: () => [],
+  getTracks: () => [{ stop }],
   getVideoTracks: () => [{ getCapabilities: () => ({}) }],
 };
 
@@ -68,7 +69,7 @@ describe("QRScanView", () => {
     const problem = wrapper.get('[data-testid="camera-problem"]');
     expect(problem.text()).toContain(`qrScanView.camera.${reason}.title`);
     expect(problem.text()).toContain(`qrScanView.camera.${reason}.help`);
-    expect(reader.decodeFromVideoDevice).not.toHaveBeenCalled();
+    expect(reader.decodeFromStream).not.toHaveBeenCalled();
     expect(wrapper.find('[data-testid="scan-manual-input"]').exists()).toBe(
       true,
     );
@@ -83,7 +84,23 @@ describe("QRScanView", () => {
     await flushPromises();
 
     expect(getUserMedia).toHaveBeenCalledTimes(2);
-    expect(reader.decodeFromVideoDevice).toHaveBeenCalledOnce();
+    expect(reader.decodeFromStream).toHaveBeenCalledExactlyOnceWith(
+      stream,
+      wrapper.get("video").element,
+      expect.any(Function),
+    );
     expect(wrapper.find('[data-testid="camera-problem"]').exists()).toBe(false);
+    wrapper.unmount();
+    expect(reader.reset).toHaveBeenCalledOnce();
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it("releases the camera when permission arrives after leaving", async () => {
+    getUserMedia.mockResolvedValue(stream);
+    const wrapper = mount(QRScanView);
+    wrapper.unmount();
+    await flushPromises();
+    expect(reader.decodeFromStream).not.toHaveBeenCalled();
+    expect(stop).toHaveBeenCalledOnce();
   });
 });

@@ -194,13 +194,10 @@ them has a snapshot.
 
 ### Prerequisites
 
-- Node.js 22.19+ (`package.json` engines requires `>=22.19.0`). The floor is
-  set by the dependency graph, not by our code: `wrangler@4.177.0` requires
-  `>=22.19.0`, and with `engineStrict` on, pnpm refuses to install under
-  22.18. Because `pnpm run` reinstalls when `node_modules` is stale, that
-  surfaces as `ERR_PNPM_UNSUPPORTED_ENGINE` from `pnpm verify:push` before a
-  single check runs. After a dependency bump, recompute the floor from every
-  `engines` range in `pnpm-lock.yaml` rather than trusting this number.
+- Node.js `^24.15.0 || >=26.0.0`. ZXing requires Node 24 or later and
+  jsdom excludes Node 25 and Node 24 releases before 24.15. With
+  `engineStrict` on, pnpm checks this even when a script triggers a reinstall.
+  Recheck the engine ranges in `pnpm-lock.yaml` after dependency bumps.
 - pnpm 12 (required — repo pins `pnpm@12.31.0` via `packageManager`; engines floor is `>=8.0.0`, enforced by `engineStrict` in `pnpm-workspace.yaml`)
 
   **Every pnpm setting lives in `pnpm-workspace.yaml`.** pnpm 11 stopped reading
@@ -443,7 +440,7 @@ issue #202: the gate failed for want of memory, not for want of a passing test.
 
 **Keep `@types/node`, `jsdom` and `terser` on one version each.** These three are
 peer dependencies of vite/vitest, and pnpm keys an instance by its whole peer
-set — so a package declaring `@types/node: ^20` while the root declares `^25`
+set — so a package declaring `@types/node: ^20` while the root declares `^26`
 does not get a shared vitest, it gets a *second copy*. The repo carried 7 vitest
 and 5 vite instances that way. The root workspace runner (`pnpm exec vitest run`,
 which is what CI runs) loads every project's config through `Promise.all`, and
@@ -515,12 +512,12 @@ clears them if the count matters to you.
 ### TypeScript is installed twice, on purpose
 
 The `tsc` binary is TypeScript 7 (the Go-native compiler), but anything that
-`require("typescript")` gets the TypeScript 6 JS API, because 7.0 ships no API.
+`require("typescript")` gets the TypeScript 6 JS API for the tools listed below.
 Two layouts, and they are not interchangeable:
 
 | Packages | `typescript` | `@typescript/native` |
 | --- | --- | --- |
-| root, the Workers apps, and every package whose scripts run `tsc` | `npm:@typescript/typescript6@^6.0.2` | `npm:typescript@^7.0.2` |
+| root, the Workers apps, and every package whose scripts run `tsc` | `npm:@typescript/typescript6@^6.0.2` | `npm:typescript@^7.1.2` |
 | the four Vue apps and `packages/shared` (they run `vue-tsc`) | `^6.0.3` (plain TS 6) | not declared |
 
 - **Who uses TS 6:** typescript-eslint (peer `<6.1.0`), vue-tsc/Volar, and tsup's `dts`
