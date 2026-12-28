@@ -111,7 +111,7 @@ import BrandMark from "@makanmasak/shared/components/BrandMark.vue";
 import LanguageSwitcher from "@makanmasak/shared/components/LanguageSwitcher.vue";
 import ThemeToggle from "@makanmasak/shared/components/ThemeToggle.vue";
 import RestaurantSelector from "@/components/layout/RestaurantSelector.vue";
-import { Menu, Bell, CircleUser, ChevronRight, LogOut } from "lucide-vue-next";
+import { Menu, Bell, CircleUser, ChevronRight, LogOut } from "@lucide/vue";
 
 /** The service screen has the header but no sidebar to toggle. */
 defineProps<{ noSidebar?: boolean }>();

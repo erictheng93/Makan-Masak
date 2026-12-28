@@ -355,7 +355,7 @@
 <script setup lang="ts">
 import { computed, ref, reactive, onMounted } from "vue";
 import { useToast } from "vue-toastification";
-import { CreditCard, Plus, Search } from "lucide-vue-next";
+import { CreditCard, Plus, Search } from "@lucide/vue";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useI18n } from "@/i18n";

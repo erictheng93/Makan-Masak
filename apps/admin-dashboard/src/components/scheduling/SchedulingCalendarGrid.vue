@@ -179,7 +179,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useI18n } from "@/i18n";
-import { X, Plus } from "lucide-vue-next";
+import { X, Plus } from "@lucide/vue";
 import {
   chartSeriesColor,
   withAlpha,

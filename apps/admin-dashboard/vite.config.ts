@@ -142,7 +142,7 @@ export default defineConfig({
                 if (id.includes("node_modules/@heroicons/vue")) {
                   return "heroicons";
                 }
-                if (id.includes("node_modules/lucide-vue-next")) {
+                if (id.includes("node_modules/@lucide/vue")) {
                   return "lucide";
                 }
                 if (id.includes("node_modules/vue-toastification")) {

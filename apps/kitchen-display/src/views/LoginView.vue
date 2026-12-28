@@ -140,7 +140,7 @@ import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "vue-toastification";
 import BrandMark from "@makanmasak/shared/components/BrandMark.vue";
-import { User, Lock, Eye, EyeOff, AlertTriangle } from "lucide-vue-next";
+import { User, Lock, Eye, EyeOff, AlertTriangle } from "@lucide/vue";
 import { useAuthStore } from "@/stores/auth";
 import { useI18n } from "@/i18n";
 import { resolveKitchenLoginError } from "@/utils/login-error";

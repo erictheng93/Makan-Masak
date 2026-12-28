@@ -190,7 +190,7 @@ import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
 import { useLiveOrderRefresh } from "@/composables/useLiveOrderRefresh";
 import type { ChartData, TopMenuItem } from "@/types";
 import { useDateFormatter } from "@/composables/useDateFormatter";
-import { RefreshCw } from "lucide-vue-next";
+import { RefreshCw } from "@lucide/vue";
 
 import RevenueChart from "@/components/dashboard/RevenueChart.vue";
 import OrdersChart from "@/components/dashboard/OrdersChart.vue";

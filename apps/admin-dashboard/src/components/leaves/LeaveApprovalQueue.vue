@@ -26,7 +26,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { CheckCircle } from "lucide-vue-next";
+import { CheckCircle } from "@lucide/vue";
 import LeaveDecisionCard from "./LeaveDecisionCard.vue";
 import { useI18n } from "@/i18n";
 import { useLeaveConflict } from "@/composables/useLeaveConflict";

@@ -157,7 +157,7 @@
 import { toLocalDateStr } from "@/utils/dateUtils";
 import { ref, computed, watch } from "vue";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
-import { AlertTriangle } from "lucide-vue-next";
+import { AlertTriangle } from "@lucide/vue";
 import { useI18n } from "@/i18n";
 import type { LeaveType } from "@makanmasak/shared-types";
 

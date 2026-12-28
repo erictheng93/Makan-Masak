@@ -509,7 +509,7 @@ import {
   Pencil,
   Trash2,
   Armchair,
-} from "lucide-vue-next";
+} from "@lucide/vue";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import DeletedItemsModal from "@/components/common/DeletedItemsModal.vue";

@@ -18,7 +18,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "@/i18n";
-import { ShoppingCart, Settings2 } from "lucide-vue-next";
+import { ShoppingCart, Settings2 } from "@lucide/vue";
 
 const { t } = useI18n();
 

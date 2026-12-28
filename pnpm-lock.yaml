@@ -359,6 +359,9 @@ importers:
       '@heroicons/vue':
         specifier: ^2.0.0
         version: 2.2.0(vue@3.5.48(typescript@6.0.3))
+      '@lucide/vue':
+        specifier: ^1.96.0
+        version: 1.96.0(vue@3.5.48(typescript@6.0.3))
       '@makanmasak/ai-analytics':
         specifier: workspace:*
         version: link:../../packages/ai-analytics
@@ -389,9 +392,6 @@ importers:
       jspdf:
         specifier: ^4.2.1
         version: 4.2.1
-      lucide-vue-next:
-        specifier: ^0.344.0
-        version: 0.344.0(vue@3.5.48(typescript@6.0.3))
       papaparse:
         specifier: ^5.7.2
         version: 5.7.2
@@ -726,6 +726,9 @@ importers:
 
   apps/kitchen-display:
     dependencies:
+      '@lucide/vue':
+        specifier: ^1.96.0
+        version: 1.96.0(vue@3.5.48(typescript@6.0.3))
       '@makanmasak/auth-client':
         specifier: workspace:*
         version: link:../../packages/auth-client
@@ -742,14 +745,11 @@ importers:
         specifier: ^15.1.0
         version: 15.1.0(vue@3.5.48(typescript@6.0.3))
       '@vueuse/integrations':
-        specifier: ^10.7.0
-        version: 10.11.1(axios@1.23.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))(qrcode@1.5.4)(sortablejs@1.15.7)(vue@3.5.48(typescript@6.0.3))
+        specifier: ^15.1.0
+        version: 15.1.0(axios@1.23.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))(qrcode@1.5.4)(sortablejs@1.15.7)(vue@3.5.48(typescript@6.0.3))
       howler:
         specifier: ^2.2.4
         version: 2.2.4
-      lucide-vue-next:
-        specifier: ^0.344.0
-        version: 0.344.0(vue@3.5.48(typescript@6.0.3))
       pinia:
         specifier: ^4.1.1
         version: 4.1.1(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.5.48(typescript@6.0.3))
@@ -2812,6 +2812,11 @@ packages:
   '@kurkle/color@0.3.4':
     resolution: {integrity: sha512-M5UknZPHRu3DEDWoipU6sE8PdkZ6Z/S+v4dD+Ke8IaNlpdSQah50lz1KtcFBa2vsdOnwbbnxJwVM4wty6udA5w==}
 
+  '@lucide/vue@1.96.0':
+    resolution: {integrity: sha512-d7vCKQX8XcYbZHMWEn26w2hkc4uWuqKypY7ig8lt7TSixmMhM0itGukE7M7MM00Jq6ImmwsZozTzpAPRy7vjYg==}
+    peerDependencies:
+      vue: ^3.5.48
+
   '@mapbox/jsonlint-lines-primitives@2.0.3':
     resolution: {integrity: sha512-0SElaV0uMxEnxzBhhX9WTuPyUeMsAN/SS0i16tjuba4/mio63MG9khjC1a0JAiPGXAwvwm4UfHJURCN7nyudQg==}
     engines: {node: '>= 22'}
@@ -3702,9 +3707,6 @@ packages:
   '@types/trusted-types@2.0.7':
     resolution: {integrity: sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==}
 
-  '@types/web-bluetooth@0.0.20':
-    resolution: {integrity: sha512-g9gZnnXVq7gM7v3tJCWV/qw7w+KeOlSHAhgF9RytFyifW6AF61hdT2ucrYhPq9hLs5JIryeupHV3qGk95dH9ow==}
-
   '@types/web-bluetooth@0.0.22':
     resolution: {integrity: sha512-4O7kU0Ut0irZvFyk3EvgDrzFYBQI80Puhkb65I7eV6WTZX4iOo5zoDrEfjDBRB7x5Stz31csoHO4hAjSiRTALw==}
 
@@ -4031,30 +4033,29 @@ packages:
   '@vue/test-utils@2.4.6':
     resolution: {integrity: sha512-FMxEjOpYNYiFe0GkaHsnJPXFHxQ6m4t8vI/ElPGpMWxZKpmRvQ33OIrvRXemy6yha03RxhOlQuy+gZMC3CQSow==}
 
-  '@vueuse/core@10.11.1':
-    resolution: {integrity: sha512-guoy26JQktXPcz+0n3GukWIy/JDNKti9v6VEMu6kV2sYBsWuGiTU8OWdg+ADfUbHg3/3DlqySDe7JmdHrktiww==}
-
   '@vueuse/core@15.1.0':
     resolution: {integrity: sha512-OuZ5ecLw/sikX0HFjlJM/p/PkfL0567Ntfov9G0jYlw92QqZpPVikZOoB1Mpe4unZ+7E/QQ+uFpEgAjj2FYRbw==}
     engines: {node: '>=22'}
     peerDependencies:
       vue: ^3.5.48
 
-  '@vueuse/integrations@10.11.1':
-    resolution: {integrity: sha512-Y5hCGBguN+vuVYTZmdd/IMXLOdfS60zAmDmFYc4BKBcMUPZH1n4tdyDECCPjXm0bNT3ZRUy1xzTLGaUje8Xyaw==}
+  '@vueuse/integrations@15.1.0':
+    resolution: {integrity: sha512-wkWMVNeK8kpLzX1piF5Oo5RUEiCsPj6eAQINrlP0OUp1vWF1mFsaTKH9qK7/qiWZDfkZfkLREDeTVutcJsR2aQ==}
+    engines: {node: '>=22'}
     peerDependencies:
       async-validator: ^4
       axios: ^1.23.0
-      change-case: ^4
-      drauu: ^0.3
-      focus-trap: ^7
-      fuse.js: ^6
+      change-case: ^5
+      drauu: ^1 || ^0.4
+      focus-trap: ^7 || ^8
+      fuse.js: ^7
       idb-keyval: ^6
-      jwt-decode: ^3
+      jwt-decode: ^4
       nprogress: ^0.2
       qrcode: ^1.5
       sortablejs: ^1
-      universal-cookie: ^6
+      universal-cookie: ^7 || ^8
+      vue: ^3.5.48
     peerDependenciesMeta:
       async-validator:
         optional: true
@@ -4081,15 +4082,9 @@ packages:
       universal-cookie:
         optional: true
 
-  '@vueuse/metadata@10.11.1':
-    resolution: {integrity: sha512-IGa5FXd003Ug1qAZmyE8wF3sJ81xGLSqTqtQ6jaVfkeZ4i5kS2mwQF61yhVqojRnenVew5PldLyRgvdl4YYuSw==}
-
   '@vueuse/metadata@15.1.0':
     resolution: {integrity: sha512-yHKFelRTdQdp7vdjXXEw68Wh9v8OgyxWm1v1aHbGM6Z4qbqHhB6QgB8MTNB76pZYh22wPeALCdr8qjShlxPBHA==}
     engines: {node: '>=22'}
-
-  '@vueuse/shared@10.11.1':
-    resolution: {integrity: sha512-LHpC8711VFZlDaYUXEBbFBCQ7GS3dVU9mjOhhMhXP6txTV4EhYQg/KGnQuvt/sPAtoUKq7VVUnL6mVtFoL42sA==}
 
   '@vueuse/shared@15.1.0':
     resolution: {integrity: sha512-JAbQLO+vOULt8MPR4oRbvstBuztTTMIX4LOfCGeBvp9JSgj5OppZDing3gKDrmlyUQvYYFSPIX4dxkfJgdsxWQ==}
@@ -5983,12 +5978,6 @@ packages:
 
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
-
-  lucide-vue-next@0.344.0:
-    resolution: {integrity: sha512-YvexWTTzcRScmOKUvbQvexDmIK63x6NT8lV3Cot9TShQyy3PpFxfx5i2wZNhaZfV8bKqTMRXgCs372rnrtPYKQ==}
-    deprecated: Package deprecated. Please use @lucide/vue instead.
-    peerDependencies:
-      vue: ^3.5.48
 
   magic-string@0.30.21:
     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
@@ -9604,6 +9593,10 @@ snapshots:
 
   '@kurkle/color@0.3.4': {}
 
+  '@lucide/vue@1.96.0(vue@3.5.48(typescript@6.0.3))':
+    dependencies:
+      vue: 3.5.48(typescript@6.0.3)
+
   '@mapbox/jsonlint-lines-primitives@2.0.3': {}
 
   '@mapbox/point-geometry@1.1.0': {}
@@ -10346,8 +10339,6 @@ snapshots:
 
   '@types/trusted-types@2.0.7': {}
 
-  '@types/web-bluetooth@0.0.20': {}
-
   '@types/web-bluetooth@0.0.22': {}
 
   '@types/ws@8.18.2':
@@ -10713,16 +10704,6 @@ snapshots:
       js-beautify: 1.15.4
       vue-component-type-helpers: 2.2.12
 
-  '@vueuse/core@10.11.1(vue@3.5.48(typescript@6.0.3))':
-    dependencies:
-      '@types/web-bluetooth': 0.0.20
-      '@vueuse/metadata': 10.11.1
-      '@vueuse/shared': 10.11.1(vue@3.5.48(typescript@6.0.3))
-      vue-demi: 0.14.10(vue@3.5.48(typescript@6.0.3))
-    transitivePeerDependencies:
-      - '@vue/composition-api'
-      - vue
-
   '@vueuse/core@15.1.0(vue@3.5.48(typescript@6.0.3))':
     dependencies:
       '@types/web-bluetooth': 0.0.22
@@ -10730,29 +10711,17 @@ snapshots:
       '@vueuse/shared': 15.1.0(vue@3.5.48(typescript@6.0.3))
       vue: 3.5.48(typescript@6.0.3)
 
-  '@vueuse/integrations@10.11.1(axios@1.23.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))(qrcode@1.5.4)(sortablejs@1.15.7)(vue@3.5.48(typescript@6.0.3))':
+  '@vueuse/integrations@15.1.0(axios@1.23.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))(qrcode@1.5.4)(sortablejs@1.15.7)(vue@3.5.48(typescript@6.0.3))':
     dependencies:
-      '@vueuse/core': 10.11.1(vue@3.5.48(typescript@6.0.3))
-      '@vueuse/shared': 10.11.1(vue@3.5.48(typescript@6.0.3))
-      vue-demi: 0.14.10(vue@3.5.48(typescript@6.0.3))
+      '@vueuse/core': 15.1.0(vue@3.5.48(typescript@6.0.3))
+      '@vueuse/shared': 15.1.0(vue@3.5.48(typescript@6.0.3))
+      vue: 3.5.48(typescript@6.0.3)
     optionalDependencies:
       axios: 1.23.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
       qrcode: 1.5.4
       sortablejs: 1.15.7
-    transitivePeerDependencies:
-      - '@vue/composition-api'
-      - vue
-
-  '@vueuse/metadata@10.11.1': {}
 
   '@vueuse/metadata@15.1.0': {}
-
-  '@vueuse/shared@10.11.1(vue@3.5.48(typescript@6.0.3))':
-    dependencies:
-      vue-demi: 0.14.10(vue@3.5.48(typescript@6.0.3))
-    transitivePeerDependencies:
-      - '@vue/composition-api'
-      - vue
 
   '@vueuse/shared@15.1.0(vue@3.5.48(typescript@6.0.3))':
     dependencies:
@@ -12797,10 +12766,6 @@ snapshots:
   lru-cache@5.1.1:
     dependencies:
       yallist: 3.1.1
-
-  lucide-vue-next@0.344.0(vue@3.5.48(typescript@6.0.3)):
-    dependencies:
-      vue: 3.5.48(typescript@6.0.3)
 
   magic-string@0.30.21:
     dependencies:

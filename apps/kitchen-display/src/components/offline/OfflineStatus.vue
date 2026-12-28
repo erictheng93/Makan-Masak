@@ -13,7 +13,7 @@
 
 <script setup lang="ts">
 import { computed, watch, onMounted, onUnmounted } from "vue";
-import { WifiOff } from "lucide-vue-next";
+import { WifiOff } from "@lucide/vue";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";

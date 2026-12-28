@@ -121,7 +121,7 @@
 
 <script setup lang="ts">
 import { ref, reactive } from "vue";
-import { Pencil, Trash2 } from "lucide-vue-next";
+import { Pencil, Trash2 } from "@lucide/vue";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import { chartSeriesColor } from "@makanmasak/shared/utils/chart-palette";
 import ShiftColorField from "./ShiftColorField.vue";

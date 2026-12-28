@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@heroicons/vue": "^2.0.0",
+    "@lucide/vue": "^1.96.0",
     "@makanmasak/ai-analytics": "workspace:*",
     "@makanmasak/auth-client": "workspace:*",
     "@makanmasak/i18n": "workspace:*",
@@ -30,7 +31,6 @@
     "chart.js": "^4.5.0",
     "date-fns": "^4.4.0",
     "jspdf": "^4.2.1",
-    "lucide-vue-next": "^0.344.0",
     "papaparse": "^5.7.2",
     "pinia": "^4.1.1",
     "qrcode": "^1.5.4",

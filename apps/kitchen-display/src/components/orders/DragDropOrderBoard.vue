@@ -67,7 +67,7 @@ import { computed, ref, onMounted, nextTick } from "vue";
 import { useSortable } from "@vueuse/integrations/useSortable";
 import type { MoveEvent, SortableEvent } from "sortablejs";
 import { useToast } from "vue-toastification";
-import { Clock, Flame, CheckCircle } from "lucide-vue-next";
+import { Clock, Flame, CheckCircle } from "@lucide/vue";
 import { useI18n } from "@/i18n";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 

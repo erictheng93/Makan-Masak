@@ -80,7 +80,7 @@ import { useI18n } from "@/i18n";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import type { Employee, LeaveBalance, LeaveRequest } from "@/types/employee";
 import type { EmployeeSchedule } from "@/types/scheduling";
-import { Activity } from "lucide-vue-next";
+import { Activity } from "@lucide/vue";
 import { leaveStatusBadge } from "@/components/leaves/leaveStatus";
 import {
   scheduleStatusBadge,

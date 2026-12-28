@@ -67,7 +67,7 @@ import { useRoute } from "vue-router";
 import { useI18n } from "@/i18n";
 import { useEmployeeData } from "@/composables/useEmployeeData";
 import { useEmployeeDisplay } from "@/composables/useEmployeeDisplay";
-import { ChevronLeft } from "lucide-vue-next";
+import { ChevronLeft } from "@lucide/vue";
 
 const route = useRoute();
 const { t } = useI18n();

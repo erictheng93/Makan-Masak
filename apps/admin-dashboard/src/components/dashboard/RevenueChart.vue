@@ -25,7 +25,7 @@ import {
   chartSeriesColor,
   chartSeriesColorAlpha,
 } from "@makanmasak/shared/utils/chart-palette";
-import { BarChart3 } from "lucide-vue-next";
+import { BarChart3 } from "@lucide/vue";
 import { useI18n } from "@/i18n";
 import { useCurrency } from "@/composables/useCurrency";
 

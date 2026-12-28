@@ -375,7 +375,7 @@
 import { ref, reactive, onBeforeUnmount, onMounted, computed } from "vue";
 import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
 import { notifySeatingChanged } from "./seatingEvents";
-import { Plus, Calendar, Search, X } from "lucide-vue-next";
+import { Plus, Calendar, Search, X } from "@lucide/vue";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import ListPagination from "@/components/common/ListPagination.vue";

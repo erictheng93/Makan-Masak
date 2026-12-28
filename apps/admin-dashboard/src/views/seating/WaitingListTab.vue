@@ -396,7 +396,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, onUnmounted, computed } from "vue";
-import { Plus, Bell, Users, Search, RefreshCw, X } from "lucide-vue-next";
+import { Plus, Bell, Users, Search, RefreshCw, X } from "@lucide/vue";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import ListPagination from "@/components/common/ListPagination.vue";

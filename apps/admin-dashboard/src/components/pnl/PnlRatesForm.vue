@@ -139,7 +139,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
-import { Check } from "lucide-vue-next";
+import { Check } from "@lucide/vue";
 import { useToast } from "vue-toastification";
 import { useI18n } from "@/i18n";
 import {

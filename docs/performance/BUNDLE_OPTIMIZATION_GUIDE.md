@@ -40,14 +40,14 @@ This guide documents the bundle size optimization strategies implemented in Maka
 ```typescript
 manualChunks: (id) => {
   // Vue core ecosystem (shared across all pages)
-  if (id.includes("vue/") || id.includes("@vue/")) return "vue-core";
+  if (id.includes("node_modules/vue/") || id.includes("@vue/")) return "vue-core";
   if (id.includes("vue-router/")) return "vue-router";
   if (id.includes("pinia/")) return "pinia";
 
   // UI libraries (used in many components)
   if (id.includes("@headlessui/vue")) return "headlessui";
   if (id.includes("@heroicons/vue")) return "heroicons";
-  if (id.includes("lucide-vue-next")) return "lucide";
+  if (id.includes("@lucide/vue")) return "lucide";
   if (id.includes("vue-toastification")) return "toastification";
 
   // Heavy charting libraries (lazy load)

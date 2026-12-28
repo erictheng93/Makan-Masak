@@ -18,7 +18,7 @@
 </template>
 
 <script setup lang="ts">
-import { SearchX } from "lucide-vue-next";
+import { SearchX } from "@lucide/vue";
 import { useI18n } from "@/i18n";
 
 const { t } = useI18n();

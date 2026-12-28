@@ -203,7 +203,7 @@ import {
   parseShopSlug,
 } from "@/utils/loginShop";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
-import { Eye, EyeOff, Check, Circle } from "lucide-vue-next";
+import { Eye, EyeOff, Check, Circle } from "@lucide/vue";
 import AuthShell from "@/components/auth/AuthShell.vue";
 
 const { t } = useI18n();

@@ -66,7 +66,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from "vue";
-import { CalendarX } from "lucide-vue-next";
+import { CalendarX } from "@lucide/vue";
 import { LEAVE_STATUSES as STATUSES } from "@makanmasak/shared-types";
 import { useI18n } from "@/i18n";
 import { useDateFormatter } from "@/composables/useDateFormatter";

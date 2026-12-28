@@ -383,7 +383,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
-import { Star, Store } from "lucide-vue-next";
+import { Star, Store } from "@lucide/vue";
 import ListPagination from "@/components/common/ListPagination.vue";
 import { useToast } from "vue-toastification";
 import { useI18n } from "@/i18n";

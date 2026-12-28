@@ -118,7 +118,7 @@ import { useRouter } from "vue-router";
 import { useI18n } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
 import { api, unwrapApiList } from "@/services/api";
-import { Search, Store } from "lucide-vue-next";
+import { Search, Store } from "@lucide/vue";
 import LoadError from "@makanmasak/shared/components/LoadError.vue";
 
 interface RestaurantItem {

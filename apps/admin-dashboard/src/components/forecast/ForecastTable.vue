@@ -78,7 +78,7 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowDown, ArrowRight, ArrowUp } from "lucide-vue-next";
+import { ArrowDown, ArrowRight, ArrowUp } from "@lucide/vue";
 import { useIsCompactViewport } from "@/composables/useIsCompactViewport";
 import { confidenceColor } from "./confidenceColor";
 import { useI18n } from "@/i18n";

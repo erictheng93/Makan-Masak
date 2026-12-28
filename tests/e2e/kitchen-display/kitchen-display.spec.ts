@@ -272,6 +272,24 @@ test("chef can complete the core kitchen display order flow", async ({
   );
 });
 
+test("dragging a kitchen ticket advances the order one column at a time", async ({
+  page,
+}) => {
+  const api = await mockKitchenApi(page);
+  await installKitchenSession(page);
+  await page.goto(`/kitchen/${RESTAURANT_ID}`);
+
+  const ticket = page.getByTestId("kitchen-order-card-7001");
+  const preparing = page.locator('.order-list[data-status="preparing"]');
+  const ready = page.locator('.order-list[data-status="ready"]');
+  await expect(preparing.locator("svg")).toBeVisible();
+  await ticket.dragTo(preparing, { steps: 20 });
+  await expect(page.getByTestId("kitchen-item-ready-7001-8101")).toBeVisible();
+  await ticket.dragTo(ready, { steps: 20 });
+  await expect(ready).toContainText("Completed");
+  expect(api.updates).toEqual(["preparing", "ready"]);
+});
+
 test("non-chef sessions are denied access to protected kitchen routes", async ({
   page,
 }) => {

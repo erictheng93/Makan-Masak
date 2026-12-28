@@ -53,7 +53,7 @@ import { useRouter } from "vue-router";
 import { useI18n } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
 import { api, unwrapApiList } from "@/services/api";
-import { Store, ChevronDown } from "lucide-vue-next";
+import { Store, ChevronDown } from "@lucide/vue";
 
 interface RestaurantItem {
   id: number | string;

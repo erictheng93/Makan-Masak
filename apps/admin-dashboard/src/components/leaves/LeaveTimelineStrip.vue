@@ -42,7 +42,7 @@
 <script setup lang="ts">
 import { toLocalDateStr } from "@/utils/dateUtils";
 import { computed } from "vue";
-import { AlertTriangle } from "lucide-vue-next";
+import { AlertTriangle } from "@lucide/vue";
 import { useI18n } from "@/i18n";
 import type { LeaveRequest } from "@/services/leavesService";
 

@@ -97,7 +97,7 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
-import { Eye, EyeOff } from "lucide-vue-next";
+import { Eye, EyeOff } from "@lucide/vue";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
 import { api } from "@/services/api";

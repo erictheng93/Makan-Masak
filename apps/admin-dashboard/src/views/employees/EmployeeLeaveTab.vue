@@ -121,7 +121,7 @@
 import { useI18n } from "@/i18n";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import type { Employee, LeaveBalance, LeaveRequest } from "@/types/employee";
-import { CalendarOff } from "lucide-vue-next";
+import { CalendarOff } from "@lucide/vue";
 import { leaveStatusBadge } from "@/components/leaves/leaveStatus";
 import LoadError from "@makanmasak/shared/components/LoadError.vue";
 

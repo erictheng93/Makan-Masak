@@ -48,7 +48,7 @@
 import { useI18n } from "@/i18n";
 import { useCurrency } from "@/composables/useCurrency";
 import { useDateFormatter } from "@/composables/useDateFormatter";
-import { ShoppingCart } from "lucide-vue-next";
+import { ShoppingCart } from "@lucide/vue";
 import { orderStatusBadge } from "@makanmasak/shared/utils/order-status";
 import type { OrderStatus } from "@/types";
 import { recentOrderStatusLabel } from "@/utils/recentOrderStatusLabel";

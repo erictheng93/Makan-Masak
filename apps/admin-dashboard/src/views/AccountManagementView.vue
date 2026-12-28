@@ -2,7 +2,7 @@
 import { ref, reactive, computed, onMounted, nextTick } from "vue";
 import { useI18n } from "@/i18n";
 import { useToast } from "vue-toastification";
-import { KeyRound, Users } from "lucide-vue-next";
+import { KeyRound, Users } from "@lucide/vue";
 import { api, unwrapApiList } from "@/services/api";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import type { Restaurant, PlatformUser, AdminTier } from "@/types";

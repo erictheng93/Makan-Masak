@@ -292,7 +292,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, useId, watch } from "vue";
-import { Megaphone } from "lucide-vue-next";
+import { Megaphone } from "@lucide/vue";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import ListPagination from "@/components/common/ListPagination.vue";

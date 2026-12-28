@@ -90,7 +90,7 @@ import { useI18n } from "@/i18n";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import type { Employee } from "@/types/employee";
 import type { EmployeeSchedule } from "@/types/scheduling";
-import { Calendar } from "lucide-vue-next";
+import { Calendar } from "@lucide/vue";
 import {
   scheduleStatusBadge,
   scheduleStatusText,

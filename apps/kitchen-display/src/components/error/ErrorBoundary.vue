@@ -131,7 +131,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, onErrorCaptured } from "vue";
-import { AlertTriangle, RefreshCw, Bug } from "lucide-vue-next";
+import { AlertTriangle, RefreshCw, Bug } from "@lucide/vue";
 import { useToast } from "vue-toastification";
 import { useI18n } from "@/i18n";
 import { errorReportingService } from "@/services/errorReportingService";

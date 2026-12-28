@@ -23,7 +23,7 @@
 </template>
 
 <script setup lang="ts">
-import { AlertTriangle } from "lucide-vue-next";
+import { AlertTriangle } from "@lucide/vue";
 import { useI18n } from "@/i18n";
 
 defineProps<{

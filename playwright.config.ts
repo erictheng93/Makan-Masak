@@ -12,8 +12,7 @@ export default defineConfig({
   // where a GitHub Actions runner has ~7 GB RAM and each worker is a browser.
   //
   // It is no longer a runtime tuning knob for the root `testDir`: `chromium`
-  // collects 3 tests (ci-smoke/preview.spec.ts plus the two kitchen-display
-  // specs) and finishes in seconds. The projects this value actually bounds
+  // runs the preview and kitchen-display specs in seconds. The projects it bounds
   // are `smoke` (111 tests) and `admin-real` (42). The figure it used to cite
   // — 158 tests, ~8 min per browser, 4 simultaneous Firefox processes going
   // OOM — described the tests/e2e/journeys and tests/e2e/specs suites deleted
@@ -40,14 +39,14 @@ export default defineConfig({
 
   projects: [
     // Everything under tests/e2e that is not claimed by a directory-scoped
-    // project below: today that is ci-smoke/preview.spec.ts and the two
+    // project below: today that is ci-smoke/preview.spec.ts and the
     // kitchen-display specs.
     //
     // One browser, deliberately. This used to be six — firefox, webkit,
     // Mobile Chrome, Mobile Safari and Tablet sat alongside it with the same
     // testDir and the same testIgnore, so after b936600f deleted
     // tests/e2e/journeys and tests/e2e/specs all six collected the identical
-    // 3 tests and cross-browser coverage of the customer flows they were
+    // tests and cross-browser coverage of the customer flows they were
     // written for no longer existed to run (#356). Six copies of the same
     // signal read like a browser matrix without being one, so the other five
     // are gone.

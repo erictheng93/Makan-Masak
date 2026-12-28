@@ -100,7 +100,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from "vue";
-import { Search, SlidersHorizontal } from "lucide-vue-next";
+import { Search, SlidersHorizontal } from "@lucide/vue";
 import { useI18n } from "@/i18n";
 import { useOrderManagementStore } from "@/stores/orderManagement";
 import type { OrderFilter } from "@/stores/orderManagement";

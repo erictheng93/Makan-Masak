@@ -114,7 +114,7 @@ import {
   CheckCircle,
   XCircle,
   Info,
-} from "lucide-vue-next";
+} from "@lucide/vue";
 import { createAlertPresenter } from "@/utils/alertPresentation";
 
 // ========================================

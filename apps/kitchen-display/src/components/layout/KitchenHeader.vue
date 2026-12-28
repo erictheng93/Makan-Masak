@@ -131,7 +131,7 @@ import {
   LogOut,
   Volume2,
   VolumeX,
-} from "lucide-vue-next";
+} from "@lucide/vue";
 import BrandMark from "@makanmasak/shared/components/BrandMark.vue";
 import LanguageSwitcher from "@makanmasak/shared/components/LanguageSwitcher.vue";
 import ThemeToggle from "@makanmasak/shared/components/ThemeToggle.vue";
