@@ -164,4 +164,24 @@ describe("raiseOverdueOrderAlerts", () => {
       "new",
     ]);
   });
+
+  it("retries the scan through a transient D1 error", async () => {
+    const db = createDb();
+    await seed(db, [
+      { id: "o1", status: ORDER_STATUS.PREPARING, minutesAgo: 35 },
+    ]);
+    const raise = vi.fn().mockResolvedValue(undefined);
+    vi.spyOn(db, "select").mockImplementationOnce(() => {
+      throw new Error("Failed query: select ...", {
+        cause: new Error("D1_ERROR: internal error; reference = x"),
+      });
+    });
+    vi.spyOn(Math, "random").mockReturnValue(0);
+
+    const result = await run(db, raise);
+    vi.restoreAllMocks();
+
+    expect(result.raised).toBe(1);
+    expect(raise).toHaveBeenCalledOnce();
+  });
 });

@@ -174,4 +174,27 @@ describe("releaseStaleMarketCheckoutVoucherReservations", () => {
     });
     expect(voucherService.releaseReservation).toHaveBeenCalledTimes(2);
   });
+
+  it("retries the scan through a transient D1 error", async () => {
+    const { db, voucherService, run } = await setup([
+      {
+        id: "stale",
+        paymentStatus: "pending",
+        hoursAgo: 25,
+        appliedVoucher: voucher("reserved"),
+      },
+    ]);
+    vi.spyOn(db, "select").mockImplementationOnce(() => {
+      throw new Error("Failed query: select ...", {
+        cause: new Error("D1_ERROR: internal error; reference = x"),
+      });
+    });
+    vi.spyOn(Math, "random").mockReturnValue(0);
+
+    const result = await run();
+    vi.restoreAllMocks();
+
+    expect(result).toMatchObject({ released: 1, errors: [] });
+    expect(voucherService.releaseReservation).toHaveBeenCalledOnce();
+  });
 });

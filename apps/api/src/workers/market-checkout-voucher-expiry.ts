@@ -21,6 +21,7 @@ import {
   readAppliedMarketCheckoutVoucher,
 } from "../features/market-checkouts/services/MarketCheckoutVoucherService";
 import type { Env } from "../types/env";
+import { withD1Retry } from "../utils/d1-retry";
 
 // Well past the 4h KV session TTL, so no cached copy still says "reserved".
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
@@ -52,23 +53,28 @@ export async function releaseStaleMarketCheckoutVoucherReservations(
     options.voucherService ?? new MarketCheckoutVoucherService(env);
   const nowMs = options.nowMs ?? Date.now();
 
-  const rows = await db
-    .select({
-      id: marketCheckoutSessions.id,
-      appliedVoucher: marketCheckoutSessions.appliedVoucher,
-      updatedAt: marketCheckoutSessions.updatedAt,
-    })
-    .from(marketCheckoutSessions)
-    .where(
-      and(
-        isNotNull(marketCheckoutSessions.appliedVoucher),
-        inArray(marketCheckoutSessions.paymentStatus, UNPAID_STATUSES),
-        lt(marketCheckoutSessions.updatedAt, new Date(nowMs - STALE_AFTER_MS)),
-      ),
-    )
-    .orderBy(asc(marketCheckoutSessions.updatedAt))
-    .limit(options.limit ?? DEFAULT_BATCH_LIMIT)
-    .all();
+  const rows = await withD1Retry(() =>
+    db
+      .select({
+        id: marketCheckoutSessions.id,
+        appliedVoucher: marketCheckoutSessions.appliedVoucher,
+        updatedAt: marketCheckoutSessions.updatedAt,
+      })
+      .from(marketCheckoutSessions)
+      .where(
+        and(
+          isNotNull(marketCheckoutSessions.appliedVoucher),
+          inArray(marketCheckoutSessions.paymentStatus, UNPAID_STATUSES),
+          lt(
+            marketCheckoutSessions.updatedAt,
+            new Date(nowMs - STALE_AFTER_MS),
+          ),
+        ),
+      )
+      .orderBy(asc(marketCheckoutSessions.updatedAt))
+      .limit(options.limit ?? DEFAULT_BATCH_LIMIT)
+      .all(),
+  );
 
   let released = 0;
   const errors: string[] = [];

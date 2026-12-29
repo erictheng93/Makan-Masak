@@ -16,6 +16,14 @@ describe("isRetryableD1Error", () => {
     );
   });
 
+  it("recognises the bare platform error that failed the 2026-12-28 tick", () => {
+    expect(
+      isRetryableD1Error(
+        drizzleFailure("internal error; reference = e_fPYqxG_8ac70170d0ce40fd"),
+      ),
+    ).toBe(true);
+  });
+
   it("does not treat a schema error as transient", () => {
     expect(isRetryableD1Error(drizzleFailure("no such column: x"))).toBe(false);
   });
@@ -42,6 +50,21 @@ describe("withD1Retry", () => {
       error,
     );
     expect(operation).toHaveBeenCalledOnce();
+  });
+
+  it("by default can wait out a blip of a few seconds", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    const sleep = vi.fn().mockResolvedValue(undefined);
+    const operation = vi
+      .fn()
+      .mockRejectedValue(drizzleFailure("internal error; reference = x"));
+
+    await expect(withD1Retry(operation, { sleep })).rejects.toThrow();
+    vi.restoreAllMocks();
+
+    const waitedMs = sleep.mock.calls.reduce((sum, [ms]) => sum + ms, 0);
+    // The 2026-12-28 blip outlasted 850ms of queries.
+    expect(waitedMs).toBeGreaterThan(2000);
   });
 
   it("gives up after the retry budget so a real outage still alerts", async () => {
