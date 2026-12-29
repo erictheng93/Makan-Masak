@@ -258,3 +258,6 @@ docs/security/*-audit-*.md
 
 # macOS Finder/iCloud conflict copies ("name 2.ext")
 * 2.*
+
+# Python
+__pycache__/
