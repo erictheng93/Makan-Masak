@@ -1,9 +1,12 @@
+import { isTransientD1Error } from "@makanmasak/utils";
+
 /**
  * Retry for transient D1 failures.
  *
- * The messages are the ones Cloudflare lists as retryable
- * (developers.cloudflare.com/d1/best-practices/retry-queries). D1 already
- * retries read-only queries twice on its own, so this is the layer above that,
+ * Which messages count as transient lives in `isTransientD1Error`, shared with
+ * the local-dev read retry: this file used to keep its own list, and it missed
+ * the bare "internal error; reference = ..." D1 returns on a platform blip. D1
+ * already retries read-only queries twice, so this is the layer above that,
  * for unattended paths where one blip would otherwise page a human.
  *
  * Only wrap idempotent work. A retry after "Network connection lost" may run a
@@ -11,19 +14,11 @@
  * must not go through here.
  */
 
-const RETRYABLE_D1_MESSAGES = [
-  "Network connection lost",
-  "storage caused object to be reset",
-  "reset because its code was updated",
-];
-
 /** Walks `cause`: Drizzle wraps the D1 error as "Failed query: ...". */
 export function isRetryableD1Error(error: unknown): boolean {
   let current: unknown = error;
   for (let depth = 0; current != null && depth < 5; depth++) {
-    const message =
-      current instanceof Error ? current.message : String(current);
-    if (RETRYABLE_D1_MESSAGES.some((m) => message.includes(m))) return true;
+    if (isTransientD1Error(current)) return true;
     current = current instanceof Error ? current.cause : undefined;
   }
   return false;
@@ -38,9 +33,10 @@ export interface D1RetryOptions {
 const defaultSleep = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** Defaults wait ~3.75s on average (7.5s at most): cron has time to spare. */
 export async function withD1Retry<T>(
   operation: () => PromiseLike<T>,
-  { retries = 2, baseDelayMs = 200, sleep = defaultSleep }: D1RetryOptions = {},
+  { retries = 4, baseDelayMs = 500, sleep = defaultSleep }: D1RetryOptions = {},
 ): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
