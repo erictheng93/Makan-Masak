@@ -58,16 +58,3 @@ jobs:
           set -eu
           test -f "$RUNNER_TEMP/$DB.age"
           aws s3 cp "$RUNNER_TEMP/$DB.age" "s3://makanmasak-backups-prod/$DB-d1/$(date -u +%Y-%m-%d)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.age" --endpoint-url "https://${CF_ACCOUNT}.r2.cloudflarestorage.com" --only-show-errors
-      - name: Alert on failure
-        if: failure()
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-          DB: ${{ matrix.db }}
-        run: |
-          if [ -z "$SLACK_WEBHOOK_URL" ]; then
-            echo "::notice::SLACK_WEBHOOK_URL is not set; no alert sent"
-            exit 0
-          fi
-          curl -sS --max-time 20 -X POST -H 'Content-Type: application/json' \
-            --data "{\"text\":\"${GITHUB_WORKFLOW} (${DB}) failed: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}\"}" \
-            "$SLACK_WEBHOOK_URL" >/dev/null || echo "::warning::Slack post failed"

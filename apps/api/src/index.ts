@@ -259,6 +259,16 @@ export default {
       });
     }
 
+    // Late enough for the archive workflow, which GitHub often starts hours
+    // after its 19:17 UTC schedule.
+    if (cronMatches(event.cron, "0 4 * * *")) {
+      await runJob("D1 archive freshness", async () => {
+        const { assertRecentArchives } =
+          await import("./workers/archive-freshness");
+        await assertRecentArchives(env);
+      });
+    }
+
     if (cronMatches(event.cron, "15 2 * * *")) {
       // Before the cycle closer: a due downgrade snapshots its ending cycle on
       // the old tier and then starts the next cycle on the new one. Its own
