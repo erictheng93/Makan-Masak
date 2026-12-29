@@ -432,7 +432,6 @@
   cd apps/api && wrangler deploy --env production              □
   cd apps/realtime && wrangler deploy --env production         □
   cd apps/image-processor && wrangler deploy --env production  □
-  cd apps/backup-scheduler && wrangler deploy --env production □
   ```
 
 - [ ] ✅ Frontend Apps 部署

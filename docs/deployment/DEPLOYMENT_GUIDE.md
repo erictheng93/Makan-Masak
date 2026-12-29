@@ -414,10 +414,6 @@ pnpm run deploy:prod
 # Image Processor
 cd apps/image-processor
 pnpm run deploy:prod
-
-# Backup Scheduler
-cd apps/backup-scheduler
-pnpm run deploy:prod
 ```
 
 #### 驗證部署
