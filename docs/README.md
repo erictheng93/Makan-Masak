@@ -99,6 +99,7 @@ Active feature docs for in-progress or reference-worthy features:
 | [deployment/DEPLOYMENT_SETUP.md](./deployment/DEPLOYMENT_SETUP.md)                         | Environment setup               |
 | [deployment/ENVIRONMENT_CHECKLIST.md](./deployment/ENVIRONMENT_CHECKLIST.md)               | Environment variables checklist |
 | [deployment/TROUBLESHOOTING.md](./deployment/TROUBLESHOOTING.md)                           | Common issues                   |
+| [deployment/SELF_HOST_FALLBACK.md](./deployment/SELF_HOST_FALLBACK.md)                     | 自架退路（備用）：workerd 源站 + Cloudflare 邊緣 |
 | [security/SECURITY.md](./security/SECURITY.md)                                             | Security policies               |
 | [security/DEPLOYMENT_SECURITY_CHECKLIST.md](./security/DEPLOYMENT_SECURITY_CHECKLIST.md)   | Security checklist              |
 | [security/2026-06-25-production-readiness-review.md](./security/2026-06-25-production-readiness-review.md) | Production readiness security review (R-001–R-008) |
