@@ -162,14 +162,14 @@ export { RealtimeSession };
 
 1. 在測試網域部署，以 `SMOKE_*_URL` 執行 `pnpm smoke:order-flow`。
 2. 用正式資料完整演練一次，記錄停機時間。
-3. 公告停機，停止舊環境寫入，**並停用舊 Worker 的 Cron 與 Queue consumer**。兩邊同時執行可能造成重複扣款、對帳或通知。
-4. 等 Queue 清空，記下 D1 Time Travel bookmark。
+3. 公告停機，停止舊環境寫入，**並停用舊 Worker 的 Cron**。兩邊同時執行可能造成重複扣款、對帳或通知。此時保留 Queue consumer，否則 Queue 無法清空。
+4. 等 Queue 清空，**再停用舊 Worker 的 Queue consumer**，最後記下 D1 Time Travel bookmark。consumer 會寫入 D1，順序不能對調。主佇列清空不代表全部成功，另外檢查 `makanmasak-search-sync-dlq-prod`；有訊息時，匯入後要重建搜尋索引。
 5. 匯出、匯入並核對資料。
 6. 移除舊 Worker 的 custom domain，將網域指向 Tunnel。
 7. 執行 smoke test，並檢查付款 webhook、簡訊、Email 和印表機。
 8. 恢復營業。
 
-**回退界線：** 第 8 步之前可以直接切回舊環境。之後新訂單只存在自架端，切回必須先反向搬移資料。舊 D1 至少保留 30 天。
+**回退界線：** 第 8 步之前可以直接切回舊環境，但要重新啟用舊 Worker 的 Cron 與 Queue consumer。之後新訂單只存在自架端，切回必須先反向搬移資料。舊 D1 至少保留 30 天。
 
 ## 7. 風險登記
 
@@ -201,8 +201,8 @@ export { RealtimeSession };
   - 遺失 `QR_SIGNING_KEY`：已印出的桌位與座位 QR 碼失效。
 - [x] D1 匯出腳本與每日加密封存：`scripts/archive/`、`.github/workflows/production-d1-archive.yml`（自 2026-11-17 起成功執行）。
 - [ ] 封存再存一份到 Cloudflare 以外。目前只存在同一帳號的 R2，帳號停權時會一起失去。
-- [ ] 封存失敗或沒有執行時主動通知。
-- [ ] 確認網域註冊商帳號可獨立登入。
+- [ ] 封存失敗或沒有執行時主動通知。程式已加入 API Worker（每天檢查，寄到 `ALERT_EMAIL_TO`），部署並確認收得到信後再勾選。
+- [x] 確認網域註冊商帳號可獨立登入（2026-12-29 確認）。
 
 可順手改善，但不急：集中取得用戶端 IP 的程式（目前 18 個檔案直接讀取 `CF-Connecting-IP`），以及讓 `OnboardingService` 共用 Email provider。
 

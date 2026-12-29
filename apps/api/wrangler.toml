@@ -436,7 +436,7 @@ crons = [
   "0 * * * *",     # Usage meter aggregation
   "*/5 * * * *",   # Market checkout reconciliation, group order expiry sweep
   "15 2 * * *",    # Billing lifecycle: cycle close, trial reaper, reminders
-  "0 4 * * *"      # Stored-value credit expiry (breakage)
+  "0 4 * * *"      # Stored-value credit expiry (breakage), D1 archive freshness check
 ]
 
 # ========================================

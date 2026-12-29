@@ -218,9 +218,17 @@ export class AlertService {
       timestamp: alert.timestamp || new Date(),
     };
 
-    await Promise.allSettled(
+    const results = await Promise.allSettled(
       this.channels.map((channel) => channel.sendAlert(alertWithTimestamp)),
     );
+    for (const result of results) {
+      if (result.status === "rejected") {
+        console.error(
+          `[Alert] Failed to send "${alert.title}":`,
+          result.reason,
+        );
+      }
+    }
   }
 
   // Convenience methods for common alerts

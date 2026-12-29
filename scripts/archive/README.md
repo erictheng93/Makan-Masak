@@ -18,9 +18,12 @@ Configure the production environment with:
 - secrets R2_ARCHIVE_ACCESS_KEY_ID and R2_ARCHIVE_SECRET_ACCESS_KEY, from an R2
   API token scoped to Object Read & Write on that one bucket only;
 - variable D1_ARCHIVE_AGE_RECIPIENT (an age public key). Keep the matching
-  recovery identity offline;
-- secret SLACK_WEBHOOK_URL, used to post a failure alert (workflow name and run
-  link only). Without it the job still fails, just silently.
+  recovery identity offline.
+
+The workflow sends no alert itself. The API Worker checks the bucket daily at
+12:00 Taiwan time (`apps/api/src/workers/archive-freshness.ts`) and emails
+`ALERT_EMAIL_TO` when either database has no archive from the last 24 hours.
+That covers a run that failed and one that never started.
 
 Retention is one R2 lifecycle rule per prefix. Create them by hand once; the
 workflow does not. 90 days is the current choice, and the period is a decision
@@ -77,5 +80,4 @@ its log directory (`~/Library/Preferences/.wrangler/logs` on macOS), so clear
 the logs from a drill that selected real rows.
 
 A write that changes the D1 bookmark invalidates the copy. The job retries
-three times and fails visibly if it cannot obtain a quiet window. Monitor
-failed or missing daily runs. No archive is published after failed validation.
+three times and fails visibly if it cannot obtain a quiet window. No archive is published after failed validation.
