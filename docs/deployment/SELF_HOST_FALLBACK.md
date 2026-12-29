@@ -201,7 +201,7 @@ export { RealtimeSession };
   - 遺失 `QR_SIGNING_KEY`：已印出的桌位與座位 QR 碼失效。
 - [x] D1 匯出腳本與每日加密封存：`scripts/archive/`、`.github/workflows/production-d1-archive.yml`（自 2026-11-17 起成功執行）。
 - [ ] 封存再存一份到 Cloudflare 以外。目前只存在同一帳號的 R2，帳號停權時會一起失去。
-- [ ] 封存失敗或沒有執行時主動通知。程式已加入 API Worker（每天檢查，寄到 `ALERT_EMAIL_TO`），部署並確認收得到信後再勾選。
+- [x] 封存失敗或沒有執行時主動通知。API Worker 每天檢查，缺少時寄到 `ALERT_EMAIL_TO`（2026-12-29 部署，並確認收到測試信）。
 - [x] 確認網域註冊商帳號可獨立登入（2026-12-29 確認）。
 
 可順手改善，但不急：集中取得用戶端 IP 的程式（目前 18 個檔案直接讀取 `CF-Connecting-IP`），以及讓 `OnboardingService` 共用 Email provider。
