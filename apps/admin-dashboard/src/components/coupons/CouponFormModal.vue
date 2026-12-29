@@ -549,7 +549,7 @@ const loadCouponOptions = async (page = 1) => {
     optionsTotal.value = response.data.pagination.total;
     optionsPage.value = page;
   } catch {
-    optionsError.value = true;
+    if (requestedScope === scope.value) optionsError.value = true;
   } finally {
     optionsLoading.value = false;
   }
