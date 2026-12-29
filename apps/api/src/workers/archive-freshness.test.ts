@@ -1,5 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
-import { assertRecentArchives } from "./archive-freshness";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { alertOnMissingArchives } from "./archive-freshness";
+
+const sendAlert = vi.hoisted(() => vi.fn());
+vi.mock("../services/AlertService", () => ({
+  AlertService: class {
+    sendAlert = sendAlert;
+  },
+}));
 
 const NOW = Date.parse("2026-12-29T04:00:00Z");
 const FRESH = { size: 1024, uploaded: new Date("2026-12-28T22:51:00Z") };
@@ -12,14 +19,22 @@ function buildEnv(archives: Record<string, unknown[]>) {
   return { list, env: { BACKUP_STORAGE: { list } } as never };
 }
 
-describe("assertRecentArchives", () => {
-  it("passes when both databases have a recent archive", async () => {
+describe("alertOnMissingArchives", () => {
+  beforeEach(() => {
+    sendAlert.mockReset();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("stays silent when both databases have a recent archive", async () => {
     const { env, list } = buildEnv({
       "platform-d1/": [MISSED_A_DAY, FRESH],
       "management-d1/": [FRESH],
     });
 
-    await expect(assertRecentArchives(env, NOW)).resolves.toBeUndefined();
+    await alertOnMissingArchives(env, NOW);
+
+    expect(sendAlert).not.toHaveBeenCalled();
     expect(list).toHaveBeenCalledTimes(2);
     expect(list).toHaveBeenCalledWith({
       prefix: "platform-d1/",
@@ -37,8 +52,14 @@ describe("assertRecentArchives", () => {
       "management-d1/": objects,
     });
 
-    await expect(assertRecentArchives(env, NOW)).rejects.toThrow(
-      "for: management-d1/.",
+    await alertOnMissingArchives(env, NOW);
+
+    expect(sendAlert).toHaveBeenCalledOnce();
+    expect(sendAlert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "D1 備份缺漏",
+        message: expect.stringContaining("for: management-d1/."),
+      }),
     );
     expect(list).toHaveBeenCalledTimes(2);
   });

@@ -1,3 +1,4 @@
+import { AlertService } from "../services/AlertService";
 import type { Env } from "../types/env";
 
 // One prefix per database in .github/workflows/production-d1-archive.yml.
@@ -5,12 +6,12 @@ const ARCHIVE_PREFIXES = ["platform-d1/", "management-d1/"];
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Throws when a production database has no archive from the last 24 hours, so
- * the cron runner sends its failure alert. It looks at the bucket rather than
- * the workflow, so a run that never started is caught as well as a failed one.
+ * Sends an alert when a production database has no archive from the last 24
+ * hours. It looks at the bucket rather than the workflow, so a run that never
+ * started is caught as well as a failed one.
  */
-export async function assertRecentArchives(
-  env: Pick<Env, "BACKUP_STORAGE">,
+export async function alertOnMissingArchives(
+  env: Env,
   now = Date.now(),
 ): Promise<void> {
   const cutoff = now - MAX_AGE_MS;
@@ -30,8 +31,12 @@ export async function assertRecentArchives(
   }
 
   if (stale.length > 0) {
-    throw new Error(
-      `No D1 archive in the last 24 hours for: ${stale.join(", ")}. Check the "Daily production D1 archive" workflow on GitHub.`,
-    );
+    const message = `No D1 archive in the last 24 hours for: ${stale.join(", ")}. Check the "Daily production D1 archive" workflow on GitHub.`;
+    console.error(`[Cron] ${message}`);
+    await new AlertService(env).sendAlert({
+      title: "D1 備份缺漏",
+      message,
+      severity: "error",
+    });
   }
 }

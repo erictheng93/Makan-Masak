@@ -263,9 +263,9 @@ export default {
     // after its 19:17 UTC schedule.
     if (cronMatches(event.cron, "0 4 * * *")) {
       await runJob("D1 archive freshness", async () => {
-        const { assertRecentArchives } =
+        const { alertOnMissingArchives } =
           await import("./workers/archive-freshness");
-        await assertRecentArchives(env);
+        await alertOnMissingArchives(env);
       });
     }
 
