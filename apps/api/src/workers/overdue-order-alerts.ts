@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { ORDER_STATUS, orders } from "@makanmasak/database";
 import { raiseOverdueOrderAlert } from "../features/alerts/producers";
 import type { Env } from "../types/env";
+import { withD1Retry } from "../utils/d1-retry";
 
 const DEFAULT_OVERDUE_MINUTES = 20;
 const DEFAULT_BATCH_LIMIT = 200;
@@ -58,24 +59,26 @@ export async function raiseOverdueOrderAlerts(
 
   const db = options.db ?? drizzle(env.DB);
   const raise = options.raise ?? raiseOverdueOrderAlert;
-  const late = await db
-    .select({
-      id: orders.id,
-      restaurantId: orders.restaurantId,
-      orderNumber: orders.orderNumber,
-      status: orders.status,
-      createdAt: orders.createdAt,
-    })
-    .from(orders)
-    .where(
-      and(
-        inArray(orders.status, UNSERVED_STATUSES),
-        lt(orders.createdAt, cutoff),
-      ),
-    )
-    .orderBy(asc(orders.createdAt))
-    .limit(options.limit ?? DEFAULT_BATCH_LIMIT)
-    .all();
+  const late = await withD1Retry(() =>
+    db
+      .select({
+        id: orders.id,
+        restaurantId: orders.restaurantId,
+        orderNumber: orders.orderNumber,
+        status: orders.status,
+        createdAt: orders.createdAt,
+      })
+      .from(orders)
+      .where(
+        and(
+          inArray(orders.status, UNSERVED_STATUSES),
+          lt(orders.createdAt, cutoff),
+        ),
+      )
+      .orderBy(asc(orders.createdAt))
+      .limit(options.limit ?? DEFAULT_BATCH_LIMIT)
+      .all(),
+  );
 
   let raised = 0;
   for (const order of late) {
