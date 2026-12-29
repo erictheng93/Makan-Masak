@@ -31,6 +31,28 @@ describe("email alert delivery", () => {
     );
   });
 
+  it("logs a failed delivery without throwing", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const send = vi.fn().mockRejectedValue(new Error("mailbox rejected"));
+
+    await expect(
+      new AlertService({
+        ALERT_EMAIL_TO: "ops@example.com",
+        NOTIFICATION_EMAIL: { send } as unknown as SendEmail,
+      } as Env).sendAlert({
+        title: "Check",
+        message: "Alert body",
+        severity: "warning",
+      }),
+    ).resolves.toBeUndefined();
+
+    expect(send).toHaveBeenCalledOnce();
+    expect(errorSpy).toHaveBeenCalledWith(
+      '[Alert] Failed to send "Check":',
+      expect.any(Error),
+    );
+  });
+
   it("does not send alert email without the Cloudflare binding", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const fetchMock = vi.fn();
