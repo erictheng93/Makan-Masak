@@ -20,9 +20,12 @@ rows, or a DR exercise.
 >   `makanmasak-backups-prod` holds zero objects, so the scheduler had nothing
 >   to back up. As of 2026-07-31 the API answers 404 for `/api/v1/backup`
 >   (`TENANT_BACKUPS_ENABLED`). The `makanmasak-backup-scheduler-prod` Worker
->   was deleted then, but the old `pnpm -r run deploy:prod` recreated it on
->   2026-12-03 (`079d72eb3`). It has no cron triggers and no `fetch` handler,
->   so it never runs (checked 2026-12-20). To enable tenant backups, select a complete trigger
+>   was deleted then, but the old `pnpm -r run deploy:prod` recreated it
+>   (Cloudflare dates that copy 2026-09-29). It had no cron triggers and no
+>   `fetch` handler, so it never ran, and it was deleted again on 2026-12-29.
+>   No scheduler is deployed now, and `pnpm deploy:status` does not list it:
+>   add it back to `WORKERS` in `scripts/deploy-status.cjs` when you deploy it.
+>   To enable tenant backups, select a complete trigger
 >   profile in `apps/backup-scheduler/wrangler.toml`. It includes polling,
 >   health checks, daily retention and cleanup, and weekly reports. Set
 >   `BACKUP_POLL_INTERVAL_MINUTES` in the production API vars to the same

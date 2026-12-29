@@ -17,13 +17,8 @@ const run = promisify(execFile);
 const ROOT = path.resolve(__dirname, "..");
 const { SHARED_BUILD_INPUTS: SHARED } = require("./api-deploy.cjs");
 
-const WORKERS = [
-  "api",
-  "management-api",
-  "realtime",
-  "image-processor",
-  "backup-scheduler",
-];
+// backup-scheduler is not deployed: docs/runbooks/backup-restore-runbook.md.
+const WORKERS = ["api", "management-api", "realtime", "image-processor"];
 const PAGES = {
   "customer-app": "makanmasak-customer",
   "admin-dashboard": "makanmasak-admin",
