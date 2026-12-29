@@ -2359,7 +2359,6 @@ export class GroupOrdersService implements IGroupOrderService {
       // Insert split bills into database
       const now = new Date();
       for (const bill of splitBillsData) {
-        const billId = randomUUID();
         const billPayload = {
           groupOrderId,
           memberId: bill.memberId,
@@ -2373,29 +2372,18 @@ export class GroupOrdersService implements IGroupOrderService {
           updatedAt: now,
         } satisfies Partial<typeof splitBills.$inferInsert>;
 
-        const existingRows = await this.db
-          .select()
-          .from(splitBills)
-          .where(
-            and(
-              eq(splitBills.groupOrderId, groupOrderId),
-              eq(splitBills.memberId, bill.memberId),
-            ),
-          );
-
-        if (existingRows.length > 0) {
-          await this.db
-            .update(splitBills)
-            .set(billPayload)
-            .where(eq(splitBills.id, existingRows[0].id));
-        } else {
-          await this.db.insert(splitBills).values({
-            id: billId,
+        await this.db
+          .insert(splitBills)
+          .values({
+            id: randomUUID(),
             ...billPayload,
             paymentStatus: "pending",
             createdAt: now,
-          } as typeof splitBills.$inferInsert);
-        }
+          })
+          .onConflictDoUpdate({
+            target: [splitBills.groupOrderId, splitBills.memberId],
+            set: billPayload,
+          });
       }
 
       // Calculate final amounts for group order
@@ -3446,54 +3434,32 @@ export class GroupOrdersService implements IGroupOrderService {
     );
     const now = new Date();
 
-    // Update or create split_bill record for this member
-    // Using raw SQL for ON CONFLICT since Drizzle's onConflictDoUpdate needs a unique index target
-    // The split_bills table has a unique constraint on (group_order_id, member_id) in the original SQL
-    // We'll use delete + insert pattern instead
-    const existing = await this.db
-      .select()
-      .from(splitBills)
-      .where(
-        and(
-          eq(splitBills.groupOrderId, groupOrderId),
-          eq(splitBills.memberId, memberId),
-        ),
-      );
+    const figures = {
+      subtotalCents,
+      taxAmountCents,
+      serviceChargeCents,
+      discountAmountCents: 0,
+      tipAmountCents: 0,
+      totalAmountCents: subtotalCents + taxAmountCents + serviceChargeCents,
+      updatedAt: now,
+    };
 
-    if (existing.length > 0) {
-      await this.db
-        .update(splitBills)
-        .set({
-          subtotalCents,
-          taxAmountCents,
-          serviceChargeCents,
-          discountAmountCents: 0,
-          tipAmountCents: 0,
-          totalAmountCents: subtotalCents + taxAmountCents + serviceChargeCents,
-          updatedAt: now,
-        })
-        .where(
-          and(
-            eq(splitBills.groupOrderId, groupOrderId),
-            eq(splitBills.memberId, memberId),
-          ),
-        );
-    } else {
-      await this.db.insert(splitBills).values({
+    // One statement: with a read first, two dishes added at once both insert,
+    // and the second fails after its dish is already in the cart.
+    await this.db
+      .insert(splitBills)
+      .values({
         id: randomUUID(),
         groupOrderId,
         memberId,
-        subtotalCents,
-        taxAmountCents,
-        serviceChargeCents,
-        discountAmountCents: 0,
-        tipAmountCents: 0,
-        totalAmountCents: subtotalCents + taxAmountCents + serviceChargeCents,
+        ...figures,
         paymentStatus: "pending",
         createdAt: now,
-        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: [splitBills.groupOrderId, splitBills.memberId],
+        set: figures,
       });
-    }
   }
 
   private async updateGroupOrderTotal(groupOrderId: string) {

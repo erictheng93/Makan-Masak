@@ -267,9 +267,11 @@ function createDb(
       }),
     ),
     insert: vi.fn((table: unknown) => ({
-      values: vi.fn(async (payload: unknown) => {
+      values: vi.fn((payload: unknown) => {
         inserts.push({ table, payload });
-        return payload;
+        return Object.assign(Promise.resolve(payload), {
+          onConflictDoUpdate: vi.fn(async () => payload),
+        });
       }),
     })),
     update: vi.fn((table: unknown) => {
@@ -413,13 +415,11 @@ function createSplitDb({
   groupOrder = baseGroupOrder,
   members,
   items = [],
-  existingBills = [],
   restaurantSettings = {},
 }: {
   groupOrder?: unknown;
   members: unknown[];
   items?: unknown[];
-  existingBills?: unknown[][];
   restaurantSettings?: Record<string, unknown>;
 }) {
   return createDb({
@@ -427,9 +427,6 @@ function createSplitDb({
     groupOrders: [[groupOrder]],
     groupMembers: [members],
     groupCartItems: [items],
-    // splitBill checks existing split bills once per member before inserting
-    // replacements, so splitBills keeps a table-local result queue.
-    splitBills: members.map((_, index) => existingBills[index] ?? []),
   });
 }
 
@@ -989,7 +986,6 @@ describe("GroupOrdersService formatting and cache behavior", () => {
       groupMembers: [[hostMember]],
       groupCartItems: [[]],
       groupActivityLogs: [[]],
-      splitBills: [[]],
     });
     useDb(summaryService, summaryDb);
 
@@ -1635,7 +1631,6 @@ describe("GroupOrdersService formatting and cache behavior", () => {
           [{ total: 25, totalCents: 2500 }],
           [cartItem],
         ],
-        splitBills: [[]],
       }),
     );
 
@@ -1663,7 +1658,6 @@ describe("GroupOrdersService formatting and cache behavior", () => {
       ],
       groupOrders: [[{ restaurantId: "restaurant-1" }]],
       restaurants: [[{ settings: { taxRate: 0, serviceChargeRate: 0 } }]],
-      splitBills: [[]],
       menuItems: [[]],
     });
     useDb(updateService, updateDb);
@@ -1789,7 +1783,6 @@ describe("GroupOrdersService formatting and cache behavior", () => {
         [{ total: 9, totalCents: 900 }],
         [],
       ],
-      splitBills: [[]],
     });
     useDb(fallbackService, fallbackDb);
     await expect(
@@ -1829,7 +1822,6 @@ describe("GroupOrdersService formatting and cache behavior", () => {
           [],
         ],
         menuItems: [[{ id: 10, priceCents: 900 }]],
-        splitBills: [[]],
       }),
     );
     await expect(
@@ -1868,7 +1860,6 @@ describe("GroupOrdersService formatting and cache behavior", () => {
       ],
       groupOrders: [[{ restaurantId: "restaurant-1" }]],
       restaurants: [[{ settings: { taxRate: 0, serviceChargeRate: 0 } }]],
-      splitBills: [[]],
     });
     useDb(service, db);
     await expect(
@@ -2003,7 +1994,6 @@ describe("GroupOrdersService formatting and cache behavior", () => {
       ],
       groupOrders: [[{ restaurantId: "restaurant-1" }]],
       restaurants: [[{ settings: { taxRate: 0, serviceChargeRate: 0 } }]],
-      splitBills: [[]],
     });
     useDb(service, db);
 
@@ -2307,7 +2297,6 @@ describe("GroupOrdersService formatting and cache behavior", () => {
           },
         ],
       ],
-      splitBills: [[], []],
     });
     useDb(service, splitDb);
 
@@ -2407,20 +2396,6 @@ describe("GroupOrdersService formatting and cache behavior", () => {
           },
         ],
       ],
-      splitBills: [
-        [
-          {
-            id: "split-1",
-            memberId: "member-1",
-            paymentStatus: "paid",
-            paymentMethod: "cash",
-            transactionId: "settled-transaction",
-            paidAt: new Date("2026-06-07T00:00:00.000Z"),
-            settledBy: "staff",
-          },
-        ],
-        [],
-      ],
     });
     useDb(byItemService, byItemDb);
     await expect(
@@ -2439,11 +2414,10 @@ describe("GroupOrdersService formatting and cache behavior", () => {
         { memberId: "member-2", subtotal: 0 },
       ],
     });
-    expect(byItemDb.updates[1].payload).toMatchObject({
+    expect(byItemDb.updates[0].payload).toMatchObject({
       splitType: "individual",
       finalAmountCents: 1980,
     });
-    expect(byItemDb.updates[0].payload).not.toHaveProperty("paymentStatus");
 
     const customService = createService();
     const customDb = createDb({
@@ -2451,7 +2425,6 @@ describe("GroupOrdersService formatting and cache behavior", () => {
       groupOrders: [[baseGroupOrder]],
       groupMembers: [[hostMember]],
       groupCartItems: [[]],
-      splitBills: [[]],
     });
     useDb(customService, customDb);
     await expect(
@@ -3951,7 +3924,6 @@ describe("GroupOrdersService formatting and cache behavior", () => {
         groupOrders: [[{ restaurantId: "restaurant-1" }]],
         restaurants: [[{ settings: { currency: "TWD", taxRate: 0.05 } }]],
         groupCartItems: [[{ totalCents: 35500 }]],
-        splitBills: [[]],
       });
       useDb(service, db);
 
@@ -4308,7 +4280,6 @@ describe("GroupOrdersService formatting and cache behavior", () => {
         [{ total: 0, totalCents: 0 }],
         [{ total: 0, totalCents: 0 }],
       ],
-      splitBills: [[]],
     });
     useDb(service, db);
     await expect(service.leaveGroup("group-1", "member-2")).resolves.toEqual({
@@ -4510,7 +4481,6 @@ describe("cart mutations return a renderable row", () => {
         [{ total: 25, totalCents: 2500 }],
         [storedCartItem],
       ],
-      splitBills: [[]],
     });
     useDb(service, db);
 
@@ -4553,7 +4523,6 @@ describe("cart mutations return a renderable row", () => {
         ],
         groupOrders: [[{ restaurantId: "restaurant-1" }]],
         restaurants: [[{ settings: { taxRate: 0, serviceChargeRate: 0 } }]],
-        splitBills: [[]],
         menuItems: [[menuItemRow]],
       }),
     );
@@ -4583,7 +4552,6 @@ describe("cart mutations return a renderable row", () => {
           [{ total: 25, totalCents: 2500 }],
           [], // re-query of the inserted row returns nothing
         ],
-        splitBills: [[]],
       }),
     );
 

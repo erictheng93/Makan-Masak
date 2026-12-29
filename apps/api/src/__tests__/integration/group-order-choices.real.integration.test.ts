@@ -164,6 +164,61 @@ describe("choices in a group order", () => {
     });
   }, 60_000);
 
+  it("accepts dishes one member adds at the same time", async () => {
+    const { add } = await openGroup();
+
+    const added = await Promise.all([
+      add({ options: [MILD] }),
+      add({ options: [MILD] }),
+      add({ options: [MILD] }),
+    ]);
+
+    // Every line was in the cart; reporting a failure made the diner add it twice.
+    expect(added.map(({ success }) => success)).toEqual([true, true, true]);
+    expect(
+      await testApp.env.DB.prepare(
+        "SELECT COUNT(*) AS bills, SUM(subtotal_cents) AS subtotal FROM split_bills",
+      ).first(),
+    ).toEqual({ bills: 1, subtotal: 60000 });
+  }, 60_000);
+
+  it("splits the bill while another request writes the same member's share", async () => {
+    const { service, groupOrderId, add } = await openGroup();
+    await add({ options: [MILD] });
+    await testApp.env.DB.prepare("DELETE FROM split_bills").run();
+
+    const split = () => service.splitBill(groupOrderId, { splitType: "equal" });
+    const results = await Promise.all([split(), split()]);
+
+    expect(results.map(({ success }) => success)).toEqual([true, true]);
+    expect(
+      await testApp.env.DB.prepare(
+        "SELECT COUNT(*) AS bills, SUM(subtotal_cents) AS subtotal FROM split_bills",
+      ).first(),
+    ).toEqual({ bills: 1, subtotal: 20000 });
+  }, 60_000);
+
+  it("keeps a share marked as paid when the bill is split again", async () => {
+    const { service, groupOrderId, add } = await openGroup();
+    await add({ options: [MILD] });
+    await testApp.env.DB.prepare(
+      "UPDATE split_bills SET payment_status = 'paid', settled_by = 'staff'",
+    ).run();
+
+    expect(
+      await service.splitBill(groupOrderId, { splitType: "by_item" }),
+    ).toMatchObject({ success: true });
+    expect(
+      await testApp.env.DB.prepare(
+        "SELECT payment_status, settled_by, subtotal_cents FROM split_bills",
+      ).first(),
+    ).toEqual({
+      payment_status: "paid",
+      settled_by: "staff",
+      subtotal_cents: 20000,
+    });
+  }, 60_000);
+
   it("sends a full cart of 100 different dishes", async () => {
     const { service, groupOrderId, memberId, restaurantId } = await openGroup();
     for (let line = 0; line < 100; line++) {
