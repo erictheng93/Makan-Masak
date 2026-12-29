@@ -258,6 +258,20 @@ describe("CouponFormModal", () => {
       expect(wrapper.emitted("save")).toHaveLength(1);
     });
 
+    it("ignores a failed load for the scope the admin just left", async () => {
+      const wrapper = await mountNew();
+      let failShopLoad!: (error: Error) => void;
+      apiGet.mockReturnValueOnce(
+        new Promise((_, reject) => (failShopLoad = reject)),
+      );
+      await wrapper.get('[data-testid="coupon-scope-all"]').setValue(true);
+      await wrapper.get('[data-testid="coupon-scope-shop"]').setValue(true);
+      failShopLoad(new Error("offline"));
+      await flushPromises();
+
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    });
+
     it("lists platform-wide coupons when editing one", async () => {
       await mountNew({ coupon: coupon(), restaurantId: undefined });
       expect(apiGet).toHaveBeenLastCalledWith(

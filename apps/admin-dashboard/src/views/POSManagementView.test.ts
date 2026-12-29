@@ -514,6 +514,11 @@ describe("POSManagementView", () => {
       .findAll("button")
       .find((b) => b.text() === "pos.addPromotion")!
       .trigger("click");
+    // A platform admin has no shop of their own, only the one they manage; its
+    // coupons are the only ones the new coupon may exclude.
+    expect(wrapper.getComponent(CouponFormModal).props("restaurantId")).toBe(
+      "restaurant-1",
+    );
     wrapper.getComponent(CouponFormModal).vm.$emit("save", input);
     await flushPromises();
     expect(api.post).toHaveBeenCalledWith("/pos/promotions", {

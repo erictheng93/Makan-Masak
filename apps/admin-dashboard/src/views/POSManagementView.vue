@@ -876,9 +876,9 @@
       v-if="showCreatePromotionModal && canManagePromotions"
       :coupon="editingPromotion"
       :restaurant-id="
-        editingPromotion?.restaurantId ||
-        authStore.user?.restaurantId ||
-        undefined
+        (editingPromotion
+          ? editingPromotion.restaurantId
+          : authStore.restaurantId) ?? undefined
       "
       @close="showCreatePromotionModal = false"
       @save="savePromotion"
