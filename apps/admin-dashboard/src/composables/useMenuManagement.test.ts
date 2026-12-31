@@ -643,4 +643,73 @@ describe("useMenuManagement", () => {
       }
     });
   });
+
+  describe("own writes against reads and other devices", () => {
+    it("takes the whole item from the toggle reply, not just its version", async () => {
+      const { menuItems, fetchMenu, toggleMenuItemStatus } =
+        useMenuManagement();
+      await fetchMenu();
+      apiMocks.put.mockResolvedValueOnce({
+        data: {
+          success: true,
+          data: buildApiMenuItem({
+            isAvailable: false,
+            price: 999,
+            updatedAt: 99,
+          }),
+        },
+      });
+
+      await toggleMenuItemStatus(menuItems.value[0]);
+
+      expect(menuItems.value[0]).toMatchObject({ price: 999, updatedAt: 99 });
+    });
+
+    it("renumbers a reorder at once and restores it on failure", async () => {
+      const { categories, fetchMenu, reorderCategories } = useMenuManagement();
+      await fetchMenu();
+      categories.value = [
+        { id: 3, name: "A", sortOrder: 0 },
+        { id: 4, name: "B", sortOrder: 1 },
+      ];
+      let fail!: (error: Error) => void;
+      apiMocks.patch.mockImplementationOnce(
+        () => new Promise((_resolve, reject) => (fail = reject)),
+      );
+      apiMocks.get.mockRejectedValueOnce(new Error("offline"));
+
+      const pending = reorderCategories(
+        [...categories.value].reverse().map((c) => ({ ...c })),
+      );
+      expect(categories.value.map((c) => [c.id, c.sortOrder])).toEqual([
+        [4, 0],
+        [3, 1],
+      ]);
+      fail(new Error("boom"));
+      await pending;
+
+      expect(categories.value.map((c) => [c.id, c.sortOrder])).toEqual([
+        [3, 0],
+        [4, 1],
+      ]);
+    });
+
+    it("removes a deleted dish at once and puts it back on failure", async () => {
+      const { menuItems, fetchMenu, deleteMenuItem } = useMenuManagement();
+      await fetchMenu();
+      let fail!: (error: Error) => void;
+      apiMocks.delete.mockImplementationOnce(
+        () => new Promise((_resolve, reject) => (fail = reject)),
+      );
+      apiMocks.get.mockRejectedValueOnce(new Error("offline"));
+
+      const pending = deleteMenuItem(menuItems.value[0]);
+      expect(menuItems.value).toEqual([]);
+      fail(new Error("boom"));
+      await pending;
+
+      expect(menuItems.value.map((i) => i.id)).toEqual([11]);
+      expect(toastMocks.error).toHaveBeenCalled();
+    });
+  });
 });

@@ -143,6 +143,8 @@
             :data-testid="`admin-category-delete-${category.id}`"
             :title="t('common.delete')"
             :aria-label="t('common.delete')"
+            :disabled="deletingId === category.id"
+            :aria-busy="deletingId === category.id"
             @click="emit('delete-category', category)"
           >
             <TrashIcon class="h-4 w-4" aria-hidden="true" />
@@ -178,6 +180,7 @@ const props = defineProps<{
   menuItems: MenuItemData[] | null;
   selectedCategoryId: number | null;
   compact?: boolean;
+  deletingId?: number | null;
 }>();
 
 const emit = defineEmits<{

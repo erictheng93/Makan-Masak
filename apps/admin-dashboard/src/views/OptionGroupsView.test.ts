@@ -391,4 +391,71 @@ describe("OptionGroupsView", () => {
       clearRestaurantCurrency();
     },
   );
+
+  it("flips the sold-out switch at once, once, and flips back on failure", async () => {
+    respondWith([group()]);
+    const wrapper = await mountView();
+    let fail!: (error: Error) => void;
+    patch.mockReturnValueOnce(
+      new Promise((_resolve, reject) => (fail = reject)),
+    );
+    const toggle = () =>
+      wrapper.get('[data-testid="toggle-choice-choice-half"]');
+    const soldOut = () =>
+      wrapper.find('[data-testid="choice-soldout-choice-half"]').exists();
+
+    await toggle().trigger("change");
+    expect(soldOut()).toBe(true);
+    expect(toggle().attributes("disabled")).toBeDefined();
+    await toggle().trigger("change");
+    expect(patch).toHaveBeenCalledOnce();
+
+    fail(new Error("boom"));
+    await flushPromises();
+
+    expect(soldOut()).toBe(false);
+    expect(toastError).toHaveBeenCalledWith("optionGroups.errors.saveFailed");
+    expect(toastSuccess).not.toHaveBeenCalled();
+    expect(get).toHaveBeenCalledOnce();
+  });
+
+  it("removes a deleted choice at once and puts it back on failure", async () => {
+    respondWith([group()]);
+    const wrapper = await mountView();
+    let fail!: (error: Error) => void;
+    del.mockReturnValueOnce(new Promise((_resolve, reject) => (fail = reject)));
+
+    await wrapper
+      .get('[data-testid="delete-choice-choice-half"]')
+      .trigger("click");
+    useConfirmModal().close(true);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="choice-choice-half"]').exists()).toBe(
+      false,
+    );
+
+    fail(new Error("boom"));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="choice-choice-half"]').exists()).toBe(
+      true,
+    );
+  });
+
+  it("adds a created group from the reply without reading the list again", async () => {
+    const wrapper = await mountView();
+    post.mockResolvedValueOnce({
+      data: { success: true, data: group({ choices: [] }) },
+    });
+
+    await wrapper.get('[data-testid="add-group"]').trigger("click");
+    wrapper.vm.groupForm.name = "甜度";
+    wrapper.vm.groupForm.publicId = "sweetness";
+    await wrapper.get('[data-testid="group-modal"] form').trigger("submit");
+    await flushPromises();
+
+    expect(
+      wrapper.find('[data-testid="option-group-group-sweet"]').exists(),
+    ).toBe(true);
+    expect(get).toHaveBeenCalledOnce();
+  });
 });

@@ -434,6 +434,29 @@ describe("CouponsView", () => {
     });
   });
 
+  it("keeps each coupon's status lock to itself", async () => {
+    vi.mocked(api.get).mockImplementation((url: string) =>
+      Promise.resolve(
+        url === "/coupons/stats/summary"
+          ? summaryResponse()
+          : couponResponse(2, [coupon(), { ...coupon(), id: 2 }]),
+      ),
+    );
+    vi.mocked(api.post).mockReturnValue(new Promise(() => {}) as never);
+    const wrapper = mountCoupons();
+    await flushPromises();
+    const deactivate = () =>
+      wrapper
+        .findAll("button")
+        .find((b) => b.text() === "coupons.actions.deactivate")!;
+
+    await deactivate().trigger("click");
+    await deactivate().trigger("click");
+
+    expect(api.post).toHaveBeenCalledWith("/coupons/1/deactivate");
+    expect(api.post).toHaveBeenCalledWith("/coupons/2/deactivate");
+  });
+
   describe("compact viewport", () => {
     afterEach(() => vi.unstubAllGlobals());
 

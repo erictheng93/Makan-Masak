@@ -1,5 +1,7 @@
 import { ref } from "vue";
 import { api } from "@/services/api";
+import { useRowWrites } from "@/composables/useRowWrites";
+import { removeRow } from "@/utils/removeRow";
 import { useAuthStore } from "@/stores/auth";
 import { useToast } from "vue-toastification";
 import { useI18n } from "@/i18n";
@@ -88,6 +90,8 @@ export function useOptionGroups() {
   const groups = ref<OptionGroupData[]>([]);
   const isLoading = ref(false);
   const loadFailed = ref(false);
+  const writes = useRowWrites<string>();
+  let latestFetch = 0;
 
   const normalizeGroup = (raw: OptionGroupData): OptionGroupData => ({
     id: raw.id,
@@ -115,51 +119,87 @@ export function useOptionGroups() {
     ),
   });
 
-  const fetchGroups = async () => {
-    if (!authStore.restaurantId) return;
+  /** Resolves false when the list could not be read. */
+  const fetchGroups = async (): Promise<boolean> => {
+    if (!authStore.restaurantId) return false;
+    const request = ++latestFetch;
     isLoading.value = true;
     loadFailed.value = false;
     try {
-      const response = await api.get<OptionGroupData[]>(
-        `/menu/${authStore.restaurantId}/option-groups`,
+      const response = await writes.read(() =>
+        api.get<OptionGroupData[]>(
+          `/menu/${authStore.restaurantId}/option-groups`,
+        ),
       );
+      if (request !== latestFetch) return true;
       const payload = response.data?.success ? response.data.data : undefined;
       groups.value = Array.isArray(payload) ? payload.map(normalizeGroup) : [];
+      return true;
     } catch (error) {
+      if (request !== latestFetch) return true;
       console.error("Failed to fetch option groups:", error);
       loadFailed.value = true;
       toast.error(t("optionGroups.errors.fetchFailed"));
+      return false;
     } finally {
-      isLoading.value = false;
+      if (request === latestFetch) isLoading.value = false;
     }
   };
 
+  const reportFailure = (error: unknown, failureKey: string) => {
+    console.error(failureKey, error);
+    const code = getApiErrorCode(error);
+    toast.error(
+      code === "OPTION_GROUP_PUBLIC_ID_CONFLICT" ||
+        code === "OPTION_CHOICE_PUBLIC_ID_CONFLICT"
+        ? t("optionGroups.errors.publicIdConflict")
+        : t(failureKey),
+    );
+  };
+
   /**
-   * Every mutation refetches rather than patching the local list. The list is
-   * small, and a group edit changes what several items offer — reconstructing
-   * that locally is more ways to be wrong than one extra request.
+   * Patches the list from the reply; `apply` returns false when the reply does
+   * not carry the row, and only then is the list read again.
    */
-  const runMutation = async (
-    mutate: () => Promise<unknown>,
+  const runMutation = async <T>(
+    mutate: () => Promise<{ data?: { data?: T } } | undefined>,
+    apply: (saved: T) => boolean,
     successKey: string,
     failureKey: string,
   ): Promise<boolean> => {
+    let saved: T | undefined;
     try {
-      await mutate();
-      await fetchGroups();
-      toast.success(t(successKey));
-      return true;
+      saved = (await writes.track(mutate))?.data?.data;
     } catch (error: unknown) {
-      console.error(failureKey, error);
-      const code = getApiErrorCode(error);
-      toast.error(
-        code === "OPTION_GROUP_PUBLIC_ID_CONFLICT" ||
-          code === "OPTION_CHOICE_PUBLIC_ID_CONFLICT"
-          ? t("optionGroups.errors.publicIdConflict")
-          : t(failureKey),
-      );
+      reportFailure(error, failureKey);
       return false;
     }
+    if ((saved && apply(saved)) || (await fetchGroups())) {
+      toast.success(t(successKey));
+    }
+    return true;
+  };
+
+  const findChoice = (choiceId: string) =>
+    groups.value
+      .flatMap((group) => group.choices)
+      .find((choice) => choice.id === choiceId);
+
+  // A group reply carries no choices or usage count: keep the ones listed.
+  const applyGroup = (saved: OptionGroupData): boolean => {
+    if (!saved.id) return false;
+    const index = groups.value.findIndex((group) => group.id === saved.id);
+    const current = groups.value[index];
+    if (!current) groups.value.push(normalizeGroup(saved));
+    else {
+      groups.value[index] = normalizeGroup({
+        ...current,
+        ...saved,
+        choices: current.choices,
+        usageCount: current.usageCount,
+      });
+    }
+    return true;
   };
 
   const createGroup = (input: OptionGroupInput) =>
@@ -177,6 +217,7 @@ export function useOptionGroups() {
             : {}),
           ...(input.sortOrder != null ? { sortOrder: input.sortOrder } : {}),
         }),
+      applyGroup,
       "optionGroups.toast.created",
       "optionGroups.errors.saveFailed",
     );
@@ -197,15 +238,36 @@ export function useOptionGroups() {
           maxSelections: input.maxSelections,
           ...(input.sortOrder != null ? { sortOrder: input.sortOrder } : {}),
         }),
+      applyGroup,
       "optionGroups.toast.updated",
       "optionGroups.errors.saveFailed",
     );
 
+  /** The row goes at once and comes back in place if the server refuses. */
+  const runDelete = async (
+    list: Array<{ id: string }>,
+    id: string,
+    url: string,
+    successKey: string,
+  ): Promise<boolean> => {
+    const restore = removeRow(list, id);
+    try {
+      await writes.track(() => api.delete(url));
+    } catch (error: unknown) {
+      restore();
+      reportFailure(error, "optionGroups.errors.deleteFailed");
+      return false;
+    }
+    toast.success(t(successKey));
+    return true;
+  };
+
   const deleteGroup = (groupId: string) =>
-    runMutation(
-      () => api.delete(`/menu/option-groups/${groupId}`),
+    runDelete(
+      groups.value,
+      groupId,
+      `/menu/option-groups/${groupId}`,
       "optionGroups.toast.deleted",
-      "optionGroups.errors.deleteFailed",
     );
 
   const createChoice = (groupId: string, input: OptionChoiceInput) =>
@@ -222,6 +284,12 @@ export function useOptionGroups() {
             : {}),
           ...(input.sortOrder != null ? { sortOrder: input.sortOrder } : {}),
         }),
+      (saved: OptionChoiceData) => {
+        const group = groups.value.find((row) => row.id === groupId);
+        if (!group || !saved.id) return false;
+        group.choices.push(saved);
+        return true;
+      },
       "optionGroups.toast.choiceCreated",
       "optionGroups.errors.saveFailed",
     );
@@ -232,26 +300,52 @@ export function useOptionGroups() {
   ) =>
     runMutation(
       () => api.patch(`/menu/option-choices/${choiceId}`, input),
+      (saved: OptionChoiceData) => {
+        const choice = findChoice(choiceId);
+        if (!choice || !saved.id) return false;
+        // The sold-out switch may have moved while this form was saving.
+        Object.assign(choice, saved, { isAvailable: choice.isAvailable });
+        return true;
+      },
       "optionGroups.toast.choiceUpdated",
       "optionGroups.errors.saveFailed",
     );
 
   const deleteChoice = (choiceId: string) =>
-    runMutation(
-      () => api.delete(`/menu/option-choices/${choiceId}`),
+    runDelete(
+      groups.value.find((group) =>
+        group.choices.some((choice) => choice.id === choiceId),
+      )?.choices ?? [],
+      choiceId,
+      `/menu/option-choices/${choiceId}`,
       "optionGroups.toast.choiceDeleted",
-      "optionGroups.errors.deleteFailed",
     );
 
-  /** The sold-out switch. Separated because it is the one-tap path. */
+  /** The sold-out switch: flips at once, one request per choice at a time. */
   const setChoiceAvailability = (choiceId: string, isAvailable: boolean) =>
-    runMutation(
-      () => api.patch(`/menu/option-choices/${choiceId}`, { isAvailable }),
-      isAvailable
-        ? "optionGroups.toast.backInStock"
-        : "optionGroups.toast.soldOut",
-      "optionGroups.errors.saveFailed",
-    );
+    writes.run(choiceId, async () => {
+      const choice = findChoice(choiceId);
+      if (!choice) return;
+      const previous = choice.isAvailable;
+      choice.isAvailable = isAvailable;
+      try {
+        await writes.track(() =>
+          api.patch(`/menu/option-choices/${choiceId}`, { isAvailable }),
+        );
+      } catch (error: unknown) {
+        const row = findChoice(choiceId);
+        if (row && row.isAvailable === isAvailable) row.isAvailable = previous;
+        reportFailure(error, "optionGroups.errors.saveFailed");
+        return;
+      }
+      toast.success(
+        t(
+          isAvailable
+            ? "optionGroups.toast.backInStock"
+            : "optionGroups.toast.soldOut",
+        ),
+      );
+    });
 
   /**
    * An item with no link rows is still on its JSON options — the assembler
@@ -324,5 +418,6 @@ export function useOptionGroups() {
     updateChoice,
     deleteChoice,
     setChoiceAvailability,
+    isChoicePending: writes.isPending,
   };
 }

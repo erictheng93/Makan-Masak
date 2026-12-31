@@ -1344,12 +1344,17 @@ async function saveAnnotations(): Promise<void> {
   annotationsSaved.value = false;
   blockError.value = null;
   addTag(); // a tag typed but not yet entered is part of the save
+  const sent = JSON.stringify(draft);
+  const stillOpen = () => selectedMember.value?.memberId === member.memberId;
   try {
     const updated = await membersService.update(id, member.memberId, {
       tags: draft.tags.length > 0 ? [...draft.tags] : null,
       note: draft.note.trim() ? draft.note.trim() : null,
     });
     applyUpdatedMember(updated);
+    if (!stillOpen()) return;
+    // Typing done while the save was in flight stays in the draft.
+    if (JSON.stringify(draft) === sent) resetAnnotationDraft(updated);
     annotationsSaved.value = true;
     clearTimeout(savedNoticeTimer);
     savedNoticeTimer = setTimeout(() => {
@@ -1357,7 +1362,7 @@ async function saveAnnotations(): Promise<void> {
       savedNoticeTimer = undefined;
     }, 4000);
   } catch (error) {
-    blockError.value = annotationErrorMessage(error);
+    if (stillOpen()) blockError.value = annotationErrorMessage(error);
   } finally {
     annotationsSaving.value = false;
   }
@@ -1391,10 +1396,15 @@ async function toggleBlocked(): Promise<void> {
         ? { blockedReason: blockReasonDraft.value.trim() }
         : {}),
     });
+    // The annotation draft is left alone: blocking saved none of it.
     applyUpdatedMember(updated);
-    blockReasonDraft.value = "";
+    if (selectedMember.value?.memberId === member.memberId) {
+      blockReasonDraft.value = "";
+    }
   } catch (error) {
-    blockError.value = annotationErrorMessage(error);
+    if (selectedMember.value?.memberId === member.memberId) {
+      blockError.value = annotationErrorMessage(error);
+    }
   } finally {
     blockPending.value = false;
   }
@@ -1402,12 +1412,14 @@ async function toggleBlocked(): Promise<void> {
 
 /** Keep the drawer and the row behind it in step with what the server saved. */
 function applyUpdatedMember(updated: MemberListItem): void {
-  selectedMember.value = updated;
+  // Never reopen a closed drawer, or swap it back to the member just left.
+  if (selectedMember.value?.memberId === updated.memberId) {
+    selectedMember.value = updated;
+  }
   const index = members.value.findIndex(
     (row) => row.memberId === updated.memberId,
   );
   if (index !== -1) members.value[index] = updated;
-  resetAnnotationDraft(updated);
 }
 
 onMounted(() => void load());
