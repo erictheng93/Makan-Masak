@@ -578,8 +578,8 @@ async function confirmDelete(item: IngredientDefinitionResponse) {
   try {
     await writes.track(() => ingredientApi.remove(restaurantId.value, item.id));
     toast.success(t("ingredients.toast.deleted", { name: item.name }));
-    // The page emptied: pull the next rows up.
-    if (!ingredients.value.length && total.value > 0) {
+    // Other pages exist: pull the next rows up behind the ones shown.
+    if (total.value > ingredients.value.length) {
       page.value = Math.min(page.value, Math.ceil(total.value / limit));
       void loadIngredients();
     }

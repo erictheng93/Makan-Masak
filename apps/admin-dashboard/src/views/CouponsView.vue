@@ -653,13 +653,12 @@ const deleteAction = useAsyncAction(
     await rows.track(() => api.delete(`/coupons/${id}`));
     if (couponsData.value) {
       const data = couponsData.value.data.filter((c) => c.id !== id);
-      couponsData.value = {
-        data,
-        pagination: {
-          total: Math.max(0, couponsData.value.pagination.total - 1),
-        },
-      };
-      if (data.length === 0) void fetchCoupons();
+      const total = Math.max(0, couponsData.value.pagination.total - 1);
+      couponsData.value = { data, pagination: { total } };
+      // Other pages exist: pull the next rows up behind the ones shown.
+      const lastPage = Math.max(1, Math.ceil(total / pageSize));
+      if (currentPage.value > lastPage) currentPage.value = lastPage;
+      else if (data.length === 0 || total > data.length) void fetchCoupons();
     }
     void fetchStats();
     return true;

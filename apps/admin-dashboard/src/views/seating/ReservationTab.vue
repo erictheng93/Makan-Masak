@@ -572,6 +572,14 @@ function patchRow(id: string, patch: Partial<Reservation>) {
   if (filters.status && row.status !== filters.status) {
     reservations.value = reservations.value.filter((r) => r.id !== id);
     pagination.total--;
+    // Other pages exist: pull the next rows up behind the ones shown.
+    if (pagination.total > reservations.value.length) {
+      pagination.page = Math.min(
+        pagination.page,
+        Math.ceil(pagination.total / pagination.limit),
+      );
+      void loadReservations({ background: true });
+    }
   }
 }
 

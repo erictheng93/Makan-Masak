@@ -73,6 +73,25 @@ describe("useRowWrites", () => {
     expect(request).toHaveBeenCalledOnce();
   });
 
+  it("also waits for a write that starts while it is waiting", async () => {
+    const { track, read } = useRowWrites();
+    const first = deferred<void>();
+    const second = deferred<void>();
+    const request = vi.fn(async () => "fresh");
+
+    const writes = [track(() => first.promise)];
+    const reading = read(request);
+    writes.push(track(() => second.promise));
+    first.resolve();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(request).not.toHaveBeenCalled();
+
+    second.resolve();
+    await Promise.all(writes);
+    await expect(reading).resolves.toBe("fresh");
+    expect(request).toHaveBeenCalledOnce();
+  });
+
   it("stops re-asking under constant writes", async () => {
     const { track, read } = useRowWrites();
     const request = vi.fn(async () => {

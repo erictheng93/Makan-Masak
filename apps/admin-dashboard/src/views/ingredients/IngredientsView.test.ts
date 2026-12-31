@@ -227,3 +227,21 @@ it("removes a deleted ingredient at once and puts it back on failure", async () 
   await flushPromises();
   expect(table().props("items")).toHaveLength(1);
 });
+
+it("pulls the next page's rows up after a delete", async () => {
+  ingredientApi.list.mockResolvedValue({
+    items: [ingredient(1, "Flour"), ingredient(2, "Salt")],
+    total: 51,
+  });
+  ingredientApi.getCategories.mockResolvedValue([]);
+  ingredientApi.remove.mockResolvedValueOnce(undefined);
+  const wrapper = mountView();
+  await flushPromises();
+  ingredientApi.list.mockClear();
+
+  wrapper
+    .findComponent({ name: "IngredientTable" })
+    .vm.$emit("delete", ingredient(1, "Flour"));
+  await flushPromises();
+  expect(ingredientApi.list).toHaveBeenCalledOnce();
+});

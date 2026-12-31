@@ -749,6 +749,14 @@ function patchStatus(id: string, status: WaitingStatus) {
   if (filters.status && filters.status !== status) {
     waitingList.value = waitingList.value.filter((entry) => entry.id !== id);
     pagination.total--;
+    // Other pages exist: pull the next rows up behind the ones shown.
+    if (pagination.total > waitingList.value.length) {
+      pagination.page = Math.min(
+        pagination.page,
+        Math.ceil(pagination.total / pagination.limit),
+      );
+      void loadWaitingList();
+    }
   }
 }
 

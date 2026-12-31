@@ -154,4 +154,32 @@ describe("ReservationTab", () => {
     consoleError.mockRestore();
     wrapper.unmount();
   });
+
+  it("pulls the next page's rows up when one leaves the status filter", async () => {
+    const confirmed = buildReservation({ status: "confirmed" });
+    vi.mocked(ReservationService.listReservations).mockImplementation(
+      async () =>
+        ({
+          success: true,
+          data: [{ ...confirmed }],
+          pagination: { page: 1, limit: 20, total: 21, totalPages: 2 },
+        }) as never,
+    );
+    vi.mocked(ReservationService.markArrived).mockResolvedValue({
+      data: { ...confirmed, status: "arrived" },
+    } as never);
+    const wrapper = mount(ReservationTab);
+    await flushPromises();
+    await wrapper.get("select").setValue("confirmed");
+    await flushPromises();
+    vi.mocked(ReservationService.listReservations).mockClear();
+
+    await wrapper
+      .findAll("button")
+      .find((b) => b.text() === "reservation.markArrived")!
+      .trigger("click");
+    await flushPromises();
+    expect(ReservationService.listReservations).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
 });

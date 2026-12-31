@@ -47,7 +47,8 @@ export function useRowWrites<K extends string | number>() {
 
   const read = async <T>(request: () => Promise<T>): Promise<T> => {
     for (let attempt = 1; ; attempt++) {
-      if (inFlight.size > 0) await Promise.allSettled(inFlight);
+      // Checked again after each wait: another write may have started meanwhile.
+      while (inFlight.size > 0) await Promise.allSettled(inFlight);
       const before = writes;
       const result = await request();
       if (before === writes || attempt === MAX_READS) return result;
