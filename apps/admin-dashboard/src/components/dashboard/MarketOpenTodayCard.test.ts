@@ -268,4 +268,32 @@ describe("MarketOpenTodayCard", () => {
         .attributes("data-status"),
     ).toBe("closed");
   });
+
+  it("shows the stall open before the server answers and sends one request", async () => {
+    let fail!: (error: Error) => void;
+    marketsService.listRestaurantMemberships.mockResolvedValue([membership()]);
+    marketsService.setMarketOpenToday.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    const wrapper = mount(MarketOpenTodayCard);
+    await flushPromises();
+    const status = () =>
+      wrapper
+        .get('[data-testid="market-open-market-1"]')
+        .attributes("data-status");
+
+    await wrapper
+      .get('[data-testid="market-open-button-market-1"]')
+      .trigger("click");
+    expect(status()).toBe("open");
+    const close = wrapper.get('[data-testid="market-close-button-market-1"]');
+    expect(close.attributes("disabled")).toBeDefined();
+    expect(marketsService.setMarketOpenToday).toHaveBeenCalledOnce();
+
+    fail(new Error("offline"));
+    await flushPromises();
+    expect(status()).toBe("closed");
+  });
 });

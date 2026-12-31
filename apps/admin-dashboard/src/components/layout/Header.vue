@@ -88,9 +88,17 @@
               {{ getRoleLabel(user?.role) }}
             </p>
           </div>
-          <button type="button" class="ui-menu-item" @click="handleLogout">
+          <button
+            type="button"
+            class="ui-menu-item"
+            data-testid="header-logout"
+            :disabled="loggingOut"
+            @click="handleLogout"
+          >
             <LogOut />
-            {{ t("header.userMenu.logout") }}
+            {{
+              loggingOut ? t("common.processing") : t("header.userMenu.logout")
+            }}
           </button>
         </div>
       </details>
@@ -177,9 +185,17 @@ const changeLocale = (code: string) =>
     console.error("Failed to switch locale:", error),
   );
 
+const loggingOut = ref(false);
+
 const handleLogout = async () => {
-  await authStore.logout();
-  router.push(currentLoginPath());
+  if (loggingOut.value) return;
+  loggingOut.value = true;
+  try {
+    await authStore.logout();
+    router.push(currentLoginPath());
+  } finally {
+    loggingOut.value = false;
+  }
 };
 
 const getRoleLabel = (role?: UserRole) => {

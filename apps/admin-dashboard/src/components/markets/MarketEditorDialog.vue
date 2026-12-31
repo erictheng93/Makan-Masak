@@ -562,11 +562,11 @@
                 type="button"
                 :data-testid="`vendor-candidate-attach-${candidate.id}`"
                 class="btn-secondary self-end"
-                :disabled="attachingVendorId === candidate.id"
+                :disabled="attachWrites.isPending(candidate.id)"
                 @click="attachVendorCandidate(candidate)"
               >
                 {{
-                  attachingVendorId === candidate.id
+                  attachWrites.isPending(candidate.id)
                     ? t("platformMarkets.candidates.adding")
                     : t("platformMarkets.candidates.add")
                 }}
@@ -647,6 +647,7 @@ import {
   type MarketVendorImportFormat,
 } from "@/utils/marketVendorImport";
 import { useI18n } from "@/i18n";
+import { useRowWrites } from "@/composables/useRowWrites";
 
 type EditableMarketVendor = MarketVendor & {
   draftStallNumber: string;
@@ -703,7 +704,7 @@ const vendorCandidateError = ref("");
 const vendorAttachMessage = ref("");
 const vendorCandidateSearched = ref(false);
 const isLoadingVendorCandidates = ref(false);
-const attachingVendorId = ref<string | null>(null);
+const attachWrites = useRowWrites<string>();
 const attachedVendors = ref<EditableMarketVendor[]>([]);
 const attachedVendorError = ref("");
 const isLoadingAttachedVendors = ref(false);
@@ -1029,7 +1030,7 @@ async function importVendorsForMarket() {
     vendorImportText.value = "";
     markSearchIndexStale(t("platformMarkets.stale.imported"));
     await props.reload();
-    await loadAttachedVendors();
+    await loadAttachedVendors(props.market, true);
   } catch (error) {
     console.error("Failed to import market vendors:", error);
     vendorImportError.value = t("platformMarkets.vendorImport.failed");
@@ -1061,7 +1062,23 @@ function editableMarketVendor(vendor: MarketVendor): EditableMarketVendor {
   };
 }
 
-async function loadAttachedVendors(market = props.market) {
+function hasUnsavedEdits(row: EditableMarketVendor) {
+  const saved = editableMarketVendor(row);
+  return (
+    row.isSaving ||
+    row.isRemoving ||
+    row.draftStallNumber !== saved.draftStallNumber ||
+    row.draftLocationLabel !== saved.draftLocationLabel ||
+    String(row.draftMapX) !== saved.draftMapX ||
+    String(row.draftMapY) !== saved.draftMapY ||
+    row.draftIsPrimary !== saved.draftIsPrimary
+  );
+}
+
+/** `keepDrafts`: a refresh after a write must not wipe edits in other rows. */
+// shortcut: a row the refresh pushes off this page loses its draft; keep a
+// per-id draft store if operators report it.
+async function loadAttachedVendors(market = props.market, keepDrafts = false) {
   if (!market) return;
 
   attachedVendorError.value = "";
@@ -1074,7 +1091,15 @@ async function loadAttachedVendors(market = props.market) {
       limit: attachedVendorLimit,
     });
     if (props.market?.id !== market.id) return;
-    attachedVendors.value = result.vendors.map(editableMarketVendor);
+    const rows = new Map(
+      attachedVendors.value.map((row) => [row.restaurantId, row]),
+    );
+    attachedVendors.value = result.vendors.map((vendor) => {
+      const row = rows.get(vendor.restaurantId);
+      return keepDrafts && row && hasUnsavedEdits(row)
+        ? row
+        : editableMarketVendor(vendor);
+    });
     if (
       selectedMapVendorId.value &&
       !attachedVendors.value.some(
@@ -1089,6 +1114,7 @@ async function loadAttachedVendors(market = props.market) {
     console.error("Failed to load attached market vendors:", error);
     if (props.market?.id !== market.id) return;
     attachedVendorError.value = t("platformMarkets.attached.loadFailed");
+    if (keepDrafts) return;
     attachedVendors.value = [];
     attachedVendorTotal.value = 0;
   } finally {
@@ -1140,20 +1166,25 @@ function placeSelectedVendorOnMap(event: MouseEvent) {
 
 async function saveAttachedVendor(vendor: EditableMarketVendor) {
   if (!props.market) return;
+  const marketId = props.market.id;
 
   vendor.isSaving = true;
   attachedVendorError.value = "";
 
   try {
-    await marketsService.updateVendor(props.market.id, vendor.restaurantId, {
+    const changes = {
       stallNumber: vendor.draftStallNumber.trim() || null,
       locationLabel: vendor.draftLocationLabel.trim() || null,
       mapPosition: parseMapPositionDraft(vendor),
       isPrimary: vendor.draftIsPrimary,
-    });
+    };
+    await marketsService.updateVendor(marketId, vendor.restaurantId, changes);
+    const row = attachedVendors.value.find(
+      (item) => item.restaurantId === vendor.restaurantId,
+    );
+    if (row && props.market?.id === marketId) Object.assign(row, changes);
     markSearchIndexStale(t("platformMarkets.stale.updated"));
     await props.reload();
-    await loadAttachedVendors();
   } catch (error) {
     console.error("Failed to update attached market vendor:", error);
     attachedVendorError.value = t("platformMarkets.attached.saveFailed");
@@ -1204,8 +1235,15 @@ async function removeAttachedVendor(vendor: EditableMarketVendor) {
     if (attachedVendors.value.length === 1 && attachedVendorPage.value > 1) {
       attachedVendorPage.value -= 1;
     }
+    attachedVendors.value = attachedVendors.value.filter(
+      (item) => item.restaurantId !== vendor.restaurantId,
+    );
+    attachedVendorTotal.value -= 1;
+    if (selectedMapVendorId.value === vendor.restaurantId) {
+      selectedMapVendorId.value = "";
+    }
     markSearchIndexStale(t("platformMarkets.stale.removed"));
-    await loadAttachedVendors();
+    await loadAttachedVendors(props.market, true);
     await props.reload();
   } catch (error) {
     console.error("Failed to remove attached market vendor:", error);
@@ -1264,39 +1302,39 @@ async function loadVendorCandidates() {
 }
 
 async function attachVendorCandidate(candidate: MarketVendorCandidate) {
-  if (!props.market) return;
+  const market = props.market;
+  if (!market || attachWrites.isPending(candidate.id)) return;
 
   vendorCandidateError.value = "";
   vendorAttachMessage.value = "";
-  attachingVendorId.value = candidate.id;
 
-  try {
-    const stallNumber = vendorCandidateStalls[candidate.id]?.trim();
-    const locationLabel = vendorCandidateLocationLabels[candidate.id]?.trim();
-    await marketsService.addVendor(props.market.id, {
-      restaurantId: candidate.id,
-      stallNumber: stallNumber || null,
-      locationLabel: locationLabel || null,
-      isPrimary: Boolean(vendorCandidatePrimary[candidate.id]),
-    });
-    vendorAttachMessage.value = t("platformMarkets.candidates.added", {
-      name: candidate.name,
-    });
-    vendorCandidates.value = vendorCandidates.value.filter(
-      (item) => item.id !== candidate.id,
-    );
-    delete vendorCandidateStalls[candidate.id];
-    delete vendorCandidateLocationLabels[candidate.id];
-    delete vendorCandidatePrimary[candidate.id];
-    markSearchIndexStale(t("platformMarkets.stale.attached"));
-    await props.reload();
-    await loadAttachedVendors();
-  } catch (error) {
-    console.error("Failed to attach market vendor candidate:", error);
-    vendorCandidateError.value = t("platformMarkets.candidates.addFailed");
-  } finally {
-    attachingVendorId.value = null;
-  }
+  await attachWrites.run(candidate.id, async () => {
+    try {
+      const stallNumber = vendorCandidateStalls[candidate.id]?.trim();
+      const locationLabel = vendorCandidateLocationLabels[candidate.id]?.trim();
+      await marketsService.addVendor(market.id, {
+        restaurantId: candidate.id,
+        stallNumber: stallNumber || null,
+        locationLabel: locationLabel || null,
+        isPrimary: Boolean(vendorCandidatePrimary[candidate.id]),
+      });
+      vendorAttachMessage.value = t("platformMarkets.candidates.added", {
+        name: candidate.name,
+      });
+      vendorCandidates.value = vendorCandidates.value.filter(
+        (item) => item.id !== candidate.id,
+      );
+      delete vendorCandidateStalls[candidate.id];
+      delete vendorCandidateLocationLabels[candidate.id];
+      delete vendorCandidatePrimary[candidate.id];
+      markSearchIndexStale(t("platformMarkets.stale.attached"));
+      await props.reload();
+      await loadAttachedVendors(props.market, true);
+    } catch (error) {
+      console.error("Failed to attach market vendor candidate:", error);
+      vendorCandidateError.value = t("platformMarkets.candidates.addFailed");
+    }
+  });
 }
 
 async function saveMarketProfile() {

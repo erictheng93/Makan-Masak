@@ -275,4 +275,42 @@ describe("SubscriptionsView", () => {
     });
     expect(row("menu_management").text()).toContain("手動關閉");
   });
+
+  it("shows a module change at once and rolls back only that module on failure", async () => {
+    let fail!: (error: Error) => void;
+    updateModules.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    setActive.mockResolvedValue(
+      buildSubscription({
+        isActive: false,
+        moduleOverrides: { pos: true },
+        effectiveModules: { pos: true, menu_management: true },
+      }),
+    );
+    confirmModal.mockResolvedValue(true);
+    const wrapper = await mountView();
+    await wrapper
+      .get('[data-testid="subscription-modules-rest-1"]')
+      .trigger("click");
+    const row = () =>
+      wrapper.get('[data-testid="subscription-module-menu_management"]');
+
+    await row().get("input").setValue(false);
+    await flushPromises();
+    expect(row().text()).toContain("手動關閉");
+
+    const kill = wrapper.get(
+      '[data-testid="subscription-row"] input[role="switch"]',
+    );
+    await kill.setValue(false);
+    await flushPromises();
+
+    fail(new Error("offline"));
+    await flushPromises();
+    expect(row().text()).toContain("方案內含");
+    expect((kill.element as HTMLInputElement).checked).toBe(false);
+  });
 });

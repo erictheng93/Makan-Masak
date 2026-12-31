@@ -426,3 +426,77 @@ describe("MonitoringView refresh cost", () => {
     expect(toastMock.error).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("MonitoringView alert rule writes", () => {
+  const rule = {
+    id: "rule-1",
+    name: "Slow API",
+    metric: "api_response_time",
+    operator: ">",
+    threshold: 1000,
+    isActive: true,
+    triggerCount: 0,
+    config: { severity: "warning" },
+  };
+
+  async function mountAlerts() {
+    vi.clearAllMocks();
+    currentUserRole.value = 0;
+    service.getOverview.mockResolvedValue(buildOverview() as never);
+    service.getAlertRules.mockResolvedValue({
+      rules: [{ ...rule }],
+    } as never);
+    service.getPerformanceReport.mockResolvedValue(
+      buildPerformanceReport() as never,
+    );
+    const wrapper = mount(MonitoringView);
+    await flushPromises();
+    const tab = wrapper
+      .findAll("button")
+      .find((b) => b.text().includes("monitoring.alerts.title"));
+    await tab?.trigger("click");
+    return wrapper;
+  }
+
+  function deferred() {
+    let reject!: (error: Error) => void;
+    const promise = new Promise<never>((_resolve, r) => {
+      reject = r;
+    });
+    return { promise, reject };
+  }
+
+  it("flips the switch before the save answers and flips it back on failure", async () => {
+    const save = deferred();
+    service.updateAlertRule.mockReturnValue(save.promise);
+    const wrapper = await mountAlerts();
+    const toggle = () => wrapper.get('input[role="switch"][aria-label$="API"]');
+
+    await toggle().trigger("click");
+    await toggle().trigger("change");
+    expect((toggle().element as HTMLInputElement).checked).toBe(false);
+    expect(toggle().attributes("disabled")).toBeDefined();
+    expect(service.updateAlertRule).toHaveBeenCalledOnce();
+
+    save.reject(new Error("offline"));
+    await flushPromises();
+    expect((toggle().element as HTMLInputElement).checked).toBe(true);
+    expect(toastMock.error).toHaveBeenCalledOnce();
+    expect(service.getAlertRules).toHaveBeenCalledOnce();
+  });
+
+  it("removes a deleted rule at once and restores it on failure", async () => {
+    const remove = deferred();
+    service.deleteAlertRule.mockReturnValue(remove.promise);
+    const wrapper = await mountAlerts();
+
+    await wrapper.get('[aria-label="common.delete Slow API"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).not.toContain("Slow API");
+
+    remove.reject(new Error("offline"));
+    await flushPromises();
+    expect(wrapper.text()).toContain("Slow API");
+    expect(toastMock.error).toHaveBeenCalledOnce();
+  });
+});

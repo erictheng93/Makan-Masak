@@ -66,7 +66,7 @@
                 type="button"
                 :data-testid="`reject-join-request-${request.id}`"
                 class="btn-ghost text-ios-red"
-                :disabled="resolvingJoinRequestId === request.id"
+                :disabled="joinWrites.isPending(request.id)"
                 @click="rejectJoinRequest(request)"
               >
                 {{ t("platformMarkets.requests.reject") }}
@@ -75,11 +75,11 @@
                 type="button"
                 :data-testid="`approve-join-request-${request.id}`"
                 class="btn-primary"
-                :disabled="resolvingJoinRequestId === request.id"
+                :disabled="joinWrites.isPending(request.id)"
                 @click="approveJoinRequest(request)"
               >
                 {{
-                  resolvingJoinRequestId === request.id
+                  joinWrites.isPending(request.id)
                     ? t("platformMarkets.requests.working")
                     : t("platformMarkets.requests.approve")
                 }}
@@ -352,6 +352,7 @@ import {
 } from "@/utils/marketImport";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import { useI18n } from "@/i18n";
+import { useRowWrites } from "@/composables/useRowWrites";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 
 type MarketImportItemResult = {
@@ -401,7 +402,7 @@ const marketImportResult = ref<MarketImportResult | null>(null);
 const pendingJoinRequests = ref<AdminMarketJoinRequest[]>([]);
 const isLoadingJoinRequests = ref(false);
 const joinRequestError = ref("");
-const resolvingJoinRequestId = ref<number | null>(null);
+const joinWrites = useRowWrites<number>();
 const joinRequestDrafts = reactive<Record<number, JoinRequestDraft>>({});
 
 const marketImportPreview = computed(() => {
@@ -430,9 +431,9 @@ async function loadJoinRequests() {
   isLoadingJoinRequests.value = true;
   joinRequestError.value = "";
   try {
-    pendingJoinRequests.value = await marketsService.listAdminJoinRequests({
-      status: "pending",
-    });
+    pendingJoinRequests.value = await joinWrites.read(() =>
+      marketsService.listAdminJoinRequests({ status: "pending" }),
+    );
     syncJoinRequestDrafts();
   } catch (error) {
     console.error("Failed to load market join requests:", error);
@@ -460,47 +461,61 @@ function syncJoinRequestDrafts() {
   });
 }
 
+function dropJoinRequest(id: number) {
+  pendingJoinRequests.value = pendingJoinRequests.value.filter(
+    (request) => request.id !== id,
+  );
+  delete joinRequestDrafts[id];
+}
+
 async function approveJoinRequest(request: AdminMarketJoinRequest) {
   const draft = joinRequestDrafts[request.id] ?? {
     stallNumber: "",
     locationLabel: "",
     isPrimary: false,
   };
-  resolvingJoinRequestId.value = request.id;
-  joinRequestError.value = "";
-  try {
-    await marketsService.approveJoinRequest(request.id, {
-      stallNumber: draft.stallNumber.trim() || null,
-      locationLabel: draft.locationLabel.trim() || null,
-      isPrimary: draft.isPrimary,
-    });
-    toast.success(
-      t("platformMarkets.requests.approved", { name: request.restaurant.name }),
-    );
-    await Promise.all([loadJoinRequests(), props.reload()]);
-  } catch (error) {
-    console.error("Failed to approve market join request:", error);
-    joinRequestError.value = t("platformMarkets.requests.approveFailed");
-  } finally {
-    resolvingJoinRequestId.value = null;
-  }
+  await joinWrites.run(request.id, async () => {
+    joinRequestError.value = "";
+    try {
+      await joinWrites.track(() =>
+        marketsService.approveJoinRequest(request.id, {
+          stallNumber: draft.stallNumber.trim() || null,
+          locationLabel: draft.locationLabel.trim() || null,
+          isPrimary: draft.isPrimary,
+        }),
+      );
+      toast.success(
+        t("platformMarkets.requests.approved", {
+          name: request.restaurant.name,
+        }),
+      );
+      dropJoinRequest(request.id);
+      await props.reload();
+    } catch (error) {
+      console.error("Failed to approve market join request:", error);
+      joinRequestError.value = t("platformMarkets.requests.approveFailed");
+    }
+  });
 }
 
 async function rejectJoinRequest(request: AdminMarketJoinRequest) {
-  resolvingJoinRequestId.value = request.id;
-  joinRequestError.value = "";
-  try {
-    await marketsService.rejectJoinRequest(request.id);
-    toast.success(
-      t("platformMarkets.requests.rejected", { name: request.restaurant.name }),
-    );
-    await loadJoinRequests();
-  } catch (error) {
-    console.error("Failed to reject market join request:", error);
-    joinRequestError.value = t("platformMarkets.requests.rejectFailed");
-  } finally {
-    resolvingJoinRequestId.value = null;
-  }
+  await joinWrites.run(request.id, async () => {
+    joinRequestError.value = "";
+    try {
+      await joinWrites.track(() =>
+        marketsService.rejectJoinRequest(request.id),
+      );
+      toast.success(
+        t("platformMarkets.requests.rejected", {
+          name: request.restaurant.name,
+        }),
+      );
+      dropJoinRequest(request.id);
+    } catch (error) {
+      console.error("Failed to reject market join request:", error);
+      joinRequestError.value = t("platformMarkets.requests.rejectFailed");
+    }
+  });
 }
 
 function loadMarketImportExample() {

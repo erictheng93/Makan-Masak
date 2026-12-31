@@ -28,6 +28,7 @@ vi.mock("@/services/ownerService", () => ({
   ownerService: {
     listEmergencyAlerts: vi.fn().mockResolvedValue([]),
     escalateEmergencyAlert: vi.fn().mockResolvedValue(undefined),
+    resolveEmergencyAlert: vi.fn().mockResolvedValue(undefined),
     getQuickActionRoute: vi.fn(),
   },
 }));
@@ -356,6 +357,82 @@ describe("OwnerView data loading", () => {
       "rest-1",
     );
     expect(toast.success).toHaveBeenCalledWith("owner.escalated");
+    wrapper.unmount();
+  });
+
+  const openAlert = {
+    id: "alert-1",
+    type: "order_overdue",
+    params: {},
+    createdAt: 0,
+  } as never;
+
+  it("escalates once however fast the button is tapped", async () => {
+    let finish!: () => void;
+    vi.mocked(ownerService.listEmergencyAlerts).mockResolvedValueOnce([
+      openAlert,
+    ]);
+    vi.mocked(ownerService.escalateEmergencyAlert).mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }) as never,
+    );
+    const wrapper = await mountView();
+    const button = wrapper.get('[data-testid="escalate-alert-1"]');
+
+    void button.trigger("click");
+    await button.trigger("click");
+    expect(button.attributes("disabled")).toBeDefined();
+    finish();
+    await flushPromises();
+
+    expect(ownerService.escalateEmergencyAlert).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
+
+  it("drops a resolved alert at once and brings it back if that fails", async () => {
+    let fail!: (error: Error) => void;
+    vi.mocked(ownerService.listEmergencyAlerts).mockResolvedValueOnce([
+      openAlert,
+    ]);
+    vi.mocked(ownerService.resolveEmergencyAlert).mockReturnValueOnce(
+      new Promise<void>((_resolve, reject) => {
+        fail = reject;
+      }) as never,
+    );
+    const wrapper = await mountView();
+    const alert = () => wrapper.find('[data-testid="escalate-alert-1"]');
+
+    await wrapper.get(".btn-primary").trigger("click");
+    expect(alert().exists()).toBe(false);
+    fail(new Error("offline"));
+    await flushPromises();
+
+    expect(alert().exists()).toBe(true);
+    expect(toast.error).toHaveBeenCalledWith("owner.operationFailed");
+    wrapper.unmount();
+  });
+
+  it("does not let a poll that started earlier bring a resolved alert back", async () => {
+    let answerPoll!: (alerts: never[]) => void;
+    vi.mocked(ownerService.listEmergencyAlerts)
+      .mockResolvedValueOnce([openAlert])
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          answerPoll = resolve;
+        }),
+      );
+    const wrapper = await mountView();
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    await wrapper.get(".btn-primary").trigger("click");
+    await flushPromises();
+    answerPoll([openAlert]);
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="escalate-alert-1"]').exists()).toBe(
+      false,
+    );
     wrapper.unmount();
   });
 });

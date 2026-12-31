@@ -261,6 +261,7 @@
                   role="switch"
                   class="ui-switch"
                   :checked="rule.isActive"
+                  :disabled="ruleWrites.isPending(rule.id)"
                   :aria-label="`${t('monitoring.misc.enabled')} ${rule.name}`"
                   @change="toggleAlertRule(rule)"
                 />
@@ -269,6 +270,7 @@
                 type="button"
                 class="btn-ghost btn-icon text-ios-red"
                 :aria-label="`${t('common.delete')} ${rule.name}`"
+                :disabled="ruleWrites.isPending(rule.id)"
                 @click="deleteAlert(rule.id)"
               >
                 <TrashIcon class="h-5 w-5" aria-hidden="true" />
@@ -450,6 +452,8 @@ import { createVisibilityAwarePoller } from "@/services/visibilityAwarePoller";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useAuthStore } from "@/stores/auth";
 import { useDateFormatter } from "@/composables/useDateFormatter";
+import { useRowWrites } from "@/composables/useRowWrites";
+import { markErrorHandled } from "@/utils/errorHandler";
 import {
   CHART_METRIC_COLORS,
   chartSeriesColor,
@@ -495,6 +499,7 @@ const showCreateAlertDialog = ref(false);
 const overview = ref<MonitoringOverview | null>(null);
 const metrics = ref<SystemMetrics | null>(null);
 const alertRules = ref<AlertRule[]>([]);
+const ruleWrites = useRowWrites<string>();
 const performanceReport = ref<PerformanceReport | null>(null);
 
 // 店主看不到告警分頁，預設分頁要跟著落到他實際看得到的第一個分頁。
@@ -736,7 +741,9 @@ async function loadOverviewWithMetrics() {
 // silently swallowed failure would leave an empty rule list on screen for the
 // life of the session with nothing to indicate it was not simply empty.
 async function loadAlertRules() {
-  const response = await monitoringService.getAlertRules();
+  const response = await ruleWrites.read(() =>
+    monitoringService.getAlertRules(),
+  );
   alertRules.value = response.rules;
 }
 
@@ -752,20 +759,27 @@ async function loadPerformanceReport() {
 }
 
 async function toggleAlertRule(rule: AlertRule) {
-  try {
-    await monitoringService.updateAlertRule(rule.id, {
-      isActive: !rule.isActive,
-    });
-    await loadAlertRules();
-    toast.success(
-      rule.isActive
-        ? t("monitoring.alerts.messages.disabled")
-        : t("monitoring.alerts.messages.enabled"),
-    );
-  } catch (error) {
-    console.error("Failed to toggle alert rule:", error);
-    toast.error(t("monitoring.notifications.updateFailed"));
-  }
+  const { id } = rule;
+  await ruleWrites.run(id, async () => {
+    const isActive = !rule.isActive;
+    rule.isActive = isActive;
+    try {
+      await ruleWrites.track(() =>
+        monitoringService.updateAlertRule(id, { isActive }),
+      );
+      toast.success(
+        isActive
+          ? t("monitoring.alerts.messages.enabled")
+          : t("monitoring.alerts.messages.disabled"),
+      );
+    } catch (error) {
+      const current = alertRules.value.find((r) => r.id === id);
+      if (current?.isActive === isActive) current.isActive = !isActive;
+      markErrorHandled(error);
+      console.error("Failed to toggle alert rule:", error);
+      toast.error(t("monitoring.notifications.updateFailed"));
+    }
+  });
 }
 
 async function deleteAlert(id: string) {
@@ -777,14 +791,22 @@ async function deleteAlert(id: string) {
   });
   if (!confirmed) return;
 
-  try {
-    await monitoringService.deleteAlertRule(id);
-    await loadAlertRules();
-    toast.success(t("monitoring.alerts.messages.deleted"));
-  } catch (error) {
-    console.error("Failed to delete alert rule:", error);
-    toast.error(t("monitoring.notifications.updateFailed"));
-  }
+  await ruleWrites.run(id, async () => {
+    const index = alertRules.value.findIndex((r) => r.id === id);
+    if (index === -1) return;
+    const [removed] = alertRules.value.splice(index, 1);
+    try {
+      await ruleWrites.track(() => monitoringService.deleteAlertRule(id));
+      toast.success(t("monitoring.alerts.messages.deleted"));
+    } catch (error) {
+      if (!alertRules.value.some((r) => r.id === id)) {
+        alertRules.value.splice(index, 0, removed);
+      }
+      markErrorHandled(error);
+      console.error("Failed to delete alert rule:", error);
+      toast.error(t("monitoring.notifications.updateFailed"));
+    }
+  });
 }
 
 async function handleAlertRuleCreated() {
