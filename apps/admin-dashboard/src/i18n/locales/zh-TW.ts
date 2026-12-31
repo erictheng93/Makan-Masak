@@ -82,6 +82,7 @@ const zhTWCore = {
     update: "更新",
     loadFailed: "載入失敗",
     retry: "重試",
+    processing: "處理中...",
   },
 
   // 菜單管理
