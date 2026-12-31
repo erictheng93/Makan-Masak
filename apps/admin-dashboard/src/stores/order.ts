@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { ref, computed, readonly } from "vue";
 import type { Order, OrderStatus } from "@/types";
 import { api, unwrapApiList } from "@/services/api";
+import { useRowWrites } from "@/composables/useRowWrites";
 import { t } from "@/i18n";
 import { markErrorHandled } from "@/utils/errorHandler";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
@@ -23,6 +24,8 @@ export const useOrderStore = defineStore("order", () => {
   const error = ref<string | null>(null);
   const pagination = ref({ page: 1, limit: 20, total: 0, totalPages: 1 });
   let latestFetchRequest = 0;
+  // A list asked for before a write finished must not undo it.
+  const { track, read } = useRowWrites<string>();
   // What the list on screen was fetched with, so a background refresh (a
   // realtime NEW_ORDER, a poll) reloads the same filters and page instead of
   // resetting them.
@@ -90,8 +93,8 @@ export const useOrderStore = defineStore("order", () => {
         queryParams.append("orderSource", params.orderSource);
       if (params?.search) queryParams.append("search", params.search);
 
-      const response = await api.get<Order[]>(
-        `/orders?${queryParams.toString()}`,
+      const response = await read(() =>
+        api.get<Order[]>(`/orders?${queryParams.toString()}`),
       );
 
       if (requestId !== latestFetchRequest) return;
@@ -126,24 +129,42 @@ export const useOrderStore = defineStore("order", () => {
 
   const refetchOrders = () => fetchOrders(lastFetchParams);
 
+  // The row shows the new status before the server answers.
   const updateOrderStatus = async (orderId: string, status: OrderStatus) => {
+    const findRow = () => orders.value.find((o) => o.id === orderId);
+    const row = findRow();
+    const previous = row?.status;
+    if (row) row.status = status;
+    const restore = () => {
+      const current = findRow();
+      // A realtime event may have moved it on; leave that alone.
+      if (current && previous && current.status === status) {
+        current.status = previous;
+      }
+    };
+
     try {
-      const response = await api.put(`/orders/${orderId}/status`, { status });
+      const response = await track(() =>
+        api.put(`/orders/${orderId}/status`, { status }),
+      );
 
       if (response.data.success) {
-        const orderIndex = orders.value.findIndex((o) => o.id === orderId);
-        if (orderIndex > -1) {
-          orders.value[orderIndex].status = status;
-          orders.value[orderIndex].updatedAt = Date.now();
+        const current = findRow();
+        if (current) {
+          current.updatedAt = Date.now();
+          const version = (response.data.data as Order | undefined)?.version;
+          if (version != null) current.version = version;
 
           if (status === "delivered") {
-            orders.value[orderIndex].completedAt = new Date().toISOString();
+            current.completedAt = new Date().toISOString();
           }
         }
         return true;
       }
+      restore();
       return false;
     } catch (err: unknown) {
+      restore();
       console.error("Failed to update order status:", err);
       // The caller (OrdersView) toasts error.value; without this the global
       // interceptor toasts the same failure a second time.
@@ -248,9 +269,8 @@ export const useOrderStore = defineStore("order", () => {
       // `{ data }` config, so pass the raw payload — passing `{ data: {...} }`
       // here would double-wrap and put the body on the wire as
       // `{"data":{"reason":...}}`, which the server ignores.
-      const response = await api.delete(
-        `/orders/${orderId}`,
-        reason ? { reason } : undefined,
+      const response = await track(() =>
+        api.delete(`/orders/${orderId}`, reason ? { reason } : undefined),
       );
 
       if (response.data.success) {
@@ -296,7 +316,7 @@ export const useOrderStore = defineStore("order", () => {
     fallbackKey: string,
   ): Promise<Order | null> => {
     try {
-      const response = await action();
+      const response = await track(action);
       if (!response.data.success) return null;
       return applyServerOrder(response.data.data);
     } catch (err: unknown) {

@@ -920,4 +920,50 @@ describe("POSManagementView", () => {
       wrapper.unmount();
     });
   });
+
+  it("keeps the register panel while it re-reads after a payment", async () => {
+    const wrapper = mount(POSManagementView);
+    await flushPromises();
+    vi.mocked(api.get).mockImplementation(() => new Promise(() => {}) as never);
+
+    await wrapper
+      .get('[data-testid="pos-market-checkout-id"]')
+      .setValue("checkout-1");
+    await wrapper
+      .get('[data-testid="pos-market-checkout-pay"]')
+      .trigger("click");
+    await flushPromises();
+
+    expect(toast.success).toHaveBeenCalledWith("cashier.alerts.paymentSuccess");
+    expect(wrapper.text()).toContain("Morning");
+    expect(wrapper.text()).toContain("Drawer withdrawal");
+    expect(wrapper.text()).toContain("$120.00");
+    wrapper.unmount();
+  });
+
+  it("pauses a promotion at once, and restores it if the server refuses", async () => {
+    let refuse!: (reason: Error) => void;
+    vi.mocked(api.put).mockReturnValue(
+      new Promise((_resolve, reject) => (refuse = reject)) as never,
+    );
+    const wrapper = mount(POSManagementView);
+    await flushPromises();
+    await wrapper
+      .findAll("button")
+      .find((b) => b.text() === "pos.promotionManagement")!
+      .trigger("click");
+    const row = () => wrapper.get('[data-testid="pos-promotion"]');
+
+    await row()
+      .findAll("button")
+      .find((b) => b.text() === "pos.pause")!
+      .trigger("click");
+    expect(row().text()).toContain("pos.paused");
+
+    refuse(new Error("offline"));
+    await flushPromises();
+    expect(row().text()).toContain("pos.enabled");
+    expect(toast.error).toHaveBeenCalled();
+    wrapper.unmount();
+  });
 });

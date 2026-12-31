@@ -928,6 +928,7 @@ import { useModuleAccessStore } from "@makanmasak/shared/stores/moduleAccess";
 import { useAuthStore } from "@/stores/auth";
 import { useToast } from "vue-toastification";
 import { useAsyncAction } from "@/composables/useAsyncAction";
+import { useRowWrites } from "@/composables/useRowWrites";
 
 const { t } = useI18n();
 const { formatPrice, currencySymbol, inputStep, inputPlaceholder } =
@@ -1008,6 +1009,8 @@ const todayStats = ref<{
 const shiftFailed = ref(false);
 const transactionsFailed = ref(false);
 const promotionsFailed = ref(false);
+// Lists asked for before an optimistic toggle finished must not undo it.
+const { track, read } = useRowWrites<string>();
 
 // 收銀櫃列表
 const registers = ref<CashRegister[]>([]);
@@ -1195,12 +1198,17 @@ const getTransactionTypeText = (type: string) => {
 };
 
 const selectRegister = async (register: CashRegister) => {
+  // The same register refreshes in place; only a switch blanks the panel.
+  if (currentRegister.value?.id === register.id) {
+    register.currentBalance ??= currentRegister.value.currentBalance;
+  } else {
+    currentShift.value = null;
+    recentTransactions.value = [];
+    latestShiftId.value = undefined;
+    register.currentBalance = undefined;
+    todayStats.value = null;
+  }
   currentRegister.value = register;
-  currentShift.value = null;
-  recentTransactions.value = [];
-  latestShiftId.value = undefined;
-  register.currentBalance = undefined;
-  todayStats.value = null;
   shiftFailed.value = false;
   transactionsFailed.value = false;
   selectingRegisterId.value = register.id;
@@ -1248,14 +1256,34 @@ const confirmCreateRegister = async () => {
   if (name) await createRegisterAction.run(name);
 };
 
+// Both directions flip the row before the request and flip it back if the
+// server refuses.
+const setRegisterStatus = async (
+  registerId: string,
+  status: "active" | "inactive",
+) => {
+  const findRow = () => registers.value.find((r) => r.id === registerId);
+  const row = findRow();
+  const previous = row?.status;
+  if (row) row.status = status;
+  try {
+    await track(() =>
+      api.post(
+        `/pos/registers/${registerId}/${status === "active" ? "activate" : "deactivate"}`,
+      ),
+    );
+  } catch (error) {
+    const current = findRow();
+    if (previous && current?.status === status) current.status = previous;
+    throw error;
+  }
+  return findRow();
+};
+
 const activateRegisterAction = useAsyncAction(
   async (registerId: string) => {
-    await api.post(`/pos/registers/${registerId}/activate`);
-    const register = registers.value.find((r) => r.id === registerId);
-    if (register) {
-      register.status = "active";
-      register.lastActivity = new Date().toISOString();
-    }
+    const register = await setRegisterStatus(registerId, "active");
+    if (register) register.lastActivity = new Date().toISOString();
   },
   { fallbackError: operationFailed() },
 );
@@ -1285,19 +1313,10 @@ const UndoToast = defineComponent({
 });
 
 // Turning a register off is reversible, so apply it at once and offer Undo
-// instead of asking first. The row flips before the request and flips back if
-// the server refuses.
+// instead of asking first.
 const deactivateRegisterAction = useAsyncAction(
   async (registerId: string) => {
-    const register = registers.value.find((r) => r.id === registerId);
-    const previous = register?.status;
-    if (register) register.status = "inactive";
-    try {
-      await api.post(`/pos/registers/${registerId}/deactivate`);
-    } catch (error) {
-      if (register && previous) register.status = previous;
-      throw error;
-    }
+    const register = await setRegisterStatus(registerId, "inactive");
     toast(
       {
         component: UndoToast,
@@ -1412,14 +1431,14 @@ const quickPaymentAction = useAsyncAction(
     });
 
     if (response.data.success) {
-      await refreshRegister();
-
+      toast.success(t("cashier.alerts.paymentSuccess"));
       // 重置表單
       quickPayment.value = {
         orderNumber: "",
         amount: 0,
         paymentMethod: "",
       };
+      await refreshRegister();
     }
   },
   { fallbackError: operationFailed() },
@@ -1437,12 +1456,12 @@ const marketPaymentAction = useAsyncAction(
       shiftId: currentShift.value!.id,
       paymentMethod: marketCheckoutPayment.value.paymentMethod,
     });
-    await refreshRegister();
-
+    toast.success(t("cashier.alerts.paymentSuccess"));
     marketCheckoutPayment.value = {
       checkoutId: "",
       paymentMethod: "cash",
     };
+    await refreshRegister();
   },
   {
     fallbackError: operationFailed(),
@@ -1488,8 +1507,8 @@ const cashMovementAction = useAsyncAction(
     if (response.data.success) {
       currentRegister.value.lastActivity = new Date().toISOString();
 
-      await refreshRegister();
       closeCashMovementDialog();
+      await refreshRegister();
     }
   },
   { fallbackError: operationFailed() },
@@ -1538,10 +1557,20 @@ const savePromotion = (data: PromotionInput) =>
 
 const togglePromotionAction = useAsyncAction(
   async (promotion: Promotion) => {
-    await posService.updatePromotion(String(promotion.id), {
-      isActive: !promotion.isActive,
-    });
-    await loadPromotions();
+    const next = !promotion.isActive;
+    const findRow = () =>
+      allPromotions.value.find((p) => p.id === promotion.id);
+    const row = findRow();
+    if (row) row.isActive = next;
+    try {
+      await track(() =>
+        posService.updatePromotion(String(promotion.id), { isActive: next }),
+      );
+    } catch (error) {
+      const current = findRow();
+      if (current?.isActive === next) current.isActive = !next;
+      throw error;
+    }
   },
   { fallbackError: operationFailed() },
 );
@@ -1683,7 +1712,7 @@ const loadRegisters = async () => {
     if (authStore.restaurantId) {
       params.restaurantId = authStore.restaurantId;
     }
-    const response = await api.get("/pos/registers", params);
+    const response = await read(() => api.get("/pos/registers", params));
     if (response.data.success && response.data.data) {
       registers.value = unwrapApiList<unknown>(response.data.data).map(
         normalizeRegister,
@@ -1746,8 +1775,8 @@ const loadCurrentShift = async (registerId: string) => {
     }
   } catch {
     if (currentRegister.value?.id !== registerId) return;
-    currentShift.value = null;
-    shiftFailed.value = true;
+    // A failed re-read keeps the shift already on screen.
+    if (!currentShift.value) shiftFailed.value = true;
   }
 };
 
@@ -1777,9 +1806,11 @@ const loadPromotions = async () => {
   if (!hasPromotions.value) return;
   isLoadingPromotions.value = true;
   try {
-    const result = await posService.getPromotions(
-      promotionPage.value,
-      authStore.restaurantId ?? undefined,
+    const result = await read(() =>
+      posService.getPromotions(
+        promotionPage.value,
+        authStore.restaurantId ?? undefined,
+      ),
     );
     promotionPages.value = result.pagination.pages;
     if (promotionPage.value > Math.max(1, promotionPages.value)) {

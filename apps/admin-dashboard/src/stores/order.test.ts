@@ -354,3 +354,49 @@ describe("admin order store — background refetch", () => {
     expect(vi.mocked(api.get).mock.calls[1][0]).toContain("page=3");
   });
 });
+
+describe("admin order store — optimistic status changes", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.clearAllMocks();
+  });
+
+  const listOf = (status: Order["status"]) =>
+    axiosResponse({
+      data: { success: true, data: [buildOrder({ status })] },
+    });
+
+  it("shows the new status at once, and a list read meanwhile does not undo it", async () => {
+    vi.mocked(api.get).mockResolvedValueOnce(listOf("pending"));
+    const store = useOrderStore();
+    await store.fetchOrders();
+    const write = deferred<AxiosResponse<ApiResponse<unknown>>>();
+    vi.mocked(api.put).mockReturnValue(write.promise);
+    vi.mocked(api.get).mockResolvedValue(listOf("confirmed"));
+
+    const saving = store.updateOrderStatus("order-1", "confirmed");
+    expect(store.orders[0].status).toBe("confirmed");
+
+    const refetch = store.refetchOrders();
+    // Held until the write is over, so it cannot bring the old row back.
+    expect(api.get).toHaveBeenCalledTimes(1);
+    write.resolve(axiosResponse({ data: { success: true } }));
+    await Promise.all([saving, refetch]);
+    expect(store.orders[0].status).toBe("confirmed");
+  });
+
+  it("puts the old status back when the server refuses", async () => {
+    vi.mocked(api.get).mockResolvedValue(listOf("pending"));
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const store = useOrderStore();
+    await store.fetchOrders();
+    vi.mocked(api.put).mockRejectedValue(new Error("offline"));
+
+    await store.updateOrderStatus("order-1", "confirmed");
+    consoleError.mockRestore();
+
+    expect(store.orders[0].status).toBe("pending");
+  });
+});

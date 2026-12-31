@@ -54,7 +54,7 @@ vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
 }));
 
 vi.mock("@/stores/order", () => ({
-  useOrderStore: () => orderStore,
+  useOrderStore: () => reactive(orderStore),
 }));
 
 vi.mock("@/stores/auth", () => ({
@@ -512,5 +512,76 @@ describe("OrdersView", () => {
     expect(orderStore.fetchOrders).toHaveBeenLastCalledWith(
       expect.objectContaining({ page: 1, status: undefined }),
     );
+  });
+
+  it("sends one advance for a double tap", async () => {
+    const order = makeOrder();
+    orderStore.orders = [order];
+    let finish!: (value: boolean) => void;
+    orderStore.updateOrderStatus.mockReturnValueOnce(
+      new Promise<boolean>((resolve) => (finish = resolve)),
+    );
+    const wrapper = mount(OrdersView);
+    const button = wrapper.get(
+      `[data-testid="admin-order-update-${order.id}"]`,
+    );
+
+    await button.trigger("click");
+    await button.trigger("click");
+
+    expect(orderStore.updateOrderStatus).toHaveBeenCalledOnce();
+    expect(button.attributes("disabled")).toBeDefined();
+    finish(true);
+    await flushPromises();
+    expect(button.attributes("disabled")).toBeUndefined();
+  });
+
+  it("keeps the open dialog on the refetched row, and open once it leaves", async () => {
+    const order = makeOrder();
+    orderStore.orders = [order];
+    const wrapper = mount(OrdersView, {
+      global: { stubs: { teleport: true } },
+    });
+    await wrapper
+      .get(`[data-testid="admin-order-view-${order.id}"]`)
+      .trigger("click");
+
+    reactive(orderStore).orders = [makeOrder({ status: "confirmed" })];
+    await flushPromises();
+    expect(wrapper.get('[role="dialog"]').text()).toContain(
+      "orders.status.confirmed",
+    );
+
+    reactive(orderStore).orders = [];
+    await flushPromises();
+    expect(wrapper.get('[role="dialog"]').text()).toContain(
+      "orders.status.confirmed",
+    );
+  });
+
+  it("cancels once, busy until the same page is read again", async () => {
+    const order = makeOrder();
+    orderStore.orders = [order];
+    let finish!: (value: boolean) => void;
+    orderStore.cancelOrder.mockReturnValueOnce(
+      new Promise<boolean>((resolve) => (finish = resolve)),
+    );
+    const wrapper = mount(OrdersView);
+    await flushPromises();
+    orderStore.fetchOrders.mockClear();
+    const button = wrapper.get(
+      `[data-testid="admin-order-cancel-${order.id}"]`,
+    );
+
+    await button.trigger("click");
+    await flushPromises();
+    await button.trigger("click");
+
+    expect(orderStore.cancelOrder).toHaveBeenCalledOnce();
+    expect(button.text()).toBe("common.processing");
+    finish(true);
+    await flushPromises();
+    expect(orderStore.refetchOrders).toHaveBeenCalledOnce();
+    expect(orderStore.fetchOrders).not.toHaveBeenCalled();
   });
 });

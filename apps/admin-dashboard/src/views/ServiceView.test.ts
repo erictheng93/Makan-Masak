@@ -119,6 +119,7 @@ describe("ServiceView", () => {
       .find((button) => button.text() === "serviceView.startDelivery");
     expect(startButton).toBeDefined();
     await startButton!.trigger("click");
+    await flushPromises();
     expect(wrapper.text()).toContain("serviceView.confirmDelivery");
   }
 
@@ -147,6 +148,7 @@ describe("ServiceView", () => {
     await startButton!.trigger("click");
 
     expect(api.post).toHaveBeenCalledWith("/orders/order-1/delivery-claim");
+    await flushPromises();
     expect(wrapper.text()).toContain("serviceView.confirmDelivery");
 
     const confirmButton = wrapper
@@ -549,5 +551,31 @@ describe("ServiceView", () => {
       expect(wrapper.text()).not.toContain("serviceView.customerRating");
       wrapper.unmount();
     });
+  });
+
+  it("clears a served dish at once, and brings it back if the server refuses", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const wrapper = mount(ServiceView);
+    await flushPromises();
+    await startDeliveryOn(wrapper);
+    let refuse!: (reason: Error) => void;
+    vi.mocked(api.put).mockReturnValue(
+      new Promise((_resolve, reject) => (refuse = reject)) as never,
+    );
+    const delivered = () => wrapper.findAll(".ui-stat-value")[2]!.text();
+
+    await wrapper
+      .findAll("button")
+      .find((button) => button.text() === "serviceView.confirmDelivery")!
+      .trigger("click");
+    expect(wrapper.text()).not.toContain("serviceView.confirmDelivery");
+    expect(delivered()).toBe("1");
+
+    refuse(new Error("offline"));
+    await flushPromises();
+    expect(wrapper.text()).toContain("serviceView.confirmDelivery");
+    expect(delivered()).toBe("0");
+    expect(toastError).toHaveBeenCalledWith("serviceView.actionFailed");
+    wrapper.unmount();
   });
 });

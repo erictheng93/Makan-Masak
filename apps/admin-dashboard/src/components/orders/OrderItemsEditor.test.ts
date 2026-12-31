@@ -252,4 +252,15 @@ describe("OrderItemsEditor", () => {
       3,
     );
   });
+
+  it("says it is working while a change is on its way", async () => {
+    storeMocks.changeOrderItemQuantity.mockReturnValue(new Promise(() => {}));
+    const wrapper = mount(OrderItemsEditor, {
+      props: { order: buildOrder() },
+    });
+
+    await wrapper.find('[data-testid="increase-11"]').trigger("click");
+
+    expect(wrapper.find('[data-testid="edit-busy"]').exists()).toBe(true);
+  });
 });
