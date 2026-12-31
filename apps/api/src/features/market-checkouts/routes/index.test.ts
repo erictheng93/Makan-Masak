@@ -5124,89 +5124,48 @@ describe("market checkout routes", () => {
 
   it("lists market checkout sessions for platform admins", async () => {
     const env = createEnv();
-    setMarketCheckoutSessionFixtures({
-      all: [
-        {
-          id: "checkout-1",
-          marketId: "market-1",
-          marketSlug: "fengjia",
-          marketName: "逢甲夜市",
-          status: "submitted",
-          paymentStatus: "partial_paid",
-          subtotalCents: 12000,
-          childOrderCount: 1,
-          paymentSummary: {
-            status: "partial_paid",
-            method: "market_online",
-            currency: "TWD",
-            country: "TW",
-            totalAmount: 120,
-            totalAmountCents: 12000,
-            paidAmount: 0,
-            paidAmountCents: 0,
-            childPayments: [],
-            parentPayment: {
-              paymentId: "market_pay_checkout-1",
-              status: "pending",
-              provider: "mock_market_provider",
-              splitMode: "provider_split",
-              idempotencyKey: "market-checkout:checkout-1",
-              providerTransactionId: "intent-market-checkout-1",
-              amountCents: 12000,
+    setSelectFixtures({
+      marketCheckoutSessions: [
+        [
+          {
+            id: "checkout-1",
+            marketId: "market-1",
+            marketSlug: "fengjia",
+            marketName: "逢甲夜市",
+            status: "submitted",
+            paymentStatus: "partial_paid",
+            subtotalCents: 12000,
+            childOrderCount: 1,
+            paymentSummary: {
+              status: "partial_paid",
+              method: "market_online",
+              currency: "TWD",
+              country: "TW",
+              totalAmount: 120,
+              totalAmountCents: 12000,
+              paidAmount: 0,
               paidAmountCents: 0,
-              refundedAmountCents: 0,
-              childPaymentIds: [],
-              createdAt: "2026-06-01T09:00:00.000Z",
-              updatedAt: "2026-06-01T09:00:00.000Z",
-            },
-          },
-          createdAt: new Date("2026-06-01T10:00:00.000Z"),
-          updatedAt: new Date("2026-06-01T10:05:00.000Z"),
-        },
-        {
-          id: "checkout-2",
-          marketId: "market-1",
-          marketSlug: "fengjia",
-          marketName: "逢甲夜市",
-          status: "submitted",
-          paymentStatus: "partial_paid",
-          subtotalCents: 8000,
-          childOrderCount: 1,
-          paymentSummary: {
-            status: "partial_paid",
-            method: "market_online",
-            currency: "TWD",
-            country: "TW",
-            totalAmount: 80,
-            totalAmountCents: 8000,
-            paidAmount: 0,
-            paidAmountCents: 0,
-            childPayments: [],
-            parentPayment: {
-              paymentId: "market_pay_checkout-2",
-              status: "pending",
-              provider: "mock_market_provider",
-              splitMode: "provider_split",
-              idempotencyKey: "market-checkout:checkout-2",
-              providerTransactionId: "intent-market-checkout-2",
-              lastWebhook: {
+              childPayments: [],
+              parentPayment: {
+                paymentId: "market_pay_checkout-1",
+                status: "pending",
                 provider: "mock_market_provider",
-                eventId: "evt-market-checkout-failed-2",
-                eventType: "market_checkout.payment_failed",
-                status: "failed",
-                receivedAt: "2026-05-31T10:04:00.000Z",
+                splitMode: "provider_split",
+                idempotencyKey: "market-checkout:checkout-1",
+                providerTransactionId: "intent-market-checkout-1",
+                amountCents: 12000,
+                paidAmountCents: 0,
+                refundedAmountCents: 0,
+                childPaymentIds: [],
+                createdAt: "2026-06-01T09:00:00.000Z",
+                updatedAt: "2026-06-01T09:00:00.000Z",
               },
-              amountCents: 8000,
-              paidAmountCents: 0,
-              refundedAmountCents: 0,
-              childPaymentIds: [],
-              createdAt: "2026-05-31T10:00:00.000Z",
-              updatedAt: "2026-05-31T10:05:00.000Z",
             },
+            createdAt: new Date("2026-06-01T10:00:00.000Z"),
+            updatedAt: new Date("2026-06-01T10:05:00.000Z"),
           },
-          createdAt: new Date("2026-05-31T10:00:00.000Z"),
-          updatedAt: new Date("2026-05-31T10:05:00.000Z"),
-        },
+        ],
+        [{ total: 1 }],
       ],
     });
 
@@ -5509,29 +5468,6 @@ describe("market checkout routes", () => {
           createdAt: new Date("2026-06-01T12:00:00.000Z"),
           updatedAt: new Date("2026-06-01T12:05:00.000Z"),
         },
-        {
-          id: "checkout-4",
-          marketId: "market-3",
-          marketSlug: "outside-range",
-          marketName: "區間外商圈",
-          status: "submitted",
-          paymentStatus: "paid",
-          subtotalCents: 50000,
-          childOrderCount: 5,
-          paymentSummary: {
-            status: "paid",
-            method: "line_pay",
-            currency: "TWD",
-            country: "TW",
-            totalAmount: 500,
-            totalAmountCents: 50000,
-            paidAmount: 500,
-            paidAmountCents: 50000,
-            childPayments: [],
-          },
-          createdAt: new Date("2026-05-31T12:00:00.000Z"),
-          updatedAt: new Date("2026-05-31T12:05:00.000Z"),
-        },
       ],
     });
 
@@ -5641,72 +5577,6 @@ describe("market checkout routes", () => {
         expect.objectContaining({ slug: "jalan-alor", currency: "MYR" }),
       ]),
     );
-  });
-
-  it("filters market checkout operation summaries by payment status", async () => {
-    const env = createEnv();
-    setMarketCheckoutSessionFixtures({
-      all: [
-        {
-          id: "checkout-1",
-          marketId: "market-1",
-          marketSlug: "fengjia",
-          marketName: "逢甲夜市",
-          status: "submitted",
-          paymentStatus: "paid",
-          subtotalCents: 20000,
-          childOrderCount: 2,
-          paymentSummary: {
-            status: "paid",
-            method: "line_pay",
-            currency: "TWD",
-            country: "TW",
-            totalAmount: 200,
-            totalAmountCents: 20000,
-            paidAmount: 200,
-            paidAmountCents: 20000,
-            childPayments: [],
-          },
-          createdAt: new Date("2026-06-01T10:00:00.000Z"),
-          updatedAt: new Date("2026-06-01T10:05:00.000Z"),
-        },
-        {
-          id: "checkout-2",
-          marketId: "market-2",
-          marketSlug: "ximen",
-          marketName: "西門町商圈",
-          status: "submitted",
-          paymentStatus: "failed",
-          subtotalCents: 8000,
-          childOrderCount: 1,
-          paymentSummary: null,
-          createdAt: new Date("2026-06-01T12:00:00.000Z"),
-          updatedAt: new Date("2026-06-01T12:05:00.000Z"),
-        },
-      ],
-    });
-
-    const response = await routes.fetch(
-      new Request("https://test/admin/summary?paymentStatus=paid"),
-      env as never,
-    );
-
-    expect(response.status).toBe(200);
-    const json = (await response.json()) as {
-      data: {
-        totalCheckouts: number;
-        totalSubtotalCents: number;
-        paymentStatusCounts: Record<string, number>;
-      };
-    };
-    expect(json.data).toMatchObject({
-      totalCheckouts: 1,
-      totalSubtotalCents: 20000,
-      paymentStatusCounts: expect.objectContaining({
-        paid: 1,
-        failed: 0,
-      }),
-    });
   });
 
   it("reports market checkout provider configuration status for platform admins", async () => {
@@ -5923,29 +5793,6 @@ describe("market checkout routes", () => {
           createdAt: new Date("2026-06-01T10:00:00.000Z"),
           updatedAt: new Date("2026-06-01T10:05:00.000Z"),
         },
-        {
-          id: "checkout-2",
-          marketId: "market-2",
-          marketSlug: "ximen",
-          marketName: "西門町商圈",
-          status: "submitted",
-          paymentStatus: "failed",
-          subtotalCents: 8000,
-          childOrderCount: 1,
-          paymentSummary: {
-            status: "failed",
-            method: "line_pay",
-            currency: "TWD",
-            country: "TW",
-            totalAmount: 80,
-            totalAmountCents: 8000,
-            paidAmount: 0,
-            paidAmountCents: 0,
-            childPayments: [],
-          },
-          createdAt: new Date("2026-06-01T12:00:00.000Z"),
-          updatedAt: new Date("2026-06-01T12:05:00.000Z"),
-        },
       ],
     });
 
@@ -6021,7 +5868,6 @@ describe("market checkout routes", () => {
       "2026-06-01T10:00:00.000Z",
       "2026-06-01T10:05:00.000Z",
     ]);
-    expect(csv).not.toContain("checkout-2");
   });
 
   it("summarizes market checkout settlement totals by vendor", async () => {
@@ -6154,19 +6000,6 @@ describe("market checkout routes", () => {
             createdAt: new Date("2026-06-01T11:00:00.000Z"),
             updatedAt: new Date("2026-06-01T11:05:00.000Z"),
           },
-          {
-            id: "checkout-3",
-            marketId: "market-2",
-            marketSlug: "outside",
-            marketName: "區間外商圈",
-            status: "submitted",
-            paymentStatus: "paid",
-            subtotalCents: 99900,
-            childOrderCount: 1,
-            paymentSummary: null,
-            createdAt: new Date("2026-05-31T11:00:00.000Z"),
-            updatedAt: new Date("2026-05-31T11:05:00.000Z"),
-          },
         ],
       },
       {
@@ -6200,16 +6033,6 @@ describe("market checkout routes", () => {
             totalAmount: 120,
             totalAmountCents: 12000,
             tokenExpiresAt: new Date("2026-06-01T15:00:00.000Z"),
-          },
-          {
-            checkoutId: "checkout-3",
-            restaurantId: "restaurant-9",
-            restaurantName: "區間外攤位",
-            orderId: 1009,
-            orderNumber: "A009",
-            totalAmount: 999,
-            totalAmountCents: 99900,
-            tokenExpiresAt: new Date("2026-05-31T15:00:00.000Z"),
           },
         ],
       },
@@ -6343,19 +6166,6 @@ describe("market checkout routes", () => {
             createdAt: new Date("2026-06-01T10:00:00.000Z"),
             updatedAt: new Date("2026-06-01T10:05:00.000Z"),
           },
-          {
-            id: "checkout-2",
-            marketId: "market-2",
-            marketSlug: "outside",
-            marketName: "區間外商圈",
-            status: "submitted",
-            paymentStatus: "paid",
-            subtotalCents: 99900,
-            childOrderCount: 1,
-            paymentSummary: null,
-            createdAt: new Date("2026-05-31T10:00:00.000Z"),
-            updatedAt: new Date("2026-05-31T10:05:00.000Z"),
-          },
         ],
       },
       {
@@ -6369,16 +6179,6 @@ describe("market checkout routes", () => {
             totalAmount: 120,
             totalAmountCents: 12000,
             tokenExpiresAt: new Date("2026-06-01T14:00:00.000Z"),
-          },
-          {
-            checkoutId: "checkout-2",
-            restaurantId: "restaurant-9",
-            restaurantName: "區間外攤位",
-            orderId: 1009,
-            orderNumber: "A009",
-            totalAmount: 999,
-            totalAmountCents: 99900,
-            tokenExpiresAt: new Date("2026-05-31T14:00:00.000Z"),
           },
         ],
       },
@@ -6403,7 +6203,6 @@ describe("market checkout routes", () => {
     expect(csv).toContain(
       "restaurant-1,雞排攤,1,1,12000,12000,12000,0,0,0,0,0,0,1,0",
     );
-    expect(csv).not.toContain("restaurant-9");
   });
 
   it("exports settlement accounting journal entries as CSV", async () => {
@@ -6630,7 +6429,8 @@ describe("market checkout routes", () => {
   });
 
   it("falls back to the KV index when no persisted checkout sessions exist", async () => {
-    setNoPersistedCheckoutFixtures();
+    // The page, its total, every match, then whether the table is empty.
+    setSelectFixtures({ marketCheckoutSessions: [[], [{ total: 0 }], [], []] });
     const env = createEnv();
     await env.CACHE_KV.put(
       "market_checkout:checkout-1",
@@ -6706,7 +6506,8 @@ describe("market checkout routes", () => {
   });
 
   it("filters KV-backed admin checkout lists by market and status with default pagination", async () => {
-    setNoPersistedCheckoutFixtures();
+    // The page, its total, every match, then whether the table is empty.
+    setSelectFixtures({ marketCheckoutSessions: [[], [{ total: 0 }], [], []] });
     const env = createEnv();
     await env.CACHE_KV.put(
       "market_checkout:index",
@@ -6753,7 +6554,8 @@ describe("market checkout routes", () => {
   });
 
   it("exports KV-backed checkouts with escaped CSV fields and empty payment defaults", async () => {
-    setNoPersistedCheckoutFixtures();
+    // Every match, then whether the table is empty.
+    setSelectFixtures({ marketCheckoutSessions: [[], []] });
     const env = createEnv();
     await env.CACHE_KV.put(
       "market_checkout:index",

@@ -3,6 +3,7 @@ import { eq, inArray } from "drizzle-orm";
 import {
   cashMovements,
   cashShifts,
+  chunkForD1,
   coupons,
   couponUsage,
   marketCheckoutChildOrders,
@@ -1859,6 +1860,186 @@ describe("Market checkouts API - real integration", () => {
         currency: "MYR",
         countryCode: "MY",
       });
+    });
+
+    it("refunds credits spent after an earlier attempt was declined", async () => {
+      const created = await createPayableCheckout("TWD");
+      const emptyCard = await issueCreditCard(testApp, 100, "TWD");
+      const goodCard = await issueCreditCard(testApp, 50000, "TWD");
+
+      const declined = await payWithCredits(created, emptyCard);
+      expect(declined.status).toBe(202);
+      const paid = await payWithCredits(created, goodCard);
+      expect(paid.status).toBe(200);
+      expect(await balanceOf(goodCard)).toBe(30000);
+
+      // The stored payment names the attempt that collected the money, not
+      // the declined one, or the refund cannot find its way back to the card.
+      const parentPayment = await testApp.testDb.drizzle
+        .select()
+        .from(marketCheckoutPayments)
+        .where(eq(marketCheckoutPayments.checkoutId, created.checkout.id))
+        .get();
+      expect(parentPayment).toMatchObject({
+        status: "paid",
+        provider: "credit_balance",
+        idempotencyKey: `market-checkout:${created.checkout.id}`,
+        providerTransactionId: expect.any(String),
+      });
+
+      const adminToken = await testApp.authHelper.adminToken();
+      const refund = await testApp.app.fetch(
+        new Request(
+          `https://test/api/v1/market-checkouts/${created.checkout.id}/refund`,
+          {
+            method: "POST",
+            headers: {
+              ...CSRF_HEADERS,
+              authorization: `Bearer ${adminToken}`,
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({ reason: "declined_then_paid" }),
+          },
+        ),
+      );
+      expect(refund.status).toBe(200);
+      expect(await balanceOf(goodCard)).toBe(50000);
+      expect(await balanceOf(emptyCard)).toBe(100);
+    });
+
+    it("reports a paid checkout behind more than 200 newer ones", async () => {
+      const created = await createPayableCheckout("TWD");
+      const card = await issueCreditCard(testApp, 50000, "TWD");
+      expect((await payWithCredits(created, card)).status).toBe(200);
+      const paidAt = new Date("2026-06-01T10:00:00.000Z");
+      await testApp.testDb.drizzle
+        .update(marketCheckoutSessions)
+        .set({ createdAt: paidAt })
+        .where(eq(marketCheckoutSessions.id, created.checkout.id));
+
+      const other = await seedMarket(testApp);
+      const newer = Array.from({ length: 201 }, (_, index) => ({
+        id: `newer-${index}`,
+        marketId: other.id,
+        marketSlug: other.slug,
+        marketName: other.name,
+        subtotalCents: 0,
+        createdAt: new Date(paidAt.getTime() + (index + 1) * 86_400_000),
+        updatedAt: paidAt,
+      }));
+      await testApp.testDb.drizzle.insert(marketCheckoutSessions).values({
+        id: "webhook-failed",
+        marketId: other.id,
+        marketSlug: other.slug,
+        marketName: other.name,
+        subtotalCents: 0,
+        paymentSummary: {
+          status: "pending",
+          currency: "TWD",
+          childPayments: [],
+          parentPayment: {
+            splitMode: "provider_split",
+            lastWebhook: { status: "failed" },
+          },
+        },
+        createdAt: new Date(paidAt.getTime() - 86_400_000),
+        updatedAt: paidAt,
+      });
+      for (const rows of chunkForD1(newer, marketCheckoutSessions)) {
+        await testApp.testDb.drizzle
+          .insert(marketCheckoutSessions)
+          .values(rows);
+      }
+
+      const adminToken = await testApp.authHelper.adminToken();
+      const read = (path: string) =>
+        testApp.app.fetch(
+          new Request(`https://test/api/v1/market-checkouts/admin${path}`, {
+            headers: { authorization: `Bearer ${adminToken}` },
+          }),
+        );
+      const vendorsPaid = async (query: string) =>
+        (
+          await readData<{ vendors: Array<{ paidAmountCents: number }> }>(
+            await read(`/vendors${query}`),
+          )
+        ).vendors.map((vendor) => vendor.paidAmountCents);
+      const slug = created.checkout.market.slug;
+
+      expect(await vendorsPaid("")).toEqual([10000, 10000]);
+      expect(
+        await vendorsPaid(
+          `?marketSlug=${slug}&paymentStatus=paid&dateFrom=2026-06-01&dateTo=2026-06-01`,
+        ),
+      ).toEqual([10000, 10000]);
+      for (const outside of [
+        `?marketSlug=${other.slug}`,
+        "?paymentStatus=refunded",
+        "?dateFrom=2026-06-02",
+        "?dateTo=2026-05-31",
+      ]) {
+        expect(await vendorsPaid(outside)).toEqual([]);
+      }
+
+      const vendorId = created.checkout.childOrders[0]!.restaurantId;
+      for (const path of ["/vendors/export", "/accounting/export"]) {
+        expect(await (await read(path)).text()).toContain(vendorId);
+      }
+
+      const id = created.checkout.id;
+      const matching = `?marketSlug=${slug}&paymentStatus=paid&dateFrom=2026-06-01&dateTo=2026-06-01`;
+      // The cached index still dates this checkout today. The database does
+      // not, and an empty answer from it must not bring the cached one back.
+      const stale = `?marketSlug=${slug}&dateFrom=2026-06-02`;
+      const list = async (query: string) => {
+        const { checkouts, total } = await readData<AdminCheckoutList>(
+          await read(query),
+        );
+        return { ids: checkouts.map((checkout) => checkout.id), total };
+      };
+      const exported = async (query: string) =>
+        (await (await read(`/export${query}`)).text())
+          .trim()
+          .split("\n")
+          .slice(1)
+          .map((line) => line.split(",")[0]);
+
+      const pages = await Promise.all(
+        [1, 2, 3].map((page) => list(`?limit=100&page=${page}`)),
+      );
+      expect(pages.map((page) => page.total)).toEqual([203, 203, 203]);
+      expect(new Set(pages.flatMap((page) => page.ids)).size).toBe(203);
+      expect(pages[2]!.ids).toEqual(["newer-0", id, "webhook-failed"]);
+      expect(await list("?page=99")).toEqual({ ids: [], total: 203 });
+      expect(await list(`${matching}&status=submitted`)).toEqual({
+        ids: [id],
+        total: 1,
+      });
+      expect(await list("?operationAlert=provider_webhook_failed")).toEqual({
+        ids: ["webhook-failed"],
+        total: 1,
+      });
+      expect(await list(stale)).toEqual({ ids: [], total: 0 });
+
+      expect(await readData(await read("/summary"))).toMatchObject({
+        totalCheckouts: 203,
+        paidAmountCents: 20000,
+        currency: "TWD",
+      });
+      expect(await readData(await read(`/summary${matching}`))).toMatchObject({
+        totalCheckouts: 1,
+        paidAmountCents: 20000,
+      });
+      expect(await readData(await read(`/summary${stale}`))).toMatchObject({
+        totalCheckouts: 0,
+      });
+
+      expect(await exported("")).toHaveLength(203);
+      expect(await exported(matching)).toEqual([id]);
+      expect(await exported("?operationAlert=provider_webhook_failed")).toEqual(
+        ["webhook-failed"],
+      );
+      expect(await exported(stale)).toEqual([]);
     });
 
     it("tells the admin lists what currency an unpaid checkout is in", async () => {
