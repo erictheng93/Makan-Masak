@@ -40,6 +40,7 @@ vi.mock("@/services/api", () => ({
   },
 }));
 
+import { RealtimeEventType } from "@makanmasak/shared-types";
 import { apiClient } from "@/services/api";
 import {
   readActiveGroupOrder,
@@ -1723,5 +1724,174 @@ describe("useGroupOrder — catching up after a gap", () => {
     vi.mocked(apiClient.get).mockClear();
     document.dispatchEvent(new Event("visibilitychange"));
     expect(apiClient.get).not.toHaveBeenCalled();
+  });
+});
+
+describe("useGroupOrder — writes show before the server answers", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const apiError = (status: number) =>
+    Object.assign(new Error(`HTTP ${status}`), { status });
+  const row = (id: string, quantity = 1) => ({
+    id,
+    memberId: "m-1",
+    menuItemId: 1,
+    quantity,
+    unitPrice: 5,
+  });
+  const summaryWith = (...cartItems: unknown[]) => ({
+    ...summaryResponse(),
+    cartItems,
+  });
+
+  function deferred() {
+    let resolve!: (value: unknown) => void;
+    let reject!: (reason: unknown) => void;
+    const promise = new Promise((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  }
+
+  async function groupWithCart() {
+    const group = await createHostedGroup();
+    vi.mocked(apiClient.get).mockResolvedValueOnce(
+      summaryWith(row("a"), row("b"), row("c")),
+    );
+    await group.loadGroupOrder("go-1");
+    return group;
+  }
+
+  const cart = (group: ReturnType<typeof useGroupOrder>) =>
+    group.groupOrder.value!.cartItems.map((i) => [i.id, i.quantity]);
+
+  it("counts two quick taps, one PUT at a time, ignoring stale reads and echoes", async () => {
+    const group = await groupWithCart();
+    const first = deferred();
+    vi.mocked(apiClient.put)
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValueOnce(row("a", 3));
+
+    const one = group.updateCartItem("a", { quantity: 2 });
+    expect(cart(group)[0]).toEqual(["a", 2]);
+    const two = group.updateCartItem("a", { quantity: 3 });
+    expect(cart(group)[0]).toEqual(["a", 3]);
+    expect(apiClient.put).toHaveBeenCalledTimes(1);
+
+    pushFromServer(RealtimeEventType.GROUP_CART_ITEM_UPDATED, {
+      groupOrderId: "go-1",
+      item: row("a", 2),
+    });
+    vi.mocked(apiClient.get).mockResolvedValueOnce(summaryWith(row("a", 1)));
+    await group.loadGroupOrder("go-1");
+    expect(cart(group)[0]).toEqual(["a", 3]);
+
+    first.resolve(row("a", 2));
+    await Promise.all([one, two]);
+    expect(apiClient.put).toHaveBeenLastCalledWith(
+      "/orders/group/go-1/cart/a",
+      expect.objectContaining({ quantity: 3 }),
+    );
+    expect(cart(group)[0]).toEqual(["a", 3]);
+  });
+
+  it("goes back to the last accepted quantity when a later write fails", async () => {
+    const group = await groupWithCart();
+    const first = deferred();
+    vi.mocked(apiClient.put)
+      .mockReturnValueOnce(first.promise)
+      .mockRejectedValueOnce(apiError(500));
+
+    const one = group.updateCartItem("a", { quantity: 2 });
+    const two = group.updateCartItem("a", { quantity: 3 });
+    first.resolve(row("a", 2));
+
+    await expect(Promise.all([one, two])).rejects.toMatchObject({
+      status: 500,
+    });
+    expect(cart(group)[0]).toEqual(["a", 2]);
+  });
+
+  it("removes a row at once and puts it back in place when refused", async () => {
+    const group = await groupWithCart();
+    const answer = deferred();
+    vi.mocked(apiClient.delete).mockReturnValueOnce(answer.promise);
+
+    const removing = group.removeFromCart("b");
+    expect(cart(group).map(([id]) => id)).toEqual(["a", "c"]);
+    answer.reject(apiError(500));
+
+    await expect(removing).rejects.toMatchObject({ status: 500 });
+    expect(cart(group).map(([id]) => id)).toEqual(["a", "b", "c"]);
+  });
+
+  it("deletes after the quantity write on the wire, and sends no more of it", async () => {
+    const group = await groupWithCart();
+    const put = deferred();
+    vi.mocked(apiClient.put).mockReturnValueOnce(put.promise);
+    vi.mocked(apiClient.delete).mockResolvedValueOnce({});
+
+    const one = group.updateCartItem("a", { quantity: 2 });
+    const two = group.updateCartItem("a", { quantity: 3 });
+    const removing = group.removeFromCart("a");
+    expect(apiClient.delete).not.toHaveBeenCalled();
+    put.resolve(row("a", 2));
+    await Promise.all([one, two, removing]);
+
+    expect(apiClient.put).toHaveBeenCalledTimes(1);
+    expect(apiClient.delete).toHaveBeenCalledOnce();
+    expect(cart(group).map(([id]) => id)).toEqual(["b", "c"]);
+  });
+
+  it("does not bring back a row someone else removed", async () => {
+    const group = await groupWithCart();
+    const answer = deferred();
+    vi.mocked(apiClient.delete).mockReturnValueOnce(answer.promise);
+
+    const removing = group.removeFromCart("b");
+    pushFromServer(RealtimeEventType.GROUP_CART_ITEM_REMOVED, {
+      groupOrderId: "go-1",
+      itemId: "b",
+    });
+    answer.reject(apiError(404));
+
+    await expect(removing).resolves.toBeUndefined();
+    expect(cart(group).map(([id]) => id)).toEqual(["a", "c"]);
+  });
+
+  it("keeps sending the newest preference after a reload replaced the order", async () => {
+    const group = await createHostedGroup();
+    const first = deferred();
+    vi.mocked(apiClient.put)
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValueOnce({});
+
+    const one = group.setSplitBillMode("equal");
+    vi.mocked(apiClient.get).mockResolvedValueOnce(summaryResponse());
+    await group.loadGroupOrder("go-1");
+    expect(group.groupOrder.value?.splitBillConfig.mode).toBe("equal");
+
+    const two = group.setSplitBillMode("proportional");
+    first.resolve({});
+    await Promise.all([one, two]);
+
+    expect(apiClient.put).toHaveBeenLastCalledWith(
+      "/orders/group/go-1/split-type",
+      expect.objectContaining({ splitType: "proportional" }),
+    );
+    expect(group.groupOrder.value?.splitBillConfig.mode).toBe("proportional");
+  });
+
+  it("still sends a choice made after re-tapping the current one", async () => {
+    const group = await createHostedGroup();
+    vi.mocked(apiClient.put).mockResolvedValue({});
+
+    await group.setSplitBillMode("by_item");
+    expect(apiClient.put).not.toHaveBeenCalled();
+    await group.setSplitBillMode("equal");
+    expect(apiClient.put).toHaveBeenCalledOnce();
   });
 });

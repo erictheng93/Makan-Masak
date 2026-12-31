@@ -28,7 +28,7 @@ const hasCredentials = computed(() => credentials.value !== null);
 async function submitRecovery(): Promise<void> {
   const normalizedCode = recoveryCodeInput.value.trim();
   error.value = "";
-  if (!normalizedCode) return;
+  if (!normalizedCode || isRecovering.value) return;
 
   isRecovering.value = true;
   try {

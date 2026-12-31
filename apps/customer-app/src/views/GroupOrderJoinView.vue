@@ -159,6 +159,8 @@ async function isStillMember(groupOrderId: string): Promise<boolean> {
 }
 
 async function submitJoin(): Promise<void> {
+  // Enter submits the form even while the button is disabled.
+  if (isJoining.value) return;
   const name = memberName.value.trim();
   if (!name) {
     joinError.value = t("groupJoin.nameRequired");

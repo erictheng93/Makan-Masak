@@ -153,6 +153,19 @@ describe("group settlement", () => {
     expect(wrapper.emitted("settle-my-share")).toHaveLength(1);
   });
 
+  it("cannot be tapped again while the settlement is being sent", async () => {
+    const wrapper = mountPanel({
+      splitBills: [splitBill()],
+      mySplitBill: splitBill(),
+      settling: true,
+    });
+
+    const button = wrapper.get('[data-testid="settle-my-share"]');
+    expect(button.attributes("disabled")).toBeDefined();
+    await button.trigger("click");
+    expect(wrapper.emitted("settle-my-share")).toBeUndefined();
+  });
+
   it("says you are done instead of offering the button again", () => {
     const wrapper = mountPanel({
       splitBills: [splitBill({ isSettled: true })],
