@@ -4,7 +4,6 @@ import { apiClient } from "./authApi";
 import { t } from "@/i18n";
 import type { KitchenOrder } from "@/types";
 import { describeErrorForLog, isRecord } from "@/utils/unknown";
-import { sameOrderId } from "@/utils/orderId";
 
 interface OfflineActionPayload {
   status?: KitchenOrder["status"];
@@ -284,99 +283,6 @@ class OfflineService {
 
   private generateActionId(): string {
     return `action_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-  }
-
-  // Action application (optimistic updates)
-  public applyActionLocally(action: OfflineAction) {
-    const cachedOrders = this.getCachedOrders();
-    const orderIndex = cachedOrders.findIndex((o) =>
-      sameOrderId(o.id, action.orderId),
-    );
-
-    if (orderIndex === -1) return;
-
-    const order = cachedOrders[orderIndex];
-
-    switch (action.type) {
-      case "start_cooking":
-        if (action.itemId) {
-          const item = order.items.find((i) => i.id === action.itemId);
-          if (item) {
-            item.status = "preparing";
-          }
-        }
-        break;
-
-      case "mark_ready":
-        if (action.itemId) {
-          const item = order.items.find((i) => i.id === action.itemId);
-          if (item) {
-            item.status = "ready";
-          }
-        }
-        break;
-
-      case "update_status":
-        if (action.payload.status) {
-          order.status = action.payload.status;
-        }
-        break;
-
-      case "priority_change":
-        if (action.payload.priority) {
-          order.priority = action.payload.priority;
-        }
-        break;
-
-      case "batch_operation":
-        // Handle batch operations
-        this.applyBatchOperation(order, action.payload);
-        break;
-    }
-
-    // Update order's overall status based on items
-    this.updateOrderStatus(order);
-
-    // Save updated cached orders
-    this.cacheOrders(cachedOrders);
-  }
-
-  private applyBatchOperation(
-    order: KitchenOrder,
-    payload: OfflineActionPayload,
-  ) {
-    switch (payload.operation) {
-      case "start_all":
-        order.items.forEach((item) => {
-          if (item.status === "pending") {
-            item.status = "preparing";
-          }
-        });
-        break;
-
-      case "complete_all":
-        order.items.forEach((item) => {
-          if (item.status === "preparing") {
-            item.status = "ready";
-          }
-        });
-        break;
-    }
-  }
-
-  private updateOrderStatus(order: KitchenOrder) {
-    const allReady = order.items.every((item) => item.status === "ready");
-    const anyPreparing = order.items.some(
-      (item) => item.status === "preparing",
-    );
-
-    if (allReady) {
-      order.status = "ready"; // Ready
-    } else if (anyPreparing) {
-      order.status = "preparing"; // Preparing
-    } else {
-      order.status = "confirmed"; // Confirmed
-    }
   }
 
   // Synchronization
