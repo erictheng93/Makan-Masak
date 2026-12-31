@@ -14,7 +14,13 @@
           <ArrowDownTrayIcon class="h-4 w-4" aria-hidden="true" />
           {{ t("groupOrders.exportReport") }}
         </button>
-        <button type="button" class="btn-secondary" @click="generateShareCode">
+        <button
+          type="button"
+          class="btn-secondary"
+          data-testid="generate-share-code"
+          :disabled="isGeneratingCode"
+          @click="generateShareCode"
+        >
           {{ t("groupOrders.generateShareCode") }}
         </button>
         <button
@@ -650,6 +656,7 @@ import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useCurrency } from "@/composables/useCurrency";
+import { useAsyncAction } from "@/composables/useAsyncAction";
 import { useDateFormatter } from "@/composables/useDateFormatter";
 import { useAuthStore } from "@/stores/auth";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
@@ -1124,11 +1131,12 @@ const shareToWechat = async () => {
   }
 };
 
-const generateShareCode = async () => {
-  const restaurantId = authStore.restaurantId;
-  if (!restaurantId) return;
+// Every call creates a group order, so a double tap must not send two.
+const { run: generateShareCode, pending: isGeneratingCode } = useAsyncAction(
+  async () => {
+    const restaurantId = authStore.restaurantId;
+    if (!restaurantId) return;
 
-  try {
     const result = await groupOrdersService.generateShareCode(restaurantId);
     shareData.value = {
       shareCode: result.shareCode,
@@ -1143,14 +1151,9 @@ const generateShareCode = async () => {
         shareCode: result.shareCode,
       }),
     );
-  } catch (error) {
-    toast.error(
-      resolveUserFacingError(error, t, {
-        fallbackKey: "groupOrders.alerts.createFailed",
-      }).message,
-    );
-  }
-};
+  },
+  { fallbackError: t("groupOrders.alerts.createFailed") },
+);
 
 const exportGroupOrderReport = async () => {
   const restaurantId = authStore.restaurantId ?? undefined;

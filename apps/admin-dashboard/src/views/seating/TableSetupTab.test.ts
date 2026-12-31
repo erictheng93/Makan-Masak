@@ -751,4 +751,25 @@ describe("TableSetupTab QR print selection", () => {
 
     expect(vm.selectedTableIds).toEqual([1]);
   });
+
+  it("releases at once, and restores the card when the server refuses", async () => {
+    let reject!: (error: Error) => void;
+    vi.mocked(api.post).mockReturnValue(
+      new Promise((_resolve, fail) => (reject = fail)),
+    );
+    const wrapper = await mountTab([buildTable({ isOccupied: true })]);
+    const button = () => wrapper.get('[data-testid="status-table-11"]');
+    const occupiedLabel = button().text();
+
+    await button().trigger("click");
+    expect(button().text()).not.toBe(occupiedLabel);
+    expect(button().attributes("disabled")).toBeDefined();
+
+    reject(new Error("refused"));
+    await flushPromises();
+    expect(button().text()).toBe(occupiedLabel);
+    expect(toastMock.error).toHaveBeenCalledWith(
+      "tables.alert.statusChangeFailed",
+    );
+  });
 });

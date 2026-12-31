@@ -123,6 +123,7 @@
               v-if="nextStep(r)"
               type="button"
               class="btn-primary flex-1"
+              :disabled="isPending(r.id)"
               @click="nextStep(r)!.run()"
             >
               {{ nextStep(r)!.label }}
@@ -138,6 +139,7 @@
               v-if="canCancel(r)"
               type="button"
               class="btn-secondary text-ios-red"
+              :disabled="isPending(r.id)"
               @click="cancelReservation(r.id)"
             >
               {{ t("reservation.cancelReservation") }}
@@ -188,6 +190,7 @@
                     v-if="nextStep(r)"
                     type="button"
                     class="btn-secondary btn-sm whitespace-nowrap"
+                    :disabled="isPending(r.id)"
                     @click="nextStep(r)!.run()"
                   >
                     {{ nextStep(r)!.label }}
@@ -205,6 +208,7 @@
                     class="btn-ghost btn-icon text-ios-red"
                     :title="t('reservation.cancelReservation')"
                     :aria-label="t('reservation.cancelReservation')"
+                    :disabled="isPending(r.id)"
                     @click="cancelReservation(r.id)"
                   >
                     <X class="h-4 w-4" aria-hidden="true" />
@@ -385,6 +389,7 @@ import { useI18n } from "@/i18n";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { useAuthStore } from "@/stores/auth";
 import { ReservationService } from "@/services/reservationService";
+import { useRowWrites } from "@/composables/useRowWrites";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import {
   ReservationStatus,
@@ -415,6 +420,8 @@ const STATUSES = [
   "no_show",
 ] as const;
 const isCompact = useIsCompactViewport();
+const { run, isPending, track, read } = useRowWrites<string>();
+let latestLoad = 0;
 
 // State
 const loading = ref(false);
@@ -465,15 +472,19 @@ async function loadReservations({ background = false, initial = false } = {}) {
   // A background tick keeps the rows on screen and stays quiet on failure;
   // the placeholder and the toast are for loads the user asked for.
   if (!background) loading.value = true;
+  const load = ++latestLoad;
   try {
-    const response = await ReservationService.listReservations({
-      restaurantId: restaurantId.value,
-      reservationDate: filters.date || undefined,
-      status: filters.status || undefined,
-      customerPhone: filters.phone || undefined,
-      page: pagination.page,
-      limit: pagination.limit,
-    });
+    const response = await read(() =>
+      ReservationService.listReservations({
+        restaurantId: restaurantId.value,
+        reservationDate: filters.date || undefined,
+        status: filters.status || undefined,
+        customerPhone: filters.phone || undefined,
+        page: pagination.page,
+        limit: pagination.limit,
+      }),
+    );
+    if (load !== latestLoad) return;
 
     // Extract data from API response wrapper { success, data, meta }
     const payload = response?.success ? response.data : response;
@@ -487,6 +498,7 @@ async function loadReservations({ background = false, initial = false } = {}) {
     // The page entry already loaded the stat cards; only later reloads recount.
     if (!background && !initial) notifySeatingChanged();
   } catch (error) {
+    if (load !== latestLoad) return;
     console.error("Load reservations error:", error);
     if (!background) loadFailed.value = true;
     if (!background) toast.error(t("reservation.loadError"));
@@ -550,92 +562,126 @@ async function createReservation() {
   }
 }
 
-/**
- * Confirm reservation
- */
-async function confirmReservation(id: string) {
-  const confirmed = await confirmModal({
-    type: "warning",
-    title: t("reservation.confirmTitle"),
-    message: t("reservation.confirmPrompt"),
-    confirmLabel: t("reservation.confirmAction"),
-  });
-  if (!confirmed) return;
+const findRow = (id: string) => reservations.value.find((r) => r.id === id);
 
+/** Applies a finished write to its row, which may then fall outside the filter. */
+function patchRow(id: string, patch: Partial<Reservation>) {
+  const row = findRow(id);
+  if (!row) return;
+  Object.assign(row, patch);
+  if (filters.status && row.status !== filters.status) {
+    reservations.value = reservations.value.filter((r) => r.id !== id);
+    pagination.total--;
+  }
+}
+
+/** A claim: nothing changes until the server has answered. */
+async function transition(
+  id: string,
+  status: ReservationStatus,
+  request: () => Promise<{ data?: unknown } | undefined>,
+  successKey: string,
+  errorKey: string,
+) {
   try {
-    await ReservationService.confirmReservation(id);
-    toast.success(t("reservation.confirmSuccess"));
-    await loadReservations();
+    const response = await track(request);
+    patchRow(id, { status, ...(response?.data as Partial<Reservation>) });
+    toast.success(t(successKey));
+    notifySeatingChanged();
   } catch (error: unknown) {
-    console.error("Confirm reservation error:", error);
+    console.error("Reservation action error:", error);
     toast.error(
-      resolveUserFacingError(error, t, {
-        fallbackKey: "reservation.confirmError",
-      }).message,
+      resolveUserFacingError(error, t, { fallbackKey: errorKey }).message,
     );
   }
 }
 
 /**
- * Mark arrived
+ * Confirm reservation
  */
-async function markArrived(id: string) {
-  try {
-    await ReservationService.markArrived(id);
-    toast.success(t("reservation.arrivedSuccess"));
-    await loadReservations();
-  } catch (error: unknown) {
-    console.error("Mark arrived error:", error);
-    toast.error(
-      resolveUserFacingError(error, t, {
-        fallbackKey: "reservation.arrivedError",
-      }).message,
+function confirmReservation(id: string) {
+  return run(id, async () => {
+    const confirmed = await confirmModal({
+      type: "warning",
+      title: t("reservation.confirmTitle"),
+      message: t("reservation.confirmPrompt"),
+      confirmLabel: t("reservation.confirmAction"),
+    });
+    if (!confirmed) return;
+    await transition(
+      id,
+      ReservationStatus.CONFIRMED,
+      () => ReservationService.confirmReservation(id),
+      "reservation.confirmSuccess",
+      "reservation.confirmError",
     );
-  }
+  });
+}
+
+/**
+ * Mark arrived: shown at once, put back if the server refuses.
+ */
+function markArrived(id: string) {
+  return run(id, async () => {
+    const row = findRow(id);
+    if (!row) return;
+    const previous = row.status;
+    row.status = ReservationStatus.ARRIVED;
+    try {
+      const response = await track(() => ReservationService.markArrived(id));
+      patchRow(id, response?.data as Partial<Reservation>);
+      toast.success(t("reservation.arrivedSuccess"));
+      notifySeatingChanged();
+    } catch (error: unknown) {
+      const current = findRow(id);
+      if (current?.status === ReservationStatus.ARRIVED) {
+        current.status = previous;
+      }
+      console.error("Mark arrived error:", error);
+      toast.error(
+        resolveUserFacingError(error, t, {
+          fallbackKey: "reservation.arrivedError",
+        }).message,
+      );
+    }
+  });
 }
 
 /**
  * Mark seated
  */
-async function markSeated(id: string) {
-  try {
-    await ReservationService.markSeated(id);
-    toast.success(t("reservation.seatedSuccess"));
-    await loadReservations();
-  } catch (error: unknown) {
-    console.error("Mark seated error:", error);
-    toast.error(
-      resolveUserFacingError(error, t, {
-        fallbackKey: "reservation.seatedError",
-      }).message,
-    );
-  }
+function markSeated(id: string) {
+  return run(id, () =>
+    transition(
+      id,
+      ReservationStatus.SEATED,
+      () => ReservationService.markSeated(id),
+      "reservation.seatedSuccess",
+      "reservation.seatedError",
+    ),
+  );
 }
 
 /**
  * Cancel reservation
  */
-async function cancelReservation(id: string) {
-  const confirmed = await confirmModal({
-    type: "danger",
-    title: t("reservation.cancelTitle"),
-    message: t("reservation.cancelPrompt"),
-    confirmLabel: t("reservation.cancelAction"),
-  });
-  if (!confirmed) return;
-
-  try {
-    await ReservationService.cancelReservation(id);
-    toast.success(t("reservation.cancelSuccess"));
-    await loadReservations();
-  } catch (error: unknown) {
-    console.error("Cancel reservation error:", error);
-    toast.error(
-      resolveUserFacingError(error, t, {
-        fallbackKey: "reservation.cancelError",
-      }).message,
+function cancelReservation(id: string) {
+  return run(id, async () => {
+    const confirmed = await confirmModal({
+      type: "danger",
+      title: t("reservation.cancelTitle"),
+      message: t("reservation.cancelPrompt"),
+      confirmLabel: t("reservation.cancelAction"),
+    });
+    if (!confirmed) return;
+    await transition(
+      id,
+      ReservationStatus.CANCELLED,
+      () => ReservationService.cancelReservation(id),
+      "reservation.cancelSuccess",
+      "reservation.cancelError",
     );
-  }
+  });
 }
 
 function viewDetail(reservation: Reservation) {

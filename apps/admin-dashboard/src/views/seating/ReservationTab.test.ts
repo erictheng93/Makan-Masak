@@ -27,7 +27,7 @@ vi.mock("@/stores/auth", () => ({
 }));
 
 vi.mock("@/services/reservationService", () => ({
-  ReservationService: { listReservations: vi.fn() },
+  ReservationService: { listReservations: vi.fn(), markArrived: vi.fn() },
 }));
 
 function buildReservation(overrides = {}) {
@@ -119,6 +119,39 @@ describe("ReservationTab", () => {
     expect(ReservationService.listReservations).toHaveBeenLastCalledWith(
       expect.objectContaining({ page: 2 }),
     );
+    wrapper.unmount();
+  });
+
+  it("marks arrival at once, and puts it back when the server refuses", async () => {
+    vi.mocked(ReservationService.listReservations).mockResolvedValue({
+      success: true,
+      data: [buildReservation({ status: "confirmed" })],
+    } as never);
+    let reject!: (error: Error) => void;
+    vi.mocked(ReservationService.markArrived).mockReturnValue(
+      new Promise((_resolve, fail) => (reject = fail)),
+    );
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const wrapper = mount(ReservationTab);
+    await flushPromises();
+    const button = () =>
+      wrapper
+        .findAll("button")
+        .find((b) => b.text() === "reservation.markArrived");
+
+    const first = button()!;
+    await first.trigger("click");
+    await first.trigger("click");
+    expect(wrapper.get("tbody").text()).toContain("arrived");
+    expect(ReservationService.markArrived).toHaveBeenCalledOnce();
+
+    reject(new Error("refused"));
+    await flushPromises();
+    expect(button()).toBeDefined();
+    expect(toast.error).toHaveBeenCalledOnce();
+    consoleError.mockRestore();
     wrapper.unmount();
   });
 });

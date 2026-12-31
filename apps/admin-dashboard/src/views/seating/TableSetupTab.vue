@@ -109,6 +109,7 @@
           <button
             type="button"
             class="btn-secondary btn-sm"
+            :disabled="isPending('bulk')"
             @click="prepareSelectedTableQRCodes"
           >
             {{ t("qrRotation.prepare") }}
@@ -116,6 +117,7 @@
           <button
             type="button"
             class="btn-ghost btn-sm text-ios-red"
+            :disabled="isPending('bulk')"
             @click="generateAllQRCodes"
           >
             {{ t("tables.batchGenerateQR") }}
@@ -140,6 +142,7 @@
         <button
           type="button"
           class="btn-ghost btn-sm"
+          :disabled="isPending('bulk')"
           @click="discardAllPreparedTableQRCodes"
         >
           {{ t("qrRotation.discardAll") }}
@@ -227,7 +230,7 @@
             <button
               type="button"
               class="btn-secondary btn-sm min-w-24 whitespace-nowrap"
-              :disabled="statusPendingIds.includes(table.id)"
+              :disabled="isPending(table.id)"
               :data-testid="`status-table-${table.id}`"
               @click="changeTableStatus(table)"
             >
@@ -271,7 +274,7 @@
             <button
               type="button"
               class="btn-ghost btn-icon text-ios-red"
-              :disabled="!canDeleteTable(table)"
+              :disabled="!canDeleteTable(table) || isPending(table.id)"
               :title="
                 canDeleteTable(table)
                   ? t('common.delete')
@@ -438,6 +441,7 @@
             v-if="!tableQrIsReady(selectedTable)"
             type="button"
             class="btn-primary"
+            :disabled="isPending(selectedTable.id)"
             @click="regenerateTableQRCode(selectedTable)"
           >
             {{ t("tableDetail.qrCode.regenerate") }}
@@ -446,6 +450,7 @@
             <button
               type="button"
               class="btn-secondary"
+              :disabled="isPending(selectedTable.id)"
               @click="activateTableQRCode(selectedTable)"
             >
               {{ t("qrRotation.activate") }}
@@ -453,6 +458,7 @@
             <button
               type="button"
               class="btn-ghost text-ios-red"
+              :disabled="isPending(selectedTable.id)"
               @click="discardTableQRCode(selectedTable)"
             >
               {{ t("qrRotation.discard") }}
@@ -462,6 +468,7 @@
             v-else
             type="button"
             class="btn-ghost"
+            :disabled="isPending(selectedTable.id)"
             @click="prepareTableQRCode(selectedTable)"
           >
             {{ t("qrRotation.prepare") }}
@@ -472,7 +479,11 @@
         <button
           type="button"
           class="btn-secondary"
-          :disabled="!selectedTable || !tableQrIsReady(selectedTable)"
+          :disabled="
+            !selectedTable ||
+            !tableQrIsReady(selectedTable) ||
+            isPending(selectedTable.id)
+          "
           @click="downloadQRCode"
         >
           {{ t("tables.qrModal.download") }}
@@ -480,7 +491,11 @@
         <button
           type="button"
           class="btn-primary"
-          :disabled="!selectedTable || !tableQrIsReady(selectedTable)"
+          :disabled="
+            !selectedTable ||
+            !tableQrIsReady(selectedTable) ||
+            isPending(selectedTable.id)
+          "
           @click="printQRCode"
         >
           {{ t("tables.qrModal.print") }}
@@ -521,6 +536,7 @@ import {
   toPrintableDataUrl,
 } from "@/utils/qrPrintSheet";
 import { getPrintableQrCode, isQrReady } from "@/utils/qrReadiness";
+import { useRowWrites } from "@/composables/useRowWrites";
 
 const { t } = useI18n();
 const toast = useToast();
@@ -528,6 +544,8 @@ const { confirm: confirmModal } = useConfirmModal();
 const authStore = useAuthStore();
 const router = useRouter();
 const route = useRoute();
+const { run, isPending, track, read } = useRowWrites<number | "bulk">();
+let latestLoad = 0;
 const qrModalRef = ref<InstanceType<typeof QRCodeRenderer> | null>(null);
 
 const searchQuery = ref("");
@@ -772,138 +790,148 @@ const STATUS_BADGES: Record<TableStatus, string> = {
 const statusBadge = (status: TableStatus) => STATUS_BADGES[status];
 const getStatusText = (status: string) => t(`tables.status.${status}`);
 
-const generateAllQRCodes = async () => {
-  const confirmed = await confirmModal({
-    type: "warning",
-    title: t("tables.confirm.regenerateAllQRTitle"),
-    message: t("tables.confirm.regenerateAllQR"),
-    confirmLabel: t("tables.confirm.regenerateAllQRAction"),
-  });
-  if (!confirmed) return;
-
-  const restaurantId = authStore.restaurantId;
-  if (!restaurantId) return;
-
-  try {
-    const tableIds = selectedTableIds.value.length
-      ? [...selectedTableIds.value]
-      : tables.value.map((t) => t.id);
-    await api.post("/tables/bulk-qr", {
-      restaurantId,
-      tableIds,
+const generateAllQRCodes = () =>
+  run("bulk", async () => {
+    const confirmed = await confirmModal({
+      type: "warning",
+      title: t("tables.confirm.regenerateAllQRTitle"),
+      message: t("tables.confirm.regenerateAllQR"),
+      confirmLabel: t("tables.confirm.regenerateAllQRAction"),
     });
-    await fetchTables();
-    toast.success(t("tables.alert.qrGenerated"));
-  } catch (error) {
-    console.error("Failed to generate QR codes:", error);
-    toast.error(t("tables.alert.qrGenerateFailed"));
-  }
-};
+    if (!confirmed) return;
 
-const regenerateTableQRCode = async (table: TableViewModel) => {
-  try {
-    await api.post(`/tables/${table.id}/regenerate-qr`, {});
-    await fetchTables();
-    toast.success(t("tables.alert.qrGenerated"));
-  } catch (error) {
-    console.error("Failed to regenerate table QR code:", error);
-    toast.error(t("tables.alert.qrGenerateFailed"));
-  }
-};
+    const restaurantId = authStore.restaurantId;
+    if (!restaurantId) return;
 
-const prepareTableQRCode = async (table: TableViewModel) => {
-  try {
-    await api.post(`/tables/${table.id}/qr/prepare`);
-    await fetchTables();
-    toast.success(t("qrRotation.alerts.prepared"));
-  } catch (error) {
-    console.error("Failed to prepare QR rotation:", error);
-    toast.error(t("qrRotation.alerts.prepareFailed"));
-  }
-};
-
-const activateTableQRCode = async (table: TableViewModel) => {
-  const confirmed = await confirmModal({
-    type: "warning",
-    title: t("qrRotation.activate"),
-    message: t("qrRotation.confirmActivate"),
-    confirmLabel: t("qrRotation.activate"),
+    try {
+      const tableIds = selectedTableIds.value.length
+        ? [...selectedTableIds.value]
+        : tables.value.map((t) => t.id);
+      await track(() =>
+        api.post("/tables/bulk-qr", { restaurantId, tableIds }),
+      );
+      await fetchTables();
+      toast.success(t("tables.alert.qrGenerated"));
+    } catch (error) {
+      console.error("Failed to generate QR codes:", error);
+      toast.error(t("tables.alert.qrGenerateFailed"));
+    }
   });
-  if (!confirmed) return;
 
-  try {
-    await api.post(`/tables/${table.id}/qr/activate`);
-    await fetchTables();
-    toast.success(t("qrRotation.alerts.activated"));
-  } catch (error) {
-    console.error("Failed to activate QR rotation:", error);
-    toast.error(t("qrRotation.alerts.activateFailed"));
-  }
-};
-
-const discardTableQRCode = async (table: TableViewModel) => {
-  const confirmed = await confirmModal({
-    type: "warning",
-    title: t("qrRotation.discard"),
-    message: t("qrRotation.confirmDiscard"),
-    confirmLabel: t("qrRotation.discard"),
+const regenerateTableQRCode = (table: TableViewModel) =>
+  run(table.id, async () => {
+    try {
+      await track(() => api.post(`/tables/${table.id}/regenerate-qr`, {}));
+      await fetchTables();
+      toast.success(t("tables.alert.qrGenerated"));
+    } catch (error) {
+      console.error("Failed to regenerate table QR code:", error);
+      toast.error(t("tables.alert.qrGenerateFailed"));
+    }
   });
-  if (!confirmed) return;
 
-  try {
-    await api.post(`/tables/${table.id}/qr/discard`);
-    await fetchTables();
-    toast.success(t("qrRotation.alerts.discarded"));
-  } catch (error) {
-    console.error("Failed to discard QR rotation:", error);
-    toast.error(t("qrRotation.alerts.discardFailed"));
-  }
-};
+const prepareTableQRCode = (table: TableViewModel) =>
+  run(table.id, async () => {
+    try {
+      await track(() => api.post(`/tables/${table.id}/qr/prepare`));
+      await fetchTables();
+      toast.success(t("qrRotation.alerts.prepared"));
+    } catch (error) {
+      console.error("Failed to prepare QR rotation:", error);
+      toast.error(t("qrRotation.alerts.prepareFailed"));
+    }
+  });
 
-const prepareSelectedTableQRCodes = async () => {
-  const targets = tables.value.filter(
-    (table) => isTableSelected(table.id) && !tableHasPendingQr(table),
-  );
-  if (targets.length === 0) {
-    toast.warning(t("qrRotation.alerts.noneToPrepare"));
-    return;
-  }
+const activateTableQRCode = (table: TableViewModel) =>
+  run(table.id, async () => {
+    const confirmed = await confirmModal({
+      type: "warning",
+      title: t("qrRotation.activate"),
+      message: t("qrRotation.confirmActivate"),
+      confirmLabel: t("qrRotation.activate"),
+    });
+    if (!confirmed) return;
 
-  try {
-    await Promise.all(
-      targets.map((table) => api.post(`/tables/${table.id}/qr/prepare`)),
+    try {
+      await track(() => api.post(`/tables/${table.id}/qr/activate`));
+      await fetchTables();
+      toast.success(t("qrRotation.alerts.activated"));
+    } catch (error) {
+      console.error("Failed to activate QR rotation:", error);
+      toast.error(t("qrRotation.alerts.activateFailed"));
+    }
+  });
+
+const discardTableQRCode = (table: TableViewModel) =>
+  run(table.id, async () => {
+    const confirmed = await confirmModal({
+      type: "warning",
+      title: t("qrRotation.discard"),
+      message: t("qrRotation.confirmDiscard"),
+      confirmLabel: t("qrRotation.discard"),
+    });
+    if (!confirmed) return;
+
+    try {
+      await track(() => api.post(`/tables/${table.id}/qr/discard`));
+      await fetchTables();
+      toast.success(t("qrRotation.alerts.discarded"));
+    } catch (error) {
+      console.error("Failed to discard QR rotation:", error);
+      toast.error(t("qrRotation.alerts.discardFailed"));
+    }
+  });
+
+const prepareSelectedTableQRCodes = () =>
+  run("bulk", async () => {
+    const targets = tables.value.filter(
+      (table) => isTableSelected(table.id) && !tableHasPendingQr(table),
     );
-    await fetchTables();
-    toast.success(t("qrRotation.alerts.prepared"));
-  } catch (error) {
-    console.error("Failed to prepare table QR rotations:", error);
-    toast.error(t("qrRotation.alerts.prepareFailed"));
-  }
-};
+    if (targets.length === 0) {
+      toast.warning(t("qrRotation.alerts.noneToPrepare"));
+      return;
+    }
 
-const discardAllPreparedTableQRCodes = async () => {
-  const targets = tables.value.filter(tableHasPendingQr);
-  if (targets.length === 0) return;
-
-  const confirmed = await confirmModal({
-    type: "warning",
-    title: t("qrRotation.discardAll"),
-    message: t("qrRotation.confirmDiscardAll"),
-    confirmLabel: t("qrRotation.discardAll"),
+    try {
+      await track(() =>
+        Promise.all(
+          targets.map((table) => api.post(`/tables/${table.id}/qr/prepare`)),
+        ),
+      );
+      await fetchTables();
+      toast.success(t("qrRotation.alerts.prepared"));
+    } catch (error) {
+      console.error("Failed to prepare table QR rotations:", error);
+      toast.error(t("qrRotation.alerts.prepareFailed"));
+    }
   });
-  if (!confirmed) return;
 
-  try {
-    await Promise.all(
-      targets.map((table) => api.post(`/tables/${table.id}/qr/discard`)),
-    );
-    await fetchTables();
-    toast.success(t("qrRotation.alerts.discarded"));
-  } catch (error) {
-    console.error("Failed to discard table QR rotations:", error);
-    toast.error(t("qrRotation.alerts.discardFailed"));
-  }
-};
+const discardAllPreparedTableQRCodes = () =>
+  run("bulk", async () => {
+    const targets = tables.value.filter(tableHasPendingQr);
+    if (targets.length === 0) return;
+
+    const confirmed = await confirmModal({
+      type: "warning",
+      title: t("qrRotation.discardAll"),
+      message: t("qrRotation.confirmDiscardAll"),
+      confirmLabel: t("qrRotation.discardAll"),
+    });
+    if (!confirmed) return;
+
+    try {
+      await track(() =>
+        Promise.all(
+          targets.map((table) => api.post(`/tables/${table.id}/qr/discard`)),
+        ),
+      );
+      await fetchTables();
+      toast.success(t("qrRotation.alerts.discarded"));
+    } catch (error) {
+      console.error("Failed to discard table QR rotations:", error);
+      toast.error(t("qrRotation.alerts.discardFailed"));
+    }
+  });
 
 const viewQRCode = (table: TableViewModel) => {
   selectedTable.value = table;
@@ -944,76 +972,79 @@ const describeDeletedTable = (table: {
   detail: t("deletedItems.capacity", { count: table.capacity }),
 });
 
-const deleteTable = async (table: TableViewModel) => {
-  if (!canDeleteTable(table)) {
-    toast.error(t("tables.deleteBlocked"));
-    return;
-  }
+const deleteTable = (table: TableViewModel) =>
+  run(table.id, async () => {
+    if (!canDeleteTable(table)) {
+      toast.error(t("tables.deleteBlocked"));
+      return;
+    }
 
-  const confirmed = await confirmModal({
-    type: "danger",
-    title: t("tables.confirm.deleteTitle"),
-    message: t("tables.confirm.delete", { number: table.tableNumber }),
-    confirmLabel: t("tables.confirm.deleteAction"),
+    const confirmed = await confirmModal({
+      type: "danger",
+      title: t("tables.confirm.deleteTitle"),
+      message: t("tables.confirm.delete", { number: table.tableNumber }),
+      confirmLabel: t("tables.confirm.deleteAction"),
+    });
+    if (!confirmed) return;
+
+    try {
+      await track(() => api.delete(`/tables/${table.id}`));
+      if (selectedTable.value?.id === table.id) {
+        selectedTable.value = null;
+        showQRModal.value = false;
+      }
+      selectedTableIds.value = selectedTableIds.value.filter(
+        (id) => id !== table.id,
+      );
+      tables.value = tables.value.filter((item) => item.id !== table.id);
+      toast.success(t("tables.alert.deleteSuccess"));
+    } catch (error) {
+      console.error("Failed to delete table:", error);
+      toast.error(t("tables.alert.deleteFailed"));
+    }
   });
-  if (!confirmed) return;
 
-  try {
-    await api.delete(`/tables/${table.id}`);
-    if (selectedTable.value?.id === table.id) {
-      selectedTable.value = null;
-      showQRModal.value = false;
-    }
-    selectedTableIds.value = selectedTableIds.value.filter(
-      (id) => id !== table.id,
-    );
-    tables.value = tables.value.filter((item) => item.id !== table.id);
-    toast.success(t("tables.alert.deleteSuccess"));
-  } catch (error) {
-    console.error("Failed to delete table:", error);
-    toast.error(t("tables.alert.deleteFailed"));
-  }
+const patchTable = (id: number, patch: Partial<TableViewModel>) => {
+  tables.value = tables.value.map((item) =>
+    item.id === id ? { ...item, ...patch } : item,
+  );
 };
 
-// Ids with a status change in flight: disables that card's button so a second
-// click cannot race the first.
-const statusPendingIds = ref<number[]>([]);
-
-const changeTableStatus = async (table: TableViewModel) => {
-  if (statusPendingIds.value.includes(table.id)) return;
-  statusPendingIds.value.push(table.id);
-  try {
-    if (table.status === "occupied") {
-      await api.post(`/tables/${table.id}/release`);
-    } else if (table.status === "available") {
-      // Manual seating from the floor plan — no order exists yet, so omit orderId
-      await api.post(`/tables/${table.id}/occupy`, { occupiedBy: "manual" });
-    } else if (table.status === "maintenance") {
-      await api.put(`/tables/${table.id}`, { isActive: true });
+// Release and reactivate show at once; occupying claims the table, so it waits.
+// The endpoints answer with no table, so only the one card is patched.
+const changeTableStatus = (table: TableViewModel) =>
+  run(table.id, async () => {
+    const claim = table.status === "available";
+    const previous = {
+      status: table.status,
+      currentOrderId: table.currentOrderId,
+    };
+    if (!claim) {
+      patchTable(table.id, { status: "available", currentOrderId: null });
     }
-    // The endpoints answer with no table, so patch the one card instead of
-    // refetching the whole list.
-    const nextStatus: TableStatus =
-      table.status === "available" ? "occupied" : "available";
-    tables.value = tables.value.map((item) =>
-      item.id === table.id
-        ? {
-            ...item,
-            status: nextStatus,
-            currentOrderId:
-              nextStatus === "available" ? null : item.currentOrderId,
-          }
-        : item,
-    );
-  } catch (error) {
-    console.error("Failed to change table status:", error);
-    toast.error(t("tables.alert.statusChangeFailed"));
-  } finally {
-    statusPendingIds.value = statusPendingIds.value.filter(
-      (id) => id !== table.id,
-    );
-  }
-};
+    try {
+      await track(() => {
+        if (table.status === "occupied") {
+          return api.post(`/tables/${table.id}/release`);
+        }
+        if (table.status === "maintenance") {
+          return api.put(`/tables/${table.id}`, { isActive: true });
+        }
+        // Manual seating from the floor plan: no order yet, so omit orderId
+        return api.post(`/tables/${table.id}/occupy`, {
+          occupiedBy: "manual",
+        });
+      });
+      if (claim) patchTable(table.id, { status: "occupied" });
+    } catch (error) {
+      const current = tables.value.find((item) => item.id === table.id);
+      if (!claim && current?.status === "available") {
+        patchTable(table.id, previous);
+      }
+      console.error("Failed to change table status:", error);
+      toast.error(t("tables.alert.statusChangeFailed"));
+    }
+  });
 
 const closeTableModal = () => {
   showTableModal.value = false;
@@ -1064,21 +1095,24 @@ const saveTable = async () => {
             ? tableForm.value.seatConfig.count
             : 0;
       }
-      await api.put(`/tables/${editingTable.value.id}`, payload);
+      const { id } = editingTable.value;
+      await track(() => api.put(`/tables/${id}`, payload));
     } else {
-      createdResponse = await api.post("/tables", {
-        restaurantId,
-        number: tableForm.value.tableNumber,
-        name: tableForm.value.tableName || undefined,
-        capacity: tableForm.value.capacity,
-        location: tableForm.value.location || undefined,
-        qrMode: tableForm.value.qrMode,
-        seatCount:
-          tableForm.value.qrMode === "seat"
-            ? tableForm.value.seatConfig.count
-            : 0,
-        seatNumberingStyle: tableForm.value.seatConfig.numberingStyle,
-      });
+      createdResponse = await track(() =>
+        api.post("/tables", {
+          restaurantId,
+          number: tableForm.value.tableNumber,
+          name: tableForm.value.tableName || undefined,
+          capacity: tableForm.value.capacity,
+          location: tableForm.value.location || undefined,
+          qrMode: tableForm.value.qrMode,
+          seatCount:
+            tableForm.value.qrMode === "seat"
+              ? tableForm.value.seatConfig.count
+              : 0,
+          seatNumberingStyle: tableForm.value.seatConfig.numberingStyle,
+        }),
+      );
     }
     closeTableModal();
     const created = createdResponse?.data?.data;
@@ -1196,11 +1230,12 @@ const fetchTables = async ({ background = false } = {}) => {
   const restaurantId = authStore.restaurantId;
   if (!restaurantId) return;
 
+  const load = ++latestLoad;
   try {
-    const response = await api.get("/tables", {
-      restaurantId,
-      limit: TABLE_FETCH_LIMIT,
-    });
+    const response = await read(() =>
+      api.get("/tables", { restaurantId, limit: TABLE_FETCH_LIMIT }),
+    );
+    if (load !== latestLoad) return;
     if (response.data.success && response.data.data) {
       loadFailed.value = false;
       tables.value = unwrapApiList<ApiTable>(response.data.data).map(mapTable);
@@ -1234,6 +1269,7 @@ const fetchTables = async ({ background = false } = {}) => {
       }
     }
   } catch (error) {
+    if (load !== latestLoad) return;
     console.error("Failed to fetch tables:", error);
     loadFailed.value = true;
     if (!background && tables.value.length) {

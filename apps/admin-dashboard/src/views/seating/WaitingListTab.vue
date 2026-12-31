@@ -147,6 +147,7 @@
               v-if="nextStep(entry)"
               type="button"
               class="btn-primary flex-1"
+              :disabled="isPending(entry.id)"
               @click="nextStep(entry)!.run()"
             >
               {{ nextStep(entry)!.label }}
@@ -155,6 +156,7 @@
               v-if="entry.status === 'called'"
               type="button"
               class="btn-secondary flex-1"
+              :disabled="isPending(entry.id)"
               @click="markExpired(entry)"
             >
               {{ t("waitingList.expire") }}
@@ -163,6 +165,7 @@
               v-if="canCancel(entry)"
               type="button"
               class="btn-secondary text-ios-red"
+              :disabled="isPending(entry.id)"
               @click="cancelEntry(entry)"
             >
               {{ t("waitingList.cancel") }}
@@ -217,6 +220,7 @@
                     v-if="nextStep(entry)"
                     type="button"
                     class="btn-secondary btn-sm whitespace-nowrap"
+                    :disabled="isPending(entry.id)"
                     @click="nextStep(entry)!.run()"
                   >
                     {{ nextStep(entry)!.label }}
@@ -225,6 +229,7 @@
                     v-if="entry.status === 'called'"
                     type="button"
                     class="btn-ghost btn-sm whitespace-nowrap"
+                    :disabled="isPending(entry.id)"
                     @click="markExpired(entry)"
                   >
                     {{ t("waitingList.expire") }}
@@ -235,6 +240,7 @@
                     class="btn-ghost btn-icon text-ios-red"
                     :title="t('waitingList.cancel')"
                     :aria-label="t('waitingList.cancel')"
+                    :disabled="isPending(entry.id)"
                     @click="cancelEntry(entry)"
                   >
                     <X class="h-4 w-4" aria-hidden="true" />
@@ -409,6 +415,7 @@ import { api, unwrapApiData } from "@/services/api";
 import { WaitingListService } from "@/services/waitingListService";
 import { notifySeatingChanged } from "./seatingEvents";
 import { useWebSocketService } from "@/services/websocketService";
+import { useRowWrites } from "@/composables/useRowWrites";
 import { format } from "date-fns";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
 import {
@@ -457,6 +464,8 @@ const STATUSES = [
   "expired",
 ] as const;
 const isCompact = useIsCompactViewport();
+const { run, isPending, track, read } = useRowWrites<string>();
+let latestLoad = 0;
 
 // State
 const loading = ref(false);
@@ -517,26 +526,30 @@ const restaurantId = computed(() => authStore.restaurantId || "");
  */
 async function loadWaitingList() {
   loading.value = true;
+  const load = ++latestLoad;
   try {
-    const response: WaitingListResponseWithPagination =
-      await WaitingListService.listWaitingList({
+    const response: WaitingListResponseWithPagination = await read(() =>
+      WaitingListService.listWaitingList({
         restaurantId: restaurantId.value,
         status: filters.status || undefined,
         customerPhone: filters.phone || undefined,
         page: pagination.page,
         limit: pagination.limit,
-      });
+      }),
+    );
+    if (load !== latestLoad) return;
 
     // API returns { success, data: [...], pagination: {...} }
     waitingList.value = response.data ?? [];
     pagination.total = response.pagination?.total ?? waitingList.value.length;
     loadFailed.value = false;
   } catch (error) {
+    if (load !== latestLoad) return;
     console.error("Load waiting list error:", error);
     loadFailed.value = true;
     toast.error(t("waitingList.loadError"));
   } finally {
-    loading.value = false;
+    if (load === latestLoad) loading.value = false;
   }
 }
 
@@ -650,7 +663,11 @@ async function addToQueue() {
 /**
  * Call customer
  */
-async function callCustomer(entry: WaitingListEntry) {
+function callCustomer(entry: WaitingListEntry) {
+  return run(entry.id, () => openCallDialog(entry));
+}
+
+async function openCallDialog(entry: WaitingListEntry) {
   selectedEntry.value = entry;
   callForm.tableId = null;
   availableTables.value = [];
@@ -684,9 +701,9 @@ async function confirmCall() {
 
   calling.value = true;
   try {
-    await WaitingListService.callWaiting(selectedEntry.value!.id, {
-      tableId: callForm.tableId,
-    });
+    const id = selectedEntry.value!.id;
+    const tableId = callForm.tableId;
+    await track(() => WaitingListService.callWaiting(id, { tableId }));
 
     toast.success(t("waitingList.callSuccess"));
     showCallDialog.value = false;
@@ -709,7 +726,7 @@ async function confirmCall() {
 async function batchCallNext() {
   batchCalling.value = true;
   try {
-    await WaitingListService.batchCall(restaurantId.value, 1);
+    await track(() => WaitingListService.batchCall(restaurantId.value, 1));
     toast.success(t("waitingList.callSuccess"));
     await loadWaitingList();
     await loadQueueStatus();
@@ -724,23 +741,51 @@ async function batchCallNext() {
   }
 }
 
+/** Applies a finished write to its row, which may then fall outside the filter. */
+function patchStatus(id: string, status: WaitingStatus) {
+  const row = waitingList.value.find((entry) => entry.id === id);
+  if (!row) return;
+  row.status = status;
+  if (filters.status && filters.status !== status) {
+    waitingList.value = waitingList.value.filter((entry) => entry.id !== id);
+    pagination.total--;
+  }
+}
+
+/** Waits for the server, then patches the row; the counts follow on their own. */
+async function transition(
+  id: string,
+  status: WaitingStatus,
+  request: () => Promise<unknown>,
+  successKey: string,
+  errorKey: string,
+) {
+  try {
+    await track(request);
+    patchStatus(id, status);
+    toast.success(t(successKey));
+    void loadQueueStatus();
+  } catch (error: unknown) {
+    console.error("Waiting list action error:", error);
+    toast.error(
+      resolveUserFacingError(error, t, { fallbackKey: errorKey }).message,
+    );
+  }
+}
+
 /**
  * Mark seated
  */
-async function markSeated(id: string) {
-  try {
-    await WaitingListService.markSeated(id);
-    toast.success(t("waitingList.seatSuccess"));
-    await loadWaitingList();
-    await loadQueueStatus();
-  } catch (error: unknown) {
-    console.error("Mark seated error:", error);
-    toast.error(
-      resolveUserFacingError(error, t, {
-        fallbackKey: "waitingList.seatedError",
-      }).message,
-    );
-  }
+function markSeated(id: string) {
+  return run(id, () =>
+    transition(
+      id,
+      WaitingStatus.SEATED,
+      () => WaitingListService.markSeated(id),
+      "waitingList.seatSuccess",
+      "waitingList.seatedError",
+    ),
+  );
 }
 
 // Neither action touches a paid pre-order, so staff have to know it is there.
@@ -752,55 +797,45 @@ const withPaidPreOrderWarning = (entry: WaitingListEntry, message: string) =>
 /**
  * Mark expired
  */
-async function markExpired(entry: WaitingListEntry) {
-  const confirmed = await confirmModal({
-    type: "danger",
-    title: t("waitingList.expireTitle"),
-    message: withPaidPreOrderWarning(entry, t("waitingList.expirePrompt")),
-    confirmLabel: t("waitingList.expireAction"),
-  });
-  if (!confirmed) return;
-
-  try {
-    await WaitingListService.expireWaiting(entry.id);
-    toast.success(t("waitingList.expireSuccess"));
-    await loadWaitingList();
-    await loadQueueStatus();
-  } catch (error: unknown) {
-    console.error("Mark expired error:", error);
-    toast.error(
-      resolveUserFacingError(error, t, {
-        fallbackKey: "waitingList.expireError",
-      }).message,
+function markExpired(entry: WaitingListEntry) {
+  return run(entry.id, async () => {
+    const confirmed = await confirmModal({
+      type: "danger",
+      title: t("waitingList.expireTitle"),
+      message: withPaidPreOrderWarning(entry, t("waitingList.expirePrompt")),
+      confirmLabel: t("waitingList.expireAction"),
+    });
+    if (!confirmed) return;
+    await transition(
+      entry.id,
+      WaitingStatus.EXPIRED,
+      () => WaitingListService.expireWaiting(entry.id),
+      "waitingList.expireSuccess",
+      "waitingList.expireError",
     );
-  }
+  });
 }
 
 /**
  * Cancel entry
  */
-async function cancelEntry(entry: WaitingListEntry) {
-  const confirmed = await confirmModal({
-    type: "danger",
-    title: t("waitingList.cancelTitle"),
-    message: withPaidPreOrderWarning(entry, t("waitingList.cancelPrompt")),
-    confirmLabel: t("waitingList.cancelAction"),
-  });
-  if (!confirmed) return;
-
-  try {
-    await WaitingListService.cancelWaiting(entry.id, entry.customerPhone);
-    toast.success(t("waitingList.cancelSuccess"));
-    await loadWaitingList();
-    await loadQueueStatus();
-  } catch (error: unknown) {
-    console.error("Cancel entry error:", error);
-    toast.error(
-      resolveUserFacingError(error, t, {
-        fallbackKey: "waitingList.cancelError",
-      }).message,
+function cancelEntry(entry: WaitingListEntry) {
+  return run(entry.id, async () => {
+    const confirmed = await confirmModal({
+      type: "danger",
+      title: t("waitingList.cancelTitle"),
+      message: withPaidPreOrderWarning(entry, t("waitingList.cancelPrompt")),
+      confirmLabel: t("waitingList.cancelAction"),
+    });
+    if (!confirmed) return;
+    await transition(
+      entry.id,
+      WaitingStatus.CANCELLED,
+      () => WaitingListService.cancelWaiting(entry.id, entry.customerPhone),
+      "waitingList.cancelSuccess",
+      "waitingList.cancelError",
     );
-  }
+  });
 }
 
 /** The one thing staff do next with a ticket in this state. */

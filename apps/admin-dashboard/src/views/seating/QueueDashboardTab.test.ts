@@ -254,4 +254,31 @@ describe("QueueDashboardTab", () => {
     expect(wrapper.text()).not.toContain("Wang");
     wrapper.unmount();
   });
+
+  it("frees a table at once, and takes it back when the server refuses", async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: { data: [{ id: 3, number: "B2", isOccupied: true }] },
+    } as never);
+    let reject!: (error: Error) => void;
+    vi.mocked(api.post).mockReturnValue(
+      new Promise((_resolve, fail) => (reject = fail)),
+    );
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const wrapper = mount(QueueDashboardTab);
+    await flushPromises();
+
+    await wrapper.get('[data-testid="release-table-3"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="release-table-3"]').exists()).toBe(
+      false,
+    );
+
+    reject(new Error("refused"));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="release-table-3"]').exists()).toBe(true);
+    consoleError.mockRestore();
+    wrapper.unmount();
+  });
 });

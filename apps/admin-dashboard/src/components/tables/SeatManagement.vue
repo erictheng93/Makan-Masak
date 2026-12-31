@@ -6,7 +6,7 @@
         <button
           type="button"
           class="btn-ghost text-ios-red"
-          :disabled="!seats.length"
+          :disabled="!seats.length || isPending('bulk')"
           @click="regenerateAllQR"
         >
           {{ t("seatManagement.regenerateQR") }}
@@ -15,6 +15,7 @@
           v-if="pendingSeatCount > 0"
           type="button"
           class="btn-ghost"
+          :disabled="isPending('bulk')"
           @click="discardAllSeatQR"
         >
           {{ t("qrRotation.discardAll") }}
@@ -22,7 +23,7 @@
         <button
           type="button"
           class="btn-secondary"
-          :disabled="!seats.length"
+          :disabled="!seats.length || isPending('bulk')"
           @click="prepareAllSeatQR"
         >
           {{ t("qrRotation.prepareAll") }}
@@ -154,6 +155,7 @@
             v-if="selectedSeat.isOccupied"
             type="button"
             class="btn-secondary"
+            :disabled="seatBusy"
             @click="releaseSeat"
           >
             {{ t("seatManagement.releaseSeat") }}
@@ -180,7 +182,7 @@
             <button
               type="button"
               class="btn-secondary"
-              :disabled="!seatQrIsReady(selectedSeat)"
+              :disabled="!seatQrIsReady(selectedSeat) || seatBusy"
               @click="printSeatQRCode"
             >
               {{ t("tables.qrModal.print") }}
@@ -188,7 +190,7 @@
             <button
               type="button"
               class="btn-secondary"
-              :disabled="!seatQrIsReady(selectedSeat)"
+              :disabled="!seatQrIsReady(selectedSeat) || seatBusy"
               @click="downloadSeatQRCode"
             >
               {{ t("tables.qrModal.download") }}
@@ -197,11 +199,17 @@
               <button
                 type="button"
                 class="btn-secondary"
+                :disabled="seatBusy"
                 @click="activateSeatQR"
               >
                 {{ t("qrRotation.activate") }}
               </button>
-              <button type="button" class="btn-ghost" @click="discardSeatQR">
+              <button
+                type="button"
+                class="btn-ghost"
+                :disabled="seatBusy"
+                @click="discardSeatQR"
+              >
                 {{ t("qrRotation.discard") }}
               </button>
             </template>
@@ -209,6 +217,7 @@
               v-else
               type="button"
               class="btn-ghost"
+              :disabled="seatBusy"
               @click="prepareSeatQR"
             >
               {{ t("qrRotation.prepare") }}
@@ -216,6 +225,7 @@
             <button
               type="button"
               class="btn-ghost text-ios-red"
+              :disabled="seatBusy"
               @click="regenerateSeatQR"
             >
               {{ t("seatManagement.regenerateQR") }}
@@ -227,6 +237,7 @@
         <button
           type="button"
           class="btn-ghost mr-auto text-ios-red"
+          :disabled="seatBusy"
           @click="deleteSeat"
         >
           {{ t("seatManagement.deleteSeat") }}
@@ -234,7 +245,11 @@
         <button type="button" class="btn-secondary" @click="closeSeatModal">
           {{ t("common.cancel") }}
         </button>
-        <button type="submit" class="btn-primary" :disabled="savingSeat">
+        <button
+          type="submit"
+          class="btn-primary"
+          :disabled="savingSeat || seatBusy"
+        >
           {{ t("seatManagement.updateSeat") }}
         </button>
       </template>
@@ -342,6 +357,7 @@ import {
 import { getPrintableQrCode, isQrReady } from "@/utils/qrReadiness";
 import QRCodeRenderer from "./QRCodeRenderer.vue";
 import SeatGrid from "./SeatGrid.vue";
+import { useRowWrites } from "@/composables/useRowWrites";
 
 interface Seat {
   id: number;
@@ -365,6 +381,8 @@ interface Props {
   tableNumber: string;
   tableCapacity?: number;
   seats: Seat[];
+  /** The parent's `useRowWrites().track`, so its seat reload cannot undo a write. */
+  track?: <T>(request: () => Promise<T>) => Promise<T>;
 }
 
 interface Emits {
@@ -377,6 +395,9 @@ interface Emits {
 const props = defineProps<Props>();
 
 const emit = defineEmits<Emits>();
+const { run, isPending } = useRowWrites<number | "bulk">();
+const track = <T,>(request: () => Promise<T>) =>
+  props.track ? props.track(request) : request();
 
 const savingSeat = ref(false);
 const creating = ref(false);
@@ -384,6 +405,18 @@ const showSeatModal = ref(false);
 const showBatchCreateModal = ref(false);
 const selectedSeat = ref<Seat | null>(null);
 const seatQrRef = ref<InstanceType<typeof QRCodeRenderer> | null>(null);
+const seatBusy = computed(() =>
+  selectedSeat.value ? isPending(selectedSeat.value.id) : false,
+);
+// The open dialog must print what the seat holds now, not what it held when opened.
+watch(
+  () => props.seats,
+  (seats) => {
+    const id = selectedSeat.value?.id;
+    selectedSeat.value =
+      seats.find((seat) => seat.id === id) ?? selectedSeat.value;
+  },
+);
 const printableSeatQrCode = (seat: Seat) =>
   getPrintableQrCode(seat.pendingQrCode, seat.qrCode);
 const seatQrIsReady = (seat: Seat) => isQrReady(printableSeatQrCode(seat));
@@ -510,13 +543,18 @@ const closeSeatModal = () => {
   };
 };
 
+const closeSeatModalFor = (id: number) => {
+  if (selectedSeat.value?.id === id) closeSeatModal();
+};
+
 // 更新座位
 const updateSeat = async () => {
-  if (!selectedSeat.value) return;
+  const seat = selectedSeat.value;
+  if (!seat) return;
 
   // The seat number is the seat's identity in its QR; the server reissues the
   // code on a renumber, so the printed one stops working.
-  if (seatForm.value.seatNumber !== selectedSeat.value.seatNumber) {
+  if (seatForm.value.seatNumber !== seat.seatNumber) {
     const confirmed = await confirmModal({
       type: "warning",
       title: t("seatManagement.seatDetail"),
@@ -531,19 +569,21 @@ const updateSeat = async () => {
   if (savingSeat.value) return;
   savingSeat.value = true;
   try {
-    const response = await api.put(`/seats/${selectedSeat.value.id}`, {
-      seatNumber: seatForm.value.seatNumber,
-      seatName: seatForm.value.seatName || undefined,
-      position: seatForm.value.position || undefined,
-      isActive: seatForm.value.isActive,
-    });
+    const response = await track(() =>
+      api.put(`/seats/${seat.id}`, {
+        seatNumber: seatForm.value.seatNumber,
+        seatName: seatForm.value.seatName || undefined,
+        position: seatForm.value.position || undefined,
+        isActive: seatForm.value.isActive,
+      }),
+    );
 
     emit("seatUpdated", {
-      ...selectedSeat.value,
+      ...seat,
       ...(response.data?.data || seatForm.value),
     });
 
-    closeSeatModal();
+    closeSeatModalFor(seat.id);
     emit("update");
   } catch (error) {
     console.error("Failed to update seat:", error);
@@ -554,142 +594,185 @@ const updateSeat = async () => {
 };
 
 // 刪除座位
-const deleteSeat = async () => {
-  if (!selectedSeat.value) return;
+const deleteSeat = () => {
+  const seat = selectedSeat.value;
+  if (!seat) return;
 
-  if (selectedSeat.value.isOccupied) {
-    toast.warning(t("seatManagement.alerts.cannotDeleteOccupied"));
-    return;
-  }
+  return run(seat.id, async () => {
+    if (seat.isOccupied) {
+      toast.warning(t("seatManagement.alerts.cannotDeleteOccupied"));
+      return;
+    }
 
-  const confirmed = await confirmModal({
-    type: "danger",
-    title: t("seatManagement.deleteSeat"),
-    message: t("seatManagement.alerts.deleteConfirm", {
-      seat: selectedSeat.value.seatNumber,
-    }),
-    confirmLabel: t("common.delete"),
+    const confirmed = await confirmModal({
+      type: "danger",
+      title: t("seatManagement.deleteSeat"),
+      message: t("seatManagement.alerts.deleteConfirm", {
+        seat: seat.seatNumber,
+      }),
+      confirmLabel: t("common.delete"),
+    });
+    if (!confirmed) return;
+
+    try {
+      await track(() => api.delete(`/seats/${seat.id}`));
+
+      emit("seatDeleted", seat.id);
+      closeSeatModalFor(seat.id);
+      emit("update");
+    } catch (error) {
+      console.error("Failed to delete seat:", error);
+      toast.error(t("seatManagement.alerts.deleteFailed"));
+    }
   });
-  if (!confirmed) return;
-
-  try {
-    await api.delete(`/seats/${selectedSeat.value.id}`);
-
-    emit("seatDeleted", selectedSeat.value.id);
-    closeSeatModal();
-    emit("update");
-  } catch (error) {
-    console.error("Failed to delete seat:", error);
-    toast.error(t("seatManagement.alerts.deleteFailed"));
-  }
 };
 
 // 釋放座位
-const releaseSeat = async () => {
-  if (!selectedSeat.value) return;
+const releaseSeat = () => {
+  const seat = selectedSeat.value;
+  if (!seat) return;
 
-  const confirmed = await confirmModal({
-    type: "warning",
-    title: t("seatManagement.releaseSeat"),
-    message: t("seatManagement.alerts.releaseConfirm", {
-      seat: selectedSeat.value.seatNumber,
-    }),
-    confirmLabel: t("seatManagement.releaseSeat"),
+  return run(seat.id, async () => {
+    const confirmed = await confirmModal({
+      type: "warning",
+      title: t("seatManagement.releaseSeat"),
+      message: t("seatManagement.alerts.releaseConfirm", {
+        seat: seat.seatNumber,
+      }),
+      confirmLabel: t("seatManagement.releaseSeat"),
+    });
+    if (!confirmed) return;
+
+    const { isOccupied, currentOrderId, occupiedBy } = seat;
+    emit("seatUpdated", {
+      ...seat,
+      isOccupied: false,
+      currentOrderId: undefined,
+      occupiedBy: undefined,
+    });
+    closeSeatModalFor(seat.id);
+
+    try {
+      await track(() => api.post(`/seats/${seat.id}/release`));
+      emit("update");
+    } catch (error) {
+      const current = props.seats.find((item) => item.id === seat.id);
+      if (current && !current.isOccupied) {
+        emit("seatUpdated", {
+          ...current,
+          isOccupied,
+          currentOrderId,
+          occupiedBy,
+        });
+      }
+      console.error("Failed to release seat:", error);
+      toast.error(t("seatManagement.alerts.releaseFailed"));
+    }
   });
-  if (!confirmed) return;
-
-  try {
-    await api.post(`/seats/${selectedSeat.value.id}/release`);
-
-    emit("update");
-    closeSeatModal();
-  } catch (error) {
-    console.error("Failed to release seat:", error);
-    toast.error(t("seatManagement.alerts.releaseFailed"));
-  }
 };
 
 // 重新生成座位 QR
-const regenerateSeatQR = async () => {
-  if (!selectedSeat.value) return;
+const regenerateSeatQR = () => {
+  const seat = selectedSeat.value;
+  if (!seat) return;
 
-  const confirmed = await confirmModal({
-    type: "warning",
-    title: t("seatManagement.regenerateQR"),
-    message: t("seatManagement.alerts.regenerateConfirm", {
-      seat: selectedSeat.value.seatNumber,
-    }),
-    confirmLabel: t("seatManagement.regenerateQR"),
+  return run(seat.id, async () => {
+    const confirmed = await confirmModal({
+      type: "warning",
+      title: t("seatManagement.regenerateQR"),
+      message: t("seatManagement.alerts.regenerateConfirm", {
+        seat: seat.seatNumber,
+      }),
+      confirmLabel: t("seatManagement.regenerateQR"),
+    });
+    if (!confirmed) return;
+
+    try {
+      const response = await track(() =>
+        api.post<{ qrCode?: string }>(`/seats/${seat.id}/regenerate-qr`),
+      );
+      // The old code is dead now, even if the reload below fails.
+      const qrCode = response?.data?.data?.qrCode;
+      if (qrCode) {
+        const fresh = { ...seat, qrCode, pendingQrCode: null };
+        if (selectedSeat.value?.id === seat.id) selectedSeat.value = fresh;
+        emit("seatUpdated", fresh);
+      }
+
+      emit("update");
+      toast.success(t("seatManagement.alerts.regenerateSuccess"));
+    } catch (error) {
+      console.error("Failed to regenerate QR:", error);
+      toast.error(t("seatManagement.alerts.regenerateFailed"));
+    }
   });
-  if (!confirmed) return;
-
-  try {
-    await api.post(`/seats/${selectedSeat.value.id}/regenerate-qr`);
-
-    emit("update");
-    toast.success(t("seatManagement.alerts.regenerateSuccess"));
-  } catch (error) {
-    console.error("Failed to regenerate QR:", error);
-    toast.error(t("seatManagement.alerts.regenerateFailed"));
-  }
 };
 
-const prepareSeatQR = async () => {
-  if (!selectedSeat.value) return;
+const prepareSeatQR = () => {
+  const seat = selectedSeat.value;
+  if (!seat) return;
 
-  try {
-    await api.post(`/seats/${selectedSeat.value.id}/qr/prepare`);
-    emit("update");
-    closeSeatModal();
-    toast.success(t("qrRotation.alerts.prepared"));
-  } catch (error) {
-    console.error("Failed to prepare seat QR rotation:", error);
-    toast.error(t("qrRotation.alerts.prepareFailed"));
-  }
+  return run(seat.id, async () => {
+    try {
+      await track(() => api.post(`/seats/${seat.id}/qr/prepare`));
+      emit("update");
+      closeSeatModalFor(seat.id);
+      toast.success(t("qrRotation.alerts.prepared"));
+    } catch (error) {
+      console.error("Failed to prepare seat QR rotation:", error);
+      toast.error(t("qrRotation.alerts.prepareFailed"));
+    }
+  });
 };
 
-const activateSeatQR = async () => {
-  if (!selectedSeat.value) return;
+const activateSeatQR = () => {
+  const seat = selectedSeat.value;
+  if (!seat) return;
 
-  const confirmed = await confirmModal({
-    type: "warning",
-    title: t("qrRotation.activate"),
-    message: t("qrRotation.confirmActivate"),
-    confirmLabel: t("qrRotation.activate"),
+  return run(seat.id, async () => {
+    const confirmed = await confirmModal({
+      type: "warning",
+      title: t("qrRotation.activate"),
+      message: t("qrRotation.confirmActivate"),
+      confirmLabel: t("qrRotation.activate"),
+    });
+    if (!confirmed) return;
+
+    try {
+      await track(() => api.post(`/seats/${seat.id}/qr/activate`));
+      emit("update");
+      closeSeatModalFor(seat.id);
+      toast.success(t("qrRotation.alerts.activated"));
+    } catch (error) {
+      console.error("Failed to activate seat QR rotation:", error);
+      toast.error(t("qrRotation.alerts.activateFailed"));
+    }
   });
-  if (!confirmed) return;
-
-  try {
-    await api.post(`/seats/${selectedSeat.value.id}/qr/activate`);
-    emit("update");
-    closeSeatModal();
-    toast.success(t("qrRotation.alerts.activated"));
-  } catch (error) {
-    console.error("Failed to activate seat QR rotation:", error);
-    toast.error(t("qrRotation.alerts.activateFailed"));
-  }
 };
 
-const discardSeatQR = async () => {
-  if (!selectedSeat.value) return;
+const discardSeatQR = () => {
+  const seat = selectedSeat.value;
+  if (!seat) return;
 
-  const confirmed = await confirmModal({
-    type: "warning",
-    title: t("qrRotation.discard"),
-    message: t("qrRotation.confirmDiscard"),
-    confirmLabel: t("qrRotation.discard"),
+  return run(seat.id, async () => {
+    const confirmed = await confirmModal({
+      type: "warning",
+      title: t("qrRotation.discard"),
+      message: t("qrRotation.confirmDiscard"),
+      confirmLabel: t("qrRotation.discard"),
+    });
+    if (!confirmed) return;
+
+    try {
+      await track(() => api.post(`/seats/${seat.id}/qr/discard`));
+      emit("update");
+      closeSeatModalFor(seat.id);
+      toast.success(t("qrRotation.alerts.discarded"));
+    } catch (error) {
+      console.error("Failed to discard seat QR rotation:", error);
+      toast.error(t("qrRotation.alerts.discardFailed"));
+    }
   });
-  if (!confirmed) return;
-
-  try {
-    await api.post(`/seats/${selectedSeat.value.id}/qr/discard`);
-    emit("update");
-    closeSeatModal();
-    toast.success(t("qrRotation.alerts.discarded"));
-  } catch (error) {
-    console.error("Failed to discard seat QR rotation:", error);
-    toast.error(t("qrRotation.alerts.discardFailed"));
-  }
 };
 
 const downloadSeatQRCode = () => {
@@ -765,12 +848,14 @@ const batchCreateSeats = async () => {
   if (creating.value) return;
   creating.value = true;
   try {
-    const response = await api.post("/seats/batch-create", {
-      tableId: props.tableId,
-      seatCount: batchForm.value.count,
-      numberingStyle: batchForm.value.numberingStyle,
-      prefix: batchForm.value.prefix || undefined,
-    });
+    const response = await track(() =>
+      api.post("/seats/batch-create", {
+        tableId: props.tableId,
+        seatCount: batchForm.value.count,
+        numberingStyle: batchForm.value.numberingStyle,
+        prefix: batchForm.value.prefix || undefined,
+      }),
+    );
 
     const createdSeats = (response.data?.data || []) as Seat[];
     emit("seatsCreated", createdSeats);
@@ -793,63 +878,68 @@ const batchCreateSeats = async () => {
 };
 
 // 重新生成所有 QR
-const regenerateAllQR = async () => {
-  const confirmed = await confirmModal({
-    type: "warning",
-    title: t("seatManagement.regenerateQR"),
-    message: t("seatManagement.alerts.regenerateAllConfirm"),
-    confirmLabel: t("seatManagement.regenerateQR"),
-  });
-  if (!confirmed) return;
-
-  try {
-    await api.post("/seats/batch-regenerate-qr", {
-      tableId: props.tableId,
+const regenerateAllQR = () =>
+  run("bulk", async () => {
+    const confirmed = await confirmModal({
+      type: "warning",
+      title: t("seatManagement.regenerateQR"),
+      message: t("seatManagement.alerts.regenerateAllConfirm"),
+      confirmLabel: t("seatManagement.regenerateQR"),
     });
+    if (!confirmed) return;
 
-    emit("update");
-    toast.success(t("seatManagement.alerts.regenerateAllSuccess"));
-  } catch (error) {
-    console.error("Failed to regenerate all QR codes:", error);
-    toast.error(t("seatManagement.alerts.regenerateFailed"));
-  }
-};
+    try {
+      await track(() =>
+        api.post("/seats/batch-regenerate-qr", { tableId: props.tableId }),
+      );
 
-const prepareAllSeatQR = async () => {
-  try {
-    await api.post("/seats/batch-prepare-qr", {
-      tableId: props.tableId,
-    });
-
-    emit("update");
-    toast.success(t("qrRotation.alerts.prepared"));
-  } catch (error) {
-    console.error("Failed to prepare all seat QR rotations:", error);
-    toast.error(t("qrRotation.alerts.prepareFailed"));
-  }
-};
-
-const discardAllSeatQR = async () => {
-  const confirmed = await confirmModal({
-    type: "warning",
-    title: t("qrRotation.discardAll"),
-    message: t("qrRotation.confirmDiscardAll"),
-    confirmLabel: t("qrRotation.discardAll"),
+      emit("update");
+      toast.success(t("seatManagement.alerts.regenerateAllSuccess"));
+    } catch (error) {
+      console.error("Failed to regenerate all QR codes:", error);
+      toast.error(t("seatManagement.alerts.regenerateFailed"));
+    }
   });
-  if (!confirmed) return;
 
-  try {
-    await Promise.all(
-      props.seats
-        .filter(seatHasPendingQr)
-        .map((seat) => api.post(`/seats/${seat.id}/qr/discard`)),
-    );
+const prepareAllSeatQR = () =>
+  run("bulk", async () => {
+    try {
+      await track(() =>
+        api.post("/seats/batch-prepare-qr", { tableId: props.tableId }),
+      );
 
-    emit("update");
-    toast.success(t("qrRotation.alerts.discarded"));
-  } catch (error) {
-    console.error("Failed to discard all seat QR rotations:", error);
-    toast.error(t("qrRotation.alerts.discardFailed"));
-  }
-};
+      emit("update");
+      toast.success(t("qrRotation.alerts.prepared"));
+    } catch (error) {
+      console.error("Failed to prepare all seat QR rotations:", error);
+      toast.error(t("qrRotation.alerts.prepareFailed"));
+    }
+  });
+
+const discardAllSeatQR = () =>
+  run("bulk", async () => {
+    const confirmed = await confirmModal({
+      type: "warning",
+      title: t("qrRotation.discardAll"),
+      message: t("qrRotation.confirmDiscardAll"),
+      confirmLabel: t("qrRotation.discardAll"),
+    });
+    if (!confirmed) return;
+
+    try {
+      await track(() =>
+        Promise.all(
+          props.seats
+            .filter(seatHasPendingQr)
+            .map((seat) => api.post(`/seats/${seat.id}/qr/discard`)),
+        ),
+      );
+
+      emit("update");
+      toast.success(t("qrRotation.alerts.discarded"));
+    } catch (error) {
+      console.error("Failed to discard all seat QR rotations:", error);
+      toast.error(t("qrRotation.alerts.discardFailed"));
+    }
+  });
 </script>
