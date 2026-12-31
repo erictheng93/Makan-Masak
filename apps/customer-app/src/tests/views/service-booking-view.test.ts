@@ -203,6 +203,34 @@ describe("ServiceBookingView", () => {
     }
   });
 
+  it("locks the cancel button while the cancellation is in flight", async () => {
+    vi.mocked(serviceBookingsApi.cancelByCode).mockReturnValue(
+      new Promise(() => {}),
+    );
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.get('[data-testid="service-booking-name"]').setValue("Ada");
+    await wrapper
+      .get('[data-testid="service-booking-phone"]')
+      .setValue("0912345678");
+    await wrapper
+      .get('[data-testid="service-booking-create"]')
+      .trigger("submit");
+    await flushPromises();
+    await wrapper
+      .get('[data-testid="service-booking-verify"]')
+      .trigger("submit");
+    await flushPromises();
+    const cancel = wrapper.get('[data-testid="service-booking-cancel"]');
+
+    await cancel.trigger("click");
+    await answer(true);
+
+    expect(cancel.attributes("disabled")).toBeDefined();
+    expect(serviceBookingsApi.cancelByCode).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
+
   it("keeps availability errors outside the date and query controls", async () => {
     const loggedError = vi.spyOn(console, "error").mockImplementation(() => {});
     try {

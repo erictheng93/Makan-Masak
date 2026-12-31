@@ -122,6 +122,7 @@ import {
   useFollowing,
   type FollowTargetType,
 } from "@/composables/useFollowing";
+import { removeFavoriteMarket } from "@/utils/marketEngagement";
 
 /**
  * The 追蹤中 section of the profile page (#335): what this diner follows, and
@@ -208,6 +209,8 @@ const unfollowTarget = async (
   busyKeys.value = new Set(busyKeys.value).add(key);
   try {
     await toggle(targetType, targetId);
+    // Or the markets page keeps listing it from this device's copy.
+    if (targetType === "market") removeFavoriteMarket(targetId);
   } catch {
     // `toggle` has already put the row back, so the list is accurate again.
     actionFailed.value = true;

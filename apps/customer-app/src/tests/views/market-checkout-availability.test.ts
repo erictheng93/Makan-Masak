@@ -104,7 +104,7 @@ vi.mock("@/utils/marketEngagement", () => ({
   isFavoriteMarket: vi.fn(() => false),
   recordRecentMarket: vi.fn(),
   syncRecentMarketVisit: vi.fn().mockResolvedValue(undefined),
-  syncFavoriteMarketPreference: vi.fn().mockResolvedValue(undefined),
+  setFavoriteMarket: vi.fn(),
   toggleFavoriteMarket: vi.fn(() => true),
 }));
 

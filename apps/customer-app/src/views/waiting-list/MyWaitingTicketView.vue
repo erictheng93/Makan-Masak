@@ -337,7 +337,6 @@ const handleConfirmArrival = async () => {
       props.ticketId,
       ticket.value.customerPhone,
     );
-    await refetch();
   } catch {
     actionMessage.value = t("waitingList.errors.confirmFailed");
   } finally {

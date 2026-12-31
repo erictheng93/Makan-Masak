@@ -438,11 +438,10 @@ import {
 } from "@/services/restaurantContactApi";
 import { applyMarketSeoMeta } from "@/utils/seoMeta";
 import {
-  hydrateFavoriteMarketsFromIdentity,
   isFavoriteMarket,
   recordRecentMarket,
   syncRecentMarketVisit,
-  syncFavoriteMarketPreference,
+  setFavoriteMarket,
   toggleFavoriteMarket,
 } from "@/utils/marketEngagement";
 import {
@@ -454,6 +453,7 @@ import {
 import { useCategoryScrollSpy } from "@/composables/useCategoryScrollSpy";
 import { useCurrency } from "@/composables/useCurrency";
 import { useI18n } from "@/composables/useI18n";
+import { hasCustomerSession, useFollowing } from "@/composables/useFollowing";
 import { getLocalizedMenuName } from "@/utils/localized-menu-content";
 import { useFeatureAvailability } from "@/composables/useFeatureAvailability";
 import { orderApi, type MarketCheckoutResponse } from "@/services/orderApi";
@@ -508,7 +508,14 @@ const { activeCategoryId: activeSection, scrollToCategory: scrollToSection } =
     (index) => SECTIONS[index].id,
   );
 const faqQuery = ref("");
-const isFavorite = ref(false);
+const following = useFollowing();
+const localFavorite = ref(false);
+// Signed in, the server's follow list is the truth; anonymous favorites stay local.
+const isFavorite = computed(() =>
+  hasCustomerSession() && store.selectedMarket
+    ? following.isFollowing("market", store.selectedMarket.id)
+    : localFavorite.value,
+);
 // Empty, not "000": the submit button stays disabled until three digits are
 // actually typed (see canSubmitMarketCheckout), so the recovery credential is
 // always one the customer chose. A prefilled placeholder that happens to pass
@@ -1059,23 +1066,26 @@ function goBack() {
 }
 
 function refreshFavoriteState() {
-  if (!store.selectedMarket) {
-    isFavorite.value = false;
-    return;
-  }
-  isFavorite.value = isFavoriteMarket(store.selectedMarket.id);
+  localFavorite.value = store.selectedMarket
+    ? isFavoriteMarket(store.selectedMarket.id)
+    : false;
 }
 
 async function toggleFavorite() {
-  if (!store.selectedMarket) return;
-  const nextFavorite = toggleFavoriteMarket(store.selectedMarket);
-  isFavorite.value = nextFavorite;
+  // Captured: the store drops the market when the page is left mid-request.
+  const market = store.selectedMarket;
+  if (!market) return;
+  if (!hasCustomerSession()) {
+    localFavorite.value = toggleFavoriteMarket(market);
+    return;
+  }
 
+  const request = following.toggle("market", market.id);
+  setFavoriteMarket(market, following.isFollowing("market", market.id));
   try {
-    await syncFavoriteMarketPreference(store.selectedMarket, nextFavorite);
+    await request;
   } catch (error) {
-    toggleFavoriteMarket(store.selectedMarket);
-    isFavorite.value = !nextFavorite;
+    setFavoriteMarket(market, following.isFollowing("market", market.id));
     toast.error(t("markets.detail.favoriteSyncFailed"));
     console.error("Failed to sync market favorite:", error);
   }
@@ -1223,12 +1233,7 @@ async function loadMarket() {
     console.error("Failed to sync recent market visit:", error);
   });
   refreshFavoriteState();
-  // A market followed on another device must not read as not followed here.
-  void hydrateFavoriteMarketsFromIdentity([market])
-    .then(refreshFavoriteState)
-    .catch((error) => {
-      console.error("Failed to sync market favorite state:", error);
-    });
+  if (hasCustomerSession()) void following.ensureLoaded();
   applyMarketSeoMeta({
     market,
     vendorCount: store.marketVendorCount,

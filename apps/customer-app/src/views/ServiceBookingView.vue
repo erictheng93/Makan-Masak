@@ -433,9 +433,12 @@
               type="button"
               data-testid="service-booking-cancel"
               class="btn-ghost text-ios-red -ml-3"
+              :disabled="isCancelling"
               @click="cancel"
             >
-              {{ t("serviceBooking.cancel") }}
+              {{
+                isCancelling ? t("common.loading") : t("serviceBooking.cancel")
+              }}
             </button>
           </div>
         </section>
@@ -517,6 +520,7 @@ const isPaying = ref(false);
 const loadError = ref("");
 const messageContext = ref("availability");
 const errorMessage = ref("");
+const isCancelling = ref(false);
 // The shop no longer offers this feature: a calm state, never a retry prompt.
 const moduleUnavailable = ref(false);
 const successMessage = ref("");
@@ -792,7 +796,8 @@ function refundPending(booking: ServiceBooking): boolean {
 }
 
 async function cancelVerifiedBooking() {
-  if (!verifyCode.value.trim()) return;
+  if (!verifyCode.value.trim() || isCancelling.value) return;
+  isCancelling.value = true;
   errorMessage.value = "";
   successMessage.value = "";
   try {
@@ -817,6 +822,8 @@ async function cancelVerifiedBooking() {
       error,
       "serviceBooking.cancelFailed",
     );
+  } finally {
+    isCancelling.value = false;
   }
 }
 

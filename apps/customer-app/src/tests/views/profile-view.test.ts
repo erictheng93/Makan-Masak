@@ -4,7 +4,14 @@ import ProfileView from "@/views/ProfileView.vue";
 import { customerIdentityApi } from "@/services/customerIdentityApi";
 import { customerOrderApi } from "@/services/customerOrderApi";
 
+const { confirm, logout } = vi.hoisted(() => ({
+  confirm: vi.fn(),
+  logout: vi.fn(),
+}));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
+  useConfirmModal: () => ({ confirm }),
+}));
 vi.mock("@/composables/useI18n", () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }));
@@ -12,7 +19,7 @@ vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({
     isAuthenticated: true,
     checkAuth: vi.fn(async () => true),
-    logout: vi.fn(),
+    logout,
   }),
 }));
 vi.mock("@/services/customerOrderApi", () => ({
@@ -81,6 +88,23 @@ describe("ProfileView", () => {
 
     expect((toggle(wrapper).element as HTMLInputElement).checked).toBe(true);
     expect(wrapper.text()).toContain("notifications.saveFailed");
+  });
+
+  it("sends one logout however often the button is tapped", async () => {
+    confirm.mockResolvedValue(true);
+    logout.mockReturnValue(new Promise(() => {}));
+    const wrapper = await mountProfile();
+    const button = wrapper
+      .findAll("button")
+      .find((b) => b.text() === "profile.logoutAccount")!;
+
+    await button.trigger("click");
+    await flushPromises();
+    await button.trigger("click");
+    await flushPromises();
+
+    expect(button.attributes("disabled")).toBeDefined();
+    expect(logout).toHaveBeenCalledOnce();
   });
 
   it("offers a retry when the profile cannot be loaded", async () => {

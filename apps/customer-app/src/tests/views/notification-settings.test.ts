@@ -193,6 +193,47 @@ describe("NotificationSettingsCard", () => {
     expect(customerIdentityApi.grantConsent).not.toHaveBeenCalled();
   });
 
+  it("puts both switches back when saving fails, even if the reload fails too", async () => {
+    const wrapper = await mountCard();
+    const offline = new Error("offline");
+    vi.mocked(customerIdentityApi.grantConsent).mockRejectedValue(offline);
+    vi.mocked(customerIdentityApi.listConsents).mockRejectedValue(offline);
+    vi.mocked(
+      customerIdentityApi.updateNotificationPreferences,
+    ).mockRejectedValue(offline);
+
+    for (const id of ["marketing-toggle", "followed-only-toggle"]) {
+      const toggle = wrapper.get(`[data-testid="${id}"]`);
+      await toggle.setValue(false);
+      await vi.waitFor(() =>
+        expect((toggle.element as HTMLInputElement).checked).toBe(true),
+      );
+    }
+  });
+
+  it("shows the consent the server holds when only the preference failed", async () => {
+    vi.mocked(customerIdentityApi.listConsents).mockResolvedValue([]);
+    const wrapper = await mountCard();
+    vi.mocked(customerIdentityApi.listConsents).mockRejectedValue(
+      new Error("offline"),
+    );
+    vi.mocked(customerIdentityApi.getNotificationPreferences).mockRejectedValue(
+      new Error("offline"),
+    );
+    vi.mocked(
+      customerIdentityApi.updateNotificationPreferences,
+    ).mockRejectedValue(new Error("offline"));
+    const toggle = wrapper.get('[data-testid="marketing-toggle"]');
+
+    await toggle.setValue(true);
+
+    await vi.waitFor(() =>
+      expect(toggle.attributes("disabled")).toBeUndefined(),
+    );
+    // Consent landed and the preference was already on.
+    expect((toggle.element as HTMLInputElement).checked).toBe(true);
+  });
+
   it("saves quiet hours as minutes from midnight", async () => {
     const wrapper = await mountCard();
 

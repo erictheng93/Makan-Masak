@@ -130,6 +130,10 @@ describe("ProfileView 追蹤中 section", () => {
   });
 
   it("removes the row when the diner unfollows", async () => {
+    localStorage.setItem(
+      "makanmakan_favorite_markets",
+      JSON.stringify([buildMarketRow()]),
+    );
     vi.mocked(customerIdentityApi.listFavorites).mockResolvedValue([
       buildFavorite({ id: 41, targetType: "market", targetId: "market-1" }),
     ]);
@@ -154,6 +158,10 @@ describe("ProfileView 追蹤中 section", () => {
       ).toBe(false);
     });
     expect(wrapper.find('[data-testid="following-empty"]').exists()).toBe(true);
+    // The device copy goes too, or the markets page keeps listing it.
+    await vi.waitFor(() =>
+      expect(localStorage.getItem("makanmakan_favorite_markets")).toBe("[]"),
+    );
   });
 
   it("still lists a market whose name could not be resolved", async () => {
