@@ -6154,19 +6154,6 @@ describe("market checkout routes", () => {
             createdAt: new Date("2026-06-01T11:00:00.000Z"),
             updatedAt: new Date("2026-06-01T11:05:00.000Z"),
           },
-          {
-            id: "checkout-3",
-            marketId: "market-2",
-            marketSlug: "outside",
-            marketName: "區間外商圈",
-            status: "submitted",
-            paymentStatus: "paid",
-            subtotalCents: 99900,
-            childOrderCount: 1,
-            paymentSummary: null,
-            createdAt: new Date("2026-05-31T11:00:00.000Z"),
-            updatedAt: new Date("2026-05-31T11:05:00.000Z"),
-          },
         ],
       },
       {
@@ -6200,16 +6187,6 @@ describe("market checkout routes", () => {
             totalAmount: 120,
             totalAmountCents: 12000,
             tokenExpiresAt: new Date("2026-06-01T15:00:00.000Z"),
-          },
-          {
-            checkoutId: "checkout-3",
-            restaurantId: "restaurant-9",
-            restaurantName: "區間外攤位",
-            orderId: 1009,
-            orderNumber: "A009",
-            totalAmount: 999,
-            totalAmountCents: 99900,
-            tokenExpiresAt: new Date("2026-05-31T15:00:00.000Z"),
           },
         ],
       },
@@ -6343,19 +6320,6 @@ describe("market checkout routes", () => {
             createdAt: new Date("2026-06-01T10:00:00.000Z"),
             updatedAt: new Date("2026-06-01T10:05:00.000Z"),
           },
-          {
-            id: "checkout-2",
-            marketId: "market-2",
-            marketSlug: "outside",
-            marketName: "區間外商圈",
-            status: "submitted",
-            paymentStatus: "paid",
-            subtotalCents: 99900,
-            childOrderCount: 1,
-            paymentSummary: null,
-            createdAt: new Date("2026-05-31T10:00:00.000Z"),
-            updatedAt: new Date("2026-05-31T10:05:00.000Z"),
-          },
         ],
       },
       {
@@ -6369,16 +6333,6 @@ describe("market checkout routes", () => {
             totalAmount: 120,
             totalAmountCents: 12000,
             tokenExpiresAt: new Date("2026-06-01T14:00:00.000Z"),
-          },
-          {
-            checkoutId: "checkout-2",
-            restaurantId: "restaurant-9",
-            restaurantName: "區間外攤位",
-            orderId: 1009,
-            orderNumber: "A009",
-            totalAmount: 999,
-            totalAmountCents: 99900,
-            tokenExpiresAt: new Date("2026-05-31T14:00:00.000Z"),
           },
         ],
       },
@@ -6403,7 +6357,6 @@ describe("market checkout routes", () => {
     expect(csv).toContain(
       "restaurant-1,雞排攤,1,1,12000,12000,12000,0,0,0,0,0,0,1,0",
     );
-    expect(csv).not.toContain("restaurant-9");
   });
 
   it("exports settlement accounting journal entries as CSV", async () => {

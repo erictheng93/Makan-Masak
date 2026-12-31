@@ -1,5 +1,14 @@
 import { Hono, type Context } from "hono";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  lte,
+  type SQL,
+} from "drizzle-orm";
 import {
   PAYMENT_AUDIT_EVENT_TYPES,
   createDatabase,
@@ -1343,7 +1352,17 @@ app.post("/:id/pay", optionalCanonicalCustomerAuthMiddleware, async (c) => {
     ...paymentBase,
     parentPayment: buildMarketCheckoutParentPayment({
       checkoutId,
-      existing: session.payment?.parentPayment,
+      // This attempt replaces an earlier declined or abandoned one. Keeping
+      // the old provider, key or transaction sends the refund to a charge
+      // that never happened.
+      existing: session.payment?.parentPayment && {
+        ...session.payment.parentPayment,
+        provider: providerResult.provider,
+        splitMode: providerResult.splitMode,
+        idempotencyKey: providerResult.idempotencyKey,
+        providerTransactionId: providerResult.providerTransactionId,
+        nextAction: providerResult.nextAction,
+      },
       payment: paymentBase,
       provider: providerResult.provider,
       splitMode: providerResult.splitMode,
@@ -2173,28 +2192,15 @@ app.get("/admin/export", authMiddleware, requireRole([0]), async (c) => {
 });
 
 app.get("/admin/vendors", authMiddleware, requireRole([0]), async (c) => {
-  const marketSlug = c.req.query("marketSlug");
-  const paymentStatus = c.req.query("paymentStatus");
-  const dateRange = parseMarketCheckoutDateRange(c);
-  const sessions = await readPersistedMarketCheckoutOpsSessions(c.env);
-  const filtered = sessions.filter((session) => {
-    if (marketSlug && session.market.slug !== marketSlug) return false;
-    if (
-      paymentStatus &&
-      (session.payment?.status ?? "pending") !== paymentStatus
-    ) {
-      return false;
-    }
-    if (!isWithinMarketCheckoutDateRange(session.createdAt, dateRange)) {
-      return false;
-    }
-    return true;
-  });
+  const sessions = await readPersistedMarketCheckoutOpsSessions(
+    c.env,
+    marketCheckoutSettlementFilter(c),
+  );
 
   return c.json({
     success: true,
     data: {
-      vendors: buildMarketCheckoutVendorSettlements(filtered),
+      vendors: buildMarketCheckoutVendorSettlements(sessions),
     },
   });
 });
@@ -2204,25 +2210,12 @@ app.get(
   authMiddleware,
   requireRole([0]),
   async (c) => {
-    const marketSlug = c.req.query("marketSlug");
-    const paymentStatus = c.req.query("paymentStatus");
-    const dateRange = parseMarketCheckoutDateRange(c);
-    const sessions = await readPersistedMarketCheckoutOpsSessions(c.env);
-    const filtered = sessions.filter((session) => {
-      if (marketSlug && session.market.slug !== marketSlug) return false;
-      if (
-        paymentStatus &&
-        (session.payment?.status ?? "pending") !== paymentStatus
-      ) {
-        return false;
-      }
-      if (!isWithinMarketCheckoutDateRange(session.createdAt, dateRange)) {
-        return false;
-      }
-      return true;
-    });
+    const sessions = await readPersistedMarketCheckoutOpsSessions(
+      c.env,
+      marketCheckoutSettlementFilter(c),
+    );
     const csv = buildMarketCheckoutVendorSettlementCsv(
-      buildMarketCheckoutVendorSettlements(filtered),
+      buildMarketCheckoutVendorSettlements(sessions),
     );
     const suffix = new Date().toISOString().slice(0, 10);
 
@@ -2238,24 +2231,11 @@ app.get(
   authMiddleware,
   requireRole([0]),
   async (c) => {
-    const marketSlug = c.req.query("marketSlug");
-    const paymentStatus = c.req.query("paymentStatus");
-    const dateRange = parseMarketCheckoutDateRange(c);
-    const sessions = await readPersistedMarketCheckoutOpsSessions(c.env);
-    const filtered = sessions.filter((session) => {
-      if (marketSlug && session.market.slug !== marketSlug) return false;
-      if (
-        paymentStatus &&
-        (session.payment?.status ?? "pending") !== paymentStatus
-      ) {
-        return false;
-      }
-      if (!isWithinMarketCheckoutDateRange(session.createdAt, dateRange)) {
-        return false;
-      }
-      return true;
-    });
-    const csv = buildMarketCheckoutAccountingCsv(filtered);
+    const sessions = await readPersistedMarketCheckoutOpsSessions(
+      c.env,
+      marketCheckoutSettlementFilter(c),
+    );
+    const csv = buildMarketCheckoutAccountingCsv(sessions);
     const suffix = new Date().toISOString().slice(0, 10);
 
     return c.body(csv, 200, {
@@ -3836,21 +3816,50 @@ async function readPersistedMarketCheckoutSummaryItems(
   }));
 }
 
+/** The settlement reports' query filters, as the SQL condition they read by. */
+function marketCheckoutSettlementFilter(c: {
+  req: { query: (key: string) => string | undefined };
+}) {
+  const marketSlug = c.req.query("marketSlug");
+  const paymentStatus = c.req.query("paymentStatus");
+  const { from, to } = parseMarketCheckoutDateRange(c);
+  return and(
+    marketSlug ? eq(marketCheckoutSessions.marketSlug, marketSlug) : undefined,
+    paymentStatus
+      ? eq(marketCheckoutSessions.paymentStatus, paymentStatus)
+      : undefined,
+    from !== null
+      ? gte(marketCheckoutSessions.createdAt, new Date(from))
+      : undefined,
+    to !== null
+      ? lte(marketCheckoutSessions.createdAt, new Date(to))
+      : undefined,
+  );
+}
+
+/**
+ * Every checkout that matches, never the newest N: these are the money
+ * reports, and a cap drops older sales from them without saying so.
+ *
+ * ponytail: the whole range is held in memory and joined 100 ids at a time.
+ * A range too big for that fails the request; aggregate in SQL if it happens.
+ */
 async function readPersistedMarketCheckoutOpsSessions(
   env: Env,
+  filter: SQL | undefined,
 ): Promise<MarketCheckoutSession[]> {
   const db = createDatabase(env.DB);
   const rows = await db
     .select()
     .from(marketCheckoutSessions)
+    .where(filter)
     .orderBy(desc(marketCheckoutSessions.createdAt))
-    .limit(MARKET_CHECKOUT_INDEX_LIMIT)
     .all();
 
   if (rows.length === 0) return [];
 
   const checkoutIds = rows.map((row) => row.id);
-  // Up to MARKET_CHECKOUT_INDEX_LIMIT ids: more than one statement can bind.
+  // More ids than one statement can bind.
   const [childRows, currencies] = await Promise.all([
     Promise.all(
       chunkForD1(checkoutIds, 1).map((ids) =>

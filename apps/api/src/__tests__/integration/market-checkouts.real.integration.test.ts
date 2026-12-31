@@ -3,6 +3,7 @@ import { eq, inArray } from "drizzle-orm";
 import {
   cashMovements,
   cashShifts,
+  chunkForD1,
   coupons,
   couponUsage,
   marketCheckoutChildOrders,
@@ -1859,6 +1860,113 @@ describe("Market checkouts API - real integration", () => {
         currency: "MYR",
         countryCode: "MY",
       });
+    });
+
+    it("refunds credits spent after an earlier attempt was declined", async () => {
+      const created = await createPayableCheckout("TWD");
+      const emptyCard = await issueCreditCard(testApp, 100, "TWD");
+      const goodCard = await issueCreditCard(testApp, 50000, "TWD");
+
+      const declined = await payWithCredits(created, emptyCard);
+      expect(declined.status).toBe(202);
+      const paid = await payWithCredits(created, goodCard);
+      expect(paid.status).toBe(200);
+      expect(await balanceOf(goodCard)).toBe(30000);
+
+      // The stored payment names the attempt that collected the money, not
+      // the declined one, or the refund cannot find its way back to the card.
+      const parentPayment = await testApp.testDb.drizzle
+        .select()
+        .from(marketCheckoutPayments)
+        .where(eq(marketCheckoutPayments.checkoutId, created.checkout.id))
+        .get();
+      expect(parentPayment).toMatchObject({
+        status: "paid",
+        provider: "credit_balance",
+        idempotencyKey: `market-checkout:${created.checkout.id}`,
+        providerTransactionId: expect.any(String),
+      });
+
+      const adminToken = await testApp.authHelper.adminToken();
+      const refund = await testApp.app.fetch(
+        new Request(
+          `https://test/api/v1/market-checkouts/${created.checkout.id}/refund`,
+          {
+            method: "POST",
+            headers: {
+              ...CSRF_HEADERS,
+              authorization: `Bearer ${adminToken}`,
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({ reason: "declined_then_paid" }),
+          },
+        ),
+      );
+      expect(refund.status).toBe(200);
+      expect(await balanceOf(goodCard)).toBe(50000);
+      expect(await balanceOf(emptyCard)).toBe(100);
+    });
+
+    it("settles a paid checkout behind more than 200 newer ones", async () => {
+      const created = await createPayableCheckout("TWD");
+      const card = await issueCreditCard(testApp, 50000, "TWD");
+      expect((await payWithCredits(created, card)).status).toBe(200);
+      const paidAt = new Date("2026-06-01T10:00:00.000Z");
+      await testApp.testDb.drizzle
+        .update(marketCheckoutSessions)
+        .set({ createdAt: paidAt })
+        .where(eq(marketCheckoutSessions.id, created.checkout.id));
+
+      const other = await seedMarket(testApp);
+      const newer = Array.from({ length: 201 }, (_, index) => ({
+        id: `newer-${index}`,
+        marketId: other.id,
+        marketSlug: other.slug,
+        marketName: other.name,
+        subtotalCents: 0,
+        createdAt: new Date(paidAt.getTime() + (index + 1) * 86_400_000),
+        updatedAt: paidAt,
+      }));
+      for (const rows of chunkForD1(newer, marketCheckoutSessions)) {
+        await testApp.testDb.drizzle
+          .insert(marketCheckoutSessions)
+          .values(rows);
+      }
+
+      const adminToken = await testApp.authHelper.adminToken();
+      const read = (path: string) =>
+        testApp.app.fetch(
+          new Request(`https://test/api/v1/market-checkouts/admin${path}`, {
+            headers: { authorization: `Bearer ${adminToken}` },
+          }),
+        );
+      const vendorsPaid = async (query: string) =>
+        (
+          await readData<{ vendors: Array<{ paidAmountCents: number }> }>(
+            await read(`/vendors${query}`),
+          )
+        ).vendors.map((vendor) => vendor.paidAmountCents);
+      const slug = created.checkout.market.slug;
+
+      expect(await vendorsPaid("")).toEqual([10000, 10000]);
+      expect(
+        await vendorsPaid(
+          `?marketSlug=${slug}&paymentStatus=paid&dateFrom=2026-06-01&dateTo=2026-06-01`,
+        ),
+      ).toEqual([10000, 10000]);
+      for (const outside of [
+        `?marketSlug=${other.slug}`,
+        "?paymentStatus=refunded",
+        "?dateFrom=2026-06-02",
+        "?dateTo=2026-05-31",
+      ]) {
+        expect(await vendorsPaid(outside)).toEqual([]);
+      }
+
+      const vendorId = created.checkout.childOrders[0]!.restaurantId;
+      for (const path of ["/vendors/export", "/accounting/export"]) {
+        expect(await (await read(path)).text()).toContain(vendorId);
+      }
     });
 
     it("tells the admin lists what currency an unpaid checkout is in", async () => {
