@@ -260,6 +260,11 @@ const handleSave = async (form: EmployeeFormData, isEdit: boolean) => {
       void announceSignInLink(form);
     }
     closeModal();
+    if (!isEdit) {
+      void employeeList
+        .accrueLeaveBalances()
+        .catch(() => toast.error(t("leaves.messages.initFailed")));
+    }
   } catch (error: unknown) {
     // 後端驗證失敗會在信封的 details 帶逐欄訊息：對得上表單欄位的顯示在欄位下，
     // 其餘（或沒有 details）才用 toast。

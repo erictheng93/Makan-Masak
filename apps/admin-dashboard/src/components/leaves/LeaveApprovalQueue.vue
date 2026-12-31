@@ -16,7 +16,7 @@
         :team-leaves="teamLeaves"
         :schedule-count="scheduleCount"
         :staffing-threshold="staffingThreshold"
-        :busy="busyId === request.id"
+        :busy="isBusy?.(request.id)"
         @approve="(id) => emit('approve', id)"
         @reject="(id, reason) => emit('reject', id, reason)"
       />
@@ -38,8 +38,8 @@ interface Props {
   teamLeaves: LeaveRequest[];
   scheduleCount?: Record<string, number>;
   staffingThreshold?: number;
-  /** The request whose decision is being saved. */
-  busyId?: number | null;
+  /** Whether this request's decision is being saved. */
+  isBusy?: (requestId: number) => boolean;
 }
 
 const { t } = useI18n();

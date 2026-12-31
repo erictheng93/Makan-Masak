@@ -5,8 +5,9 @@ import { ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import EmployeeManagementView from "./EmployeeManagementView.vue";
 
-const { createUser, toastError, toastSuccess } = vi.hoisted(() => ({
+const { createUser, accrue, toastError, toastSuccess } = vi.hoisted(() => ({
   createUser: vi.fn(),
+  accrue: vi.fn(),
   toastError: vi.fn(),
   toastSuccess: vi.fn(),
 }));
@@ -44,6 +45,7 @@ vi.mock("@/composables/useEmployeeList", () => ({
     fetchAll: vi.fn(),
     fetchArchivedUsers: vi.fn(),
     createUser: (...args: unknown[]) => createUser(...args),
+    accrueLeaveBalances: accrue,
     usersWithStatus: ref([]),
     archivedUsers: ref([]),
     isLoading: ref(false),
@@ -85,6 +87,7 @@ async function openAndSubmit() {
 describe("EmployeeManagementView save", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    accrue.mockResolvedValue(undefined);
     document.body.innerHTML = "";
   });
 
@@ -109,6 +112,19 @@ describe("EmployeeManagementView save", () => {
     expect(wrapper.find('[data-testid="created-login"]').exists()).toBe(false);
     vi.unstubAllGlobals();
     wrapper.unmount();
+  });
+
+  it("closes without waiting for the leave accrual, and says if it fails", async () => {
+    createUser.mockResolvedValue(undefined);
+    let fail!: (e: Error) => void;
+    accrue.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+    const wrapper = await openAndSubmit();
+    await flushPromises();
+
+    expect(wrapper.find("form").exists()).toBe(false);
+    fail(new Error("offline"));
+    await flushPromises();
+    expect(toastError).toHaveBeenCalledWith("leaves.messages.initFailed");
   });
 
   it("sends one request when the form is submitted twice", async () => {

@@ -158,4 +158,31 @@ describe("ServiceBookingSlotsManager", () => {
       blockReason: "Admin blocked",
     });
   });
+
+  it("shows a slot blocked at once and reopens it on failure", async () => {
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    let fail!: (e: Error) => void;
+    vi.mocked(serviceBookingsService.blockSlot).mockReturnValue(
+      new Promise((_, reject) => (fail = reject)),
+    );
+    const wrapper = mount(ServiceBookingSlotsManager, {
+      props: { restaurantId: "restaurant-1" },
+    });
+    await flushPromises();
+    const block = () =>
+      wrapper.get<HTMLButtonElement>('[data-testid="slot-block-slot-1"]');
+
+    const row = () =>
+      wrapper.get('[data-testid="service-booking-slot-row"]').text();
+    const before = row();
+
+    await block().trigger("click");
+    expect(block().element.disabled).toBe(true);
+    expect(row()).not.toBe(before);
+
+    fail(new Error("offline"));
+    await flushPromises();
+    expect(block().element.disabled).toBe(false);
+    expect(row()).toBe(before);
+  });
 });

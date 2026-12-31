@@ -186,6 +186,31 @@ describe("PrintAgentsView", () => {
     );
   });
 
+  it("locks the row while revoking and keeps the list on screen", async () => {
+    getPrintAgents.mockResolvedValue([agent()]);
+    let done!: () => void;
+    revokePrintAgent.mockReturnValue(
+      new Promise<void>((resolve) => (done = resolve)),
+    );
+    confirmModal.mockResolvedValue(true);
+    const wrapper = mount(PrintAgentsView);
+    await flushPromises();
+    const button = () => wrapper.find('[data-testid="revoke-agent"]');
+
+    await button().trigger("click");
+    await flushPromises();
+    expect(button().attributes("disabled")).toBeDefined();
+    await button().trigger("click");
+    expect(revokePrintAgent).toHaveBeenCalledOnce();
+
+    getPrintAgents.mockReturnValue(new Promise(() => {}));
+    done();
+    await flushPromises();
+    expect(wrapper.find('[data-testid="print-agents-empty"]').exists()).toBe(
+      true,
+    );
+  });
+
   it("forwards the selected restaurant when revoking an agent", async () => {
     getPrintAgents.mockResolvedValue([agent()]);
     revokePrintAgent.mockResolvedValue(undefined);

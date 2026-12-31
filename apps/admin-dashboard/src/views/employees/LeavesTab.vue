@@ -27,7 +27,7 @@
         type="button"
         data-testid="leaves-apply"
         class="btn-secondary"
-        :disabled="leaveTypes.length === 0"
+        :disabled="noTypes"
         :aria-describedby="noTypes ? 'leaves-apply-reason' : undefined"
         @click="showRequestDialog = true"
       >
@@ -71,7 +71,7 @@
         :team-leaves="allRequests"
         :schedule-count="scheduleCount"
         :staffing-threshold="STAFFING_THRESHOLD"
-        :busy-id="busyId"
+        :is-busy="isRequestBusy"
         @approve="handleApprove"
         @reject="handleReject"
       />
@@ -79,13 +79,14 @@
       <LeaveHistoryList
         v-else-if="activeTab === 'history'"
         :requests="allRequests"
-        :leave-types="leaveTypes"
+        :leave-types="visibleTypes"
       />
 
       <LeaveBalanceOverview
         v-else-if="activeTab === 'balance'"
         :balances="balances"
         :employees="employeeList"
+        :busy="isAccruing"
         @accrue="handleAccrue"
       />
 
@@ -106,7 +107,7 @@
 
           <ul v-else class="divide-y divide-ios-separator">
             <li
-              v-for="type in leaveTypes"
+              v-for="type in visibleTypes"
               :key="type.id"
               data-testid="leave-type-row"
               class="flex items-center justify-between gap-3 p-4"
@@ -267,6 +268,7 @@ import {
 import { api as apiClient } from "@/services/api";
 import { useEmployeeList } from "@/composables/useEmployeeList";
 import LeaveApprovalQueue from "@/components/leaves/LeaveApprovalQueue.vue";
+import { useRowWrites } from "@/composables/useRowWrites";
 import LeaveHistoryList from "@/components/leaves/LeaveHistoryList.vue";
 import LeaveBalanceOverview from "@/components/leaves/LeaveBalanceOverview.vue";
 import LeaveRequestDialog from "@/components/leaves/LeaveRequestDialog.vue";
@@ -297,7 +299,9 @@ const activeTab = ref<TabKey>("queue");
 const isLoading = ref(false);
 const error = ref<string | null>(null);
 const loaded = ref(false);
-const busyId = ref<number | null>(null);
+const writes = useRowWrites<`request:${number}` | `type:${number}`>();
+const isRequestBusy = (id: number) => writes.isPending(`request:${id}`);
+const isAccruing = ref(false);
 const submitting = ref(false);
 const showRequestDialog = ref(false);
 
@@ -315,7 +319,11 @@ const myBalances = computed(() => {
   return balances.value.filter((b) => String(b.employeeId) === String(me));
 });
 
-const noTypes = computed(() => leaveTypes.value.length === 0);
+/** A type being deleted is hidden at once, and comes back if that fails. */
+const visibleTypes = computed(() =>
+  leaveTypes.value.filter((type) => !writes.isPending(`type:${type.id}`)),
+);
+const noTypes = computed(() => visibleTypes.value.length === 0);
 
 const showError = (e: unknown, fallbackKey: string) =>
   toast.error(resolveUserFacingError(e, t, { fallbackKey }).message);
@@ -391,12 +399,16 @@ const handleDeleteType = async (type: LeaveType) => {
     confirmLabel: t("common.delete"),
   });
   if (!confirmed) return;
-  try {
-    await leavesService.deleteLeaveType(type.id);
-    await loadData();
-  } catch (e) {
-    showError(e, "leaves.manage.deleteFailed");
-  }
+  await writes.run(`type:${type.id}`, async () => {
+    try {
+      await writes.track(() => leavesService.deleteLeaveType(type.id));
+    } catch (e) {
+      showError(e, "leaves.manage.deleteFailed");
+      return;
+    }
+    leaveTypes.value = leaveTypes.value.filter((t) => t.id !== type.id);
+    void loadData();
+  });
 };
 
 const loadData = async () => {
@@ -407,20 +419,22 @@ const loadData = async () => {
   error.value = null;
 
   try {
-    const [types, recent, pending, allBalances] = await Promise.all([
-      leavesService.getLeaveTypes(restaurantId),
-      leavesService.getRequests(restaurantId),
-      // The list is newest-first and paged, so an old pending request would
-      // drop off the first page and could never be approved.
-      fetchAllPages((page, limit) =>
-        leavesService.getRequests(restaurantId, {
-          status: "pending",
-          page,
-          limit,
-        }),
-      ),
-      leavesService.getRestaurantBalances(String(restaurantId)),
-    ]);
+    const [types, recent, pending, allBalances] = await writes.read(() =>
+      Promise.all([
+        leavesService.getLeaveTypes(restaurantId),
+        leavesService.getRequests(restaurantId),
+        // The list is newest-first and paged, so an old pending request would
+        // drop off the first page and could never be approved.
+        fetchAllPages((page, limit) =>
+          leavesService.getRequests(restaurantId, {
+            status: "pending",
+            page,
+            limit,
+          }),
+        ),
+        leavesService.getRestaurantBalances(String(restaurantId)),
+      ]),
+    );
     leaveTypes.value = types;
     mergeRequests([...recent, ...pending]);
     balances.value = allBalances;
@@ -490,44 +504,48 @@ async function loadConflictContext(restaurantId: string) {
   }
 }
 
-const handleApprove = async (requestId: number) => {
-  if (busyId.value !== null) return;
-  busyId.value = requestId;
-  try {
-    await leavesService.approveRequest(requestId);
-    notifyLeaveRequestsChanged();
-    // Optimistically update status
-    const req = allRequests.value.find((r) => r.id === requestId);
-    if (req) req.status = "approved";
-  } catch (e) {
-    console.error("Failed to approve request:", e);
-    showError(e, "leaves.messages.approveFailed");
-    await loadData(); // Refresh on error
-  } finally {
-    busyId.value = null;
-  }
-};
+/** A decision moves balance days on the server. */
+function refreshBalances() {
+  const restaurantId = authStore.restaurantId;
+  if (!restaurantId) return;
+  writes
+    .read(() => leavesService.getRestaurantBalances(String(restaurantId)))
+    .then((value) => (balances.value = value))
+    .catch((e) => console.error("Failed to refresh leave balances:", e));
+}
 
-const handleReject = async (requestId: number, reason?: string) => {
-  if (busyId.value !== null) return;
-  busyId.value = requestId;
-  try {
-    await leavesService.rejectRequest(requestId, reason);
-    notifyLeaveRequestsChanged();
-    // Optimistically update status
-    const req = allRequests.value.find((r) => r.id === requestId);
-    if (req) {
-      req.status = "rejected";
-      if (reason) req.rejectionReason = reason;
+const handleApprove = (requestId: number) =>
+  writes.run(`request:${requestId}`, async () => {
+    try {
+      await writes.track(() => leavesService.approveRequest(requestId));
+      notifyLeaveRequestsChanged();
+      const req = allRequests.value.find((r) => r.id === requestId);
+      if (req) req.status = "approved";
+      refreshBalances();
+    } catch (e) {
+      console.error("Failed to approve request:", e);
+      showError(e, "leaves.messages.approveFailed");
+      await loadData();
     }
-  } catch (e) {
-    console.error("Failed to reject request:", e);
-    showError(e, "leaves.messages.rejectFailed");
-    await loadData(); // Refresh on error
-  } finally {
-    busyId.value = null;
-  }
-};
+  });
+
+const handleReject = (requestId: number, reason?: string) =>
+  writes.run(`request:${requestId}`, async () => {
+    try {
+      await writes.track(() => leavesService.rejectRequest(requestId, reason));
+      notifyLeaveRequestsChanged();
+      const req = allRequests.value.find((r) => r.id === requestId);
+      if (req) {
+        req.status = "rejected";
+        if (reason) req.rejectionReason = reason;
+      }
+      refreshBalances();
+    } catch (e) {
+      console.error("Failed to reject request:", e);
+      showError(e, "leaves.messages.rejectFailed");
+      await loadData();
+    }
+  });
 
 const handleLeaveRequest = async (formData: LeaveRequestFormData) => {
   const restaurantId = authStore.restaurantId;
@@ -572,7 +590,8 @@ const handleLeaveRequest = async (formData: LeaveRequestFormData) => {
 
 const handleAccrue = async () => {
   const restaurantId = authStore.restaurantId;
-  if (!restaurantId) return;
+  if (!restaurantId || isAccruing.value) return;
+  isAccruing.value = true;
   try {
     await apiClient.post(`/leaves/${restaurantId}/balances/accrue`, {
       year: new Date().getFullYear(),
@@ -580,6 +599,8 @@ const handleAccrue = async () => {
     await loadData();
   } catch (e) {
     showError(e, "leaves.messages.initFailed");
+  } finally {
+    isAccruing.value = false;
   }
 };
 

@@ -24,6 +24,7 @@ vi.mock("@/services/schedulingService", () => ({
   schedulingService: {
     getShiftTemplates: vi.fn().mockResolvedValue([]),
     getSchedules: vi.fn().mockResolvedValue({ data: [] }),
+    deleteSchedule: vi.fn(),
   },
 }));
 
@@ -32,7 +33,7 @@ vi.mock("@/services/leavesService", () => ({
 }));
 
 vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
-  useConfirmModal: () => ({ confirm: vi.fn() }),
+  useConfirmModal: () => ({ confirm: vi.fn().mockResolvedValue(true) }),
 }));
 
 vi.mock("vue-toastification", () => ({
@@ -108,5 +109,32 @@ describe("SchedulingTab without shift templates", () => {
     await wrapper.get('[data-testid="create-first-template"]').trigger("click");
 
     expect(wrapper.find('[role="dialog"]').exists()).toBe(true);
+  });
+});
+
+describe("SchedulingTab remove shift", () => {
+  it("drops the shift before the server answers, and restores it", async () => {
+    vi.mocked(schedulingService.getShiftTemplates).mockResolvedValueOnce([
+      { id: 1, name: "Morning", startTime: "09:00", endTime: "17:00" },
+    ] as never);
+    vi.mocked(schedulingService.getSchedules).mockResolvedValueOnce({
+      data: [{ id: 5, employeeId: "u1", workDate: "2026-01-01" }],
+    } as never);
+    let fail!: (e: Error) => void;
+    vi.mocked(schedulingService.deleteSchedule).mockReturnValue(
+      new Promise((_, reject) => (fail = reject)),
+    );
+    const wrapper = shallowMount(SchedulingTab);
+    await flushPromises();
+    const grid = () =>
+      wrapper.findComponent({ name: "SchedulingCalendarGrid" });
+
+    grid().vm.$emit("remove", 5);
+    await flushPromises();
+    expect(grid().props("schedules")).toHaveLength(0);
+
+    fail(new Error("offline"));
+    await flushPromises();
+    expect(grid().props("schedules")).toHaveLength(1);
   });
 });

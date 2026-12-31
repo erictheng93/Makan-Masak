@@ -8,9 +8,9 @@
     @close="$emit('close')"
     @submit="handleSave"
   >
-    <ul v-if="templates.length" class="divide-y divide-ios-separator">
+    <ul v-if="visibleTemplates.length" class="divide-y divide-ios-separator">
       <li
-        v-for="tpl in templates"
+        v-for="tpl in visibleTemplates"
         :key="tpl.id"
         class="flex items-center gap-3 py-2"
       >
@@ -46,7 +46,9 @@
 
     <div
       class="space-y-4"
-      :class="{ 'mt-4 border-t border-ios-separator pt-4': templates.length }"
+      :class="{
+        'mt-4 border-t border-ios-separator pt-4': visibleTemplates.length,
+      }"
     >
       <h3 class="text-sm font-semibold">
         {{
@@ -120,11 +122,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from "vue";
+import { computed, ref, reactive } from "vue";
 import { Pencil, Trash2 } from "@lucide/vue";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import { chartSeriesColor } from "@makanmasak/shared/utils/chart-palette";
 import ShiftColorField from "./ShiftColorField.vue";
+import { useRowWrites } from "@/composables/useRowWrites";
 import { useToast } from "vue-toastification";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { schedulingService } from "@/services/schedulingService";
@@ -148,6 +151,12 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const toast = useToast();
 const { confirm: confirmModal } = useConfirmModal();
+
+const rows = useRowWrites<number>();
+/** A template being deleted is hidden at once, and comes back if that fails. */
+const visibleTemplates = computed(() =>
+  props.templates.filter((tpl) => !rows.isPending(tpl.id)),
+);
 
 // ── Form state ──────────────────────────────────────────
 const editingId = ref<number | null>(null);
@@ -240,15 +249,17 @@ async function handleDelete({ id, name }: ShiftTemplate) {
     confirmLabel: t("common.delete"),
   });
   if (!confirmed) return;
-  try {
-    await schedulingService.deleteShiftTemplate(id);
-    emit("template-deleted", id);
-    if (editingId.value === id) resetForm();
-  } catch (e: unknown) {
-    toast.error(
-      resolveUserFacingError(e, t, { fallbackKey: "errors.deleteFailed" })
-        .message,
-    );
-  }
+  await rows.run(id, async () => {
+    try {
+      await schedulingService.deleteShiftTemplate(id);
+      emit("template-deleted", id);
+      if (editingId.value === id) resetForm();
+    } catch (e: unknown) {
+      toast.error(
+        resolveUserFacingError(e, t, { fallbackKey: "errors.deleteFailed" })
+          .message,
+      );
+    }
+  });
 }
 </script>

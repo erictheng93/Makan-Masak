@@ -277,15 +277,13 @@ export function useEmployeeList() {
       ...wagePayload(form),
     });
     await fetchUsers();
-    // Initialize leave balances for new employee (non-blocking)
-    try {
-      const year = new Date().getFullYear();
-      await api.post(`/leaves/${authStore.restaurantId}/balances/accrue`, {
-        year,
-      });
-    } catch {
-      /* non-blocking */
-    }
+  };
+
+  /** Gives a new employee their leave balances. */
+  const accrueLeaveBalances = async () => {
+    await api.post(`/leaves/${authStore.restaurantId}/balances/accrue`, {
+      year: new Date().getFullYear(),
+    });
   };
 
   const updateUser = async (employee: Employee, form: EmployeeFormData) => {
@@ -293,29 +291,32 @@ export function useEmployeeList() {
       throw new Error("A role must be selected before updating an employee");
     }
 
+    // A retry after a partial failure compares against what was already saved.
+    const current = users.value.find((u) => u.id === employee.id) ?? employee;
+    // The API cannot clear an email, so a blank one keeps the stored value.
+    const email = form.email.trim();
+
     await api.put(`/users/${employee.id}`, {
       fullName: form.fullName,
-      email: form.email.trim() || undefined,
+      email: email || undefined,
+      ...wagePayload(form),
+    });
+    patchUser(employee.id, {
+      fullName: form.fullName,
+      ...(email ? { email } : {}),
       ...wagePayload(form),
     });
 
-    if (form.role !== employee.role) {
+    if (form.role !== current.role) {
       await api.patch(`/users/${employee.id}/role`, { role: form.role });
+      patchUser(employee.id, { role: form.role });
     }
 
     const isActive = form.status === "active";
-    if (isActive !== employee.isActive) {
+    if (isActive !== current.isActive) {
       await api.patch(`/users/${employee.id}/status`, { isActive });
+      patchUser(employee.id, activeFields(isActive));
     }
-
-    // The writes above are the whole change; no need to re-read the roster.
-    patchUser(employee.id, {
-      fullName: form.fullName,
-      email: form.email.trim(),
-      role: form.role,
-      ...activeFields(isActive),
-      ...wagePayload(form),
-    });
   };
 
   /** Optimistic: the row flips now and flips back if the request fails. */
@@ -395,6 +396,7 @@ export function useEmployeeList() {
     fetchTodayLeaves,
     fetchTodaySchedules,
     createUser,
+    accrueLeaveBalances,
     updateUser,
     toggleUserStatus,
     setUserActive,

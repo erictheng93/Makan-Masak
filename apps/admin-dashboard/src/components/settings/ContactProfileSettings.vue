@@ -20,7 +20,7 @@
       <LoadError
         v-else-if="loadState === 'error'"
         :title="t('settings.contact.loadFailed')"
-        @retry="load"
+        @retry="load()"
       />
       <div v-else class="space-y-6 px-4 pb-6 sm:px-6">
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -239,7 +239,8 @@ function addFaq() {
   });
 }
 
-const load = async () => {
+/** `sent`: what was just saved. Anything typed since then is not reloaded over. */
+const load = async (sent?: string) => {
   try {
     const restaurantId = props.restaurantId;
     if (!restaurantId) return;
@@ -256,6 +257,10 @@ const load = async () => {
       }>;
     }>(`/restaurants/${restaurantId}/contact-profile`);
     const data = response.data?.data;
+    if (sent !== undefined && JSON.stringify(contactProfile) !== sent) {
+      savedSnapshot.value = sent;
+      return;
+    }
 
     contactChannelFields.forEach((field) => {
       contactProfile.messagingChannels[field.key] =
@@ -274,7 +279,8 @@ const load = async () => {
   } catch (error) {
     // silent-catch-ok: the section shows the failure with a retry button
     console.error("Failed to load contact profile:", error);
-    loadState.value = "error";
+    if (sent === undefined) loadState.value = "error";
+    else savedSnapshot.value = sent;
   }
 };
 
@@ -284,6 +290,7 @@ const save = async () => {
     if (!restaurantId) return;
 
     isSaving.value = true;
+    const sent = JSON.stringify(contactProfile);
     await api.put(`/restaurants/${restaurantId}/contact-profile`, {
       messagingChannels: Object.fromEntries(
         contactChannelFields
@@ -306,7 +313,7 @@ const save = async () => {
           isActive: faq.isActive,
         })),
     });
-    await load();
+    await load(sent);
     toast.success(t("settings.contact.saveSuccess"));
   } catch (error) {
     console.error("Failed to save contact profile:", error);
@@ -316,5 +323,5 @@ const save = async () => {
   }
 };
 
-onMounted(load);
+onMounted(() => load());
 </script>

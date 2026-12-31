@@ -490,6 +490,50 @@ describe("RestaurantServiceItemsManager", () => {
       },
     });
   });
+
+  it("leaves only the rows not yet created after a failed import", async () => {
+    vi.mocked(restaurantServiceItemsService.create)
+      .mockResolvedValueOnce({} as never)
+      .mockRejectedValueOnce(new Error("offline"));
+    const wrapper = mount(RestaurantServiceItemsManager, {
+      props: { restaurantId: "restaurant-1" },
+    });
+    await flushPromises();
+    await openImport(wrapper);
+    const csv = () =>
+      wrapper.get<HTMLTextAreaElement>('[data-testid="service-import-csv"]');
+    await csv().setValue('name,description\nfirst,a\nsecond,"b, c"');
+    await wrapper.get('[data-testid="service-import-submit"]').trigger("click");
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(csv().element.value).toBe('name,description\nsecond,"b, c"');
+    expect(restaurantServiceItemsService.list).toHaveBeenCalledTimes(2);
+  });
+
+  it("hides a deleted item at once and brings it back on failure", async () => {
+    vi.mocked(restaurantServiceItemsService.list).mockResolvedValue([
+      { id: 1, name: "Fruit cutting", sortOrder: 0 } as never,
+    ]);
+    let fail!: (e: Error) => void;
+    vi.mocked(restaurantServiceItemsService.remove).mockReturnValue(
+      new Promise((_, reject) => (fail = reject)),
+    );
+    const wrapper = mount(RestaurantServiceItemsManager, {
+      props: { restaurantId: "restaurant-1" },
+    });
+    await new Promise((resolve) => setTimeout(resolve));
+
+    await wrapper
+      .findAll("button")
+      .find((button) => button.text() === "刪除")!
+      .trigger("click");
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(wrapper.text()).not.toContain("Fruit cutting");
+
+    fail(new Error("offline"));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(wrapper.text()).toContain("Fruit cutting");
+  });
 });
 
 async function flushPromises() {
