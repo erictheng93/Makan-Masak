@@ -1,6 +1,7 @@
 import { Hono, type Context } from "hono";
 import {
   and,
+  count,
   desc,
   eq,
   gte,
@@ -396,6 +397,11 @@ interface MarketCheckoutOperationAlert {
     | "refund_unassigned";
   label: string;
   severity: "warning" | "critical";
+}
+
+interface MarketCheckoutPage {
+  limit: number;
+  offset: number;
 }
 
 export interface MarketCheckoutSummaryItem extends MarketCheckoutIndexItem {
@@ -2084,68 +2090,29 @@ app.post(
 );
 
 app.get("/admin/summary", authMiddleware, requireRole([0]), async (c) => {
-  const marketSlug = c.req.query("marketSlug");
-  const paymentStatus = c.req.query("paymentStatus");
-  const dateRange = parseMarketCheckoutDateRange(c);
-  const persistedItems = await readPersistedMarketCheckoutSummaryItems(c.env);
-  const items =
-    persistedItems.length > 0
-      ? persistedItems
-      : (await readMarketCheckoutIndex(c.env.CACHE_KV)).map((item) => ({
-          ...item,
-          payment: undefined,
-        }));
-  const filtered = items.filter((item) => {
-    if (marketSlug && item.market.slug !== marketSlug) return false;
-    if (paymentStatus && item.paymentStatus !== paymentStatus) return false;
-    if (!isWithinMarketCheckoutDateRange(item.createdAt, dateRange)) {
-      return false;
-    }
-    return true;
-  });
+  const { items } = await readMarketCheckoutAdminItems(c);
 
   return c.json({
     success: true,
-    data: buildMarketCheckoutAdminSummary(filtered),
+    data: buildMarketCheckoutAdminSummary(items),
   });
 });
 
 app.get("/admin", authMiddleware, requireRole([0]), async (c) => {
   const page = coercePositiveInt(c.req.query("page"), 1);
   const limit = Math.min(coercePositiveInt(c.req.query("limit"), 20), 100);
-  const marketSlug = c.req.query("marketSlug");
-  const paymentStatus = c.req.query("paymentStatus");
-  const operationAlert = c.req.query("operationAlert");
-  const status = c.req.query("status");
-  const dateRange = parseMarketCheckoutDateRange(c);
-
-  const persistedIndex = await readPersistedMarketCheckoutIndex(c.env);
-  const index =
-    persistedIndex.length > 0
-      ? persistedIndex
-      : await readMarketCheckoutIndex(c.env.CACHE_KV);
-  const filtered = index.filter((checkout) => {
-    if (marketSlug && checkout.market.slug !== marketSlug) return false;
-    if (paymentStatus && checkout.paymentStatus !== paymentStatus) return false;
-    if (
-      operationAlert &&
-      !checkout.operationAlerts?.some((alert) => alert.type === operationAlert)
-    ) {
-      return false;
-    }
-    if (status && checkout.status !== status) return false;
-    if (!isWithinMarketCheckoutDateRange(checkout.createdAt, dateRange)) {
-      return false;
-    }
-    return true;
+  const { items, total } = await readMarketCheckoutAdminItems(c, {
+    status: c.req.query("status"),
+    operationAlert: c.req.query("operationAlert"),
+    page: { limit, offset: (page - 1) * limit },
   });
-  const offset = (page - 1) * limit;
 
   return c.json({
     success: true,
     data: {
-      checkouts: filtered.slice(offset, offset + limit),
-      total: filtered.length,
+      // The list never carries payment details; those are for one checkout.
+      checkouts: items.map((item) => ({ ...item, payment: undefined })),
+      total,
       page,
       limit,
     },
@@ -2153,36 +2120,12 @@ app.get("/admin", authMiddleware, requireRole([0]), async (c) => {
 });
 
 app.get("/admin/export", authMiddleware, requireRole([0]), async (c) => {
-  const marketSlug = c.req.query("marketSlug");
-  const paymentStatus = c.req.query("paymentStatus");
-  const operationAlert = c.req.query("operationAlert");
-  const status = c.req.query("status");
-  const dateRange = parseMarketCheckoutDateRange(c);
-  const persistedItems = await readPersistedMarketCheckoutSummaryItems(c.env);
-  const items =
-    persistedItems.length > 0
-      ? persistedItems
-      : (await readMarketCheckoutIndex(c.env.CACHE_KV)).map((item) => ({
-          ...item,
-          payment: undefined,
-        }));
-  const filtered = items.filter((item) => {
-    if (marketSlug && item.market.slug !== marketSlug) return false;
-    if (paymentStatus && item.paymentStatus !== paymentStatus) return false;
-    if (
-      operationAlert &&
-      !item.operationAlerts?.some((alert) => alert.type === operationAlert)
-    ) {
-      return false;
-    }
-    if (status && item.status !== status) return false;
-    if (!isWithinMarketCheckoutDateRange(item.createdAt, dateRange)) {
-      return false;
-    }
-    return true;
+  const { items } = await readMarketCheckoutAdminItems(c, {
+    status: c.req.query("status"),
+    operationAlert: c.req.query("operationAlert"),
   });
 
-  const csv = buildMarketCheckoutCsv(filtered);
+  const csv = buildMarketCheckoutCsv(items);
   const suffix = new Date().toISOString().slice(0, 10);
 
   return c.body(csv, 200, {
@@ -2194,7 +2137,7 @@ app.get("/admin/export", authMiddleware, requireRole([0]), async (c) => {
 app.get("/admin/vendors", authMiddleware, requireRole([0]), async (c) => {
   const sessions = await readPersistedMarketCheckoutOpsSessions(
     c.env,
-    marketCheckoutSettlementFilter(c),
+    marketCheckoutAdminFilter(c),
   );
 
   return c.json({
@@ -2212,7 +2155,7 @@ app.get(
   async (c) => {
     const sessions = await readPersistedMarketCheckoutOpsSessions(
       c.env,
-      marketCheckoutSettlementFilter(c),
+      marketCheckoutAdminFilter(c),
     );
     const csv = buildMarketCheckoutVendorSettlementCsv(
       buildMarketCheckoutVendorSettlements(sessions),
@@ -2233,7 +2176,7 @@ app.get(
   async (c) => {
     const sessions = await readPersistedMarketCheckoutOpsSessions(
       c.env,
-      marketCheckoutSettlementFilter(c),
+      marketCheckoutAdminFilter(c),
     );
     const csv = buildMarketCheckoutAccountingCsv(sessions);
     const suffix = new Date().toISOString().slice(0, 10);
@@ -3729,58 +3672,96 @@ async function readMarketCheckoutCurrencies(
   return currencies;
 }
 
-async function readPersistedMarketCheckoutIndex(
-  env: Env,
-): Promise<MarketCheckoutIndexItem[]> {
-  const db = createDatabase(env.DB);
-  const rows = await db
-    .select()
-    .from(marketCheckoutSessions)
-    .orderBy(desc(marketCheckoutSessions.createdAt))
-    .limit(MARKET_CHECKOUT_INDEX_LIMIT)
-    .all();
-  const [unassigned, currencies] = await Promise.all([
-    readUnassignedRefunds(env, rows),
-    readMarketCheckoutCurrencies(env, rows),
-  ]);
+/**
+ * Checkouts for the admin list, summary and export: every match, newest
+ * first, or one page of them. `total` counts every match either way.
+ */
+async function readMarketCheckoutAdminItems(
+  c: { env: Env; req: { query: (key: string) => string | undefined } },
+  options: {
+    status?: string;
+    operationAlert?: string;
+    page?: MarketCheckoutPage;
+  } = {},
+): Promise<{ items: MarketCheckoutSummaryItem[]; total: number }> {
+  const { status, operationAlert, page } = options;
+  const db = createDatabase(c.env.DB);
+  const filter = and(
+    marketCheckoutAdminFilter(c),
+    status ? eq(marketCheckoutSessions.status, status) : undefined,
+  );
 
-  return rows.map((row) => ({
-    id: row.id,
-    market: {
-      id: row.marketId,
-      slug: row.marketSlug,
-      name: row.marketName,
-      platformFeeRateBps: row.platformFeeRateBps,
-    },
-    status: row.status as MarketCheckoutSession["status"],
-    paymentStatus:
-      row.paymentStatus as MarketCheckoutIndexItem["paymentStatus"],
-    subtotal: row.subtotalCents,
-    currency: currencies.get(row.id),
-    childOrderCount: row.childOrderCount,
-    operationAlerts: buildMarketCheckoutOperationAlerts(
-      row.paymentSummary
-        ? {
-            ...(row.paymentSummary as unknown as MarketCheckoutPaymentSummary),
-            unassignedRefundCents: unassigned.get(row.id),
-          }
-        : undefined,
-    ),
-    createdAt: toIsoString(row.createdAt),
-    updatedAt: toIsoString(row.updatedAt),
-  }));
+  // Alerts come from the payment JSON and the clock, so SQL cannot page them.
+  if (page && !operationAlert) {
+    const [items, counted] = await Promise.all([
+      readPersistedMarketCheckoutSummaryItems(c.env, filter, page),
+      db
+        .select({ total: count() })
+        .from(marketCheckoutSessions)
+        .where(filter)
+        .get(),
+    ]);
+    if (counted?.total) return { items, total: counted.total };
+  }
+
+  let items = await readPersistedMarketCheckoutSummaryItems(c.env, filter);
+  // The cached index stands in for an empty table only. When the table has
+  // checkouts and none match, the cache may still hold one as it used to be.
+  if (
+    items.length === 0 &&
+    !(await db
+      .select({ id: marketCheckoutSessions.id })
+      .from(marketCheckoutSessions)
+      .limit(1)
+      .get())
+  ) {
+    items = await readCachedMarketCheckoutItems(c, status);
+  }
+  if (operationAlert) {
+    items = items.filter((item) =>
+      item.operationAlerts?.some((alert) => alert.type === operationAlert),
+    );
+  }
+  return {
+    items: page ? items.slice(page.offset, page.offset + page.limit) : items,
+    total: items.length,
+  };
+}
+
+async function readCachedMarketCheckoutItems(
+  c: { env: Env; req: { query: (key: string) => string | undefined } },
+  status: string | undefined,
+): Promise<MarketCheckoutSummaryItem[]> {
+  const marketSlug = c.req.query("marketSlug");
+  const paymentStatus = c.req.query("paymentStatus");
+  const dateRange = parseMarketCheckoutDateRange(c);
+  return (await readMarketCheckoutIndex(c.env.CACHE_KV)).filter(
+    (item) =>
+      (!marketSlug || item.market.slug === marketSlug) &&
+      (!paymentStatus || item.paymentStatus === paymentStatus) &&
+      (!status || item.status === status) &&
+      isWithinMarketCheckoutDateRange(item.createdAt, dateRange),
+  );
 }
 
 async function readPersistedMarketCheckoutSummaryItems(
   env: Env,
+  filter: SQL | undefined,
+  page?: MarketCheckoutPage,
 ): Promise<MarketCheckoutSummaryItem[]> {
   const db = createDatabase(env.DB);
-  const rows = await db
+  const matching = db
     .select()
     .from(marketCheckoutSessions)
-    .orderBy(desc(marketCheckoutSessions.createdAt))
-    .limit(MARKET_CHECKOUT_INDEX_LIMIT)
-    .all();
+    .where(filter)
+    // The id settles ties, or a checkout could land on two pages.
+    .orderBy(
+      desc(marketCheckoutSessions.createdAt),
+      desc(marketCheckoutSessions.id),
+    );
+  const rows = await (
+    page ? matching.limit(page.limit).offset(page.offset) : matching
+  ).all();
   const [unassigned, currencies] = await Promise.all([
     readUnassignedRefunds(env, rows),
     readMarketCheckoutCurrencies(env, rows),
@@ -3816,8 +3797,8 @@ async function readPersistedMarketCheckoutSummaryItems(
   }));
 }
 
-/** The settlement reports' query filters, as the SQL condition they read by. */
-function marketCheckoutSettlementFilter(c: {
+/** The admin reports' shared query filters, as the SQL condition they read by. */
+function marketCheckoutAdminFilter(c: {
   req: { query: (key: string) => string | undefined };
 }) {
   const marketSlug = c.req.query("marketSlug");
