@@ -127,7 +127,9 @@ const CSRF_HEADERS = {
 };
 
 function openAllWeek() {
-  const day = { open: "00:00", close: "23:59" };
+  // Equal times mean round the clock. A 23:59 close shuts the shop for that
+  // minute, and every open-now test run during it fails.
+  const day = { open: "00:00", close: "00:00" };
   return {
     monday: day,
     tuesday: day,
