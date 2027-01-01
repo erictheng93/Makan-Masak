@@ -2125,28 +2125,32 @@ const refundTarget = ref<{
   refundable: number;
 } | null>(null);
 
-/** Order numbers are upper case; try what was typed, then that. */
+/** Finds the order however its number was typed: upper or lower case. */
 const lookupRefundOrder = async () => {
   const typed = refundData.value.orderNumber.trim();
   refundTarget.value = null;
   if (!typed) return;
-  for (const key of new Set([typed, typed.toUpperCase()])) {
-    try {
-      const response = await api.get(`/orders/${encodeURIComponent(key)}`);
-      if (refundData.value.orderNumber.trim() !== typed) return;
-      const order = unwrapApiPayload<ApiOrder>(response.data.data);
-      if (!order?.orderNumber) continue;
-      refundTarget.value = {
-        typed,
-        orderNumber: order.orderNumber,
-        refundable:
-          (toCents(order.totalAmount) - toCents(order.refundAmount ?? 0)) / 100,
-      };
-      return;
-    } catch (error) {
-      // Submitting reports an unknown order; the lookup stays quiet.
-      markErrorHandled(error);
-    }
+  try {
+    // GET /orders/:id takes only an id, so the number goes through the search.
+    const response = await api.get("/orders", {
+      restaurantId: authStore.restaurantId,
+      search: typed,
+      limit: 20,
+    });
+    if (refundData.value.orderNumber.trim() !== typed) return;
+    const order = unwrapApiList<ApiOrder>(response.data.data).find(
+      (o) => o.orderNumber?.toUpperCase() === typed.toUpperCase(),
+    );
+    if (!order?.orderNumber) return;
+    refundTarget.value = {
+      typed,
+      orderNumber: order.orderNumber,
+      refundable:
+        (toCents(order.totalAmount) - toCents(order.refundAmount ?? 0)) / 100,
+    };
+  } catch (error) {
+    // Submitting reports an unknown order; the lookup stays quiet.
+    markErrorHandled(error);
   }
 };
 watch([() => refundData.value.refundType, refundTarget], ([type, target]) => {

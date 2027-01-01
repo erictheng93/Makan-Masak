@@ -1468,10 +1468,11 @@ describe("CashierView", () => {
 
     it("finds an order typed in lower case and fills in a full refund", async () => {
       override((url) => {
-        if (url === "/orders/ord-5") throw new Error("not found");
-        if (url === "/orders/ORD-5")
-          return { orderNumber: "ORD-5", totalAmount: 120, refundAmount: 20 };
-        return undefined;
+        if (url !== "/orders") return undefined;
+        return [
+          { orderNumber: "ORD-55", totalAmount: 999 },
+          { orderNumber: "ORD-5", totalAmount: 120, refundAmount: 20 },
+        ];
       });
       const wrapper = await mountView();
       await wrapper.get('[data-testid="cashier-open-refund"]').trigger("click");
@@ -1479,6 +1480,11 @@ describe("CashierView", () => {
         .get('[data-testid="cashier-refund-order-number"]')
         .setValue("ord-5");
       await flushPromises();
+      // The server finds an order by id only, or by number through the search.
+      expect(api.get).toHaveBeenCalledWith(
+        "/orders",
+        expect.objectContaining({ search: "ord-5" }),
+      );
       await wrapper.get("#refund-type").setValue("full");
       await flushPromises();
 
