@@ -67,8 +67,8 @@ waiting ──→ called ──→ confirmed ──→ seated
 | — | 未到 | `POST /:id/no-show` | → `no_show`，釋放時段容量與桌位 |
 | — | 取消 | `DELETE /api/v1/reservations/:id/cancel`（公開） | → `cancelled`，釋放容量 |
 
-公開訂位需要該時段已有 slot 列；店員代訂沒有 slot 列就不限容量（目前沒有畫面能建立 slot），
-但已關閉或額滿的 slot 照樣拒絕。後台訂位列表對 `confirmed` 提供「未到」（role 0/1/4），對 `seated` 提供「完成」。
+公開訂位需要該時段已有 slot 列；店員代訂不看 slot：沒有、已關閉或額滿都能建立，
+只要還有合適的桌位（目前沒有畫面能建立 slot）。後台訂位列表對 `confirmed` 提供「未到」（role 0/1/4），對 `seated` 提供「完成」。
 
 ## 4. 預約服務流程
 
@@ -96,9 +96,9 @@ waiting ──→ called ──→ confirmed ──→ seated
 | 顧客超過 5 分鐘才按確認 | 先轉 `expired`，再回「叫號已超時，請重新排隊」 | — | 🟡 P2 |
 | 對終態票再操作 | 409 `INVALID_STATUS_TRANSITION` | `INVALID_STATUS_TRANSITION` | 🟡 P2 |
 | 叫下一組時沒有任何空桌容得下 | `call-next` 回 409，`details.partySize` 指出人數 | `NO_TABLE_AVAILABLE` | 🟡 P2 |
-| 訂位：時段沒有 slot 列（公開端點）／已關閉／額滿 | 409，不建立 | `SLOT_NOT_FOUND`／`SLOT_CLOSED`／`SLOT_FULL` | 🟡 P2 |
-| 訂位：分配不到桌位 | 409 | `NO_TABLE_AVAILABLE` | 🟡 P2 |
-| 訂位：時間已過 | 400 | `RESERVATION_TIME_PAST` | ⚪ P3 |
+| 公開訂位：時段沒有 slot 列／已關閉或額滿 | 409，不建立 | `RESERVATION_SLOT_NOT_FOUND`／`RESERVATION_SLOT_UNAVAILABLE` | 🟡 P2 |
+| 訂位：分配不到桌位 | 409 | `NO_AVAILABLE_TABLE` | 🟡 P2 |
+| 訂位：時間已過 | 400 | `RESERVATION_TIME_IN_PAST` | ⚪ P3 |
 | **訂位：對已 `completed` 的單再按確認** | **會成功**——`confirmReservation`/`markArrived`/`markSeated` 沒有狀態守衛，直接 UPDATE | — | 🟠 P1 |
 | 訂位取消／no-show 重放 | 受影響列數為 0 → 直接回現況，**不會重複釋放容量** | — | 🔴 P0（已防） |
 | 預約服務：時段額滿 | 條件式 UPDATE 落空 → 建立失敗 | — | 🟠 P1 |
