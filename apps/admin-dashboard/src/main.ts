@@ -12,6 +12,7 @@ import {
 import { initTheme } from "@makanmasak/shared/composables/useTheme";
 import { resolveApiBase } from "@/services/api";
 import { getAuthToken } from "@/utils/authTokenProvider";
+import { noteToast } from "@/utils/errorHandler";
 import Toast from "vue-toastification";
 import { skipRepeatedToast } from "@makanmasak/shared/utils/toast";
 import "vue-toastification/dist/index.css";
@@ -37,7 +38,10 @@ async function bootstrap() {
 
   app.use(pinia);
   app.use(Toast, {
-    filterBeforeCreate: skipRepeatedToast,
+    filterBeforeCreate: (toast, toasts) => {
+      noteToast(toast);
+      return skipRepeatedToast(toast, toasts);
+    },
     position: "top-right",
     timeout: 3000,
     closeOnClick: true,
