@@ -10,8 +10,10 @@ import {
   refunds,
   orders,
   cashMovements,
+  cashRegisters,
   cashShifts,
   paymentTransactions,
+  users,
   BusinessTimezoneResolver,
   amountFromCents,
   businessNumber,
@@ -503,6 +505,46 @@ export class RefundService {
     }
   }
 
+  /** Refunds waiting for an Admin/Owner, across every register of the shop. */
+  async getPendingRefunds(restaurantId: string) {
+    const rows = await this.db
+      .select({
+        id: refunds.id,
+        orderNumber: orders.orderNumber,
+        amountCents: refunds.refundAmountCents,
+        refundMethod: refunds.refundMethod,
+        reasonCode: refunds.reasonCode,
+        reasonDescription: refunds.reasonDescription,
+        requestedByName: users.fullName,
+        requestedByUsername: users.username,
+        requestedAt: refunds.processedAt,
+        shiftStatus: cashShifts.status,
+        registerName: cashRegisters.name,
+      })
+      .from(refunds)
+      .innerJoin(orders, eq(refunds.originalOrderId, orders.id))
+      .leftJoin(users, eq(refunds.processedBy, users.id))
+      .leftJoin(cashShifts, eq(refunds.shiftId, cashShifts.id))
+      .leftJoin(cashRegisters, eq(refunds.registerId, cashRegisters.id))
+      .where(
+        and(
+          eq(orders.restaurantId, restaurantId),
+          eq(refunds.status, "processing"),
+        ),
+      )
+      .orderBy(refunds.processedAt)
+      .limit(100);
+
+    return rows.map(
+      ({ amountCents, requestedByName, requestedByUsername, ...row }) => ({
+        ...row,
+        amount: amountFromCents(amountCents) ?? 0,
+        requestedBy: requestedByName || requestedByUsername || "",
+        shiftClosed: row.shiftStatus === "closed",
+      }),
+    );
+  }
+
   /**
    * 獲取退款詳情
    */
@@ -793,6 +835,36 @@ export class RefundService {
           code: MARKET_REFUND_UNASSIGNED_CODE,
         };
       }
+      // A cashier has not handed out cash while the record awaits approval, so
+      // it leaves the drawer now. Legacy processing rows do not carry
+      // `approvalRequired` and already have their movement.
+      const paysCashNow =
+        metadata.approvalRequired === true &&
+        metadata.postCloseAdjustment !== true &&
+        refund.refundMethod === "cash";
+      let shiftId = refund.shiftId;
+      if (paysCashNow) {
+        // The shift may have closed while the refund waited: a closed ledger
+        // is never rewritten, so the register's running shift pays.
+        const [open] = await this.db
+          .select({ id: cashShifts.id })
+          .from(cashShifts)
+          .where(
+            and(
+              eq(cashShifts.registerId, refund.registerId),
+              eq(cashShifts.status, "active"),
+            ),
+          )
+          .limit(1);
+        if (!open) {
+          return {
+            success: false,
+            error: "這台收銀機沒有進行中的班次，請先開班再核准現金退款",
+            code: "SHIFT_REQUIRED",
+          };
+        }
+        shiftId = open.id;
+      }
       const completedAt = new Date();
       const statements: BatchItem<"sqlite">[] = [
         this.buildOrderRefundUpdate(
@@ -813,41 +885,27 @@ export class RefundService {
         ) as BatchItem<"sqlite">,
         this.db
           .update(refunds)
-          .set({ status: "completed", completedAt, approvedBy })
+          .set({ status: "completed", completedAt, approvedBy, shiftId })
           .where(
             and(eq(refunds.id, refundId), eq(refunds.status, "processing")),
           ),
       ];
 
-      if (refund.shiftId) {
+      if (shiftId) {
         statements.push(
-          this.buildShiftRefundUpdate(refund.shiftId, refundAmountCents),
+          this.buildShiftRefundUpdate(shiftId, refundAmountCents),
         );
-        // A cashier has not handed out cash while the record awaits approval,
-        // so the drawer movement is posted now. Legacy processing rows do not
-        // carry `approvalRequired` and already have theirs.
-        if (
-          metadata.approvalRequired === true &&
-          metadata.postCloseAdjustment !== true &&
-          refund.refundMethod === "cash"
-        ) {
-          const [shift] = await this.db
-            .select({ status: cashShifts.status })
-            .from(cashShifts)
-            .where(eq(cashShifts.id, refund.shiftId))
-            .limit(1);
-          if (shift?.status === "active") {
-            statements.push(
-              this.buildCashMovementInsert(refund.shiftId, refund.registerId, {
-                type: "refund",
-                amountCents: -refundAmountCents,
-                description: `退款 - 待審核 ${refundId}`,
-                recordedBy: approvedBy,
-                referenceId: undefined,
-                referenceType: "refund",
-              }),
-            );
-          }
+        if (paysCashNow) {
+          statements.push(
+            this.buildCashMovementInsert(shiftId, refund.registerId, {
+              type: "refund",
+              amountCents: -refundAmountCents,
+              description: `退款 - 待審核 ${refundId}`,
+              recordedBy: approvedBy,
+              referenceId: undefined,
+              referenceType: "refund",
+            }),
+          );
         }
       }
 

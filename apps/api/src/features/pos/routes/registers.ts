@@ -26,6 +26,7 @@ import {
   forbidden,
   badRequest,
   notFound,
+  conflict,
 } from "../../../shared/utils/api-error";
 
 const app = new Hono<{ Bindings: Env }>();
@@ -263,6 +264,12 @@ app.post(
     await requireRegisterOwnership(c, registerId);
 
     const registerService = new RegisterService(c.env.DB);
+    if (await registerService.hasActiveShift(registerId)) {
+      throw conflict(
+        "收銀機尚有進行中的班次，請先結班",
+        "REGISTER_HAS_OPEN_SHIFT",
+      );
+    }
     const result = await auditedRowChange(
       c,
       {

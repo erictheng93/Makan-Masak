@@ -179,7 +179,7 @@
                   {{ t("pos.currentBalance") }}
                   {{ formatDrawerBalance(register) }} ·
                   {{ t("pos.todayTransactions") }}
-                  {{ register.todayTransactions }} ·
+                  {{ register.todayTransactions ?? "—" }} ·
                   {{ t("pos.lastActivity") }}
                   {{ formatClockTime(register.lastActivity) }}
                 </p>
@@ -228,7 +228,9 @@
                 type="button"
                 data-testid="pos-export-transactions"
                 class="btn-secondary btn-sm"
-                @click="exportTransactions"
+                :disabled="exportAction.pending.value"
+                :aria-busy="exportAction.pending.value"
+                @click="exportAction.run()"
               >
                 {{ t("pos.export") }}
               </button>
@@ -238,9 +240,14 @@
                 :aria-label="t('orders.refresh')"
                 :title="t('orders.refresh')"
                 class="btn-secondary btn-icon"
-                @click="refreshTransactions"
+                :disabled="transactionsAction.pending.value"
+                :aria-busy="transactionsAction.pending.value"
+                @click="transactionsAction.run()"
               >
-                <ArrowPathIcon class="h-4 w-4" />
+                <ArrowPathIcon
+                  class="h-4 w-4"
+                  :class="transactionsAction.pending.value && 'animate-spin'"
+                />
               </button>
             </div>
           </div>
@@ -422,8 +429,10 @@
             <button
               type="button"
               class="btn-ghost btn-sm"
-              :disabled="!currentShift"
-              @click="generateShiftReport"
+              data-testid="pos-generate-report"
+              :disabled="!currentShift || reportAction.pending.value"
+              :aria-busy="reportAction.pending.value"
+              @click="reportAction.run()"
             >
               {{ t("pos.generateReport") }}
             </button>
@@ -565,6 +574,13 @@
             <option value="count">{{ t("pos.drawerCount") }}</option>
             <option value="refund">{{ t("pos.refund") }}</option>
           </select>
+          <p
+            v-if="cashMovement.type === 'count'"
+            data-testid="pos-count-hint"
+            class="mt-1.5 text-xs text-ios-secondary"
+          >
+            {{ t("pos.drawerCountHint") }}
+          </p>
         </div>
         <div>
           <label for="cash-movement-amount" class="label">{{
@@ -919,6 +935,7 @@ import {
   type Promotion,
   type PromotionInput,
 } from "@/services/posService";
+import { withShiftErrors } from "@/utils/shiftErrors";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
@@ -938,6 +955,7 @@ const authStore = useAuthStore();
 const { isDisabled } = useFeatureAvailability();
 const toast = useToast();
 const operationFailed = () => t("pos.alerts.operationFailed");
+const showShiftError = (key: string) => toast.error(t(key));
 const moduleAccess = useModuleAccessStore();
 const hasPromotions = computed(
   () =>
@@ -969,7 +987,8 @@ interface CashRegister {
   // cash_registers has no currentBalance column.  A drawer balance belongs
   // to an open shift's reconciliation, not to the register configuration.
   currentBalance?: number;
-  todayTransactions: number;
+  /** Unknown until this register's daily report has loaded. */
+  todayTransactions?: number;
   lastActivity: string;
   location: string;
 }
@@ -1149,7 +1168,7 @@ const normalizeRegister = (value: unknown): CashRegister => {
       typeof todayTransactions === "number" &&
       Number.isFinite(todayTransactions)
         ? todayTransactions
-        : 0,
+        : undefined,
     lastActivity:
       validIsoDate(register.lastActivity ?? register.updatedAt) ?? "",
     location: typeof register.location === "string" ? register.location : "",
@@ -1175,6 +1194,7 @@ const getTransactionIcon = (type: string) => {
     cash_in: PlusIcon,
     cash_out: MinusIcon,
     count: AdjustmentsHorizontalIcon,
+    closing: BanknotesIcon,
   };
   return icons[type] || DocumentTextIcon;
 };
@@ -1193,6 +1213,7 @@ const getTransactionTypeText = (type: string) => {
     cash_in: t("pos.transactionType.cashIn"),
     cash_out: t("pos.transactionType.cashOut"),
     count: t("pos.transactionType.drawerCount"),
+    closing: t("pos.transactionType.closing"),
   };
   return texts[type] || type;
 };
@@ -1232,7 +1253,7 @@ const createRegister = () => {
 };
 
 const createRegisterAction = useAsyncAction(
-  async (name: string) => {
+  withShiftErrors(async (name: string) => {
     const response = await api.post("/pos/registers", {
       name,
       restaurantId: authStore.restaurantId,
@@ -1247,8 +1268,7 @@ const createRegisterAction = useAsyncAction(
       );
       if (created) await selectRegister(created);
     }
-  },
-  { fallbackError: operationFailed() },
+  }, showShiftError),
 );
 
 const confirmCreateRegister = async () => {
@@ -1281,11 +1301,10 @@ const setRegisterStatus = async (
 };
 
 const activateRegisterAction = useAsyncAction(
-  async (registerId: string) => {
+  withShiftErrors(async (registerId: string) => {
     const register = await setRegisterStatus(registerId, "active");
     if (register) register.lastActivity = new Date().toISOString();
-  },
-  { fallbackError: operationFailed() },
+  }, showShiftError),
 );
 const activateRegister = (registerId: string) =>
   activateRegisterAction.run(registerId);
@@ -1315,7 +1334,7 @@ const UndoToast = defineComponent({
 // Turning a register off is reversible, so apply it at once and offer Undo
 // instead of asking first.
 const deactivateRegisterAction = useAsyncAction(
-  async (registerId: string) => {
+  withShiftErrors(async (registerId: string) => {
     const register = await setRegisterStatus(registerId, "inactive");
     toast(
       {
@@ -1328,8 +1347,7 @@ const deactivateRegisterAction = useAsyncAction(
       },
       { timeout: 8000 },
     );
-  },
-  { fallbackError: operationFailed() },
+  }, showShiftError),
 );
 const deactivateRegister = (registerId: string) =>
   deactivateRegisterAction.run(registerId);
@@ -1350,7 +1368,7 @@ const startShift = async () => {
 // Starting a shift returns the shift itself, so show it from that response and
 // let the totals refresh alongside rather than re-reading what we just wrote.
 const startShiftAction = useAsyncAction(
-  async (amount: number) => {
+  withShiftErrors(async (amount: number) => {
     const register = currentRegister.value;
     if (!register) return;
     const response = await api.post("/pos/shifts/start", {
@@ -1369,8 +1387,7 @@ const startShiftAction = useAsyncAction(
     } else {
       await refreshRegister();
     }
-  },
-  { fallbackError: operationFailed() },
+  }, showShiftError),
 );
 
 const confirmStartShift = () => {
@@ -1387,15 +1404,14 @@ const endShift = () => {
 // The shift is over once the POST returns; the register's totals and its last
 // movements are independent reads, so fetch them together.
 const endShiftAction = useAsyncAction(
-  async (shiftId: string, actualAmount: number | null) => {
+  withShiftErrors(async (shiftId: string, actualAmount: number | null) => {
     await api.post(`/pos/shifts/${shiftId}/end`, { actualAmount });
     showEndShiftModal.value = false;
     latestShiftId.value = shiftId;
     currentShift.value = null;
     if (currentRegister.value) currentRegister.value.currentBalance = undefined;
     await Promise.all([loadDailyStats(), refreshTransactions()]);
-  },
-  { fallbackError: operationFailed() },
+  }, showShiftError),
 );
 
 const confirmEndShift = () => {
@@ -1441,7 +1457,10 @@ const quickPaymentAction = useAsyncAction(
       await refreshRegister();
     }
   },
-  { fallbackError: operationFailed() },
+  {
+    fallbackError: operationFailed(),
+    codeMessages: { ORDER_NOT_FOUND: () => t("pos.orderNotFound") },
+  },
 );
 const processQuickPayment = () =>
   canProcessQuickPayment.value
@@ -1495,6 +1514,22 @@ const closeCashMovementDialog = () => {
 const cashMovementAction = useAsyncAction(
   async () => {
     if (!currentRegister.value || !currentShift.value) return;
+    const { type, amount } = cashMovement.value;
+    if (type === "cash_out" || type === "refund") {
+      const { summary } = await loadShiftReport(currentShift.value.id);
+      if (amount > summary.expectedCashAmount) {
+        const confirmed = await confirm({
+          type: "danger",
+          title: t("pos.cashOutOverTitle"),
+          message: t("pos.cashOutOverMessage", {
+            amount: formatPrice(amount),
+            expected: formatPrice(summary.expectedCashAmount),
+          }),
+          confirmLabel: t("pos.confirmOperation"),
+        });
+        if (!confirmed) return;
+      }
+    }
     const response = await api.post(
       `/pos/shifts/${currentShift.value.id}/cash-movements`,
       {
@@ -1641,7 +1676,7 @@ const refreshTransactions = async () => {
   }
 };
 
-const exportTransactions = async () => {
+const exportAction = useAsyncAction(async () => {
   try {
     const today = toLocalDateStr(new Date());
     const response = await api.get<string>("/pos/reports/export", {
@@ -1666,10 +1701,10 @@ const exportTransactions = async () => {
     console.error("Failed to export transactions:", error);
     toast.error(operationFailed());
   }
-};
+});
 
 const report = ref<Awaited<ReturnType<typeof loadShiftReport>>>();
-const generateShiftReport = async () => {
+const reportAction = useAsyncAction(async () => {
   const id = currentShift.value?.id;
   if (!id) return;
   try {
@@ -1679,7 +1714,8 @@ const generateShiftReport = async () => {
   } catch {
     toast.error(operationFailed());
   }
-};
+});
+const transactionsAction = useAsyncAction(() => refreshTransactions());
 
 const reportRows = computed(() => {
   const data = report.value;
@@ -1714,8 +1750,15 @@ const loadRegisters = async () => {
     }
     const response = await read(() => api.get("/pos/registers", params));
     if (response.data.success && response.data.data) {
+      const known = new Map(
+        registers.value.map((r) => [r.id, r.todayTransactions]),
+      );
       registers.value = unwrapApiList<unknown>(response.data.data).map(
-        normalizeRegister,
+        (value) => {
+          const register = normalizeRegister(value);
+          register.todayTransactions ??= known.get(register.id);
+          return register;
+        },
       );
     }
     registersFailed.value = false;

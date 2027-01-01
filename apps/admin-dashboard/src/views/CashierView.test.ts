@@ -30,9 +30,12 @@ afterEach(() => {
 // as on a machine in Taipei; without it the UTC bug and the fix agree in UTC.
 process.env.TZ = "Asia/Taipei";
 
-vi.mock("vue-toastification", () => ({
-  useToast: () => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }),
+const toast = vi.hoisted(() => ({
+  success: vi.fn(),
+  error: vi.fn(),
+  warning: vi.fn(),
 }));
+vi.mock("vue-toastification", () => ({ useToast: () => toast }));
 
 vi.mock("@/i18n", () => ({
   useI18n: () => ({
@@ -73,6 +76,11 @@ vi.mock("@/services/api", () => ({
   api: { get: vi.fn(), post: vi.fn(), put: vi.fn() },
   unwrapApiList: (payload: unknown) => payload,
   unwrapApiPayload: (payload: unknown) => payload,
+}));
+
+const confirmDialog = vi.hoisted(() => vi.fn());
+vi.mock("@makanmasak/shared/composables/useConfirmModal", () => ({
+  useConfirmModal: () => ({ confirm: confirmDialog }),
 }));
 
 // Dialogs teleport to <body>; keep them inside the wrapper.
@@ -1239,5 +1247,243 @@ describe("CashierView", () => {
     ).not.toContain("ORD-206");
     wrapper.unmount();
     vi.useRealTimers();
+  });
+
+  describe("owner checkout fixes", () => {
+    const override = (extra: (url: string) => unknown) => {
+      const base = vi.mocked(api.get).getMockImplementation()!;
+      vi.mocked(api.get).mockImplementation(async (url: string, ...rest) => {
+        const answer = extra(url);
+        return answer === undefined
+          ? base(url, ...rest)
+          : ({ data: { success: true, data: answer } } as never);
+      });
+    };
+    const twoRegisters = (openIds: string[]) =>
+      override((url) => {
+        if (url === "/pos/registers")
+          return [
+            { id: "register-1", name: "One", isActive: true },
+            { id: "register-2", name: "Two", isActive: true },
+          ];
+        const id = url.match(/shifts\/current\/(.+)$/)?.[1];
+        if (id) return openIds.includes(id) ? { id: `shift-of-${id}` } : null;
+        return undefined;
+      });
+    const mountView = async () => {
+      const wrapper = mount(CashierView, { global });
+      await flushPromises();
+      return wrapper;
+    };
+    beforeEach(() => localStorage.clear());
+
+    it("pays into the register whose shift is open, not the first one", async () => {
+      twoRegisters(["register-2"]);
+      vi.mocked(api.post).mockResolvedValue({
+        data: { success: true, data: {} },
+      } as never);
+      const wrapper = await mountView();
+      await checkout(wrapper);
+
+      expect(api.post).toHaveBeenCalledWith(
+        "/payments",
+        expect.objectContaining({
+          registerId: "register-2",
+          shiftId: "shift-of-register-2",
+        }),
+        expect.any(Object),
+      );
+    });
+
+    it("waits for a choice between two open registers, and remembers it", async () => {
+      twoRegisters(["register-1", "register-2"]);
+      const wrapper = await mountView();
+      await wrapper.find(".cursor-pointer").trigger("click");
+      expect(
+        wrapper.get('[data-testid="pay-btn"]').attributes("disabled"),
+      ).toBeDefined();
+
+      await wrapper
+        .get('[data-testid="cashier-register-select"]')
+        .setValue("register-2");
+
+      expect(wrapper.get('[data-testid="cashier-shift"]').text()).toContain(
+        "Two",
+      );
+      expect(localStorage.getItem("cashier:register:restaurant-1")).toBe(
+        "register-2",
+      );
+    });
+
+    const pendingRefund = {
+      id: "refund-1",
+      orderNumber: "ORD-9",
+      amount: 40,
+      refundMethod: "cash",
+      reasonCode: "wrong_order",
+      requestedBy: "Cashier A",
+      requestedAt: "2026-08-18T10:00:00.000Z",
+      shiftClosed: false,
+    };
+
+    it("lists a waiting refund and approves it only after asking", async () => {
+      let pending = [pendingRefund];
+      override((url) => (url === "/pos/refunds/pending" ? pending : undefined));
+      vi.mocked(api.post).mockImplementation(async () => {
+        pending = [];
+        return { data: { success: true } } as never;
+      });
+      const wrapper = await mountView();
+      expect(wrapper.get('[data-testid="pending-refunds"]').text()).toContain(
+        "ORD-9",
+      );
+
+      confirmDialog.mockResolvedValueOnce(false);
+      await wrapper
+        .get('[data-testid="approve-refund-refund-1"]')
+        .trigger("click");
+      await flushPromises();
+      expect(api.post).not.toHaveBeenCalled();
+
+      confirmDialog.mockResolvedValueOnce(true);
+      await wrapper
+        .get('[data-testid="approve-refund-refund-1"]')
+        .trigger("click");
+      await flushPromises();
+      expect(api.post).toHaveBeenCalledWith(
+        "/pos/refunds/refund-1/approve",
+        {},
+      );
+      expect(wrapper.find('[data-testid="pending-refunds"]').exists()).toBe(
+        false,
+      );
+    });
+
+    it("names the register that must open before a cash refund is paid", async () => {
+      override((url) =>
+        url === "/pos/refunds/pending"
+          ? [{ ...pendingRefund, shiftClosed: true, registerName: "Bar" }]
+          : undefined,
+      );
+      vi.mocked(api.post).mockRejectedValueOnce({
+        response: {
+          status: 400,
+          data: { success: false, error: { code: "SHIFT_REQUIRED" } },
+        },
+      });
+      confirmDialog.mockResolvedValueOnce(true);
+      const wrapper = await mountView();
+      await wrapper
+        .get('[data-testid="approve-refund-refund-1"]')
+        .trigger("click");
+      await flushPromises();
+
+      expect(toast.error).toHaveBeenLastCalledWith(
+        "cashier.pendingRefunds.needsShift",
+      );
+      expect(wrapper.find('[data-testid="pending-refunds"]').exists()).toBe(
+        true,
+      );
+    });
+
+    it("removes a discount, and keeps the dialog open when that fails", async () => {
+      override((url) =>
+        url === "/orders"
+          ? [
+              {
+                id: "o1",
+                orderNumber: "ORD-1",
+                status: "ready",
+                paymentStatus: "pending",
+                subtotal: 100,
+                totalAmount: 90,
+                discountAmount: 10,
+                items: [],
+              },
+            ]
+          : undefined,
+      );
+      vi.mocked(api.post).mockRejectedValueOnce(new Error("offline"));
+      const wrapper = await mountView();
+      await wrapper.find(".cursor-pointer").trigger("click");
+      await wrapper
+        .findAll("button")
+        .find((b) => b.text() === "cashier.applyDiscount")!
+        .trigger("click");
+
+      await wrapper.get('[data-testid="remove-discount"]').trigger("click");
+      await flushPromises();
+
+      expect(api.post).toHaveBeenCalledWith(
+        "/orders/o1/discount",
+        expect.objectContaining({ discountPercent: 0 }),
+      );
+      expect(wrapper.get('[data-testid="discount-error"]').text()).toBe(
+        "cashier.discountFailed",
+      );
+    });
+
+    it("pays on Enter in the received amount once it covers the bill", async () => {
+      vi.mocked(api.post).mockResolvedValue({
+        data: { success: true, data: {} },
+      } as never);
+      const wrapper = await mountView();
+      await wrapper.find(".cursor-pointer").trigger("click");
+      const input = wrapper.get('[data-testid="received-amount"]');
+      await input.trigger("keydown.enter");
+      expect(api.post).not.toHaveBeenCalled();
+
+      await input.setValue(100);
+      await input.trigger("keydown.enter");
+      await flushPromises();
+      expect(api.post).toHaveBeenCalledWith(
+        "/payments",
+        expect.objectContaining({ amount: 100 }),
+        expect.any(Object),
+      );
+    });
+
+    it("carries the counted cash from the report into the close dialog", async () => {
+      const wrapper = await mountView();
+      await wrapper
+        .get('[data-testid="cashier-open-shift-report"]')
+        .trigger("click");
+      await flushPromises();
+      await wrapper.get("#report-actual-cash").setValue(240);
+      await wrapper
+        .get('[data-testid="cashier-open-end-shift"]')
+        .trigger("click");
+
+      expect(
+        (
+          wrapper.get('[data-testid="cashier-ending-cash-amount"]')
+            .element as HTMLInputElement
+        ).value,
+      ).toBe("240");
+    });
+
+    it("finds an order typed in lower case and fills in a full refund", async () => {
+      override((url) => {
+        if (url === "/orders/ord-5") throw new Error("not found");
+        if (url === "/orders/ORD-5")
+          return { orderNumber: "ORD-5", totalAmount: 120, refundAmount: 20 };
+        return undefined;
+      });
+      const wrapper = await mountView();
+      await wrapper.get('[data-testid="cashier-open-refund"]').trigger("click");
+      await wrapper
+        .get('[data-testid="cashier-refund-order-number"]')
+        .setValue("ord-5");
+      await flushPromises();
+      await wrapper.get("#refund-type").setValue("full");
+      await flushPromises();
+
+      expect(
+        (
+          wrapper.get('[data-testid="cashier-refund-amount"]')
+            .element as HTMLInputElement
+        ).value,
+      ).toBe("100");
+    });
   });
 });

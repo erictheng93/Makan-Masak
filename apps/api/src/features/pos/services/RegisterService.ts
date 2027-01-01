@@ -235,6 +235,20 @@ export class RegisterService {
     }
   }
 
+  async hasActiveShift(registerId: string): Promise<boolean> {
+    const [shift] = await this.db
+      .select({ id: cashShifts.id })
+      .from(cashShifts)
+      .where(
+        and(
+          eq(cashShifts.registerId, registerId),
+          eq(cashShifts.status, "active"),
+        ),
+      )
+      .limit(1);
+    return Boolean(shift);
+  }
+
   /**
    * 啟用/停用收銀機
    */

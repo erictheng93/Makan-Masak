@@ -18,7 +18,11 @@ import {
 } from "../services/RefundService";
 import { processRefundSchema } from "../schemas";
 import type { Env } from "../../../types/env";
-import { badRequest, notFound } from "../../../shared/utils/api-error";
+import {
+  badRequest,
+  forbidden,
+  notFound,
+} from "../../../shared/utils/api-error";
 import { AlertService } from "../../../services/AlertService";
 import { resolveOrderIdentity } from "../../../shared/services/order-identity";
 import { PosTenantAccessService } from "../services/PosTenantAccessService";
@@ -190,6 +194,35 @@ app.get(
     return c.json({
       success: true,
       data: result.data,
+    });
+  },
+);
+
+/**
+ * 全店待審核退款（收銀員送出、等 Admin/Owner 核准）
+ * GET /refunds/pending
+ */
+app.get(
+  "/pending",
+  authMiddleware,
+  requireRole([0, 1]),
+  validateQuery(
+    z.lazy(() => z.object({ restaurantId: z.string().min(1).optional() })),
+  ),
+  async (c) => {
+    const user = c.get("user");
+    const own = user.restaurantId ? String(user.restaurantId) : undefined;
+    const restaurantId = c.get("validatedQuery").restaurantId ?? own;
+    if (!restaurantId) {
+      throw badRequest("需要指定餐廳ID");
+    }
+    if (user.role !== USER_ROLES.ADMIN && restaurantId !== own) {
+      throw forbidden("只能查看自己餐廳的退款");
+    }
+
+    return c.json({
+      success: true,
+      data: await createRefundService(c.env).getPendingRefunds(restaurantId),
     });
   },
 );
