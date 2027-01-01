@@ -53,6 +53,8 @@
 | 批次改分類 | `PATCH /menu/:restaurantId/items/categories` | 0/1 |
 | 分類 CRUD 與排序 | `POST/PUT/PATCH/DELETE /menu/.../categories...` | 0/1 |
 
+分類排序可拖曳，也可用每列的上移／下移按鈕（鍵盤與觸控用）。
+
 **廚師只能改兩個欄位**：`isAvailable` 與 `inventoryCount`。送出其他欄位不是被忽略，而是直接 403
 `CHEF_FIELD_NOT_ALLOWED`——讓 client 知道整筆沒有套用，而不是以為部分成功。
 （`updatedAt` 是例外：那是樂觀鎖前置條件，不是欄位寫入。）
@@ -99,6 +101,8 @@
 | 只調降 `originalPrice` 造成負折扣 | 400（partial body 也會跟庫存的另一半比對） | — | 🟡 P2 |
 | 把品項改到別家店的分類 | `validateCategoryAccess` 擋下 | — | 🟠 P1 |
 | 刪除品項 | 軟刪：寫 `deleted_at_ms` **並**把 `isAvailable` 設 false | — | — |
+| 桌號重複 | 409 | `TABLE_NUMBER_TAKEN` | ⚪ P3 |
+| 同桌座位號改成已存在的號碼 | 409 | `SEAT_NUMBER_TAKEN` | ⚪ P3 |
 | 重複刪除 | 冪等，保留原本的刪除時間戳 | — | — |
 | 跨店存取資源 | 403 Access denied（role 0 除外） | — | 🔴 P0 |
 | 未購買模組 | `moduleGate` 直接擋 | — | 🟡 P2 |

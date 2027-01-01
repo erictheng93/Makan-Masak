@@ -35,11 +35,16 @@ waiting ──→ called ──→ confirmed ──→ seated
 
 | # | 動作 | 端點 | 狀態 | 備註 |
 | --- | --- | --- | --- | --- |
-| 1 | 登記候位 | `POST /api/v1/waiting-list`（公開） | → `waiting` | 同號碼同店已有 active 票會直接回既有票 |
+| 1 | 登記候位 | `POST /api/v1/waiting-list`（公開） | → `waiting` | 同號碼同店已有 active 票會直接回既有票（帶 `alreadyJoined: true`；店員端 `POST /api/v1/queue/:restaurantId/join` 同樣帶此旗標，後台提示未新增） |
 | 2 | 查前方組數 | `GET /queue-status/:restaurantId`、`GET /estimate-wait/:restaurantId`（公開） | — | 無資料時預設翻桌 45 分鐘 |
 | 3 | 店家叫號並指定桌 | `POST /:id/call`（role 0/1/3/4） | → `called` | 桌位轉 `reserved`，設 **5 分鐘** `timeout_at` |
 | 4 | 顧客確認 | `POST /:id/confirm`（公開） | → `confirmed` | 超時會先把票 `expired` 再回錯誤 |
 | 5 | 入座 | `POST /:id/seat`（role 0/1/3/4） | → `seated` | 觸發 `confirmWaitingListPreOrders` 把預點訂單轉正並廣播 |
+
+店員按「叫下一組」（`POST /queue/:restaurantId/call-next`、`POST /waiting-list/batch-call`）時，
+沒有空桌容得下的組別會被跳過，往後叫下一組（最多看前 100 組），被跳過的會回報給店員
+（`call-next` 的 `skipped`、`batch-call` 的逐筆結果）。`call-next` 一組都叫不到且原因是沒桌時回 409
+`NO_TABLE_AVAILABLE`；`batch-call` 仍回 200，原因在逐筆結果裡。
 
 ### 2.3 候位預點餐
 
@@ -55,12 +60,15 @@ waiting ──→ called ──→ confirmed ──→ seated
 | # | 動作 | 端點 | 狀態 |
 | --- | --- | --- | --- |
 | 1 | 查可訂時段 | `GET /api/v1/reservations/availability`（公開） | — |
-| 2 | 送出訂位 | `POST /api/v1/reservations`（公開） | → `pending` |
+| 2 | 送出訂位 | `POST /api/v1/reservations`（公開）；店員代訂 `POST /reservations/staff`（role 0/1/4） | → `pending` |
 | 3 | 用代碼查詢 | `GET /verify/:code`（公開） | — |
 | 4 | 店家確認 | `POST /:id/confirm` | → `confirmed` |
 | 5 | 到店 → 入座 → 完成 | `POST /:id/arrive` → `/seat` → `/complete` | → `arrived` → `seated` → `completed` |
 | — | 未到 | `POST /:id/no-show` | → `no_show`，釋放時段容量與桌位 |
 | — | 取消 | `DELETE /api/v1/reservations/:id/cancel`（公開） | → `cancelled`，釋放容量 |
+
+公開訂位需要該時段已有 slot 列；店員代訂沒有 slot 列就不限容量（目前沒有畫面能建立 slot），
+但已關閉或額滿的 slot 照樣拒絕。後台訂位列表對 `confirmed` 提供「未到」（role 0/1/4），對 `seated` 提供「完成」。
 
 ## 4. 預約服務流程
 
@@ -87,6 +95,10 @@ waiting ──→ called ──→ confirmed ──→ seated
 | 兩位店員同時叫同一張票 | `WHERE status = 'waiting'` 落空 → 「狀態已被其他操作更新」 | — | 🟠 P1 |
 | 顧客超過 5 分鐘才按確認 | 先轉 `expired`，再回「叫號已超時，請重新排隊」 | — | 🟡 P2 |
 | 對終態票再操作 | 409 `INVALID_STATUS_TRANSITION` | `INVALID_STATUS_TRANSITION` | 🟡 P2 |
+| 叫下一組時沒有任何空桌容得下 | `call-next` 回 409，`details.partySize` 指出人數 | `NO_TABLE_AVAILABLE` | 🟡 P2 |
+| 訂位：時段沒有 slot 列（公開端點）／已關閉／額滿 | 409，不建立 | `SLOT_NOT_FOUND`／`SLOT_CLOSED`／`SLOT_FULL` | 🟡 P2 |
+| 訂位：分配不到桌位 | 409 | `NO_TABLE_AVAILABLE` | 🟡 P2 |
+| 訂位：時間已過 | 400 | `RESERVATION_TIME_PAST` | ⚪ P3 |
 | **訂位：對已 `completed` 的單再按確認** | **會成功**——`confirmReservation`/`markArrived`/`markSeated` 沒有狀態守衛，直接 UPDATE | — | 🟠 P1 |
 | 訂位取消／no-show 重放 | 受影響列數為 0 → 直接回現況，**不會重複釋放容量** | — | 🔴 P0（已防） |
 | 預約服務：時段額滿 | 條件式 UPDATE 落空 → 建立失敗 | — | 🟠 P1 |
