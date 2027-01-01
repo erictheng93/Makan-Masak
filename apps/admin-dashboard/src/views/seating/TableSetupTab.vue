@@ -956,7 +956,7 @@ const manageSeats = (table: TableViewModel) => {
 };
 
 const editTable = (table: TableViewModel) => {
-  editingTable.value = table;
+  editingTable.value = { ...table };
   tableForm.value = {
     ...table,
     qrMode: table.qrMode || "table",
@@ -1112,8 +1112,10 @@ const saveTable = async () => {
         name: trimmedName || null,
         capacity: tableForm.value.capacity,
         location: trimmedLocation || null,
-        isActive,
-        isOccupied,
+        ...(tableForm.value.status !== editingTable.value.status && {
+          isActive,
+          isOccupied,
+        }),
         qrMode: tableForm.value.qrMode,
         seatNumberingStyle: tableForm.value.seatConfig.numberingStyle,
       } as Record<string, unknown>;

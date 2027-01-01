@@ -302,6 +302,25 @@ describe("TableSetupTab", () => {
     expect(vm.tablePagination.total).toBe(101);
   });
 
+  it("leaves a new occupant and order alone when saving only a location", async () => {
+    const wrapper = await mountTab([buildTable({ id: 1, number: "T1" })]);
+    const vm = wrapper.vm as unknown as {
+      tables: Array<Record<string, unknown>>;
+      tableForm: { location: string };
+      editTable: (table: Record<string, unknown>) => void;
+      saveTable: () => Promise<void>;
+    };
+    vm.editTable(vm.tables[0]);
+    Object.assign(vm.tables[0], { status: "occupied", currentOrderId: 42 });
+    vm.tableForm.location = "2F";
+    await vm.saveTable();
+    const payload = vi.mocked(api.put).mock.calls[0][1];
+    expect(payload).toMatchObject({ location: "2F" });
+    expect(payload).not.toHaveProperty("isOccupied");
+    expect(payload).not.toHaveProperty("isActive");
+    expect(payload).not.toHaveProperty("currentOrderId");
+  });
+
   it("sends status fields on create/edit, allows clearing name and location, and updates total count", async () => {
     const wrapper = await mountTab([
       buildTable({ id: 1, number: "T1", name: "窗邊", location: "1F" }),
