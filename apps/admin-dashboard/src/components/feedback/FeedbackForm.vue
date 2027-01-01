@@ -5,7 +5,7 @@
     size="lg"
     form
     persistent
-    @close="$emit('cancel')"
+    @close="requestCancel"
     @submit="handleSubmit"
   >
     <div class="space-y-5">
@@ -104,7 +104,7 @@
     </div>
 
     <template #footer>
-      <button type="button" class="btn-secondary" @click="$emit('cancel')">
+      <button type="button" class="btn-secondary" @click="requestCancel">
         {{ t("common.cancel") }}
       </button>
       <button
@@ -131,6 +131,7 @@ import {
 } from "@lucide/vue";
 import AppDialog from "@makanmasak/shared/components/AppDialog.vue";
 import { useI18n } from "@/i18n";
+import { useDiscardGuard } from "@/components/menu/discardGuard";
 import { useFeedback, type FeedbackItem } from "@/composables/useFeedback";
 
 const emit = defineEmits<{
@@ -179,6 +180,13 @@ watch(
     }
   },
 );
+
+const confirmDiscard = useDiscardGuard();
+// Category and priority are one tap to pick again; typed text is not.
+async function requestCancel() {
+  const dirty = Boolean(form.subject.trim() || form.description.trim());
+  if (await confirmDiscard(dirty)) emit("cancel");
+}
 
 function selectPriority(value: string) {
   form.priority = value;

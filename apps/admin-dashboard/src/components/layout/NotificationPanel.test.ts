@@ -61,4 +61,21 @@ describe("NotificationPanel", () => {
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     expect(wrapper.emitted("close")).toHaveLength(1);
   });
+
+  it("closes on a press outside, but not inside or on the bell", () => {
+    const bell = document.createElement("button");
+    bell.setAttribute("data-notification-toggle", "");
+    document.body.append(bell);
+    const wrapper = mount(NotificationPanel, { attachTo: document.body });
+    const press = (el: Element) =>
+      el.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+
+    press(wrapper.element);
+    press(bell);
+    expect(wrapper.emitted("close")).toBeUndefined();
+    press(document.body);
+    expect(wrapper.emitted("close")).toHaveLength(1);
+    wrapper.unmount();
+    bell.remove();
+  });
 });

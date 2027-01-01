@@ -1,3 +1,4 @@
+import { markErrorHandled } from "@/utils/errorHandler";
 import { ref } from "vue";
 import { api } from "@/services/api";
 import { useToast } from "vue-toastification";
@@ -86,6 +87,7 @@ export function useFeedback() {
       toast.success(t("feedback.submitSuccess"));
       return res.data.data as FeedbackItem;
     } catch (err: unknown) {
+      markErrorHandled(err); // callers let it propagate
       toast.error(
         resolveUserFacingError(err, t, { fallbackKey: "feedback.submitError" })
           .message,
@@ -113,6 +115,7 @@ export function useFeedback() {
       }>("/feedback", { params: filters });
       return res.data;
     } catch (err: unknown) {
+      markErrorHandled(err); // callers let it propagate
       toast.error(
         resolveUserFacingError(err, t, { fallbackKey: "feedback.loadError" })
           .message,
@@ -129,6 +132,7 @@ export function useFeedback() {
       const res = await api.get(`/feedback/${id}`);
       return res.data.data as FeedbackItem;
     } catch (err: unknown) {
+      markErrorHandled(err); // callers let it propagate
       toast.error(
         resolveUserFacingError(err, t, { fallbackKey: "feedback.loadError" })
           .message,
@@ -145,6 +149,7 @@ export function useFeedback() {
       toast.success(t("feedback.statusUpdated"));
       return res.data.data as FeedbackItem;
     } catch (err: unknown) {
+      markErrorHandled(err); // callers let it propagate
       toast.error(
         resolveUserFacingError(err, t, { fallbackKey: "feedback.updateError" })
           .message,
@@ -166,6 +171,7 @@ export function useFeedback() {
       toast.success(t("feedback.replySuccess"));
       return res.data.data as FeedbackResponseItem;
     } catch (err: unknown) {
+      markErrorHandled(err); // callers let it propagate
       toast.error(
         resolveUserFacingError(err, t, { fallbackKey: "feedback.replyError" })
           .message,
@@ -186,6 +192,7 @@ export function useFeedback() {
       );
       return res.data.data as FeedbackResponseItem;
     } catch (err: unknown) {
+      markErrorHandled(err); // callers let it propagate
       toast.error(
         resolveUserFacingError(err, t, { fallbackKey: "feedback.updateError" })
           .message,
@@ -199,6 +206,7 @@ export function useFeedback() {
       await api.delete(`/feedback/${feedbackId}/responses/${responseId}`);
       toast.success(t("feedback.replyDeleted"));
     } catch (err: unknown) {
+      markErrorHandled(err); // callers let it propagate
       toast.error(
         resolveUserFacingError(err, t, { fallbackKey: "feedback.updateError" })
           .message,
@@ -213,6 +221,7 @@ export function useFeedback() {
       toast.success(t("feedback.editSuccess"));
       return res.data.data as FeedbackItem;
     } catch (err: unknown) {
+      markErrorHandled(err); // callers let it propagate
       toast.error(
         resolveUserFacingError(err, t, { fallbackKey: "feedback.updateError" })
           .message,
@@ -226,6 +235,7 @@ export function useFeedback() {
       await api.delete(`/feedback/${id}`);
       toast.success(t("feedback.deleteSuccess"));
     } catch (err: unknown) {
+      markErrorHandled(err); // callers let it propagate
       toast.error(
         resolveUserFacingError(err, t, { fallbackKey: "feedback.updateError" })
           .message,
@@ -239,6 +249,7 @@ export function useFeedback() {
       const res = await api.get("/feedback/stats");
       return res.data.data as FeedbackStats;
     } catch (err: unknown) {
+      markErrorHandled(err); // callers let it propagate
       toast.error(
         resolveUserFacingError(err, t, { fallbackKey: "feedback.loadError" })
           .message,

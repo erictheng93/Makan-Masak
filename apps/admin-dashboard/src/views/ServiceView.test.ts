@@ -14,7 +14,7 @@ import {
 
 const authState = vi.hoisted(() => ({
   restaurantId: "restaurant-1",
-  user: { id: 3, username: "service-crew" },
+  user: { id: 3, username: "service-crew", role: 3 },
 }));
 
 const toastError = vi.hoisted(() => vi.fn());
@@ -65,7 +65,7 @@ describe("ServiceView", () => {
     vi.clearAllMocks();
     sessionStorage.clear();
     authState.restaurantId = "restaurant-1";
-    authState.user = { id: 3, username: "service-crew" };
+    authState.user = { id: 3, username: "service-crew", role: 3 };
     deliveryClaimed = false;
     // api.get takes `paramsOrConfig?: unknown`; optional-chaining it narrows to
     // `{}`, which has no `status`. Cast to the shape ServiceView actually sends.
@@ -289,7 +289,7 @@ describe("ServiceView", () => {
     await startDeliveryOn(first);
     first.unmount();
 
-    authState.user = { id: 4, username: "other-service-crew" };
+    authState.user = { id: 4, username: "other-service-crew", role: 3 };
     const otherCrew = mount(ServiceView);
     await flushPromises();
 
@@ -576,6 +576,19 @@ describe("ServiceView", () => {
     expect(wrapper.text()).toContain("serviceView.confirmDelivery");
     expect(delivered()).toBe("0");
     expect(toastError).toHaveBeenCalledWith("serviceView.actionFailed");
+    wrapper.unmount();
+  });
+
+  it("offers an owner no delivery buttons the API would refuse", async () => {
+    authState.user = { id: 1, username: "owner", role: 1 };
+    const wrapper = mount(ServiceView);
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("ORD-1");
+    expect(wrapper.text()).not.toContain("serviceView.startDelivery");
+    expect(wrapper.find('[data-testid="delivery-role-hint"]').exists()).toBe(
+      true,
+    );
     wrapper.unmount();
   });
 });

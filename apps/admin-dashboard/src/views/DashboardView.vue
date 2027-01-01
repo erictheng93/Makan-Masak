@@ -60,7 +60,9 @@
             id="dashboardview-revenueChartPeriod"
             v-model="revenueChartPeriod"
             :aria-label="t('ui.revenuePeriod')"
-            @change="updateRevenueChart"
+            :disabled="switchingChart === 'revenue'"
+            :aria-busy="switchingChart === 'revenue'"
+            @change="switchPeriod('revenue', updateRevenueChart)"
           >
             <option value="daily">{{ t("dashboard.today") }}</option>
             <option value="weekly">{{ t("dashboard.thisWeek") }}</option>
@@ -93,7 +95,9 @@
             id="dashboardview-ordersChartPeriod"
             v-model="ordersChartPeriod"
             :aria-label="t('ui.orderPeriod')"
-            @change="updateOrdersChart"
+            :disabled="switchingChart === 'orders'"
+            :aria-busy="switchingChart === 'orders'"
+            @change="switchPeriod('orders', updateOrdersChart)"
           >
             <option value="daily">{{ t("dashboard.today") }}</option>
             <option value="weekly">{{ t("dashboard.thisWeek") }}</option>
@@ -235,6 +239,18 @@ const revenueChartPeriod = ref<DashboardChartPeriod>("daily");
 const ordersChartPeriod = ref<DashboardChartPeriod>("daily");
 
 const isLoading = computed(() => dashboardStore.isLoading || waiting.value);
+const switchingChart = ref<"revenue" | "orders" | null>(null);
+const switchPeriod = async (
+  chart: "revenue" | "orders",
+  update: () => Promise<void>,
+) => {
+  switchingChart.value = chart;
+  try {
+    await update();
+  } finally {
+    switchingChart.value = null;
+  }
+};
 const canAccessAdminFeatures = computed(() => authStore.canAccessAdminFeatures);
 
 const getChartDate = (point: ChartData) => point.date ?? point.label;
@@ -315,7 +331,10 @@ const quickLinks = computed(() => [
   { to: "/dashboard/employees", label: t("dashboard.manageStaff") },
   { to: "/dashboard/pos", label: t("dashboard.posSystem") },
   { to: "/dashboard/group-orders", label: t("dashboard.groupOrders") },
-  { to: "/dashboard/seating", label: t("dashboard.waitingManagement") },
+  {
+    to: "/dashboard/seating/waiting-list",
+    label: t("dashboard.waitingManagement"),
+  },
   { to: "/dashboard/analytics", label: t("dashboard.detailedAnalysis") },
 ]);
 

@@ -163,6 +163,8 @@
     >
       <FeedbackDetail
         v-if="selectedFeedback"
+        ref="detail"
+        :loading="loadingId === selectedFeedback.id"
         :feedback="selectedFeedback"
         :status-busy="isPending(selectedFeedback.id)"
         @status-change="changeStatus"
@@ -189,6 +191,7 @@ import { useAuthStore } from "@/stores/auth";
 import { UserRole } from "@/types";
 import { useFeedback } from "@/composables/useFeedback";
 import { useRowWrites } from "@/composables/useRowWrites";
+import { useDiscardGuard } from "@/components/menu/discardGuard";
 import FeedbackForm from "@/components/feedback/FeedbackForm.vue";
 import FeedbackDetail from "@/components/feedback/FeedbackDetail.vue";
 import FeedbackStats from "@/components/feedback/FeedbackStats.vue";
@@ -327,11 +330,26 @@ async function showDetail(id: number) {
   if (request === detailRequest) selectedFeedback.value = fresh;
 }
 
-function openDetail(item: FeedbackItem) {
-  return showDetail(item.id);
+/** The ticket on screen from its list row, still waiting for the replies. */
+const loadingId = ref<number | null>(null);
+
+async function openDetail(item: FeedbackItem) {
+  selectedFeedback.value = item;
+  loadingId.value = item.id;
+  try {
+    await showDetail(item.id);
+  } catch {
+    // useFeedback has already said why; nothing was typed into a skeleton.
+    if (selectedFeedback.value?.id === item.id) selectedFeedback.value = null;
+  }
+  if (loadingId.value === item.id) loadingId.value = null;
 }
 
-function closeDetail() {
+const detail = ref<InstanceType<typeof FeedbackDetail>>();
+const confirmDiscard = useDiscardGuard();
+
+async function closeDetail() {
+  if (!(await confirmDiscard(Boolean(detail.value?.isDirty)))) return;
   detailRequest++;
   selectedFeedback.value = null;
 }

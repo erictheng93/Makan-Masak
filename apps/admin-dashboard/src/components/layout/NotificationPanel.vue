@@ -1,5 +1,6 @@
 <template>
   <section
+    ref="panel"
     class="ui-menu fixed right-2 top-16 z-40 w-80 max-w-[calc(100vw-1rem)]"
     :aria-label="t('notification.title')"
   >
@@ -76,7 +77,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { Volume2, VolumeX, X } from "@lucide/vue";
 import { useI18n } from "@/i18n";
@@ -117,6 +118,21 @@ const formatTime = (createdAt: Date) => {
 const closeOnEscape = (event: KeyboardEvent) => {
   if (event.key === "Escape") emit("close");
 };
-onMounted(() => window.addEventListener("keydown", closeOnEscape));
-onBeforeUnmount(() => window.removeEventListener("keydown", closeOnEscape));
+const panel = ref<HTMLElement>();
+// pointerdown, so the click that opened the panel cannot also close it. The
+// bell is left alone: its own click toggles.
+const closeOnOutside = (event: Event) => {
+  const target = event.target as Element;
+  if (panel.value?.contains(target)) return;
+  if (target.closest?.("[data-notification-toggle]")) return;
+  emit("close");
+};
+onMounted(() => {
+  window.addEventListener("keydown", closeOnEscape);
+  document.addEventListener("pointerdown", closeOnOutside);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener("keydown", closeOnEscape);
+  document.removeEventListener("pointerdown", closeOnOutside);
+});
 </script>

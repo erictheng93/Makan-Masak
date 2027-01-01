@@ -36,6 +36,15 @@
     </div>
 
     <div class="ui-panel space-y-5 p-4 sm:p-6">
+      <p
+        v-if="sessionExpired"
+        role="status"
+        data-testid="login-session-expired"
+        class="text-sm text-ios-orange"
+      >
+        {{ t("auth.sessionExpired") }}
+      </p>
+
       <!-- A kitchen account signed in here: send them to their own app. -->
       <div v-if="showChefRedirect" class="space-y-2 text-sm" role="status">
         <p class="font-semibold">{{ t("auth.chefTitle") }}</p>
@@ -212,6 +221,9 @@ const authStore = useAuthStore();
 const postLoginTarget = () =>
   readLoginRedirect(route.query[LOGIN_REDIRECT_QUERY]) ??
   authStore.getDefaultRoute();
+
+// Set by the API client when it sends a lapsed session here (services/api.ts).
+const sessionExpired = route.query.reason === "expired";
 
 // /s/:slug is "shop mode"; on plain /login a remembered slug plays the same role.
 const isShopRoute = route.name === "ShopLogin";

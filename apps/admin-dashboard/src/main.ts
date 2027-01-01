@@ -13,7 +13,7 @@ import { initTheme } from "@makanmasak/shared/composables/useTheme";
 import { resolveApiBase } from "@/services/api";
 import { getAuthToken } from "@/utils/authTokenProvider";
 import { noteToast } from "@/utils/errorHandler";
-import Toast from "vue-toastification";
+import Toast, { type PluginOptions } from "vue-toastification";
 import { skipRepeatedToast } from "@makanmasak/shared/utils/toast";
 import "vue-toastification/dist/index.css";
 import "./assets/css/main.css";
@@ -38,11 +38,12 @@ async function bootstrap() {
 
   app.use(pinia);
   app.use(Toast, {
-    filterBeforeCreate: (toast, toasts) => {
+    filterBeforeCreate: ((toast, toasts) => {
       noteToast(toast);
       return skipRepeatedToast(toast, toasts);
-    },
-    position: "top-right",
+    }) satisfies PluginOptions["filterBeforeCreate"],
+    // Centred: at the right it covered the action buttons of the top rows.
+    position: "top-center",
     timeout: 3000,
     closeOnClick: true,
     pauseOnFocusLoss: true,

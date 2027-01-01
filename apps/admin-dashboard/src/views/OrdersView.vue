@@ -106,7 +106,11 @@
       <!-- 手機與平板：一張訂單一格 -->
       <ul
         v-else-if="isCompact"
+        data-testid="admin-orders-list"
         class="divide-y divide-ios-separator border-t border-ios-separator"
+        :class="switching && 'opacity-50'"
+        :aria-busy="switching"
+        :inert="switching || undefined"
       >
         <li v-for="order in filteredOrders" :key="order.id" class="p-4">
           <div class="flex items-center justify-between gap-3">
@@ -120,6 +124,9 @@
             </button>
             <span :class="orderStatusBadge(order.status)">
               {{ getStatusText(order.status) }}
+            </span>
+            <span v-if="isPartiallyRefunded(order)" class="badge badge-warning">
+              {{ t("orders.partiallyRefunded") }}
             </span>
           </div>
           <div class="flex items-baseline justify-between gap-3 text-sm">
@@ -187,7 +194,14 @@
         </li>
       </ul>
 
-      <div v-else class="ui-table-scroll">
+      <div
+        v-else
+        data-testid="admin-orders-list"
+        class="ui-table-scroll"
+        :class="switching && 'opacity-50'"
+        :aria-busy="switching"
+        :inert="switching || undefined"
+      >
         <table>
           <thead>
             <tr>
@@ -229,6 +243,12 @@
               <td>
                 <span :class="orderStatusBadge(order.status)">
                   {{ getStatusText(order.status) }}
+                </span>
+                <span
+                  v-if="isPartiallyRefunded(order)"
+                  class="badge badge-warning ms-1"
+                >
+                  {{ t("orders.partiallyRefunded") }}
                 </span>
               </td>
               <td class="text-end font-medium">
@@ -319,6 +339,12 @@
             <dd class="mt-1">
               <span :class="orderStatusBadge(selectedOrder.status)">
                 {{ getStatusText(selectedOrder.status) }}
+              </span>
+              <span
+                v-if="isPartiallyRefunded(selectedOrder)"
+                class="badge badge-warning ms-1"
+              >
+                {{ t("orders.partiallyRefunded") }}
               </span>
             </dd>
           </div>
@@ -678,18 +704,27 @@ const refreshOrderStats = async () => {
 };
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
+/** A filter or page change is loading: the rows on screen are the old ones. */
+const switching = ref(false);
+let latestSwitch = 0;
 const goToPage = async (page: number) => {
   clearTimeout(searchTimer);
-  await orderStore.fetchOrders({
-    page,
-    limit: orderStore.pagination.limit,
-    status: statusFilter.value
-      ? [statusFilter.value as OrderStatus]
-      : undefined,
-    fulfillmentType: selectedFulfillmentType(),
-    orderSource: sourceFilter.value || undefined,
-    search: searchQuery.value.trim() || undefined,
-  });
+  const request = ++latestSwitch;
+  switching.value = true;
+  try {
+    await orderStore.fetchOrders({
+      page,
+      limit: orderStore.pagination.limit,
+      status: statusFilter.value
+        ? [statusFilter.value as OrderStatus]
+        : undefined,
+      fulfillmentType: selectedFulfillmentType(),
+      orderSource: sourceFilter.value || undefined,
+      search: searchQuery.value.trim() || undefined,
+    });
+  } finally {
+    if (request === latestSwitch) switching.value = false;
+  }
 };
 
 const refreshOrders = () => Promise.all([goToPage(1), refreshOrderStats()]);
@@ -704,11 +739,17 @@ const canRefund = (order: Order) => {
   const role = authStore.user?.role;
   return (
     order.status === "paid" &&
+    // The endpoint refunds the whole payment, which a part refund rules out.
+    !isPartiallyRefunded(order) &&
     Boolean(order.paymentTransactionId) &&
     role !== undefined &&
     REFUND_ROLES.includes(role)
   );
 };
+
+const isPartiallyRefunded = (order: Order) =>
+  order.status !== "refunded" &&
+  (order.paymentStatus === "partial_refunded" || (order.refundAmount ?? 0) > 0);
 
 const refundOrder = (order: Order) =>
   rowActions.run(order.id, async () => {
@@ -832,6 +873,12 @@ const cancelOrder = (order: Order) =>
     try {
       if (!(await orderStore.cancelOrder(order.id))) {
         toast.error(orderStore.error || t("orderStore.cancelFailed"));
+      } else {
+        toast.success(
+          t("orders.cancelledNotice", { number: getOrderNumber(order) }),
+        );
+        // With the socket up, the cancel event triggers the one refetch.
+        if (isLive()) return;
       }
       await refetchOrdersAndStats();
     } finally {

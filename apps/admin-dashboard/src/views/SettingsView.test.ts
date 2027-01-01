@@ -18,11 +18,11 @@ vi.mock("@/i18n", () => ({
   }),
 }));
 
-const toastSuccess = vi.fn();
+const toastSuccess = vi.hoisted(() => vi.fn());
 const confirmModal = vi.hoisted(() => vi.fn(async () => true));
 const routerReplace = vi.hoisted(() => vi.fn());
 const leaveGuards = vi.hoisted(() => [] as Array<() => unknown>);
-const toastError = vi.fn();
+const toastError = vi.hoisted(() => vi.fn());
 
 vi.mock("vue-toastification", () => ({
   useToast: () => ({
@@ -461,20 +461,15 @@ describe("SettingsView guest ordering availability", () => {
       "/restaurants/restaurant-1",
       expect.objectContaining({
         isAvailable: true,
-        supportsTakeaway: true,
-        supportsDelivery: false,
-        settings: expect.objectContaining({
-          allowGuestOrders: true,
-          currency: "MYR",
-          enableDineIn: true,
-          enableTakeaway: true,
-          enableDelivery: false,
-          deliveryFee: 0,
-          estimatedPrepTimeMin: 15,
-          estimatedPrepTimeMax: 20,
-        }),
+        settings: expect.objectContaining({ allowGuestOrders: true }),
       }),
     );
+    // Untouched, so a change made elsewhere meanwhile is not written over.
+    const body = vi.mocked(api.put).mock.calls[0][1] as {
+      settings: Record<string, unknown>;
+    };
+    expect(body).not.toHaveProperty("supportsTakeaway");
+    expect(body.settings).not.toHaveProperty("currency");
   });
 
   it("lets an owner replace city and district and rejects an empty district", async () => {
@@ -509,7 +504,7 @@ describe("SettingsView guest ordering availability", () => {
   // the payload carried three sources out of the reactive tree's thirty-odd
   // leaves and the rest were dropped between the form and the request, with a
   // success toast either way (#309).
-  it("sends the fields the form edits, not just the three it used to", async () => {
+  it("sends what changed and the keys the server does not hold yet", async () => {
     const wrapper = await mountSettings();
 
     await editAndSave(wrapper);
@@ -521,11 +516,9 @@ describe("SettingsView guest ordering availability", () => {
       settings: Record<string, unknown>;
     };
 
-    // Loaded from the API and echoed back rather than dropped.
-    expect(body.name).toBe("雞排攤");
-
-    // A column of its own since #329, alongside name and the rest.
-    expect(body.timezone).toEqual(expect.any(String));
+    // Columns nobody touched stay out of the request.
+    expect(body).not.toHaveProperty("name");
+    expect(body).not.toHaveProperty("timezone");
 
     // Declared by restaurantSettingsSchema and read by the server.
     expect(body.settings).toMatchObject({
@@ -639,7 +632,12 @@ describe("SettingsView guest ordering availability", () => {
         settings: { currency: "VND" },
       });
       const wrapper = await mountSettings();
-      expect(await saveAndReadCurrency(wrapper)).toBe("VND");
+      // Already stored, so not resent over whatever is there now.
+      expect(await saveAndReadCurrency(wrapper)).toBeUndefined();
+      expect(
+        wrapper.get<HTMLSelectElement>('[data-testid="settings-currency"]')
+          .element.value,
+      ).toBe("VND");
     });
 
     it("offers VND alongside TWD and MYR", async () => {
@@ -1135,6 +1133,123 @@ describe("SettingsView saving and navigation", () => {
     confirmModal.mockResolvedValueOnce(false);
     expect(await leave()).toContain(false);
     expect(confirmModal).toHaveBeenCalledOnce();
+  });
+
+  it("resets console preferences only, never identity or money", async () => {
+    vi.mocked(api.get).mockImplementation(async (url: string) =>
+      apiGetResponse(
+        url === "/restaurants/restaurant-1"
+          ? {
+              name: "Vendor",
+              district: "Datong",
+              timezone: "Asia/Ho_Chi_Minh",
+              settings: {
+                currency: "VND",
+                taxRate: 0.05,
+                adminConsole: { tables: { prefix: "Z" } },
+              },
+            }
+          : {},
+      ),
+    );
+    const wrapper = await mountSettings();
+    await wrapper.get('[data-testid="settings-reset"]').trigger("click");
+    await flushPromises();
+    await save(wrapper).trigger("click");
+    await flushPromises();
+
+    const body = vi.mocked(api.put).mock.calls[0][1] as {
+      settings: { adminConsole: { tables: { prefix: string } } };
+    };
+    expect(body).not.toHaveProperty("name");
+    expect(body).not.toHaveProperty("timezone");
+    expect(body.settings).not.toHaveProperty("currency");
+    expect(body.settings.adminConsole.tables.prefix).toBe("T");
+    expect(
+      wrapper.get<HTMLInputElement>('[data-testid="settings-tax-rate"]').element
+        .value,
+    ).toBe("5");
+  });
+
+  it("sends no request when nothing would change", async () => {
+    const wrapper = await mountSettings();
+    const tax = wrapper.get('[data-testid="settings-tax-rate"]');
+    await tax.setValue(5);
+    await save(wrapper).trigger("click");
+    await flushPromises();
+    vi.mocked(api.put).mockClear();
+
+    // The amount behind a switched-off minimum spend is never sent.
+    await wrapper.get('[data-testid="settings-min-order-amount"]').setValue(80);
+    await save(wrapper).trigger("click");
+    await flushPromises();
+
+    expect(api.put).not.toHaveBeenCalled();
+    expect(toastSuccess).toHaveBeenLastCalledWith("settings.savedSuccess");
+  });
+
+  it("stops an out-of-range number at the field", async () => {
+    const wrapper = await mountSettings();
+    await wrapper.get('[data-testid="settings-tax-rate"]').setValue(500);
+    await save(wrapper).trigger("click");
+    await flushPromises();
+
+    expect(api.put).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("settings.validation.percent");
+  });
+
+  it("shows a server field error and opens the tab that holds it", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(api.put).mockRejectedValueOnce({
+      response: {
+        data: {
+          error: { details: [{ field: "phone", message: "Bad phone" }] },
+        },
+      },
+    });
+    const wrapper = await mountSettings();
+    await wrapper.get('[data-testid="settings-tax-rate"]').setValue(5);
+    await save(wrapper).trigger("click");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Bad phone");
+    expect(routerReplace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: expect.objectContaining({ tab: "general" }),
+      }),
+    );
+  });
+
+  it("warns before a reload or a leave would lose typed settings", async () => {
+    vi.mocked(useAuthStore).mockReturnValue({
+      restaurantId: "restaurant-1",
+      user: { role: 1 },
+    } as unknown as ReturnType<typeof useAuthStore>);
+    // Earlier tests leave their views mounted, so ask only this one's listener.
+    const added = vi.spyOn(window, "addEventListener");
+    const removed = vi.spyOn(window, "removeEventListener");
+    const wrapper = await mountSettings();
+    const handler = added.mock.calls.find(
+      ([type]) => type === "beforeunload",
+    )![1] as (event: Event) => void;
+    const unload = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      handler(event);
+      return event.defaultPrevented;
+    };
+    expect(unload()).toBe(false);
+
+    await wrapper
+      .get('[data-testid="staff-login-card"] input')
+      .setValue("new-code");
+    expect(unload()).toBe(true);
+
+    leaveGuards.at(-1)?.();
+    expect(confirmModal).toHaveBeenCalledOnce();
+    wrapper.unmount();
+    expect(removed).toHaveBeenCalledWith("beforeunload", handler);
+    added.mockRestore();
+    removed.mockRestore();
   });
 
   it("offers a retry instead of a form of defaults when loading fails", async () => {

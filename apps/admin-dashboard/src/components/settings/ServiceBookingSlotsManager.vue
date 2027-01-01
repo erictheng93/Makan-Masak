@@ -324,6 +324,8 @@ onMounted(() => {
   void loadData();
 });
 
+defineExpose({ loadData });
+
 async function loadData() {
   if (!props.restaurantId) return;
   isLoading.value = true;
@@ -332,8 +334,9 @@ async function loadData() {
     services.value = await restaurantServiceItemsService.list(
       props.restaurantId,
     );
-    if (!form.serviceItemId && bookableServices.value[0]) {
-      form.serviceItemId = bookableServices.value[0].id;
+    // The chosen item may be new to the list, or gone from it.
+    if (!bookableServices.value.some((s) => s.id === form.serviceItemId)) {
+      form.serviceItemId = bookableServices.value[0]?.id ?? 0;
     }
     await loadSlots();
   } catch (error) {

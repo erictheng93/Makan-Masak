@@ -122,4 +122,15 @@ describe("FeedbackDetail", () => {
     expect(actions[action]).toHaveBeenCalledOnce();
     expect(actions[action]).toHaveBeenCalledWith(...args);
   });
+
+  it("counts an unsent reply as unsaved", async () => {
+    const wrapper = mount(FeedbackDetail, {
+      props: { feedback: baseFeedback },
+    });
+    const dirty = () => (wrapper.vm as unknown as { isDirty: boolean }).isDirty;
+    expect(dirty()).toBe(false);
+
+    await wrapper.get("textarea").setValue("Still broken");
+    expect(dirty()).toBe(true);
+  });
 });

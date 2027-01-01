@@ -148,7 +148,7 @@
       size="lg"
       form
       persistent
-      @close="closeForm"
+      @close="requestCloseForm"
       @submit="saveService"
     >
       <div class="space-y-4">
@@ -329,7 +329,7 @@
         </p>
       </div>
       <template #footer>
-        <button type="button" class="btn-secondary" @click="closeForm">
+        <button type="button" class="btn-secondary" @click="requestCloseForm">
           {{ t("common.cancel") }}
         </button>
         <button
@@ -445,6 +445,7 @@ import { restaurantServiceItemsService } from "@/services/restaurantServiceItems
 import { useI18n } from "@/i18n";
 import { useCurrency } from "@/composables/useCurrency";
 import { useRowWrites } from "@/composables/useRowWrites";
+import { useDiscardGuard } from "@/components/menu/discardGuard";
 import {
   buildRestaurantServiceItemImportTemplate,
   parseRestaurantServiceItemImport,
@@ -458,6 +459,9 @@ const props = defineProps<{
   marketGapAreaCity?: string;
   marketGapAreaDistrict?: string;
 }>();
+
+/** The booking slots below keep their own copy of this list. */
+const emit = defineEmits<{ changed: [] }>();
 
 const router = useRouter();
 const toast = useToast();
@@ -562,8 +566,16 @@ function resetForm() {
   editingServiceId.value = null;
 }
 
+const formState = () => JSON.stringify([form, tagsText.value]);
+let openedState = "";
+const confirmDiscard = useDiscardGuard();
+async function requestCloseForm() {
+  if (await confirmDiscard(formState() !== openedState)) closeForm();
+}
+
 function openCreate() {
   resetForm();
+  openedState = formState();
   error.value = null;
   showForm.value = true;
 }
@@ -637,6 +649,7 @@ async function saveService() {
       hasCompletedMarketServiceGap.value = true;
     }
     closeForm();
+    emit("changed");
     toast.success(t("settings.savedSuccess"));
     await loadServices();
   } catch (saveError) {
@@ -686,6 +699,7 @@ async function importServices() {
   } finally {
     isImportingServices.value = false;
   }
+  emit("changed");
   await loadServices();
 }
 
@@ -734,6 +748,7 @@ function editService(service: RestaurantServiceItem) {
   form.isActive = service.isActive;
   form.isPublic = service.isPublic;
   tagsText.value = service.tags?.join(", ") ?? "";
+  openedState = formState();
 }
 
 async function deleteService(service: RestaurantServiceItem) {
@@ -754,6 +769,7 @@ async function deleteService(service: RestaurantServiceItem) {
         restaurantServiceItemsService.remove(restaurantId, service.id),
       );
       services.value = services.value.filter((item) => item.id !== service.id);
+      emit("changed");
       toast.success(t("settings.serviceItems.deleted"));
     } catch (deleteError) {
       error.value = resolveUserFacingError(deleteError, t, {

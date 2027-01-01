@@ -55,7 +55,18 @@ import { useRestaurantCurrency } from "@/composables/useRestaurantCurrency";
 
 const MOBILE_BREAKPOINT = 1024;
 const isMobile = ref(false);
-const isSidebarCollapsed = ref(false);
+const SIDEBAR_COLLAPSED_KEY = "admin_nav_collapsed";
+
+/** The desktop choice; phones always start with the drawer closed. */
+function savedCollapsed() {
+  try {
+    return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+const isSidebarCollapsed = ref(savedCollapsed());
 const showNotifications = ref(false);
 
 const { connect, disconnect } = useRealtimeConnection();
@@ -67,11 +78,37 @@ function checkMobile() {
   isMobile.value = window.innerWidth < MOBILE_BREAKPOINT;
   if (isMobile.value && !wasMobile) {
     isSidebarCollapsed.value = true;
+  } else if (!isMobile.value && wasMobile) {
+    isSidebarCollapsed.value = savedCollapsed();
   }
 }
 
+/** What opened the drawer, to hand the focus back to. */
+let drawerOpener: HTMLElement | null = null;
+
 const toggleSidebar = () => {
   isSidebarCollapsed.value = !isSidebarCollapsed.value;
+  if (isMobile.value) {
+    if (!isSidebarCollapsed.value) {
+      drawerOpener = document.activeElement as HTMLElement | null;
+    }
+    return;
+  }
+  try {
+    localStorage.setItem(
+      SIDEBAR_COLLAPSED_KEY,
+      isSidebarCollapsed.value ? "1" : "0",
+    );
+  } catch {
+    // Storage can be blocked; the choice then lasts until the page reloads.
+  }
+};
+
+const closeDrawerOnEscape = (event: KeyboardEvent) => {
+  if (event.key !== "Escape" || event.defaultPrevented) return;
+  if (!isMobile.value || isSidebarCollapsed.value) return;
+  isSidebarCollapsed.value = true;
+  drawerOpener?.focus();
 };
 
 const onSidebarNavigate = () => {
@@ -83,6 +120,7 @@ const onSidebarNavigate = () => {
 onMounted(() => {
   checkMobile();
   window.addEventListener("resize", checkMobile);
+  window.addEventListener("keydown", closeDrawerOnEscape);
 });
 
 // Reactively connect/disconnect realtime WebSocket based on restaurant context
@@ -97,6 +135,7 @@ watch(
 
 onUnmounted(() => {
   window.removeEventListener("resize", checkMobile);
+  window.removeEventListener("keydown", closeDrawerOnEscape);
   disconnect();
 });
 </script>

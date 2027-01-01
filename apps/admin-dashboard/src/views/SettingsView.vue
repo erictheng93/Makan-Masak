@@ -1,5 +1,5 @@
 <template>
-  <div class="ui-page">
+  <div ref="root" class="ui-page">
     <header class="ui-page-heading">
       <div>
         <h1>{{ t("settings.title") }}</h1>
@@ -71,7 +71,11 @@
                     data-testid="settings-restaurant-name"
                     type="text"
                     class="w-full"
+                    :aria-invalid="!!fieldErrors['name']"
                   />
+                  <p v-if="fieldErrors['name']" class="ui-field-error">
+                    {{ fieldErrors["name"] }}
+                  </p>
                 </div>
                 <div>
                   <label class="label" for="settings-phone">
@@ -82,7 +86,11 @@
                     v-model="settings.restaurant.phone"
                     type="tel"
                     class="w-full"
+                    :aria-invalid="!!fieldErrors['phone']"
                   />
+                  <p v-if="fieldErrors['phone']" class="ui-field-error">
+                    {{ fieldErrors["phone"] }}
+                  </p>
                 </div>
               </div>
               <div>
@@ -97,7 +105,11 @@
                     t('settings.general.restaurantAddressPlaceholder')
                   "
                   class="w-full"
+                  :aria-invalid="!!fieldErrors['address']"
                 />
+                <p v-if="fieldErrors['address']" class="ui-field-error">
+                  {{ fieldErrors["address"] }}
+                </p>
                 <p
                   v-if="hasTemporaryAddress"
                   class="mt-1 text-xs text-ios-orange"
@@ -118,7 +130,11 @@
                     maxlength="50"
                     :placeholder="t('settings.general.cityPlaceholder')"
                     class="w-full"
+                    :aria-invalid="!!fieldErrors['city']"
                   />
+                  <p v-if="fieldErrors['city']" class="ui-field-error">
+                    {{ fieldErrors["city"] }}
+                  </p>
                 </div>
                 <div>
                   <label class="label" for="settings-district">
@@ -140,6 +156,9 @@
                     :placeholder="t('settings.general.districtPlaceholder')"
                     class="w-full"
                   />
+                  <p v-if="fieldErrors.district" class="ui-field-error">
+                    {{ fieldErrors.district }}
+                  </p>
                   <p
                     v-if="!settings.restaurant.district.trim()"
                     id="settings-district-error"
@@ -342,8 +361,15 @@
                       :step="formCurrencyStep"
                       class="w-32"
                       :placeholder="formCurrencyPlaceholder"
+                      :aria-invalid="!!fieldErrors['settings.minOrderAmount']"
                     />
                   </div>
+                  <p
+                    v-if="fieldErrors['settings.minOrderAmount']"
+                    class="ui-field-error"
+                  >
+                    {{ fieldErrors["settings.minOrderAmount"] }}
+                  </p>
                   <p class="mt-1 text-xs text-ios-secondary">
                     {{ t("settings.orders.minOrderHint") }}
                     {{ t("settings.orders.minOrderWarning") }}
@@ -364,9 +390,16 @@
                         max="100"
                         step="0.1"
                         class="w-28"
+                        :aria-invalid="!!fieldErrors['settings.taxRate']"
                       />
                       <span class="text-sm text-ios-secondary">%</span>
                     </div>
+                    <p
+                      v-if="fieldErrors['settings.taxRate']"
+                      class="ui-field-error"
+                    >
+                      {{ fieldErrors["settings.taxRate"] }}
+                    </p>
                     <p class="mt-1 text-xs text-ios-secondary">
                       {{ t("settings.orders.taxRateHint") }}
                     </p>
@@ -387,9 +420,18 @@
                         max="100"
                         step="0.1"
                         class="w-28"
+                        :aria-invalid="
+                          !!fieldErrors['settings.serviceChargeRate']
+                        "
                       />
                       <span class="text-sm text-ios-secondary">%</span>
                     </div>
+                    <p
+                      v-if="fieldErrors['settings.serviceChargeRate']"
+                      class="ui-field-error"
+                    >
+                      {{ fieldErrors["settings.serviceChargeRate"] }}
+                    </p>
                     <p class="mt-1 text-xs text-ios-secondary">
                       {{ t("settings.orders.serviceChargeHint") }}
                     </p>
@@ -464,8 +506,15 @@
                       :step="formCurrencyStep"
                       :placeholder="formCurrencyPlaceholder"
                       class="w-32"
+                      :aria-invalid="!!fieldErrors['settings.deliveryFee']"
                     />
                   </div>
+                  <p
+                    v-if="fieldErrors['settings.deliveryFee']"
+                    class="ui-field-error"
+                  >
+                    {{ fieldErrors["settings.deliveryFee"] }}
+                  </p>
                   <p class="mt-1 text-xs text-ios-secondary">
                     {{ t("settings.delivery.freeDeliveryHint") }}
                   </p>
@@ -486,6 +535,9 @@
                       max="120"
                       class="w-20"
                       :aria-label="t('settings.delivery.prepMin')"
+                      :aria-invalid="
+                        !!fieldErrors['settings.estimatedPrepTimeMin']
+                      "
                     />
                     <span class="text-sm text-ios-secondary">~</span>
                     <input
@@ -495,11 +547,26 @@
                       max="120"
                       class="w-20"
                       :aria-label="t('settings.delivery.prepMax')"
+                      :aria-invalid="
+                        !!fieldErrors['settings.estimatedPrepTimeMax']
+                      "
                     />
                     <span class="text-sm text-ios-secondary">
                       {{ t("settings.minutes") }}
                     </span>
                   </div>
+                  <p
+                    v-if="
+                      fieldErrors['settings.estimatedPrepTimeMin'] ||
+                      fieldErrors['settings.estimatedPrepTimeMax']
+                    "
+                    class="ui-field-error"
+                  >
+                    {{
+                      fieldErrors["settings.estimatedPrepTimeMin"] ||
+                      fieldErrors["settings.estimatedPrepTimeMax"]
+                    }}
+                  </p>
                 </div>
               </div>
             </section>
@@ -781,6 +848,7 @@
             authStore.restaurantId
           "
           v-show="activeTab === 'general'"
+          ref="staffLoginSection"
           :restaurant-id="authStore.restaurantId"
           :login-slug="staffLoginSlug"
           @saved="(slug) => (staffLoginSlug = slug)"
@@ -810,8 +878,10 @@
               :market-gap-slug="marketServiceGapSlug"
               :market-gap-area-city="marketServiceGapAreaCity"
               :market-gap-area-district="marketServiceGapAreaDistrict"
+              @changed="bookingSlots?.loadData()"
             />
             <ServiceBookingSlotsManager
+              ref="bookingSlots"
               :restaurant-id="authStore.restaurantId"
             />
           </div>
@@ -847,6 +917,7 @@ import {
   reactive,
   toRaw,
   onMounted,
+  onBeforeUnmount,
   watch,
 } from "vue";
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
@@ -872,10 +943,12 @@ import LoadError from "@makanmasak/shared/components/LoadError.vue";
 import { useAuthStore } from "@/stores/auth";
 import { api } from "@/services/api";
 import { setRestaurantCurrency } from "@/composables/useCurrency";
+import { parseApiError } from "@/composables/useAsyncAction";
 import type { CurrencyCode } from "@makanmasak/shared-types";
 import {
   getCurrencySymbol,
   getCurrencyConfig,
+  isCurrencyAlignedCents,
   normalizeCurrencyCode,
   DEFAULT_CURRENCY,
 } from "@makanmasak/utils";
@@ -971,6 +1044,7 @@ function openTab(id: string) {
   activeTab.value = id;
   router.replace({ query: { ...route.query, tab: id, section: undefined } });
 }
+const root = ref<HTMLElement>();
 const serviceItemsSection = ref<HTMLElement | null>(null);
 const isSavingSettings = ref(false);
 const isMarketServiceGapContext = computed(
@@ -991,6 +1065,8 @@ const marketServiceGapAreaDistrict = computed(() =>
 
 const contactSection = ref<InstanceType<typeof ContactProfileSettings>>();
 const shopSection = ref<InstanceType<typeof ShopQrSettings>>();
+const staffLoginSection = ref<InstanceType<typeof StaffLoginLinkCard>>();
+const bookingSlots = ref<InstanceType<typeof ServiceBookingSlotsManager>>();
 const contactCounts = ref({ channels: 0, activeFaqs: 0 });
 const shopQr = ref({ enabled: false, qrCode: "" });
 
@@ -1188,14 +1264,26 @@ const isDirty = computed(
   () => loadState.value === "ready" && formSnapshot() !== savedSnapshot.value,
 );
 
-onBeforeRouteLeave(() => {
-  // Signed out means the changes are already gone with the session.
-  const unsaved =
+// Signed out means the changes are already gone with the session.
+const hasUnsaved = () =>
+  Boolean(
     authStore.restaurantId &&
     (isDirty.value ||
       contactSection.value?.isDirty ||
-      shopSection.value?.isDirty);
-  if (!unsaved) return true;
+      shopSection.value?.isDirty ||
+      staffLoginSection.value?.isDirty),
+  );
+
+const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+  if (hasUnsaved()) event.preventDefault();
+};
+onMounted(() => window.addEventListener("beforeunload", warnBeforeUnload));
+onBeforeUnmount(() =>
+  window.removeEventListener("beforeunload", warnBeforeUnload),
+);
+
+onBeforeRouteLeave(() => {
+  if (!hasUnsaved()) return true;
   return confirmModal({
     type: "warning",
     title: t("settings.leave.title"),
@@ -1257,6 +1345,175 @@ const currentBusinessHours = ref<Record<
   { open: string; close: string; isOpen: boolean }
 > | null>(null);
 
+/** Everything the form would store; `businessHours` is added separately. */
+function buildPayload() {
+  return {
+    // Top-level restaurant columns.
+    name: settings.restaurant.name,
+    phone: settings.restaurant.phone,
+    address: settings.restaurant.address,
+    city: settings.restaurant.city,
+    district: settings.restaurant.district,
+    isAvailable: settings.orders.acceptGuestOrders,
+    supportsTakeaway: deliverySettings.enableTakeaway,
+    supportsDelivery: deliverySettings.enableDelivery,
+
+    // A column, not a `settings` key: this is where every business-day
+    // bucket reads its offset from, and one boundary in two places is how
+    // a report ends up disagreeing with the till (#329).
+    timezone: settings.restaurant.timezone,
+    settings: {
+      allowGuestOrders: settings.orders.acceptGuestOrders,
+      currency: settings.system.currency,
+      enableDineIn: deliverySettings.enableDineIn,
+      enableTakeaway: deliverySettings.enableTakeaway,
+      enableDelivery: deliverySettings.enableDelivery,
+      deliveryFee: deliverySettings.deliveryFee,
+      estimatedPrepTimeMin: deliverySettings.estimatedPrepTimeMin,
+      estimatedPrepTimeMax: deliverySettings.estimatedPrepTimeMax,
+
+      // Read by the server. restaurantSettingsSchema declares these, and
+      // OrderService.createOrder gates on minOrderAmount -- it is compared
+      // against a major-unit subtotal, so the figure entered here goes
+      // through unconverted.
+      //
+      // The toggle is not stored: 0 and "disabled" are the same thing to
+      // the gate (`minOrderAmount > 0`), so storing both invites them to
+      // disagree. It is derived back from the amount on load.
+      minOrderAmount: settings.orders.minimumOrderEnabled
+        ? settings.orders.minimumOrderAmount
+        : 0,
+      autoAcceptOrders: settings.orders.autoConfirm,
+
+      // Fractions, not percentages: OrderService computes tax as
+      // `subtotalCents * taxRate`, so 5% has to arrive as 0.05. Both rates
+      // were unreachable from this screen until now, which is why every
+      // order carried taxAmount 0 and serviceCharge 0 (#313).
+      taxRate: percentToRate(settings.orders.taxRatePercent),
+      serviceChargeRate: percentToRate(
+        settings.orders.serviceChargeRatePercent,
+      ),
+      serviceChargeOnTakeaway: settings.orders.serviceChargeOnTakeaway,
+      serviceChargeOnDelivery: settings.orders.serviceChargeOnDelivery,
+
+      // Console preferences with no server behaviour, kept under one key so
+      // the flat namespace above stays "settings the server acts on".
+      adminConsole: {
+        language: settings.system.language,
+        autoLogoutMinutes: settings.system.autoLogoutMinutes,
+        preparationTimeAlert: settings.orders.preparationTimeAlert,
+        defaultPreparationTime: settings.orders.defaultPreparationTime,
+        retentionDays: settings.orders.retentionDays,
+        tables: { ...settings.tables },
+        notifications: structuredClone(toRaw(settings.notifications)),
+        security: structuredClone(toRaw(settings.security)),
+      },
+    },
+  };
+}
+
+/** What the server holds, so a save sends only what differs from it. */
+let baseline: {
+  columns: Record<string, unknown>;
+  settings: Record<string, unknown>;
+} = { columns: {}, settings: {} };
+
+const differing = (
+  next: Record<string, unknown>,
+  saved: Record<string, unknown>,
+) =>
+  Object.fromEntries(
+    Object.entries(next).filter(
+      ([key, value]) => JSON.stringify(value) !== JSON.stringify(saved[key]),
+    ),
+  );
+
+// The server reads each of these as a column and as a settings key.
+const PAIRS = [
+  ["isAvailable", "allowGuestOrders"],
+  ["supportsTakeaway", "enableTakeaway"],
+  ["supportsDelivery", "enableDelivery"],
+] as const;
+
+function changesSince(next: ReturnType<typeof buildPayload>) {
+  const { settings: nextSettings, ...columns } = next;
+  const changedColumns = differing(columns, baseline.columns);
+  const changedSettings = differing(nextSettings, baseline.settings);
+  for (const [column, key] of PAIRS) {
+    if (column in changedColumns || key in changedSettings) {
+      changedColumns[column] = next[column];
+      changedSettings[key] = nextSettings[key];
+    }
+  }
+  const businessHours = buildBusinessHours();
+  return {
+    ...changedColumns,
+    ...(businessHours ? { businessHours } : {}),
+    ...(Object.keys(changedSettings).length
+      ? { settings: changedSettings }
+      : {}),
+  };
+}
+
+/** Keyed like the API's `details[].field`, whoever found the problem. */
+const fieldErrors = ref<Record<string, string>>({});
+
+/** The API schema's limits, checked only on what is about to be sent. */
+function validateNumbers(changed: Record<string, unknown>) {
+  const errors: Record<string, string> = {};
+  const currency =
+    normalizeCurrencyCode(settings.system.currency) ?? DEFAULT_CURRENCY;
+  const isNumber = (value: unknown): value is number =>
+    typeof value === "number" && Number.isFinite(value);
+  for (const key of ["minOrderAmount", "deliveryFee"]) {
+    if (!(key in changed)) continue;
+    const value = changed[key];
+    if (!isNumber(value) || value < 0) {
+      errors[`settings.${key}`] = t("settings.validation.nonNegative");
+    } else if (!isCurrencyAlignedCents(Math.round(value * 100), currency)) {
+      errors[`settings.${key}`] = t("settings.validation.currencyStep", {
+        step: formCurrencyStep.value,
+      });
+    }
+  }
+  for (const key of ["estimatedPrepTimeMin", "estimatedPrepTimeMax"]) {
+    if (!(key in changed)) continue;
+    const value = changed[key];
+    if (!isNumber(value) || !Number.isInteger(value) || value < 1) {
+      errors[`settings.${key}`] = t("settings.validation.positiveInteger");
+    }
+  }
+  // Checked on the typed percentage: percentToRate turns a negative into 0.
+  for (const [key, percent] of [
+    ["taxRate", settings.orders.taxRatePercent],
+    ["serviceChargeRate", settings.orders.serviceChargeRatePercent],
+  ] as const) {
+    const value: unknown = percent;
+    if (!isNumber(value) || value < 0 || value > 100) {
+      errors[`settings.${key}`] = t("settings.validation.percent");
+    }
+  }
+  return errors;
+}
+
+const ORDER_FIELDS =
+  /^(isAvailable|supports|settings\.(?!currency|adminConsole))/;
+
+/** Open the section holding the first bad field and put the cursor there. */
+async function showFieldErrors(errors: Record<string, string>) {
+  fieldErrors.value = errors;
+  const [first] = Object.keys(errors);
+  if (!first) return;
+  const tab = first.startsWith("settings.adminConsole")
+    ? "security"
+    : ORDER_FIELDS.test(first)
+      ? "orders"
+      : "general";
+  if (activeTab.value !== tab) openTab(tab);
+  await nextTick();
+  root.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+}
+
 const saveSettings = async () => {
   if (isSavingSettings.value) return;
   isSavingSettings.value = true;
@@ -1267,76 +1524,24 @@ const saveSettings = async () => {
     if (restaurantId) {
       if (!settings.restaurant.district.trim()) {
         toast.error(t("settings.general.districtRequired"));
+        if (activeTab.value !== "general") openTab("general");
         return;
       }
-      const businessHours = buildBusinessHours();
-      await api.put(`/restaurants/${restaurantId}`, {
-        // Top-level restaurant columns.
-        name: settings.restaurant.name,
-        phone: settings.restaurant.phone,
-        address: settings.restaurant.address,
-        city: settings.restaurant.city,
-        district: settings.restaurant.district,
-        ...(businessHours ? { businessHours } : {}),
-        isAvailable: settings.orders.acceptGuestOrders,
-        supportsTakeaway: deliverySettings.enableTakeaway,
-        supportsDelivery: deliverySettings.enableDelivery,
+      const next = buildPayload();
+      const changes = changesSince(next);
+      const invalid = validateNumbers(changes.settings ?? {});
+      await showFieldErrors(invalid);
+      if (Object.keys(invalid).length) return;
 
-        // A column, not a `settings` key: this is where every business-day
-        // bucket reads its offset from, and one boundary in two places is how
-        // a report ends up disagreeing with the till (#329).
-        timezone: settings.restaurant.timezone,
-        settings: {
-          allowGuestOrders: settings.orders.acceptGuestOrders,
-          currency: settings.system.currency,
-          enableDineIn: deliverySettings.enableDineIn,
-          enableTakeaway: deliverySettings.enableTakeaway,
-          enableDelivery: deliverySettings.enableDelivery,
-          deliveryFee: deliverySettings.deliveryFee,
-          estimatedPrepTimeMin: deliverySettings.estimatedPrepTimeMin,
-          estimatedPrepTimeMax: deliverySettings.estimatedPrepTimeMax,
-
-          // Read by the server. restaurantSettingsSchema declares these, and
-          // OrderService.createOrder gates on minOrderAmount -- it is compared
-          // against a major-unit subtotal, so the figure entered here goes
-          // through unconverted.
-          //
-          // The toggle is not stored: 0 and "disabled" are the same thing to
-          // the gate (`minOrderAmount > 0`), so storing both invites them to
-          // disagree. It is derived back from the amount on load.
-          minOrderAmount: settings.orders.minimumOrderEnabled
-            ? settings.orders.minimumOrderAmount
-            : 0,
-          autoAcceptOrders: settings.orders.autoConfirm,
-
-          // Fractions, not percentages: OrderService computes tax as
-          // `subtotalCents * taxRate`, so 5% has to arrive as 0.05. Both rates
-          // were unreachable from this screen until now, which is why every
-          // order carried taxAmount 0 and serviceCharge 0 (#313).
-          taxRate: percentToRate(settings.orders.taxRatePercent),
-          serviceChargeRate: percentToRate(
-            settings.orders.serviceChargeRatePercent,
-          ),
-          serviceChargeOnTakeaway: settings.orders.serviceChargeOnTakeaway,
-          serviceChargeOnDelivery: settings.orders.serviceChargeOnDelivery,
-
-          // Console preferences with no server behaviour, kept under one key so
-          // the flat namespace above stays "settings the server acts on".
-          adminConsole: {
-            language: settings.system.language,
-            autoLogoutMinutes: settings.system.autoLogoutMinutes,
-            preparationTimeAlert: settings.orders.preparationTimeAlert,
-            defaultPreparationTime: settings.orders.defaultPreparationTime,
-            retentionDays: settings.orders.retentionDays,
-            tables: { ...settings.tables },
-            notifications: structuredClone(toRaw(settings.notifications)),
-            security: structuredClone(toRaw(settings.security)),
-          },
-        },
-      });
-      setRestaurantCurrency(settings.system.currency as CurrencyCode);
-      loadedBusinessHours.openTime = settings.restaurant.openTime;
-      loadedBusinessHours.closeTime = settings.restaurant.closeTime;
+      const { openTime, closeTime } = settings.restaurant;
+      if (Object.keys(changes).length) {
+        await api.put(`/restaurants/${restaurantId}`, changes);
+      }
+      const { settings: nextSettings, ...columns } = next;
+      baseline = { columns, settings: nextSettings };
+      setRestaurantCurrency(nextSettings.currency as CurrencyCode);
+      loadedBusinessHours.openTime = openTime;
+      loadedBusinessHours.closeTime = closeTime;
     }
 
     savedSnapshot.value = sending;
@@ -1344,6 +1549,7 @@ const saveSettings = async () => {
   } catch (error) {
     console.error("Failed to save settings:", error);
     toast.error(t("settings.alerts.saveFailed"));
+    await showFieldErrors(parseApiError(error).fieldErrors);
   } finally {
     isSavingSettings.value = false;
   }
@@ -1358,16 +1564,29 @@ const resetToDefaults = async () => {
   });
   if (!confirmed) return;
 
-  // Clone again on every reset. Assigning the snapshot's own nested objects
-  // would hand `settings` the very references `defaultSettings` holds, and the
-  // next edit would corrupt the snapshot exactly as the shallow spread did.
-  Object.assign(settings, structuredClone(defaultSettings));
+  // Console preferences only: the shop's identity, money and ordering settings
+  // are never reset. Clone, or the next edit would corrupt the defaults.
+  const defaults = structuredClone(defaultSettings);
+  settings.system.language = defaults.system.language;
+  settings.system.autoLogoutMinutes = defaults.system.autoLogoutMinutes;
+  const { preparationTimeAlert, defaultPreparationTime, retentionDays } =
+    defaults.orders;
+  Object.assign(settings.orders, {
+    preparationTimeAlert,
+    defaultPreparationTime,
+    retentionDays,
+  });
+  Object.assign(settings.tables, defaults.tables);
+  Object.assign(settings.notifications, defaults.notifications);
+  Object.assign(settings.security, defaults.security);
 };
 
 const staffLoginSlug = ref<string | null>(null);
 
 const loadSettings = async () => {
   loadState.value = "loading";
+  // The stored keys as they are: one the server lacks counts as changed.
+  let stored: Record<string, unknown> = {};
   try {
     const restaurantId = authStore.restaurantId;
     if (restaurantId) {
@@ -1416,6 +1635,7 @@ const loadSettings = async () => {
         };
       }>(`/restaurants/${restaurantId}`);
       const data = response.data?.data;
+      stored = { ...data?.settings };
       if (data) {
         staffLoginSlug.value = data.loginSlug ?? null;
         if (data.name) settings.restaurant.name = data.name;
@@ -1549,6 +1769,9 @@ const loadSettings = async () => {
         }
       }
     }
+    const { settings: _form, ...columns } = buildPayload();
+    baseline = { columns, settings: stored };
+    fieldErrors.value = {};
     savedSnapshot.value = formSnapshot();
     loadState.value = "ready";
   } catch (error) {

@@ -178,6 +178,8 @@ export interface PerformanceReport {
     }>;
   };
   recommendations: string[];
+  /** Stable, translatable counterparts of `recommendations`, in the same order. */
+  recommendationCodes: string[];
 }
 
 // Test alert request interface (use validation schema type instead)

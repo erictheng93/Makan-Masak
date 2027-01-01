@@ -70,6 +70,13 @@ describe("LoginView shop mode", () => {
     } as never);
   });
 
+  it("says why when the session expired, and not otherwise", async () => {
+    expect((await mountView()).text()).not.toContain("auth.sessionExpired");
+
+    route.query = { reason: "expired" };
+    expect((await mountView()).text()).toContain("auth.sessionExpired");
+  });
+
   it("shows the shop name on /s/:slug and signs in with the shop", async () => {
     route.name = "ShopLogin";
     route.params = { slug: "noodle-bar" };
