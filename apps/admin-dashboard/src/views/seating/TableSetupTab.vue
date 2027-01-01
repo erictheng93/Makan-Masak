@@ -7,10 +7,10 @@
           <p v-if="!isUnknown" class="text-xs text-ios-secondary" role="status">
             {{ t("tables.totalCount", { count: tablePagination.total }) }}
             <span
-              v-if="tablePagination.total > TABLE_FETCH_LIMIT"
+              v-if="tables.length < tablePagination.total"
               class="text-ios-red"
             >
-              {{ t("tables.listTruncated", { limit: TABLE_FETCH_LIMIT }) }}
+              {{ t("tables.listTruncated", { limit: tables.length }) }}
             </span>
           </p>
         </div>
@@ -514,6 +514,7 @@ import { useToast } from "vue-toastification";
 import { useConfirmModal } from "@makanmasak/shared/composables/useConfirmModal";
 import { api, unwrapApiList } from "@/services/api";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
+import { markErrorHandled } from "@/utils/errorHandler";
 import { useAuthStore } from "@/stores/auth";
 import {
   Plus,
@@ -627,6 +628,7 @@ const mapTable = (t: ApiTable): TableViewModel => ({
 
 const tables = ref<TableViewModel[]>([]);
 const TABLE_FETCH_LIMIT = 100;
+const BULK_QR_BATCH_SIZE = 50;
 const tablePagination = ref({
   page: 1,
   limit: TABLE_FETCH_LIMIT,
@@ -659,13 +661,14 @@ const capacityOptions = computed(() =>
 
 watch(
   () => tableForm.value.capacity,
-  (capacity) => {
+  (capacity, previousCapacity) => {
     if (
       !(
         editingTable.value?.qrMode === "seat" &&
         tableForm.value.qrMode === "seat"
       ) &&
-      tableForm.value.seatConfig.count > capacity
+      (tableForm.value.seatConfig.count === previousCapacity ||
+        tableForm.value.seatConfig.count > capacity)
     ) {
       tableForm.value.seatConfig.count = capacity;
     }
@@ -807,12 +810,18 @@ const generateAllQRCodes = () =>
       const tableIds = selectedTableIds.value.length
         ? [...selectedTableIds.value]
         : tables.value.map((t) => t.id);
-      await track(() =>
-        api.post("/tables/bulk-qr", { restaurantId, tableIds }),
-      );
+      if (tableIds.length === 0) return;
+
+      await track(async () => {
+        for (let i = 0; i < tableIds.length; i += BULK_QR_BATCH_SIZE) {
+          const batch = tableIds.slice(i, i + BULK_QR_BATCH_SIZE);
+          await api.post("/tables/bulk-qr", { restaurantId, tableIds: batch });
+        }
+      });
       await fetchTables();
       toast.success(t("tables.alert.qrGenerated"));
     } catch (error) {
+      markErrorHandled(error);
       console.error("Failed to generate QR codes:", error);
       toast.error(t("tables.alert.qrGenerateFailed"));
     }
@@ -825,6 +834,7 @@ const regenerateTableQRCode = (table: TableViewModel) =>
       await fetchTables();
       toast.success(t("tables.alert.qrGenerated"));
     } catch (error) {
+      markErrorHandled(error);
       console.error("Failed to regenerate table QR code:", error);
       toast.error(t("tables.alert.qrGenerateFailed"));
     }
@@ -997,8 +1007,13 @@ const deleteTable = (table: TableViewModel) =>
         (id) => id !== table.id,
       );
       tables.value = tables.value.filter((item) => item.id !== table.id);
+      tablePagination.value.total = Math.max(
+        0,
+        tablePagination.value.total - 1,
+      );
       toast.success(t("tables.alert.deleteSuccess"));
     } catch (error) {
+      markErrorHandled(error);
       console.error("Failed to delete table:", error);
       toast.error(t("tables.alert.deleteFailed"));
     }
@@ -1041,6 +1056,7 @@ const changeTableStatus = (table: TableViewModel) =>
       if (!claim && current?.status === "available") {
         patchTable(table.id, previous);
       }
+      markErrorHandled(error);
       console.error("Failed to change table status:", error);
       toast.error(t("tables.alert.statusChangeFailed"));
     }
@@ -1057,6 +1073,12 @@ const isSavingTable = ref(false);
 const saveTable = async () => {
   const restaurantId = authStore.restaurantId;
   if (!restaurantId || isSavingTable.value) return;
+
+  const trimmedNumber = tableForm.value.tableNumber.trim();
+  if (!trimmedNumber) {
+    toast.warning(t("tables.alert.numberRequired"));
+    return;
+  }
 
   // Captured before closeTableModal() clears editingTable
   const isEdit = Boolean(editingTable.value);
@@ -1079,13 +1101,19 @@ const saveTable = async () => {
       if (!confirmed) return;
     }
     isSavingTable.value = true;
+    const trimmedName = tableForm.value.tableName.trim();
+    const trimmedLocation = tableForm.value.location.trim();
+    const isActive = tableForm.value.status !== "maintenance";
+    const isOccupied = tableForm.value.status === "occupied";
+
     if (editingTable.value) {
       const payload = {
-        number: tableForm.value.tableNumber,
-        name: tableForm.value.tableName || undefined,
+        number: trimmedNumber,
+        name: trimmedName || null,
         capacity: tableForm.value.capacity,
-        location: tableForm.value.location || undefined,
-        isActive: tableForm.value.status !== "maintenance",
+        location: trimmedLocation || null,
+        isActive,
+        isOccupied,
         qrMode: tableForm.value.qrMode,
         seatNumberingStyle: tableForm.value.seatConfig.numberingStyle,
       } as Record<string, unknown>;
@@ -1101,10 +1129,12 @@ const saveTable = async () => {
       createdResponse = await track(() =>
         api.post("/tables", {
           restaurantId,
-          number: tableForm.value.tableNumber,
-          name: tableForm.value.tableName || undefined,
+          number: trimmedNumber,
+          name: trimmedName || undefined,
           capacity: tableForm.value.capacity,
-          location: tableForm.value.location || undefined,
+          location: trimmedLocation || undefined,
+          isActive,
+          isOccupied,
           qrMode: tableForm.value.qrMode,
           seatCount:
             tableForm.value.qrMode === "seat"
@@ -1116,21 +1146,28 @@ const saveTable = async () => {
     }
     closeTableModal();
     const created = createdResponse?.data?.data;
-    if (created?.id) tables.value = [...tables.value, mapTable(created)];
-    else await fetchTables();
+    if (created?.id) {
+      tables.value = [...tables.value, mapTable(created)];
+      tablePagination.value.total += 1;
+    } else {
+      await fetchTables();
+    }
     toast.success(
       isEdit
         ? t("tables.alert.updateSuccess")
         : t("tables.alert.createSuccess"),
     );
   } catch (error) {
+    markErrorHandled(error);
     console.error("Failed to save table:", error);
-    // The API answers these two with a 409 and a specific code. Showing only
+    // The API answers these with a 409 and a specific code. Showing only
     // "儲存失敗" left the owner retrying forever with no idea that the seat
-    // count is managed elsewhere, or that capacity cannot drop below it.
+    // count is managed elsewhere, capacity cannot drop below it, or the table
+    // number already exists.
     toast.error(
       resolveUserFacingError(error, t, {
         codeKeys: {
+          TABLE_NUMBER_TAKEN: "tables.alert.numberTaken",
           SEAT_COUNT_VIA_SEAT_MANAGEMENT: "qrMode.seatCountManaged",
           SEAT_COUNT_EXCEEDS_CAPACITY: "qrMode.seatCountExceedsCapacity",
         },
@@ -1172,26 +1209,47 @@ const printQRCode = () => {
   }
 };
 
+interface ApiSeat {
+  seatNumber: string;
+  seatName?: string | null;
+  qrCode?: string | null;
+  pendingQrCode?: string | null;
+}
+
 /**
  * Re-stickering a venue means printing many codes at once — one sheet per table
  * is not workable for a rollout (#88 phase 2).
  */
 const printTableQRCodes = async (
   targets: Array<{
+    id?: number;
     tableNumber: string;
+    qrMode?: QRMode;
     qrCode?: string;
     pendingQrCode?: string;
   }>,
 ) => {
-  const readyTargets = targets.filter(tableQrIsReady);
-  const skippedCount = targets.length - readyTargets.length;
-  if (skippedCount > 0) {
-    toast.warning(t("qrReadiness.skippedNotReady", { count: skippedCount }));
-  }
-
-  if (readyTargets.length === 0) {
+  if (targets.length === 0) {
     toast.warning(t("tables.alert.nothingToPrint"));
     return;
+  }
+
+  const hasSeatModeTarget = targets.some(
+    (table) => table.qrMode === "seat" && table.id !== undefined,
+  );
+
+  // When there are no seat-mode tables to fetch asynchronously, check readiness
+  // before opening a blank print window.
+  if (!hasSeatModeTarget) {
+    const readyTargets = targets.filter(tableQrIsReady);
+    const skippedCount = targets.length - readyTargets.length;
+    if (skippedCount > 0) {
+      toast.warning(t("qrReadiness.skippedNotReady", { count: skippedCount }));
+    }
+    if (readyTargets.length === 0) {
+      toast.warning(t("tables.alert.nothingToPrint"));
+      return;
+    }
   }
 
   const printWindow = window.open("", "_blank");
@@ -1201,10 +1259,62 @@ const printTableQRCodes = async (
   }
 
   try {
-    const qrCodes = await Promise.all(
-      readyTargets.map(async (table) => ({
+    const printableEntries: Array<{ label: string; qrCode: string }> = [];
+    let skippedCount = 0;
+
+    for (const table of targets) {
+      if (table.qrMode === "seat" && table.id !== undefined) {
+        const seatResponse = await api.get("/seats", {
+          tableId: table.id,
+          limit: 100,
+        });
+        const seats = unwrapApiList<ApiSeat>(seatResponse.data.data);
+        if (seats.length === 0) {
+          skippedCount += 1;
+          continue;
+        }
+        for (const seat of seats) {
+          const seatCode = getPrintableQrCode(
+            seat.pendingQrCode || undefined,
+            seat.qrCode || undefined,
+          );
+          if (!isQrReady(seatCode)) {
+            skippedCount += 1;
+            continue;
+          }
+          const seatLabel = seat.seatName || seat.seatNumber;
+          printableEntries.push({
+            label: `${t("tables.qrModal.title", { number: table.tableNumber })} · ${seatLabel}`,
+            qrCode: seatCode,
+          });
+        }
+        continue;
+      }
+
+      if (!tableQrIsReady(table)) {
+        skippedCount += 1;
+        continue;
+      }
+      printableEntries.push({
         label: t("tables.qrModal.title", { number: table.tableNumber }),
-        dataUrl: await toPrintableDataUrl(printableTableQrCode(table)),
+        qrCode: printableTableQrCode(table),
+      });
+    }
+
+    if (hasSeatModeTarget && skippedCount > 0) {
+      toast.warning(t("qrReadiness.skippedNotReady", { count: skippedCount }));
+    }
+
+    if (printableEntries.length === 0) {
+      printWindow.close();
+      toast.warning(t("tables.alert.nothingToPrint"));
+      return;
+    }
+
+    const qrCodes = await Promise.all(
+      printableEntries.map(async (entry) => ({
+        label: entry.label,
+        dataUrl: await toPrintableDataUrl(entry.qrCode),
       })),
     );
     if (
@@ -1217,6 +1327,8 @@ const printTableQRCodes = async (
       toast.error(t("tables.alert.printFailed"));
     }
   } catch (error) {
+    printWindow.close();
+    markErrorHandled(error);
     console.error("Failed to prepare table QR codes for printing:", error);
     toast.error(t("tables.alert.printFailed"));
   }
@@ -1233,21 +1345,55 @@ const fetchTables = async ({ background = false } = {}) => {
   const load = ++latestLoad;
   try {
     const response = await read(() =>
-      api.get("/tables", { restaurantId, limit: TABLE_FETCH_LIMIT }),
+      api.get("/tables", { restaurantId, page: 1, limit: TABLE_FETCH_LIMIT }),
     );
     if (load !== latestLoad) return;
     if (response.data.success && response.data.data) {
       loadFailed.value = false;
-      tables.value = unwrapApiList<ApiTable>(response.data.data).map(mapTable);
+      const firstPage = unwrapApiList<ApiTable>(response.data.data);
+      const pagination = response.data.pagination ?? {
+        page: 1,
+        limit: TABLE_FETCH_LIMIT,
+        total: firstPage.length,
+        totalPages: 1,
+      };
+
+      const allRawTables = [...firstPage];
+      const totalPages = Math.max(1, pagination.totalPages ?? 1);
+      if (totalPages > 1) {
+        const pageNumbers = Array.from(
+          { length: totalPages - 1 },
+          (_, index) => index + 2,
+        );
+        const extraResponses = await read(() =>
+          Promise.all(
+            pageNumbers.map((page) =>
+              api.get("/tables", {
+                restaurantId,
+                page,
+                limit: TABLE_FETCH_LIMIT,
+              }),
+            ),
+          ),
+        );
+        if (load !== latestLoad) return;
+        for (const pageResponse of extraResponses) {
+          if (pageResponse.data.success && pageResponse.data.data) {
+            allRawTables.push(
+              ...unwrapApiList<ApiTable>(pageResponse.data.data),
+            );
+          }
+        }
+      }
+
+      tables.value = allRawTables.map(mapTable);
       // The open QR dialog must show what the server holds now.
       selectedTable.value =
         tables.value.find((item) => item.id === selectedTable.value?.id) ??
         null;
-      tablePagination.value = response.data.pagination ?? {
-        page: 1,
-        limit: TABLE_FETCH_LIMIT,
-        total: tables.value.length,
-        totalPages: 1,
+      tablePagination.value = {
+        ...pagination,
+        total: Math.max(pagination.total ?? 0, tables.value.length),
       };
       // A selected id whose table has since been deleted would print a QR that
       // no longer resolves, so drop anything the server no longer returns.
