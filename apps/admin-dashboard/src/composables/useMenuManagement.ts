@@ -535,7 +535,7 @@ export function useMenuManagement() {
   };
 
   const MENU_FIELD_LABEL_KEYS: Record<string, string> = {
-    name: "menu.form.name",
+    name: "menu.form.itemName",
     categoryId: "menu.form.category",
     price: "menu.form.price",
     originalPrice: "menu.form.originalPrice",
@@ -558,7 +558,10 @@ export function useMenuManagement() {
     if (/^Required$/i.test(rawMessage)) {
       return t("common.fillRequired");
     }
-    if (/^Too small/i.test(rawMessage) || /^Invalid input/i.test(rawMessage)) {
+    if (
+      /^Too (small|big)/i.test(rawMessage) ||
+      /^Invalid input/i.test(rawMessage)
+    ) {
       return t("menu.errors.invalidFieldValue");
     }
     return rawMessage;
@@ -581,7 +584,10 @@ export function useMenuManagement() {
       if (issue.message.includes("price cannot be higher than originalPrice")) {
         return t("menu.errors.priceExceedsOriginal");
       }
-      const localizedMessage = localizeValidationMessage(issue.message);
+      const localizedMessage =
+        issue.field === "name" && /^Too big/i.test(issue.message)
+          ? t("menu.errors.itemNameTooLong")
+          : localizeValidationMessage(issue.message);
       if (issue.field) {
         const rootField = issue.field.split(".")[0];
         const fieldKey = MENU_FIELD_LABEL_KEYS[rootField];

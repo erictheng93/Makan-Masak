@@ -375,6 +375,7 @@ const idID: Messages = {
         "Harga jual tidak boleh lebih tinggi dari harga asli",
       validationFailed:
         "Beberapa kolom tidak valid. Periksa kembali dan coba lagi.",
+      itemNameTooLong: "Masukkan maksimal 100 karakter",
       invalidFieldValue: "Nilai tidak valid",
       deleteFailed: "Delete failed",
       reorderFailed: "Reorder failed",

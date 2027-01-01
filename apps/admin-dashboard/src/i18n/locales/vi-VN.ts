@@ -370,6 +370,7 @@ const viVN: Messages = {
       priceExceedsOriginal: "Giá bán không được cao hơn giá gốc",
       validationFailed:
         "Một số trường không hợp lệ. Vui lòng kiểm tra và thử lại.",
+      itemNameTooLong: "Nhập tối đa 100 ký tự",
       invalidFieldValue: "Giá trị không hợp lệ",
       deleteFailed: "Delete failed",
       reorderFailed: "Reorder failed",
