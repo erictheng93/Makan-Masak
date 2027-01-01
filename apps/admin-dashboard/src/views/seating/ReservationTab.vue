@@ -108,6 +108,9 @@
           <p class="mt-1 text-sm tabular-nums">
             {{ r.reservationDate }} {{ r.reservationTime }} · {{ r.partySize }}
             {{ t("reservation.people") }}
+            <template v-if="formatAssignedTable(r)">
+              · {{ t("reservation.table") }} {{ formatAssignedTable(r) }}
+            </template>
           </p>
           <p class="text-sm text-ios-secondary">
             <a class="ui-link" :href="`tel:${r.customerPhone}`">{{
@@ -155,6 +158,7 @@
               <th>{{ t("reservation.datetime") }}</th>
               <th>{{ t("reservation.customerName") }}</th>
               <th class="text-end">{{ t("reservation.partySize") }}</th>
+              <th>{{ t("reservation.table") }}</th>
               <th>{{ t("reservation.status") }}</th>
               <th>{{ t("reservation.specialRequests") }}</th>
               <th>{{ t("reservation.confirmationCode") }}</th>
@@ -173,6 +177,9 @@
                 <p class="text-ios-secondary">{{ r.customerPhone }}</p>
               </td>
               <td class="text-end">{{ r.partySize }}</td>
+              <td class="whitespace-nowrap">
+                {{ formatAssignedTable(r) || "–" }}
+              </td>
               <td>
                 <span :class="statusBadge(r.status)">
                   {{ getStatusText(r.status) }}
@@ -391,9 +398,11 @@ import { useAuthStore } from "@/stores/auth";
 import { ReservationService } from "@/services/reservationService";
 import { useRowWrites } from "@/composables/useRowWrites";
 import { resolveUserFacingError } from "@makanmasak/shared/utils/user-facing-error";
+import { markErrorHandled } from "@/utils/errorHandler";
 import {
   ReservationStatus,
   type Reservation,
+  type ReservationResponse,
   type CreateReservationRequest,
 } from "@makanmasak/shared-types";
 
@@ -428,8 +437,8 @@ const loading = ref(false);
 const loadFailed = ref(false);
 const submitting = ref(false);
 const showCreateDialog = ref(false);
-const reservations = ref<Reservation[]>([]);
-const selectedReservation = ref<Reservation | null>(null);
+const reservations = ref<ReservationResponse[]>([]);
+const selectedReservation = ref<ReservationResponse | null>(null);
 
 // Filters
 const filters = reactive<ReservationFiltersState>({
@@ -535,14 +544,14 @@ async function createReservation() {
   try {
     const request: CreateReservationRequest = {
       restaurantId: restaurantId.value,
-      customerName: form.customerName,
-      customerPhone: form.customerPhone,
-      customerEmail: form.customerEmail,
+      customerName: form.customerName.trim(),
+      customerPhone: form.customerPhone.trim(),
+      customerEmail: form.customerEmail?.trim() || undefined,
       partySize: form.partySize,
       reservationDate: formDate.value,
       reservationTime: formTime.value,
       durationMinutes: form.durationMinutes || 90,
-      specialRequests: form.specialRequests,
+      specialRequests: form.specialRequests?.trim() || undefined,
     };
 
     await ReservationService.createReservation(request);
@@ -551,9 +560,16 @@ async function createReservation() {
     resetForm();
     await loadReservations();
   } catch (error: unknown) {
+    markErrorHandled(error);
     console.error("Create reservation error:", error);
     toast.error(
       resolveUserFacingError(error, t, {
+        codeKeys: {
+          RESERVATION_SLOT_NOT_FOUND: "reservation.errors.slotNotFound",
+          RESERVATION_SLOT_UNAVAILABLE: "reservation.errors.slotUnavailable",
+          NO_AVAILABLE_TABLE: "reservation.errors.noAvailableTable",
+          RESERVATION_TIME_IN_PAST: "reservation.errors.timeInPast",
+        },
         fallbackKey: "reservation.createError",
       }).message,
     );
@@ -597,6 +613,7 @@ async function transition(
     toast.success(t(successKey));
     notifySeatingChanged();
   } catch (error: unknown) {
+    markErrorHandled(error);
     console.error("Reservation action error:", error);
     toast.error(
       resolveUserFacingError(error, t, { fallbackKey: errorKey }).message,
@@ -692,7 +709,13 @@ function cancelReservation(id: string) {
   });
 }
 
-function viewDetail(reservation: Reservation) {
+function formatAssignedTable(r: ReservationResponse): string {
+  if (r.table?.number) return r.table.number;
+  if (r.tableId) return `#${r.tableId}`;
+  return "";
+}
+
+function viewDetail(reservation: ReservationResponse) {
   selectedReservation.value = reservation;
 }
 
@@ -719,6 +742,7 @@ const detailRows = computed(() => {
     [t("reservation.customerPhone"), r.customerPhone],
     [t("reservation.datetime"), `${r.reservationDate} ${r.reservationTime}`],
     [t("reservation.partySize"), `${r.partySize} ${t("reservation.people")}`],
+    [t("reservation.table"), formatAssignedTable(r) || "–"],
     [
       t("reservation.duration"),
       `${r.durationMinutes} ${t("reservation.minutes")}`,

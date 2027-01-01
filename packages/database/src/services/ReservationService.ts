@@ -168,9 +168,11 @@ export class ReservationService extends BaseService {
    */
   async createReservation(
     data: CreateReservationRequest,
+    options?: { bypassSlotCheck?: boolean },
   ): Promise<ReservationResponse> {
     try {
       const now = Date.now();
+      const bypassSlotCheck = options?.bypassSlotCheck === true;
       data = {
         ...data,
         customerPhone: normalizeE164Phone(data.customerPhone),
@@ -183,15 +185,23 @@ export class ReservationService extends BaseService {
       );
 
       // 2. 檢查時段容量（僅為了給出具體的失敗原因；真正的保證在步驟 4 的原子扣位）
-      const slotAvailable = await this.checkSlotAvailability(
-        data.restaurantId,
-        data.reservationDate,
-        data.reservationTime,
-        data.partySize,
-      );
+      //    店員於後台手動建立訂位時可不受時段表限制（bypassSlotCheck），避免店主未先建時段即無法啟用訂位。
+      if (!bypassSlotCheck) {
+        const slotAvailable = await this.checkSlotAvailability(
+          data.restaurantId,
+          data.reservationDate,
+          data.reservationTime,
+          data.partySize,
+        );
 
-      if (!slotAvailable.available) {
-        throw new Error(`該時段不可用: ${slotAvailable.reason}`);
+        if (!slotAvailable.available) {
+          throw conflict(
+            `該時段不可用: ${slotAvailable.reason}`,
+            slotAvailable.reason === "時段不存在"
+              ? "RESERVATION_SLOT_NOT_FOUND"
+              : "RESERVATION_SLOT_UNAVAILABLE",
+          );
+        }
       }
 
       // 3. 智能桌位分配
@@ -206,11 +216,12 @@ export class ReservationService extends BaseService {
       });
 
       if (candidates.length === 0) {
-        throw new Error("無法分配合適的桌位");
+        throw conflict("無法分配合適的桌位", "NO_AVAILABLE_TABLE");
       }
 
       // 4. 原子扣減時段容量。上限檢查寫在 UPDATE 的 WHERE 裡，所以同時
       //    通過步驟 2 讀取的併發請求，只有容量真的還夠的那些會成功。
+      //    bypassSlotCheck 時若對應時段存在則順便扣減，不存在或額滿也不阻擋店員建單。
       const claimed = await this.claimSlotCapacity(
         data.restaurantId,
         data.reservationDate,
@@ -218,8 +229,11 @@ export class ReservationService extends BaseService {
         data.partySize,
       );
 
-      if (!claimed) {
-        throw new Error("該時段不可用: 容量不足");
+      if (!claimed && !bypassSlotCheck) {
+        throw conflict(
+          "該時段不可用: 容量不足",
+          "RESERVATION_SLOT_UNAVAILABLE",
+        );
       }
 
       // 5. 生成確認碼
@@ -277,16 +291,18 @@ export class ReservationService extends BaseService {
           }
         }
         if (!inserted) {
-          throw new Error("無法分配合適的桌位");
+          throw conflict("無法分配合適的桌位", "NO_AVAILABLE_TABLE");
         }
       } catch (error) {
         // 容量已經扣掉了，插入失敗就得還回去，否則這個時段會永久少一個位子。
-        await this.releaseSlotCapacity(
-          data.restaurantId,
-          data.reservationDate,
-          data.reservationTime,
-          data.partySize,
-        );
+        if (claimed) {
+          await this.releaseSlotCapacity(
+            data.restaurantId,
+            data.reservationDate,
+            data.reservationTime,
+            data.partySize,
+          );
+        }
         throw error;
       }
 
@@ -1362,25 +1378,31 @@ export class ReservationService extends BaseService {
     offsetMinutes: number,
   ): void {
     if (!data.customerName || data.customerName.trim().length === 0) {
-      throw new Error("顧客姓名為必填");
+      throw badRequest("顧客姓名為必填", "INVALID_RESERVATION_DATA");
     }
 
     if (!data.customerPhone || !/^\+[1-9]\d{6,14}$/.test(data.customerPhone)) {
-      throw new Error("請提供有效的手機號碼");
+      throw badRequest("請提供有效的手機號碼", "INVALID_RESERVATION_DATA");
     }
 
     if (data.partySize < 1 || data.partySize > 20) {
-      throw new Error("用餐人數必須在 1-20 人之間");
+      throw badRequest(
+        "用餐人數必須在 1-20 人之間",
+        "INVALID_RESERVATION_DATA",
+      );
     }
 
     const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
     if (!dateRegex.test(data.reservationDate)) {
-      throw new Error("日期格式錯誤，應為 YYYY-MM-DD");
+      throw badRequest(
+        "日期格式錯誤，應為 YYYY-MM-DD",
+        "INVALID_RESERVATION_DATA",
+      );
     }
 
     const timeRegex = /^([01]\d|2[0-3]):([0-5]\d)$/;
     if (!timeRegex.test(data.reservationTime)) {
-      throw new Error("時間格式錯誤，應為 HH:MM");
+      throw badRequest("時間格式錯誤，應為 HH:MM", "INVALID_RESERVATION_DATA");
     }
 
     // 檢查是否訂位過去的時間
@@ -1388,7 +1410,7 @@ export class ReservationService extends BaseService {
       localToMs(data.reservationDate, data.reservationTime, offsetMinutes) <
       Date.now()
     ) {
-      throw new Error("無法訂位過去的時間");
+      throw badRequest("無法訂位過去的時間", "RESERVATION_TIME_IN_PAST");
     }
   }
 

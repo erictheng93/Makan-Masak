@@ -83,7 +83,11 @@ const publicReservationSchema = z
     restaurantId: z.string().trim().min(1).max(128),
     customerName: z.string().trim().min(1).max(100),
     customerPhone: reservationPhoneSchema,
-    customerEmail: z.email().max(254).optional(),
+    customerEmail: z.preprocess(
+      (value) =>
+        typeof value === "string" ? value.trim() || undefined : value,
+      z.email().max(254).optional(),
+    ),
     partySize: z.number().int().min(1).max(20),
     reservationDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     reservationTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
@@ -324,7 +328,9 @@ app.post(
     }
 
     const service = new ReservationService(c.env.DB, c.env);
-    const reservation = await service.createReservation(body);
+    const reservation = await service.createReservation(body, {
+      bypassSlotCheck: true,
+    });
     return c.json(
       {
         success: true,

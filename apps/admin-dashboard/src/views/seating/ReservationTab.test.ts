@@ -27,7 +27,11 @@ vi.mock("@/stores/auth", () => ({
 }));
 
 vi.mock("@/services/reservationService", () => ({
-  ReservationService: { listReservations: vi.fn(), markArrived: vi.fn() },
+  ReservationService: {
+    listReservations: vi.fn(),
+    markArrived: vi.fn(),
+    createReservation: vi.fn(),
+  },
 }));
 
 function buildReservation(overrides = {}) {
@@ -180,6 +184,71 @@ describe("ReservationTab", () => {
       .trigger("click");
     await flushPromises();
     expect(ReservationService.listReservations).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
+
+  it("omits empty customerEmail when creating a reservation", async () => {
+    vi.mocked(ReservationService.createReservation).mockResolvedValue({
+      success: true,
+      data: buildReservation(),
+    } as never);
+    const wrapper = mount(ReservationTab);
+    await flushPromises();
+
+    const vm = wrapper.vm as unknown as {
+      form: {
+        customerName: string;
+        customerPhone: string;
+        customerEmail: string;
+        partySize: number;
+      };
+      formDate: string;
+      formTime: string;
+      createReservation: () => Promise<void>;
+    };
+    vm.form.customerName = "王小明";
+    vm.form.customerPhone = "0912345678";
+    vm.form.customerEmail = "   ";
+    vm.form.partySize = 4;
+    vm.formDate = "2026-10-01";
+    vm.formTime = "18:00";
+
+    await vm.createReservation();
+    await flushPromises();
+
+    expect(ReservationService.createReservation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customerName: "王小明",
+        customerPhone: "0912345678",
+        customerEmail: undefined,
+      }),
+    );
+    wrapper.unmount();
+  });
+
+  it("displays the assigned table in the list and detail rows", async () => {
+    vi.mocked(ReservationService.listReservations).mockResolvedValue({
+      success: true,
+      data: [
+        buildReservation({
+          status: "seated",
+          tableId: 7,
+          table: { id: 7, number: "A7", capacity: 4 },
+        }),
+      ],
+    } as never);
+    const wrapper = mount(ReservationTab);
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("A7");
+
+    const vm = wrapper.vm as unknown as {
+      reservations: Array<Record<string, unknown>>;
+      viewDetail: (r: Record<string, unknown>) => void;
+      detailRows: Array<[string, string]>;
+    };
+    vm.viewDetail(vm.reservations[0]);
+    expect(vm.detailRows).toContainEqual(["reservation.table", "A7"]);
     wrapper.unmount();
   });
 });

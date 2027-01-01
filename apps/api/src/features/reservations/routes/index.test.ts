@@ -362,10 +362,32 @@ describe("reservations routes", () => {
     );
 
     expect(response.status).toBe(201);
-    expect(createReservation).toHaveBeenCalledWith({
-      ...input,
-      customerPhone: "+886912345678",
-    });
+    expect(createReservation).toHaveBeenCalledWith(
+      {
+        ...input,
+        customerPhone: "+886912345678",
+      },
+      { bypassSlotCheck: true },
+    );
+
+    createReservation.mockClear();
+    const blankEmailRes = await app.fetch(
+      new Request("https://test/staff", {
+        method: "POST",
+        headers: { "Idempotency-Key": "staff-create-blank-email" },
+        body: JSON.stringify({ ...input, customerEmail: "" }),
+      }),
+      createEnv() as never,
+    );
+    expect(blankEmailRes.status).toBe(201);
+    expect(createReservation).toHaveBeenCalledWith(
+      {
+        ...input,
+        customerPhone: "+886912345678",
+        customerEmail: undefined,
+      },
+      { bypassSlotCheck: true },
+    );
 
     createReservation.mockClear();
     const crossTenant = await withSilencedRouteError(() =>
@@ -401,6 +423,7 @@ describe("reservations routes", () => {
     expect(adminResponse.status).toBe(201);
     expect(createReservation).toHaveBeenCalledWith(
       expect.objectContaining({ restaurantId: "restaurant-2" }),
+      { bypassSlotCheck: true },
     );
 
     createReservation.mockClear();
